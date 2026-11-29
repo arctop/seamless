@@ -101,7 +101,7 @@
   function supported() { return !!(window.PublicKeyCredential && navigator.credentials); }
   // refusal words a failed ceremony for the page's status line.
   function refusal(err) {
-    if (err && err.name === 'NotAllowedError') return 'Cancelled, or the authenticator timed out. Nothing changed.';
+    if (err && err.name === 'NotAllowedError') return 'Canceled, or the authenticator timed out. Nothing changed.';
     return err && err.message ? err.message : 'Something went wrong. Nothing changed.';
   }
 

@@ -80,7 +80,7 @@ shows every trial with expected and actual side by side - which is where a
 mis-predicted expectation is easiest to spot. Watch there while a fleet works a
 lab; nothing on either screen writes.
 
-## Distil, then stop
+## Distill, then stop {#distil-then-stop}
 
 A lab is a working record, not a conclusion. When the investigation resolves,
 write **one memory** that captures what is now known:

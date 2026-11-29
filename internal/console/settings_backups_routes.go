@@ -3,7 +3,7 @@ package console
 // Settings > Backups' routes (console.go registers them, every one behind
 // ownerHands): save and reset the schedule, Back up now and Try again, delete
 // a backup, the folder field's live check, and a restore -- its passkey
-// ceremony under the gate, staging it, cancelling a staged one, and
+// ceremony under the gate, staging it, canceling a staged one, and
 // dismissing the last one's result. The view is settings_backups.go.
 
 import (
@@ -487,11 +487,11 @@ func (s *Service) settingsBackupsRestoreCancel(w http.ResponseWriter, r *http.Re
 	case errors.Is(err, backup.ErrNotRunning):
 		backupsFlash(w, r, backupsStopped)
 	case err != nil:
-		backupsFlash(w, r, "The restore could not be cancelled: "+err.Error())
+		backupsFlash(w, r, "The restore could not be canceled: "+err.Error())
 	case !waiting:
 		backupsNotice(w, r, "No restore was waiting to finish.")
 	default:
-		backupsNotice(w, r, "The restore was cancelled. Nothing changed.")
+		backupsNotice(w, r, "The restore was canceled. Nothing changed.")
 	}
 }
 

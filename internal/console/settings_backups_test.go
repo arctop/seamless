@@ -782,7 +782,7 @@ func TestBackupsRestore_Progress(t *testing.T) {
 	require.Contains(t, sec, `disabled title="A restore is already under way"`, "no second restore meanwhile")
 
 	notice, _ := bc.post(t, "/console/settings/backups/restore/cancel", url.Values{})
-	require.Equal(t, "The restore was cancelled. Nothing changed.", notice)
+	require.Equal(t, "The restore was canceled. Nothing changed.", notice)
 	notice, _ = bc.post(t, "/console/settings/backups/restore/cancel", url.Values{})
 	require.Equal(t, "No restore was waiting to finish.", notice)
 
@@ -1127,7 +1127,7 @@ func TestBackupsSection_RealService(t *testing.T) {
 
 	rr = postForm(mux, "/console/settings/backups/restore/cancel", "")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Contains(t, rr.Header().Get("Location"), url.QueryEscape("The restore was cancelled. Nothing changed."))
+	require.Contains(t, rr.Header().Get("Location"), url.QueryEscape("The restore was canceled. Nothing changed."))
 	require.False(t, backup.RestorePending(dir))
 	require.NotContains(t, page(""), `data-restore-state="pending"`)
 }

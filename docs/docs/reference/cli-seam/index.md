@@ -870,7 +870,7 @@ from the keychain, and that key signs its own retirement, so the daemon removes
 its credential in the same transaction that stores the new one, and
 `seam touchid enroll` names the key it retired. Only a credential whose own key
 signs is retired, so another Mac's Touch ID key and a passkey are never
-removed this way. If the earlier key does not sign (its prompt is cancelled),
+removed this way. If the earlier key does not sign (its prompt is canceled),
 the daemon keeps it, and the app's closing alert gives the
 `seamlessd approvers remove` command for it.
 
@@ -898,7 +898,7 @@ app for that request: it reads the request's facts from the daemon itself,
 shows them in the Touch ID prompt, and signs over the request and the
 duration you chose. A Touch ID approval is accepted on the `peer_auth` socket
 only. If you cancel the Touch ID prompt, the agent's waiting call answers at
-once that Touch ID was cancelled and the request is still pending.
+once that Touch ID was canceled and the request is still pending.
 
 ### seam touchid status {#seam_touchid_status}
 
@@ -1285,7 +1285,7 @@ logic an `http` hook would. Claude Code requires a command hook for SessionStart
 Codex's profile uses command hooks throughout and passes `--client codex` so the
 daemon selects its payload adapter.
 
-Two behaviours matter if you are debugging a hook:
+Two behaviors matter if you are debugging a hook:
 
 - **Failures do not block the session.** A missing config, an unreachable
   daemon, or an unreadable stdin is reported on stderr and exits 0. A daemon

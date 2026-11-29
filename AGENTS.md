@@ -620,7 +620,7 @@ any of it.
   when it exits having been seen there (it wrote, or held the FIFO's write
   end after the bridge closed its own, so a killed helper counts; one never
   seen is not reported), posts `core.ApproverEndedNotification` (request_id, outcome
-  cancelled|closed) on its own MCP session -- a cancel is the helper's last
+  `cancelled|closed`) on its own MCP session -- a cancel is the helper's last
   stderr line beginning "SeamApprove: Not approved:", pinned on both sides
   (the app's FlowTests, cmd/seam's approverOutcome tests); the daemon takes it only
   on the socket, from a chain holding the request's process, while that
@@ -636,7 +636,7 @@ any of it.
   goes through `Grants.Approve`/`ApproveMove` with `approval.ProofDialog` over
   the digest the form showed; Deny through `Grants.DenyInDialog`; both record
   `decided_by = in-session-dialog` (`approval.DecidedByDialog`), never
-  `bearer-key`. Declining, cancelling, a form with no decision and `DialogWait`
+  `bearer-key`. Declining, canceling, a form with no decision and `DialogWait`
   decide nothing. Only advisory Grants accept the proof: under peer_auth it is
   `approval.ErrDialogPeerAuth` (`ErrNoProof` in the lock core), and
   `advisoryCall` is false for any request carrying a View, so the 2026-11-06

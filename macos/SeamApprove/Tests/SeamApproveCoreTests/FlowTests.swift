@@ -190,7 +190,7 @@ final class FlowTests: XCTestCase {
         XCTAssertEqual(server.requests.count, 1, "a cancel posts nothing")
         // The bridge tells a cancel by this line's beginning, "SeamApprove:
         // Not approved:" (cmd/seam/mcpproxy_approver.go, pinned there too).
-        XCTAssertEqual(out.stderrLine, "SeamApprove: Not approved: the Touch ID prompt was cancelled.")
+        XCTAssertEqual(out.stderrLine, "SeamApprove: Not approved: the Touch ID prompt was canceled.")
     }
 
     func testApproveReportsTheDaemonsRefusal() throws {
@@ -290,7 +290,7 @@ final class FlowTests: XCTestCase {
         XCTAssertEqual(try keys.keys().map(\.credential), ["01NEWAPPROVER0000000000000"])
     }
 
-    /// An earlier key whose signature is cancelled is not named to the
+    /// An earlier key whose signature is canceled is not named to the
     /// daemon: the enrollment goes on, and the alert gives the command that
     /// removes the earlier key's credential.
     func testEnrollWhenTheEarlierKeyDoesNotSign() throws {

@@ -226,7 +226,7 @@ func checkOutsideService(goos string, readFile func(string) ([]byte, error), sel
 			return fmt.Errorf("%w: cannot read this process's group: %w", errInsideService, err)
 		}
 		if p.pgid != p.pid {
-			return fmt.Errorf("%w: this process is in process group %d, not one of its own, and launchd stops the service by signalling its job's group", errInsideService, p.pgid)
+			return fmt.Errorf("%w: this process is in process group %d, not one of its own, and launchd stops the service by signaling its job's group", errInsideService, p.pgid)
 		}
 		return nil
 	case "windows":

@@ -578,7 +578,7 @@ reason (<code>tool:webfetch</code>). It authenticates like every hook - the bear
 or the peer_auth socket - and under peer_auth a session of another account is
 not found.</p>
 <p>It is the one hook route that reports its outcome: the body is always the
-plain acknowledgement (<code>{&quot;continue&quot;:true,&quot;suppressOutput&quot;:true}</code>), so a guard
+plain acknowledgment (<code>{&quot;continue&quot;:true,&quot;suppressOutput&quot;:true}</code>), so a guard
 that uses <code>seam hook session-taint</code> as its whole hook command hands its client
 valid hook output, while the <code>X-Seamless-Taint</code> header and the status say what
 happened - <code>marked</code> or <code>already-marked</code> (200; the first mark stands), <code>off</code>

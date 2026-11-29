@@ -44,7 +44,7 @@ them only when you want to talk to the service manager directly.
 
 ::: when os=macos
 
-A user LaunchAgent labelled `com.arctop.seamless` in
+A user LaunchAgent labeled `com.arctop.seamless` in
 `~/Library/LaunchAgents/`, logging to `~/.seamless/seamlessd.log` (`make logs`
 follows it from a clone). The universal verbs wrap:
 
@@ -139,7 +139,7 @@ goes to `~/.seamless/update/logs/<attempt>.log`.
 ::: when os=macos
 
 A child process in a session of its own (`setsid`). launchd stops a
-LaunchAgent by signalling its process group (on `bootout`, on `kickstart -k`,
+LaunchAgent by signaling its process group (on `bootout`, on `kickstart -k`,
 and when the daemon is killed), and the updater has left that group, so the
 installer's reload of the service does not reach it. The installer reloads
 with `launchctl bootout` and `bootstrap`, never by re-executing the loaded job

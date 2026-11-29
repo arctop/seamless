@@ -15,7 +15,7 @@ package mcp
 // passkey, it sends the owner to the request's passkey page (a URL
 // elicitation), with the duration the dialog's form chose (?for=) when it
 // asked one. When the helper the bridge launched exits without an approval --
-// the owner cancelled the Touch ID prompt, or it could not finish -- the
+// the owner canceled the Touch ID prompt, or it could not finish -- the
 // bridge says so (core.ApproverEndedNotification) and the wait ends at once,
 // the request still pending. Only the approve core (approval.Service.Approve,
 // approval.Grants.Approve) decides, and the wait reads the request's row:
@@ -68,7 +68,7 @@ const (
 	answerCancelled = "cancelled" // dismissed
 	answerUnoffered = "unoffered" // accepted with something the dialog did not offer
 	// Accepted with Touch ID, then the helper ended without an approval: the
-	// owner cancelled its prompt, or it closed for another reason (it failed).
+	// owner canceled its prompt, or it closed for another reason (it failed).
 	answerTouchIDCancelled = "touchid_cancelled"
 	answerTouchIDClosed    = "touchid_closed"
 )
@@ -443,7 +443,7 @@ func (u urlAnswer) answer() string { return string(u) }
 // for the answer first waited out the whole call while the owner approved on
 // the page, and left the client "waiting for the server to confirm
 // completion" for good. However the wait ends, short of the owner declining
-// or cancelling the page, the client is told the interaction is over
+// or canceling the page, the client is told the interaction is over
 // (completeURL): the call is ending, and the page still decides the request.
 // formShown is whether the dialog's form came first (and was accepted), so a
 // page the client did not take still leaves a dialog that ran.
@@ -1201,10 +1201,13 @@ func refusalAfterDialog(tool, text string, t dialogTarget, end dialogEnd, ways a
 	}
 	var ended string
 	switch end.answer {
-	case answerDeclined, answerCancelled:
-		ended = "the approval dialog was " + end.answer
+	case answerDeclined:
+		ended = "the approval dialog was declined"
+	case answerCancelled:
+		// The answer's wire value keeps its spelling; the sentence is prose.
+		ended = "the approval dialog was canceled"
 	case answerTouchIDCancelled:
-		ended = "Touch ID was cancelled in the approval dialog, so nothing was approved"
+		ended = "Touch ID was canceled in the approval dialog, so nothing was approved"
 	case answerTouchIDClosed:
 		ended = "the Touch ID approver closed without approving"
 	case answerUnoffered:

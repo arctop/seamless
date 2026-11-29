@@ -353,11 +353,14 @@ func TestApproverOutcome(t *testing.T) {
 	for _, c := range []struct {
 		name, stderr, want string
 	}{
-		{"the Touch ID prompt cancelled", "SeamApprove: Not approved: the Touch ID prompt was cancelled.\n", core.ApproverEndedCancelled},
-		{"framework noise first", "2026-11-08 SeamApprove[812:4410] warning\nSeamApprove: Not approved: the Touch ID prompt was cancelled.\n", core.ApproverEndedCancelled},
+		{"the Touch ID prompt canceled", "SeamApprove: Not approved: the Touch ID prompt was canceled.\n", core.ApproverEndedCancelled},
+		{"framework noise first", "2026-11-08 SeamApprove[812:4410] warning\nSeamApprove: Not approved: the Touch ID prompt was canceled.\n", core.ApproverEndedCancelled},
 		{"a failure, over two lines", "SeamApprove: The daemon refused it: this request was already decided.\n  seam approve R-7F3K\n", core.ApproverEndedClosed},
 		{"approved", "SeamApprove: Approved access to acme-finance until 15:04.\n", core.ApproverEndedClosed},
-		{"no newline at the end", "SeamApprove: Not approved: the Touch ID prompt was cancelled.", core.ApproverEndedCancelled},
+		{"no newline at the end", "SeamApprove: Not approved: the Touch ID prompt was canceled.", core.ApproverEndedCancelled},
+		// An app from before the US spelling still ends the wait: the bridge reads
+		// the line's beginning only.
+		{"an earlier app's wording", "SeamApprove: Not approved: the Touch ID prompt was cancelled.\n", core.ApproverEndedCancelled},
 		{"nothing", "", core.ApproverEndedClosed},
 		{"nothing of the helper's", "objc[812]: Class X is implemented in both\n", core.ApproverEndedClosed},
 	} {
@@ -414,7 +417,7 @@ func TestBridge_ApproverEndIsReported(t *testing.T) {
 	for _, c := range []struct {
 		name, line, want string
 	}{
-		{"cancelled", "SeamApprove: Not approved: the Touch ID prompt was cancelled.\n", core.ApproverEndedCancelled},
+		{"cancelled", "SeamApprove: Not approved: the Touch ID prompt was canceled.\n", core.ApproverEndedCancelled},
 		{"closed", "SeamApprove: Couldn't approve: the daemon refused it.\n", core.ApproverEndedClosed},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -90,7 +90,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // a ceremony or a terminal approval in prog
   var pk = window.SeamPasskey; // static/passkey.js: the ceremony's helpers
   // A failed passkey unlock, in this page's words.
   function refused(err) {
-    if (err && err.name === 'NotAllowedError') return 'Cancelled, or the authenticator timed out. Nothing was unlocked.';
+    if (err && err.name === 'NotAllowedError') return 'Canceled, or the authenticator timed out. Nothing was unlocked.';
     return err && err.message ? err.message : 'Something went wrong. Nothing was unlocked.';
   }
   // Refresh the view in place (console-data-updates-never-reload-document):
@@ -204,7 +204,7 @@ window.SEAM_NO_LIVE_REFRESH = true; // a ceremony or a terminal approval in prog
     var base = '/console/unlock/' + encodeURIComponent(form.getAttribute('data-project'));
     var cancel = document.getElementById('unlock-terminal-cancel');
     if (cancel) cancel.addEventListener('click', function () {
-      terminalOver('Cancelled. Nothing was unlocked, and the code expires unused.');
+      terminalOver('Canceled. Nothing was unlocked, and the code expires unused.');
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();

@@ -95,7 +95,7 @@ Useful flags, all passed straight through to
   scene
 - `--no-build`, `--no-verify`
 
-`record.sh` adds nothing to that behaviour and re-implements none of it. If you
+`record.sh` adds nothing to that behavior and re-implements none of it. If you
 need something it cannot do, add the flag to `harness.sh`.
 
 **Re-run it between takes.** Leases, finding ages, and plan state are anchored

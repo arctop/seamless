@@ -426,7 +426,7 @@ python3 scripts/example/build.py --check    # what assertion 16 runs
 - Honesty rules carry over from the scenes: transcripts stay verbatim
   (`scenes.js`, `distill.py`); every other terminal on the page is
   illustrative, built from the seeded demo's real memories where possible,
-  and the one invented narrative (the hero's Monday and Tuesday) is labelled
+  and the one invented narrative (the hero's Monday and Tuesday) is labeled
   as an illustration on screen.
 - The hero's backdrop is the Seamless mark drawn around the figure (`.mk`):
   the orbit, the meteor's cut, the star at its end. The star is the file

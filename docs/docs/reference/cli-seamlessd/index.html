@@ -671,7 +671,7 @@ against a v1 directory would otherwise read as &quot;previewed, nothing happened
 while the import actually ran.</p>
 <h3 id="importing-a-v1-directory">Importing a v1 directory</h3>
 <p><strong>Idempotent by id</strong>, so re-running imports only what is new - which makes a
-delta re-import safe after the first pass. It honours SIGINT/SIGTERM, and prints
+delta re-import safe after the first pass. It honors SIGINT/SIGTERM, and prints
 a report even when the import ends in an error. With <code>--embed</code> on and no usable
 embedder, it warns and imports without vectors rather than failing.</p>
 <h3 id="importing-an-archive">Importing an archive</h3>

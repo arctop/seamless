@@ -29,7 +29,7 @@ import (
 // move or grant request -- a refusal at a fenced project, session_start into
 // one, an explicit access_request -- shows the owner the request in the
 // agent's client, and Approve or Deny there decides it, recorded as the
-// dialog's. Declining, cancelling and the dialog's bound decide nothing.
+// dialog's. Declining, canceling and the dialog's bound decide nothing.
 
 // advRig is an advisory fenced-sessions rig (fsRig) whose second server, over
 // the same database, offers the dialog: access_request registered as serve
@@ -132,7 +132,7 @@ func advSchema(t *testing.T, req mcp.ElicitationRequest) map[string]any {
 // A refusal that files a move: the dialog shows the move, asks only for the
 // decision (a move has no access choice and, nothing being locked, no
 // duration), and its answer decides -- Approve moves the conversation, Deny
-// denies it, and the bound, declining or cancelling leave it pending.
+// denies it, and the bound, declining or canceling leave it pending.
 func TestAdvisoryDialog_RefusalFiledMove(t *testing.T) {
 	t.Run("approve", func(t *testing.T) {
 		r := newAdvRig(t, fsOrigins[0], dlgLong)
@@ -179,7 +179,7 @@ func TestAdvisoryDialog_RefusalFiledMove(t *testing.T) {
 		require.Less(t, strings.Index(msg, "Warnings:"), strings.Index(msg, "Project:"), "warnings come first")
 		require.True(t, strings.HasSuffix(msg, "Choosing Approve decides the request now, with no other proof: without "+
 			"peer_auth this approval is advisory, since Seamless cannot tell who answers this dialog, and any process "+
-			"holding the bearer key could make the same decision. Choosing Deny denies it. Declining or cancelling decides "+
+			"holding the bearer key could make the same decision. Choosing Deny denies it. Declining or canceling decides "+
 			"nothing: the request stays pending for `seam approve "+short+"` in a terminal of your own "+access.NotBang+", or the console's Access "+
 			"requests page."), msg)
 		require.NotContains(t, msg, "Touch ID")
@@ -256,7 +256,7 @@ func TestAdvisoryDialog_RefusalFiledMove(t *testing.T) {
 			ended := map[string]string{
 				"timeout":     "the approval dialog stopped waiting at ",
 				"decline":     "the approval dialog was declined",
-				"cancel":      "the approval dialog was cancelled",
+				"cancel":      "the approval dialog was canceled",
 				"no decision": "the approval dialog's answer was not one it offered",
 			}[name]
 			require.True(t, strings.HasPrefix(ls[1], "Remedy: "+ended), ls[1])
