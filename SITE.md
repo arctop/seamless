@@ -9,14 +9,19 @@ served at thereisnospoon.org.
 ## Contents (paths relative to `docs/`)
 
 ```
-index.html              the landing page (single file, no build step), in
-                        the order a visitor asks: what it is and the command
-                        (the hero, with one illustrated before-and-after), why
-                        (the three seams, and what a built-in memory leaves
-                        open), how it works, the verbatim demo, parallel
-                        agents, the project in use, the comparison matrix,
-                        the folder, the keys, the console, the install
-                        steps, the FAQ
+index.html              the landing page (single file, no build step). It
+                        opens with one story told once, five steps on one
+                        figure column: what it is and the command (the hero,
+                        with one illustrated before-and-after), why (the
+                        three seams), the claim race, then write and brief.
+                        After it comes the proof, the real thing first: the
+                        project in use with one of its memories, the
+                        verbatim demo, then the install steps with the way
+                        out beside them, and the close. That is the pitch.
+                        The strip that ends the close opens the long
+                        version, to read in any order: the comparison
+                        matrix, the keys, the folder and its gardener, the
+                        console, the FAQ, and the command once more
 claude-app/index.html   hand-written page for people who use Claude in the
                         desktop app for work that isn't code (law, investing,
                         research, writing, consulting). Built on the landing's
@@ -80,14 +85,15 @@ static/home.css         the hand-written pages' stylesheet: the "knowledge sky"
                         reduced-motion rules
 static/home.js          the landing page's motion and interactive pieces: the
                         hero's before-and-after figure and the mark around it,
-                        word reveals, the three seams closing in turn, the
-                        four-step stage and its orbit, the plan board, the
+                        word reveals, the story's one figure column (Journey),
+                        the three seams, the plan board, try-it's rule and its
+                        preview (Check), the phone's send-to-computer line
+                        (Later), the
                         knowledge sky canvas in the folder section, the keys
                         terminals and the layers line, the gardener card, the
-                        console hotspots and lightbox, the docked install
-                        command (sessionStorage key seamless.dock once
-                        closed), and the local-only "welcome back" briefing
-                        (localStorage key seamless.visit)
+                        console hotspots and lightbox, and the local-only
+                        "welcome back" briefing (localStorage key
+                        seamless.visit)
 static/scenes-player.js animates the verbatim scenes.js transcripts (landing only)
 static/site.css         shared stylesheet for the docs and the scenario pages
                         (the landing, /compare/, /claude-app/ and /security/
@@ -437,7 +443,74 @@ python3 scripts/example/build.py --check    # what assertion 16 runs
   beside the figure it has about 556px at most, which is why its type shrinks
   a little on wide screens. Up to 760px the figure comes before the install
   command (`.hero-copy` is `display: contents` there and its pieces are
-  ordered), so a phone's first screen is the claim and the picture.
+  ordered), so a phone's first screen is the claim and the picture. Up to
+  600px the two lanes stay side by side and drop the lines marked `.dl-opt`,
+  so both verdicts fit one phone screen (under a real browser's bars they sit
+  just below the first view), and the command is not shown at all: nobody
+  runs it from a phone, so the page offers to send itself to the visitor's
+  computer instead (`.later`, `Later` in home.js: the share sheet, or the
+  link on the clipboard), where a visitor decides: the hero, the install
+  steps, the close, the coda. The hero's line also links the repository,
+  because a star is how a phone visitor bookmarks. Do not put the offer
+  between the story and the proof: read cold, a way out there came just
+  before the evidence, and the visitor took it. The figure plays in about
+  three seconds
+  (`HOLD` in `Duel`), a beat after the headline has landed; a first screen
+  keeps a visitor about that long.
+- The opening is one story, told once (`.jr`, `Journey` in home.js). Five
+  steps, each a section with its words (`.jr-copy`) and its figure
+  (`.jr-fig`): the hero, why, claim, write, brief. That markup is what a
+  phone, a short window, a visitor with reduced motion and a browser without
+  JS read, one pair under the other. From 1180px wide and 620px tall
+  `Journey` moves each figure into a slot right after its step; the slots
+  are one sticky box in the second column, so the picture changes in place
+  while the words scroll past, and the rail above it names the four stops.
+  The steps follow a visitor's questions in the order they come: why a
+  client's own memory is not enough, then what the queue is (the hero names
+  it and does not show it), and only then how it works. Read cold with the
+  mechanism first, visitors were skimming before the queue arrived. The
+  gardener had a step of its own once, the story's thinnest screen; its two
+  sentences are in "write" now and its card is in the folder section.
+  Three rules keep it honest. The step on show is the one whose words have
+  reached the middle of the window, and nothing is timed to how fast a
+  visitor scrolls. A slot follows its step in the page, so the reading order
+  and the tab order stay the page's own, and a figure that is not on show
+  keeps its words for a screen reader and gives up its controls. A figure
+  taller than the window is scaled to fit it (`--fit`). After touching it,
+  check 1440x900, 1180x640, a phone, reduced motion and no JS.
+- After the story the page proves it, and the real thing comes first. The
+  story's figures are illustrations of one invented example, so the next
+  screen is "in use": twelve hours of this project and one of its memories.
+  Then the demo (recorded sessions in a demo repo), then the install steps,
+  which end on the visitor's own computer. Then the close ("There is no
+  spoon"). Keep "in use" ahead of the demo. Read cold with the demo first,
+  a desk visitor and a phone visitor each named the real file as the one
+  place they felt something and the demo as the weakest stretch before it,
+  and the phone visitor left between the story and the demo.
+  The pitch ends at the close, and the strip inside it (`.more`) says so and
+  links the long version's sections, so the ending and what is under it are
+  seen together. The header's progress line is full at that point
+  (`data-pitch-end`, `onScroll` in home.js): it measures the pitch. Do not
+  move the demo, the install steps or the close back under the reference
+  sections: read cold, on a desk and on a phone, visitors had left the page
+  before they reached them, and a recording found in the part the page said
+  could be skipped was held against it. The close does not repeat the
+  install command, which is one screen above it; the command's last
+  appearance is the coda under the FAQ.
+- There is no docked install command any more. Read cold twice, it was the
+  page's one pushy element, on top of what a visitor was reading for half the
+  page. The header's Install button is on every screen.
+- The fourth install step is the page's claim as a check a visitor runs, and
+  its terminal previews the briefing in the product's own wording
+  (`internal/retrieve/briefing.go`); change the two together. `Check` lets a
+  visitor put a rule of their own through it, and stores nothing. The line
+  under it says what the check does not show: the visitor dictated that rule,
+  and what agents save by themselves takes a day to see.
+- "In use" shows one real memory beside a real briefing from three months
+  later (`.real`), copied from `scripts/example/corpus` with cuts marked
+  `[…]`. It is there because a visitor's first doubt about the story is who
+  writes the memories and whether they are any good. Its caption says only
+  what the two records show. Change it only together with the corpus.
 - The claim is the one a built-in memory does not make: every agent you run
   shares one memory and one queue. Session-to-session memory in one client is
   what Claude Code already does by itself, so a page that leads with it gives
@@ -445,18 +518,28 @@ python3 scripts/example/build.py --check    # what assertion 16 runs
   (Claude Code on Monday, Codex on Tuesday, each name boxed so the switch is
   seen), and the why section (`#why`, `Seams` in home.js) names the three
   places knowledge is lost, in the order of what a client's own memory covers
-  least: between tools, between agents, between sessions. Under them it
-  answers the two objections a visitor arrives with ("Claude Code already has
-  a memory", "A markdown file does this already") in place.
+  least: between tools, between agents, between sessions. Three steps of the
+  story end on the doubt they raise, in the visitor's words, and answer it
+  there (`.jr-doubt`): "Claude Code already has a memory" beside the seams,
+  "A markdown file does this already" beside the file an agent writes, "Will
+  my agents follow the rules I save?" beside the briefing. Read cold, the
+  first two were where the difference landed, and the third was the line
+  that raised trust most. Keep it to three: with a fourth the pattern became
+  a template and visitors skimmed it. The third restates the FAQ's answer;
+  change the two together.
 - Never write that a session "starts from zero". A visitor with a `CLAUDE.md`
   or the built-in memory knows it is untrue, and stops believing the rest.
   What is true is narrower: a session knows what the last one worked out only
   if someone wrote it down.
-- The docked install command appears once the visitor has scrolled past the
-  why section (`Dock` in home.js gates on `#how`), so it never sits on top of
-  the argument. The demo reel stops changing scenes once a visitor has picked
-  one, and holds while a mouse is over it (`scenes-player.js`): a transcript
-  takes longer to read than the tour would give it.
+- In the demo a side's outcome sits above its transcript and is there from
+  the start (home.css; the two sides share their rows through subgrid, so the
+  transcripts start level). Read cold, an outcome held back until its
+  transcript had played arrived a screen too late, and on a phone the "with"
+  side's was behind a tap. On a narrow window both outcomes come first, then
+  the toggle, then one transcript. The demo reel stops changing scenes
+  once a visitor has picked one, and holds while a mouse is over it
+  (`scenes-player.js`): a transcript takes longer to read than the tour would
+  give it.
 - What the page says about Claude Code's and Codex's own memories restates
   Anthropic's and OpenAI's documentation. The same facts are on
   `/compare/#built-in` and in two guides
@@ -467,11 +550,9 @@ python3 scripts/example/build.py --check    # what assertion 16 runs
   entries are added or removed, so the two columns stay about level. The
   first six entries are the questions people type into a search box; keep
   them first.
-- Sections share one stage wherever they would otherwise stack: the four
-  steps, the layers. Their panels sit in one grid cell so the stage keeps the
-  tallest panel's height and the page never jumps when a step changes. Below
-  960px the four steps show one at a time at their own height, and do not
-  advance by themselves.
+- The layers share one stage where they would otherwise stack: their panels
+  sit in one grid cell, so the stage keeps the tallest panel's height and the
+  page never jumps when a layer changes.
 
 ## Preview locally
 

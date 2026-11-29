@@ -12,8 +12,6 @@
                      with it
    4b. the seams     three places knowledge has to cross: each row opens
                      with a dashed bridge marked "you", then closes
-   5. the loop       write -> brief -> recall -> curate: a tablist beside
-                     the orbit that plays one lap by itself
    6. the board      two agents race for one plan step, once
    7. the keys       a planted write held, a locked project opened; the
                      layers line
@@ -21,8 +19,14 @@
    9. the console    an annotated screen and a lightbox for the others
    10. the finale    the empty-set mark draws itself
    11. memory        the page remembers how far you read, in your browser only
-   12. small things  the dock, copy confirmations, the copy meteor, the
-                     phone menu
+   12. small things  copy confirmations, the copy meteor, the phone menu
+   13. the journey   the hero and the story's five steps: stacked pairs of
+                     words and figure, or on a wide window one figure
+                     column that stays put while the words scroll past it
+   14. the check     try-it's rule, or one the visitor types, shown in the
+                     briefing a fresh session would open with
+   15. later         a phone's way to the install: send the page to the
+                     visitor's computer
 
    site.js (shared with the other hand-written pages) still owns the theme
    toggle, the OS switch, copy buttons, the comparison matrix, the phone
@@ -765,6 +769,7 @@
      ====================================================================== */
   var head = $("[data-head]");
   var progress = head && $(".head-progress i", head);
+  var pitchEnd = $("[data-pitch-end]");
   var chapters = $$("[data-chapter]");
   var horizons = $$(".chapter");
   var navLinks = $$(".head-nav a[href^='#']");
@@ -777,7 +782,10 @@
     var vh = window.innerHeight;
     var docH = root.scrollHeight;
     if (head) head.classList.toggle("is-solid", y > 24);
-    if (progress) progress.style.setProperty("--p", clamp(y / Math.max(1, docH - vh), 0, 1).toFixed(4));
+    /* the line under the header measures the pitch, which ends with the
+       close; what follows is the long version, read in any order */
+    var end = pitchEnd ? pitchEnd.getBoundingClientRect().bottom + y : docH;
+    if (progress) progress.style.setProperty("--p", clamp(y / Math.max(1, end - vh), 0, 1).toFixed(4));
 
     var line = vh * 0.42, cur = -1;
     for (var i = 0; i < chapters.length; i++) {
@@ -785,7 +793,8 @@
     }
     if (cur > furthest) { furthest = cur; memory.reached(chapters[cur].id); }
     for (var c = 0; c < horizons.length; c++) horizons[c].classList.toggle("is-reached", horizons[c].getBoundingClientRect().top <= line);
-    var curId = cur >= 0 ? chapters[cur].id : "";
+    /* a step of the story may answer to another step's nav entry */
+    var curId = cur >= 0 ? (chapters[cur].dataset.nav || chapters[cur].id) : "";
     navLinks.forEach(function (a) {
       var on = a.getAttribute("href") === "#" + curId;
       a.classList.toggle("is-current", on);
@@ -832,9 +841,10 @@
     var last = 0;
     beats.forEach(function (el) { last = Math.max(last, +el.dataset.beat); });
     /* how long each beat holds before the next one arrives: the two verdicts
-       land a little over five seconds in, while the first screen still has
-       the visitor */
-    var HOLD = [450, 650, 700, 450, 700, 550, 600, 550, 0];
+       land about three seconds in, while the first screen still has the
+       visitor. A beat whose lines are all hidden (a phone drops the ones
+       marked .dl-opt) takes no time at all. */
+    var HOLD = [220, 320, 380, 260, 380, 240, 240, 320, 0];
     fig.classList.add("is-armed");
     var token = 0;
     async function run() {
@@ -842,19 +852,25 @@
       if (replay) replay.hidden = true;
       beats.forEach(function (el) { el.classList.remove("is-on", "is-landed"); });
       if (mark) mark.classList.remove("is-lit", "is-read");
-      await wait(300); if (my !== token) return;
+      await wait(150); if (my !== token) return;
       for (var b = 0; b <= last; b++) {
-        for (var k = 0; k < beats.length; k++) if (+beats[k].dataset.beat === b) beats[k].classList.add("is-on");
+        var shown = 0;
+        for (var k = 0; k < beats.length; k++) {
+          if (+beats[k].dataset.beat !== b) continue;
+          beats[k].classList.add("is-on");
+          if (beats[k].offsetParent !== null) shown++;
+        }
         if (b === 2 && mark) mark.classList.add("is-lit");
         if (b === 4 && brief) brief.classList.add("is-landed");
         if (b === 4 && mark) mark.classList.add("is-read");
-        await wait(HOLD[b] === undefined ? 750 : HOLD[b]); if (my !== token) return;
+        if (!shown) continue;
+        await wait(HOLD[b] === undefined ? 400 : HOLD[b]); if (my !== token) return;
       }
       if (replay) replay.hidden = false;
     }
     if (replay) replay.addEventListener("click", run);
     /* the headline rises first */
-    onceVisible(fig, function () { setTimeout(run, 450); }, 0.3);
+    onceVisible(fig, function () { setTimeout(run, 700); }, 0.3);
   }
 
   /* ======================================================================
@@ -864,138 +880,65 @@
      through, the star lands, and the second sentence arrives.
      ====================================================================== */
   function Seams(list) {
-    if (reduced) return;
+    if (reduced) return null;
     var rows = $$(".seam", list);
     var replay = $("[data-seams-replay]");
-    if (!rows.length) return;
+    if (!rows.length) return null;
     list.classList.add("is-armed");
     var token = 0;
+    /* stacked: the rows open, are read, and close in turn */
     async function run() {
       var my = ++token;
       if (replay) replay.hidden = true;
       rows.forEach(function (r) { r.classList.remove("is-shut"); });
-      await wait(2600); if (my !== token) return;
+      await wait(1500); if (my !== token) return;
       for (var i = 0; i < rows.length; i++) {
         rows[i].classList.add("is-shut");
-        await wait(1500); if (my !== token) return;
+        await wait(800); if (my !== token) return;
       }
       if (replay) replay.hidden = false;
     }
-    if (replay) replay.addEventListener("click", run);
-    onceVisible(list, run, 0.5);
-  }
-
-  /* ======================================================================
-     5. THE LOOP -- write, brief, recall, curate on one stage
-     A tablist beside the orbit. Once on screen it plays one lap by itself,
-     waits while the pointer or the keyboard is on it, and stops for good the
-     moment the visitor picks a step. The comet only ever travels forward.
-     ====================================================================== */
-  function Loop(box) {
-    var tabs = $$('[role="tab"]', box);
-    var panels = tabs.map(function (t) { return document.getElementById(t.getAttribute("aria-controls")); });
-    var nodes = $$(".o-node", box);
-    var labels = $$(".o-label", box);
-    var arm = $(".o-arm", box);
-    var trail = $(".o-trail", box);
-    var ticks = $(".o-ticks", box);
-    var n = tabs.length, cur = 0, turns = 0;
-    var DWELL = 6500;
-    if (!n) return;
-    if (ticks) {
-      var NS = "http://www.w3.org/2000/svg";
-      for (var i = 0; i < 72; i++) {
-        var a = i * Math.PI / 36, long = i % 6 === 0;
-        var ln = document.createElementNS(NS, "line");
-        ln.setAttribute("x1", (220 + Math.cos(a) * 196).toFixed(2));
-        ln.setAttribute("y1", (220 + Math.sin(a) * 196).toFixed(2));
-        ln.setAttribute("x2", (220 + Math.cos(a) * (long ? 184 : 190)).toFixed(2));
-        ln.setAttribute("y2", (220 + Math.sin(a) * (long ? 184 : 190)).toFixed(2));
-        if (long) ln.setAttribute("class", "long");
-        ticks.appendChild(ln);
+    /* staged: the visitor's scroll opens and closes them, a row at a time */
+    async function set(shut) {
+      var my = ++token;
+      if (replay) replay.hidden = true;
+      for (var i = 0; i < rows.length; i++) {
+        rows[i].classList.toggle("is-shut", shut);
+        await wait(shut ? 260 : 90); if (my !== token) return;
       }
     }
-    var trailT = 0;
-    function show(i, focus, lap) {
-      /* closing the loop: the comet goes on round to the first station */
-      if (lap && i === 0) turns++;
-      cur = i;
-      tabs.forEach(function (t, k) {
-        var on = k === i;
-        t.setAttribute("aria-selected", on ? "true" : "false");
-        t.classList.toggle("active", on);
-        t.tabIndex = on ? 0 : -1;
-        if (panels[k]) panels[k].classList.toggle("is-on", on);
+    /* stacked: each row closes a moment after it is on screen itself, so a
+       phone, which shows a row or two at a time, never waits on rows it
+       cannot see; rows that arrive together still close in turn */
+    function watch() {
+      var next = 0;
+      rows.forEach(function (r) {
+        onceVisible(r, function () {
+          var now = Date.now(), at = Math.max(now + 900, next), my = token;
+          next = at + 500;
+          setTimeout(function () {
+            if (my !== token) return;
+            r.classList.add("is-shut");
+            if (replay && rows.every(function (x) { return x.classList.contains("is-shut"); })) replay.hidden = false;
+          }, at - now);
+        }, 0.6);
       });
-      nodes.forEach(function (nd, k) { nd.classList.toggle("is-on", k === i); nd.classList.toggle("is-past", k < i); });
-      labels.forEach(function (lb, k) { lb.classList.toggle("is-on", k === i); });
-      if (arm) arm.style.setProperty("--turn", ((turns * n + i) * (360 / n)) + "deg");
-      if (trail) {
-        clearTimeout(trailT);
-        if (lap && i === 0) {
-          trail.style.strokeDasharray = "100 100";
-          trailT = setTimeout(function () {
-            trail.style.transition = "none";
-            trail.style.strokeDasharray = "0 100";
-            void trail.getBoundingClientRect();
-            trail.style.transition = "";
-          }, 1200);
-        } else {
-          trail.style.strokeDasharray = (i / n * 100).toFixed(2) + " 100";
-        }
-      }
-      if (focus) tabs[i].focus();
     }
-
-    /* narrow screens show one step at its own height (home.css, 960px), so a
-       step changing by itself would move the page under the reader */
-    var narrow = window.matchMedia && window.matchMedia("(max-width: 960px)").matches;
-    var auto = false, done = reduced || narrow, onScreen = false, held = false, timer = 0;
-    function sync() {
-      var run = !done && onScreen && !held;
-      if (run === auto) return;
-      auto = run;
-      box.classList.toggle("is-auto", auto);
-      clearTimeout(timer);
-      if (auto) next();
-    }
-    function next() {
-      timer = setTimeout(function () {
-        if (!auto) return;
-        var to = (cur + 1) % n;
-        show(to, false, true);
-        if (to === 0) { done = true; sync(); return; }
-        next();
-      }, DWELL);
-    }
-    function picked(i, focus) { done = true; sync(); show(i, focus, false); }
-
-    box.style.setProperty("--dwell", DWELL + "ms");
-    tabs.forEach(function (t, i) { t.addEventListener("click", function () { picked(i, false); }); });
-    rove(tabs, picked);
-    nodes.forEach(function (nd, i) { nd.addEventListener("click", function () { picked(i, false); }); });
-    box.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") { held = true; sync(); } });
-    box.addEventListener("pointerleave", function () { held = false; sync(); });
-    box.addEventListener("focusin", function () { held = true; sync(); });
-    box.addEventListener("focusout", function () { held = false; sync(); });
-    show(0, false, false);
-    if (!("IntersectionObserver" in window)) return;
-    new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { onScreen = e.isIntersecting; sync(); });
-    }, { threshold: 0.45 }).observe(box);
+    if (replay) replay.addEventListener("click", run);
+    return { run: run, set: set, watch: watch };
   }
 
   /* ======================================================================
      6. THE BOARD -- the race plays once; replay is a click away
      ====================================================================== */
   function Board(fig) {
-    if (reduced) return;
+    if (reduced) return null;
     var s5 = $('[data-bstep="5"]', fig), s6 = $('[data-bstep="6"]', fig);
     var logs = $$(".board-log p", fig);
     var count = $("[data-board-count]", fig);
     var agA = $('[data-agent="a"]', fig), agB = $('[data-agent="b"]', fig);
     var replay = $(".board-replay", fig);
-    if (!s5 || !s6) return;
+    if (!s5 || !s6) return null;
     fig.classList.add("is-armed");
     var LOCK = '<svg aria-hidden="true"><use href="#i-lock"/></svg>';
     var CHECK = '<svg aria-hidden="true"><use href="#i-check"/></svg>';
@@ -1042,7 +985,7 @@
       if (replay) replay.hidden = false;
     }
     if (replay) replay.addEventListener("click", run);
-    onceVisible(fig, run, 0.4);
+    return { run: run };
   }
 
   /* ======================================================================
@@ -1069,25 +1012,25 @@
       var my = ++token;
       if (replay) replay.hidden = true;
       reset();
-      await wait(500); if (my !== token) return;
+      await wait(250); if (my !== token) return;
       var ia = 0, ib = 0;
       // the two sessions interleave, the left a beat ahead
       while (ia < a.length || ib < b.length) {
         if (ia < a.length) {
           a[ia].classList.add("is-on");
           ia++;
-          await wait(a[ia - 1].classList.contains("t-held") ? 1000 : 450); if (my !== token) return;
+          await wait(a[ia - 1].classList.contains("t-held") ? 700 : 240); if (my !== token) return;
         }
         if (ib < b.length) {
           b[ib].classList.add("is-on");
           if (b[ib] === card) {
             box.classList.add("is-scanning");
-            await wait(1800); if (my !== token) return;
+            await wait(1300); if (my !== token) return;
             box.classList.remove("is-scanning");
             box.classList.add("is-approved");
           }
           ib++;
-          await wait(450); if (my !== token) return;
+          await wait(240); if (my !== token) return;
         }
       }
       if (replay) replay.hidden = false;
@@ -1344,45 +1287,6 @@
      12. SMALL THINGS
      ====================================================================== */
   var sky = null;
-  /* THE DOCK -- the install command, within reach once the visitor has read
-     past the why section: it would sit on top of that argument otherwise,
-     offering the command before the reason. It steps aside whenever another
-     install command, the welcome-back card, or the footer is on screen, and
-     the close button keeps it away for the rest of the visit
-     (sessionStorage).
-     */
-  function Dock(el) {
-    var KEY = "seamless.dock";
-    try { if (sessionStorage.getItem(KEY) === "off") return; } catch (e) { /* private mode */ }
-    if (!("IntersectionObserver" in window)) return;
-    var others = $$(".install-pill, .qs-step:first-child .code, .site-foot").filter(function (n) { return !el.contains(n); });
-    var inView = [], past = false, closed = false;
-    el.hidden = false;
-    function sync() {
-      el.classList.toggle("is-on", past && !closed && !inView.length && !$(".visit"));
-    }
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        var k = inView.indexOf(e.target);
-        if (e.isIntersecting && k < 0) inView.push(e.target);
-        else if (!e.isIntersecting && k >= 0) inView.splice(k, 1);
-      });
-      sync();
-    });
-    others.forEach(function (n) { io.observe(n); });
-    var gate = $("#how");
-    scrollHooks.push(function (y) {
-      past = gate ? gate.getBoundingClientRect().top < window.innerHeight * 0.45 : y > 260;
-      sync();
-    });
-    var x = $("[data-dock-x]", el);
-    if (x) x.addEventListener("click", function () {
-      closed = true;
-      try { sessionStorage.setItem(KEY, "off"); } catch (e) { /* private mode */ }
-      sync();
-    });
-  }
-
   function copies() {
     document.addEventListener("click", function (e) {
       var btn = e.target.closest(".copy-btn");
@@ -1426,6 +1330,222 @@
   }
 
   /* ======================================================================
+     13. THE JOURNEY -- the hero and the story it promises, on one stage
+     Six steps, each its words and its figure. Stacked (a phone, a short
+     window) a figure plays once it is on screen. On a wide window each
+     figure moves into a slot that follows its step in the page, and the six
+     slots are one sticky box in the second column, one on top of the other:
+     the pictures change in place while the words scroll past, and the step
+     whose words have reached the middle of the window is the one on show.
+     A slot sits where its step's figure was, so the reading order and the
+     tab order stay the page's own; a figure that is not on show keeps its
+     words for a screen reader and gives up its controls (home.css).
+     Nothing is timed to the scroll's speed: a fast scroll simply lands on
+     the right picture. With reduced motion the page stays stacked and every
+     figure is complete.
+     ====================================================================== */
+  function Journey(box, parts) {
+    var grid = $(".jr-grid", box);
+    var steps = $$(".jr-step", box);
+    var figs = steps.map(function (s) { return $(".jr-fig", s); });
+    if (!grid || !steps.length || figs.some(function (f) { return !f; })) return;
+    $$("[data-l]", box).forEach(function (el) { el.style.setProperty("--l", el.dataset.l); });
+    var seams = parts.seams, board = parts.board;
+    var seamsAt = -1, boardAt = -1;
+    figs.forEach(function (f, i) {
+      if (f.matches(".jr-fig-seams")) seamsAt = i;
+      if (f.matches("[data-board]")) boardAt = i;
+    });
+    if (reduced) { figs.forEach(function (f) { f.classList.add("is-seen"); }); return; }
+
+    var mq = window.matchMedia ? window.matchMedia("(min-width: 1180px) and (min-height: 620px)") : null;
+    var staged = false, at = -1, sub = -1, raced = false;
+    var slots = [], rail = null, stops = [];
+    var RAIL = 50;
+
+    function build() {
+      rail = document.createElement("nav");
+      rail.className = "jr-rail";
+      rail.setAttribute("aria-label", "The steps of the story");
+      /* home.css lays the slots and the rail out from these two counts */
+      box.style.setProperty("--rows", steps.length);
+      steps.forEach(function (s, i) {
+        var slot = document.createElement("div");
+        slot.className = "jr-slot";
+        slot.dataset.slot = i;
+        grid.insertBefore(slot, s.nextSibling);
+        slots.push(slot);
+        if (!s.dataset.stop) return;
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "jr-stop";
+        b.textContent = s.dataset.stop;
+        b.addEventListener("click", function () { s.scrollIntoView({ behavior: "smooth", block: "center" }); });
+        rail.appendChild(b);
+        stops.push({ i: i, el: b });
+      });
+      rail.style.setProperty("--n", stops.length);
+      /* the rail reads after the hero and before the first stop it names */
+      grid.insertBefore(rail, steps[1] || null);
+    }
+    /* a figure taller than its slot (a short window) is scaled to fit it */
+    function fit() {
+      if (!staged) return;
+      var h = slots[0].clientHeight;
+      figs.forEach(function (f, i) {
+        var room = h - (i === 0 ? 0 : RAIL), own = f.offsetHeight;
+        f.style.setProperty("--fit", own > room && own ? (room / own).toFixed(3) : "1");
+      });
+    }
+    function show(i) {
+      if (i === at) return;
+      at = i;
+      box.dataset.at = i;
+      figs.forEach(function (f, k) {
+        f.classList.toggle("is-on", k === i);
+        f.classList.toggle("is-past", k < i);
+      });
+      steps.forEach(function (s, k) { s.classList.toggle("is-cur", k === i); });
+      var n = 0;
+      stops.forEach(function (st, k) {
+        st.el.classList.toggle("is-cur", st.i === i);
+        st.el.classList.toggle("is-done", st.i < i);
+        if (st.i === i) st.el.setAttribute("aria-current", "step"); else st.el.removeAttribute("aria-current");
+        if (st.i <= i) n = k + 1;
+      });
+      rail.style.setProperty("--at", Math.max(1, n));
+      sub = -1;
+      if (i === boardAt && board && !raced) { raced = true; board.run(); }
+    }
+    function part(i, vh) {
+      var s = 0;
+      $$("[data-sub]", steps[i]).forEach(function (el) {
+        if (el.getBoundingClientRect().top <= vh * 0.66) s = Math.max(s, +el.dataset.sub);
+      });
+      if (s === sub) return;
+      sub = s;
+      if (i === seamsAt && seams) seams.set(s >= 1);
+    }
+    function on() {
+      if (!rail) build();
+      figs.forEach(function (f, i) { slots[i].appendChild(f); });
+      box.classList.add("is-staged");
+      staged = true; at = -1; sub = -1;
+      fit();
+    }
+    function off() {
+      figs.forEach(function (f, i) {
+        steps[i].appendChild(f);
+        f.classList.remove("is-on", "is-past");
+        f.classList.add("is-seen");
+        f.style.removeProperty("--fit");
+      });
+      steps.forEach(function (s) { s.classList.remove("is-cur"); });
+      box.classList.remove("is-staged");
+      box.removeAttribute("data-at");
+      staged = false;
+      if (seams) seams.set(true);
+    }
+    function sync() {
+      var want = !!(mq && mq.matches);
+      if (want !== staged) { if (want) on(); else off(); }
+      requestScroll();
+    }
+
+    var lastW = 0, lastH = 0;
+    scrollHooks.push(function (y, vh) {
+      if (!staged) return;
+      if (window.innerWidth !== lastW || vh !== lastH) { lastW = window.innerWidth; lastH = vh; fit(); }
+      var cur = 0;
+      for (var i = 0; i < steps.length; i++) if (steps[i].getBoundingClientRect().top <= vh * 0.5) cur = i;
+      show(cur);
+      part(cur, vh);
+    });
+
+    if (mq && mq.matches) on();
+    else {
+      /* stacked from the start: each figure plays when it comes on screen */
+      figs.forEach(function (f, i) {
+        onceVisible(f, function () {
+          if (staged || f.classList.contains("is-seen")) return;
+          f.classList.add("is-seen");
+          if (i === seamsAt && seams) seams.watch();
+          if (i === boardAt && board && !raced) { raced = true; board.run(); }
+        }, i === seamsAt ? 0.05 : 0.3);
+      });
+    }
+    if (mq) {
+      if (mq.addEventListener) mq.addEventListener("change", sync);
+      else if (mq.addListener) mq.addListener(sync);
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  }
+
+  /* ======================================================================
+     14. THE CHECK -- try-it's rule, or one of the visitor's own
+     The third step's prompt and the fourth step's preview are one rule. A
+     visitor may type their own: the prompt they copy and the line the
+     briefing would print both follow it. Nothing is stored; it lasts as long
+     as the page does. The agent picks a memory's name, so the one shown is
+     only a likely one.
+     ====================================================================== */
+  function Check() {
+    var input = $("[data-check-rule]"), prompt = $("[data-check-prompt]");
+    var nameEl = $("[data-check-name]"), textEl = $("[data-check-text]"), term = $(".ck-term");
+    if (!input || !prompt || !nameEl || !textEl) return;
+    var PRE = "Save this to Seamless as a constraint: ";
+    var DEF = "never force-push main";
+    input.parentNode.hidden = false;
+    function clean(v) { return v.replace(/\s+/g, " ").replace(/^ | $/g, "").replace(/\.+$/, ""); }
+    function slug(v) {
+      var w = v.toLowerCase().replace(/[^a-z0-9\s-]/g, "").split(/[\s-]+/).filter(Boolean).slice(0, 6).join("-");
+      return w.slice(0, 48).replace(/-+$/, "") || "your-rule";
+    }
+    function stop(v) { return /[!?]$/.test(v) ? v : v + "."; }
+    input.addEventListener("input", function () {
+      var rule = clean(input.value) || DEF;
+      var line = PRE + stop(rule);
+      prompt.textContent = line;
+      prompt.setAttribute("data-copy", line);
+      nameEl.textContent = slug(rule);
+      textEl.textContent = stop(rule.charAt(0).toUpperCase() + rule.slice(1));
+      if (term && !reduced) { term.classList.remove("is-live"); void term.offsetWidth; term.classList.add("is-live"); }
+    });
+  }
+
+  /* ======================================================================
+     15. LATER -- a phone's way to the install
+     Nobody runs the installer from a phone, so the page there offers to send
+     itself to the visitor's computer, in the three places a visitor decides
+     (the hero, the install steps, the close): the system's share sheet where
+     there is one, the link on the clipboard where there is not. The link is
+     the page's own address and nothing else.
+     ====================================================================== */
+  function Later() {
+    var btns = $$("[data-later]");
+    if (!btns.length) return;
+    var canShare = typeof navigator.share === "function";
+    var canCopy = !!(navigator.clipboard && navigator.clipboard.writeText);
+    if (!canShare && !canCopy) return;
+    var url = location.origin + location.pathname;
+    btns.forEach(function (btn) {
+      var label = $("span", btn);
+      btn.parentNode.hidden = false;
+      btn.addEventListener("click", function () {
+        if (canShare) {
+          /* a dismissed share sheet rejects; there is nothing to do about it */
+          navigator.share({ title: document.title, url: url }).catch(function () {});
+          return;
+        }
+        navigator.clipboard.writeText(url).then(function () {
+          if (label) label.textContent = "Link copied";
+          say("Link copied.");
+        }).catch(function () {});
+      });
+    });
+  }
+
+  /* ======================================================================
      BOOT
      ====================================================================== */
   function boot() {
@@ -1436,11 +1556,17 @@
     var duel = $("[data-duel]");
     if (duel) Duel(duel);
     var seams = $("[data-seams]");
-    if (seams) Seams(seams);
-    var loop = $("[data-loop]");
-    if (loop) Loop(loop);
+    var seamsCtl = seams ? Seams(seams) : null;
     var board = $("[data-board]");
-    if (board) Board(board);
+    var boardCtl = board ? Board(board) : null;
+    var journey = $("[data-journey]");
+    if (journey) Journey(journey, { seams: seamsCtl, board: boardCtl });
+    else {
+      if (seamsCtl) onceVisible(seams, seamsCtl.run, 0.5);
+      if (boardCtl) onceVisible(board, boardCtl.run, 0.4);
+    }
+    Check();
+    Later();
     var skyHost = $("[data-sky-host]");
     if (skyHost) sky = Sky(skyHost);
     var file = $("[data-file]");
@@ -1456,8 +1582,6 @@
     Lightbox();
     var fin = $(".finale");
     if (fin) Finale(fin);
-    var dock = $("[data-dock]");
-    if (dock) Dock(dock);
     window.addEventListener("scroll", requestScroll, { passive: true });
     window.addEventListener("resize", requestScroll);
     onScroll();

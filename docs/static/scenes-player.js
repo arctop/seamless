@@ -24,8 +24,9 @@
 
    Curation lives in the data (scenes.js), never here: this file renders whatever
    steps it is handed, verbatim. Two layouts: `with-without` (two terminals side
-   by side, each outcome revealed when its side finishes; one terminal behind a
-   without|with toggle on narrow screens) and `split` (two terminals on one
+   by side, each under the outcome it reached, which is there from the start;
+   one terminal behind a without|with toggle on narrow screens, under both
+   outcomes) and `split` (two terminals on one
    beat-ordered timeline,
    so the tasks_claim race reads as a race). The files-as-truth epilogue (comment/
    cmd/files/fm steps) is folded into scene 1's with-side ending. */
@@ -256,8 +257,9 @@
 
   /* ---- controller: with/without scene -------------------------------------
      Both sides sit next to each other on wide screens and play in turn, each
-     with its outcome underneath once it finishes; narrow screens show one side
-     at a time behind a without|with toggle. Returns { segments, playSegment,
+     under its outcome (home.css places it above the transcript); narrow
+     screens show both outcomes, then one transcript at a time behind a
+     without|with toggle. Returns { segments, playSegment,
      showStatic, stop } for the reel to drive. `events` carries the reel's
      callbacks for user clicks. */
   function buildWithWithout(scene, events, mount) {
@@ -289,10 +291,10 @@
     });
     mount.appendChild(tabs);
 
-    // one terminal per side, each with its outcome underneath
+    // one terminal per side, and how that side ended (home.css sets it above)
     var duo = document.createElement("div");
     duo.className = "ts-duo";
-    var sides = {}, bodies = {}, outcomes = {}, played = {};
+    var sides = {}, bodies = {}, played = {};
     order.forEach(function (key) {
       var side = document.createElement("div");
       side.className = "ts-side";
@@ -321,7 +323,6 @@
       duo.appendChild(side);
       sides[key] = side;
       bodies[key] = body;
-      outcomes[key] = out;
       played[key] = false;
     });
     mount.appendChild(duo);
@@ -370,7 +371,7 @@
     function pause() { order.forEach(function (k) { state[k].paused = true; }); }
     function resume() { order.forEach(function (k) { state[k].paused = false; }); }
 
-    /* wide screens: both sides at once, each outcome when its side ends */
+    /* wide screens: both sides at once */
     function playBoth(onDone) {
       stop();
       showPane(order[order.length - 1]);
@@ -379,10 +380,8 @@
         played[k] = false;
         sides[k].classList.add("is-active");
         sides[k].classList.remove("is-waiting");
-        outcomes[k].classList.add("is-pending");
         playPane(byKey[k], bodies[k], state[k], function () {
           played[k] = true;
-          outcomes[k].classList.remove("is-pending");
           left--;
           if (left === 0 && onDone) onDone();
         });
@@ -399,16 +398,13 @@
           if (k === name) return;
           played[k] = false;
           idle(k);
-          outcomes[k].classList.add("is-pending");
         });
       }
       order.forEach(function (k) {
         sides[k].classList.toggle("is-waiting", k !== name && !played[k]);
       });
-      outcomes[name].classList.add("is-pending");
       playPane(byKey[name], bodies[name], state[name], function () {
         played[name] = true;
-        outcomes[name].classList.remove("is-pending");
         if (onDone) onDone();
       });
     }
@@ -419,17 +415,15 @@
       order.forEach(function (k) {
         staticRender(byKey[k], bodies[k]);
         played[k] = true;
-        outcomes[k].classList.remove("is-pending");
         sides[k].classList.remove("is-waiting");
       });
     }
 
-    // initial: idle carets, outcomes held back until each side has played
+    // initial: idle carets, the later side waiting its turn
     showPane(order[0]);
     if (!reduced) {
       order.forEach(function (k) {
         idle(k);
-        outcomes[k].classList.add("is-pending");
         if (k !== order[0]) sides[k].classList.add("is-waiting");
       });
     }

@@ -626,11 +626,6 @@ svg { overflow: visible; }
   100% { opacity: 0; transform: rotate(-26deg) translateX(340px); }
 }
 .hero > .wrap { width: 100%; }
-.hero-grid {
-  flex: 1 0 auto;
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(32px, 4vw, 56px); align-items: center;
-}
 .hero-copy { max-width: 760px; position: relative; }
 .hero-copy::before {
   /* a soft clearing in the sky so the copy never fights the stars */
@@ -1099,28 +1094,8 @@ svg { overflow: visible; }
 .js .seams.is-armed .seam:not(.is-shut) .seam-open { color: var(--ink); transition: none; }
 .js .seams.is-armed .seam:not(.is-shut) .seam-shut { opacity: 0; transform: translateY(6px); transition: none; }
 
-/* the objections, each asked in the visitor's words and answered beside it */
-.why-ask {
-  display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
-  gap: clamp(22px, 5vw, 80px); align-items: start;
-  margin-top: clamp(40px, 6.4vh, 68px);
-}
-.why-ask + .why-ask {
-  margin-top: clamp(30px, 4.8vh, 48px); padding-top: clamp(30px, 4.8vh, 48px);
-  border-top: 1px solid var(--hair);
-}
-.why-q {
-  font-family: var(--serif); font-style: italic;
-  font-size: clamp(27px, 2.9vw, 40px); line-height: 1.12; letter-spacing: -0.016em; font-weight: 380;
-  font-variation-settings: "opsz" 144, "SOFT" 100;
-  text-wrap: balance;
-}
-.why-a p { margin: 0 0 14px; max-width: 640px; font-size: clamp(17px, 1.3vw, 18.5px); line-height: 1.6; color: var(--text); text-wrap: pretty; }
-.why-a code { font-size: 0.8em; }
-.why-a .why-more { margin: 22px 0 0; }
-
 /* ==========================================================================
-   HOW IT WORKS -- four steps on one stage, beside the orbit
+   SMALL PIECES the figures share (the story's own rules are under THE OPENING)
    ========================================================================== */
 .caret {
   display: inline-block; width: 8px; height: 16px; vertical-align: -3px;
@@ -1131,80 +1106,9 @@ svg { overflow: visible; }
   font-family: var(--mono); font-size: 11.5px; color: var(--faint);
   padding: 3px 9px; border: 1px solid var(--hair); border-radius: 999px;
 }
-.loop { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: clamp(32px, 5vw, 76px); align-items: center; }
-.loop-main { min-width: 0; }
-.loop-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 28px; }
-.loop-tab {
-  position: relative; display: flex; align-items: baseline; gap: 9px;
-  padding: 0 0 13px; border: 0; border-bottom: 1px solid var(--hair-2); background: none; cursor: pointer; text-align: left;
-  font-family: var(--serif); font-size: clamp(18px, 1.7vw, 23px); line-height: 1.2; color: var(--muted);
-  font-variation-settings: "opsz" 48;
-  transition: color 0.3s;
-}
-.loop-tab:hover { color: var(--ink); }
-.loop-tab.active { color: var(--ink); }
-.loop-tab.active .sr-num { color: var(--accent); }
-.loop-tab i {
-  position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
-  background: var(--accent); transform-origin: 0 50%; transform: scaleX(0);
-}
-.loop-tab.active i { transform: scaleX(1); }
-/* while the stage plays by itself, the current step's line fills as its
-   time runs; home.js sets --dwell */
-.loop.is-auto .loop-tab.active i { animation: loop-fill var(--dwell, 6s) linear both; }
-@keyframes loop-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.loop-tab:focus-visible { outline-offset: 4px; }
-.loop-panels { display: grid; }
-.loop-p { min-width: 0; display: grid; gap: 20px; align-content: start; }
-.js .loop-p {
-  grid-area: 1 / 1;
-  opacity: 0; visibility: hidden; transform: translateY(10px);
-  transition: opacity 0.35s ease, transform 0.5s var(--ease-out), visibility 0s 0.35s;
-}
-.js .loop-p.is-on { opacity: 1; visibility: visible; transform: none; transition: opacity 0.5s ease 0.1s, transform 0.6s var(--ease-out) 0.1s, visibility 0s; }
-:root:not(.js) .loop-tabs { display: none; }
-:root:not(.js) .loop-p + .loop-p { margin-top: 46px; }
-.loop-copy h3 {
-  font-family: var(--serif); font-size: clamp(26px, 2.5vw, 34px); line-height: 1.1;
-  letter-spacing: -0.014em; font-weight: 400; margin: 0 0 8px;
-  font-variation-settings: "opsz" 96, "SOFT" 30;
-}
-.loop-copy p { margin: 0; max-width: 540px; color: var(--text); }
-.loop-copy code { font-size: 0.82em; }
-.loop .garden { max-width: 520px; }
-
-.orbit-svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto; }
-.o-ring { fill: none; stroke: var(--hair-2); stroke-width: 1; }
-.o-ring-outer { stroke: var(--hair); }
-.o-ring-faint { stroke: var(--hair); stroke-dasharray: 2 5; }
-.o-ticks line { stroke: var(--hair-2); stroke-width: 1; }
-.o-ticks line.long { stroke: var(--faint); }
-.o-path { fill: none; stroke: var(--hair-2); stroke-width: 1.4; }
-.o-trail {
-  fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round;
-  stroke-dasharray: 0 100;
-  transform: rotate(-90deg); transform-origin: 220px 220px;
-  filter: drop-shadow(0 0 6px var(--glow));
-  transition: stroke-dasharray 1.1s var(--ease-io);
-}
-.o-core-halo { fill: var(--accent-soft); }
-.o-core-disc { fill: var(--panel); stroke: var(--hair-2); }
-.o-core text { font-family: var(--mono); font-size: 11px; fill: var(--ink); }
-.o-core .o-core-sub { fill: var(--faint); font-size: 9.5px; }
-.o-node { cursor: pointer; }
-.o-node circle { fill: var(--bg); stroke: var(--hair-2); stroke-width: 1.2; transition: fill 0.5s, stroke 0.5s; }
-.o-node text { font-family: var(--serif); font-style: italic; font-size: 16px; fill: var(--muted); transition: fill 0.5s; }
-.o-node.is-on circle { fill: var(--accent); stroke: var(--accent); }
-.o-node.is-on text { fill: var(--accent-ink); }
-.o-node.is-past circle { stroke: var(--accent); }
-.o-label { font-family: var(--serif); font-style: italic; font-size: 17px; fill: var(--muted); transition: fill 0.5s; }
-.o-label.is-on { fill: var(--ink); }
-.o-arm { transform-origin: 220px 220px; transform: rotate(var(--turn, 0deg)); transition: transform 1.1s var(--ease-io); }
-.o-comet-head { fill: var(--accent); }
-.o-comet-glow { fill: var(--accent); opacity: 0.22; }
 
 /* ==========================================================================
-   TERMINALS (shared by the stage, the keys, and the scene player)
+   TERMINALS (shared by the story, the keys, and the scene player)
    ========================================================================== */
 .term {
   background: var(--term-bg);
@@ -1319,8 +1223,16 @@ svg { overflow: visible; }
 .tab-without .tab-dot { background: var(--bad); opacity: 1; }
 .tab-with .tab-dot { background: var(--ok); opacity: 1; }
 
-.ts-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.ts-side { min-width: 0; display: flex; flex-direction: column; gap: 12px; transition: opacity 0.6s; }
+/* a side reads top to bottom: its name, how it ended, then the session that
+   got there. Read cold, an outcome held back until its transcript had played
+   arrived a screen too late, so it is there from the start. The two sides
+   share their rows (subgrid), so the transcripts start level whatever the
+   length of the outcomes above them */
+.ts-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto; gap: 12px 18px; }
+.ts-side { min-width: 0; display: grid; grid-row: span 3; grid-template-rows: subgrid; transition: opacity 0.6s; }
+.ts-side > .ts-side-head { grid-row: 1; }
+.ts-side > .ts-outcome { grid-row: 2; }
+.ts-side > .term { grid-row: 3; }
 .ts-side-head {
   display: flex; align-items: center; gap: 10px; margin: 0;
   font-family: var(--mono); font-size: 12.5px; color: var(--muted);
@@ -1336,19 +1248,20 @@ svg { overflow: visible; }
 
 .term-scene-term .term-body { height: 440px; overflow-y: auto; scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--term-line) transparent; }
 .ts-pane { display: block; }
-.ts-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.ts-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ts-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; gap: 12px 18px; }
+.ts-col { min-width: 0; display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+.ts-col > .ts-outcome { grid-row: 1; }
+.ts-col > .term { grid-row: 2; }
 .ts-split-term .term-body { height: 420px; }
 
 .ts-outcome {
-  margin: 0; min-height: 3.2em;
+  margin: 0;
   font-size: 15.5px; line-height: 1.55; color: var(--text);
   padding-left: 14px; border-left: 2px solid var(--hair-2);
   transition: opacity 0.6s;
 }
 .ts-side[data-side="without"] .ts-outcome { border-left-color: color-mix(in oklab, var(--bad) 65%, transparent); }
 .ts-side[data-side="with"] .ts-outcome { border-left-color: color-mix(in oklab, var(--ok) 65%, transparent); }
-.ts-outcome.is-pending { opacity: 0.0; }
 .ts-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
 .ts-replay {
   display: inline-flex; align-items: center; gap: 7px;
@@ -1424,9 +1337,6 @@ svg { overflow: visible; }
 /* ==========================================================================
    PARALLEL AGENTS -- the plan board
    ========================================================================== */
-.fleet-grid { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: clamp(40px, 6vw, 88px); align-items: center; }
-.fleet-grid .ch-head { margin-bottom: 0; }
-.fleet-grid .h2 { font-size: clamp(32px, 3.5vw, 50px); }
 .points { list-style: none; margin: 36px 0 0; padding: 0; display: grid; gap: 16px; }
 .points li { position: relative; padding-left: 26px; color: var(--muted); font-size: 16.5px; line-height: 1.55; }
 .points li::before {
@@ -2309,44 +2219,6 @@ button.mtx-name:hover { color: var(--ink); }
 }
 
 /* ==========================================================================
-   THE DOCK -- the install command, within reach for the rest of the page
-   ========================================================================== */
-.dock {
-  position: fixed; left: 50%; bottom: 16px; z-index: 65;
-  width: max-content; max-width: calc(100vw - 24px);
-  display: flex; align-items: center; gap: 12px;
-  padding: 7px 7px 7px 16px;
-  border-radius: 18px;
-  background: color-mix(in oklab, var(--panel) 88%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid var(--hair-2);
-  box-shadow: var(--shadow-lg);
-  transform: translate(-50%, 150%); opacity: 0; visibility: hidden;
-  transition: transform 0.6s var(--ease-out), opacity 0.4s, visibility 0s 0.6s;
-}
-.dock[hidden] { display: none; }
-.dock.is-on { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform 0.6s var(--ease-out), opacity 0.4s, visibility 0s; }
-.dock-label { margin: 0; display: flex; align-items: center; gap: 9px; white-space: nowrap; font-size: 14.5px; color: var(--ink); }
-.dock-label svg { width: 21px; height: 21px; flex: none; }
-.dock .dock-code { flex: 0 1 auto; min-width: 0; margin: 0; padding: 8px 8px 8px 14px; font-size: 13px; }
-.dock-x {
-  flex: none; width: 34px; height: 34px; display: grid; place-items: center;
-  border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer;
-}
-.dock-x:hover { color: var(--ink); background: var(--accent-soft); }
-.dock-x svg { width: 15px; height: 15px; }
-@media (max-width: 760px) { .dock-label b { display: none; } .dock { padding-left: 12px; } }
-@media (max-width: 600px) {
-  .dock { bottom: 10px; gap: 6px; padding: 7px 6px 7px 8px; border-radius: 16px; }
-  .dock-label { display: none; }
-  .dock .dock-code { flex-wrap: nowrap; align-items: center; padding: 8px 8px 8px 11px; font-size: 11px; }
-  .dock .dock-code .cmd { white-space: nowrap; overflow-x: auto; flex: 1 1 auto; padding-top: 0; }
-  .dock .dock-code .p { padding-top: 0; }
-  .dock-x { width: 30px; }
-}
-
-/* ==========================================================================
    THE PAGE REMEMBERS YOU (home.js): a briefing for returning visitors
    ========================================================================== */
 .visit {
@@ -2393,7 +2265,6 @@ button.mtx-name:hover { color: var(--ink); }
 @media (max-width: 760px) {
   /* a phone reads the page, it does not install from it: the figure moves up
      under the sentence, and the command follows the story it belongs to */
-  .hero .hero-grid { gap: 0; }
   .hero .hero-copy { display: contents; }
   .hero .duel { order: 1; margin: 2px 0 34px; }
   .hero .hero-act, .hero .hero-facts, .hero .hero-fork { order: 2; }
@@ -2406,7 +2277,6 @@ button.mtx-name:hover { color: var(--ink); }
 @media (max-width: 1179px) {
   /* the hero stacks: the copy, then the duel */
   .hero { min-height: 0; }
-  .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .hero .hero-sub { max-width: 600px; }
   .duel { max-width: 760px; }
   /* stacked, the figure fills the column and has no sky beside it */
@@ -2430,16 +2300,12 @@ button.mtx-name:hover { color: var(--ink); }
   .faq-grid .ch-head { position: relative; top: 0; margin-bottom: 20px; }
 }
 @media (max-width: 960px) {
-  .fleet-grid, .keys-duo, .loop { grid-template-columns: minmax(0, 1fr); }
+  .keys-duo { grid-template-columns: minmax(0, 1fr); }
   /* a seam stacks: where, the figure, then what changes */
   .seam { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 26px 0 28px; }
   .seam-where span { display: inline; margin: 0; font-size: 0.72em; }
   .seam-fig { max-width: 560px; }
-  .why-ask { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .loop-fig { display: none; }
   /* no orbit, no self-playing lap: one step on show, at its own height */
-  .js .loop-p { grid-area: auto; }
-  .js .loop-p:not(.is-on) { display: none; }
   .vig { max-width: 720px; }
   .vig .term-body { min-height: 0; }
   .keys-replay { margin: -34px 0 26px; }
@@ -2459,11 +2325,22 @@ button.mtx-name:hover { color: var(--ink); }
 @media (max-width: 900px) {
   .hs-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ts-duo, .ts-split { grid-template-columns: minmax(0, 1fr); }
-  .term-tabs { display: inline-flex; }
-  .ts-duo .ts-side:not(.is-shown) { display: none; }
+  /* one column: both sides say how they ended, then the toggle picks whose
+     session to read. The scene card becomes one column of its parts, so the
+     toggle can sit between the two outcomes and the transcript it switches */
+  .scenes-nav:not(:empty) ~ .scenes-stage .term-scene.on { display: flex; flex-direction: column; }
+  .ts-duo, .ts-duo .ts-side { display: contents; }
+  .ts-side > .ts-side-head { order: 1; margin: 0 0 8px; }
+  .ts-side > .ts-outcome { order: 2; margin: 0 0 18px; }
+  .ts-side[data-side="with"] > .ts-side-head { order: 3; }
+  .ts-side[data-side="with"] > .ts-outcome { order: 4; }
+  .term-tabs { display: inline-flex; order: 5; margin: 4px 0 12px; }
+  .ts-side > .term { order: 6; }
+  .ts-side:not(.is-shown) > .term { display: none; }
+  .ts-foot { order: 7; }
+  .ts-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .ts-col { grid-row: auto; grid-template-rows: none; row-gap: 12px; }
   .ts-side.is-waiting .term-body { opacity: 1; }
-  .ts-side-head { display: none; }
   .term-scene-term .term-body { height: 400px; }
   .ts-split-term .term-body { height: 300px; }
   .sf-outcomes { grid-template-columns: minmax(0, 1fr); }
@@ -2492,9 +2369,6 @@ button.mtx-name:hover { color: var(--ink); }
   .lane-with { border-left: 0; border-top: 1px solid var(--term-line); }
   .duel-mon { padding: 14px 16px 11px; }
   .duel-in { font-size: 12.5px; border-radius: 16px; }
-  .loop-tabs { gap: 6px; margin-bottom: 22px; }
-  .loop-tab { gap: 6px; font-size: 17px; }
-  .loop-tab .sr-num { font-size: 13px; }
   .layers-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .layers-out { padding: 16px 18px; }
   .ly-p { font-size: 16px; }
@@ -2547,5 +2421,435 @@ button.mtx-name:hover { color: var(--ink); }
   .js .rv { opacity: 1; transform: none; }
   .js [data-split] .wi { transform: none; }
   .install-pill::after, .meteor { display: none; }
-  .loop.is-auto .loop-tab.active i { animation: none; }
+}
+
+/* ==========================================================================
+   THE OPENING -- the hero and the story it promises, told once.
+   Six steps (.jr-step), each its words (.jr-copy) and its figure (.jr-fig).
+   At rest they stack: this is what a phone, a short window, a visitor with
+   reduced motion, and a browser without JS all read. On a wide window
+   home.js (Journey) adds .is-staged and moves each figure into a .jr-slot
+   after its step; the six slots are one sticky box in the second column,
+   so the pictures change in place while the words scroll past.
+   ========================================================================== */
+.jr { position: relative; isolation: isolate; }
+.jr > .hero-sky { bottom: auto; height: 100vh; height: 100svh; }
+.jr .hero {
+  min-height: 0; display: grid; overflow: visible; isolation: auto;
+  padding: calc(var(--head-h) + clamp(18px, 4vh, 44px)) 0 0;
+}
+.jr-step {
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px;
+  padding: clamp(64px, 9vh, 96px) 0 0;
+  scroll-margin-top: 0;
+}
+.jr-step:last-of-type { padding-bottom: clamp(68px, 9.5vh, 104px); }
+.jr-copy { min-width: 0; max-width: 700px; }
+.jr-fig { margin: 0; min-width: 0; max-width: 720px; }
+.jr-step .h2 { font-size: clamp(31px, 3.3vw, 46px); margin-bottom: 18px; }
+.jr-step .lede { max-width: 600px; }
+.jr-h3 {
+  margin: 26px 0 8px;
+  font-family: var(--serif); font-size: clamp(22px, 2vw, 26px); line-height: 1.15; letter-spacing: -0.012em;
+  font-variation-settings: "opsz" 72, "SOFT" 30;
+}
+.jr-p { margin: 0; max-width: 600px; font-size: clamp(16.5px, 1.25vw, 18px); line-height: 1.6; color: var(--text); text-wrap: pretty; }
+.lede + .jr-p { margin-top: 16px; }
+.jr-step .points { margin-top: 26px; }
+
+/* a doubt, in the visitor's words, answered where the story reaches it */
+.jr-doubt { max-width: 600px; margin: 30px 0 0; padding: 24px 0 0; border-top: 1px solid var(--hair); }
+.jr-q {
+  margin: 0 0 12px;
+  font-family: var(--serif); font-style: italic; font-weight: 380;
+  font-size: clamp(22px, 2.05vw, 27px); line-height: 1.15; letter-spacing: -0.012em;
+  font-variation-settings: "opsz" 96, "SOFT" 100;
+}
+.jr-doubt p { margin: 0 0 12px; font-size: clamp(16px, 1.2vw, 17px); line-height: 1.58; color: var(--text); text-wrap: pretty; }
+.jr-doubt code { font-size: 0.8em; }
+.jr-doubt .why-more { margin: 18px 0 0; }
+
+/* the way into the story, under the hero's facts */
+.jr-cue { margin: clamp(18px, 3vh, 30px) 0 0; }
+.jr-cue a {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--serif); font-style: italic; font-size: 17.5px; line-height: 1.3;
+  color: var(--muted); text-decoration: none;
+  font-variation-settings: "opsz" 24;
+  transition: color 0.3s;
+}
+.jr-cue a:hover { color: var(--ink); }
+.jr-cue svg { flex: none; width: 17px; height: 17px; color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .jr-cue svg { animation: cue-nod 2.6s var(--ease-io) infinite; }
+}
+@keyframes cue-nod { 0%, 60%, 100% { transform: none; } 80% { transform: translateY(4px); } }
+/* a phone's way to the install: the page, sent to the visitor's computer.
+   Shown only where the hero's command is not (below), and only once home.js
+   has found a way to share or copy the link */
+.later { display: none; }
+.later-btn { padding: 0 0 2px; background: none; border-width: 0 0 1px; border-radius: 0; cursor: pointer; font: inherit; font-weight: 500; color: var(--ink); }
+/* which agents, which systems: said where the installer wires them */
+.install .works { margin: calc(-1 * clamp(14px, 2.6vh, 26px)) 0 clamp(34px, 5vh, 50px); }
+
+/* the figures */
+.jr-fig-seams .seams { border-top: 0; }
+.jr-fig-seams .seam { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 18px 0 20px; }
+.jr-fig-seams .seam:first-child { padding-top: 4px; }
+.jr-fig-seams .seam:last-child { border-bottom: 0; }
+.jr-fig-seams .seam-where { font-size: clamp(22px, 2vw, 26px); }
+.jr-fig-seams .seam-where span { display: inline; margin: 0; font-size: 0.72em; }
+.jr-fig-seams .seam-fig { height: 64px; max-width: 500px; }
+.jr-fig-seams .seam-say p { font-size: 15.5px; }
+.jr-fig-seams .seams-foot { margin-top: 2px; }
+
+.jr-drop { position: relative; height: 34px; }
+.jr-drop::before {
+  content: ""; position: absolute; left: 33px; top: -1px; bottom: -1px; width: 1px;
+  background: linear-gradient(var(--term-live), var(--k-gotcha));
+}
+.jr-drop i {
+  position: absolute; left: 33px; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4px; border-radius: 50%;
+  background: var(--k-gotcha); box-shadow: 0 0 0 4px color-mix(in oklab, var(--k-gotcha) 18%, transparent), 0 0 16px var(--k-gotcha);
+}
+.jr-file { border-radius: 16px; }
+.jr-file .file-path { padding: 12px 18px; }
+.jr-file .file-body { padding: 13px 20px 16px; font-size: 12.5px; line-height: 1.62; }
+.jr-file .fl-text { font-size: 15px; line-height: 1.48; }
+
+/* each figure's lines arrive in turn once it is on show; without JS they
+   are simply there */
+.js .jr-fig [data-l] { opacity: 0; transform: translateY(7px); transition: opacity 0.4s ease, transform 0.55s var(--ease-out); }
+.js .jr-fig.is-on [data-l],
+.js .jr-fig.is-seen [data-l] { opacity: 1; transform: none; transition-delay: calc(var(--l, 0) * 150ms + 220ms); }
+
+/* a wider window that is not staged: words and figure side by side */
+@media (min-width: 961px) {
+  .jr-step { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: clamp(40px, 5vw, 72px); align-items: center; }
+  .jr .hero { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1180px) {
+  .jr .hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(32px, 4vw, 56px); min-height: 100vh; min-height: 100svh; padding-bottom: clamp(22px, 3.4vh, 34px); }
+}
+
+/* ---- staged: one figure column for all six steps ------------------------ */
+.jr-slot, .jr-rail { display: none; }
+.jr.is-staged .jr-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(32px, 4vw, 56px);
+}
+.jr.is-staged .jr-step {
+  grid-column: 1;
+  display: flex; flex-direction: column; justify-content: center;
+  min-height: 80vh; min-height: 80svh;
+  padding: 7vh 0;
+}
+/* the last step is a full window tall, so its picture is still in place
+   while its words are in the middle of it */
+.jr.is-staged .jr-step:last-of-type { min-height: 100vh; min-height: 100svh; }
+.jr.is-staged .jr-hero {
+  min-height: 100vh; min-height: 100svh;
+  padding: calc(var(--head-h) + clamp(14px, 3vh, 36px)) 0 clamp(18px, 3vh, 30px);
+}
+.jr.is-staged .jr-copy { max-width: none; transition: opacity 0.5s ease; }
+.jr.is-staged .jr-step:not(.is-cur) .jr-copy { opacity: 0.6; }
+/* every slot is the same box: the second column, as tall as the window
+   under the header, held in place for as long as the story runs. The first
+   50px of it are the rail's, except behind the hero, which has no rail. */
+.jr.is-staged .jr-slot {
+  /* one row exactly as tall as the slot: a figure taller than it overflows
+     it evenly, and the scale home.js sets (--fit) brings it back inside */
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: center;
+  grid-column: 2; grid-row: 1 / span var(--rows, 5); align-self: start;
+  position: sticky; top: calc(var(--head-h) + 10px);
+  height: calc(100vh - var(--head-h) - 22px); height: calc(100svh - var(--head-h) - 22px);
+  padding-top: 50px;
+  pointer-events: none;
+}
+.jr.is-staged .jr-slot[data-slot="0"] { padding-top: 0; }
+.jr.is-staged .jr-fig {
+  max-width: none; opacity: 0;
+  transform: translateY(44px) scale(var(--fit, 1));
+  transition: opacity 0.4s ease, transform 0.7s var(--ease-out);
+}
+.jr.is-staged .jr-fig.is-past { transform: translateY(-44px) scale(var(--fit, 1)); }
+.jr.is-staged .jr-fig.is-on {
+  opacity: 1; pointer-events: auto;
+  transform: scale(var(--fit, 1));
+  transition: opacity 0.55s ease 0.1s, transform 0.75s var(--ease-out) 0.1s;
+}
+/* a figure that is not on show keeps its words for a screen reader and
+   gives up its controls: nothing unseen takes the keyboard or a click */
+.jr.is-staged .jr-fig:not(.is-on) :is(a, button, input, summary, [tabindex]) { visibility: hidden; }
+/* on the stage a seam shows one sentence at a time: what happens today while
+   it is open, what closes it once it is shut */
+.jr.is-staged .jr-fig-seams .seam-say { display: grid; }
+.jr.is-staged .jr-fig-seams .seam-say p { grid-area: 1 / 1; }
+.jr.is-staged .jr-fig-seams .seam-open { transition: opacity 0.4s ease; }
+.jr.is-staged .jr-fig-seams .seams.is-armed .seam.is-shut .seam-open { opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0s 0.3s; }
+.jr.is-staged .jr-fig-seams .seam { padding: 20px 0 22px; }
+.jr.is-staged .jr-fig-seams .seam-say p { font-size: 16.5px; }
+.jr.is-staged .jr-fig-seams .seam-say { min-height: 3.1em; }
+
+/* a short window puts the figure's top under the header, and the new star's
+   name with it */
+@media (max-height: 699px) { .jr.is-staged .mk-new b { display: none; } }
+/* and a laptop's window keeps the way into the story on the first screen */
+@media (max-height: 840px) {
+  .jr.is-staged .jr-hero { padding-top: calc(var(--head-h) + 12px); }
+  .jr.is-staged .jr-hero .hero-pre { margin-bottom: 12px; }
+  .jr.is-staged .jr-hero .h1 { font-size: clamp(40px, 4.1vw, 58px); margin-bottom: 14px; }
+  .jr.is-staged .jr-hero .hero-sub { font-size: 18.5px; line-height: 1.45; margin-bottom: 16px; }
+  .jr.is-staged .jr-hero .hero-facts { margin-top: 14px; }
+  .jr.is-staged .jr-hero .hero-fork { margin-top: 6px; }
+  .jr.is-staged .jr-hero .jr-cue { margin-top: 10px; }
+}
+
+/* the rail over the stage: the story's stops on one line, a star on the
+   current. Its box is as tall as a slot, so at the story's end the two leave
+   the window together; only its stops take a click */
+.jr.is-staged .jr-rail {
+  grid-column: 2; grid-row: 1 / span var(--rows, 5); align-self: start;
+  position: sticky; top: calc(var(--head-h) + 10px); z-index: 2;
+  height: calc(100vh - var(--head-h) - 22px); height: calc(100svh - var(--head-h) - 22px);
+  display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); align-content: start;
+  pointer-events: none;
+  opacity: 0; visibility: hidden; transform: translateY(-6px);
+  transition: opacity 0.4s ease, transform 0.5s var(--ease-out), visibility 0s 0.4s;
+}
+.jr.is-staged:not([data-at="0"]) .jr-rail { opacity: 1; visibility: visible; transform: none; transition: opacity 0.5s ease 0.15s, transform 0.6s var(--ease-out) 0.15s, visibility 0s; }
+.jr-rail::before {
+  content: ""; position: absolute; left: calc(50% / var(--n, 4)); right: calc(50% / var(--n, 4)); top: 9px; height: 1px;
+  background: var(--hair-2);
+}
+.jr-rail::after {
+  /* the stretch already travelled */
+  content: ""; position: absolute; left: calc(50% / var(--n, 4)); top: 9px; height: 1px; width: calc((var(--at, 1) - 1) * 100% / var(--n, 4));
+  background: var(--accent); box-shadow: 0 0 8px var(--glow);
+  transition: width 0.7s var(--ease-io);
+}
+.jr-stop {
+  pointer-events: auto;
+  position: relative; z-index: 1;
+  display: grid; justify-items: center; align-content: start; gap: 7px;
+  padding: 5px 0 0; border: 0; background: none; cursor: pointer;
+  font-family: var(--serif); font-style: italic; font-size: 15px; line-height: 1; color: var(--faint);
+  font-variation-settings: "opsz" 24;
+  transition: color 0.3s;
+}
+.jr-stop::before {
+  content: ""; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--bg); border: 1px solid var(--hair-2);
+  transition: background-color 0.4s, border-color 0.4s, box-shadow 0.4s, transform 0.5s var(--ease-out);
+}
+.jr-stop:hover { color: var(--ink); }
+.jr-stop.is-done::before { background: var(--accent); border-color: transparent; }
+.jr-stop.is-cur { color: var(--ink); }
+.jr-stop.is-cur::before {
+  background: var(--accent); border-color: transparent; transform: scale(1.25);
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 0 14px var(--glow);
+}
+.jr-stop:focus-visible { outline-offset: 2px; }
+
+/* the first chapter after the story gets the horizon the others share */
+.jr + .chapter::before {
+  content: ""; position: absolute; top: 0; left: 50%; width: min(var(--max), 100% - 2 * var(--gutter)); height: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, var(--hair-2) 20%, var(--hair-2) 80%, transparent);
+}
+
+/* ---- in use: one real memory, and the briefing it opened three months on -- */
+.real {
+  display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); align-items: start;
+  gap: 18px clamp(22px, 3vw, 40px);
+  margin: clamp(44px, 6.5vh, 68px) 0 clamp(30px, 4.5vh, 44px);
+}
+.real-file { border-radius: 16px; }
+.real-file .file-path { padding: 12px 18px; overflow-wrap: anywhere; }
+.real-file .file-body { padding: 13px 20px 18px; font-size: 12.5px; line-height: 1.62; }
+.real-file .fl { overflow-wrap: anywhere; }
+.real-file .fl-text { margin-top: 12px; font-size: 15px; line-height: 1.5; }
+.real-file .fl-text code { font-size: 0.86em; }
+.real-brief .term-body { padding-bottom: 16px; }
+.real-cap { grid-column: 1 / -1; max-width: 860px; margin: 0 0 8px; }
+.real-lead {
+  display: block;
+  font-family: var(--serif); font-size: clamp(23px, 2.2vw, 30px); line-height: 1.22; letter-spacing: -0.012em; color: var(--ink);
+  font-variation-settings: "opsz" 72, "SOFT" 30;
+  text-wrap: balance;
+}
+.real-lead q { font-style: italic; }
+.real-sub { display: block; margin-top: 10px; font-size: 15.5px; line-height: 1.5; color: var(--muted); }
+@media (max-width: 960px) { .real { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  /* a phone keeps what the caption points at: when it was written and by
+     what, its reason, and the line the later briefing printed */
+  .real { gap: 12px; margin-top: 34px; }
+  .real-opt, .real-file .fl-rule, .real-brief .t-dim, .real-brief .real-opt { display: none; }
+  .real-file .file-path { padding: 10px 14px; font-size: 11.5px; }
+  .real-file .file-body { padding: 10px 14px 14px; font-size: 12px; }
+  .real-file .fl-text { margin-top: 8px; font-size: 14.5px; }
+  .real-brief .term-body { padding-bottom: 12px; }
+}
+
+/* ---- the long version: the strip that says the pitch is over ------------- */
+.finale-mid { padding: clamp(72px, 10vh, 112px) 0 clamp(44px, 6vh, 64px); }
+.finale-mid .finale-p { margin-bottom: 30px; }
+.more {
+  display: grid; justify-items: center; gap: 18px;
+  width: min(820px, 100%); margin: clamp(44px, 6.5vh, 68px) 0 0; padding: clamp(26px, 4vh, 38px) 0 0;
+  border-top: 1px solid var(--hair);
+}
+.more-say {
+  margin: 0; max-width: 640px;
+  font-family: var(--serif); font-style: italic; font-size: clamp(19px, 1.7vw, 23px); line-height: 1.35; color: var(--muted);
+  font-variation-settings: "opsz" 48;
+  text-wrap: balance;
+}
+.more-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.more-list a {
+  display: inline-block; padding: 8px 16px 9px; border: 1px solid var(--hair-2); border-radius: 999px;
+  color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 500;
+  transition: border-color 0.25s, background-color 0.25s;
+}
+.more-list a:hover { border-color: var(--accent); background: var(--panel-a); }
+
+/* ---- the gardener, under the folder's file ------------------------------- */
+.tidy { margin: 34px 0 0; padding: 26px 0 0; border-top: 1px solid var(--hair); }
+.tidy-h {
+  margin: 0 0 8px;
+  font-family: var(--serif); font-size: clamp(22px, 2vw, 26px); line-height: 1.15; letter-spacing: -0.012em;
+  font-variation-settings: "opsz" 72, "SOFT" 30;
+}
+.tidy-p { margin: 0 0 20px; max-width: 560px; font-size: clamp(16.5px, 1.25vw, 18px); line-height: 1.6; color: var(--text); }
+.tidy .garden { max-width: 520px; }
+
+/* ---- the coda: the command once more, for a visitor who read to the end -- */
+.coda { position: relative; padding: clamp(40px, 6vh, 64px) 0 clamp(64px, 9vh, 96px); }
+.coda-in { display: grid; justify-items: center; gap: 18px; text-align: center; }
+.coda-say { margin: 0; max-width: 560px; font-size: clamp(17px, 1.4vw, 19px); color: var(--text); text-wrap: balance; }
+.coda .os-cap { justify-self: center; }
+.coda .later:not([hidden]) { justify-content: center; margin: 0; }
+
+/* ---- try it: the check, with a rule of the visitor's own ----------------- */
+.ck-next { margin: 0 0 16px; max-width: 620px; }
+.ck-next code { font-size: 0.82em; }
+/* the hero links straight to the third step; a step rises 16px as it is
+   revealed, so it needs that much more room under the header, and some air */
+.qs-step[id] { scroll-margin-top: 34px; }
+.ck-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; font-size: 15px; color: var(--muted); }
+.ck-own[hidden] { display: none; }
+.ck-own input {
+  flex: 1 1 240px; min-width: 0;
+  padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--hair-2); background: var(--panel-a); color: var(--ink);
+  font-family: var(--sans); font-size: 15.5px; line-height: 1.3;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.ck-own input::placeholder { color: var(--faint); }
+.ck-own input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.ck-term { margin: 14px 0 0; }
+.ck-term .term-body { padding-bottom: 14px; }
+.ck-term mark { transition: background-color 0.5s; }
+.ck-term.is-live mark { animation: ck-land 1.1s var(--ease-out); }
+@keyframes ck-land { 0% { background: rgba(243, 196, 107, 0.6); } 100% { background: var(--term-mark); } }
+.ck-claim {
+  margin: 18px 0 16px; max-width: 620px;
+  font-family: var(--serif); font-size: clamp(21px, 1.9vw, 25px); line-height: 1.28; letter-spacing: -0.01em; color: var(--ink);
+  font-variation-settings: "opsz" 72, "SOFT" 30;
+  text-wrap: balance;
+}
+
+/* ---- narrower windows ---------------------------------------------------- */
+@media (max-width: 1179px) {
+  .jr .duel { max-width: 720px; }
+}
+@media (max-width: 960px) {
+  /* one column: a step's figure follows its first paragraph, and the doubt
+     or the detail it answers comes after the picture */
+  .jr-step:not(.jr-hero) { display: flex; flex-direction: column; gap: 0; }
+  .jr-step:not(.jr-hero) .jr-copy { display: contents; }
+  .jr-step:not(.jr-hero) .jr-fig { order: 1; width: 100%; margin-top: 28px; }
+  .jr-step:not(.jr-hero) .jr-doubt,
+  .jr-step:not(.jr-hero) .points,
+  .jr-step:not(.jr-hero) .jr-h3,
+  .jr-step:not(.jr-hero) .jr-p { order: 2; }
+  .jr-step:not(.jr-hero) .lede + .jr-p { margin-top: 26px; }
+}
+@media (max-width: 760px) {
+  /* a phone reads the page, it does not install from it: the figure moves up
+     under the sentence, and the command follows the story it belongs to */
+  .jr .hero { gap: 0; }
+  .jr .hero .hero-copy { display: contents; }
+  .jr .hero .duel { order: 1; margin: 2px 0 30px; }
+  .jr .hero .hero-act, .jr .hero .hero-facts, .jr .hero .hero-fork, .jr .hero .jr-cue { order: 2; }
+  .jr-step { gap: 26px; padding-top: 64px; }
+}
+@media (max-width: 600px) {
+  /* both verdicts on the first screen: the lanes stay side by side and the
+     lines a phone can spare drop out */
+  .jr .dl-opt, .jr .duel-bar { display: none; }
+  .jr .duel-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(8, auto); }
+  .jr .lane { grid-row: 1 / -1; grid-template-rows: subgrid; padding: 11px 10px 13px 12px; }
+  .jr .lane-with { border-left: 1px solid var(--term-line); border-top: 0; }
+  .jr .duel-mon { padding: 13px 12px 9px; }
+  .jr .duel-in { font-size: 12px; line-height: 1.5; }
+  .jr .duel-when { flex-wrap: wrap; gap: 4px 8px; margin-bottom: 7px; font-size: 11.5px; }
+  .jr .duel-when b { font-size: 19px; }
+  .jr .lane-head { margin-bottom: 8px; font-size: 11.5px; gap: 7px; }
+  .jr .lane-carry { margin-bottom: 11px; padding: 4px 8px; font-size: 11px; }
+  .jr .duel .dl { margin-bottom: 6px; }
+  .jr .duel .dl-brief { font-size: 11.5px; }
+  .jr .verdict { margin-top: 7px; padding: 6px 9px 6px 8px; gap: 6px; font-size: 13px; line-height: 1.25; }
+  .jr .verdict svg { width: 14px; height: 14px; }
+  .jr .dw-x { display: none; }
+  .jr .lane .duel-when { flex-wrap: nowrap; }
+  /* the first screen is the claim and the picture; the command is one tap
+     away in the header, and nobody runs it from a phone */
+  .jr .hero { padding-top: calc(var(--head-h) + 14px); }
+  .jr .hero .hero-pre { margin-bottom: 12px; }
+  .jr .hero .h1 { font-size: 36px; margin-bottom: 14px; }
+  .jr .hero .hero-sub { font-size: 17px; line-height: 1.45; margin-bottom: 16px; }
+  .jr .hero .hero-act, .jr .hero .hero-fork-check { display: none; }
+  .later:not([hidden]) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 16px; font-size: 15.5px; color: var(--muted); }
+  .jr .hero .later { order: 2; }
+  .install .later:not([hidden]) { margin: -14px 0 34px; }
+  /* the steps are a preview here, and the page can be sent to a desk: what
+     the installer prints, the long "what this does", the extra requests and
+     the second uninstall command wait for it there */
+  .install .qs-out, .install details.what, .install .more-asks { display: none; }
+  .leave > .code:nth-of-type(2), .leave > .code:nth-of-type(2) + .leave-note, .leave > .leave-keep { display: none; }
+  .coda .install-pill { display: none; }
+  .coda .os-cap { display: none; }
+  /* the close and the strip under it, on about one screen */
+  .finale-mid { padding: 48px 0 34px; }
+  .finale-mid .finale-mark { width: 84px; height: 84px; margin-bottom: 22px; }
+  .finale-mid .finale-h { margin-bottom: 18px; }
+  .finale-mid .finale-p { margin-bottom: 22px; font-size: 17px; }
+  .more { margin-top: 30px; padding-top: 22px; gap: 14px; }
+  .more-say { font-size: 17.5px; }
+  .more-list { gap: 8px; }
+  .more-list a { padding: 7px 13px 8px; font-size: 14.5px; }
+  /* a transcript is one swipe tall here; the outcomes above it carry the point */
+  .term-scene-term .term-body { height: 300px; }
+  .real-lead { font-size: 21px; }
+  .finale .later:not([hidden]) { justify-content: center; margin: 6px 0 0; }
+  /* four terminal blocks in a row is where a phone's attention dips: the
+     prompt and its recall stay in words (the h3 under the figure) */
+  .jr-fig-brief [data-l="3"], .jr-fig-brief [data-l="4"] { display: none; }
+  /* a step's name is worth more than one line here */
+  .jr .bstep .bt { white-space: normal; overflow: visible; text-overflow: clip; }
+  .jr .hero .hero-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-top: 0; font-size: 13.5px; }
+  .jr .hero .hero-facts li { align-items: baseline; }
+  /* a phone has room for one sentence a seam, so it keeps the one that says
+     what closes it; the bridge marked "you" still shows before it shuts */
+  .jr-fig-seams .seam-open { display: none; }
+  .jr-fig-seams .seam { padding: 14px 0 16px; }
+  .jr-fig-seams .seam-fig { font-size: 11.5px; height: 58px; }
+  .jr-file .file-body { padding: 12px 14px 14px; font-size: 12px; }
+  .jr-file .fl-text { font-size: 14.5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+  .jr-fig-brief .bl-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  /* the plan's finished steps fold away; the count still says four are done */
+  .jr .bstep.is-done:nth-child(-n+3) { display: none; }
 }

@@ -270,7 +270,7 @@
 <link rel="preload" as="font" type="font/woff2" href="static/fonts/fraunces-italic.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="static/fonts/instrument-sans.woff2" crossorigin>
 <script>(function(){var d=document.documentElement,t=localStorage.getItem("theme");if(t)d.dataset.theme=t;var o=localStorage.getItem("os");if(o==="macos"||o==="linux")o="unix";if(o!=="unix"&&o!=="windows")o=/Windows/i.test(navigator.userAgent)?"windows":"unix";d.dataset.os=o;var r=null;try{r=sessionStorage.getItem("seamless.reading")}catch(e){}d.dataset.reading=r==="tech"?"tech":"plain";d.className+=" js";})();</script>
-<link rel="stylesheet" href="static/home.css?v=dbc40c2d">
+<link rel="stylesheet" href="static/home.css?v=d8172d43">
 </head>
 <body>
 
@@ -312,13 +312,13 @@
       <summary aria-label="Menu"><span></span><span></span></summary>
       <nav class="nav-panel" aria-label="Menu">
         <a href="#why">Why</a>
-        <a href="#how">How it works</a>
-        <a href="#scenes">Demo</a>
         <a href="#fleet">Parallel agents</a>
+        <a href="#how">How it works</a>
         <a href="example/">A real project</a>
+        <a href="#scenes">Demo</a>
+        <a href="#quickstart">Install</a>
         <a href="#compare">Compare</a>
         <a href="#keys">Security</a>
-        <a href="#quickstart">Install</a>
         <a href="#faq">FAQ</a>
         <a href="claude-app/">Claude app</a>
         <a href="docs/">Docs</a>
@@ -327,9 +327,9 @@
     </details>
     <nav class="head-nav" aria-label="Site">
       <a href="#why">Why</a>
+      <a href="#fleet">Parallel agents</a>
       <a href="#how">How it works</a>
       <a href="#scenes">Demo</a>
-      <a href="#fleet">Parallel agents</a>
       <a href="#compare">Compare</a>
       <a href="#keys">Security</a>
       <a href="claude-app/">Claude app</a>
@@ -351,110 +351,139 @@
 
 <main id="main">
 
-<!-- ================================================================ HERO -->
-<!-- What it is, what it changes, and the command, on one screen. The h1 is
-     one heading in two parts: the category in small type, then the claim.
-     The figure is the claim as one picture: Monday in Claude Code, then the
-     same Tuesday prompt in Codex down two lanes. Two clients on purpose: it is
-     the case a client's own memory cannot cover. It is an illustration and
-     says so; the verbatim sessions follow under "the demo". home.js plays it
-     once (Duel); without JS, or with reduced motion, every line simply shows.
-     Where the hero stacks, the figure moves up under the sentence, ahead of
-     the command (home.css, 1179px): a phone reads, it does not install.
+<!-- ================================================================ THE OPENING -->
+<!-- The hero and the story it promises, told once. Five steps share one
+     figure column: the claim, then why, claim, write and brief. Each step is
+     a section holding its words (.jr-copy) and its figure (.jr-fig), so
+     without JS, with reduced motion, or on a narrow or short window the page
+     reads as five pairs, one under the other.
 
-     Around the figure sits the Seamless mark at full size (.mk): the orbit,
+     On a wide window home.js (Journey) moves each figure into a slot right
+     after its step, and the slots are one box that stays put while the words
+     scroll past it: the picture a visitor is looking at changes into the
+     next one, and nothing is behind a tab. The reading order and the tab
+     order are still the page's own. The rail over the pictures names the
+     four stops and can be clicked.
+
+     The order answers what a visitor asks, in the order they ask it. After
+     the hero's picture of one memory they want to know why a client's own
+     memory is not enough (why), then what the queue is, which the hero names
+     and does not show (claim), and only then how it works (write, brief).
+     Read cold, a visitor who met the mechanism first was skimming before the
+     queue arrived. The gardener had a step of its own once; it was the
+     thinnest screen of the story, so its two sentences are in "write" and
+     its card is in the folder section.
+
+     The first figure is the claim as one picture: Monday in Claude Code, then
+     the same Tuesday prompt in Codex down two lanes. Two clients on purpose:
+     it is the case a client's own memory cannot cover. It is an illustration
+     and says so; the project's own records and the verbatim sessions follow
+     the story. home.js plays it once (Duel) and both verdicts land about
+     three seconds in. On a phone the lanes stay side by side and the lines
+     marked .dl-opt drop out, so the two verdicts fit one screen together
+     (under a phone browser's bars they sit just below the first view). A
+     phone also shows no install command up here: nobody runs it from one, so
+     the page offers to send itself to the visitor's computer instead (.later,
+     shown by home.js only where the browser can share or copy a link). The
+     hero's line adds the repository, which is how a phone visitor bookmarks;
+     try-it, the close and the coda offer the send again. It is not offered
+     between the story and the proof: read cold, a way out there came just
+     before the evidence.
+
+     Around that figure sits the Seamless mark at full size (.mk): the orbit,
      the meteor's cut, and the star at its end. The star is the file Monday's
      session saved, and it arrives on the beat the "with" lane saves it; the
-     stars already on the orbit are the demo project's other memories. -->
-<section class="hero" id="top">
+     stars already on the orbit are the demo project's other memories.
+
+     Three steps end on the doubt they raise, in the visitor's words, and
+     answer it there: the built-in memory beside the three seams, the
+     hand-kept markdown file beside the file an agent writes, whether a saved
+     rule is followed beside the briefing. Three and no more: a fourth made
+     the pattern a template a visitor skims. The one on built-in memory
+     restates /compare/#built-in, which restates Anthropic's own docs, and
+     the one on rules restates the FAQ's answer; change each pair together. -->
+<div class="jr" data-journey>
   <div class="hero-sky" aria-hidden="true">
     <i class="meteor m1"></i><i class="meteor m2"></i><i class="meteor m3"></i>
   </div>
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <h1 class="hero-h">
-        <span class="hero-pre"><svg aria-hidden="true"><use href="#i-mark"/></svg> Shared memory and a task queue for Claude Code and Codex</span>
-        <span class="h1" data-split>Every agent you run should know what the others <em>learned.</em></span>
-      </h1>
-      <p class="hero-sub">With Seamless, your agents save what they learn as markdown files on your computer. Every Claude Code and Codex session starts briefed from them, and claims its next step from one queue they all share.</p>
-      <div class="hero-act">
-        <div class="os-switch" role="group" aria-label="Show the install command for">
-          <button type="button" data-os-pick="unix" aria-pressed="false">macOS / Linux</button>
-          <button type="button" data-os-pick="windows" aria-pressed="false">Windows</button>
-        </div>
-        <p class="os-cap" data-os-block="unix">macOS / Linux</p>
-        <span class="install-pill" data-os-block="unix"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="curl -fsSL https://thereisnospoon.org/install | sh">curl -fsSL https://thereisnospoon.org/install | sh</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></span>
-        <p class="os-cap" data-os-block="windows">Windows</p>
-        <span class="install-pill" data-os-block="windows"><span class="p" aria-hidden="true">PS&gt;</span><span class="cmd" data-copy="irm https://thereisnospoon.org/install.ps1 | iex">irm https://thereisnospoon.org/install.ps1 | iex</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></span>
-      </div>
-      <ul class="hero-facts">
-        <li>Free, MIT licensed</li>
-        <li>No account, no telemetry</li>
-        <li>A local daemon and hooks</li>
-        <li>One command to uninstall</li>
-      </ul>
-      <p class="hero-fork">Want to see a real one? <a class="lnk" href="example/">Read the memory Seamless is built with <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
-      <p class="hero-fork">Not a developer? <a class="lnk" href="claude-app/">See it in the Claude app <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
-    </div>
+  <div class="wrap jr-grid">
 
-    <figure class="duel" data-duel>
-      <div class="mk" aria-hidden="true">
-        <span class="mk-ring"></span>
-        <span class="mk-cut"><i></i></span>
-        <span class="mk-star mk-new"><i></i><b>rate-limit-not-in-memory.md</b></span>
-        <span class="mk-star" style="--a:-31deg;--tw:5.2s"><i></i><b>auth-cookies-samesite-lax.md</b></span>
-        <span class="mk-star" style="--a:-9deg;--tw:7.4s"><i></i><b>refresh-token-single-use.md</b></span>
-        <span class="mk-star" style="--a:14deg;--tw:6.1s"><i></i><b>deploy-runbook.md</b></span>
-        <span class="mk-star" style="--a:37deg;--tw:8.3s"><i></i><b>postgres-timeouts.md</b></span>
+<!-- ======================================================== step 0: the claim -->
+<section class="hero jr-step jr-hero" id="top" data-step="0">
+  <div class="hero-copy jr-copy">
+    <h1 class="hero-h">
+      <span class="hero-pre"><svg aria-hidden="true"><use href="#i-mark"/></svg> Shared memory and a task queue for Claude Code and Codex</span>
+      <span class="h1" data-split>Every agent you run should know what the others <em>learned.</em></span>
+    </h1>
+    <p class="hero-sub">With Seamless, your agents save what they learn as markdown files on your computer. Every Claude Code and Codex session starts briefed from them, and claims its next step from one queue they all share.</p>
+    <div class="hero-act">
+      <div class="os-switch" role="group" aria-label="Show the install command for">
+        <button type="button" data-os-pick="unix" aria-pressed="false">macOS / Linux</button>
+        <button type="button" data-os-pick="windows" aria-pressed="false">Windows</button>
       </div>
-      <div class="duel-in">
-        <p class="duel-bar"><span>~/code/myapp</span><span class="term-tag">an illustration</span><button class="duel-replay" type="button" hidden><svg aria-hidden="true"><use href="#i-replay"/></svg>replay</button></p>
-        <div class="duel-mon">
-          <p class="duel-when" data-beat="0"><b>Mon</b><span><i class="who">Claude Code</i> fixes the rate limiter</span></p>
-          <p class="dl dl-prompt" data-beat="0">&gt; bursts get through behind the load balancer</p>
-          <p class="dl dl-ok" data-beat="1"><svg aria-hidden="true"><use href="#i-check"/></svg>Moved the counter to shared storage.</p>
-        </div>
-        <div class="duel-lanes">
-          <div class="lane lane-without">
-            <p class="lane-head" data-beat="2">without Seamless</p>
-            <p class="lane-carry" data-beat="2">nothing carried over</p>
-            <p class="duel-when" data-beat="3"><b>Tue</b><span>you open <i class="who">Codex</i></span></p>
-            <p class="dl dl-none" data-beat="4">knows nothing of Monday</p>
-            <p class="dl dl-prompt" data-beat="5">&gt; tidy up the rate limiter</p>
-            <p class="dl" data-beat="6">This Redis dependency looks unnecessary.</p>
-            <p class="dl dl-ok" data-beat="7"><svg aria-hidden="true"><use href="#i-check"/></svg>Swapped it for an in-process map.</p>
-            <p class="verdict verdict-bad" data-beat="8"><svg aria-hidden="true"><use href="#i-x"/></svg>Monday's fix, undone</p>
-          </div>
-          <div class="lane lane-with">
-            <p class="lane-head" data-beat="2">with Seamless</p>
-            <p class="lane-carry lane-star" data-beat="2"><svg aria-hidden="true"><use href="#i-star"/></svg>rate-limit-not-in-memory.md</p>
-            <p class="duel-when" data-beat="3"><b>Tue</b><span>you open <i class="who">Codex</i></span></p>
-            <p class="dl dl-brief" data-beat="4"><span class="rc">&lt;seam-briefing&gt;</span> &hellip; rate-limit-not-in-memory: &hellip; use shared storage.</p>
-            <p class="dl dl-prompt" data-beat="5">&gt; tidy up the rate limiter</p>
-            <p class="dl" data-beat="6">The briefing says why Redis is there.</p>
-            <p class="dl dl-ok" data-beat="7"><svg aria-hidden="true"><use href="#i-check"/></svg>Kept the shared store. Tidied the rest.</p>
-            <p class="verdict verdict-ok" data-beat="8"><svg aria-hidden="true"><use href="#i-check"/></svg>Monday's fix, kept</p>
-          </div>
-        </div>
-      </div>
-      <figcaption class="sr-only">An illustration. On Monday a Claude Code session fixes a rate limiter by moving its counter to shared storage. On Tuesday a Codex session is asked to tidy up the rate limiter. Without Seamless it knows nothing of Monday and swaps the shared store for an in-process map, undoing Monday's fix. With Seamless the lesson was saved as a file, the Codex session is briefed with it, and the fix is kept.</figcaption>
-    </figure>
-  </div>
-  <div class="wrap">
-    <div class="works">
-      <p class="works-l">works with</p>
-      <ul class="works-list">
-        <li>Claude Code</li>
-        <li>Codex CLI</li>
-        <li>Claude desktop app</li>
-        <li>any MCP client</li>
-      </ul>
-      <p class="works-os">macOS · Linux · Windows</p>
+      <p class="os-cap" data-os-block="unix">macOS / Linux</p>
+      <span class="install-pill" data-os-block="unix"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="curl -fsSL https://thereisnospoon.org/install | sh">curl -fsSL https://thereisnospoon.org/install | sh</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></span>
+      <p class="os-cap" data-os-block="windows">Windows</p>
+      <span class="install-pill" data-os-block="windows"><span class="p" aria-hidden="true">PS&gt;</span><span class="cmd" data-copy="irm https://thereisnospoon.org/install.ps1 | iex">irm https://thereisnospoon.org/install.ps1 | iex</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></span>
     </div>
+    <p class="later hero-later" hidden>It installs from a terminal. <button class="lnk later-btn" type="button" data-later><span>Send this page to your computer</span> <svg aria-hidden="true"><use href="#i-arrow"/></svg></button> <a class="lnk later-gh" href="https://github.com/arctop/seamless"><svg aria-hidden="true"><use href="#i-gh"/></svg> Star it on GitHub</a></p>
+    <ul class="hero-facts">
+      <li><a href="https://github.com/arctop/seamless">Free, MIT licensed</a></li>
+      <li>No account, no telemetry</li>
+      <li>A local daemon and hooks</li>
+      <li><a href="#leave-h">One command to uninstall</a></li>
+    </ul>
+    <p class="hero-fork hero-fork-check">Then check the claim yourself. <a class="lnk" href="#asks">The two-minute check <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    <p class="hero-fork">Want to see a real one? <a class="lnk" href="example/">Read the memory Seamless is built with <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    <p class="hero-fork">Not a developer? <a class="lnk" href="claude-app/">See it in the Claude app <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    <p class="jr-cue"><a href="#why"><svg aria-hidden="true"><use href="#i-down"/></svg>What one session learns, the next one starts with. See how.</a></p>
   </div>
+
+  <figure class="duel jr-fig" data-duel data-fig="0">
+    <div class="mk" aria-hidden="true">
+      <span class="mk-ring"></span>
+      <span class="mk-cut"><i></i></span>
+      <span class="mk-star mk-new"><i></i><b>rate-limit-not-in-memory.md</b></span>
+      <span class="mk-star" style="--a:-31deg;--tw:5.2s"><i></i><b>auth-cookies-samesite-lax.md</b></span>
+      <span class="mk-star" style="--a:-9deg;--tw:7.4s"><i></i><b>refresh-token-single-use.md</b></span>
+      <span class="mk-star" style="--a:14deg;--tw:6.1s"><i></i><b>deploy-runbook.md</b></span>
+      <span class="mk-star" style="--a:37deg;--tw:8.3s"><i></i><b>postgres-timeouts.md</b></span>
+    </div>
+    <div class="duel-in">
+      <p class="duel-bar"><span>~/code/myapp</span><span class="term-tag">an illustration</span><button class="duel-replay" type="button" hidden><svg aria-hidden="true"><use href="#i-replay"/></svg>replay</button></p>
+      <div class="duel-mon">
+        <p class="duel-when" data-beat="0"><b>Mon</b><span><i class="who">Claude Code</i> fixes the rate limiter</span></p>
+        <p class="dl dl-prompt dl-opt" data-beat="0">&gt; bursts get through behind the load balancer</p>
+        <p class="dl dl-ok" data-beat="1"><svg aria-hidden="true"><use href="#i-check"/></svg>Moved the counter to shared storage.</p>
+      </div>
+      <div class="duel-lanes">
+        <div class="lane lane-without">
+          <p class="lane-head" data-beat="2">without Seamless</p>
+          <p class="lane-carry" data-beat="2">nothing carried over</p>
+          <p class="duel-when" data-beat="3"><b>Tue</b><span><span class="dw-x">you open </span><i class="who">Codex</i></span></p>
+          <p class="dl dl-none" data-beat="4">knows nothing of Monday</p>
+          <p class="dl dl-prompt dl-opt" data-beat="5">&gt; tidy up the rate limiter</p>
+          <p class="dl dl-opt" data-beat="6">This Redis dependency looks unnecessary.</p>
+          <p class="dl dl-ok" data-beat="7"><svg aria-hidden="true"><use href="#i-check"/></svg>Swapped it for an in-process map.</p>
+          <p class="verdict verdict-bad" data-beat="8"><svg aria-hidden="true"><use href="#i-x"/></svg>Monday's fix, undone</p>
+        </div>
+        <div class="lane lane-with">
+          <p class="lane-head" data-beat="2">with Seamless</p>
+          <p class="lane-carry lane-star" data-beat="2"><svg aria-hidden="true"><use href="#i-star"/></svg>rate-limit-not-in-memory.md</p>
+          <p class="duel-when" data-beat="3"><b>Tue</b><span><span class="dw-x">you open </span><i class="who">Codex</i></span></p>
+          <p class="dl dl-brief" data-beat="4"><span class="rc">&lt;seam-briefing&gt;</span> &hellip; rate-limit-not-in-memory: &hellip; use shared storage.</p>
+          <p class="dl dl-prompt dl-opt" data-beat="5">&gt; tidy up the rate limiter</p>
+          <p class="dl dl-opt" data-beat="6">The briefing says why Redis is there.</p>
+          <p class="dl dl-ok" data-beat="7"><svg aria-hidden="true"><use href="#i-check"/></svg>Kept the shared store. Tidied the rest.</p>
+          <p class="verdict verdict-ok" data-beat="8"><svg aria-hidden="true"><use href="#i-check"/></svg>Monday's fix, kept</p>
+        </div>
+      </div>
+    </div>
+    <figcaption class="sr-only">An illustration. On Monday a Claude Code session fixes a rate limiter by moving its counter to shared storage. On Tuesday a Codex session is asked to tidy up the rate limiter. Without Seamless it knows nothing of Monday and swaps the shared store for an in-process map, undoing Monday's fix. With Seamless the lesson was saved as a file, the Codex session is briefed with it, and the fix is kept.</figcaption>
+  </figure>
 </section>
 
-<!-- ================================================================ WHY -->
+<!-- ============================================================== step 1: why -->
 <!-- The page's argument, and the name's. Working with agents has seams: the
      places where what one side knew has to reach the other, and where a
      person carries it across today. One row per seam, in the order of what a
@@ -463,18 +492,21 @@
      with a CLAUDE.md knows the second is untrue. A row reads complete
      without JS: the line is joined, the star is lit, and both sentences show.
      home.js (Seams) opens the rows first, with the dashed bridge marked "you"
-     over each gap, and closes them in turn once the list is on screen.
-     Under the rows, the two objections a visitor arrives with, each in their
-     words with the answer beside it. The one on built-in memory restates
-     /compare/#built-in, which restates Anthropic's own docs; change the two
-     together. -->
-<section class="chapter why" id="why" data-chapter="why" data-title="why Seamless">
-  <div class="wrap">
-    <header class="ch-head ch-head-wide">
-      <p class="ch-mark">why Seamless</p>
-      <h2 class="h2 rv">You are the only thing your agents have in common.</h2>
-      <p class="lede rv">What one of them works out reaches the next only if you carry it across. There are three seams where that happens, and Seamless is named for closing them.</p>
-    </header>
+     over each gap. On the stage they close when the answer beside them says
+     what closes them; stacked, they close in turn once on screen. -->
+<section class="jr-step" id="why" data-chapter="why" data-title="why Seamless" data-step="1" data-stop="why">
+  <div class="jr-copy">
+    <p class="ch-mark">why Seamless</p>
+    <h2 class="h2">You are the only thing your agents have in common.</h2>
+    <p class="lede">What one of them works out reaches the next only if you carry it across. There are three seams where that happens, and Seamless is named for closing them.</p>
+    <div class="jr-doubt">
+      <h3 class="jr-q">&ldquo;Claude Code already has a memory.&rdquo;</h3>
+      <p>It does, and it is a good start. It is notes Claude Code writes for itself, kept per repository on one computer. Its subagents don't get them, Codex never sees them, and there is nothing in it for a second agent to claim work from.</p>
+      <p data-sub="1">Seamless is the same idea made shared: one store that every session, subagent and tool reads and writes, with a task queue beside it. The built-in memory keeps working alongside it.</p>
+      <p class="why-more"><a class="lnk" href="compare/#built-in">Set the two side by side <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </div>
+  <figure class="jr-fig jr-fig-seams" data-fig="1">
     <ol class="seams" data-seams>
       <li class="seam">
         <h3 class="seam-where"><span>between</span> tools</h3>
@@ -520,142 +552,214 @@
       </li>
     </ol>
     <p class="seams-foot"><button class="board-replay" type="button" data-seams-replay hidden><svg aria-hidden="true"><use href="#i-replay"/></svg>replay</button></p>
-
-    <div class="why-ask">
-      <h3 class="why-q rv">&ldquo;Claude Code already has a memory.&rdquo;</h3>
-      <div class="why-a rv">
-        <p>It does, and it is a good start. It is notes Claude Code writes for itself, kept per repository on one computer. Its subagents don't get them, Codex never sees them, and there is nothing in it for a second agent to claim work from.</p>
-        <p>Seamless is the same idea made shared: one store that every session, subagent and tool reads and writes, with a task queue beside it. The built-in memory keeps working alongside it.</p>
-        <p class="why-more"><a class="lnk" href="compare/#built-in">Set the two side by side <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
-      </div>
-    </div>
-    <div class="why-ask">
-      <h3 class="why-q rv">&ldquo;A markdown file does this already.&rdquo;</h3>
-      <div class="why-a rv">
-        <p>For the rules you write yourself it does, so keep your <code>CLAUDE.md</code> or <code>AGENTS.md</code>. What a hand-kept file misses is what your agents work out as they go. The reason behind Monday's fix is in it only if you put it there, and a file that keeps growing is followed less closely.</p>
-        <p>Seamless is markdown files too. Each fact is one file, written by the agent that learned it, in a folder you can open in an editor and keep in git. When a fact changes, a new file replaces the old one, which stays readable. A session is briefed from them within a token budget, and each prompt brings the ones that fit it.</p>
-        <p class="why-more"><a class="lnk" href="#legible">See the folder <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
-      </div>
-    </div>
-  </div>
+  </figure>
 </section>
 
-<!-- ================================================================ HOW IT WORKS -->
-<!-- Four steps on one stage. The tabs are a WAI-ARIA tablist; home.js (Loop)
-     advances them while the section is on screen and stops for good once the
-     visitor picks one. The panels share one grid cell, so the stage keeps the
-     tallest panel's height and the page never jumps. Without JS every step
-     shows, stacked. -->
-<section class="chapter how" id="how" data-chapter="how" data-title="how it works">
-  <div class="wrap">
-    <header class="ch-head">
-      <p class="ch-mark">how it works</p>
-      <h2 class="h2 rv">What one session learns, the next one starts with.</h2>
-      <p class="lede rv">A small daemon on your computer, wired into your agents through hooks and MCP.</p>
-    </header>
-    <div class="loop" data-loop>
-      <div class="loop-fig" aria-hidden="true">
-        <svg viewBox="0 0 440 440" class="orbit-svg" focusable="false">
-          <circle class="o-ring o-ring-outer" cx="220" cy="220" r="196"/>
-          <circle class="o-ring" cx="220" cy="220" r="150"/>
-          <circle class="o-ring o-ring-faint" cx="220" cy="220" r="104"/>
-          <g class="o-ticks"></g>
-          <circle class="o-path" cx="220" cy="220" r="150" pathLength="100"/>
-          <circle class="o-trail" cx="220" cy="220" r="150" pathLength="100"/>
-          <g class="o-core">
-            <circle class="o-core-halo" cx="220" cy="220" r="46"/>
-            <circle class="o-core-disc" cx="220" cy="220" r="34"/>
-            <text x="220" y="216" text-anchor="middle">~/.seamless</text>
-            <text x="220" y="232" text-anchor="middle" class="o-core-sub">one store</text>
-          </g>
-          <g class="o-arm"><g class="o-comet" transform="translate(220 70)"><circle class="o-comet-glow" r="12"/><circle class="o-comet-head" r="4.5"/></g></g>
-          <g class="o-node" data-node="0" transform="translate(220 70)"><circle r="17"/><text y="5" text-anchor="middle">1</text></g>
-          <g class="o-node" data-node="1" transform="translate(370 220)"><circle r="17"/><text y="5" text-anchor="middle">2</text></g>
-          <g class="o-node" data-node="2" transform="translate(220 370)"><circle r="17"/><text y="5" text-anchor="middle">3</text></g>
-          <g class="o-node" data-node="3" transform="translate(70 220)"><circle r="17"/><text y="5" text-anchor="middle">4</text></g>
-          <text class="o-label" x="220" y="36" text-anchor="middle">write</text>
-          <text class="o-label" x="404" y="224" text-anchor="start">brief</text>
-          <text class="o-label" x="220" y="414" text-anchor="middle">recall</text>
-          <text class="o-label" x="36" y="224" text-anchor="end">curate</text>
-        </svg>
+<!-- ============================================================ step 2: claim -->
+<section class="jr-step" id="fleet" data-chapter="fleet" data-title="parallel agents" data-step="2" data-stop="claim">
+  <div class="jr-copy">
+    <p class="ch-mark">parallel agents</p>
+    <h2 class="h2">Agent B claimed step 5. Agent A was told, and took step 6.</h2>
+    <p class="lede">Claiming a step is atomic and comes with a lease, for Claude Code and Codex agents on one queue. If a session dies, its lease runs out and the step goes back.</p>
+    <ul class="points">
+      <li><b>Who writes the plan?</b> You do, or an agent when you ask for one. A plan you approve in Claude Code's plan mode is captured automatically.</li>
+      <li><b>What about two agents in the same files?</b> A claim covers a step, so cut the steps along file lines, or give each agent its own git worktree. Every worktree of a repository shares the one memory and the one queue. For landing, an optional repo lock lets one agent at a time onto main.</li>
+    </ul>
+  </div>
+  <figure class="board jr-fig jr-fig-claim" data-board data-fig="2">
+    <div class="board-head">
+      <span class="board-title">plan:auth-refresh</span>
+      <span class="board-count" data-board-count>4/6 done</span>
+      <button class="board-replay" type="button" hidden><svg aria-hidden="true"><use href="#i-replay"/></svg>replay</button>
+    </div>
+    <ol class="bsteps">
+      <li class="bstep is-done"><span class="bn">1</span><span class="bt">Refresh-token families</span><span class="bs">done</span></li>
+      <li class="bstep is-done"><span class="bn">2</span><span class="bt">Rotate on every refresh</span><span class="bs">done</span></li>
+      <li class="bstep is-done"><span class="bn">3</span><span class="bt">Detect token reuse</span><span class="bs">done</span></li>
+      <li class="bstep is-done"><span class="bn">4</span><span class="bt">HttpOnly, Secure cookies</span><span class="bs">done</span></li>
+      <li class="bstep is-ready" data-bstep="5"><span class="bn">5</span><span class="bt">Rate-limit POST /auth/refresh</span><span class="bs" data-bs>ready</span></li>
+      <li class="bstep is-ready" data-bstep="6"><span class="bn">6</span><span class="bt">Metrics and an alert on reuse</span><span class="bs" data-bs>ready</span></li>
+    </ol>
+    <div class="agents" aria-hidden="true">
+      <span class="ag ag-a" data-agent="a"><i></i>agent A</span>
+      <span class="ag ag-b" data-agent="b"><i></i>agent B</span>
+    </div>
+    <div class="board-log" data-board-log>
+<p><span class="who b">B</span><span>tasks_claim 5 <span class="ok">claimed</span></span></p>
+<p><span class="who a">A</span><span>tasks_claim 5 <span class="no">task already claimed: held by B</span></span></p>
+<p><span class="who a">A</span><span>tasks_claim 6 <span class="ok">claimed</span></span></p>
+    </div>
+    <figcaption class="fine">An illustration of the race in <a href="scenarios/task-collision/">the two-agent scene</a>, where it happened for real.</figcaption>
+  </figure>
+</section>
+<!-- ============================================================ step 3: write -->
+<!-- How it works, as the four things that happen to one memory: it is
+     written, a session is briefed with it, a prompt recalls it, and the owner
+     keeps the store tidy. The same memory as the hero's, from the tool call
+     to the bytes on disk. -->
+<section class="jr-step" id="how" data-chapter="how" data-title="how it works" data-step="3" data-stop="write">
+  <div class="jr-copy">
+    <p class="ch-mark">how it works &middot; <em>write</em></p>
+    <h2 class="h2">They write it down.</h2>
+    <p class="lede">When an agent learns something worth keeping, it saves one markdown file under <code>~/.seamless</code>. It makes that call itself, prompted by the instructions Seamless gives it. Seamless is a small daemon on your computer, wired into your agents through hooks and MCP.</p>
+    <p class="jr-p">A gardener looks for stale and duplicate memories and proposes what to retire. Nothing is merged, retired, or forgotten until you say so.</p>
+    <div class="jr-doubt">
+      <h3 class="jr-q">&ldquo;A markdown file does this already.&rdquo;</h3>
+      <p>For the rules you write yourself it does, so keep your <code>CLAUDE.md</code> or <code>AGENTS.md</code>. What a hand-kept file misses is what your agents work out as they go. The reason behind Monday's fix is in it only if you put it there, and a file that keeps growing is followed less closely.</p>
+      <p>Seamless is markdown files too. Each fact is one file, written by the agent that learned it, in a folder you can open in an editor and keep in git. When a fact changes, a new file replaces the old one, which stays readable.</p>
+      <p class="why-more"><a class="lnk" href="#legible">See the folder <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </div>
+  <figure class="jr-fig jr-fig-write" data-fig="3">
+    <div class="term term-sm">
+      <p class="term-bar"><span>claude · ~/code/myapp</span></p>
+      <div class="term-body">
+<p class="t-tool" data-l="0"><b>●</b> memory_write <span class="t-arg">rate-limit-not-in-memory</span></p>
+<p class="t-kv" data-l="1"><span class="k">kind</span> gotcha</p>
+<p class="t-kv" data-l="1"><span class="k">description</span> In-memory rate limit on the refresh endpoint resets per instance; use shared storage.</p>
+<p class="t-res" data-l="2">wrote memory/myapp/rate-limit-not-in-memory.md</p>
       </div>
-      <div class="loop-main">
-        <div class="loop-tabs" role="tablist" aria-label="The four steps">
-          <button class="loop-tab active" type="button" role="tab" id="loop-t-0" aria-controls="loop-p-0" aria-selected="true"><span class="sr-num">1</span>Write<i aria-hidden="true"></i></button>
-          <button class="loop-tab" type="button" role="tab" id="loop-t-1" aria-controls="loop-p-1" aria-selected="false" tabindex="-1"><span class="sr-num">2</span>Brief<i aria-hidden="true"></i></button>
-          <button class="loop-tab" type="button" role="tab" id="loop-t-2" aria-controls="loop-p-2" aria-selected="false" tabindex="-1"><span class="sr-num">3</span>Recall<i aria-hidden="true"></i></button>
-          <button class="loop-tab" type="button" role="tab" id="loop-t-3" aria-controls="loop-p-3" aria-selected="false" tabindex="-1"><span class="sr-num">4</span>Curate<i aria-hidden="true"></i></button>
-        </div>
-        <div class="loop-panels">
-          <div class="loop-p is-on" id="loop-p-0" role="tabpanel" aria-labelledby="loop-t-0">
-            <div class="loop-copy">
-              <h3>They write it down.</h3>
-              <p>When an agent learns something worth keeping, it saves one markdown file under <code>~/.seamless</code>.</p>
-            </div>
-            <div class="term term-sm">
-              <p class="term-bar"><span>claude · ~/code/myapp</span></p>
-              <div class="term-body">
-<p class="t-tool"><b>●</b> memory_write <span class="t-arg">rate-limit-not-in-memory</span></p>
-<p class="t-kv"><span class="k">kind</span> gotcha</p>
-<p class="t-kv"><span class="k">description</span> In-memory rate limit on the refresh endpoint resets per instance; use shared storage.</p>
-<p class="t-res">wrote memory/myapp/rate-limit-not-in-memory.md</p>
-              </div>
-            </div>
-          </div>
-          <div class="loop-p" id="loop-p-1" role="tabpanel" aria-labelledby="loop-t-1">
-            <div class="loop-copy">
-              <h3>The next one starts briefed.</h3>
-              <p>Before the first prompt, a hook hands the session your rules and what earlier sessions left open, in Codex as in Claude Code. It is packed to a budget of 1,500 tokens by default.</p>
-            </div>
-            <div class="term term-sm">
-              <p class="term-bar"><span>codex · ~/code/myapp · next morning</span></p>
-              <div class="term-body">
-<p class="t-inject"><span class="t-tag">&lt;seam-briefing&gt;</span>
+    </div>
+    <div class="jr-drop" aria-hidden="true" data-l="3"><i></i></div>
+    <div class="file jr-file" data-l="4">
+      <p class="file-path"><span>~/.seamless/</span>memory/myapp/rate-limit-not-in-memory.md</p>
+      <div class="file-body">
+<p class="fl fl-rule">---</p>
+<p class="fl"><span class="k">kind:</span> gotcha</p>
+<p class="fl"><span class="k">name:</span> rate-limit-not-in-memory</p>
+<p class="fl"><span class="k">description:</span> In-memory rate limit on the refresh endpoint resets per instance; use shared storage.</p>
+<p class="fl"><span class="k">project:</span> myapp</p>
+<p class="fl"><span class="k">superseded_by:</span> null</p>
+<p class="fl"><span class="k">source_session:</span> 01JZFJ3QK7Y2M8D4R6T1VNB5XC</p>
+<p class="fl fl-rule">---</p>
+<p class="fl fl-text">A rate limiter kept in a process map only sees one instance's traffic. myapp runs several instances behind the load balancer, so an attacker's requests fan out across them and each instance sees a fraction of the limit -- the endpoint is effectively unthrottled. Keep the counter in shared storage (Redis) keyed by IP and token family, with a short sliding window.</p>
+      </div>
+    </div>
+  </figure>
+</section>
+
+<!-- ============================================================ step 4: brief -->
+<section class="jr-step" id="brief" data-chapter="brief" data-title="how it works" data-nav="how" data-step="4" data-stop="brief">
+  <div class="jr-copy">
+    <p class="ch-mark">how it works &middot; <em>brief</em></p>
+    <h2 class="h2">The next one starts briefed.</h2>
+    <p class="lede">Before the first prompt, a hook hands the session your rules and what earlier sessions left open, in Codex as in Claude Code. It is packed to a budget of 1,500 tokens by default.</p>
+    <h3 class="jr-h3">Each prompt pulls what fits.</h3>
+    <p class="jr-p">Every prompt is matched against the store, and the memories that fit arrive with it. By default the matching is full-text search on your own computer, with no API key.</p>
+    <div class="jr-doubt">
+      <h3 class="jr-q">&ldquo;Will my agents follow the rules I save?&rdquo;</h3>
+      <p>Seamless makes sure a rule is there to be followed. A rule saved as a constraint is never cut from a briefing to fit the token budget: the first few are printed in full and the rest are listed by name. It lands again after a compaction, and reaches every subagent.</p>
+      <p>Whether the model obeys it is still up to the model: Anthropic says of <code>CLAUDE.md</code> that there is no guarantee of strict compliance, and the same goes for a briefing. For a step that must never be skipped, write a hook.</p>
+    </div>
+  </div>
+  <figure class="jr-fig jr-fig-brief" data-fig="4">
+    <div class="term term-sm">
+      <p class="term-bar"><span>codex · ~/code/myapp · next morning</span></p>
+      <div class="term-body">
+<p class="t-inject" data-l="0"><span class="t-tag">&lt;seam-briefing&gt;</span>
 Seam project: myapp -- 7 memories (2 constraints), 1 recent findings.
-CONSTRAINT: auth-cookies-httponly-secure: Access and refresh tokens ride in HttpOnly, Secure, SameSite=Lax cookies -- never in localStorage or a JSON body (XSS reads both).
-CONSTRAINT: refresh-token-single-use: A refresh token is single-use: rotate it on every /auth/refresh, and if an old one is replayed, revoke the whole family.
-<mark>PLAN: auth-refresh -- 4/6 done, 1 claimable, 0 in flight</mark>
+<span class="bl-long">CONSTRAINT: auth-cookies-httponly-secure: Access and refresh tokens ride in HttpOnly, Secure, SameSite=Lax cookies -- never in localStorage or a JSON body (XSS reads both).
+</span><span class="bl-long">CONSTRAINT: refresh-token-single-use: A refresh token is single-use: rotate it on every /auth/refresh, and if an old one is replayed, revoke the whole family.
+</span><mark>PLAN: auth-refresh -- 4/6 done, 1 claimable, 0 in flight</mark>
 <span class="t-dim">…</span>
 Memories (myapp):
 - <mark>rate-limit-not-in-memory</mark>: In-memory rate limit on the refresh endpoint resets per instance; use shared storage.
 <span class="t-dim">…</span>
 <span class="t-tag">&lt;/seam-briefing&gt;</span></p>
-              </div>
-            </div>
-          </div>
-          <div class="loop-p" id="loop-p-2" role="tabpanel" aria-labelledby="loop-t-2">
-            <div class="loop-copy">
-              <h3>Each prompt pulls what fits.</h3>
-              <p>Every prompt is matched against the store, and the memories that fit arrive with it.</p>
-            </div>
-            <div class="term term-sm">
-              <p class="term-bar"><span>claude · ~/code/myapp</span></p>
-              <div class="term-body">
-<p class="t-user">&gt; add a burst test for the refresh limiter</p>
-<p class="t-inject"><span class="t-tag">&lt;seam-recall&gt;</span>Seam has possibly relevant memories:
+<p class="t-user" data-l="3">&gt; add a burst test for the refresh limiter</p>
+<p class="t-inject" data-l="4"><span class="t-tag">&lt;seam-recall&gt;</span>Seam has possibly relevant memories:
 - <mark>rate-limit-not-in-memory (1d)</mark>: In-memory rate limit on the refresh endpoint resets per instance; use shared storage.
 Read with memory_read before re-deriving.<span class="t-tag">&lt;/seam-recall&gt;</span></p>
-              </div>
-            </div>
-          </div>
-          <div class="loop-p" id="loop-p-3" role="tabpanel" aria-labelledby="loop-t-3">
-            <div class="loop-copy">
-              <h3>You keep it tidy.</h3>
-              <p>A gardener proposes merges and retirements. Nothing changes until you approve. Try it.</p>
-            </div>
-            <div class="garden" data-garden>
-              <p class="garden-kicker">gardener · proposal</p>
-              <p class="garden-q"><code>deploy-steps</code> repeats <code>deploy-runbook</code>. Merge them?</p>
-              <div class="garden-stars" aria-hidden="true"><span class="gs gs-a"></span><span class="gs gs-b"></span></div>
-              <div class="garden-btns">
-                <button type="button" class="g-btn g-yes" data-garden-act="merge">Merge</button>
-                <button type="button" class="g-btn g-no" data-garden-act="dismiss">Dismiss</button>
-              </div>
-              <p class="garden-out" data-garden-out aria-live="polite">Nothing is merged, retired, or forgotten until you say so.</p>
-            </div>
-          </div>
+      </div>
+    </div>
+  </figure>
+</section>
+
+  </div>
+</div>
+
+<!-- ================================================================ IN USE -->
+<!-- The use case: the project that builds Seamless. The figure is twelve hours
+     of it drawn to scale, 9 to 10 October 2026: the plan's capture, the start of
+     each wave of parallel agents (a star for each agent), the release tag.
+     Every time and count is from the project's own records, and /example/
+     carries those records; change a number here only together with the copy
+     there (scripts/example/). Without JS the figure simply shows. -->
+<section class="chapter built" id="built" data-chapter="built" data-title="in use">
+  <div class="wrap">
+    <header class="ch-head ch-head-wide">
+      <p class="ch-mark">in use</p>
+      <h2 class="h2 rv">Seamless is built with Seamless.</h2>
+      <p class="lede rv">The agents that write it have started every session from its own memory since July. Here are twelve hours of that project, drawn to scale: one plan and five waves of parallel agents, each wave taking the steps that were ready and touched different files. The records are open to read.</p>
+    </header>
+    <figure class="day rv">
+      <div class="day-in">
+        <div class="day-line" aria-hidden="true"><i></i></div>
+        <ol class="day-ev">
+          <li class="ev ev-mark" style="--at:0%;--t:0"><em>15:22</em><span>The plan is approved, on its 38th draft.</span></li>
+          <li class="ev ev-wave" style="--at:11.2%;--t:0.112"><em>16:45</em><b>7 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></li>
+          <li class="ev ev-wave" style="--at:23.8%;--t:0.238"><em>18:18</em><b>3 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i></span></li>
+          <li class="ev ev-mark" style="--at:35.6%;--t:0.356"><em>19:45</em><span>Trials start on macOS and Windows. Linux follows.</span></li>
+          <li class="ev ev-wave" style="--at:60.9%;--t:0.609"><em>22:52</em><b>7 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></li>
+          <li class="ev ev-wave" style="--at:87.1%;--t:0.871"><em>02:05</em><b>3 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i></span></li>
+          <li class="ev ev-wave ev-up" style="--at:94.5%;--t:0.945"><em>03:00</em><b>3 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i></span></li>
+          <li class="ev ev-mark ev-end" style="--at:100%;--t:1"><em>03:40</em><span>v0.7.0 is tagged: the first release that updates itself.</span></li>
+        </ol>
+      </div>
+      <figcaption class="fine">9 and 10 October 2026, in UTC. Each group of stars is a wave of agents working in parallel on the plan's steps, placed where its session began. The live checks on Linux and macOS finished the next day, and one check on a Windows desktop was dropped.</figcaption>
+    </figure>
+    <ul class="built-facts rv">
+      <li><b>38</b> steps on one queue</li>
+      <li><b>23</b> agent runs, no file conflicts</li>
+      <li><b>48</b> trials: 38 passed, 6 failed, 4 partial</li>
+      <li><b>36</b> commits on main</li>
+    </ul>
+    <!-- One real memory, between the twelve hours and the links that lead to
+         the rest: the file as it is on disk, and the briefing a session
+         opened with three months later. Both are copied from
+         scripts/example/corpus (memory/_global/zsh-equals-expansion-breaks-
+         bare-double-equals.md and briefing.txt), cuts marked […]; change them
+         only together with the corpus. It answers what the story leaves a
+         visitor asking: who writes these, and are they any good? The caption
+         says only what the two records show, and it comes first, at reading
+         size: read cold, the same words under the panels were passed over as
+         a caption to two figures a visitor thought they had already seen. -->
+    <figure class="real rv">
+      <figcaption class="real-cap"><span class="real-lead">An agent wrote this file in August and gave its own reason: <q>it is a repeating mistake</q>. In November it was the first rule a new session read.</span> <span class="real-sub">One of the project&rsquo;s memories, copied from disk, beside a briefing from three months later. Cuts are marked […].</span></figcaption>
+      <div class="file real-file">
+        <p class="file-path"><span>~/.seamless/</span>memory/_global/zsh-equals-expansion-breaks-bare-double-equals.md</p>
+        <div class="file-body">
+<p class="fl fl-rule">---</p>
+<p class="fl real-opt"><span class="k">id:</span> 01M0AY37VN25KDE9MCNVFAP89F</p>
+<p class="fl"><span class="k">kind:</span> constraint</p>
+<p class="fl real-opt"><span class="k">name:</span> zsh-equals-expansion-breaks-bare-double-equals</p>
+<p class="fl"><span class="k">description:</span> "The shell is zsh: any unquoted word starting with = is equals-expanded, so a bare == argument dies with \"= not found\"."</p>
+<p class="fl real-opt"><span class="k">project:</span> ""</p>
+<p class="fl"><span class="k">created:</span> 2026-08-18T17:18:23Z</p>
+<p class="fl fl-rule">[…]</p>
+<p class="fl real-opt"><span class="k">source_session:</span> 01M0AXTP38Y6NKAZCD7NDW24JY</p>
+<p class="fl"><span class="k">model:</span> claude-opus-5-5</p>
+<p class="fl fl-rule">[…]</p>
+<p class="fl fl-rule">---</p>
+<p class="fl-text">[…] <b>Why:</b> it is a repeating mistake -- an unquoted <code>==</code> looks like valid bash/POSIX but fails immediately under zsh, and the error message (<code>= not found</code>) does not obviously point at the real cause.</p>
         </div>
       </div>
+      <div class="term term-sm real-brief">
+        <p class="term-bar"><span>a session&rsquo;s briefing, three months later</span></p>
+        <div class="term-body">
+<p class="t-inject"><span class="t-tag">&lt;seam-briefing&gt;</span>
+<span class="real-opt">Seam project: seamless -- 64 memories (39 constraints, 18 conventions, 1 stage), 3 recent findings.
+</span><span class="t-dim">[…]
+</span>Constraints (binding for every session):
+<mark>- zsh-equals-expansion-breaks-bare-double-equals: The shell is zsh: any unquoted word starting with = is equals-expanded, so a bare == argument dies with "= not found". [agent-written]</mark><span class="t-dim">
+[…]</span><span class="real-opt">
+- +36 more, equally binding -- memory_read name=&lt;name&gt; before working near one: <span class="t-dim">[…]</span></span></p>
+        </div>
+      </div>
+    </figure>
+    <div class="built-act rv">
+      <a class="btn-solid" href="example/">Read the project's memory <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="lnk" href="example/#briefing">See what a session is told first <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
   </div>
 </section>
@@ -763,86 +867,169 @@ Read with memory_read before re-deriving.<span class="t-tag">&lt;/seam-recall&gt
   </div>
 </section>
 
-<!-- ================================================================ PARALLEL AGENTS -->
-<section class="chapter fleet" id="fleet" data-chapter="fleet" data-title="parallel agents">
-  <div class="wrap fleet-grid">
-    <header class="ch-head">
-      <p class="ch-mark">parallel agents</p>
-      <h2 class="h2 rv">Agent B claimed step 5. Agent A was told, and took step 6.</h2>
-      <p class="lede rv">Claiming a step is atomic and comes with a lease, for Claude Code and Codex agents on one queue. If a session dies, its lease runs out and the step goes back.</p>
-      <ul class="points rv">
-        <li><b>Who writes the plan?</b> You do, or an agent when you ask for one. A plan you approve in Claude Code's plan mode is captured automatically.</li>
-        <li><b>What about two agents in the same files?</b> A claim covers a step, so cut the steps along file lines, or give each agent its own git worktree. Every worktree of a repository shares the one memory and the one queue. For landing, an optional repo lock lets one agent at a time onto main.</li>
-      </ul>
+<!-- ================================================================ TRY IT -->
+<!-- Four steps down the left, the way out on the right. The third step and
+     the requests under the fourth are what to say on day one; each prompt is
+     meant to be copied, and docs/first-prompts/ has what the agent does with
+     it. The fourth step is the page's claim as a check a visitor runs: the
+     rule from step three, in a fresh session's briefing. Its terminal is a
+     preview in the briefing's own wording (internal/retrieve/briefing.go);
+     home.js (Check) lets a visitor put a rule of their own through it. -->
+<section class="chapter install" id="quickstart" data-chapter="quickstart" data-title="try it">
+  <div class="wrap">
+    <header class="ch-head ch-head-wide">
+      <p class="ch-mark">try it</p>
+      <h2 class="h2 rv">Try it this afternoon.</h2>
+      <p class="lede rv">One command installs it and wires the agents it finds. If it isn't for you, one command takes it all back out and leaves your notes where they are.</p>
     </header>
-    <figure class="board" data-board>
-      <div class="board-head">
-        <span class="board-title">plan:auth-refresh</span>
-        <span class="board-count" data-board-count>4/6 done</span>
-        <button class="board-replay" type="button" hidden><svg aria-hidden="true"><use href="#i-replay"/></svg>replay</button>
-      </div>
-      <ol class="bsteps">
-        <li class="bstep is-done"><span class="bn">1</span><span class="bt">Refresh-token families</span><span class="bs">done</span></li>
-        <li class="bstep is-done"><span class="bn">2</span><span class="bt">Rotate on every refresh</span><span class="bs">done</span></li>
-        <li class="bstep is-done"><span class="bn">3</span><span class="bt">Detect token reuse</span><span class="bs">done</span></li>
-        <li class="bstep is-done"><span class="bn">4</span><span class="bt">HttpOnly, Secure cookies</span><span class="bs">done</span></li>
-        <li class="bstep is-ready" data-bstep="5"><span class="bn">5</span><span class="bt">Rate-limit POST /auth/refresh</span><span class="bs" data-bs>ready</span></li>
-        <li class="bstep is-ready" data-bstep="6"><span class="bn">6</span><span class="bt">Metrics and an alert on reuse</span><span class="bs" data-bs>ready</span></li>
+    <div class="works rv">
+      <p class="works-l">works with</p>
+      <ul class="works-list">
+        <li>Claude Code</li>
+        <li>Codex CLI</li>
+        <li>Claude desktop app</li>
+        <li>any MCP client</li>
+      </ul>
+      <p class="works-os">macOS · Linux · Windows</p>
+    </div>
+    <p class="later" hidden>It installs from a terminal. <button class="lnk later-btn" type="button" data-later><span>Send this page to your computer</span> <svg aria-hidden="true"><use href="#i-arrow"/></svg></button></p>
+
+    <div class="install-grid">
+      <ol class="qs">
+        <li class="qs-step rv">
+          <div class="qs-main">
+            <h3><span class="qs-n">1</span>Install</h3>
+            <div class="os-switch" role="group" aria-label="Show the install command for">
+              <button type="button" data-os-pick="unix" aria-pressed="false">macOS / Linux</button>
+              <button type="button" data-os-pick="windows" aria-pressed="false">Windows</button>
+            </div>
+            <p class="os-cap" data-os-block="unix">macOS / Linux</p>
+            <div class="code" data-os-block="unix"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="curl -fsSL https://thereisnospoon.org/install | sh">curl -fsSL https://thereisnospoon.org/install | sh</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
+            <p class="os-cap" data-os-block="windows">Windows</p>
+            <div class="code" data-os-block="windows"><span class="p" aria-hidden="true">PS&gt;</span><span class="cmd" data-copy="irm https://thereisnospoon.org/install.ps1 | iex">irm https://thereisnospoon.org/install.ps1 | iex</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
+            <div class="qs-out" data-os-block="unix">
+<p class="qs-out-h">what it prints, abridged (macOS)</p>
+<p>checksum     ok</p>
+<p>signature    ok (sigstore)</p>
+<p>owner        ok (owner-yk1)</p>
+<p>installed    /Users/you/.local/bin/seamlessd, /Users/you/.local/bin/seam</p>
+<p class="qs-out-gap">&hellip;</p>
+<p>service      com.arctop.seamless (launchd)</p>
+<p>healthz      ok -- http://127.0.0.1:8081/healthz</p>
+            </div>
+            <div class="qs-out" data-os-block="windows">
+<p class="qs-out-h">what it prints, abridged (Windows)</p>
+<p>checksum     ok</p>
+<p>signature    ok (sigstore)</p>
+<p>owner        ok (owner-yk1)</p>
+<p>installed    C:\Users\you\.local\bin\seamlessd.exe, C:\Users\you\.local\bin\seam.exe</p>
+<p class="qs-out-gap">&hellip;</p>
+<p>service      Seamless (Scheduled Task, at logon)</p>
+<p>healthz      ok -- http://127.0.0.1:8081/healthz</p>
+            </div>
+            <p class="qs-note qs-whose">Seamless is published by <a href="https://arctop.com">Arctop</a>, and thereisnospoon.org is its site. Both install scripts are in <a href="https://github.com/arctop/seamless/tree/main/docs">the repository</a>, under <code>docs/</code>.</p>
+            <details class="what">
+              <summary class="what-s">What this does</summary>
+              <p data-os-block="unix">Fetches the release for your platform and checks it against checksums the maintainer signed with a hardware key, installs <code>seamlessd</code> and <code>seam</code> into <code>~/.local/bin</code>, generates the API key, wires the clients it detects (Claude Code, the Claude app's chat surface, and Codex: hooks, MCP, and skills), and starts the daemon as a per-user service on <code>127.0.0.1:8081</code> with data in <code>~/.seamless</code>, backed up every day. Needs <code>curl</code> and <code>tar</code>. No Go, no CGO, no database, and no LLM key: recall is full-text only until you add OpenAI or Ollama for embeddings. At a terminal it first asks how this computer will be used: Standalone, everything here (the default), or Networked, as the Server your other computers connect to or a Client of one (<a href="docs/guides/network-install/">how</a>).</p>
+              <p data-os-block="windows">Fetches the release for your platform and checks it against checksums the maintainer signed with a hardware key, installs <code>seamlessd.exe</code> and <code>seam.exe</code> into <code>~\.local\bin</code>, generates the API key, wires the clients it detects (Claude Code, the Claude app's chat surface, and Codex: hooks, MCP, and skills), and starts the daemon as a per-user Scheduled Task (at logon, as you, no admin) on <code>127.0.0.1:8081</code> with data in <code>~\.seamless</code>. Needs nothing beyond Windows itself; PowerShell 5.1 and 7 both work. No LLM key either: recall is full-text only until you add OpenAI or Ollama for embeddings. At a terminal it first asks whether this computer is Standalone or a Client of a Seamless Server on another computer: a Windows computer is never the Server, and as a Client its agents never open a locked project (<a href="docs/guides/network-install/">how</a>).</p>
+              <p>It is <a href="install">one shell script</a> (<a href="install.ps1">one PowerShell script</a> on Windows), and piping a stranger's script into a shell deserves a read first. Prefer a toolchain, or the pieces one at a time? <code>go install</code>, a <a href="https://github.com/arctop/seamless/releases">prebuilt archive</a>, and <code>make install</code> all land in the same place; see <a href="docs/install/">Install &amp; deploy</a>.</p>
+            </details>
+          </div>
+        </li>
+        <li class="qs-step rv">
+          <div class="qs-main">
+            <h3><span class="qs-n">2</span>Open your agent in any repo</h3>
+            <div class="code"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="cd ~/code/myrepo &amp;&amp; claude">cd ~/code/myrepo &amp;&amp; claude</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
+            <p class="qs-note">Restart the client once. There is nothing to configure: the session opens with a <code>&lt;seam-briefing&gt;</code> block. Guides for <a href="docs/codex-cli/">Codex</a> and <a href="claude-app/">the Claude app</a>.</p>
+          </div>
+        </li>
+        <li class="qs-step rv" id="asks" data-check>
+          <div class="qs-main">
+            <h3><span class="qs-n">3</span>Teach it one rule</h3>
+            <div class="code say"><span class="say-label">prompt</span><span class="cmd" data-check-prompt data-copy="Save this to Seamless as a constraint: never force-push main.">Save this to Seamless as a constraint: never force-push main.</span><button class="copy-btn" type="button" aria-label="Copy the request">copy</button></div>
+            <p class="ck-own" hidden><label for="ck-rule">Or a rule of your own</label><input id="ck-rule" type="text" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="never force-push main" data-check-rule></p>
+          </div>
+        </li>
+        <li class="qs-step rv" data-check-out>
+          <div class="qs-main">
+            <h3><span class="qs-n">4</span>Start a fresh session</h3>
+            <p class="qs-note">In the same repo, in Codex if you run it (it asks you to approve its hooks once).</p>
+            <div class="term term-sm ck-term">
+              <p class="term-bar"><span>codex · ~/code/myrepo</span><span class="term-tag">a preview</span></p>
+              <div class="term-body">
+<p class="t-inject"><span class="t-tag">&lt;seam-briefing&gt;</span>
+<span class="t-dim">…</span>
+Constraints (binding for every session):
+<mark>- <span data-check-name>never-force-push-main</span>: <span data-check-text>Never force-push main.</span></mark>
+<span class="t-dim">…</span>
+<span class="t-tag">&lt;/seam-briefing&gt;</span></p>
+<p class="t-user">&gt; <span class="caret" aria-hidden="true"></span></p>
+              </div>
+            </div>
+            <p class="ck-claim">The rule is in the briefing before you type anything. That is this page&rsquo;s claim, checked on your own computer.</p>
+            <p class="qs-note ck-next">You dictated that rule. What your agents save by themselves takes a day to see: work as usual, then look in <code>~/.seamless/memory</code>.</p>
+            <details class="what more-asks">
+              <summary class="what-s">Three more to try</summary>
+            <div class="code say"><span class="say-label">prompt</span><span class="cmd" data-copy="Make a Seamless plan with tasks: move sessions to Redis, then migrate the existing sessions, then update the deploy runbook.">Make a Seamless plan with tasks: move sessions to Redis, then migrate the existing sessions, then update the deploy runbook.</span><button class="copy-btn" type="button" aria-label="Copy the request">copy</button></div>
+            <div class="code say"><span class="say-label">prompt</span><span class="cmd" data-copy="Go through my past Claude Code sessions for this repo in ~/.claude/projects and list the decisions and gotchas worth keeping. Save the ones I pick to Seamless.">Go through my past Claude Code sessions for this repo in ~/.claude/projects and list the decisions and gotchas worth keeping. Save the ones I pick to Seamless.</span><button class="copy-btn" type="button" aria-label="Copy the request">copy</button></div>
+            <div class="code say"><span class="say-label">prompt</span><span class="cmd" data-copy="Wrap up for today: record what is done and what is left for the next session.">Wrap up for today: record what is done and what is left for the next session.</span><button class="copy-btn" type="button" aria-label="Copy the request">copy</button></div>
+            <p class="qs-note"><a href="docs/first-prompts/">All the first prompts</a>, each with what the agent does and where the result ends up.</p>
+            </details>
+          </div>
+        </li>
       </ol>
-      <div class="agents" aria-hidden="true">
-        <span class="ag ag-a" data-agent="a"><i></i>agent A</span>
-        <span class="ag ag-b" data-agent="b"><i></i>agent B</span>
-      </div>
-      <div class="board-log" data-board-log>
-<p><span class="who b">B</span><span>tasks_claim 5 <span class="ok">claimed</span></span></p>
-<p><span class="who a">A</span><span>tasks_claim 5 <span class="no">task already claimed: held by B</span></span></p>
-<p><span class="who a">A</span><span>tasks_claim 6 <span class="ok">claimed</span></span></p>
-      </div>
-      <figcaption class="fine">An illustration of the race in <a href="scenarios/task-collision/">the two-agent scene</a>, where it happened for real.</figcaption>
-    </figure>
+
+      <aside class="leave rv" aria-labelledby="leave-h">
+        <p class="leave-kicker">changed your mind?</p>
+        <h3 id="leave-h">Leaving takes one command.</h3>
+        <div class="code"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="seamlessd uninstall --dry-run">seamlessd uninstall --dry-run</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
+        <p class="leave-note">Prints exactly what would be removed, and removes nothing.</p>
+        <div class="code"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="seamlessd uninstall">seamlessd uninstall</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
+        <p class="leave-note">Removes the service, the hooks, the MCP registration, the skills, and both binaries.</p>
+        <p class="leave-keep">Your memories and their backups stay in <code>~/.seamless</code>, and your key in <code>~/.config/seamless</code>, unless you add <code>--purge</code>. Same command on Windows.</p>
+        <p class="leave-more"><a class="lnk" href="docs/updating/#uninstall">Update &amp; uninstall, in full <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+      </aside>
+    </div>
   </div>
 </section>
 
-<!-- ================================================================ IN USE -->
-<!-- The use case: the project that builds Seamless. The figure is twelve hours
-     of it drawn to scale, 9 to 10 October 2026: the plan's capture, the start of
-     each wave of parallel agents (a star for each agent), the release tag.
-     Every time and count is from the project's own records, and /example/
-     carries those records; change a number here only together with the copy
-     there (scripts/example/). Without JS the figure simply shows. -->
-<section class="chapter built" id="built" data-chapter="built" data-title="in use">
-  <div class="wrap">
-    <header class="ch-head ch-head-wide">
-      <p class="ch-mark">in use</p>
-      <h2 class="h2 rv">Seamless is built with Seamless.</h2>
-      <p class="lede rv">The agents that write it have started every session from its own memory since July. Here are twelve hours of that project, drawn to scale: one plan and five waves of parallel agents, each wave taking the steps that were ready and touched different files. The records are open to read.</p>
-    </header>
-    <figure class="day rv">
-      <div class="day-in">
-        <div class="day-line" aria-hidden="true"><i></i></div>
-        <ol class="day-ev">
-          <li class="ev ev-mark" style="--at:0%;--t:0"><em>15:22</em><span>The plan is approved, on its 38th draft.</span></li>
-          <li class="ev ev-wave" style="--at:11.2%;--t:0.112"><em>16:45</em><b>7 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></li>
-          <li class="ev ev-wave" style="--at:23.8%;--t:0.238"><em>18:18</em><b>3 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i></span></li>
-          <li class="ev ev-mark" style="--at:35.6%;--t:0.356"><em>19:45</em><span>Trials start on macOS and Windows. Linux follows.</span></li>
-          <li class="ev ev-wave" style="--at:60.9%;--t:0.609"><em>22:52</em><b>7 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></li>
-          <li class="ev ev-wave" style="--at:87.1%;--t:0.871"><em>02:05</em><b>3 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i></span></li>
-          <li class="ev ev-wave ev-up" style="--at:94.5%;--t:0.945"><em>03:00</em><b>3 agents</b><span class="wave-s" aria-hidden="true"><i></i><i></i><i></i></span></li>
-          <li class="ev ev-mark ev-end" style="--at:100%;--t:1"><em>03:40</em><span>v0.7.0 is tagged: the first release that updates itself.</span></li>
-        </ol>
-      </div>
-      <figcaption class="fine">9 and 10 October 2026, in UTC. Each group of stars is a wave of agents working in parallel on the plan's steps, placed where its session began. The live checks on Linux and macOS finished the next day, and one check on a Windows desktop was dropped.</figcaption>
-    </figure>
-    <ul class="built-facts rv">
-      <li><b>38</b> steps on one queue</li>
-      <li><b>23</b> agent runs, no file conflicts</li>
-      <li><b>48</b> trials: 38 passed, 6 failed, 4 partial</li>
-      <li><b>36</b> commits on main</li>
-    </ul>
-    <div class="built-act rv">
-      <a class="btn-solid" href="example/">Read the project's memory <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      <a class="lnk" href="example/#briefing">See what a session is told first <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+<!-- ================================================================ FINALE -->
+<!-- The close of the pitch. It sits under the install steps, where a visitor
+     who has the whole idea is, and not at the foot of the reference sections
+     that follow it: read cold, nobody on a phone and few at a desk got that
+     far. The install command is one screen up, so the close does not repeat
+     it. The header's progress line is full here (data-pitch-end). -->
+<section class="finale finale-mid" id="spoon" data-pitch-end>
+  <div class="wrap finale-in">
+    <svg class="finale-mark" viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="fm-ring" cx="60" cy="60" r="34" pathLength="100"/>
+      <path class="fm-cut" d="M20 100 L96 24" pathLength="100"/>
+      <circle class="fm-star" cx="98" cy="22" r="5"/>
+    </svg>
+    <h2 class="h2 finale-h" data-split>There is no spoon.</h2>
+    <p class="finale-p rv">And no black box. What your agents know is a folder of markdown files on your own computer, the briefing made from them, and one queue they share. Nothing in it is forgotten, and no locked project opens, until you say so.</p>
+    <div class="finale-act rv">
+      <p class="finale-links">
+        <a class="lnk" href="https://github.com/arctop/seamless"><svg aria-hidden="true"><use href="#i-gh"/></svg> Star it on GitHub</a>
+        <a class="lnk" href="docs/">Read the docs first <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </p>
+      <p class="later" hidden>It installs from a terminal. <button class="lnk later-btn" type="button" data-later><span>Send this page to your computer</span> <svg aria-hidden="true"><use href="#i-arrow"/></svg></button></p>
     </div>
+    <!-- The pitch ends here, and this strip says so and lets a visitor jump:
+         read cold, a page that carried on at the same weight after its close
+         read as starting again, and on a phone the header's list is behind a
+         menu. It sits inside the close, so the ending and what is under it
+         are seen together. -->
+    <nav class="more rv" aria-label="The rest of this page">
+      <p class="more-say">That is the whole idea. The rest of this page is the long version, to read in any order.</p>
+      <ul class="more-list">
+        <li><a href="#compare">Comparison</a></li>
+        <li><a href="#keys">Security</a></li>
+        <li><a href="#legible">The folder</a></li>
+        <li><a href="#console">The console</a></li>
+        <li><a href="#faq">Questions</a></li>
+      </ul>
+    </nav>
   </div>
 </section>
 
@@ -970,50 +1157,6 @@ Read with memory_read before re-deriving.<span class="t-tag">&lt;/seam-recall&gt
   </div>
 </section>
 
-<!-- ================================================================ THE FOLDER -->
-<!-- The knowledge sky lives here: every star is a memory file, and pointing
-     at one reads it, which is this section's whole claim. home.js draws the
-     chart in the left half (Sky reads data-sky-side) and keeps it clear of
-     the column marked data-sky-keep. Below 1180px the chart gets a band of
-     its own under the copy. -->
-<section class="chapter legible" id="legible" data-chapter="legible" data-title="the folder" data-sky-host data-sky-side="left">
-  <div class="sky-wrap" aria-hidden="true"><canvas class="sky"></canvas></div>
-  <div class="sky-tip" aria-hidden="true" hidden></div>
-  <div class="wrap legible-grid">
-    <div class="legible-copy" data-sky-keep>
-      <header class="ch-head">
-        <p class="ch-mark">the folder</p>
-        <h2 class="h2 rv">Every memory is a file you can open.</h2>
-        <p class="lede rv">Point at a star. Each one is a markdown file under <code>~/.seamless</code> that you can grep, edit, or keep in git.</p>
-      </header>
-      <div class="file-cell" data-file>
-        <span class="file-star" aria-hidden="true"></span>
-        <figure class="file">
-          <p class="file-path"><span>~/.seamless/</span>memory/myapp/rate-limit-not-in-memory.md</p>
-          <div class="file-body">
-<p class="fl fl-rule">---</p>
-<p class="fl" data-note="kind"><span class="k">kind:</span> gotcha</p>
-<p class="fl"><span class="k">name:</span> rate-limit-not-in-memory</p>
-<p class="fl"><span class="k">description:</span> In-memory rate limit on the refresh endpoint resets per instance; use shared storage.</p>
-<p class="fl"><span class="k">project:</span> myapp</p>
-<p class="fl" data-note="super"><span class="k">superseded_by:</span> null</p>
-<p class="fl" data-note="source"><span class="k">source_session:</span> 01JZFJ3QK7Y2M8D4R6T1VNB5XC</p>
-<p class="fl fl-rule">---</p>
-<p class="fl fl-text" data-note="body">A rate limiter kept in a process map only sees one instance's traffic. myapp runs several instances behind the load balancer, so an attacker's requests fan out across them and each instance sees a fraction of the limit -- the endpoint is effectively unthrottled. Keep the counter in shared storage (Redis) keyed by IP and token family, with a short sliding window.</p>
-          </div>
-          <ol class="file-notes">
-            <li data-for="kind"><b>kind</b> Constraints are pinned into every briefing.</li>
-            <li data-for="super"><b>superseded_by</b> Replaced, never overwritten.</li>
-            <li data-for="source"><b>source_session</b> Which session learned it.</li>
-            <li data-for="body"><b>the body</b> Plain markdown. Edit it and the watcher reindexes.</li>
-          </ol>
-        </figure>
-      </div>
-    </div>
-  </div>
-  <p class="sky-legend" aria-hidden="true"><span class="lg-item"><span class="lg-star"></span>a star is a memory file</span><span class="lg-item"><span class="lg-streak"></span>a streak is a session</span><span class="lg-hint">point at one to read it</span></p>
-</section>
-
 <!-- ================================================================ THE KEYS -->
 <!-- The security chapter. Two illustrations built from the server's own
      wording (a held write's reason codes and message, a locked project's
@@ -1094,6 +1237,66 @@ Read with memory_read before re-deriving.<span class="t-tag">&lt;/seam-recall&gt
   </div>
 </section>
 
+<!-- ================================================================ THE FOLDER -->
+<!-- The knowledge sky lives here: every star is a memory file, and pointing
+     at one reads it, which is this section's whole claim. home.js draws the
+     chart in the left half (Sky reads data-sky-side) and keeps it clear of
+     the column marked data-sky-keep. Below 1180px the chart gets a band of
+     its own under the copy. -->
+<section class="chapter legible" id="legible" data-chapter="legible" data-title="the folder" data-sky-host data-sky-side="left">
+  <div class="sky-wrap" aria-hidden="true"><canvas class="sky"></canvas></div>
+  <div class="sky-tip" aria-hidden="true" hidden></div>
+  <div class="wrap legible-grid">
+    <div class="legible-copy" data-sky-keep>
+      <header class="ch-head">
+        <p class="ch-mark">the folder</p>
+        <h2 class="h2 rv">Every memory is a file you can open.</h2>
+        <p class="lede rv">Point at a star. Each one is a markdown file under <code>~/.seamless</code> that you can grep, edit, or keep in git.</p>
+      </header>
+      <div class="file-cell" data-file>
+        <span class="file-star" aria-hidden="true"></span>
+        <figure class="file">
+          <p class="file-path"><span>~/.seamless/</span>memory/myapp/rate-limit-not-in-memory.md</p>
+          <div class="file-body">
+<p class="fl fl-rule">---</p>
+<p class="fl" data-note="kind"><span class="k">kind:</span> gotcha</p>
+<p class="fl"><span class="k">name:</span> rate-limit-not-in-memory</p>
+<p class="fl"><span class="k">description:</span> In-memory rate limit on the refresh endpoint resets per instance; use shared storage.</p>
+<p class="fl"><span class="k">project:</span> myapp</p>
+<p class="fl" data-note="super"><span class="k">superseded_by:</span> null</p>
+<p class="fl" data-note="source"><span class="k">source_session:</span> 01JZFJ3QK7Y2M8D4R6T1VNB5XC</p>
+<p class="fl fl-rule">---</p>
+<p class="fl fl-text" data-note="body">A rate limiter kept in a process map only sees one instance's traffic. myapp runs several instances behind the load balancer, so an attacker's requests fan out across them and each instance sees a fraction of the limit -- the endpoint is effectively unthrottled. Keep the counter in shared storage (Redis) keyed by IP and token family, with a short sliding window.</p>
+          </div>
+          <ol class="file-notes">
+            <li data-for="kind"><b>kind</b> Constraints are pinned into every briefing.</li>
+            <li data-for="super"><b>superseded_by</b> Replaced, never overwritten.</li>
+            <li data-for="source"><b>source_session</b> Which session learned it.</li>
+            <li data-for="body"><b>the body</b> Plain markdown. Edit it and the watcher reindexes.</li>
+          </ol>
+        </figure>
+      </div>
+      <!-- The gardener, where the files are. It had a step of its own in the
+           story once; read cold, that was the story's thinnest screen. -->
+      <div class="tidy rv">
+        <h3 class="tidy-h">You keep it tidy.</h3>
+        <p class="tidy-p">A gardener proposes merges and retirements. Nothing changes until you approve. Try it.</p>
+      <div class="garden" data-garden>
+        <p class="garden-kicker">gardener · proposal</p>
+        <p class="garden-q"><code>deploy-steps</code> repeats <code>deploy-runbook</code>. Merge them?</p>
+        <div class="garden-stars" aria-hidden="true"><span class="gs gs-a"></span><span class="gs gs-b"></span></div>
+        <div class="garden-btns">
+          <button type="button" class="g-btn g-yes" data-garden-act="merge">Merge</button>
+          <button type="button" class="g-btn g-no" data-garden-act="dismiss">Dismiss</button>
+        </div>
+        <p class="garden-out" data-garden-out aria-live="polite">Nothing is merged, retired, or forgotten until you say so.</p>
+      </div>
+      </div>
+    </div>
+  </div>
+  <p class="sky-legend" aria-hidden="true"><span class="lg-item"><span class="lg-star"></span>a star is a memory file</span><span class="lg-item"><span class="lg-streak"></span>a streak is a session</span><span class="lg-hint">point at one to read it</span></p>
+</section>
+
 <!-- ================================================================ THE CONSOLE -->
 <section class="chapter console" id="console" data-chapter="console" data-title="the console">
   <div class="wrap">
@@ -1129,96 +1332,6 @@ Read with memory_read before re-deriving.<span class="t-tag">&lt;/seam-recall&gt
       <li class="thumb thumb-wide rv"><a class="themed-light" href="static/shots/diary-light.webp"><img src="static/shots/diary-light.webp" width="1440" height="900" loading="lazy" alt="Diary: one busy day's entry, with its agent time, model tokens, tasks closed, and what was kept against a usual day, the day's rhythm by hour and by agent, the plan that moved, and a ring of the agents that did the work, beside the month's days"></a><a class="themed-dark" href="static/shots/diary-dark.webp"><img src="static/shots/diary-dark.webp" width="1440" height="900" loading="lazy" alt="Diary: one busy day's entry, with its agent time, model tokens, tasks closed, and what was kept against a usual day, the day's rhythm by hour and by agent, the plan that moved, and a ring of the agents that did the work, beside the month's days"></a><p><b>Diary</b> An optional page for each day: what your agents worked on, and the time and tokens it took.</p></li>
     </ul>
     <p class="fine">Screens from demo instances seeded with fictional data, with the optional research and Diary features switched on. They are source builds, where the daily backup of a release install starts off, which is why one card says so. The console is served by your own daemon, and nothing on it leaves your computers.</p>
-  </div>
-</section>
-
-<!-- ================================================================ TRY IT -->
-<!-- Three steps down the left, the way out on the right. The third step and
-     the requests under it are what to say on day one; each prompt is meant to
-     be copied, and docs/first-prompts/ has what the agent does with it. -->
-<section class="chapter install" id="quickstart" data-chapter="quickstart" data-title="try it">
-  <div class="wrap">
-    <header class="ch-head ch-head-wide">
-      <p class="ch-mark">try it</p>
-      <h2 class="h2 rv">Try it this afternoon.</h2>
-      <p class="lede rv">One command installs it and wires the agents it finds. If it isn't for you, one command takes it all back out and leaves your notes where they are.</p>
-    </header>
-
-    <div class="install-grid">
-      <ol class="qs">
-        <li class="qs-step rv">
-          <div class="qs-main">
-            <h3><span class="qs-n">1</span>Install</h3>
-            <div class="os-switch" role="group" aria-label="Show the install command for">
-              <button type="button" data-os-pick="unix" aria-pressed="false">macOS / Linux</button>
-              <button type="button" data-os-pick="windows" aria-pressed="false">Windows</button>
-            </div>
-            <p class="os-cap" data-os-block="unix">macOS / Linux</p>
-            <div class="code" data-os-block="unix"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="curl -fsSL https://thereisnospoon.org/install | sh">curl -fsSL https://thereisnospoon.org/install | sh</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
-            <p class="os-cap" data-os-block="windows">Windows</p>
-            <div class="code" data-os-block="windows"><span class="p" aria-hidden="true">PS&gt;</span><span class="cmd" data-copy="irm https://thereisnospoon.org/install.ps1 | iex">irm https://thereisnospoon.org/install.ps1 | iex</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
-            <div class="qs-out" data-os-block="unix">
-<p class="qs-out-h">what it prints, abridged (macOS)</p>
-<p>checksum     ok</p>
-<p>signature    ok (sigstore)</p>
-<p>owner        ok (owner-yk1)</p>
-<p>installed    /Users/you/.local/bin/seamlessd, /Users/you/.local/bin/seam</p>
-<p class="qs-out-gap">&hellip;</p>
-<p>service      com.arctop.seamless (launchd)</p>
-<p>healthz      ok -- http://127.0.0.1:8081/healthz</p>
-            </div>
-            <div class="qs-out" data-os-block="windows">
-<p class="qs-out-h">what it prints, abridged (Windows)</p>
-<p>checksum     ok</p>
-<p>signature    ok (sigstore)</p>
-<p>owner        ok (owner-yk1)</p>
-<p>installed    C:\Users\you\.local\bin\seamlessd.exe, C:\Users\you\.local\bin\seam.exe</p>
-<p class="qs-out-gap">&hellip;</p>
-<p>service      Seamless (Scheduled Task, at logon)</p>
-<p>healthz      ok -- http://127.0.0.1:8081/healthz</p>
-            </div>
-            <details class="what">
-              <summary class="what-s">What this does</summary>
-              <p data-os-block="unix">Fetches the release for your platform and checks it against checksums the maintainer signed with a hardware key, installs <code>seamlessd</code> and <code>seam</code> into <code>~/.local/bin</code>, generates the API key, wires the clients it detects (Claude Code, the Claude app's chat surface, and Codex: hooks, MCP, and skills), and starts the daemon as a per-user service on <code>127.0.0.1:8081</code> with data in <code>~/.seamless</code>, backed up every day. Needs <code>curl</code> and <code>tar</code>. No Go, no CGO, no database, and no LLM key: recall is full-text only until you add OpenAI or Ollama for embeddings. At a terminal it first asks how this computer will be used: Standalone, everything here (the default), or Networked, as the Server your other computers connect to or a Client of one (<a href="docs/guides/network-install/">how</a>).</p>
-              <p data-os-block="windows">Fetches the release for your platform and checks it against checksums the maintainer signed with a hardware key, installs <code>seamlessd.exe</code> and <code>seam.exe</code> into <code>~\.local\bin</code>, generates the API key, wires the clients it detects (Claude Code, the Claude app's chat surface, and Codex: hooks, MCP, and skills), and starts the daemon as a per-user Scheduled Task (at logon, as you, no admin) on <code>127.0.0.1:8081</code> with data in <code>~\.seamless</code>. Needs nothing beyond Windows itself; PowerShell 5.1 and 7 both work. No LLM key either: recall is full-text only until you add OpenAI or Ollama for embeddings. At a terminal it first asks whether this computer is Standalone or a Client of a Seamless Server on another computer: a Windows computer is never the Server, and as a Client its agents never open a locked project (<a href="docs/guides/network-install/">how</a>).</p>
-              <p>It is <a href="install">one shell script</a> (<a href="install.ps1">one PowerShell script</a> on Windows), and piping a stranger's script into a shell deserves a read first. Prefer a toolchain, or the pieces one at a time? <code>go install</code>, a <a href="https://github.com/arctop/seamless/releases">prebuilt archive</a>, and <code>make install</code> all land in the same place; see <a href="docs/install/">Install &amp; deploy</a>.</p>
-            </details>
-          </div>
-        </li>
-        <li class="qs-step rv">
-          <div class="qs-main">
-            <h3><span class="qs-n">2</span>Open your agent in any repo</h3>
-            <div class="code"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="cd ~/code/myrepo &amp;&amp; claude">cd ~/code/myrepo &amp;&amp; claude</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
-            <p class="qs-note">Restart the client once. There is nothing to configure: the session opens with a <code>&lt;seam-briefing&gt;</code> block. Guides for <a href="docs/codex-cli/">Codex</a> and <a href="claude-app/">the Claude app</a>.</p>
-          </div>
-        </li>
-        <li class="qs-step rv" id="asks">
-          <div class="qs-main">
-            <h3><span class="qs-n">3</span>Teach it one rule</h3>
-            <div class="code say"><span class="say-label">prompt</span><span class="cmd" data-copy="Save this to Seamless as a constraint: never force-push main.">Save this to Seamless as a constraint: never force-push main.</span><button class="copy-btn" type="button" aria-label="Copy the request">copy</button></div>
-            <p class="qs-note">Now start a fresh session in the same repo, in Codex if you run it (it asks you to approve its hooks once). The rule is in the briefing before you type anything. That is this page&rsquo;s claim, checked on your own computer.</p>
-            <details class="what more-asks">
-              <summary class="what-s">Three more to try</summary>
-            <div class="code say"><span class="say-label">prompt</span><span class="cmd" data-copy="Make a Seamless plan with tasks: move sessions to Redis, then migrate the existing sessions, then update the deploy runbook.">Make a Seamless plan with tasks: move sessions to Redis, then migrate the existing sessions, then update the deploy runbook.</span><button class="copy-btn" type="button" aria-label="Copy the request">copy</button></div>
-            <div class="code say"><span class="say-label">prompt</span><span class="cmd" data-copy="Go through my past Claude Code sessions for this repo in ~/.claude/projects and list the decisions and gotchas worth keeping. Save the ones I pick to Seamless.">Go through my past Claude Code sessions for this repo in ~/.claude/projects and list the decisions and gotchas worth keeping. Save the ones I pick to Seamless.</span><button class="copy-btn" type="button" aria-label="Copy the request">copy</button></div>
-            <div class="code say"><span class="say-label">prompt</span><span class="cmd" data-copy="Wrap up for today: record what is done and what is left for the next session.">Wrap up for today: record what is done and what is left for the next session.</span><button class="copy-btn" type="button" aria-label="Copy the request">copy</button></div>
-            <p class="qs-note"><a href="docs/first-prompts/">All the first prompts</a>, each with what the agent does and where the result ends up.</p>
-            </details>
-          </div>
-        </li>
-      </ol>
-
-      <aside class="leave rv" aria-labelledby="leave-h">
-        <p class="leave-kicker">changed your mind?</p>
-        <h3 id="leave-h">Leaving takes one command.</h3>
-        <div class="code"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="seamlessd uninstall --dry-run">seamlessd uninstall --dry-run</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
-        <p class="leave-note">Prints exactly what would be removed, and removes nothing.</p>
-        <div class="code"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="seamlessd uninstall">seamlessd uninstall</span><button class="copy-btn" type="button" aria-label="Copy">copy</button></div>
-        <p class="leave-note">Removes the service, the hooks, the MCP registration, the skills, and both binaries.</p>
-        <p class="leave-keep">Your memories and their backups stay in <code>~/.seamless</code>, and your key in <code>~/.config/seamless</code>, unless you add <code>--purge</code>. Same command on Windows.</p>
-        <p class="leave-more"><a class="lnk" href="docs/updating/#uninstall">Update &amp; uninstall, in full <svg aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
-      </aside>
-    </div>
   </div>
 </section>
 
@@ -1329,26 +1442,17 @@ Read with memory_read before re-deriving.<span class="t-tag">&lt;/seam-recall&gt
   </div>
 </section>
 
-<!-- ================================================================ FINALE -->
-<section class="finale" id="spoon">
-  <div class="wrap finale-in">
-    <svg class="finale-mark" viewBox="0 0 120 120" aria-hidden="true">
-      <circle class="fm-ring" cx="60" cy="60" r="34" pathLength="100"/>
-      <path class="fm-cut" d="M20 100 L96 24" pathLength="100"/>
-      <circle class="fm-star" cx="98" cy="22" r="5"/>
-    </svg>
-    <h2 class="h2 finale-h" data-split>There is no spoon.</h2>
-    <p class="finale-p rv">And no black box. What your agents know is a folder of markdown files on your own computer, the briefing made from them, and one queue they share. Nothing in it is forgotten, and no locked project opens, until you say so.</p>
-    <div class="finale-act rv">
-      <p class="os-cap" data-os-block="unix">macOS / Linux</p>
-      <span class="install-pill" data-os-block="unix"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="curl -fsSL https://thereisnospoon.org/install | sh">curl -fsSL https://thereisnospoon.org/install | sh</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></span>
-      <p class="os-cap" data-os-block="windows">Windows</p>
-      <span class="install-pill" data-os-block="windows"><span class="p" aria-hidden="true">PS&gt;</span><span class="cmd" data-copy="irm https://thereisnospoon.org/install.ps1 | iex">irm https://thereisnospoon.org/install.ps1 | iex</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></span>
-      <p class="finale-links">
-        <a class="lnk" href="https://github.com/arctop/seamless"><svg aria-hidden="true"><use href="#i-gh"/></svg> Star it on GitHub</a>
-        <a class="lnk" href="docs/">Read the docs first <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      </p>
-    </div>
+<!-- ================================================================ CODA -->
+<!-- The command once more, for a visitor who read the long version to its
+     end. The close of the pitch is further up, under the install steps. -->
+<section class="coda">
+  <div class="wrap coda-in rv">
+    <p class="coda-say">One command installs it and wires the agents it finds.</p>
+    <p class="os-cap" data-os-block="unix">macOS / Linux</p>
+    <span class="install-pill" data-os-block="unix"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="curl -fsSL https://thereisnospoon.org/install | sh">curl -fsSL https://thereisnospoon.org/install | sh</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></span>
+    <p class="os-cap" data-os-block="windows">Windows</p>
+    <span class="install-pill" data-os-block="windows"><span class="p" aria-hidden="true">PS&gt;</span><span class="cmd" data-copy="irm https://thereisnospoon.org/install.ps1 | iex">irm https://thereisnospoon.org/install.ps1 | iex</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></span>
+    <p class="later" hidden>It installs from a terminal. <button class="lnk later-btn" type="button" data-later><span>Send this page to your computer</span> <svg aria-hidden="true"><use href="#i-arrow"/></svg></button></p>
   </div>
 </section>
 
@@ -1388,20 +1492,11 @@ Read with memory_read before re-deriving.<span class="t-tag">&lt;/seam-recall&gt
   </div>
 </footer>
 
-<!-- The install command, docked: it rises once the hero's own command has
-     scrolled away and steps aside whenever another install command is on
-     screen. home.js runs it (Dock); without JS it never shows. -->
-<aside class="dock" data-dock aria-label="Install Seamless" hidden>
-  <p class="dock-label"><svg aria-hidden="true"><use href="#i-mark"/></svg><b>Install Seamless</b></p>
-  <div class="code dock-code" data-os-block="unix"><span class="p" aria-hidden="true">$</span><span class="cmd" data-copy="curl -fsSL https://thereisnospoon.org/install | sh">curl -fsSL https://thereisnospoon.org/install | sh</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></div>
-  <div class="code dock-code" data-os-block="windows"><span class="p" aria-hidden="true">PS&gt;</span><span class="cmd" data-copy="irm https://thereisnospoon.org/install.ps1 | iex">irm https://thereisnospoon.org/install.ps1 | iex</span><button class="copy-btn" type="button" aria-label="Copy install command">copy</button></div>
-  <button class="dock-x" type="button" aria-label="Hide the install bar" data-dock-x><svg aria-hidden="true"><use href="#i-x"/></svg></button>
-</aside>
 
 <script src="static/scenes.js?v=913912f7"></script>
-<script src="static/scenes-player.js?v=920d99fb"></script>
+<script src="static/scenes-player.js?v=77579e29"></script>
 <script src="static/site.js?v=943ef286"></script>
-<script src="static/home.js?v=576cefd6"></script>
+<script src="static/home.js?v=d0e8c701"></script>
 <script src="static/webmcp.js?v=c9b44136"></script>
 </body>
 </html>
