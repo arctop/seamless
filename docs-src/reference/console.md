@@ -730,11 +730,11 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   below the projects. **Fold** puts it away; this browser remembers, and a
   folded sky stays folded on every visit. Each
   project (and the global scope) owns a wedge sized by its share of memories,
-  largest first. Distance from the centre is when the memory last surfaced to an
+  largest first. Distance from the center is when the memory last surfaced to an
   agent: the core holds the last 24 hours, rings mark 7 days and the staleness
   horizon, `gardener.staleness_days` (90 days by default; the same fresh and
   stale lines the memory reader's "since surfaced" chip uses), and
-  the rim belt holds memories that have never surfaced. Colour is kind; size is
+  the rim belt holds memories that have never surfaced. Color is kind; size is
   demand (the query-gated utility score, so a big star is one agents pull, not
   one the briefing merely shows). Hollow stars have never surfaced, a ring marks
   a starred memory, spikes mark one written today, and today's stars twinkle as
@@ -2256,7 +2256,7 @@ embeddings, the search index, the chat model, backups, the event log), and
 the **outside** services it calls (the LLM provider, GitHub releases).
 
 - **State is the server's.** Each part is running, quiet (on, with nothing in
-  the event log for the last 15 minutes), needs attention, or off - drawn grey,
+  the event log for the last 15 minutes), needs attention, or off - drawn gray,
   with what turning it on takes. The header counts each state; click a count
   to light only those parts.
 - **Motion is evidence.** A part moves only while it works, and light runs
@@ -2645,7 +2645,7 @@ the newest backup's size. The folder is a short chip with a copy button, the
 whole path in its hover, and **Back up now** makes a backup marked **Made by
 you** whatever the schedule says. Its mark is green while backups run on time,
 amber while automatic backups have made none yet, are overdue or are failing,
-red when the service stopped, and grey while they are off.
+red when the service stopped, and gray while they are off.
 
 The schedule, a form with a Save bar, since it holds typed values:
 

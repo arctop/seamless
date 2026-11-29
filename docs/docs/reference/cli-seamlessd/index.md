@@ -258,7 +258,7 @@ while the import actually ran.
 ### Importing a v1 directory
 
 **Idempotent by id**, so re-running imports only what is new - which makes a
-delta re-import safe after the first pass. It honours SIGINT/SIGTERM, and prints
+delta re-import safe after the first pass. It honors SIGINT/SIGTERM, and prints
 a report even when the import ends in an error. With `--embed` on and no usable
 embedder, it warns and imports without vectors rather than failing.
 

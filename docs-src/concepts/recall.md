@@ -72,7 +72,7 @@ every match up to its `limit` and counts the rest.
 ### About that brute-force scan
 
 Cosine similarity is computed by scanning every candidate vector. No ANN index,
-no approximate nearest neighbours, no vector database. For a personal knowledge
+no approximate nearest neighbors, no vector database. For a personal knowledge
 store this is simply fast enough, and it buys exactness and one fewer moving
 part. It is a deliberate trade, not an oversight - and it is the kind of thing
 worth saying out loud rather than hiding behind the word "hybrid".

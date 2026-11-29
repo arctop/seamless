@@ -91,7 +91,7 @@ func TestAdvisoryLead_SaysApproveDecides(t *testing.T) {
 // A move's first line is a sentence, so what follows it starts one.
 func TestSentenceStart(t *testing.T) {
 	require.Equal(t, "The owner approves it", sentenceStart("the owner approves it"))
-	require.Equal(t, "Touch ID was cancelled", sentenceStart("Touch ID was cancelled"))
+	require.Equal(t, "Touch ID was canceled", sentenceStart("Touch ID was canceled"))
 	require.Equal(t, "", sentenceStart(""))
 	require.Equal(t, "`seam approve`", sentenceStart("`seam approve`"))
 }

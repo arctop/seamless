@@ -128,7 +128,7 @@ with `seam approve`, or with a passkey on the request's console page when one
 is enrolled. Choosing a passkey in the dialog opens the request's page for the
 duration chosen there; the passkey signs it with the facts. Where a passkey is
 the only way the dialog can finish, the dialog is that page, which asks the
-duration. Cancelling the Touch ID prompt ends the wait at once
+duration. Canceling the Touch ID prompt ends the wait at once
 (`dialog: touchid_cancelled`; `touchid_closed` when the helper closed without
 approving for another reason), the request still pending. A call refused at a
 lock opens the same dialog. The dialog works across a daemon restart: the daemon
@@ -147,7 +147,7 @@ grant or a move. In a client that shows MCP forms, the dialog's **Approve** or
 console's Approve; a grant's form asks for the access and how long, a move's
 only for the decision. `dialog` may then also be `changed` (the request changed
 while the dialog showed it, so nothing was approved) or `failed` (the decision
-did not go through), both leaving the request pending, as declining, cancelling
+did not go through), both leaving the request pending, as declining, canceling
 or 110 seconds without an answer do. The daemon keeps a TCP client's declared
 dialog modes in this tier too, so the dialog survives a restart.
 

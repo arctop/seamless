@@ -85,7 +85,7 @@ retagging:
 | `ship_plan` | retags a captured plan whose work landed in git as shipped | puts its status back |
 
 A config that names any other kind is refused at load, and `seamlessd doctor`
-says why; the console's form refuses it too. Every other kind is a judgement
+says why; the console's form refuses it too. Every other kind is a judgment
 call (archive, merge, digest, reproject, relocate, rekind, merge_plans), and a
 consolidate or a split cannot be undone.
 

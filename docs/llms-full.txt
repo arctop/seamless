@@ -4530,7 +4530,7 @@ every match up to its `limit` and counts the rest.
 ### About that brute-force scan
 
 Cosine similarity is computed by scanning every candidate vector. No ANN index,
-no approximate nearest neighbours, no vector database. For a personal knowledge
+no approximate nearest neighbors, no vector database. For a personal knowledge
 store this is simply fast enough, and it buys exactness and one fewer moving
 part. It is a deliberate trade, not an oversight - and it is the kind of thing
 worth saying out loud rather than hiding behind the word "hybrid".
@@ -5870,7 +5870,7 @@ retagging:
 | `ship_plan` | retags a captured plan whose work landed in git as shipped | puts its status back |
 
 A config that names any other kind is refused at load, and `seamlessd doctor`
-says why; the console's form refuses it too. Every other kind is a judgement
+says why; the console's form refuses it too. Every other kind is a judgment
 call (archive, merge, digest, reproject, relocate, rekind, merge_plans), and a
 consolidate or a split cannot be undone.
 
@@ -8296,7 +8296,7 @@ shows every trial with expected and actual side by side - which is where a
 mis-predicted expectation is easiest to spot. Watch there while a fleet works a
 lab; nothing on either screen writes.
 
-## Distil, then stop
+## Distill, then stop {#distil-then-stop}
 
 A lab is a working record, not a conclusion. When the investigation resolves,
 write **one memory** that captures what is now known:
@@ -13785,7 +13785,7 @@ Bind this connection to a work session and return its project briefing. Claude C
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `cwd` | string | no | Absolute working directory. The git repository it is in decides the project, and a repository maps itself to a project on its first session -- no setup step (`seamlessd map-repo` only overrides the derived slug) |
-| `host` | string | no | Machine this agent runs on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host; pass it only when dialling a daemon on another machine |
+| `host` | string | no | Machine this agent runs on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host; pass it only when dialing a daemon on another machine |
 | `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
 | `model` | string | no | Model id powering this agent, exactly as the provider names it (e.g. claude-fable-5, gpt-5.5). Stamped onto memories/notes this session writes; hooks keep it current for Claude Code/Codex sessions, so pass it mainly from other clients |
 | `name` | string | no | Resume the session with this name: a sess/* name from an earlier call, or the cc/... or cx/... on your briefing's 'Seam session' line. A new name starts a separate session under that name; omit it to use your own session, or a fresh one |
@@ -14027,7 +14027,7 @@ with `seam approve`, or with a passkey on the request's console page when one
 is enrolled. Choosing a passkey in the dialog opens the request's page for the
 duration chosen there; the passkey signs it with the facts. Where a passkey is
 the only way the dialog can finish, the dialog is that page, which asks the
-duration. Cancelling the Touch ID prompt ends the wait at once
+duration. Canceling the Touch ID prompt ends the wait at once
 (`dialog: touchid_cancelled`; `touchid_closed` when the helper closed without
 approving for another reason), the request still pending. A call refused at a
 lock opens the same dialog. The dialog works across a daemon restart: the daemon
@@ -14046,7 +14046,7 @@ grant or a move. In a client that shows MCP forms, the dialog's **Approve** or
 console's Approve; a grant's form asks for the access and how long, a move's
 only for the decision. `dialog` may then also be `changed` (the request changed
 while the dialog showed it, so nothing was approved) or `failed` (the decision
-did not go through), both leaving the request pending, as declining, cancelling
+did not go through), both leaving the request pending, as declining, canceling
 or 110 seconds without an answer do. The daemon keeps a TCP client's declared
 dialog modes in this tier too, so the dialog survives a restart.
 
@@ -15674,7 +15674,7 @@ from the keychain, and that key signs its own retirement, so the daemon removes
 its credential in the same transaction that stores the new one, and
 `seam touchid enroll` names the key it retired. Only a credential whose own key
 signs is retired, so another Mac's Touch ID key and a passkey are never
-removed this way. If the earlier key does not sign (its prompt is cancelled),
+removed this way. If the earlier key does not sign (its prompt is canceled),
 the daemon keeps it, and the app's closing alert gives the
 `seamlessd approvers remove` command for it.
 
@@ -15702,7 +15702,7 @@ app for that request: it reads the request's facts from the daemon itself,
 shows them in the Touch ID prompt, and signs over the request and the
 duration you chose. A Touch ID approval is accepted on the `peer_auth` socket
 only. If you cancel the Touch ID prompt, the agent's waiting call answers at
-once that Touch ID was cancelled and the request is still pending.
+once that Touch ID was canceled and the request is still pending.
 
 ### seam touchid status {#seam_touchid_status}
 
@@ -16084,7 +16084,7 @@ logic an `http` hook would. Claude Code requires a command hook for SessionStart
 Codex's profile uses command hooks throughout and passes `--client codex` so the
 daemon selects its payload adapter.
 
-Two behaviours matter if you are debugging a hook:
+Two behaviors matter if you are debugging a hook:
 
 - **Failures do not block the session.** A missing config, an unreachable
   daemon, or an unreadable stdin is reported on stderr and exits 0. A daemon
@@ -16417,7 +16417,7 @@ while the import actually ran.
 ### Importing a v1 directory
 
 **Idempotent by id**, so re-running imports only what is new - which makes a
-delta re-import safe after the first pass. It honours SIGINT/SIGTERM, and prints
+delta re-import safe after the first pass. It honors SIGINT/SIGTERM, and prints
 a report even when the import ends in an error. With `--embed` on and no usable
 embedder, it warns and imports without vectors rather than failing.
 
@@ -19006,7 +19006,7 @@ or the peer_auth socket - and under peer_auth a session of another account is
 not found.
 
 It is the one hook route that reports its outcome: the body is always the
-plain acknowledgement (`{"continue":true,"suppressOutput":true}`), so a guard
+plain acknowledgment (`{"continue":true,"suppressOutput":true}`), so a guard
 that uses `seam hook session-taint` as its whole hook command hands its client
 valid hook output, while the `X-Seamless-Taint` header and the status say what
 happened - `marked` or `already-marked` (200; the first mark stands), `off`
@@ -19587,7 +19587,7 @@ them only when you want to talk to the service manager directly.
 
 **macOS:**
 
-A user LaunchAgent labelled `com.arctop.seamless` in
+A user LaunchAgent labeled `com.arctop.seamless` in
 `~/Library/LaunchAgents/`, logging to `~/.seamless/seamlessd.log` (`make logs`
 follows it from a clone). The universal verbs wrap:
 
@@ -19679,7 +19679,7 @@ goes to `~/.seamless/update/logs/<attempt>.log`.
 **macOS:**
 
 A child process in a session of its own (`setsid`). launchd stops a
-LaunchAgent by signalling its process group (on `bootout`, on `kickstart -k`,
+LaunchAgent by signaling its process group (on `bootout`, on `kickstart -k`,
 and when the daemon is killed), and the updater has left that group, so the
 installer's reload of the service does not reach it. The installer reloads
 with `launchctl bootout` and `bootstrap`, never by re-executing the loaded job
@@ -21011,11 +21011,11 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   below the projects. **Fold** puts it away; this browser remembers, and a
   folded sky stays folded on every visit. Each
   project (and the global scope) owns a wedge sized by its share of memories,
-  largest first. Distance from the centre is when the memory last surfaced to an
+  largest first. Distance from the center is when the memory last surfaced to an
   agent: the core holds the last 24 hours, rings mark 7 days and the staleness
   horizon, `gardener.staleness_days` (90 days by default; the same fresh and
   stale lines the memory reader's "since surfaced" chip uses), and
-  the rim belt holds memories that have never surfaced. Colour is kind; size is
+  the rim belt holds memories that have never surfaced. Color is kind; size is
   demand (the query-gated utility score, so a big star is one agents pull, not
   one the briefing merely shows). Hollow stars have never surfaced, a ring marks
   a starred memory, spikes mark one written today, and today's stars twinkle as
@@ -22537,7 +22537,7 @@ embeddings, the search index, the chat model, backups, the event log), and
 the **outside** services it calls (the LLM provider, GitHub releases).
 
 - **State is the server's.** Each part is running, quiet (on, with nothing in
-  the event log for the last 15 minutes), needs attention, or off - drawn grey,
+  the event log for the last 15 minutes), needs attention, or off - drawn gray,
   with what turning it on takes. The header counts each state; click a count
   to light only those parts.
 - **Motion is evidence.** A part moves only while it works, and light runs
@@ -22926,7 +22926,7 @@ the newest backup's size. The folder is a short chip with a copy button, the
 whole path in its hover, and **Back up now** makes a backup marked **Made by
 you** whatever the schedule says. Its mark is green while backups run on time,
 amber while automatic backups have made none yet, are overdue or are failing,
-red when the service stopped, and grey while they are off.
+red when the service stopped, and gray while they are off.
 
 The schedule, a form with a Save bar, since it holds typed values:
 

@@ -22,7 +22,7 @@ package mcp
 // form sent back without one decides nothing), the access where the request
 // offers read-only or read and write (read-only by default), and for a grant
 // how long. A move has no access choice and, nothing being locked without
-// peer_auth, no duration: it lasts for good. Declining, cancelling and the
+// peer_auth, no duration: it lasts for good. Declining, canceling and the
 // dialog's bound (DialogWait, from the start of the call) decide nothing: the
 // request stays pending, for the owner to decide in their terminal or the
 // console, or in the next dialog.
@@ -438,7 +438,7 @@ func advisoryDialogMessage(af advisoryForm, stopAt time.Time) string {
 	}
 	b.WriteString("\nChoosing Approve decides the request now, with no other proof: without peer_auth this approval is " +
 		"advisory, since Seamless cannot tell who answers this dialog, and any process holding the bearer key could " +
-		"make the same decision. Choosing Deny denies it. Declining or cancelling decides nothing: the request stays " +
+		"make the same decision. Choosing Deny denies it. Declining or canceling decides nothing: the request stays " +
 		"pending for `seam approve " + plain(f.Short) + "` in a terminal of your own " + access.NotBang + ", or the console's " +
 		"Access requests page.")
 	return b.String()

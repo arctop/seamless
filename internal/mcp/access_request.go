@@ -229,7 +229,7 @@ type accessRequestResult struct {
 	OpenUntil string `json:"open_until,omitempty"`
 	// Dialog is how the in-session approval dialog ended (accepted, declined,
 	// cancelled, unoffered, unanswered, or -- accepted with Touch ID --
-	// touchid_cancelled when the owner cancelled the Touch ID prompt and
+	// touchid_cancelled when the owner canceled the Touch ID prompt and
 	// touchid_closed when the helper closed without approving; in the advisory
 	// tier, where accepting decides, changed when the request changed while
 	// the dialog showed it and failed when the decision did not go through,
@@ -541,7 +541,7 @@ func accessRequestNext(t dialogTarget, ways access.Ways, end dialogEnd) string {
 	lead := ""
 	switch end.answer {
 	case answerTouchIDCancelled:
-		lead = "Touch ID was cancelled, so nothing was approved and " + t.what() + " is still pending: "
+		lead = "Touch ID was canceled, so nothing was approved and " + t.what() + " is still pending: "
 	case answerTouchIDClosed:
 		lead = "the Touch ID approver closed without approving, so " + t.what() + " is still pending: "
 	case answerChanged:

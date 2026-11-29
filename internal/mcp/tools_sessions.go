@@ -39,7 +39,7 @@ func sessionStartTool() mcp.Tool {
 		// needs these: cwd alone is ambiguous across devices, and the daemon will
 		// not read its own disk to resolve another machine's path. A local client
 		// sends none of them and nothing changes.
-		mcp.WithString("host", mcp.Description("Machine this agent runs on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host; pass it only when dialling a daemon on another machine")),
+		mcp.WithString("host", mcp.Description("Machine this agent runs on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host; pass it only when dialing a daemon on another machine")),
 		mcp.WithString("repo_root", mcp.Description("Absolute git repository root enclosing cwd, resolved on YOUR machine. Required when host is not the daemon's: the daemon cannot read your filesystem to find it")),
 		mcp.WithString("main_worktree_root", mcp.Description("Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root")),
 		mcp.WithString("repo_origin", mcp.Description("The repository's origin remote URL, which is how the same repo checked out on two machines is recognized as one project")),

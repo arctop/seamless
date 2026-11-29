@@ -31,11 +31,11 @@ func TestApproverStderr_EndsWithTheHelper(t *testing.T) {
 	helper, err := os.OpenFile(s.stderrPath(), os.O_WRONLY, 0)
 	require.NoError(t, err)
 	s.handedOver()
-	_, err = helper.WriteString("SeamApprove: Not approved: the Touch ID prompt was cancelled.\n")
+	_, err = helper.WriteString("SeamApprove: Not approved: the Touch ID prompt was canceled.\n")
 	require.NoError(t, err)
 	tail, ended = s.wait(quit, 3*approverStderrPoll)
 	require.False(t, ended, "written, not yet exited")
-	require.Equal(t, "SeamApprove: Not approved: the Touch ID prompt was cancelled.\n", string(tail))
+	require.Equal(t, "SeamApprove: Not approved: the Touch ID prompt was canceled.\n", string(tail))
 
 	require.NoError(t, helper.Close())
 	tail, ended = s.wait(quit, time.Minute)
@@ -62,7 +62,7 @@ func TestApproverStderr_ALateHelperIsHeard(t *testing.T) {
 
 	helper, err := os.OpenFile(s.stderrPath(), os.O_WRONLY, 0)
 	require.NoError(t, err)
-	_, err = helper.WriteString("SeamApprove: Not approved: the Touch ID prompt was cancelled.\n")
+	_, err = helper.WriteString("SeamApprove: Not approved: the Touch ID prompt was canceled.\n")
 	require.NoError(t, err)
 	require.NoError(t, helper.Close())
 	tail, ended := s.wait(quit, time.Minute)

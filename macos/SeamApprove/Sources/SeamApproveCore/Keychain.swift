@@ -197,7 +197,7 @@ public final class SecureEnclaveKeyStore: KeyStore {
         guard let signature = SecKeyCreateSignature(secKey, .ecdsaSignatureMessageX962SHA256, message as CFData, &cfError) as Data? else {
             let e = cfError?.takeRetainedValue() as Error? as NSError?
             if let e = e, Self.isCancel(e) {
-                throw ApproverError.cancelled("The Touch ID prompt was cancelled.")
+                throw ApproverError.cancelled("The Touch ID prompt was canceled.")
             }
             throw ApproverError.keyStore("Touch ID did not sign: " + Self.describe(e))
         }

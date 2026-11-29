@@ -928,7 +928,7 @@
             "type": "string"
           },
           "host": {
-            "description": "Machine this agent runs on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host; pass it only when dialling a daemon on another machine",
+            "description": "Machine this agent runs on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host; pass it only when dialing a daemon on another machine",
             "type": "string"
           },
           "main_worktree_root": {

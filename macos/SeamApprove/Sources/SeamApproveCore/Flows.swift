@@ -12,7 +12,7 @@ public enum ApproverError: Error, Equatable, CustomStringConvertible {
     case transport(String)
     /// The key store is unavailable or failed.
     case keyStore(String)
-    /// The owner cancelled (a dialog or the Touch ID prompt).
+    /// The owner canceled (a dialog or the Touch ID prompt).
     case cancelled(String)
 
     public var description: String {
@@ -61,9 +61,9 @@ public enum Outcome: Equatable {
     /// `stderrLine` is the last line the app writes to stderr, without its
     /// newline. The `seam mcp-proxy` bridge reads it through `open --stderr`
     /// (the exit status does not survive LaunchServices) and reports a line
-    /// that begins "SeamApprove: Not approved:" as a cancelled approval
+    /// that begins "SeamApprove: Not approved:" as a canceled approval
     /// (cmd/seam/mcpproxy_approver.go approverOutcome). Both sides pin the
-    /// cancelled line in a test: change them together.
+    /// canceled line in a test: change them together.
     public var stderrLine: String { "SeamApprove: " + message }
 }
 
@@ -104,12 +104,12 @@ public protocol KeyStore {
     /// raw public key (65 bytes: 0x04, X, Y).
     func create() throws -> (StoredKey, Data)
     /// `sign` asks for the owner's presence with `reason` and returns the
-    /// ASN.1 DER ECDSA signature over SHA-256 of message. A cancelled prompt
+    /// ASN.1 DER ECDSA signature over SHA-256 of message. A canceled prompt
     /// throws ApproverError.cancelled.
     func sign(_ message: Data, with key: StoredKey, reason: String) throws -> Data
     /// `signAll` signs each message with its key in one run of prompts: the
     /// owner's presence is asked for with `reason`, once where one check can
-    /// cover every key. The first signature must succeed (a cancelled prompt
+    /// cover every key. The first signature must succeed (a canceled prompt
     /// throws ApproverError.cancelled); a later one that does not is nil.
     func signAll(_ signings: [Signing], reason: String) throws -> [Data?]
     func setCredential(_ id: String, for key: StoredKey) throws
@@ -201,7 +201,7 @@ public struct Flows {
             do {
                 signature = try keys.sign(message, with: key, reason: reason)
             } catch ApproverError.cancelled {
-                throw ApproverError.cancelled("Not approved: the Touch ID prompt was cancelled.")
+                throw ApproverError.cancelled("Not approved: the Touch ID prompt was canceled.")
             }
 
             let sent = try transport.exchange(HTTPRequest(method: "POST", path: "/console/access/\(id)/approve?format=json", form: [
@@ -263,7 +263,7 @@ public struct Flows {
             do {
                 signatures = try keys.signAll(signings, reason: Reason.enrollment(account: account, replacing: !replacing.isEmpty, role: role))
             } catch ApproverError.cancelled {
-                throw ApproverError.cancelled("Not enrolled: the Touch ID prompt was cancelled.")
+                throw ApproverError.cancelled("Not enrolled: the Touch ID prompt was canceled.")
             }
             guard let first = signatures.first, let signature = first else {
                 throw ApproverError.keyStore("Touch ID did not sign the enrollment.")
@@ -274,7 +274,7 @@ public struct Flows {
                 FormField("public_key", publicKey.base64EncodedString()),
                 FormField("signature", signature.base64EncodedString()),
             ]
-            // An earlier key that could not sign (its prompt was cancelled)
+            // An earlier key that could not sign (its prompt was canceled)
             // is not named: the daemon keeps it, and the alert says how to
             // remove it.
             for (old, sig) in zip(replacing, signatures.dropFirst()) {
@@ -314,7 +314,7 @@ public struct Flows {
         var problem: String?
         for _ in 0..<5 {
             guard let typed = ui.enrollCode(command: command, key: key, problem: problem, role: role) else {
-                throw ApproverError.cancelled("Not enrolled: cancelled.")
+                throw ApproverError.cancelled("Not enrolled: canceled.")
             }
             let normalized: String
             do {

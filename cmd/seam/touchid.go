@@ -238,7 +238,7 @@ func runTouchIDEnroll(ctx context.Context, e *env, o *touchIDEnrollOpts, _ []str
 	}
 	added := newKeys(before, after)
 	if len(added) == 0 {
-		msg := "no new Touch ID key is enrolled: Seamless Approve was cancelled, or the daemon refused the code " +
+		msg := "no new Touch ID key is enrolled: Seamless Approve was canceled, or the daemon refused the code " +
 			"(it may be mistyped, expired or already used) -- mint a fresh code and run seam touchid enroll again"
 		if onClient {
 			// An app installed before this seam, kept at the y/N, does not

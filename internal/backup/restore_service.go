@@ -313,7 +313,7 @@ func (s *Service) cancelRestore() error {
 		return nil
 	}
 	if p.Stage != StageStaged {
-		return failf(RestoreReasonPending, "the restore is already being applied, so it cannot be cancelled")
+		return failf(RestoreReasonPending, "the restore is already being applied, so it cannot be canceled")
 	}
 	if err := os.Remove(PendingPath(s.d.DataDir)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("backup: cancel the restore: %w", err)
@@ -321,7 +321,7 @@ func (s *Service) cancelRestore() error {
 	_ = os.RemoveAll(workDir(s.d.DataDir, p.ID))
 	s.pending = nil
 	s.pendingSeen = s.readPending()
-	s.log.Info("backup: a staged restore was cancelled", "id", p.ID)
+	s.log.Info("backup: a staged restore was canceled", "id", p.ID)
 	return nil
 }
 

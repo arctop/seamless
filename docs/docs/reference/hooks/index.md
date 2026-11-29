@@ -220,7 +220,7 @@ or the peer_auth socket - and under peer_auth a session of another account is
 not found.
 
 It is the one hook route that reports its outcome: the body is always the
-plain acknowledgement (`{"continue":true,"suppressOutput":true}`), so a guard
+plain acknowledgment (`{"continue":true,"suppressOutput":true}`), so a guard
 that uses `seam hook session-taint` as its whole hook command hands its client
 valid hook output, while the `X-Seamless-Taint` header and the status say what
 happened - `marked` or `already-marked` (200; the first mark stands), `off`

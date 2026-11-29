@@ -484,7 +484,7 @@ func TestDialog_DeclineOrCancelLeavesThePendingRequest(t *testing.T) {
 		word   string
 	}{
 		{mcp.ElicitationResponseActionDecline, "declined"},
-		{mcp.ElicitationResponseActionCancel, "cancelled"},
+		{mcp.ElicitationResponseActionCancel, "canceled"},
 	} {
 		t.Run(c.word, func(t *testing.T) {
 			d := newDialogRig(t, dialogOpts{wait: dlgLong})
@@ -506,7 +506,7 @@ func TestDialog_DeclineOrCancelLeavesThePendingRequest(t *testing.T) {
 	}
 }
 
-// A call cancelled mid-wait ends its dialog with it: the same connection is
+// A call canceled mid-wait ends its dialog with it: the same connection is
 // offered a fresh dialog for the same request at once (one per request per
 // connection at a time, and the first is gone).
 func TestDialog_ClientCancelEndsTheWait(t *testing.T) {
@@ -532,7 +532,7 @@ func TestDialog_ClientCancelEndsTheWait(t *testing.T) {
 		cancel()
 	}()
 	_, err := agent.CallTool(callCtx, mcp.CallToolRequest{Params: mcp.CallToolParams{Name: "tasks_list"}})
-	require.Error(t, err, "the call was cancelled")
+	require.Error(t, err, "the call was canceled")
 
 	deadline := time.Now().Add(20 * time.Second)
 	var text string
@@ -542,7 +542,7 @@ func TestDialog_ClientCancelEndsTheWait(t *testing.T) {
 			break
 		}
 	}
-	require.Contains(t, text, "the approval dialog was declined", "the cancelled call's dialog was released")
+	require.Contains(t, text, "the approval dialog was declined", "the canceled call's dialog was released")
 	require.Len(t, d.pending(), 1, "the same request, found again")
 	require.Empty(t, d.liveLeases())
 }
@@ -972,8 +972,8 @@ func TestDialog_TouchIDEndAnswersAtOnce(t *testing.T) {
 	for _, c := range []struct {
 		outcome, answer, words, next string
 	}{
-		{"cancelled", "touchid_cancelled", "Remedy: Touch ID was cancelled in the approval dialog, so nothing was approved; ",
-			"Touch ID was cancelled, so nothing was approved and access request "},
+		{"cancelled", "touchid_cancelled", "Remedy: Touch ID was canceled in the approval dialog, so nothing was approved; ",
+			"Touch ID was canceled, so nothing was approved and access request "},
 		{"closed", "touchid_closed", "Remedy: the Touch ID approver closed without approving; ",
 			"the Touch ID approver closed without approving, so access request "},
 	} {
@@ -1048,7 +1048,7 @@ func TestDialog_TouchIDEndFromElsewhereIsDropped(t *testing.T) {
 	}()
 	text := d.refused(agent, "tasks_list", nil)
 	require.Contains(t, text, "\nRemedy: the approval dialog stopped waiting at ")
-	require.NotContains(t, text, "Touch ID was cancelled")
+	require.NotContains(t, text, "Touch ID was canceled")
 	require.Len(t, d.pending(), 1)
 }
 

@@ -304,7 +304,7 @@ them only when you want to talk to the service manager directly.</p>
 <h2 id="the-service-on-your-os">The service on your OS</h2>
 <div class="ctx-variant" data-ctx-os="macos">
 <p class="ctx-label"><span class="ctx-chip">macOS</span></p>
-<p>A user LaunchAgent labelled <code>com.arctop.seamless</code> in
+<p>A user LaunchAgent labeled <code>com.arctop.seamless</code> in
 <code>~/Library/LaunchAgents/</code>, logging to <code>~/.seamless/seamlessd.log</code> (<code>make logs</code>
 follows it from a clone). The universal verbs wrap:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">launchctl print gui/<span class="k">$(</span>id -u<span class="k">)</span>/com.arctop.seamless        <span class="c1"># state</span>
@@ -380,7 +380,7 @@ goes to <code>~/.seamless/update/logs/&lt;attempt&gt;.log</code>.</p>
 <div class="ctx-variant" data-ctx-os="macos">
 <p class="ctx-label"><span class="ctx-chip">macOS</span></p>
 <p>A child process in a session of its own (<code>setsid</code>). launchd stops a
-LaunchAgent by signalling its process group (on <code>bootout</code>, on <code>kickstart -k</code>,
+LaunchAgent by signaling its process group (on <code>bootout</code>, on <code>kickstart -k</code>,
 and when the daemon is killed), and the updater has left that group, so the
 installer's reload of the service does not reach it. The installer reloads
 with <code>launchctl bootout</code> and <code>bootstrap</code>, never by re-executing the loaded job
