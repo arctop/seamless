@@ -810,8 +810,9 @@ func (s *Service) assembleBriefing(project, source string, sec briefingSections,
 	totalMems := len(constraints) + len(sec.favorites) + len(sec.conventions) + len(index) + len(sec.stages)
 	breakdown := kindBreakdown(len(constraints), len(sec.conventions), len(sec.stages))
 	headLine := func(renderedFindings int) string {
-		return fmt.Sprintf("<seam-briefing>\nSeam project: %s -- %d memories%s, %d recent findings.\n",
-			sanitizeName(label, 80), totalMems, breakdown, renderedFindings)
+		return fmt.Sprintf("<seam-briefing>\nSeam project: %s -- %s%s, %s.\n",
+			sanitizeName(label, 80), countNoun(totalMems, "memory", "memories"), breakdown,
+			countNoun(renderedFindings, "recent finding", "recent findings"))
 	}
 
 	// Pinned sections are composed up front so their cost is reserved before

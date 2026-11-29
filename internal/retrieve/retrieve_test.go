@@ -83,8 +83,9 @@ func TestBriefingSectionsAndSanitization(t *testing.T) {
 	// Header reports one memory total with constraints as its named subset (1
 	// constraint + 3 index memories incl. the visible global = 4), not two
 	// disjoint pools -- so the count reconciles with the rendered constraint and
-	// memory lines. Singular kinds render singular ("1 constraint").
-	require.Contains(t, b, "Seam project: seam -- 4 memories (1 constraint), 1 recent findings.")
+	// memory lines. Singular counts render singular ("1 constraint", "1 recent
+	// finding").
+	require.Contains(t, b, "Seam project: seam -- 4 memories (1 constraint), 1 recent finding.")
 	require.Contains(t, b, "Constraints (binding for every session):")
 	require.Contains(t, b, "- no-force-push: never force push to main")
 	require.Contains(t, b, "chroma-boot-race")
@@ -114,6 +115,28 @@ func TestBriefingSectionsAndSanitization(t *testing.T) {
 	require.NotContains(t, gb, "no-force-push")
 	require.Contains(t, gbIDs, "01C")
 	require.NotContains(t, gbIDs, "01A")
+}
+
+// pageBriefing is a new user's first briefing: one constraint and nothing
+// else. The landing's model of Seamless prints it from the same memory, and
+// its test (site-src/test/model.test.mjs) reads this constant to hold the two
+// equal.
+const pageBriefing = "<seam-briefing>\nSeam project: page -- 1 memory (1 constraint), 0 recent findings.\n" +
+	"\nConstraints (binding for every session):\n- never-force-push-main: Never force-push main.\n" +
+	"Recall on demand with recall; read a memory with memory_read. Trust a tool's inputSchema (required + enums) over prose when building a call.\n" +
+	"</seam-briefing>"
+
+// A briefing of one memory says so in the singular: "1 memories" was what the
+// product printed before.
+func TestBriefingHeaderSingularMemory(t *testing.T) {
+	db := setupDB(t)
+	ctx := context.Background()
+	require.NoError(t, store.SetSetting(ctx, db, store.SettingRepoProjectMap, `{"/work/page":"page"}`))
+	insMem(t, db, "01A", "constraint", "never-force-push-main", "Never force-push main.", "page")
+
+	b, _, err := New(db, nil, budgets(), nil).Briefing(ctx, BriefingInput{CWD: "/work/page", Source: "startup"})
+	require.NoError(t, err)
+	require.Equal(t, pageBriefing, b)
 }
 
 // insNote inserts a notes_index row (no fts), updated at ts.

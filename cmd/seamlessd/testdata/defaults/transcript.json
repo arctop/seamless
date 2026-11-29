@@ -1532,7 +1532,7 @@
           "briefing": {
             "lines": [
               "<seam-briefing>",
-              "Seam project: example-confidential -- 1 memories, 0 recent findings.",
+              "Seam project: example-confidential -- 1 memory, 0 recent findings.",
               "Isolation: confidential -- writes outside this project are disabled",
               "",
               "Memories (example-confidential):",
@@ -3090,7 +3090,7 @@
         "additionalContext": {
           "lines": [
             "<seam-briefing>",
-            "Seam project: example-open-beta -- 1 memories, 0 recent findings.",
+            "Seam project: example-open-beta -- 1 memory, 0 recent findings.",
             "",
             "Memories (example-open-beta):",
             "- example-style-reference: Where the shared example style guide lives",
