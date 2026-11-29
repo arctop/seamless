@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Placeholder head of the new landing (plan one-sky). The frame and HUD step
+     replaces it; the fonts step owns its font block. The build fills each
+     mark in double braces: see site-src/README.md. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Seamless: placeholder build of the new landing</title>
+<script>{{BOOT}}</script>
+<link rel="stylesheet" href="{{asset:base.css}}">
+<link rel="stylesheet" href="{{asset:worlds.css}}">
+{{IMPORTMAP}}
+{{PRELOAD}}
+<script type="module" src="{{asset:core.js}}"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "FAQPage",
+      "@id": "https://thereisnospoon.org/#faq",
+      "mainEntity": {{FAQ_JSONLD}}
+    }
+  ]
+}
+</script>
+</head>

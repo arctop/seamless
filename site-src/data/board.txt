@@ -1,0 +1,12 @@
+# The fleet world's plan board (generated into w/data/board.json). Six real step
+# titles of plan one-sky, copied from its tasks without the model tag, and the
+# plan's own dependencies among them. One step per line:
+#   <number> | <task id> | <title> | <the numbers it waits on, comma-separated>
+# A title copied here drops its [fable] or [opus] tag (the plan's rule for
+# anything public). The task id is kept for the honesty audit and never shown.
+1 | 01M8J5T2S7FDP3RN9NDCSC9TW4 | Build scaffold: site-src, build.py, preview, data generators |
+2 | 01M8J5ZKY9NS590CC7KQCRJRT8 | Frozen contracts and stub modules | 1
+3 | 01M8J62N5EBSSQ5Q71QA6EC5KY | The page's Seamless: model.js with tests | 2
+4 | 01M8J62N9K780MNNVQ0DM96CVB | Director, frame scheduler, tiers and preferences | 2
+5 | 01M8J63KRAP971JQD1Y8KQJSM8 | Prompt bar and the scripted agent | 3, 4
+6 | 01M8JQKVZR8641WQWJG9AWZCJ2 | Gates: site-check for the new site, and site tests in CI | 1, 2, 3

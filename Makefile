@@ -180,6 +180,11 @@ help:
 	@echo "  installer-check   parse-check $(INSTALLER) (part of check)"
 	@echo "  site-check        fail if the landing page drifts from the installer/CLI (part of check)"
 	@echo "  site-stamp        restamp the landing page's static asset ?v= cache-busters"
+	@echo "  site-build        build the new landing (site-src/) into $(SITE_OUT); writes nothing under docs/"
+	@echo "  site-preview      site-build, then serve it over docs/ at http://$(SITE_PREVIEW_ADDR)/"
+	@echo "  site-test         the new landing's node tests (site-src/test/)"
+	@echo "  site-e2e          site-build, then its Playwright scripts (site-src/e2e/; NODE_PATH from the caller)"
+	@echo "  site-stills       site-build, then capture its stills (site-src/capture.mjs)"
 	@echo "  indexnow          submit the sitemap's URLs to the IndexNow engines (manual,"
 	@echo "                    run after a deploy is live; DRY=1 previews the payload)"
 	@echo "  metrics           print GitHub stars + release download counts (needs gh)"
@@ -476,6 +481,35 @@ site-check:
 # editing either asset; site-check fails until the stamped hash matches.
 site-stamp:
 	@scripts/site-stamp.sh
+
+# The new landing (plan one-sky) is built from site-src/ by a stdlib-only Python
+# script, and none of these targets writes under docs/: site-build writes a
+# preview tree into $(SITE_OUT) (gitignored), and only the cutover step
+# publishes into docs/ (python3 site-src/build.py --publish). site-src/README.md
+# says where every input goes. The tests and the end-to-end scripts are found by
+# name, so a step adds its file and never edits these targets.
+SITE_OUT := site-src/.out
+SITE_PREVIEW_ADDR := 127.0.0.1:8898
+.PHONY: site-build site-preview site-test site-e2e site-stills
+site-build:
+	@python3 site-src/build.py --out $(SITE_OUT)
+
+site-preview: site-build
+	@python3 site-src/preview.py --out $(SITE_OUT) --port $(lastword $(subst :, ,$(SITE_PREVIEW_ADDR)))
+
+site-test:
+	@test -n "$$(find site-src/test -name '*.test.mjs' 2>/dev/null | head -n 1)" || \
+		{ echo "site-test: no tests under site-src/test/"; exit 1; }
+	@node --test --test-reporter=dot 'site-src/test/**/*.test.mjs'
+
+site-e2e: site-build
+	@if [ -n "$$(find site-src/e2e -name '*.e2e.mjs' 2>/dev/null | head -n 1)" ]; then \
+		SITE_OUT='$(SITE_OUT)' node --test --test-concurrency=1 'site-src/e2e/**/*.e2e.mjs'; \
+	else echo "site-e2e: no end-to-end scripts yet (site-src/e2e/*.e2e.mjs)"; fi
+
+site-stills: site-build
+	@if [ -f site-src/capture.mjs ]; then SITE_OUT='$(SITE_OUT)' node site-src/capture.mjs; \
+	else echo "site-stills: no capture script yet (site-src/capture.mjs)"; fi
 
 # Submit the committed sitemap's URL list to the IndexNow-federated engines
 # (Bing, Naver, Seznam, Yandex; Google does not participate). Manual by design:

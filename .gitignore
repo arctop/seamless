@@ -48,6 +48,9 @@ Thumbs.db
 __pycache__/
 *.pyc
 
+# The new landing's preview build (make site-build); only --publish writes docs/
+site-src/.out/
+
 # Scratch / logs
 tmp/
 *.log

@@ -1,0 +1,10 @@
+/* Placeholder base (plan one-sky): enough to read the placeholder build. */
+html { background: var(--paper); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
+body { margin: 0 auto; max-width: 46rem; padding: 2rem 1.25rem 6rem; }
+.world { border-top: 1px solid #333; padding: 2rem 0; }
+.pane, .exhibit-text { font: 15px/1.5 ui-monospace, monospace; }
+.exhibit { margin: 1rem 0; display: grid; gap: 1rem; }
+.exhibit-text { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #333; padding: 0.75rem; }
+.exhibit-hit { background: none; color: var(--gold); }
+.cut { opacity: 0.6; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
