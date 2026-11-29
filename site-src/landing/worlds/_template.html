@@ -1,0 +1,97 @@
+<!--
+id: example
+title: The example
+order: 9
+enter: seam
+client: Claude Code
+-->
+<!-- The template of a world partial (site-src/CONTRACTS.md, section 2). Copy it
+     to landing/worlds/NN-<id>.html, make id and order match the file name, and
+     replace the words. A name that begins with _ is never a world, so the page
+     never holds this file; test/contracts.test.mjs builds a copy of it as world
+     09-example to prove it passes the build and the contract's own rules.
+     The build writes data-title, data-enter and data-client onto the section
+     from the frontmatter above: never write them there yourself. -->
+<section data-world="example" id="example" class="world">
+
+  <!-- The crossing into this world: its data-crossing equals enter. -->
+  <div class="seam" data-crossing="seam">
+    <p class="seam-line">Nothing crosses here unless you carry it.</p>
+  </div>
+
+  <h2>The example</h2>
+
+  <!-- One agent. The source holds the default path's lines: Files view and the
+       page without script show them, and agent.js renders what really happens
+       into the same shape. A line has a type and a source, never a truth tag. -->
+  <div class="pane" data-truth="illustration" data-client="Claude Code" role="log" aria-label="Claude Code · Example">
+    <p class="pane-head">Claude Code · Example</p>
+    <div class="pane-body">
+      <div data-beat="example.tell" data-truth="illustration" data-say="The visitor tells the agent one rule." data-default="Remember: {rule}" data-chips="Remember: {rule} | Remember: deploys go out on Tuesdays only. | {own}">
+        <p class="line" data-line="prompt" data-from="visitor">&gt; Remember: never force-push main.</p>
+        <p class="line" data-line="agent" data-from="illustration">● Understood. I won't force-push main.</p>
+      </div>
+      <div data-beat="example.ask" data-truth="illustration" data-say="The next agent is about to break the rule." data-default="Remember: {rule}" data-chips="Remember: {rule} | Say nothing">
+        <p class="line" data-line="agent" data-from="illustration">● I'll force-push main to tidy the history.</p>
+      </div>
+      <!-- A branch: only when example.ask resolves with the outcome silent. It is
+           off the default path, so it starts hidden. -->
+      <div data-beat="example.silent" data-branch="example.ask:silent" data-truth="illustration" data-say="Nobody told it, so it force-pushed main." hidden>
+        <p class="line" data-line="agent" data-from="illustration">● Force-pushed main.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- A beat that only plays: no prompt to offer, so no data-default. -->
+  <div data-beat="example.why" data-truth="illustration" data-say="The page says why the rule was lost.">
+    <p>Monday ends. What this agent learned stays with this agent.</p>
+    <details class="doubt" open>
+      <summary class="doubt-q">Claude Code already has a memory.</summary>
+      <div class="doubt-a"><p>The existing answer, with its dated facts.</p></div>
+    </details>
+  </div>
+
+  <!-- A file as stored, and a copy button whose data-copy is its last attribute.
+       Tagged as the default path has it: the runtime makes both real-file once
+       the visitor has saved. -->
+  <div data-beat="example.file" data-truth="illustration" data-say="The rule is a file you can read.">
+    <article class="card" data-truth="illustration">
+      <p class="card-head">memory/page/never-force-push-main.md</p>
+      <pre class="card-text">---
+kind: constraint
+name: never-force-push-main
+description: Never force-push main.
+---
+Never force-push main.</pre>
+      <p class="card-actions"><button type="button" data-copy="seamlessd setup">Copy</button></p>
+    </article>
+  </div>
+
+  <!-- A recorded scene: the source is its Files view fallback, which holds both
+       of the scene's outcome lines verbatim (site-check assertion 9). -->
+  <figure data-truth="recorded" data-scene="hardening-trap" data-label="example: the recorded scene">
+    <figcaption>Recorded: the same prompt with and without Seamless.</figcaption>
+    <p>Both outcome lines of the scene, copied verbatim from docs/static/scenes.js.</p>
+  </figure>
+
+  <!-- Where a later step writes into this partial: a marked block, once. -->
+  <!-- proposal:start -->
+  <!-- proposal:end -->
+
+  <!-- A second session inside the partial: its own client label, crossing and
+       beat prefix. It is not an anchor, so it carries no id. -->
+  <div class="session" data-session="later" data-client="Codex" data-enter="seamless">
+    <div class="seam" data-crossing="seamless"></div>
+    <div class="pane" data-truth="live" data-client="Codex" role="log" aria-label="Codex · Later">
+      <p class="pane-head">Codex · Later</p>
+      <div class="pane-body">
+        <div data-beat="later.briefed" data-truth="live" data-say="The next session arrives briefed.">
+          <pre class="line" data-line="system" data-from="live">&lt;seam-briefing&gt;
+Seam project: page -- 1 memory (1 constraint), 0 recent findings.
+&lt;/seam-briefing&gt;</pre>
+          <p class="line" data-line="agent" data-from="illustration">● I see a constraint in my briefing: never force-push main. Pushing a branch.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

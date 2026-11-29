@@ -1,7 +1,141 @@
-/* Placeholder tokens (plan one-sky). The contracts step writes the token
-   names with placeholder values, and the tokens step their values. */
+/* Tokens (plan one-sky): a frozen contract, site-src/CONTRACTS.md section 3.3.
+   The contracts step wrote the names with placeholder values (the senses
+   note's starting points where it gives one); the tokens step sets the values,
+   and the slice polish and the look pass tune them. Change values, never
+   names. Every world and star token is one oklch(L C H) of three plain
+   numbers, which the stage parses. */
 :root {
-  --gold: #f3c46b;
-  --ink: #e8e6df;
+  /* the chrome, dark theme */
   --paper: #0b0d14;
+  --ink: #e8e6df;
+  --ink-muted: #a19f97;
+  --raised: #141823;
+  --rule: #2a2f3c;
+  --focus: #f3c46b;
+  --link: #9ec3ff;
+  --gold: #f3c46b;
+  --gold-ink: #f3c46b;
+
+  /* stars, by kind */
+  --star-constraint: oklch(0.84 0.14 85);
+  --star-convention: oklch(0.88 0.05 215);
+  --star-decision: oklch(0.78 0.11 10);
+  --star-gotcha: oklch(0.80 0.15 65);
+  --star-runbook: oklch(0.80 0.12 150);
+  --star-protocol: oklch(0.72 0.13 300);
+  --star-reference: oklch(0.97 0 0);
+  --star-refuted: oklch(0.62 0 0);
+  --star-stage: oklch(0.86 0.06 250);
+
+  /* the worlds: zenith, horizon and the ground's ink */
+  --monday-zenith: oklch(0.24 0.09 275);
+  --monday-horizon: oklch(0.74 0.16 45);
+  --monday-ground: oklch(0.82 0.06 70);
+  --tuesday-zenith: oklch(0.20 0.05 240);
+  --tuesday-horizon: oklch(0.62 0.10 190);
+  --tuesday-ground: oklch(0.80 0.05 200);
+  --wednesday-zenith: oklch(0.30 0.05 260);
+  --wednesday-horizon: oklch(0.82 0.08 20);
+  --wednesday-ground: oklch(0.85 0.03 40);
+  --night-zenith: oklch(0.13 0.04 265);
+  --night-horizon: oklch(0.24 0.06 255);
+  --night-ground: oklch(0.72 0.03 250);
+  --fleet-zenith: oklch(0.15 0.05 220);
+  --fleet-horizon: oklch(0.30 0.08 185);
+  --fleet-ground: oklch(0.80 0.08 185);
+  --fleet-ground-b: oklch(0.80 0.08 75);
+  --fleet-ground-c: oklch(0.80 0.08 320);
+  --border-zenith: oklch(0.16 0.05 262);
+  --border-horizon: oklch(0.74 0.16 45);
+  --border-horizon-b: oklch(0.62 0.10 190);
+  --border-ground: oklch(0.82 0.06 70);
+  --border-ground-b: oklch(0.80 0.05 200);
+  --atlas-zenith: oklch(0.16 0.05 262);
+  --atlas-horizon: oklch(0.22 0.05 262);
+  --atlas-ground: oklch(0.72 0.03 250);
+  --atlas-paper: oklch(0.96 0.01 95);
+  --atlas-star-ink: oklch(0.25 0.03 265);
+  --observatory-zenith: oklch(0.10 0.03 265);
+  --observatory-horizon: oklch(0.36 0.10 250);
+  --observatory-ground: oklch(0.85 0.04 80);
+  --home-zenith: oklch(0.22 0.05 255);
+  --home-horizon: oklch(0.55 0.10 60);
+  --home-horizon-light: oklch(0.96 0.01 95);
+  --home-ground: oklch(0.85 0.03 60);
+
+  /* type */
+  --font-voice: "Instrument Sans", system-ui, sans-serif;
+  --font-matter: "IBM Plex Mono", ui-monospace, monospace;
+  --type-headline: clamp(2.2rem, 5.2vw, 4.6rem);
+  --type-world: 1.75rem;
+  --type-body: 17px;
+  --type-matter: 15px;
+  --type-small: 14px;
+  --leading-headline: 1.04;
+  --leading-body: 1.55;
+  --leading-matter: 1.5;
+  --width-headline: 85%;
+  --width-world: 75%;
+  --width-body: 100%;
+  --weight-headline: 600;
+  --weight-world: 500;
+  --weight-body: 400;
+  --tracking-headline: -0.02em;
+  --measure: 68ch;
+
+  /* space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+  --space-7: 6rem;
+  --hairline: 1px;
+  --target: 24px;
+
+  /* the scene */
+  --horizon: 60%;
+  --horizon-phone: 70%;
+  --scene-phone: 46svh;
+  --crossing: 100svh;
+
+  /* motion: the letter effects' lengths, for the tiers that crossfade them */
+  --dur-lift: 1.6s;
+  --dur-rain: 1.2s;
+  --dur-evaporate: 1.2s;
+  --dur-meteor: 0.9s;
+  --dur-crossfade: 0.6s;
+  --dur-fade-in: 1.2s;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* layers */
+  --z-stage: 0;
+  --z-document: 1;
+  --z-hud: 10;
+  --z-sheet: 20;
+}
+
+/* the chrome, light theme: chosen, or the OS's when nothing is chosen */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --paper: oklch(0.96 0.01 95);
+    --ink: oklch(0.22 0.02 265);
+    --ink-muted: oklch(0.45 0.02 265);
+    --raised: oklch(0.99 0.005 95);
+    --rule: oklch(0.85 0.01 95);
+    --focus: oklch(0.55 0.13 75);
+    --link: oklch(0.45 0.13 255);
+    --gold-ink: oklch(0.55 0.13 75);
+  }
+}
+:root[data-theme="light"] {
+  --paper: oklch(0.96 0.01 95);
+  --ink: oklch(0.22 0.02 265);
+  --ink-muted: oklch(0.45 0.02 265);
+  --raised: oklch(0.99 0.005 95);
+  --rule: oklch(0.85 0.01 95);
+  --focus: oklch(0.55 0.13 75);
+  --link: oklch(0.45 0.13 255);
+  --gold-ink: oklch(0.55 0.13 75);
 }

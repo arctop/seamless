@@ -120,6 +120,17 @@ describe("validating world partials", () => {
     assert.match(refused(f), /06-atlas\.html:\d+: the world's section carries id='atlas'/);
   });
 
+  test("the section carries its frontmatter's title, enter and client, which no partial writes itself", () => {
+    const f = fixture();
+    ok(f);
+    const html = read(f, "index.html");
+    assert.match(html, /<section data-world="monday" id="monday" class="world" data-title="Monday" data-enter="seam" data-client="Claude Code">/);
+    assert.match(html, /<section data-world="fleet" id="fleet" class="world" data-title="The fleet" data-enter="seamless">/);
+    assert.match(html, /<section data-world="night" [^>]*data-title="The night between"/);
+    edit(W(f, "01-tuesday.html"), 'class="world">', 'class="world" data-client="Codex">');
+    assert.match(refused(f), /01-tuesday\.html:\d+: data-client on the world's section comes from the frontmatter's client/);
+  });
+
   test("data-copy is the last attribute, and a bare summary is FAQ-only", () => {
     const f = fixture();
     edit(W(f, "08-home.html"), "<h2>Home</h2>",

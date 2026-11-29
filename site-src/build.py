@@ -49,6 +49,10 @@ TRIGGERS = {"load", "store", "link", "hello", "call"}
 TRIGGER_ARGS = {"world", "key", "event"}
 FRONTMATTER = {"id": True, "title": True, "order": True, "enter": False, "client": False}
 ENTER = {"seam", "seamless"}
+# The frontmatter keys the build writes onto the world's <section> as data-<key>,
+# so the page reads them without a partial restating them (CONTRACTS.md, 2.2).
+SECTION_FM = ["title", "enter", "client"]
+START_TAG = re.compile(r"""<section\b(?:[^>"']|"[^"]*"|'[^']*')*>""", re.I)
 # night.exhibit: a memory beside the briefing whose first constraint line it is.
 # The date is the day the corpus was copied (scripts/example/page.html); the
 # build checks that briefing.txt carries it.
@@ -227,6 +231,10 @@ class Build:
                 self.fail(path, t.line + off, "data-world=%r in the partial of %r" % (t.get("data-world"), w["id"]))
             if t.get("id") != w["id"]:
                 self.fail(path, t.line + off, "the world's section carries id=%r: a world's id is its anchor" % w["id"])
+            for k in SECTION_FM:
+                if t.get("data-" + k) is not None:
+                    self.fail(path, t.line + off, "data-%s on the world's section comes from the frontmatter's %s; "
+                                                  "write it there" % (k, k))
         sessions = {}
         for t in scan:
             s = t.get("data-session")
@@ -555,7 +563,7 @@ class Build:
         exhibits = 0
         worlds_html = []
         for w in self.worlds:
-            text, n = self.marks(doc, "landing/worlds/" + w["rel"], w["text"], w["line0"] - 1)
+            text, n = self.marks(doc, "landing/worlds/" + w["rel"], section_attrs(w), w["line0"] - 1)
             exhibits += n.get("EXHIBIT", 0)
             worlds_html.append(text.strip("\n"))
         if "night" in self.ids and exhibits != 1:
@@ -696,6 +704,19 @@ def scan_html(text):
     s.feed(text)
     s.close()
     return s.tags
+
+
+def section_attrs(w):
+    """the world's text with data-title, data-enter and data-client from its
+    frontmatter written onto its <section data-world> start tag, last"""
+    text = w["text"]
+    add = "".join(' data-%s="%s"' % (k, esc(w["fm"][k])) for k in SECTION_FM if w["fm"].get(k))
+    for m in START_TAG.finditer(text):
+        if not re.search(r"\sdata-world\s*=", m.group(0)):
+            continue
+        end = m.end() - (2 if m.group(0).endswith("/>") else 1)
+        return text[:end].rstrip(" ") + add + text[end:]
+    return text     # no section: check_world has already said so
 
 
 def line_of(text, pos):

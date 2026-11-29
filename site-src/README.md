@@ -7,9 +7,11 @@ step, nothing here writes under `docs/`. Work here, and look at it with
 `make site-preview`.
 
 The design lives in the plan's notes (`notes_read slug=one-sky` lists them).
-The interfaces two steps share are in `CONTRACTS.md` once the contracts step
-has written it. This file says how to build, where each input goes and what
-the build makes of it.
+The interfaces two steps share are frozen in `CONTRACTS.md`: the world
+partial, the CSS names, every module's exports, the bus, the storage keys and
+the director state. Read it before writing a world, a module or a stylesheet.
+This file says how to build, where each input goes and what the build makes of
+it.
 
 ## Build, preview, test
 
@@ -87,7 +89,9 @@ where they apply), each failure is named with its file and line:
 - the partial opens with a frontmatter comment: `id`, `title` and `order`
   (required), `enter` (`seam` or `seamless`) and `client`. No other key is
   allowed. The id and the order must match the file name;
-- one `<section data-world="<id>" id="<id>">`: a world's id is its anchor;
+- one `<section data-world="<id>" id="<id>">`: a world's id is its anchor. The
+  build writes `data-title`, and `data-enter` and `data-client` where the
+  frontmatter has them, onto it, so a partial that writes them itself fails;
 - every `figure`, `.pane` and `[data-beat]` has `data-truth`: `recorded`,
   `real-file`, `live` (read as "running in your browser") or `illustration`;
 - every beat is `<prefix>.<name>`, unique on the page, with a `data-say`

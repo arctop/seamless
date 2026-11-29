@@ -12,6 +12,14 @@
 {{WORLDS}}
 {{LONG}}
 </main>
+<!-- The prompt bar's shell (CONTRACTS.md, section 3.6): hidden until
+     prompt.mount() takes it, so the page without script shows no dead form. -->
+<form class="prompt" id="prompt" action="#" hidden>
+  <label class="prompt-label" for="prompt-input">Tell the agent</label>
+  <input class="prompt-input" id="prompt-input" name="prompt" type="text" enterkeyhint="send" autocomplete="off" spellcheck="false">
+  <div class="prompt-chips" id="prompt-chips" role="group" aria-label="Suggested prompts"></div>
+  <button class="prompt-send" type="submit">Send</button>
+</form>
 <footer>
   <p>The corpus behind the exhibit and the sky holds {{CORPUS_COUNT}} memory files.</p>
 </footer>
