@@ -60,12 +60,12 @@ func TestClaudeUsage_FoldsSubagentTranscripts(t *testing.T) {
 	nine, quarter := utc("2026-11-20T09:00:00Z"), utc("2026-11-20T09:15:00Z")
 	require.Equal(t, []core.UsageBucket{
 		{Bucket: nine, Model: "claude-small", Thread: core.UsageThreadSubagent, Input: 7, Cached: 70, Output: 3,
-			Messages: 1, MinuteMask: 1 << 2},
+			Messages: 1, MinuteMask: 1 << 2, AgentMinutes: 1},
 		{Bucket: nine, Model: "claude-x", Thread: core.UsageThreadMain, Input: 100, Cached: 1000, CacheCreation: 200,
-			Output: 50, Messages: 1, MinuteMask: 1 << 1},
-		{Bucket: nine, Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 2, Output: 2, Messages: 1, MinuteMask: 1 << 5},
-		{Bucket: quarter, Model: "claude-small", Thread: core.UsageThreadSubagent, Input: 1, Output: 1, Messages: 1, MinuteMask: 1 << 1},
-		{Bucket: quarter, Model: "claude-x", Thread: core.UsageThreadMain, Input: 10, Output: 5, Messages: 1, MinuteMask: 1 << 5},
+			Output: 50, Messages: 1, MinuteMask: 1 << 1, AgentMinutes: 1},
+		{Bucket: nine, Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 2, Output: 2, Messages: 1, MinuteMask: 1 << 5, AgentMinutes: 1},
+		{Bucket: quarter, Model: "claude-small", Thread: core.UsageThreadSubagent, Input: 1, Output: 1, Messages: 1, MinuteMask: 1 << 1, AgentMinutes: 1},
+		{Bucket: quarter, Model: "claude-x", Thread: core.UsageThreadMain, Input: 10, Output: 5, Messages: 1, MinuteMask: 1 << 5, AgentMinutes: 1},
 	}, rows)
 	require.Equal(t, core.TokenUsage{Input: 120, Cached: 1070, CacheCreation: 200, Output: 61, Total: 1451}, totals)
 	require.Equal(t, core.SumUsage(rows), totals)
@@ -100,11 +100,11 @@ func TestClaudeUsage_DedupsAcrossTheSubagentFiles(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, []core.UsageBucket{
 		{Bucket: utc("2026-11-20T09:00:00Z"), Model: "claude-x", Thread: core.UsageThreadMain, Input: 100, Output: 10,
-			Messages: 1, MinuteMask: 1 << 1},
+			Messages: 1, MinuteMask: 1 << 1, AgentMinutes: 1},
 		{Bucket: utc("2026-11-20T09:30:00Z"), Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 6, Output: 5,
-			Messages: 2, MinuteMask: 1<<11 | 1<<12},
+			Messages: 2, MinuteMask: 1<<11 | 1<<12, AgentMinutes: 2},
 		{Bucket: utc("2026-11-20T09:45:00Z"), Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 2,
-			Messages: 1, MinuteMask: 1 << 7},
+			Messages: 1, MinuteMask: 1 << 7, AgentMinutes: 1},
 	}, rows, "the parent's copy stays the parent's; the forks' shared message is fork1's")
 	require.Equal(t, 100+10+5+5+1+2, totals.Total)
 }
@@ -191,10 +191,47 @@ func TestClaudeUsage_SubagentClockIsItsOwn(t *testing.T) {
 	_, rows, ok := ClaudeUsage(transcript)
 	require.True(t, ok)
 	require.Equal(t, []core.UsageBucket{
-		{Bucket: utc("2026-11-20T09:00:00Z"), Model: "claude-x", Thread: core.UsageThreadMain, Input: 1, Messages: 1, MinuteMask: 1 << 1},
-		{Bucket: utc("2026-11-20T11:30:00Z"), Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 6, Messages: 2, MinuteMask: 1 << 1},
+		{Bucket: utc("2026-11-20T09:00:00Z"), Model: "claude-x", Thread: core.UsageThreadMain, Input: 1, Messages: 1, MinuteMask: 1 << 1, AgentMinutes: 1},
+		{Bucket: utc("2026-11-20T11:30:00Z"), Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 6, Messages: 2, MinuteMask: 1 << 1, AgentMinutes: 1},
 		{Bucket: utc("2026-11-20T13:45:00Z"), Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 8, Messages: 1},
 	}, rows)
+}
+
+// Subagents at work at once make agent time each: a subagent row's mask sets a
+// minute once however many of them worked in it, and its agent minutes add
+// each subagent's own minutes, a minute counting once within one subagent's
+// file however many of its messages landed there. The session beside them is
+// its own row, one agent. The Diary's agent time reads ActiveMinutes.
+func TestClaudeUsage_ParallelSubagentsCountAMinuteEach(t *testing.T) {
+	transcript, subagents := subagentSession(t,
+		usageLine("m1", "2026-11-20T09:02:10Z", "claude-x", false, 1, 0, 0, 0),
+		usageLine("m2", "2026-11-20T09:02:50Z", "claude-x", false, 1, 0, 0, 0))
+	writeSubagent(t, subagents, "agent-a.jsonl",
+		usageLine("a1", "2026-11-20T09:02:05Z", "claude-small", true, 1, 0, 0, 0),
+		usageLine("a2", "2026-11-20T09:02:40Z", "claude-small", true, 1, 0, 0, 0), // a's minute 2 again
+		usageLine("a3", "2026-11-20T09:03:00Z", "claude-small", true, 1, 0, 0, 0))
+	writeSubagent(t, subagents, "agent-b.jsonl",
+		usageLine("b1", "2026-11-20T09:02:30Z", "claude-small", true, 1, 0, 0, 0),
+		usageLine("b2", "2026-11-20T09:03:30Z", "claude-small", true, 1, 0, 0, 0),
+		usageLine("b3", "", "claude-small", true, 1, 0, 0, 0)) // no minute of its own
+	writeSubagent(t, subagents, "agent-c.jsonl",
+		usageLine("c1", "2026-11-20T09:02:59Z", "claude-small", true, 1, 0, 0, 0))
+
+	_, rows, ok := ClaudeUsage(transcript)
+	require.True(t, ok)
+	nine := utc("2026-11-20T09:00:00Z")
+	require.Equal(t, []core.UsageBucket{
+		{Bucket: nine, Model: "claude-small", Thread: core.UsageThreadSubagent, Input: 7, Messages: 7,
+			MinuteMask: 1<<2 | 1<<3, AgentMinutes: 2 + 2 + 1},
+		{Bucket: nine, Model: "claude-x", Thread: core.UsageThreadMain, Input: 2, Messages: 2,
+			MinuteMask: 1 << 2, AgentMinutes: 1},
+	}, rows, "a and b worked minutes 2 and 3, c minute 2: five agent-minutes in two of the clock's")
+	minutes := 0
+	for _, r := range rows {
+		require.True(t, r.AgentMinutesHold())
+		minutes += r.ActiveMinutes()
+	}
+	require.Equal(t, 6, minutes, "the session's minute and its three subagents' five")
 }
 
 // A subagent transcript swapped between the listing and the open -- for a link,

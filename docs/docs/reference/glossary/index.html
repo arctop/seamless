@@ -264,9 +264,9 @@ the ambient session, and the agent's MCP requests name it, which binds the
 agent's tool calls to that session with no <code>session_start</code>. See <a href="../../concepts/sessions/#process-binding">Sessions &amp;
 briefings</a>.</p>
 <p><strong>Agent time</strong> - on the console's <em>Diary</em>, the minutes in which an agent sent
-at least one model message, counted for each session, model and thread (the
-agent's own turns, and its subagents' apart) and added up, so agents working
-in parallel make more agent time than the clock passed. Read from the <em>usage
+at least one model message, counted for each session, model and agent (the
+agent's own turns, and each of its subagents' apart) and added up, so agents
+working in parallel make more agent time than the clock passed. Read from the <em>usage
 ledger</em>. See <a href="../../reference/console/#diary-usage">Agent time and model tokens</a>.</p>
 <p><strong>Ambient session</strong> - a Seamless session opened automatically by a Claude Code
 or Codex SessionStart hook, without the agent asking, displayed with an opaque

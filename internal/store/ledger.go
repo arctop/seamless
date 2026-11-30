@@ -44,7 +44,8 @@ import (
 
 // ErrInvalidUsage is a ledger write whose rows do not hold: a bucket that is
 // not a quarter-hour's start, an unknown thread, a negative count, a minute
-// mask past the bucket's 15 minutes, or two rows for one bucket, model and
+// mask past the bucket's 15 minutes, agent minutes the row cannot have
+// (core.UsageBucket.AgentMinutesHold), or two rows for one bucket, model and
 // thread.
 var ErrInvalidUsage = errors.New("store: invalid usage rows")
 
@@ -57,7 +58,7 @@ type UsageRow struct {
 
 // usageCols is every column a ledger read scans (scanUsageRows), in order.
 const usageCols = `session_id, bucket, model, thread, input_tokens, cached_input_tokens,
-	cache_creation_tokens, output_tokens, messages, minute_mask`
+	cache_creation_tokens, output_tokens, messages, minute_mask, agent_minutes`
 
 // UsageBetween returns the ledger rows whose quarter-hour starts in [from,
 // to), ordered by bucket, then session id, model and thread. A bucket counts
@@ -111,7 +112,7 @@ func scanUsageRows(rows *sql.Rows) ([]UsageRow, error) {
 			bucket, thread string
 		)
 		if err := rows.Scan(&r.SessionID, &bucket, &r.Model, &thread, &r.Input, &r.Cached, &r.CacheCreation,
-			&r.Output, &r.Messages, &r.MinuteMask); err != nil {
+			&r.Output, &r.Messages, &r.MinuteMask, &r.AgentMinutes); err != nil {
 			return nil, err
 		}
 		at, err := core.ParseTime(bucket)
@@ -369,11 +370,14 @@ func CreditConversationUsage(ctx context.Context, db *sql.DB, externalClient, ex
 		Bucket: core.UsageBucketStart(at), Model: cmp.Or(c.Model, amb.model), Thread: core.UsageThreadMain,
 		Input: grew.Input, Cached: grew.Cached, CacheCreation: grew.CacheCreation, Output: grew.Output,
 	}
+	// A credit sets its minute in the mask and leaves agent_minutes as it is:
+	// a Codex row's stays 0, so its agent time is its mask's minutes (one
+	// agent), and a pushed total adds no minute.
 	if c.Turn {
 		row.Messages, row.MinuteMask = 1, core.UsageMinuteBit(at)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO session_usage (`+usageCols+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (session_id, bucket, model, thread) DO UPDATE SET
 		    input_tokens = input_tokens + excluded.input_tokens,
 		    cached_input_tokens = cached_input_tokens + excluded.cached_input_tokens,
@@ -382,7 +386,7 @@ func CreditConversationUsage(ctx context.Context, db *sql.DB, externalClient, ex
 		    messages = messages + excluded.messages,
 		    minute_mask = minute_mask | excluded.minute_mask`,
 		amb.id, core.FormatTime(row.Bucket), row.Model, string(row.Thread), row.Input, row.Cached,
-		row.CacheCreation, row.Output, row.Messages, row.MinuteMask); err != nil {
+		row.CacheCreation, row.Output, row.Messages, row.MinuteMask, row.AgentMinutes); err != nil {
 		return false, fmt.Errorf("%s: credit session %s: %w", op, amb.id, err)
 	}
 	if err := setUsageTotalsTx(ctx, tx, amb.id, true, at); err != nil {
@@ -508,9 +512,9 @@ func ledgerSumTx(ctx context.Context, tx *sql.Tx, sessionID string) (core.TokenU
 
 // insertUsageTx inserts one ledger row of sessionID.
 func insertUsageTx(ctx context.Context, tx *sql.Tx, sessionID string, r core.UsageBucket) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO session_usage (`+usageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO session_usage (`+usageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sessionID, core.FormatTime(r.Bucket), r.Model, string(r.Thread), r.Input, r.Cached, r.CacheCreation,
-		r.Output, r.Messages, r.MinuteMask); err != nil {
+		r.Output, r.Messages, r.MinuteMask, r.AgentMinutes); err != nil {
 		return fmt.Errorf("a ledger row of session %s: %w", sessionID, err)
 	}
 	return nil
@@ -560,6 +564,9 @@ func validUsageRows(rows []core.UsageBucket) error {
 			return fmt.Errorf("%w: a negative count", ErrInvalidUsage)
 		case r.MinuteMask < 0 || r.MinuteMask > core.UsageMinuteMaskAll:
 			return fmt.Errorf("%w: minute mask %d is past the bucket's %d minutes", ErrInvalidUsage, r.MinuteMask, core.UsageMinutes)
+		case !r.AgentMinutesHold():
+			return fmt.Errorf("%w: %d agent minutes in a row of %d minutes and %d messages", ErrInvalidUsage,
+				r.AgentMinutes, r.MaskMinutes(), r.Messages)
 		}
 		k := key{r.Bucket.Unix(), r.Model, r.Thread}
 		if seen[k] {

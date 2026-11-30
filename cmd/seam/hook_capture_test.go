@@ -236,11 +236,12 @@ func TestRunHook_OnTheSocketPushesTheCaptures(t *testing.T) {
 	nine := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
 	ccUsage := []core.UsageBucket{ // the same messages, by quarter-hour, model and thread
 		{Bucket: nine, Model: "claude-early", Thread: core.UsageThreadMain, Input: 10, Cached: 100, CacheCreation: 20, Output: 4,
-			Messages: 1, MinuteMask: 1 << 1},
+			Messages: 1, MinuteMask: 1 << 1, AgentMinutes: 1},
+		// Two subagents, a minute each.
 		{Bucket: nine, Model: "claude-sub", Thread: core.UsageThreadSubagent, Input: 9, Cached: 40, Output: 3, Messages: 2,
-			MinuteMask: 1<<2 | 1<<3},
+			MinuteMask: 1<<2 | 1<<3, AgentMinutes: 2},
 		{Bucket: nine.Add(15 * time.Minute), Model: "claude-late", Thread: core.UsageThreadMain, Input: 5, Output: 9,
-			Messages: 1, MinuteMask: 1 << 5},
+			Messages: 1, MinuteMask: 1 << 5, AgentMinutes: 1},
 	}
 	cxTokens := core.TokenUsage{Input: 12655 - 9600, Cached: 9600, Output: 75, Total: 12730}
 	report := "Final report: the gardener has three passes."
@@ -361,7 +362,7 @@ func TestHookCaptures_ThePushMatchesTheDaemonsOwnRead(t *testing.T) {
 			require.Equal(t, 200, read.Tokens.Total, "the subagents' burn is the session's")
 			require.Contains(t, readRows, core.UsageBucket{Bucket: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC),
 				Model: "claude-sub", Thread: core.UsageThreadSubagent, Input: 9, Cached: 40, Output: 3, Messages: 2,
-				MinuteMask: 1<<2 | 1<<3})
+				MinuteMask: 1<<2 | 1<<3, AgentMinutes: 2})
 		}
 		require.Equal(t, readRows, pushedRows, id.external)
 	}

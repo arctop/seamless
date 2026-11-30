@@ -33,8 +33,9 @@ var usageBackfillCmd = spec("usage backfill", groupObservability,
 	noArgs(), bindUsageBackfill, runUsageBackfill).
 	withLong(`Fills the usage ledger -- each session's model tokens by quarter-hour, model and
 thread -- for your sessions recorded on this computer whose Claude Code
-transcript is still here: the sessions from before the ledger existed, and
-those whose end never harvested them. Each session's rows come from its whole
+transcript is still here: the sessions from before the ledger existed, those
+whose end never harvested them, and those recorded before each subagent's
+agent minutes were counted apart. Each session's rows come from its whole
 transcript and the transcripts of the subagents it launched, read here, as
 you, and sent to the daemon, which opens no file for it.
 
@@ -92,7 +93,11 @@ type backfillSessionOut struct {
 	Result     string          `json:"result"`
 	Before     core.TokenUsage `json:"before"`
 	After      core.TokenUsage `json:"after"`
-	Error      string          `json:"error,omitempty"`
+	// BeforeMinutes and AfterMinutes are its agent time, as the daemon
+	// reports it (none from a daemon that predates them).
+	BeforeMinutes int    `json:"beforeMinutes,omitempty"`
+	AfterMinutes  int    `json:"afterMinutes,omitempty"`
+	Error         string `json:"error,omitempty"`
 }
 
 // backfillOut is the backfill's whole outcome, as --json prints it.
@@ -190,6 +195,7 @@ func backfillSession(ctx context.Context, client *http.Client, cfg config.Config
 		return out
 	}
 	out.Result, out.Before, out.After = res.Result, res.Before, res.After
+	out.BeforeMinutes, out.AfterMinutes = res.BeforeMinutes, res.AfterMinutes
 	return out
 }
 
@@ -297,10 +303,12 @@ func backfillError(status int, body []byte) string {
 func printBackfill(w io.Writer, out backfillOut) {
 	count := map[string]int{}
 	var before, after core.TokenUsage
+	var minutesBefore, minutesAfter int
 	for _, s := range out.Sessions {
 		count[s.Result]++
 		if s.Result == harvest.BackfillWritten || s.Result == harvest.BackfillWouldWrite {
 			before, after = addTokens(before, s.Before), addTokens(after, s.After)
+			minutesBefore, minutesAfter = minutesBefore+s.BeforeMinutes, minutesAfter+s.AfterMinutes
 		}
 	}
 	verb, wrote := "filled", count[harvest.BackfillWritten]
@@ -325,6 +333,9 @@ func printBackfill(w io.Writer, out backfillOut) {
 	}
 	if wrote > 0 {
 		fmt.Fprintf(w, "  model tokens of those:     %d before, %d after\n", before.Total, after.Total)
+		if minutesBefore > 0 || minutesAfter > 0 {
+			fmt.Fprintf(w, "  agent minutes of those:    %d before, %d after\n", minutesBefore, minutesAfter)
+		}
 	}
 	if len(out.Locked) > 0 {
 		fmt.Fprintf(w, "  not listed (locked):       %s\n", strings.Join(out.Locked, ", "))
@@ -332,7 +343,11 @@ func printBackfill(w io.Writer, out backfillOut) {
 	for _, s := range out.Sessions {
 		switch s.Result {
 		case harvest.BackfillWritten, harvest.BackfillWouldWrite:
-			fmt.Fprintf(w, "  %s %-24s %d -> %d tokens\n", verb, sessionName(s.Name, s.ID), s.Before.Total, s.After.Total)
+			fmt.Fprintf(w, "  %s %-24s %d -> %d tokens", verb, sessionName(s.Name, s.ID), s.Before.Total, s.After.Total)
+			if s.BeforeMinutes > 0 || s.AfterMinutes > 0 {
+				fmt.Fprintf(w, ", %d -> %d agent minutes", s.BeforeMinutes, s.AfterMinutes)
+			}
+			fmt.Fprintln(w)
 		case backfillRefused:
 			fmt.Fprintf(w, "  not filled %s: %s\n", sessionName(s.Name, s.ID), s.Error)
 		}

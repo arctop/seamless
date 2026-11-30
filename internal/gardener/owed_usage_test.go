@@ -127,6 +127,7 @@ func writeOwedTranscript(t *testing.T, path string, lines []string, changed time
 var owedWant = core.UsageBucket{
 	Bucket: time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC), Model: "claude-x", Thread: core.UsageThreadMain,
 	Input: 110, Cached: 1000, CacheCreation: 200, Output: 55, Messages: 2, MinuteMask: 1<<1 | 1<<3,
+	AgentMinutes: 2,
 }
 
 // The reaper's expiry is the end a Claude Code session never got from its

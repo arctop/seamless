@@ -49,3 +49,29 @@ func TestUsageBucket_TokensMinutesAndSum(t *testing.T) {
 	require.False(t, UsageThread("sidechain").Valid())
 	require.False(t, UsageThread("").Valid())
 }
+
+// A row's agent time is its agent minutes, counted for each agent apart; a
+// row that says only its mask (from before the count, an older client, a
+// Codex credit) reads its mask's minutes. Agent minutes hold from the mask's
+// minutes up to the row's messages, or not at all.
+func TestUsageBucket_AgentMinutes(t *testing.T) {
+	masked := UsageBucket{Messages: 6, MinuteMask: 0b110}
+	require.Equal(t, 2, masked.MaskMinutes())
+	require.Equal(t, 2, masked.ActiveMinutes(), "no count: the mask's minutes")
+	require.True(t, masked.AgentMinutesHold())
+
+	three := masked
+	three.AgentMinutes = 5 // three subagents in those two minutes: 2 + 2 + 1
+	require.Equal(t, 2, three.MaskMinutes(), "the mask still says when")
+	require.Equal(t, 5, three.ActiveMinutes())
+	require.True(t, three.AgentMinutesHold())
+
+	for name, n := range map[string]int{"below the mask's": 1, "past the messages": 7, "negative": -1} {
+		r := masked
+		r.AgentMinutes = n
+		require.False(t, r.AgentMinutesHold(), name)
+	}
+	at := masked
+	at.AgentMinutes = 6
+	require.True(t, at.AgentMinutesHold(), "one minute for each message at most")
+}

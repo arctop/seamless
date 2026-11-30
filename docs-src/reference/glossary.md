@@ -17,9 +17,9 @@ agent's tool calls to that session with no `session_start`. See [Sessions &
 briefings](/concepts/sessions/#process-binding).
 
 **Agent time** - on the console's *Diary*, the minutes in which an agent sent
-at least one model message, counted for each session, model and thread (the
-agent's own turns, and its subagents' apart) and added up, so agents working
-in parallel make more agent time than the clock passed. Read from the *usage
+at least one model message, counted for each session, model and agent (the
+agent's own turns, and each of its subagents' apart) and added up, so agents
+working in parallel make more agent time than the clock passed. Read from the *usage
 ledger*. See [Agent time and model tokens](/reference/console/#diary-usage).
 
 **Ambient session** - a Seamless session opened automatically by a Claude Code

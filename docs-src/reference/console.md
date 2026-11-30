@@ -1112,10 +1112,15 @@ project counts leave it out.
 ### Agent time and model tokens {#diary-usage}
 
 **Agent time** is a count of minutes in which an agent sent at least one
-model message, counted for each session, model and thread (the agent's own
-turns, and the subagents it launched apart), and added up. Agents working in
-parallel, and a session beside its subagents, make more agent time than the
-clock passed.
+model message, counted for each session, model and agent (the agent's own
+turns, and each subagent it launched apart), and added up. Agents working in
+parallel, a session beside its subagents, and subagents beside each other make
+more agent time than the clock passed: three subagents at work in one minute
+make three minutes. Usage recorded before subagents were counted apart counts
+a session's subagents together, a minute once however many worked in it,
+until its transcripts are read again: a session still running is read at its
+end, and an ended one by `seam usage backfill` while its transcripts are
+still on its computer.
 
 **Model tokens** are the four kinds the token mix shows, added: output, fresh
 input, cache writes and cache reads. They include cache reads, so they are not

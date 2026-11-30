@@ -47,6 +47,9 @@ type ConversationUsage struct {
 	// Totals is the conversation's token totals: its sessions' (its ambient
 	// row's, and those its moves ended) summed.
 	Totals core.TokenUsage
+	// Minutes is the agent time its sessions' ledger rows hold
+	// (core.SumMinutes).
+	Minutes int
 	// Holds reports whether the ledger already holds exactly the rows asked
 	// about, split among the conversation's sessions as
 	// ReplaceConversationUsage would split them, each session's totals their
@@ -92,6 +95,7 @@ func ConversationUsageOf(ctx context.Context, db *sql.DB, externalClient, extern
 		if err != nil {
 			return ConversationUsage{}, false, fmt.Errorf("%s: %w", op, err)
 		}
+		out.Minutes += core.SumMinutes(have)
 		want := slices.Clone(owned[i])
 		slices.SortFunc(want, compareUsageRows)
 		if !slices.EqualFunc(have, want, sameUsageRow) || s.totals != core.SumUsage(want) {
@@ -126,9 +130,11 @@ func compareUsageRows(a, b core.UsageBucket) int {
 }
 
 // sameUsageRow reports whether two ledger rows are one: the same key and the
-// same counts and minutes.
+// same counts and minutes, its agent minutes among them (a row from before
+// they were counted differs from its transcript's read, which a backfill then
+// writes).
 func sameUsageRow(a, b core.UsageBucket) bool {
 	return a.Bucket.Equal(b.Bucket) && a.Model == b.Model && a.Thread == b.Thread && a.Input == b.Input &&
 		a.Cached == b.Cached && a.CacheCreation == b.CacheCreation && a.Output == b.Output &&
-		a.Messages == b.Messages && a.MinuteMask == b.MinuteMask
+		a.Messages == b.Messages && a.MinuteMask == b.MinuteMask && a.AgentMinutes == b.AgentMinutes
 }

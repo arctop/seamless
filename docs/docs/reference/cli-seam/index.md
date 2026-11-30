@@ -1095,10 +1095,13 @@ seam usage backfill [--dry-run] [--json]
 
 Fills the usage ledger - each session's model tokens by quarter-hour, model and
 thread - for your sessions recorded on this computer whose Claude Code
-transcript is still here: the sessions from before the ledger existed, and
-those whose end never harvested them. Each session's rows come from its whole
-transcript and the transcripts of the subagents it launched, read by this
-command, as you, and sent to the daemon, which opens no file for it. It works
+transcript is still here: the sessions from before the ledger existed, those
+whose end never harvested them, and those recorded before each subagent's
+agent minutes were counted apart (their tokens stay the same; their
+[agent time](https://thereisnospoon.org/docs/reference/console/#diary-usage) grows). Each session's rows come
+from its whole transcript and the transcripts of the subagents it launched,
+read by this command, as you, and sent to the daemon, which opens no file for
+it. It works
 over any `server_url`: the key over TCP, or the peer_auth socket.
 
 A session's transcript is the one its hooks recorded, read only when it is a
@@ -1123,12 +1126,14 @@ usage backfill on example-host (dry run: nothing written)
   already filled:            8
   would fill:                29
   model tokens of those:     1200000 before, 5400000 after
-  would fill cc/3f9a2b1c-5d0e8f7a6b4c3d2e 0 -> 182934 tokens
+  agent minutes of those:    310 before, 1495 after
+  would fill cc/3f9a2b1c-5d0e8f7a6b4c3d2e 0 -> 182934 tokens, 0 -> 41 agent minutes
 ```
 
 `--json` prints every session with what became of it (`written`,
 `would_write`, `unchanged`, `active`, `codex`, `missing`, `no_usage`,
-`too_many_rows`, `refused`) and its token totals before and after. A session the
+`too_many_rows`, `refused`) and its token totals and agent minutes before and
+after. A session the
 daemon refused, or a daemon that did not answer, makes the command exit 1. The
 route it uses is in the [hooks reference](https://thereisnospoon.org/docs/reference/hooks/#usage-backfill).
 

@@ -155,7 +155,8 @@ var fingerprintParts = []fingerprintPart{
 	// has ended touches no updated_at, and a Codex turn grows a row already
 	// there, so its counts are summed.
 	{table: "session_usage", cols: []string{"bucket"}, summary: true, sums: []string{
-		"input_tokens", "cached_input_tokens", "cache_creation_tokens", "output_tokens", "messages", "minute_mask"}},
+		"input_tokens", "cached_input_tokens", "cache_creation_tokens", "output_tokens", "messages", "minute_mask",
+		"agent_minutes"}},
 }
 
 // fingerprintVolatileSettings are the settings rows ContentFingerprint skips:

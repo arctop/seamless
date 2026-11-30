@@ -672,7 +672,7 @@ for its own enrolled name, whatever host it sends.</li>
 <li><code>POST /api/hooks/usage-backfill?client=claude-code&amp;host=&lt;computer&gt;</code> fills
 one: a body naming <code>session_id</code> (the agent client's own) and <code>dry_run</code>, with
 the rows and the totals they sum to under <code>seamless_capture</code> (<code>{&quot;version&quot;: 1, &quot;tokens&quot;: ..., &quot;usage&quot;: [...]}</code>, validated as a <code>SessionEnd</code> push is). The
-answer is <code>{&quot;result&quot;: ..., &quot;before&quot;: ..., &quot;after&quot;: ...}</code>, its result
+answer is <code>{&quot;result&quot;: ..., &quot;before&quot;: ..., &quot;after&quot;: ..., &quot;beforeMinutes&quot;: ..., &quot;afterMinutes&quot;: ...}</code> (token totals, then agent minutes), its result
 <code>written</code>, <code>would_write</code> (a dry run), <code>unchanged</code> (the ledger already holds
 exactly those rows, so a second run writes nothing) or <code>active</code> (a live
 session: its own end harvests it, and nothing is written, not even a

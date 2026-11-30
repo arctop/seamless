@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -174,14 +175,16 @@ func TestUsageBackfill_FillsAnEndedSessionOnce(t *testing.T) {
 	rows := bfRows()
 	want := core.SumUsage(rows)
 
+	minutes := core.SumMinutes(rows)
+	require.Equal(t, 3, minutes, "rows that say only their masks: two minutes, and one")
 	status, res := bfFill(t, e.ts.URL, testKey, "", localHostName, "bf-fill", bfPush(rows), true)
 	require.Equal(t, http.StatusOK, status)
-	require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillWouldWrite, After: want}, res)
+	require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillWouldWrite, After: want, AfterMinutes: minutes}, res)
 	require.Empty(t, sessionLedger(t, e.db, sess.ID), "a dry run writes nothing")
 
 	status, res = bfFill(t, e.ts.URL, testKey, "claude-code", localHostName, "bf-fill", bfPush(rows), false)
 	require.Equal(t, http.StatusOK, status)
-	require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillWritten, After: want}, res)
+	require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillWritten, After: want, AfterMinutes: minutes}, res)
 	require.Equal(t, rows, sessionLedger(t, e.db, sess.ID))
 	got, _, err := store.SessionByID(ctx, e.db, sess.ID)
 	require.NoError(t, err)
@@ -192,16 +195,39 @@ func TestUsageBackfill_FillsAnEndedSessionOnce(t *testing.T) {
 	for _, dry := range []bool{true, false} {
 		status, res = bfFill(t, e.ts.URL, testKey, "", localHostName, "bf-fill", bfPush(rows), dry)
 		require.Equal(t, http.StatusOK, status)
-		require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillUnchanged, Before: want, After: want}, res,
-			"a second run writes nothing (dry run %v)", dry)
+		require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillUnchanged, Before: want, After: want,
+			BeforeMinutes: minutes, AfterMinutes: minutes}, res, "a second run writes nothing (dry run %v)", dry)
 	}
 
 	grown := append(bfRows(), core.UsageBucket{Bucket: bfDay.Add(30 * time.Minute), Model: "claude-x",
 		Thread: core.UsageThreadMain, Input: 1, Output: 1, Messages: 1, MinuteMask: 1})
 	status, res = bfFill(t, e.ts.URL, testKey, "", localHostName, "bf-fill", bfPush(grown), false)
 	require.Equal(t, http.StatusOK, status)
-	require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillWritten, Before: want, After: core.SumUsage(grown)}, res)
+	require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillWritten, Before: want, After: core.SumUsage(grown),
+		BeforeMinutes: minutes, AfterMinutes: minutes + 1}, res)
 	require.Equal(t, grown, sessionLedger(t, e.db, sess.ID))
+
+	// A ledger from before each subagent's minutes counted apart: its rows say
+	// only their masks, three subagents' messages in one minute setting one
+	// bit. The same transcript read now has the same tokens and messages and
+	// counts a minute for each of them; the fill writes it, and then holds.
+	older := slices.Clone(grown)
+	older[1].Messages = 3
+	status, res = bfFill(t, e.ts.URL, testKey, "", localHostName, "bf-fill", bfPush(older), false)
+	require.Equal(t, http.StatusOK, status)
+	require.Equal(t, harvest.BackfillWritten, res.Result)
+	apart := slices.Clone(older)
+	apart[0].AgentMinutes, apart[1].AgentMinutes, apart[2].AgentMinutes = 2, 3, 1
+	tokens := core.SumUsage(apart)
+	require.Equal(t, core.SumUsage(older), tokens)
+	status, res = bfFill(t, e.ts.URL, testKey, "", localHostName, "bf-fill", bfPush(apart), false)
+	require.Equal(t, http.StatusOK, status)
+	require.Equal(t, harvest.BackfillResult{Result: harvest.BackfillWritten, Before: tokens, After: tokens,
+		BeforeMinutes: 2 + 1 + 1, AfterMinutes: 2 + 3 + 1}, res, "three subagents in one minute make three")
+	require.Equal(t, apart, sessionLedger(t, e.db, sess.ID))
+	status, res = bfFill(t, e.ts.URL, testKey, "", localHostName, "bf-fill", bfPush(apart), false)
+	require.Equal(t, http.StatusOK, status)
+	require.Equal(t, harvest.BackfillUnchanged, res.Result)
 }
 
 // A live session is its own end's to harvest: a fill writes nothing into it

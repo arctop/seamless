@@ -329,7 +329,8 @@ any transport. One route, two requests:
   one: a body naming `session_id` (the agent client's own) and `dry_run`, with
   the rows and the totals they sum to under `seamless_capture` (`{"version":
   1, "tokens": ..., "usage": [...]}`, validated as a `SessionEnd` push is). The
-  answer is `{"result": ..., "before": ..., "after": ...}`, its result
+  answer is `{"result": ..., "before": ..., "after": ..., "beforeMinutes": ...,
+  "afterMinutes": ...}` (token totals, then agent minutes), its result
   `written`, `would_write` (a dry run), `unchanged` (the ledger already holds
   exactly those rows, so a second run writes nothing) or `active` (a live
   session: its own end harvests it, and nothing is written, not even a

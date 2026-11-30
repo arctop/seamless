@@ -171,8 +171,9 @@ var (
 // validUsage checks pushed usage rows against the totals they ride with: at
 // most MaxUsageRows of them, each a quarter-hour's start within the span, a
 // known thread, a model id or none, no negative count, a minute mask within
-// the bucket's minutes, no two for one bucket, model and thread, and summing
-// to tokens, which must be there. It returns the reason, "" for rows that
+// the bucket's minutes, agent minutes the row can have
+// (core.UsageBucket.AgentMinutesHold; an older client sends none), no two for
+// one bucket, model and thread, and summing to tokens, which must be there. It returns the reason, "" for rows that
 // hold (none hold trivially).
 func validUsage(rows []core.UsageBucket, tokens *core.TokenUsage) string {
 	if len(rows) == 0 {
@@ -202,6 +203,8 @@ func validUsage(rows []core.UsageBucket, tokens *core.TokenUsage) string {
 			return "negative usage count"
 		case r.MinuteMask < 0 || r.MinuteMask > core.UsageMinuteMaskAll:
 			return "a usage row's minute mask is past its bucket's minutes"
+		case !r.AgentMinutesHold():
+			return "a usage row's agent minutes are below its minute mask's or past its messages"
 		}
 		k := key{r.Bucket.Unix(), r.Model, r.Thread}
 		if seen[k] {

@@ -84,7 +84,9 @@ type tally struct {
 	approx  bool
 }
 
-// minutesOf is a ledger row's active minutes.
+// minutesOf is a ledger row's agent time: its minutes counted for each agent
+// apart, so subagents at work in one minute make a minute each
+// (core.UsageBucket.ActiveMinutes).
 func minutesOf(r store.UsageRow) int { return r.ActiveMinutes() }
 
 // sessionOwner is the session a commit record belongs to, "" for a task's.

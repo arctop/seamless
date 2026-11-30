@@ -57,6 +57,7 @@ func TestClaudeUsage_DedupsByMessageID(t *testing.T) {
 	require.Equal(t, []core.UsageBucket{{
 		Bucket: utc("2026-11-20T09:00:00Z"), Model: "claude-x", Thread: core.UsageThreadMain,
 		Input: 110, Cached: 1000, CacheCreation: 200, Output: 55, Messages: 2, MinuteMask: 1<<1 | 1<<3,
+		AgentMinutes: 2,
 	}}, rows, "msg_A once, at its first line's minute")
 	require.Equal(t, core.TokenUsage{Input: 110, Cached: 1000, CacheCreation: 200, Output: 55, Total: 1365}, totals)
 	require.Equal(t, core.SumUsage(rows), totals)
@@ -81,10 +82,10 @@ func TestClaudeUsage_BucketEdges(t *testing.T) {
 	require.True(t, ok)
 	nine, quarter := utc("2026-11-20T09:00:00Z"), utc("2026-11-20T09:15:00Z")
 	require.Equal(t, []core.UsageBucket{
-		{Bucket: nine, Model: "claude-x", Thread: core.UsageThreadMain, Input: 1, Messages: 1, MinuteMask: 1 << 14},
-		{Bucket: nine, Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 16, Messages: 1, MinuteMask: 1},
-		{Bucket: nine, Model: "claude-y", Thread: core.UsageThreadMain, Input: 8, Messages: 1, MinuteMask: 1},
-		{Bucket: quarter, Model: "claude-x", Thread: core.UsageThreadMain, Input: 6, Messages: 2, MinuteMask: 1 | 1<<14},
+		{Bucket: nine, Model: "claude-x", Thread: core.UsageThreadMain, Input: 1, Messages: 1, MinuteMask: 1 << 14, AgentMinutes: 1},
+		{Bucket: nine, Model: "claude-x", Thread: core.UsageThreadSubagent, Input: 16, Messages: 1, MinuteMask: 1, AgentMinutes: 1},
+		{Bucket: nine, Model: "claude-y", Thread: core.UsageThreadMain, Input: 8, Messages: 1, MinuteMask: 1, AgentMinutes: 1},
+		{Bucket: quarter, Model: "claude-x", Thread: core.UsageThreadMain, Input: 6, Messages: 2, MinuteMask: 1 | 1<<14, AgentMinutes: 2},
 	}, rows)
 	for _, r := range rows {
 		require.True(t, r.Aligned())
@@ -105,7 +106,7 @@ func TestClaudeUsage_SkipsSyntheticAndUsageFreeLines(t *testing.T) {
 	_, rows, ok := ClaudeUsage(path)
 	require.True(t, ok)
 	require.Equal(t, []core.UsageBucket{{Bucket: utc("2026-11-20T09:00:00Z"), Model: "claude-x", Thread: core.UsageThreadMain,
-		Input: 3, Output: 4, Messages: 1, MinuteMask: 1 << 7}}, rows)
+		Input: 3, Output: 4, Messages: 1, MinuteMask: 1 << 7, AgentMinutes: 1}}, rows)
 
 	only := writeUsageTranscript(t, usageLine("msg_syn", "2026-11-20T09:05:00Z", "<synthetic>", false, 0, 0, 0, 0))
 	_, rows, ok = ClaudeUsage(only)
@@ -141,7 +142,7 @@ func TestClaudeUsage_AGrownFileIsIdempotent(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, r1, r2[:len(r1)], "the earlier buckets are as they were")
 	require.Equal(t, []core.UsageBucket{{Bucket: utc("2026-11-20T09:30:00Z"), Model: "claude-x", Thread: core.UsageThreadMain,
-		Input: 1, Output: 1, Messages: 1, MinuteMask: 1 << 14}}, r2[len(r1):])
+		Input: 1, Output: 1, Messages: 1, MinuteMask: 1 << 14, AgentMinutes: 1}}, r2[len(r1):])
 	require.Equal(t, t1.Total+2, t2.Total, "the grown file's absolute total, not the sum of two")
 }
 
@@ -159,8 +160,8 @@ func TestClaudeUsage_UnstampedMessages(t *testing.T) {
 	totals, rows, ok := ClaudeUsage(path)
 	require.True(t, ok)
 	require.Equal(t, []core.UsageBucket{
-		{Bucket: utc("2026-11-20T09:15:00Z"), Model: "claude-x", Thread: core.UsageThreadMain, Input: 7, Messages: 3, MinuteMask: 1 << 5},
-		{Bucket: utc("2026-11-20T09:30:00Z"), Model: "claude-x", Thread: core.UsageThreadMain, Input: 24, Messages: 2, MinuteMask: 1 << 1},
+		{Bucket: utc("2026-11-20T09:15:00Z"), Model: "claude-x", Thread: core.UsageThreadMain, Input: 7, Messages: 3, MinuteMask: 1 << 5, AgentMinutes: 1},
+		{Bucket: utc("2026-11-20T09:30:00Z"), Model: "claude-x", Thread: core.UsageThreadMain, Input: 24, Messages: 2, MinuteMask: 1 << 1, AgentMinutes: 1},
 	}, rows)
 	require.Equal(t, 31, totals.Total, "every message counts")
 

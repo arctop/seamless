@@ -217,7 +217,7 @@ func TestPushedUsage_FitsTheHookBodyCap(t *testing.T) {
 	for i := range rows {
 		rows[i] = core.UsageBucket{Bucket: start.Add(time.Duration(i) * core.UsageBucketWidth), Model: model,
 			Thread: core.UsageThreadSubagent, Input: big, Cached: big, CacheCreation: big, Output: big,
-			Messages: big, MinuteMask: core.UsageMinuteMaskAll}
+			Messages: big, MinuteMask: core.UsageMinuteMaskAll, AgentMinutes: big}
 	}
 	totals := core.SumUsage(rows)
 	wide := string(rune(0x10348)) // a letter outside the BMP: four bytes in UTF-8

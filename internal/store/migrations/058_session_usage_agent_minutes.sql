@@ -1,0 +1,27 @@
+-- The usage ledger's agent time, counted for each agent (store/ledger.go,
+-- core.UsageBucket.AgentMinutes).
+--
+-- A ledger row (migration 053) is one session x quarter-hour x model x
+-- thread, and its minute_mask says which minutes of the bucket a message
+-- landed in. Every subagent a session launched shares the one subagent row
+-- of a bucket and model, so the mask cannot say how many of them were at
+-- work in a minute: three subagents in one minute set one bit, and the
+-- Diary's agent time counted one minute where three agents worked.
+--
+--   agent_minutes   for each agent whose turns the row counts, the minutes of
+--                   the bucket one of its own messages landed in, added up.
+--                   A main row counts one agent: its mask's population
+--                   count. A subagent row adds each subagent's minutes apart.
+--                   0 is a row that says only its mask (written before this
+--                   column, by a client that does not send it, or a Codex
+--                   credit), whose agent time is its mask's minutes.
+--
+-- The mask stays as it was: the minutes the row's thread was at work, which
+-- the Diary's hours and presence strips read.
+--
+-- Additive only: a plain ADD COLUMN with a default. The previous release
+-- names its columns in every INSERT and SELECT, so it runs on this schema
+-- unchanged, and a row it writes keeps 0. Rows already here keep 0 until a
+-- harvest reads their transcripts again (the session's end, an owed read, or
+-- `seam usage backfill`, which rewrites every row whose count changed).
+ALTER TABLE session_usage ADD COLUMN agent_minutes INTEGER NOT NULL DEFAULT 0 CHECK (agent_minutes >= 0);

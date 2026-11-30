@@ -71,7 +71,8 @@ func TestDecodePush(t *testing.T) {
 
 // Pushed usage rows ride with the totals they sum to, and each one must hold:
 // a quarter-hour's start, a known thread, a model id or none, no negative
-// count, a minute mask within the bucket, no two for one key, at most
+// count, a minute mask within the bucket, agent minutes none or from the
+// mask's minutes to the row's messages, no two for one key, at most
 // MaxUsageRows. A push that breaks any of it is refused whole.
 func TestDecodePush_Usage(t *testing.T) {
 	bucket := time.Date(2026, 11, 20, 9, 15, 0, 0, time.UTC)
@@ -101,17 +102,20 @@ func TestDecodePush_Usage(t *testing.T) {
 	}
 	zero := core.TokenUsage{}
 	for name, b := range map[string][]byte{
-		"no totals":        body([]core.UsageBucket{row}, nil),
-		"not the totals":   body([]core.UsageBucket{row}, &core.TokenUsage{Input: 1, Total: 1}),
-		"unaligned":        body(with(func(r *core.UsageBucket) { r.Bucket = bucket.Add(time.Minute) }), &tokens),
-		"before 2000":      body(with(func(r *core.UsageBucket) { r.Bucket = time.Date(1999, 12, 31, 23, 45, 0, 0, time.UTC) }), &tokens),
-		"unknown thread":   body(with(func(r *core.UsageBucket) { r.Thread = "sidechain" }), &tokens),
-		"no thread":        body(with(func(r *core.UsageBucket) { r.Thread = "" }), &tokens),
-		"synthetic model":  body(with(func(r *core.UsageBucket) { r.Model = "<synthetic>" }), &tokens),
-		"negative message": body(with(func(r *core.UsageBucket) { r.Messages = -1 }), &tokens),
-		"mask past 15":     body(with(func(r *core.UsageBucket) { r.MinuteMask = 1 << 15 }), &tokens),
-		"duplicate":        body([]core.UsageBucket{row, {Bucket: bucket, Model: "claude-x", Thread: core.UsageThreadMain}}, &tokens),
-		"past the cap":     body(tooMany, &zero),
+		"no totals":                      body([]core.UsageBucket{row}, nil),
+		"not the totals":                 body([]core.UsageBucket{row}, &core.TokenUsage{Input: 1, Total: 1}),
+		"unaligned":                      body(with(func(r *core.UsageBucket) { r.Bucket = bucket.Add(time.Minute) }), &tokens),
+		"before 2000":                    body(with(func(r *core.UsageBucket) { r.Bucket = time.Date(1999, 12, 31, 23, 45, 0, 0, time.UTC) }), &tokens),
+		"unknown thread":                 body(with(func(r *core.UsageBucket) { r.Thread = "sidechain" }), &tokens),
+		"no thread":                      body(with(func(r *core.UsageBucket) { r.Thread = "" }), &tokens),
+		"synthetic model":                body(with(func(r *core.UsageBucket) { r.Model = "<synthetic>" }), &tokens),
+		"negative message":               body(with(func(r *core.UsageBucket) { r.Messages = -1 }), &tokens),
+		"mask past 15":                   body(with(func(r *core.UsageBucket) { r.MinuteMask = 1 << 15 }), &tokens),
+		"agent minutes below the mask's": body(with(func(r *core.UsageBucket) { r.AgentMinutes = 1 }), &tokens),
+		"agent minutes past messages":    body(with(func(r *core.UsageBucket) { r.AgentMinutes = 3 }), &tokens),
+		"negative agent minutes":         body(with(func(r *core.UsageBucket) { r.AgentMinutes = -1 }), &tokens),
+		"duplicate":                      body([]core.UsageBucket{row, {Bucket: bucket, Model: "claude-x", Thread: core.UsageThreadMain}}, &tokens),
+		"past the cap":                   body(tooMany, &zero),
 	} {
 		got, present, err := DecodePush(b)
 		require.ErrorIs(t, err, ErrInvalidPush, name)
@@ -125,6 +129,12 @@ func TestDecodePush_Usage(t *testing.T) {
 	// An unknown model names none: the row counts, unattributed.
 	_, _, err = DecodePush(body(with(func(r *core.UsageBucket) { r.Model = "" }), &tokens))
 	require.NoError(t, err)
+	// Agent minutes from the mask's two up to the row's two messages hold, and
+	// an older client's row, which sends none, holds too.
+	got, _, err = DecodePush(body(with(func(r *core.UsageBucket) { r.AgentMinutes = 2 }), &tokens))
+	require.NoError(t, err)
+	require.Equal(t, 2, got.Usage[0].AgentMinutes)
+	require.Equal(t, 0, row.AgentMinutes, "the row above, as an older client pushes it")
 }
 
 // What the parsers produce always validates: the client never builds a push

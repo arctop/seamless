@@ -214,11 +214,17 @@ func (h *Handler) fillUsage(ctx context.Context, w http.ResponseWriter, client C
 	case !found:
 		writeBackfillJSON(w, http.StatusNotFound, notFound)
 		return
+	}
+	filled := func(result string) harvest.BackfillResult {
+		return harvest.BackfillResult{Result: result, Before: held.Totals, After: *push.Tokens,
+			BeforeMinutes: held.Minutes, AfterMinutes: core.SumMinutes(push.Usage)}
+	}
+	switch {
 	case held.Holds:
-		writeBackfillJSON(w, http.StatusOK, harvest.BackfillResult{Result: harvest.BackfillUnchanged, Before: held.Totals, After: held.Totals})
+		writeBackfillJSON(w, http.StatusOK, filled(harvest.BackfillUnchanged))
 		return
 	case dryRun:
-		writeBackfillJSON(w, http.StatusOK, harvest.BackfillResult{Result: harvest.BackfillWouldWrite, Before: held.Totals, After: *push.Tokens})
+		writeBackfillJSON(w, http.StatusOK, filled(harvest.BackfillWouldWrite))
 		return
 	}
 	// A session that turned live since the read above (a resume) takes the
@@ -232,9 +238,11 @@ func (h *Handler) fillUsage(ctx context.Context, w http.ResponseWriter, client C
 		writeBackfillJSON(w, http.StatusNotFound, notFound)
 		return
 	}
+	res := filled(harvest.BackfillWritten)
 	h.logger.Info("hooks: usage backfill filled a session", "session", amb.ID,
-		"before_tokens", held.Totals.Total, "after_tokens", push.Tokens.Total, "rows", len(push.Usage))
-	writeBackfillJSON(w, http.StatusOK, harvest.BackfillResult{Result: harvest.BackfillWritten, Before: held.Totals, After: *push.Tokens})
+		"before_tokens", held.Totals.Total, "after_tokens", push.Tokens.Total,
+		"before_minutes", res.BeforeMinutes, "after_minutes", res.AfterMinutes, "rows", len(push.Usage))
+	writeBackfillJSON(w, http.StatusOK, res)
 }
 
 // recordedHost is the computer sess was recorded on: its host, or for a row

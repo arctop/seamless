@@ -69,9 +69,17 @@ type UsageBucket struct {
 	// growth the row was credited.
 	Messages int `json:"messages,omitempty"`
 	// MinuteMask has bit i set when a message landed in minute i of the
-	// bucket (UsageMinuteBit). Its population count is the bucket's active
-	// minutes.
+	// bucket (UsageMinuteBit): the minutes the row's thread was at work, at
+	// least one of its agents sending a message.
 	MinuteMask int `json:"minuteMask,omitempty"`
+	// AgentMinutes is the row's agent time: for each agent whose turns it
+	// counts, the minutes of the bucket one of that agent's own messages
+	// landed in, added up. A main row counts one agent, so it is MinuteMask's
+	// population count; a subagent row adds each subagent's minutes apart, so
+	// three subagents at work in one minute make three. 0 is a row that
+	// predates the count (migration 058), one an older client pushed, or a
+	// Codex credit, which say only the mask: ActiveMinutes reads the mask then.
+	AgentMinutes int `json:"agentMinutes,omitempty"`
 }
 
 // Tokens is the row's counts as a TokenUsage, its total the sum of its parts.
@@ -81,13 +89,36 @@ func (b UsageBucket) Tokens() TokenUsage {
 	return t
 }
 
-// ActiveMinutes is how many minutes of the bucket a message landed in.
-func (b UsageBucket) ActiveMinutes() int {
+// MaskMinutes is how many minutes of the bucket a message landed in: the
+// mask's population count, whatever number of agents sent them.
+func (b UsageBucket) MaskMinutes() int {
 	return bits.OnesCount(uint(b.MinuteMask & UsageMinuteMaskAll))
+}
+
+// ActiveMinutes is the row's agent time: AgentMinutes, or the mask's minutes
+// when the row predates the count (AgentMinutes is never below them when it
+// is there).
+func (b UsageBucket) ActiveMinutes() int { return max(b.AgentMinutes, b.MaskMinutes()) }
+
+// AgentMinutesHold reports whether AgentMinutes can be the row's: none (a row
+// that says only its mask), or at least the mask's minutes -- every minute a
+// message landed in is one agent's at least -- and at most its messages, each
+// agent's minute being one of its messages at least.
+func (b UsageBucket) AgentMinutesHold() bool {
+	return b.AgentMinutes == 0 || b.AgentMinutes >= b.MaskMinutes() && b.AgentMinutes <= b.Messages
 }
 
 // Aligned reports whether Bucket is the start of a quarter-hour.
 func (b UsageBucket) Aligned() bool { return b.Bucket.Equal(UsageBucketStart(b.Bucket)) }
+
+// SumMinutes is the agent time of rows: their ActiveMinutes added up.
+func SumMinutes(rows []UsageBucket) int {
+	n := 0
+	for _, r := range rows {
+		n += r.ActiveMinutes()
+	}
+	return n
+}
 
 // SumUsage is the total of rows' counts, its total the sum of its parts.
 func SumUsage(rows []UsageBucket) TokenUsage {

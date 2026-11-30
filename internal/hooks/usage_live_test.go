@@ -42,7 +42,7 @@ var (
 
 	ledgerLiveTurn2Row = core.UsageBucket{Bucket: time.Date(2026, 11, 21, 9, 30, 0, 0, time.UTC), Model: "claude-y",
 		Thread: core.UsageThreadMain, Input: 20, Output: 10, Messages: 1,
-		MinuteMask: core.UsageMinuteBit(time.Date(2026, 11, 21, 9, 31, 0, 0, time.UTC))}
+		MinuteMask: core.UsageMinuteBit(time.Date(2026, 11, 21, 9, 31, 0, 0, time.UTC)), AgentMinutes: 1}
 )
 
 // ledgerLiveAppend adds lines to a transcript, as the agent client does.

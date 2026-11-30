@@ -79,10 +79,15 @@ const (
 
 // BackfillResult is the daemon's answer to one session's fill. Before is the
 // conversation's token totals as they stood, After as they stand (dry run: as
-// they would).
+// they would); BeforeMinutes and AfterMinutes its agent time the same way
+// (core.SumMinutes), which a fill can change with the tokens unchanged: a
+// ledger from before each subagent's minutes were counted apart. A daemon
+// that predates them sends neither.
 type BackfillResult struct {
-	Result string          `json:"result,omitempty"`
-	Before core.TokenUsage `json:"before"`
-	After  core.TokenUsage `json:"after"`
-	Error  string          `json:"error,omitempty"`
+	Result        string          `json:"result,omitempty"`
+	Before        core.TokenUsage `json:"before"`
+	After         core.TokenUsage `json:"after"`
+	BeforeMinutes int             `json:"beforeMinutes,omitempty"`
+	AfterMinutes  int             `json:"afterMinutes,omitempty"`
+	Error         string          `json:"error,omitempty"`
 }

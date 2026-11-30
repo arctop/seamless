@@ -173,6 +173,9 @@ func TestUsageBackfill_DryRunThenRunOnBothTransports(t *testing.T) {
 			require.Len(t, wantRows["bf-recorded"], 3, "its two quarter-hours and its subagent's row")
 			recordedTotal := core.SumUsage(wantRows["bf-recorded"]).Total
 			byIDTotal := core.SumUsage(wantRows["bf-byid"]).Total
+			recordedMinutes, byIDMinutes := core.SumMinutes(wantRows["bf-recorded"]), core.SumMinutes(wantRows["bf-byid"])
+			require.Positive(t, recordedMinutes)
+			require.Positive(t, byIDMinutes)
 			require.Equal(t, 100+10+20+2+7+3, recordedTotal)
 
 			out, stderr, code := runBackfill(t, cfg, "--dry-run")
@@ -185,8 +188,9 @@ func TestUsageBackfill_DryRunThenRunOnBothTransports(t *testing.T) {
 				"  already filled:            1",
 				fmt.Sprintf("  %-26s %d", "would fill:", 2),
 				fmt.Sprintf("  model tokens of those:     0 before, %d after", recordedTotal+byIDTotal),
-				fmt.Sprintf("  would fill %-24s %d -> %d tokens", "cc/bf-recorded", 0, recordedTotal),
-				fmt.Sprintf("  would fill %-24s %d -> %d tokens", "cc/bf-byid", 0, byIDTotal),
+				fmt.Sprintf("  agent minutes of those:    0 before, %d after", recordedMinutes+byIDMinutes),
+				fmt.Sprintf("  would fill %-24s %d -> %d tokens, 0 -> %d agent minutes", "cc/bf-recorded", 0, recordedTotal, recordedMinutes),
+				fmt.Sprintf("  would fill %-24s %d -> %d tokens, 0 -> %d agent minutes", "cc/bf-byid", 0, byIDTotal, byIDMinutes),
 			}, "\n")+"\n", out)
 			require.Equal(t, before, m.ledgers(t), "a dry run writes nothing")
 

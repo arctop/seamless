@@ -673,7 +673,9 @@ func diaryUsageRNG(key string) *rand.Rand {
 }
 
 // claudeRows is a Claude Code session's usage until until, as its
-// transcript's harvest reads it: one row per quarter-hour, model and thread.
+// transcript's harvest reads it: one row per quarter-hour, model and thread,
+// its agent minutes counted for each agent apart (the session's own thread is
+// agent -1, each of spec.subs its index).
 func (r *diaryRun) claudeRows(until time.Time) []core.UsageBucket {
 	rng := diaryUsageRNG(r.spec.key)
 	type key struct {
@@ -681,9 +683,14 @@ func (r *diaryRun) claudeRows(until time.Time) []core.UsageBucket {
 		model  string
 		thread core.UsageThread
 	}
+	type agentKey struct {
+		key
+		agent int
+	}
 	acc := map[key]*core.UsageBucket{}
+	minutes := map[agentKey]int{}
 	var order []key
-	add := func(t time.Time, model string, thread core.UsageThread, tok core.TokenUsage) {
+	add := func(t time.Time, model string, thread core.UsageThread, agent int, tok core.TokenUsage) {
 		b := core.UsageBucketStart(t)
 		k := key{b.Unix(), model, thread}
 		row, ok := acc[k]
@@ -698,6 +705,7 @@ func (r *diaryRun) claudeRows(until time.Time) []core.UsageBucket {
 		row.Output += tok.Output
 		row.Messages++
 		row.MinuteMask |= core.UsageMinuteBit(t)
+		minutes[agentKey{k, agent}] |= core.UsageMinuteBit(t)
 	}
 	idx := 0
 	for _, sp := range r.work() {
@@ -718,12 +726,12 @@ func (r *diaryRun) claudeRows(until time.Time) []core.UsageBucket {
 				n = 1
 			}
 			for k := range n {
-				add(t.Add(r.secs(5+k*19)), r.spec.model, core.UsageThreadMain, mainMessage(rng, idx, r.spec.brief))
+				add(t.Add(r.secs(5+k*19)), r.spec.model, core.UsageThreadMain, -1, mainMessage(rng, idx, r.spec.brief))
 				idx++
 			}
 		}
 	}
-	for _, sp := range r.spec.subs {
+	for agent, sp := range r.spec.subs {
 		model := cmp.Or(sp.model, modelFable)
 		j := 0
 		for m := range sp.mins {
@@ -735,10 +743,13 @@ func (r *diaryRun) claudeRows(until time.Time) []core.UsageBucket {
 				continue
 			}
 			for k := range 1 + rng.Intn(3) {
-				add(t.Add(r.secs(9+k*14)), model, core.UsageThreadSubagent, subMessage(rng, j))
+				add(t.Add(r.secs(9+k*14)), model, core.UsageThreadSubagent, agent, subMessage(rng, j))
 				j++
 			}
 		}
+	}
+	for ak, mask := range minutes {
+		acc[ak.key].AgentMinutes += core.UsageBucket{MinuteMask: mask}.MaskMinutes()
 	}
 	slices.SortFunc(order, func(a, b key) int {
 		return cmp.Or(cmp.Compare(a.bucket, b.bucket), cmp.Compare(a.model, b.model), cmp.Compare(a.thread, b.thread))

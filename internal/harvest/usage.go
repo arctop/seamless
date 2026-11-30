@@ -56,7 +56,15 @@ type usageEntry struct {
 // has no timestamp lands with the last earlier one in its file that had a
 // timestamp (or, before any, the first later one; in a file with none, the
 // file's modification time) and sets no minute: the mask holds only minutes a
-// message is known to have landed in. A synthetic entry (Claude Code's
+// message is known to have landed in.
+//
+// A row's agent minutes (core.UsageBucket.AgentMinutes) count each agent's
+// minutes apart: each file is one agent -- the session's own transcript, or
+// one subagent's -- and a row adds, for every file that fed it, the minutes
+// of the bucket that file's messages landed in. Subagents at work in the same
+// minute make a minute each, where the row's mask sets it once. The sidechain
+// lines of the releases that kept subagents in the session's transcript name
+// no subagent apart, so they count as one agent. A synthetic entry (Claude Code's
 // placeholder, model <synthetic>) is no model call and is skipped; its usage
 // is zero.
 //
@@ -137,8 +145,9 @@ func (u usageFold) file(f *os.File, subagent bool) {
 	sc.Buffer(make([]byte, 0, 64*1024), maxScanLine)
 
 	// The clock is the file's own: an unstamped line takes a time from its
-	// own file, never from another transcript.
-	acc := usageAccumulator{rows: u.rows}
+	// own file, never from another transcript. So are the minutes: the file
+	// is one agent.
+	acc := usageAccumulator{rows: u.rows, minutes: map[usageKey]int{}}
 	for sc.Scan() {
 		line := sc.Bytes()
 		if !bytes.Contains(line, []byte(`"assistant"`)) {
@@ -174,6 +183,7 @@ func (u usageFold) file(f *os.File, subagent bool) {
 		}
 		acc.flush(at)
 	}
+	acc.countMinutes()
 }
 
 // usageKey is a ledger row's key within one session.
@@ -186,10 +196,22 @@ type usageKey struct {
 // usageAccumulator folds one file's messages into ledger rows.
 type usageAccumulator struct {
 	rows map[usageKey]*core.UsageBucket
+	// minutes is the file's own minute mask of each row it fed: the minutes
+	// this one agent was at work (countMinutes).
+	minutes map[usageKey]int
 	// last is the latest timestamp a message line of the file carried;
 	// pending, the messages read before any line carried one.
 	last    time.Time
 	pending []core.UsageBucket
+}
+
+// countMinutes adds the file's minutes to each row it fed, once the whole
+// file is read: the file is one agent, so a minute counts once in it however
+// many of its messages landed there.
+func (a *usageAccumulator) countMinutes() {
+	for k, mask := range a.minutes {
+		a.rows[k].AgentMinutes += core.UsageBucket{MinuteMask: mask}.MaskMinutes()
+	}
 }
 
 // add folds one message in: at its own time when stamped (has), else at the
@@ -231,5 +253,6 @@ func (a *usageAccumulator) fold(msg core.UsageBucket, at time.Time, stamped bool
 	r.Messages += msg.Messages
 	if stamped {
 		r.MinuteMask |= core.UsageMinuteBit(at)
+		a.minutes[k] |= core.UsageMinuteBit(at)
 	}
 }

@@ -15899,10 +15899,13 @@ seam usage backfill [--dry-run] [--json]
 
 Fills the usage ledger - each session's model tokens by quarter-hour, model and
 thread - for your sessions recorded on this computer whose Claude Code
-transcript is still here: the sessions from before the ledger existed, and
-those whose end never harvested them. Each session's rows come from its whole
-transcript and the transcripts of the subagents it launched, read by this
-command, as you, and sent to the daemon, which opens no file for it. It works
+transcript is still here: the sessions from before the ledger existed, those
+whose end never harvested them, and those recorded before each subagent's
+agent minutes were counted apart (their tokens stay the same; their
+[agent time](/reference/console/#diary-usage) grows). Each session's rows come
+from its whole transcript and the transcripts of the subagents it launched,
+read by this command, as you, and sent to the daemon, which opens no file for
+it. It works
 over any `server_url`: the key over TCP, or the peer_auth socket.
 
 A session's transcript is the one its hooks recorded, read only when it is a
@@ -15927,12 +15930,14 @@ usage backfill on example-host (dry run: nothing written)
   already filled:            8
   would fill:                29
   model tokens of those:     1200000 before, 5400000 after
-  would fill cc/3f9a2b1c-5d0e8f7a6b4c3d2e 0 -> 182934 tokens
+  agent minutes of those:    310 before, 1495 after
+  would fill cc/3f9a2b1c-5d0e8f7a6b4c3d2e 0 -> 182934 tokens, 0 -> 41 agent minutes
 ```
 
 `--json` prints every session with what became of it (`written`,
 `would_write`, `unchanged`, `active`, `codex`, `missing`, `no_usage`,
-`too_many_rows`, `refused`) and its token totals before and after. A session the
+`too_many_rows`, `refused`) and its token totals and agent minutes before and
+after. A session the
 daemon refused, or a daemon that did not answer, makes the command exit 1. The
 route it uses is in the [hooks reference](/reference/hooks/#usage-backfill).
 
@@ -19114,7 +19119,8 @@ any transport. One route, two requests:
   one: a body naming `session_id` (the agent client's own) and `dry_run`, with
   the rows and the totals they sum to under `seamless_capture` (`{"version":
   1, "tokens": ..., "usage": [...]}`, validated as a `SessionEnd` push is). The
-  answer is `{"result": ..., "before": ..., "after": ...}`, its result
+  answer is `{"result": ..., "before": ..., "after": ..., "beforeMinutes": ...,
+  "afterMinutes": ...}` (token totals, then agent minutes), its result
   `written`, `would_write` (a dry run), `unchanged` (the ledger already holds
   exactly those rows, so a second run writes nothing) or `active` (a live
   session: its own end harvests it, and nothing is written, not even a
@@ -21393,10 +21399,15 @@ project counts leave it out.
 ### Agent time and model tokens {#diary-usage}
 
 **Agent time** is a count of minutes in which an agent sent at least one
-model message, counted for each session, model and thread (the agent's own
-turns, and the subagents it launched apart), and added up. Agents working in
-parallel, and a session beside its subagents, make more agent time than the
-clock passed.
+model message, counted for each session, model and agent (the agent's own
+turns, and each subagent it launched apart), and added up. Agents working in
+parallel, a session beside its subagents, and subagents beside each other make
+more agent time than the clock passed: three subagents at work in one minute
+make three minutes. Usage recorded before subagents were counted apart counts
+a session's subagents together, a minute once however many worked in it,
+until its transcripts are read again: a session still running is read at its
+end, and an ended one by `seam usage backfill` while its transcripts are
+still on its computer.
 
 **Model tokens** are the four kinds the token mix shows, added: output, fresh
 input, cache writes and cache reads. They include cache reads, so they are not
@@ -23596,9 +23607,9 @@ agent's tool calls to that session with no `session_start`. See [Sessions &
 briefings](/concepts/sessions/#process-binding).
 
 **Agent time** - on the console's *Diary*, the minutes in which an agent sent
-at least one model message, counted for each session, model and thread (the
-agent's own turns, and its subagents' apart) and added up, so agents working
-in parallel make more agent time than the clock passed. Read from the *usage
+at least one model message, counted for each session, model and agent (the
+agent's own turns, and each of its subagents' apart) and added up, so agents
+working in parallel make more agent time than the clock passed. Read from the *usage
 ledger*. See [Agent time and model tokens](/reference/console/#diary-usage).
 
 **Ambient session** - a Seamless session opened automatically by a Claude Code

@@ -144,7 +144,9 @@ type Entry struct {
 // rule, so the rail and the entry agree.
 type Facts struct {
 	// Minutes is the day's agent time: active minutes summed over every ledger
-	// row of the day, so parallel agents add up past wall-clock time.
+	// row of the day, each row's counted for each agent apart, so parallel
+	// agents -- sessions, and one session's subagents -- add up past
+	// wall-clock time.
 	Minutes int `json:"minutes"`
 	// Tokens and Output are the model tokens counted on the day (Usage.Tokens'
 	// total and output).
