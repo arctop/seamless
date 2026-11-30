@@ -24,6 +24,9 @@ import (
 func TestTrustedFileProblem_ConfigReadabilityAndSymlink(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
+	// t.TempDir follows the umask: under 0002 (a stock Ubuntu login) it is
+	// group-writable, which the trusted-file check rightly refuses.
+	require.NoError(t, os.Chmod(root, 0o755))
 	etc, ownerDir := filepath.Join(root, "etc"), filepath.Join(root, "ownerdir")
 	require.NoError(t, os.MkdirAll(etc, 0o755))
 	require.NoError(t, os.MkdirAll(ownerDir, 0o755))
@@ -70,6 +73,9 @@ func TestTrustedFileProblem_ConfigReadabilityAndSymlink(t *testing.T) {
 func TestTrustedFileProblem_WorldReadableAdviceKeepsTheFileReadable(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
+	// t.TempDir follows the umask: under 0002 (a stock Ubuntu login) it is
+	// group-writable, which the trusted-file check rightly refuses.
+	require.NoError(t, os.Chmod(root, 0o755))
 	etc := filepath.Join(root, "etc")
 	require.NoError(t, os.MkdirAll(etc, 0o755))
 	file := filepath.Join(etc, "file")

@@ -66,11 +66,21 @@ func ReadPeer(conn net.Conn) (Peer, error) {
 	// time was read: then the pid could not have been reused in between, and
 	// the start time is the connecting process's.
 	if pinned {
-		if err := unix.PidfdSendSignal(pidfd, 0, nil, 0); err != nil {
+		if pidfdGone(unix.PidfdSendSignal(pidfd, 0, nil, 0)) {
 			return Peer{}, fmt.Errorf("access.ReadPeer: %w", ErrPeerGone)
 		}
 	}
 	return Peer{UID: cred.Uid, PID: cred.Pid, pin: f.start, Pinned: pinned}, nil
+}
+
+// pidfdGone reads signal 0's answer through a pidfd. Only ESRCH (or any error
+// other than EPERM) means the process is gone. The kernel judges the right to
+// signal only after it found the live process, so EPERM says it is alive and
+// belongs to another account -- the usual case, not an edge: a relay or a
+// peer_auth daemon runs as its own account and judges the owner's agents. Read
+// as gone, it refused every caller on kernels with SO_PEERPIDFD (6.5+).
+func pidfdGone(err error) bool {
+	return err != nil && !errors.Is(err, unix.EPERM)
 }
 
 // Chain walks the peer's parent chain, the peer first. The peer must still be
