@@ -18,7 +18,7 @@ import (
 
 // distribution names the pipeline that produced this binary. Only
 // .goreleaser.yaml stamps it "release" (-X main.distribution=release, on
-// seamlessd alone); every other build -- make install, go install, go build,
+// seamlessd and seam alike); every other build -- make install, go install, go build,
 // CI, the fixtures and seambench arms -- keeps "source". The background update
 // check keys on it: a source build never asks GitHub unless its owner sets
 // update.check: true, never writes update state, and is never updated

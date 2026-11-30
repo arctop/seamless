@@ -193,7 +193,8 @@ func TestDistributionDefaultsToSource(t *testing.T) {
 
 // TestOnlyGoreleaserStampsRelease guards the same constraint from the other
 // side: the release pipeline is the one build that stamps
-// main.distribution, and no other script that links seamlessd may. The
+// main.distribution -- on seamlessd and seam, once each -- and no other
+// script that links either may. The
 // darwin half of a release (scripts/release/macos.sh) builds through
 // cmd/releasekit, which reads the stamp from .goreleaser.yaml's ldflags
 // rather than spelling it.
@@ -201,7 +202,7 @@ func TestOnlyGoreleaserStampsRelease(t *testing.T) {
 	root := filepath.Join("..", "..")
 	gr, err := os.ReadFile(filepath.Join(root, ".goreleaser.yaml"))
 	require.NoError(t, err)
-	require.Equal(t, 1, strings.Count(string(gr), "-X main.distribution=release"))
+	require.Equal(t, 2, strings.Count(string(gr), "-X main.distribution=release"))
 
 	for _, f := range []string{
 		"Makefile",

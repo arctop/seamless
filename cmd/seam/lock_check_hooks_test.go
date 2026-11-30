@@ -48,6 +48,9 @@ func TestMain(m *testing.M) {
 	spawnTranscript = func([]string) error {
 		return errors.New("a test reached the real detached spawner: pass hookOpts.spawn")
 	}
+	spawnFollowUp = func(string, []string) error {
+		return errors.New("a test reached the real follow-up spawner: pass hookOpts.spawnExe")
+	}
 	os.Exit(m.Run())
 }
 

@@ -27,7 +27,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime/debug"
 	"strings"
 
 	"github.com/arctop/seamless/internal/update"
@@ -81,18 +80,6 @@ func selfPath() (string, error) {
 		return "", err
 	}
 	return filepath.EvalSymlinks(p)
-}
-
-// ownReleaseVersion is this seam's release version: the toolchain's record
-// of the module version it was built at, when that is exactly a release tag.
-// A build off a tag, from a dirty tree, or with no VCS stamp (go test,
-// -buildvcs=false) has none, and so no release asset to fetch.
-func ownReleaseVersion() (update.Version, bool) {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return update.Version{}, false
-	}
-	return update.ParseTag(info.Main.Version)
 }
 
 // installApprover gets Seamless Approve to target: the release asset of this

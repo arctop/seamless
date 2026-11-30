@@ -149,9 +149,11 @@ func TestBuildCommand_IsGoreleasersBuild(t *testing.T) {
 	require.Empty(t, env["GOFLAGS"])
 	require.Empty(t, env["GOAMD64"])
 
+	// seam carries the same stamps: a client computer's seam and the Touch ID
+	// app it fetches follow seam's own release (cmd/seam/build.go).
 	seam, err := buildCommand(r, cfg.Builds[1], "amd64", "/out/seam")
 	require.NoError(t, err)
-	require.Equal(t, []string{"build", "-trimpath", "-ldflags=-s -w", "-o", "/out/seam", "./cmd/seam"}, seam.Args[1:])
+	require.Equal(t, []string{"build", "-trimpath", "-ldflags=" + ld, "-o", "/out/seam", "./cmd/seam"}, seam.Args[1:])
 }
 
 func TestToolchainOf(t *testing.T) {

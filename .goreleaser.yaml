@@ -45,10 +45,12 @@ builds:
       - -X main.distribution=release
     mod_timestamp: "{{ .CommitTimestamp }}"
 
-  # seam has no link-time metadata: both binaries ship from one tag and one
-  # commit, so a version stamped into seam could only ever repeat seamlessd's or
-  # contradict it. `seam version` asks the running daemon instead, which is also
-  # the only thing that can report what is actually running.
+  # seam carries the same stamps (cmd/seam/build.go): the binaries of one
+  # install do not always move together -- a client computer's seam follows its
+  # server, and the Touch ID app is fetched for seam's own release -- and a
+  # release cannot read its version from the toolchain, which names the untagged
+  # commit it was built from with a pseudo-version. `seam version` prints the
+  # running daemon's version, and seam's own beside it when the two differ.
   - id: seam
     main: ./cmd/seam
     binary: seam
@@ -57,7 +59,12 @@ builds:
     goos: [linux, windows]
     goarch: [amd64, arm64]
     flags: [-trimpath]
-    ldflags: [-s -w]
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.commit={{ .ShortCommit }}
+      - -X main.buildDate={{ .Date }}
+      - -X main.distribution=release
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 # No notarize block: the darwin binaries are signed and notarized on the

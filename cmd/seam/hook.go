@@ -31,6 +31,7 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/gitread"
 	"github.com/arctop/seamless/internal/harvest"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // hookEvent is one event seam forwards: the `seam hook` argument, the endpoint
@@ -248,6 +249,10 @@ type hookOpts struct {
 	// upload, hook_transcript.go). Not a flag: nil is this binary through
 	// spawnDetached; a test records the arguments, or runs the command itself.
 	spawn func(args []string) error
+	// spawnExe starts a session start's follow-up, a program and its
+	// arguments, detached from the hook (sessionStartJobs). Not a flag: nil is
+	// spawnFollowUp; a test records the call.
+	spawnExe func(exe string, args []string) error
 }
 
 // bindHook registers --config and --client. install-hooks writes --config into
@@ -426,6 +431,9 @@ func runHook(ctx context.Context, e *env, o *hookOpts, pos []string) error {
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.MCP.APIKey)
 	req.Header.Set("Content-Type", "application/json")
+	// This seam's own build: the daemon names a seam that has fallen behind
+	// it (plan:client-updates). Never a version a release did not stamp.
+	req.Header.Set(update.SeamBuildHeader, buildToken())
 
 	// No per-request timeout on the client: ctx carries the hook's deadline, and
 	// a client timeout would start over on every retry.
@@ -457,6 +465,9 @@ func runHook(ctx context.Context, e *env, o *hookOpts, pos []string) error {
 	// SessionEnd harvest.
 	var wanted, usage string
 	var pending, owed []string
+	// The server's build, as its session-start answer names it: what a
+	// client computer's seam follows (sessionStartJobs).
+	var serverBuild string
 	if err == nil {
 		defer func() { _ = resp.Body.Close() }()
 		// A non-2xx reply is a failure like the rest, never hook output: a bad
@@ -494,6 +505,7 @@ func runHook(ctx context.Context, e *env, o *hookOpts, pos []string) error {
 		pending = resp.Header.Values(harvest.TranscriptPendingHeader)
 		usage = resp.Header.Get(harvest.UsageWantedHeader)
 		owed = resp.Header.Values(harvest.UsageOwedHeader)
+		serverBuild = resp.Header.Get(update.ServerBuildHeader)
 	}
 	if err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -528,7 +540,50 @@ func runHook(ctx context.Context, e *env, o *hookOpts, pos []string) error {
 			}
 		}
 	}
+	if event == "session-start" {
+		sessionStartJobs(ctx, e, o, cfg, serverBuild)
+	}
 	return nil
+}
+
+// spawnFollowUp is the session start's spawner when hookOpts names none:
+// the program, detached. A variable so the package's tests can make sure no
+// test ever starts a real follow-up (TestMain).
+var spawnFollowUp = spawnDetached
+
+// sessionStartJobs starts what a session start leaves to run on its own,
+// each a detached process so the hook returns at once (plan:client-updates):
+//
+//   - an update of this client computer's own binaries, when the server's
+//     answer names a release newer than this seam (clientUpdateJob: clients
+//     follow the server, never GitHub's latest);
+//   - otherwise, a refresh of the Touch ID app when it is older than this seam
+//     (touchIDUpdateJob).
+//
+// Never both: after a client update the next session's seam -- the new one --
+// refreshes the app to its own release. Both deciders are cheap, run on every
+// session start, and say nothing when there is nothing to do; a job that
+// cannot start is one line on stderr, never the agent's problem.
+func sessionStartJobs(ctx context.Context, e *env, o *hookOpts, cfg config.Config, serverBuild string) {
+	spawn := o.spawnExe
+	if spawn == nil {
+		spawn = spawnFollowUp
+	}
+	if exe, args := clientUpdateJob(ctx, e, cfg, serverBuild); exe != "" {
+		if err := spawn(exe, args); err != nil {
+			fmt.Fprintln(e.stderr, "seam hook: client update not started:", err)
+		}
+		return
+	}
+	if args := touchIDUpdateJob(ctx, e, cfg); len(args) > 0 {
+		exe, err := os.Executable()
+		if err == nil {
+			err = spawn(exe, args)
+		}
+		if err != nil {
+			fmt.Fprintln(e.stderr, "seam hook: Touch ID app update not started:", err)
+		}
+	}
 }
 
 // spawnTranscript is the hook's spawner when hookOpts names none: this seam
