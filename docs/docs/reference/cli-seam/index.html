@@ -250,7 +250,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#flags-and-positionals">Flags and positionals</a></li><li class="lvl-2"><a href="#json-output">JSON output</a></li><li class="lvl-2"><a href="#which-session">Which session a command acts in</a></li><li class="lvl-2"><a href="#agent-loop">Agent loop</a></li><li class="lvl-3"><a href="#seam_prime">seam prime</a></li><li class="lvl-3"><a href="#seam_remember">seam remember</a></li><li class="lvl-3"><a href="#seam_recall">seam recall</a></li><li class="lvl-3"><a href="#seam_capture">seam capture</a></li><li class="lvl-2"><a href="#memories-and-notes">Memories and notes</a></li><li class="lvl-3"><a href="#seam_memory_read">seam memory read</a></li><li class="lvl-3"><a href="#seam_memory_list">seam memory list</a></li><li class="lvl-3"><a href="#seam_note_read">seam note read</a></li><li class="lvl-3"><a href="#seam_note_list">seam note list</a></li><li class="lvl-2"><a href="#tasks">Tasks</a></li><li class="lvl-3"><a href="#seam_ready">seam ready</a></li><li class="lvl-3"><a href="#seam_task_list">seam task list</a></li><li class="lvl-3"><a href="#seam_task_add">seam task add</a></li><li class="lvl-3"><a href="#seam_task_transition">seam task done|start|drop|reopen</a></li><li class="lvl-3"><a href="#seam_task_blockers">seam task block|unblock</a></li><li class="lvl-3"><a href="#seam_task_append">seam task append</a></li><li class="lvl-3"><a href="#seam_task_claim">seam task claim</a></li><li class="lvl-3"><a href="#seam_task_heartbeat">seam task heartbeat</a></li><li class="lvl-3"><a href="#seam_task_release">seam task release</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#seam_lock_list">seam lock list</a></li><li class="lvl-3"><a href="#seam_lock_declare">seam lock declare</a></li><li class="lvl-3"><a href="#seam_lock_acquire">seam lock acquire</a></li><li class="lvl-3"><a href="#seam_lock_release">seam lock release</a></li><li class="lvl-3"><a href="#seam_lock_check">seam lock check</a></li><li class="lvl-2"><a href="#captured-plans">Captured plans</a></li><li class="lvl-3"><a href="#seam_plan_list">seam plan list</a></li><li class="lvl-3"><a href="#seam_plan_show">seam plan show</a></li><li class="lvl-3"><a href="#seam_plan_check">seam plan check</a></li><li class="lvl-3"><a href="#seam_plan_approve">seam plan approve</a></li><li class="lvl-2"><a href="#locked-projects">Locked projects</a></li><li class="lvl-3"><a href="#seam_access_request">seam access request</a></li><li class="lvl-3"><a href="#seam_approve">seam approve</a></li><li class="lvl-3"><a href="#seam_touchid_enroll">seam touchid enroll</a></li><li class="lvl-3"><a href="#seam_touchid_status">seam touchid status</a></li><li class="lvl-2"><a href="#restricted-accounts-proposals">Restricted accounts&#39; proposals</a></li><li class="lvl-3"><a href="#seam_proposals">seam proposals</a></li><li class="lvl-3"><a href="#seam_promote">seam promote</a></li><li class="lvl-3"><a href="#seam_proposals_discard">seam proposals discard</a></li><li class="lvl-2"><a href="#observability">Observability</a></li><li class="lvl-3"><a href="#seam_status">seam status</a></li><li class="lvl-3"><a href="#seam_sessions">seam sessions</a></li><li class="lvl-3"><a href="#seam_fav">seam fav</a></li><li class="lvl-3"><a href="#seam_project_isolation">seam project isolation</a></li><li class="lvl-3"><a href="#seam_mishaps">seam mishaps</a></li><li class="lvl-3"><a href="#seam_usage">seam usage</a></li><li class="lvl-3"><a href="#seam_usage_backfill">seam usage backfill</a></li><li class="lvl-3"><a href="#seam_doctor">seam doctor</a></li><li class="lvl-3"><a href="#seam_version">seam version</a></li><li class="lvl-2"><a href="#any-mcp-tool">Any MCP tool</a></li><li class="lvl-3"><a href="#seam_call">seam call</a></li><li class="lvl-2"><a href="#mcp-bridge-and-auth-helper">MCP bridge and auth helper</a></li><li class="lvl-2"><a href="#hooks">Hooks</a></li>
+      <li class="lvl-2"><a href="#flags-and-positionals">Flags and positionals</a></li><li class="lvl-2"><a href="#json-output">JSON output</a></li><li class="lvl-2"><a href="#which-session">Which session a command acts in</a></li><li class="lvl-2"><a href="#agent-loop">Agent loop</a></li><li class="lvl-3"><a href="#seam_prime">seam prime</a></li><li class="lvl-3"><a href="#seam_remember">seam remember</a></li><li class="lvl-3"><a href="#seam_recall">seam recall</a></li><li class="lvl-3"><a href="#seam_capture">seam capture</a></li><li class="lvl-2"><a href="#memories-and-notes">Memories and notes</a></li><li class="lvl-3"><a href="#seam_memory_read">seam memory read</a></li><li class="lvl-3"><a href="#seam_memory_list">seam memory list</a></li><li class="lvl-3"><a href="#seam_note_read">seam note read</a></li><li class="lvl-3"><a href="#seam_note_list">seam note list</a></li><li class="lvl-2"><a href="#tasks">Tasks</a></li><li class="lvl-3"><a href="#seam_ready">seam ready</a></li><li class="lvl-3"><a href="#seam_task_list">seam task list</a></li><li class="lvl-3"><a href="#seam_task_add">seam task add</a></li><li class="lvl-3"><a href="#seam_task_transition">seam task done|start|drop|reopen</a></li><li class="lvl-3"><a href="#seam_task_blockers">seam task block|unblock</a></li><li class="lvl-3"><a href="#seam_task_append">seam task append</a></li><li class="lvl-3"><a href="#seam_task_claim">seam task claim</a></li><li class="lvl-3"><a href="#seam_task_heartbeat">seam task heartbeat</a></li><li class="lvl-3"><a href="#seam_task_release">seam task release</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#seam_lock_list">seam lock list</a></li><li class="lvl-3"><a href="#seam_lock_declare">seam lock declare</a></li><li class="lvl-3"><a href="#seam_lock_acquire">seam lock acquire</a></li><li class="lvl-3"><a href="#seam_lock_release">seam lock release</a></li><li class="lvl-3"><a href="#seam_lock_check">seam lock check</a></li><li class="lvl-2"><a href="#captured-plans">Captured plans</a></li><li class="lvl-3"><a href="#seam_plan_list">seam plan list</a></li><li class="lvl-3"><a href="#seam_plan_show">seam plan show</a></li><li class="lvl-3"><a href="#seam_plan_check">seam plan check</a></li><li class="lvl-3"><a href="#seam_plan_approve">seam plan approve</a></li><li class="lvl-2"><a href="#locked-projects">Locked projects</a></li><li class="lvl-3"><a href="#seam_access_request">seam access request</a></li><li class="lvl-3"><a href="#seam_approve">seam approve</a></li><li class="lvl-3"><a href="#seam_touchid_enroll">seam touchid enroll</a></li><li class="lvl-3"><a href="#seam_touchid_update">seam touchid update</a></li><li class="lvl-3"><a href="#seam_touchid_status">seam touchid status</a></li><li class="lvl-2"><a href="#restricted-accounts-proposals">Restricted accounts&#39; proposals</a></li><li class="lvl-3"><a href="#seam_proposals">seam proposals</a></li><li class="lvl-3"><a href="#seam_promote">seam promote</a></li><li class="lvl-3"><a href="#seam_proposals_discard">seam proposals discard</a></li><li class="lvl-2"><a href="#observability">Observability</a></li><li class="lvl-3"><a href="#seam_status">seam status</a></li><li class="lvl-3"><a href="#seam_sessions">seam sessions</a></li><li class="lvl-3"><a href="#seam_fav">seam fav</a></li><li class="lvl-3"><a href="#seam_project_isolation">seam project isolation</a></li><li class="lvl-3"><a href="#seam_mishaps">seam mishaps</a></li><li class="lvl-3"><a href="#seam_usage">seam usage</a></li><li class="lvl-3"><a href="#seam_usage_backfill">seam usage backfill</a></li><li class="lvl-3"><a href="#seam_doctor">seam doctor</a></li><li class="lvl-3"><a href="#seam_version">seam version</a></li><li class="lvl-2"><a href="#any-mcp-tool">Any MCP tool</a></li><li class="lvl-3"><a href="#seam_call">seam call</a></li><li class="lvl-2"><a href="#mcp-bridge-and-auth-helper">MCP bridge and auth helper</a></li><li class="lvl-2"><a href="#hooks">Hooks</a></li>
     </ul>
   </details>
   <p><code>seam</code> is the headless CLI. It does no work itself: it reads its configuration
@@ -921,9 +921,11 @@ and the key enrolls with the server through it. The daemon's account, its
 server (there, or over SSH), not on the client. <code>seam touchid enroll</code> and the
 app both say so: <code>seam</code> opens the app with <code>--role client</code> (as <code>seam mcp-proxy</code>
 does for an approval from the agent's dialog), and the app labels each command
-as the server's. An app installed before this <code>seam</code> does not take
-<code>--role</code>: its alert says it was started with arguments it does not take, and
-running <code>seam touchid enroll</code> again and answering <code>y</code> replaces it. Neither looks the server's account up on the
+as the server's. An app older than v0.10.4 does not take <code>--role</code>: on a
+client, <code>seam touchid enroll</code> refuses to open one you kept at its y/N and says
+to run it again and answer <code>y</code>, which replaces it; an approval from the agent's
+dialog opens such an app without <code>--role</code>, as apps before v0.10.4 were opened,
+until it is replaced. Neither looks the server's account up on the
 client: the socket's peer is the client's relay, held to the account root
 pinned there (the relay's), as <code>seam approve</code> holds it on a client.</p>
 <p>A computer is a client here only when its relay is set up
@@ -937,10 +939,45 @@ shows them in the Touch ID prompt, and signs over the request and the
 duration you chose. A Touch ID approval is accepted on the <code>peer_auth</code> socket
 only. If you cancel the Touch ID prompt, the agent's waiting call answers at
 once that Touch ID was canceled and the request is still pending.</p>
+<h3 id="seam_touchid_update">seam touchid update</h3>
+<div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam touchid update <span class="o">[</span>--auto<span class="o">]</span>
+</span></span></code></pre></div>
+<p>Replaces Seamless Approve at <code>~/Applications/Seamless Approve.app</code> with this
+<code>seam</code>'s own release of it, and keeps its Touch ID key. It asks nothing and
+never enrolls: the key lives in the keychain group of the app's Developer ID
+team, which the new app reaches as the old one did, so the daemon sees no
+change. macOS only.</p>
+<p>It acts only when all of these hold: the app is installed; its version
+(<code>SeamlessVersion</code> in its <code>Contents/Info.plist</code>) is a release older than this
+<code>seam</code>'s; this <code>seam</code> is signed with a Developer ID, and the installed app by
+the same team; and Seamless Approve is not open (<code>pgrep</code>, before the download
+and again just before the swap). It fetches
+<code>seamless-approve_&lt;version&gt;_darwin.zip</code> and checks it as
+<a href="#seam_touchid_enroll"><code>seam touchid enroll</code></a> checks a release asset. The new
+app must also name this <code>seam</code>'s version and be signed by the same team; then
+it is renamed into place, and the old one is put back if that fails. It never
+installs an app where none is, never replaces a newer one, and leaves a local or
+development build alone. When it does nothing, it says why.</p>
+<p>At a session start, a release build of <code>seam</code> on a Mac runs it in the
+background as <code>seam touchid update --auto</code> when it finds the installed app
+older than itself. When the same session start begins a
+<a href="../../updating/#client-computers">client update</a> instead, the next session's <code>seam</code>,
+the new one, refreshes the app. <code>--auto</code> prints nothing and appends one line
+per run to <code>touchid-update.log</code> in <code>~/Library/Caches/seamless</code>, beside
+<code>touchid-update.lock</code> and <code>touchid-update.json</code>, the record of the last
+attempt. After a failure, or a refusal it would only repeat (a <code>seam</code> with no
+Developer ID, an app of another team), session starts leave that release alone
+for 6 hours; a newer <code>seam</code>, or running the command yourself, tries at once.
+The app being open is not recorded: the next session start tries again. A
+build of <code>seam</code> from source never runs it at a session start, and neither does
+a <code>seam</code> whose config sets <code>update.auto: false</code> or <code>update.check: false</code>.</p>
+<p>Exit status: 0 when it updated the app or had nothing to do; 1 when an attempt
+failed.</p>
 <h3 id="seam_touchid_status">seam touchid status</h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam touchid status
 </span></span></code></pre></div>
-<p>Says whether the app is installed and how it is signed, whether <code>server_url</code>
+<p>Says whether the app is installed and how it is signed, its version beside
+this <code>seam</code>'s and how the last <code>seam touchid update</code> went, whether <code>server_url</code>
 names the socket, and which Touch ID keys the daemon has enrolled.</p>
 <h2 id="restricted-accounts-proposals">Restricted accounts' proposals</h2>
 <p>A <a href="../../guides/peer-auth/#restricted-local-accounts">restricted local account</a>
@@ -1149,26 +1186,38 @@ questions.</p>
 </span></span><span class="line"><span class="cl">seam --version
 </span></span></code></pre></div>
 <p>Prints the version of the daemon this CLI is configured to talk to, in the same
-form as <code>seamlessd version</code>:</p>
+form as <code>seamlessd version</code>, then this <code>seam</code>'s own build when it differs from
+the daemon's:</p>
 <div class="code-block"><pre><code>seamlessd 0.3.8 (commit 6d664d2, built 2026-07-18T09:12:04Z, release build)
+seam 0.3.7 (commit 1f0e2d3, built 2026-07-02T16:40:11Z, release build)
 </code></pre>
 </div>
 <p>A daemon from before the distribution was reported leaves <code>, release build</code>
-off. When the daemon's <a href="../../updating/#automatic-update-checks">update check</a> has
-seen a newer release, a second line says so:</p>
+off its line. When the daemon's <a href="../../updating/#automatic-update-checks">update check</a>
+has seen a newer release, a last line says so:</p>
 <div class="code-block"><pre><code>update available: v0.3.9 (seamlessd update --check on the daemon's machine shows how to update)
 </code></pre>
 </div>
-<p><code>seam</code> carries no version of its own. Both binaries ship from one tag and one
-commit, so a number stamped into <code>seam</code> could only repeat this one or contradict
-it - and only the daemon can report what is actually <em>running</em>. An installed CLI
-sitting next to a daemon nobody restarted would otherwise report the new version
-for a process still serving the old one.</p>
-<p>The version therefore comes from the daemon's <code>/healthz</code>, and an unreachable
-daemon fails the command rather than falling back: there is no second source, and
-printing the CLI's own build is the confusion this avoids. <code>seamlessd version</code>
-accepts the same three spellings and answers from the binary directly, without a
-running server. <code>--json</code> prints that <code>/healthz</code> answer itself.</p>
+<p>The daemon's line comes from its <code>/healthz</code>, because only the daemon can report
+what is actually <em>running</em>: a daemon nobody restarted still serves its old
+version beside newer binaries. <code>seam</code> adds its own line because the binaries of
+one install do not always move together. A client computer's <code>seam</code> follows its
+server at a session start (<a href="../../updating/#client-computers">client computers</a>),
+and a copy the hooks run - your own beside your <code>seamlessd</code> under peer_auth,
+root's, one on your <code>PATH</code> - moves only when that copy is updated. The line is
+left out when <code>seam</code>'s version, commit and distribution are the daemon's; the
+build date is not compared, since each half of a release is built on its own
+clock. It describes the <code>seam</code> you ran: <code>seamlessd install-hooks --seam</code> names
+the one the hooks run.</p>
+<p><code>seam</code> is stamped as <code>seamlessd</code> is: the release pipeline stamps its version,
+commit, build date and distribution, and the Makefile all but the distribution.
+A build no stamp touched reports what the Go toolchain recorded, as
+<a href="../../reference/cli-seamlessd/#seamlessd_version"><code>seamlessd version</code></a> does.</p>
+<p>When the daemon cannot be reached, or what answered is not a health answer,
+<code>seam</code> still prints its own line, labeled as <code>seam</code>'s, and the command fails.
+<code>seamlessd version</code> accepts the same three spellings and answers from the
+binary directly, without a running server. <code>--json</code> prints the daemon's
+<code>/healthz</code> answer itself, and nothing of <code>seam</code>'s.</p>
 <h2 id="any-mcp-tool">Any MCP tool</h2>
 <h3 id="seam_call">seam call</h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam call &lt;tool&gt; <span class="o">[</span>&lt;json&gt; <span class="p">|</span> -<span class="o">]</span>
@@ -1233,7 +1282,7 @@ copies the JSON response to stdout - so a <code>command</code> hook drives the s
 logic an <code>http</code> hook would. Claude Code requires a command hook for SessionStart;
 Codex's profile uses command hooks throughout and passes <code>--client codex</code> so the
 daemon selects its payload adapter.</p>
-<p>Two behaviors matter if you are debugging a hook:</p>
+<p>A few behaviors matter if you are debugging a hook:</p>
 <ul>
 <li><strong>Failures do not block the session.</strong> A missing config, an unreachable
 daemon, or an unreadable stdin is reported on stderr and exits 0. A daemon
@@ -1273,6 +1322,16 @@ way; an answer to a <code>session-start</code> or <code>session-end</code> may a
 without its SessionEnd harvest, and the hook starts <code>seam hook-usage --owed</code>.
 On any other <code>server_url</code> the payload is forwarded exactly as the client
 wrote it, and no transcript or usage is sent.</li>
+<li><strong>Every hook names its build, and a session start may start a follow-up.</strong>
+Each request carries this <code>seam</code>'s build
+(<a href="../../reference/hooks/#build-headers"><code>X-Seamless-Build-Seam</code></a>), and the
+daemon's answer to <code>session-start</code> names the daemon's release. After writing
+the reply, <code>session-start</code> starts at most one detached process: on a client
+computer whose server runs a newer release, <code>seamlessd update --follow-server X.Y.Z</code> from beside this <code>seam</code>
+(<a href="../../updating/#client-computers">client computers</a>); otherwise, on a Mac whose
+Touch ID app is an older release than this <code>seam</code>,
+<a href="#seam_touchid_update"><code>seam touchid update --auto</code></a>. A build of <code>seam</code> from
+source starts neither, and one that cannot start is a line on stderr.</li>
 </ul>
 <p>Install these with <code>seamlessd install-hooks</code>. The one exception is
 <code>session-taint</code>, which no installer wires: an agent guard's own PostToolUse
@@ -1317,7 +1376,7 @@ transcript last changed; any other is reported to the daemon unread.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#flags-and-positionals">Flags and positionals</a></li><li class="lvl-2"><a href="#json-output">JSON output</a></li><li class="lvl-2"><a href="#which-session">Which session a command acts in</a></li><li class="lvl-2"><a href="#agent-loop">Agent loop</a></li><li class="lvl-3"><a href="#seam_prime">seam prime</a></li><li class="lvl-3"><a href="#seam_remember">seam remember</a></li><li class="lvl-3"><a href="#seam_recall">seam recall</a></li><li class="lvl-3"><a href="#seam_capture">seam capture</a></li><li class="lvl-2"><a href="#memories-and-notes">Memories and notes</a></li><li class="lvl-3"><a href="#seam_memory_read">seam memory read</a></li><li class="lvl-3"><a href="#seam_memory_list">seam memory list</a></li><li class="lvl-3"><a href="#seam_note_read">seam note read</a></li><li class="lvl-3"><a href="#seam_note_list">seam note list</a></li><li class="lvl-2"><a href="#tasks">Tasks</a></li><li class="lvl-3"><a href="#seam_ready">seam ready</a></li><li class="lvl-3"><a href="#seam_task_list">seam task list</a></li><li class="lvl-3"><a href="#seam_task_add">seam task add</a></li><li class="lvl-3"><a href="#seam_task_transition">seam task done|start|drop|reopen</a></li><li class="lvl-3"><a href="#seam_task_blockers">seam task block|unblock</a></li><li class="lvl-3"><a href="#seam_task_append">seam task append</a></li><li class="lvl-3"><a href="#seam_task_claim">seam task claim</a></li><li class="lvl-3"><a href="#seam_task_heartbeat">seam task heartbeat</a></li><li class="lvl-3"><a href="#seam_task_release">seam task release</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#seam_lock_list">seam lock list</a></li><li class="lvl-3"><a href="#seam_lock_declare">seam lock declare</a></li><li class="lvl-3"><a href="#seam_lock_acquire">seam lock acquire</a></li><li class="lvl-3"><a href="#seam_lock_release">seam lock release</a></li><li class="lvl-3"><a href="#seam_lock_check">seam lock check</a></li><li class="lvl-2"><a href="#captured-plans">Captured plans</a></li><li class="lvl-3"><a href="#seam_plan_list">seam plan list</a></li><li class="lvl-3"><a href="#seam_plan_show">seam plan show</a></li><li class="lvl-3"><a href="#seam_plan_check">seam plan check</a></li><li class="lvl-3"><a href="#seam_plan_approve">seam plan approve</a></li><li class="lvl-2"><a href="#locked-projects">Locked projects</a></li><li class="lvl-3"><a href="#seam_access_request">seam access request</a></li><li class="lvl-3"><a href="#seam_approve">seam approve</a></li><li class="lvl-3"><a href="#seam_touchid_enroll">seam touchid enroll</a></li><li class="lvl-3"><a href="#seam_touchid_status">seam touchid status</a></li><li class="lvl-2"><a href="#restricted-accounts-proposals">Restricted accounts&#39; proposals</a></li><li class="lvl-3"><a href="#seam_proposals">seam proposals</a></li><li class="lvl-3"><a href="#seam_promote">seam promote</a></li><li class="lvl-3"><a href="#seam_proposals_discard">seam proposals discard</a></li><li class="lvl-2"><a href="#observability">Observability</a></li><li class="lvl-3"><a href="#seam_status">seam status</a></li><li class="lvl-3"><a href="#seam_sessions">seam sessions</a></li><li class="lvl-3"><a href="#seam_fav">seam fav</a></li><li class="lvl-3"><a href="#seam_project_isolation">seam project isolation</a></li><li class="lvl-3"><a href="#seam_mishaps">seam mishaps</a></li><li class="lvl-3"><a href="#seam_usage">seam usage</a></li><li class="lvl-3"><a href="#seam_usage_backfill">seam usage backfill</a></li><li class="lvl-3"><a href="#seam_doctor">seam doctor</a></li><li class="lvl-3"><a href="#seam_version">seam version</a></li><li class="lvl-2"><a href="#any-mcp-tool">Any MCP tool</a></li><li class="lvl-3"><a href="#seam_call">seam call</a></li><li class="lvl-2"><a href="#mcp-bridge-and-auth-helper">MCP bridge and auth helper</a></li><li class="lvl-2"><a href="#hooks">Hooks</a></li>
+      <li class="lvl-2"><a href="#flags-and-positionals">Flags and positionals</a></li><li class="lvl-2"><a href="#json-output">JSON output</a></li><li class="lvl-2"><a href="#which-session">Which session a command acts in</a></li><li class="lvl-2"><a href="#agent-loop">Agent loop</a></li><li class="lvl-3"><a href="#seam_prime">seam prime</a></li><li class="lvl-3"><a href="#seam_remember">seam remember</a></li><li class="lvl-3"><a href="#seam_recall">seam recall</a></li><li class="lvl-3"><a href="#seam_capture">seam capture</a></li><li class="lvl-2"><a href="#memories-and-notes">Memories and notes</a></li><li class="lvl-3"><a href="#seam_memory_read">seam memory read</a></li><li class="lvl-3"><a href="#seam_memory_list">seam memory list</a></li><li class="lvl-3"><a href="#seam_note_read">seam note read</a></li><li class="lvl-3"><a href="#seam_note_list">seam note list</a></li><li class="lvl-2"><a href="#tasks">Tasks</a></li><li class="lvl-3"><a href="#seam_ready">seam ready</a></li><li class="lvl-3"><a href="#seam_task_list">seam task list</a></li><li class="lvl-3"><a href="#seam_task_add">seam task add</a></li><li class="lvl-3"><a href="#seam_task_transition">seam task done|start|drop|reopen</a></li><li class="lvl-3"><a href="#seam_task_blockers">seam task block|unblock</a></li><li class="lvl-3"><a href="#seam_task_append">seam task append</a></li><li class="lvl-3"><a href="#seam_task_claim">seam task claim</a></li><li class="lvl-3"><a href="#seam_task_heartbeat">seam task heartbeat</a></li><li class="lvl-3"><a href="#seam_task_release">seam task release</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#seam_lock_list">seam lock list</a></li><li class="lvl-3"><a href="#seam_lock_declare">seam lock declare</a></li><li class="lvl-3"><a href="#seam_lock_acquire">seam lock acquire</a></li><li class="lvl-3"><a href="#seam_lock_release">seam lock release</a></li><li class="lvl-3"><a href="#seam_lock_check">seam lock check</a></li><li class="lvl-2"><a href="#captured-plans">Captured plans</a></li><li class="lvl-3"><a href="#seam_plan_list">seam plan list</a></li><li class="lvl-3"><a href="#seam_plan_show">seam plan show</a></li><li class="lvl-3"><a href="#seam_plan_check">seam plan check</a></li><li class="lvl-3"><a href="#seam_plan_approve">seam plan approve</a></li><li class="lvl-2"><a href="#locked-projects">Locked projects</a></li><li class="lvl-3"><a href="#seam_access_request">seam access request</a></li><li class="lvl-3"><a href="#seam_approve">seam approve</a></li><li class="lvl-3"><a href="#seam_touchid_enroll">seam touchid enroll</a></li><li class="lvl-3"><a href="#seam_touchid_update">seam touchid update</a></li><li class="lvl-3"><a href="#seam_touchid_status">seam touchid status</a></li><li class="lvl-2"><a href="#restricted-accounts-proposals">Restricted accounts&#39; proposals</a></li><li class="lvl-3"><a href="#seam_proposals">seam proposals</a></li><li class="lvl-3"><a href="#seam_promote">seam promote</a></li><li class="lvl-3"><a href="#seam_proposals_discard">seam proposals discard</a></li><li class="lvl-2"><a href="#observability">Observability</a></li><li class="lvl-3"><a href="#seam_status">seam status</a></li><li class="lvl-3"><a href="#seam_sessions">seam sessions</a></li><li class="lvl-3"><a href="#seam_fav">seam fav</a></li><li class="lvl-3"><a href="#seam_project_isolation">seam project isolation</a></li><li class="lvl-3"><a href="#seam_mishaps">seam mishaps</a></li><li class="lvl-3"><a href="#seam_usage">seam usage</a></li><li class="lvl-3"><a href="#seam_usage_backfill">seam usage backfill</a></li><li class="lvl-3"><a href="#seam_doctor">seam doctor</a></li><li class="lvl-3"><a href="#seam_version">seam version</a></li><li class="lvl-2"><a href="#any-mcp-tool">Any MCP tool</a></li><li class="lvl-3"><a href="#seam_call">seam call</a></li><li class="lvl-2"><a href="#mcp-bridge-and-auth-helper">MCP bridge and auth helper</a></li><li class="lvl-2"><a href="#hooks">Hooks</a></li>
     </ul>
   </aside>
   

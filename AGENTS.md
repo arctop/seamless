@@ -35,9 +35,10 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 
 (`access` imports only `config`; `store` and `events` import `access`.
 `passkey` imports nothing internal; `approval` imports `store` and `passkey`.
-`devices` imports `store`, `events` and `config`; `approval` and the API
-  surfaces import it. `relay` imports `devices`, `access`, `config` and `files`;
-  only `cmd/seamlessd` imports it.)
+`devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
+  `approval` and the API surfaces import it. `relay` imports `devices`,
+  `access`, `config`, `files`, `shellcmd` and `update`; only `cmd/seamlessd`
+  imports it. `update` imports `config`, `core` and `shellcmd` alone.)
 
 (The dependency-aware ready-queue and lease-based claiming live in
 `internal/store/tasks*.go`; there is no `internal/tasks` package.)
@@ -1076,10 +1077,22 @@ any of it.
   server is `role: client` on the daemon's own socket, the very path a relay
   serves (`config.RelaySocketURL`), so a socket config is a client computer's
   only when the relay's data directory (`config.RelayDataDir`) is there. seam
-  approve, seam touchid enroll and the bridge's Touch ID launch (`--role
-  client`, which an app from before that flag refuses) all ask it.
+  approve, seam touchid enroll, the bridge's Touch ID launch (`--role client`,
+  never given to an app older than v0.10.4, which refuses it:
+  `approverTakesRole`) and a session start's client update
+  (`decideClientFollow`) all ask it.
   Revoking refuses the credential from its next request, ends the requests it is making and, in the same transaction, a relay's live leases, grants and waiting requests (`store.RevokeDeviceEndingAccess`); the edge registers a request (`track`) before it reads the device's status a last time, so no revocation slips between its lookup and its registration (review I1). Under peer_auth doctor warns for each key device a code alone paired (`peer_auth devices`, review I2). A merge carries no device, a fresh import revokes the snapshot's,
-  and a backup restore keeps today's (`keptTables`).
+  and a backup restore keeps today's (`keptTables`). A relay's report of its
+  own build (`update.RelayBuildHeader`) reaches a route only on a request an
+  active relay's certificate authenticated: the edge keeps it there alone and
+  only once (`relayBuildOf`), and `devices.RelayBuildGuard`, around the routes
+  of every listener (the peer_auth socket and TCP without pairing too), removes
+  it from every request whose context carries no relay `Credential`. The edge
+  records each device's relay and seam builds (migration 059,
+  `store.RecordDeviceBuilds`, at most once a minute each, on stamps of their
+  own) as a release's version, `source` or none, never the header's text; a
+  relay's request that forwards no caller and names no build records no relay
+  build, so its own probes never read as an earlier release's.
 - **The relay forwards and judges nothing** (plan networked-relay;
   `internal/relay`, `cmd/seamlessd/relay.go`, `doctor_relay.go`). `seamlessd
   relay serve` serves the socket agents dial beside a peer_auth daemon on a
@@ -1089,10 +1102,10 @@ any of it.
   key) and every directory above them to serve's preflight rules, and makes no
   data dir for an account that fails them. Per connection it reads the caller's
   uid and process from its own kernel (`relay.ConnContext`; the chain walked per
-  request), removes every `X-Seamless-Relay-*` and `Authorization` header a
-  local client sent, sets the wire contract's four (version 2), and forwards
-  over its
-  client certificate (`devices.RelayTransport`: `config.HTTPClient`'s trust, the
+  request), removes every `X-Seamless-Relay-*`, `X-Seamless-Build-Relay` and
+  `Authorization` header a local client sent, sets the wire contract's four
+  (version 2) and its own build (`Forwarder.ReportingBuild`), and forwards over
+  its client certificate (`devices.RelayTransport`: `config.HTTPClient`'s trust, the
   server's certificate pinned on top). It interprets and caches nothing: an
   unnamed caller is 403, a protocol switch is refused (400) and a server's 101
   is a 502 (review L2), and with `RefusingAccount` its own account is no caller,
@@ -1511,7 +1524,27 @@ attempt files. Every other install only notifies. Owner decisions: memory
   `tag_name`, `name`, `html_url` or `body` (constraint
   `update-surfaces-render-parsed-versions-only`). The briefing line is worded
   as an owner action and must survive `sanitizeField` unchanged; the status
-  tests pin both.
+  tests pin both. The same holds for a build header's value: it is read only
+  through `update.ParseBuild`, and a notice, row or record prints the parsed
+  version, never the header's text.
+- **A client computer follows its server, never GitHub** (plan:client-updates;
+  `update/headers.go`, `update/client.go`, `cmd/seam/client_update.go`,
+  `cmd/seamlessd/update_client.go`). The build headers carry
+  `update.BuildToken`: `X-Seamless-Build-Seam` on every `seam hook` request,
+  `X-Seamless-Build-Relay` on every request a relay forwards,
+  `X-Seamless-Build-Server` on a session start's answer. `seam` is stamped as
+  seamlessd is (`cmd/seam/build.go`), since a release cannot read its version
+  from the toolchain. After a session start's reply, `sessionStartJobs` starts
+  at most one detached follow-up: `seamlessd update --follow-server X.Y.Z`
+  (`decideClientFollow`: a release seam, a newer server release, a client
+  computer by `onClientComputer`, `update.ClientFollows`, not Windows, an
+  installer's layout, `update.ClientWait`), else `seam touchid update --auto`.
+  Both deciders run inside the hook's deadline: no network, no writes. The
+  follower checks every gate again, asks the server's `/healthz` so it never
+  passes the server, verifies as the attended update does, and records each run
+  under the user cache dir (`update.UserClientStateDir`), never a data dir.
+  The relay's root copy is never updated unattended: `seamlessd relay upgrade`
+  is the owner's, at a terminal.
 - **One home for the words.** Automatic-update wording lives in
   `internal/update/words.go` (`BlockWords`, `PauseWords`, `SpanWords`,
   `Plural`, `HeldBack`). The console, doctor and `update --check` frame those
@@ -1717,7 +1750,15 @@ health check stay theirs.
   `/opt/seamless/bin` and checks it before it goes into place; a compared
   certificate is printed inline), the pin, the pairing
   as the relay's account with `--code -`, the service) and runs none of it;
-  doctor's relay rows check the result. Windows and no-root computers pair a key
+  doctor's relay rows check the result. After an update, `seamlessd relay
+  upgrade` (`relay_upgrade.go`), run by the owner as themselves at a terminal,
+  runs block 2's copy, check and move again (`clientRelayUpgradeBlocks`, built
+  from block 2's own builders, so setup's printed step stays byte-identical)
+  through `/usr/bin/sudo`, restarts the relay and waits for its socket to
+  answer. It refuses root, no terminal on stdin and stdout, no relay's service,
+  a source build, and a release older than the one root's copy names in its
+  build info (read from the file, never run); no root timer or watcher does it.
+  Windows and no-root computers pair a key
   device before anything is installed, its own key into a 0600 config
   (`config.EnsureDeviceClientConfig`), never where a config exists. The code
   never rides in a printed command or the state file; the installers drop

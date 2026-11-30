@@ -881,9 +881,11 @@ and the key enrolls with the server through it. The daemon's account, its
 server (there, or over SSH), not on the client. `seam touchid enroll` and the
 app both say so: `seam` opens the app with `--role client` (as `seam mcp-proxy`
 does for an approval from the agent's dialog), and the app labels each command
-as the server's. An app installed before this `seam` does not take
-`--role`: its alert says it was started with arguments it does not take, and
-running `seam touchid enroll` again and answering `y` replaces it. Neither looks the server's account up on the
+as the server's. An app older than v0.10.4 does not take `--role`: on a
+client, `seam touchid enroll` refuses to open one you kept at its y/N and says
+to run it again and answer `y`, which replaces it; an approval from the agent's
+dialog opens such an app without `--role`, as apps before v0.10.4 were opened,
+until it is replaced. Neither looks the server's account up on the
 client: the socket's peer is the client's relay, held to the account root
 pinned there (the relay's), as `seam approve` holds it on a client.
 
@@ -900,13 +902,55 @@ duration you chose. A Touch ID approval is accepted on the `peer_auth` socket
 only. If you cancel the Touch ID prompt, the agent's waiting call answers at
 once that Touch ID was canceled and the request is still pending.
 
+### seam touchid update {#seam_touchid_update}
+
+```bash
+seam touchid update [--auto]
+```
+
+Replaces Seamless Approve at `~/Applications/Seamless Approve.app` with this
+`seam`'s own release of it, and keeps its Touch ID key. It asks nothing and
+never enrolls: the key lives in the keychain group of the app's Developer ID
+team, which the new app reaches as the old one did, so the daemon sees no
+change. macOS only.
+
+It acts only when all of these hold: the app is installed; its version
+(`SeamlessVersion` in its `Contents/Info.plist`) is a release older than this
+`seam`'s; this `seam` is signed with a Developer ID, and the installed app by
+the same team; and Seamless Approve is not open (`pgrep`, before the download
+and again just before the swap). It fetches
+`seamless-approve_<version>_darwin.zip` and checks it as
+[`seam touchid enroll`](#seam_touchid_enroll) checks a release asset. The new
+app must also name this `seam`'s version and be signed by the same team; then
+it is renamed into place, and the old one is put back if that fails. It never
+installs an app where none is, never replaces a newer one, and leaves a local or
+development build alone. When it does nothing, it says why.
+
+At a session start, a release build of `seam` on a Mac runs it in the
+background as `seam touchid update --auto` when it finds the installed app
+older than itself. When the same session start begins a
+[client update](https://thereisnospoon.org/docs/updating/#client-computers) instead, the next session's `seam`,
+the new one, refreshes the app. `--auto` prints nothing and appends one line
+per run to `touchid-update.log` in `~/Library/Caches/seamless`, beside
+`touchid-update.lock` and `touchid-update.json`, the record of the last
+attempt. After a failure, or a refusal it would only repeat (a `seam` with no
+Developer ID, an app of another team), session starts leave that release alone
+for 6 hours; a newer `seam`, or running the command yourself, tries at once.
+The app being open is not recorded: the next session start tries again. A
+build of `seam` from source never runs it at a session start, and neither does
+a `seam` whose config sets `update.auto: false` or `update.check: false`.
+
+Exit status: 0 when it updated the app or had nothing to do; 1 when an attempt
+failed.
+
 ### seam touchid status {#seam_touchid_status}
 
 ```bash
 seam touchid status
 ```
 
-Says whether the app is installed and how it is signed, whether `server_url`
+Says whether the app is installed and how it is signed, its version beside
+this `seam`'s and how the last `seam touchid update` went, whether `server_url`
 names the socket, and which Touch ID keys the daemon has enrolled.
 
 ## Restricted accounts' proposals
@@ -1178,31 +1222,44 @@ seam --version
 ```
 
 Prints the version of the daemon this CLI is configured to talk to, in the same
-form as `seamlessd version`:
+form as `seamlessd version`, then this `seam`'s own build when it differs from
+the daemon's:
 
 ```
 seamlessd 0.3.8 (commit 6d664d2, built 2026-07-18T09:12:04Z, release build)
+seam 0.3.7 (commit 1f0e2d3, built 2026-07-02T16:40:11Z, release build)
 ```
 
 A daemon from before the distribution was reported leaves `, release build`
-off. When the daemon's [update check](https://thereisnospoon.org/docs/updating/#automatic-update-checks) has
-seen a newer release, a second line says so:
+off its line. When the daemon's [update check](https://thereisnospoon.org/docs/updating/#automatic-update-checks)
+has seen a newer release, a last line says so:
 
 ```
 update available: v0.3.9 (seamlessd update --check on the daemon's machine shows how to update)
 ```
 
-`seam` carries no version of its own. Both binaries ship from one tag and one
-commit, so a number stamped into `seam` could only repeat this one or contradict
-it - and only the daemon can report what is actually *running*. An installed CLI
-sitting next to a daemon nobody restarted would otherwise report the new version
-for a process still serving the old one.
+The daemon's line comes from its `/healthz`, because only the daemon can report
+what is actually *running*: a daemon nobody restarted still serves its old
+version beside newer binaries. `seam` adds its own line because the binaries of
+one install do not always move together. A client computer's `seam` follows its
+server at a session start ([client computers](https://thereisnospoon.org/docs/updating/#client-computers)),
+and a copy the hooks run - your own beside your `seamlessd` under peer_auth,
+root's, one on your `PATH` - moves only when that copy is updated. The line is
+left out when `seam`'s version, commit and distribution are the daemon's; the
+build date is not compared, since each half of a release is built on its own
+clock. It describes the `seam` you ran: `seamlessd install-hooks --seam` names
+the one the hooks run.
 
-The version therefore comes from the daemon's `/healthz`, and an unreachable
-daemon fails the command rather than falling back: there is no second source, and
-printing the CLI's own build is the confusion this avoids. `seamlessd version`
-accepts the same three spellings and answers from the binary directly, without a
-running server. `--json` prints that `/healthz` answer itself.
+`seam` is stamped as `seamlessd` is: the release pipeline stamps its version,
+commit, build date and distribution, and the Makefile all but the distribution.
+A build no stamp touched reports what the Go toolchain recorded, as
+[`seamlessd version`](https://thereisnospoon.org/docs/reference/cli-seamlessd/#seamlessd_version) does.
+
+When the daemon cannot be reached, or what answered is not a health answer,
+`seam` still prints its own line, labeled as `seam`'s, and the command fails.
+`seamlessd version` accepts the same three spellings and answers from the
+binary directly, without a running server. `--json` prints the daemon's
+`/healthz` answer itself, and nothing of `seam`'s.
 
 ## Any MCP tool
 
@@ -1285,7 +1342,7 @@ logic an `http` hook would. Claude Code requires a command hook for SessionStart
 Codex's profile uses command hooks throughout and passes `--client codex` so the
 daemon selects its payload adapter.
 
-Two behaviors matter if you are debugging a hook:
+A few behaviors matter if you are debugging a hook:
 
 - **Failures do not block the session.** A missing config, an unreachable
   daemon, or an unreadable stdin is reported on stderr and exits 0. A daemon
@@ -1325,6 +1382,17 @@ Two behaviors matter if you are debugging a hook:
   without its SessionEnd harvest, and the hook starts `seam hook-usage --owed`.
   On any other `server_url` the payload is forwarded exactly as the client
   wrote it, and no transcript or usage is sent.
+- **Every hook names its build, and a session start may start a follow-up.**
+  Each request carries this `seam`'s build
+  ([`X-Seamless-Build-Seam`](https://thereisnospoon.org/docs/reference/hooks/#build-headers)), and the
+  daemon's answer to `session-start` names the daemon's release. After writing
+  the reply, `session-start` starts at most one detached process: on a client
+  computer whose server runs a newer release, `seamlessd update
+  --follow-server X.Y.Z` from beside this `seam`
+  ([client computers](https://thereisnospoon.org/docs/updating/#client-computers)); otherwise, on a Mac whose
+  Touch ID app is an older release than this `seam`,
+  [`seam touchid update --auto`](#seam_touchid_update). A build of `seam` from
+  source starts neither, and one that cannot start is a line on stderr.
 
 Install these with `seamlessd install-hooks`. The one exception is
 `session-taint`, which no installer wires: an agent guard's own PostToolUse

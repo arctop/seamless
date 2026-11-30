@@ -250,7 +250,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </details>
   <p>Seamless installs hooks for two clients: seven for Claude Code (including
@@ -344,7 +344,7 @@ install order:</p>
 <td>command (<code>seam hook session-start</code>)</td>
 <td>10s</td>
 <td><code>/api/hooks/session-start</code></td>
-<td>Registers the agent's cwd in the repo→project map, assembles the <code>&lt;seam-briefing&gt;</code>, and creates or resumes an opaque <code>cc/&lt;prefix&gt;-&lt;digest&gt;</code> ambient handle keyed by the full external ID, stamped with the <a href="#what-rides-on-the-query-string">agent process</a> that ran the hook. A <a href="#claim-notices">claim the conversation lost</a> leads the briefing. With repo locks on, the briefing shows the checkout's <a href="#repo-locks">locks and live peers</a>.</td>
+<td>Registers the agent's cwd in the repo→project map, assembles the <code>&lt;seam-briefing&gt;</code>, and creates or resumes an opaque <code>cc/&lt;prefix&gt;-&lt;digest&gt;</code> ambient handle keyed by the full external ID, stamped with the <a href="#what-rides-on-the-query-string">agent process</a> that ran the hook. A <a href="#claim-notices">claim the conversation lost</a> leads the briefing. With repo locks on, the briefing shows the checkout's <a href="#repo-locks">locks and live peers</a>. A <code>seam</code> or relay older than the daemon is named in the briefing (<a href="#build-headers">build headers</a>).</td>
 </tr>
 <tr>
 <td><code>UserPromptSubmit</code></td>
@@ -470,7 +470,7 @@ lifecycle.</p>
 <td><code>SessionStart</code></td>
 <td>command (<code>seam hook session-start --client codex</code>)</td>
 <td><code>/api/hooks/session-start</code></td>
-<td>Registers the cwd's project, assembles the <code>&lt;seam-briefing&gt;</code>, and creates or resumes an opaque <code>cx/&lt;prefix&gt;-&lt;digest&gt;</code> ambient handle keyed by the full external ID, stamped with the <a href="#what-rides-on-the-query-string">agent process</a> that ran the hook. A <a href="#claim-notices">claim the conversation lost</a> leads the briefing. With repo locks on, the briefing shows the checkout's <a href="#repo-locks">locks and live peers</a>.</td>
+<td>Registers the cwd's project, assembles the <code>&lt;seam-briefing&gt;</code>, and creates or resumes an opaque <code>cx/&lt;prefix&gt;-&lt;digest&gt;</code> ambient handle keyed by the full external ID, stamped with the <a href="#what-rides-on-the-query-string">agent process</a> that ran the hook. A <a href="#claim-notices">claim the conversation lost</a> leads the briefing. With repo locks on, the briefing shows the checkout's <a href="#repo-locks">locks and live peers</a>. A <code>seam</code> or relay older than the daemon is named in the briefing (<a href="#build-headers">build headers</a>).</td>
 </tr>
 <tr>
 <td><code>UserPromptSubmit</code></td>
@@ -928,6 +928,66 @@ call that binds it:</p>
 <div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">Seam session: cc/&lt;id&gt; (ambient) -- if a tool reports an ambiguous scope, session, or agent, bind once with session_start name=cc/&lt;id&gt;
 </span></span></code></pre></div>
 <p>A Codex session's line carries its <code>cx/...</code> handle.</p>
+<h2 id="build-headers">Build headers</h2>
+<p>Three headers tell the processes of one install which release each runs, so a
+part that has fallen behind can be named. Each carries a build token: a
+release's bare version (<code>0.11.3</code>), or, for any other build, its version with
+<code>+source</code> appended, which no reader takes for a release. Only a version parsed
+from a release's token is ever compared or shown, never the header's own text.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Header</th>
+<th>On</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>X-Seamless-Build-Seam</code></td>
+<td>every request <code>seam hook</code> makes</td>
+<td>the build of that <code>seam</code></td>
+</tr>
+<tr>
+<td><code>X-Seamless-Build-Relay</code></td>
+<td>every request a <a href="../../concepts/networked/#the-relay">relay</a> forwards</td>
+<td>the build of the <code>seamlessd</code> the relay runs, set after the relay removes any copy its local caller sent. The daemon keeps it only on a request an active relay's certificate authenticated, and removes it from every other</td>
+</tr>
+<tr>
+<td><code>X-Seamless-Build-Server</code></td>
+<td>the daemon's answer to <code>session-start</code>, the locked and restricted notices included</td>
+<td>the daemon's release; a build from source sends none</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>What they drive:</p>
+<ul>
+<li><strong>A notice in the briefing.</strong> A main session's briefing leads with a
+<code>Seamless:</code> line when the <code>seam</code> its hooks run is an older release than the
+daemon. It is worded for this computer (update that copy of <code>seam</code>, or point
+the hooks at a current one with <code>seamlessd install-hooks --seam &lt;path&gt;</code>), or
+for another one when the request came through a paired device - a relay or a
+key device - or from a hook naming another host (<code>seamlessd update</code> there,
+or the follow below). A second line follows when the relay the request came
+through is older: run <code>seamlessd relay upgrade</code> on that computer, in the
+owner's own terminal. A <a href="#claim-notices">claim</a> or lease-expiry notice goes in
+front of them. A build from source on either side says nothing, and a
+subagent's start is never told
+(<a href="../../updating/#seam-or-relay-behind">behind the daemon</a>).</li>
+<li><strong>A client computer's follow.</strong> <code>seam hook session-start</code> reads the daemon's
+release from the answer and, on a client computer whose <code>seam</code> is older,
+starts <code>seamlessd update --follow-server X.Y.Z</code> in the background
+(<a href="../../updating/#client-computers">client computers</a>). Otherwise, on a Mac whose
+Touch ID app is an older release than that <code>seam</code>, it starts
+<a href="../../reference/cli-seam/#seam_touchid_update"><code>seam touchid update --auto</code></a>.
+Never both at one start, and a build of <code>seam</code> from source starts neither.</li>
+<li><strong>The Devices page.</strong> The daemon records each paired device's relay and
+<code>seam</code> builds, at most once a minute each, as a release's version or as a
+build from source (never the header's text), and marks a device whose build
+is behind its own release (<a href="../../reference/console/#devices">Devices</a>).</li>
+</ul>
 <h2 id="why-every-hook-is-a-command">Why every Claude Code hook is a command</h2>
 <p>All seven Claude Code hooks are <code>command</code> hooks running <code>seam hook &lt;event&gt;</code>,
 whatever the transport: a plain-http loopback daemon, an <code>https://</code> Server, a
@@ -1142,7 +1202,7 @@ live/schema evidence and the recapture procedure.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </aside>
   

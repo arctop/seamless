@@ -474,6 +474,22 @@ terminal. Details, including how the app is checked and
 how a Mac re-enrolls, are in the
 [CLI reference](https://thereisnospoon.org/docs/reference/cli-seam/#seam_touchid_enroll).
 
+After that, `seam` keeps the app at its own release. When a release build of
+`seam` starts a session on your Mac and finds the installed app an older
+release than itself, it runs
+[`seam touchid update --auto`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_touchid_update) in the
+background: that fetches its own release of the app, checks it as
+`seam touchid enroll` checks one, and swaps it in. Your Touch ID key stays: it
+lives in the keychain group of the app's Developer ID team, so nothing is
+enrolled again and the daemon sees no change. It does this only when your
+`seam` is signed with a Developer ID and the installed app by the same team,
+never while the app is open, never to an app that is newer or a local build,
+and never where no app is installed. `update.auto: false` or
+`update.check: false` in the config your hooks read stops it. The daemon's
+updater never touches the app: under peer_auth it runs as the daemon's account. `seam touchid status`
+shows both versions, and `seamlessd doctor`, run as you, has a `Touch ID app`
+row.
+
 The app takes nothing from its command line but the socket and the request. It
 reads the request's facts and challenge from the daemon over the socket, refuses
 a socket served by your own account or by any account but the one the daemon

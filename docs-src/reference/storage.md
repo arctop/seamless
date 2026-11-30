@@ -275,6 +275,16 @@ transcript copies are never rolled back. Creating `update/test-fail-confirm` reh
 a real install: while it exists, every update fails its confirmation on purpose
 and rolls back, and `seamlessd doctor` warns. Delete it afterwards.
 
+A client computer has no data directory, so what its own updates keep goes in
+the user cache folder instead (`~/Library/Caches/seamless` on macOS,
+`$XDG_CACHE_HOME/seamless` or `~/.cache/seamless` on Linux):
+`client-update/follow.json`, `follow.log` and `update.lock` for
+[following the server's release](/updating/#client-computers), and on a Mac
+`touchid-update.json`, `touchid-update.log` and `touchid-update.lock` for
+[keeping the Touch ID app current](/reference/cli-seam/#seam_touchid_update),
+which any Mac's `seam` keeps, a server owner's too. A lost record costs one
+early retry at most.
+
 ### The backup records {#the-backup-records}
 
 [Scheduled backups](/guides/data/#backups-in-the-console) go to

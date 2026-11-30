@@ -69,9 +69,11 @@ Memories and notes are never rolled back. Each run is recorded in
 installer failed after the new release came up reports "applied with warnings":
 run `seamlessd install-hooks`. Already on the newest release, it says so and
 changes nothing; pin the release to reinstall it. A source build
-(`make update`), a client machine, or a release binary the service does not run
+(`make update`), a client computer, or a release binary the service does not run
 gets the verified installer without a backup, a rollback or a record, and the
-output says why. Homebrew installs are refused with the `brew` command.
+output says why. On a client computer the release is its server's, not the
+newest ([client computers](#client-computers)). Homebrew installs are refused
+with the `brew` command.
 
 Your config and `~/.seamless` are preserved, binaries are swapped by rename
 (safe while the daemon holds them open), and the service restarts on the new
@@ -121,8 +123,10 @@ command:
 | the installer (`curl ... \| sh` or `irm ... \| iex`) | yes, from v0.7.0 | `seamlessd update` |
 | Homebrew | no | `brew upgrade --cask arctop/tap/seamless` |
 | a clone (`make install`), `go install` or `go build` | no | `git pull && make install` |
-| a client of a shared daemon | no | re-run the pairing commands `seamlessd client-config` prints on the server |
+| a client computer of a shared daemon | yes, to its server's release, on macOS and Linux ([how](#client-computers)) | `seamlessd update`, which installs the server's release |
 | a [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/) system daemon | yes, in [the guide's layout](https://thereisnospoon.org/docs/guides/peer-auth/#updates) | `/usr/bin/sudo -u _seamless /opt/seamless/bin/seamlessd update --config /opt/seamless/etc/seamless.yaml` |
+| a client computer's [relay](https://thereisnospoon.org/docs/concepts/networked/#the-relay) (root's copy of `seamlessd`) | no | `seamlessd relay upgrade`, as you, in your own terminal |
+| the Touch ID app, Seamless Approve | yes, to your `seam`'s release, at a session start on a Mac ([how](https://thereisnospoon.org/docs/reference/cli-seam/#seam_touchid_update)) | `seam touchid update` |
 
 **What is sent.** One anonymous `GET` to
 `https://api.github.com/repos/arctop/seamless/releases`, with a fixed
@@ -207,8 +211,6 @@ releases, whatever `update.auto` says:
 
 - Homebrew, which owns its files;
 - builds from source: `make install`, `go install`, `go build`;
-- a client machine of a [shared daemon](https://thereisnospoon.org/docs/guides/network-install/), which runs no
-  daemon of its own;
 - a release whose layout the daemon cannot vouch for: started by hand rather
   than by the service, running as root, a service definition the installer did
   not write or that runs another binary, another config file, a binary directory
@@ -222,6 +224,10 @@ account holds its binary directory, as in the guide's layout
 installs no installer's service; its updater swaps the binaries in place and
 the service manager restarts the daemon. Any other peer_auth layout is only
 told, and `seamlessd update` refuses one.
+
+A client computer of a [shared daemon](https://thereisnospoon.org/docs/guides/network-install/) runs no daemon
+of its own: its binaries follow its server's release instead
+([client computers](#client-computers)).
 
 **Settings -> Updates** (its first card, and the **Install updates by
 themselves** switch an install that updates itself shows) and `seamlessd update
@@ -481,6 +487,75 @@ variable besides `SEAMLESS_CONFIG` there makes the install notify-only, so
 `SEAMLESS_UPDATE_MAX_DEFER` or `SEAMLESS_UPDATE_MIN_AGE` would switch automatic
 updates off rather than tune them. `update.max_defer` and `update.min_age` are
 described with [the update block](https://thereisnospoon.org/docs/reference/configuration/#the-update-check).
+
+### Client computers {#client-computers}
+
+A client computer of a [shared daemon](https://thereisnospoon.org/docs/guides/network-install/) runs no daemon,
+so nothing on it asks GitHub about releases. Its `seam` and `seamlessd` follow
+the release its server runs instead, and only forward. It takes a release after
+v0.11.3 on both sides: the server names its release on every session-start
+answer, and the client's `seam` reads it. A client still on v0.11.3 or older
+updates once by hand, with `seamlessd update`.
+
+- At each session start, when the server's release is newer than the client's
+  `seam`, the hook starts `seamlessd update --follow-server X.Y.Z` in the
+  background and returns at once.
+- That run installs exactly the server's release with that release's own
+  installer, after the checks an attended update makes: Sigstore provenance for
+  its exact tag and, with [`update.release_signers`](#owner-signed-releases) set
+  in the client's config, the owner's signature. It asks the server's `/healthz`
+  first and never installs a release newer than the server runs, and it checks
+  afterwards that the new `seamlessd` reports the release.
+- There is no backup, no rollback and no wait for idle agents: a client keeps no
+  data, and the installer swaps the binaries by rename under running processes.
+  The next hook runs the new `seam`; an agent's MCP bridge picks it up when the
+  agent restarts.
+- It runs only on an install the installer made on macOS or Linux: `seam` and
+  `seamlessd` side by side in a folder this account can write, with the hooks
+  running that `seam`, the config at `~/.config/seamless/seamless.yaml`, and not
+  a Homebrew cask. It never runs on the server's own computer, where a peer_auth
+  owner's config is `role: client` too. A Windows client updates with
+  `seamlessd update`, and a Homebrew cask with
+  `brew upgrade --cask arctop/tap/seamless`.
+- `update.auto: false` or `update.check: false` in the client's own config
+  stops it ([the update block](https://thereisnospoon.org/docs/reference/configuration/#the-update-check)).
+- Each run is recorded in `follow.json`, with its log in `follow.log`, in
+  `seamless/client-update` under the user cache folder (`~/Library/Caches` on
+  macOS, `~/.cache` on Linux). After a run that refused or failed, session
+  starts wait 6 hours before trying that release again, doubling up to a day; a
+  newer server release is tried at once. A client never moves back when its
+  server does.
+
+By hand, `seamlessd update` on a client installs the server's release, not
+GitHub's newest, and says so when the client already runs it or a newer one.
+`SEAMLESS_VERSION=X.Y.Z seamlessd update` pins another release, or reinstalls
+the current one. When the server cannot be asked, it fails and names that pin.
+On a client with a relay it ends by saying when the relay's own `seamlessd` is
+now older: run `seamlessd relay upgrade` there, in your own terminal
+([the relay's root step](https://thereisnospoon.org/docs/guides/network-install/#the-relays-root-step)).
+
+### A seam or relay behind the daemon {#seam-or-relay-behind}
+
+The `seam` your hooks run names its build on every hook request, and a relay
+names its own on every request it forwards
+([build headers](https://thereisnospoon.org/docs/reference/hooks/#build-headers)). When either is an older
+release than the daemon, a main session's briefing leads with a line for you,
+not for the agent:
+
+- this computer's hooks run an older `seam`: update that copy of `seam`, or
+  point the hooks at a current one with `seamlessd install-hooks --seam <path>`;
+- a client computer's `seam` is older than the server: `seamlessd update` there
+  installs the server's release now, and an installer-made macOS or Linux
+  install follows it at a session start anyway, unless `update.auto` or
+  `update.check` is false;
+- a client computer's relay is older than the server: run
+  `seamlessd relay upgrade` on that computer, in your own terminal.
+
+Only releases are compared: a build from source on either side says nothing,
+and a subagent's start is never told. The server's console marks the same
+computers on its [Devices page](https://thereisnospoon.org/docs/guides/network-install/#devices), and a
+client's `seamlessd doctor` compares its own builds with the server's
+(`client.version`).
 
 ### Codex hooks after an update {#codex-hooks-after-an-update}
 

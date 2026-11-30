@@ -131,7 +131,11 @@ internal/update/   update check + automatic updates: GitHub release list,
                    renders (briefing notice, console, doctor, /healthz). Never
                    installs in-process: the daemon spawns a detached `seamlessd
                    update --auto` (cmd/seamlessd/update_spawn*.go) to run the
-                   release's installer. Imports config, core and shellcmd only
+                   release's installer. Also the build headers (headers.go:
+                   BuildToken, ParseBuild) and a client computer's follow
+                   contract (client.go: it follows its server's release,
+                   recorded under the user cache dir). Imports config, core
+                   and shellcmd only
 internal/releasesig/ Sigstore check that a release asset came from this repo's
                    release workflow on its exact tag (pinned trusted root,
                    offline): the updater's, and the macOS seam's for the Touch
@@ -280,7 +284,9 @@ override (Settings -> Updates) merges the other way round: `check: false` or
 no update traffic at all). `update.release_signers` (off by default) pins the
 owner's release keys: every update then installs only a release whose
 `checksums.txt.sshsig` verifies against them (file/env only, no console
-override). The `backup:` block (auto, every, keep, dir) drives scheduled backups; unset auto is on for release builds and off for source
+override). On a client computer (role: client), `update.auto` and
+`update.check` decide whether its seam and seamlessd follow the server's
+release at a session start (unset follows; either false stops it). The `backup:` block (auto, every, keep, dir) drives scheduled backups; unset auto is on for release builds and off for source
 builds, and its console override (Settings -> Backups) simply wins until reset.
 Durations are `config.Duration` ("6h"; a bare
 number other than 0 is refused). The `peer_auth:` block (off by default; see
@@ -327,6 +333,10 @@ A relay on a client computer keeps root's layout instead: `/opt/seamless/relay/`
 (the relay's account, 0700) holds `relay.json` (0600: server address, pinned
 certificate fingerprint, device, the relay's certificate and key),
 `server-ca-<hash>.pem` and `relay.lock`; it serves `/opt/seamless/run/seamlessd.sock`.
+A client computer has no data dir: its update record goes under the user
+cache dir (`~/Library/Caches/seamless` on macOS, `~/.cache/seamless` on Linux)
+in `client-update/` (follow.json, follow.log, update.lock), beside the Touch ID
+app refresh's `touchid-update.{json,log,lock}` on any Mac running seam.
 
 Files are the source of truth for durable knowledge; the DB is the record for
 high-churn state (sessions, tasks, trials, events, telemetry) and a rebuildable

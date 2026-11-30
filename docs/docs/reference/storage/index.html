@@ -606,6 +606,15 @@ database stays in place, so a rollback never unlocks a project. Memories, notes 
 transcript copies are never rolled back. Creating <code>update/test-fail-confirm</code> rehearses a rollback on
 a real install: while it exists, every update fails its confirmation on purpose
 and rolls back, and <code>seamlessd doctor</code> warns. Delete it afterwards.</p>
+<p>A client computer has no data directory, so what its own updates keep goes in
+the user cache folder instead (<code>~/Library/Caches/seamless</code> on macOS,
+<code>$XDG_CACHE_HOME/seamless</code> or <code>~/.cache/seamless</code> on Linux):
+<code>client-update/follow.json</code>, <code>follow.log</code> and <code>update.lock</code> for
+<a href="../../updating/#client-computers">following the server's release</a>, and on a Mac
+<code>touchid-update.json</code>, <code>touchid-update.log</code> and <code>touchid-update.lock</code> for
+<a href="../../reference/cli-seam/#seam_touchid_update">keeping the Touch ID app current</a>,
+which any Mac's <code>seam</code> keeps, a server owner's too. A lost record costs one
+early retry at most.</p>
 <h3 id="the-backup-records">The backup records</h3>
 <p><a href="../../guides/data/#backups-in-the-console">Scheduled backups</a> go to
 <code>&lt;data_dir&gt;/backups</code> unless <code>backup.dir</code> or the console names another folder.

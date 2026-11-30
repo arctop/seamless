@@ -42,7 +42,7 @@ install order:
 
 | Event | Matcher | Transport | Timeout | Endpoint | Effect |
 |---|---|---|---|---|---|
-| `SessionStart` | `startup\|resume\|clear\|compact` | command (`seam hook session-start`) | 10s | `/api/hooks/session-start` | Registers the agent's cwd in the repo→project map, assembles the `<seam-briefing>`, and creates or resumes an opaque `cc/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). |
+| `SessionStart` | `startup\|resume\|clear\|compact` | command (`seam hook session-start`) | 10s | `/api/hooks/session-start` | Registers the agent's cwd in the repo→project map, assembles the `<seam-briefing>`, and creates or resumes an opaque `cc/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
 | `UserPromptSubmit` | none | command (`seam hook user-prompt-submit`) | 5s | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one. A miss is logged as a `hook.prompt` event. With the Diary on, it also keeps the session's [usage ledger current](#mid-session-usage), read after the prompt is answered, at most once every three minutes. |
 | `SessionEnd` | none | command (`seam hook session-end`) | 10s | `/api/hooks/session-end` | Harvests findings and the session's model token usage, and completes the agent's sessions. The usage counts the transcripts of the subagents it launched too, which Claude Code keeps beside the session's (`<session>/subagents/agent-*.jsonl`). When the agent already ended its session with `session_end`, or the idle reaper expired it, the hook records the token usage alone, on that session, which stays as it ended. Bare ack - Claude Code's schema has no `hookSpecificOutput` for `SessionEnd`. |
 | `PostToolUse` | `Write\|Edit\|MultiEdit\|ExitPlanMode` | command (`seam hook post-tool-use`) | 10s | `/api/hooks/post-tool-use` | Captures plan-file iterations (`Write`/`Edit`/`MultiEdit` under the plans dir) and plan approvals (`ExitPlanMode`), and heartbeats the ambient session for those calls only: `seam hook` drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing. |
@@ -119,7 +119,7 @@ lifecycle.
 
 | Event | Transport | Endpoint | Effect |
 |---|---|---|---|
-| `SessionStart` | command (`seam hook session-start --client codex`) | `/api/hooks/session-start` | Registers the cwd's project, assembles the `<seam-briefing>`, and creates or resumes an opaque `cx/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). |
+| `SessionStart` | command (`seam hook session-start --client codex`) | `/api/hooks/session-start` | Registers the cwd's project, assembles the `<seam-briefing>`, and creates or resumes an opaque `cx/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
 | `UserPromptSubmit` | command (`seam hook user-prompt-submit --client codex`) | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one. |
 | `Stop` | command (`seam hook stop --client codex`) | `/api/hooks/stop` | Heartbeats, harvests findings from the turn's final assistant message, and adds what the session's token counter grew by this turn to its [usage ledger](/reference/storage/#what-lives-only-in-sqlite). No injection - Codex's `Stop` has no `hookSpecificOutput`. Fires at every turn end. |
 | `SubagentStart` | command (`seam hook subagent-start --client codex`) | `/api/hooks/subagent-start` | Injects the child briefing (constraints, spawn-prompt-matched `RELEVANT:` memories, recall footer) under the Codex output cap and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session. |
@@ -567,6 +567,46 @@ Seam session: cc/<id> (ambient) -- if a tool reports an ambiguous scope, session
 ```
 
 A Codex session's line carries its `cx/...` handle.
+
+## Build headers {#build-headers}
+
+Three headers tell the processes of one install which release each runs, so a
+part that has fallen behind can be named. Each carries a build token: a
+release's bare version (`0.11.3`), or, for any other build, its version with
+`+source` appended, which no reader takes for a release. Only a version parsed
+from a release's token is ever compared or shown, never the header's own text.
+
+| Header | On | Value |
+|---|---|---|
+| `X-Seamless-Build-Seam` | every request `seam hook` makes | the build of that `seam` |
+| `X-Seamless-Build-Relay` | every request a [relay](/concepts/networked/#the-relay) forwards | the build of the `seamlessd` the relay runs, set after the relay removes any copy its local caller sent. The daemon keeps it only on a request an active relay's certificate authenticated, and removes it from every other |
+| `X-Seamless-Build-Server` | the daemon's answer to `session-start`, the locked and restricted notices included | the daemon's release; a build from source sends none |
+
+What they drive:
+
+- **A notice in the briefing.** A main session's briefing leads with a
+  `Seamless:` line when the `seam` its hooks run is an older release than the
+  daemon. It is worded for this computer (update that copy of `seam`, or point
+  the hooks at a current one with `seamlessd install-hooks --seam <path>`), or
+  for another one when the request came through a paired device - a relay or a
+  key device - or from a hook naming another host (`seamlessd update` there,
+  or the follow below). A second line follows when the relay the request came
+  through is older: run `seamlessd relay upgrade` on that computer, in the
+  owner's own terminal. A [claim](#claim-notices) or lease-expiry notice goes in
+  front of them. A build from source on either side says nothing, and a
+  subagent's start is never told
+  ([behind the daemon](/updating/#seam-or-relay-behind)).
+- **A client computer's follow.** `seam hook session-start` reads the daemon's
+  release from the answer and, on a client computer whose `seam` is older,
+  starts `seamlessd update --follow-server X.Y.Z` in the background
+  ([client computers](/updating/#client-computers)). Otherwise, on a Mac whose
+  Touch ID app is an older release than that `seam`, it starts
+  [`seam touchid update --auto`](/reference/cli-seam/#seam_touchid_update).
+  Never both at one start, and a build of `seam` from source starts neither.
+- **The Devices page.** The daemon records each paired device's relay and
+  `seam` builds, at most once a minute each, as a release's version or as a
+  build from source (never the header's text), and marks a device whose build
+  is behind its own release ([Devices](/reference/console/#devices)).
 
 ## Why every Claude Code hook is a command {#why-every-hook-is-a-command}
 

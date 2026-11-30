@@ -444,8 +444,10 @@ WantedBy=multi-user.target
 /usr/bin/sudo /bin/systemctl restart seamless-relay
 ```
 
-Nothing updates the relay's binary by itself yet: replace root's copy and
-restart the service ([how](/guides/network-install/#updates-on-a-shared-daemon)).
+Nothing updates the relay's binary by itself. After an update, run
+`seamlessd relay upgrade` as yourself, in your own terminal: it replaces root's
+copy and restarts the service with the command above
+([how](/guides/network-install/#the-relays-root-step)).
 
 ## Where things live {#where-things-live}
 

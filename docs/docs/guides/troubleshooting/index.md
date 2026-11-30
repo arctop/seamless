@@ -558,8 +558,8 @@ directly, so it shows the same error with its cause.
 **What is happening.** A newer release is out that this install will not install
 by itself, and the daemon says so in new sessions' briefings for a week after it
 first saw it, in the console, and in `seamlessd doctor`. Either the install is
-only ever told - Homebrew, a build from source, a client machine, or a layout the
-daemon cannot vouch for ([who updates itself](https://thereisnospoon.org/docs/updating/#who-updates-itself)) -
+only ever told - Homebrew, a build from source, or a layout the daemon cannot
+vouch for ([who updates itself](https://thereisnospoon.org/docs/updating/#who-updates-itself)) -
 or its automatic updates are off, paused, or skip that release.
 
 **Fix.** Update with the command the notice names - it depends on how Seamless

@@ -643,8 +643,10 @@ whose log is the journal's:</p>
 </span></span><span class="line"><span class="cl">/usr/bin/sudo /bin/systemctl <span class="nb">enable</span> --now seamless-relay
 </span></span><span class="line"><span class="cl">/usr/bin/sudo /bin/systemctl restart seamless-relay
 </span></span></code></pre></div>
-<p>Nothing updates the relay's binary by itself yet: replace root's copy and
-restart the service (<a href="../../guides/network-install/#updates-on-a-shared-daemon">how</a>).</p>
+<p>Nothing updates the relay's binary by itself. After an update, run
+<code>seamlessd relay upgrade</code> as yourself, in your own terminal: it replaces root's
+copy and restarts the service with the command above
+(<a href="../../guides/network-install/#the-relays-root-step">how</a>).</p>
 <h2 id="where-things-live">Where things live</h2>
 <p>Every <code>~</code> path resolves under <code>%USERPROFILE%</code> on Windows - the daemon searches
 the same relative locations on every OS.</p>

@@ -465,7 +465,7 @@ Checks stop early if config or the database cannot be loaded at all.</p>
 </tr>
 <tr>
 <td><code>client setup</code></td>
-<td>Only with a <a href="../../guides/peer-auth/">peer_auth</a> daemon's own config, as the <a href="../../guides/peer-auth/#verify">guide's Verify</a> runs it as the daemon's account: an <strong>info</strong> line in place of the agent client rows above (the Claude Code and Codex runtimes, <code>hooks</code>, <code>claude desktop mcp</code>, <code>hooks' seam</code>, the <code>codex</code> rows and <code>feature skills</code>). They describe the account doctor runs as, and the hooks the loaded config would install, and with the daemon's config neither is yours: <code>seamlessd doctor</code> run as you, with your client config, checks your hooks and MCP registrations.</td>
+<td>Only with a <a href="../../guides/peer-auth/">peer_auth</a> daemon's own config, as the <a href="../../guides/peer-auth/#verify">guide's Verify</a> runs it as the daemon's account: an <strong>info</strong> line in place of the agent client rows above (the Claude Code and Codex runtimes, <code>hooks</code>, <code>claude desktop mcp</code>, <code>hooks' seam</code>, <code>Touch ID app</code>, the <code>codex</code> rows and <code>feature skills</code>). They describe the account doctor runs as, and the hooks the loaded config would install, and with the daemon's config neither is yours: <code>seamlessd doctor</code> run as you, with your client config, checks your hooks and MCP registrations.</td>
 </tr>
 <tr>
 <td><code>gardener</code></td>
@@ -484,12 +484,20 @@ Checks stop early if config or the database cannot be loaded at all.</p>
 <td>Only while the config sets <a href="../../updating/#owner-signed-releases"><code>update.release_signers</code></a>: <strong>ok</strong> naming the keys a release must be signed with (principal and SHA256 fingerprint), and the last release the pin refused, from the daemon's record; <strong>fail</strong> when the file cannot be used - missing, unreadable, writable by another account, or naming no key for <code>seamless-release</code> - since every update is then refused. Under peer_auth the file is held to serve's rule (root's, through root's directories), so run doctor as the daemon's account to see what serve sees.</td>
 </tr>
 <tr>
+<td><code>client.version</code></td>
+<td>Only under <code>role: client</code>: this computer's <code>seamlessd</code>, and each <code>seam</code> the Claude Code hooks run (with no hooks recorded, the one beside this <code>seamlessd</code>), against the release the server names at <code>/healthz</code>. <strong>ok</strong> at the server's release; a <strong>warn</strong> when <code>seamlessd</code> is behind it, or when a <code>seam</code> was built from neither this <code>seamlessd</code>'s commit nor the server's - update Seamless on this computer to the server's release (<a href="../../updating/#client-computers">client computers</a>); <strong>info</strong> when either side is a build that names no release, when this computer is ahead, when a <code>seam</code> names no commit, or when the server does not answer. A <code>seam</code>'s release is told from the commit built into it: a release builds both binaries from one commit.</td>
+</tr>
+<tr>
 <td><code>hooks' seam</code></td>
 <td>Only on a client of a <a href="../../guides/peer-auth/">peer_auth</a> socket: who can replace the <code>seam</code> the Claude Code hooks run. <strong>info</strong> when it is your own copy (every agent you run could rewrite it) or the daemon's (<code>/opt/seamless/bin/seam</code>, which the daemon's account could); <strong>ok</strong> for a copy only root can replace, naming whether it is the daemon's release; <strong>warn</strong> when root's copy was built from another commit than the daemon runs - refresh it (<a href="../../guides/peer-auth/#client-copy">how</a>) - or when another account can replace it.</td>
 </tr>
 <tr>
+<td><code>Touch ID app</code></td>
+<td>Only on a Mac where Seamless Approve is installed (<code>~/Applications/Seamless Approve.app</code>), in a server's report without peer_auth and in a <code>role: client</code> report: the app's version against this <code>seamlessd</code>'s. <strong>ok</strong> when they match; a <strong>warn</strong> when the app is an older release (a session start's <code>seam</code> replaces it, keeping its key; <a href="../../reference/cli-seam/#seam_touchid_update"><code>seam touchid update</code></a> does it now, or says why not) or its version cannot be read; <strong>info</strong> when it is newer, a local or development build, or this <code>seamlessd</code> is not a release build.</td>
+</tr>
+<tr>
 <td><code>relay.binary</code></td>
-<td>Only on a computer with a relay: root's copy of <code>seamlessd</code> (<code>/opt/seamless/bin/seamlessd</code>, the one the relay's service runs) against the <code>seamlessd</code> running doctor, by SHA-256. <strong>info</strong> when they are the same; a <strong>warn</strong> when they differ, since an update replaces your own copy alone (<code>~/.local/bin</code>): run <code>seamlessd setup</code> again, then block 2 of <a href="../../guides/network-install/#the-relays-root-step">the root step</a> as an administrator, and restart the relay. A <strong>warn</strong> too when root's copy is missing or cannot be read.</td>
+<td>Only on a computer with a relay: root's copy of <code>seamlessd</code> (<code>/opt/seamless/bin/seamlessd</code>, the one the relay's service runs) against the <code>seamlessd</code> running doctor, by SHA-256. <strong>info</strong> when they are the same; a <strong>warn</strong> when they differ, since an update replaces your own copy alone (<code>~/.local/bin</code>): run <a href="#seamlessd_relay"><code>seamlessd relay upgrade</code></a> in a terminal of your own (<code>--print</code> shows its commands first). A <strong>warn</strong> too when root's copy is missing or cannot be read.</td>
 </tr>
 <tr>
 <td><code>update drill</code></td>
@@ -504,8 +512,9 @@ Checks stop early if config or the database cannot be loaded at all.</p>
 </div>
 <p>Under <code>role: client</code> the report is a deliberately short, different list: a
 <code>role</code> info line naming the server it dials, a <code>server_url</code> reachability probe,
-the API key, the live MCP tool count, and the same desired-state hook and MCP
-comparisons above. That tool count is the one client check that presents the
+the API key, the live MCP tool count, the same desired-state hook and MCP
+comparisons above, <code>client.version</code>, and on a Mac with Seamless Approve the
+<code>Touch ID app</code> row. That tool count is the one client check that presents the
 bearer key, so a wrong or rotated key surfaces there rather than as a silent
 green. Everything else is absent because it describes a machine
 that is somewhere else - the database, schema version, repo map, remote
@@ -1376,6 +1385,7 @@ server it is the server's corpus.</p>
 </div>
 <h2 id="seamlessd_update">seamlessd update</h2>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd update <span class="o">[</span>--check<span class="o">]</span> <span class="o">[</span>--dry-run<span class="o">]</span> <span class="o">[</span>--url URL<span class="o">]</span> <span class="o">[</span>--config PATH<span class="o">]</span>
+</span></span><span class="line"><span class="cl">seamlessd update --follow-server X.Y.Z --config PATH
 </span></span></code></pre></div>
 <p>Upgrades Seamless in place to the newest published release by running that
 release's own installer for this OS - the same script a fresh
@@ -1415,6 +1425,15 @@ is updated the way its own updater does it: the archive checked against the
 verified <code>checksums.txt</code>, <code>seamlessd</code> and <code>seam</code> swapped in place, the daemon
 ended for its service manager to start again, and the same backup,
 confirmation and rollback. Any other peer_auth layout is refused.</p>
+<p>On a client computer (<code>role: client</code>), <code>update</code> installs the release its
+server runs, read from the server's <code>/healthz</code>, instead of GitHub's newest, with
+the same verification and no backup, rollback or record: a client keeps no
+data. Already at the server's release, or ahead of it, it says so and changes
+nothing; <code>SEAMLESS_VERSION</code> pins another release, or reinstalls this one. When
+the server cannot be asked it fails, naming that pin. On a client with a relay
+it ends by saying when the relay's own <code>seamlessd</code> is now older: run
+<a href="#seamlessd_relay"><code>seamlessd relay upgrade</code></a> there
+(<a href="../../updating/#client-computers">client computers</a>).</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -1455,6 +1474,15 @@ confirmation and rollback. Any other peer_auth layout is refused.</p>
 daemon that updates itself starts its updater with, outside the service
 (<a href="../../reference/service/#the-updater">The updater on your OS</a>). It is not for
 interactive use, and it refuses <code>--check</code>, <code>--dry-run</code> and <code>--url</code>.</p>
+<p><code>--follow-server X.Y.Z --config PATH</code> is a client computer's update, unattended:
+the command line <code>seam hook session-start</code> starts in the background when the
+server's answer names a newer release than that <code>seam</code>. It installs exactly
+release X.Y.Z, only forward, and never one newer than the server's <code>/healthz</code>
+says it runs. It needs <code>--config</code> naming the installer's config by its absolute
+path, refuses a build that is not a release, and records each run in
+<code>&lt;user cache folder&gt;/seamless/client-update</code> (<code>follow.json</code>, <code>follow.log</code>). It is
+not for interactive use either, and it refuses <code>--check</code>, <code>--dry-run</code>, <code>--url</code>
+and <code>--auto</code>.</p>
 <h2 id="seamlessd_map_repo">seamlessd map-repo</h2>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd map-repo --project SLUG <span class="o">[</span>--path DIR<span class="o">]</span>
 </span></span><span class="line"><span class="cl">seamlessd map-repo --host NAME --path DIR --project SLUG
@@ -1738,11 +1766,13 @@ denied move answers <code>Denied R-7F3K: the agent stays in example-ops, and exa
 <h2 id="seamlessd_relay">seamlessd relay</h2>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd relay serve <span class="o">[</span>--data-dir DIR<span class="o">]</span> <span class="o">[</span>--socket PATH<span class="o">]</span> <span class="o">[</span>--socket-mode MODE<span class="o">]</span> <span class="o">[</span>--socket-group GROUP<span class="o">]</span>
 </span></span><span class="line"><span class="cl">seamlessd relay pair --server URL --code CODE <span class="o">[</span>--owner-uid UID<span class="o">]</span> <span class="o">[</span>--fingerprint SHA256<span class="o">]</span> <span class="o">[</span>--ca-file FILE<span class="o">]</span> <span class="o">[</span>--name NAME<span class="o">]</span> <span class="o">[</span>--replace<span class="o">]</span> <span class="o">[</span>--json<span class="o">]</span> <span class="o">[</span>--data-dir DIR<span class="o">]</span>
+</span></span><span class="line"><span class="cl">seamlessd relay upgrade <span class="o">[</span>--print<span class="o">]</span>
 </span></span></code></pre></div>
 <p>The relay serves the socket agents dial beside a peer_auth daemon and forwards
 each request to the paired server, so the computer holds no key. macOS and
-Linux only. Both verbs run as the relay's own account and refuse root, your
-account, and any layout another account could change.</p>
+Linux only. <code>serve</code> and <code>pair</code> run as the relay's own account and refuse root,
+your account, and any layout another account could change; <code>upgrade</code> runs as
+you.</p>
 <ul>
 <li><code>serve</code>: the socket defaults to <code>/opt/seamless/run/seamlessd.sock</code>, mode
 0666. It refuses while unpaired, and answers 502 with the reason when the
@@ -1776,11 +1806,26 @@ the pinned fingerprint, the one offered and its dates, and prints the
 command that pairs it again, whose <code>--fingerprint</code> you fill in from the
 server (its Devices page, or <code>seamlessd doctor</code> there), never from the
 offered one (<a href="../../guides/network-install/#renewal-means-re-pairing">how</a>).</li>
+<li><code>upgrade</code>: after an update, puts this <code>seamlessd</code> into root's copy
+(<code>/opt/seamless/bin/seamlessd</code>), restarts the relay, and waits up to 30
+seconds until it answers <code>/healthz</code> through its socket. Run it as yourself,
+never with sudo: it runs <code>/usr/bin/sudo</code> itself, for root's commands alone,
+and sudo asks for your password on your terminal. It needs a terminal on
+stdin and stdout, so an agent cannot use it, nor can <code>!</code> in an agent's
+session. It copies a release build alone, refuses where setup installed no
+relay's service, and refuses when root's copy names a newer release in its
+build info, which it reads from the file and never runs. When root's copy is
+this one already (the same SHA-256), it runs nothing. <code>--print</code> prints the
+commands instead, to read first or to run as an administrator, and needs no
+terminal (<a href="../../guides/network-install/#the-relays-root-step">what they do</a>).</li>
 </ul>
 <p>Its data dir is <code>/opt/seamless/relay</code> (the relay's account, 0700; <code>--data-dir</code>
 names another): <code>relay.json</code> (0600) holds the pairing and the relay's key.
-Doctor reports the relay, and warns when root's copy of seamlessd is not the one
-you run (<code>relay.binary</code>); run it as the relay's account to see the pairing
+Every request the relay forwards names the build of the <code>seamlessd</code> it runs
+(<a href="../../reference/hooks/#build-headers">build headers</a>), so the server's Devices page
+shows it. Doctor reports the relay, and warns when root's copy of seamlessd is
+not the one you run (<code>relay.binary</code>: <code>seamlessd relay upgrade</code> replaces it); run
+it as the relay's account to see the pairing
 too, the uid it recorded as yours (<code>relay.owner</code> warns for a pairing that
 recorded none) and the pinned certificate's expiry (<code>relay.certificate</code>, a
 warn from 14 days before it). <a href="../../guides/network-install/#the-relays-root-step">The relay's root step</a>

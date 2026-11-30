@@ -250,7 +250,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#three-kinds-of-computer">Three kinds of computer</a></li><li class="lvl-2"><a href="#how-a-client-reaches-the-server">How a Client reaches the Server</a></li><li class="lvl-2"><a href="#the-relay">The relay</a></li><li class="lvl-2"><a href="#pairing">Pairing</a></li><li class="lvl-2"><a href="#revocation">Revocation</a></li><li class="lvl-2"><a href="#locked-projects-across-computers">Locked projects across computers</a></li><li class="lvl-2"><a href="#approvals-from-any-browser">Approvals from any browser</a></li><li class="lvl-2"><a href="#when-the-server-is-out-of-reach">When the Server is out of reach</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#three-kinds-of-computer">Three kinds of computer</a></li><li class="lvl-2"><a href="#how-a-client-reaches-the-server">How a Client reaches the Server</a></li><li class="lvl-2"><a href="#the-relay">The relay</a></li><li class="lvl-2"><a href="#pairing">Pairing</a></li><li class="lvl-2"><a href="#revocation">Revocation</a></li><li class="lvl-2"><a href="#locked-projects-across-computers">Locked projects across computers</a></li><li class="lvl-2"><a href="#approvals-from-any-browser">Approvals from any browser</a></li><li class="lvl-2"><a href="#updates">Updates</a></li><li class="lvl-2"><a href="#when-the-server-is-out-of-reach">When the Server is out of reach</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </details>
   <p>Seamless is <strong>Standalone</strong> by default: the daemon, the data and the agents that
@@ -503,6 +503,26 @@ you said yes.</p>
 <p>A browser on a Client signs in to the Server's console with the key, or with a
 passkey under <code>console.sign_in: passkey</code>, so that no browser needs the key
 (<a href="../../guides/network-install/#console-sign-in">how</a>).</p>
+<h2 id="updates">Updates</h2>
+<p>A Client runs no daemon, so nothing on it asks GitHub about releases. Its <code>seam</code>
+and <code>seamlessd</code> follow the release the Server runs instead, and only forward.
+Every session start's answer names the Server's release, and a Client the
+installer set up on macOS or Linux installs exactly that release in the
+background when its own is older, verified as any update is. A Windows Client,
+or one whose own config turns this off, takes it with <code>seamlessd update</code>. So the
+Server's update is the one that matters: the Clients follow it, and rolling it
+back leaves them where they are.</p>
+<p>The relay is the part that stays behind. It runs root's own copy of
+<code>seamlessd</code>, and root never runs a binary another account could replace, so
+nothing updates it unattended: after a Client updates, you run
+<code>seamlessd relay upgrade</code> there, in your own terminal, and it copies the new
+binary into root's place through sudo and restarts the relay.</p>
+<p>Each <code>seam</code> names its build on every hook request, and each relay on every
+request it forwards, so the Server can tell what is behind: a main session's
+briefing says so as an action for you, the Devices page marks the computer,
+and a Client's <code>seamlessd doctor</code> compares its builds with the Server's.
+<a href="../../guides/network-install/#updates-on-a-shared-daemon">Updates on a shared daemon</a>
+has the details.</p>
 <h2 id="when-the-server-is-out-of-reach">When the Server is out of reach</h2>
 <p>A Client keeps no data of its own, so nothing on it works without the Server.</p>
 <ul>
@@ -552,7 +572,7 @@ and how the Server judges a relay you map.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#three-kinds-of-computer">Three kinds of computer</a></li><li class="lvl-2"><a href="#how-a-client-reaches-the-server">How a Client reaches the Server</a></li><li class="lvl-2"><a href="#the-relay">The relay</a></li><li class="lvl-2"><a href="#pairing">Pairing</a></li><li class="lvl-2"><a href="#revocation">Revocation</a></li><li class="lvl-2"><a href="#locked-projects-across-computers">Locked projects across computers</a></li><li class="lvl-2"><a href="#approvals-from-any-browser">Approvals from any browser</a></li><li class="lvl-2"><a href="#when-the-server-is-out-of-reach">When the Server is out of reach</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#three-kinds-of-computer">Three kinds of computer</a></li><li class="lvl-2"><a href="#how-a-client-reaches-the-server">How a Client reaches the Server</a></li><li class="lvl-2"><a href="#the-relay">The relay</a></li><li class="lvl-2"><a href="#pairing">Pairing</a></li><li class="lvl-2"><a href="#revocation">Revocation</a></li><li class="lvl-2"><a href="#locked-projects-across-computers">Locked projects across computers</a></li><li class="lvl-2"><a href="#approvals-from-any-browser">Approvals from any browser</a></li><li class="lvl-2"><a href="#updates">Updates</a></li><li class="lvl-2"><a href="#when-the-server-is-out-of-reach">When the Server is out of reach</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </aside>
   

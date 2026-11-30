@@ -213,6 +213,30 @@ A browser on a Client signs in to the Server's console with the key, or with a
 passkey under `console.sign_in: passkey`, so that no browser needs the key
 ([how](/guides/network-install/#console-sign-in)).
 
+## Updates {#updates}
+
+A Client runs no daemon, so nothing on it asks GitHub about releases. Its `seam`
+and `seamlessd` follow the release the Server runs instead, and only forward.
+Every session start's answer names the Server's release, and a Client the
+installer set up on macOS or Linux installs exactly that release in the
+background when its own is older, verified as any update is. A Windows Client,
+or one whose own config turns this off, takes it with `seamlessd update`. So the
+Server's update is the one that matters: the Clients follow it, and rolling it
+back leaves them where they are.
+
+The relay is the part that stays behind. It runs root's own copy of
+`seamlessd`, and root never runs a binary another account could replace, so
+nothing updates it unattended: after a Client updates, you run
+`seamlessd relay upgrade` there, in your own terminal, and it copies the new
+binary into root's place through sudo and restarts the relay.
+
+Each `seam` names its build on every hook request, and each relay on every
+request it forwards, so the Server can tell what is behind: a main session's
+briefing says so as an action for you, the Devices page marks the computer,
+and a Client's `seamlessd doctor` compares its builds with the Server's.
+[Updates on a shared daemon](/guides/network-install/#updates-on-a-shared-daemon)
+has the details.
+
 ## When the Server is out of reach {#when-the-server-is-out-of-reach}
 
 A Client keeps no data of its own, so nothing on it works without the Server.

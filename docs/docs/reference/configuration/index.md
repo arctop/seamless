@@ -112,9 +112,10 @@ The `update:` block drives the daemon's
   mean six seconds or six hours.
 - `auto` (`SEAMLESS_UPDATE_AUTO`) is optional, and unset means on: an install
   made by the curl or PowerShell installer installs a newer release by itself.
-  Homebrew, builds from source, client machines and layouts the daemon cannot
-  vouch for are only told, whatever `auto` says
-  ([who updates itself](https://thereisnospoon.org/docs/updating/#who-updates-itself)). `false` keeps the
+  Homebrew, builds from source and layouts the daemon cannot vouch for are only
+  told, whatever `auto` says
+  ([who updates itself](https://thereisnospoon.org/docs/updating/#who-updates-itself)); a client computer
+  follows its server instead (below). `false` keeps the
   check and its notices and leaves installing to you (`seamlessd update`, or
   **Update now** in the console). Like `check: false`, it is final, and the
   console cannot turn it back on. With checks off, `auto` is off too.
@@ -144,6 +145,15 @@ rewrites the service without it - so `SEAMLESS_UPDATE_AUTO=true` can never
 turn automatic updates on, the two durations set there switch them off rather
 than tune them, and `SEAMLESS_UPDATE_RELEASE_SIGNERS` there pins only what you
 install by hand.
+
+On a client computer (`role: client`), which runs no daemon, `auto` and `check`
+decide whether its `seam` and `seamlessd`
+[follow the server's release](https://thereisnospoon.org/docs/updating/#client-computers) at a session start:
+left unset they do, and `false` in either stops it. There the environment the
+hooks run in counts as well (`SEAMLESS_UPDATE_AUTO`, `SEAMLESS_UPDATE_CHECK`),
+and no console overrides either. `release_signers` holds what a client installs
+to the owner's keys, as it does a daemon's updates; `check_interval`,
+`max_defer` and `min_age` are the daemon's and do nothing on a client.
 
 The first five keys are new in v0.7.0, and `release_signers` after v0.8.3.
 seamlessd releases before a key refuse config keys they do not know, so a file

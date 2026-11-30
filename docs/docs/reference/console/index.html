@@ -3401,7 +3401,19 @@ pairing recorded as yours on its computer; without peer_auth one that
 recorded none (paired before, or by a relay of an earlier release) is warned
 about: re-pair it to bind the owner's uid. From 14 days before this server's
 certificate expires, and past it, the section names every relay paired here:
-a renewal means re-pairing each relay.</li>
+a renewal means re-pairing each relay. Each device also shows the builds it
+last reported (<a href="../../reference/hooks/#build-headers">build headers</a>), as release
+versions: a relay's <code>seamlessd</code> and the <code>seam</code> its hooks run (a key device's
+<code>seam</code> alone). A build that names no release reads <strong>a source build</strong>; a
+relay of a release from before relays named their build reads <strong>of an
+earlier release, which names no build</strong>. A build behind this server's release
+is marked <strong>behind</strong>, and so is such an earlier relay, with a line naming the
+release to update that computer to. Nothing is compared while this server
+runs a build that names no release. Each build is recorded at most once a
+minute per device, so a new one shows from that computer's first request
+(its next hook, for <code>seam</code>) a minute or more after the last record. The JSON
+carries them in each device's <code>builds</code> (<code>relay</code>, <code>seam</code>: <code>version</code>, <code>source</code>,
+<code>none</code>, <code>behind</code>, <code>seen_at</code>), and this server's release as <code>server_build</code>.</li>
 <li><strong>Revoked and expired</strong> - what ended, when, and from where.</li>
 </ul>
 <p>It shows at every <a href="#choose-how-much-you-see">level</a>, in the sidebar's Server

@@ -249,7 +249,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#update">Update</a></li><li class="lvl-3"><a href="#automatic-update-checks">Automatic update checks</a></li><li class="lvl-2"><a href="#automatic-updates">Automatic updates</a></li><li class="lvl-3"><a href="#who-updates-itself">Who updates itself</a></li><li class="lvl-3"><a href="#when-it-installs">When it installs</a></li><li class="lvl-3"><a href="#during-an-update">What happens during an update</a></li><li class="lvl-3"><a href="#when-an-update-fails">When an update fails</a></li><li class="lvl-3"><a href="#owner-signed-releases">Owner-signed releases</a></li><li class="lvl-3"><a href="#going-back">Going back to an older release</a></li><li class="lvl-3"><a href="#update-now">Update now</a></li><li class="lvl-3"><a href="#turning-automatic-updates-off">Turning automatic updates off</a></li><li class="lvl-3"><a href="#codex-hooks-after-an-update">Codex hooks after an update</a></li><li class="lvl-3"><a href="#macos-background-items">macOS: the background-items notice</a></li><li class="lvl-2"><a href="#uninstall">Uninstall</a></li><li class="lvl-2"><a href="#add-or-remove-one-client">Add or remove one client</a></li>
+      <li class="lvl-2"><a href="#update">Update</a></li><li class="lvl-3"><a href="#automatic-update-checks">Automatic update checks</a></li><li class="lvl-2"><a href="#automatic-updates">Automatic updates</a></li><li class="lvl-3"><a href="#who-updates-itself">Who updates itself</a></li><li class="lvl-3"><a href="#when-it-installs">When it installs</a></li><li class="lvl-3"><a href="#during-an-update">What happens during an update</a></li><li class="lvl-3"><a href="#when-an-update-fails">When an update fails</a></li><li class="lvl-3"><a href="#owner-signed-releases">Owner-signed releases</a></li><li class="lvl-3"><a href="#going-back">Going back to an older release</a></li><li class="lvl-3"><a href="#update-now">Update now</a></li><li class="lvl-3"><a href="#turning-automatic-updates-off">Turning automatic updates off</a></li><li class="lvl-3"><a href="#client-computers">Client computers</a></li><li class="lvl-3"><a href="#seam-or-relay-behind">A seam or relay behind the daemon</a></li><li class="lvl-3"><a href="#codex-hooks-after-an-update">Codex hooks after an update</a></li><li class="lvl-3"><a href="#macos-background-items">macOS: the background-items notice</a></li><li class="lvl-2"><a href="#uninstall">Uninstall</a></li><li class="lvl-2"><a href="#add-or-remove-one-client">Add or remove one client</a></li>
     </ul>
   </details>
   <p>The install is one command, and so is everything after it. <code>seamlessd</code>
@@ -308,9 +308,11 @@ Memories and notes are never rolled back. Each run is recorded in
 installer failed after the new release came up reports &quot;applied with warnings&quot;:
 run <code>seamlessd install-hooks</code>. Already on the newest release, it says so and
 changes nothing; pin the release to reinstall it. A source build
-(<code>make update</code>), a client machine, or a release binary the service does not run
+(<code>make update</code>), a client computer, or a release binary the service does not run
 gets the verified installer without a backup, a rollback or a record, and the
-output says why. Homebrew installs are refused with the <code>brew</code> command.</p>
+output says why. On a client computer the release is its server's, not the
+newest (<a href="#client-computers">client computers</a>). Homebrew installs are refused
+with the <code>brew</code> command.</p>
 <p>Your config and <code>~/.seamless</code> are preserved, binaries are swapped by rename
 (safe while the daemon holds them open), and the service restarts on the new
 build. The selected clients are reconciled to the new stable paths: owned
@@ -374,14 +376,24 @@ command:</p>
 <td><code>git pull &amp;&amp; make install</code></td>
 </tr>
 <tr>
-<td>a client of a shared daemon</td>
-<td>no</td>
-<td>re-run the pairing commands <code>seamlessd client-config</code> prints on the server</td>
+<td>a client computer of a shared daemon</td>
+<td>yes, to its server's release, on macOS and Linux (<a href="#client-computers">how</a>)</td>
+<td><code>seamlessd update</code>, which installs the server's release</td>
 </tr>
 <tr>
 <td>a <a href="../guides/peer-auth/">peer_auth</a> system daemon</td>
 <td>yes, in <a href="../guides/peer-auth/#updates">the guide's layout</a></td>
 <td><code>/usr/bin/sudo -u _seamless /opt/seamless/bin/seamlessd update --config /opt/seamless/etc/seamless.yaml</code></td>
+</tr>
+<tr>
+<td>a client computer's <a href="../concepts/networked/#the-relay">relay</a> (root's copy of <code>seamlessd</code>)</td>
+<td>no</td>
+<td><code>seamlessd relay upgrade</code>, as you, in your own terminal</td>
+</tr>
+<tr>
+<td>the Touch ID app, Seamless Approve</td>
+<td>yes, to your <code>seam</code>'s release, at a session start on a Mac (<a href="../reference/cli-seam/#seam_touchid_update">how</a>)</td>
+<td><code>seam touchid update</code></td>
 </tr>
 </tbody>
 </table>
@@ -454,8 +466,6 @@ releases, whatever <code>update.auto</code> says:</p>
 <ul>
 <li>Homebrew, which owns its files;</li>
 <li>builds from source: <code>make install</code>, <code>go install</code>, <code>go build</code>;</li>
-<li>a client machine of a <a href="../guides/network-install/">shared daemon</a>, which runs no
-daemon of its own;</li>
 <li>a release whose layout the daemon cannot vouch for: started by hand rather
 than by the service, running as root, a service definition the installer did
 not write or that runs another binary, another config file, a binary directory
@@ -469,6 +479,9 @@ account holds its binary directory, as in the guide's layout
 installs no installer's service; its updater swaps the binaries in place and
 the service manager restarts the daemon. Any other peer_auth layout is only
 told, and <code>seamlessd update</code> refuses one.</p>
+<p>A client computer of a <a href="../guides/network-install/">shared daemon</a> runs no daemon
+of its own: its binaries follow its server's release instead
+(<a href="#client-computers">client computers</a>).</p>
 <p><strong>Settings -&gt; Updates</strong> (its first card, and the <strong>Install updates by
 themselves</strong> switch an install that updates itself shows) and <code>seamlessd update --check</code> (its <code>mode</code> row) say which kind this install is, and why. That last rule is why the update keys belong in the
 config file, not the service's environment: <code>SEAMLESS_UPDATE_AUTO=true</code> there
@@ -725,6 +738,71 @@ variable besides <code>SEAMLESS_CONFIG</code> there makes the install notify-onl
 <code>SEAMLESS_UPDATE_MAX_DEFER</code> or <code>SEAMLESS_UPDATE_MIN_AGE</code> would switch automatic
 updates off rather than tune them. <code>update.max_defer</code> and <code>update.min_age</code> are
 described with <a href="../reference/configuration/#the-update-check">the update block</a>.</p>
+<h3 id="client-computers">Client computers</h3>
+<p>A client computer of a <a href="../guides/network-install/">shared daemon</a> runs no daemon,
+so nothing on it asks GitHub about releases. Its <code>seam</code> and <code>seamlessd</code> follow
+the release its server runs instead, and only forward. It takes a release after
+v0.11.3 on both sides: the server names its release on every session-start
+answer, and the client's <code>seam</code> reads it. A client still on v0.11.3 or older
+updates once by hand, with <code>seamlessd update</code>.</p>
+<ul>
+<li>At each session start, when the server's release is newer than the client's
+<code>seam</code>, the hook starts <code>seamlessd update --follow-server X.Y.Z</code> in the
+background and returns at once.</li>
+<li>That run installs exactly the server's release with that release's own
+installer, after the checks an attended update makes: Sigstore provenance for
+its exact tag and, with <a href="#owner-signed-releases"><code>update.release_signers</code></a> set
+in the client's config, the owner's signature. It asks the server's <code>/healthz</code>
+first and never installs a release newer than the server runs, and it checks
+afterwards that the new <code>seamlessd</code> reports the release.</li>
+<li>There is no backup, no rollback and no wait for idle agents: a client keeps no
+data, and the installer swaps the binaries by rename under running processes.
+The next hook runs the new <code>seam</code>; an agent's MCP bridge picks it up when the
+agent restarts.</li>
+<li>It runs only on an install the installer made on macOS or Linux: <code>seam</code> and
+<code>seamlessd</code> side by side in a folder this account can write, with the hooks
+running that <code>seam</code>, the config at <code>~/.config/seamless/seamless.yaml</code>, and not
+a Homebrew cask. It never runs on the server's own computer, where a peer_auth
+owner's config is <code>role: client</code> too. A Windows client updates with
+<code>seamlessd update</code>, and a Homebrew cask with
+<code>brew upgrade --cask arctop/tap/seamless</code>.</li>
+<li><code>update.auto: false</code> or <code>update.check: false</code> in the client's own config
+stops it (<a href="../reference/configuration/#the-update-check">the update block</a>).</li>
+<li>Each run is recorded in <code>follow.json</code>, with its log in <code>follow.log</code>, in
+<code>seamless/client-update</code> under the user cache folder (<code>~/Library/Caches</code> on
+macOS, <code>~/.cache</code> on Linux). After a run that refused or failed, session
+starts wait 6 hours before trying that release again, doubling up to a day; a
+newer server release is tried at once. A client never moves back when its
+server does.</li>
+</ul>
+<p>By hand, <code>seamlessd update</code> on a client installs the server's release, not
+GitHub's newest, and says so when the client already runs it or a newer one.
+<code>SEAMLESS_VERSION=X.Y.Z seamlessd update</code> pins another release, or reinstalls
+the current one. When the server cannot be asked, it fails and names that pin.
+On a client with a relay it ends by saying when the relay's own <code>seamlessd</code> is
+now older: run <code>seamlessd relay upgrade</code> there, in your own terminal
+(<a href="../guides/network-install/#the-relays-root-step">the relay's root step</a>).</p>
+<h3 id="seam-or-relay-behind">A seam or relay behind the daemon</h3>
+<p>The <code>seam</code> your hooks run names its build on every hook request, and a relay
+names its own on every request it forwards
+(<a href="../reference/hooks/#build-headers">build headers</a>). When either is an older
+release than the daemon, a main session's briefing leads with a line for you,
+not for the agent:</p>
+<ul>
+<li>this computer's hooks run an older <code>seam</code>: update that copy of <code>seam</code>, or
+point the hooks at a current one with <code>seamlessd install-hooks --seam &lt;path&gt;</code>;</li>
+<li>a client computer's <code>seam</code> is older than the server: <code>seamlessd update</code> there
+installs the server's release now, and an installer-made macOS or Linux
+install follows it at a session start anyway, unless <code>update.auto</code> or
+<code>update.check</code> is false;</li>
+<li>a client computer's relay is older than the server: run
+<code>seamlessd relay upgrade</code> on that computer, in your own terminal.</li>
+</ul>
+<p>Only releases are compared: a build from source on either side says nothing,
+and a subagent's start is never told. The server's console marks the same
+computers on its <a href="../guides/network-install/#devices">Devices page</a>, and a
+client's <code>seamlessd doctor</code> compares its own builds with the server's
+(<code>client.version</code>).</p>
 <h3 id="codex-hooks-after-an-update">Codex hooks after an update</h3>
 <p>Codex skips a hook whose definition changed until you approve it again. When an
 update changes Codex's <code>hooks.json</code> (<code>$CODEX_HOME/hooks.json</code>, else
@@ -814,7 +892,7 @@ uninstall - the service and binaries come out regardless.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#update">Update</a></li><li class="lvl-3"><a href="#automatic-update-checks">Automatic update checks</a></li><li class="lvl-2"><a href="#automatic-updates">Automatic updates</a></li><li class="lvl-3"><a href="#who-updates-itself">Who updates itself</a></li><li class="lvl-3"><a href="#when-it-installs">When it installs</a></li><li class="lvl-3"><a href="#during-an-update">What happens during an update</a></li><li class="lvl-3"><a href="#when-an-update-fails">When an update fails</a></li><li class="lvl-3"><a href="#owner-signed-releases">Owner-signed releases</a></li><li class="lvl-3"><a href="#going-back">Going back to an older release</a></li><li class="lvl-3"><a href="#update-now">Update now</a></li><li class="lvl-3"><a href="#turning-automatic-updates-off">Turning automatic updates off</a></li><li class="lvl-3"><a href="#codex-hooks-after-an-update">Codex hooks after an update</a></li><li class="lvl-3"><a href="#macos-background-items">macOS: the background-items notice</a></li><li class="lvl-2"><a href="#uninstall">Uninstall</a></li><li class="lvl-2"><a href="#add-or-remove-one-client">Add or remove one client</a></li>
+      <li class="lvl-2"><a href="#update">Update</a></li><li class="lvl-3"><a href="#automatic-update-checks">Automatic update checks</a></li><li class="lvl-2"><a href="#automatic-updates">Automatic updates</a></li><li class="lvl-3"><a href="#who-updates-itself">Who updates itself</a></li><li class="lvl-3"><a href="#when-it-installs">When it installs</a></li><li class="lvl-3"><a href="#during-an-update">What happens during an update</a></li><li class="lvl-3"><a href="#when-an-update-fails">When an update fails</a></li><li class="lvl-3"><a href="#owner-signed-releases">Owner-signed releases</a></li><li class="lvl-3"><a href="#going-back">Going back to an older release</a></li><li class="lvl-3"><a href="#update-now">Update now</a></li><li class="lvl-3"><a href="#turning-automatic-updates-off">Turning automatic updates off</a></li><li class="lvl-3"><a href="#client-computers">Client computers</a></li><li class="lvl-3"><a href="#seam-or-relay-behind">A seam or relay behind the daemon</a></li><li class="lvl-3"><a href="#codex-hooks-after-an-update">Codex hooks after an update</a></li><li class="lvl-3"><a href="#macos-background-items">macOS: the background-items notice</a></li><li class="lvl-2"><a href="#uninstall">Uninstall</a></li><li class="lvl-2"><a href="#add-or-remove-one-client">Add or remove one client</a></li>
     </ul>
   </aside>
   
