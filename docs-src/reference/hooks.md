@@ -592,9 +592,12 @@ What they drive:
   key device - or from a hook naming another host (`seamlessd update` there,
   or the follow below). A second line follows when the relay the request came
   through is older: run `seamlessd relay upgrade` on that computer, in the
-  owner's own terminal. A [claim](#claim-notices) or lease-expiry notice goes in
-  front of them. A build from source on either side says nothing, and a
-  subagent's start is never told
+  owner's own terminal, or let a relay that updates itself catch up within the
+  hour (`seamlessd doctor` there says why it has not). A
+  [claim](#claim-notices) or lease-expiry notice goes in front of them. A
+  main session's start in a locked project's repository gets the same lines,
+  above the lock's own words. A build from source on either side says nothing,
+  and a subagent's start is never told
   ([behind the daemon](/updating/#seam-or-relay-behind)).
 - **A client computer's follow.** `seam hook session-start` reads the daemon's
   release from the answer and, on a client computer whose `seam` is older,
@@ -602,7 +605,9 @@ What they drive:
   ([client computers](/updating/#client-computers)). Otherwise, on a Mac whose
   Touch ID app is an older release than that `seam`, it starts
   [`seam touchid update --auto`](/reference/cli-seam/#seam_touchid_update).
-  Never both at one start, and a build of `seam` from source starts neither.
+  Never both at one start, a build of `seam` from source starts neither, and
+  `update.auto: false` or `update.check: false` in the config the hook reads
+  stops both.
 - **The Devices page.** The daemon records each paired device's relay and
   `seam` builds, at most once a minute each, as a release's version or as a
   build from source (never the header's text), and marks a device whose build

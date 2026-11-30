@@ -283,7 +283,16 @@ the user cache folder instead (`~/Library/Caches/seamless` on macOS,
 `touchid-update.json`, `touchid-update.log` and `touchid-update.lock` for
 [keeping the Touch ID app current](/reference/cli-seam/#seam_touchid_update),
 which any Mac's `seam` keeps, a server owner's too. A lost record costs one
-early retry at most.
+early retry at most. They stay through an uninstall;
+[`seamlessd uninstall --purge`](/reference/cli-seamlessd/#seamlessd_uninstall)
+deletes them, and nothing else in that folder.
+
+A client computer's [relay](/concepts/networked/#the-relay) that updates
+itself keeps its record beside the binary it swaps, in
+`/opt/seamless/bin`: `.seamlessd.update.json` (readable by any account, so
+`seamlessd doctor` run as you shows it), its lock `.seamlessd.update.lock`, and
+during a swap `.seamlessd.new` and `.seamlessd.rollback`
+([how](/guides/network-install/#the-relays-root-step)).
 
 ### The backup records {#the-backup-records}
 

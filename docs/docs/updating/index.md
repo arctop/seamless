@@ -125,8 +125,8 @@ command:
 | a clone (`make install`), `go install` or `go build` | no | `git pull && make install` |
 | a client computer of a shared daemon | yes, to its server's release, on macOS and Linux ([how](#client-computers)) | `seamlessd update`, which installs the server's release |
 | a [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/) system daemon | yes, in [the guide's layout](https://thereisnospoon.org/docs/guides/peer-auth/#updates) | `/usr/bin/sudo -u _seamless /opt/seamless/bin/seamlessd update --config /opt/seamless/etc/seamless.yaml` |
-| a client computer's [relay](https://thereisnospoon.org/docs/concepts/networked/#the-relay) (root's copy of `seamlessd`) | no | `seamlessd relay upgrade`, as you, in your own terminal |
-| the Touch ID app, Seamless Approve | yes, to your `seam`'s release, at a session start on a Mac ([how](https://thereisnospoon.org/docs/reference/cli-seam/#seam_touchid_update)) | `seam touchid update` |
+| a client computer's [relay](https://thereisnospoon.org/docs/concepts/networked/#the-relay) (root's copy of `seamlessd`) | only once you hand it its binary, then to its server's release ([how](https://thereisnospoon.org/docs/guides/network-install/#the-relays-root-step)) | `seamlessd relay upgrade`, as you, in your own terminal (with `--root-owned` where it updates itself) |
+| the Touch ID app, Seamless Approve | yes, to your `seam`'s release, at a session start on a Mac, unless `update.auto` or `update.check` is false ([how](https://thereisnospoon.org/docs/reference/cli-seam/#seam_touchid_update)) | `seam touchid update` |
 
 **What is sent.** One anonymous `GET` to
 `https://api.github.com/repos/arctop/seamless/releases`, with a fixed
@@ -532,7 +532,15 @@ GitHub's newest, and says so when the client already runs it or a newer one.
 the current one. When the server cannot be asked, it fails and names that pin.
 On a client with a relay it ends by saying when the relay's own `seamlessd` is
 now older: run `seamlessd relay upgrade` there, in your own terminal
-([the relay's root step](https://thereisnospoon.org/docs/guides/network-install/#the-relays-root-step)).
+([the relay's root step](https://thereisnospoon.org/docs/guides/network-install/#the-relays-root-step)). A
+relay that updates itself is never run for that, and nothing is said: it
+follows the server on its own.
+
+On a client, `seamlessd update --check` adds whether this computer follows its
+server, the server's release, the last run and the next one, and its log
+([the flag](https://thereisnospoon.org/docs/reference/cli-seamlessd/#seamlessd_update)); `seamlessd doctor`
+sums the same up in its `client.update` row
+([check a Client](https://thereisnospoon.org/docs/guides/network-install/#check-a-client)).
 
 ### A seam or relay behind the daemon {#seam-or-relay-behind}
 
@@ -549,10 +557,13 @@ not for the agent:
   install follows it at a session start anyway, unless `update.auto` or
   `update.check` is false;
 - a client computer's relay is older than the server: run
-  `seamlessd relay upgrade` on that computer, in your own terminal.
+  `seamlessd relay upgrade` on that computer, in your own terminal; a relay
+  that updates itself catches up within the hour, and `relay.binary` in
+  `seamlessd doctor` there says why it has not.
 
 Only releases are compared: a build from source on either side says nothing,
-and a subagent's start is never told. The server's console marks the same
+and a subagent's start is never told. A start in a locked project's repository
+gets the same lines, above the lock's own words. The server's console marks the same
 computers on its [Devices page](https://thereisnospoon.org/docs/guides/network-install/#devices), and a
 client's `seamlessd doctor` compares its own builds with the server's
 (`client.version`).
@@ -598,6 +609,9 @@ place - the uninstall of a program should not delete your knowledge. Add
 `--purge` (or `make uninstall PURGE=1`) only when you actually mean to delete
 them; a guard refuses to purge a path that resolves to your home directory or the
 filesystem root. See [Storage](https://thereisnospoon.org/docs/reference/storage/) for what is in there.
+`--purge` also deletes the few small update records in your user cache folder
+(a client's follower's, and `seam touchid update`'s) and nothing else there
+([which](https://thereisnospoon.org/docs/reference/cli-seamlessd/#seamlessd_uninstall)).
 
 `--purge` deletes your backups too. `~/.seamless/backups` is inside the data
 directory, so the scheduled backups, the safety backups taken before a restore

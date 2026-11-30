@@ -614,7 +614,15 @@ the user cache folder instead (<code>~/Library/Caches/seamless</code> on macOS,
 <code>touchid-update.json</code>, <code>touchid-update.log</code> and <code>touchid-update.lock</code> for
 <a href="../../reference/cli-seam/#seam_touchid_update">keeping the Touch ID app current</a>,
 which any Mac's <code>seam</code> keeps, a server owner's too. A lost record costs one
-early retry at most.</p>
+early retry at most. They stay through an uninstall;
+<a href="../../reference/cli-seamlessd/#seamlessd_uninstall"><code>seamlessd uninstall --purge</code></a>
+deletes them, and nothing else in that folder.</p>
+<p>A client computer's <a href="../../concepts/networked/#the-relay">relay</a> that updates
+itself keeps its record beside the binary it swaps, in
+<code>/opt/seamless/bin</code>: <code>.seamlessd.update.json</code> (readable by any account, so
+<code>seamlessd doctor</code> run as you shows it), its lock <code>.seamlessd.update.lock</code>, and
+during a swap <code>.seamlessd.new</code> and <code>.seamlessd.rollback</code>
+(<a href="../../guides/network-install/#the-relays-root-step">how</a>).</p>
 <h3 id="the-backup-records">The backup records</h3>
 <p><a href="../../guides/data/#backups-in-the-console">Scheduled backups</a> go to
 <code>&lt;data_dir&gt;/backups</code> unless <code>backup.dir</code> or the console names another folder.

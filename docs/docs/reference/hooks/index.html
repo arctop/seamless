@@ -972,9 +972,12 @@ for another one when the request came through a paired device - a relay or a
 key device - or from a hook naming another host (<code>seamlessd update</code> there,
 or the follow below). A second line follows when the relay the request came
 through is older: run <code>seamlessd relay upgrade</code> on that computer, in the
-owner's own terminal. A <a href="#claim-notices">claim</a> or lease-expiry notice goes in
-front of them. A build from source on either side says nothing, and a
-subagent's start is never told
+owner's own terminal, or let a relay that updates itself catch up within the
+hour (<code>seamlessd doctor</code> there says why it has not). A
+<a href="#claim-notices">claim</a> or lease-expiry notice goes in front of them. A
+main session's start in a locked project's repository gets the same lines,
+above the lock's own words. A build from source on either side says nothing,
+and a subagent's start is never told
 (<a href="../../updating/#seam-or-relay-behind">behind the daemon</a>).</li>
 <li><strong>A client computer's follow.</strong> <code>seam hook session-start</code> reads the daemon's
 release from the answer and, on a client computer whose <code>seam</code> is older,
@@ -982,7 +985,9 @@ starts <code>seamlessd update --follow-server X.Y.Z</code> in the background
 (<a href="../../updating/#client-computers">client computers</a>). Otherwise, on a Mac whose
 Touch ID app is an older release than that <code>seam</code>, it starts
 <a href="../../reference/cli-seam/#seam_touchid_update"><code>seam touchid update --auto</code></a>.
-Never both at one start, and a build of <code>seam</code> from source starts neither.</li>
+Never both at one start, a build of <code>seam</code> from source starts neither, and
+<code>update.auto: false</code> or <code>update.check: false</code> in the config the hook reads
+stops both.</li>
 <li><strong>The Devices page.</strong> The daemon records each paired device's relay and
 <code>seam</code> builds, at most once a minute each, as a release's version or as a
 build from source (never the header's text), and marks a device whose build

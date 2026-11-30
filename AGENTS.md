@@ -422,7 +422,11 @@ any of it.
 - **A lease covers the agent's process tree, as the kernel reports it**
   (`internal/access/proctree*.go`). `ReadPeer` pins the socket peer at accept
   (the audit token's pidversion on macOS; the start time under a pidfd on
-  Linux) and `Peer.Chain` walks its parents per request, verifying every link
+  Linux, whose process must still be alive once that is read: signal 0
+  through the pidfd answers EPERM for a live process of another account,
+  the usual case for a relay or a peer_auth daemon, so only another error
+  reads as gone, `pidfdGone`) and `Peer.Chain` walks its parents per request,
+  verifying every link
   (a parent starts no later than its child; on macOS the parent's unique id
   is the one the child records). A link that does not verify ends the chain:
   an orphan, or a reused pid, reaches nothing above it. `peerHandler` attaches
@@ -1542,9 +1546,22 @@ attempt files. Every other install only notifies. Owner decisions: memory
   Both deciders run inside the hook's deadline: no network, no writes. The
   follower checks every gate again, asks the server's `/healthz` so it never
   passes the server, verifies as the attended update does, and records each run
-  under the user cache dir (`update.UserClientStateDir`), never a data dir.
+  under the user cache dir (`update.UserClientStateDir`), never a data dir;
+  `uninstall --purge` deletes those records (and `seam touchid update`'s) file
+  by file (`cacheRecords`), nothing else there. Doctor's `client.update` row
+  and `update --check`'s client rows read the same gates (`followOff`:
+  `configRefusal`, `layoutRefusal`), so they never disagree with the follower.
   The relay's root copy is never updated unattended: `seamlessd relay upgrade`
-  is the owner's, at a terminal.
+  is the owner's, at a terminal. The one exception is the owner's opt-in: a
+  relay whose own account owns `/opt/seamless/bin` and its `seamlessd`
+  (`relayBinOwners.selfUpdating`) follows the server itself
+  (`relay_self_serve.go`, `internal/update/relay_self.go`): hourly
+  `/healthz` through its pinned client, forward only, verified as the
+  peer_auth updater verifies, a smoke run of the new binary as itself, a
+  rename, and a clean exit for the service manager; the new process confirms
+  or puts the old binary back. Nothing of it outlives the relay, root runs
+  nothing, and no other account runs a relay-writable binary
+  (`relayRootsAloneProblem`).
 - **One home for the words.** Automatic-update wording lives in
   `internal/update/words.go` (`BlockWords`, `PauseWords`, `SpanWords`,
   `Plural`, `HeldBack`). The console, doctor and `update --check` frame those
@@ -1756,8 +1773,17 @@ health check stay theirs.
   from block 2's own builders, so setup's printed step stays byte-identical)
   through `/usr/bin/sudo`, restarts the relay and waits for its socket to
   answer. It refuses root, no terminal on stdin and stdout, no relay's service,
-  a source build, and a release older than the one root's copy names in its
-  build info (read from the file, never run); no root timer or watcher does it.
+  a relay whose account owns the bin directory or its binary
+  (`relayBinOwners.handedTo`) unless `--root-owned` takes them back
+  (`clientRelayTakeBackBlocks`: root's directories again, the self-update's
+  four files removed, the copy made even at the same SHA-256), a source build,
+  and a release older than root's copy (`relayRootCopyRelease`: its `version`,
+  run as the owner only while `relayRootsAloneProblem` finds the file and every
+  directory above it root's and writable by no other account, else its build
+  info, read from the file); no root timer or watcher does it. The opt-in is
+  `clientRelaySelfUpdateCommand` (`chown -R` of `/opt/seamless/bin` to the
+  relay's account, then a restart), which setup prints and doctor's
+  `relay.binary` names; it reads the self-update's record (`relaySelfRow`).
   Windows and no-root computers pair a key
   device before anything is installed, its own key into a 0600 config
   (`config.EnsureDeviceClientConfig`), never where a config exists. The code

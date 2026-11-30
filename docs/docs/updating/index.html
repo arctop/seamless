@@ -387,12 +387,12 @@ command:</p>
 </tr>
 <tr>
 <td>a client computer's <a href="../concepts/networked/#the-relay">relay</a> (root's copy of <code>seamlessd</code>)</td>
-<td>no</td>
-<td><code>seamlessd relay upgrade</code>, as you, in your own terminal</td>
+<td>only once you hand it its binary, then to its server's release (<a href="../guides/network-install/#the-relays-root-step">how</a>)</td>
+<td><code>seamlessd relay upgrade</code>, as you, in your own terminal (with <code>--root-owned</code> where it updates itself)</td>
 </tr>
 <tr>
 <td>the Touch ID app, Seamless Approve</td>
-<td>yes, to your <code>seam</code>'s release, at a session start on a Mac (<a href="../reference/cli-seam/#seam_touchid_update">how</a>)</td>
+<td>yes, to your <code>seam</code>'s release, at a session start on a Mac, unless <code>update.auto</code> or <code>update.check</code> is false (<a href="../reference/cli-seam/#seam_touchid_update">how</a>)</td>
 <td><code>seam touchid update</code></td>
 </tr>
 </tbody>
@@ -781,7 +781,14 @@ GitHub's newest, and says so when the client already runs it or a newer one.
 the current one. When the server cannot be asked, it fails and names that pin.
 On a client with a relay it ends by saying when the relay's own <code>seamlessd</code> is
 now older: run <code>seamlessd relay upgrade</code> there, in your own terminal
-(<a href="../guides/network-install/#the-relays-root-step">the relay's root step</a>).</p>
+(<a href="../guides/network-install/#the-relays-root-step">the relay's root step</a>). A
+relay that updates itself is never run for that, and nothing is said: it
+follows the server on its own.</p>
+<p>On a client, <code>seamlessd update --check</code> adds whether this computer follows its
+server, the server's release, the last run and the next one, and its log
+(<a href="../reference/cli-seamlessd/#seamlessd_update">the flag</a>); <code>seamlessd doctor</code>
+sums the same up in its <code>client.update</code> row
+(<a href="../guides/network-install/#check-a-client">check a Client</a>).</p>
 <h3 id="seam-or-relay-behind">A seam or relay behind the daemon</h3>
 <p>The <code>seam</code> your hooks run names its build on every hook request, and a relay
 names its own on every request it forwards
@@ -796,10 +803,13 @@ installs the server's release now, and an installer-made macOS or Linux
 install follows it at a session start anyway, unless <code>update.auto</code> or
 <code>update.check</code> is false;</li>
 <li>a client computer's relay is older than the server: run
-<code>seamlessd relay upgrade</code> on that computer, in your own terminal.</li>
+<code>seamlessd relay upgrade</code> on that computer, in your own terminal; a relay
+that updates itself catches up within the hour, and <code>relay.binary</code> in
+<code>seamlessd doctor</code> there says why it has not.</li>
 </ul>
 <p>Only releases are compared: a build from source on either side says nothing,
-and a subagent's start is never told. The server's console marks the same
+and a subagent's start is never told. A start in a locked project's repository
+gets the same lines, above the lock's own words. The server's console marks the same
 computers on its <a href="../guides/network-install/#devices">Devices page</a>, and a
 client's <code>seamlessd doctor</code> compares its own builds with the server's
 (<code>client.version</code>).</p>
@@ -834,7 +844,10 @@ command against your installed copy.</p>
 place - the uninstall of a program should not delete your knowledge. Add
 <code>--purge</code> (or <code>make uninstall PURGE=1</code>) only when you actually mean to delete
 them; a guard refuses to purge a path that resolves to your home directory or the
-filesystem root. See <a href="../reference/storage/">Storage</a> for what is in there.</p>
+filesystem root. See <a href="../reference/storage/">Storage</a> for what is in there.
+<code>--purge</code> also deletes the few small update records in your user cache folder
+(a client's follower's, and <code>seam touchid update</code>'s) and nothing else there
+(<a href="../reference/cli-seamlessd/#seamlessd_uninstall">which</a>).</p>
 <p><code>--purge</code> deletes your backups too. <code>~/.seamless/backups</code> is inside the data
 directory, so the scheduled backups, the safety backups taken before a restore
 and the updater's pre-update archives go with it. Only a backup in a folder

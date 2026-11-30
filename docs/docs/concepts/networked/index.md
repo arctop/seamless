@@ -223,11 +223,16 @@ or one whose own config turns this off, takes it with `seamlessd update`. So the
 Server's update is the one that matters: the Clients follow it, and rolling it
 back leaves them where they are.
 
-The relay is the part that stays behind. It runs root's own copy of
-`seamlessd`, and root never runs a binary another account could replace, so
-nothing updates it unattended: after a Client updates, you run
-`seamlessd relay upgrade` there, in your own terminal, and it copies the new
-binary into root's place through sudo and restarts the relay.
+The relay is the part that stays behind unless you hand it its binary. It runs
+root's own copy of `seamlessd`, and root never runs a binary another account
+could replace, so nothing as root updates it unattended: after a Client
+updates, you run `seamlessd relay upgrade` there, in your own terminal, and it
+copies the new binary into root's place through sudo and restarts the relay.
+Or, once, as an administrator, you give the relay's own account its binary and
+the directory it is in; the relay then follows the Server's release by itself,
+checking hourly, verifying each release as any update does, and putting the old
+binary back when the new one cannot reach the Server
+([how](https://thereisnospoon.org/docs/guides/network-install/#the-relays-root-step)).
 
 Each `seam` names its build on every hook request, and each relay on every
 request it forwards, so the Server can tell what is behind: a main session's

@@ -1776,8 +1776,8 @@ command:
 | a clone (`make install`), `go install` or `go build` | no | `git pull && make install` |
 | a client computer of a shared daemon | yes, to its server's release, on macOS and Linux ([how](#client-computers)) | `seamlessd update`, which installs the server's release |
 | a [peer_auth](/guides/peer-auth/) system daemon | yes, in [the guide's layout](/guides/peer-auth/#updates) | `/usr/bin/sudo -u _seamless /opt/seamless/bin/seamlessd update --config /opt/seamless/etc/seamless.yaml` |
-| a client computer's [relay](/concepts/networked/#the-relay) (root's copy of `seamlessd`) | no | `seamlessd relay upgrade`, as you, in your own terminal |
-| the Touch ID app, Seamless Approve | yes, to your `seam`'s release, at a session start on a Mac ([how](/reference/cli-seam/#seam_touchid_update)) | `seam touchid update` |
+| a client computer's [relay](/concepts/networked/#the-relay) (root's copy of `seamlessd`) | only once you hand it its binary, then to its server's release ([how](/guides/network-install/#the-relays-root-step)) | `seamlessd relay upgrade`, as you, in your own terminal (with `--root-owned` where it updates itself) |
+| the Touch ID app, Seamless Approve | yes, to your `seam`'s release, at a session start on a Mac, unless `update.auto` or `update.check` is false ([how](/reference/cli-seam/#seam_touchid_update)) | `seam touchid update` |
 
 **What is sent.** One anonymous `GET` to
 `https://api.github.com/repos/arctop/seamless/releases`, with a fixed
@@ -2183,7 +2183,15 @@ GitHub's newest, and says so when the client already runs it or a newer one.
 the current one. When the server cannot be asked, it fails and names that pin.
 On a client with a relay it ends by saying when the relay's own `seamlessd` is
 now older: run `seamlessd relay upgrade` there, in your own terminal
-([the relay's root step](/guides/network-install/#the-relays-root-step)).
+([the relay's root step](/guides/network-install/#the-relays-root-step)). A
+relay that updates itself is never run for that, and nothing is said: it
+follows the server on its own.
+
+On a client, `seamlessd update --check` adds whether this computer follows its
+server, the server's release, the last run and the next one, and its log
+([the flag](/reference/cli-seamlessd/#seamlessd_update)); `seamlessd doctor`
+sums the same up in its `client.update` row
+([check a Client](/guides/network-install/#check-a-client)).
 
 ### A seam or relay behind the daemon {#seam-or-relay-behind}
 
@@ -2200,10 +2208,13 @@ not for the agent:
   install follows it at a session start anyway, unless `update.auto` or
   `update.check` is false;
 - a client computer's relay is older than the server: run
-  `seamlessd relay upgrade` on that computer, in your own terminal.
+  `seamlessd relay upgrade` on that computer, in your own terminal; a relay
+  that updates itself catches up within the hour, and `relay.binary` in
+  `seamlessd doctor` there says why it has not.
 
 Only releases are compared: a build from source on either side says nothing,
-and a subagent's start is never told. The server's console marks the same
+and a subagent's start is never told. A start in a locked project's repository
+gets the same lines, above the lock's own words. The server's console marks the same
 computers on its [Devices page](/guides/network-install/#devices), and a
 client's `seamlessd doctor` compares its own builds with the server's
 (`client.version`).
@@ -2249,6 +2260,9 @@ place - the uninstall of a program should not delete your knowledge. Add
 `--purge` (or `make uninstall PURGE=1`) only when you actually mean to delete
 them; a guard refuses to purge a path that resolves to your home directory or the
 filesystem root. See [Storage](/reference/storage/) for what is in there.
+`--purge` also deletes the few small update records in your user cache folder
+(a client's follower's, and `seam touchid update`'s) and nothing else there
+([which](/reference/cli-seamlessd/#seamlessd_uninstall)).
 
 `--purge` deletes your backups too. `~/.seamless/backups` is inside the data
 directory, so the scheduled backups, the safety backups taken before a restore
@@ -5830,11 +5844,16 @@ or one whose own config turns this off, takes it with `seamlessd update`. So the
 Server's update is the one that matters: the Clients follow it, and rolling it
 back leaves them where they are.
 
-The relay is the part that stays behind. It runs root's own copy of
-`seamlessd`, and root never runs a binary another account could replace, so
-nothing updates it unattended: after a Client updates, you run
-`seamlessd relay upgrade` there, in your own terminal, and it copies the new
-binary into root's place through sudo and restarts the relay.
+The relay is the part that stays behind unless you hand it its binary. It runs
+root's own copy of `seamlessd`, and root never runs a binary another account
+could replace, so nothing as root updates it unattended: after a Client
+updates, you run `seamlessd relay upgrade` there, in your own terminal, and it
+copies the new binary into root's place through sudo and restarts the relay.
+Or, once, as an administrator, you give the relay's own account its binary and
+the directory it is in; the relay then follows the Server's release by itself,
+checking hourly, verifying each release as any update does, and putting the old
+binary back when the new one cannot reach the Server
+([how](/guides/network-install/#the-relays-root-step)).
 
 Each `seam` names its build on every hook request, and each relay on every
 request it forwards, so the Server can tell what is behind: a main session's
@@ -9295,16 +9314,19 @@ so none is found on your `PATH`, and every value is quoted for the shell:
 
 **After an update.** Updating this computer replaces your own `seamlessd`
 (`~/.local/bin`) alone. The relay keeps running root's copy, and
-`seamlessd doctor` warns (`relay.binary`) until you replace it. Run this as
+`seamlessd doctor` warns (`relay.binary`) until you replace it, unless the
+relay updates itself (below). Run this as
 yourself, in a terminal of your own:
 
 ```bash
 seamlessd relay upgrade
 ```
 
-It checks that this `seamlessd` is a release, and that root's copy names no
-newer release in its build info, which it reads from the file without running
-it. When root's copy is this one already (the same SHA-256), it says so and runs
+It checks that this `seamlessd` is a release, and that root's copy is no newer
+release: it runs `/opt/seamless/bin/seamlessd version` as you only while that
+file and every directory above it are root's and writable by no other account,
+and otherwise reads the release from the file's build info without running it.
+When root's copy is this one already (the same SHA-256), it says so and runs
 nothing. Otherwise it runs block 2's copy, check and move for it through
 `/usr/bin/sudo`, which asks for your password: `/opt/seamless` and
 `/opt/seamless/bin` are made root's again, your shell reads the new
@@ -9318,12 +9340,58 @@ runs: the account exists, the relay is paired, and its service is loaded.
 administrator; it needs no terminal and runs nothing. The command refuses when
 there is no terminal on stdin and stdout, so an agent cannot run it (nor can `!`
 in an agent's session); when it runs as root; when this computer has no relay's
-service; when this `seamlessd` is a build from source; and when root's copy
-names a newer release. To put a build from source in root's place, run
+service; when the relay's account owns `/opt/seamless/bin` or the `seamlessd`
+in it, so the relay updates itself (below), unless you pass `--root-owned`;
+when this `seamlessd` is a build from source; and when root's copy is a newer
+release. To put a build from source in root's place, run
 `seamlessd setup` again and paste block 2 of the root step it prints (a block
 printed before carries the old binary's hash, so its check refuses the new
 one), then restart the relay ([its service](/reference/service/#relay) says
 how).
+
+**Or let the relay update itself.** A release relay can follow the Server's
+release on its own instead. It is off until you hand the relay's account its
+binary, once, as an administrator, after the relay serves: `chown -R` makes
+`/opt/seamless/bin` and the `seamlessd` in it `_seamless`'s, and a restart of
+the relay's service follows. Setup prints both commands with this computer's
+paths, and [the relay's service](/reference/service/#relay) lists them for
+macOS and Linux.
+
+The relay reads who owns `/opt/seamless/bin` and its `seamlessd` when it
+starts, and again before each check. When both are its own, it asks the
+Server's `/healthz` which release it runs, over its pinned connection, two
+minutes after it starts and then hourly. It only ever moves forward. When the
+Server runs a newer release, the relay downloads that release from GitHub and
+verifies it as a system daemon's update does. Sigstore must show that
+`checksums.txt` came from this repository's release workflow on that exact tag,
+and the archive must match it. If root pinned release keys in
+`/opt/seamless/etc/release_signers`, the owner's signature must verify against
+them too, and a pin that cannot be read refuses the update. Then the relay:
+
+1. keeps its own binary as `/opt/seamless/bin/.seamlessd.rollback`;
+2. stages the new `seamlessd` beside it as `.seamlessd.new`;
+3. runs the new one's `version` as the relay's account and checks that it names
+   the release;
+4. renames the new one into place and exits cleanly.
+
+launchd (`KeepAlive`) or systemd (`Restart=always`) starts the new one within
+about ten seconds. The new relay must reach the Server within two minutes, and
+within three starts. If it does not, or if it stops with an error first, it
+puts the old binary back and exits, and the service starts the old one again.
+A failed attempt waits six hours, doubling up to a day, before the relay tries
+that release again; a newer release is tried at the next check. The record is
+`/opt/seamless/bin/.seamlessd.update.json`, readable by any account, and
+`seamlessd doctor` shows it (`relay.binary`). Nothing runs as root: there is no
+timer and no watcher, and neither root nor you ever runs a binary the relay's
+account could replace. A build from source never updates itself.
+
+On such a computer `seamlessd relay upgrade` refuses. Run
+`seamlessd relay upgrade --root-owned` to take the binary back. It makes
+`/opt/seamless` and `/opt/seamless/bin` root's again and removes what the
+relay's update left there (`.seamlessd.rollback`, `.seamlessd.new`,
+`.seamlessd.update.json` and `.seamlessd.update.lock`). It copies your
+`seamlessd` in, even when the bytes match, and restarts the relay. From then on
+you update it yourself again.
 
 After the blocks, setup prints what the Server needs: under peer_auth it judges
 each caller this relay names once you map it, and refuses it until then. Add
@@ -9428,6 +9496,18 @@ release, when this computer is ahead, when a `seam` names no commit, or when
 the Server does not answer. A `seam`'s release is told from the commit built
 into it, since a release builds both binaries from one commit.
 
+`client.update` says whether this computer's binaries
+[follow the Server](/updating/#client-computers) by themselves, and how the
+last of those updates went. It is **info** when they do not, with the reason
+(the `seamlessd` is not a release, Windows, `update.auto` or `update.check`
+false, a layout the installer did not make, Homebrew's binaries, the daemon's
+own computer) and, where it applies, `seamlessd update` to run by hand. It is
+**info** too while an update runs, when the next session start installs one,
+and during the hold after a success; **ok** when this computer is up to date;
+and a **warn** when the last update failed (its stage, the failures in a row,
+the error, the next try, the log, and `seamlessd update` to retry now) or when
+its record cannot be read.
+
 On a relay's Client the socket is the relay's: one that does not answer names
 its service (`com.arctop.seamless.relay` on macOS, `seamless-relay.service` on
 Linux) and how to start it, or, with none installed yet,
@@ -9436,7 +9516,8 @@ Linux) and how to start it, or, with none installed yet,
 On a computer with a relay, it adds the relay's rows: the account the relay
 runs as, its layout, whether root's copy of `seamlessd` is the one you run
 (`relay.binary`, a **warn** after an update until `seamlessd relay upgrade`
-replaces it), its pairing
+replaces it; for a relay that [updates itself](#the-relays-root-step), its
+last self-update, a **warn** when that failed), its pairing
 and the uid it recorded as yours (`relay.owner`, a **warn** for a pairing an
 earlier release made, which recorded none), the pinned certificate's expiry
 (`relay.certificate`, a **warn** from 14 days before it: a renewal means
@@ -9742,13 +9823,16 @@ moves forward: rolling the Server back leaves the Clients where they are. Both
 sides need a release after v0.11.3 for this.
 
 A relay is the exception. It runs root's own copy of `seamlessd`,
-`/opt/seamless/bin/seamlessd`, which nothing updates by itself: updating a
-Client replaces your own copy alone, and doctor warns (`relay.binary`). On that
-Client, run `seamlessd relay upgrade` in a terminal of your own: it copies the
-new `seamlessd` into root's place through sudo, restarts the relay, and waits
-until it answers ([after an update](#the-relays-root-step)). No root timer or
-watcher does this for you, because root never runs a binary another account
-could replace.
+`/opt/seamless/bin/seamlessd`, which nothing updates by itself until you say
+so: updating a Client replaces your own copy alone, and doctor warns
+(`relay.binary`). On that Client, run `seamlessd relay upgrade` in a terminal
+of your own: it copies the new `seamlessd` into root's place through sudo,
+restarts the relay, and waits until it answers
+([after an update](#the-relays-root-step)). No root timer or watcher does this
+for you, because root never runs a binary another account could replace. You
+can instead hand the relay's account its binary, once, and the relay then
+follows the Server's release by itself, checking hourly
+([how](#the-relays-root-step)).
 
 What has fallen behind is named. A main session's briefing says when the `seam`
 its hooks run, or the relay it came through, is an older release than the
@@ -9779,7 +9863,9 @@ seamlessd install-hooks --server-url http://127.0.0.1:8081 --api-key <key>
 
 `seamlessd uninstall` on such a client reports the service as `not installed`
 and leaves the running daemon alone, and `--purge` removes only the config
-directory - never the data dir, which belongs to the server.
+directory and the update records in the user cache folder
+([uninstall](/reference/cli-seamlessd/#seamlessd_uninstall)) - never the data
+dir, which belongs to the server.
 
 ## By hand: widen the Server {#step-1-widen-the-server}
 
@@ -16550,16 +16636,17 @@ Checks stop early if config or the database cannot be loaded at all.
 | `update.release_signers` | Only while the config sets [`update.release_signers`](/updating/#owner-signed-releases): **ok** naming the keys a release must be signed with (principal and SHA256 fingerprint), and the last release the pin refused, from the daemon's record; **fail** when the file cannot be used - missing, unreadable, writable by another account, or naming no key for `seamless-release` - since every update is then refused. Under peer_auth the file is held to serve's rule (root's, through root's directories), so run doctor as the daemon's account to see what serve sees. |
 | `client.version` | Only under `role: client`: this computer's `seamlessd`, and each `seam` the Claude Code hooks run (with no hooks recorded, the one beside this `seamlessd`), against the release the server names at `/healthz`. **ok** at the server's release; a **warn** when `seamlessd` is behind it, or when a `seam` was built from neither this `seamlessd`'s commit nor the server's - update Seamless on this computer to the server's release ([client computers](/updating/#client-computers)); **info** when either side is a build that names no release, when this computer is ahead, when a `seam` names no commit, or when the server does not answer. A `seam`'s release is told from the commit built into it: a release builds both binaries from one commit. |
 | `hooks' seam` | Only on a client of a [peer_auth](/guides/peer-auth/) socket: who can replace the `seam` the Claude Code hooks run. **info** when it is your own copy (every agent you run could rewrite it) or the daemon's (`/opt/seamless/bin/seam`, which the daemon's account could); **ok** for a copy only root can replace, naming whether it is the daemon's release; **warn** when root's copy was built from another commit than the daemon runs - refresh it ([how](/guides/peer-auth/#client-copy)) - or when another account can replace it. |
+| `client.update` | Only under `role: client`: whether this computer's binaries [follow the server](/updating/#client-computers) by themselves, from the follower's record (`client-update/follow.json` in the user cache folder) and the server's `/healthz`. **info** when they do not, and why: this `seamlessd` is not a release, Windows, no config file or not the installer's, `update.auto` or `update.check` false, a layout the installer did not make, Homebrew's binaries, or the daemon's own computer - with `seamlessd update` to run by hand where that is the way. **info** too while an update runs, when the next session start installs the server's release, during the hold after a success, or when the server's release cannot be read; **ok** when this computer is up to date or ahead. A **warn** when the last update failed and still concerns this computer (its stage, the failures in a row, the error, the next try, the log, and `seamlessd update` to retry now), or when the record cannot be read, since no session start updates this computer then. |
 | `Touch ID app` | Only on a Mac where Seamless Approve is installed (`~/Applications/Seamless Approve.app`), in a server's report without peer_auth and in a `role: client` report: the app's version against this `seamlessd`'s. **ok** when they match; a **warn** when the app is an older release (a session start's `seam` replaces it, keeping its key; [`seam touchid update`](/reference/cli-seam/#seam_touchid_update) does it now, or says why not) or its version cannot be read; **info** when it is newer, a local or development build, or this `seamlessd` is not a release build. |
-| `relay.binary` | Only on a computer with a relay: root's copy of `seamlessd` (`/opt/seamless/bin/seamlessd`, the one the relay's service runs) against the `seamlessd` running doctor, by SHA-256. **info** when they are the same; a **warn** when they differ, since an update replaces your own copy alone (`~/.local/bin`): run [`seamlessd relay upgrade`](#seamlessd_relay) in a terminal of your own (`--print` shows its commands first). A **warn** too when root's copy is missing or cannot be read. |
+| `relay.binary` | Only on a computer with a relay: root's copy of `seamlessd` (`/opt/seamless/bin/seamlessd`, the one the relay's service runs) against the `seamlessd` running doctor, by SHA-256. **info** when they are the same; a **warn** when they differ, since an update replaces your own copy alone (`~/.local/bin`): run [`seamlessd relay upgrade`](#seamlessd_relay) in a terminal of your own (`--print` shows its commands first). A **warn** too when root's copy is missing or cannot be read. Where the relay's account owns `/opt/seamless/bin` and its `seamlessd`, the relay [follows the server itself](/guides/network-install/#the-relays-root-step), and the row gives its last self-update from `/opt/seamless/bin/.seamlessd.update.json`: **info** when it has not updated itself yet, while an update runs or waits for the new relay to reach the server, or once one succeeded; a **warn** when the last one failed (its error, the failures in a row, whether the old binary was put back, and the next try) or the record cannot be read. A **warn** too, and no self-update, when the account owns only one of the two (the row names the commands that hand it both, and `seamlessd relay upgrade --root-owned`), or owns the directory with no `seamlessd` in it (`--root-owned` puts yours there). |
 | `update drill` | Only while `~/.seamless/update/test-fail-confirm` exists: a **warn**, because the rollback drill's switch makes every update fail its confirmation and roll back. Delete the file to end the drill. |
 | `tls trust` | Whether this machine's own client verifies the certificate the daemon serves for `server_url`. That client is the one its hooks dial with, and the one an update confirms the new daemon through. The answer comes from the config (the system roots plus `tls.ca_file`) without a dial, so it answers while the daemon is down. **ok** when the client verifies it; otherwise a **warn** naming the repair, since every update would fail its confirmation, and so would its rollback's: the attempt ends not rolled back and automatic updates pause. A `tls.ca_file` that cannot be loaded warns on any install. Absent when TLS is off and the client is usable. |
 
 Under `role: client` the report is a deliberately short, different list: a
 `role` info line naming the server it dials, a `server_url` reachability probe,
 the API key, the live MCP tool count, the same desired-state hook and MCP
-comparisons above, `client.version`, and on a Mac with Seamless Approve the
-`Touch ID app` row. That tool count is the one client check that presents the
+comparisons above, `client.version`, `client.update`, and on a Mac with
+Seamless Approve the `Touch ID app` row. That tool count is the one client check that presents the
 bearer key, so a wrong or rotated key surfaces there rather than as a silent
 green. Everything else is absent because it describes a machine
 that is somewhere else - the database, schema version, repo map, remote
@@ -17212,11 +17299,23 @@ service and what [the updater](/reference/service/#the-updater) leaves behind
 Seamless hook entries, deregisters the MCP server
 (including the chat surface's `claude_desktop_config.json` entry - only the
 reserved `seamless` key is removed, everything else stays byte-for-byte),
-removes the installed skills, and deletes the binaries. Config and the data dir
-(`~/.seamless` - memories and notes are markdown that outlive the program) are
-kept unless `--purge` is passed. Every external step is best-effort: an
-already-gone file or a missing client CLI is a note, never a failure, so
-uninstall is idempotent and safe to re-run.
+removes the installed skills, and deletes the binaries. Config, the data dir
+(`~/.seamless` - memories and notes are markdown that outlive the program) and
+the update records in your user cache folder are kept unless `--purge` is
+passed. Every external step is best-effort: an already-gone file or a missing
+client CLI is a note, never a failure, so uninstall is idempotent and safe to
+re-run.
+
+Those update records sit in `seamless` under the user cache folder
+(`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux,
+`%LocalAppData%` on Windows), on a client and a server alike: a client
+computer's follower's `client-update/update.lock`, `follow.json` and
+`follow.log` (and `client-update/` once that leaves it empty), and
+`seam touchid update`'s `touchid-update.lock`, `touchid-update.json` and
+`touchid-update.log`. `--purge` deletes each of them, one file at a time, and
+touches nothing else in that folder. Without it they stay, a few hundred bytes
+each, so a reinstalled client keeps its backoff and does not retry at every
+session start a release that just failed.
 
 On Windows the service is your own Scheduled Task (`Seamless-<your SID>`, and a
 `Seamless` an earlier release registered when it runs as you; another user's is
@@ -17234,16 +17333,16 @@ one-shot delivery marker in each selected client's skill root.
 Under `role: client` two steps narrow rather than run. The service block reports
 `not installed` and no teardown happens - a client registered none, and running
 the teardown anyway would stop the daemon of a *server* sharing the same box.
-And `--purge` deletes only the config directory: the `~/.seamless` a client's
-config resolves to is a default it never wrote, and on a box converted from a
-server it is the server's corpus.
+And `--purge` deletes the config directory and the update records, never the
+data dir: the `~/.seamless` a client's config resolves to is a default it never
+wrote, and on a box converted from a server it is the server's corpus.
 
 | Flag | Default | Meaning |
 |---|---|---|
 | `--client` | `all` | Which target(s) to remove hooks/MCP/skills for: `claude`, `codex`, `claude-desktop`, a comma list, `all`, or `detect`. `claude-desktop` scopes the run to the chat surface's desktop-config entry. |
 | `--dry-run` | `false` | Print what would be removed and exit without changing anything. |
 | `--yes` | `false` | Skip the confirmation prompt. |
-| `--purge` | `false` | Also delete the config dir (`~/.config/seamless`) and data dir (`~/.seamless`). |
+| `--purge` | `false` | Also delete the config dir (`~/.config/seamless`), the data dir (`~/.seamless`) and the update records in the user cache folder. |
 | `--settings` | `~/.claude/settings.json` | Claude Code settings file to remove hooks from. |
 | `--codex-hooks` | `$CODEX_HOME/hooks.json`, else `~/.codex/hooks.json` | Codex hooks file to remove hooks from. |
 | `--desktop-config` | the app's per-OS location | Claude app `claude_desktop_config.json` to remove the chat-surface bridge from. |
@@ -17309,11 +17408,12 @@ nothing; `SEAMLESS_VERSION` pins another release, or reinstalls this one. When
 the server cannot be asked it fails, naming that pin. On a client with a relay
 it ends by saying when the relay's own `seamlessd` is now older: run
 [`seamlessd relay upgrade`](#seamlessd_relay) there
-([client computers](/updating/#client-computers)).
+([client computers](/updating/#client-computers)). A relay that updates itself
+is never run for that, and nothing is said.
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--check` | `false` | Report installed vs the newest release and exit without changing anything. It reads GitHub's release list - the highest version that is not a draft, a prerelease, or still uploading its assets - and adds what the daemon's [update check](/updating/#automatic-update-checks) and [automatic updates](/updating/#automatic-updates) have recorded: the mode and the last check; for a daemon that updates itself, the release it installs next with its soak (`target`) and the deadline (`pending`); an update under way; the last attempt with the updater's error, log and backup (and a `fix` row: `seamlessd install-hooks` after one that applied with warnings, or the owner's action - `seamlessd restart`, or `seamlessd update` by hand - after one the updater's gates refused while the daemon still runs the release it started from); a hold, a pause, blocked releases, a backoff, and the rollback drill while it is on. These come from the records, so they print even when the release list cannot be read. It asks even when `update.check` is `false`, because running it is you asking. |
+| `--check` | `false` | Report installed vs the newest release and exit without changing anything. It reads GitHub's release list - the highest version that is not a draft, a prerelease, or still uploading its assets - and adds what the daemon's [update check](/updating/#automatic-update-checks) and [automatic updates](/updating/#automatic-updates) have recorded: the mode and the last check; for a daemon that updates itself, the release it installs next with its soak (`target`) and the deadline (`pending`); an update under way; the last attempt with the updater's error, log and backup (and a `fix` row: `seamlessd install-hooks` after one that applied with warnings, or the owner's action - `seamlessd restart`, or `seamlessd update` by hand - after one the updater's gates refused while the daemon still runs the release it started from); a hold, a pause, blocked releases, a backoff, and the rollback drill while it is on. These come from the records, so they print even when the release list cannot be read. It asks even when `update.check` is `false`, because running it is you asking. On a client computer (`role: client`) the mode reads `follow` when its config, its build and its OS let a session start install the server's release, else `notify` or `off` with the reason (`update.auto` or `update.check` false, not a release, Windows) and `seamlessd update` to run by hand. It then adds the follower's rows: `follows` (yes, or why not, as doctor's `client.update` judges it, the install's layout included), `server` (the release it follows), `last` (the last run, from `follow.json`), `next` (when the next run comes, and what holds it back) and `log`. |
 | `--dry-run` | `false` | Print the target, the installer's source and signature, the install dir, and the backup and rollback plan, plus the equivalent one-liner, without downloading, installing or recording anything (it reads the release list and the target release). |
 | `--url` | the target release's installer | Run the installer at this https URL instead: TLS only, with a printed warning, your environment as is, and no backup, rollback or record. |
 | `--config` | `$SEAMLESS_CONFIG`, then the search path | The config the data dir and the daemon's address come from. |
@@ -17610,7 +17710,7 @@ The computers paired with this server: relays (macOS and Linux clients) and key 
 ```bash
 seamlessd relay serve [--data-dir DIR] [--socket PATH] [--socket-mode MODE] [--socket-group GROUP]
 seamlessd relay pair --server URL --code CODE [--owner-uid UID] [--fingerprint SHA256] [--ca-file FILE] [--name NAME] [--replace] [--json] [--data-dir DIR]
-seamlessd relay upgrade [--print]
+seamlessd relay upgrade [--print] [--root-owned]
 ```
 
 The relay serves the socket agents dial beside a peer_auth daemon and forwards
@@ -17660,18 +17760,31 @@ you.
   and sudo asks for your password on your terminal. It needs a terminal on
   stdin and stdout, so an agent cannot use it, nor can `!` in an agent's
   session. It copies a release build alone, refuses where setup installed no
-  relay's service, and refuses when root's copy names a newer release in its
-  build info, which it reads from the file and never runs. When root's copy is
-  this one already (the same SHA-256), it runs nothing. `--print` prints the
-  commands instead, to read first or to run as an administrator, and needs no
-  terminal ([what they do](/guides/network-install/#the-relays-root-step)).
+  relay's service, and refuses when root's copy is a newer release: it runs
+  root's copy's `version` only while that file and every directory above it
+  are root's and writable by no other account, and otherwise reads the release
+  from its build info. When root's copy is this one already (the same
+  SHA-256), it runs nothing. `--print` prints the commands instead, to read
+  first or to run as an administrator, and needs no terminal
+  ([what they do](/guides/network-install/#the-relays-root-step)).
+- A relay whose account owns `/opt/seamless/bin` and the `seamlessd` in it
+  updates itself: `serve` follows the server's release, checking hourly, and
+  verifies, swaps and confirms each update on its own
+  ([how](/guides/network-install/#the-relays-root-step)). `upgrade` refuses
+  there, and wherever the account owns either of the two. `--root-owned` takes
+  root's copy back first: root makes `/opt/seamless` and `/opt/seamless/bin`
+  root's again and removes `.seamlessd.rollback`, `.seamlessd.new`,
+  `.seamlessd.update.json` and `.seamlessd.update.lock` there, then copies your
+  `seamlessd` in even when the bytes match, and the relay restarts. From then
+  on `upgrade` is how it updates again.
 
 Its data dir is `/opt/seamless/relay` (the relay's account, 0700; `--data-dir`
 names another): `relay.json` (0600) holds the pairing and the relay's key.
 Every request the relay forwards names the build of the `seamlessd` it runs
 ([build headers](/reference/hooks/#build-headers)), so the server's Devices page
 shows it. Doctor reports the relay, and warns when root's copy of seamlessd is
-not the one you run (`relay.binary`: `seamlessd relay upgrade` replaces it); run
+not the one you run (`relay.binary`: `seamlessd relay upgrade` replaces it), or,
+for a relay that updates itself, when its last self-update failed; run
 it as the relay's account to see the pairing
 too, the uid it recorded as yours (`relay.owner` warns for a pairing that
 recorded none) and the pinned certificate's expiry (`relay.certificate`, a
@@ -19671,9 +19784,12 @@ What they drive:
   key device - or from a hook naming another host (`seamlessd update` there,
   or the follow below). A second line follows when the relay the request came
   through is older: run `seamlessd relay upgrade` on that computer, in the
-  owner's own terminal. A [claim](#claim-notices) or lease-expiry notice goes in
-  front of them. A build from source on either side says nothing, and a
-  subagent's start is never told
+  owner's own terminal, or let a relay that updates itself catch up within the
+  hour (`seamlessd doctor` there says why it has not). A
+  [claim](#claim-notices) or lease-expiry notice goes in front of them. A
+  main session's start in a locked project's repository gets the same lines,
+  above the lock's own words. A build from source on either side says nothing,
+  and a subagent's start is never told
   ([behind the daemon](/updating/#seam-or-relay-behind)).
 - **A client computer's follow.** `seam hook session-start` reads the daemon's
   release from the answer and, on a client computer whose `seam` is older,
@@ -19681,7 +19797,9 @@ What they drive:
   ([client computers](/updating/#client-computers)). Otherwise, on a Mac whose
   Touch ID app is an older release than that `seam`, it starts
   [`seam touchid update --auto`](/reference/cli-seam/#seam_touchid_update).
-  Never both at one start, and a build of `seam` from source starts neither.
+  Never both at one start, a build of `seam` from source starts neither, and
+  `update.auto: false` or `update.check: false` in the config the hook reads
+  stops both.
 - **The Devices page.** The daemon records each paired device's relay and
   `seam` builds, at most once a minute each, as a release's version or as a
   build from source (never the header's text), and marks a device whose build
@@ -20316,10 +20434,31 @@ WantedBy=multi-user.target
 /usr/bin/sudo /bin/systemctl restart seamless-relay
 ```
 
-Nothing updates the relay's binary by itself. After an update, run
-`seamlessd relay upgrade` as yourself, in your own terminal: it replaces root's
-copy and restarts the service with the command above
-([how](/guides/network-install/#the-relays-root-step)).
+Unless you hand it its binary, nothing updates the relay's binary by itself.
+After an update, run `seamlessd relay upgrade` as yourself, in your own
+terminal: it replaces root's copy and restarts the service with the command
+above ([how](/guides/network-install/#the-relays-root-step)). A relay whose
+account owns `/opt/seamless/bin` and its `seamlessd` follows the server's
+release itself. It exits cleanly after it swaps the binary, and relies on the
+service's restart (`KeepAlive` and `ThrottleInterval` 10, or `Restart=always`
+and `RestartSec=10`) to start the new one. The new process confirms the update
+or puts the old binary back, so no process of the update outlives the relay.
+Handing it its binary is one `chown` and a restart, as an administrator, once
+the relay serves; setup prints them. On macOS:
+
+```bash
+/usr/bin/sudo /usr/sbin/chown -R _seamless /opt/seamless/bin &&
+/usr/bin/sudo /bin/launchctl kickstart -k system/com.arctop.seamless.relay
+```
+
+On Linux:
+
+```bash
+/usr/bin/sudo /bin/chown -R _seamless /opt/seamless/bin &&
+/usr/bin/sudo /bin/systemctl restart seamless-relay
+```
+
+`seamlessd relay upgrade --root-owned` hands it back to root.
 
 ## Where things live {#where-things-live}
 
@@ -23846,7 +23985,16 @@ the user cache folder instead (`~/Library/Caches/seamless` on macOS,
 `touchid-update.json`, `touchid-update.log` and `touchid-update.lock` for
 [keeping the Touch ID app current](/reference/cli-seam/#seam_touchid_update),
 which any Mac's `seam` keeps, a server owner's too. A lost record costs one
-early retry at most.
+early retry at most. They stay through an uninstall;
+[`seamlessd uninstall --purge`](/reference/cli-seamlessd/#seamlessd_uninstall)
+deletes them, and nothing else in that folder.
+
+A client computer's [relay](/concepts/networked/#the-relay) that updates
+itself keeps its record beside the binary it swaps, in
+`/opt/seamless/bin`: `.seamlessd.update.json` (readable by any account, so
+`seamlessd doctor` run as you shows it), its lock `.seamlessd.update.lock`, and
+during a swap `.seamlessd.new` and `.seamlessd.rollback`
+([how](/guides/network-install/#the-relays-root-step)).
 
 ### The backup records {#the-backup-records}
 

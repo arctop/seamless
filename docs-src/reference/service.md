@@ -444,10 +444,31 @@ WantedBy=multi-user.target
 /usr/bin/sudo /bin/systemctl restart seamless-relay
 ```
 
-Nothing updates the relay's binary by itself. After an update, run
-`seamlessd relay upgrade` as yourself, in your own terminal: it replaces root's
-copy and restarts the service with the command above
-([how](/guides/network-install/#the-relays-root-step)).
+Unless you hand it its binary, nothing updates the relay's binary by itself.
+After an update, run `seamlessd relay upgrade` as yourself, in your own
+terminal: it replaces root's copy and restarts the service with the command
+above ([how](/guides/network-install/#the-relays-root-step)). A relay whose
+account owns `/opt/seamless/bin` and its `seamlessd` follows the server's
+release itself. It exits cleanly after it swaps the binary, and relies on the
+service's restart (`KeepAlive` and `ThrottleInterval` 10, or `Restart=always`
+and `RestartSec=10`) to start the new one. The new process confirms the update
+or puts the old binary back, so no process of the update outlives the relay.
+Handing it its binary is one `chown` and a restart, as an administrator, once
+the relay serves; setup prints them. On macOS:
+
+```bash
+/usr/bin/sudo /usr/sbin/chown -R _seamless /opt/seamless/bin &&
+/usr/bin/sudo /bin/launchctl kickstart -k system/com.arctop.seamless.relay
+```
+
+On Linux:
+
+```bash
+/usr/bin/sudo /bin/chown -R _seamless /opt/seamless/bin &&
+/usr/bin/sudo /bin/systemctl restart seamless-relay
+```
+
+`seamlessd relay upgrade --root-owned` hands it back to root.
 
 ## Where things live {#where-things-live}
 

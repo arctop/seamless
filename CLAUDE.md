@@ -333,10 +333,14 @@ A relay on a client computer keeps root's layout instead: `/opt/seamless/relay/`
 (the relay's account, 0700) holds `relay.json` (0600: server address, pinned
 certificate fingerprint, device, the relay's certificate and key),
 `server-ca-<hash>.pem` and `relay.lock`; it serves `/opt/seamless/run/seamlessd.sock`.
+A relay the owner handed its binary (the relay's account owns `/opt/seamless/bin`)
+updates itself and keeps beside it `.seamlessd.update.json` (0644, its record),
+`.seamlessd.update.lock`, and during a swap `.seamlessd.new` and `.seamlessd.rollback`.
 A client computer has no data dir: its update record goes under the user
 cache dir (`~/Library/Caches/seamless` on macOS, `~/.cache/seamless` on Linux)
 in `client-update/` (follow.json, follow.log, update.lock), beside the Touch ID
-app refresh's `touchid-update.{json,log,lock}` on any Mac running seam.
+app refresh's `touchid-update.{json,log,lock}` on any Mac running seam;
+`seamlessd uninstall --purge` deletes those files and nothing else there.
 
 Files are the source of truth for durable knowledge; the DB is the record for
 high-churn state (sessions, tasks, trials, events, telemetry) and a rebuildable
