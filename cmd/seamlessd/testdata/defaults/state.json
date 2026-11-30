@@ -5,12 +5,14 @@
     "favorite.changed @example-open-alpha": 2,
     "hook.prompt @example-confidential": 1,
     "memory.archived @example-open-alpha": 1,
+    "memory.first_reuse @example-open-alpha": 1,
     "memory.read @example-open-alpha": 5,
     "memory.superseded @example-open-alpha": 1,
     "memory.written @": 1,
     "memory.written @example-confidential": 1,
     "memory.written @example-open-alpha": 8,
     "memory.written @example-sealed": 1,
+    "milestone.reached @example-open-alpha": 1,
     "note.read @example-open-alpha": 2,
     "note.written @example-confidential": 2,
     "note.written @example-open-alpha": 6,
@@ -59,6 +61,12 @@
     "memory.archived": [
       "name"
     ],
+    "memory.first_reuse": [
+      "kind",
+      "name",
+      "reader",
+      "writer"
+    ],
     "memory.read": [
       "name"
     ],
@@ -73,6 +81,12 @@
       "kind",
       "name",
       "updated"
+    ],
+    "milestone.reached": [
+      "claim",
+      "count",
+      "memory",
+      "project"
     ],
     "note.read": [
       "slug"
@@ -185,7 +199,7 @@
     "console_unlocks": 0,
     "corpus_records": 0,
     "embeddings": 0,
-    "events": 176,
+    "events": 178,
     "fts": 22,
     "fts_config": 1,
     "fts_content": 22,
@@ -204,8 +218,9 @@
     "repo_map": 3,
     "retrieval_stats": 18,
     "session_taints": 0,
+    "session_usage_owed": 1,
     "sessions": 6,
-    "settings": 2,
+    "settings": 4,
     "task_body_revisions": 1,
     "task_deps": 2,
     "tasks": 7,

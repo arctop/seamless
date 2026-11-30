@@ -865,7 +865,8 @@ func dgConsolePages(t *testing.T, d *dgDaemon) []string {
 // most common part after </main>; every page then carries its status, its
 // <title> line, its <main> element, and its part after </main> only when that
 // is not the common one. Nothing is trimmed or reflowed: a whitespace-only
-// change still shows.
+// change still shows. Only two renderings laid out by the clock are dropped
+// first, each for a placeholder line (dgDropInteractions, dgDropCalendarGrid).
 func dgConsole(t *testing.T, d *dgDaemon) string {
 	t.Helper()
 	type page struct {
@@ -885,7 +886,7 @@ func dgConsole(t *testing.T, d *dgDaemon) string {
 		body, err := io.ReadAll(resp.Body)
 		require.NoError(t, err)
 		require.NoError(t, resp.Body.Close())
-		lines := dgDropInteractions(strings.Split(string(body), "\n"))
+		lines := dgDropCalendarGrid(dgDropInteractions(strings.Split(string(body), "\n")))
 		d.keep(string(body), strings.Join(lines, "\n"))
 		start := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "<main") })
 		end := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "</main>") })
@@ -950,6 +951,37 @@ func dgDropInteractions(lines []string) []string {
 		}
 	}
 	return out
+}
+
+// The Sessions page's capture calendar grid (console charts.go calendarGrid)
+// is one line: a cell per local day from the Sunday a year back through
+// today. Its month labels, its cells' titles ("Mon, Nov 30: no sessions") and
+// how many cells it has all follow the date the test runs on, so a golden
+// written on one day fails the next. dgCalendarTodayRe is today's cell in it,
+// with the dot a day that captured knowledge carries.
+var (
+	dgCalendarGridRe  = regexp.MustCompile(`<svg class="mom-cal-grid".*?</svg>`)
+	dgCalendarTodayRe = regexp.MustCompile(`<rect class="(mom-cal-cell [^"]*\btoday)"[^>]*><title>[^:<]*: ([^<]*)</title></rect>(<circle class="mom-cal-dot")?`)
+)
+
+// dgDropCalendarGrid replaces the capture calendar's grid with a placeholder
+// that keeps what the script decides: today's cell, its class (the intensity
+// level), its title past the date, and its dot. The streak numbers above the
+// grid stay verbatim.
+func dgDropCalendarGrid(lines []string) []string {
+	for i, l := range lines {
+		lines[i] = dgCalendarGridRe.ReplaceAllStringFunc(l, func(grid string) string {
+			today := "none"
+			if m := dgCalendarTodayRe.FindStringSubmatch(grid); m != nil {
+				today = m[1] + ", " + m[2]
+				if m[3] != "" {
+					today += ", with the captured dot"
+				}
+			}
+			return "<dropped: the capture calendar's grid, laid out by today's date; today's cell: " + today + ">"
+		})
+	}
+	return lines
 }
 
 // ---------------------------------------------------------------------------

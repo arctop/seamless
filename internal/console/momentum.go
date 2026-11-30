@@ -88,7 +88,8 @@ func stageGlyph(info store.ProjectStageInfo, now time.Time) template.HTML {
 // from the same exported constants the computation reads.
 func stageTitle(info store.ProjectStageInfo, now time.Time) string {
 	age := info.Inputs.AgeDays(now)
-	state := fmt.Sprintf("now %dd, %d memories, %d events", age, info.Inputs.Memories, info.Inputs.Events)
+	state := fmt.Sprintf("now %dd, %s, %s", age,
+		plural(info.Inputs.Memories, "memory", "memories"), plural(info.Inputs.Events, "event", "events"))
 	if info.Inputs.HasReach {
 		state += fmt.Sprintf(", %d%% reach", info.Inputs.ReachRate)
 	}

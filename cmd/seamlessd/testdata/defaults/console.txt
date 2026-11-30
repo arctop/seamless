@@ -1756,7 +1756,7 @@
   <span class="project-row-tile tile "><svg class="ico ico-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
   <div class="project-row-main">
     <div class="project-row-title">
-      <a class="project-row-name" href="/console/projects/example-open-alpha">example-open-alpha</a>
+      <a class="project-row-name" href="/console/projects/example-open-alpha">example-open-alpha</a><span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 3 memories, 132 events, 100% reach)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
       
       
       <span class="project-state live"><span class="live-dot"></span>1 working</span>
@@ -1773,7 +1773,7 @@
   <span class="project-row-tile tile "><svg class="ico ico-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
   <div class="project-row-main">
     <div class="project-row-title">
-      <a class="project-row-name" href="/console/projects/example-confidential">example-confidential</a>
+      <a class="project-row-name" href="/console/projects/example-confidential">example-confidential</a><span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 1 memory, 23 events, 100% reach)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
       
       <span class="kind accent iso-pill" title="Confidential: nothing leaves. Agents in other projects never see this project&#39;s knowledge, and agents here cannot write outside it."><svg class="ico ico-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>confidential</span>
       
@@ -1790,7 +1790,7 @@
   <span class="project-row-tile tile "><svg class="ico ico-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
   <div class="project-row-main">
     <div class="project-row-title">
-      <a class="project-row-name" href="/console/projects/example-open-beta">example-open-beta</a>
+      <a class="project-row-name" href="/console/projects/example-open-beta">example-open-beta</a><span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 0 memories, 5 events)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
       
       
       
@@ -1807,7 +1807,7 @@
   <span class="project-row-tile tile "><svg class="ico ico-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
   <div class="project-row-main">
     <div class="project-row-title">
-      <a class="project-row-name" href="/console/projects/example-sealed">example-sealed</a>
+      <a class="project-row-name" href="/console/projects/example-sealed">example-sealed</a><span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 1 memory, 9 events, 0% reach)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
       
       <span class="kind warn iso-pill" title="Sealed: nothing in or out. Agents here see only this project: no global memories, no family, no cross-project reads."><svg class="ico ico-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>sealed</span>
       
@@ -1845,7 +1845,7 @@
   <span class="project-row-tile tile "><svg class="ico ico-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
   <div class="project-row-main">
     <div class="project-row-title">
-      <a class="project-row-name" href="/console/projects/example-open-delta" title="A fourth open example project">Example Open Delta</a><span class="project-row-slug">example-open-delta</span>
+      <a class="project-row-name" href="/console/projects/example-open-delta" title="A fourth open example project">Example Open Delta</a><span class="project-row-slug">example-open-delta</span><span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 0 memories, 0 events)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
       
       
       
@@ -1862,7 +1862,7 @@
   <span class="project-row-tile tile "><svg class="ico ico-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
   <div class="project-row-main">
     <div class="project-row-title">
-      <a class="project-row-name" href="/console/projects/example-open-gamma">example-open-gamma</a>
+      <a class="project-row-name" href="/console/projects/example-open-gamma">example-open-gamma</a><span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 0 memories, 0 events)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
       
       
       
@@ -2525,7 +2525,7 @@
       <div class="title-row">
         <span class="tile grp"><svg class="ico ico-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg></span>
         <h1>example-open-alpha</h1>
-        
+        <span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 3 memories, 132 events, 100% reach)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
         <span class="badge ok"><span class="live-dot"></span>1 agent working</span>
         
         
@@ -3543,7 +3543,7 @@
       <div class="title-row">
         <span class="tile grp"><svg class="ico ico-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg></span>
         <h1>example-confidential</h1>
-        
+        <span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 1 memory, 23 events, 100% reach)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
         
         
         <span class="kind accent iso-pill" title="Confidential: nothing leaves. Agents in other projects never see this project&#39;s knowledge, and agents here cannot write outside it."><svg class="ico ico-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>confidential</span>
@@ -3687,7 +3687,7 @@
       <div class="title-row">
         <span class="tile grp"><svg class="ico ico-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg></span>
         <h1>example-sealed</h1>
-        
+        <span class="mom-stage" data-stage="seedling" title="seedling: sprouting at 7d, 5 memories, 25 events (now 0d, 1 memory, 9 events, 0% reach)"><svg class="ico ico-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/></svg>seedling</span>
         
         
         <span class="kind warn iso-pill" title="Sealed: nothing in or out. Agents here see only this project: no global memories, no family, no cross-project reads."><svg class="ico ico-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>sealed</span>
@@ -4195,6 +4195,19 @@
 </header>
 
 
+<section class="mom-cal" aria-label="Capture calendar">
+  <header class="mom-cal-head">
+    <span class="ops-stage-eyebrow"><svg class="ico ico-calendar-days" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>Capture calendar</span>
+    
+    <span class="mom-cal-streak"><strong>1</strong><small>day capture streak</small></span>
+    <span class="mom-cal-streak"><strong>1</strong><small>longest ever</small></span>
+    
+    
+    <span class="mom-cal-key"><span class="mom-cal-ramp" title="Cell intensity scales with sessions that day">less<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>more</span><i class="mom-cal-key-dot"></i>day that captured knowledge</span>
+  </header>
+  <div class="mom-cal-scroll" data-scroll-end><dropped: the capture calendar's grid, laid out by today's date; today's cell: mom-cal-cell l4 today, 6 sessions, 6 captured, with the captured dot></div>
+</section>
+
 
 <section class="ops-stage sessions-stage" aria-label="Session map">
   <header class="ops-stage-head">
@@ -4352,7 +4365,7 @@
     <a class="status-ready" href="#pg-ready">2 ready</a>
     
   </div>
-  
+  <span class="mom-shipped" title="Counted from plan.shipped settlements in the current local month">Plans shipped this month: <strong>0</strong></span>
   <form class="search lib-query" method="get" action="/console/plans" data-seam-query>
     <svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
     <input name="q" aria-label="Filter plans by title or slug" placeholder="Filter plan titles and slugs&hellip;" value="">
@@ -5934,10 +5947,10 @@ window.SEAM_NO_LIVE_REFRESH = true;
         <span class="badge compact quiet settings-subnav-state" data-section-state>Basic</span>
       </a>
       
-      <a href="/console/settings?s=features" data-section-link="features" class="" title="Optional features, for the console and agents alike" aria-label="Features, 1 of 6 on">
+      <a href="/console/settings?s=features" data-section-link="features" class="" title="Optional features, for the console and agents alike" aria-label="Features, 1 of 4 on">
         <span class="settings-subnav-ico"><svg class="ico ico-toggle-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="6" ry="6"/><circle cx="16" cy="12" r="2"/></svg></span>
         <span class="settings-subnav-label">Features</span>
-        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 6 on</span>
+        <span class="badge compact accent settings-subnav-state" data-section-state>1 of 4 on</span>
       </a>
       
       <a href="/console/settings?s=setup" data-section-link="setup" class="" title="Version, files, and what is connected. Version 0.0.0-dg." aria-label="Your setup, dev build">

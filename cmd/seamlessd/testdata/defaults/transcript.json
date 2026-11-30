@@ -1402,6 +1402,7 @@
             "memory.read": 3,
             "memory.superseded": 1,
             "memory.written": 9,
+            "milestone.reached": 1,
             "note.read": 2,
             "note.written": 4,
             "retrieval.injected": 4,
