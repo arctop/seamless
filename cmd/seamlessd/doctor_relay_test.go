@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/relay"
 	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // relayDoctorRows indexes doctor's relay rows by name; a name may repeat
@@ -60,6 +62,8 @@ func TestRelayDoctor_SaysWhenRootsCopyIsNotThisSeamlessd(t *testing.T) {
 	l, env := relayCmdLayout(t)
 	require.NoError(t, os.Mkdir(l.DataDir, 0o700))
 	rootCopy := relayLayoutBinary(l)
+	env = relaySelfAsRootsCopy(env, rootCopy)
+	acct := uint32(os.Geteuid())
 	self := filepath.Join(t.TempDir(), "seamlessd")
 	require.NoError(t, os.WriteFile(self, []byte("#!/bin/sh\n# the build an update just installed\n"), 0o755))
 	env.Exe = func() (string, error) { return self, nil }
@@ -94,7 +98,7 @@ func TestRelayDoctor_SaysWhenRootsCopyIsNotThisSeamlessd(t *testing.T) {
 	raw, err := os.ReadFile(self)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(rootCopy, raw, 0o755))
-	row, ok := relayBinaryRow(e)
+	row, ok := relayBinaryRow(e, acct)
 	require.True(t, ok)
 	require.Equal(t, statusInfo, row.status, row.detail)
 	require.Equal(t, "root's copy of seamlessd, "+rootCopy+", which the relay's service runs, is this one", row.detail)
@@ -102,14 +106,14 @@ func TestRelayDoctor_SaysWhenRootsCopyIsNotThisSeamlessd(t *testing.T) {
 	// Unreadable, or none at all.
 	if os.Geteuid() != 0 {
 		require.NoError(t, os.Chmod(rootCopy, 0o000))
-		row, ok = relayBinaryRow(e)
+		row, ok = relayBinaryRow(e, acct)
 		require.NoError(t, os.Chmod(rootCopy, 0o755))
 		require.True(t, ok)
 		require.Equal(t, statusWarn, row.status)
 		require.Contains(t, row.detail, "cannot compare root's copy of seamlessd, "+rootCopy+", with this one")
 	}
 	require.NoError(t, os.Remove(rootCopy))
-	row, ok = relayBinaryRow(e)
+	row, ok = relayBinaryRow(e, acct)
 	require.True(t, ok)
 	require.Equal(t, statusWarn, row.status)
 	require.Contains(t, row.detail, "no seamlessd at "+rootCopy+", the one the relay's service runs")
@@ -119,13 +123,29 @@ func TestRelayDoctor_SaysWhenRootsCopyIsNotThisSeamlessd(t *testing.T) {
 	lost := e
 	lost.env.Exe = func() (string, error) { return "", errors.New("example: no executable") }
 	require.NoError(t, os.WriteFile(rootCopy, raw, 0o755))
-	row, ok = relayBinaryRow(lost)
+	row, ok = relayBinaryRow(lost, acct)
 	require.True(t, ok)
 	require.Equal(t, statusWarn, row.status)
 	require.Contains(t, row.detail, "cannot locate this seamlessd to compare it with root's copy, "+rootCopy+": example: no executable")
 	lost.env.Exe = nil
-	_, ok = relayBinaryRow(lost)
+	_, ok = relayBinaryRow(lost, acct)
 	require.False(t, ok)
+}
+
+// relaySelfAsRootsCopy is env with binary and its directory reported as
+// root's, as the root step leaves them: a test's files are its own account's,
+// which is the relay's account in relayCmdLayout, and would read as a relay
+// that updates itself.
+func relaySelfAsRootsCopy(env relay.Env, binary string) relay.Env {
+	inspect := env.Inspect
+	env.Inspect = func(path string) (relay.FileFacts, error) {
+		f, err := inspect(path)
+		if err == nil && (path == binary || path == filepath.Dir(binary)) {
+			f.UID = 0
+		}
+		return f, err
+	}
+	return env
 }
 
 // The restart that puts root's new copy to work: the relay's LaunchDaemon on
@@ -322,4 +342,73 @@ func TestRelayCmd_SocketAccess(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, os.FileMode(0o660), f.Mode.Perm())
 	require.Equal(t, uint32(os.Getegid()), f.GID)
+}
+
+// Where the owner handed the relay's account its binary and the directory it
+// is in, relay.binary says the relay follows the server by itself (not this
+// seamlessd), and how its last update went, from the record any account
+// reads; in half, it names both ways out.
+func TestRelayDoctor_SaysTheRelayUpdatesItself(t *testing.T) {
+	l, env := relayCmdLayout(t)
+	require.NoError(t, os.Mkdir(l.DataDir, 0o700))
+	acct := uint32(os.Geteuid())
+	if acct == 0 {
+		t.Skip("root is never the relay's account")
+	}
+	bin := relayLayoutBinary(l)
+	dir := filepath.Dir(bin)
+	e := relayDoctorEnv{layout: l, env: env, account: func(uint32) string { return "_example_relay" }, timeout: 5 * time.Second}
+	head := "the relay's account owns " + dir + " and the seamlessd in it, so a release relay follows the server's release by itself " +
+		"(seamlessd relay upgrade --root-owned, as yourself in a terminal of your own, makes it root's again); "
+
+	row, ok := relayBinaryRow(e, acct)
+	require.True(t, ok)
+	require.Equal(t, check{statusInfo, "relay.binary", head + "it has not updated itself yet"}, row)
+	owner := e
+	owner.env.EUID, owner.env.Exe = int(acct)+1, nil
+	row, ok = relayBinaryRow(owner, acct)
+	require.True(t, ok, "doctor needs no seamlessd of its own to say so")
+	require.Equal(t, statusInfo, row.status)
+	require.Equal(t, row, relayDoctorOne(t, relayDoctorRows(relayDoctorChecks(context.Background(), owner)), "relay.binary"))
+
+	t0 := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	from, to := update.Version{Minor: 7, Patch: 2}, update.Version{Minor: 7, Patch: 3}
+	require.NoError(t, update.WriteRelaySelfRecord(dir, update.RelaySelfRecord{From: from, To: to, StartedAt: t0, SwappedAt: t0,
+		FinishedAt: t0, OK: true}))
+	row, _ = relayBinaryRow(e, acct)
+	require.Equal(t, check{statusInfo, "relay.binary", head + "it updated itself from v0.7.2 to v0.7.3 at 2026-11-30 12:00 UTC"}, row)
+
+	require.NoError(t, update.WriteRelaySelfRecord(dir, update.RelaySelfRecord{From: from, To: to, StartedAt: t0, FinishedAt: t0,
+		Stage: update.StageVerify, Error: "verify: checksums.txt of v0.7.3: no", Failures: 1, NextTry: t0.Add(6 * time.Hour)}))
+	row, _ = relayBinaryRow(e, acct)
+	require.Equal(t, statusWarn, row.status)
+	require.Equal(t, head+"its update to v0.7.3 failed (1 in a row): verify: checksums.txt of v0.7.3: no; it tries again after "+
+		"2026-11-30 18:00 UTC", row.detail)
+
+	require.NoError(t, os.WriteFile(update.RelaySelfRecordPath(dir), []byte("{"), 0o644))
+	row, _ = relayBinaryRow(e, acct)
+	require.Equal(t, statusWarn, row.status)
+	require.Contains(t, row.detail, "its update record cannot be read")
+
+	// In half: the binary is root's, its directory the relay's account's.
+	half := e
+	half.env = relaySelfAsRootsCopy(env, bin)
+	inspect := half.env.Inspect
+	half.env.Inspect = func(path string) (relay.FileFacts, error) {
+		f, err := inspect(path)
+		if path == dir {
+			f.UID = acct
+		}
+		return f, err
+	}
+	row, _ = relayBinaryRow(half, acct)
+	require.Equal(t, statusWarn, row.status)
+	require.Equal(t, "the relay's account owns part of what it runs but not "+bin+", so the relay does not update itself: as an "+
+		"administrator, hand it both ("+strings.ReplaceAll(clientRelaySelfUpdateCommand(runtime.GOOS), "\n", " ")+"), or seamlessd relay "+
+		"upgrade --root-owned, as yourself in a terminal of your own, makes it root's again", row.detail)
+
+	require.NoError(t, os.Remove(bin))
+	row, _ = relayBinaryRow(e, acct)
+	require.Equal(t, statusWarn, row.status)
+	require.Contains(t, row.detail, "no seamlessd at "+bin+", the one the relay's service runs, in a directory the relay's account owns")
 }

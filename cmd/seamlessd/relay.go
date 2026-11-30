@@ -11,6 +11,8 @@ package main
 // the client setup's root step, not this command's. `relay upgrade`
 // (relay_upgrade.go) is the owner's, run as themselves after an update: it
 // puts this seamlessd into root's copy, through sudo, and restarts the relay.
+// A relay whose account the owner handed its binary updates itself instead
+// (relay_self_serve.go).
 
 import (
 	"bufio"
@@ -34,6 +36,7 @@ import (
 
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/relay"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // errRelayPreflight marks a layout or account the relay refuses to run with,
@@ -58,11 +61,13 @@ const relayUsage = `usage:
       --owner-uid is the uid of the account your agents run as on this computer (id -u; default: the
       account that ran sudo, SUDO_UID), which the server records: without peer_auth it serves that uid
       alone through this relay. A renewed server certificate means pairing again with --replace
-  seamlessd relay upgrade [--print]
+  seamlessd relay upgrade [--print] [--root-owned]
       after an update, put this seamlessd (a release no older than root's copy, %[3]s) into root's
       copy and restart the relay, then wait until it answers again: run it as yourself, in a terminal of
       your own, where sudo asks for your password; --print prints the commands instead, to read first
-      or to run as an administrator. It does nothing when root's copy is this one already
+      or to run as an administrator. It does nothing when root's copy is this one already. Where the
+      owner handed the relay's account its binary (chown -R), the relay follows the server's release by
+      itself and this refuses; --root-owned makes the binary root's again, as the root step left it
   The data directory defaults to %[1]s (0700, the relay's account's).
 `
 
@@ -104,6 +109,10 @@ type relayServeOptions struct {
 	// (relay.Forwarder.RefusingAccount); nil is the account it runs as,
 	// env.EUID. Only a test whose relay and caller are one uid names another.
 	self *uint32
+	// selfUpdate is the relay's self-update (relay_self_serve.go): nil for a
+	// relay that never updates itself (a source build; most tests). Even set,
+	// it does nothing unless the relay's account owns its binary.
+	selfUpdate *relaySelfEnv
 }
 
 // runRelayServe parses `seamlessd relay serve` and serves until SIGINT or
@@ -126,12 +135,22 @@ func runRelayServe(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	return relayServe(ctx, relayServeOptions{
+	o := relayServeOptions{
 		layout: relay.Layout{DataDir: filepath.Clean(*dataDir), Socket: filepath.Clean(*socket)},
 		env:    relay.HostEnv(),
 		access: access,
 		logger: slog.Default(),
-	})
+	}
+	if update.IsReleaseBuild(distribution, version) {
+		o.selfUpdate = hostRelaySelfEnv(o.layout)
+	}
+	err = relayServe(ctx, o)
+	if errors.Is(err, errRelaySwapped) {
+		// A clean exit: the service manager starts the binary now on disk.
+		slog.Default().Info(err.Error())
+		return nil
+	}
+	return err
 }
 
 // relaySocketAccess reads --socket-mode and --socket-group as serve reads
@@ -155,15 +174,29 @@ func relaySocketAccess(mode, group string) (relay.SocketAccess, error) {
 	return a, nil
 }
 
-// relayServe runs the relay until ctx ends: the preflight, the data dir's
-// lock, the pairing, the socket, then the forwarder. It refuses to start on
-// any preflight problem and while unpaired; a server it cannot reach is no
-// reason not to start, since every request fails closed until it answers.
-func relayServe(ctx context.Context, o relayServeOptions) error {
+// relayServe runs the relay until ctx ends: the self-update's start (a swap
+// this binary was put in place by settled first), the preflight, the data
+// dir's lock, the pairing, the socket, then the forwarder. It refuses to start
+// on any preflight problem and while unpaired; a server it cannot reach is no
+// reason not to start, since every request fails closed until it answers. A
+// self-update that put a new release in place ends it with errRelaySwapped; a
+// new release that did not reach the server, put back, with errRelayPutBack.
+func relayServe(ctx context.Context, o relayServeOptions) (err error) {
 	const op = "seamlessd.relay"
 	logger := o.logger
 	if logger == nil {
 		logger = slog.Default()
+	}
+	var upd *relaySelf
+	if o.selfUpdate != nil {
+		if upd, err = startRelaySelf(ctx, *o.selfUpdate, logger); err != nil {
+			return fmt.Errorf("%s: %w", op, err)
+		}
+		if upd != nil {
+			defer upd.close()
+			// A new release that stops before it confirms puts the old one back.
+			defer func() { err = upd.unconfirmed(err) }()
+		}
 	}
 	if problems := o.env.Problems(o.layout, true); len(problems) > 0 {
 		return fmt.Errorf("%s: %w: %s", op, errRelayPreflight, strings.Join(problems, "; "))
@@ -199,9 +232,20 @@ func relayServe(ctx context.Context, o relayServeOptions) error {
 	if o.ready != nil {
 		o.ready(ln.Addr())
 	}
+	// The goroutines below end with serveCtx, which every return cancels
+	// before it waits for them.
 	var probe sync.WaitGroup
-	probe.Go(func() { relayStartupProbe(ctx, server.String(), rt, logger) })
 	defer probe.Wait()
+	serveCtx, restart := context.WithCancelCause(ctx)
+	defer restart(nil)
+	probe.Go(func() { relayStartupProbe(serveCtx, server.String(), rt, logger) })
+	if upd != nil {
+		ask := relaySelfAsk
+		if o.selfUpdate.ask != nil {
+			ask = o.selfUpdate.ask
+		}
+		probe.Go(func() { upd.run(serveCtx, restart, ask(rt, server.String())) })
+	}
 	self := uint32(o.env.EUID) // the preflight refused a negative one
 	if o.self != nil {
 		self = *o.self
@@ -209,7 +253,13 @@ func relayServe(ctx context.Context, o relayServeOptions) error {
 	// The relay's own account (the pinned one, which holds its key) is never a caller it vouches for.
 	fwd := relay.NewForwarder(server, st.ServerFingerprint, rt, logger).RefusingAccount(self).
 		PairingAgainWith(st.PairAgainCommand(o.layout.DataDir)).ReportingBuild(distribution, version)
-	return relay.Serve(ctx, ln, fwd, logger)
+	if err := relay.Serve(serveCtx, ln, fwd, logger); err != nil {
+		return err
+	}
+	if cause := context.Cause(serveCtx); errors.Is(cause, errRelaySwapped) || errors.Is(cause, errRelayPutBack) {
+		return cause
+	}
+	return nil
 }
 
 // relayStartupProbe tells the log whether the server answers the relay at

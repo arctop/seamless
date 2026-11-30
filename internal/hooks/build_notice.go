@@ -98,10 +98,12 @@ func seamBehindNotice(seam, daemon update.Version, client bool) string {
 
 // relayBehindNotice tells the owner that the relay a request came through
 // runs an older release than the server. The relay runs root's own copy of
-// seamlessd, which nothing on that computer updates by itself: the owner
-// runs `seamlessd relay upgrade` there, in their own terminal (decision D-2),
-// never an agent's shell.
+// seamlessd, which the owner updates with `seamlessd relay upgrade` there, in
+// their own terminal (decision D-2), never an agent's shell -- unless the
+// owner handed the relay its binary, and then it follows the server itself
+// (relay_self_serve.go) within the hour, or doctor says why it has not.
 func relayBehindNotice(relay, server update.Version) string {
 	return fmt.Sprintf("This computer's relay (v%s) is older than the server (v%s). Owner action, not a task for this "+
-		"session: run `seamlessd relay upgrade` on this computer from the owner's own terminal.", relay, server)
+		"session: run `seamlessd relay upgrade` on this computer from the owner's own terminal; a relay that updates "+
+		"itself catches up within the hour (see `seamlessd doctor` there).", relay, server)
 }

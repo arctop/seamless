@@ -126,6 +126,18 @@ func TestSetupClient_RelayUnattended(t *testing.T) {
 					"/usr/bin/sudo /bin/chmod 0644 /opt/seamless/etc/daemon-account\n",
 				"code         the one you set in SEAMLESS_PAIR_CODE",
 				"it never rides in a command line",
+				// Later updates: the owner's one command, or the opt-in that
+				// lets the relay follow the server by itself (decision D-2).
+				"\n  updates      once this computer updates, seamlessd relay upgrade, run in a terminal of your own, puts the new\n" +
+					setupRowCont + "seamlessd into root's copy and restarts the relay. Or let the relay follow the Server's release by\n" +
+					setupRowCont + "itself: as an administrator, hand it its binary, once the relay serves (seamlessd relay upgrade\n" +
+					setupRowCont + "--root-owned hands it back to root):\n" +
+					map[string]string{
+						"darwin": "/usr/bin/sudo /usr/sbin/chown -R _seamless /opt/seamless/bin &&\n" +
+							"/usr/bin/sudo /bin/launchctl kickstart -k system/com.arctop.seamless.relay\n",
+						"linux": "/usr/bin/sudo /bin/chown -R _seamless /opt/seamless/bin &&\n" +
+							"/usr/bin/sudo /bin/systemctl restart seamless-relay\n",
+					}[goos] + "  mapping      ",
 				"peer_auth.relays: {here: {owner_uid: 501}}",
 				"seamlessd approve runs on the Server alone",
 				// Owner decision R-D3: the owner's own terminal there makes

@@ -112,6 +112,25 @@ func clientRelayUpgradeBlocks(goos, source, sha256 string) [][]string {
 	return [][]string{cp, {"restart the relay, which runs the binary it started with until then", relayRestartCommand(goos)}}
 }
 
+// clientRelayTakeBackBlocks is `seamlessd relay upgrade --root-owned`'s
+// commands on a computer whose relay updates itself: the upgrade's blocks,
+// with root's bin directory made root's again before anything else, then the
+// files the relay's self-update kept there removed (rm unlinks a name, never
+// what a link names), so the copy after them is root's alone, as the root
+// step left it. Nothing the relay's account wrote is made root's: its
+// seamlessd is replaced by this one, and nothing else it may have left there
+// is ever run.
+func clientRelayTakeBackBlocks(goos, source, sha256 string) [][]string {
+	t := shellcmd.ToolsFor(goos)
+	wheel := clientRelayWheel(goos)
+	cp := []string{"root's copy of seamlessd again: root takes its directory back, removes what the relay's own update kept " +
+		"there, and your shell reads this seamlessd, which root stages, checks and moves into place",
+		clientRelayRootDirs(t, wheel, clientRelayRootDir, clientRelayBinDir),
+		t.AsRoot(t.Rm, append([]string{"-f"}, clientRelaySelfFiles(clientRelayBinDir)...)...)}
+	cp = append(cp, clientRelayBinaryCommands(t, wheel, source, sha256)...)
+	return [][]string{cp, {"restart the relay, which runs the binary it started with until then", relayRestartCommand(goos)}}
+}
+
 // clientRelayUpgradeProblem says why the upgrade's commands cannot be printed
 // from these values, "" when they can: the checks clientRelayPlan.problem
 // makes of the same values.

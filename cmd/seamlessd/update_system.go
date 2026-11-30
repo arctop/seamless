@@ -210,15 +210,28 @@ func walkArchive(archive []byte, each func(name string, r io.Reader) error) erro
 	return nil
 }
 
-// binarySwap is a system install's binaries while an update replaces them.
-// keep links (else copies) each binary there is to a rollback name beside it
-// (.seamlessd.rollback), which putBack renames over the binary again and drop
-// removes once the new release has confirmed.
+// binarySwap is a system install's binaries while an update replaces them, or
+// a self-updating relay's seamlessd (relay_self.go). keep links (else copies)
+// each binary there is to a rollback name beside it (.seamlessd.rollback),
+// which putBack renames over the binary again and drop removes once the new
+// release has confirmed.
 type binarySwap struct {
 	dir string
+	// names are the binaries it swaps, in swap order: systemBinaries when
+	// nil. Each must be one of systemBinaries, which every release archive
+	// holds (walkArchive).
+	names []string
 	// had names the binaries that were there before; one that was not is
 	// removed again by putBack.
 	had map[string]bool
+}
+
+// binaries is what s swaps, in order.
+func (s binarySwap) binaries() []string {
+	if s.names == nil {
+		return systemBinaries
+	}
+	return s.names
 }
 
 func rollbackName(dir, name string) string { return filepath.Join(dir, "."+name+".rollback") }
@@ -226,9 +239,13 @@ func stagedName(dir, name string) string   { return filepath.Join(dir, "."+name+
 
 // keepBinaries keeps the binaries in dir, as the rollback of the update about
 // to replace them. seamlessd must be there; seam may not be.
-func keepBinaries(dir string) (binarySwap, error) {
-	s := binarySwap{dir: dir, had: map[string]bool{}}
-	for _, name := range systemBinaries {
+func keepBinaries(dir string) (binarySwap, error) { return keepBinaryNames(dir, nil) }
+
+// keepBinaryNames is keepBinaries for the binaries names (nil is
+// systemBinaries): a relay swaps its seamlessd alone.
+func keepBinaryNames(dir string, names []string) (binarySwap, error) {
+	s := binarySwap{dir: dir, names: names, had: map[string]bool{}}
+	for _, name := range s.binaries() {
 		cur := filepath.Join(dir, name)
 		if _, err := os.Lstat(cur); errors.Is(err, os.ErrNotExist) && name != "seamlessd" {
 			continue
@@ -291,11 +308,15 @@ func writeFileSynced(name string, r io.Reader, perm os.FileMode) error {
 	return err
 }
 
-// stageNew writes archive's binaries beside the current ones under their
-// staged names (.seamlessd.new), 0755 and synced, ready for swapIn. Nothing the
+// stageNew writes archive's binaries s swaps beside the current ones under
+// their staged names (.seamlessd.new), 0755 and synced, ready for swapIn. The
+// archive must hold every one of systemBinaries all the same. Nothing the
 // service runs changes; a failure removes what it wrote.
 func (s binarySwap) stageNew(archive []byte) error {
 	err := walkArchive(archive, func(name string, r io.Reader) error {
+		if !slices.Contains(s.binaries(), name) {
+			return nil
+		}
 		staged := stagedName(s.dir, name)
 		if err := os.Remove(staged); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("replace %s: %w", staged, err)
@@ -313,7 +334,7 @@ func (s binarySwap) stageNew(archive []byte) error {
 
 // unstage removes the staged binaries, whatever is left of them.
 func (s binarySwap) unstage() {
-	for _, name := range systemBinaries {
+	for _, name := range s.binaries() {
 		_ = os.Remove(stagedName(s.dir, name))
 	}
 }
@@ -322,7 +343,7 @@ func (s binarySwap) unstage() {
 // last, each rename atomic. A rename that fails puts the kept binaries back
 // (putBack); when that fails too, the error wraps errPutBack.
 func (s binarySwap) swapIn() error {
-	for _, name := range systemBinaries {
+	for _, name := range s.binaries() {
 		if err := os.Rename(stagedName(s.dir, name), filepath.Join(s.dir, name)); err != nil {
 			err = fmt.Errorf("move the new %s into %s: %w", name, s.dir, err)
 			if perr := s.putBack(); perr != nil {
@@ -344,7 +365,7 @@ var errPutBack = errors.New("the previous binaries could not all be put back")
 // carries on past a failure and reports every one, wrapping errPutBack.
 func (s binarySwap) putBack() error {
 	var errs []error
-	for _, name := range systemBinaries {
+	for _, name := range s.binaries() {
 		cur, kept := filepath.Join(s.dir, name), rollbackName(s.dir, name)
 		if !s.had[name] {
 			if err := os.Remove(cur); err != nil && !errors.Is(err, os.ErrNotExist) {

@@ -15,10 +15,20 @@ package main
 // run it; --print prints the commands instead and runs nothing.
 //
 // Root never runs this binary or any other a non-root account could replace:
-// root's copy is compared by its SHA-256 and the release its build info
-// names, read from the file, and root's commands only write what the owner's
-// shell reads and check it before it goes into place. No root timer or
-// watcher does this unattended.
+// root's copy is compared by its SHA-256 and the release it is -- its own
+// `version`, which the owner runs only while the copy and every directory
+// above it are root's alone (relayRootCopyRelease), else its build info, read
+// from the file -- and root's commands only write what the owner's shell reads
+// and check it before it goes into place. No root timer or watcher does this
+// unattended.
+//
+// A computer whose owner handed the relay's account its binary
+// (clientRelaySelfUpdateCommand) has a relay that updates itself
+// (relay_self_serve.go): the upgrade refuses there, since block 2 would make
+// the binary root's again and silently end that, unless --root-owned asks for
+// exactly that. Then block 2 also removes what the self-update left beside
+// the binary, and copies this seamlessd even when root's copy already has its
+// bytes: the relay's account wrote that file.
 
 import (
 	"context"
@@ -79,8 +89,12 @@ type relayUpgradeEnv struct {
 	binary, socket string
 	// installed reports whether the relay's service is installed here.
 	installed func() bool
-	// release is the release a binary names in its build info, read from the
-	// file; ok false when it names none.
+	// owners reads who owns root's copy and its directory, and the relay's
+	// account's uid (the owner of its data directory).
+	owners func() (relayBinOwners, uint32, error)
+	// release is the release root's copy is (relayRootCopyRelease): its own
+	// `version`, run as the owner only while root's alone, else its build
+	// info; ok false when neither names one.
 	release func(path string) (update.Version, bool)
 	// shell runs one block, as the owner, on the owner's terminal.
 	shell func(ctx context.Context, script string) error
@@ -123,7 +137,16 @@ func hostRelayUpgradeEnv() relayUpgradeEnv {
 			isRelay, installed := relaySocketServer(hostRelaySocketEnv())
 			return isRelay && installed
 		},
-		release:    relayBinaryRelease,
+		owners: func() (relayBinOwners, uint32, error) {
+			inspect := relay.HostEnv().Inspect
+			data, err := inspect(relay.DefaultDataDir)
+			if err != nil {
+				return relayBinOwners{}, 0, err
+			}
+			o, err := readRelayBinOwners(inspect, relay.DefaultBinary)
+			return o, data.UID, err
+		},
+		release:    relayRootCopyRelease,
 		shell:      relayUpgradeRunShell,
 		socketFile: os.Lstat,
 		healthz:    relayUpgradeHealthz,
@@ -137,6 +160,7 @@ func hostRelayUpgradeEnv() relayUpgradeEnv {
 func runRelayUpgrade(args []string) error {
 	set := flag.NewFlagSet("relay upgrade", flag.ContinueOnError)
 	printOnly := set.Bool("print", false, "print the commands, to read or to run as an administrator, instead of running them")
+	rootOwned := set.Bool("root-owned", false, "where the relay updates itself, make its binary root's again first, as the root step left it")
 	if err := set.Parse(args); err != nil {
 		return err
 	}
@@ -145,7 +169,15 @@ func runRelayUpgrade(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	return relayUpgrade(ctx, hostRelayUpgradeEnv(), *printOnly)
+	return relayUpgrade(ctx, hostRelayUpgradeEnv(), relayUpgradeOptions{printOnly: *printOnly, rootOwned: *rootOwned})
+}
+
+// relayUpgradeOptions are one upgrade's flags.
+type relayUpgradeOptions struct {
+	// printOnly prints the commands and runs nothing.
+	printOnly bool
+	// rootOwned takes root's copy back from a relay that updates itself.
+	rootOwned bool
 }
 
 // relayUpgradeRefusal is a refusal in the owner's words: nothing ran.
@@ -168,9 +200,18 @@ const relayUpgradeNotTerminal = "it is the owner's own terminal step: it needs a
 // approve's words).
 const relayUpgradeNotBang = "neither can `!` in an agent's session, which runs it in the agent's shell, with no terminal"
 
-// relayUpgrade is one `seamlessd relay upgrade`: printOnly prints the
+// relayUpgradeSelfUpdating is the refusal on a computer whose relay updates
+// itself.
+func relayUpgradeSelfUpdating(binary string) error {
+	return relayUpgradeRefusal("the relay's account owns %s (or the directory it is in), so the relay updates itself: it follows "+
+		"the server's release on its own, and root's copy is not this command's to replace. To have root's copy back, kept by this "+
+		"command as the root step left it, run seamlessd relay upgrade --root-owned", binary)
+}
+
+// relayUpgrade is one `seamlessd relay upgrade`: o.printOnly prints the
 // commands and runs nothing, and needs no terminal.
-func relayUpgrade(ctx context.Context, e relayUpgradeEnv, printOnly bool) error {
+func relayUpgrade(ctx context.Context, e relayUpgradeEnv, o relayUpgradeOptions) error {
+	printOnly := o.printOnly
 	if e.euid == 0 {
 		return relayUpgradeRefusal("it runs as you, never as root: it runs sudo itself for root's commands, and root never runs a " +
 			"seamlessd another account could replace. Run it again without sudo")
@@ -185,6 +226,14 @@ func relayUpgrade(ctx context.Context, e relayUpgradeEnv, printOnly bool) error 
 		}
 		return relayUpgradeRefusal("this computer has no relay's service (%s): it refreshes the binary of a relay seamlessd setup "+
 			"installed, and setup prints the root step that installs one", svc)
+	}
+	owners, relayUID, err := e.owners()
+	if err != nil {
+		return relayUpgradeRefusal("cannot tell who owns root's copy of seamlessd, %s: %v", e.binary, err)
+	}
+	takeBack := owners.handedTo(relayUID)
+	if takeBack && !o.rootOwned {
+		return relayUpgradeSelfUpdating(e.binary)
 	}
 	if !update.IsReleaseBuild(e.distribution, e.version) {
 		return relayUpgradeRefusal("this seamlessd is a source build (%s), and it puts a release alone into root's place: run it "+
@@ -204,14 +253,14 @@ func relayUpgrade(ctx context.Context, e relayUpgradeEnv, printOnly bool) error 
 		return relayUpgradeRefusal("%s", why)
 	}
 
-	// Root's copy, compared by its SHA-256 and the release its build info
-	// names, never by running it.
+	// Root's copy, compared by its SHA-256 and the release it is: run as the
+	// owner only while root's alone (relayRootCopyRelease).
 	theirs := "missing (the relay's service has nothing to run)"
 	switch rootSum, err := clientExeSHA256(func() (string, error) { return e.binary, nil }); {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
 		return relayUpgradeRefusal("cannot read root's copy of seamlessd, %s, to compare it with this one: %v", e.binary, err)
-	case rootSum == sum:
+	case rootSum == sum && !takeBack:
 		fmt.Fprintf(e.out, "Root's copy of seamlessd, %s, which the relay's service runs, is this one already (%s, release %s): "+
 			"nothing to copy.\nA relay started before it was copied runs the binary before until it restarts: %s\n",
 			e.binary, self, ours, relayRestartCommand(e.goos))
@@ -229,6 +278,10 @@ func relayUpgrade(ctx context.Context, e relayUpgradeEnv, printOnly bool) error 
 		}
 	}
 	blocks := clientRelayUpgradeBlocks(e.goos, self, sum)
+	if takeBack {
+		blocks = clientRelayTakeBackBlocks(e.goos, self, sum)
+		theirs += ", the relay's account's"
+	}
 	fmt.Fprintf(e.out, "Root's copy of seamlessd, %s, which the relay's service runs, is %s; this one, %s, is release %s.\n",
 		e.binary, theirs, self, ours)
 
@@ -332,6 +385,29 @@ func relayUpgradeHealthz(ctx context.Context, socket string) (int, string, error
 	client.CheckRedirect = config.RefuseRedirect
 	defer client.CloseIdleConnections()
 	return relayHealthz(ctx, client, config.SocketBaseURL+"/healthz")
+}
+
+// relayRootCopyRelease is the release root's copy of seamlessd at path is:
+// what its own `version` prints, run as this account while it is root's alone
+// (relayRootCopyVersion), and only otherwise -- a copy the relay's account
+// owns, which is never run -- what its build info names (relayBinaryRelease).
+// The build info alone is not enough: a macOS release is built before its
+// tag exists, so its Go build info names a pseudo-version, which no release
+// parses as, and the older-release guard would never hold there.
+func relayRootCopyRelease(path string) (update.Version, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), seamlessdVersionTimeout)
+	defer cancel()
+	return relayRootCopyReleaseWith(ctx, relayRootCopyVersion, relayBinaryRelease, path)
+}
+
+// relayRootCopyReleaseWith is relayRootCopyRelease with its guarded run
+// (relayRootCopyVersion) and its build-info read injected.
+func relayRootCopyReleaseWith(ctx context.Context, version func(context.Context, string) (update.Version, error),
+	read func(string) (update.Version, bool), path string) (update.Version, bool) {
+	if v, err := version(ctx, path); err == nil {
+		return v, true
+	}
+	return read(path)
 }
 
 // relayBinaryRelease is the release a seamlessd binary names in its Go build

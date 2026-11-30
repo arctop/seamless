@@ -506,9 +506,12 @@ func parseSeamlessdVersion(out string) (update.Version, error) {
 // relay that is behind.
 const relayBehindAfterUpdate = "This computer's relay still runs the old seamlessd: run `seamlessd relay upgrade` in your own terminal."
 
-// hostRelayBehind is relayBehindWith on this computer.
+// hostRelayBehind is relayBehindWith on this computer. Root's copy of
+// seamlessd is run, as the owner, only while it is root's alone
+// (relayRootCopyVersion): a copy the relay's account may replace -- a relay
+// that updates itself -- is never run, and says nothing.
 func hostRelayBehind(ctx context.Context, cfg config.Config, v update.Version) bool {
-	return relayBehindWith(ctx, hostRelaySocketEnv(), seamlessdVersion, cfg, v)
+	return relayBehindWith(ctx, hostRelaySocketEnv(), relayRootCopyVersion, cfg, v)
 }
 
 // relayBehindWith reports whether cfg is a client of a socket that an

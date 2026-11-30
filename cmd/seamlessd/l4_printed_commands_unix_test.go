@@ -25,6 +25,7 @@ import (
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/devices"
+	"github.com/arctop/seamless/internal/relay"
 	"github.com/arctop/seamless/internal/shellcmd"
 	"github.com/arctop/seamless/internal/update"
 )
@@ -107,6 +108,10 @@ func l4Renderers(t *testing.T) map[string]string {
 		for i, b := range clientRelayUpgradeBlocks(goos, "/h/.local/bin/seamlessd", strings.Repeat("ab", 32)) {
 			out[fmt.Sprintf("relay upgrade %s block %d", goos, i+1)] = rootstepChain(b[1:])
 		}
+		for i, b := range clientRelayTakeBackBlocks(goos, "/h/.local/bin/seamlessd", strings.Repeat("ab", 32)) {
+			out[fmt.Sprintf("relay upgrade --root-owned %s block %d", goos, i+1)] = rootstepChain(b[1:])
+		}
+		out["relay self-update opt-in "+goos] = clientRelaySelfUpdateCommand(goos)
 		out["retire restart "+goos] = retireRestartCommand(goos)
 
 		// The shared client config a mode lets another account rewrite.
@@ -125,6 +130,9 @@ func l4Renderers(t *testing.T) map[string]string {
 	out["relay renewal"] = relayRenewalWords(devices.Renewal{NotAfter: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Days: 13,
 		Relays: []string{"example-laptop"}}, "https://box.example:8081")
 	out["listen hint"] = listenHint("8081")
+	// doctor's relay.binary, a relay's account handed half its binary.
+	out["relay self-update half"] = relaySelfRow(relayBinOwners{dir: "/opt/seamless/bin", binary: "/opt/seamless/bin/seamlessd",
+		dirOf: relay.FileFacts{UID: 480, IsDir: true, Mode: fs.ModeDir | 0o755}, binOf: relay.FileFacts{Mode: 0o755}}, 480).detail
 	out["pin"] = pinCommand("_seamless")
 
 	// The updater's account under systemd, not lingering.
@@ -188,6 +196,10 @@ func TestL4PrintedRootCommandTexts(t *testing.T) {
 		"pin": `echo "_seamless $(id -u _seamless)" | /usr/bin/sudo /usr/bin/tee /opt/seamless/etc/daemon-account >/dev/null && ` +
 			"/usr/bin/sudo /bin/chmod 0644 /opt/seamless/etc/daemon-account",
 		"listen hint": "/usr/bin/sudo lsof -nP -iTCP:8081 -sTCP:LISTEN",
+		"relay self-update opt-in darwin": "/usr/bin/sudo /usr/sbin/chown -R _seamless /opt/seamless/bin &&\n" +
+			"/usr/bin/sudo /bin/launchctl kickstart -k system/com.arctop.seamless.relay",
+		"relay self-update opt-in linux": "/usr/bin/sudo /bin/chown -R _seamless /opt/seamless/bin &&\n" +
+			"/usr/bin/sudo /bin/systemctl restart seamless-relay",
 	} {
 		require.Equal(t, want, r[name], name)
 	}

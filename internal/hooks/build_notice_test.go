@@ -104,7 +104,8 @@ const (
 		"for this session: `seamlessd update` here installs the server's release now; an installer-made macOS or " +
 		"Linux install also follows it at a session start unless update.auto or update.check is false."
 	bnRelayLine = "Seamless: This computer's relay (v0.11.2) is older than the server (v0.11.3). Owner action, not a task " +
-		"for this session: run `seamlessd relay upgrade` on this computer from the owner's own terminal."
+		"for this session: run `seamlessd relay upgrade` on this computer from the owner's own terminal; a relay that " +
+		"updates itself catches up within the hour (see `seamlessd doctor` there)."
 )
 
 // A release daemon names its bare version on the answer; a source build, an

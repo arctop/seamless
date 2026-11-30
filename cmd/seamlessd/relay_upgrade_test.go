@@ -63,7 +63,14 @@ func relayUpgradeNewRig(t *testing.T) *relayUpgradeRig {
 		version:  "1.4.0", distribution: update.DistributionRelease,
 		binary: root, socket: filepath.Join(dir, "run", "s.sock"),
 		installed: func() bool { return true },
-		release:   func(string) (update.Version, bool) { return update.Version{Major: 1, Minor: 3}, true },
+		// Root's copy and its directory are root's, as the root step leaves
+		// them; the relay's account is uid 480.
+		owners: func() (relayBinOwners, uint32, error) {
+			return relayBinOwners{dir: filepath.Dir(root), binary: root,
+				dirOf: relay.FileFacts{IsDir: true, Mode: fs.ModeDir | 0o755},
+				binOf: relay.FileFacts{Mode: 0o755}}, 480, nil
+		},
+		release: func(string) (update.Version, bool) { return update.Version{Major: 1, Minor: 3}, true },
 		shell: func(_ context.Context, script string) error {
 			r.mu.Lock()
 			defer r.mu.Unlock()
@@ -133,7 +140,7 @@ func requireRelayUpgradeRefused(t *testing.T, r *relayUpgradeRig, err error, wor
 func TestRelayUpgrade_RefusesWithoutATerminal(t *testing.T) {
 	r := relayUpgradeNewRig(t)
 	r.env.terminal = func() bool { return false }
-	err := relayUpgrade(context.Background(), r.env, false)
+	err := relayUpgrade(context.Background(), r.env, relayUpgradeOptions{})
 	requireRelayUpgradeRefused(t, r, err, "the owner's own terminal step", "needs a terminal on stdin and stdout",
 		"an agent cannot use it", "`!` in an agent's session", "seamlessd relay upgrade --print prints its commands")
 }
@@ -143,7 +150,7 @@ func TestRelayUpgrade_RefusesWithoutATerminal(t *testing.T) {
 func TestRelayUpgrade_PrintNeedsNoTerminalAndRunsNothing(t *testing.T) {
 	r := relayUpgradeNewRig(t)
 	r.env.terminal = func() bool { return false }
-	require.NoError(t, relayUpgrade(context.Background(), r.env, true))
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{printOnly: true}))
 	require.Empty(t, r.ran(), "--print runs nothing")
 	require.Zero(t, r.probes)
 	out := r.out.String()
@@ -173,7 +180,7 @@ func TestRelayUpgrade_AlreadyCurrentRunsNothing(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(r.env.binary, data, 0o755))
 		r.env.release = func(string) (update.Version, bool) { panic("an equal SHA-256 needs no release") }
-		require.NoError(t, relayUpgrade(context.Background(), r.env, printOnly))
+		require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{printOnly: printOnly}))
 		require.Empty(t, r.ran(), "no sudo at all")
 		require.Zero(t, r.probes)
 		require.Equal(t, fmt.Sprintf("Root's copy of seamlessd, %s, which the relay's service runs, is this one already (%s, release 1.4.0): "+
@@ -194,7 +201,7 @@ func TestRelayUpgrade_RefusesASourceBuild(t *testing.T) {
 		for _, printOnly := range []bool{false, true} {
 			r := relayUpgradeNewRig(t)
 			r.env.distribution, r.env.version = build[0], build[1]
-			err := relayUpgrade(context.Background(), r.env, printOnly)
+			err := relayUpgrade(context.Background(), r.env, relayUpgradeOptions{printOnly: printOnly})
 			requireRelayUpgradeRefused(t, r, err, "this seamlessd is a source build ("+build[1]+")", "a release alone",
 				"block 2 of the root step seamlessd setup prints", relayRestartCommand(runtime.GOOS))
 		}
@@ -210,7 +217,7 @@ func TestRelayUpgrade_RefusesAnOlderRelease(t *testing.T) {
 		require.Equal(t, r.env.binary, path, "root's copy is the one read")
 		return update.Version{Major: 1, Minor: 5}, true
 	}
-	err := relayUpgrade(context.Background(), r.env, false)
+	err := relayUpgrade(context.Background(), r.env, relayUpgradeOptions{})
 	requireRelayUpgradeRefused(t, r, err, "root's copy of seamlessd, "+r.env.binary+", is release 1.5.0, newer than this one ("+r.self+
 		", release 1.4.0)", "never puts an older release", "Update this computer's seamlessd first")
 
@@ -224,7 +231,7 @@ func TestRelayUpgrade_RefusesAnOlderRelease(t *testing.T) {
 	} {
 		r := relayUpgradeNewRig(t)
 		r.env.release = func(string) (update.Version, bool) { return tc.v, tc.named }
-		require.NoError(t, relayUpgrade(context.Background(), r.env, true), name)
+		require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{printOnly: true}), name)
 		require.Contains(t, r.out.String(), tc.says, name)
 	}
 }
@@ -236,7 +243,7 @@ func TestRelayUpgrade_RefusesRootAndAComputerWithoutARelay(t *testing.T) {
 	for _, printOnly := range []bool{false, true} {
 		r := relayUpgradeNewRig(t)
 		r.env.euid = 0
-		requireRelayUpgradeRefused(t, r, relayUpgrade(context.Background(), r.env, printOnly), "it runs as you, never as root",
+		requireRelayUpgradeRefused(t, r, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{printOnly: printOnly}), "it runs as you, never as root",
 			"Run it again without sudo")
 
 		r = relayUpgradeNewRig(t)
@@ -245,7 +252,7 @@ func TestRelayUpgrade_RefusesRootAndAComputerWithoutARelay(t *testing.T) {
 		if runtime.GOOS == "darwin" {
 			svc = clientRelayPlistPath()
 		}
-		requireRelayUpgradeRefused(t, r, relayUpgrade(context.Background(), r.env, printOnly),
+		requireRelayUpgradeRefused(t, r, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{printOnly: printOnly}),
 			"this computer has no relay's service ("+svc+")", "setup prints the root step that installs one")
 	}
 	def := hostRelayUpgradeEnv()
@@ -260,7 +267,7 @@ func TestRelayUpgrade_RefusesRootAndAComputerWithoutARelay(t *testing.T) {
 // then a wait until the relay answers through its socket.
 func TestRelayUpgrade_RunsTheCopyThenTheRestartThenWaits(t *testing.T) {
 	r := relayUpgradeNewRig(t)
-	require.NoError(t, relayUpgrade(context.Background(), r.env, false))
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{}))
 	require.Equal(t, relayUpgradeExpect(t, r), r.ran())
 	require.Equal(t, 1, r.probes)
 	out := r.out.String()
@@ -280,7 +287,7 @@ func TestRelayUpgrade_RunsTheCopyThenTheRestartThenWaits(t *testing.T) {
 	r = relayUpgradeNewRig(t)
 	require.NoError(t, os.Remove(r.env.binary))
 	r.env.release = func(string) (update.Version, bool) { panic("a missing copy names nothing") }
-	require.NoError(t, relayUpgrade(context.Background(), r.env, false))
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{}))
 	require.Len(t, r.ran(), 2)
 	require.Contains(t, r.out.String(), "which the relay's service runs, is missing (the relay's service has nothing to run); this one")
 
@@ -300,7 +307,7 @@ func TestRelayUpgrade_RunsTheCopyThenTheRestartThenWaits(t *testing.T) {
 			}
 			return status, "forbidden", nil
 		}
-		require.NoError(t, relayUpgrade(context.Background(), r.env, false), status)
+		require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{}), status)
 		require.Contains(t, r.out.String(), says, status)
 	}
 }
@@ -323,7 +330,7 @@ func TestRelayUpgrade_StopsWhereABlockFails(t *testing.T) {
 			}
 			return nil
 		}
-		err := relayUpgrade(context.Background(), r.env, false)
+		err := relayUpgrade(context.Background(), r.env, relayUpgradeOptions{})
 		require.ErrorIs(t, err, errRelayUpgradeStopped)
 		require.ErrorIs(t, err, boom)
 		require.Equal(t, "seamlessd relay upgrade: "+says, err.Error())
@@ -343,7 +350,7 @@ func TestRelayUpgrade_WaitGivesUp(t *testing.T) {
 		r.probes++
 		return 0, "", syscall.ECONNREFUSED
 	}
-	err := relayUpgrade(context.Background(), r.env, false)
+	err := relayUpgrade(context.Background(), r.env, relayUpgradeOptions{})
 	require.ErrorIs(t, err, errRelayUpgradeStopped)
 	require.ErrorIs(t, err, syscall.ECONNREFUSED)
 	require.Contains(t, err.Error(), "root's copy is this seamlessd and the relay's service restarted, but the relay does not answer at "+
@@ -359,7 +366,7 @@ func TestRelayUpgrade_WaitGivesUp(t *testing.T) {
 		r.probes++
 		return 0, "", &net.OpError{Op: "dial", Net: "unix", Err: os.NewSyscallError("connect", syscall.EACCES)}
 	}
-	err = relayUpgrade(context.Background(), r.env, false)
+	err = relayUpgrade(context.Background(), r.env, relayUpgradeOptions{})
 	require.ErrorIs(t, err, fs.ErrPermission)
 	require.Contains(t, err.Error(), "your account may not connect to it: the relay hands it to _seamlessowner")
 	require.Equal(t, 1, r.probes, "permission does not come with waiting")
@@ -414,7 +421,7 @@ func TestRelayUpgrade_WaitsForTheRestartedRelaysOwnSocket(t *testing.T) {
 		}
 		return os.Lstat(path)
 	}
-	require.NoError(t, relayUpgrade(context.Background(), r.env, false))
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{}))
 	require.GreaterOrEqual(t, looks, 4)
 	require.Contains(t, r.out.String(), "The relay serves again, running release 1.4.0: the server answered /healthz through it.\n")
 	require.NotContains(t, r.out.String(), "the relay before the restart")
@@ -481,7 +488,7 @@ func TestRelayUpgrade_CopyBlockRunsOnAnExistingLayout(t *testing.T) {
 		}
 		return err
 	}
-	require.NoError(t, relayUpgrade(context.Background(), r.env, false))
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{}))
 	got, err := os.ReadFile(root)
 	require.NoError(t, err)
 	require.Equal(t, "release 1.4.0", string(got), "root's copy is this seamlessd")
@@ -502,7 +509,7 @@ func TestRelayUpgrade_CopyBlockRunsOnAnExistingLayout(t *testing.T) {
 	// ends before any sudo.
 	r.out.Reset()
 	sudo = nil
-	require.NoError(t, relayUpgrade(context.Background(), r.env, false))
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{}))
 	require.Empty(t, sudo)
 	require.Contains(t, r.out.String(), "is this one already")
 
@@ -538,4 +545,91 @@ func TestRelayUpgrade_SettlesItsArguments(t *testing.T) {
 	require.ErrorContains(t, runRelay([]string{"bogus"}), `valid commands are serve, pair, upgrade`)
 	require.Contains(t, relayUsageText(), "seamlessd relay upgrade [--print]")
 	require.Contains(t, relayUsageText(), "no older than root's copy, "+relay.DefaultBinary)
+}
+
+// relayUpgradeHandOver makes the rig's relay one that updates itself: its
+// account (uid 480) owns root's copy, or the directory, or both.
+func relayUpgradeHandOver(r *relayUpgradeRig, dir, file bool) {
+	r.env.owners = func() (relayBinOwners, uint32, error) {
+		o := relayBinOwners{dir: filepath.Dir(r.env.binary), binary: r.env.binary,
+			dirOf: relay.FileFacts{IsDir: true, Mode: fs.ModeDir | 0o755}, binOf: relay.FileFacts{Mode: 0o755}}
+		if dir {
+			o.dirOf.UID = 480
+		}
+		if file {
+			o.binOf.UID = 480
+		}
+		return o, 480, nil
+	}
+}
+
+// Where the relay updates itself -- its account owns root's copy or the
+// directory it is in -- the upgrade would make them root's again and end
+// that silently: it refuses, run or print, naming --root-owned.
+func TestRelayUpgrade_RefusesWhereTheRelayUpdatesItself(t *testing.T) {
+	for _, handed := range [][2]bool{{true, true}, {true, false}, {false, true}} {
+		for _, printOnly := range []bool{false, true} {
+			r := relayUpgradeNewRig(t)
+			relayUpgradeHandOver(r, handed[0], handed[1])
+			r.env.release = func(string) (update.Version, bool) { panic("nothing is read of the relay's copy") }
+			err := relayUpgrade(context.Background(), r.env, relayUpgradeOptions{printOnly: printOnly})
+			requireRelayUpgradeRefused(t, r, err, "the relay's account owns "+r.env.binary+" (or the directory it is in), so the relay "+
+				"updates itself", "run seamlessd relay upgrade --root-owned")
+		}
+	}
+	// Who owns it cannot be told: refused too.
+	r := relayUpgradeNewRig(t)
+	r.env.owners = func() (relayBinOwners, uint32, error) { return relayBinOwners{}, 0, fs.ErrPermission }
+	requireRelayUpgradeRefused(t, r, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{}),
+		"cannot tell who owns root's copy of seamlessd")
+	// --root-owned where root owns it already changes nothing about the run.
+	r = relayUpgradeNewRig(t)
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{rootOwned: true}))
+	require.Equal(t, relayUpgradeExpect(t, r), r.ran())
+}
+
+// --root-owned takes root's copy back from a relay that updates itself: the
+// take-back blocks, run (or printed) as the upgrade's are, even when root's
+// copy already has this seamlessd's bytes -- the relay's account wrote it.
+func TestRelayUpgrade_RootOwnedTakesTheBinaryBack(t *testing.T) {
+	r := relayUpgradeNewRig(t)
+	relayUpgradeHandOver(r, true, true)
+	data, err := os.ReadFile(r.self)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(r.env.binary, data, 0o755))
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{rootOwned: true}))
+	sum, err := clientExeSHA256(func() (string, error) { return r.self, nil })
+	require.NoError(t, err)
+	var want []string
+	for _, b := range clientRelayTakeBackBlocks(r.env.goos, r.self, sum) {
+		want = append(want, rootstepChain(b[1:]))
+	}
+	require.Equal(t, want, r.ran())
+	require.Contains(t, r.out.String(), "is release 1.3.0, the relay's account's; this one, "+r.self+", is release 1.4.0.\n")
+	require.Contains(t, r.out.String(), "\n1. root's copy of seamlessd again: root takes its directory back")
+	require.Contains(t, r.out.String(), "The relay serves again, running release 1.4.0")
+
+	// Printed, the same blocks.
+	r = relayUpgradeNewRig(t)
+	relayUpgradeHandOver(r, true, false)
+	require.NoError(t, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{rootOwned: true, printOnly: true}))
+	require.Empty(t, r.ran())
+	sum, err = clientExeSHA256(func() (string, error) { return r.self, nil })
+	require.NoError(t, err)
+	require.Contains(t, r.out.String(), rootstepChain(clientRelayTakeBackBlocks(r.env.goos, r.self, sum)[0][1:]))
+
+	// A copy the relay put there that names a newer release is still never
+	// replaced by an older one.
+	r = relayUpgradeNewRig(t)
+	relayUpgradeHandOver(r, true, true)
+	r.env.release = func(string) (update.Version, bool) { return update.Version{Major: 1, Minor: 5}, true }
+	requireRelayUpgradeRefused(t, r, relayUpgrade(context.Background(), r.env, relayUpgradeOptions{rootOwned: true}),
+		"is release 1.5.0, newer than this one")
+}
+
+// The flag parses, and its help names what it does.
+func TestRelayUpgrade_RootOwnedFlag(t *testing.T) {
+	err := runRelayUpgrade([]string{"--root-owned", "extra"})
+	require.ErrorContains(t, err, `unexpected argument "extra"`)
+	require.Contains(t, relayUsageText(), "--root-owned")
 }

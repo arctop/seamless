@@ -545,6 +545,12 @@ func setupRelayStep(r *setupRun, st *setupState) error {
 		setupRow(r.out, "code", dim(setupText("step 3 reads it from your paste: the {server}'s Devices page gives one, for one computer, within 10 minutes")))
 	}
 	fmt.Fprintf(r.out, "%s%s\n", setupRowCont, dim("it never rides in a command line, where other accounts and your shell history would keep it"))
+	setupRow(r.out, "updates", "once this computer updates, seamlessd relay upgrade, run in a terminal of your own, puts the new")
+	fmt.Fprintf(r.out, "%s%s\n", setupRowCont, "seamlessd into root's copy and restarts the relay. Or let the relay follow the "+
+		setupWords[setupServer].name+"'s release by")
+	fmt.Fprintf(r.out, "%s%s\n", setupRowCont, "itself: as an administrator, hand it its binary, once the relay serves (seamlessd relay upgrade")
+	fmt.Fprintf(r.out, "%s%s\n", setupRowCont, "--root-owned hands it back to root):")
+	fmt.Fprintln(r.out, clientRelaySelfUpdateCommand(r.goos))
 	setupRow(r.out, "mapping", setupTextf("under locked projects (peer_auth), the {server} judges each caller this relay names once you map it, "+
 		"and refuses it until then: in its config (%s), then restart it:", setupPeerAuthConfig))
 	fmt.Fprintf(r.out, "%s  peer_auth.relays: {%s: {owner_uid: %d}}\n", setupRowCont, r.host, r.client.ownerUID())

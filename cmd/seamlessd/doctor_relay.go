@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ import (
 	"github.com/arctop/seamless/internal/devices"
 	"github.com/arctop/seamless/internal/relay"
 	"github.com/arctop/seamless/internal/shellcmd"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // relayDoctorEnv is where doctor looks for a relay; tests point it at a temp
@@ -101,7 +103,7 @@ func relayDoctorChecks(ctx context.Context, e relayDoctorEnv) []check {
 		}
 		out = append(out, check{statusOK, name, what + " pass the relay's preflight"})
 	}
-	if row, ok := relayBinaryRow(e); ok {
+	if row, ok := relayBinaryRow(e, acct); ok {
 		out = append(out, row)
 	}
 	st, pairing := relayPairingRow(dir, acct, e.account(acct))
@@ -163,20 +165,25 @@ func relayLayoutBinary(l relay.Layout) string {
 // (~/.local/bin), so the relay runs the one before until seamlessd relay
 // upgrade copies this one into root's place (block 2 of its root step's copy)
 // and restarts the relay. Root's copy is 0755, so any account reads it. No
-// row when doctor cannot locate itself.
-func relayBinaryRow(e relayDoctorEnv) (check, bool) {
+// row when doctor cannot locate itself. Where the owner handed the binary to
+// the relay's account, acct, the relay follows the server instead, and the
+// row says how that stands (relaySelfRow).
+func relayBinaryRow(e relayDoctorEnv, acct uint32) (check, bool) {
 	const name = "relay.binary"
+	bin := relayLayoutBinary(e.layout)
+	if owners, err := readRelayBinOwners(e.env.Inspect, bin); err == nil && owners.handedTo(acct) {
+		return relaySelfRow(owners, acct), true
+	}
 	if e.env.Exe == nil {
 		return check{}, false
 	}
-	bin := relayLayoutBinary(e.layout)
-	update := "run seamlessd relay upgrade, as yourself, in a terminal of your own: it copies this seamlessd into root's place " +
+	upgrade := "run seamlessd relay upgrade, as yourself, in a terminal of your own: it copies this seamlessd into root's place " +
 		"through sudo and restarts the relay (seamlessd relay upgrade --print shows its commands first): " +
 		setupDocs + "guides/network-install/#the-relays-root-step"
 	theirs, err := clientExeSHA256(func() (string, error) { return bin, nil })
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return check{statusWarn, name, fmt.Sprintf("no seamlessd at %s, the one the relay's service runs -- put this one there: %s", bin, update)}, true
+		return check{statusWarn, name, fmt.Sprintf("no seamlessd at %s, the one the relay's service runs -- put this one there: %s", bin, upgrade)}, true
 	case err != nil:
 		return check{statusWarn, name, fmt.Sprintf("cannot compare root's copy of seamlessd, %s, with this one: %v", bin, err)}, true
 	}
@@ -192,7 +199,40 @@ func relayBinaryRow(e relayDoctorEnv) (check, bool) {
 		return check{statusInfo, name, fmt.Sprintf("root's copy of seamlessd, %s, which the relay's service runs, is this one", bin)}, true
 	}
 	return check{statusWarn, name, fmt.Sprintf("the relay runs a different seamlessd from this one (%s): root's copy, %s, which its "+
-		"service runs, differs (an update replaces yours alone) -- update root's copy: %s", self, bin, update)}, true
+		"service runs, differs (an update replaces yours alone) -- update root's copy: %s", self, bin, upgrade)}, true
+}
+
+// relaySelfRow is relay.binary where the relay's account, acct, owns its
+// binary or the directory it is in: whole, the relay follows the server's
+// release by itself, and the row gives its last update's record (beside the
+// binary, readable by any account); in half, it does not, and the row names
+// both ways out.
+func relaySelfRow(o relayBinOwners, acct uint32) check {
+	const name = "relay.binary"
+	back := "seamlessd relay upgrade --root-owned, as yourself in a terminal of your own, makes it root's again"
+	if !o.selfUpdating(acct) {
+		what := o.dir
+		if o.dirOf.UID == acct {
+			what = o.binary
+		}
+		if o.binaryMissing {
+			return check{statusWarn, name, fmt.Sprintf("no seamlessd at %s, the one the relay's service runs, in a directory the relay's "+
+				"account owns: %s and puts yours there", o.binary, back)}
+		}
+		return check{statusWarn, name, fmt.Sprintf("the relay's account owns part of what it runs but not %s, so the relay does not "+
+			"update itself: as an administrator, hand it both (%s), or %s", what, strings.TrimSpace(strings.ReplaceAll(clientRelaySelfUpdateCommand(runtime.GOOS), "\n", " ")), back)}
+	}
+	head := fmt.Sprintf("the relay's account owns %s and the seamlessd in it, so a release relay follows the server's release by "+
+		"itself (%s)", o.dir, back)
+	rec, err := update.ReadRelaySelfRecord(o.dir)
+	if err != nil {
+		return check{statusWarn, name, fmt.Sprintf("%s; its update record cannot be read: %v", head, err)}
+	}
+	words, warn := relaySelfRecordWords(rec)
+	if warn {
+		return check{statusWarn, name, head + "; " + words}
+	}
+	return check{statusInfo, name, head + "; " + words}
 }
 
 // relayRestartCommand restarts the relay's service on goos: its LaunchDaemon
