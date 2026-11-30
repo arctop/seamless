@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,9 +53,9 @@ func TestRelayDoctor_NoRelayNoRows(t *testing.T) {
 
 // Root's copy of seamlessd, the one the relay's service runs, against the
 // seamlessd running doctor, by SHA-256: an update replaces the owner's own
-// copy alone, so a copy that differs is a warning that says how to update
-// it, the same one a note, and none a warning too -- whichever account runs
-// doctor, since root's copy is 0755.
+// copy alone, so a copy that differs is a warning that names seamlessd relay
+// upgrade (and its --print, to read first), the same one a note, and none a
+// warning too -- whichever account runs doctor, since root's copy is 0755.
 func TestRelayDoctor_SaysWhenRootsCopyIsNotThisSeamlessd(t *testing.T) {
 	l, env := relayCmdLayout(t)
 	require.NoError(t, os.Mkdir(l.DataDir, 0o700))
@@ -79,10 +78,12 @@ func TestRelayDoctor_SaysWhenRootsCopyIsNotThisSeamlessd(t *testing.T) {
 	row := all[at]
 	require.Equal(t, statusWarn, row.status)
 	for _, want := range []string{"the relay runs a different seamlessd from this one (" + self + ")", "root's copy, " + rootCopy,
-		"an update replaces yours alone", "run seamlessd setup again", "block 2 of the root step it prints",
-		"then restart the relay (" + relayRestartCommand(runtime.GOOS) + ")", setupDocs + "guides/network-install/#the-relays-root-step"} {
+		"an update replaces yours alone", "-- update root's copy: run seamlessd relay upgrade, as yourself, in a terminal of your own: " +
+			"it copies this seamlessd into root's place through sudo and restarts the relay (seamlessd relay upgrade --print shows its " +
+			"commands first): " + setupDocs + "guides/network-install/#the-relays-root-step"} {
 		require.Contains(t, row.detail, want)
 	}
+	require.NotContains(t, row.detail, "seamlessd setup again", "the upgrade is the one command now")
 
 	// Another account (the owner's, as doctor usually runs) compares the same.
 	owner := e
@@ -112,7 +113,7 @@ func TestRelayDoctor_SaysWhenRootsCopyIsNotThisSeamlessd(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, statusWarn, row.status)
 	require.Contains(t, row.detail, "no seamlessd at "+rootCopy+", the one the relay's service runs")
-	require.Contains(t, row.detail, "block 2 of the root step it prints")
+	require.Contains(t, row.detail, "put this one there: run seamlessd relay upgrade")
 
 	// Doctor that cannot locate itself says so; with no way to, no row.
 	lost := e

@@ -11,6 +11,7 @@ package main
 // diagnostic the owner runs to look stays bare (owner decision 2026-11-18).
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"regexp"
@@ -103,6 +104,9 @@ func l4Renderers(t *testing.T) map[string]string {
 	for _, goos := range []string{"darwin", "linux"} {
 		out["relay restart "+goos] = relayRestartCommand(goos)
 		out["relay socket repair "+goos] = relaySocketRepair(goos, true)
+		for i, b := range clientRelayUpgradeBlocks(goos, "/h/.local/bin/seamlessd", strings.Repeat("ab", 32)) {
+			out[fmt.Sprintf("relay upgrade %s block %d", goos, i+1)] = rootstepChain(b[1:])
+		}
 		out["retire restart "+goos] = retireRestartCommand(goos)
 
 		// The shared client config a mode lets another account rewrite.

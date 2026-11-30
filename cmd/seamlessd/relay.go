@@ -8,7 +8,9 @@ package main
 // to the server it paired with; `relay pair` pairs it. Both run as the relay's
 // own account, never as root or a person's: the preflight refuses any other
 // (relay.Env.Problems). Installing the account, the layout and the service is
-// the client setup's root step, not this command's.
+// the client setup's root step, not this command's. `relay upgrade`
+// (relay_upgrade.go) is the owner's, run as themselves after an update: it
+// puts this seamlessd into root's copy, through sudo, and restarts the relay.
 
 import (
 	"bufio"
@@ -56,6 +58,11 @@ const relayUsage = `usage:
       --owner-uid is the uid of the account your agents run as on this computer (id -u; default: the
       account that ran sudo, SUDO_UID), which the server records: without peer_auth it serves that uid
       alone through this relay. A renewed server certificate means pairing again with --replace
+  seamlessd relay upgrade [--print]
+      after an update, put this seamlessd (a release no older than root's copy, %[3]s) into root's
+      copy and restart the relay, then wait until it answers again: run it as yourself, in a terminal of
+      your own, where sudo asks for your password; --print prints the commands instead, to read first
+      or to run as an administrator. It does nothing when root's copy is this one already
   The data directory defaults to %[1]s (0700, the relay's account's).
 `
 
@@ -68,18 +75,20 @@ func relayUsageText() string {
 func runRelay(args []string) error {
 	if len(args) == 0 {
 		fmt.Fprint(os.Stderr, relayUsageText())
-		return errors.New("seamlessd relay: name a command: serve or pair")
+		return errors.New("seamlessd relay: name a command: serve, pair or upgrade")
 	}
 	switch args[0] {
 	case "serve":
 		return runRelayServe(args[1:])
 	case "pair":
 		return runRelayPair(args[1:])
+	case "upgrade":
+		return runRelayUpgrade(args[1:])
 	case "help", "-h", "--help":
 		fmt.Fprint(os.Stdout, relayUsageText())
 		return nil
 	}
-	return fmt.Errorf("seamlessd relay: unknown command %q: valid commands are serve, pair", args[0])
+	return fmt.Errorf("seamlessd relay: unknown command %q: valid commands are serve, pair, upgrade", args[0])
 }
 
 // relayServeOptions is one `seamlessd relay serve`.

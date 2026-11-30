@@ -22,7 +22,6 @@ import (
 	"net/http"
 	"os/user"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -161,17 +160,19 @@ func relayLayoutBinary(l relay.Layout) string {
 
 // relayBinaryRow compares root's copy of seamlessd with the seamlessd running
 // doctor, by their SHA-256s. An update replaces the owner's own copy alone
-// (~/.local/bin), so the relay runs the one before until block 2 of its root
-// step copies this one into root's place and the relay restarts. Root's copy
-// is 0755, so any account reads it. No row when doctor cannot locate itself.
+// (~/.local/bin), so the relay runs the one before until seamlessd relay
+// upgrade copies this one into root's place (block 2 of its root step's copy)
+// and restarts the relay. Root's copy is 0755, so any account reads it. No
+// row when doctor cannot locate itself.
 func relayBinaryRow(e relayDoctorEnv) (check, bool) {
 	const name = "relay.binary"
 	if e.env.Exe == nil {
 		return check{}, false
 	}
 	bin := relayLayoutBinary(e.layout)
-	update := fmt.Sprintf("run seamlessd setup again and, as an administrator, block 2 of the root step it prints (root's own copy "+
-		"of seamlessd), then restart the relay (%s): %sguides/network-install/#the-relays-root-step", relayRestartCommand(runtime.GOOS), setupDocs)
+	update := "run seamlessd relay upgrade, as yourself, in a terminal of your own: it copies this seamlessd into root's place " +
+		"through sudo and restarts the relay (seamlessd relay upgrade --print shows its commands first): " +
+		setupDocs + "guides/network-install/#the-relays-root-step"
 	theirs, err := clientExeSHA256(func() (string, error) { return bin, nil })
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

@@ -19,7 +19,8 @@
 //	seamlessd family        manage project families
 //	seamlessd console-open  open the console in a browser, pre-authenticated
 //	seamlessd devices       the computers paired with this server: pairing codes, the list, revoke
-//	seamlessd relay         the relay on a client computer: serve the socket agents dial, or pair it with a server
+//	seamlessd relay         the relay on a client computer: serve the socket agents dial, pair it with a server,
+//	                        or upgrade root's copy of seamlessd after an update (in the owner's own terminal)
 //	seamlessd peer-auth     turn on locked projects: move the daemon to an account of its own (setup|status|undo)
 //	seamlessd start         start|stop|restart|status the installed service
 //	seamlessd version       print the version
@@ -252,7 +253,9 @@ usage:
   seamlessd devices        the computers paired with this server, on a server that serves others
                            (code|list|revoke <id|name>; as the daemon's account under peer_auth)
   seamlessd relay          the relay on a client computer, macOS and Linux (serve: the socket agents dial,
-                           forwarded to the server; pair --server URL --code CODE; as the relay's account)
+                           forwarded to the server; pair --server URL --code CODE; as the relay's account;
+                           upgrade [--print]: after an update, root's copy of this seamlessd and a restart,
+                           as yourself in your own terminal)
   seamlessd start          start the installed service (launchd/systemd/Scheduled Task)
   seamlessd stop           stop the installed service
   seamlessd restart        restart the installed service in place

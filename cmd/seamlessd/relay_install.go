@@ -11,8 +11,9 @@ package main
 // (setupRelayStep): the commands are what the owner runs as an administrator,
 // read before they run, so they hold even against a process of the owner's
 // that rewrote every file the owner can write (rootstep_commands.go), and
-// doctor's relay rows check the result (doctor_relay.go). Nothing here
-// touches the machine.
+// doctor's relay rows check the result (doctor_relay.go). After an update,
+// `seamlessd relay upgrade` (relay_upgrade.go) runs block 2's copy of
+// seamlessd again, and restarts the relay. Nothing here touches the machine.
 
 import (
 	"fmt"
@@ -57,6 +58,74 @@ func clientRelayServeArgs() []string {
 // before it goes into place: in root's own directory, which no other account
 // can write or make a file in.
 const clientRelayStaged = "/opt/seamless/bin/.seamlessd.new"
+
+// Root's own directories of the layout (block 2's first command): the top,
+// the one root's copy of seamlessd is staged and kept in, and the one its
+// pin and a compared certificate are kept in.
+const (
+	clientRelayRootDir = "/opt/seamless"
+	clientRelayBinDir  = "/opt/seamless/bin"
+	clientRelayEtcDir  = "/opt/seamless/etc"
+)
+
+// clientRelayWheel is root's group on goos: wheel on macOS, root on Linux.
+func clientRelayWheel(goos string) string {
+	if goos == "linux" {
+		return "root"
+	}
+	return "wheel"
+}
+
+// clientRelayRootDirs makes dirs root's, mode 0755: install -d makes a
+// directory that is missing and sets the owner and mode of one that is
+// there, so on an existing layout it changes nothing setup made.
+func clientRelayRootDirs(t shellcmd.Tools, wheel string, dirs ...string) string {
+	return t.AsRoot(t.Install, append([]string{"-d", "-o", "root", "-g", wheel, "-m", "0755"}, dirs...)...)
+}
+
+// clientRelayBinaryCommands puts root's copy of seamlessd in place from
+// source, the binary whose SHA-256 is sha256: block 2's copy, check and move.
+// The owner's shell opens the source and root only writes what it reads, into
+// a copy that is root's alone until it passes its check. Each command
+// replaces what an earlier run left, so it runs again on an existing layout
+// as it ran the first time (seamlessd relay upgrade runs it after an update).
+func clientRelayBinaryCommands(t shellcmd.Tools, wheel, source, sha256 string) []string {
+	return rootstepCopyCommands(t, rootstepCopy{source: source, sha256: sha256, staged: clientRelayStaged,
+		dest: relay.DefaultBinary, owner: "root", group: wheel, mode: "0755"})
+}
+
+// clientRelayUpgradeBlocks is `seamlessd relay upgrade`'s commands, as blocks
+// of the root step are made (a line of why, then one AND-list): block 2's
+// copy, check and move of source, the binary whose SHA-256 is sha256, after
+// its first command made again for root's top and bin directories alone (the
+// staged copy is safe only in a directory no other account can make a file
+// in, and it changes nothing on a layout setup made); then the relay's
+// restart, which puts the copy to work. The rest of block 2 -- the relay's
+// own directories, a compared certificate, the pin -- and blocks 1, 3 and 4
+// are there from the root step, and an upgrade changes none of them.
+func clientRelayUpgradeBlocks(goos, source, sha256 string) [][]string {
+	t := shellcmd.ToolsFor(goos)
+	wheel := clientRelayWheel(goos)
+	cp := []string{"root's copy of seamlessd: your shell reads this one, root stages it in its own directory, checks its SHA-256 " +
+		"and moves it into place", clientRelayRootDirs(t, wheel, clientRelayRootDir, clientRelayBinDir)}
+	cp = append(cp, clientRelayBinaryCommands(t, wheel, source, sha256)...)
+	return [][]string{cp, {"restart the relay, which runs the binary it started with until then", relayRestartCommand(goos)}}
+}
+
+// clientRelayUpgradeProblem says why the upgrade's commands cannot be printed
+// from these values, "" when they can: the checks clientRelayPlan.problem
+// makes of the same values.
+func clientRelayUpgradeProblem(goos, source, sha256 string) string {
+	switch {
+	case goos != "darwin" && goos != "linux":
+		return "the relay runs on macOS and Linux only"
+	case !strings.HasPrefix(source, "/") || strings.ContainsFunc(source, setupControl):
+		return fmt.Sprintf("the seamlessd to copy, %q, is not a full path", source)
+	case !rootstepSHA256(sha256):
+		return fmt.Sprintf("%q is not the SHA-256 of the seamlessd to copy", sha256)
+	}
+	return ""
+}
 
 // clientRelayPlan is what the root step needs to know.
 type clientRelayPlan struct {
@@ -127,10 +196,7 @@ func (p clientRelayPlan) problem() string {
 // certificate the owner compared is printed for root to write.
 func clientRelayRootStep(p clientRelayPlan) [][]string {
 	t := shellcmd.ToolsFor(p.goos)
-	wheel := "wheel"
-	if p.goos == "linux" {
-		wheel = "root"
-	}
+	wheel := clientRelayWheel(p.goos)
 	acct, grp, owner := clientRelayAccount, clientRelayGroup, shellcmd.PosixArg(p.owner)
 	var out [][]string
 
@@ -164,13 +230,10 @@ func clientRelayRootStep(p clientRelayPlan) [][]string {
 	out = append(out, block)
 
 	block = []string{"the layout, root's own copy of seamlessd (no account but root can replace it), and the pin",
-		t.AsRoot(t.Install, "-d", "-o", "root", "-g", wheel, "-m", "0755", "/opt/seamless", "/opt/seamless/bin", "/opt/seamless/etc"),
+		clientRelayRootDirs(t, wheel, clientRelayRootDir, clientRelayBinDir, clientRelayEtcDir),
 		t.AsRoot(t.Install, "-d", "-o", acct, "-g", acct, "-m", "0755", "/opt/seamless/run"),
 		t.AsRoot(t.Install, "-d", "-o", acct, "-g", acct, "-m", "0700", clientRelayHome, relay.DefaultDataDir)}
-	// The owner's shell opens the source and root only writes what it reads,
-	// into a copy that is root's alone until it passes its check.
-	block = append(block, rootstepCopyCommands(t, rootstepCopy{source: p.source, sha256: p.sha256, staged: clientRelayStaged,
-		dest: relay.DefaultBinary, owner: "root", group: wheel, mode: "0755"})...)
+	block = append(block, clientRelayBinaryCommands(t, wheel, p.source, p.sha256)...)
 	if p.caPEM != "" {
 		block = append(block, rootstepHeredoc(t.AsRoot(t.Tee, clientRelayCAFile, ">/dev/null"), p.caPEM),
 			t.AsRoot(t.Chmod, "0644", clientRelayCAFile))

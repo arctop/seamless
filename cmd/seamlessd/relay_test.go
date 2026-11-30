@@ -139,11 +139,11 @@ func relayCmdPost(t *testing.T, client *http.Client, path, body string, header h
 	return resp.StatusCode, string(out)
 }
 
-// `seamlessd relay` names its two commands and settles its arguments before
-// it touches anything.
+// `seamlessd relay` names its commands and settles its arguments before it
+// touches anything.
 func TestRelayCmd_SettlesItsArguments(t *testing.T) {
 	require.ErrorContains(t, runRelay(nil), "name a command")
-	require.ErrorContains(t, runRelay([]string{"bogus"}), `unknown command "bogus": valid commands are serve, pair`)
+	require.ErrorContains(t, runRelay([]string{"bogus"}), `unknown command "bogus": valid commands are serve, pair, upgrade`)
 	require.ErrorContains(t, runRelayServe([]string{"extra"}), `unexpected argument "extra"`)
 	require.Error(t, runRelayServe([]string{"--bogus"}))
 	require.ErrorContains(t, runRelayPair(nil), "--server and --code are required")
