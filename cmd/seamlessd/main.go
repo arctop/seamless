@@ -825,14 +825,18 @@ func runServe(args []string) error {
 			"interval", time.Duration(cfg.Gardener.IntervalMinutes)*time.Minute)
 	}
 
-	mux := daemonRoutes{
+	// A relay's report of its own build (update.RelayBuildHeader) reaches a
+	// route only on a request an active relay's certificate authenticated: the
+	// device edge keeps it there alone, and the guard removes every other copy
+	// on both listeners (the peer_auth socket, and TCP while pairing is off).
+	mux := devices.RelayBuildGuard(daemonRoutes{
 		healthz:   healthzHandler(db, instance, upd.Status),
 		mcp:       mcpSrv.Handler(),
 		a2a:       a2aSrv.Handler(),
 		agentCard: a2aSrv.CardHandler(),
 		hooks:     hooksH,
 		console:   consoleSrv,
-	}.mux()
+	}.mux())
 
 	// Host allowlist outermost, then the activity tracker, then the routes
 	// (daemonHandler). The effective list is allowed_hosts plus the host of
@@ -841,7 +845,7 @@ func runServe(args []string) error {
 	tlsOn := cfg.TLSEnabled()
 	// Under peer_auth every TCP request is the owner's: the bearer key the
 	// routes check is the owner account's key.
-	var tcpRoutes http.Handler = mux
+	tcpRoutes := mux
 	if pairing != nil {
 		if peer != nil {
 			// Under peer_auth a relay peer_auth.relays maps is judged by what

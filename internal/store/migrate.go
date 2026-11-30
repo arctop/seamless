@@ -183,6 +183,9 @@ var migration057 string
 //go:embed migrations/058_session_usage_agent_minutes.sql
 var migration058 string
 
+//go:embed migrations/059_device_builds.sql
+var migration059 string
+
 // Migration is a single numbered schema migration.
 type Migration struct {
 	Version int
@@ -205,6 +208,22 @@ func columnPresent(table, column string) func(context.Context, *sql.Conn) (bool,
 			return false, fmt.Errorf("store.migrate: read %s columns: %w", table, err)
 		}
 		return n > 0, nil
+	}
+}
+
+// columnsPresent is a Present for a migration that adds several columns to
+// one table in its one transaction: present only when every one is there. A
+// schema holding some of them is no state a migration left, and running the
+// SQL then fails on the duplicate, as it should.
+func columnsPresent(table string, columns ...string) func(context.Context, *sql.Conn) (bool, error) {
+	return func(ctx context.Context, conn *sql.Conn) (bool, error) {
+		for _, column := range columns {
+			present, err := columnPresent(table, column)(ctx, conn)
+			if err != nil || !present {
+				return false, err
+			}
+		}
+		return true, nil
 	}
 }
 
@@ -270,6 +289,8 @@ func migrationList() []Migration {
 		{Version: 56, SQL: migration056},
 		{Version: 57, SQL: migration057},
 		{Version: 58, SQL: migration058, Present: columnPresent("session_usage", "agent_minutes")},
+		{Version: 59, SQL: migration059, Present: columnsPresent("devices", "relay_build", "relay_build_seen_at", "seam_build",
+			"seam_build_seen_at")},
 	}
 }
 

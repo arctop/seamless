@@ -112,11 +112,17 @@ func TestClientSeamRows(t *testing.T) {
 	})
 }
 
-// Off peer_auth's socket there is no row at all: the report is as it was.
+// Off peer_auth's socket there is no hooks' seam row: a client computer's
+// report has its client.version row alone (plan:client-updates). The server
+// address answers nothing, so the row says it compared nothing.
 func TestClientSeamChecks_OnlyOnASocketClient(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.Role = "client"
-	require.Nil(t, clientSeamChecks(cfg))
+	cfg.Addr = "127.0.0.1:1"
+	rows := clientSeamChecks(cfg)
+	require.Len(t, rows, 1)
+	require.Equal(t, "client.version", rows[0].name)
+	require.Equal(t, statusInfo, rows[0].status)
 }
 
 func TestReleaseSignersCheck(t *testing.T) {

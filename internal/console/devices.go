@@ -25,6 +25,7 @@ import (
 	"github.com/arctop/seamless/internal/devices"
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // DevicesView is what the Devices page needs of the daemon's device pairing
@@ -80,6 +81,92 @@ type deviceRow struct {
 	// InPlace is an active relay its one-time code alone paired that waits
 	// for the owner's approval in place (DevicesView.InPlace).
 	InPlace bool `json:"in_place,omitempty"`
+	// Builds are the builds it last reported, as the page words them.
+	Builds deviceBuilds `json:"builds"`
+}
+
+// deviceBuild is one build a paired device reported, as the page shows it:
+// words made from a parsed version (update.ParseBuild over what the edge
+// recorded), never from the text a header carried.
+type deviceBuild struct {
+	// Version is a published release's version, "v0.12.3"; "" otherwise.
+	Version string `json:"version,omitempty"`
+	// Source is a build that names no published release.
+	Source bool `json:"source,omitempty"`
+	// None is a relay whose requests name no build: one of a release from
+	// before relays named theirs.
+	None bool `json:"none,omitempty"`
+	// Behind says it is older than this server's release: a release behind
+	// it, or a relay that names no build.
+	Behind bool       `json:"behind,omitempty"`
+	SeenAt *time.Time `json:"seen_at,omitempty"`
+}
+
+// Words names the build for a person.
+func (b deviceBuild) Words() string {
+	switch {
+	case b.Version != "":
+		return b.Version
+	case b.None:
+		return "of an earlier release, which names no build"
+	}
+	return "a source build"
+}
+
+// deviceBuilds are a paired device's builds: its relay's seamlessd and seam.
+// Each is nil until a request recorded it.
+type deviceBuilds struct {
+	Relay *deviceBuild `json:"relay,omitempty"`
+	Seam  *deviceBuild `json:"seam,omitempty"`
+}
+
+// Behind says one of its builds is behind this server's.
+func (d deviceRow) Behind() bool {
+	return (d.Builds.Relay != nil && d.Builds.Relay.Behind) || (d.Builds.Seam != nil && d.Builds.Seam.Behind)
+}
+
+// daemonBuild is this server's own release, as its build token reads
+// (update.BuildToken, update.ParseBuild): ok is false for a build that names
+// no release, and for a console that runs no update check, and then no device
+// is marked behind.
+func (s *Service) daemonBuild() (update.Version, bool) {
+	if s.cfg.Updates == nil {
+		return update.Version{}, false
+	}
+	st := s.cfg.Updates.Status()
+	return update.ParseBuild(update.BuildToken(st.Distribution, st.Version))
+}
+
+// devicesBuildsOf words a device's recorded builds against the server's
+// release (ok false: none to compare with).
+func devicesBuildsOf(d store.Device, server update.Version, ok bool) deviceBuilds {
+	return deviceBuilds{
+		Relay: devicesBuildOf(d.RelayBuild, d.RelayBuildSeenAt, true, server, ok),
+		Seam:  devicesBuildOf(d.SeamBuild, d.SeamBuildSeenAt, false, server, ok),
+	}
+}
+
+// devicesBuildOf words one recorded build (store.ValidDeviceBuild's forms):
+// nil when none was recorded.
+func devicesBuildOf(recorded string, seen *time.Time, relay bool, server update.Version, ok bool) *deviceBuild {
+	if seen == nil {
+		return nil
+	}
+	b := &deviceBuild{SeenAt: seen}
+	switch v, parsed := update.ParseBuild(recorded); {
+	case parsed:
+		b.Version = "v" + v.String()
+		b.Behind = ok && v.Compare(server) < 0
+	case recorded == "" && relay:
+		// The relay names no build: it predates this server, whose relays
+		// name theirs.
+		b.None, b.Behind = true, ok
+	case recorded == "":
+		return nil
+	default:
+		b.Source = true
+	}
+	return b
 }
 
 // KindLabel names the device's kind for a person.
@@ -138,6 +225,10 @@ type devicesData struct {
 	InPlace []deviceRow `json:"in_place,omitempty"`
 	Paired  []deviceRow `json:"paired"`
 	Ended   []deviceRow `json:"ended"`
+	// ServerBuild is this server's release, "v0.12.3", that a paired device's
+	// builds are compared with; "" for a build that names no release, and
+	// then none is marked behind.
+	ServerBuild string `json:"server_build,omitempty"`
 	// Code is a code just minted, for a browser that posted the form without
 	// the page's script; nil otherwise. It is never in a URL.
 	Code *devices.Code `json:"code,omitempty"`
@@ -174,8 +265,12 @@ func (s *Service) devicesFor(r *http.Request, code *devices.Code) (devicesData, 
 	d.NeedsTLS = server.PairingNeedsTLS()
 	d.NamesUser = server.PairingNamesUser()
 	d.Loopback = server.PairingLoopbackOnly()
+	own, release := s.daemonBuild()
+	if release {
+		d.ServerBuild = "v" + own.String()
+	}
 	for _, dev := range list {
-		row := deviceRow{Device: dev, Now: dev.StatusAt(now)}
+		row := deviceRow{Device: dev, Now: dev.StatusAt(now), Builds: devicesBuildsOf(dev, own, release)}
 		switch row.Now {
 		case store.DevicePending:
 			d.Pending = append(d.Pending, row)

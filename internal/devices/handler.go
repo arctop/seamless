@@ -83,6 +83,14 @@ func clearPairing(r *http.Request) bool {
 //     request's context (RelayAttributesOf), for the daemon's relay judge.
 //     Every other request has them stripped unread, so a bearer request or a
 //     key device carrying them is judged as the bearer request it is.
+//   - A relay's report of its own build (update.RelayBuildHeader) survives
+//     only on a request an active relay's certificate authenticated, once
+//     (relayBuildOf); every other request has it removed, so a route reads it
+//     as the relay's own report (RelayBuildGuard does the same on the
+//     listeners the edge does not front). A served request of a paired device
+//     records the builds it reported, the relay's and seam's
+//     (update.SeamBuildHeader), at most once a minute each per device
+//     (store.RecordDeviceBuilds).
 //   - It serves the pairing endpoints itself, and only over TLS or from this
 //     computer's loopback: a pairing over plain http from another computer
 //     is refused unread (errPlainHTTPPairing, 403, reason tls).
@@ -126,6 +134,7 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == PairPath || r.URL.Path == PairStatusPath {
 			StripRelayAttributes(r.Header)
+			StripRelayBuild(r.Header)
 			if clearPairing(r) {
 				s.cfg.Logger.Warn("devices: refused a pairing over plain http from another computer", "path", r.URL.Path,
 					"peer", r.RemoteAddr)
@@ -138,11 +147,13 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 		cred, ok, err := s.authenticate(r)
 		if err != nil {
 			StripRelayAttributes(r.Header)
+			StripRelayBuild(r.Header)
 			s.refuse(w, r, err)
 			return
 		}
 		var attrs RelayAttributes
 		forwarded := false
+		relayBuild := ""
 		if ok && cred.Kind == KindRelay {
 			// The relay's own report of its local caller: read before the
 			// headers go, and refused whole when it does not parse.
@@ -151,6 +162,11 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 				http.Error(w, "bad request: "+plainError(err), http.StatusBadRequest)
 				return
 			}
+			// Its report of its own build stays on the request, for the
+			// routes, and nowhere else.
+			relayBuild = relayBuildOf(r.Header)
+		} else {
+			StripRelayBuild(r.Header)
 		}
 		StripRelayAttributes(r.Header)
 		if !ok {
@@ -184,6 +200,10 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 		}
 		if s.refusedNotOwner(w, r, cred, attrs, forwarded) {
 			return
+		}
+		builds := requestBuilds(r, cred, relayBuild, forwarded)
+		if err := store.RecordDeviceBuilds(r.Context(), s.cfg.DB, cred.DeviceID, builds, s.cfg.Now()); err != nil {
+			s.cfg.Logger.Warn("devices: record a device's builds", "device", cred.DeviceID, "error", err)
 		}
 		ctx = WithCredential(ctx, cred)
 		if forwarded {

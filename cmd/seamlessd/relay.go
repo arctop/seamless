@@ -208,7 +208,7 @@ func relayServe(ctx context.Context, o relayServeOptions) error {
 	}
 	// The relay's own account (the pinned one, which holds its key) is never a caller it vouches for.
 	fwd := relay.NewForwarder(server, st.ServerFingerprint, rt, logger).RefusingAccount(self).
-		PairingAgainWith(st.PairAgainCommand(o.layout.DataDir))
+		PairingAgainWith(st.PairAgainCommand(o.layout.DataDir)).ReportingBuild(distribution, version)
 	return relay.Serve(ctx, ln, fwd, logger)
 }
 

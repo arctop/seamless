@@ -20,6 +20,12 @@ package main
 // The row says which one this machine has. It is information, not a fault,
 // for the first two (the guide's trade-off); a root's copy built from another
 // commit than the daemon's is a warning, with the refresh step.
+//
+// And doctor's "client.version" row on every client computer (role: client):
+// this computer's seamlessd and the seam its hooks run, against the release
+// the server names at /healthz (plan:client-updates: client computers follow
+// the server's version). Only published releases are compared, as their
+// build tokens read (update.BuildToken, update.ParseBuild).
 
 import (
 	"debug/buildinfo"
@@ -37,6 +43,7 @@ import (
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/hooks"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // guideClientSection is the guide's section on the root-owned client copy.
@@ -69,7 +76,14 @@ func hostClientSeamEnv(cfg config.Config) clientSeamEnv {
 			return healthzCommit(cfg)
 		},
 	}
-	var settings []string
+	env.seams = hookSeams()
+	return env
+}
+
+// hookSeams are the seam executables the Claude Code hooks run, as the
+// owner's and the managed settings record them.
+func hookSeams() []string {
+	var settings, seams []string
 	if home, err := expandHome("~/.claude/settings.json"); err == nil {
 		settings = append(settings, home)
 	}
@@ -84,11 +98,11 @@ func hostClientSeamEnv(cfg config.Config) clientSeamEnv {
 		if expanded, err := expandHome(bin); err == nil {
 			bin = expanded
 		}
-		if !slices.Contains(env.seams, bin) {
-			env.seams = append(env.seams, bin)
+		if !slices.Contains(seams, bin) {
+			seams = append(seams, bin)
 		}
 	}
-	return env
+	return seams
 }
 
 // binaryRevision is the VCS revision Go embedded in the binary at path.
@@ -108,37 +122,165 @@ func binaryRevision(path string) (string, bool) {
 // healthzCommit asks the daemon cfg dials which release and commit it runs.
 // /healthz sends no credential and reveals no data.
 func healthzCommit(cfg config.Config) (string, string, bool) {
+	h, ok := readHealthz(cfg)
+	if !ok || h.commit == "" {
+		return "", "", false
+	}
+	return h.version, h.commit, true
+}
+
+// healthzFacts is what a daemon's /healthz says of its build: the version
+// without its "+commit", the commit, and the distribution.
+type healthzFacts struct {
+	version, commit, distribution string
+}
+
+// release is the published release the facts name, as the daemon's build
+// token reads: ok false for a build that names none.
+func (h healthzFacts) release() (update.Version, bool) {
+	return update.ParseBuild(update.BuildToken(h.distribution, h.version))
+}
+
+// readHealthz asks the daemon cfg dials for its /healthz, through
+// cfg.HTTPClient: ok false when it does not answer 200 with JSON.
+func readHealthz(cfg config.Config) (healthzFacts, bool) {
 	client, err := cfg.HTTPClient(codexActivityTimeout)
 	if err != nil {
-		return "", "", false
+		return healthzFacts{}, false
 	}
 	resp, err := client.Get(cfg.ServerURL() + "/healthz")
 	if err != nil {
-		return "", "", false
+		return healthzFacts{}, false
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return "", "", false
+		return healthzFacts{}, false
 	}
 	var body struct {
-		Version string `json:"version"`
-		Commit  string `json:"commit"`
+		Version      string `json:"version"`
+		Commit       string `json:"commit"`
+		Distribution string `json:"distribution"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&body); err != nil || body.Commit == "" {
-		return "", "", false
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&body); err != nil {
+		return healthzFacts{}, false
 	}
 	version, _, _ := strings.Cut(body.Version, "+")
-	return version, body.Commit, true
+	return healthzFacts{version: version, commit: body.Commit, distribution: body.Distribution}, true
 }
 
-// clientSeamChecks is the row for each seam the hooks run, on a client of a
-// peer_auth socket only: elsewhere there is no daemon account to keep it
-// from, and the report is as it was.
+// clientSeamChecks is, on a client computer (role: client), the
+// client.version row, and the row for each seam the hooks run on a client of
+// a peer_auth socket: elsewhere there is no daemon account to keep it from,
+// and the report is as it was.
 func clientSeamChecks(cfg config.Config) []check {
-	if cfg.SocketPath() == "" || (runtime.GOOS != "darwin" && runtime.GOOS != "linux") {
-		return nil
+	var out []check
+	if cfg.IsClient() {
+		out = append(out, clientVersionRow(hostClientVersionEnv(cfg)))
 	}
-	return clientSeamRows(hostClientSeamEnv(cfg))
+	if cfg.SocketPath() == "" || (runtime.GOOS != "darwin" && runtime.GOOS != "linux") {
+		return out
+	}
+	return append(out, clientSeamRows(hostClientSeamEnv(cfg))...)
+}
+
+// clientVersionEnv is what the client.version row reads, injectable for
+// tests.
+type clientVersionEnv struct {
+	// distribution, version and commit are this seamlessd's stamp.
+	distribution, version, commit string
+	// seams are the seam executables this computer's hooks run, else the one
+	// beside this seamlessd.
+	seams []string
+	// revision is the commit a binary was built from (its embedded VCS
+	// revision), ok false when it carries none.
+	revision func(path string) (string, bool)
+	// server reads the server's /healthz, ok false when it does not answer.
+	server func() (healthzFacts, bool)
+}
+
+// hostClientVersionEnv reads this computer for cfg.
+func hostClientVersionEnv(cfg config.Config) clientVersionEnv {
+	env := clientVersionEnv{distribution: distribution, version: version, commit: commit, revision: binaryRevision,
+		server: func() (healthzFacts, bool) { return readHealthz(cfg) }}
+	env.seams = hookSeams()
+	if len(env.seams) == 0 {
+		if seam := resolveSeamBin(""); filepath.IsAbs(seam) {
+			env.seams = []string{seam}
+		}
+	}
+	return env
+}
+
+// clientVersionRow is the client.version row: this seamlessd's release and
+// each hook seam's against the server's.
+//
+// seam's own version cannot be read from its file: -X stamps are not in a
+// binary's build info, and a release's build info holds no tag. Its commit is
+// (vcs.revision, as for root's copy above), and every release builds seam and
+// seamlessd from the one commit its tag names. So a seam built from the
+// server's commit is the server's build, one built from this seamlessd's
+// commit is this seamlessd's, and one from any other commit is neither, which
+// is a warning: its release cannot be told, and it may be behind.
+func clientVersionRow(env clientVersionEnv) check {
+	const name = "client.version"
+	own, ownRelease := update.ParseBuild(update.BuildToken(env.distribution, env.version))
+	ownWords := "this seamlessd, a build that names no release,"
+	if ownRelease {
+		ownWords = "seamlessd v" + own.String() + " here"
+	}
+	h, answered := env.server()
+	if !answered {
+		return check{statusInfo, name, "the server's /healthz did not answer, so " + ownWords + " was not compared with its release"}
+	}
+	server, serverRelease := h.release()
+	if !serverRelease {
+		return check{statusInfo, name, "the server runs a build that names no release, so " + ownWords + " was not compared with it"}
+	}
+	status := statusOK
+	var parts []string
+	worse := func(s checkStatus) {
+		if s > status {
+			status = s
+		}
+	}
+	switch {
+	case !ownRelease:
+		worse(statusInfo)
+		parts = append(parts, ownWords+" is not compared with the server's v"+server.String())
+	case own.Compare(server) < 0:
+		worse(statusWarn)
+		parts = append(parts, fmt.Sprintf("seamlessd v%s here is behind the server's v%s", own, server))
+	case own.Compare(server) > 0:
+		worse(statusInfo)
+		parts = append(parts, fmt.Sprintf("seamlessd v%s here is newer than the server's v%s, which client computers follow", own, server))
+	default:
+		parts = append(parts, fmt.Sprintf("seamlessd here is the server's release, v%s", server))
+	}
+	ownCommit := env.commit
+	if ownCommit == unknownBuildInfo {
+		ownCommit = ""
+	}
+	for _, seam := range env.seams {
+		rev, ok := env.revision(seam)
+		switch {
+		case !ok:
+			worse(statusInfo)
+			parts = append(parts, fmt.Sprintf("seam %s names no commit, so its release cannot be told", seam))
+		case h.commit != "" && strings.HasPrefix(rev, h.commit):
+			parts = append(parts, fmt.Sprintf("seam %s is built from the server's commit", seam))
+		case ownCommit != "" && strings.HasPrefix(rev, ownCommit):
+			parts = append(parts, fmt.Sprintf("seam %s is built from this seamlessd's commit", seam))
+		default:
+			worse(statusWarn)
+			parts = append(parts, fmt.Sprintf("seam %s is built from commit %s, neither this seamlessd's nor the server's, so it may be behind",
+				seam, rev[:min(len(rev), shortCommitLen)]))
+		}
+	}
+	detail := strings.Join(parts, "; ")
+	if status == statusWarn {
+		detail += fmt.Sprintf(": update Seamless on this computer to the server's release, v%s", server)
+	}
+	return check{status, name, detail}
 }
 
 // clientSeamRows judges each seam in env.

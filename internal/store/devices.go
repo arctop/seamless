@@ -168,6 +168,20 @@ type Device struct {
 	// device, a pairing from before migration 050, or one a relay of an
 	// earlier release made (OwnerUnbound).
 	OwnerUID uint32 `json:"owner_uid,omitempty"`
+	// RelayBuild is the build of a relay's seamlessd, as its last recorded
+	// request named it (migration 059): a published release's version
+	// ("0.12.3"), DeviceBuildSource, or "" for a request that named none (a
+	// relay of an earlier release). RelayBuildSeenAt is when; nil until a
+	// relay's request was recorded, and always for a key device. The four
+	// build fields are never marshaled as stored: a surface shows a build
+	// only as update.ParseBuild reads it (the console's Devices page).
+	RelayBuild       string     `json:"-"`
+	RelayBuildSeenAt *time.Time `json:"-"`
+	// SeamBuild is seam's build, as the last hook request that named one said:
+	// a release's version or DeviceBuildSource; "" while none has.
+	// SeamBuildSeenAt is when; nil until then.
+	SeamBuild       string     `json:"-"`
+	SeamBuildSeenAt *time.Time `json:"-"`
 }
 
 // OwnerUnbound reports a relay whose pairing recorded no owner's uid: one
@@ -432,7 +446,8 @@ func CountOpenPairingCodes(ctx context.Context, db *sql.DB, now time.Time) (int,
 }
 
 const deviceCols = `id, kind, name, status, fingerprint, public_key, key_hash, key_prefix, code_id, created_at, pending_until,
-	enrolled_at, approved_by, last_used_at, revoked_at, revoked_by, owner_uid`
+	enrolled_at, approved_by, last_used_at, revoked_at, revoked_by, owner_uid, relay_build, relay_build_seen_at, seam_build,
+	seam_build_seen_at`
 
 func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
 	var (
@@ -440,11 +455,13 @@ func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
 		keyHash                   sql.NullString
 		created, pending          string
 		enrolled, used, revokedAt sql.NullString
+		relaySeen, seamSeen       sql.NullString
 		publicKey                 []byte
 		ownerUID                  int64
 	)
 	if err := row.Scan(&d.ID, &d.Kind, &d.Name, &d.Status, &d.Fingerprint, &publicKey, &keyHash, &d.KeyPrefix, &d.CodeID,
-		&created, &pending, &enrolled, &d.ApprovedBy, &used, &revokedAt, &d.RevokedBy, &ownerUID); err != nil {
+		&created, &pending, &enrolled, &d.ApprovedBy, &used, &revokedAt, &d.RevokedBy, &ownerUID, &d.RelayBuild, &relaySeen,
+		&d.SeamBuild, &seamSeen); err != nil {
 		return Device{}, err
 	}
 	if ownerUID < 0 || ownerUID > int64(^uint32(0)) {
@@ -466,7 +483,8 @@ func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
 		name string
 		src  sql.NullString
 		dst  **time.Time
-	}{{"enrolled_at", enrolled, &d.EnrolledAt}, {"last_used_at", used, &d.LastUsedAt}, {"revoked_at", revokedAt, &d.RevokedAt}} {
+	}{{"enrolled_at", enrolled, &d.EnrolledAt}, {"last_used_at", used, &d.LastUsedAt}, {"revoked_at", revokedAt, &d.RevokedAt},
+		{"relay_build_seen_at", relaySeen, &d.RelayBuildSeenAt}, {"seam_build_seen_at", seamSeen, &d.SeamBuildSeenAt}} {
 		if !f.src.Valid {
 			continue
 		}
@@ -956,6 +974,86 @@ func TouchDevice(ctx context.Context, db *sql.DB, id string, now time.Time) erro
 		WHERE id = ? AND status = ? AND (last_used_at IS NULL OR last_used_at <= ?)`,
 		core.FormatTime(now), id, DeviceActive, core.FormatTime(now.Add(-deviceTouchEvery))); err != nil {
 		return fmt.Errorf("store.TouchDevice: %w", err)
+	}
+	return nil
+}
+
+// DeviceBuildSource is a build a device reported that names no published
+// release: a source build, a snapshot, or a value that does not parse as a
+// release's version. The devices table records it in place of the value.
+const DeviceBuildSource = "source"
+
+// maxDeviceBuildLen bounds a recorded build (the columns' CHECK).
+const maxDeviceBuildLen = 32
+
+// ValidDeviceBuild reports whether b is a build the devices table records:
+// "" (none named), DeviceBuildSource, or a published release's version in
+// its one spelling, three decimal numbers without a "v" or a leading zero
+// ("0.12.3"). The edge stores only these, never a header's text.
+func ValidDeviceBuild(b string) bool {
+	if b == "" || b == DeviceBuildSource {
+		return true
+	}
+	if len(b) > maxDeviceBuildLen {
+		return false
+	}
+	parts := strings.Split(b, ".")
+	if len(parts) != 3 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" || (len(p) > 1 && p[0] == '0') || len(p) > 9 {
+			return false
+		}
+		for _, c := range p {
+			if c < '0' || c > '9' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// DeviceBuilds is what one request of a paired device reported of its builds,
+// each in a form ValidDeviceBuild accepts. Only what a request carried is
+// recorded: Relay when HasRelay (the request was a relay's; "" is a relay
+// that named none), Seam when HasSeam (the request named seam's build).
+type DeviceBuilds struct {
+	HasRelay bool
+	Relay    string
+	HasSeam  bool
+	Seam     string
+}
+
+// RecordDeviceBuilds records the builds the active device id's request
+// reported at now, each at most once every deviceTouchEvery, as TouchDevice
+// records its use: a build recorded within the last minute is left as it is,
+// whatever this request said, so a device's request rate never becomes a
+// write rate. The two have a stamp each (migration 059): the relay names its
+// build on every request, seam on hook requests alone. A revoked or pending
+// device records nothing.
+func RecordDeviceBuilds(ctx context.Context, db *sql.DB, id string, b DeviceBuilds, now time.Time) error {
+	const op = "store.RecordDeviceBuilds"
+	if !b.HasRelay && !b.HasSeam {
+		return nil
+	}
+	if (b.HasRelay && !ValidDeviceBuild(b.Relay)) || (b.HasSeam && !ValidDeviceBuild(b.Seam)) {
+		return fmt.Errorf("%s: %w: a build is a release's version, %q or empty", op, ErrInvalidDevice, DeviceBuildSource)
+	}
+	// ?5 and ?7 say which builds the request carried; a build is due when it
+	// was never recorded or was recorded before ?3. Every CASE reads the row
+	// as it was before this statement.
+	const q = `UPDATE devices SET
+		relay_build         = CASE WHEN ?5 AND (relay_build_seen_at IS NULL OR relay_build_seen_at <= ?3) THEN ?6 ELSE relay_build END,
+		relay_build_seen_at = CASE WHEN ?5 AND (relay_build_seen_at IS NULL OR relay_build_seen_at <= ?3) THEN ?4 ELSE relay_build_seen_at END,
+		seam_build          = CASE WHEN ?7 AND (seam_build_seen_at IS NULL OR seam_build_seen_at <= ?3) THEN ?8 ELSE seam_build END,
+		seam_build_seen_at  = CASE WHEN ?7 AND (seam_build_seen_at IS NULL OR seam_build_seen_at <= ?3) THEN ?4 ELSE seam_build_seen_at END
+		WHERE id = ?1 AND status = ?2 AND (
+			(?5 AND (relay_build_seen_at IS NULL OR relay_build_seen_at <= ?3)) OR
+			(?7 AND (seam_build_seen_at IS NULL OR seam_build_seen_at <= ?3)))`
+	if _, err := db.ExecContext(ctx, q, id, DeviceActive, core.FormatTime(now.Add(-deviceTouchEvery)), core.FormatTime(now),
+		b.HasRelay, b.Relay, b.HasSeam, b.Seam); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
 	}
 	return nil
 }

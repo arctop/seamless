@@ -10,13 +10,14 @@
 // process chain per request (access.Peer.Chain), and forwards the request to
 // the server it paired with, over TLS with its own client certificate
 // (devices.RelayIdentity), carrying those two facts in the headers the wire
-// contract names (HeaderVersion, HeaderUID, HeaderChain). Every
-// X-Seamless-Relay-* header and the Authorization header a local client sent
-// are removed first; everything else passes through unchanged, the agent
-// process identity (X-Seamless-Agent-Process, which the local seam computes
-// with internal/agentproc) and Mcp-Session-Id included. Responses stream back
-// as they arrive: MCP's streamable HTTP and SSE, an elicitation's round trip,
-// the console's live feed.
+// contract names (HeaderVersion, HeaderUID, HeaderChain), and the build of the
+// seamlessd it runs (update.RelayBuildHeader, Forwarder.ReportingBuild). Every
+// X-Seamless-Relay-* header, any update.RelayBuildHeader and the Authorization
+// header a local client sent are removed first; everything else passes
+// through unchanged, the agent process identity (X-Seamless-Agent-Process,
+// which the local seam computes with internal/agentproc) and Mcp-Session-Id
+// included. Responses stream back as they arrive: MCP's streamable HTTP and
+// SSE, an elicitation's round trip, the console's live feed.
 //
 // What it never does: decide anything. The server judges every request (the
 // relay says who is asking, never that the owner said yes); the relay

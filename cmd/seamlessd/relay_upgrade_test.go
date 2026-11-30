@@ -492,7 +492,11 @@ func TestRelayUpgrade_CopyBlockRunsOnAnExistingLayout(t *testing.T) {
 			require.NotContains(t, s, never)
 		}
 	}
-	require.Contains(t, strings.Join(sudo, "\n"), "kickstart -k system/com.arctop.seamless.relay")
+	restart := "kickstart -k system/com.arctop.seamless.relay"
+	if runtime.GOOS == "linux" {
+		restart = "systemctl restart seamless-relay"
+	}
+	require.Contains(t, strings.Join(sudo, "\n"), restart)
 
 	// Again, on the layout the first run left: root's copy is this one, so it
 	// ends before any sudo.

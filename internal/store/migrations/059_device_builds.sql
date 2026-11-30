@@ -1,0 +1,50 @@
+-- The builds a paired computer reports (plan:client-updates; owner decision
+-- 2026-11-30: client computers follow the server's version). A relay names the
+-- build of the seamlessd it runs on every request it forwards
+-- (update.RelayBuildHeader), and seam names its own on every hook request
+-- (update.SeamBuildHeader). The device edge (devices.Service.Edge) records the
+-- last of each it saw, per device, so the Devices page can say which computer
+-- has fallen behind this server.
+--
+-- Two columns of time, one per build, rather than one for both: the two arrive
+-- on different requests. A relay names its build on every request, the MCP
+-- traffic included; seam names its own on hook requests alone. Each is written
+-- at most once a minute per device, as last_used_at is, and one shared stamp
+-- would let the far more frequent requests that carry no seam build hold the
+-- seam's write off.
+--
+-- Additive only: four columns on devices, each with a default or nullable.
+-- Nothing is dropped, renamed or retyped, and no index changes. The previous
+-- release names its columns in every statement over devices, so it reads and
+-- writes a database this one migrated exactly as before, and its inserts take
+-- the defaults. Metadata about a paired computer only, about no project; no
+-- corpus content, and never the text a header carried: the edge stores a build
+-- only in the one form below.
+--
+--   relay_build          the build of the relay's seamlessd, as its last
+--                        request recorded named it: a published release's
+--                        version ("0.12.3", update.ParseBuild's one spelling),
+--                        'source' for a build that names no release (a source
+--                        build, or any value that does not parse), or '' for
+--                        a request that named none (a relay of a release from
+--                        before this one). Always '' for a key device.
+--   relay_build_seen_at  when it was recorded, core.TimeFormat; NULL until a
+--                        relay's request was.
+--   seam_build           seam's build, as the last hook request that named one
+--                        said: a release's version or 'source'. '' while no
+--                        request has named one (a seam of an earlier release
+--                        names none, and is never recorded).
+--   seam_build_seen_at   when it was recorded; NULL until then.
+--
+-- RESTORE AND ROLLBACK. A restore keeps today's devices, these columns with
+-- them (store.keptTables, over the columns both databases have). An update
+-- rollback to the previous release leaves the columns in place, unread and no
+-- longer written; a later release reads what they held then.
+--
+-- ARCHIVE MERGE AND IMPORT. devices is never merged (internal/archive/merge.go).
+-- A fresh import revokes every device the snapshot holds
+-- (store.RevokeAllDevices), builds and all.
+ALTER TABLE devices ADD COLUMN relay_build TEXT NOT NULL DEFAULT '' CHECK (length(relay_build) <= 32);
+ALTER TABLE devices ADD COLUMN relay_build_seen_at TEXT;
+ALTER TABLE devices ADD COLUMN seam_build TEXT NOT NULL DEFAULT '' CHECK (length(seam_build) <= 32);
+ALTER TABLE devices ADD COLUMN seam_build_seen_at TEXT;

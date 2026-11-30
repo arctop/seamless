@@ -17,6 +17,7 @@ import (
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/devices"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // The headers of the wire contract between a relay and its server, which
@@ -71,6 +72,20 @@ type Forwarder struct {
 	// (State.PairAgainCommand), set by PairingAgainWith, for the words of a
 	// refusal of another server certificate than the pinned one.
 	again string
+	// build is the build token of the seamlessd this relay runs
+	// (update.BuildToken), set by ReportingBuild: every forwarded request
+	// carries it as update.RelayBuildHeader. "" sends none.
+	build string
+}
+
+// ReportingBuild makes f name, on every request it forwards, the build of the
+// seamlessd it runs: update.RelayBuildHeader set to
+// update.BuildToken(distribution, version), after removing any copy the local
+// caller sent. The server records it per device, and its routes read it as
+// this relay's own report. It returns f.
+func (f *Forwarder) ReportingBuild(distribution, version string) *Forwarder {
+	f.build = update.BuildToken(distribution, version)
+	return f
 }
 
 // PairingAgainWith makes f's refusal of a server certificate other than the
@@ -230,10 +245,11 @@ func (f *Forwarder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // rewrite is the outgoing request: the server's address, the caller's
-// attributes, and nothing a local client said about either. ReverseProxy has
-// already removed the hop-by-hop headers and every X-Forwarded-* header, but
-// puts an upgrade's Connection and Upgrade back: they go too, so a server
-// could never be asked to switch (ServeHTTP refuses such a request first).
+// attributes, this relay's build (ReportingBuild), and nothing a local client
+// said about any of them. ReverseProxy has already removed the hop-by-hop
+// headers and every X-Forwarded-* header, but puts an upgrade's Connection
+// and Upgrade back: they go too, so a server could never be asked to switch
+// (ServeHTTP refuses such a request first).
 func (f *Forwarder) rewrite(pr *httputil.ProxyRequest) {
 	pr.SetURL(f.server)
 	for _, h := range []http.Header{pr.Out.Header, pr.Out.Trailer} {
@@ -241,6 +257,7 @@ func (f *Forwarder) rewrite(pr *httputil.ProxyRequest) {
 			continue
 		}
 		devices.StripRelayAttributes(h)
+		devices.StripRelayBuild(h)
 		h.Del("Authorization")
 		h.Del("Upgrade")
 		h.Del("Connection")
@@ -250,6 +267,9 @@ func (f *Forwarder) rewrite(pr *httputil.ProxyRequest) {
 	pr.Out.Header.Set(HeaderUID, strconv.FormatUint(uint64(a.UID), 10))
 	pr.Out.Header.Set(HeaderChain, strings.Join(a.Chain, ","))
 	pr.Out.Header.Set(HeaderPrograms, devices.EncodeRelayPrograms(a.Programs))
+	if f.build != "" {
+		pr.Out.Header.Set(update.RelayBuildHeader, f.build)
+	}
 }
 
 // upstreamError answers a request the server did not: unreachable, or a TLS
