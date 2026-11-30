@@ -78,6 +78,7 @@ func commands() []cmd {
 		accessRequestCmd,
 		approveCmd,
 		touchIDEnrollCmd,
+		touchIDUpdateCmd,
 		touchIDStatusCmd,
 
 		proposalsCmd,

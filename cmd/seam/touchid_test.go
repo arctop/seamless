@@ -174,6 +174,14 @@ type touchRunner struct {
 	helper func(argv []string)
 	// openCode is open's exit status.
 	openCode int
+	// stagedVersion, when set, is the SeamlessVersion of the app ditto
+	// unpacks or copies (its Contents/Info.plist).
+	stagedVersion string
+	// running answers pgrep: each call takes the next value, and the last
+	// one repeats; empty is never running.
+	running []bool
+	// pgrepCode, when non-zero, is pgrep's exit status (2 or 3: it failed).
+	pgrepCode int
 }
 
 func newTouchRunner() *touchRunner {
@@ -223,7 +231,32 @@ func (f *touchRunner) exec(_ context.Context, argv []string, _ io.Reader, stdout
 		if argv[1] == "-x" {
 			dst = filepath.Join(dst, approverAppName)
 		}
-		return 0, os.MkdirAll(filepath.Join(dst, "Contents", "MacOS"), 0o755)
+		if err := os.MkdirAll(filepath.Join(dst, "Contents", "MacOS"), 0o755); err != nil {
+			return 0, err
+		}
+		if f.stagedVersion != "" {
+			return 0, os.WriteFile(filepath.Join(dst, "Contents", "Info.plist"), []byte(tidPlist(f.stagedVersion)), 0o644)
+		}
+		return 0, nil
+	case argv[0] == "pgrep":
+		if f.pgrepCode != 0 {
+			_, _ = io.WriteString(stderr, "pgrep: cannot list processes")
+			return f.pgrepCode, nil
+		}
+		f.mu.Lock()
+		running := false
+		if len(f.running) > 0 {
+			running = f.running[0]
+			if len(f.running) > 1 {
+				f.running = f.running[1:]
+			}
+		}
+		f.mu.Unlock()
+		if running {
+			_, _ = io.WriteString(stdout, "4242\n")
+			return 0, nil
+		}
+		return 1, nil
 	case argv[0] == "open":
 		if f.helper != nil {
 			f.helper(argv)
@@ -253,7 +286,11 @@ type touchRig struct {
 	// records what it was asked to verify.
 	sigErr   error
 	sigCalls []sigCall
+	// t is the test the rig was made for.
+	t testing.TB
 }
+
+func (r *touchRig) tb() testing.TB { return r.t }
 
 // sigCall is one release-signature check: the bundle, the asset and the tag.
 type sigCall struct {
@@ -266,7 +303,7 @@ func newTouchRig(t *testing.T, daemon http.Handler, typed string) *touchRig {
 	if runtime.GOOS == "windows" {
 		t.Skip("the peer_auth socket is a Unix deployment")
 	}
-	rig := &touchRig{runner: newTouchRunner(), sock: serveTouchSocket(t, daemon), home: t.TempDir()}
+	rig := &touchRig{runner: newTouchRunner(), sock: serveTouchSocket(t, daemon), home: t.TempDir(), t: t}
 	rig.host = newReleaseHost(t, []byte("PK\x03\x04 the app"))
 	e, _, _ := stubEnv()
 	rig.out, rig.errb = &strings.Builder{}, &strings.Builder{}
@@ -297,6 +334,8 @@ func newTouchRig(t *testing.T, daemon http.Handler, typed string) *touchRig {
 			rig.sigCalls = append(rig.sigCalls, sigCall{string(bundle), string(artifact), v})
 			return rig.sigErr
 		},
+		release:  func() bool { return true },
+		cacheDir: func() (string, error) { return filepath.Join(rig.home, "Library", "Caches", "seamless"), nil },
 	}
 	prev := newTouchIDWorld
 	newTouchIDWorld = func() touchIDWorld { return rig.world }
@@ -834,6 +873,7 @@ func TestTouchID_Help(t *testing.T) {
 	section := help[strings.Index(help, "\n"+groupAccess+":\n"):]
 	section = section[:strings.Index(section[1:], "\n\n")+1]
 	require.Contains(t, section, "seam touchid enroll [--app PATH] [--name NAME]")
+	require.Contains(t, section, "seam touchid update [--auto]")
 	require.Contains(t, section, "seam touchid status")
 	page := commandHelp(touchIDEnrollCmd)
 	for _, want := range []string{"Nothing installs it but this command", "an agent cannot use it", "unix:///path", approverBundleID} {

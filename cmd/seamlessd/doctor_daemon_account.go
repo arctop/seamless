@@ -38,6 +38,7 @@ func agentClientChecks(cfg config.Config, d doctorDB) []check {
 	checks := claudeRuntimeChecks()
 	checks = append(checks, hooksCheck(cfg))
 	checks = append(checks, clientSeamChecks(cfg)...)
+	checks = append(checks, approverAppChecks()...)
 	checks = append(checks, claudeDesktopChecks(resolveSeamBin(""), absConfigPath(cfg.SourcePath()))...)
 	// The events table codexChecks reads dates from migration 001, so an older
 	// schema answers it; with no database it drops its activity line.

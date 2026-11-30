@@ -57,6 +57,7 @@ import (
 
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/shellcmd"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // approverBundleID is the helper app's bundle identifier, the Identifier its
@@ -142,8 +143,9 @@ func bindTouchIDEnroll(fs *flag.FlagSet) *touchIDEnrollOpts {
 // approverEnrollArgs is the helper's command line for an enrollment: the
 // socket to enroll over, the name to list the key under, and on a client
 // computer --role client, so the helper looks up no account the server names
-// and says its commands run on the server. The code is not among them: the
-// owner types it into the helper's own dialog.
+// and says its commands run on the server (an app from before that flag is
+// refused before it opens: approverTakesRole). The code is not among them:
+// the owner types it into the helper's own dialog.
 func approverEnrollArgs(socket, name string, onClient bool) []string {
 	argv := []string{"enroll", "--socket", socket, "--name", name}
 	if onClient {
@@ -215,6 +217,14 @@ func runTouchIDEnroll(ctx context.Context, e *env, o *touchIDEnrollOpts, _ []str
 	// command comes from the window, which alone knows the new key's
 	// fingerprint.
 	onClient := onClientComputer(e, cfg)
+	if onClient && !approverTakesRole(ctx, e.run, target) {
+		// Only an app kept at the y/N gets here: a release seam installs its
+		// own. Without --role it would show the server's commands as this
+		// Mac's, so it is refused before it opens rather than given less.
+		v, _ := approverRelease(ctx, e.run, target)
+		return fmt.Errorf("the installed Seamless Approve is %s, older than %s, the first release that enrolls on a client computer "+
+			"(it does not take --role client): run seam touchid enroll again and answer y to replace it", v, approverRoleSince)
+	}
 	fmt.Fprintln(e.stdout, "\nOpening Seamless Approve. Its window shows this Mac's new key and the command that mints a one-time enrollment code for it.")
 	if onClient {
 		fmt.Fprintln(e.stdout, "Run that command in a terminal on the server, not on this Mac: this computer is a client (role: client), and the daemon's account and seamlessd are on the server. "+
@@ -430,9 +440,11 @@ var touchIDStatusCmd = spec("touchid status", groupAccess,
 	"is the Touch ID approver installed, and which Touch ID keys are enrolled",
 	noArgs(), bindNoOpts, runTouchIDStatus).withLong(
 	`Says whether Seamless Approve is installed at ~/Applications/Seamless
-Approve.app and how it is signed, whether server_url names the peer_auth
-socket the app talks to the daemon over, and which Touch ID keys the daemon
-has enrolled. It changes nothing; seam touchid enroll installs and enrolls.`)
+Approve.app and how it is signed, its version beside this seam's, how the last
+seam touchid update went, whether server_url names the peer_auth socket the
+app talks to the daemon over, and which Touch ID keys the daemon has enrolled.
+It changes nothing; seam touchid enroll installs and enrolls, and seam touchid
+update keeps the app at this seam's release.`)
 
 func runTouchIDStatus(ctx context.Context, e *env, _ *noOpts, _ []string) error {
 	if e.platform() != "darwin" {
@@ -464,6 +476,12 @@ func runTouchIDStatus(ctx context.Context, e *env, _ *noOpts, _ []string) error 
 			fmt.Fprintf(e.stdout, "Seamless Approve: installed at %s (%s, %s, %s)\n",
 				printable(target), printable(orDash(sig.identifier)), teamWords(sig.team), state)
 		}
+		fmt.Fprintln(e.stdout, "Versions: "+approverVersionWords(ctx, e, w, target))
+		if dir, err := w.cache(); err == nil {
+			if line := lastTouchIDUpdateWords(loadTouchIDUpdateState(dir), e.clock()); line != "" {
+				fmt.Fprintln(e.stdout, "Last update: "+line)
+			}
+		}
 	}
 	cfg, err := e.loadConfig()
 	if err != nil {
@@ -491,6 +509,54 @@ func runTouchIDStatus(ctx context.Context, e *env, _ *noOpts, _ []string) error 
 		fmt.Fprintf(e.stdout, "  %s  %q  added %s, %s\n", printable(k.ID), printable(k.Name), k.AddedAt.Local().Format("2006-01-02 15:04"), used)
 	}
 	return nil
+}
+
+// approverVersionWords puts the installed app's version beside this seam's,
+// and says what seam touchid update would make of the two.
+func approverVersionWords(ctx context.Context, e *env, w touchIDWorld, target string) string {
+	own, ownOK := w.version()
+	seam := "this seam is a source build (" + printable(buildToken()) + "), which installs no release of the app"
+	if ownOK {
+		seam = "this seam " + own.String()
+	}
+	raw, err := approverVersion(ctx, e.run, target)
+	if err != nil {
+		return fmt.Sprintf("Seamless Approve's version cannot be read (%v); %s", err, seam)
+	}
+	have, ok := update.ParseBuild(raw)
+	switch {
+	case !ok:
+		return fmt.Sprintf("Seamless Approve %q, a local or development build, which seam leaves alone; %s", raw, seam)
+	case !ownOK:
+		return fmt.Sprintf("Seamless Approve %s; %s", have, seam)
+	case have.Compare(own) == 0:
+		return fmt.Sprintf("Seamless Approve %s, the same release as this seam", have)
+	case have.Compare(own) > 0:
+		return fmt.Sprintf("Seamless Approve %s, newer than this seam (%s), which never downgrades it", have, own)
+	}
+	words := fmt.Sprintf("Seamless Approve %s, older than this seam (%s): seam touchid update replaces it with this seam's release and keeps its key", have, own)
+	if w.isRelease() {
+		words += ", and a session start runs it"
+	}
+	return words
+}
+
+// lastTouchIDUpdateWords describes the record seam touchid update keeps, ""
+// when there is none.
+func lastTouchIDUpdateWords(st touchIDUpdateState, now time.Time) string {
+	switch {
+	case !st.FailedAt.IsZero():
+		words := fmt.Sprintf("trying %s at %s did not install it: %s", st.Target, st.FailedAt.Local().Format("2006-01-02 15:04"), printable(st.Reason))
+		if v, ok := update.ParseBuild(st.Target); ok {
+			if until, waiting := st.waiting(v, now); waiting {
+				words += fmt.Sprintf(" (session starts try it again after %s; seam touchid update tries now)", until.Local().Format("2006-01-02 15:04"))
+			}
+		}
+		return words
+	case st.Installed != "":
+		return fmt.Sprintf("installed %s at %s", st.Installed, st.InstalledAt.Local().Format("2006-01-02 15:04"))
+	}
+	return ""
 }
 
 // teamWords names a signature's team for the owner.

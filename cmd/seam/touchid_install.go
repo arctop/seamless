@@ -52,24 +52,47 @@ var teamIdentifier = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 var errApproverRefused = errors.New("refusing Seamless Approve")
 
 // touchIDWorld is what seam touchid reaches beyond env: the home directory,
-// this binary, its release version, and the release host. Tests replace
+// this binary, its release version, the release host, and the cache
+// directory seam touchid update keeps its lock and record in. Tests replace
 // newTouchIDWorld.
 type touchIDWorld struct {
 	home    func() (string, error)
 	self    func() (string, error)
 	version func() (update.Version, bool)
+	// release is isReleaseBuild: what acts unattended on version requires
+	// it (seam touchid update --auto and the session start that runs it).
+	// Nil is no.
+	release func() bool
 	client  *http.Client
 	// downloadBase is update.ReleaseDownloadBase in production.
 	downloadBase string
 	// verifyRelease checks a release asset against its Sigstore bundle with
 	// the exact identity of release v's tag (releaseVerifier).
 	verifyRelease func(bundle, artifact []byte, v update.Version) error
+	// cacheDir is seamCacheDir in production; nil has none.
+	cacheDir func() (string, error)
 }
 
 var newTouchIDWorld = func() touchIDWorld {
-	return touchIDWorld{home: os.UserHomeDir, self: selfPath, version: ownReleaseVersion,
+	return touchIDWorld{home: os.UserHomeDir, self: selfPath, version: ownReleaseVersion, release: isReleaseBuild,
 		client: update.NewHTTPClient(), downloadBase: update.ReleaseDownloadBase,
-		verifyRelease: releaseVerifier()}
+		verifyRelease: releaseVerifier(), cacheDir: seamCacheDir}
+}
+
+// isRelease is w.release, false when unset.
+func (w touchIDWorld) isRelease() bool {
+	return w.release != nil && w.release()
+}
+
+// errNoCacheDir is a touchIDWorld with no cache directory.
+var errNoCacheDir = errors.New("no cache directory")
+
+// cache is w.cacheDir, an error when unset.
+func (w touchIDWorld) cache() (string, error) {
+	if w.cacheDir == nil {
+		return "", errNoCacheDir
+	}
+	return w.cacheDir()
 }
 
 // selfPath is this seam binary, symlinks resolved (a Homebrew or ~/.local/bin
