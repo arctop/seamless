@@ -248,7 +248,7 @@ func installedWords(kind update.Kind) string {
 	case update.KindHomebrew:
 		return "installed by Homebrew"
 	case update.KindClient:
-		return "a client machine"
+		return "a client computer, following its server's release"
 	}
 	return ""
 }
@@ -260,11 +260,25 @@ func handWhy(st update.Status) string {
 	switch {
 	case st.Install.Kind == update.KindSource:
 		return ""
+	case st.Install.Kind == update.KindClient:
+		// A client follows its server (plan:client-updates, D-1 and D-3): the
+		// daemon here never installs anything, but the computer is not left
+		// to the owner either.
+		return clientFollowWhy
 	case !st.Release:
 		return "Seamless tells you about new releases and never installs one by itself here: this build is not a published release."
 	}
 	return "Seamless tells you about new releases and never installs one by itself here: " + cannotApplyWhy(st) + "."
 }
+
+// clientFollowWhy is the hint beside a client computer's update command: its
+// binaries follow the release its server runs, by themselves at a session
+// start on macOS and Linux unless its own config says no (a Windows client
+// has no detached start yet, and Homebrew owns a cask's files), and
+// `seamlessd update` there installs the server's release by hand.
+const clientFollowWhy = "This computer runs no daemon of its own: its seam and seamlessd follow the release its server runs. " +
+	"On macOS and Linux an installer-made install updates itself at a session start unless update.auto or update.check is false " +
+	"in this computer's config; seamlessd update installs the server's release by hand."
 
 // updatesSource is the Updates section's source chip and its hint: who
 // decided the check switch, and what that means for the console's own switch

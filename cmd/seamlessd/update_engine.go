@@ -87,6 +87,14 @@ type updaterDeps struct {
 	// signers reads update.release_signers for cfg (releaseSignersFor): nil
 	// and no error when cfg pins nothing. nil reads it from this machine.
 	signers func(cfg config.Config) ([]sshsig.Signer, error)
+	// serverRelease asks the server a client config dials which release it
+	// runs (readServerRelease): what a client computer follows, attended or
+	// not.
+	serverRelease func(ctx context.Context, cfg config.Config) (update.Version, error)
+	// relayBehind reports whether a relay serves this client computer and
+	// runs a seamlessd older than v (hostRelayBehind): an attended update of
+	// the owner's copy never touches root's, and says so. nil says nothing.
+	relayBehind func(ctx context.Context, cfg config.Config, v update.Version) bool
 
 	// probe gathers update.Detect's probe for the config ic describes
 	// (probeInstall).
@@ -133,7 +141,9 @@ func realUpdaterDeps(stdout io.Writer) updaterDeps {
 			page, err := update.NewFetcher().Fetch(ctx, "")
 			return page.Releases, err
 		},
-		verify: releasesig.Embedded(),
+		verify:        releasesig.Embedded(),
+		serverRelease: readServerRelease,
+		relayBehind:   hostRelayBehind,
 		probe: func(ic installConfig) update.Probe {
 			return probeInstall(distribution, version, ic)
 		},

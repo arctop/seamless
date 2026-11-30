@@ -53,7 +53,12 @@ const (
 	// KindSource is a build from source: make install, go install, go build.
 	KindSource Kind = "source"
 	// KindClient is a client-role machine: it runs no daemon of its own, and
-	// its binaries update when its pairing is re-run.
+	// its binaries follow the release its server runs (decision D-1): seam's
+	// session-start hook starts `seamlessd update --follow-server` for a newer
+	// one by itself (ClientFollows), and `seamlessd update` there installs the
+	// server's release by hand. Detect names it for the daemon's world, where
+	// such a machine never updates unattended: nothing on it runs an update
+	// check.
 	KindClient Kind = "client"
 	// KindUnknown is a release build whose layout cannot be vouched for: run
 	// by hand, a binaries-only install, a moved service, an unusual config.
@@ -91,7 +96,9 @@ func Hint(k Kind) string {
 	case KindSource:
 		return "git pull && make install"
 	case KindClient:
-		return "re-run the pairing commands `seamlessd client-config` prints on the server"
+		// The attended update installs the server's release there, never
+		// GitHub's newest: a client follows its server (D-1).
+		return "seamlessd update"
 	case KindSystem:
 		return SystemHint
 	default:
@@ -219,7 +226,8 @@ func Detect(p Probe) Install {
 	case isCaskroom(p.Exe):
 		return Install{Kind: KindHomebrew, Reason: "installed by Homebrew, which owns its files", Hint: Hint(KindHomebrew)}
 	case p.Client:
-		return Install{Kind: KindClient, Reason: "a client machine (role: client) runs no daemon of its own", Hint: Hint(KindClient)}
+		return Install{Kind: KindClient, Reason: "a client machine (role: client) runs no daemon of its own; its binaries follow its server's release",
+			Hint: Hint(KindClient)}
 	}
 	if p.PeerAuth {
 		if reason := systemReason(p); reason != "" {

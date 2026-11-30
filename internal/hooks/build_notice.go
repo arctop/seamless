@@ -85,8 +85,8 @@ func (h *Handler) buildNotices(ctx context.Context, hdr http.Header, host string
 func seamBehindNotice(seam, daemon update.Version, client bool) string {
 	if client {
 		return fmt.Sprintf("This computer's seam (v%s) is older than the server (v%s). Owner action, not a task for this "+
-			"session: `seamlessd update` on this computer updates it now; otherwise it updates itself at a session start "+
-			"unless this computer's config sets update.auto: false.", seam, daemon)
+			"session: `seamlessd update` here installs the server's release now; an installer-made macOS or Linux install "+
+			"also follows it at a session start unless update.auto or update.check is false.", seam, daemon)
 	}
 	return fmt.Sprintf("The seam this computer's hooks run (v%s) is older than the daemon (v%s). Owner action, not a task "+
 		"for this session: update that copy of seam, or point the hooks at a current one with "+

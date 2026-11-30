@@ -1216,6 +1216,21 @@ wait_healthy() {
 	die "no /healthz from $ADDR over http or https after 30s; $where"
 }
 
+# server_health_ok: the server answers /healthz through SERVER_URL. A relay
+# client's server_url is the relay's socket (unix:///path), which no URL
+# reaches: curl dials it with --unix-socket (curl 7.40 and later; wget cannot
+# dial a socket at all), and the relay forwards the request to its server --
+# two hops, so it gets a second where a URL gets one.
+server_health_ok() {
+	case $SERVER_URL in
+	unix://*)
+		have curl || return 1
+		curl -sf --max-time 2 -o /dev/null --unix-socket "${SERVER_URL#unix://}" http://localhost/healthz
+		;;
+	*) http_ok "$SERVER_URL/healthz" ;;
+	esac
+}
+
 # The client half of wait_healthy. Nothing was started here, so there is no
 # listener race to wait out -- this asks the server whether it answers this
 # machine, and a few tries absorb a slow link rather than a boot. A silent
@@ -1225,16 +1240,25 @@ wait_healthy() {
 check_server() {
 	i=0
 	while [ "$i" -lt 5 ]; do
-		if http_ok "$SERVER_URL/healthz"; then
+		if server_health_ok; then
 			step healthz "ok -- $SERVER_URL"
 			return 0
 		fi
 		i=$((i + 1))
 		sleep 0.2
 	done
-	warn "no /healthz from $SERVER_URL -- this machine is wired to it anyway.
+	case $SERVER_URL in
+	unix://*)
+		warn "no /healthz through the relay's socket ${SERVER_URL#unix://} -- this machine is wired to it anyway.
+    Check that the relay is running and paired (seamlessd doctor reports it),
+    and that its server is up."
+		;;
+	*)
+		warn "no /healthz from $SERVER_URL -- this machine is wired to it anyway.
     Check that seamlessd is serving there, that its addr is not loopback-only,
     and that this machine can reach that host and port."
+		;;
+	esac
 }
 
 main() {

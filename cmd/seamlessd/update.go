@@ -39,16 +39,22 @@ import (
 // must also carry the owner's signature over that checksums.txt, which must
 // list the installer it runs (release_signers.go), and --url is refused.
 //
-// Two ways in:
+// Three ways in:
 //
 //   - `seamlessd update` is the owner, attended (runAttendedUpdate).
 //   - `seamlessd update --auto ...` is the daemon's unattended updater, a
 //     process the daemon starts with updaterArgs (runAutoUpdate).
+//   - `seamlessd update --follow-server X.Y.Z --config PATH` is a client
+//     computer's follower, which seam's session-start hook starts when the
+//     server runs a newer release (runFollowServer, update_client.go).
 
 // updateFlags is a parsed `seamlessd update` command line.
 type updateFlags struct {
 	check, dryRun, auto bool
 	url                 string
+	// follow is --follow-server: the server's release a client computer
+	// installs (runFollowServer).
+	follow string
 	// attempt, from, to, why and config are the updater's arguments
 	// (updaterArgs); config is also accepted attended.
 	attempt, from, to, why, config string
@@ -62,6 +68,11 @@ var autoOnlyFlags = []string{"attempt", "from", "to", "why"}
 // notWithAutoFlags are the attended flags --auto refuses: the updater only
 // ever installs what the daemon named, verified, and always for real.
 var notWithAutoFlags = []string{"url", "check", "dry-run"}
+
+// notWithFollowFlags are the flags --follow-server refuses: the follower only
+// ever installs the release the server runs, verified, unattended and for
+// real, and it is not the daemon's updater.
+var notWithFollowFlags = []string{"url", "check", "dry-run", "auto"}
 
 // parseUpdateFlags parses `seamlessd update`'s arguments and refuses the
 // combinations that cannot mean anything.
@@ -77,6 +88,8 @@ func parseUpdateFlags(args []string) (updateFlags, error) {
 	fs.StringVar(&f.from, "from", "", "with --auto: the `version` the daemon runs")
 	fs.StringVar(&f.to, "to", "", "with --auto: the `version` to install")
 	fs.StringVar(&f.why, "why", "", "with --auto: why the attempt runs (a word the attempt contract accepts)")
+	fs.StringVar(&f.follow, "follow-server", "", "on a client computer: install exactly this release `X.Y.Z`, the one its server runs, unattended "+
+		"(only forward, never past the server; needs --config); seam's session-start hook starts it, not a person")
 	if err := fs.Parse(args); err != nil {
 		return updateFlags{}, err
 	}
@@ -93,6 +106,13 @@ func parseUpdateFlags(args []string) (updateFlags, error) {
 	for _, name := range autoOnlyFlags {
 		if !f.auto && f.set[name] {
 			return updateFlags{}, fmt.Errorf("seamlessd.update: --%s is an argument of the daemon's updater and needs --auto", name)
+		}
+	}
+	if f.set["follow-server"] {
+		for _, name := range notWithFollowFlags {
+			if f.set[name] {
+				return updateFlags{}, fmt.Errorf("seamlessd.update: --%s cannot be combined with --follow-server", name)
+			}
 		}
 	}
 	return f, nil
@@ -173,6 +193,8 @@ func runUpdate(args []string) error {
 	switch {
 	case f.auto:
 		return runAutoUpdate(f, realUpdaterDeps(nil))
+	case f.set["follow-server"]:
+		return runFollowServer(context.Background(), f, realFollowDeps())
 	case f.check:
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
@@ -228,6 +250,9 @@ type attendedPlan struct {
 	pinned bool
 	// newest is the newest release in the list, zero when it was not read.
 	newest update.Version
+	// server is a client computer's target: the release its server runs
+	// (D-1), read when the owner pinned none.
+	server bool
 	// installer is the release whose install script runs: target, or the
 	// newest release in the floor fallback (floor).
 	installer update.Version
@@ -249,8 +274,11 @@ type attendedPlan struct {
 //   - The target is the newest release by version from the release list
 //     (update.Filter, update.Newest), never GitHub's /releases/latest, which a
 //     backport can make an older version; SEAMLESS_VERSION set by the owner
-//     pins it instead, in either direction. SEAMLESS_VERSION always reaches
-//     the installer.
+//     pins it instead, in either direction. On a client computer (role:
+//     client) the target is the release its server runs instead (decision
+//     D-1: a client follows its server, never GitHub's newest), and the
+//     update installs nothing when this computer already runs it or a newer
+//     one. SEAMLESS_VERSION always reaches the installer.
 //   - The knobs the owner set win: their environment reaches the installer as
 //     it is, and the updater adds only the knobs they did not set.
 //   - A Homebrew install is refused with the brew command.
@@ -310,7 +338,7 @@ func runAttendedUpdate(ctx context.Context, f updateFlags, d updaterDeps) error 
 	}
 	fieldRowTo(w, "current", d.buildVersion)
 
-	plan, err := planAttended(ctx, d, install, probe, cfgErr)
+	plan, err := planAttended(ctx, d, install, probe, cfg, cfgErr)
 	if err != nil {
 		return fmt.Errorf("seamlessd.update: %w", err)
 	}
@@ -319,6 +347,20 @@ func runAttendedUpdate(ctx context.Context, f updateFlags, d updaterDeps) error 
 			"replace the binaries the daemon runs with sudo and restart it, or have it update itself as the peer_auth guide describes", plan.reason)
 	}
 	fieldRowTo(w, "target", plan.describeTarget())
+	if plan.server && !plan.from.IsZero() {
+		switch c := plan.from.Compare(plan.target); {
+		case c == 0:
+			// The seam beside it may still be older (an installer that
+			// stopped between the two): a pinned run reinstalls both.
+			fieldRowTo(w, "status", dim("up to date: the release its server runs"))
+			fmt.Fprintf(w, "%s%s\n", fieldCont, dim(fmt.Sprintf("to reinstall it: SEAMLESS_VERSION=%s seamlessd update", plan.from)))
+			return nil
+		case c > 0:
+			fieldRowTo(w, "status", dim("ahead of its server; a client never goes back by itself"))
+			fmt.Fprintf(w, "%s%s\n", fieldCont, dim("to move to another release, pin it: SEAMLESS_VERSION=X.Y.Z seamlessd update"))
+			return nil
+		}
+	}
 	if plan.managed && !plan.pinned {
 		switch c := plan.from.Compare(plan.target); {
 		case c == 0:
@@ -348,7 +390,15 @@ func runAttendedUpdate(ctx context.Context, f updateFlags, d updaterDeps) error 
 		return nil
 	}
 	if !plan.managed {
-		return runUnrecorded(ctx, d, plan, signers, cfg.Update.ReleaseSigners)
+		if err := runUnrecorded(ctx, d, plan, signers, cfg.Update.ReleaseSigners); err != nil {
+			return err
+		}
+		if cfgErr == nil && cfg.IsClient() && d.relayBehind != nil && d.relayBehind(ctx, cfg, plan.target) {
+			// The installer replaced the owner's copy; the relay runs root's,
+			// which only the owner's own terminal may replace (D-2).
+			fmt.Fprintf(w, "\n%s\n", yellow(relayBehindAfterUpdate))
+		}
+		return nil
 	}
 
 	id, err := core.NewID()
@@ -401,7 +451,7 @@ func loadAttendedConfig(flagPath string) (config.Config, string, error) {
 
 // planAttended decides what an attended update installs, with which
 // installer, and whether it is managed.
-func planAttended(ctx context.Context, d updaterDeps, install update.Install, probe update.Probe, cfgErr error) (attendedPlan, error) {
+func planAttended(ctx context.Context, d updaterDeps, install update.Install, probe update.Probe, cfg config.Config, cfgErr error) (attendedPlan, error) {
 	var p attendedPlan
 	p.from, _ = update.Parse(d.version) // zero for a development build, which is never managed
 	p.pin, p.pinned = lookupEnvIn(d.goos, d.environ, "SEAMLESS_VERSION")
@@ -410,7 +460,20 @@ func planAttended(ctx context.Context, d updaterDeps, install update.Install, pr
 	if p.pinned {
 		p.target, targetOK = update.Parse(p.pin)
 	}
-	if !p.pinned || !targetOK {
+	if !p.pinned && cfgErr == nil && cfg.IsClient() {
+		// A client follows its server (D-1), by hand as by itself: the
+		// release the server runs, never GitHub's newest.
+		if d.serverRelease == nil {
+			return p, errors.New("no way to ask the server which release it runs")
+		}
+		server, err := d.serverRelease(ctx, cfg)
+		if err != nil {
+			return p, fmt.Errorf("ask %s which release it runs: %w (a client installs its server's release; to install another, pin it: SEAMLESS_VERSION=X.Y.Z seamlessd update)",
+				cfg.DaemonAddress(), err)
+		}
+		p.target, targetOK, p.server = server, true, true
+	}
+	if (!p.pinned && !p.server) || (p.pinned && !targetOK) {
 		newest, err := newestRelease(ctx, d)
 		if err != nil {
 			if errors.Is(err, update.ErrRateLimited) {
@@ -496,6 +559,8 @@ func (p attendedPlan) describeTarget() string {
 		return p.pin + dim(" (SEAMLESS_VERSION; not a release number, installed unchecked by the installer)")
 	case p.pinned:
 		return "v" + p.target.String() + dim(" (SEAMLESS_VERSION)")
+	case p.server:
+		return "v" + p.target.String() + dim(" (the release its server runs)")
 	default:
 		return "v" + p.target.String() + dim(" (the newest release)")
 	}

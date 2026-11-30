@@ -40,7 +40,7 @@ func TestDetect(t *testing.T) {
 		{"release-stamped snapshot", func(p *Probe) { p.Version = "0.7.3-SNAPSHOT-abc1234" }, KindUnknown, "not a published release", "seamlessd update"},
 		{"homebrew on macOS", func(p *Probe) { p.Exe = "/opt/homebrew/Caskroom/seamless/0.7.2/seamlessd" }, KindHomebrew, "Homebrew", "brew upgrade --cask arctop/tap/seamless"},
 		{"linuxbrew", func(p *Probe) { p.Exe = "/home/linuxbrew/.linuxbrew/Caskroom/seamless/0.7.2/seamlessd" }, KindHomebrew, "Homebrew", "brew upgrade --cask arctop/tap/seamless"},
-		{"client role", func(p *Probe) { p.Client = true }, KindClient, "role: client", "client-config"},
+		{"client role", func(p *Probe) { p.Client = true }, KindClient, "follow its server's release", "seamlessd update"},
 		{"root", func(p *Probe) { p.Root = true }, KindUnknown, "root", "seamlessd update"},
 		{"exe unknown", func(p *Probe) { p.Exe = "" }, KindUnknown, "could not be located", "seamlessd update"},
 		{"service unreadable", func(p *Probe) { p.Service.Err = "permission denied" }, KindUnknown, "could not be read", "seamlessd update"},

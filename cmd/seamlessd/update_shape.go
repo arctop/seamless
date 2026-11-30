@@ -127,6 +127,17 @@ func installDirFor(env shapeEnv, svc update.ServiceProbe, exe string) (string, e
 	if exe == "" || !env.sameFile(dir, filepath.Dir(exe)) {
 		return "", fmt.Errorf("%w: the service runs %s, but this seamlessd is %s", errShapeMismatch, svc.Program, exe)
 	}
+	if err := recordedSeamsIn(env, dir); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
+// recordedSeamsIn checks that the seam command hooks recorded for Claude Code
+// and Codex (hooks.RecordedCommandPaths) run seam from dir, compared as files;
+// a disagreement is errShapeMismatch. A client with no hooks recorded, or
+// hooks that name a bare seam resolved through PATH, agrees.
+func recordedSeamsIn(env shapeEnv, dir string) error {
 	for _, c := range []struct {
 		client hooks.Client
 		name   string
@@ -141,11 +152,11 @@ func installDirFor(env shapeEnv, svc update.ServiceProbe, exe string) (string, e
 		}
 		seamBin = env.expandIn(seamBin)
 		if !env.sameFile(dir, filepath.Dir(seamBin)) {
-			return "", fmt.Errorf("%w: the %s hooks in %s run %s, not the seam in %s",
+			return fmt.Errorf("%w: the %s hooks in %s run %s, not the seam in %s",
 				errShapeMismatch, c.name, c.path, seamBin, dir)
 		}
 	}
-	return dir, nil
+	return nil
 }
 
 // The installer's client targets (SEAMLESS_CLIENT), in its install order:

@@ -100,8 +100,8 @@ const (
 		"not a task for this session: update that copy of seam, or point the hooks at a current one with " +
 		"`seamlessd install-hooks --seam <path>`."
 	bnClientLine = "Seamless: This computer's seam (v0.11.2) is older than the server (v0.11.3). Owner action, not a task " +
-		"for this session: `seamlessd update` on this computer updates it now; otherwise it updates itself at a " +
-		"session start unless this computer's config sets update.auto: false."
+		"for this session: `seamlessd update` here installs the server's release now; an installer-made macOS or " +
+		"Linux install also follows it at a session start unless update.auto or update.check is false."
 	bnRelayLine = "Seamless: This computer's relay (v0.11.2) is older than the server (v0.11.3). Owner action, not a task " +
 		"for this session: run `seamlessd relay upgrade` on this computer from the owner's own terminal."
 )

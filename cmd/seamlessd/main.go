@@ -12,7 +12,8 @@
 //	seamlessd install-hooks install agent hooks, MCP, and maintained skills
 //	seamlessd client-config print the pairing commands for a client machine
 //	seamlessd uninstall     remove Seamless (service, hooks, MCP, skills, binaries)
-//	seamlessd update        upgrade in place to the newest release (runs that release's verified installer)
+//	seamlessd update        upgrade in place to the newest release (runs that release's verified installer;
+//	                        a client computer follows the release its server runs)
 //	seamlessd map-repo      override a repo's auto-derived project slug (rarely needed)
 //	seamlessd unmap-repo    remove this machine's mapping for a repo path, or every stale one
 //	seamlessd retire-project mark a mistakenly minted, empty project retired (or --undo)
@@ -230,7 +231,9 @@ usage:
   seamlessd uninstall      remove Seamless: service, hooks, MCP, skills, binaries
                            (--purge also deletes config + ~/.seamless; --dry-run to preview)
   seamlessd update         upgrade in place to the newest release by running its verified installer;
-                           backed up, confirmed and rolled back on an installer-made install
+                           backed up, confirmed and rolled back on an installer-made install; a client
+                           computer installs the release its server runs instead, and its session
+                           starts do that by themselves (--follow-server; update.auto: false stops it)
                            (--check reports installed vs newest; --dry-run previews; honors SEAMLESS_VERSION)
   seamlessd map-repo       override a repo's auto-derived project slug (rarely needed;
                            repos self-map on first session -- repo_project_map);
