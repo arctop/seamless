@@ -16,6 +16,7 @@ import (
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/hooks"
 	agentskills "github.com/arctop/seamless/internal/skills"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // Service identifiers, duplicated on purpose from the three install surfaces that
@@ -60,9 +61,10 @@ func fileExists(path string) bool {
 
 // runUninstall reverses a full install on any supported OS: it stops and removes
 // the per-user service, strips the Claude Code / Codex hook entries, deregisters
-// the MCP server, removes the installed skills, and deletes the binaries. Config
-// and the data dir (~/.seamless -- memories and notes are markdown that outlive
-// the program) are kept unless --purge is passed. Every external step is
+// the MCP server, removes the installed skills, and deletes the binaries. Config,
+// the data dir (~/.seamless -- memories and notes are markdown that outlive
+// the program) and the update records in the user cache folder (cacheRecords)
+// are kept unless --purge is passed. Every external step is
 // best-effort: an already-gone file or a missing client CLI is a note, never a
 // failure, so uninstall is idempotent and safe to re-run.
 //
@@ -71,7 +73,7 @@ func fileExists(path string) bool {
 func runUninstall(args []string) error {
 	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
 	clientFlag := fs.String("client", "all", "which agent client(s) to remove hooks/MCP for: claude|claude-desktop|codex, a comma list of those, or all|detect")
-	purge := fs.Bool("purge", false, "also delete the config dir (~/.config/seamless) and data dir (~/.seamless)")
+	purge := fs.Bool("purge", false, "also delete the config dir (~/.config/seamless), the data dir (~/.seamless) and the update records in the user cache folder")
 	dryRun := fs.Bool("dry-run", false, "print what would be removed and exit without changing anything")
 	yes := fs.Bool("yes", false, "skip the confirmation prompt")
 	settings := fs.String("settings", "~/.claude/settings.json", "Claude Code settings.json to remove hooks from")
@@ -127,8 +129,17 @@ func runUninstall(args []string) error {
 	if cfg.IsClient() {
 		dataDir = ""
 	}
+	// The update records are in scope on either role: a client's follower
+	// keeps its record there, and seam touchid update keeps its own on any Mac
+	// with the Touch ID app, a server's owner's too. No cache folder (no
+	// $HOME, say) is none.
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		cacheDir = ""
+	}
+	records := uninstallCacheRecords(cacheDir)
 
-	printUninstallPreamble(targetNames(targets), installDir, configDir, dataDir, *purge, *dryRun)
+	printUninstallPreamble(targetNames(targets), installDir, configDir, dataDir, records, *purge, *dryRun)
 
 	if !*dryRun && !*yes && stdinIsTerminal() && !confirmUninstall(os.Stdin, os.Stdout) {
 		fmt.Println(dim("aborted -- nothing was changed"))
@@ -169,13 +180,16 @@ func runUninstall(args []string) error {
 	}
 	removeBinaries(installDir, runtime.GOOS, *dryRun)
 	if *purge {
-		purgeData(configDir, dataDir, *dryRun)
+		purgeData(configDir, dataDir, records, *dryRun)
 	}
 
 	fmt.Printf("\n%s\n", green("Seamless uninstalled."+dryRunTag(*dryRun)))
 	if !*purge {
-		kept := strings.Join(tildePaths(purgePaths(configDir, dataDir)), " and ")
-		fmt.Printf("%s%s\n", fieldCont, dim("kept "+kept+" -- re-run with --purge to delete"))
+		kept := tildePaths(purgePaths(configDir, dataDir))
+		if records.root != "" {
+			kept = append(kept, "the update records in "+tildePath(records.root))
+		}
+		fmt.Printf("%s%s\n", fieldCont, dim("kept "+andList(kept)+" -- re-run with --purge to delete"))
 	}
 	return nil
 }
@@ -210,6 +224,58 @@ func purgePaths(configDir, dataDir string) []string {
 	return []string{configDir, dataDir}
 }
 
+// touchIDUpdateFiles are the files seam touchid update keeps in seam's cache
+// folder, os.UserCacheDir()/seamless: its lock, its record of the last
+// refresh and its --auto log. The names are cmd/seam/touchid_update.go's
+// touchIDUpdate{Lock,State,Log}Name, copied because that is another binary's
+// package; a test reads that file to keep the two the same.
+var touchIDUpdateFiles = []string{"touchid-update.lock", "touchid-update.json", "touchid-update.log"}
+
+// cacheRecords is what --purge deletes from the user cache folder
+// (os.UserCacheDir): the update records plan:client-updates added -- a client
+// computer's follower's lock, record and log (update.ClientStateDir), and seam
+// touchid update's lock, record and log -- and the follower's own directory
+// once those leave it empty. Never the seamless folder they sit in, nor
+// anything else there: other things keep files in it (the test sharder's
+// timings, for one).
+//
+// Without --purge they stay, like the config: a few hundred bytes each, in a
+// folder the OS may clear, and a reinstall reads them -- the follower's record
+// carries its backoff, so a reinstalled client does not retry at every session
+// start a release that failed an hour ago.
+type cacheRecords struct {
+	// root is <cache>/seamless, for display; "" when there is no cache folder.
+	root string
+	// files are the records, each removed alone.
+	files []string
+	// dir is the follower's directory, removed only when empty.
+	dir string
+}
+
+// uninstallCacheRecords is cacheRecords under cacheDir; "" has none.
+func uninstallCacheRecords(cacheDir string) cacheRecords {
+	if strings.TrimSpace(cacheDir) == "" {
+		return cacheRecords{}
+	}
+	dir := update.ClientStateDir(cacheDir)
+	root := filepath.Dir(dir)
+	r := cacheRecords{root: root, dir: dir,
+		files: []string{update.ClientLockPath(dir), update.ClientRecordPath(dir), update.ClientLogPath(dir)}}
+	for _, name := range touchIDUpdateFiles {
+		r.files = append(r.files, filepath.Join(root, name))
+	}
+	return r
+}
+
+// words names the records in full for the preamble, "" when there are none.
+func (r cacheRecords) words() string {
+	if r.root == "" {
+		return ""
+	}
+	return "the update records in " + tildePath(r.root) + ": " +
+		filepath.Join(filepath.Base(r.dir), "{update.lock,follow.json,follow.log}") + " and touchid-update.{lock,json,log}"
+}
+
 // tildePaths abbreviates each path for display.
 func tildePaths(paths []string) []string {
 	out := make([]string, len(paths))
@@ -228,13 +294,19 @@ const purgeExportAdvice = "export first: seamlessd export"
 
 // printUninstallPreamble prints the header block: which client targets, where
 // the binaries live, and whether user data is kept or purged.
-func printUninstallPreamble(names []string, installDir, configDir, dataDir string, purge, dryRun bool) {
+func printUninstallPreamble(names []string, installDir, configDir, dataDir string, records cacheRecords, purge, dryRun bool) {
 	fmt.Printf("\n%s %s\n", bold("Seamless"), dim("uninstall"+dryRunTag(dryRun)))
 	fieldRow("clients", strings.Join(names, ", "))
 	fieldRow("bin", tildePath(installDir))
 	targets := strings.Join(tildePaths(purgePaths(configDir, dataDir)), ", ")
+	recordsLine := func() {
+		if w := records.words(); w != "" {
+			contDim("and " + w)
+		}
+	}
 	if purge {
 		fieldRow("purge", yellow("will delete ")+dim(targets))
+		recordsLine()
 		// The export advice is about the markdown corpus specifically. With no
 		// data dir in scope there is nothing here that only this machine has,
 		// and telling a client to export first would send it to a daemon whose
@@ -245,6 +317,7 @@ func printUninstallPreamble(names []string, installDir, configDir, dataDir strin
 		}
 	} else {
 		fieldRow("keep", dim(targets+" (use --purge to delete)"))
+		recordsLine()
 	}
 }
 
@@ -608,8 +681,9 @@ func removeBinary(path string) error {
 // purgeData deletes the config and data directories (only with --purge). A guard
 // refuses obviously wrong targets so a misconfigured data_dir cannot turn --purge
 // into a catastrophe. On a client role dataDir is empty and only the config dir
-// is in scope -- see purgePaths.
-func purgeData(configDir, dataDir string, dryRun bool) {
+// is in scope -- see purgePaths. Then it deletes the update records
+// (purgeCacheRecords).
+func purgeData(configDir, dataDir string, records cacheRecords, dryRun bool) {
 	fmt.Printf("\n%s\n", bold("Purge"))
 	for _, d := range purgePaths(configDir, dataDir) {
 		if err := purgeGuard(d); err != nil {
@@ -630,6 +704,47 @@ func purgeData(configDir, dataDir string, dryRun bool) {
 			fieldRow("purge", green("deleted ")+dim(tildePath(d)))
 		}
 	}
+	purgeCacheRecords(records, dryRun)
+}
+
+// purgeCacheRecords deletes each update record that is there, one file at a
+// time (a link is removed, never what it points at), then the follower's
+// directory if that left it empty. Nothing else in the cache folder is
+// touched. A record that cannot be deleted (a follower holding its lock on
+// Windows) is a note, as every purge step is.
+func purgeCacheRecords(r cacheRecords, dryRun bool) {
+	if r.root == "" {
+		return
+	}
+	found := 0
+	for _, f := range r.files {
+		if _, err := os.Lstat(f); err != nil {
+			continue
+		}
+		found++
+		switch err := removeRecord(f, dryRun); {
+		case dryRun:
+			fieldRow("purge", dim("would delete "+tildePath(f)))
+		case err != nil:
+			fieldRow("purge", yellow("could not delete ")+dim(tildePath(f)+": "+err.Error()))
+		default:
+			fieldRow("purge", green("deleted ")+dim(tildePath(f)))
+		}
+	}
+	if !dryRun {
+		_ = os.Remove(r.dir) //nolint:errcheck // only an empty directory goes; one that still holds anything stays, as it should
+	}
+	if found == 0 {
+		fieldRow("purge", dim("no update records in "+tildePath(r.root)))
+	}
+}
+
+// removeRecord removes one record file, or nothing in a dry run.
+func removeRecord(path string, dryRun bool) error {
+	if dryRun {
+		return nil
+	}
+	return os.Remove(path)
 }
 
 // purgeGuard refuses to delete a path that is empty, the filesystem root, or the

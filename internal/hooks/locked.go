@@ -39,7 +39,12 @@ import (
 // dialog's form (formDialogClient), hedged for a host the hook cannot judge
 // (touchIDIf), as MCP offers it only to a client that declared form
 // elicitation (internal/mcp callWays).
-func (h *Handler) lockedStart(ctx context.Context, w http.ResponseWriter, client Client, host string, p hookPayload, project string) {
+//
+// A main session's notice also carries the build notices every other main
+// session start gets (injectBuildNotices, from the request's headers hdr), in
+// the same order: under the lease expiry warning, which is about this
+// session's own work, and above the lock's own words.
+func (h *Handler) lockedStart(ctx context.Context, w http.ResponseWriter, client Client, host string, hdr http.Header, p hookPayload, project string) {
 	v, _ := access.FromContext(ctx)
 	var refused *approval.AnchorError
 	if h.approvals != nil && p.AgentType == "" {
@@ -96,6 +101,13 @@ func (h *Handler) lockedStart(ctx context.Context, w http.ResponseWriter, client
 	notice := lockedNotice(project, v.RefusalFor(project, req), outcome)
 	if name != "" {
 		notice = injectAmbientLine(notice, name, p.Identity.AgentProcess != "")
+	}
+	// The seam this session's hooks run, or the relay its request came
+	// through, an older release than the daemon (build_notice.go): as in
+	// sessionStart, a main session's only, and the expiry notice goes in
+	// front of it.
+	if p.AgentType == "" {
+		notice = h.injectBuildNotices(ctx, notice, hdr, host)
 	}
 	// A lease this session holds on another locked project, near its end.
 	notice = injectNotice(notice, h.expiryNotice(ctx, sessionID))

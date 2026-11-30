@@ -24,6 +24,7 @@ import (
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/devices"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/store"
@@ -96,6 +97,10 @@ type lockHooks struct {
 	mu   sync.Mutex
 	now  time.Time
 	view func() (access.View, bool)
+	// cred, when set, is the paired device's credential the device edge
+	// matched on every request (devices.WithCredential), as it does on a
+	// request a relay forwarded.
+	cred *devices.Credential
 }
 
 func newLockHooks(t *testing.T, approvals bool) *lockHooks {
@@ -148,12 +153,15 @@ func newLockHooksWith(t *testing.T, approvals bool, configure func(db *sql.DB, c
 	e.view = e.socketView
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		e.mu.Lock()
-		view := e.view
+		view, cred := e.view, e.cred
 		e.mu.Unlock()
 		if view != nil {
 			if v, ok := view(); ok {
 				r = r.WithContext(access.WithView(r.Context(), v))
 			}
+		}
+		if cred != nil {
+			r = r.WithContext(devices.WithCredential(r.Context(), *cred))
 		}
 		mux.ServeHTTP(w, r)
 	}))

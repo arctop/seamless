@@ -395,7 +395,7 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	// ended, resumes there, metadata only, and is answered with the locked
 	// notice and a request filed for it, wherever its cwd is (lockedStart).
 	if h.readGrants && reach == reachLocked && reachProject != "" {
-		h.lockedStart(ctx, w, client, host, p, reachProject)
+		h.lockedStart(ctx, w, client, host, r.Header, p, reachProject)
 		return
 	}
 
@@ -409,7 +409,7 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 		if reach == reachLocked && reachProject != locked {
 			p.SessionID = ""
 		}
-		h.lockedStart(ctx, w, client, host, p, locked)
+		h.lockedStart(ctx, w, client, host, r.Header, p, locked)
 		return
 	}
 	// A session in a locked project never moves out of it: resuming it here

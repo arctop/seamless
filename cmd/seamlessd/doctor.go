@@ -302,6 +302,9 @@ func clientChecks(cfg config.Config) []check {
 	checks = append(checks, claudeRuntimeChecks()...)
 	checks = append(checks, hooksCheck(cfg))
 	checks = append(checks, clientSeamChecks(cfg)...)
+	// Whether this computer's binaries follow its server, and what its
+	// follower last did (doctor_client_update.go).
+	checks = append(checks, clientUpdateChecks(cfg)...)
 	checks = append(checks, approverAppChecks()...)
 	checks = append(checks, claudeDesktopChecks(resolveSeamBin(""), absConfigPath(cfg.SourcePath()))...)
 	// A nil db skips the Codex hook-activity line, which reads the event log:

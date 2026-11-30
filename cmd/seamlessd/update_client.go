@@ -307,40 +307,15 @@ func (fw *follower) gates(ctx context.Context) (config.Config, installShape, *up
 	if err != nil {
 		return cfg, installShape{}, nil, err
 	}
-	if !cfg.IsClient() {
-		return cfg, installShape{}, nil, fmt.Errorf("%s is not a client's config (role: client): a computer that serves updates with its daemon", fw.configPath)
-	}
-	if cfg.SocketPath() != "" && !d.relayHere() {
-		return cfg, installShape{}, nil, fmt.Errorf("server_url is %s, and no relay serves it here (%s): this is the daemon's own computer, "+
-			"whose binaries update with the daemon", cfg.DaemonAddress(), config.RelayDataDir)
-	}
-	if !update.ClientFollows(cfg.Update) {
-		return cfg, installShape{}, nil, fmt.Errorf("update.auto or update.check is false in %s, so this computer does not follow its server", fw.configPath)
+	if err := d.configRefusal(cfg, fw.configPath); err != nil {
+		return cfg, installShape{}, nil, err
 	}
 	if fw.target.Compare(fw.from) <= 0 {
 		return cfg, installShape{}, nil, fmt.Errorf("a client only moves forward, and this seamlessd is v%s", fw.from)
 	}
-	installers := filepath.Join(d.home, ".config", "seamless", "seamless.yaml")
-	if !d.sameFile(fw.configPath, installers) {
-		return cfg, installShape{}, nil, fmt.Errorf("the config is %s, not the installer's %s", fw.configPath, installers)
-	}
-	exe, err := d.exe()
+	dir, env, err := d.layoutRefusal(fw.configPath)
 	if err != nil {
-		return cfg, installShape{}, nil, fmt.Errorf("locate this seamlessd: %w", err)
-	}
-	if isCaskroomPath(exe) {
-		return cfg, installShape{}, nil, fmt.Errorf("%s is Homebrew's, which updates it: brew upgrade --cask arctop/tap/seamless", exe)
-	}
-	env := shapeEnv{goos: d.goos, home: d.home, environ: d.environ, sameFile: d.sameFile, claudeManagedDir: d.claudeManagedDir}
-	dir := filepath.Dir(exe)
-	if info, err := os.Stat(env.seamIn(dir)); err != nil || !info.Mode().IsRegular() {
-		return cfg, installShape{}, nil, fmt.Errorf("%w: no seam beside this seamlessd in %s", errShapeMismatch, dir)
-	}
-	if err := recordedSeamsIn(env, dir); err != nil {
 		return cfg, installShape{}, nil, err
-	}
-	if !d.writable(dir) {
-		return cfg, installShape{}, nil, fmt.Errorf("this account cannot write %s, where the installer would replace the binaries", dir)
 	}
 	if d.serverRelease == nil {
 		return cfg, installShape{}, nil, errors.New("no way to ask the server which release it runs")
@@ -371,6 +346,63 @@ func (fw *follower) gates(ctx context.Context) (config.Config, installShape, *up
 	fw.logf("shape: install dir %s, clients [%s], skills left alone [%s]; the server runs v%s",
 		sh.dir, strings.Join(sh.clients, ","), strings.Join(sh.skipSkills, ","), server)
 	return cfg, sh, u, nil
+}
+
+// notByHand is a refusal of the follower's whose way round is not `seamlessd
+// update` by hand: Homebrew owns the binaries, or this is the daemon's own
+// computer, whose binaries update with the daemon. Its words are the
+// refusal's own. Doctor's client.update row reads it (errors.As).
+type notByHand struct{ error }
+
+func (e notByHand) Unwrap() error { return e.error }
+
+// configRefusal is the follower's gates 1-3 (gates), on the config at
+// configPath alone: nil when its role, where its daemon is and its own
+// switches let this computer follow its server.
+func (d followDeps) configRefusal(cfg config.Config, configPath string) error {
+	if !cfg.IsClient() {
+		return fmt.Errorf("%s is not a client's config (role: client): a computer that serves updates with its daemon", configPath)
+	}
+	if cfg.SocketPath() != "" && !d.relayHere() {
+		return notByHand{fmt.Errorf("server_url is %s, and no relay serves it here (%s): this is the daemon's own computer, "+
+			"whose binaries update with the daemon", cfg.DaemonAddress(), config.RelayDataDir)}
+	}
+	if !update.ClientFollows(cfg.Update) {
+		return fmt.Errorf("update.auto or update.check is false in %s, so this computer does not follow its server", configPath)
+	}
+	return nil
+}
+
+// layoutRefusal is the follower's gates 5 and 6 (gates), on this install:
+// the config at configPath is the installer's, and this seamlessd an
+// installer's -- outside a Homebrew Caskroom, with seam beside it, the seam
+// the hooks run, in a directory this account can write. It returns that
+// directory and the environment the install's shape is read in. It reads
+// files and runs nothing.
+func (d followDeps) layoutRefusal(configPath string) (string, shapeEnv, error) {
+	installers := filepath.Join(d.home, ".config", "seamless", "seamless.yaml")
+	if !d.sameFile(configPath, installers) {
+		return "", shapeEnv{}, fmt.Errorf("the config is %s, not the installer's %s", configPath, installers)
+	}
+	exe, err := d.exe()
+	if err != nil {
+		return "", shapeEnv{}, fmt.Errorf("locate this seamlessd: %w", err)
+	}
+	if isCaskroomPath(exe) {
+		return "", shapeEnv{}, notByHand{fmt.Errorf("%s is Homebrew's, which updates it: brew upgrade --cask arctop/tap/seamless", exe)}
+	}
+	env := shapeEnv{goos: d.goos, home: d.home, environ: d.environ, sameFile: d.sameFile, claudeManagedDir: d.claudeManagedDir}
+	dir := filepath.Dir(exe)
+	if info, err := os.Stat(env.seamIn(dir)); err != nil || !info.Mode().IsRegular() {
+		return "", shapeEnv{}, fmt.Errorf("%w: no seam beside this seamlessd in %s", errShapeMismatch, dir)
+	}
+	if err := recordedSeamsIn(env, dir); err != nil {
+		return "", shapeEnv{}, err
+	}
+	if !d.writable(dir) {
+		return "", shapeEnv{}, fmt.Errorf("this account cannot write %s, where the installer would replace the binaries", dir)
+	}
+	return dir, env, nil
 }
 
 // isCaskroomPath reports whether exe lives in a Homebrew Caskroom, as

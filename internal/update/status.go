@@ -2,6 +2,7 @@ package update
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -28,6 +29,11 @@ const (
 	// ModeAuto: check, and install a newer release by itself (plan 2.4):
 	// after its soak, when the daemon is idle or its deadline has come.
 	ModeAuto Mode = "auto"
+	// ModeFollow: a client computer (KindClient) that installs the release
+	// its server runs by itself, at a session start (plan:client-updates,
+	// decision D-1; ClientFollows). It runs no daemon, so no update check
+	// and none of ModeAuto's machinery: it is never ModeAuto.
+	ModeFollow Mode = "follow"
 )
 
 // Status is the one snapshot of the update check that every surface renders:
@@ -126,8 +132,11 @@ type Applying struct {
 // installer made it, or it is a peer_auth system daemon), an updater is
 // wired (CanApply), and automatic updates have not paused themselves
 // (Paused). Otherwise a mode that checks is ModeNotify, and the reason names
-// what is missing.
+// what is missing. A client computer's is clientMode's, on this OS.
 func (s Status) Mode() (Mode, string) {
+	if s.Install.Kind == KindClient {
+		return s.clientMode(runtime.GOOS)
+	}
 	if !s.Settings.Check {
 		switch {
 		case s.Settings.CheckLocked:
@@ -169,6 +178,45 @@ func (s Status) Mode() (Mode, string) {
 			h.Through, h.From)
 	}
 	return ModeAuto, reason
+}
+
+// clientByHand ends every client mode in which the computer does not follow
+// its server by itself: the attended update installs the server's release.
+const clientByHand = "; " + clientHint + " installs the server's release by hand"
+
+// clientHint is Hint(KindClient), as a constant for the words around it.
+const clientHint = "seamlessd update"
+
+// clientMode is Mode for a client computer (KindClient) on goos. It follows
+// its server -- ModeFollow -- when a session start may start the follower
+// there: update.check and update.auto are on in its own config (ClientFollows,
+// no console here), it is a release build, and goos is not Windows, where a
+// session start cannot start a detached process yet. Otherwise it is ModeOff
+// with checks off, else ModeNotify, and the reason says which and that
+// `seamlessd update` installs the server's release by hand.
+//
+// What Status cannot see -- whether the installer made this install (seam
+// and seamlessd side by side in a folder this account writes, the installer's
+// config, no Homebrew cask) and whether the daemon is on another computer --
+// the follow reason hedges, and doctor's client.update row judges.
+func (s Status) clientMode(goos string) (Mode, string) {
+	const notFollowing = ", so this computer does not follow its server"
+	switch {
+	case !s.Settings.Check && s.Settings.CheckLocked:
+		return ModeOff, "update checks are off (update.check: false in the config file or environment)" + notFollowing + clientByHand
+	case !s.Settings.Check:
+		return ModeOff, "update checks are off" + notFollowing + clientByHand
+	case !s.Release:
+		return ModeNotify, "this build is not a published release" + notFollowing + clientByHand
+	case goos == "windows":
+		return ModeNotify, "a session start on Windows cannot start an update yet" + notFollowing + " by itself" + clientByHand
+	case !s.Settings.Auto && s.Settings.AutoLocked:
+		return ModeNotify, "automatic updates are off (update.auto: false in the config file or environment)" + notFollowing + clientByHand
+	case !s.Settings.Auto:
+		return ModeNotify, "automatic updates are off" + notFollowing + clientByHand
+	}
+	return ModeFollow, "follows its server: when the server runs a newer release, a session start installs it here " +
+		"if the installer made this install (seamlessd doctor's client.update row says whether it did); " + clientHint + " installs it now"
 }
 
 // Current returns the running version parsed, and false for a build whose

@@ -2,12 +2,15 @@ package update
 
 import (
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/arctop/seamless/internal/config"
 )
 
 // injectionScrub is a copy of retrieve's injectionRe: the briefing passes every
@@ -131,6 +134,76 @@ func TestMode(t *testing.T) {
 		})
 	}
 }
+
+// A client computer's mode says what really happens to its binaries
+// (plan:client-updates): on macOS and Linux, with update.check and
+// update.auto on in its own config, it follows its server by itself; on
+// Windows, with either switch off, or in a build that is no release, it does
+// not, and the words say why and that seamlessd update installs the server's
+// release by hand. It is never "told about new releases, never updated
+// unattended", which stopped being true for it.
+func TestMode_Client(t *testing.T) {
+	no := false
+	client := Install{Kind: KindClient, Reason: "a client machine (role: client) runs no daemon of its own; its binaries follow its server's release",
+		Hint: Hint(KindClient)}
+	tests := []struct {
+		name    string
+		goos    string
+		base    config.Update
+		release bool
+		want    Mode
+		reason  string // the whole reason when it ends the sentence, else its start
+	}{
+		{"macOS, both switches on", "darwin", config.Update{}, true, ModeFollow,
+			"follows its server: when the server runs a newer release, a session start installs it here if the installer made " +
+				"this install (seamlessd doctor's client.update row says whether it did); seamlessd update installs it now"},
+		{"Linux, both switches on", "linux", config.Update{}, true, ModeFollow, "follows its server: "},
+		{"Windows", "windows", config.Update{}, true, ModeNotify,
+			"a session start on Windows cannot start an update yet, so this computer does not follow its server by itself; " +
+				"seamlessd update installs the server's release by hand"},
+		{"update.auto false", "linux", config.Update{Auto: &no}, true, ModeNotify,
+			"automatic updates are off (update.auto: false in the config file or environment), so this computer does not " +
+				"follow its server; seamlessd update installs the server's release by hand"},
+		{"update.check false", "darwin", config.Update{Check: &no}, true, ModeOff,
+			"update checks are off (update.check: false in the config file or environment), so this computer does not " +
+				"follow its server; seamlessd update installs the server's release by hand"},
+		{"update.check false on Windows", "windows", config.Update{Check: &no}, true, ModeOff, "update checks are off (update.check: false"},
+		{"no published release", "linux", config.Update{Check: boolPtr(true)}, false, ModeNotify,
+			"this build is not a published release, so this computer does not follow its server; seamlessd update installs the server's release by hand"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := Status{Release: tt.release, Install: client, Settings: Effective(tt.base, config.UpdateOverride{}, tt.release)}
+			m, reason := s.clientMode(tt.goos)
+			require.Equal(t, tt.want, m)
+			require.True(t, strings.HasPrefix(reason, tt.reason), "%q", reason)
+			if strings.HasSuffix(tt.reason, "now") || strings.HasSuffix(tt.reason, "hand") {
+				require.Equal(t, tt.reason, reason, "a whole reason is the whole reason")
+			}
+			require.NotContains(t, reason, "never updated unattended")
+			require.False(t, injectionScrub.MatchString(reason), "the scrub would cut %q", reason)
+			// The mode follows exactly when the follower's own rule lets the
+			// client follow, on an OS whose session start can start it.
+			require.Equal(t, tt.release && tt.goos != "windows" && ClientFollows(tt.base), m == ModeFollow)
+		})
+	}
+
+	// Mode itself hands a client to clientMode on this OS, and every other
+	// kind keeps its words.
+	s := Status{Release: true, Install: client, Settings: Effective(config.Update{}, config.UpdateOverride{}, true)}
+	m, reason := s.Mode()
+	wantMode, wantReason := s.clientMode(runtime.GOOS)
+	require.Equal(t, wantMode, m)
+	require.Equal(t, wantReason, reason)
+	s.Install = Install{Kind: KindHomebrew, Reason: "installed by Homebrew, which owns its files", Hint: Hint(KindHomebrew)}
+	_, reason = s.Mode()
+	require.Equal(t, "told about new releases, never updated unattended: installed by Homebrew, which owns its files", reason)
+
+	// The words name the client's own update command.
+	require.Equal(t, Hint(KindClient), clientHint)
+}
+
+func boolPtr(b bool) *bool { return &b }
 
 func TestCompactAge(t *testing.T) {
 	require.Equal(t, "1m", compactAge(10*time.Second))

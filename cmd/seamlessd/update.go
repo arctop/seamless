@@ -198,7 +198,12 @@ func runUpdate(args []string) error {
 	case f.check:
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
-		return reportUpdateCheck(ctx, os.Stdout, update.NewFetcher(), runtime.GOOS, version, buildVersion(), cliUpdateView(ctx, f.config))
+		err := reportUpdateCheck(ctx, os.Stdout, update.NewFetcher(), runtime.GOOS, version, buildVersion(), cliUpdateView(ctx, f.config))
+		// A client computer: what its follower is and did (update_check_client.go).
+		if v := cliClientFollowView(context.Background(), f.config, hostFollowDeps); v != nil {
+			clientFollowRows(os.Stdout, *v)
+		}
+		return err
 	default:
 		return runAttendedUpdate(context.Background(), f, realUpdaterDeps(os.Stdout))
 	}

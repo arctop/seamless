@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/stretchr/testify/require"
@@ -299,4 +300,94 @@ func TestBuildNotice_TextIsOneScrubSafeLine(t *testing.T) {
 		require.Contains(t, notice, "(v10.200.3001)")
 		require.Contains(t, notice, "Owner action, not a task for this session: ")
 	}
+}
+
+// bnLockedStart is a session start in the locked example-finance's repository
+// (lockHooks) from host, as the agent's `seam hook` sends it, with the build
+// headers in hdr. It returns the additional context.
+func bnLockedStart(t *testing.T, e *lockHooks, host string, hdr map[string]string, body map[string]any) string {
+	t.Helper()
+	b, err := json.Marshal(body)
+	require.NoError(t, err)
+	q := url.Values{"host": {host}, "agent_process": {lkAgent.AgentID()}, "repo_root": {"/work/finance"}, "main_root": {"/work/finance"}}
+	req, err := http.NewRequest(http.MethodPost, e.url+"/api/hooks/session-start?"+q.Encode(), strings.NewReader(string(b)))
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+testKey)
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, bnDaemon, resp.Header.Get(update.ServerBuildHeader))
+	var out map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out))
+	return additionalContext(t, out)
+}
+
+// A main session's start in a locked project's repository is answered with
+// the locked notice (lockedStart), and that notice carries the build notices
+// every other main session start gets, worded the same way and in the same
+// order: at its head, above the lock's own words. A subagent's is never told.
+func TestBuildNotice_LockedStart(t *testing.T) {
+	withBuild := func(_ *sql.DB, cfg *Config) { cfg.Build = bnDaemon }
+	locked := "Seamless: project " + lkFin + " is locked"
+	both := map[string]string{update.SeamBuildHeader: "0.11.2", update.RelayBuildHeader: "0.11.2"}
+
+	t.Run("this computer's seam is behind", func(t *testing.T) {
+		e := newLockHooksWith(t, true, withBuild)
+		got := bnLockedStart(t, e, localHostName, both, map[string]any{"session_id": "bn-fin", "cwd": "/work/finance", "source": "startup"})
+		require.True(t, strings.HasPrefix(got, "<seam-briefing>\n"+bnLocalLine+"\n"+locked), got)
+		require.NotContains(t, got, "relay", "no relay's credential: its header is someone's text")
+		require.Equal(t, 1, strings.Count(got, "older than"), got)
+	})
+
+	t.Run("a relay's request: the client's seam and the relay behind", func(t *testing.T) {
+		e := newLockHooksWith(t, true, withBuild)
+		e.mu.Lock()
+		e.cred = bnRelay()
+		e.mu.Unlock()
+		got := bnLockedStart(t, e, localHostName, both, map[string]any{"session_id": "bn-fin", "cwd": "/work/finance", "source": "startup"})
+		require.True(t, strings.HasPrefix(got, "<seam-briefing>\n"+bnClientLine+"\n"+bnRelayLine+"\n"+locked), got)
+	})
+
+	t.Run("a subagent is never told", func(t *testing.T) {
+		e := newLockHooksWith(t, true, withBuild)
+		got := bnLockedStart(t, e, localHostName, both,
+			map[string]any{"session_id": "bn-fin", "cwd": "/work/finance", "source": "startup", "agent_type": "Explore"})
+		require.True(t, strings.HasPrefix(got, "<seam-briefing>\n"+locked), got)
+		require.NotContains(t, got, "older than")
+	})
+
+	t.Run("nothing behind, nothing said", func(t *testing.T) {
+		e := newLockHooksWith(t, true, withBuild)
+		got := bnLockedStart(t, e, localHostName, map[string]string{update.SeamBuildHeader: bnDaemon},
+			map[string]any{"session_id": "bn-fin", "cwd": "/work/finance", "source": "startup"})
+		require.True(t, strings.HasPrefix(got, "<seam-briefing>\n"+locked), got)
+	})
+
+	// The order rule of sessionStart: the notices about this session's own
+	// work -- here a lease near its end -- read first, then the builds, then
+	// the lock.
+	t.Run("a lease near its end reads first", func(t *testing.T) {
+		e := newLockHooksWith(t, true, withBuild)
+		t0 := e.clock()
+		start := map[string]any{"session_id": "bn-fin", "cwd": "/work/finance", "source": "startup"}
+		bnLockedStart(t, e, localHostName, nil, start)
+		sess := requireAmbientSession(t, e.db, ClientClaudeCode, "bn-fin")
+		lease := e.grant(sess.ID, lkOps, time.Hour)
+		e.set(t0.Add(31 * time.Minute)) // T-29m
+		start["source"] = "resume"
+		got := bnLockedStart(t, e, localHostName, both, start)
+		expiry := "Seamless: Access to " + lkOps + " ends at " + access.Clock(lease.ExpiresAt) + " (29 minutes left)"
+		require.True(t, strings.HasPrefix(got, "<seam-briefing>\n"+expiry), got)
+		at := func(s string) int {
+			i := strings.Index(got, s)
+			require.GreaterOrEqual(t, i, 0, "%q in %s", s, got)
+			return i
+		}
+		require.Less(t, at(expiry), at(bnLocalLine))
+		require.Less(t, at(bnLocalLine), at(locked))
+	})
 }

@@ -4,9 +4,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/arctop/seamless/internal/update"
 )
 
 func TestServiceTeardown(t *testing.T) {
@@ -184,7 +189,7 @@ func TestPrintUninstallPreamble_ClientHasNoDataDir(t *testing.T) {
 func capturePreamble(t *testing.T, dataDir string, purge bool) string {
 	t.Helper()
 	return captureStdout(t, func() error {
-		printUninstallPreamble([]string{"claude"}, "/opt/bin", "/tmp/cfg", dataDir, purge, false)
+		printUninstallPreamble([]string{"claude"}, "/opt/bin", "/tmp/cfg", dataDir, cacheRecords{}, purge, false)
 		return nil
 	})
 }
@@ -209,7 +214,7 @@ func TestPurgeData_ClientTouchesOnlyTheConfigDir(t *testing.T) {
 	}
 
 	out := captureStdout(t, func() error {
-		purgeData(configDir, "", false)
+		purgeData(configDir, "", cacheRecords{}, false)
 		return nil
 	})
 
@@ -270,4 +275,157 @@ func TestRemoveBinary(t *testing.T) {
 	require.True(t, os.IsNotExist(err))
 	// Second call (already gone) is a clean no-op.
 	require.NoError(t, removeBinary(path))
+}
+
+// The update records plan:client-updates keeps in the user cache folder are
+// six files: the client follower's lock, record and log under
+// seamless/client-update, and seam touchid update's beside it. A computer
+// with no cache folder has none.
+func TestUninstallCacheRecords_AreTheSixFiles(t *testing.T) {
+	cache := filepath.Join(t.TempDir(), "cache")
+	r := uninstallCacheRecords(cache)
+	root := filepath.Join(cache, "seamless")
+	dir := update.ClientStateDir(cache)
+	require.Equal(t, root, r.root)
+	require.Equal(t, dir, r.dir)
+	require.Equal(t, []string{
+		update.ClientLockPath(dir), update.ClientRecordPath(dir), update.ClientLogPath(dir),
+		filepath.Join(root, "touchid-update.lock"), filepath.Join(root, "touchid-update.json"), filepath.Join(root, "touchid-update.log"),
+	}, r.files)
+	for _, f := range r.files {
+		require.True(t, strings.HasPrefix(f, root+string(filepath.Separator)), "%s is under %s", f, root)
+	}
+	require.Equal(t, cacheRecords{}, uninstallCacheRecords(""))
+	require.Equal(t, cacheRecords{}, uninstallCacheRecords("  "))
+}
+
+// The Touch ID names are seam's own (cmd/seam/touchid_update.go), copied
+// because that is another binary's package: a rename there that is not made
+// here would leave its files behind at a purge.
+func TestUninstallCacheRecords_TouchIDNamesAreSeams(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "seam", "touchid_update.go"))
+	require.NoError(t, err)
+	for i, name := range []string{"touchIDUpdateLockName", "touchIDUpdateStateName", "touchIDUpdateLogName"} {
+		re := regexp.MustCompile(name + `\s*=\s*"` + regexp.QuoteMeta(touchIDUpdateFiles[i]) + `"`)
+		require.True(t, re.Match(src), "cmd/seam names %s %q", name, touchIDUpdateFiles[i])
+	}
+	require.Contains(t, string(src), `filepath.Join(dir, "seamless")`, "seam's cache folder is <user cache>/seamless")
+}
+
+// --purge deletes the six records and nothing else in the cache folder: the
+// folder stays, and so does whatever else is in it, the follower's own
+// directory included while it holds anything more. Once the records leave
+// that directory empty it goes too.
+func TestPurgeData_DeletesOnlyTheUpdateRecords(t *testing.T) {
+	setup := func(t *testing.T, extra bool) (cacheRecords, []string) {
+		t.Helper()
+		r := uninstallCacheRecords(filepath.Join(t.TempDir(), "cache"))
+		require.NoError(t, os.MkdirAll(r.dir, 0o700))
+		for _, f := range r.files {
+			require.NoError(t, os.WriteFile(f, []byte("x"), 0o600))
+		}
+		others := []string{filepath.Join(r.root, "testshard-race.tsv"), filepath.Join(r.root, "elsewhere", "kept.txt")}
+		if extra {
+			others = append(others, filepath.Join(r.dir, ".follow.json.tmp-1"))
+		}
+		for _, f := range others {
+			require.NoError(t, os.MkdirAll(filepath.Dir(f), 0o700))
+			require.NoError(t, os.WriteFile(f, []byte("y"), 0o600))
+		}
+		return r, others
+	}
+
+	t.Run("the records go, their directory with them", func(t *testing.T) {
+		r, others := setup(t, false)
+		out := captureStdout(t, func() error {
+			purgeData(filepath.Join(t.TempDir(), "config"), "", r, false)
+			return nil
+		})
+		for _, f := range r.files {
+			require.NoFileExists(t, f)
+			require.Contains(t, out, "deleted "+tildePath(f))
+		}
+		require.NoDirExists(t, r.dir, "nothing else was in it")
+		require.DirExists(t, r.root, "the cache folder is shared, never deleted")
+		for _, f := range others {
+			require.FileExists(t, f)
+		}
+	})
+
+	t.Run("a directory that holds more stays", func(t *testing.T) {
+		r, others := setup(t, true)
+		captureStdout(t, func() error {
+			purgeData(filepath.Join(t.TempDir(), "config"), "", r, false)
+			return nil
+		})
+		for _, f := range r.files {
+			require.NoFileExists(t, f)
+		}
+		require.DirExists(t, r.dir)
+		for _, f := range others {
+			require.FileExists(t, f)
+		}
+	})
+
+	t.Run("a dry run deletes nothing", func(t *testing.T) {
+		r, _ := setup(t, false)
+		out := captureStdout(t, func() error {
+			purgeData(filepath.Join(t.TempDir(), "config"), "", r, true)
+			return nil
+		})
+		for _, f := range r.files {
+			require.FileExists(t, f)
+			require.Contains(t, out, "would delete "+tildePath(f))
+		}
+	})
+
+	t.Run("none there", func(t *testing.T) {
+		r := uninstallCacheRecords(filepath.Join(t.TempDir(), "cache"))
+		out := captureStdout(t, func() error {
+			purgeData(filepath.Join(t.TempDir(), "config"), "", r, false)
+			return nil
+		})
+		require.Contains(t, out, "no update records in "+tildePath(r.root))
+		require.NotContains(t, out, "deleted")
+	})
+
+	t.Run("a link is removed, never what it names", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("symlinks need a privilege on Windows")
+		}
+		r := uninstallCacheRecords(filepath.Join(t.TempDir(), "cache"))
+		require.NoError(t, os.MkdirAll(r.dir, 0o700))
+		target := filepath.Join(t.TempDir(), "owners-file")
+		require.NoError(t, os.WriteFile(target, []byte("z"), 0o600))
+		require.NoError(t, os.Symlink(target, r.files[1]))
+		captureStdout(t, func() error {
+			purgeData(filepath.Join(t.TempDir(), "config"), "", r, false)
+			return nil
+		})
+		_, err := os.Lstat(r.files[1])
+		require.True(t, os.IsNotExist(err))
+		require.FileExists(t, target)
+	})
+}
+
+// The preamble lists the records with the other purge targets, on a client
+// as on a server, both under --purge and as what is kept without it.
+func TestPrintUninstallPreamble_ListsTheUpdateRecords(t *testing.T) {
+	r := uninstallCacheRecords(filepath.Join(t.TempDir(), "cache"))
+	for _, dataDir := range []string{"", "/tmp/data"} {
+		for _, purge := range []bool{true, false} {
+			out := captureStdout(t, func() error {
+				printUninstallPreamble([]string{"claude"}, "/opt/bin", "/tmp/cfg", dataDir, r, purge, false)
+				return nil
+			})
+			require.Contains(t, out, "and the update records in "+tildePath(r.root)+": ")
+			require.Contains(t, out, filepath.Join("client-update", "{update.lock,follow.json,follow.log}"))
+			require.Contains(t, out, "touchid-update.{lock,json,log}")
+		}
+	}
+	out := captureStdout(t, func() error {
+		printUninstallPreamble([]string{"claude"}, "/opt/bin", "/tmp/cfg", "", cacheRecords{}, true, false)
+		return nil
+	})
+	require.NotContains(t, out, "update records", "no cache folder, no line")
 }

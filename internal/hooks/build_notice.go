@@ -38,6 +38,9 @@ func (h *Handler) setServerBuild(w http.ResponseWriter) {
 // (buildNotices), at the head of the briefing as injectNotice puts every
 // notice. The caller skips a subagent's start: the child shares its
 // parent's hooks and transport, and the parent's start already said it.
+// Both of a main session's starts call it, the briefing's (sessionStart) and
+// a locked project's notice (lockedStart), each before it injects the notices
+// about the session's own work, which then read first.
 func (h *Handler) injectBuildNotices(ctx context.Context, briefing string, hdr http.Header, host string) string {
 	notices := h.buildNotices(ctx, hdr, host)
 	// injectNotice puts each one first: the last injected reads first.
