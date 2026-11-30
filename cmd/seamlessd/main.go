@@ -708,6 +708,9 @@ func runServe(args []string) error {
 		PlanCapture: cfg.PlanCapture, LocalHost: config.Hostname(), Logger: logger,
 		Features: cfg.Features, Screening: screen, RevokeSessionLeases: revokeLeases, Approvals: hookApprovals,
 		ReadGrants: cfg.Isolation.Requests, Transcripts: transcriptCopies,
+		// The daemon's own build: a release's is named on every session-start
+		// answer, and a main session is told when its seam or relay is behind.
+		Build: update.BuildToken(distribution, version),
 	})
 	// The Diary's mid-session usage reads run after their prompt is answered:
 	// one still running at shutdown gets a bounded wait before the database

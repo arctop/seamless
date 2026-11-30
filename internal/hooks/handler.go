@@ -37,6 +37,7 @@ import (
 	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/transcripts"
+	"github.com/arctop/seamless/internal/update"
 )
 
 // hookTimeout bounds briefing/recall assembly so a slow store never stalls the
@@ -104,6 +105,13 @@ type Config struct {
 	// flag): the end signals make them, and under peer_auth the upload route
 	// takes them. nil keeps none.
 	Transcripts *transcripts.Service
+	// Build is this daemon's build token (update.BuildToken of its
+	// distribution and version). A release's is named on every session-start
+	// answer (update.ServerBuildHeader), and a main session's briefing says
+	// when the seam or relay its request names is an older release
+	// (build_notice.go). Any other token -- a source build, or "" in tests --
+	// sets no header and compares nothing.
+	Build string
 	// Now is the clock the lease expiry warnings read; nil means time.Now.
 	Now    func() time.Time
 	Logger *slog.Logger
@@ -144,8 +152,12 @@ type Handler struct {
 	// another machine's, so that skip is recorded once a conversation rather
 	// than once a prompt or a turn (modelSniffOK, model_sniff.go).
 	sniffSkips onceSet
-	now        func() time.Time
-	logger     *slog.Logger
+	// build is this daemon's release version, and release whether it is one
+	// (Config.Build through update.ParseBuild): a source build has none.
+	build   update.Version
+	release bool
+	now     func() time.Time
+	logger  *slog.Logger
 }
 
 // NewHandler builds a hook Handler from cfg.
@@ -161,7 +173,9 @@ func NewHandler(cfg Config) *Handler {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	build, release := update.ParseBuild(cfg.Build)
 	return &Handler{
+		build: build, release: release,
 		db: cfg.DB, retrieve: cfg.Retrieve, events: cfg.Events, files: cfg.Files,
 		apiKey: cfg.APIKey, maxEventChars: cfg.MaxEventChars,
 		planCapture: cfg.PlanCapture, plansDir: cfg.PlansDir,
@@ -320,6 +334,10 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Every answer from here on -- the briefing, the restricted account's
+	// notice, the locked one -- names the daemon's release, which a client
+	// computer's seam follows (build_notice.go).
+	h.setServerBuild(w)
 	body := readHookBody(w, r)
 	p := decodeSessionStart(client, body)
 	p.SessionID = namespacedExternalID(r, p.SessionID)
@@ -438,6 +456,13 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		sessionID = h.ambientSessionID(ctx, client, p.SessionID)
+	}
+	// The seam this session's hooks run, or the relay its request came
+	// through, an older release than the daemon (build_notice.go): a main
+	// session's briefing says so. The expiry and claim notices injected below
+	// go in front of it: they are about this session's own work.
+	if p.AgentType == "" {
+		briefing = h.injectBuildNotices(ctx, briefing, r.Header, host)
 	}
 	// A lease of this session's ending within access.ExpiryWarning: the
 	// briefing says when, and how to ask again (only while a project is

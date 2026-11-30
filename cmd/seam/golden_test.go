@@ -298,6 +298,7 @@ var goldenCases = []struct {
 			"  3 global memories originated in this project's sessions; relocation proposals will be filed in the Gardener inbox\n"},
 	{"version", []string{"version"}, 0,
 		"seamlessd 0.7.2 (commit cafe123, built 2026-11-01T00:00:00Z, release build)\n" +
+			"seam 0.0.0-dev (commit unknown, built unknown, source build)\n" +
 			"update available: v0.7.3 (seamlessd update --check on the daemon's machine shows how to update)\n"},
 }
 

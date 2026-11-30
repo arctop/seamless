@@ -16,6 +16,7 @@ package main
 
 import (
 	"runtime/debug"
+	"strings"
 
 	"github.com/arctop/seamless/internal/update"
 )
@@ -25,10 +26,8 @@ import (
 // "unknown", as seamlessd's are.
 var version = devVersion
 
-// commit and buildDate are read by `seam version` (step B1 of
-// plan:client-updates), which drops this directive.
-//
-//nolint:unused // stamped with -X; seam version prints them once B1 lands
+// commit and buildDate are what `seam version` prints of seam's own build
+// beside its version (ownBuild).
 var (
 	commit    = unknownBuildInfo
 	buildDate = unknownBuildInfo
@@ -69,4 +68,69 @@ func ownReleaseVersion() (update.Version, bool) {
 		return update.Version{}, false
 	}
 	return update.ParseTag(info.Main.Version)
+}
+
+// seamBuild is seam's own build as `seam version` prints it, in the fields
+// `seamlessd version` prints of the daemon.
+type seamBuild struct {
+	version, commit, date, distribution string
+}
+
+// ownCommitLen is the short commit the stamps carry (`git rev-parse --short`
+// in the Makefile, .ShortCommit in goreleaser), as seamlessd's
+// shortCommitLen.
+const ownCommitLen = 7
+
+// ownBuild is this seam's build for `seam version` to print: the link-time
+// stamps, or, for a build no stamp touched, what the toolchain recorded
+// (resolveOwnBuild). It is for the owner's eyes only: buildToken and
+// isReleaseBuild keep to the stamps.
+func ownBuild() seamBuild {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		info = nil
+	}
+	return resolveOwnBuild(seamBuild{version: version, commit: commit, date: buildDate, distribution: distribution}, info)
+}
+
+// resolveOwnBuild is seamlessd's resolveBuildMeta (cmd/seamlessd/buildinfo.go)
+// for seam, so the two binaries of one `go install` or `go build` name their
+// builds alike and `seam version` compares like with like. Any stamp wins
+// wholesale. For a build whose version, commit and date are all still the
+// in-source defaults: the version is the module version without its "v" and
+// any "+..." suffix ("(devel)" and "" keep the default), with "-dirty" for a
+// modified checkout; the commit is the VCS revision cut to ownCommitLen; the
+// date is the commit time of a clean checkout. The distribution is never
+// read from the toolchain: only the release pipeline stamps one.
+func resolveOwnBuild(stamped seamBuild, info *debug.BuildInfo) seamBuild {
+	if info == nil || stamped.version != devVersion || stamped.commit != unknownBuildInfo || stamped.date != unknownBuildInfo {
+		return stamped
+	}
+	var revision, vcsTime string
+	var modified bool
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			revision = s.Value
+		case "vcs.time":
+			vcsTime = s.Value
+		case "vcs.modified":
+			modified = s.Value == "true"
+		}
+	}
+	out := stamped
+	if v := info.Main.Version; v != "" && v != "(devel)" {
+		v, _, _ = strings.Cut(v, "+")
+		out.version = strings.TrimPrefix(v, "v")
+		if modified {
+			out.version += "-dirty"
+		}
+	}
+	if revision != "" {
+		out.commit = revision[:min(len(revision), ownCommitLen)]
+	}
+	if vcsTime != "" && !modified {
+		out.date = vcsTime
+	}
+	return out
 }
