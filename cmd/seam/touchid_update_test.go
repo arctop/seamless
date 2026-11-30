@@ -352,6 +352,7 @@ func TestTouchIDUpdateJob_Decides(t *testing.T) {
 		name      string
 		installed string
 		mutate    func(*touchRig)
+		update    func(*config.Update)
 		want      []string
 	}{
 		{name: "an older release", installed: "0.8.1", want: due},
@@ -362,6 +363,9 @@ func TestTouchIDUpdateJob_Decides(t *testing.T) {
 			r.world.cacheDir = func() (string, error) { r.tb().Error("a source build looks at nothing"); return "", errors.New("no") }
 		}},
 		{name: "not macOS", installed: "0.8.1", mutate: func(r *touchRig) { r.e.goos = "linux" }},
+		{name: "update.check false", installed: "0.8.1", update: func(u *config.Update) { off := false; u.Check = &off }},
+		{name: "update.auto false", installed: "0.8.1", update: func(u *config.Update) { off := false; u.Auto = &off }},
+		{name: "update.auto true", installed: "0.8.1", want: due, update: func(u *config.Update) { on := true; u.Auto = &on }},
 		{name: "no release version", installed: "0.8.1", mutate: func(r *touchRig) {
 			r.world.version = func() (update.Version, bool) { return update.Version{}, false }
 		}},
@@ -402,7 +406,11 @@ func TestTouchIDUpdateJob_Decides(t *testing.T) {
 			cache := filepath.Join(rig.home, "Library")
 			_, err := os.Stat(cache)
 			hadCache := err == nil
-			require.Equal(t, tc.want, touchIDUpdateJob(context.Background(), rig.e, config.Defaults()))
+			cfg := config.Defaults()
+			if tc.update != nil {
+				tc.update(&cfg.Update)
+			}
+			require.Equal(t, tc.want, touchIDUpdateJob(context.Background(), rig.e, cfg))
 			_, err = os.Stat(cache)
 			require.Equal(t, hadCache, err == nil, "the decider creates nothing")
 		})

@@ -118,11 +118,17 @@ func bindTouchIDUpdate(fs *flag.FlagSet) *touchIDUpdateOpts {
 // run), and the record of the last failure, whose backoff it honors. Whether
 // this seam has a Developer ID team, the installed app's signer and whether
 // the app is open are the detached run's checks: each runs a program.
-func touchIDUpdateJob(ctx context.Context, e *env, _ config.Config) []string {
+func touchIDUpdateJob(ctx context.Context, e *env, cfg config.Config) []string {
 	w := newTouchIDWorld()
 	// First, and without touching the disk: a source build (every test
 	// binary among them) never acts on its version unattended.
 	if !w.isRelease() || e.platform() != "darwin" {
+		return nil
+	}
+	// The config's own switches, as a client's follow reads them: update.check
+	// false means no update traffic at all, and update.auto false leaves every
+	// install to the owner. The fetch is GitHub's, so both stop it.
+	if !update.ClientFollows(cfg.Update) {
 		return nil
 	}
 	v, ok := w.version()
