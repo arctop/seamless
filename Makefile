@@ -349,8 +349,7 @@ cross-vet-%:
 #
 # scripts/vulncheck.sh holds the exceptions: an advisory the code is shown not
 # to be exposed to, though govulncheck still sees the calls, allowed until a
-# re-check date (today GO-2026-6911, which has no fixed mcp-go: every MCP
-# client refuses redirects instead). It needs jq.
+# re-check date (none at present). It needs jq.
 vulncheck:
 	@scripts/vulncheck.sh $(PKG)
 

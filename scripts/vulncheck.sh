@@ -12,14 +12,11 @@
 # Usage: scripts/vulncheck.sh [package patterns]   (default ./...)
 set -eu
 
-# GO-2026-6911: mcp-go's client transport follows an MCP server's redirect
-# with no policy, re-sending its headers to wherever Location points. No
-# fixed mcp-go yet (checked 2026-11-19, v1.5.0). Every MCP client Seamless
-# builds -- seam's dial, the mcp-proxy bridge, seamlessd doctor's probe,
-# seambench -- sets CheckRedirect to config.RefuseRedirect, so none follows
-# one (tests: *RefusesARedirect). Owner decision 2026-11-06.
-allowed='GO-2026-6911'
-recheck_by=2026-12-06
+# None at present. An entry is a space-separated advisory id in `allowed`,
+# the date in `recheck_by` (YYYY-MM-DD), and a comment above them saying why
+# the code is not exposed.
+allowed=''
+recheck_by=''
 
 for tool in govulncheck jq; do
 	command -v "$tool" >/dev/null || {
@@ -29,7 +26,7 @@ for tool in govulncheck jq; do
 done
 [ "$#" -gt 0 ] || set -- ./...
 
-if [ "$(date -u +%Y%m%d)" -ge "$(printf '%s' "$recheck_by" | tr -d -)" ]; then
+if [ -n "$allowed" ] && [ "$(date -u +%Y%m%d)" -ge "$(printf '%s' "$recheck_by" | tr -d -)" ]; then
 	echo "vulncheck: the exception for $allowed lapsed on $recheck_by;" \
 		"re-check the advisory, then move recheck_by in $0 or delete the entry" >&2
 	allowed=''
