@@ -10,6 +10,21 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](https://thereisnospoon.org/docs/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.11.5 {#v0-11-5}
+
+Released 2026-12-01 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.5)
+
+### Features
+
+- feat(peer_auth): "until this session ends" lasts up to 10 hours by default, not 8
+- feat(console): Settings &gt; Experience can hide the sidebar's "by Arctop" line
+
+### Fixes
+
+- fix(hooks,mcp): a locked start that fails to file its request records a hook error, and tests stop racing a loaded machine's clock
+- fix(memory_read): a name that misses everywhere offers the nearest name the caller may read
+- fix(notes_read): a note's id as slug reads that note, and a memory's name misses with memory_read named
+
 ## v0.11.4 {#v0-11-4}
 
 Released 2026-12-01 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.4)
