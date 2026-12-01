@@ -18,6 +18,10 @@ import "strings"
 // owner is looking at it. Without a console a sign-out ends the daemon
 // without the console's logoff signal, the hard stop schtasks /End has always
 // given it: SQLite's WAL and the atomic file writes are built for that.
+//
+// The automatic updater does the same (runUpdate): when the daemon cannot
+// start it as a detached child, the update task SeamlessUpdate-<SID> runs it
+// the way the Seamless task runs serve, window and all, for the whole update.
 
 // ownsTaskConsole reports whether serve should give its console back: the
 // Task Scheduler started it (parent, the parent's image name) and no other

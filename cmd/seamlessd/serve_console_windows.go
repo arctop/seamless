@@ -17,9 +17,10 @@ var (
 )
 
 // detachTaskConsole gives back the console a Scheduled Task opened for this
-// serve (serve_console.go) and reports whether it did. Standard output and
-// error then point at NUL until applyServeEnv points them at the log file:
-// their console handles closed with it.
+// serve, or for the updater the update task runs (serve_console.go), and
+// reports whether it did. Standard output and error then point at NUL --
+// their console handles closed with it -- until serve's applyServeEnv points
+// them at the log file; the updater writes its attempt log instead.
 func detachTaskConsole() bool {
 	parent, err := parentImageName()
 	if err != nil {
