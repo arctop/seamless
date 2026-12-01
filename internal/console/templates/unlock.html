@@ -86,6 +86,7 @@
 <script src="{{static "passkey.js"}}"></script>
 <script>
 window.SEAM_NO_LIVE_REFRESH = true; // a ceremony or a terminal approval in progress must not be clobbered by a refresh
+window.SEAM_NO_BUILD_RELOAD = true; // nor by the reload a new build asks for (layout.html): the build notice's Reload is the owner's
 (function () {
   var pk = window.SeamPasskey; // static/passkey.js: the ceremony's helpers
   // A failed passkey unlock, in this page's words.

@@ -86,7 +86,7 @@ func TestUpdatesSection_AutomaticUpdates(t *testing.T) {
 				"Up to date</span>",
 			},
 			absent: []string{"/console/settings/updates/apply", "confirm(", "/console/settings/updates/resume", `role="alert"`,
-				"Last update", `class="up-hand"`},
+				"Last update", `class="up-hand"`, `id="updates-installed" data-update-applying`},
 		},
 		{
 			name: "waiting for live sessions",
@@ -131,6 +131,8 @@ func TestUpdatesSection_AutomaticUpdates(t *testing.T) {
 			want: []string{
 				`<span class="badge accent up-chip">`, "Updating to v0.7.3</span>",
 				"v0.7.2 &rarr; v0.7.3: verifying the release &middot; automatic", "started 2m ago",
+				// The section's script follows it in place while it is under way.
+				`<div class="card up-hero" id="updates-installed" data-update-applying>`,
 			},
 			// The update under way stands where Update now would.
 			absent: []string{"confirm(", "/console/settings/updates/apply", "installs by itself:"},
@@ -149,6 +151,7 @@ func TestUpdatesSection_AutomaticUpdates(t *testing.T) {
 			want: []string{
 				`<span class="badge ok up-chip">`, "Confirming v0.7.3</span>",
 				"v0.7.2 &rarr; v0.7.3: the new version is serving; the updater is confirming it", "started 2m ago",
+				`<div class="card up-hero" id="updates-installed" data-update-applying>`,
 			},
 			absent: []string{`<span class="badge accent up-chip">`, "running the installer"},
 		},

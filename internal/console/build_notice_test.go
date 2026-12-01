@@ -112,6 +112,7 @@ func TestBuild_NoticeIsAPoliteStatusWithAReloadLink(t *testing.T) {
 	for name, js := range map[string][]byte{
 		"interactions.js": interactionsJS, "search.js": searchJS, "library.js": libraryJS, "scope.js": scopeJS, "charts.js": chartsJS,
 		"navigation.js": navigationJS, "shell.js": shellJS, "panel.js": panelJS, "sky.js": skyJS, "diary.js": diaryJS, "backups.js": backupsJS,
+		"build.js": buildJS,
 	} {
 		require.NotContains(t, string(js), "build-reload", "%s: no script acts on the Reload link; only the owner's click does", name)
 	}
@@ -126,11 +127,13 @@ func TestBuild_NoticeIsAPoliteStatusWithAReloadLink(t *testing.T) {
 }
 
 // navigation.js compares every answer it applies with the page's build: the
-// header for its own loads (query controls, mutations, popstate), and the
+// header for its own loads (query controls, mutations, popstate), the
 // patch's head for a caller that hands over only the document (the live
-// refresh, a page script's redraw). On a difference it reveals the notice
-// and does nothing else.
-func TestBuild_NavigationComparesAndOnlyReveals(t *testing.T) {
+// refresh, a page script's redraw), and the build every live stream opens
+// with (sse.go), which the layout hands over. On a difference it reveals the
+// notice and announces the build, once per build; it never reloads itself
+// (build.js does, TestBuild_ReloadsOnceWhenNothingIsInProgress).
+func TestBuild_NavigationComparesRevealsAndAnnounces(t *testing.T) {
 	js := string(navigationJS)
 	require.Contains(t, js, "var BUILD_HEADER = '"+buildHeader+"';")
 	require.Contains(t, js, `doc.querySelector('meta[name="seamless-build"]')`)
@@ -141,9 +144,14 @@ func TestBuild_NavigationComparesAndOnlyReveals(t *testing.T) {
 	require.Contains(t, js, "noticeBuild(build || buildOf(doc));", "every morph compares, by header or by the patch's head")
 	require.Equal(t, 2, strings.Count(js, "noticeBuild("), "one definition, one call: in patchPage, which every morph goes through")
 
+	require.Contains(t, js, "    noticeBuild: noticeBuild,\n", "the layout hands it the stream's build")
+
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
 	require.Contains(t, string(layout), "window.SeamConsole.patchPage(doc, 'live')", "the live refresh morphs through patchPage, so its patch's head is compared")
+	require.Contains(t, string(layout), `es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });`, "every stream the layout opens hands its build over, on every page")
 
 	start := strings.Index(js, "  function noticeBuild(answerBuild) {")
 	require.GreaterOrEqual(t, start, 0)
@@ -153,12 +161,107 @@ func TestBuild_NavigationComparesAndOnlyReveals(t *testing.T) {
 	require.Equal(t, `  function noticeBuild(answerBuild) {
     if (!pageBuild || !answerBuild || answerBuild === pageBuild) return;
     var card = document.querySelector('#build-notice .build-notice-card');
-    if (card && card.hidden) card.hidden = false;`, body, "an answer from another build only reveals the notice, once")
+    if (card && card.hidden) card.hidden = false;
+    if (answerBuild === announcedBuild) return;
+    announcedBuild = answerBuild;
+    document.dispatchEvent(new CustomEvent('seam:build-changed', { detail: { build: answerBuild } }));`, body,
+		"an answer from another build reveals the notice and announces that build, once")
 
 	for _, banned := range []string{"location.reload(", "location.replace(", "location.href =", "createElement('script')"} {
 		require.False(t, strings.Contains(js, banned), "navigation.js never reloads, navigates or swaps a script on its own: %s", banned)
 	}
 	require.Equal(t, 1, strings.Count(js, "location.assign("), "its one navigation is to the login page, which is a sign-in, not a data update")
+}
+
+// build.js is the one reload the console makes on its own: on a new build
+// (seam:build-changed), once nothing is in progress, at most once per build,
+// and never on a page that keeps the notice alone. Every page loads it, after
+// navigation.js. There is no JS harness here, so its shape is pinned.
+func TestBuild_ReloadsOnceWhenNothingIsInProgress(t *testing.T) {
+	js := string(buildJS)
+	require.Equal(t, 1, strings.Count(js, "location.reload()"), "one reload")
+	for _, banned := range []string{"location.assign(", "location.replace(", "location.href =", "fetch(", "createElement('script')"} {
+		require.NotContains(t, js, banned, "build.js fetches nothing and goes nowhere else")
+	}
+	require.Contains(t, js, "document.addEventListener('seam:build-changed', function (e) {", "it acts on navigation.js's announcement alone")
+	require.Contains(t, js, "if (!build || tried(build)) return;", "a build it already went for is not tried again")
+	require.Contains(t, js, "try { return sessionStorage.getItem(KEY) === build; } catch (e) { return true; }", "without storage there is no guard, so no reload")
+
+	attempt := js[strings.Index(js, "  function attempt() {"):]
+	attempt = attempt[:strings.Index(attempt, "\n  }\n")]
+	require.Equal(t, `  function attempt() {
+    timer = null;
+    if (!want || window.SEAM_NO_BUILD_RELOAD) return;
+    if (busy()) { timer = setTimeout(attempt, WAIT_MS); return; }
+    try { sessionStorage.setItem(KEY, want); } catch (e) { return; }
+    location.reload();`, attempt, "it waits while anything is in progress, and records the build before it reloads")
+
+	for _, held := range []string{
+		"textField(document.activeElement)",                            // typing
+		"s.type === 'Range' && String(s).trim()",                       // a selection
+		"window.SeamPanel.isOpen()",                                    // the reading panel
+		"window.SeamPasskey.busy()",                                    // a passkey ceremony
+		"palette && !palette.hidden",                                   // the palette
+		`.main[aria-busy="true"]`,                                      // a request in flight
+		"button[data-armed]",                                           // a confirm armed
+		"#live-toast:not([hidden]) button",                             // an Undo on offer
+		".list-detail-split.detail-open",                               // a detail pane
+		"document.querySelector('form.is-dirty')",                      // a Settings form unsaved
+		"if (textField(f) && f.value !== f.defaultValue) return true;", // text left unsent
+		"if (f.files && f.files.length) return true;",                  // a file chosen
+	} {
+		require.Contains(t, js, held, "a reload waits for: %s", held)
+	}
+
+	layout, err := templateFS.ReadFile("templates/layout.html")
+	require.NoError(t, err)
+	require.Contains(t, string(layout), `<script src="{{static "build.js"}}"></script>
+<script src="{{static "interactions.js"}}"></script>`, "every page loads it, ahead of the scripts whose order is load-bearing")
+	require.NotContains(t, string(layout), "location.reload(", "the layout itself never reloads")
+
+	// The pages whose state a reload would lose even while idle keep the
+	// notice alone, and only they do.
+	held := map[string]bool{"unlock.html": true, "approvers.html": true, "devices.html": true, "lock.html": true, "access_one.html": true, "gardener.html": true}
+	entries, err := templateFS.ReadDir("templates")
+	require.NoError(t, err)
+	for _, e := range entries {
+		src, err := templateFS.ReadFile("templates/" + e.Name())
+		require.NoError(t, err)
+		require.Equal(t, held[e.Name()], strings.Contains(string(src), "window.SEAM_NO_BUILD_RELOAD = true;"), e.Name())
+	}
+}
+
+// passkey.js counts its ceremony steps under way -- the posts and the
+// authenticator -- so build.js never reloads in the middle of one.
+func TestBuild_PasskeyCeremoniesHoldTheReload(t *testing.T) {
+	js := string(passkeyJS)
+	require.Contains(t, js, "function busy() { return inFlight > 0; }")
+	require.Contains(t, js, "return tracked(navigator.credentials.get(")
+	require.Contains(t, js, "return tracked(navigator.credentials.create(")
+	require.Contains(t, js, "return tracked(fetch(path, {")
+	require.Contains(t, js, "promise.then(done, done);", "a step that fails ends too")
+	require.Contains(t, js, "assert: assert, busy: busy,")
+}
+
+// Settings turns the general live refresh off, so Settings > Updates follows
+// an update itself: on update.* events, when the stream opens again after the
+// restart, and while the section shows one under way. It redraws in place
+// with the answer's build, so a new build is announced and build.js reloads.
+func TestBuild_UpdatesSectionFollowsTheUpdate(t *testing.T) {
+	src, err := templateFS.ReadFile("templates/settings.html")
+	require.NoError(t, err)
+	page := string(src)
+	for _, want := range []string{
+		"function applying() { return !!document.querySelector('#updates [data-update-applying]'); }",
+		"return window.SeamConsole.patchPage(doc, 'updates', res.headers.get('X-Seam-Build'));",
+		"if (typeof kind === 'string' && kind.indexOf('update.') === 0 && section()) schedule(600);",
+		"document.addEventListener('seam:stream-resumed', function () { if (section()) schedule(600); });",
+		"if (document.hidden || document.querySelector('.settings-page form.is-dirty')) { schedule(2000); return; }",
+		"redraw().then(function () { if (section() && applying() && !timer) schedule(3000); });",
+	} {
+		require.Contains(t, page, want)
+	}
+	require.NotContains(t, page, "location.reload(", "it redraws in place; the reload is build.js's")
 }
 
 // The login and Add a passkey pages are standalone: they load no

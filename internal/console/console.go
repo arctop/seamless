@@ -299,6 +299,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/scope.js", staticFiles.serve)
 	handle("GET /console/static/charts.js", staticFiles.serve)
 	handle("GET /console/static/navigation.js", staticFiles.serve)
+	handle("GET /console/static/build.js", staticFiles.serve)
 	handle("GET /console/static/shell.js", staticFiles.serve)
 	handle("GET /console/static/panel.js", staticFiles.serve)
 	handle("GET /console/static/sky.js", staticFiles.serve)

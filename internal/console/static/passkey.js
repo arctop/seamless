@@ -62,18 +62,29 @@
     if (r.userHandle) out.response.userHandle = bufToB64url(r.userHandle);
     return out;
   }
+  // inFlight counts the ceremony steps under way (the posts and the
+  // authenticator), so a page reload a new build asks for (layout.html) waits
+  // until none is: busy reports it.
+  var inFlight = 0;
+  function tracked(promise) {
+    inFlight++;
+    function done() { inFlight--; }
+    promise.then(done, done);
+    return promise;
+  }
+  function busy() { return inFlight > 0; }
   // assert runs the authenticator over a begin's options.
   function assert(begun) {
-    return navigator.credentials.get({ publicKey: requestOptions(begun.options.publicKey) });
+    return tracked(navigator.credentials.get({ publicKey: requestOptions(begun.options.publicKey) }));
   }
   // create makes a new passkey over a begin's creation options.
   function create(begun) {
-    return navigator.credentials.create({ publicKey: creationOptions(begun.options.publicKey) });
+    return tracked(navigator.credentials.create({ publicKey: creationOptions(begun.options.publicKey) }));
   }
   // post sends one ceremony step and resolves with its JSON answer, or
   // rejects with the server's own refusal.
   function post(path, fields) {
-    return fetch(path, {
+    return tracked(fetch(path, {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(fields).toString()
@@ -82,7 +93,7 @@
         if (!res.ok) throw new Error(data.error || ('request failed (' + res.status + ')'));
         return data;
       });
-    });
+    }));
   }
   // instance is the daemon process /healthz answers from, '' while none does.
   function instance() {
@@ -106,7 +117,7 @@
   }
 
   window.SeamPasskey = {
-    assert: assert, create: create, creationOptions: creationOptions, instance: instance, post: post, refusal: refusal,
+    assert: assert, busy: busy, create: create, creationOptions: creationOptions, instance: instance, post: post, refusal: refusal,
     requestOptions: requestOptions, supported: supported, toJSON: toJSON, waitForRestart: waitForRestart
   };
 })();

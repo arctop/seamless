@@ -84,6 +84,12 @@ var passkeyJS []byte
 //go:embed static/backups.js
 var backupsJS []byte
 
+// buildJS reloads a page once a new build is serving and nothing is in
+// progress (static/build.js).
+//
+//go:embed static/build.js
+var buildJS []byte
+
 // diaryJS is the Diary's page script (diary.go).
 //
 //go:embed static/diary.js

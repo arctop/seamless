@@ -22,7 +22,7 @@
       {{with .Updates}}{{if .Running}}
       {{with .Alert}}{{template "up-alert" .}}{{end}}
 
-      <div class="card up-hero" id="updates-installed">
+      <div class="card up-hero" id="updates-installed"{{if .Applying}} data-update-applying{{end}}>
         <div class="up-hero-side">
           <span class="up-kicker">Installed</span>
           <span class="up-version mono">{{.Version}}</span>
