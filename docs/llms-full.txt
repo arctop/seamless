@@ -2329,6 +2329,36 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.11.4 {#v0-11-4}
+
+Released 2026-12-01 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.4)
+
+### Features
+
+- feat(relay): an opt-in relay self-update when the relay's account owns its binary, and relay upgrade takes it back or refuses
+- feat(update): a client's follow record in doctor and update --check, true mode words for a client, purge of the update records, build notices on a locked start
+- feat(devices): relays report their build, the server records each device's relay and seam builds, and the Devices page and client doctor show who is behind
+- feat(update): client computers follow the release their server runs, at a session start and with seamlessd update
+- feat(relay): seamlessd relay upgrade puts this release into root's copy and restarts the relay, as the owner in their own terminal
+- feat(seam): the Touch ID app keeps up with seam: seam touchid update, a session-start refresh, the --role gate and a doctor row
+- feat(seam,hooks): seam version names seam's own build, and a session start tells a main session when its seam or relay is behind the daemon
+- feat(seam): seam carries its release version, hooks name their build, and a session start can start follow-ups
+- feat(momentum): momentum and the Now arcade are core, always on, and begin from the history
+
+### Fixes
+
+- fix(access): a Linux peer of another account is alive when signal 0 answers EPERM, so relays and peer_auth stop refusing every caller on 6.5+ kernels
+- fix(seam): the Touch ID app's refresh honors update.check and update.auto false
+- fix(briefing): the header says 1 memory and 1 recent finding
+- fix(diary): agent time counts each subagent's minutes apart, so subagents working at once add up instead of collapsing into one minute
+- fix(site): the landing's demo reel stays on the scene a visitor picked
+- fix(site): the landing's layers line is a fresh install and five layers
+- fix(site): the landing's console callouts point at the overview shot as captured
+- fix(usage): a Claude Code conversation ended without its SessionEnd still reports its usage
+- fix(hooks): Claude Code's UserPromptSubmit is a command hook on every transport
+- fix(touchid): the owner's role: client config on a peer_auth server is a server's again, so Touch ID approves there
+- fix(console-open): open with the console.yaml beside a socket config
+
 ## v0.11.3 {#v0-11-3}
 
 Released 2026-11-25 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.3)
