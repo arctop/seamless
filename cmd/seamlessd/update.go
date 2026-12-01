@@ -192,6 +192,15 @@ func runUpdate(args []string) error {
 	}
 	switch {
 	case f.auto:
+		// The update task SeamlessUpdate-<SID> (the Windows fallback) runs
+		// this console program with the owner's interactive token, which
+		// opens a window on the desktop for the whole update, and closing it
+		// would end the updater mid-install. So the updater gives that console
+		// back as serve does (serve_console.go): it records everything in its
+		// attempt log, and its installer already runs with no window. The
+		// primary path's detached child has a hidden console and the daemon
+		// for a parent, so it keeps its console.
+		detachTaskConsole()
 		return runAutoUpdate(f, realUpdaterDeps(nil))
 	case f.set["follow-server"]:
 		return runFollowServer(context.Background(), f, realFollowDeps())

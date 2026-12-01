@@ -36,8 +36,9 @@ func osUpdateSpawner(t spawnTarget, logger *slog.Logger) update.Spawner {
 // and the task's updater is no descendant of the daemon at all. The child goes
 // first on the same spike's evidence: the service was healthy 0.81s into the
 // restart, against 5.81s through the task; it has no window (CREATE_NO_WINDOW),
-// where an InteractiveToken task running the console seamlessd.exe may show
-// one; and CreateProcess has started it or failed when it returns, while
+// where an InteractiveToken task running the console seamlessd.exe opens one
+// on the desktop, which flashes until the updater gives it back (runUpdate);
+// and CreateProcess has started it or failed when it returns, while
 // schtasks /Run exits 0 for a task that then never runs (0x41303), a non-start
 // that reaches no fallback. The task gains nothing on the job either: its
 // updater lands in the daemon's.
