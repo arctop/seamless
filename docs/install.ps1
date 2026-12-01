@@ -728,7 +728,10 @@ function Install-Binaries {
     Install-OneBinary (Join-Path $Tmp 'seamlessd.exe') (Join-Path $InstallDir 'seamlessd.exe')
     Install-OneBinary (Join-Path $Tmp 'seam.exe') (Join-Path $InstallDir 'seam.exe')
     Step 'installed' "$InstallDir\seamlessd.exe, $InstallDir\seam.exe"
-    if (Get-ChildItem -Path (Join-Path $InstallDir '*.old-*') -ErrorAction SilentlyContinue) {
+    # Only seam.exe's aside names an agent app. seamlessd.exe's is held by the
+    # seamlessd that runs this script -- `seamlessd update` and the automatic
+    # updater both do -- and the next run sweeps it.
+    if (Get-ChildItem -Path (Join-Path $InstallDir 'seam.exe.old-*') -ErrorAction SilentlyContinue) {
         Say 'note: a running agent app still holds the previous seam.exe; restart it to pick up the new version'
     }
 }
