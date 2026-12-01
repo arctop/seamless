@@ -126,7 +126,7 @@ func (h *Handler) sessionTaint(w http.ResponseWriter, r *http.Request) {
 	// Both ways of naming a session read inside the caller's namespace: the
 	// client's id here, a Seamless name in store.SessionByName.
 	extID = namespacedExternalID(r, extID)
-	ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	if h.screening == nil || !h.screeningOn(ctx) {
 		// Off means off: nothing is marked, and the caller is told so rather

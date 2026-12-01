@@ -81,9 +81,16 @@ func (h *Handler) lockedStart(ctx context.Context, w http.ResponseWriter, client
 			// clear in the same process): the notice says so and files nothing.
 			req = denied.LockRequest()
 		case err != nil:
-			// No request (the TCP key, no verified process): the notice
-			// carries the lock's plain remedy instead.
-			h.logger.Debug("hooks: access request not filed", "project", project, "error", err)
+			// No request: the notice carries the lock's plain remedy
+			// instead, which files one. That is expected of the TCP key, a
+			// connection with no verified process; anything else -- a store
+			// error, the hook's deadline spent before the request was
+			// written -- is a hook error, recorded rather than dropped.
+			if unfileable(err) {
+				h.logger.Debug("hooks: access request not filed", "project", project, "error", err)
+			} else {
+				h.recordHookError(ctx, "access-request", client, err, "project", project)
+			}
 		default:
 			ways := h.approvals.Ways(ctx, a.ID)
 			req = access.LockRequest{ID: a.ID, Short: approval.ShortID(a.ID),
@@ -113,6 +120,20 @@ func (h *Handler) lockedStart(ctx context.Context, w http.ResponseWriter, client
 	notice = injectNotice(notice, h.expiryNotice(ctx, sessionID))
 	h.writeContextResponse(ctx, w, "SessionStart", "session-start", client,
 		p.SessionID, "", notice, false, nil)
+}
+
+// unfileable reports whether err is approval.Service.Request's word that this
+// caller files no request -- no verified process, no agent process in its
+// chain, a restricted account, a project it reaches already -- rather than a
+// failure to file one.
+func unfileable(err error) bool {
+	for _, target := range []error{approval.ErrNoProcess, approval.ErrNoAnchor, approval.ErrAnchorNotInChain,
+		approval.ErrNotLocked, approval.ErrAccessLive, approval.ErrRestricted} {
+		if errors.Is(err, target) {
+			return true
+		}
+	}
+	return false
 }
 
 // formDialogClient reports whether an agent host may show an MCP form dialog

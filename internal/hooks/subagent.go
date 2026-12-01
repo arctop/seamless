@@ -57,7 +57,7 @@ func (h *Handler) subagentStart(w http.ResponseWriter, r *http.Request) {
 	p.Identity = identityFromRequest(r)
 	host := h.hostOf(p.Identity)
 
-	ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	p.Capture = h.pushedCapture(ctx, client, body)
 	if h.foreignSession(ctx, client, p.ParentSessionID) {
@@ -135,7 +135,7 @@ func (h *Handler) subagentStop(w http.ResponseWriter, r *http.Request) {
 		// The Codex contract shares the parent session_id. Keep it alive, but do
 		// not apply the child model/final message to the parent and do not enter
 		// Claude's plan-note capture path.
-		ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 		h.touchAmbient(ctx, client, p.ParentSessionID)
 		cancel()
 		writeHookAck(w)

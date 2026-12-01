@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/client/transport"
@@ -97,6 +98,12 @@ func paClientHeaders(t *testing.T, base, key string, extra map[string]string) *m
 	require.NoError(t, err)
 	return cli
 }
+
+// paHookTimeout bounds the hooks' work in the peer_auth rigs in place of the
+// daemon's 2 seconds: a bound no hook reaches, so a machine loaded by parallel
+// race suites cannot spend it before a SessionStart has filed its access
+// request (the lease matrix's notice then lost its short id).
+const paHookTimeout = time.Minute
 
 // paCall calls a tool and returns its text and whether it was an error result.
 func paCall(t *testing.T, cli *mcpclient.Client, name string, args map[string]any) (string, bool) {

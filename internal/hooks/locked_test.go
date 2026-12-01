@@ -140,6 +140,10 @@ func newLockHooksWith(t *testing.T, approvals bool, configure func(db *sql.DB, c
 	cfg := Config{
 		DB: db, Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 		Events: rec, APIKey: testKey, LocalHost: localHostName, Now: e.clock,
+		// A bound no hook here reaches: a loaded machine's stall must not spend
+		// the 2 seconds before a start has filed its request or asked for owed
+		// usage (TestOwedUsage_WhatAnAnswerAsks once lost many-1 that way).
+		Timeout: time.Minute,
 	}
 	if approvals {
 		cfg.Approvals, cfg.RevokeSessionLeases = e.svc, e.svc.RevokeSession
@@ -450,4 +454,60 @@ func TestFormDialogClient(t *testing.T) {
 	require.False(t, formDialogClient("some-other-host"), "a host Seamless knows nothing of is offered nothing")
 	require.Equal(t, "if this Codex shows one", touchIDIf(ClientCodex))
 	require.Empty(t, touchIDIf(ClientClaudeCode), "Claude Code's offer is unhedged")
+}
+
+// failingRequests is the approval service with every Request failing with err.
+type failingRequests struct {
+	Approvals
+	err error
+}
+
+func (f failingRequests) Request(context.Context, approval.RequestInput) (store.AccessApproval, error) {
+	return store.AccessApproval{}, f.err
+}
+
+// A start that cannot file its access request still records the session and
+// carries the lock's plain remedy, which files one. Where that is the
+// caller's lot -- no verified process -- nothing else is said; a failure --
+// a store error, the hook's deadline spent first (the lease matrix's flake
+// under parallel race suites) -- is recorded as a hook error, never dropped.
+func TestLockedSessionStart_AFailedRequestIsAHookError(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		err    error
+		record bool
+	}{
+		{"no verified process", fmt.Errorf("approval.Request: %w", approval.ErrNoProcess), false},
+		{"the hook's deadline spent", fmt.Errorf("approval.Request: store.PendingAccessApproval: %w", context.DeadlineExceeded), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newLockHooksWith(t, true, func(_ *sql.DB, cfg *Config) {
+				cfg.Approvals = failingRequests{Approvals: cfg.Approvals, err: tc.err}
+			})
+			notice := e.hook("session-start", "", map[string]any{"session_id": "fin-1", "cwd": "/work/finance", "source": "startup"})
+			require.Contains(t, notice, "Seamless: project "+lkFin+" is locked")
+			require.Contains(t, notice, "`seam access request "+lkFin+"`", "the plain remedy files one")
+			require.Empty(t, lkShortID.FindString(notice), "no request id: none was filed")
+			require.Contains(t, notice, "This session is recorded in "+lkFin)
+			require.Empty(t, e.pending())
+
+			rows, err := e.db.Query(`SELECT payload FROM events WHERE kind = ?`, string(core.EventHookError))
+			require.NoError(t, err)
+			defer func() { _ = rows.Close() }()
+			var payloads []string
+			for rows.Next() {
+				var p string
+				require.NoError(t, rows.Scan(&p))
+				payloads = append(payloads, p)
+			}
+			require.NoError(t, rows.Err())
+			if !tc.record {
+				require.Empty(t, payloads)
+				return
+			}
+			require.Len(t, payloads, 1)
+			require.Contains(t, payloads[0], `"stage":"access-request"`)
+			require.Contains(t, payloads[0], "context deadline exceeded")
+		})
+	}
 }

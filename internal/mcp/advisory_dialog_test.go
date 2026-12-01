@@ -20,6 +20,7 @@ import (
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/approval"
 	mcpserver "github.com/arctop/seamless/internal/mcp"
+	"github.com/arctop/seamless/internal/mcp/dialogtest"
 	"github.com/arctop/seamless/internal/mcp/mcpversion"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -42,8 +43,18 @@ type advRig struct {
 
 func newAdvRig(t *testing.T, o fsOrigin, wait time.Duration) *advRig {
 	t.Helper()
+	return newAdvRigBound(t, o, wait, nil)
+}
+
+// newAdvRigBound is newAdvRig with bounds, when non-nil, ending the dialogs
+// as at their bound (dialogtest) rather than wait.
+func newAdvRigBound(t *testing.T, o fsOrigin, wait time.Duration, bounds *dialogtest.Bounds) *advRig {
+	t.Helper()
 	r := newFSRig(t, o)
 	r.cfg.DialogWait, r.cfg.DialogPoll, r.cfg.OfferAccessRequest = wait, 5*time.Millisecond, true
+	if bounds != nil {
+		r.cfg.DialogBound = bounds.Bound
+	}
 	return &advRig{fsRig: r, url: r.restart(t)}
 }
 
@@ -285,6 +296,7 @@ func TestAdvisoryDialog_RefusalFiledGrantReadAndWrite(t *testing.T) {
 		name               string
 		answer             func(context.Context, mcp.ElicitationRequest) (*mcp.ElicitationResult, error)
 		wait               time.Duration
+		reach              bool // the dialog ends at its bound once shown (dialogtest)
 		status, access     string
 		expires            time.Duration
 		writesAfterwards   bool
@@ -295,14 +307,21 @@ func TestAdvisoryDialog_RefusalFiledGrantReadAndWrite(t *testing.T) {
 		{name: "approve with the defaults", answer: advAnswer("approve", "", ""), wait: dlgLong,
 			status: store.ApprovalApproved, access: store.GrantAccessRead, expires: 8 * time.Hour},
 		{name: "deny", answer: advAnswer("deny", "read-write", approval.For1h), wait: dlgLong, status: store.ApprovalDenied},
-		{name: "timeout", answer: advNever, wait: 400 * time.Millisecond, status: store.ApprovalPending,
+		{name: "timeout", answer: advNever, wait: dlgLong, reach: true, status: store.ApprovalPending,
 			pendingRemedyStart: "Remedy: the approval dialog stopped waiting at "},
 		{name: "an access it did not offer", answer: advAnswer("approve", "admin", approval.For1h), wait: dlgLong,
 			status: store.ApprovalPending, pendingRemedyStart: "Remedy: the approval dialog's answer was not one it offered"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			r := newAdvRig(t, fsOrigins[1], c.wait)
+			var bounds *dialogtest.Bounds
+			if c.reach {
+				bounds = &dialogtest.Bounds{}
+			}
+			r := newAdvRigBound(t, fsOrigins[1], c.wait, bounds)
 			o := newOwner(c.answer)
+			if c.reach {
+				o.onShow = bounds.Reach // shown, never answered: it waits out its bound
+			}
 			cli := advDial(t, r.url, o, nil)
 
 			text, notices := r.refusedWith(cli, "tasks_add", ask)

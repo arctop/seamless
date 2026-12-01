@@ -46,6 +46,7 @@ import (
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/hooks"
 	"github.com/arctop/seamless/internal/mcp"
+	"github.com/arctop/seamless/internal/mcp/dialogtest"
 	"github.com/arctop/seamless/internal/mcp/mcpversion"
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/passkey/passkeytest"
@@ -143,6 +144,11 @@ type pmOpts struct {
 	// dialogWait bounds the in-session dialog (mcp.Config.DialogWait); zero
 	// is a minute, which no row reaches.
 	dialogWait time.Duration
+	// reachBound has each dialog reach its bound once the owner's client has
+	// done all it does for it -- taken the Touch ID ask, answered the passkey
+	// page -- for a row that waits a dialog out, rather than a short
+	// dialogWait a loaded machine can spend before the client answers.
+	reachBound bool
 	// programs replaces pmPrograms.
 	programs map[access.ProcessToken]string
 }
@@ -157,6 +163,10 @@ type pmDaemon struct {
 	mux    *http.ServeMux
 	tcp    *httptest.Server
 	logger *slog.Logger
+
+	// bounds ends the dialogs as at their bound (pmOpts.reachBound); nil
+	// leaves the bound to dialogWait.
+	bounds *dialogtest.Bounds
 
 	mu   sync.Mutex
 	skew time.Duration // the approval service's clock runs this far ahead
@@ -204,15 +214,20 @@ func newPMDaemon(t *testing.T, o pmOpts) *pmDaemon {
 	if wait == 0 {
 		wait = time.Minute
 	}
+	var bound func(context.Context, time.Time) (context.Context, context.CancelFunc)
+	if o.reachBound {
+		d.bounds = &dialogtest.Bounds{}
+		bound = d.bounds.Bound
+	}
 	mcpSrv := mcp.New(mcp.Config{
 		DB: db, Files: mgr, Retrieve: ret, Events: rec, APIKey: pmKey, LocalHost: pmHost, Logger: logger,
-		Approvals: d.svc, OfferAccessRequest: true, DialogWait: wait, DialogPoll: 5 * time.Millisecond,
+		Approvals: d.svc, OfferAccessRequest: true, DialogWait: wait, DialogPoll: 5 * time.Millisecond, DialogBound: bound,
 	})
 	a2aSrv, err := a2a.New(a2a.Config{Retrieve: ret, Events: rec, APIKey: pmKey, Version: "test", Endpoint: "http://127.0.0.1:8081/api/a2a"})
 	require.NoError(t, err)
 	hooksH := hooks.NewHandler(hooks.Config{
 		DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: pmKey, LocalHost: pmHost, Logger: logger,
-		Approvals: d.svc, RevokeSessionLeases: d.svc.RevokeSession,
+		Approvals: d.svc, RevokeSessionLeases: d.svc.RevokeSession, Timeout: paHookTimeout,
 	})
 	views, err := store.OpenViews(dbPath, policy.OwnerLocked())
 	require.NoError(t, err)
@@ -302,6 +317,9 @@ func (d *pmDaemon) plant() {
 // collects the daemon's asks to launch the Touch ID helper.
 type pmOwner struct {
 	answer func(context.Context, mcpgo.ElicitationRequest) (*mcpgo.ElicitationResult, error)
+	// done, when set, is told the owner has done all it does for a dialog:
+	// taken its Touch ID ask, or answered its passkey page (pmOpts.reachBound).
+	done func()
 
 	mu    sync.Mutex
 	shown []mcpgo.ElicitationRequest
@@ -316,7 +334,11 @@ func (o *pmOwner) Elicit(ctx context.Context, req mcpgo.ElicitationRequest) (*mc
 	o.mu.Lock()
 	o.shown = append(o.shown, req)
 	o.mu.Unlock()
-	return o.answer(ctx, req)
+	res, err := o.answer(ctx, req)
+	if req.Params.Mode == mcpgo.ElicitationModeURL && o.done != nil {
+		o.done()
+	}
+	return res, err
 }
 
 func (o *pmOwner) dialogs() []mcpgo.ElicitationRequest {
@@ -357,6 +379,9 @@ func (d *pmDaemon) dial(base string, proc access.ProcessToken, o *pmOwner, caps 
 	var opts []mcpclient.ClientOption
 	if o != nil {
 		opts = append(opts, mcpclient.WithElicitationHandler(o))
+		if d.bounds != nil {
+			o.done = d.bounds.Reach
+		}
 	}
 	cli := mcpclient.NewClient(trans, opts...)
 	d.t.Cleanup(func() { _ = cli.Close() })
@@ -372,6 +397,9 @@ func (d *pmDaemon) dial(base string, proc access.ProcessToken, o *pmOwner, caps 
 			var ask core.ApproverLaunch
 			if json.Unmarshal(b, &ask) == nil {
 				o.asks <- ask
+				if o.done != nil {
+					o.done()
+				}
 			}
 		})
 	}

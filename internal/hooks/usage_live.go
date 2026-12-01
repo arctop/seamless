@@ -374,7 +374,7 @@ func (h *Handler) usagePush(w http.ResponseWriter, r *http.Request) {
 			"and the totals they sum to, under " + harvest.Field})
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	externalID := namespacedExternalID(r, strings.TrimSpace(in.SessionID))
 	// An owed answer stands in for a SessionEnd harvest, which no feature

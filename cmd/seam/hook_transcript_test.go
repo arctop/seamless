@@ -58,6 +58,10 @@ func newSocketDaemon(t *testing.T, f captureFixture, view access.View) *socketDa
 	h := hooks.NewHandler(hooks.Config{
 		DB: db, Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 		Events: rec, APIKey: "k", LocalHost: config.Hostname(), Transcripts: svc,
+		// A bound no hook here reaches, in place of the daemon's 2 seconds:
+		// under parallel race suites a Codex stop spent them before it asked
+		// for the transcript, and no upload started.
+		Timeout: time.Minute,
 	})
 	mux := http.NewServeMux()
 	h.Register(mux)
@@ -549,7 +553,7 @@ func TestKeepTranscript_BothModes(t *testing.T) {
 		require.NoError(t, err)
 		h := hooks.NewHandler(hooks.Config{
 			DB: db, Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
-			Events: rec, APIKey: "k", LocalHost: config.Hostname(), Transcripts: svc,
+			Events: rec, APIKey: "k", LocalHost: config.Hostname(), Transcripts: svc, Timeout: time.Minute,
 		})
 		mux := http.NewServeMux()
 		h.Register(mux)

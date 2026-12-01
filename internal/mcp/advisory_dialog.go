@@ -143,7 +143,7 @@ func (s *Server) advisoryDialog(ctx context.Context, start time.Time, t dialogTa
 		s.logger.Debug("advisory dialog: form", "request", t.Short, "error", err)
 		return dialogEnd{}, false
 	}
-	dctx, cancel := context.WithDeadline(ctx, stopAt)
+	dctx, cancel := s.dialogBound(ctx, stopAt)
 	defer cancel()
 	end := dialogEnd{stopAt: stopAt, advisory: true}
 	res, err := s.mcp.RequestElicitation(dctx, req)

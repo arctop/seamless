@@ -154,6 +154,12 @@ func (s *supervisor) stop(pid int) error {
 	return nil
 }
 
+// systemServingWait is how long a test waits for the supervisor to have the
+// daemon serving. Nothing here is timed: the bound only ends a wait that
+// failed, so it is generous -- under parallel race suites the supervisor's
+// ticker goroutine went more than 2 seconds without starting it.
+const systemServingWait = 30 * time.Second
+
 // newSystemWorld stands up a peer_auth system daemon of release from: the
 // probe passes every system gate, seam sits beside seamlessd, both releases
 // carry real archives, and the supervisor runs the daemon. The world's
@@ -210,7 +216,7 @@ func newSystemWorld(t *testing.T, from, to string) (*world, *supervisor) {
 		}
 		require.Empty(t, s.errs)
 	})
-	require.Eventually(t, func() bool { v, _ := w.daemon.serving(); return v == from }, 2*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { v, _ := w.daemon.serving(); return v == from }, systemServingWait, time.Millisecond)
 	return w, s
 }
 
@@ -317,7 +323,7 @@ func TestSystemUpdate_RollbackDrill(t *testing.T) {
 	requireRecorded(t, w, a, update.StageRollback, true)
 	require.Contains(t, a.Error, "the rollback drill is on")
 	requireBinaries(t, w, "0.7.2")
-	require.Eventually(t, func() bool { v, _ := w.daemon.serving(); return v == "0.7.2" }, 2*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { v, _ := w.daemon.serving(); return v == "0.7.2" }, systemServingWait, time.Millisecond)
 }
 
 func TestSystemUpdate_RefusesAReleaseItCannotVerify(t *testing.T) {

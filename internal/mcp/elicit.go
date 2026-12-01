@@ -88,6 +88,15 @@ func (s *Server) dialogWait() time.Duration {
 	return defaultDialogWait
 }
 
+// dialogBound is a dialog's context, which ends at its bound stopAt
+// (Config.DialogBound stands in for the deadline in tests).
+func (s *Server) dialogBound(ctx context.Context, stopAt time.Time) (context.Context, context.CancelFunc) {
+	if s.cfg.DialogBound != nil {
+		return s.cfg.DialogBound(ctx, stopAt)
+	}
+	return context.WithDeadline(ctx, stopAt)
+}
+
 func (s *Server) dialogPoll() time.Duration {
 	if s.cfg.DialogPoll > 0 {
 		return s.cfg.DialogPoll
@@ -262,7 +271,7 @@ func (s *Server) dialog(ctx context.Context, start time.Time, t dialogTarget) (d
 	defer s.releaseDialog(key)
 
 	stopAt := start.Add(s.dialogWait())
-	dctx, cancel := context.WithDeadline(ctx, stopAt)
+	dctx, cancel := s.dialogBound(ctx, stopAt)
 	defer cancel()
 	end := dialogEnd{stopAt: stopAt}
 

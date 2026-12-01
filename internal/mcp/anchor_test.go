@@ -89,7 +89,9 @@ func dialNaming(t *testing.T, base string, proc access.ProcessToken) *mcpclient.
 // until a passkey is enrolled, and Touch ID only once a key is enrolled and
 // only to a client that can show the approval dialog that carries it.
 func TestRemedies_OfferOnlyThePathsThatExist(t *testing.T) {
-	d := newDialogRig(t, dialogOpts{wait: 400 * time.Millisecond, passkeys: true})
+	// No dialog here waits out its bound (the decliner answers at once), so
+	// none is short: a loaded machine's stall must not end one first.
+	d := newDialogRig(t, dialogOpts{wait: dlgLong, passkeys: true})
 	d.session("cc/fin", lkFin)
 	plain := d.dialOwner(d.agentSocket(), nil, nil) // no elicitation: no dialog, ever
 	decliner := d.dialOwner(d.agentSocket(), newOwner(answerWith(mcp.ElicitationResponseActionDecline, nil)), nil)

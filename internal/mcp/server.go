@@ -305,6 +305,14 @@ type Config struct {
 	// often the waiting dialog reads its request; 0 means half a second. Both
 	// exist for tests.
 	DialogWait, DialogPoll time.Duration
+	// DialogBound, when set, makes a dialog's bounded context in place of
+	// context.WithDeadline(ctx, stopAt), stopAt being the bound DialogWait
+	// sets. It exists for tests whose dialog must reach its bound only once
+	// the client has answered, however long a loaded machine takes to get
+	// there: the test ends the context itself. Its context must report stopAt
+	// as its deadline and end with context.DeadlineExceeded at the bound, as
+	// a deadline does.
+	DialogBound func(ctx context.Context, stopAt time.Time) (context.Context, context.CancelFunc)
 	// Now is the clock the lease notices read; nil means time.Now.
 	Now func() time.Time
 	// Features is the file/env optional-features config (config.Config.Features).

@@ -29,6 +29,7 @@ import (
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	mcpserver "github.com/arctop/seamless/internal/mcp"
+	"github.com/arctop/seamless/internal/mcp/dialogtest"
 	"github.com/arctop/seamless/internal/mcp/mcpversion"
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/passkey/passkeytest"
@@ -59,10 +60,16 @@ type dialogRig struct {
 	srv    *mcpserver.Server
 	tap    *elicitTap
 	cfg    mcpserver.Config // what srv was built from: a restart builds another
+	// bounds ends the dialogs as at their bound (dialogOpts.reach).
+	bounds *dialogtest.Bounds
 }
 
 type dialogOpts struct {
 	wait time.Duration
+	// reach has a dialog reach its bound when the test says the owner's
+	// client is done with it (bounds.Reach), however long a loaded machine
+	// took to get there, rather than at a short wait.
+	reach bool
 	// passkeys sets up the relying party (the passkey page).
 	passkeys bool
 	// grants turns read grants on (isolation.requests), with a confidential
@@ -84,6 +91,10 @@ func newDialogRig(t *testing.T, o dialogOpts) *dialogRig {
 		DB: r.db, Files: r.mgr, Retrieve: r.ret, Events: r.rec, APIKey: testKey, LocalHost: lkHost,
 		Features: config.Features{Research: true, RepoLocks: true}, Now: r.clock, Approvals: d.svc, OfferAccessRequest: true,
 		DialogWait: o.wait, DialogPoll: 5 * time.Millisecond,
+	}
+	if o.reach {
+		d.bounds = &dialogtest.Bounds{}
+		cfg.DialogBound = d.bounds.Bound
 	}
 	if o.grants {
 		ctx := context.Background()
@@ -141,6 +152,9 @@ func (d *dialogRig) agentSocket() string { return d.listen(d.socketView(lkBridge
 // collect the notifications the server sent.
 type owner struct {
 	answer func(ctx context.Context, req mcp.ElicitationRequest) (*mcp.ElicitationResult, error)
+	// onAsk, when set, runs once each Touch ID ask is in asks, and onShow
+	// once each dialog is in seen, before it is answered.
+	onAsk, onShow func()
 
 	mu    sync.Mutex
 	shown []mcp.ElicitationRequest
@@ -160,6 +174,9 @@ func (o *owner) Elicit(ctx context.Context, req mcp.ElicitationRequest) (*mcp.El
 	o.shown = append(o.shown, req)
 	o.mu.Unlock()
 	o.seen <- req
+	if o.onShow != nil {
+		o.onShow()
+	}
 	return o.answer(ctx, req)
 }
 
@@ -205,6 +222,9 @@ func (d *dialogRig) dialOwner(base string, o *owner, caps *mcp.ElicitationCapabi
 				var ask core.ApproverLaunch
 				if json.Unmarshal(b, &ask) == nil {
 					o.asks <- ask
+					if o.onAsk != nil {
+						o.onAsk()
+					}
 				}
 			case string(mcp.MethodNotificationElicitationComplete):
 				id, _ := n.Params.AdditionalFields["elicitationId"].(string)
@@ -452,11 +472,12 @@ func TestDialog_TouchIDProofApproves(t *testing.T) {
 }
 
 func TestDialog_AcceptWithoutProofGrantsNothing(t *testing.T) {
-	d := newDialogRig(t, dialogOpts{wait: 800 * time.Millisecond})
+	d := newDialogRig(t, dialogOpts{wait: dlgLong, reach: true})
 	d.seed()
 	d.session("cc/fin", lkFin)
 	d.enrollTouchID()
 	o := newOwner(accepting(approval.ForSession, approval.ProofTouchID))
+	o.onAsk = d.bounds.Reach // nobody signs: the dialog waits out its bound
 	agent := d.dialOwner(d.agentSocket(), o, nil)
 
 	text := d.refused(agent, "tasks_list", nil)
@@ -599,13 +620,14 @@ func TestDialog_PreconditionsElseTheTextPath(t *testing.T) {
 // connection, posting an accept for the first one's elicitation. The answer
 // starts a proof and nothing more: without one, nothing is granted.
 func TestDialog_AnotherConnectionsAnswerGrantsNothing(t *testing.T) {
-	d := newDialogRig(t, dialogOpts{wait: 1500 * time.Millisecond})
+	d := newDialogRig(t, dialogOpts{wait: dlgLong, reach: true})
 	d.session("cc/fin", lkFin)
 	d.enrollTouchID()
 	o := newOwner(func(ctx context.Context, _ mcp.ElicitationRequest) (*mcp.ElicitationResult, error) {
 		<-ctx.Done() // the agent's own client never answers
 		return nil, ctx.Err()
 	})
+	o.onAsk = d.bounds.Reach // nobody signs: the dialog waits out its bound
 	base := d.agentSocket()
 	agent := d.dialOwner(base, o, nil)
 
@@ -1030,7 +1052,7 @@ func TestDialog_TouchIDEndAnswersAtOnce(t *testing.T) {
 // tree, or with an outcome it does not know, it is dropped and the dialog
 // waits out its bound as before.
 func TestDialog_TouchIDEndFromElsewhereIsDropped(t *testing.T) {
-	d := newDialogRig(t, dialogOpts{wait: 1500 * time.Millisecond})
+	d := newDialogRig(t, dialogOpts{wait: dlgLong, reach: true})
 	d.session("cc/fin", lkFin)
 	d.enrollTouchID()
 	o := newOwner(accepting(approval.For1h, approval.ProofTouchID))
@@ -1038,6 +1060,9 @@ func TestDialog_TouchIDEndFromElsewhereIsDropped(t *testing.T) {
 	stranger := d.listen(d.socketView(lkBridge, lkStranger))
 	agent := d.dialOwner(base, o, nil)
 	go func() {
+		// Each word is handled before its 202, so the dialog reaches its
+		// bound only after all three were dropped.
+		defer d.bounds.Reach()
 		select {
 		case ask := <-o.asks:
 			d.approverEnded(stranger, agent.GetSessionId(), ask.RequestID, "cancelled")
@@ -1187,11 +1212,7 @@ func TestAccessRequest_ReadGrantOfAConfidentialProject(t *testing.T) {
 func TestDialog_PasskeyPageClientHoldsItsAnswer(t *testing.T) {
 	for _, approve := range []bool{true, false} {
 		t.Run(fmt.Sprintf("approved on the page %v", approve), func(t *testing.T) {
-			wait := dlgLong
-			if !approve {
-				wait = 1500 * time.Millisecond
-			}
-			d := newDialogRig(t, dialogOpts{wait: wait, passkeys: true})
+			d := newDialogRig(t, dialogOpts{wait: dlgLong, passkeys: true, reach: true})
 			d.seed()
 			d.session("cc/fin", lkFin)
 			auth := d.enrollPasskey()
@@ -1219,6 +1240,7 @@ func TestDialog_PasskeyPageClientHoldsItsAnswer(t *testing.T) {
 				select {
 				case page := <-pages:
 					if !approve {
+						d.bounds.Reach() // the page shown, nobody signs
 						proved <- nil
 						return
 					}

@@ -276,6 +276,7 @@ func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 		DB: db, Retrieve: ret, Events: r.rec, Files: mgr, APIKey: gmKey, LocalHost: gmHost,
 		PlanCapture: cfg.PlanCapture, PlansDir: r.plansDir(),
 		Features: feats, Screening: screen, RevokeSessionLeases: revoke, Approvals: hookApprovals, ReadGrants: requests, Now: r.clock.Now,
+		Timeout: paHookTimeout,
 	})
 	consoleDB, consoleEvents := db, r.rec
 	var consoleWriteDB *sql.DB

@@ -41,7 +41,7 @@ import (
 )
 
 // hookTimeout bounds briefing/recall assembly so a slow store never stalls the
-// agent's turn.
+// agent's turn (Config.Timeout replaces it).
 const hookTimeout = 2 * time.Second
 
 // captureTimeout bounds the plan/subagent capture endpoints. They read files
@@ -113,8 +113,13 @@ type Config struct {
 	// sets no header and compares nothing.
 	Build string
 	// Now is the clock the lease expiry warnings read; nil means time.Now.
-	Now    func() time.Time
-	Logger *slog.Logger
+	Now func() time.Time
+	// Timeout bounds each hook's work (hookTimeout, 2 seconds, when zero).
+	// Tests whose machine may be loaded by parallel race suites set one no
+	// hook reaches, so the stall never spends it before the hook has done
+	// what they pin -- filing an access request, asking for owed usage.
+	Timeout time.Duration
+	Logger  *slog.Logger
 }
 
 // Approvals is what the hooks need of the daemon's approval service
@@ -157,6 +162,7 @@ type Handler struct {
 	build   update.Version
 	release bool
 	now     func() time.Time
+	timeout time.Duration
 	logger  *slog.Logger
 }
 
@@ -173,6 +179,9 @@ func NewHandler(cfg Config) *Handler {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.Timeout <= 0 {
+		cfg.Timeout = hookTimeout
+	}
 	build, release := update.ParseBuild(cfg.Build)
 	return &Handler{
 		build: build, release: release,
@@ -180,7 +189,7 @@ func NewHandler(cfg Config) *Handler {
 		apiKey: cfg.APIKey, maxEventChars: cfg.MaxEventChars,
 		planCapture: cfg.PlanCapture, plansDir: cfg.PlansDir,
 		localHost: strings.ToLower(strings.TrimSpace(cfg.LocalHost)),
-		features:  cfg.Features, screening: cfg.Screening, revokeLeases: cfg.RevokeSessionLeases, approvals: cfg.Approvals, readGrants: cfg.ReadGrants, transcripts: cfg.Transcripts, now: cfg.Now, logger: cfg.Logger,
+		features:  cfg.Features, screening: cfg.Screening, revokeLeases: cfg.RevokeSessionLeases, approvals: cfg.Approvals, readGrants: cfg.ReadGrants, transcripts: cfg.Transcripts, now: cfg.Now, timeout: cfg.Timeout, logger: cfg.Logger,
 		live: newLiveUsage(),
 	}
 }
@@ -344,7 +353,7 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	p.Identity = identityFromRequest(r)
 	host := h.hostOf(p.Identity)
 
-	ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	p.Capture = h.pushedCapture(ctx, client, body)
 	reach, reachProject := h.sessionReachOf(ctx, client, p.SessionID)
@@ -500,7 +509,7 @@ func (h *Handler) sessionEnd(w http.ResponseWriter, r *http.Request) {
 	p.SessionID = namespacedExternalID(r, p.SessionID)
 	p.Identity = identityFromRequest(r)
 
-	ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	p.Capture = h.pushedCapture(ctx, client, body)
 	reach, lockedProject := h.sessionReachOf(ctx, client, p.SessionID)
@@ -550,7 +559,7 @@ func (h *Handler) stop(w http.ResponseWriter, r *http.Request) {
 	p.Identity = identityFromRequest(r)
 	host := h.hostOf(p.Identity)
 
-	ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	p.Capture = h.pushedCapture(ctx, client, body)
 	reach, lockedProject := h.sessionReachOf(ctx, client, p.SessionID)
@@ -1428,7 +1437,7 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 	if p.UserPrompt == "" {
 		// The Diary's mid-session harvest needs no prompt text
 		// (askLiveUsageBare); with the Diary off it looks nothing up.
-		ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 		defer cancel()
 		readUsage := h.askLiveUsageBare(ctx, w, client, p)
 		h.writeContextResponse(r.Context(), w, "UserPromptSubmit", "user-prompt-submit",
@@ -1439,7 +1448,7 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), hookTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	p.Capture = h.pushedCapture(ctx, client, body)
 	// A session in a locked project is kept for what this hook does to it --

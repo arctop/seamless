@@ -56,7 +56,7 @@ func (h *Handler) postToolUse(w http.ResponseWriter, r *http.Request) {
 	// shell or an editor; such work keeps its session live by holding a claim
 	// (core.Session.LiveAsOf). Plan/tool-capture hooks are Claude Code-only
 	// (Codex registers none).
-	hbCtx, hbCancel := context.WithTimeout(r.Context(), hookTimeout)
+	hbCtx, hbCancel := context.WithTimeout(r.Context(), h.timeout)
 	h.touchAmbient(hbCtx, ClientClaudeCode, p.SessionID)
 	hbCancel()
 

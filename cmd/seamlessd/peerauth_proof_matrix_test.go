@@ -160,7 +160,7 @@ func TestPeerAuthMatrix_Proofs(t *testing.T) {
 	// --- Each of these grants nothing.
 
 	t.Run("nothing/an elicitation acceptance without a proof", func(t *testing.T) {
-		d := newPMDaemon(t, pmOpts{dialogWait: 700 * time.Millisecond})
+		d := newPMDaemon(t, pmOpts{reachBound: true})
 		d.session("cc/fin", pmLocked, pmAgent)
 		d.enrollTouchID()
 		d.enrollPasskey()
