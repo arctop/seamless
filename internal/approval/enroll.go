@@ -77,7 +77,7 @@ type Config struct {
 	// Host is this machine's name, for the repo-map warning (a session's cwd
 	// outside the project's mapped repositories).
 	Host string
-	// LeaseCap is peer_auth.max_lease; 0 means 8 hours.
+	// LeaseCap is peer_auth.max_lease; 0 means config.DefaultMaxLease.
 	LeaseCap time.Duration
 	// ForceLocked is peer_auth.force_locked: the locks the console may not
 	// change.

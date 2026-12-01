@@ -493,7 +493,7 @@ to list the projects under <code>force_locked</code> and remove <code>users</cod
 </li>
 <li>
 <p><code>max_lease</code> caps every lease the owner approves on a locked project, &quot;until
-this session ends&quot; included: at most <code>24h</code>, unset <code>8h</code>. File-only.</p>
+this session ends&quot; included: at most <code>24h</code>, unset <code>10h</code>. File-only.</p>
 </li>
 <li>
 <p><code>restricted</code> lists restricted local accounts, each an OS user name or a
@@ -600,7 +600,7 @@ may close a task it claimed before the move.</li>
 sessions' pages, and a <strong>Came from</strong> filter on a project's page.</li>
 </ul>
 <p>A grant lasts until the conversation's session ends, 1 hour or 4 hours,
-capped by <code>peer_auth.max_lease</code> (<code>8h</code> when unset); a move lasts for good.</p>
+capped by <code>peer_auth.max_lease</code> (<code>10h</code> when unset); a move lasts for good.</p>
 </li>
 </ul>
 <p>Without <code>peer_auth</code> the approval is <strong>advisory</strong>: <code>seam approve</code> and the
@@ -1718,8 +1718,8 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # name, locked, still loads.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   force_locked: []</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Caps every lease the owner approves on a locked project, &#34;until this</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # session ends&#34; included. At most 24h; unset means 8h. File only (no env).</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   max_lease: 8h</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # session ends&#34; included. At most 24h; unset means 10h. File only (no env).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   max_lease: 10h</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # The WebAuthn relying party of the owner&#39;s approver passkeys (seamlessd</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # approvers). Unset: on a TLS install whose server_url names a host, rp_id</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # is that host and the origin its https address; otherwise rp_id localhost</span><span class="w">

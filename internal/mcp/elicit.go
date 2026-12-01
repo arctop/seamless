@@ -984,7 +984,7 @@ func dialogMessage(f approval.Facts, shown dialogShown) string {
 // warning count comes first, then who asks for what, then for how long:
 //
 //	2 warnings. Claude Code 2.1.319 asks for read-write access to demo-vault.
-//	Until its session ends (8 hours at most), unless you pick less below.
+//	Until its session ends (10 hours at most), unless you pick less below.
 //
 // The project's isolation and lock are on the Project line further down.
 // The duration is the form's default, "until the session ends", which the

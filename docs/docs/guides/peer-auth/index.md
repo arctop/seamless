@@ -130,7 +130,7 @@ peer_auth:
     path: /opt/seamless/run/seamlessd.sock
     mode: "0666"                    # who may knock; the kernel still names each one
   force_locked: [example-finance]   # only this file can remove these; each must be confidential or sealed
-  max_lease: 8h                     # optional: caps every approval, at most 24h
+  max_lease: 10h                    # optional: caps every approval, at most 24h
 ```
 
 Every key is in [the configuration reference](https://thereisnospoon.org/docs/reference/configuration/#peer-auth).

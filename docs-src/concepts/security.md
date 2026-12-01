@@ -152,7 +152,7 @@ agent, its own included, until you approve one:
   silicon.
 
 An approval is a lease on that agent's process tree, as the kernel reports it,
-for the session, an hour or four hours, capped at eight hours unless you
+for the session, an hour or four hours, capped at ten hours unless you
 change the cap. The Touch ID prompt is built from the daemon's facts, never
 from the agent's own words, so a request cannot dress itself up as something
 else ([locked projects](/guides/peer-auth/)).

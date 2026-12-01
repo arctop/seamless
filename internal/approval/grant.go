@@ -106,7 +106,7 @@ type GrantsConfig struct {
 	Events *events.Recorder
 	// Host is this machine's name (the repository warning).
 	Host string
-	// LeaseCap caps every grant's length; 0 means 8 hours.
+	// LeaseCap caps every grant's length; 0 means config.DefaultMaxLease.
 	LeaseCap time.Duration
 	Now      func() time.Time
 	Logger   *slog.Logger

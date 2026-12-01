@@ -30,6 +30,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/store"
@@ -730,7 +731,7 @@ func (s *Service) leaseCap() time.Duration {
 	if s.cfg.LeaseCap > 0 {
 		return s.cfg.LeaseCap
 	}
-	return 8 * time.Hour
+	return config.DefaultMaxLease
 }
 
 // LeaseLength turns a duration choice into the lease's length, capped by

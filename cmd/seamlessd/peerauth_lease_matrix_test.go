@@ -620,7 +620,7 @@ func lmMatrix(t *testing.T, part int) {
 		t.Run("restricted account's hooks and a2a", func(t *testing.T) { d.restrictedHooks(t, w) })
 
 		// The expired lease, last: the daemon's clock moves past B's hour. A's
-		// lease (the session, capped at eight hours) carries on.
+		// lease (the session, capped at ten hours) carries on.
 		t.Run("expired lease", func(t *testing.T) {
 			d.clock.advance(61 * time.Minute)
 			require.Nil(t, lmMustLease(t, d, w.lease["B"].ID).RevokedAt, "expired, never revoked")

@@ -380,7 +380,7 @@ func TestAccess_RequestFromALeasedTree(t *testing.T) {
 // duration; the same assertion sent with another duration, or after the facts
 // changed, approves nothing.
 func TestAccess_PasskeyPageBindsTheDuration(t *testing.T) {
-	lengths := map[string]time.Duration{approval.ForSession: 8 * time.Hour, approval.For1h: time.Hour, approval.For4h: 4 * time.Hour}
+	lengths := map[string]time.Duration{approval.ForSession: 10 * time.Hour, approval.For1h: time.Hour, approval.For4h: 4 * time.Hour}
 	for _, duration := range approval.Durations {
 		t.Run(duration, func(t *testing.T) {
 			f := newAccessFixture(t)
@@ -472,8 +472,8 @@ func TestAccess_PasskeyPageBindsTheDuration(t *testing.T) {
 		require.NotContains(t, fixed, `name="duration"`, "the approve form sends the duration the options signed")
 		session := html("/console/access/" + id + "?for=session")
 		require.Contains(t, session, "Approve until its session ends</button>")
-		require.Contains(t, session, "Until its session ends lasts at most 8h, the peer_auth.max_lease cap.", "a lease reads 8h, never Go's 8h0m0s")
-		require.NotContains(t, session, "8h0m0s")
+		require.Contains(t, session, "Until its session ends lasts at most 10h, the peer_auth.max_lease cap.", "a lease reads 10h, never Go's 10h0m0s")
+		require.NotContains(t, session, "10h0m0s")
 
 		// No ?for=, or one the daemon does not offer: the first duration is
 		// selected and its options are ready, so one press approves it.

@@ -142,7 +142,7 @@ func TestAxNoDurationSelectsTheFirst(t *testing.T) {
 	leases, err := store.ActiveAccessLeasesFor(ctx, f.db, []string{accAgent.Key()}, time.Now())
 	require.NoError(t, err)
 	require.Len(t, leases, 1)
-	require.WithinDuration(t, time.Now().Add(8*time.Hour), leases[0].ExpiresAt, time.Minute)
+	require.WithinDuration(t, time.Now().Add(10*time.Hour), leases[0].ExpiresAt, time.Minute)
 
 	// The duration shown selected is always one the segments offer.
 	capped := durationChoices("1h0m0s")

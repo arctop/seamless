@@ -395,12 +395,12 @@ func TestPeerAuth_PasskeysDerivedFromTheServedName(t *testing.T) {
 	}
 }
 
-// peer_auth.max_lease caps every approved lease: unset is 8h, set is at most
+// peer_auth.max_lease caps every approved lease: unset is 10h, set is at most
 // 24h.
 func TestPeerAuth_MaxLease(t *testing.T) {
 	cfg, err := loadYAML(t, peerBase)
 	require.NoError(t, err)
-	require.Equal(t, 8*time.Hour, cfg.PeerAuth.LeaseCap(), "the owner's default")
+	require.Equal(t, 10*time.Hour, cfg.PeerAuth.LeaseCap(), "the owner's default")
 	cfg, err = loadYAML(t, peerBase+"  max_lease: 2h\n")
 	require.NoError(t, err)
 	require.Equal(t, 2*time.Hour, cfg.PeerAuth.LeaseCap())

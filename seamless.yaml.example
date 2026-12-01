@@ -589,8 +589,8 @@ update:
 #   # name, locked, still loads.
 #   force_locked: []
 #   # Caps every lease the owner approves on a locked project, "until this
-#   # session ends" included. At most 24h; unset means 8h. File only (no env).
-#   max_lease: 8h
+#   # session ends" included. At most 24h; unset means 10h. File only (no env).
+#   max_lease: 10h
 #   # The WebAuthn relying party of the owner's approver passkeys (seamlessd
 #   # approvers). Unset: on a TLS install whose server_url names a host, rp_id
 #   # is that host and the origin its https address; otherwise rp_id localhost

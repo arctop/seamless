@@ -697,7 +697,7 @@ duration, until what time - and asks:
 
 ```text
 For how long?
-  session  until the session ends, at most 8h (the default)
+  session  until the session ends, at most 10h (the default)
   1h       for 1 hour
   4h       for 4 hours
 Duration [session, 1h, 4h; Enter for session]: 1

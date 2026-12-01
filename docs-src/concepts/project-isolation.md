@@ -326,7 +326,7 @@ that says what approving lets happen among the warnings:
   notes; content from example-legal may be copied into example-finance*.
 
 A grant lasts as long as you choose: until the conversation's session ends, 1
-hour or 4 hours, capped by `peer_auth.max_lease` (8 hours when unset). A move
+hour or 4 hours, capped by `peer_auth.max_lease` (10 hours when unset). A move
 lasts for good; into a locked project, the lock it opens lasts as long as you
 choose.
 

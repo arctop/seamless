@@ -224,7 +224,7 @@ behavior of every earlier release. The guide is
   to list the projects under `force_locked` and remove `users`
   ([the guide](https://thereisnospoon.org/docs/guides/peer-auth/#configure-it) has it word for word).
 - `max_lease` caps every lease the owner approves on a locked project, "until
-  this session ends" included: at most `24h`, unset `8h`. File-only.
+  this session ends" included: at most `24h`, unset `10h`. File-only.
 - `restricted` lists restricted local accounts, each an OS user name or a
   numeric uid: a second account on the machine whose agents work beside
   yours. It connects over the socket only - the kernel names it, and it never
@@ -327,7 +327,7 @@ default; off is exactly the behavior of every earlier release.
     sessions' pages, and a **Came from** filter on a project's page.
 
   A grant lasts until the conversation's session ends, 1 hour or 4 hours,
-  capped by `peer_auth.max_lease` (`8h` when unset); a move lasts for good.
+  capped by `peer_auth.max_lease` (`10h` when unset); a move lasts for good.
 
 Without `peer_auth` the approval is **advisory**: `seam approve` and the
 console's Approve commit it with the bearer key, and so does Approve in the
@@ -1063,8 +1063,8 @@ update:
 #   # name, locked, still loads.
 #   force_locked: []
 #   # Caps every lease the owner approves on a locked project, "until this
-#   # session ends" included. At most 24h; unset means 8h. File only (no env).
-#   max_lease: 8h
+#   # session ends" included. At most 24h; unset means 10h. File only (no env).
+#   max_lease: 10h
 #   # The WebAuthn relying party of the owner's approver passkeys (seamlessd
 #   # approvers). Unset: on a TLS install whose server_url names a host, rp_id
 #   # is that host and the origin its https address; otherwise rp_id localhost

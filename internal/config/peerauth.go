@@ -282,9 +282,9 @@ func resolveAlias(n *yaml.Node) *yaml.Node {
 	return n
 }
 
-// DefaultMaxLease is peer_auth.max_lease when unset (owner decision,
-// 2026-11-06).
-const DefaultMaxLease = 8 * time.Hour
+// DefaultMaxLease is peer_auth.max_lease when unset (owner decisions:
+// 8 hours on 2026-11-06, raised to 10 hours on 2026-11-30).
+const DefaultMaxLease = 10 * time.Hour
 
 // maxMaxLease bounds peer_auth.max_lease: an approval is a decision about one
 // working session, never a standing grant.
