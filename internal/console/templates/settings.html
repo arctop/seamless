@@ -428,6 +428,52 @@ window.SEAM_NO_LIVE_REFRESH = true; // preserve unsaved form state on this contr
   document.addEventListener('seam:content-updated', filterWorkspaces);
   filterWorkspaces();
 })();
+(function () {
+  // Settings > Updates follows an update in place. This page turns the
+  // general live refresh off (above), so the section draws itself again: on
+  // an update.* event, once the stream is open again after the daemon's
+  // restart (seam:stream-resumed), and every few seconds while it shows an
+  // update under way (data-update-applying) -- never over a form with unsaved
+  // changes. A redraw the new build answers announces it (navigation.js), and
+  // the page then reloads itself once that is safe (layout.html). While
+  // Seamless restarts a fetch fails; that is expected, and quiet.
+  var timer = null;
+  function section() { return document.getElementById('updates'); }
+  function applying() { return !!document.querySelector('#updates [data-update-applying]'); }
+  function redraw() {
+    if (!window.SeamConsole || !window.SeamConsole.patchPage) return Promise.resolve(false);
+    return fetch(location.href, {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: { Accept: 'text/html', 'X-Seam-Partial': '1' }
+    }).then(function (res) {
+      var final = new URL(res.url || location.href, location.href);
+      if (final.pathname === '/console/login') { location.assign(final.href); return false; }
+      if (!res.ok) return false;
+      return res.text().then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        if (!doc.getElementById('updates')) return false;
+        return window.SeamConsole.patchPage(doc, 'updates', res.headers.get('X-Seam-Build'));
+      });
+    }).catch(function () { return false; });
+  }
+  function schedule(delay) {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function () {
+      timer = null;
+      if (!section()) return;
+      if (document.hidden || document.querySelector('.settings-page form.is-dirty')) { schedule(2000); return; }
+      redraw().then(function () { if (section() && applying() && !timer) schedule(3000); });
+    }, delay);
+  }
+  function follow() { if (section() && applying() && !timer) schedule(3000); }
+  document.addEventListener('seam:event', function (e) {
+    var kind = e.detail && e.detail.kind;
+    if (typeof kind === 'string' && kind.indexOf('update.') === 0 && section()) schedule(600);
+  });
+  document.addEventListener('seam:stream-resumed', function () { if (section()) schedule(600); });
+  document.addEventListener('seam:content-updated', follow);
+  follow();
+})();
 </script>
 {{end}}
 {{end}}

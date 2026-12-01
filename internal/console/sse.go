@@ -17,6 +17,10 @@ import (
 // quiet periods.
 const ssePingInterval = 25 * time.Second
 
+// sseBuildEvent is the named event that opens every stream: its data is this
+// daemon's build (consoleBuild).
+const sseBuildEvent = "build"
+
 // accessRequestSignal is the live row of an access request the console's
 // filter hides (liveEventVisible): that one arrived, and when. It is its own
 // type, built from nothing but the event's kind, id and time, so no field of
@@ -74,7 +78,12 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 	// page's layout EventSource consumes.
 	interactions := r.URL.Query().Get("feed") == "interactions"
 
+	// The stream names this daemon's build first (static.go), as a named event
+	// a page's onmessage never sees. A tab reconnecting after an upgrade learns
+	// of the new build from it even when it fetches nothing on its own (a page
+	// with SEAM_NO_LIVE_REFRESH), and reloads once it is safe (layout.html).
 	fmt.Fprint(w, ": connected\n\n")
+	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", sseBuildEvent, consoleBuild)
 	flusher.Flush()
 
 	ping := time.NewTicker(ssePingInterval)

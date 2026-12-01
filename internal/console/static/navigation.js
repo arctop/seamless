@@ -49,23 +49,30 @@
   }
 
   /* The build. The daemon names its build -- one digest over its static
-     files (static.go) -- in each page's head (meta seamless-build) and on
-     each page and patch it draws (the X-Seam-Build header). An answer from
+     files (static.go) -- in each page's head (meta seamless-build), on each
+     page and patch it draws (the X-Seam-Build header), and at the start of
+     each live stream (sse.go, which layout.html hands here). An answer from
      another build is applied as usual, but this document keeps the stylesheet
      and scripts it loaded first, which may not match the markup the new build
-     draws. So the page reveals its build notice, once, and leaves the reload
-     to the owner: its Reload is a plain link (layout.html). Nothing here
-     reloads, navigates, or swaps a script. */
+     draws. So the page reveals its build notice, once, and announces the new
+     build (seam:build-changed), once per build: layout.html reloads the page
+     at the first moment nothing is in progress, and the notice's Reload, a
+     plain link, is there until then. Nothing here reloads, navigates, or
+     swaps a script. */
   var BUILD_HEADER = 'X-Seam-Build';
   function buildOf(doc) {
     var meta = doc.querySelector('meta[name="seamless-build"]');
     return meta ? meta.getAttribute('content') : '';
   }
   var pageBuild = buildOf(document);
+  var announcedBuild = '';
   function noticeBuild(answerBuild) {
     if (!pageBuild || !answerBuild || answerBuild === pageBuild) return;
     var card = document.querySelector('#build-notice .build-notice-card');
     if (card && card.hidden) card.hidden = false;
+    if (answerBuild === announcedBuild) return;
+    announcedBuild = answerBuild;
+    document.dispatchEvent(new CustomEvent('seam:build-changed', { detail: { build: answerBuild } }));
   }
 
   function imported(node) { return document.importNode(node, true); }
@@ -617,6 +624,7 @@
     load: load,
     morph: morphNode,
     needsView: needsView,
+    noticeBuild: noticeBuild,
     patchPage: patchPage,
     stale: stale
   };

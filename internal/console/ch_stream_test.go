@@ -68,7 +68,12 @@ func chStreamRows(t *testing.T, lc *lockedConsole, target, unlock string, evs []
 	}
 	var rows []map[string]any
 	for {
-		l, ok := strings.CutPrefix(next(), "data: ")
+		line := next()
+		if line == "event: "+sseBuildEvent {
+			next() // the build's data line: not a row
+			continue
+		}
+		l, ok := strings.CutPrefix(line, "data: ")
 		if !ok {
 			continue
 		}

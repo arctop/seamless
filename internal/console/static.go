@@ -84,7 +84,8 @@ var staticFiles = staticSet{
 	// and the volume histogram), the command palette, the library screens'
 	// rail and in-place reader, the project switcher, the chart hover
 	// readout, the in-place data navigation (navigation.js, which the live
-	// refresh shares), the console chrome (sidebar, drawer, shortcuts,
+	// refresh shares), the reload a new build asks for (build.js), the
+	// console chrome (sidebar, drawer, shortcuts,
 	// toasts) and read in place (panel.js).
 	"interactions.js": newStaticFile(jsType, interactionsJS),
 	"search.js":       newStaticFile(jsType, searchJS),
@@ -92,6 +93,7 @@ var staticFiles = staticSet{
 	"scope.js":        newStaticFile(jsType, scopeJS),
 	"charts.js":       newStaticFile(jsType, chartsJS),
 	"navigation.js":   newStaticFile(jsType, navigationJS),
+	"build.js":        newStaticFile(jsType, buildJS),
 	"shell.js":        newStaticFile(jsType, shellJS),
 	"panel.js":        newStaticFile(jsType, panelJS),
 	// One page's script each: the Overview's knowledge sky, the System
@@ -152,9 +154,11 @@ func (s *Service) serveServiceWorker(w http.ResponseWriter, r *http.Request) {
 // scripts: the live refresh and the in-place loads (navigation.js) morph the
 // new daemon's markup into the document they already run. So the daemon names
 // its build in every page's head (the build template func) and on every page
-// and patch it draws (buildHeader), and navigation.js, seeing an answer from
-// another build, offers the owner a reload. It never reloads by itself
-// (console-data-updates-never-reload-document).
+// and patch it draws (buildHeader), and first on every live stream (sse.go).
+// navigation.js, seeing an answer from another build, reveals the build
+// notice and announces the build, and build.js reloads the page at the first
+// moment nothing is in progress, once per build: the one reload the console
+// makes on its own (console-data-updates-never-reload-document).
 
 // buildHeader names the build that drew a console page or patch.
 const buildHeader = "X-Seam-Build"

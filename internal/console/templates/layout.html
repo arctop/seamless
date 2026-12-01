@@ -274,6 +274,10 @@
     </div>
   </div>
 </div>
+{{/* build.js reloads the page once a new build is serving and nothing is in
+     progress. It only listens for navigation.js's seam:build-changed, so it
+     loads ahead of the scripts whose order is load-bearing. */}}
+<script src="{{static "build.js"}}"></script>
 <script src="{{static "interactions.js"}}"></script>
 <script src="{{static "search.js"}}"></script>
 <script src="{{static "library.js"}}"></script>
@@ -443,6 +447,12 @@
       connected = true; setOrb(true); setLive(true);
       if (missed) { missed = false; catchUp(); }
     };
+    {{/* Every stream opens by naming the daemon's build (sse.go): one the tab
+         reconnected to after an upgrade names the new one, on every page,
+         whether or not the page fetches anything on its own (build.js). */}}
+    es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });
     es.onmessage = function (ev) {
       // Ignore transport-level rows (tool.call / hook.prompt): those live on the
       // Interactions screen and would fire a refresh on every tool call. A page
