@@ -613,6 +613,11 @@ nothing, and their rows say so.</p>
 <td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
 </tr>
 <tr>
+<td>Show or hide the sidebar byline</td>
+<td><code>POST /console/settings/byline</code></td>
+<td>Experience's <strong>Sidebar byline</strong> switch: <code>byline=on</code> shows the &quot;by Arctop&quot; line under the sidebar's Seamless name, <code>byline=off</code> hides it (<code>byline_set=1</code> alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only.</td>
+</tr>
+<tr>
 <td>Save optional features</td>
 <td><code>POST /console/settings/features</code></td>
 <td>Writes every feature switch as a stored <strong>override row</strong> in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing.</td>
@@ -3467,14 +3472,21 @@ something the level does not do. Choosing one is the card's <strong>Use</strong>
 hides the screen you were on you land on the Overview with a note. The source chip
 says <strong>Config file</strong>, or <strong>Set here</strong> once a level is stored, whether you chose it
 in this console or the upgrade set it (its hint says which); <strong>Reset</strong> hands the
-choice back to <code>console.level</code>. Below the cards, one card holds two rows:
-<strong>Theme</strong>, and <strong>Keyboard</strong> (<code>?</code> for every shortcut, <code>⌘K</code> to search or jump,
-and <strong>Show shortcuts</strong>, which opens the shortcut sheet). The theme is
+choice back to <code>console.level</code>. Below the cards, one card holds three rows:
+<strong>Theme</strong>, <strong>Keyboard</strong> (<code>?</code> for every shortcut, <code>⌘K</code> to search or jump,
+and <strong>Show shortcuts</strong>, which opens the shortcut sheet), and <strong>Sidebar byline</strong>.
+The theme is
 <strong>System</strong>, <strong>Light</strong>, or <strong>Dark</strong>, kept per browser. System is what a browser
 starts on: it follows your computer's light or dark appearance, and follows it
 live when it changes. Light and Dark pin one theme. The sidebar's sun and moon
 switch the same setting: under System they pin the theme opposite the one on
-screen, and picking System here goes back to following the computer.</p>
+screen, and picking System here goes back to following the computer.
+<strong>Sidebar byline</strong> is one switch, <strong>Show &quot;by Arctop&quot; under the Seamless name</strong>,
+on by default. Turned off, the small &quot;by Arctop&quot; line under the Seamless name
+at the top of the sidebar goes, and so does &quot;by Arctop&quot; in the name's tooltip.
+Unlike the theme it is stored for this installation, so every browser that
+opens the console follows it. It saves at once with Undo, and changes nothing
+else: no other part of the console, and nothing an agent receives.</p>
 <h3 id="optional-features">Features</h3>
 <p><code>/console/settings?s=features</code></p>
 <p>Optional features are the parts of Seamless you can switch on and off, and they

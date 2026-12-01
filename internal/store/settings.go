@@ -601,6 +601,37 @@ func SetEmbedderMode(ctx context.Context, db *sql.DB, mode string) error {
 	}
 }
 
+// SettingConsoleByline is the settings key holding the owner's choice to hide
+// the "by Arctop" line under the Seamless name at the top of the console's
+// sidebar (Settings > Experience). The only stored value is
+// ConsoleBylineHiddenValue; showing the line, the default, deletes the row. It
+// is the installation's choice rather than a browser's, like the console
+// level: every browser that opens this console draws the sidebar the same way.
+const SettingConsoleByline = "console_byline"
+
+// ConsoleBylineHiddenValue is the one value SettingConsoleByline stores.
+const ConsoleBylineHiddenValue = "hidden"
+
+// ConsoleBylineHidden reports whether the owner hid the sidebar's "by Arctop"
+// line. An unset row, or a stored value other than ConsoleBylineHiddenValue,
+// reads as shown: the row can only ever hide the line, never invent a state.
+func ConsoleBylineHidden(ctx context.Context, db *sql.DB) (bool, error) {
+	raw, found, err := GetSetting(ctx, db, SettingConsoleByline)
+	if err != nil {
+		return false, err
+	}
+	return found && strings.TrimSpace(raw) == ConsoleBylineHiddenValue, nil
+}
+
+// SetConsoleBylineHidden stores the owner's choice: hidden stores the row,
+// shown deletes it.
+func SetConsoleBylineHidden(ctx context.Context, db *sql.DB, hidden bool) error {
+	if !hidden {
+		return DeleteSetting(ctx, db, SettingConsoleByline)
+	}
+	return SetSetting(ctx, db, SettingConsoleByline, ConsoleBylineHiddenValue)
+}
+
 // GetSetting returns the value for a settings key. found is false when unset.
 func GetSetting(ctx context.Context, db *sql.DB, key string) (string, bool, error) {
 	return getSettingTx(ctx, db, key)

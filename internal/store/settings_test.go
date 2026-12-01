@@ -257,6 +257,41 @@ func TestMatchProjectPathLongestPrefix(t *testing.T) {
 	require.Equal(t, "", matchProjectPath("/z", m))
 }
 
+// The sidebar byline reads as shown when unset, unknown, or cleared; only
+// "hidden" is ever stored, and showing it again deletes the row.
+func TestConsoleBylineHidden(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+
+	hidden, err := ConsoleBylineHidden(ctx, db)
+	require.NoError(t, err)
+	require.False(t, hidden, "unset shows the line")
+
+	require.NoError(t, SetConsoleBylineHidden(ctx, db, true))
+	hidden, err = ConsoleBylineHidden(ctx, db)
+	require.NoError(t, err)
+	require.True(t, hidden)
+	raw, found, err := GetSetting(ctx, db, SettingConsoleByline)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, ConsoleBylineHiddenValue, raw)
+
+	require.NoError(t, SetConsoleBylineHidden(ctx, db, false))
+	hidden, err = ConsoleBylineHidden(ctx, db)
+	require.NoError(t, err)
+	require.False(t, hidden)
+	_, found, err = GetSetting(ctx, db, SettingConsoleByline)
+	require.NoError(t, err)
+	require.False(t, found, "showing the line clears the row rather than storing it")
+	require.NoError(t, SetConsoleBylineHidden(ctx, db, false), "showing it twice is a no-op")
+
+	// A garbage stored value narrows to shown instead of inventing a state.
+	require.NoError(t, SetSetting(ctx, db, SettingConsoleByline, "sideways"))
+	hidden, err = ConsoleBylineHidden(ctx, db)
+	require.NoError(t, err)
+	require.False(t, hidden)
+}
+
 // The embedder override reads as auto when unset, unknown, or cleared; only
 // "off" round-trips, and invalid modes are rejected on write.
 func TestEmbedderMode(t *testing.T) {

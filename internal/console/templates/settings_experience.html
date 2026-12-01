@@ -1,4 +1,5 @@
-{{/* Settings > Experience: the console level, the theme and the keyboard. Parsed with the
+{{/* Settings > Experience: the console level, the theme, the keyboard and the
+     sidebar's "by Arctop" line. Parsed with the
      settings page (render.go), whose dispatch calls it with the page's
      data, so $ reads as it does there ($.Level, $.Features, $.Data). */}}
 {{define "settings-experience"}}{{with .Data}}
@@ -33,7 +34,7 @@
       </div>
       {{if .ConsoleLevelOverridden}}<form id="level-reset" method="post" action="/console/settings/level/reset"><input type="hidden" name="return" value="/console/settings?s=experience"></form>{{end}}
 
-      {{/* Theme and Keyboard: two rows of one card. */ -}}
+      {{/* Theme, Keyboard and Sidebar byline: three rows of one card. */ -}}
       <div class="experience-rows">
         <div class="experience-row" role="group" aria-labelledby="experience-theme-title">
           <span class="experience-row-label" id="experience-theme-title">Theme</span>
@@ -54,6 +55,23 @@
           </div>
           <button class="btn small" type="button" data-keys-open>{{icon "keyboard"}} Show shortcuts</button>
         </div>
+        {{/* The "by Arctop" line under the Seamless name at the top of the
+             sidebar (settings_byline.go). The words quote the line itself, so
+             nobody mistakes it for who wrote a memory. Unlike Theme it is
+             stored for the installation, so every browser follows it. The
+             switch saves at once (data-autosave, shell.js); byline_set=1 says
+             this form sets it, since an unchecked switch posts nothing, which
+             reads as hidden. Save is for a browser without script. */ -}}
+        <form class="experience-row" id="experience-byline" method="post" action="/console/settings/byline" data-autosave data-autosave-label="The sidebar’s “by Arctop” line" aria-labelledby="experience-byline-title">
+          <input type="hidden" name="byline_set" value="1">
+          <span class="experience-row-label" id="experience-byline-title">Sidebar byline</span>
+          <div class="experience-row-value">
+            <label class="set-switch"><input type="checkbox" role="switch" name="byline" value="on" id="experience-byline-switch" aria-labelledby="experience-byline-text"{{if not .BylineHidden}} checked{{end}}><span class="brief-switch" aria-hidden="true"></span></label>
+            <label class="experience-byline-text" for="experience-byline-switch" id="experience-byline-text">Show &ldquo;by Arctop&rdquo; under the Seamless name</label>
+            <span class="experience-row-note">Every browser{{hintFor "Sidebar byline" "The small “by Arctop” line under the Seamless name at the top of the sidebar. Turning it off hides only that line, in every browser that opens this console. Nothing else changes, and nothing your agents receive."}}</span>
+          </div>
+          <button class="btn small experience-byline-save" type="submit">Save</button>
+        </form>
       </div>
     </section>
 {{end}}{{end}}

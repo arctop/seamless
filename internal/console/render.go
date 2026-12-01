@@ -127,8 +127,12 @@ type pageData struct {
 	Nav      navCounts
 	Host     string // machine this console runs on, for the sidebar account row
 	HostName string // the same machine's bare hostname, for sameHost comparisons
-	Notice   string // positive flash banner (from ?notice=)
-	FlashErr string // error flash banner (from ?error=)
+	// BylineHidden hides the "by Arctop" line under the sidebar's Seamless
+	// name, and the brand link's "by Arctop" title: the owner's choice in
+	// Settings > Experience (settings_byline.go), for every browser.
+	BylineHidden bool
+	Notice       string // positive flash banner (from ?notice=)
+	FlashErr     string // error flash banner (from ?error=)
 	// Features is the effective optional-feature state for this request; page
 	// templates reach it as $.Features to hide a feature's copy.
 	Features config.Features
@@ -245,8 +249,8 @@ func levelBannerFor(id string, current level) *levelBanner {
 
 // withChrome fills the per-request chrome every layout-wrapped page shares: the
 // effective features, the level and the screens it offers, the sidebar
-// sections and badges, the host, the one-day "updated" banner and the
-// automatic-update trouble banner.
+// sections and badges, the host, the sidebar's byline, the one-day "updated"
+// banner and the automatic-update trouble banner.
 func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.Features = s.effectiveFeatures(ctx)
 	lvl := s.consoleLevel(ctx)
@@ -268,6 +272,7 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.BackupAlert = s.backupChrome(time.Now())
 	pd.Host = s.host
 	pd.HostName = s.hostName
+	pd.BylineHidden = s.bylineHidden(ctx)
 	pd.BrowserKey = reachOf(ctx) != nil
 	pd.BrowserProofMissing = unprovenUnlock(ctx)
 	return pd

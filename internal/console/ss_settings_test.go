@@ -464,7 +464,7 @@ func TestSsJSON_KeepsEveryFieldAndAddsSectionStatus(t *testing.T) {
 		getJSON(t, mux, "/console/settings?format=json"+query, &m)
 		return m
 	}
-	want := []string{"briefing", "briefingOverridden", "budgets", "consoleLevel", "consoleLevelOverridden", "consoleLevelSource",
+	want := []string{"briefing", "briefingOverridden", "budgets", "bylineHidden", "consoleLevel", "consoleLevelOverridden", "consoleLevelSource",
 		"dataDir", "database", "embeddings", "families", "familyEditors", "familyOptions", "features", "featuresConfig",
 		"featuresOverridden", "gardener", "gardenerSwitches", "projects", "repoMap", "sectionStatus", "unboundRepos",
 		"utilityReady", "utilityRows", "workspaces"}

@@ -89,6 +89,7 @@ nothing, and their rows say so.
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
 | Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
 | Turn update checks on or off | `POST /console/settings/updates` | Stores the console's `update.check` override (`check=on` or `off`). It cannot turn checks on while the config file or environment says `update.check: false` - that is final, and the switch is locked. Off is your decision alone: refused (403) from an agent's process on the peer_auth socket and from a paired device, whatever checks are now; on is open to them. Installs nothing. |
@@ -2494,14 +2495,21 @@ something the level does not do. Choosing one is the card's **Use** button
 hides the screen you were on you land on the Overview with a note. The source chip
 says **Config file**, or **Set here** once a level is stored, whether you chose it
 in this console or the upgrade set it (its hint says which); **Reset** hands the
-choice back to `console.level`. Below the cards, one card holds two rows:
-**Theme**, and **Keyboard** (`?` for every shortcut, `⌘K` to search or jump,
-and **Show shortcuts**, which opens the shortcut sheet). The theme is
+choice back to `console.level`. Below the cards, one card holds three rows:
+**Theme**, **Keyboard** (`?` for every shortcut, `⌘K` to search or jump,
+and **Show shortcuts**, which opens the shortcut sheet), and **Sidebar byline**.
+The theme is
 **System**, **Light**, or **Dark**, kept per browser. System is what a browser
 starts on: it follows your computer's light or dark appearance, and follows it
 live when it changes. Light and Dark pin one theme. The sidebar's sun and moon
 switch the same setting: under System they pin the theme opposite the one on
 screen, and picking System here goes back to following the computer.
+**Sidebar byline** is one switch, **Show "by Arctop" under the Seamless name**,
+on by default. Turned off, the small "by Arctop" line under the Seamless name
+at the top of the sidebar goes, and so does "by Arctop" in the name's tooltip.
+Unlike the theme it is stored for this installation, so every browser that
+opens the console follows it. It saves at once with Undo, and changes nothing
+else: no other part of the console, and nothing an agent receives.
 
 ### Features {#optional-features}
 

@@ -468,6 +468,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	post("POST /console/settings/level", formBodySmall, s.settingsLevelSave)
 	post("POST /console/settings/level/reset", formBodySmall, s.settingsLevelReset)
 	post("POST /console/settings/level/welcome", formBodySmall, s.settingsLevelWelcome)
+	// The sidebar's "by Arctop" line, like the level, is presentation only.
+	post("POST /console/settings/byline", formBodySmall, s.settingsBylineSave)
 	post("POST /console/settings/features", formBodySmall, ownerHands(s.settingsFeaturesSave))
 	post("POST /console/settings/features/reset", formBodySmall, ownerHands(s.settingsFeaturesReset))
 	// Settings > Updates: turning update checks or automatic updates off keeps

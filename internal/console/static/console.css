@@ -402,6 +402,11 @@ a.brand .dot.on.ping::after { animation: orb-halo 1.6s var(--ease-out); }
 @keyframes orb-halo { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.9); } }
 .brand-by { padding: 0 10px 14px 30px; font-size: var(--text-2xs); color: var(--faint); white-space: nowrap; overflow: hidden; letter-spacing: 0.02em; }
 .brand-by span { font-family: var(--font-mono); font-weight: 500; color: var(--muted); }
+/* Hidden by the owner (Settings > Experience, the "by Arctop" line): the line
+   goes, and the head keeps a gap above the search. The rail has its own. */
+.brand-by[hidden] { display: none; }
+.side-head:has(+ .brand-by[hidden]) { margin-bottom: 12px; }
+:root[data-sidebar="collapsed"] .side-head:has(+ .brand-by[hidden]) { margin-bottom: 0; }
 .side-toggle {
   display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; padding: 0;
   border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent;
@@ -1154,6 +1159,7 @@ details > summary { font-family: var(--font-display); }
   :root[data-sidebar="collapsed"] .nav .count,
   :root[data-sidebar="collapsed"] .account-copy,
   :root[data-sidebar="collapsed"] .account-dot { display: revert; }
+  :root[data-sidebar="collapsed"] .side-head:has(+ .brand-by[hidden]) { margin-bottom: 12px; }
   :root[data-sidebar="collapsed"] .side-search { justify-content: flex-start; padding: 6px 8px 6px 10px; margin-top: 0; }
   :root[data-sidebar="collapsed"] .nav a { justify-content: flex-start; padding: 9px 10px; }
   :root[data-sidebar="collapsed"] .nav a::before { left: 0; margin-left: 0; }
@@ -9416,7 +9422,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
    tall as the tallest (the grid stretches them), each with its chips: the
    screens, the Settings sections it adds (a gear and the section's name),
    and its finer details behind a "+N details" chip that opens them in a
-   hint. Theme and Keyboard are two rows of one card. */
+   hint. Theme, Keyboard and Sidebar byline are three rows of one card. */
 .level-card-items li.level-card-section { display: inline-flex; align-items: center; gap: 4px; }
 .level-card-section .ico { flex: none; width: 11px; height: 11px; color: var(--faint); }
 .level-card-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -9442,6 +9448,10 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .experience-row-note .hint { vertical-align: 0; }
 .experience-keys { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .experience-row > .btn { margin-left: auto; }
+/* Sidebar byline: its switch, the words it shows or hides, and the note. With
+   script the switch is the save, so the button goes. */
+.experience-byline-text { cursor: pointer; }
+.js .experience-byline-save { display: none; }
 @media (max-width: 720px) {
   .feature-row { gap: 12px; padding: 12px 14px; }
   .experience-row { padding: 12px 14px; }

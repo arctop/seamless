@@ -34,6 +34,7 @@ var RestoreKeptSettings = []string{
 	SettingBriefingConfig,
 	SettingFeaturesConfig,
 	SettingConsoleLevel,
+	SettingConsoleByline,
 	SettingEmbedderMode,
 	SettingUpdateConfig,
 	SettingBackupConfig,

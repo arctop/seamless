@@ -300,6 +300,14 @@
     var freshAccount = doc.querySelector('.side-foot .account-copy');
     var currentAccount = document.querySelector('.side-foot .account-copy');
     if (freshAccount && currentAccount) morphNode(currentAccount, freshAccount);
+    // The "by Arctop" byline under the brand, and the brand's title, follow
+    // Settings > Experience: a save there shows or hides them in place. Only
+    // their attributes change (hidden, title).
+    ['.side-head .brand', '.sidebar .brand-by'].forEach(function (selector) {
+      var fresh = doc.querySelector(selector);
+      var current = document.querySelector(selector);
+      if (fresh && current) syncAttrs(current, fresh);
+    });
     if (doc.title) document.title = doc.title;
     try {
       if (window.IX && window.IX.enhance) window.IX.enhance(currentMain);

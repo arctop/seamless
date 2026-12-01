@@ -35,12 +35,16 @@
     <button class="mobile-act" type="button" data-cmdk-open aria-label="Search or jump to">{{icon "search"}}</button>
   </header>
   <aside class="sidebar" id="sidebar" aria-label="Console">
+    {{/* The brand and its byline. The owner may hide the "by Arctop" line
+         (Settings > Experience, settings_byline.go): it is then drawn hidden,
+         and the brand's title drops it too, so a patch can show it again in
+         place (navigation.js syncs both from the patch layout below). */ -}}
     <div class="side-head">
-      <a class="brand" href="/console/" title="Seamless by Arctop"><span class="dot"></span><span class="brand-word">Seamless</span></a>
+      {{block "chrome-brand" .}}<a class="brand" href="/console/" title="Seamless{{if not .BylineHidden}} by Arctop{{end}}"><span class="dot"></span><span class="brand-word">Seamless</span></a>{{end}}
       <button class="side-toggle" type="button" id="side-toggle" aria-label="Collapse sidebar" title="Collapse sidebar ([)" aria-controls="sidebar" aria-expanded="true">{{icon "panel-left"}}</button>
       <button class="side-toggle drawer-close" type="button" id="drawer-close" aria-label="Close navigation">{{icon "x"}}</button>
     </div>
-    <div class="brand-by">by <span>Arctop</span></div>
+    {{block "chrome-byline" .}}<div class="brand-by"{{if .BylineHidden}} hidden{{end}}>by <span>Arctop</span></div>{{end}}
     {{/* The palette is the fastest way anywhere, so it leads the sidebar as a
          field-shaped trigger rather than hiding behind a shortcut. On Search it
          carries the active marker the old nav row did. */}}
@@ -787,9 +791,11 @@
 {{/* The patch layout answers the console's own fetches of a page it is
      showing (render.go, patchRequest): the live refresh above and the in-place
      loads in static/navigation.js. They morph only the view, the sidebar's nav
-     and the account copy into the open document, and the live refresh takes
-     a reply without a .sidebar for the login page, so this is all a patch
-     carries. The three parts are the blocks the full layout renders in place. */}}
+     and the account copy into the open document, and sync the brand's title
+     and byline (a Settings > Experience save shows or hides it), and the live
+     refresh takes a reply without a .sidebar for the login page, so this is
+     all a patch carries. The parts are the blocks the full layout renders in
+     place. */}}
 {{define "patch"}}<!doctype html>
 <html lang="en">
 <head>
@@ -799,6 +805,8 @@
 </head>
 <body>
 <aside class="sidebar">
+<div class="side-head">{{template "chrome-brand" .}}</div>
+{{template "chrome-byline" .}}
 {{template "chrome-nav" .}}
 <div class="side-foot"><div class="account">{{template "chrome-account" .}}</div></div>
 </aside>

@@ -48,6 +48,10 @@ type settingsData struct {
 	UnboundRepos       []repoRoute           `json:"unboundRepos"`
 	FamilyEditors      []familyEditor        `json:"familyEditors"`
 	FamilyOptions      []familyProjectOption `json:"familyOptions"`
+	// BylineHidden reports that the owner hid the "by Arctop" line under the
+	// sidebar's Seamless name: Experience's Sidebar byline switch, stored for
+	// every browser (settings_byline.go).
+	BylineHidden bool `json:"bylineHidden"`
 	// ConsoleLevel is the level in force (presentation only), with whether a
 	// stored row sets it and who wrote that row ("chosen" by the owner or
 	// "seeded" by the upgrade). They and SectionStatus's "experience" entry
@@ -196,6 +200,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		UnboundRepos:       unboundRepos,
 		FamilyEditors:      familyEditors,
 		FamilyOptions:      familyOptions,
+		BylineHidden:       s.bylineHidden(ctx),
 
 		ConsoleLevel:           lvl.Level.String(),
 		ConsoleLevelOverridden: lvl.Overridden,
