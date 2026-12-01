@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/oklog/ulid/v2"
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
@@ -118,13 +119,7 @@ func (s *Server) handleNotesRead(ctx context.Context, req mcp.CallToolRequest) (
 		if id == "" {
 			return errResult("notes_read", errors.New("id or slug is required (notes_read reads one note by ULID or exact slug; to search text use recall)"))
 		}
-		note, err = s.loadNote(ctx, id)
-		if err == nil {
-			// The by-id path resolves no scope -- a note id is globally unique --
-			// so the fence is applied after the load, on the project the loaded
-			// note names. Nothing of it reaches the caller before that answer.
-			err = s.fenceRead(ctx, note.Project)
-		}
+		note, err = s.readNoteByID(ctx, id)
 	}
 	if err != nil {
 		return errResult("notes_read", err)
@@ -606,14 +601,47 @@ func (s *Server) loadNote(ctx context.Context, id string) (core.Note, error) {
 	return s.cfg.Files.Store().ReadNote(idx.FilePath)
 }
 
+// readNoteByID is notes_read's by-id read: loadNote, then the read fence. The
+// by-id path resolves no scope -- a note id is globally unique -- so the fence
+// is applied after the load, on the project the loaded note names. Nothing of
+// it reaches the caller before that answer.
+func (s *Server) readNoteByID(ctx context.Context, id string) (core.Note, error) {
+	note, err := s.loadNote(ctx, id)
+	if err != nil {
+		return core.Note{}, err
+	}
+	if err := s.fenceRead(ctx, note.Project); err != nil {
+		return core.Note{}, err
+	}
+	return note, nil
+}
+
+// noteIDInSlug reads a slug argument that is a ULID as the note id it is.
+// Agents hold note ids from task bodies, plan tables and recall hits, and send
+// them as slug= (the gardener's recurring notes_read error
+// 01M82YJC5T5PNJK0CY2W91CYZC). Slugify lowercases it, so the slug lookup can
+// never find it; the id lookup is what the agent meant. A ULID is base32 and
+// case-insensitive, and ids are stored in the upper case ulid prints.
+func noteIDInSlug(slug string) (string, bool) {
+	id := strings.ToUpper(strings.TrimSpace(slug))
+	if len(id) != ulid.EncodedSize {
+		return "", false
+	}
+	if _, err := ulid.ParseStrict(id); err != nil {
+		return "", false
+	}
+	return id, true
+}
+
 // loadNoteBySlug resolves a note slug to its full on-disk content, searching the
 // request's read scope first and falling back to the global scope -- the same
 // resolution memory_read applies to names, because briefings, plan compositions,
 // and notes_create responses all name notes by slug. A slug that is no note's but
-// a plan's answers with the plan's narrative (planNarrativeInScope), and plan is
-// then that slug; otherwise plan is "".
-func (s *Server) loadNoteBySlug(ctx context.Context, req mcp.CallToolRequest, slug string) (note core.Note, plan string, err error) {
-	slug = core.Slugify(slug)
+// a ULID reads as that note id (noteIDInSlug), fenced exactly as id= is. A slug
+// that is no note's but a plan's answers with the plan's narrative
+// (planNarrativeInScope), and plan is then that slug; otherwise plan is "".
+func (s *Server) loadNoteBySlug(ctx context.Context, req mcp.CallToolRequest, rawSlug string) (note core.Note, plan string, err error) {
+	slug := core.Slugify(rawSlug)
 	project, err := s.resolveReadScope(ctx, argString(req, "project"))
 	if err != nil {
 		return core.Note{}, "", err
@@ -639,6 +667,12 @@ func (s *Server) loadNoteBySlug(ctx context.Context, req mcp.CallToolRequest, sl
 		}
 	}
 	if !ok {
+		// Tried only after the slug lookups miss, so a note whose slug happens to
+		// be a ULID still answers by its slug.
+		if id, isID := noteIDInSlug(rawSlug); isID {
+			note, err = s.readNoteByID(ctx, id)
+			return note, "", err
+		}
 		narrative, found, perr := s.planNarrativeInScope(ctx, project, slug, globalSearched)
 		if perr != nil {
 			// The miss is already decided; a failed plan lookup must not turn it
@@ -689,7 +723,8 @@ func (s *Server) planNarrativeInScope(ctx context.Context, project, slug string,
 // a slug that names a note in other projects the caller may read gets those
 // projects named. Failing that, a PLAN's slug -- which agents hold from
 // briefings and tasks, and try as a note slug -- gets the plan's narrative
-// note named, when the caller may read its project.
+// note named, when the caller may read its project; and failing that, a
+// MEMORY's name gets memory_read named (memoryNameHint).
 func (s *Server) noteReadMiss(ctx context.Context, project, slug string) error {
 	help, err := s.noteReadMissHint(ctx, project, slug)
 	if err != nil {
@@ -716,6 +751,15 @@ func (s *Server) noteReadMissHint(ctx context.Context, project, slug string) (st
 	if len(elsewhere) > 0 {
 		return elsewhereHelp(elsewhere), nil
 	}
+	if help, err := s.planSlugHint(ctx, project, slug); err != nil || help != "" {
+		return help, err
+	}
+	return s.memoryNameHint(ctx, project, slug)
+}
+
+// planSlugHint is the miss tail for a slug that is a plan's, naming the plan's
+// narrative note, or "" when it is no plan's the caller may read.
+func (s *Server) planSlugHint(ctx context.Context, project, slug string) (string, error) {
 	primary, _, ok, err := plans.Composition(ctx, s.cfg.DB, slug)
 	if err != nil || !ok {
 		return "", err
@@ -730,6 +774,44 @@ func (s *Server) noteReadMissHint(ctx context.Context, project, slug string) (st
 	}
 	return fmt.Sprintf("; that is a plan's slug, not a note's: read the plan's narrative with %s, and its steps with tasks_list plan=%s",
 		arg, slug), nil
+}
+
+// memoryNameHint is the miss tail for a slug that is no note's but a memory's
+// name, pointing at memory_read, or "" when no memory the caller may read has
+// that name. Notes and memories share the kebab-case form, and prose names a
+// memory bare as often as a note (a plan note's "every step reads
+// <memory-name> first"), so agents try one as the other: the gardener's
+// recurring notes_read error 01M82YJC5T5PNJK0CY2W91CYZC. A memory in
+// the scope searched, or in the global scope where memory_read's own fallback
+// reaches it, needs no project=; one elsewhere is named only where CanRead
+// allows, so a fenced project's names never surface.
+func (s *Server) memoryNameHint(ctx context.Context, project, name string) (string, error) {
+	scopes, err := store.ProjectsWithMemoryNamed(ctx, s.cfg.DB, name)
+	if err != nil || len(scopes) == 0 {
+		return "", err
+	}
+	arg := "memory_read name=" + name
+	inReach := slices.Contains(scopes, project)
+	if !inReach && slices.Contains(scopes, "") {
+		if inReach, err = s.canReadGlobal(ctx); err != nil {
+			return "", err
+		}
+	}
+	if !inReach {
+		elsewhere, err := s.readableElsewhere(ctx, project, scopes)
+		if err != nil {
+			return "", err
+		}
+		switch len(elsewhere) {
+		case 0:
+			return "", nil
+		case 1:
+			arg += " project=" + elsewhere[0]
+		default:
+			arg += " project=<slug> (it is in projects " + strings.Join(elsewhere, ", ") + ")"
+		}
+	}
+	return "; that is a memory's name, not a note's: read it with " + arg, nil
 }
 
 // The by-name miss tails for notes_read, paired like the memory ones: the plain

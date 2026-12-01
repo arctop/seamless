@@ -2,6 +2,7 @@ package mcp_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
@@ -177,6 +178,120 @@ func TestNotesRead_MissNamesTheProjectOrThePlan(t *testing.T) {
 	require.True(t, isErr)
 	require.NotContains(t, txt, "client-work", txt)
 	require.Contains(t, txt, "check the slug")
+}
+
+// A note's id sent as slug= reads that note (the gardener's recurring notes_read
+// error 01M82YJC5T5PNJK0CY2W91CYZC): agents hold note ids from task bodies and
+// plan tables, and the slug lookup lowercased the id into a slug no note has.
+// It answers exactly as id= does, fence and all, and a note whose slug is
+// ULID-shaped still answers by that slug.
+func TestNotesRead_NoteIDAsSlugReadsByID(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	isolate(t, ctx, db, "vault", core.IsolationSealed)
+
+	tools := bindClient(t, ctx, db, url, "tools")
+	id, _ := callJSON(t, ctx, tools, "notes_create", map[string]any{
+		"title": "Held By Id", "body": "read me by my id",
+	})["id"].(string)
+	require.NotEmpty(t, id)
+
+	// As ulid prints it, lowercased, under the name alias, and from another
+	// project: an id resolves no scope.
+	ops := bindClient(t, ctx, db, url, "ops")
+	for _, args := range []map[string]any{
+		{"slug": id},
+		{"slug": strings.ToLower(id)},
+		{"name": id},
+		{"slug": id, "project": "ops"},
+	} {
+		r := callJSON(t, ctx, ops, "notes_read", args)
+		require.Equal(t, id, r["id"], args)
+		require.Equal(t, "held-by-id", r["slug"], args)
+		require.Contains(t, r["body"], "read me by my id", args)
+	}
+
+	// A ULID that is no note's id is an id miss, not a slug one.
+	missing := "01BX5ZZKBKACTAV9WEVGEMMVRZ"
+	isErr, txt := callErr(t, ctx, ops, "notes_read", map[string]any{"slug": missing})
+	require.True(t, isErr)
+	require.Contains(t, txt, `no note with id "`+missing+`"`)
+
+	// The slug lookup runs first: a note titled with a ULID keeps its slug.
+	callJSON(t, ctx, ops, "notes_create", map[string]any{"title": missing, "body": "a ulid-shaped slug"})
+	require.Contains(t, callJSON(t, ctx, ops, "notes_read", map[string]any{"slug": missing})["body"],
+		"a ulid-shaped slug")
+
+	// The fence holds exactly as for id=: a sealed session reads no other
+	// project's note, whichever argument carries the id.
+	vault := bindClient(t, ctx, db, url, "vault")
+	byIDErr, byIDTxt := callErr(t, ctx, vault, "notes_read", map[string]any{"id": id})
+	require.True(t, byIDErr, byIDTxt)
+	bySlugErr, bySlugTxt := callErr(t, ctx, vault, "notes_read", map[string]any{"slug": id})
+	require.Equal(t, byIDErr, bySlugErr)
+	require.Equal(t, byIDTxt, bySlugTxt)
+}
+
+// A memory's name sent to notes_read is pointed at memory_read (the gardener's
+// recurring notes_read error 01M82YJC5T5PNJK0CY2W91CYZC: a plan note named a
+// decision memory bare, and agents read it as a note's slug). The pointer
+// carries project= only where memory_read needs it, and never names a project
+// or a global memory the caller may not read.
+func TestNotesRead_MissPointsAMemoryNameAtMemoryRead(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	isolate(t, ctx, db, "client-work", core.IsolationConfidential)
+	isolate(t, ctx, db, "vault", core.IsolationSealed)
+
+	ops := bindClient(t, ctx, db, url, "ops")
+	write := func(cli *mcpclient.Client, name, project string) {
+		args := map[string]any{"name": name, "kind": "decision", "description": "d", "body": "b"}
+		if project != "" {
+			args["project"] = project
+		}
+		callJSON(t, ctx, cli, "memory_write", args)
+	}
+	write(ops, "approval-design", "")
+	write(ops, "global-rule", "global")
+	for _, p := range []string{"site", "docs"} {
+		cli := bindClient(t, ctx, db, url, p)
+		write(cli, "shared-rule", "")
+		if p == "site" {
+			write(cli, "site-rule", "")
+		}
+	}
+	write(bindClient(t, ctx, db, url, "client-work"), "client-rule", "")
+
+	for slug, want := range map[string]string{
+		"approval-design": "memory_read name=approval-design",
+		"global-rule":     "memory_read name=global-rule",
+		"site-rule":       "memory_read name=site-rule project=site",
+		"shared-rule":     "memory_read name=shared-rule project=<slug> (it is in projects docs, site)",
+	} {
+		isErr, txt := callErr(t, ctx, ops, "notes_read", map[string]any{"slug": slug})
+		require.True(t, isErr, slug)
+		require.Contains(t, txt, `no note named "`+slug+`" in project "ops"`)
+		require.True(t, strings.HasSuffix(txt, "; that is a memory's name, not a note's: read it with "+want), txt)
+	}
+	require.Equal(t, "site", callJSON(t, ctx, ops, "memory_read",
+		map[string]any{"name": "site-rule", "project": "site"})["project"])
+
+	// A fenced project's memory names never surface.
+	isErr, txt := callErr(t, ctx, ops, "notes_read", map[string]any{"slug": "client-rule"})
+	require.True(t, isErr)
+	require.NotContains(t, txt, "client-work", txt)
+	require.NotContains(t, txt, "memory_read", txt)
+	require.Contains(t, txt, "check the slug")
+
+	// A sealed session reaches neither the global scope nor another project,
+	// so it is pointed at neither.
+	vault := bindClient(t, ctx, db, url, "vault")
+	for _, slug := range []string{"global-rule", "site-rule"} {
+		isErr, txt = callErr(t, ctx, vault, "notes_read", map[string]any{"slug": slug})
+		require.True(t, isErr)
+		require.NotContains(t, txt, "memory_read", txt)
+		require.Contains(t, txt, "the global scope is not searched", txt)
+	}
 }
 
 // query= on memory_read is an agent trying to search; the rejection points at

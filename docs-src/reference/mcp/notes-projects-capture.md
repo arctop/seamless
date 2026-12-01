@@ -83,6 +83,17 @@ scope it falls back to. A plan whose narrative is in another project gets a miss
 that names the narrative's slug and its `project=` instead. Reading another
 project stays an explicit `project=`, never an inference.
 
+## notes_read takes the handles agents hold
+
+Besides a note's own slug and a plan's, `notes_read slug=` reads two other
+handles agents pick up from task bodies, plan tables and prose:
+
+- **A note's id.** When no note has the value as its slug and it is a ULID, it
+  reads that note exactly as `id=` does, the same read rules included.
+- **A memory's name.** The miss says so and names `memory_read name=<name>`,
+  with `project=` when the memory is in another project the caller may read. A
+  project, or the global scope, that the caller may not read is never named.
+
 ## Projects and scope
 
 `project_list` and `project_create` manage the scopes everything else inherits.
