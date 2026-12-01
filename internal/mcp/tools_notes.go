@@ -781,10 +781,11 @@ func (s *Server) planSlugHint(ctx context.Context, project, slug string) (string
 // that name. Notes and memories share the kebab-case form, and prose names a
 // memory bare as often as a note (a plan note's "every step reads
 // <memory-name> first"), so agents try one as the other: the gardener's
-// recurring notes_read error 01M82YJC5T5PNJK0CY2W91CYZC. A memory in
-// the scope searched, or in the global scope where memory_read's own fallback
-// reaches it, needs no project=; one elsewhere is named only where CanRead
-// allows, so a fenced project's names never surface.
+// recurring notes_read error 01M82YJC5T5PNJK0CY2W91CYZC. A memory in the
+// caller's own scope, or in the global scope where memory_read's own fallback
+// reaches it, needs no project=; one in a project the read named explicitly
+// keeps that project= (memoryReadCall); one elsewhere is named only where
+// CanRead allows, so a fenced project's names never surface.
 func (s *Server) memoryNameHint(ctx context.Context, project, name string) (string, error) {
 	scopes, err := store.ProjectsWithMemoryNamed(ctx, s.cfg.DB, name)
 	if err != nil || len(scopes) == 0 {
@@ -792,7 +793,9 @@ func (s *Server) memoryNameHint(ctx context.Context, project, name string) (stri
 	}
 	arg := "memory_read name=" + name
 	inReach := slices.Contains(scopes, project)
-	if !inReach && slices.Contains(scopes, "") {
+	if inReach {
+		arg = memoryReadCall(name, project, s.callerScope(ctx))
+	} else if slices.Contains(scopes, "") {
 		if inReach, err = s.canReadGlobal(ctx); err != nil {
 			return "", err
 		}

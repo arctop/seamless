@@ -391,6 +391,13 @@ project memory's <code>id</code>, project and account, to read it by id. A read 
 no project is refused, writing nothing, with an error naming both memories:
 pass <code>project=&lt;slug&gt;</code> or <code>project=global</code> to say which one you mean. Your own
 project memories shadow global ones as before.</p>
+<p>A <code>memory_read</code> by name that finds nothing says where to look next. When the
+name is a memory's in another project the caller may read, the miss names that
+project. Otherwise, when a memory the caller may read has a name within a few
+letters of it, hyphens aside (<code>googleupdater</code> matches <code>google-updater</code>), the
+miss offers the nearest one and the <code>memory_read</code> call that reads it, with
+<code>project=</code> when it is in another project. A project, or the global scope, that
+the caller may not read is never named.</p>
 <h2 id="recall-is-the-only-search-tool">Recall is the only search tool</h2>
 <p>There is one search entry point. <code>recall</code> fuses FTS5 keyword matching and vector
 similarity with reciprocal rank fusion, nudges the fused order by favorite and

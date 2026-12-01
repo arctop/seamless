@@ -106,6 +106,91 @@ func TestMemoryRead_MissNamesTheProjectThatHasIt(t *testing.T) {
 	require.Contains(t, txt, "MEMORY.md", txt)
 }
 
+// A by-name miss that is no memory's anywhere the caller may read offers the
+// nearest name it may read: the gardener's recurring memory_read error
+// 01M8M99KDJ1PAW2BX39636AGMN, four sessions sent a global runbook's misspelled
+// pointer to arctop-ops's memory. Hyphens do not count, the caller's own scope
+// wins a tie, project= is named only where memory_read needs it, and a fenced
+// project's names never surface, however near.
+func TestMemoryRead_MissOffersTheNearestName(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	isolate(t, ctx, db, "client-work", core.IsolationConfidential)
+	isolate(t, ctx, db, "vault", core.IsolationSealed)
+
+	// bindClient opens one session per project, so each project's client is kept.
+	clients := map[string]*mcpclient.Client{}
+	client := func(project string) *mcpclient.Client {
+		if clients[project] == nil {
+			clients[project] = bindClient(t, ctx, db, url, project)
+		}
+		return clients[project]
+	}
+	write := func(project, name string) {
+		args := map[string]any{"name": name, "kind": "gotcha", "description": "d", "body": "b"}
+		bound := project
+		if project == "global" {
+			args["project"], bound = "global", "seamless"
+		}
+		callJSON(t, ctx, client(bound), "memory_write", args)
+	}
+	write("arctop-ops", "headless-chrome-wakes-google-updater")
+	// Nearer to the miss than arctop-ops's memory, and fenced.
+	write("client-work", "headless-chrome-wakes-owner-googleupdatr")
+	write("seamless", "deploy-runbook-v2")
+	write("docs", "deploy-runbook-v3")
+	write("vault", "vault-key-rotation")
+	write("global", "release-checklist")
+
+	cli := client("seamless")
+	miss := func(c *mcpclient.Client, args map[string]any) string {
+		t.Helper()
+		isErr, txt := callErr(t, ctx, c, "memory_read", args)
+		require.True(t, isErr, txt)
+		return txt
+	}
+
+	txt := miss(cli, map[string]any{"name": "headless-chrome-wakes-owner-googleupdater"})
+	require.Contains(t, txt, `no memory named "headless-chrome-wakes-owner-googleupdater" in project "seamless" (also searched global)`+
+		"; did you mean headless-chrome-wakes-google-updater? read it with "+
+		"memory_read name=headless-chrome-wakes-google-updater project=arctop-ops; check the name", txt)
+	require.NotContains(t, txt, "client-work", txt)
+	require.NotContains(t, txt, "googleupdatr", txt)
+	require.Contains(t, txt, "MEMORY.md", "the suggestion may be wrong, so the generic advice stays")
+	require.Equal(t, "arctop-ops", callJSON(t, ctx, cli, "memory_read", map[string]any{
+		"name": "headless-chrome-wakes-google-updater", "project": "arctop-ops",
+	})["project"])
+
+	// A tie goes to the caller's own scope, which needs no project=.
+	txt = miss(cli, map[string]any{"name": "deploy-runbook-v1"})
+	require.Contains(t, txt, "; did you mean deploy-runbook-v2? read it with memory_read name=deploy-runbook-v2; check the name", txt)
+	// The global scope is reached by the bare read's fallback.
+	txt = miss(cli, map[string]any{"name": "release-checklst"})
+	require.Contains(t, txt, "; did you mean release-checklist? read it with memory_read name=release-checklist; check the name", txt)
+	// A read that named its project keeps project= when that is not the caller's.
+	txt = miss(cli, map[string]any{"name": "headless-chrome-wakes-google-updatr", "project": "arctop-ops"})
+	require.Contains(t, txt, `no memory named "headless-chrome-wakes-google-updatr" in project "arctop-ops"`+
+		" (also searched global); did you mean headless-chrome-wakes-google-updater? read it with "+
+		"memory_read name=headless-chrome-wakes-google-updater project=arctop-ops;", txt)
+
+	// A name near nothing gets the generic advice alone.
+	txt = miss(cli, map[string]any{"name": "two-claude-accounts-design-on-3k"})
+	require.NotContains(t, txt, "did you mean", txt)
+	require.Contains(t, txt, "check the name", txt)
+
+	// A sealed caller reads nothing outside itself: it is offered its own
+	// names only, and never another project's or a global one.
+	vault := client("vault")
+	txt = miss(vault, map[string]any{"name": "headless-chrome-wakes-owner-googleupdater"})
+	require.NotContains(t, txt, "did you mean", txt)
+	require.NotContains(t, txt, "arctop-ops", txt)
+	txt = miss(vault, map[string]any{"name": "release-checklst"})
+	require.NotContains(t, txt, "did you mean", txt)
+	txt = miss(vault, map[string]any{"name": "vault-key-rotations"})
+	require.Contains(t, txt, "the global scope is not searched; did you mean vault-key-rotation? "+
+		"read it with memory_read name=vault-key-rotation; check the name", txt)
+}
+
 // A by-slug notes_read miss points the way memory_read's does: a note that is
 // in another project the caller may read gets that project named, and a plan's
 // slug -- held from a briefing, tried as a note -- gets the plan's narrative.
@@ -276,8 +361,15 @@ func TestNotesRead_MissPointsAMemoryNameAtMemoryRead(t *testing.T) {
 	require.Equal(t, "site", callJSON(t, ctx, ops, "memory_read",
 		map[string]any{"name": "site-rule", "project": "site"})["project"])
 
+	// A read that named the memory's project keeps project= in the pointer: a
+	// bare memory_read would search the caller's own scope instead.
+	isErr, txt := callErr(t, ctx, ops, "notes_read", map[string]any{"slug": "site-rule", "project": "site"})
+	require.True(t, isErr)
+	require.True(t, strings.HasSuffix(txt, "; that is a memory's name, not a note's: read it with "+
+		"memory_read name=site-rule project=site"), txt)
+
 	// A fenced project's memory names never surface.
-	isErr, txt := callErr(t, ctx, ops, "notes_read", map[string]any{"slug": "client-rule"})
+	isErr, txt = callErr(t, ctx, ops, "notes_read", map[string]any{"slug": "client-rule"})
 	require.True(t, isErr)
 	require.NotContains(t, txt, "client-work", txt)
 	require.NotContains(t, txt, "memory_read", txt)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -971,6 +972,8 @@ func (s *Server) scopedNotFound(ctx context.Context, kind, project, name, help, 
 // memoryReadMiss explains a by-name memory_read miss. When the name is an active
 // memory in other projects this caller may read, the agent knew the memory but
 // not its scope, so the tail names those projects instead of the generic advice.
+// Failing that, a name close to one the caller may read is offered
+// (nearestMemoryHint) ahead of the generic advice.
 func (s *Server) memoryReadMiss(ctx context.Context, project, name string) error {
 	scopes, err := store.ProjectsWithMemoryNamed(ctx, s.cfg.DB, name)
 	var elsewhere []string
@@ -983,10 +986,116 @@ func (s *Server) memoryReadMiss(ctx context.Context, project, name string) error
 		s.logger.Warn("mcp: memory_read miss hint", "name", name, "error", err)
 	}
 	if len(elsewhere) == 0 {
-		return s.scopedNotFound(ctx, "memory", project, name, memoryReadMissHelp, memoryReadMissHelpSealed)
+		near, err := s.nearestMemoryHint(ctx, project, name)
+		if err != nil {
+			// The same degradation: the generic advice alone, never another error.
+			s.logger.Warn("mcp: memory_read nearest-name hint", "name", name, "error", err)
+			near = ""
+		}
+		return s.scopedNotFound(ctx, "memory", project, name, near+memoryReadMissHelp, near+memoryReadMissHelpSealed)
 	}
 	help := elsewhereHelp(elsewhere)
 	return s.scopedNotFound(ctx, "memory", project, name, help, help)
+}
+
+// nearestMemoryHint is the miss tail offering the active memory whose name is
+// closest to a missed one, among the scopes this caller may read, or "" when
+// none is close enough. Agents carry memory names in prose no tool checks: a
+// global runbook's bracketed [headless-chrome-wakes-owner-googleupdater], for
+// arctop-ops's headless-chrome-wakes-google-updater, missed in four sessions
+// (the gardener's recurring memory_read error 01M8M99KDJ1PAW2BX39636AGMN). A
+// name a word or a hyphen off is the common miss, and "check the name" alone
+// leaves the agent nothing to check it against.
+//
+// Names are compared with their hyphens taken out, so "googleupdater" and
+// "google-updater" are one word, by edit distance within nearNameLimit. The
+// nearest wins; ties go to the scope searched, then the global scope, then the
+// other projects by slug, then the name. Each candidate's scope is judged as
+// readableElsewhere judges one -- the global scope by canReadGlobal, a project
+// by store.CanRead -- before it is named, so a fenced project's names never
+// surface. Only the miss path pays for the scan.
+func (s *Server) nearestMemoryHint(ctx context.Context, project, name string) (string, error) {
+	want := strings.ReplaceAll(name, "-", "")
+	limit := nearNameLimit(want)
+	addrs, err := store.ActiveMemoryAddresses(ctx, s.cfg.DB)
+	if err != nil {
+		return "", err
+	}
+	type candidate struct {
+		store.MemoryAddress
+		dist, rank int
+	}
+	var near []candidate
+	for _, a := range addrs {
+		if a.Name == name {
+			// An exact name is readableElsewhere's to name, and it named none.
+			continue
+		}
+		d := levenshtein(want, strings.ReplaceAll(a.Name, "-", ""), limit)
+		if d > limit {
+			continue
+		}
+		rank := 2
+		switch a.Project {
+		case project:
+			rank = 0
+		case "":
+			rank = 1
+		}
+		near = append(near, candidate{MemoryAddress: a, dist: d, rank: rank})
+	}
+	slices.SortFunc(near, func(a, b candidate) int {
+		if a.dist != b.dist {
+			return a.dist - b.dist
+		}
+		if a.rank != b.rank {
+			return a.rank - b.rank
+		}
+		if c := strings.Compare(a.Project, b.Project); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	caller := s.callerScope(ctx)
+	readable := map[string]bool{}
+	for _, c := range near {
+		ok, judged := readable[c.Project]
+		if !judged {
+			if c.Project == "" {
+				ok, err = s.canReadGlobal(ctx)
+			} else {
+				ok, err = store.CanRead(ctx, s.cfg.DB, caller, c.Project)
+			}
+			if err != nil {
+				return "", err
+			}
+			readable[c.Project] = ok
+		}
+		if ok {
+			return fmt.Sprintf("; did you mean %s? read it with %s", c.Name, memoryReadCall(c.Name, c.Project, caller)), nil
+		}
+	}
+	return "", nil
+}
+
+// nearNameLimit is the edit distance within which another name is near a
+// missed one, both with their hyphens out: a fifth of its length and at least
+// one, so a long name may gain or lose a word ("owner") where a short one may
+// differ by a letter.
+func nearNameLimit(name string) int {
+	return max(1, len([]rune(name))/5)
+}
+
+// memoryReadCall renders the memory_read call that reads the memory of that
+// name in scope, for a caller whose reads default to caller. A read naming no
+// project searches the caller's scope and then the global scope, so project=
+// is named only for a memory in another project.
+func memoryReadCall(name, scope, caller string) string {
+	arg := "memory_read name=" + name
+	if scope != "" && scope != caller {
+		arg += " project=" + scope
+	}
+	return arg
 }
 
 // readableElsewhere narrows the scopes a name lives in to the projects other

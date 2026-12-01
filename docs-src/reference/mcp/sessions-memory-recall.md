@@ -146,6 +146,14 @@ no project is refused, writing nothing, with an error naming both memories:
 pass `project=<slug>` or `project=global` to say which one you mean. Your own
 project memories shadow global ones as before.
 
+A `memory_read` by name that finds nothing says where to look next. When the
+name is a memory's in another project the caller may read, the miss names that
+project. Otherwise, when a memory the caller may read has a name within a few
+letters of it, hyphens aside (`googleupdater` matches `google-updater`), the
+miss offers the nearest one and the `memory_read` call that reads it, with
+`project=` when it is in another project. A project, or the global scope, that
+the caller may not read is never named.
+
 ## Recall is the only search tool
 
 There is one search entry point. `recall` fuses FTS5 keyword matching and vector

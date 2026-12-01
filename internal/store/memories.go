@@ -241,6 +241,38 @@ func ProjectsWithMemoryNamed(ctx context.Context, db *sql.DB, name string) ([]st
 	return out, nil
 }
 
+// MemoryAddress is where one memory answers a by-name read: its scope ("" is
+// the global scope) and its name.
+type MemoryAddress struct {
+	Project string
+	Name    string
+}
+
+// ActiveMemoryAddresses returns every active memory's address, sorted by
+// project then name. It backs memory_read's nearest-name hint, which measures a
+// missed name against all of them; like ProjectsWithMemoryNamed it answers for
+// every scope, and the caller decides which of those it may name.
+func ActiveMemoryAddresses(ctx context.Context, db *sql.DB) ([]MemoryAddress, error) {
+	rows, err := db.QueryContext(ctx, `SELECT project, name FROM memories_index
+		WHERE invalid_at IS NULL ORDER BY project, name`)
+	if err != nil {
+		return nil, fmt.Errorf("store.ActiveMemoryAddresses: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []MemoryAddress
+	for rows.Next() {
+		var a MemoryAddress
+		if err := rows.Scan(&a.Project, &a.Name); err != nil {
+			return nil, fmt.Errorf("store.ActiveMemoryAddresses: %w", err)
+		}
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store.ActiveMemoryAddresses: %w", err)
+	}
+	return out, nil
+}
+
 // MemoryByID returns the memory with the given id. found is false when absent.
 func MemoryByID(ctx context.Context, db *sql.DB, id string) (core.Memory, bool, error) {
 	rows, err := db.QueryContext(ctx, `SELECT `+memoryCols+`
