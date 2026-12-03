@@ -276,8 +276,13 @@ else
 			case "$o" in
 			*'<'* | *'>'*) err "scenes.js outcome [$o] contains < or >, which this gate cannot compare across HTML escaping; rephrase" ;;
 			*)
-				printf '%s\n' "$page_norm" | grep -qF "$o" ||
-					err "scenes.js outcome is missing from the $PAGE scene fallbacks: [$o]"
+				# A substring match in the shell, not printf | grep -q: grep
+				# leaves at its first match, and printf, still writing the
+				# whole page, met the closed pipe ("printf: I/O error" in CI).
+				case "$page_norm" in
+				*"$o"*) ;;
+				*) err "scenes.js outcome is missing from the $PAGE scene fallbacks: [$o]" ;;
+				esac
 				;;
 			esac
 		done <<EOF
