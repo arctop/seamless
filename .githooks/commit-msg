@@ -1,0 +1,9 @@
+#!/bin/sh
+# commit-msg: refuse a message that carries an AI tool's attribution or credit
+# line (AGENTS.md; the patterns are scripts/attribution-check.sh's). Agent
+# harnesses append one by default, so this is the moment to catch it: before
+# the commit exists, rather than in CI after a push.
+#
+# Bypass a single commit with `git commit --no-verify`.
+
+exec scripts/attribution-check.sh --commit-msg "$1"

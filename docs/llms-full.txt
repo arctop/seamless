@@ -24815,6 +24815,7 @@ once all of them are green, `test-race`:
 | 1 | `docs-check` | A committed docs site that no longer matches `docs-src/`. |
 | 1 | `installer-check` | An installer script that does not parse (`sh -n`, and PowerShell's parser when `pwsh` is installed). |
 | 1 | `site-check` | A hand-written landing page that drifted from the installer or the CLI. |
+| 1 | `attribution-check` | An AI tool's attribution or credit line in a tracked file or in a commit not yet on `origin/main`. CI's attribution workflow also reads a pull request's title and body. |
 | 1 | `lint` | golangci-lint, including the repo's custom bans. |
 | 1 | `vulncheck` | A known vulnerability in code this repo actually calls (govulncheck). |
 | 2 | `test-race` | Everything, under the race detector, with `-count=1`: every test runs, and none is answered from the test cache. |

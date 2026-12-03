@@ -1,0 +1,45 @@
+name: Attribution
+
+# AGENTS.md forbids an AI tool's attribution or credit line in commits, pull
+# requests and code; scripts/attribution-check.sh holds the patterns. `make
+# check` runs it on the tracked files and the commits not yet on origin/main,
+# and .githooks/commit-msg on each message. This workflow is the part only
+# GitHub can see: a pull request's own title and body, again whenever they
+# are edited (CI's workflow does not run on an edit), plus the commits a run
+# adds, a push to main included. It is one cheap job, so an edit does not
+# rerun the whole gate.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: attribution-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  attribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # fetch-depth: 0 so the base commit is here for the commit range. Pinned
+      # to the full commit SHA ci.yml uses.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The title and body come from the event file, never through ${{ }}
+      # into the script: text a pull request's author wrote is data here.
+      - name: attribution check
+        env:
+          ATTRIBUTION_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          scripts/attribution-check.sh
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            jq -r '.pull_request.title, (.pull_request.body // "")' "$GITHUB_EVENT_PATH" >"$RUNNER_TEMP/pull-request.txt"
+            scripts/attribution-check.sh --text "$RUNNER_TEMP/pull-request.txt"
+          fi

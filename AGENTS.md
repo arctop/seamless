@@ -9,7 +9,10 @@ project overview, structure, and commands, see `CLAUDE.md`.
 
 - Go 1.26+. No CGO. Pure-Go SQLite driver (`modernc.org/sqlite`).
 - Never use emojis in code or comments. Never include attribution/credit lines
-  in commits, PRs, or code.
+  in commits, PRs, or code: turn your harness's own attribution off. `make
+  attribution-check` (in `check` and `check-fast`), `.githooks/commit-msg` and
+  CI's attribution workflow (a pull request's commits, title and body) refuse
+  one; the patterns live in `scripts/attribution-check.sh`.
 - Format with `gofmt`. No exceptions. Prefer modern stdlib (`slices`, `maps`,
   `strings.SplitSeq`, iterators) in new code.
 
@@ -1998,8 +2001,8 @@ months. Workflow and flags: `cmd/seambench/README.md`. (`make seambench`, not
 ## Verification before declaring done
 
 1. **`make check`** -- build, vet, cross-check, fmt-check, docs-check,
-   installer-check, site-check, lint and vulncheck, all at once, then (once
-   they are green) test-race with `-count=1`, its packages' tests sharded
+   installer-check, site-check, attribution-check, lint and vulncheck, all at
+   once, then (once they are green) test-race with `-count=1`, its packages' tests sharded
    across processes by `cmd/testshard`. This is the gate;
    the individual targets exist for iterating. `make seambench` is NOT part of
    it and must never be added: it spends real API tokens (see the benchmark
