@@ -202,7 +202,8 @@ make test       # unit tests, sharded across processes (cmd/testshard;
 make test-race  # unit tests with the race detector, sharded the same way
 make check      # the full gate: build, vet, cross-check (darwin/linux/windows
                 # vet), fmt-check, docs-check, installer-check, site-check,
-                # lint and vulncheck at once, then test-race -count=1.
+                # attribution-check, lint and vulncheck at once, then
+                # test-race -count=1.
                 # Every go command builds with -trimpath, so a fresh
                 # worktree reuses the build cache of the trees before it.
                 # CI runs its two stages as jobs: check-static, and

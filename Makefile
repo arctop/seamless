@@ -146,7 +146,7 @@ INSTALLER    := docs/install
 PS_INSTALLER := docs/install.ps1
 
 .PHONY: help build test test-race bench seambench lint vet cross-check vulncheck fmt fmt-check check check-static check-fast tidy run doctor console console-chrome \
-	docs docs-check docs-serve changelog installer-check site-check site-stamp indexnow metrics release-snapshot install-git-hooks uninstall-git-hooks \
+	docs docs-check docs-serve changelog installer-check site-check attribution-check site-stamp indexnow metrics release-snapshot install-git-hooks uninstall-git-hooks \
 	install uninstall update _check-takeover _seed-config _install-service _reload-service \
 	_check-health _wait-healthy _check-server start stop restart status \
 	logs install-onboard-skill uninstall-onboard-skill \
@@ -179,6 +179,8 @@ help:
 	@echo "             (run at release time, after tagging; output is committed)"
 	@echo "  installer-check   parse-check $(INSTALLER) (part of check)"
 	@echo "  site-check        fail if the landing page drifts from the installer/CLI (part of check)"
+	@echo "  attribution-check fail on an AI tool's attribution line in a tracked file or a"
+	@echo "                    commit not yet on origin/main (part of check)"
 	@echo "  site-stamp        restamp the landing page's static asset ?v= cache-busters"
 	@echo "  indexnow          submit the sitemap's URLs to the IndexNow engines (manual,"
 	@echo "                    run after a deploy is live; DRY=1 previews the payload)"
@@ -209,7 +211,8 @@ help:
 	@echo "    restart            restart the installed service in place"
 	@echo "    status             print the installed service's state"
 	@echo "    logs               follow the service log ($(SVC_LOG))"
-	@echo "  install-git-hooks        enable .githooks/ (pre-commit runs check-fast; reference-transaction"
+	@echo "  install-git-hooks        enable .githooks/ (pre-commit runs check-fast; commit-msg refuses an"
+	@echo "                           AI tool's attribution line; reference-transaction"
 	@echo "                           and pre-push check the repo locks with seam lock check)"
 	@echo "  uninstall-git-hooks      disable .githooks/"
 	@echo "  install-onboard-skill    install seam-onboard from the checkout (CLIENT=claude|codex|all|detect;"
@@ -417,7 +420,7 @@ changelog:
 # check-static is the first stage alone. CI runs it as one job and test-race
 # as others, one per part of the run (TESTSHARD_SLICE), on runners of their
 # own: a 4-core runner took 20 minutes over test-race alone.
-CHECK_STATIC := build vet cross-check fmt-check docs-check installer-check site-check lint vulncheck
+CHECK_STATIC := build vet cross-check fmt-check docs-check installer-check site-check attribution-check lint vulncheck
 
 check:
 	@$(MAKE) --no-print-directory check-static
@@ -433,7 +436,7 @@ check-static:
 # is omitted as redundant -- vet type-checks, so it already fails on anything
 # that would not compile. NOT a substitute for the full gate.
 check-fast:
-	@MAKE='$(MAKE)' scripts/parallel-make.sh fmt-check vet docs-check installer-check site-check lint
+	@MAKE='$(MAKE)' scripts/parallel-make.sh fmt-check vet docs-check installer-check site-check attribution-check lint
 	@echo "check-fast: all green (test-race not run -- 'make check' is the full gate)"
 
 # $(INSTALLER) is served verbatim at https://thereisnospoon.org/install and is
@@ -468,6 +471,14 @@ installer-check:
 # stays runnable on its own and there is one place to change them.
 site-check:
 	@scripts/site-check.sh
+
+# AGENTS.md forbids an AI tool's attribution or credit line in commits, pull
+# requests and code, and agent harnesses add one by default. The script holds
+# the patterns and proves them on every run; it scans the tracked files and the
+# commits not yet on origin/main. .githooks/commit-msg runs it on each message,
+# and CI's attribution workflow on a pull request's commits, title and body.
+attribution-check:
+	@scripts/attribution-check.sh
 
 # Restamp static/site.css and static/site.js with a content-hash ?v= in the
 # hand-written landing page, so a changed asset gets a fresh URL that the CDN
@@ -505,7 +516,8 @@ metrics:
 # (Distinct from `install-hooks`, which installs agent-client hooks.)
 install-git-hooks:
 	@git config core.hooksPath .githooks
-	@echo "git hooks enabled: pre-commit runs 'make check-fast' (bypass: git commit --no-verify);"
+	@echo "git hooks enabled: pre-commit runs 'make check-fast', commit-msg refuses an AI tool's attribution line"
+	@echo "  (bypass either: git commit --no-verify);"
 	@echo "  reference-transaction and pre-push check the repo locks (seam lock check; the owner's override: seam lock release --force)"
 
 uninstall-git-hooks:
