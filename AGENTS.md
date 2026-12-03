@@ -2021,7 +2021,15 @@ already require. Two more jobs cover what `check` cannot stand in for:
 `windows-latest` (`CGO_ENABLED=0`, no `-race`, `fail-fast: false`; Windows
 skips the names in `known_windows_failures`, so delete a name when its fix
 lands), and `config-lint` runs actionlint and `goreleaser check` with the
-release workflow's goreleaser range.
+release workflow's goreleaser range. A tree passes the gate once: `changes`
+skips every job of a run whose exact tree (`HEAD^{tree}`) an earlier green
+run of this repository already passed (`gate` leaves a `ci-green-<tree>`
+artifact, kept 7 days). That is what the push to `main` of a squash-merged
+pull request usually is, so it no longer runs the gate twice. A re-run, a
+push to `main` that changes a workflow, and a push that finds `main` without
+its Go caches run every job (only a push to `main` saves those caches: a pull
+request's cache is that pull request's alone). `gate` is the run's one
+result, the check to require.
 
 `make install-git-hooks` (once per clone) enables `.githooks/pre-commit`, which
 runs **`make check-fast`** -- `check` minus build, vulncheck, and test-race

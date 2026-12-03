@@ -27,15 +27,28 @@ jobs:
   # saves it once per go.sum, so the first job to finish would decide what
   # the others restore (static's builds hold no -race packages, and a part's
   # hold no lint). Each cache is saved once per go.mod/go.sum, falling back to
-  # the newest older one on a change, as setup-go did.
+  # the newest older one on a change, as setup-go did. Only a push to main
+  # saves one. A pull request's cache can be read by that pull request alone,
+  # so a pull request that saved one spent the repository's 10 GB of cache
+  # space on it, and the space ran out: GitHub then evicted main's caches,
+  # and the next runs started cold.
+  #
+  # A tree passes the gate once. Changes go to main through pull requests, so
+  # a push to main is usually the squash of a pull request whose last run
+  # tested that exact tree (the merge it previews). Before 2026-12-03 every
+  # such push ran the whole gate a second time. `changes` now looks for the
+  # record a green run leaves (`gate`'s ci-green-<tree> artifact). When it
+  # finds one, every job between `changes` and `gate` is skipped and `gate`
+  # passes. Anything that lands on a moved main has a tree no run has
+  # tested, so it runs every job.
 
   # The gate's first stage, or its docs lane when `changes` finds a docs-only
   # run. !cancelled() runs it even when `changes` failed: a missing output
   # reads as code, so every step below that tests `!= 'false'` runs the full
-  # stage.
+  # stage, and a missing `gated` reads as not gated.
   static:
     needs: changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.changes.outputs.gated != 'true' }}
     runs-on: ubuntu-latest
     # The stage took about 3.5 minutes on one runner with its steps one after
     # another (2026-11-21); they now run at once. This caps a hung step.
@@ -130,9 +143,10 @@ jobs:
           echo "docs lane: go test ${pkgs[*]}"
           go test -count=1 "${pkgs[@]}"
 
-      # Saved once per key, from a full stage only: the docs lane builds a
-      # fraction of what the next full run needs.
-      - if: steps.cache.outputs.cache-hit != 'true' && needs.changes.outputs.code != 'false'
+      # Saved once per key, by a push to main (see the top of `jobs`), from a
+      # full stage only: the docs lane builds a fraction of what the next
+      # full run needs.
+      - if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true' && needs.changes.outputs.code != 'false'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -152,7 +166,7 @@ jobs:
   test-race:
     name: test-race (${{ matrix.slice }}/${{ strategy.job-total }})
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.gated != 'true' && needs.changes.outputs.code != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -176,7 +190,7 @@ jobs:
 
       # The -race builds. Every part builds nearly every package (each holds a
       # third of each big package's tests), so the first part's cache serves
-      # all three, and it alone saves.
+      # all three, and it alone saves, on a push to main.
       - id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -201,7 +215,7 @@ jobs:
           TESTSHARD_SLICE: ${{ matrix.slice }}/${{ strategy.job-total }}
         run: make test-race TESTFLAGS=-count=1
 
-      - if: matrix.slice == 1 && steps.cache.outputs.cache-hit != 'true'
+      - if: github.event_name == 'push' && matrix.slice == 1 && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -230,9 +244,14 @@ jobs:
   #
   # Skipped on a docs-only run (which a required check counts as passing):
   # nothing it tests can change there. A missing `changes` output runs it.
+  # setup-go keeps this job's cache and saves it from any run that misses
+  # it, a pull request's included. A run misses it only when main has none
+  # for this go.mod and go.sum: on a pull request that changes them. The push
+  # to main that lands such a change runs every job (`changes`), and that
+  # run saves main's copy.
   os-smoke:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.gated != 'true' && needs.changes.outputs.code != 'false' }}
     strategy:
       # Each OS reports on its own: a red Windows run must not cancel the
       # macOS run that would have shown whether the change is Windows-only.
@@ -324,16 +343,26 @@ jobs:
   #   code, a workflow, a script, .goreleaser.yaml, docs/install* (os-smoke
   #   tests it), docs/index.html (site-check judges it against the installer
   #   and the CLI), docs/scenarios/, the repo root.
+  # - gated: true when this run's tree (HEAD^{tree}, every file whatever the
+  #   commit around it) already passed this gate: then every job but `gate`
+  #   is skipped (see the top of `jobs`).
   # Plain git rather than a path-filter action, which would be one more
-  # third-party dependency for what git diff already says. Both commits are fetched at depth 1: a two-dot diff compares trees
-  # and needs no history. Anything it cannot tell (a new branch's all-zero
-  # `before`, a failed fetch or diff, an empty diff) runs every job.
+  # third-party dependency for what git diff already says. Both commits are
+  # fetched at depth 1: a two-dot diff compares trees and needs no history.
+  # Anything it cannot tell (a new branch's all-zero `before`, a failed
+  # fetch, diff or lookup, an empty diff) runs every job.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: read lists the artifacts `gated` looks for.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       approver: ${{ steps.diff.outputs.approver }}
       code: ${{ steps.diff.outputs.code }}
+      tree: ${{ steps.diff.outputs.tree }}
+      gated: ${{ steps.gated.outputs.gated }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -343,14 +372,88 @@ jobs:
         run: |
           approver=true
           code=true
+          workflows=true
           if [ -n "${BASE//0/}" ] && git fetch -q --no-tags --depth=1 origin "$BASE" \
             && files=$(git diff --name-only "$BASE" HEAD); then
             grep -qE '^(macos/|scripts/approver/|\.github/workflows/)' <<<"$files" || approver=false
+            grep -qE '^\.github/workflows/' <<<"$files" || workflows=false
             if [ -n "$files" ] && ! grep -qvE '^(docs-src/|docs/docs/|docs/llms(-full)?\.txt$)' <<<"$files"; then
               code=false
             fi
           fi
-          { echo "approver=$approver"; echo "code=$code"; } | tee -a "$GITHUB_OUTPUT"
+          tree=$(git rev-parse 'HEAD^{tree}')
+          {
+            echo "approver=$approver"
+            echo "code=$code"
+            echo "workflows=$workflows"
+            echo "tree=$tree"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      # Whether main holds the Go caches `static` and `test-race` restore,
+      # for this go.mod and go.sum. Only a push to main saves them, so a push
+      # that finds one missing runs every job to save it, even on a tree
+      # that has passed. Same paths and keys as theirs: a cache's version
+      # covers its paths, so a lookup with other paths would always miss.
+      - id: static-cache
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            ~/.cache/golangci-lint
+          key: go-static-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+          lookup-only: true
+      - id: race-cache
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
+          lookup-only: true
+
+      # The record is an artifact named ci-green-<tree>, left by `gate` and
+      # kept 7 days, so a record never vouches for a run older than that
+      # (vulncheck reads a live database). Only a run in this repository
+      # counts: a fork's pull request runs its own copy of this workflow,
+      # which could leave the record without testing anything. The record
+      # does not count, and every job runs, when:
+      # - the run is a re-run (attempt 2 or later): re-running is asking for
+      #   the jobs to run;
+      # - a push to main changes a workflow: the steps only a push runs (the
+      #   cache saves, the lookups above) then run on the commit that
+      #   changed them;
+      # - a push to main finds main without the Go caches above.
+      - id: gated
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ steps.diff.outputs.tree }}
+          WORKFLOWS: ${{ steps.diff.outputs.workflows }}
+          CACHES: ${{ github.event_name != 'push' || (steps.static-cache.outputs.cache-hit == 'true' && steps.race-cache.outputs.cache-hit == 'true') }}
+        run: |
+          gated=false
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
+            why="attempt $GITHUB_RUN_ATTEMPT is a re-run"
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$WORKFLOWS" != false ]; then
+            why="this push changes a workflow"
+          elif [ "$CACHES" != true ]; then
+            why="main has no Go cache for this go.mod and go.sum yet"
+          elif ! found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-green-$TREE&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not)
+                    and .workflow_run.repository_id == (env.GITHUB_REPOSITORY_ID | tonumber)
+                    and .workflow_run.head_repository_id == .workflow_run.repository_id)
+                  | .workflow_run.id] | first // ""'); then
+            why="the artifact lookup failed"
+          elif [ -n "$found" ]; then
+            gated=true
+            why="run $found passed this tree"
+          else
+            why="no run has passed this tree"
+          fi
+          echo "gated=$gated: $why (tree $TREE)"
+          echo "gated=$gated" >> "$GITHUB_OUTPUT"
 
   # The macOS Touch ID approver (macos/SeamApprove, Swift) is built only on a
   # release tag that carries its signing profile, so without this job it
@@ -361,7 +464,7 @@ jobs:
   # of the approver's in the run.
   approver:
     needs: changes
-    if: needs.changes.outputs.approver == 'true'
+    if: needs.changes.outputs.approver == 'true' && needs.changes.outputs.gated != 'true'
     runs-on: macos-latest
     # A cold build and test of the package took well under a minute locally.
     timeout-minutes: 15
@@ -393,7 +496,7 @@ jobs:
   # source pulls 2.2 GB of modules).
   config-lint:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.gated != 'true' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -431,3 +534,40 @@ jobs:
         with:
           version: "~> v2"
           args: check
+
+  # The run's one result: green when every job above passed or was skipped
+  # by design (a docs-only run, a tree that has passed, an approver left
+  # alone), red when one failed. One name stands for the whole gate, so it is
+  # the check to require if the main ruleset ever requires one.
+  #
+  # A green run that ran the jobs records its tree for `changes`: an artifact
+  # named ci-green-<tree> holding the tree id. overwrite: a re-run's record
+  # replaces the earlier attempt's.
+  gate:
+    needs: [changes, static, test-race, os-smoke, config-lint, approver]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<<"$NEEDS" >/dev/null
+
+      - if: needs.changes.outputs.gated != 'true'
+        env:
+          TREE: ${{ needs.changes.outputs.tree }}
+        run: |
+          [ -n "$TREE" ]
+          printf '%s\n' "$TREE" >"$RUNNER_TEMP/ci-green"
+
+      - if: needs.changes.outputs.gated != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-green-${{ needs.changes.outputs.tree }}
+          path: ${{ runner.temp }}/ci-green
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
