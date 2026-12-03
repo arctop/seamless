@@ -176,6 +176,16 @@ type world struct {
 	probeEdits func(*update.Probe)
 }
 
+// writeFileMode writes a fixture file with exactly mode perm. os.WriteFile's
+// perm passes through the umask, so under a role account's umask 027 a 0755
+// fixture binary would be 0750, and a test that checks the mode the code keeps
+// would fail for the fixture's sake rather than the code's.
+func writeFileMode(t *testing.T, path string, data []byte, perm os.FileMode) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(path, data, perm))
+	require.NoError(t, os.Chmod(path, perm))
+}
+
 // newWorld stands up a world where release from is installed and serving.
 func newWorld(t *testing.T, goos, goarch, from string) *world {
 	t.Helper()
@@ -197,7 +207,7 @@ func newWorld(t *testing.T, goos, goarch, from string) *world {
 		require.NoError(t, os.MkdirAll(dir, 0o700))
 	}
 	w.exe = filepath.Join(w.installDir, "seamlessd")
-	require.NoError(t, os.WriteFile(w.exe, []byte("seamlessd "+from+"\n"), 0o755))
+	writeFileMode(t, w.exe, []byte("seamlessd "+from+"\n"), 0o755)
 
 	// The daemon's database, migrated by "the running release".
 	db, err := storetest.OpenFresh(t, filepath.Join(w.dataDir, "seam.db"))
