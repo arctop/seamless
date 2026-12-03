@@ -426,6 +426,17 @@ a workflow.</li>
 generates from it (the changelog refresh after a release, say) runs the docs
 lane instead: <code>static</code> runs <code>docs-check</code>, <code>site-check</code> and the tests that read
 docs files, and the other jobs are skipped.</p>
+<p>A tree passes the gate once. A green run that ran the jobs leaves a record of
+the tree it tested (an artifact named <code>ci-green-&lt;tree&gt;</code>, kept 7 days), and a
+later run with the same tree skips every job. The usual case is the push to
+<code>main</code> that squash-merges a pull request: its commit has the tree the pull
+request's last run tested, unless <code>main</code> moved in between. A pull request that
+lands on a moved <code>main</code> has a tree no run has tested, so that push runs every
+job. So do a re-run, a push to <code>main</code> that changes a workflow, and a push to
+<code>main</code> that finds <code>main</code> without its Go caches: only a push to <code>main</code> saves
+them, because a pull request's cache can be read by that pull request alone.
+The last job, <strong><code>gate</code></strong>, is the run's one result: green when every other job
+passed or was skipped by design.</p>
 <p>Since those packages' tests run on Windows, write them to pass there:</p>
 <ul>
 <li>A test that fakes a home sets <code>USERPROFILE</code> beside <code>HOME</code>. <code>os.UserHomeDir</code>

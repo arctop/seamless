@@ -143,6 +143,18 @@ generates from it (the changelog refresh after a release, say) runs the docs
 lane instead: `static` runs `docs-check`, `site-check` and the tests that read
 docs files, and the other jobs are skipped.
 
+A tree passes the gate once. A green run that ran the jobs leaves a record of
+the tree it tested (an artifact named `ci-green-<tree>`, kept 7 days), and a
+later run with the same tree skips every job. The usual case is the push to
+`main` that squash-merges a pull request: its commit has the tree the pull
+request's last run tested, unless `main` moved in between. A pull request that
+lands on a moved `main` has a tree no run has tested, so that push runs every
+job. So do a re-run, a push to `main` that changes a workflow, and a push to
+`main` that finds `main` without its Go caches: only a push to `main` saves
+them, because a pull request's cache can be read by that pull request alone.
+The last job, **`gate`**, is the run's one result: green when every other job
+passed or was skipped by design.
+
 Since those packages' tests run on Windows, write them to pass there:
 
 - A test that fakes a home sets `USERPROFILE` beside `HOME`. `os.UserHomeDir`

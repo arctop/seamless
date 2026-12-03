@@ -5,6 +5,11 @@ version: 2
 # unpatched dependency wearing a security hat. Dependabot is the other half of
 # that trade -- it rewrites the SHA *and* the trailing `# vX.Y.Z` comment
 # together, so the pin stays both immutable and current.
+#
+# Each ecosystem's monthly updates come as one pull request (groups). Every
+# pull request runs the whole CI gate, and separate ones each change go.sum
+# under the rest: they conflict, Dependabot rebases them, and each runs the
+# gate again. Security updates still come one advisory per pull request.
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -12,6 +17,9 @@ updates:
       interval: monthly
     commit-message:
       prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
 
   # Go modules on the same cadence: `make vulncheck` fails the build on a
   # reachable advisory, and this is what keeps that from being the first
@@ -22,3 +30,6 @@ updates:
       interval: monthly
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      go-modules:
+        patterns: ["*"]
