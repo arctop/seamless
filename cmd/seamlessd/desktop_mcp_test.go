@@ -166,7 +166,7 @@ func TestReconcileClaudeDesktopMCP_PreservesUnknownKeysAndServers(t *testing.T) 
     "other": {"command": "npx", "args": ["-y", "some-server"], "env": {"TOKEN": "keep-me"}}
   }
 }`
-	require.NoError(t, os.WriteFile(path, []byte(original), 0o644))
+	writeFileMode(t, path, []byte(original), 0o644)
 
 	res, err := reconcileClaudeDesktopMCP(path, absFixture("/opt/seam"), absFixture("/etc/seamless.yaml"))
 	require.NoError(t, err)

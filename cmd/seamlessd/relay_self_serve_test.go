@@ -77,7 +77,7 @@ func relaySelfNewRig(t *testing.T, from string) *relaySelfRig {
 	r := &relaySelfRig{t: t, w: w, dir: filepath.Join(base, "bin"), logs: &relaySelfLogs{}}
 	r.bin = filepath.Join(r.dir, "seamlessd")
 	require.NoError(t, os.Mkdir(r.dir, 0o755))
-	require.NoError(t, os.WriteFile(r.bin, []byte("seamlessd "+from+"\n"), 0o755))
+	writeFileMode(t, r.bin, []byte("seamlessd "+from+"\n"), 0o755)
 	r.logger = slog.New(slog.NewTextHandler(r.logs, nil))
 	r.env = relaySelfEnv{
 		euid: os.Geteuid(), version: from, distribution: update.DistributionRelease, goos: w.goos, goarch: w.goarch,
@@ -290,7 +290,7 @@ func TestRelaySelf_OnlyAReleaseHandedItsBinaryMovesForward(t *testing.T) {
 
 	other := r.as("0.7.2")
 	elsewhere := filepath.Join(t.TempDir(), "seamlessd")
-	require.NoError(t, os.WriteFile(elsewhere, []byte("seamlessd 0.7.2\n"), 0o755))
+	writeFileMode(t, elsewhere, []byte("seamlessd 0.7.2\n"), 0o755)
 	other.exe = func() (string, error) { return elsewhere, nil }
 	s, err = startRelaySelf(context.Background(), other, r.logger)
 	require.NoError(t, err)
@@ -491,8 +491,8 @@ func TestRelaySelf_SettlesWhatTheLastRelayLeft(t *testing.T) {
 	now := time.Now().UTC()
 	write := func(rec update.RelaySelfRecord) {
 		require.NoError(t, update.WriteRelaySelfRecord(r.dir, rec))
-		require.NoError(t, os.WriteFile(rollbackName(r.dir, relaySelfName), []byte("seamlessd 0.7.2\n"), 0o755))
-		require.NoError(t, os.WriteFile(stagedName(r.dir, relaySelfName), []byte("half a binary"), 0o755))
+		writeFileMode(t, rollbackName(r.dir, relaySelfName), []byte("seamlessd 0.7.2\n"), 0o755)
+		writeFileMode(t, stagedName(r.dir, relaySelfName), []byte("half a binary"), 0o755)
 	}
 
 	write(update.RelaySelfRecord{From: mustVersion(t, "0.7.2"), To: mustVersion(t, "0.7.3"), StartedAt: now, Stage: update.StageFetch})
@@ -516,7 +516,7 @@ func TestRelaySelf_SettlesWhatTheLastRelayLeft(t *testing.T) {
 	s.close()
 
 	// A finished record with a kept binary beside it: the kept one goes.
-	require.NoError(t, os.WriteFile(rollbackName(r.dir, relaySelfName), []byte("seamlessd 0.7.1\n"), 0o755))
+	writeFileMode(t, rollbackName(r.dir, relaySelfName), []byte("seamlessd 0.7.1\n"), 0o755)
 	_, err = r.start("0.7.2")
 	require.NoError(t, err)
 	r.requireBinary("0.7.2", update.RelaySelfRecordName, update.RelaySelfLockName)
@@ -619,7 +619,7 @@ func TestRelayServe_UpdatesItselfAndTheNewRelayConfirms(t *testing.T) {
 	r.publish("0.7.3")
 	bin, err := env.Exe()
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(bin, []byte("seamlessd 0.7.2\n"), 0o755))
+	writeFileMode(t, bin, []byte("seamlessd 0.7.2\n"), 0o755)
 	r.dir, r.bin = filepath.Dir(bin), bin
 	r.env.binary, r.env.exe = bin, func() (string, error) { return bin, nil }
 	var asked int
@@ -676,14 +676,15 @@ func TestRelayServe_ANewReleaseThatCannotServePutsTheOldOneBack(t *testing.T) {
 	r := relaySelfNewRig(t, "0.7.3")
 	bin, err := env.Exe()
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(bin, []byte("seamlessd 0.7.3\n"), 0o755))
-	require.NoError(t, os.WriteFile(rollbackName(filepath.Dir(bin), relaySelfName), []byte("seamlessd 0.7.2\n"), 0o755))
+	writeFileMode(t, bin, []byte("seamlessd 0.7.3\n"), 0o755)
+	writeFileMode(t, rollbackName(filepath.Dir(bin), relaySelfName), []byte("seamlessd 0.7.2\n"), 0o755)
 	r.dir, r.bin = filepath.Dir(bin), bin
 	r.env.binary, r.env.exe = bin, func() (string, error) { return bin, nil }
 	now := time.Now().UTC()
 	require.NoError(t, update.WriteRelaySelfRecord(r.dir, update.RelaySelfRecord{From: mustVersion(t, "0.7.2"),
 		To: mustVersion(t, "0.7.3"), StartedAt: now, SwappedAt: now}))
 	require.NoError(t, os.Mkdir(l.DataDir, 0o755)) // not 0700: the preflight refuses it
+	require.NoError(t, os.Chmod(l.DataDir, 0o755)) // whatever the umask
 
 	nw := r.as("0.7.3")
 	err = relayServe(context.Background(), relayServeOptions{layout: l, env: env, logger: r.logger, selfUpdate: &nw})

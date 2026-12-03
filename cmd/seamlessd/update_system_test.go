@@ -186,7 +186,7 @@ func newSystemWorld(t *testing.T, from, to string) (*world, *supervisor) {
 		}
 	}
 	w.installer = func(*world, installerRun) error { return errors.New("a system install never runs the installer") }
-	require.NoError(t, os.WriteFile(filepath.Join(w.installDir, "seam"), []byte("seam "+from+"\n"), 0o755))
+	writeFileMode(t, filepath.Join(w.installDir, "seam"), []byte("seam "+from+"\n"), 0o755)
 	for _, v := range []string{from, to} {
 		w.publish(v, releaseOpts{archive: releaseArchive(t, v)})
 	}
@@ -464,7 +464,7 @@ func TestWalkArchive(t *testing.T) {
 
 func TestBinarySwap_PutBackRemovesASeamThatWasNotThere(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "seamlessd"), []byte("seamlessd 0.7.2\n"), 0o755))
+	writeFileMode(t, filepath.Join(dir, "seamlessd"), []byte("seamlessd 0.7.2\n"), 0o755)
 	s, err := keepBinaries(dir)
 	require.NoError(t, err)
 	require.Equal(t, map[string]bool{"seamlessd": true}, s.had)
@@ -486,7 +486,7 @@ func TestBinarySwap_PutBackRemovesASeamThatWasNotThere(t *testing.T) {
 func TestBinarySwap_ARenameThatFailsPutsTheKeptOnesBack(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range systemBinaries {
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(name+" 0.7.2\n"), 0o755))
+		writeFileMode(t, filepath.Join(dir, name), []byte(name+" 0.7.2\n"), 0o755)
 	}
 	s, err := keepBinaries(dir)
 	require.NoError(t, err)

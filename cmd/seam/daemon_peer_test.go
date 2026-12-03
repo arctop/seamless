@@ -34,6 +34,18 @@ var testDaemonUID = func() uint32 {
 	return 480
 }()
 
+// testOtherSystemUID is another role account than testDaemonUID: a system
+// account on macOS and Linux, and never this test's own uid, so a run as a role
+// account (an agent's own account, say, at 484) still meets the check the test
+// means rather than the own-uid refusal before it.
+var testOtherSystemUID = func() uint32 {
+	uid := testDaemonUID + 4
+	for uid == uint32(os.Geteuid()) {
+		uid++
+	}
+	return uid
+}()
+
 // testOrdinaryUID is another account than this test's, and an ordinary one on
 // macOS and Linux: what a restricted local account serving a socket of its own
 // is.
@@ -230,7 +242,7 @@ func TestVerifyDaemon_ThePinNamesTheDaemon(t *testing.T) {
 	verify := func(peer uint32, pin func() (access.DaemonPin, bool, error)) (verifiedDaemon, error) {
 		return verifyDaemon(context.Background(), &env{dialDaemon: fakeDaemonPeer(peer), daemonAccount: pin}, cfg)
 	}
-	other := testDaemonUID + 4 // another role account: a system account, not the pinned one
+	other := testOtherSystemUID // another role account: a system account, not the pinned one
 
 	d, err := verify(testDaemonUID, pinnedTo(testDaemonUID))
 	require.NoError(t, err, "the pinned account")
@@ -268,7 +280,7 @@ func TestVerifyDaemon_ThePinNamesTheDaemon(t *testing.T) {
 func TestApprove_ThePinDecidesWhoIsTheDaemon(t *testing.T) {
 	a := factsOf(reqA, "R-7F3K", "example-finance")
 	rig := newApproveRig(t, routes(t, byRef(t, a)), "y\n")
-	rig.e.daemonAccount = pinnedTo(testDaemonUID + 4)
+	rig.e.daemonAccount = pinnedTo(testOtherSystemUID)
 	require.Equal(t, 1, rig.run("R-7F3K", "--for", "1h"))
 	require.Contains(t, rig.errb.String(), "pins the daemon's account as _seamless")
 	require.Equal(t, 1, strings.Count(rig.errb.String(), "\n"), "one line")
