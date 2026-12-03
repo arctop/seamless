@@ -2053,6 +2053,15 @@ the hooks drops those variables (`lcCleanEnv`), and the unit tests read an
 empty environment unless a row stubs one (`lcStubEnv`): an agent running
 `make check` carries its own markers.
 
+reference-transaction's first loop needs no `seam`: each branch named in
+`hooks.followUpstream` (`git config --add hooks.followUpstream main`) may
+point only at a commit its upstream has, so a commit, merge or cherry-pick on
+it is refused and `git pull --ff-only` still moves it. arctop/seamless's main
+takes changes only through pull requests, so a maintainer's clone sets it for
+main: a commit made on local main there can never be pushed. Work in a
+detached worktree, push a branch and open a pull request
+(`TestLockCheckHooks_FollowUpstream`).
+
 `make lint` catches `ulid.MustNew`, `time.Sleep`, missing `rows.Err()`,
 `err ==` sentinel comparisons, and -- via `errcheck` with `check-blank` --
 errors discarded into `_`. That last one is the guardrail for the meta-rule

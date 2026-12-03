@@ -250,7 +250,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#fan-out-over-the-ready-queue">Fan-out over the ready queue</a></li><li class="lvl-3"><a href="#what-the-loser-of-a-race-sees">What the loser of a race sees</a></li><li class="lvl-2"><a href="#planner-and-executor-split-by-plan-composition">Planner and executor, split by plan composition</a></li><li class="lvl-2"><a href="#shared-lab-investigation">Shared-lab investigation</a></li><li class="lvl-2"><a href="#leases-crashes-and-reclaiming">Leases, crashes, and reclaiming</a></li><li class="lvl-2"><a href="#commit-time-lock-checks">Commit-time lock checks</a></li><li class="lvl-3"><a href="#add-the-hooks-to-a-repository">Add the hooks to a repository</a></li><li class="lvl-3"><a href="#what-a-refusal-means">What a refusal means</a></li><li class="lvl-3"><a href="#what-is-never-checked">What is never checked</a></li><li class="lvl-3"><a href="#hooks-off">Hooks off</a></li><li class="lvl-2"><a href="#what-you-see-while-it-runs">What you see while it runs</a></li><li class="lvl-2"><a href="#one-more-collision-to-know-about">One more collision to know about</a></li>
+      <li class="lvl-2"><a href="#fan-out-over-the-ready-queue">Fan-out over the ready queue</a></li><li class="lvl-3"><a href="#what-the-loser-of-a-race-sees">What the loser of a race sees</a></li><li class="lvl-2"><a href="#planner-and-executor-split-by-plan-composition">Planner and executor, split by plan composition</a></li><li class="lvl-2"><a href="#shared-lab-investigation">Shared-lab investigation</a></li><li class="lvl-2"><a href="#leases-crashes-and-reclaiming">Leases, crashes, and reclaiming</a></li><li class="lvl-2"><a href="#commit-time-lock-checks">Commit-time lock checks</a></li><li class="lvl-3"><a href="#add-the-hooks-to-a-repository">Add the hooks to a repository</a></li><li class="lvl-3"><a href="#keep-a-branch-on-its-upstream">Keep a branch on its upstream</a></li><li class="lvl-3"><a href="#what-a-refusal-means">What a refusal means</a></li><li class="lvl-3"><a href="#what-is-never-checked">What is never checked</a></li><li class="lvl-3"><a href="#hooks-off">Hooks off</a></li><li class="lvl-2"><a href="#what-you-see-while-it-runs">What you see while it runs</a></li><li class="lvl-2"><a href="#one-more-collision-to-know-about">One more collision to know about</a></li>
     </ul>
   </details>
   <p>To run several coding agents on one backlog without relaying between them
@@ -523,7 +523,9 @@ checkout it is pushed from, whatever URL it goes to.</p>
 repo locks turned on in the server.</p>
 <h3 id="add-the-hooks-to-a-repository">Add the hooks to a repository</h3>
 <p>The reference-transaction hook (the Seamless repository commits this one as
-<code>.githooks/reference-transaction</code>):</p>
+<code>.githooks/reference-transaction</code>). Its first loop is a separate guard, and it
+needs no <code>seam</code>: it keeps each branch named in <code>hooks.followUpstream</code> on its
+upstream (see below). Without that setting the loop does nothing.</p>
 <div class="code-block" data-lang="sh"><pre class="chroma"><code><span class="line"><span class="cl"><span class="cp">#!/bin/sh
 </span></span></span><span class="line"><span class="cl">
 </span></span><span class="line"><span class="cl"><span class="o">[</span> <span class="s2">&#34;</span><span class="nv">$1</span><span class="s2">&#34;</span> <span class="o">=</span> prepared <span class="o">]</span> <span class="o">||</span> <span class="nb">exit</span> <span class="m">0</span>
@@ -533,6 +535,33 @@ repo locks turned on in the server.</p>
 </span></span><span class="line"><span class="cl">*<span class="s2">&#34; refs/&#34;</span>*<span class="o">)</span> <span class="p">;;</span>
 </span></span><span class="line"><span class="cl">*<span class="o">)</span> <span class="nb">exit</span> <span class="m">0</span> <span class="p">;;</span>
 </span></span><span class="line"><span class="cl"><span class="k">esac</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">new_value<span class="o">()</span> <span class="o">{</span>
+</span></span><span class="line"><span class="cl">	<span class="nb">printf</span> <span class="s1">&#39;%s\n&#39;</span> <span class="s2">&#34;</span><span class="nv">$updates</span><span class="s2">&#34;</span> <span class="p">|</span> awk -v <span class="nv">ref</span><span class="o">=</span><span class="s2">&#34;</span><span class="nv">$1</span><span class="s2">&#34;</span> <span class="s1">&#39;$3 == ref { new = $2 } END { print new }&#39;</span>
+</span></span><span class="line"><span class="cl"><span class="o">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="k">for</span> branch in <span class="k">$(</span>git config --get-all hooks.followUpstream<span class="k">)</span><span class="p">;</span> <span class="k">do</span>
+</span></span><span class="line"><span class="cl">	<span class="nv">branch</span><span class="o">=</span><span class="si">${</span><span class="nv">branch</span><span class="p">#refs/heads/</span><span class="si">}</span>
+</span></span><span class="line"><span class="cl">	<span class="nv">new</span><span class="o">=</span><span class="k">$(</span>new_value <span class="s2">&#34;refs/heads/</span><span class="nv">$branch</span><span class="s2">&#34;</span><span class="k">)</span>
+</span></span><span class="line"><span class="cl">	<span class="o">[</span> -n <span class="s2">&#34;</span><span class="nv">$new</span><span class="s2">&#34;</span> <span class="o">]</span> <span class="o">||</span> <span class="k">continue</span>
+</span></span><span class="line"><span class="cl">	<span class="k">case</span> <span class="nv">$new</span> in
+</span></span><span class="line"><span class="cl">	*<span class="o">[</span>!0<span class="o">]</span>*<span class="o">)</span> <span class="p">;;</span>
+</span></span><span class="line"><span class="cl">	*<span class="o">)</span> <span class="k">continue</span> <span class="p">;;</span> <span class="c1"># deleting the branch</span>
+</span></span><span class="line"><span class="cl">	<span class="k">esac</span>
+</span></span><span class="line"><span class="cl">	<span class="nv">upstream</span><span class="o">=</span><span class="k">$(</span>git rev-parse -q --symbolic-full-name <span class="s2">&#34;</span><span class="nv">$branch</span><span class="s2">@{upstream}&#34;</span> 2&gt;/dev/null<span class="k">)</span> <span class="o">||</span>
+</span></span><span class="line"><span class="cl">		<span class="nv">upstream</span><span class="o">=</span>refs/remotes/origin/<span class="nv">$branch</span>
+</span></span><span class="line"><span class="cl">	<span class="c1"># A fetch can move the upstream in the same transaction.</span>
+</span></span><span class="line"><span class="cl">	<span class="nv">target</span><span class="o">=</span><span class="k">$(</span>new_value <span class="s2">&#34;</span><span class="nv">$upstream</span><span class="s2">&#34;</span><span class="k">)</span>
+</span></span><span class="line"><span class="cl">	<span class="k">if</span> <span class="o">[</span> -z <span class="s2">&#34;</span><span class="nv">$target</span><span class="s2">&#34;</span> <span class="o">]</span> <span class="o">&amp;&amp;</span> ! <span class="nv">target</span><span class="o">=</span><span class="k">$(</span>git rev-parse -q --verify <span class="s2">&#34;</span><span class="nv">$upstream</span><span class="s2">^{commit}&#34;</span><span class="k">)</span><span class="p">;</span> <span class="k">then</span>
+</span></span><span class="line"><span class="cl">		<span class="nb">echo</span> <span class="s2">&#34;reference-transaction: </span><span class="nv">$branch</span><span class="s2"> follows </span><span class="nv">$upstream</span><span class="s2"> (hooks.followUpstream), which does not exist, so it was not checked&#34;</span> &gt;<span class="p">&amp;</span><span class="m">2</span>
+</span></span><span class="line"><span class="cl">		<span class="k">continue</span>
+</span></span><span class="line"><span class="cl">	<span class="k">fi</span>
+</span></span><span class="line"><span class="cl">	<span class="k">if</span> ! git merge-base --is-ancestor <span class="s2">&#34;</span><span class="nv">$new</span><span class="s2">&#34;</span> <span class="s2">&#34;</span><span class="nv">$target</span><span class="s2">&#34;</span><span class="p">;</span> <span class="k">then</span>
+</span></span><span class="line"><span class="cl">		<span class="nb">echo</span> <span class="s2">&#34;reference-transaction: </span><span class="nv">$branch</span><span class="s2"> only follows </span><span class="nv">$upstream</span><span class="s2"> here (hooks.followUpstream), and </span><span class="k">$(</span>git rev-parse --short <span class="s2">&#34;</span><span class="nv">$new</span><span class="s2">&#34;</span><span class="k">)</span><span class="s2"> is not on it.&#34;</span> &gt;<span class="p">&amp;</span><span class="m">2</span>
+</span></span><span class="line"><span class="cl">		<span class="nb">echo</span> <span class="s2">&#34;  Commit in a detached worktree or another branch, push it and open a pull request; once that merges, git pull --ff-only brings </span><span class="nv">$branch</span><span class="s2"> along.&#34;</span> &gt;<span class="p">&amp;</span><span class="m">2</span>
+</span></span><span class="line"><span class="cl">		<span class="nb">exit</span> <span class="m">1</span>
+</span></span><span class="line"><span class="cl">	<span class="k">fi</span>
+</span></span><span class="line"><span class="cl"><span class="k">done</span>
 </span></span><span class="line"><span class="cl">
 </span></span><span class="line"><span class="cl"><span class="k">if</span> ! <span class="nb">command</span> -v seam &gt;/dev/null 2&gt;<span class="p">&amp;</span>1<span class="p">;</span> <span class="k">then</span>
 </span></span><span class="line"><span class="cl">	<span class="nb">echo</span> <span class="s2">&#34;reference-transaction: seam is not on PATH, so the repository&#39;s locks were not checked&#34;</span> &gt;<span class="p">&amp;</span><span class="m">2</span>
@@ -553,7 +582,8 @@ repo locks turned on in the server.</p>
 </span></span><span class="line"><span class="cl"><span class="nb">exit</span> <span class="m">0</span>
 </span></span></code></pre></div>
 <p>The pre-push hook is the same script without the first line (git passes it no
-state), with <code>--hook pre-push</code> and its own name in the messages. Make both
+state) and without the <code>hooks.followUpstream</code> loop (a push moves no branch of
+the checkout), with <code>--hook pre-push</code> and its own name in the messages. Make both
 executable, then either:</p>
 <ul>
 <li>commit them under <code>.githooks/</code> and run <code>git config core.hooksPath .githooks</code>
@@ -574,6 +604,22 @@ warning and exits 0;</li>
 <li>with repo locks turned off in the server, or no lock declared for the
 repository, it exits 0 and prints nothing.</li>
 </ul>
+<h3 id="keep-a-branch-on-its-upstream">Keep a branch on its upstream</h3>
+<p>Where a branch takes changes only through pull requests, a commit made on it
+in a clone can never be pushed. It strands there while the remote moves on,
+and the checkout ends up ahead and behind at once. The hook's first loop
+prevents that for each branch named in <code>hooks.followUpstream</code>:</p>
+<div class="code-block" data-lang="sh"><pre class="chroma"><code><span class="line"><span class="cl">git config --add hooks.followUpstream main
+</span></span></code></pre></div>
+<p>The branch may then point only at a commit its upstream has
+(<code>main@{upstream}</code>, or <code>origin/main</code> when none is set). <code>git pull --ff-only</code>
+and <code>git reset --hard origin/main</code> still move it. A commit, merge,
+cherry-pick, rebase or <code>update-ref</code> that would put anything else there is
+refused, <code>--no-verify</code> included. Work in a detached worktree or another
+branch, push it and open a pull request; once it merges,
+<code>git pull --ff-only</code> brings the branch along.</p>
+<p>It is off unless set, because a fork's own main takes commits. To move the
+branch by hand, remove the setting (<code>git config --unset-all hooks.followUpstream</code>) and add it back afterwards.</p>
 <h3 id="what-a-refusal-means">What a refusal means</h3>
 <div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">error: refused: this update moves refs/heads/main, which LOCK example-app main guards, and session cc/1a2b3c holds the lock (since 2026-11-15T18:00:00Z, until 2026-11-15T18:15:00Z).
 </span></span><span class="line"><span class="cl">       Wait for its release, or queue for the lock: seam lock acquire --wait
@@ -710,7 +756,7 @@ explicitly. See <a href="../../concepts/projects/">Projects &amp; scope</a>.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#fan-out-over-the-ready-queue">Fan-out over the ready queue</a></li><li class="lvl-3"><a href="#what-the-loser-of-a-race-sees">What the loser of a race sees</a></li><li class="lvl-2"><a href="#planner-and-executor-split-by-plan-composition">Planner and executor, split by plan composition</a></li><li class="lvl-2"><a href="#shared-lab-investigation">Shared-lab investigation</a></li><li class="lvl-2"><a href="#leases-crashes-and-reclaiming">Leases, crashes, and reclaiming</a></li><li class="lvl-2"><a href="#commit-time-lock-checks">Commit-time lock checks</a></li><li class="lvl-3"><a href="#add-the-hooks-to-a-repository">Add the hooks to a repository</a></li><li class="lvl-3"><a href="#what-a-refusal-means">What a refusal means</a></li><li class="lvl-3"><a href="#what-is-never-checked">What is never checked</a></li><li class="lvl-3"><a href="#hooks-off">Hooks off</a></li><li class="lvl-2"><a href="#what-you-see-while-it-runs">What you see while it runs</a></li><li class="lvl-2"><a href="#one-more-collision-to-know-about">One more collision to know about</a></li>
+      <li class="lvl-2"><a href="#fan-out-over-the-ready-queue">Fan-out over the ready queue</a></li><li class="lvl-3"><a href="#what-the-loser-of-a-race-sees">What the loser of a race sees</a></li><li class="lvl-2"><a href="#planner-and-executor-split-by-plan-composition">Planner and executor, split by plan composition</a></li><li class="lvl-2"><a href="#shared-lab-investigation">Shared-lab investigation</a></li><li class="lvl-2"><a href="#leases-crashes-and-reclaiming">Leases, crashes, and reclaiming</a></li><li class="lvl-2"><a href="#commit-time-lock-checks">Commit-time lock checks</a></li><li class="lvl-3"><a href="#add-the-hooks-to-a-repository">Add the hooks to a repository</a></li><li class="lvl-3"><a href="#keep-a-branch-on-its-upstream">Keep a branch on its upstream</a></li><li class="lvl-3"><a href="#what-a-refusal-means">What a refusal means</a></li><li class="lvl-3"><a href="#what-is-never-checked">What is never checked</a></li><li class="lvl-3"><a href="#hooks-off">Hooks off</a></li><li class="lvl-2"><a href="#what-you-see-while-it-runs">What you see while it runs</a></li><li class="lvl-2"><a href="#one-more-collision-to-know-about">One more collision to know about</a></li>
     </ul>
   </aside>
   
