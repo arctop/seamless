@@ -46,6 +46,11 @@ type SnippetHit struct {
 // so a corpus dominated by out-of-scope matches cannot starve in-scope results
 // out of the top-limit window.
 //
+// FTSSearch and the other wrappers that take no caller search as a project-less
+// caller, the one that reads the project-less session rows
+// (ReadsUnboundSessions); FTSSearchSnippetsSince and FTSSearchAllTerms name
+// theirs.
+//
 // Superseded and archived memories are excluded for the same reason: the fts
 // table is self-contained and keeps a full row for a memory that is no longer
 // valid, so validity is resolved by joining memories_index. Filtering it after
@@ -55,7 +60,7 @@ type SnippetHit struct {
 // with no index row (notes, or an orphan) has nothing to invalidate it and is
 // kept.
 func FTSSearch(ctx context.Context, db *sql.DB, query string, kinds, projects []string, limit int) ([]SearchHit, error) {
-	hits, err := ftsSearch(ctx, db, query, kinds, projects, "", time.Time{}, limit, false)
+	hits, err := ftsSearch(ctx, db, query, "", kinds, projects, "", time.Time{}, limit, false)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +79,7 @@ func FTSSearch(ctx context.Context, db *sql.DB, query string, kinds, projects []
 // LIMIT so old, highly-ranked rows cannot crowd in-window matches out of the
 // candidate set.
 func FTSSearchSince(ctx context.Context, db *sql.DB, query string, kinds, projects []string, since time.Time, limit int) ([]SearchHit, error) {
-	hits, err := ftsSearch(ctx, db, query, kinds, projects, "", since, limit, false)
+	hits, err := ftsSearch(ctx, db, query, "", kinds, projects, "", since, limit, false)
 	if err != nil {
 		return nil, err
 	}
@@ -94,16 +99,19 @@ func FTSSearchSince(ctx context.Context, db *sql.DB, query string, kinds, projec
 // ordering cannot drift between the snippet and no-snippet paths -- callers rely
 // on both returning identical hits for identical inputs.
 func FTSSearchSnippets(ctx context.Context, db *sql.DB, query string, kinds, projects []string, limit int) ([]SnippetHit, error) {
-	return ftsSearch(ctx, db, query, kinds, projects, "", time.Time{}, limit, true)
+	return ftsSearch(ctx, db, query, "", kinds, projects, "", time.Time{}, limit, true)
 }
 
 // FTSSearchSnippetsSince is the windowed form of FTSSearchSnippets. See
 // FTSSearchSince for why the time predicate is part of the candidate query.
 // memKind, when non-empty, restricts hits to memories of that frontmatter kind
 // (memories_index.kind); notes have no memories_index row, so a memKind filter
-// excludes them regardless of the kinds (item-type) filter.
-func FTSSearchSnippetsSince(ctx context.Context, db *sql.DB, query string, kinds, projects []string, memKind string, since time.Time, limit int) ([]SnippetHit, error) {
-	return ftsSearch(ctx, db, query, kinds, projects, memKind, since, limit, true)
+// excludes them regardless of the kinds (item-type) filter. caller is the
+// project the searching session is bound to, "" for a project-less one: a
+// project-less session row matches only a caller that may read it
+// (ReadsUnboundSessions), whatever projects lists.
+func FTSSearchSnippetsSince(ctx context.Context, db *sql.DB, query, caller string, kinds, projects []string, memKind string, since time.Time, limit int) ([]SnippetHit, error) {
+	return ftsSearch(ctx, db, query, caller, kinds, projects, memKind, since, limit, true)
 }
 
 // FTSSearchAllTerms is FTSSearch with AND semantics: a hit must contain every
@@ -112,8 +120,10 @@ func FTSSearchSnippetsSince(ctx context.Context, db *sql.DB, query string, kinds
 // precision instead: with OR, any item sharing one common word would count.
 // The gardener's memory-wanted liveness guard is the canonical caller. Terms
 // are sanitized exactly like ftsQuery's tokens (split, short tokens dropped,
-// quoted); unusable input yields no hits, not an error.
-func FTSSearchAllTerms(ctx context.Context, db *sql.DB, terms []string, kinds, projects []string, limit int) ([]SearchHit, error) {
+// quoted); unusable input yields no hits, not an error. caller is the project
+// whose knowledge the probe asks about, as FTSSearchSnippetsSince's is: a
+// project-less session row counts only for a project-less caller.
+func FTSSearchAllTerms(ctx context.Context, db *sql.DB, terms []string, caller string, kinds, projects []string, limit int) ([]SearchHit, error) {
 	quoted := make([]string, 0, len(terms))
 	for _, term := range terms {
 		fields := strings.FieldsFunc(term, func(r rune) bool {
@@ -130,7 +140,7 @@ func FTSSearchAllTerms(ctx context.Context, db *sql.DB, terms []string, kinds, p
 		return nil, nil
 	}
 	// Adjacent quoted terms are an implicit AND in FTS5.
-	hits, err := ftsSearchMatch(ctx, db, strings.Join(quoted, " "), kinds, projects, "", time.Time{}, limit, false)
+	hits, err := ftsSearchMatch(ctx, db, strings.Join(quoted, " "), caller, kinds, projects, "", time.Time{}, limit, false)
 	if err != nil {
 		return nil, err
 	}
@@ -143,13 +153,13 @@ func FTSSearchAllTerms(ctx context.Context, db *sql.DB, terms []string, kinds, p
 
 // ftsSearch is the shared body of the free-text FTS entry points. withSnippet
 // adds the snippet() projection; everything else about the query is identical.
-func ftsSearch(ctx context.Context, db *sql.DB, query string, kinds, projects []string, memKind string, since time.Time, limit int, withSnippet bool) ([]SnippetHit, error) {
-	return ftsSearchMatch(ctx, db, ftsQuery(query), kinds, projects, memKind, since, limit, withSnippet)
+func ftsSearch(ctx context.Context, db *sql.DB, query, caller string, kinds, projects []string, memKind string, since time.Time, limit int, withSnippet bool) ([]SnippetHit, error) {
+	return ftsSearchMatch(ctx, db, ftsQuery(query), caller, kinds, projects, memKind, since, limit, withSnippet)
 }
 
 // ftsSearchMatch runs a pre-built FTS5 MATCH expression. match must already be
 // sanitized (quoted terms only); an empty match yields no hits.
-func ftsSearchMatch(ctx context.Context, db *sql.DB, match string, kinds, projects []string, memKind string, since time.Time, limit int, withSnippet bool) ([]SnippetHit, error) {
+func ftsSearchMatch(ctx context.Context, db *sql.DB, match, caller string, kinds, projects []string, memKind string, since time.Time, limit int, withSnippet bool) ([]SnippetHit, error) {
 	if limit <= 0 {
 		limit = 10
 	}
@@ -188,6 +198,13 @@ func ftsSearchMatch(ctx context.Context, db *sql.DB, match string, kinds, projec
 	if clause, extra := accessFilter(ctx, "fts.project"); clause != "" {
 		sqlStr += clause
 		args = append(args, extra...)
+	}
+	// A project-less session matches only a caller that may read one
+	// (ReadsUnboundSessions): the global arm of the scope and of the reach
+	// above is for global knowledge, and such a session is none.
+	if !ReadsUnboundSessions(ctx, caller) {
+		sqlStr += ` AND NOT (fts.kind = ? AND fts.project = '')`
+		args = append(args, core.ItemKindSession)
 	}
 	// A NULL mi.kind (a note, or an orphan) fails the predicate, so a memKind
 	// filter is memories-only by construction -- applied inside the candidate

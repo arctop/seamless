@@ -299,7 +299,10 @@ Line by line:
   heads the section and renders regardless of the tier cap or the budget.
 - **Recent findings** - what previous sessions learned, harvested at their end -
   render right after: they say what just happened here, so they pack (and
-  render) before the memory index rather than below it.
+  render) before the memory index rather than below it. They are the project's
+  own sessions. A session that never bound to a project (a global one) is
+  listed only in another global session's briefing: its findings can be any
+  project's work.
 - **The Ready tasks section** closes the situation half: the open queue, newest
   first, before the library begins, with the full-queue and claim commands as
   its trailer. The display order is the only thing that changes at the top:

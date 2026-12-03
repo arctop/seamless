@@ -145,6 +145,31 @@ func CanRead(ctx context.Context, db *sql.DB, callerProject, targetProject strin
 	return !caller.FencesInbound(), nil
 }
 
+// CanReadSession is CanRead for a session row: may a session bound to
+// callerProject read a session recorded under sessionProject, its row, its
+// name and its findings? A session's project says where it ran, not who it
+// was written for, so "" on a session is not the global scope a memory or a
+// note is written to on purpose. It is a session that never bound to a
+// project: started in a directory no repository maps, or older than project
+// binding. Its findings can be any project's work, a confidential or sealed
+// one's included, so only a caller that is project-less itself reads it
+// (ReadsUnboundSessions). Every other session row is CanRead's.
+func CanReadSession(ctx context.Context, db *sql.DB, callerProject, sessionProject string) (bool, error) {
+	if sessionProject == "" {
+		return ReadsUnboundSessions(ctx, callerProject), nil
+	}
+	return CanRead(ctx, db, callerProject, sessionProject)
+}
+
+// ReadsUnboundSessions reports whether a caller bound to callerProject may
+// read the project-less session rows (CanReadSession). Only a project-less
+// caller may, and never a restricted account, whatever its binding
+// (access.SessionVisible). A session bound to any project, open, confidential
+// or sealed, reads none of them (owner decision, 2026-12-03).
+func ReadsUnboundSessions(ctx context.Context, callerProject string) bool {
+	return callerProject == "" && access.SessionVisible(ctx, "")
+}
+
 // ProjectIsolation pairs a project slug with its isolation state.
 type ProjectIsolation struct {
 	Slug  string         `json:"slug"`

@@ -256,7 +256,8 @@ func acctFixture(t *testing.T, labeled bool) (*Service, *sql.DB) {
 		Actual: "zephyr settled", Outcome: core.OutcomePass, ProjectSlug: "app", Account: acct, CreatedAt: at(),
 	}))
 
-	// Findings: app's own (one by the account), global, and the open sibling's.
+	// Findings: app's own (one by the account), a project-less session's, and
+	// the open sibling's.
 	acctFinding(t, db, "01SA2", "cc/app-two", "app", "zephyr app finding by the owner", "", at())
 	acctFinding(t, db, "01SAP", "cc/app-one", "app", "zephyr app finding by the account", acct, at())
 	acctFinding(t, db, "01SGL", "cc/global-one", "", "zephyr global finding", "", at())
@@ -380,7 +381,6 @@ func TestAccountLabels_EveryBriefingLine(t *testing.T) {
 	for _, line := range []string{
 		"- app-rule-two: zephyr rule two binds every session\n",
 		"- cc/app-two (1h): zephyr app finding by the owner\n",
-		"- cc/global-one (1h): zephyr global finding\n",
 		"- zephyr owner task\n",
 		"- app-ref: zephyr reference doc\n",
 		"- global-fact: zephyr applies everywhere\n",
@@ -430,7 +430,7 @@ func TestAccountLabels_RecallHitsCarryAccount(t *testing.T) {
 		require.Contains(t, byID, id)
 		require.Equal(t, acctName, byID[id].Account, "hit %s (%s)", id, byID[id].Kind)
 	}
-	for _, id := range []string{"01AC2", "01ARF", "01G01", "01TRE", "01TP2", "01SA2", "01SGL"} {
+	for _, id := range []string{"01AC2", "01ARF", "01G01", "01TRE", "01TP2", "01SA2"} {
 		require.Contains(t, byID, id)
 		require.Empty(t, byID[id].Account, "hit %s (%s)", id, byID[id].Kind)
 	}
@@ -544,7 +544,9 @@ func requireNoUnreachableIDs(t *testing.T, surface string, ids []string) {
 // registered -- through any section: memories of every kind, the family
 // cross-over, findings, tasks, plans, recall, search, browse, prompt recall.
 // What it does reach -- its project, the shared parent, the open sibling, the
-// global scope -- is all there, so the absence checks are not vacuous.
+// global scope's knowledge -- is all there, so the absence checks are not
+// vacuous. A project-less session's findings are not global knowledge, and
+// TestProjectlessSession_OnlyAProjectlessCallerReadsIt holds them out.
 func TestRestrictedAccount_BriefingAndRecallStayInReach(t *testing.T) {
 	svc, db := acctFixture(t, true)
 	ctx := restrictedCtx(t, db)
@@ -564,7 +566,7 @@ func TestRestrictedAccount_BriefingAndRecallStayInReach(t *testing.T) {
 	// What it reaches is there, labeled where it wrote it.
 	for _, want := range []string{
 		"app-rule-one", "app-rule-two", "app-stage", "app-conv", "app-star", "app-gotcha",
-		"global-fact", "parent-fact", "cc/app-one", "cc/global-one", "zephyr ready task",
+		"global-fact", "parent-fact", "cc/app-one", "zephyr ready task",
 		"Sibling projects:\n- sib (1h): zephyr sibling finding" + acctMark + "\n",
 		"Sibling memories:\n- sib/sib-fact: zephyr sibling knowledge" + acctMark + "\n",
 		"- app-ship -- 1/2 done", "awaiting approval: Ship zephyr",
@@ -787,5 +789,68 @@ func TestAccountLabels_TaskNamesItsRewriter(t *testing.T) {
 			require.Equal(t, tc.want, taskHit(task).Account)
 			require.Contains(t, readyTasksSection([]core.Task{task}, 1), "- a task"+AccountMark(tc.want)+"\n")
 		})
+	}
+}
+
+// A project-less session (one that never bound to a project: started in a
+// directory no repository maps, or older than project binding) is no global
+// item: its findings can be any project's work, a fenced one's included. A
+// restricted account reads it on no surface, bound or not, and of the owner's
+// sessions only a project-less one reads it (store.CanReadSession); a session
+// bound to a project, open or confidential, does not, and neither does the
+// briefing of one. With peer_auth off the owner's rule is the same.
+func TestProjectlessSession_OnlyAProjectlessCallerReadsIt(t *testing.T) {
+	svc, db := acctFixture(t, true)
+	const unbound, words = "01SGL", "zephyr global finding"
+
+	recallIDs := func(ctx context.Context, project, scope string) []string {
+		t.Helper()
+		hits, err := svc.Recall(ctx, RecallInput{Query: words, Project: project, Scope: scope, Limit: MaxRecallLimit})
+		require.NoError(t, err)
+		ids := make([]string, 0, len(hits))
+		for _, h := range hits {
+			ids = append(ids, h.ID)
+		}
+		return ids
+	}
+	findingIDs := func(ctx context.Context, project string) []string {
+		t.Helper()
+		rf, err := store.RecentFindings(ctx, db, project, 10)
+		require.NoError(t, err)
+		ids := make([]string, 0, len(rf))
+		for _, s := range rf {
+			ids = append(ids, s.ID)
+		}
+		return ids
+	}
+
+	restricted := restrictedCtx(t, db)
+	got := acctSurfaces(t, svc, restricted)
+	for name, s := range map[string]string{
+		"briefing": got.Briefing, "resumed briefing": got.Resumed, "subagent briefing": got.Subagent,
+		"prompt recall": got.Prompt, "recall": got.Recall, "task recall": got.RecallTasks,
+		"browse": got.Browse, "search": got.Search,
+	} {
+		require.NotContains(t, s, "cc/global-one", "%s: a restricted account reads no project-less session", name)
+		require.NotContains(t, s, words, name)
+	}
+	for _, project := range []string{"app", ""} {
+		for _, scope := range []string{"sessions", "all"} {
+			require.NotContains(t, recallIDs(restricted, project, scope), unbound,
+				"restricted recall bound to %q, scope %s", project, scope)
+		}
+		require.NotContains(t, findingIDs(restricted, project), unbound, "restricted findings for %q", project)
+	}
+
+	for name, ctx := range map[string]context.Context{"the owner": ownerCtx(t), "no peer_auth": context.Background()} {
+		for _, project := range []string{"app", acctConf} {
+			require.NotContains(t, recallIDs(ctx, project, "sessions"), unbound, "%s bound to %s", name, project)
+			require.NotContains(t, findingIDs(ctx, project), unbound, "%s's findings for %s", name, project)
+		}
+		require.Contains(t, recallIDs(ctx, "", "sessions"), unbound, "%s, project-less, reads it", name)
+		require.Contains(t, findingIDs(ctx, ""), unbound, "%s's project-less briefing lists it", name)
+		b, _, err := svc.Briefing(ctx, BriefingInput{CWD: "/work/app", Source: "startup"})
+		require.NoError(t, err)
+		require.NotContains(t, b, "cc/global-one", "%s's app briefing", name)
 	}
 }

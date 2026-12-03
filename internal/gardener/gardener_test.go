@@ -326,10 +326,17 @@ func TestPropose_ProducesAllThreeProposalKinds(t *testing.T) {
 	writeMem(t, mgr, "linker", "", "7", core.KindReference, now, "see [[referenced-old]] for context")
 
 	// Digest: two completed sessions with findings in one project -> one digest.
+	// Two project-less ones make none: their digest would be a global note,
+	// and a project-less session is no global item (store.CanReadSession).
 	for i := range 2 {
 		require.NoError(t, store.CreateSession(ctx, db, core.Session{
 			ID: mustID(t), Name: "cc/sess" + strconv.Itoa(i), ProjectSlug: "proj-x",
 			Status: core.SessionCompleted, Findings: "finding number " + strconv.Itoa(i),
+			CreatedAt: now, UpdatedAt: now,
+		}))
+		require.NoError(t, store.CreateSession(ctx, db, core.Session{
+			ID: mustID(t), Name: "cc/unbound" + strconv.Itoa(i),
+			Status: core.SessionCompleted, Findings: "unbound finding " + strconv.Itoa(i),
 			CreatedAt: now, UpdatedAt: now,
 		}))
 	}

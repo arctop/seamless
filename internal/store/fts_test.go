@@ -208,7 +208,7 @@ func TestFTSSearchAllTerms_ANDSemantics(t *testing.T) {
 	insertFTSRow(t, db, "P1", "memory", "", "", "partial-match", "", "an unrelated protocol note")
 
 	// Every term must be present: the partial match stays out.
-	hits, err := FTSSearchAllTerms(ctx, db, []string{"zeta", "protocol", "handshake"}, nil, nil, 10)
+	hits, err := FTSSearchAllTerms(ctx, db, []string{"zeta", "protocol", "handshake"}, "", nil, nil, 10)
 	require.NoError(t, err)
 	require.Equal(t, []string{"F1"}, hitIDs(hits))
 
@@ -218,7 +218,7 @@ func TestFTSSearchAllTerms_ANDSemantics(t *testing.T) {
 	require.Len(t, orHits, 2)
 
 	// Unusable terms (too short, punctuation-only) yield no hits, not an error.
-	hits, err = FTSSearchAllTerms(ctx, db, []string{"a", "--"}, nil, nil, 10)
+	hits, err = FTSSearchAllTerms(ctx, db, []string{"a", "--"}, "", nil, nil, 10)
 	require.NoError(t, err)
 	require.Empty(t, hits)
 }

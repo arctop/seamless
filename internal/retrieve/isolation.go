@@ -99,10 +99,25 @@ func reachable[T any](ctx context.Context, items []T, scope func(T) string) []T 
 	return kept
 }
 
-func memoryProject(m core.Memory) string   { return m.Project }
-func noteProject(n core.Note) string       { return n.Project }
-func sessionProject(s core.Session) string { return s.ProjectSlug }
-func taskProject(t core.Task) string       { return t.ProjectSlug }
+// reachableSessions is reachable for session rows, which the request's View
+// judges with access.SessionVisible instead: a project-less session is no
+// global item, and a restricted account keeps none.
+func reachableSessions(ctx context.Context, sessions []core.Session) []core.Session {
+	if _, ok := access.FromContext(ctx); !ok || len(sessions) == 0 {
+		return sessions
+	}
+	kept := make([]core.Session, 0, len(sessions))
+	for _, sess := range sessions {
+		if access.SessionVisible(ctx, sess.ProjectSlug) {
+			kept = append(kept, sess)
+		}
+	}
+	return kept
+}
+
+func memoryProject(m core.Memory) string { return m.Project }
+func noteProject(n core.Note) string     { return n.Project }
+func taskProject(t core.Task) string     { return t.ProjectSlug }
 
 // isolationLine renders the isolation header for a fenced project. Both
 // assemblers write it directly under their header line -- a subagent is an

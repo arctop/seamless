@@ -4423,7 +4423,10 @@ Line by line:
   heads the section and renders regardless of the tier cap or the budget.
 - **Recent findings** - what previous sessions learned, harvested at their end -
   render right after: they say what just happened here, so they pack (and
-  render) before the memory index rather than below it.
+  render) before the memory index rather than below it. They are the project's
+  own sessions. A session that never bound to a project (a global one) is
+  listed only in another global session's briefing: its findings can be any
+  project's work.
 - **The Ready tasks section** closes the situation half: the open queue, newest
   first, before the library begins, with the full-queue and claim commands as
   its trailer. The display order is the only thing that changes at the top:
@@ -5179,6 +5182,12 @@ still wants your conventions available inside it.
 recall, and the prompt matcher scope to the project alone; global memories are
 dropped, there is no family, and there are no cross-project reads in either
 direction. A clean room.
+
+A session that never bound to a project - started in a directory no repository
+maps, or recorded before its project was - is not global knowledge, whatever
+state any project is in. Its findings can be any project's work, so only
+another project-less session reads them: a session bound to a project of any
+state does not, and the gardener digests none of them.
 
 Because a sealed project's world is genuinely smaller, its agents are told so.
 The briefing carries a line stating the mode, on both the main and subagent
@@ -11264,7 +11273,9 @@ What such an account reaches:
   reads the same for those projects and for a slug nobody registered, so it
   never learns which closed projects exist.
 - **The global scope, read-only.** Its briefing, recall and reads include
-  global memories and notes; every global write is refused.
+  global memories and notes; every global write is refused. A session that
+  never bound to a project is not part of it: its findings can be any
+  project's work, so the account reads none of them.
 - **No new projects.** A write or a session naming a project that does not
   exist is refused rather than creating it. You create the projects and map
   the account's clones of your repositories to them, as the daemon's account:
@@ -14046,7 +14057,9 @@ the caller may not read is never named.
 There is one search entry point. `recall` fuses FTS5 keyword matching and vector
 similarity with reciprocal rank fusion, nudges the fused order by favorite and
 [utility](/concepts/recall/#the-utility-nudge) (both bounded), scoped to the
-current project plus global items, and packs results into a token budget. A call
+current project plus global items, and packs results into a token budget. A
+session that never bound to a project is not a global item: only a caller that
+is not bound to one either finds its findings. A call
 that finds nothing is recorded as a miss - recurring misses become the
 gardener's [memory-wanted proposals](/concepts/gardener/#what-it-looks-for).
 

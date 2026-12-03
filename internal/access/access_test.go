@@ -76,6 +76,34 @@ func TestView_Matrix(t *testing.T) {
 	}
 }
 
+// A session's project says where it ran: "" there is a session that never
+// bound to one, not a global item, and a restricted account reads none.
+// Every other session is judged as its project is.
+func TestView_SessionVisible(t *testing.T) {
+	p := testPolicy(t)
+	owner := p.OwnerView()
+	agent := testAgent(t, p)
+	for _, tc := range []struct {
+		name    string
+		v       View
+		project string
+		want    bool
+	}{
+		{"a restricted account reads no project-less session", agent, "", false},
+		{"a restricted account reads an open project's sessions", agent, "example-ops", true},
+		{"a restricted account reads no locked project's sessions", agent, "example-finance", false},
+		{"the owner reads a project-less session", owner, "", true},
+		{"the owner reads no locked project's sessions without a lease", owner, "example-legal", false},
+		{"no view reads every session", View{}, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, tc.v.SessionVisible(tc.project))
+			require.Equal(t, tc.want, SessionVisible(WithView(context.Background(), tc.v), tc.project))
+		})
+	}
+	require.True(t, agent.Visible(""), "the global scope's knowledge stays readable")
+}
+
 func TestView_HiddenAllowed(t *testing.T) {
 	p := testPolicy(t)
 	owner := p.OwnerView()

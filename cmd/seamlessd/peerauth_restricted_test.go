@@ -69,6 +69,9 @@ const (
 	// global memory: both readable by the account.
 	raOpenToken   = "op3token"
 	raGlobalToken = "gl8token"
+	// raUnboundSession is the project-less session plantClosed records, its
+	// findings carrying raSecret.
+	raUnboundSession = "01KXNB0VND5E5510N00000AAAA"
 
 	raKey = "peer-auth-restricted-key"
 )
@@ -218,6 +221,12 @@ func (d *raDaemon) plantClosed(t *testing.T) (mems, notes map[string]string) {
 		require.NoError(t, err)
 		notes[p] = nid
 	}
+	// A session that never bound to a project: no global item, so as closed
+	// to the account as the projects above (store.CanReadSession).
+	unbound := core.Session{ID: raUnboundSession, Name: "cc/unbound", Status: core.SessionCompleted,
+		Findings: "unbound " + raSecret, CreatedAt: now, UpdatedAt: now}
+	require.NoError(t, store.CreateSession(ctx, d.db, unbound))
+	require.NoError(t, store.UpdateSession(ctx, d.db, unbound))
 	return mems, notes
 }
 
@@ -301,6 +310,27 @@ func TestPeerAuthMatrix_Restricted(t *testing.T) {
 		}
 		text, _ = paCall(t, agent, "recall", map[string]any{"query": raSecret})
 		require.NotContains(t, text, raSecret)
+	})
+
+	t.Run("a project-less session is no global item", func(t *testing.T) {
+		for _, args := range []map[string]any{
+			{"query": raSecret},
+			{"query": raSecret, "scope": "sessions"},
+			{"query": raSecret, "project": raOpen, "scope": "sessions"},
+		} {
+			text, isErr := paCall(t, agent, "recall", args)
+			require.False(t, isErr, "recall %v: %s", args, text)
+			require.NotContains(t, text, raSecret, "recall %v", args)
+			require.NotContains(t, text, raUnboundSession, "recall %v", args)
+		}
+		// The owner, project-less, finds it, so the absence above is the
+		// rule and not an empty index; bound to a project, it does not.
+		text, isErr := paCall(t, own, "recall", map[string]any{"query": raSecret, "scope": "sessions"})
+		require.False(t, isErr, text)
+		require.Contains(t, text, raUnboundSession)
+		text, isErr = paCall(t, own, "recall", map[string]any{"query": raSecret, "project": raOpen, "scope": "sessions"})
+		require.False(t, isErr, text)
+		require.NotContains(t, text, raUnboundSession)
 	})
 
 	t.Run("a closed project's ids answer exactly as missing ones", func(t *testing.T) {

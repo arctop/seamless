@@ -147,7 +147,9 @@ the caller may not read is never named.
 There is one search entry point. `recall` fuses FTS5 keyword matching and vector
 similarity with reciprocal rank fusion, nudges the fused order by favorite and
 [utility](https://thereisnospoon.org/docs/concepts/recall/#the-utility-nudge) (both bounded), scoped to the
-current project plus global items, and packs results into a token budget. A call
+current project plus global items, and packs results into a token budget. A
+session that never bound to a project is not a global item: only a caller that
+is not bound to one either finds its findings. A call
 that finds nothing is recorded as a miss - recurring misses become the
 gardener's [memory-wanted proposals](https://thereisnospoon.org/docs/concepts/gardener/#what-it-looks-for).
 
