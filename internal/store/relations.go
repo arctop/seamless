@@ -17,8 +17,8 @@ import (
 // optionally filtered by status and to those updated since a cutoff (a zero
 // `since` means all time), capped at limit (default 100).
 //
-// It is STRICT per-slug (project_slug = ?): unlike RecentFindings it does NOT
-// union the global scope, so a project sees only its own sessions. It rejects an
+// It is STRICT per-slug (project_slug = ?), as RecentFindings is: a project
+// sees only its own sessions, never the project-less ones. It rejects an
 // empty project: an empty project_slug marks real global sessions, so "" is
 // ambiguous between "all sessions" and "global-only" -- use ListSessions for all
 // sessions (there is no global-only variant; pass an explicit slug for one

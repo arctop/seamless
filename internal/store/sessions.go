@@ -709,7 +709,10 @@ func AmbientSessionByExternalIdentity(
 }
 
 // RecentFindings returns ended sessions with meaningful findings visible to a
-// project (its own plus global sessions), most recent first. It backs the
+// project, most recent first: the project's own sessions. A project-bound
+// caller reads no project-less session (CanReadSession), and for the
+// project-less caller ("") its own are exactly those, when it may read them
+// at all (ReadsUnboundSessions: never a restricted account). It backs the
 // briefing's "recent findings" section, so it excludes both blank findings and
 // the core.FindingNoSummary sentinel (a session that ended with nothing to
 // harvest) -- a content-free line is not worth an agent's context.
@@ -731,6 +734,9 @@ func RecentFindings(ctx context.Context, db *sql.DB, project string, limit int) 
 	if limit <= 0 {
 		limit = 3
 	}
+	if project == "" && !ReadsUnboundSessions(ctx, "") {
+		return nil, nil
+	}
 	args := make([]any, 0, len(recordLineShapes)+3)
 	args = append(args, core.FindingNoSummary)
 	args = append(args, recordLineShapes...)
@@ -739,7 +745,7 @@ func RecentFindings(ctx context.Context, db *sql.DB, project string, limit int) 
 		FROM sessions
 		WHERE (status = 'completed' OR (status = 'expired' AND ambient = 1))
 		  AND findings <> '' AND findings <> ?`+recordLineFilter+`
-		  AND (project_slug = ? OR project_slug = '')
+		  AND project_slug = ?
 		ORDER BY updated_at DESC, id DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store.RecentFindings: %w", err)

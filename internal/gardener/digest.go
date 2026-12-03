@@ -15,6 +15,11 @@ const digestSystemPrompt = "You are a concise technical writer. Summarize an AI 
 // monthly digest proposal per project, summarized by the chat client. It is a
 // no-op without a chat client. Each digest is keyed by project + calendar month,
 // so a month's digest is proposed at most once (and re-proposed only next month).
+//
+// A project-less session is left out. It is no project's work, and no global
+// item either (store.CanReadSession): its digest would be a global note, which
+// every project's sessions and every restricted account read, so it would
+// publish the findings that only a project-less session may read.
 func (s *Service) proposeDigests(ctx context.Context, seen seenKeys) (int, error) {
 	if s.chat == nil {
 		return 0, nil
@@ -26,6 +31,9 @@ func (s *Service) proposeDigests(ctx context.Context, seen seenKeys) (int, error
 	}
 	byProject := make(map[string][]core.Session)
 	for _, sess := range sessions {
+		if sess.ProjectSlug == "" {
+			continue
+		}
 		byProject[sess.ProjectSlug] = append(byProject[sess.ProjectSlug], sess)
 	}
 
@@ -108,8 +116,5 @@ func sessionIDs(sessions []core.Session) []string {
 
 // digestTitle names a digest note for a project + month.
 func digestTitle(project, month string) string {
-	if project == "" {
-		return "Session digest (global) -- " + month
-	}
 	return "Session digest: " + project + " -- " + month
 }

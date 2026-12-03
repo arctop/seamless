@@ -173,9 +173,11 @@ func (s *Service) proposeMemoryWanted(ctx context.Context, seen seenKeys) (int, 
 		// query today gets an answer, so the miss that produced this signature
 		// would no longer be recorded -- proposing a memory for it would ask the
 		// owner to fill a gap that recall already fills. If recall's default
-		// scope ever narrows, this has to narrow with it.
+		// scope ever narrows, this has to narrow with it: the project names
+		// the caller too, so a project-less session's findings count only for
+		// the project-less scope, as recall reads them (store.CanReadSession).
 		latest := g.queries[len(g.queries)-1]
-		probe, err := store.FTSSearchAllTerms(ctx, s.db, strings.Split(g.sig, "-"), nil, []string{g.project, ""}, 1)
+		probe, err := store.FTSSearchAllTerms(ctx, s.db, strings.Split(g.sig, "-"), g.project, nil, []string{g.project, ""}, 1)
 		if err != nil {
 			return created, err
 		}

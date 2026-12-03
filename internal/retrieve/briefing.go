@@ -229,7 +229,7 @@ func (s *Service) briefingFor(ctx context.Context, project string, in BriefingIn
 		if err != nil {
 			return "", nil, err
 		}
-		findings = reachable(ctx, filterFindingsByAge(findings, cfg.FindingsMaxAgeDays, time.Now()), sessionProject)
+		findings = reachableSessions(ctx, filterFindingsByAge(findings, cfg.FindingsMaxAgeDays, time.Now()))
 	}
 	var ready []core.Task
 	if cfg.ReadyTasksShown > 0 {
@@ -243,7 +243,7 @@ func (s *Service) briefingFor(ctx context.Context, project string, in BriefingIn
 	if err != nil {
 		return "", nil, err
 	}
-	siblings = reachable(ctx, siblings, sessionProject)
+	siblings = reachableSessions(ctx, siblings)
 	siblingMems, err := s.siblingMemories(ctx, project, extra, cfg)
 	if err != nil {
 		return "", nil, err

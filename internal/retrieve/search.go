@@ -118,7 +118,9 @@ func (s *Service) searchCandidates(ctx context.Context, in SearchInput, kinds []
 	if err != nil {
 		return nil, err
 	}
-	acc, err := s.candidates(ctx, in.Query, kinds, in.Projects, "", in.Since, depth, in.Semantic, "retrieve.Search")
+	// The console's search speaks for no bound session, and its kinds are
+	// knowledge alone (scopeKinds), so it searches as the project-less caller.
+	acc, err := s.candidates(ctx, in.Query, "", kinds, in.Projects, "", in.Since, depth, in.Semantic, "retrieve.Search")
 	if err != nil {
 		return nil, err
 	}

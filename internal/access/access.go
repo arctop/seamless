@@ -35,12 +35,14 @@
 //     2026-11-07), a second OS account on the machine whose agents work beside
 //     the owner's, reaches every project that is open (isolation) and not
 //     locked, reading and writing, and the global scope read-only: a global
-//     item is injected into every project's briefing, the owner's included. Its
-//     config entry may narrow that (exclude) or name it (only: open projects,
-//     or one confidential or sealed project alone; restricted.go). Its reach is
-//     loaded from the projects table for every request (View.WithReach). It
-//     files no access requests, gets no read grants and holds no leases, and
-//     every write it makes is labeled with its name (View.Account).
+//     item is injected into every project's briefing, the owner's included. A
+//     session that never bound to a project is no global item, and it reads
+//     none (View.SessionVisible). Its config entry may narrow that (exclude)
+//     or name it (only: open projects, or one confidential or sealed project
+//     alone; restricted.go). Its reach is loaded from the projects table for
+//     every request (View.WithReach). It files no access requests, gets no
+//     read grants and holds no leases, and every write it makes is labeled
+//     with its name (View.Account).
 //
 // Everything else -- the store's isolation fence (store.CanRead/CanWrite), the
 // MCP scope funnels, the hooks, the retrieval surfaces, the console's filtered
@@ -208,6 +210,22 @@ func (v View) Visible(project string) bool {
 	}
 }
 
+// SessionVisible reports whether this view may read a session row recorded
+// under project: the row, its name and its findings. A session's project says
+// where it ran, not who it was written for, so "" on a session is not the
+// global scope a memory or note is written to on purpose. It is a session
+// that never bound to a project: started in a directory no repository maps, or
+// older than project binding. Its findings can describe any project's work, a
+// confidential or sealed one's included, so a restricted account, which reads
+// global knowledge, reads no project-less session. Every other session is
+// judged as Visible judges its project.
+func (v View) SessionVisible(project string) bool {
+	if project == "" && v.who.Kind == KindRestricted {
+		return false
+	}
+	return v.Visible(project)
+}
+
 // Writable reports whether this view may write into project. The owner writes
 // wherever it reads; a restricted account writes only the projects it reaches,
 // never the global scope (see the package comment, rule 2).
@@ -305,6 +323,13 @@ func FromContext(ctx context.Context) (View, bool) {
 func Visible(ctx context.Context, project string) bool {
 	v, _ := FromContext(ctx)
 	return v.Visible(project)
+}
+
+// SessionVisible is View.SessionVisible for the View in ctx; no View reaches
+// everything.
+func SessionVisible(ctx context.Context, project string) bool {
+	v, _ := FromContext(ctx)
+	return v.SessionVisible(project)
 }
 
 // Writable is View.Writable for the View in ctx; no View reaches everything.

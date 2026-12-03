@@ -186,13 +186,16 @@ type fusedItem struct {
 //
 // semantic requests the cosine leg; it is skipped when no embedder is
 // configured. projects/kinds/memKind are applied inside the candidate queries
-// (never after fusion) so the whole depth stays in scope.
+// (never after fusion) so the whole depth stays in scope, and so is caller,
+// the project the searching session is bound to: a project-less session row
+// is a candidate only for a caller that may read one
+// (store.ReadsUnboundSessions).
 //
 // The FTS leg always asks for snippets: the snippet projection cannot perturb
 // which rows return or in what order (pinned by
 // store.TestFTSSearch_SnippetVariantMatchesPlainOrdering), so Recall paying for
 // a snippet it discards is cheaper than two divergent query paths.
-func (s *Service) candidates(ctx context.Context, query string, kinds, projects []string, memKind string, since time.Time, depth int, semantic bool, who string) (map[string]*fusedItem, error) {
+func (s *Service) candidates(ctx context.Context, query, caller string, kinds, projects []string, memKind string, since time.Time, depth int, semantic bool, who string) (map[string]*fusedItem, error) {
 	acc := make(map[string]*fusedItem)
 	add := func(itemID, kind string, rank int, isSemantic bool, snippet string, cosine float64) {
 		f := acc[itemID]
@@ -240,7 +243,7 @@ func (s *Service) candidates(ctx context.Context, query string, kinds, projects 
 			}
 		}
 	}
-	ftsHits, err := store.FTSSearchSnippetsSince(ctx, s.db, query, kinds, projects, memKind, since, depth)
+	ftsHits, err := store.FTSSearchSnippetsSince(ctx, s.db, query, caller, kinds, projects, memKind, since, depth)
 	if err != nil {
 		return nil, err
 	}
@@ -479,7 +482,7 @@ func (s *Service) recallSearch(ctx context.Context, in RecallInput, kinds []stri
 		}
 	}
 
-	acc, err := s.candidates(ctx, in.Query, kinds, projects, in.Kind, time.Time{}, recallSourceDepth, true, "retrieve.Recall")
+	acc, err := s.candidates(ctx, in.Query, in.Project, kinds, projects, in.Kind, time.Time{}, recallSourceDepth, true, "retrieve.Recall")
 	if err != nil {
 		return nil, err
 	}
@@ -544,8 +547,10 @@ func (s *Service) recallSearch(ctx context.Context, in RecallInput, kinds []stri
 		// The candidate queries already filter to scope; this is a final guard
 		// for link-expanded neighbors and any index/fts project drift -- and for
 		// the caller's peer_auth reach, which the candidate queries also apply.
+		// A project-less session is no global item (store.CanReadSession).
 		if !(scopeVisible(h.Project, in.Project, globalVisible) || h.Project != "" && slices.Contains(in.Also, h.Project)) ||
-			!access.Visible(ctx, h.Project) {
+			!access.Visible(ctx, h.Project) ||
+			f.kind == core.ItemKindSession && h.Project == "" && !store.ReadsUnboundSessions(ctx, in.Project) {
 			continue
 		}
 		h.Source = fusedSource(f)

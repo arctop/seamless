@@ -42,6 +42,12 @@ recall, and the prompt matcher scope to the project alone; global memories are
 dropped, there is no family, and there are no cross-project reads in either
 direction. A clean room.
 
+A session that never bound to a project - started in a directory no repository
+maps, or recorded before its project was - is not global knowledge, whatever
+state any project is in. Its findings can be any project's work, so only
+another project-less session reads them: a session bound to a project of any
+state does not, and the gardener digests none of them.
+
 Because a sealed project's world is genuinely smaller, its agents are told so.
 The briefing carries a line stating the mode, on both the main and subagent
 surfaces, so an agent inside understands why a write outside will be refused

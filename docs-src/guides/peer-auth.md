@@ -1054,7 +1054,9 @@ What such an account reaches:
   reads the same for those projects and for a slug nobody registered, so it
   never learns which closed projects exist.
 - **The global scope, read-only.** Its briefing, recall and reads include
-  global memories and notes; every global write is refused.
+  global memories and notes; every global write is refused. A session that
+  never bound to a project is not part of it: its findings can be any
+  project's work, so the account reads none of them.
 - **No new projects.** A write or a session naming a project that does not
   exist is refused rather than creating it. You create the projects and map
   the account's clones of your repositories to them, as the daemon's account:

@@ -861,6 +861,15 @@ any of it.
   project: a write or session nothing places in a project it reaches is
   refused (`View.SessionScope`), never landed somewhere else. It never grows
   the repo map (`cwdProject`).
+- **A project-less session is no global item.** `""` on a session row says it
+  never bound to a project (an unmapped directory, or older than binding), not
+  that it was written for everyone, and its findings can be a fenced project's
+  work. Only a project-less caller reads one, never a restricted account
+  (`store.CanReadSession`, `store.ReadsUnboundSessions`, `View.SessionVisible`;
+  owner decision 2026-12-03). A read that serves session rows applies it in its
+  query, not after a limit: the fts leg (`FTSSearchSnippetsSince`'s caller),
+  `RecentFindings`, recall's final guard; the gardener's digest skips them, and
+  its memory-wanted probe names the project it asks for.
 - **Lists filter.** Anything that enumerates projects or sessions applies
   `access.Visible` (project_list, scope-error project lists, ambient
   candidates). A project a restricted account cannot reach is not listed for

@@ -9,7 +9,7 @@ package retrieve
 
 var acctGolden = acctSurfaceSet{
 	Briefing: `<seam-briefing>
-Seam project: app -- 10 memories (3 constraints, 1 convention, 1 stage), 3 recent findings.
+Seam project: app -- 10 memories (3 constraints, 1 convention, 1 stage), 2 recent findings.
 
 Constraints (binding for every session):
 - app-rule-one: zephyr rule one keeps the build green
@@ -30,7 +30,6 @@ Conventions (project-local choices):
 (1 total -- recall kind=convention lists them)
 
 Recent findings:
-- cc/global-one (1h): zephyr global finding
 - cc/app-one (1h): zephyr app finding by the account
 - cc/app-two (1h): zephyr app finding by the owner
 
@@ -60,7 +59,7 @@ Sibling memories:
 Recall on demand with recall; read a memory with memory_read. Trust a tool's inputSchema (required + enums) over prose when building a call.
 </seam-briefing>`,
 	Resumed: `<seam-briefing>
-Seam project: app -- 10 memories (3 constraints, 1 convention, 1 stage), 3 recent findings.
+Seam project: app -- 10 memories (3 constraints, 1 convention, 1 stage), 2 recent findings.
 
 Constraints (binding for every session):
 - app-rule-one: zephyr rule one keeps the build green
@@ -81,7 +80,6 @@ Conventions (project-local choices):
 (1 total -- recall kind=convention lists them)
 
 Recent findings:
-- cc/global-one (1h): zephyr global finding
 - cc/app-one (1h): zephyr app finding by the account
 - cc/app-two (1h): zephyr app finding by the owner
 
@@ -143,12 +141,11 @@ Read with memory_read before re-deriving.</seam-recall>`,
 		`{"kind":"memory","id":"01AGT","name":"app-gotcha","title":"app-gotcha","description":"zephyr cache race during boot","project":"app","age":"1h","source":"fts","score":0.014084507042253521},` +
 		`{"kind":"memory","id":"01AC2","name":"app-rule-two","title":"app-rule-two","description":"zephyr rule two binds every session","project":"app","age":"1h","source":"fts","score":0.013888888888888888},` +
 		`{"kind":"memory","id":"01AC3","name":"app-rule-three","title":"app-rule-three","description":"zephyr rule three is the oldest","project":"app","age":"1h","source":"fts","score":0.0136986301369863},` +
-		`{"kind":"session","id":"01SGL","name":"cc/global-one","title":"cc/global-one","description":"zephyr global finding","age":"1h","source":"fts","score":0.013513513513513514,"status":"completed"},` +
-		`{"kind":"task","id":"01TP1","name":"app-ship","title":"zephyr ship step one","description":"","project":"app","age":"1h","source":"fts","score":0.013333333333333334,"status":"done"},` +
-		`{"kind":"task","id":"01TP2","name":"app-ship","title":"zephyr ship step two","description":"","project":"app","age":"1h","source":"fts","score":0.013157894736842105,"status":"open"},` +
-		`{"kind":"memory","id":"01AC1","name":"app-rule-one","title":"app-rule-one","description":"zephyr rule one keeps the build green","project":"app","age":"1h","source":"fts","score":0.012987012987012988},` +
-		`{"kind":"session","id":"01SA2","name":"cc/app-two","title":"cc/app-two","description":"zephyr app finding by the owner","project":"app","age":"1h","source":"fts","score":0.01282051282051282,"status":"completed"},` +
-		`{"kind":"session","id":"01SAP","name":"cc/app-one","title":"cc/app-one","description":"zephyr app finding by the account","project":"app","age":"1h","source":"fts","score":0.012658227848101266,"status":"completed"}` +
+		`{"kind":"task","id":"01TP1","name":"app-ship","title":"zephyr ship step one","description":"","project":"app","age":"1h","source":"fts","score":0.013513513513513514,"status":"done"},` +
+		`{"kind":"task","id":"01TP2","name":"app-ship","title":"zephyr ship step two","description":"","project":"app","age":"1h","source":"fts","score":0.013333333333333334,"status":"open"},` +
+		`{"kind":"memory","id":"01AC1","name":"app-rule-one","title":"app-rule-one","description":"zephyr rule one keeps the build green","project":"app","age":"1h","source":"fts","score":0.013157894736842105},` +
+		`{"kind":"session","id":"01SA2","name":"cc/app-two","title":"cc/app-two","description":"zephyr app finding by the owner","project":"app","age":"1h","source":"fts","score":0.012987012987012988,"status":"completed"},` +
+		`{"kind":"session","id":"01SAP","name":"cc/app-one","title":"cc/app-one","description":"zephyr app finding by the account","project":"app","age":"1h","source":"fts","score":0.01282051282051282,"status":"completed"}` +
 		`]`,
 	RecallTasks: `[` +
 		`{"kind":"task","id":"01TRD","name":"","title":"zephyr ready task","description":"zephyr ready task body","project":"app","age":"1h","source":"fts","score":0.01639344262295082,"status":"open"},` +
