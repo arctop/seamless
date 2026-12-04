@@ -478,7 +478,7 @@ detect_platform() {
 	OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 	case $OS in
 	darwin | linux) ;;
-	*) die "unsupported OS: $OS (Seamless ships macOS and Linux builds; build from source with Go 1.26+)" ;;
+	*) die "unsupported OS: $OS (Seamless ships macOS and Linux builds; build from source with Go 1.27+)" ;;
 	esac
 
 	ARCH=$(uname -m)
