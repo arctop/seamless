@@ -10,6 +10,14 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](https://thereisnospoon.org/docs/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.11.7 {#v0-11-7}
+
+Released 2026-12-04 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.7)
+
+### Features
+
+- feat(diary): run time, live usage inside long turns, and restricted accounts' agents striped (#45)
+
 ## v0.11.6 {#v0-11-6}
 
 Released 2026-12-04 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.6)
