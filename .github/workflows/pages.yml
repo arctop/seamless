@@ -12,7 +12,10 @@ name: Pages
 # The repository settings this needs, once (the owner's; SITE.md "Go live"):
 # - Pages > Build and deployment > Source: GitHub Actions, which replaces
 #   the legacy build of main:/docs. The custom domain stays as set there.
-# - The github-pages environment admits the tags v* and site-*.
+# - The github-pages environment admits the tags v* and site-*, and its
+#   required reviewer is the owner, whom admins cannot bypass: every deploy,
+#   a release's included, waits for the owner's approval. A key that pushes
+#   as an admin can create a site-* tag, but cannot publish with it.
 # - The tag ruleset that keeps v* tags admin-only covers site-* too.
 on:
   push:

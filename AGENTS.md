@@ -1505,7 +1505,9 @@ attempt files. Every other install only notifies. Owner decisions: memory
   CI holds no secret, and the Homebrew cask is pushed
   by the owner (`scripts/release/cask.sh`). The site is published from a tag
   too (`pages.yml`: the release's own, or an admin-only `site-*` tag), never
-  from a main push, so main alone cannot change the installers it serves.
+  from a main push, so main alone cannot change the installers it serves, and
+  every deploy waits for the owner's approval of the `github-pages`
+  environment, which admins cannot bypass.
   Keep the darwin assets' names and layout goreleaser's: the installers, the
   updater and `seam touchid enroll` read them
   (`TestDarwinArchive_IsLaidOutAsV082`, `TestRenderCask_IsGoreleasersCask`).

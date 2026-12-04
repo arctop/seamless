@@ -356,9 +356,9 @@ What you are accepting when you run this:
   the owner's signatures and installs as before.
 - **The trust root of a fresh install is the site.** The installer you pipe to
   a shell is served from thereisnospoon.org, which publishes only from release
-  tags and the maintainers' `site-*` tags, and the keys it checks the owner's
-  signature against are the ones it
-  carries. So a fresh install trusts whoever can publish the site - TLS
+  tags and the maintainers' `site-*` tags, each deploy only once the owner
+  approves it, and the keys it checks the owner's signature against are the
+  ones it carries. So a fresh install trusts whoever can publish the site - TLS
   authenticates the host, nothing authenticates the script before it runs.
   What the installer's checks then add is that a release whose assets the
   owner did not sign is refused while the site still serves the owner's
