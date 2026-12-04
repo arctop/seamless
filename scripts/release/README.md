@@ -13,7 +13,9 @@ A release is built in two places from one config, `.goreleaser.yaml`:
 The macOS assets reach CI as the tag's draft release. CI accepts them only if
 each one matches the sha256 manifest in the owner's signed tag. CI holds no
 secret: the `release` environment makes every release wait for the owner's
-approval, twice, and the owner pushes the Homebrew cask.
+approval, twice, the `github-pages` environment holds the site's deploy for a
+third, and the owner pushes the Homebrew cask. Admins cannot bypass either
+environment.
 
 `checksums.txt` lists every archive, the macOS assets and both installer
 scripts, so the owner's signature over it (`checksums.txt.sshsig`) covers
@@ -83,7 +85,9 @@ the repository root, an OpenSSH allowed_signers file in the namespace
 ## The release, in order
 
 1. **Prepare.** The prep commit (`docs: prepare vX.Y.Z`) is on main, and CI on
-   it is green.
+   it is green. Main takes changes only through pull requests, the owner's
+   included, so it lands as a pull request merged once its required checks
+   pass.
 2. **Build the macOS half:** `SEAMLESS_RELEASE_SIGNER=<helper> scripts/release/macos.sh
    vX.Y.Z`. It checks that:
    - the tree is clean;
@@ -141,6 +145,10 @@ the repository root, an OpenSSH allowed_signers file in the namespace
      published bytes (the Sigstore pair and bundle against the exact tag
      identity, and the owner's), publishes to the MCP registry, and publishes
      the site from the tag (`pages.yml`).
+   - The site's deploy waits for one more approval, of the `github-pages`
+     environment (Review deployments -> `github-pages` -> Approve). Until
+     then the release is published and the site still serves the previous
+     installers.
 7. **The cask:** `scripts/release/cask.sh vX.Y.Z`. Add `--dry-run` first to
    see the change.
    - It checks the release's `checksums.txt` against its Sigstore bundle for
@@ -149,7 +157,9 @@ the repository root, an OpenSSH allowed_signers file in the namespace
    - It renders the cask as goreleaser did, and pushes it to
      `arctop/homebrew-tap` with your login.
    - A prerelease gets no cask.
-8. **The changelog:** `make changelog`, then commit and push.
+8. **The changelog:** `make changelog`, then commit and land it through a pull
+   request. Land it right after the tag push: once the tag is on origin,
+   main's `docs-check` fails on changelog drift until it does.
    - A main push no longer reaches the site, so publish the refreshed site
      with a `site-*` tag:
 
@@ -157,7 +167,9 @@ the repository root, an OpenSSH allowed_signers file in the namespace
      git tag -s site-YYYYMMDD -m site-YYYYMMDD && git push origin site-YYYYMMDD
      ```
 
-   - Then `make indexnow`.
+   - Its deploy waits for the owner's approval of the `github-pages`
+     environment, like the release's.
+   - Then, once the site is live, `make indexnow`.
 
 ## Which keys may sign: `release_signers`
 

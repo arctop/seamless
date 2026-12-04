@@ -577,15 +577,28 @@ The site is published from a tag, never from a push to main
 - Between releases, an admin-only `site-*` tag publishes it, for example
   the changelog refresh after a release or a docs fix:
   `git tag -s site-YYYYMMDD -m site-YYYYMMDD && git push origin site-YYYYMMDD`.
+- Either way the deploy waits for the owner: the `github-pages` environment
+  requires the owner's approval, and admins cannot bypass it. Approve it in
+  the run (Review deployments -> `github-pages` -> Approve), then run
+  `make indexnow` once it is live.
 
 Pushing main therefore changes nothing at thereisnospoon.org, the installers
-included.
+included. Main itself takes changes only through pull requests, the owner's
+included: its ruleset lets an admin merge a pull request past the rule but
+never push main directly.
 
 1. GitHub repo Settings -> Pages -> Build and deployment -> Source: **GitHub
    Actions**. (It was the legacy `main` branch, `/docs` folder build.) Then:
    - The `github-pages` environment admits the tags `v*` and `site-*`, and
      no branch.
+   - The `github-pages` environment's required reviewer is the owner, with
+     "Allow administrators to bypass" off. A key that pushes as an admin
+     (an agent account's deploy key does) can then create a `site-*` tag,
+     but its deploy still waits for the owner.
    - The tag ruleset that keeps `v*` tags admin-only also covers `site-*`.
+   - The `main` ruleset admits changes only through pull requests, and its
+     admin bypass applies to pull requests only (bypass mode "pull request"),
+     so the same key cannot push main either.
    - Under Actions the `CNAME` file is not read; the custom domain is the
      one set in the Pages settings.
 2. DNS for thereisnospoon.org: apex A records to GitHub Pages IPs

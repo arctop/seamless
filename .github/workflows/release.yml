@@ -331,7 +331,8 @@ jobs:
   # release signed. A prerelease (a tag with a suffix, v0.9.0-rc.1) leaves
   # the site as it was, like the update check and /releases/latest. A
   # failure leaves the release intact; the next site-* tag or release
-  # publishes the site.
+  # publishes the site. pages.yml's github-pages environment holds the
+  # deploy for the owner's approval, the run's third.
   pages:
     needs: publish
     if: ${{ !cancelled() && needs.publish.result == 'success' && !contains(github.ref_name, '-') }}
