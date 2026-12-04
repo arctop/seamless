@@ -107,9 +107,15 @@ func (h *Handler) subagentStart(w http.ResponseWriter, r *http.Request) {
 
 	// This is the only parent-session mutation: no ensure, project registration,
 	// re-scope, rename, model update, findings harvest, or completion occurs here.
+	// A subagent's start falls inside a turn, so it also keeps the
+	// conversation's usage current, as a prompt does (usage_live.go).
 	h.touchAmbient(ctx, client, p.ParentSessionID)
+	readUsage, _ := h.askLiveUsageDuring(ctx, w, client, p.ParentSessionID, p.TranscriptPath)
 	h.writeContextResponse(ctx, w, "SubagentStart", "subagent-start", client,
 		p.ParentSessionID, "", briefing, briefing != "", injectedIDs)
+	if readUsage != nil {
+		readUsage()
+	}
 }
 
 func (h *Handler) subagentStop(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +148,14 @@ func (h *Handler) subagentStop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A subagent's end falls inside its parent's turn: ask for the
+	// conversation's usage, as a prompt does (usage_live.go), before anything
+	// writes the answer, and start a read of the daemon's own once it is
+	// written.
+	usageCtx, usageCancel := context.WithTimeout(r.Context(), h.timeout)
+	readUsage, _ := h.askLiveUsageDuring(usageCtx, w, client, p.ParentSessionID, p.TranscriptPath)
+	usageCancel()
+
 	// Under peer_auth the transcript is never opened here: `seam hook` waited
 	// for it to settle and pushed the prompt and report (pushed.go).
 	if h.subagentCaptureRuns(r.Context(), p) {
@@ -152,6 +166,9 @@ func (h *Handler) subagentStop(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeHookAck(w)
+	if readUsage != nil {
+		readUsage()
+	}
 }
 
 // subagentCaptureRuns decides whether a subagent capture runs at all: the

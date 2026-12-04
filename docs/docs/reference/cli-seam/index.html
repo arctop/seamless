@@ -1300,7 +1300,12 @@ exits 1; it never silently becomes Claude Code.</li>
 <li><strong><code>post-tool-use</code> pre-filters locally.</strong> It fires machine-wide on every
 <code>Write</code>/<code>Edit</code>, so the CLI drops everything that is not an <code>ExitPlanMode</code>
 approval or a write to a file directly under <code>~/.claude/plans</code> before loading
-config or touching the network. The daemon re-validates the path anyway.</li>
+config or touching the network. The daemon re-validates the path anyway. At
+most once every three minutes a session, an ordinary edit sends a
+<a href="../../reference/hooks/#usage-nudges">usage nudge</a> instead: the session's id and
+its transcript's path, nothing of the edit, dialed once and given up after
+2s. The interval is kept in one empty file a session under
+<code>usage-nudge/</code> in seam's folder of the user cache directory.</li>
 <li><strong>On the peer_auth socket the hook makes the captures.</strong> With <code>server_url</code>
 naming the socket the daemon opens none of the agent's files, so <code>seam hook</code>
 reads them and sends what it found beside the payload: the transcript's
@@ -1315,9 +1320,9 @@ one line on stderr and not retried. When the daemon's answer to a
 Codex's <code>stop</code>) asks for it, or a later answer asks for a pending one whose
 end signal never sent it, the hook starts <code>seam hook-transcript</code> to send the
 whole transcript, gzip-compressed, in a request of its own, and returns at
-once. With the Diary on, an answer to a Claude Code <code>user-prompt-submit</code> may
-ask for the session's usage, and the hook starts <code>seam hook-usage</code> the same
-way; an answer to a <code>session-start</code> or <code>session-end</code> may ask for the
+once. With the Diary on, an answer to a Claude Code <code>user-prompt-submit</code>,
+<code>subagent-start</code> or <code>subagent-stop</code>, or to a usage nudge, may ask for the
+session's usage, and the hook starts <code>seam hook-usage</code> the same way; an answer to a <code>session-start</code> or <code>session-end</code> may ask for the
 <a href="../../reference/hooks/#owed-usage">owed usage</a> of a conversation that ended
 without its SessionEnd harvest, and the hook starts <code>seam hook-usage --owed</code>.
 On any other <code>server_url</code> the payload is forwarded exactly as the client
@@ -1349,10 +1354,11 @@ transcript folder, and any other is reported to the daemon unread
 (<a href="../../reference/hooks/#transcripts">transcript copies</a>).</p>
 <p><code>seam hook-usage</code> is the same kind of helper, for a live Claude Code
 session's usage: <code>seam hook</code> starts it, detached, when the daemon's answer to
-a prompt asks for it (the Diary is on, and the daemon's own throttle says the
-session's usage ledger is due). It reads the transcript the prompt named, the
-transcripts of the subagents it launched included, and sends the session's
-usage ledger rows over the peer_auth socket, and only there. It gives up after
+a prompt, a subagent's start or stop, or a usage nudge asks for it (the Diary
+is on, and the daemon's own throttle says the session's usage ledger is due).
+It reads the transcript the hook named, the transcripts of the subagents it
+launched included, and sends the session's usage ledger rows and run time
+over the peer_auth socket, and only there. It gives up after
 a minute, and a transcript with no usage in it yet sends nothing
 (<a href="../../reference/hooks/#mid-session-usage">mid-session usage</a>). <code>--owed</code> marks a
 path the daemon named for a conversation whose usage is

@@ -12,6 +12,7 @@ import (
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/harvest"
+	"github.com/arctop/seamless/internal/store"
 )
 
 // harvestFallback is the finding recorded when no assistant text can be
@@ -39,11 +40,12 @@ func harvestFindings(path string) string { return harvest.Findings(path) }
 // (harvest.ClaudeTokens).
 func claudeTranscriptTokens(path string) (core.TokenUsage, bool) { return harvest.ClaudeTokens(path) }
 
-// claudeTranscriptUsage is a Claude Code transcript's token totals and usage
-// ledger rows, its subagents' transcripts included, from one pass
-// (harvest.ClaudeUsage).
-func claudeTranscriptUsage(path string) (core.TokenUsage, []core.UsageBucket, bool) {
-	return harvest.ClaudeUsage(path)
+// claudeTranscriptHarvest is a Claude Code transcript's usage ledger rows and
+// run time, its subagents' transcripts included, from one pass
+// (harvest.ClaudeHarvest), as a ledger write takes them.
+func claudeTranscriptHarvest(path string) (store.ConversationRead, bool) {
+	h, ok := harvest.ClaudeHarvest(path)
+	return store.ConversationRead{Rows: h.Rows, Run: h.Run}, ok
 }
 
 // codexRolloutTokens is a Codex rollout's cumulative token totals

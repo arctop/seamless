@@ -175,16 +175,16 @@ func backfillSession(ctx context.Context, client *http.Client, cfg config.Config
 		out.Result = backfillMissing
 		return out
 	}
-	totals, rows, ok := harvest.ClaudeUsage(out.Transcript)
+	h, ok := harvest.ClaudeHarvest(out.Transcript)
 	switch {
 	case !ok:
 		out.Result = backfillNoUsage
 		return out
-	case len(rows) > harvest.MaxUsageRows:
+	case len(h.Rows) > harvest.MaxUsageRows:
 		out.Result = backfillTooLarge
 		return out
 	}
-	push := harvest.Push{Version: harvest.PushVersion, Tokens: &totals, Usage: rows}
+	push := harvest.Push{Version: harvest.PushVersion, Tokens: &h.Totals, Usage: h.Rows, Run: h.RunWithinCap()}
 	if err := push.Validate(); err != nil {
 		out.Result, out.Error = backfillRefused, err.Error()
 		return out

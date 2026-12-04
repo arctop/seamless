@@ -6,9 +6,13 @@ package hooks
 // killed one's stays empty. While the Diary is on, UserPromptSubmit -- the
 // hook Claude Code fires on every prompt; it installs no Stop hook -- keeps
 // the conversation's ledger current: by then the previous turn is on disk.
+// A turn can run for hours on one prompt, so the hooks that fire inside a
+// turn ask too (askLiveUsageDuring): a subagent's start and stop, and an
+// edit's usage nudge, which `seam hook` sends at most once per
+// harvest.UsageNudgeInterval for a session (harvest.UsageLiveHeader).
 //
-// It adds nothing to the prompt's wait. The daemon decides, then answers
-// first (askLiveUsage). It asks only:
+// It adds nothing to the hook's wait. The daemon decides, then answers first
+// (askLiveUsage). It asks only:
 //
 //   - while the Diary is on, read live: the file/env base with the console's
 //     override over it, so the toggle needs no restart;
@@ -16,8 +20,8 @@ package hooks
 //     ambient row: a session in a locked project takes no counts before the
 //     owner approves, as at its end;
 //   - at most once per usageLiveInterval for a conversation, and never while
-//     a read of it is under way (the throttle, which lives here, so the client
-//     keeps no state).
+//     a read of it is under way (the throttle, which lives here: the client
+//     keeps none for a prompt, and only its nudges' interval for an edit).
 //
 // How the rows come is the transport's:
 //
@@ -35,7 +39,7 @@ package hooks
 //     peer_auth -- nothing is read, asked or recorded: the session's end
 //     harvests it, and records its skip there, never once a prompt.
 //
-// Both write through store.RefreshConversationUsage: the replace rule of every
+// Both write through store.RefreshConversationRead: the replace rule of every
 // Claude Code harvest, so it is idempotent with itself and with SessionEnd,
 // except that rows counting fewer messages than the ledger holds (a read a
 // later harvest overtook, the end's included) write nothing, and rows the
@@ -167,6 +171,16 @@ func (l *liveUsage) done(key string) {
 	}
 }
 
+// throttled reports whether key is throttled now, as claim would find it:
+// asked within usageLiveInterval, or read at this moment. A hook that fires
+// often checks it before it looks anything up.
+func (l *liveUsage) throttled(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	c, ok := l.convs[key]
+	return ok && (c.reading || now.Sub(c.asked) < usageLiveInterval)
+}
+
 // answer reports whether a push for key answers an ask still open -- made
 // within usageLiveInterval, which outlasts harvest.UsagePushTimeout -- and
 // closes it: one push an ask.
@@ -198,21 +212,42 @@ func (h *Handler) askLiveUsage(ctx context.Context, w http.ResponseWriter, clien
 
 // askLiveUsageBare is askLiveUsage for a prompt the hook answers without
 // reading its text: a body naming none in the field decodePrompt reads. The
-// harvest needs no prompt text, so it does not depend on that field. The
-// Diary comes first: with it off nothing is looked up, and the answer is the
-// empty one the hook always gave such a prompt.
+// harvest needs no prompt text, so it does not depend on that field.
 func (h *Handler) askLiveUsageBare(ctx context.Context, w http.ResponseWriter, client Client, p promptPayload) (read func()) {
-	if h.db == nil || client != ClientClaudeCode || p.SessionID == "" || !h.featureOn(ctx, features.Diary) {
-		return nil
+	read, _ = h.askLiveUsageDuring(ctx, w, client, p.SessionID, p.TranscriptPath)
+	return read
+}
+
+// askLiveUsageDuring is askLiveUsage at a hook that is not a prompt the
+// handler has read: a subagent's start or stop, an edit's usage nudge, a bare
+// prompt. sessionID is the conversation's namespaced id ("" when the caller
+// may not act on it), transcriptPath the main transcript its payload names.
+// The throttle comes first and the Diary next, so a conversation asked within
+// usageLiveInterval, and every one while the Diary is off, looks nothing up.
+//
+// live reports whether the daemon keeps this conversation's usage current at
+// all -- the Diary on, the caller's own Claude Code conversation, a way to
+// read it (liveWayOf) -- whether or not the throttle let this hook ask: a
+// nudge that is not live is answered with harvest.UsageLiveHeader, and the
+// client then waits harvest.UsageNudgeOffInterval before the next.
+func (h *Handler) askLiveUsageDuring(ctx context.Context, w http.ResponseWriter, client Client, sessionID, transcriptPath string) (read func(), live bool) {
+	if h.db == nil || client != ClientClaudeCode || sessionID == "" {
+		return nil, false
 	}
-	reach, _ := h.sessionReachOf(ctx, client, p.SessionID)
-	amb, found := h.ambientRow(ctx, client, p.SessionID)
-	p.Host = amb.Host
+	if h.live.throttled(liveKey(client, sessionID), h.now()) {
+		return nil, true
+	}
+	if !h.featureOn(ctx, features.Diary) {
+		return nil, false
+	}
+	reach, _ := h.sessionReachOf(ctx, client, sessionID)
+	amb, found := h.ambientRow(ctx, client, sessionID)
+	p := promptPayload{SessionID: sessionID, TranscriptPath: transcriptPath, Host: amb.Host}
 	way, path, ok := h.liveWayOf(ctx, client, p, amb, found, reach)
 	if !ok {
-		return nil
+		return nil, false
 	}
-	return h.claimLiveUsage(ctx, w, client, p.SessionID, way, path)
+	return h.claimLiveUsage(ctx, w, client, sessionID, way, path), true
 }
 
 // liveWayOf is how a prompt's conversation may have its usage kept current,
@@ -259,21 +294,21 @@ func (h *Handler) readLiveUsage(ctx context.Context, client Client, key, externa
 	ctx = context.WithoutCancel(ctx)
 	h.live.wg.Go(func() {
 		defer h.live.done(key)
-		_, rows, ok := claudeTranscriptUsage(path)
+		read, ok := claudeTranscriptHarvest(path)
 		if !ok {
 			return
 		}
 		ctx, cancel := context.WithTimeout(ctx, usageLiveTimeout)
 		defer cancel()
-		h.refreshUsage(ctx, client, externalID, rows)
+		h.refreshUsage(ctx, client, externalID, read)
 	})
 }
 
-// refreshUsage writes a live conversation's rows
-// (store.RefreshConversationUsage). ok is false when the write failed, which
+// refreshUsage writes a live conversation's rows and run time
+// (store.RefreshConversationRead). ok is false when the write failed, which
 // it records.
-func (h *Handler) refreshUsage(ctx context.Context, client Client, externalID string, rows []core.UsageBucket) (got store.UsageRefresh, ok bool) {
-	got, err := store.RefreshConversationUsage(ctx, h.db, client.externalIdentity(), externalID, rows, time.Now().UTC())
+func (h *Handler) refreshUsage(ctx context.Context, client Client, externalID string, read store.ConversationRead) (got store.UsageRefresh, ok bool) {
+	got, err := store.RefreshConversationRead(ctx, h.db, client.externalIdentity(), externalID, read, time.Now().UTC())
 	if err != nil {
 		h.recordHookError(ctx, "prompt-usage-harvest", client, err, "external_session_id", externalID)
 		return got, false
@@ -401,7 +436,7 @@ func (h *Handler) usagePush(w http.ResponseWriter, r *http.Request) {
 		writeUsageAnswer(w, http.StatusNotFound, harvest.UsagePushAnswer{Error: usageNotAsked})
 		return
 	}
-	got, ok := h.refreshUsage(ctx, client, externalID, push.Usage)
+	got, ok := h.refreshUsage(ctx, client, externalID, store.ConversationRead{Rows: push.Usage, Run: push.Run})
 	switch {
 	case !ok:
 		writeUsageAnswer(w, http.StatusServiceUnavailable, harvest.UsagePushAnswer{Error: "the session's ledger could not be written"})

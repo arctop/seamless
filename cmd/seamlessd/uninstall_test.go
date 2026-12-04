@@ -288,6 +288,7 @@ func TestUninstallCacheRecords_AreTheSixFiles(t *testing.T) {
 	dir := update.ClientStateDir(cache)
 	require.Equal(t, root, r.root)
 	require.Equal(t, dir, r.dir)
+	require.Equal(t, filepath.Join(root, "usage-nudge"), r.nudges)
 	require.Equal(t, []string{
 		update.ClientLockPath(dir), update.ClientRecordPath(dir), update.ClientLogPath(dir),
 		filepath.Join(root, "touchid-update.lock"), filepath.Join(root, "touchid-update.json"), filepath.Join(root, "touchid-update.log"),
@@ -310,6 +311,51 @@ func TestUninstallCacheRecords_TouchIDNamesAreSeams(t *testing.T) {
 		require.True(t, re.Match(src), "cmd/seam names %s %q", name, touchIDUpdateFiles[i])
 	}
 	require.Contains(t, string(src), `filepath.Join(dir, "seamless")`, "seam's cache folder is <user cache>/seamless")
+}
+
+// The usage nudge markers' folder name is seam's own (cmd/seam/hook_nudge.go),
+// copied for the same reason.
+func TestUninstallCacheRecords_NudgeFolderIsSeams(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "seam", "hook_nudge.go"))
+	require.NoError(t, err)
+	re := regexp.MustCompile(`usageNudgeDirName\s*=\s*"` + regexp.QuoteMeta(usageNudgeDirName) + `"`)
+	require.True(t, re.Match(src), "cmd/seam names its nudge folder %q", usageNudgeDirName)
+}
+
+// --purge removes the nudge markers' folder whole, and a dry run names it;
+// a link in its place is left, and what it points at with it.
+func TestPurgeData_DeletesTheNudgeMarkers(t *testing.T) {
+	r := uninstallCacheRecords(filepath.Join(t.TempDir(), "cache"))
+	require.NoError(t, os.MkdirAll(r.nudges, 0o700))
+	marker := filepath.Join(r.nudges, "5f0e7a2c-session")
+	require.NoError(t, os.WriteFile(marker, nil, 0o600))
+
+	out := captureStdout(t, func() error {
+		purgeData(filepath.Join(t.TempDir(), "config"), "", r, true)
+		return nil
+	})
+	require.FileExists(t, marker)
+	require.Contains(t, out, "would delete "+tildePath(r.nudges))
+
+	out = captureStdout(t, func() error {
+		purgeData(filepath.Join(t.TempDir(), "config"), "", r, false)
+		return nil
+	})
+	require.NoDirExists(t, r.nudges)
+	require.Contains(t, out, "deleted "+tildePath(r.nudges))
+	require.DirExists(t, r.root, "the cache folder is shared, never deleted")
+
+	elsewhere := filepath.Join(t.TempDir(), "elsewhere")
+	require.NoError(t, os.MkdirAll(elsewhere, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(elsewhere, "kept"), nil, 0o600))
+	if err := os.Symlink(elsewhere, r.nudges); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	captureStdout(t, func() error {
+		purgeData(filepath.Join(t.TempDir(), "config"), "", r, false)
+		return nil
+	})
+	require.FileExists(t, filepath.Join(elsewhere, "kept"))
 }
 
 // --purge deletes the six records and nothing else in the cache folder: the

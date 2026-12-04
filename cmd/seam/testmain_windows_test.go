@@ -27,5 +27,8 @@ func TestMain(m *testing.M) {
 	spawnFollowUp = func(string, []string) error {
 		return errors.New("a test reached the real follow-up spawner: pass hookOpts.spawnExe")
 	}
+	// Nor does it keep usage nudge markers in the real cache folder: with no
+	// folder it sends no nudge. A test that wants them passes hookOpts.nudgeDir.
+	defaultUsageNudgeDir = func() string { return "" }
 	os.Exit(m.Run())
 }

@@ -40,11 +40,12 @@ type span struct {
 	starts []time.Time // the days' midnights
 
 	usage   []store.UsageRow
+	run     []store.RunRow
 	events  []store.DiaryEvent
 	commits []store.DiaryCommit
 	// around is the sessions created or last updated in the span; sessions is
-	// every session the span names (around, the ledger's and the events'),
-	// keyed by id. An id the handle does not hold is absent.
+	// every session the span names (around, the ledger's, its run time's and
+	// the events'), keyed by id. An id the handle does not hold is absent.
 	around   []store.DiarySession
 	sessions map[string]store.DiarySession
 	// tasks is every task the span's transitions name, and with plans every
@@ -63,6 +64,9 @@ func load(ctx context.Context, db *sql.DB, lo, hi time.Time, loc *time.Location,
 	s := &span{lo: lo, hi: hi, loc: loc, starts: dayStarts(lo, hi)}
 	var err error
 	if s.usage, err = store.UsageBetween(ctx, db, lo, hi); err != nil {
+		return nil, fmt.Errorf("diary: %w", err)
+	}
+	if s.run, err = store.RunBetween(ctx, db, lo, hi); err != nil {
 		return nil, fmt.Errorf("diary: %w", err)
 	}
 	if s.events, err = store.DiaryEvents(ctx, db, lo, hi, dayKinds); err != nil {
@@ -85,6 +89,9 @@ func load(ctx context.Context, db *sql.DB, lo, hi time.Time, loc *time.Location,
 		}
 	}
 	for _, r := range s.usage {
+		need(r.SessionID)
+	}
+	for _, r := range s.run {
 		need(r.SessionID)
 	}
 	var taskIDs []string
@@ -178,6 +185,7 @@ func comparePlans(a, b store.PlanRef) int {
 type dayRows struct {
 	lo, hi  time.Time
 	usage   []store.UsageRow
+	run     []store.RunRow
 	events  []store.DiaryEvent
 	commits []store.DiaryCommit
 	// started and updated are the sessions created, and last updated, on the
@@ -199,6 +207,11 @@ func (s *span) split() []dayRows {
 	for _, r := range s.usage {
 		if i := dayIndex(s.starts, s.hi, r.Bucket); i >= 0 {
 			out[i].usage = append(out[i].usage, r)
+		}
+	}
+	for _, r := range s.run {
+		if i := dayIndex(s.starts, s.hi, r.Bucket); i >= 0 {
+			out[i].run = append(out[i].run, r)
 		}
 	}
 	for _, e := range s.events {

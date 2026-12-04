@@ -11495,6 +11495,14 @@ back on its next call, exactly as yours does - but a call naming another
 account's agent process, or yours, reopens nothing, and a session in a project
 the account no longer reaches stays expired.
 
+**The Diary tells its agents from yours.** Its sessions count in the
+[Diary](/reference/console/#diary)'s day as yours do, but its agents are
+agents of their own: each wears the color of its client and model, striped,
+in the agents ring and the day rhythm (your agent on the same ones stays
+plain), and every legend, readout and table names it with the account last
+("cc · opus-5-5 · _example_agent"). Its session lines carry the "written by
+account _example_agent" chip.
+
 **A security monitor can tell its work from yours.** With the
 [metadata feed](/guides/security-monitor/#what-a-frame-carries) on, every frame of its
 requests - tool calls, hooks and A2A, writes, proposals, task changes and refused
@@ -16570,7 +16578,12 @@ A few behaviors matter if you are debugging a hook:
 - **`post-tool-use` pre-filters locally.** It fires machine-wide on every
   `Write`/`Edit`, so the CLI drops everything that is not an `ExitPlanMode`
   approval or a write to a file directly under `~/.claude/plans` before loading
-  config or touching the network. The daemon re-validates the path anyway.
+  config or touching the network. The daemon re-validates the path anyway. At
+  most once every three minutes a session, an ordinary edit sends a
+  [usage nudge](/reference/hooks/#usage-nudges) instead: the session's id and
+  its transcript's path, nothing of the edit, dialed once and given up after
+  2s. The interval is kept in one empty file a session under
+  `usage-nudge/` in seam's folder of the user cache directory.
 - **On the peer_auth socket the hook makes the captures.** With `server_url`
   naming the socket the daemon opens none of the agent's files, so `seam hook`
   reads them and sends what it found beside the payload: the transcript's
@@ -16585,9 +16598,9 @@ A few behaviors matter if you are debugging a hook:
   Codex's `stop`) asks for it, or a later answer asks for a pending one whose
   end signal never sent it, the hook starts `seam hook-transcript` to send the
   whole transcript, gzip-compressed, in a request of its own, and returns at
-  once. With the Diary on, an answer to a Claude Code `user-prompt-submit` may
-  ask for the session's usage, and the hook starts `seam hook-usage` the same
-  way; an answer to a `session-start` or `session-end` may ask for the
+  once. With the Diary on, an answer to a Claude Code `user-prompt-submit`,
+  `subagent-start` or `subagent-stop`, or to a usage nudge, may ask for the
+  session's usage, and the hook starts `seam hook-usage` the same way; an answer to a `session-start` or `session-end` may ask for the
   [owed usage](/reference/hooks/#owed-usage) of a conversation that ended
   without its SessionEnd harvest, and the hook starts `seam hook-usage --owed`.
   On any other `server_url` the payload is forwarded exactly as the client
@@ -16622,10 +16635,11 @@ transcript folder, and any other is reported to the daemon unread
 
 `seam hook-usage` is the same kind of helper, for a live Claude Code
 session's usage: `seam hook` starts it, detached, when the daemon's answer to
-a prompt asks for it (the Diary is on, and the daemon's own throttle says the
-session's usage ledger is due). It reads the transcript the prompt named, the
-transcripts of the subagents it launched included, and sends the session's
-usage ledger rows over the peer_auth socket, and only there. It gives up after
+a prompt, a subagent's start or stop, or a usage nudge asks for it (the Diary
+is on, and the daemon's own throttle says the session's usage ledger is due).
+It reads the transcript the hook named, the transcripts of the subagents it
+launched included, and sends the session's usage ledger rows and run time
+over the peer_auth socket, and only there. It gives up after
 a minute, and a transcript with no usage in it yet sends nothing
 ([mid-session usage](/reference/hooks/#mid-session-usage)). `--owed` marks a
 path the daemon named for a conversation whose usage is
@@ -18247,7 +18261,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening box | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt. |
+| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening box | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). |
 | `console.level` | Settings → [Experience](/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](/reference/console/#backups) | From the next scheduled backup. |
 
@@ -19387,9 +19401,9 @@ install order:
 | `SessionStart` | `startup\|resume\|clear\|compact` | command (`seam hook session-start`) | 10s | `/api/hooks/session-start` | Registers the agent's cwd in the repo→project map, assembles the `<seam-briefing>`, and creates or resumes an opaque `cc/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
 | `UserPromptSubmit` | none | command (`seam hook user-prompt-submit`) | 5s | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one. A miss is logged as a `hook.prompt` event. With the Diary on, it also keeps the session's [usage ledger current](#mid-session-usage), read after the prompt is answered, at most once every three minutes. |
 | `SessionEnd` | none | command (`seam hook session-end`) | 10s | `/api/hooks/session-end` | Harvests findings and the session's model token usage, and completes the agent's sessions. The usage counts the transcripts of the subagents it launched too, which Claude Code keeps beside the session's (`<session>/subagents/agent-*.jsonl`). When the agent already ended its session with `session_end`, or the idle reaper expired it, the hook records the token usage alone, on that session, which stays as it ended. Bare ack - Claude Code's schema has no `hookSpecificOutput` for `SessionEnd`. |
-| `PostToolUse` | `Write\|Edit\|MultiEdit\|ExitPlanMode` | command (`seam hook post-tool-use`) | 10s | `/api/hooks/post-tool-use` | Captures plan-file iterations (`Write`/`Edit`/`MultiEdit` under the plans dir) and plan approvals (`ExitPlanMode`), and heartbeats the ambient session for those calls only: `seam hook` drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing. |
-| `SubagentStart` | none | command (`seam hook subagent-start`) | 10s | `/api/hooks/subagent-start` | Injects the child briefing - pinned constraints, up to three `RELEVANT:` memories matched from the child's spawn prompt, and a recall/memory_read footer - into every Task subagent and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session. |
-| `SubagentStop` | none | command (`seam hook subagent-stop`) | 10s | `/api/hooks/subagent-stop` | Caches a planning subagent's prompt and final report as a `cc-agent-<agent_id>` note in the plan composition. |
+| `PostToolUse` | `Write\|Edit\|MultiEdit\|ExitPlanMode` | command (`seam hook post-tool-use`) | 10s | `/api/hooks/post-tool-use` | Captures plan-file iterations (`Write`/`Edit`/`MultiEdit` under the plans dir) and plan approvals (`ExitPlanMode`), and heartbeats the ambient session for those calls only: `seam hook` drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing. At most once every three minutes a session, an ordinary edit sends a [usage nudge](#usage-nudges) instead, which names no tool and no file. |
+| `SubagentStart` | none | command (`seam hook subagent-start`) | 10s | `/api/hooks/subagent-start` | Injects the child briefing - pinned constraints, up to three `RELEVANT:` memories matched from the child's spawn prompt, and a recall/memory_read footer - into every Task subagent and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session. With the Diary on, it also keeps the parent's [usage ledger current](#mid-session-usage). |
+| `SubagentStop` | none | command (`seam hook subagent-stop`) | 10s | `/api/hooks/subagent-stop` | Caches a planning subagent's prompt and final report as a `cc-agent-<agent_id>` note in the plan composition. With the Diary on, it also keeps the parent's [usage ledger current](#mid-session-usage). |
 | `PermissionRequest` | `ExitPlanMode` | command (`seam hook permission-request`) | 10s | `/api/hooks/permission-request` | Marks the session's draft plan as presented when the user is prompted to review an `ExitPlanMode` call. |
 
 Timeouts are in seconds, Claude Code's unit. Server-side the briefing and recall
@@ -19697,25 +19711,29 @@ can stay open for days. While the Diary
 too: by the time a prompt fires, its transcript holds every turn before it,
 and the session's rows are replaced with what that transcript (the transcripts
 of the subagents it launched included) holds, as a `SessionEnd` harvest
-replaces them. With the Diary off, the hook asks, reads and writes nothing it
-did not before.
+replaces them. One turn can run for hours on a single prompt, so the hooks
+that fire inside a turn ask as well: a subagent's start and stop, and an
+ordinary edit's [usage nudge](#usage-nudges). The same read records the
+session's [run time](/reference/console/#diary-run-time) beside its tokens.
+With the Diary off, these hooks ask, read and write nothing they did not
+before.
 
 - **At most once every three minutes a conversation**, by the daemon's own
-  throttle, so the client keeps no state. A prompt sooner asks nothing, and so
-  does one while a read of its conversation is still running. Reading a 2.6 MB
+  throttle, whichever hook asks. A hook sooner asks nothing, and so does one
+  while a read of its conversation is still running. Reading a 2.6 MB
   transcript takes about 3 ms; the largest conversation measured, 139 MiB with
   its 35 subagents' transcripts, about 150 ms.
-- **Never in the prompt's wait.** With peer_auth off, on the agent's own
-  computer, the daemon answers the prompt first and reads the transcript after,
+- **Never in the hook's wait.** With peer_auth off, on the agent's own
+  computer, the daemon answers the hook first and reads the transcript after,
   in the background, two reads at most at once. On the peer_auth socket the
   daemon opens no file a hook names: its answer carries
   `X-Seamless-Usage-Wanted: 1`, and `seam hook` - only when `server_url` names
   the socket - starts `seam hook-usage`, a process of its own in a session of
-  its own, which reads the transcript the prompt named and posts the rows to
+  its own, which reads the transcript the hook named and posts the rows to
   `POST /api/hooks/usage` within a minute: a body naming `session_id` (the
-  agent client's own), with the rows and the totals they sum to under
-  `seamless_capture`, validated as a `SessionEnd` push is. An agent on another
-  computer, and the TCP key under peer_auth, are asked nothing: their
+  agent client's own), with the rows, the totals they sum to and the run time
+  under `seamless_capture`, validated as a `SessionEnd` push is. An agent on
+  another computer, and the TCP key under peer_auth, are asked nothing: their
   `SessionEnd` harvests them.
 - **The route takes a push only where its answer asked for one**: on the
   socket, while the Diary is on, for a session the caller may act on, once for
@@ -19731,9 +19749,37 @@ did not before.
   prompt that asked, and the rest is [owed](#owed-usage) once it ends.
 - **A session in a locked project takes no counts** until the owner approves,
   as at its end, and a session another account started is never asked.
-- **The write is the prompt's heartbeat.** It moves an active session's
-  `updated_at`, as every harvest does, a moment after the prompt that asked; it
+- **The write is the hook's heartbeat.** It moves an active session's
+  `updated_at`, as every harvest does, a moment after the hook that asked; it
   never revives a session the agent or the idle reaper ended.
+
+### Usage nudges {#usage-nudges}
+
+`PostToolUse` fires on every `Write`, `Edit` and `MultiEdit`, and `seam hook`
+sends none of them on unless it is a plan capture. To keep a long turn's usage
+current without a prompt, at most once every three minutes a session it sends
+a **usage nudge** instead: a `post-tool-use` body holding only `session_id`,
+`transcript_path` and `hook_event_name`. No tool name, no file path, no
+content: what the agent edited never leaves the computer.
+
+- **The client keeps the interval**, in one empty file a session under
+  seam's folder in the user cache directory (`usage-nudge/<session id>`,
+  `~/Library/Caches/seamless/usage-nudge/` on macOS, `~/.cache/seamless/usage-nudge/`
+  on Linux), whose modification time says when that session's next nudge may
+  go. Files a day past their time are removed when a new session's first one
+  is made, and `seamlessd uninstall --purge` removes the folder. Without a
+  cache folder, or a file it cannot write, no nudge is sent.
+- **It costs the edit no wait.** The daemon answers a nudge before it reads
+  anything, so `seam hook` dials once - never the event's retry budget - and
+  gives up after 2s.
+- **The daemon does nothing else with it**: no heartbeat, no capture, no
+  record. It asks for the conversation's usage as a prompt would, on the same
+  throttle. When it keeps none of the conversation's usage current - the Diary
+  is off, the session is not the caller's or is in a locked project the owner
+  has not approved, or nothing can read its transcript - its answer carries
+  `X-Seamless-Usage-Live: off`, and that session's edits wait an hour before
+  the next nudge. With the Diary off, a session's edits send at most one nudge
+  an hour.
 
 ## Owed usage {#owed-usage}
 
@@ -19973,7 +20019,9 @@ has its own reason not to be one:
 - **The plan-capture hooks are commands for cost.** `PostToolUse` fires
   machine-wide on every `Write`/`Edit`. The `seam` CLI pre-filters the payload
   locally and drops non-plan events before any config load or network round-trip,
-  so the hot path never touches the network.
+  so the hot path never touches the network: the only exception is a session's
+  [usage nudge](#usage-nudges), at most one every three minutes, which carries
+  nothing of the edit.
 - **`SubagentStart` mirrors the Codex profile.** Both clients run the same
   `seam hook subagent-start` command, so the subagent lifecycle stays one
   transport and one code path across profiles.
@@ -21945,12 +21993,17 @@ median of the active days before this one (a day with a session, a task closed
 or an item kept): up to the 14 most recent within 90 days, and no comparison
 at all with fewer than 3. Today's tiles show no change, since part of a day
 against a whole one would read as a fall every morning, and its agent time and
-tokens say "so far". Each tile jumps to the part of the entry that lists what
-it counts.
+tokens say "so far". On a day whose sessions recorded
+[run time](#diary-run-time), the agent time tile adds "sessions ran *2h 59m*",
+its split in the tooltip. Each tile jumps to the part of the entry that lists
+what it counts.
 
 **Day rhythm.** One column per hour, agent time stacked by agent, the busiest
 hour's figure on its column. A column's full height stands for at least an
-hour of agent time, so a light day looks light.
+hour of agent time, so a light day looks light. An agent of a
+[restricted local account](/guides/peer-auth/#restricted-local-accounts)
+wears the color of its client and model, striped, stacked over your agent on
+the same ones.
 
 **What was worked on.** The day is written in threads. A **plan** thread is
 one plan in one project: the steps that moved that day and the sessions that
@@ -21959,12 +22012,14 @@ one project's tasks outside any plan that moved, and its sessions whose work
 named no plan or task; sessions in no project make a thread named after their
 working directory's last folder. The spotlight's threads are cards: the plan's
 progress before and after the day ("12 → 14 of 14 steps closed"), each task
-that moved with its status before and after, each session with its agent, what
-it was about, its agent time and tokens, then the hours it was worked in, the
-thread's figures, what its sessions kept and the commits it recorded, and a
-**Why this is here** disclosure listing the facts that scored. The other
-threads are one line each under **Also that day**, and the short sessions one
-collapsed row, **N short sessions**.
+that moved with its status before and after, each session with its agent (and
+"written by account *name*" for a restricted account's session, as on the
+Sessions screen), what it was about, its agent time, how long it
+[ran](#diary-run-time) when it recorded that, and its tokens, then the hours
+it was worked in, the thread's figures, what its sessions kept and the commits
+it recorded, and a **Why this is here** disclosure listing the facts that
+scored. The other threads are one line each under **Also that day**, and the
+short sessions one collapsed row, **N short sessions**.
 
 What a session was about is the first of these that exists: the first line of
 the findings its agent wrote, its first prompt of the day, the first line of
@@ -21974,12 +22029,16 @@ the findings the hooks harvested from its transcript, or "Session in
 **The usage panel.** **Agents**: a ring of model tokens by agent (one client
 and one model, named as its pill reads), the day's total in the center and a
 legend row per agent with its share and figure; a day with one agent draws its
-legend line and no ring. **Token mix**: output, fresh input, cache write and
-cache read, as one bar. **Projects**: bars by agent time, or by model tokens on
-a day with none. Then **Tasks closed**, **Kept** (a superseded or archived
-memory is marked), and **Moments**: plans shipped, commits recorded (with what
-recorded them), flags set, and mishaps the agents reported. **Show as table**
-lists every figure the charts draw.
+legend line and no ring. A restricted local account's agent is a segment of
+its own, striped in the color of its client and model and after your agent on
+the same ones, its name ending with the account
+("cc · opus-5-5 · _example_agent").
+**Token mix**: output, fresh input, cache write and cache read, as one bar.
+**Projects**: bars by agent time, or by model tokens on a day with none. Then
+**Tasks closed**, **Kept** (a superseded or archived memory is marked), and
+**Moments**: plans shipped, commits recorded (with what recorded them), flags
+set, and mishaps the agents reported. **Show as table** lists every figure the
+charts draw.
 
 **The rail.** The month as a heat grid shaded by agent time, then its days,
 newest first: each with a bar of its agent time against the month's busiest
@@ -22041,8 +22100,8 @@ than whole:
 - **Unreported** - a session with no token record at all. It is named in a
   note under the tiles, counted as "(N unreported)" on the tokens tile and on
   its thread's card, and never counted as zero. A Claude Code session reports at its end,
-  and while the Diary is on its prompts keep it current
-  ([mid-session usage](/reference/hooks/#mid-session-usage)); one its client
+  and while the Diary is on its prompts, its subagents and its edits keep it
+  current ([mid-session usage](/reference/hooks/#mid-session-usage)); one its client
   never ends reports after the agent's `session_end` or the idle reaper's
   expiry, when the daemon reads its transcript
   ([owed usage](/reference/hooks/#owed-usage)). A Codex session reports at
@@ -22058,6 +22117,30 @@ than whole:
   plan and loose tasks) is in each thread, and counts in full in each: a
   card's figures say how many of its sessions are shared, and the cards never
   add up to the day.
+
+### Run time {#diary-run-time}
+
+**Run time** is how long a session was working, by the
+clock: the agent's turns, its subagents, and the background commands it
+started that ran to their end. It leaves out every wait: on you (a prompt, a
+permission you decided, a question the agent asked you, a plan it showed you)
+and on nothing at all (a session left open). A turn is read from the
+transcript's own timestamps: the time between two lines counts when a turn is
+open and the later line shows work went on until it (a model message, a
+tool's result, a compaction), so a long tool run counts and idle never does.
+A session's subagents add only the time they worked while the agent itself
+did not, and a background command counts from its launch to the notice that
+it completed or failed; one killed or stopped (a dev server left running) never
+counts. The part of the run time when only background commands were running is
+kept apart, and a session's line says "ran *51m*" with the split in its
+tooltip ("Ran 2h 59m: 35m in turns, 2h 24m background commands"). Run time is
+each session's own: two sessions at work at once make twice the clock, but a
+session's subagents never do, which is where it differs from agent time. Only
+a Claude Code transcript records it, read whenever its usage is; a Codex
+session, and a Claude Code session harvested before run time was recorded,
+have none, and say nothing of it rather than "0m". `seam usage backfill`
+reads an ended session's transcripts again while they are still on its
+computer.
 
 ### Links {#diary-links}
 
@@ -22106,9 +22189,12 @@ figures and the rest of the chart goes quiet. From the keyboard each chart is
 one tab stop. Days and project names are real links, so a modified click opens
 a new tab and the grid works without scripts. Colors name agents only: an
 agent keeps one color for the whole month, and agents past the month's five
-busiest share a neutral Other, whose readout names them. A card's presence
-strip lights whole hours, so its readout gives a stretch of hours, not agent
-minutes.
+busiest share a neutral Other, whose readout names them. A restricted local
+account's agent wears its client and model's color, striped, and its time
+counts toward that color's place among the five; its readouts, the tables and
+the ring's description name the account. Other is never striped, and without
+restricted accounts nothing is. A card's presence strip lights whole hours, so
+its readout gives a stretch of hours, not agent minutes.
 
 **Peeks.** A peek opens beside the day on a window 1380px wide or more, and
 under it below that, and the item you clicked stays where it was. Back closes
@@ -22146,7 +22232,8 @@ items kept (counts, never an item).
 `?format=json` answers with the day model, the same at every level: the day
 and its bounds (`day`, `start`, `end`, `hours`, `today`), `headline`,
 `character` (`word` and `rule`), `facts` (the tiles' and the character's
-counts), `usage` (by agent, project and hour, with the token mix,
+counts, with `runSeconds` and `runBackground` on a day with run time; a
+session-day carries its own as `run`), `usage` (by agent, project and hour, with the token mix,
 `unreported` and `approximate`), `spotlight` and `also` (the threads, each with
 its `score` and `reasons`), `short`, `kept`, `moments`, `sessionsStarted` and
 `projects`; then `month` (the rail's month, its days and its agents) and
@@ -23408,11 +23495,13 @@ switched-off page. It owns no MCP tools. The token record underneath is kept
 either way: the [usage ledger](/reference/storage/#what-lives-only-in-sqlite)
 and the event log the Diary reads are written whether it is on or off, so the
 history is there the moment you turn it on. Turning it on adds one cost that
-is not presentation: while it is on, a Claude Code prompt keeps its session's
-usage ledger current, read after the prompt is answered, at most once every
-three minutes a conversation
+is not presentation: while it is on, a Claude Code prompt, subagent or edit
+keeps its session's usage ledger and run time current, read after the hook is
+answered, at most once every three minutes a conversation
 ([mid-session usage](/reference/hooks/#mid-session-usage)). With it off, every
-hook answers and writes exactly as before.
+hook answers and writes as before, except that a session's ordinary edits send
+one [usage nudge](/reference/hooks/#usage-nudges) an hour, which the daemon
+answers and does nothing with.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched
@@ -23426,7 +23515,7 @@ each row is for - it reports the feature's own rows whether it is on or off.
 |---|---|
 | The console | Immediately - nav entries, screens, the search scope, and the overview tiles appear or disappear on the next render. |
 | A tool call | Immediately - a disabled feature's tool is refused as an unknown tool, whatever list the caller is holding. |
-| A hook | Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt, with no restart. |
+| A hook | Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt or subagent, with no restart; a session's edits follow it within an hour. |
 | The agent briefing | The next session start - repo locks' LOCK lines and write screening's marks read the same stored override the console gates on. |
 | A client's tool list | The next time it lists tools, in practice its next session. Seamless declares `listChanged: false` and sends no tool-list notification, so a connected client keeps the list it already has. |
 | The client-side skill | The next `seamlessd install-hooks` run. The daemon does not reach into `~/.claude/skills` on a toggle, so `seamlessd doctor` raises an **info** line while a skill for a disabled feature is still sitting in a client's skill home. |
@@ -24044,11 +24133,19 @@ so losing `seam.db` loses them:
   adds what the session's token counter grew by, a Claude Code conversation
   ended without its `SessionEnd` has its transcript read later
   ([owed usage](/reference/hooks/#owed-usage)), and while the Diary is on a
-  Claude Code prompt keeps a live session's rows current
+  Claude Code prompt, subagent or edit keeps a live session's rows current
   ([mid-session usage](/reference/hooks/#mid-session-usage)). A session's
   token totals are always the sum of its rows. It travels in backups and
   restores with the database; a merge into another instance carries a
-  session's rows only with a session the merge adds. `session_usage_owed`
+  session's rows only with a session the merge adds. `session_run` keeps a
+  Claude Code session's [run time](/reference/console/#diary-run-time) by the
+  same quarter-hours: how many seconds of each it was working, and how many
+  of those only its background commands were running. Every Claude Code read
+  that writes the ledger writes it too, in the same transaction; a session
+  harvested before run time was recorded, or a Codex session, has none. It
+  holds a session id, a time and two counts, travels with the database as the
+  ledger does, and a merge carries it only with a session the merge adds.
+  `session_usage_owed`
   holds one row per conversation whose usage is owed: when it was owed, the
   transcript's last change at the last read, and under peer_auth how often it
   was asked for; a merge leaves it out.

@@ -62,9 +62,9 @@ func monthDay(s *span, d dayRows, t *tally) MonthDay {
 }
 
 // agentTotals sums a month's days by agent the way Day's usage sums one day:
-// the ledger rows by the session's harness and the row's model, split by
-// thread, and the stored total of a session from before the ledger on the
-// day it ended. Its sessions are counted once over the whole month.
+// the ledger rows by the session's harness and account and the row's model,
+// split by thread, and the stored total of a session from before the ledger
+// on the day it ended. Its sessions are counted once over the whole month.
 type agentTotals struct {
 	by       map[string]*AgentUsage
 	sessions map[string]map[string]bool
@@ -74,12 +74,14 @@ func newAgentTotals() *agentTotals {
 	return &agentTotals{by: map[string]*AgentUsage{}, sessions: map[string]map[string]bool{}}
 }
 
-// agent is the running total of one harness and model.
-func (a *agentTotals) agent(harness, model string) *AgentUsage {
-	key := harness + "/" + model
+// agent is the running total of one session's harness and account with
+// model.
+func (a *agentTotals) agent(s store.DiarySession, model string) *AgentUsage {
+	harness := harnessOfSpan(s)
+	key := agentKey(harness, model, s.Account)
 	u, ok := a.by[key]
 	if !ok {
-		u = &AgentUsage{Key: key, Harness: harness, Model: model}
+		u = &AgentUsage{Key: key, Harness: harness, Model: model, Account: s.Account}
 		a.by[key] = u
 		a.sessions[key] = map[string]bool{}
 	}
@@ -89,7 +91,7 @@ func (a *agentTotals) agent(harness, model string) *AgentUsage {
 // add counts day d of span s, its tally t.
 func (a *agentTotals) add(s *span, d dayRows, t *tally) {
 	for _, r := range d.usage {
-		u := a.agent(harnessOfSpan(s.sessions[r.SessionID]), r.Model)
+		u := a.agent(s.sessions[r.SessionID], r.Model)
 		m, tok := minutesOf(r), r.Tokens()
 		u.Minutes += m
 		u.Tokens = addTokens(u.Tokens, tok)
@@ -107,7 +109,7 @@ func (a *agentTotals) add(s *span, d dayRows, t *tally) {
 			continue
 		}
 		ss := s.sessions[id]
-		u := a.agent(harnessOfSpan(ss), ss.Model)
+		u := a.agent(ss, ss.Model)
 		u.Tokens = addTokens(u.Tokens, ss.Totals)
 		u.Approximate.Tokens += ss.Totals.Total
 		a.sessions[u.Key][id] = true

@@ -31,6 +31,16 @@ func TestMonth_AgentsAgreeWithEveryDay(t *testing.T) {
 	explicit := f.session(dmSession{Project: "example-web", Model: "claude-a", Explicit: true,
 		Created: f.at(2026, 11, 11, 14, 0), Updated: f.at(2026, 11, 11, 15, 0)})
 	f.work(explicit, f.at(2026, 11, 11, 14, 0), 25, 30000, "claude-a", core.UsageThreadMain)
+	// A restricted local account's sessions on a model the owner uses too: one
+	// over two days, and one from before the ledger, which counts its stored
+	// total on the day it ended.
+	const account = "_example_agent"
+	theirs := f.session(dmSession{Name: account + ":cc/across-midnight", Project: "example-ops", Model: "claude-a",
+		Account: account, Created: f.at(2026, 11, 12, 23, 0), Updated: f.at(2026, 11, 13, 1, 0)})
+	f.work(theirs, f.at(2026, 11, 12, 23, 30), 60, 60000, "claude-a", core.UsageThreadMain)
+	f.work(theirs, f.at(2026, 11, 12, 23, 40), 20, 20000, "claude-a", core.UsageThreadSubagent)
+	f.session(dmSession{Name: account + ":cc/before-the-ledger", Project: "example-web", Model: "claude-a", Account: account,
+		Created: f.at(2026, 11, 2, 9, 0), Updated: f.at(2026, 11, 2, 11, 0), Totals: core.TokenUsage{Input: 4000, Output: 9000}})
 
 	now := f.at(2026, 11, 14, 15, 0)
 	m, err := monthAt(f.ctx, f.db, f.at(2026, 11, 3, 0, 0), now, loc)
@@ -46,7 +56,7 @@ func TestMonth_AgentsAgreeWithEveryDay(t *testing.T) {
 		require.NoError(t, err)
 		for _, a := range d.Usage.Agents {
 			w := want[a.Key]
-			w.Key, w.Harness, w.Model = a.Key, a.Harness, a.Model
+			w.Key, w.Harness, w.Model, w.Account = a.Key, a.Harness, a.Model, a.Account
 			w.Minutes += a.Minutes
 			w.Tokens = addTokens(w.Tokens, a.Tokens)
 			w.Main = Part{Minutes: w.Main.Minutes + a.Main.Minutes, Tokens: w.Main.Tokens + a.Main.Tokens}
@@ -86,4 +96,15 @@ func TestMonth_AgentsAgreeWithEveryDay(t *testing.T) {
 	}
 	require.True(t, keys["codex/gpt-c"], "a session's ambient name names its harness when no client was recorded")
 	require.True(t, keys["/claude-a"], "an explicit session names no harness")
+	require.True(t, keys["claude-code/claude-a"], "the owner's agent on the model")
+	var acct AgentUsage
+	for _, a := range m.Agents {
+		if a.Key == "claude-code/claude-a@"+account {
+			acct = a
+		}
+	}
+	require.Equal(t, account, acct.Account, "the account's agent on the same model is an agent of its own")
+	require.Equal(t, 1+1, acct.Sessions, "its session over two days counts once, beside the one before the ledger")
+	require.Equal(t, 80, acct.Minutes)
+	require.Equal(t, 13000, acct.Approximate.Tokens)
 }

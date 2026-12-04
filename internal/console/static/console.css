@@ -6788,12 +6788,13 @@ a.pv-fnode:focus-visible { outline: none; }
    The ring split by series, the day's rhythm, ranked bars, the thin segmented
    bar, the month heat grid, the presence strip, the stat tile, and the table
    each one can be read as. Color does one job per chart: a series mark wears
-   --chart-c from its series class (--series-1..5, or Other's neutral), and the
-   single-hue charts never wear a series color -- the month grid and the
-   presence strip are brand light, the ranked bars and the segmented bar ink.
-   Text is always ink. A hovered or focused mark lifts and the rest go quiet
-   (opacity only); the ring and the columns draw on once on arrival and hold
-   still under reduced motion. Nothing here loops.
+   --chart-c from its series class (--series-1..5, or Other's neutral), a
+   striped series (series-striped: a restricted account's agent) its slot's
+   color in stripes, and the single-hue charts never wear a series color --
+   the month grid and the presence strip are brand light, the ranked bars and
+   the segmented bar ink. Text is always ink. A hovered or focused mark lifts
+   and the rest go quiet (opacity only); the ring and the columns draw on once
+   on arrival and hold still under reduced motion. Nothing here loops.
    =========================================================================== */
 .series-1 { --chart-c: var(--series-1); }
 .series-2 { --chart-c: var(--series-2); }
@@ -6801,6 +6802,18 @@ a.pv-fnode:focus-visible { outline: none; }
 .series-4 { --chart-c: var(--series-4); }
 .series-5 { --chart-c: var(--series-5); }
 .series-other { --chart-c: var(--series-other); }
+/* A striped series wears its slot's color in stripes over a ground of the
+   same color, lighter: no token of its own, so every theme block's
+   --series-N carries it. An svg mark paints with its chart's own <pattern>
+   (stripeDefs), whose rects carry the slot's class because pattern content
+   inherits nothing from the mark it paints; a swatch and a readout key draw
+   the same stripes here. */
+.chart-stripe { fill: var(--chart-c); }
+.chart-stripe-ground { fill: var(--chart-c); fill-opacity: .35; }
+.series-striped .chart-swatch,
+.hov-key.series-striped {
+  background: repeating-linear-gradient(135deg, var(--chart-c) 0 2px, color-mix(in oklab, var(--chart-c) 35%, transparent) 2px 4px);
+}
 /* The segmented bar's ordinal ramp: ink at four strengths, strongest first.
    Checked as an ordinal ramp on both surfaces: one hue, lightness monotone
    and at least 0.06 apart, the light end at 2.1:1. */

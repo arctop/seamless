@@ -224,6 +224,12 @@ func purgePaths(configDir, dataDir string) []string {
 	return []string{configDir, dataDir}
 }
 
+// usageNudgeDirName is the folder of markers an edit's usage nudge keeps in
+// seam's cache folder, one file a session (cmd/seam/hook_nudge.go's
+// usageNudgeDirName, copied as touchIDUpdateFiles are). It is seam's alone,
+// so --purge removes it whole.
+const usageNudgeDirName = "usage-nudge"
+
 // touchIDUpdateFiles are the files seam touchid update keeps in seam's cache
 // folder, os.UserCacheDir()/seamless: its lock, its record of the last
 // refresh and its --auto log. The names are cmd/seam/touchid_update.go's
@@ -235,9 +241,9 @@ var touchIDUpdateFiles = []string{"touchid-update.lock", "touchid-update.json", 
 // (os.UserCacheDir): the update records plan:client-updates added -- a client
 // computer's follower's lock, record and log (update.ClientStateDir), and seam
 // touchid update's lock, record and log -- and the follower's own directory
-// once those leave it empty. Never the seamless folder they sit in, nor
-// anything else there: other things keep files in it (the test sharder's
-// timings, for one).
+// once those leave it empty; and the folder of seam's usage nudge markers.
+// Never the seamless folder they sit in, nor anything else there: other
+// things keep files in it (the test sharder's timings, for one).
 //
 // Without --purge they stay, like the config: a few hundred bytes each, in a
 // folder the OS may clear, and a reinstall reads them -- the follower's record
@@ -250,6 +256,8 @@ type cacheRecords struct {
 	files []string
 	// dir is the follower's directory, removed only when empty.
 	dir string
+	// nudges is the usage nudge markers' folder, removed whole.
+	nudges string
 }
 
 // uninstallCacheRecords is cacheRecords under cacheDir; "" has none.
@@ -259,7 +267,7 @@ func uninstallCacheRecords(cacheDir string) cacheRecords {
 	}
 	dir := update.ClientStateDir(cacheDir)
 	root := filepath.Dir(dir)
-	r := cacheRecords{root: root, dir: dir,
+	r := cacheRecords{root: root, dir: dir, nudges: filepath.Join(root, usageNudgeDirName),
 		files: []string{update.ClientLockPath(dir), update.ClientRecordPath(dir), update.ClientLogPath(dir)}}
 	for _, name := range touchIDUpdateFiles {
 		r.files = append(r.files, filepath.Join(root, name))
@@ -273,7 +281,8 @@ func (r cacheRecords) words() string {
 		return ""
 	}
 	return "the update records in " + tildePath(r.root) + ": " +
-		filepath.Join(filepath.Base(r.dir), "{update.lock,follow.json,follow.log}") + " and touchid-update.{lock,json,log}"
+		filepath.Join(filepath.Base(r.dir), "{update.lock,follow.json,follow.log}") + ", touchid-update.{lock,json,log}" +
+		" and " + filepath.Base(r.nudges) + string(filepath.Separator)
 }
 
 // tildePaths abbreviates each path for display.
@@ -734,9 +743,31 @@ func purgeCacheRecords(r cacheRecords, dryRun bool) {
 	if !dryRun {
 		_ = os.Remove(r.dir) //nolint:errcheck // only an empty directory goes; one that still holds anything stays, as it should
 	}
+	// The nudge markers' folder is seam's alone: it goes whole. Only a real
+	// directory: a link there is left, and so is what it points at.
+	if st, err := os.Lstat(r.nudges); err == nil && st.IsDir() {
+		found++
+		switch err := removeNudges(r.nudges, dryRun); {
+		case dryRun:
+			fieldRow("purge", dim("would delete "+tildePath(r.nudges)))
+		case err != nil:
+			fieldRow("purge", yellow("could not delete ")+dim(tildePath(r.nudges)+": "+err.Error()))
+		default:
+			fieldRow("purge", green("deleted ")+dim(tildePath(r.nudges)))
+		}
+	}
 	if found == 0 {
 		fieldRow("purge", dim("no update records in "+tildePath(r.root)))
 	}
+}
+
+// removeNudges removes the usage nudge markers' folder, or nothing in a dry
+// run.
+func removeNudges(dir string, dryRun bool) error {
+	if dryRun {
+		return nil
+	}
+	return os.RemoveAll(dir)
 }
 
 // removeRecord removes one record file, or nothing in a dry run.

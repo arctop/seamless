@@ -96,10 +96,15 @@ func TestDiarySessionsBetween(t *testing.T) {
 	require.True(t, got[1].Ledger)
 	require.Equal(t, 100, got[1].Totals.Total)
 	require.Equal(t, "/work/example-ops", got[1].CWD)
+	require.Empty(t, got[1].Account, "the owner's session names no account")
+	_, err = db.ExecContext(ctx, `UPDATE sessions SET account = '_example_agent' WHERE id = '01SE0000000000000000000003'`)
+	require.NoError(t, err)
 	byID, err := DiarySessionsByIDs(ctx, db, []string{"01SE0000000000000000000003", "absent", ""})
 	require.NoError(t, err)
 	require.Len(t, byID, 1)
 	require.Equal(t, 50, byID["01SE0000000000000000000003"].Totals.Total)
+	require.Equal(t, "_example_agent", byID["01SE0000000000000000000003"].Account,
+		"a restricted account's session names it")
 }
 
 // A plan's steps are its project's and slug's; the transitions come oldest

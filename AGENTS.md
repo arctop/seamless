@@ -1182,17 +1182,28 @@ any of it.
   The Diary's mid-session usage harvest (`internal/hooks/usage_live.go`) is
   the one hook cost an optional feature adds, and it runs only while
   `features.Diary` is on, read live (`Handler.featureOn`): at most once per
-  `usageLiveInterval` for a conversation (the daemon's throttle; the client
-  keeps no state), a Claude Code prompt has its conversation's ledger
+  `usageLiveInterval` for a conversation (the daemon's throttle), a Claude
+  Code prompt, a subagent's start or stop, or an edit's usage nudge
+  (`askLiveUsageDuring`) has its conversation's ledger and run time
   refreshed after the answer -- by the daemon's own read where
-  `localDiskOK`'s rule holds, never recording a skip once a prompt; on the
+  `localDiskOK`'s rule holds, never recording a skip once a hook; on the
   socket by an answer carrying `harvest.UsageWantedHeader` and a detached
   `seam hook-usage` push to `POST harvest.UsageEndpoint`, taken only for an
   open ask, once, from a `reachOK` session. Every write is
-  `store.RefreshConversationUsage`, which never moves a ledger back (rows
-  counting fewer messages than it holds write nothing). Off, there is no
-  header, read, write or throttle state, and every hook's answer and writes
-  are byte-identical.
+  `store.RefreshConversationRead`, which never moves a ledger back (rows
+  counting fewer messages than it holds write nothing). The nudge is the one
+  piece of client state (`cmd/seam/hook_nudge.go`): PostToolUse drops every
+  non-plan edit before the network but, at most once per
+  `harvest.UsageNudgeInterval` a session (a marker file under the user cache
+  dir, mtime = next allowed), sends a body of session_id, transcript_path and
+  hook_event_name alone -- never the tool, the file or its content -- dialed
+  once with `hookNudgeDeadline`. A marker the hook cannot keep sends nothing.
+  The daemon's `usageNudge` heartbeats nothing and captures nothing; an answer
+  for a conversation it keeps no usage of carries `harvest.UsageLiveHeader`
+  off, holding that session's next nudge back for
+  `harvest.UsageNudgeOffInterval`. Off, there is no ask, read, write or
+  throttle state, every hook that existed before answers and writes
+  byte-identically, and a session's edits nudge at most once an hour.
 - **Prove it in the matrix.** The `TestPeerAuthMatrix_*` tests above drive
   every tool in `mcp.Catalog()` (a tool without a probe row fails the coverage
   check), every console route (read from console.go), the hooks, A2A and the
@@ -1374,7 +1385,12 @@ URLs and no feature state.
   totals: `store.setUsageTotalsTx` is the one writer of the sessions token
   columns, and it sets them to the sum of the session's rows inside the
   ledger write's own transaction (`ReplaceConversationUsage`,
-  `RefreshConversationUsage`, `CreditConversationUsage`). The harvests that
+  `RefreshConversationUsage`, `CreditConversationUsage`, and the Claude Code
+  reads' `ReplaceConversationRead`/`RefreshConversationRead`, which write the
+  session's run time, `session_run` (migration 060, `core.RunBucket`), in the
+  same transaction, split among a moved conversation's sessions by the
+  ledger's own `usageOwner`; a read with `Run` nil, from a client before run
+  time, leaves it as it is). The harvests that
   write it (Claude Code's SessionEnd and each Codex Stop,
   `internal/hooks/usage.go`; `seam usage backfill`'s fill,
   `usage_backfill.go`; the owed-usage reads of a Claude Code conversation
@@ -2129,9 +2145,14 @@ Chart color does one job per chart (`internal/console/charts_marks.go`). A
 series -- an agent -- wears a slot the caller picks once for the whole span it
 shows (`assignSlots`: the span's five busiest, in order), never its position
 on the day, so it keeps one color everywhere; the tail folds into Other's
-neutral. The slots are the `--series-1..5` tokens, declared in all three theme
-blocks and checked with the dataviz palette validator on both surfaces: change
-one only by re-running it. No series wears a status color, the single-hue
+neutral. A restricted account's agent (`AgentUsage.Account`, key
+`harness/model@account`) is not a series of its own color: the Diary picks
+slots per harness and model (`agentSlots`, the account's weight added), and the
+account's agent wears its model's slot striped (`seriesTone`; `stripeDefs`
+puts the pattern in the chart's own svg, painted by inline style). Other is
+never striped. The slots are the `--series-1..5` tokens, declared in all three
+theme blocks and checked with the dataviz palette validator on both surfaces:
+change one only by re-running it. No series wears a status color, the single-hue
 charts wear brand or ink and never a series color, and text is always ink.
 Every href a chart primitive renders goes through `safeHref` (a same-origin
 path or an in-page `#anchor`, escaped; anything else renders as text).

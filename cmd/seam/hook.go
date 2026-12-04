@@ -201,6 +201,12 @@ const (
 	hookPromptDeadline = 5*time.Second - hookDeadlineMargin
 )
 
+// hookNudgeDeadline bounds an edit's usage nudge (hook_nudge.go), which dials
+// once: the daemon answers it before it reads anything, and an edit is worth
+// no longer wait for a usage refresh the next nudge, the next prompt or the
+// session's end makes up.
+const hookNudgeDeadline = 2 * time.Second
+
 // The dial budgets: how long a hook re-dials a daemon that cannot be dialed
 // (dialretry.go) before it fails open. Each event takes one in hookEvents, and
 // a client whose hook does different work under that name may take the other
@@ -253,6 +259,9 @@ type hookOpts struct {
 	// arguments, detached from the hook (sessionStartJobs). Not a flag: nil is
 	// spawnFollowUp; a test records the call.
 	spawnExe func(exe string, args []string) error
+	// nudgeDir is the usage nudge markers' folder (hook_nudge.go). Not a
+	// flag: nil is defaultUsageNudgeDir; a test passes a folder of its own.
+	nudgeDir func() string
 }
 
 // bindHook registers --config and --client. install-hooks writes --config into
@@ -284,7 +293,13 @@ var hookCmd = spec("hook", groupHooks, "forward the stdin hook payload to seamle
 Your agent client (Claude Code or Codex) invokes this; it is not run by hand.
 post-tool-use is Claude Code only and fires machine-wide
 on every Write/Edit, so it is pre-filtered locally: a non-plan file never reaches
-the network.
+the network. At most once every ` + harvest.UsageNudgeInterval.String() + ` for a session, such an edit
+sends a usage nudge instead: the session's id and its transcript's path, no
+tool, no file. The daemon answers it before reading anything, so it dials once
+and gives up at ` + hookNudgeDeadline.String() + `; an answer that says the daemon keeps none
+of that session's usage current (the Diary off, say) holds the next nudge back
+for ` + harvest.UsageNudgeOffInterval.String() + `. The interval is kept in one small file a
+session, under seam's folder in the user cache directory (usage-nudge/).
 
 Config comes from --config, else $SEAMLESS_CONFIG, else
 ~/.config/seamless/seamless.yaml. A seamless.yaml in the working directory (the
@@ -301,9 +316,10 @@ is not retried. When the daemon's answer to a flagged session's session-end
 (or Codex's stop) asks for it, or a later answer asks for a pending one whose
 end signal never sent it, the hook starts seam hook-transcript, detached, to
 send the whole transcript, gzip-compressed, in a request of its own, and
-returns at once. With the Diary on, an answer to a Claude Code prompt may ask
-for the session's usage, and the hook starts seam hook-usage, detached, to
-read the transcript and send the rows the same way. On any other server_url
+returns at once. With the Diary on, an answer to a Claude Code prompt, a
+subagent's start or stop, or a usage nudge may ask for the session's usage,
+and the hook starts seam hook-usage, detached, to read the transcript and send
+the rows the same way. On any other server_url
 the payload is sent as the client wrote it, and no transcript or usage is
 sent.
 
@@ -381,9 +397,25 @@ func runHook(ctx context.Context, e *env, o *hookOpts, pos []string) error {
 	}
 
 	// PostToolUse fires machine-wide on every Write/Edit; drop non-plan events
-	// here, before any config load or network round-trip.
+	// here, before any config load or network round-trip -- but for a
+	// session's usage nudge, at most one per harvest.UsageNudgeInterval, which
+	// carries no tool and no file (hook_nudge.go). A nudge dials once and
+	// gives up at hookNudgeDeadline: it is worth no wait of the agent's.
+	budget, deadline := h.dialBudgetFor(o.client), h.deadline
+	var nudge *usageNudge
 	if event == "post-tool-use" && !shouldForwardPostToolUse(payload, defaultPlansDir()) {
-		return nil
+		nudgeDir := o.nudgeDir
+		if nudgeDir == nil {
+			nudgeDir = defaultUsageNudgeDir
+		}
+		n, ok := usageNudgeFor(o.client, payload, nudgeDir(), time.Now())
+		if !ok {
+			return nil
+		}
+		payload, nudge, budget, deadline = n.body, &n, 0, hookNudgeDeadline
+		var cancelNudge context.CancelFunc
+		ctx, cancelNudge = context.WithTimeout(ctx, deadline)
+		defer cancelNudge()
 	}
 
 	// --config is config.LoadClient's documented $SEAMLESS_CONFIG override, moved
@@ -456,7 +488,7 @@ func runHook(ctx context.Context, e *env, o *hookOpts, pos []string) error {
 	// this client. A payload that may have reached the daemon is never sent
 	// again: session-start, a plan capture, a prompt record would each be applied
 	// twice.
-	resp, err := retry(h.dialBudgetFor(o.client)).do(client, req)
+	resp, err := retry(budget).do(client, req)
 	var reply []byte
 	// A flagged session's transcript the daemon asks for (hook_capture.go):
 	// this session's at its end signal, and pending ones of this caller's;
@@ -506,12 +538,15 @@ func runHook(ctx context.Context, e *env, o *hookOpts, pos []string) error {
 		usage = resp.Header.Get(harvest.UsageWantedHeader)
 		owed = resp.Header.Values(harvest.UsageOwedHeader)
 		serverBuild = resp.Header.Get(update.ServerBuildHeader)
+		if nudge != nil {
+			nudge.answered(resp.Header.Get(harvest.UsageLiveHeader), time.Now())
+		}
 	}
 	if err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			// The error says only that a deadline passed; name which one, so a
 			// hook that keeps hitting it reads as a network that hangs, not a bug.
-			fmt.Fprintf(e.stderr, "seam hook: %s gave up at its %s deadline: %v\n", event, h.deadline, err)
+			fmt.Fprintf(e.stderr, "seam hook: %s gave up at its %s deadline: %v\n", event, deadline, err)
 			return nil
 		}
 		fmt.Fprintln(e.stderr, "seam hook:", err)

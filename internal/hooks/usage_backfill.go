@@ -202,7 +202,8 @@ func (h *Handler) fillUsage(ctx context.Context, w http.ResponseWriter, client C
 		writeBackfillJSON(w, http.StatusOK, harvest.BackfillResult{Result: harvest.BackfillActive, Before: amb.Tokens, After: amb.Tokens})
 		return
 	}
-	held, found, err := store.ConversationUsageOf(ctx, h.db, client.externalIdentity(), externalID, push.Usage)
+	read := store.ConversationRead{Rows: push.Usage, Run: push.Run}
+	held, found, err := store.ConversationReadOf(ctx, h.db, client.externalIdentity(), externalID, read)
 	switch {
 	case errors.Is(err, store.ErrInvalidUsage):
 		writeBackfillJSON(w, http.StatusBadRequest, harvest.BackfillResult{Error: err.Error()})
@@ -229,7 +230,7 @@ func (h *Handler) fillUsage(ctx context.Context, w http.ResponseWriter, client C
 	}
 	// A session that turned live since the read above (a resume) takes the
 	// write as a heartbeat it has just earned.
-	if found, err = store.ReplaceConversationUsage(ctx, h.db, client.externalIdentity(), externalID, push.Usage, time.Now().UTC()); err != nil {
+	if found, err = store.ReplaceConversationRead(ctx, h.db, client.externalIdentity(), externalID, read, time.Now().UTC()); err != nil {
 		h.recordHookError(ctx, "usage-backfill-write", client, err, "session", amb.ID)
 		writeBackfillJSON(w, http.StatusServiceUnavailable, harvest.BackfillResult{Error: "the session's ledger could not be written"})
 		return

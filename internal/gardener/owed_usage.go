@@ -104,8 +104,9 @@ func (s *Service) settleOwed(ctx context.Context, o store.OwedUsage, now time.Ti
 		return false
 	}
 	if o.ChangedAt == nil || changed.After(*o.ChangedAt) {
-		if _, rows, ok := harvest.ClaudeUsage(path); ok {
-			got, err := store.RefreshConversationUsage(ctx, s.db, sess.ExternalClient, sess.ExternalSessionID, rows, now)
+		if h, ok := harvest.ClaudeHarvest(path); ok {
+			read := store.ConversationRead{Rows: h.Rows, Run: h.Run}
+			got, err := store.RefreshConversationRead(ctx, s.db, sess.ExternalClient, sess.ExternalSessionID, read, now)
 			if err != nil {
 				s.logger.Warn("gardener: owed session's usage", "session", sess.ID, "error", err)
 				return false

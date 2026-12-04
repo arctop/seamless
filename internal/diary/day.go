@@ -192,6 +192,16 @@ func harnessOf(s core.Session) string {
 	return ""
 }
 
+// agentKey is an agent's AgentUsage.Key: harness and model joined by a
+// slash, and for a restricted account's agent an @ and the account.
+func agentKey(harness, model, account string) string {
+	key := harness + "/" + model
+	if account != "" {
+		key += "@" + account
+	}
+	return key
+}
+
 // in reports whether t falls on the day.
 func (b *builder) in(t time.Time) bool { return !t.Before(b.d.lo) && t.Before(b.d.hi) }
 
@@ -300,8 +310,8 @@ func (b *builder) sessionDays() {
 		sess, ok := b.sessions[id]
 		known := b.s.sessions[id]
 		sd := &SessionDay{
-			Session: b.sessionRef(id), Harness: harnessOf(sess), Model: sess.Model,
-			Minutes: u.minutes, Tokens: u.tokens, Hours: make([]int, n),
+			Session: b.sessionRef(id), Harness: harnessOf(sess), Model: sess.Model, Account: sess.Account,
+			Minutes: u.minutes, Tokens: u.tokens, Hours: make([]int, n), Run: u.run,
 			Unreported: u.unreported, Approximate: u.approximate,
 			Started: u.started, Ended: u.ended, Flag: string(known.Verdict), Minor: u.minor,
 		}
@@ -613,11 +623,15 @@ func (b *builder) usage() Usage {
 		sessions map[string]bool
 	}
 	agents := map[string]*agent{}
-	agentOf := func(harness, model string) *agent {
-		key := harness + "/" + model
+	// An agent is the session's harness and account with the row's model
+	// (the session's for a session from before the ledger).
+	agentOf := func(sess core.Session, model string) *agent {
+		harness := harnessOf(sess)
+		key := agentKey(harness, model, sess.Account)
 		a, ok := agents[key]
 		if !ok {
-			a = &agent{AgentUsage: AgentUsage{Key: key, Harness: harness, Model: model}, sessions: map[string]bool{}}
+			a = &agent{AgentUsage: AgentUsage{Key: key, Harness: harness, Model: model, Account: sess.Account},
+				sessions: map[string]bool{}}
 			agents[key] = a
 		}
 		return a
@@ -631,7 +645,7 @@ func (b *builder) usage() Usage {
 		byHour[i] = map[string]*hourAgent{}
 	}
 	for _, r := range b.d.usage {
-		a := agentOf(harnessOf(b.sessions[r.SessionID]), r.Model)
+		a := agentOf(b.sessions[r.SessionID], r.Model)
 		m, tok := minutesOf(r), r.Tokens()
 		a.Minutes += m
 		a.Tokens = addTokens(a.Tokens, tok)
@@ -660,7 +674,7 @@ func (b *builder) usage() Usage {
 			u.Unreported = append(u.Unreported, b.days[id].Session)
 		case su.approximate && su.counted:
 			sess := b.sessions[id]
-			a := agentOf(harnessOf(sess), sess.Model)
+			a := agentOf(sess, sess.Model)
 			total := b.s.sessions[id].Totals
 			a.Tokens = addTokens(a.Tokens, total)
 			a.Approximate.Tokens += total.Total

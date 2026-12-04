@@ -1,6 +1,7 @@
 package diary
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -303,6 +304,76 @@ func TestDay_AParallelAfternoonSplitsByAgent(t *testing.T) {
 	require.Equal(t, 30, e.Usage.Hours[15].Minutes)
 }
 
+// A restricted local account's agent is an agent of its own beside the
+// owner's on the same model: its own key, figures and sessions, so the split
+// by agent still sums to the day and to each hour, and its sessions name the
+// account. A session of it from before the ledger counts its stored total
+// under that agent too.
+func TestDay_ARestrictedAccountsAgentIsItsOwn(t *testing.T) {
+	const account = "_example_agent"
+	f := dmOpen(t, time.UTC)
+	start := f.at(2026, 11, 18, 14, 0)
+	owner := f.session(dmSession{Project: "example-ops", Created: start, Updated: start.Add(2 * time.Hour), Model: "claude-x"})
+	f.work(owner, start, 60, 60_000, "claude-x", core.UsageThreadMain)
+	agent := f.session(dmSession{Name: account + ":cc/agent-one", Project: "example-ops", Created: start,
+		Updated: start.Add(2 * time.Hour), Model: "claude-x", Account: account})
+	f.work(agent, start.Add(30*time.Minute), 60, 30_000, "claude-x", core.UsageThreadMain)
+	f.work(agent, start.Add(30*time.Minute), 20, 10_000, "claude-x", core.UsageThreadSubagent)
+	old := f.session(dmSession{Name: account + ":cc/agent-old", Project: "example-ops", Created: start.Add(-time.Hour),
+		Updated: start.Add(3 * time.Hour), Model: "claude-x", Account: account,
+		Totals: core.TokenUsage{Input: 1_000, Output: 5_000}})
+
+	e := f.day(start)
+	require.Len(t, e.Usage.Agents, 2, "the account's agent is not merged into the owner's")
+	mine, theirs := e.Usage.Agents[1], e.Usage.Agents[0]
+	require.Equal(t, AgentUsage{Key: "claude-code/claude-x", Harness: "claude-code", Model: "claude-x", Minutes: 60,
+		Tokens: core.TokenUsage{Input: 30_000, Cached: 600_000, Output: 60_000, Total: 690_000}, Sessions: 1,
+		Main: Part{Minutes: 60, Tokens: 690_000}}, mine, "the owner's agent keys as it always has")
+	require.Equal(t, AgentUsage{Key: "claude-code/claude-x@" + account, Harness: "claude-code", Model: "claude-x",
+		Account: account, Minutes: 80,
+		Tokens:   core.TokenUsage{Input: 15_000 + 5_000 + 1_000, Cached: 300_000 + 100_000, Output: 30_000 + 10_000 + 5_000, Total: 466_000},
+		Sessions: 2, Main: Part{Minutes: 60, Tokens: 345_000}, Subagent: Part{Minutes: 20, Tokens: 115_000},
+		Approximate: Part{Tokens: 6_000}}, theirs, "most agent time first")
+
+	minutes, tokens := 0, core.TokenUsage{}
+	for _, a := range e.Usage.Agents {
+		minutes += a.Minutes
+		tokens = addTokens(tokens, a.Tokens)
+	}
+	require.Equal(t, e.Usage.Minutes, minutes, "the agents' agent time is the day's")
+	require.Equal(t, e.Usage.Tokens, tokens, "and their tokens the day's, each session once")
+	require.Equal(t, e.Facts.Tokens, tokens.Total)
+	for _, h := range e.Usage.Hours {
+		sum := 0
+		for i, ah := range h.Agents {
+			sum += ah.Minutes
+			if i > 0 {
+				require.NotEqual(t, h.Agents[i-1].Key, ah.Key, h.Label)
+			}
+		}
+		require.Equal(t, h.Minutes, sum, h.Label)
+	}
+	require.Equal(t, []AgentHour{
+		{Key: theirs.Key, Minutes: 30 + 20, Tokens: 345_000/2 + 115_000},
+		{Key: mine.Key, Minutes: 60, Tokens: 690_000},
+	}, e.Usage.Hours[14].Agents, "in Usage.Agents' order")
+
+	days := map[string]SessionDay{}
+	for _, th := range slices.Concat(e.Spotlight, e.Also) {
+		for _, sd := range th.Sessions {
+			days[sd.Session.ID] = sd
+		}
+	}
+	for _, sd := range e.Short.Sessions {
+		days[sd.Session.ID] = sd
+	}
+	require.Len(t, days, 3)
+	require.Empty(t, days[owner].Account)
+	require.Equal(t, account, days[agent].Account)
+	require.Equal(t, account, days[old].Account)
+	require.True(t, days[old].Approximate)
+}
+
 // dmReasonKinds lists a thread's reason kinds.
 func dmReasonKinds(t Thread) []string {
 	var out []string
@@ -310,4 +381,57 @@ func dmReasonKinds(t Thread) []string {
 		out = append(out, r.Kind)
 	}
 	return out
+}
+
+// Run time counts on the day it ran: each session's apart in the day's
+// facts, its own on its session-day, its background part beside it. A
+// session with no run record has none, and one that only ran on a day (a
+// background command past midnight) is a session-day of it. The month's days
+// count the same.
+func TestDay_RunTime(t *testing.T) {
+	f := dmOpen(t, time.UTC)
+	nine := f.at(2026, 11, 18, 9, 0)
+	a := f.session(dmSession{Project: "example-ops", Created: nine, Updated: nine.Add(time.Hour)})
+	f.work(a, nine, 20, 20_000, "claude-x", core.UsageThreadMain)
+	f.run(a, nine, 900, 0)
+	f.run(a, nine.Add(15*time.Minute), 600, 480)
+	b := f.session(dmSession{Project: "example-ops", Created: nine, Updated: nine.Add(time.Hour)})
+	f.work(b, nine, 10, 10_000, "claude-x", core.UsageThreadMain)
+	f.run(b, nine, 300, 0)
+	c := f.session(dmSession{Project: "example-ops", Created: nine, Updated: nine.Add(time.Hour)})
+	f.work(c, nine, 5, 5_000, "claude-x", core.UsageThreadMain) // harvested before run time: none
+
+	late := f.at(2026, 11, 17, 23, 0)
+	d := f.session(dmSession{Project: "example-ops", Created: late, Updated: f.at(2026, 11, 18, 0, 30)})
+	f.work(d, late, 15, 15_000, "claude-x", core.UsageThreadMain)
+	f.run(d, f.at(2026, 11, 18, 0, 15), 420, 420) // its build ran past midnight
+
+	e := f.day(nine)
+	require.Equal(t, 900+600+300+420, e.Facts.RunSeconds, "each session's apart")
+	require.Equal(t, 480+420, e.Facts.RunBackground)
+	days := map[string]SessionDay{}
+	for _, th := range slices.Concat(e.Spotlight, e.Also) {
+		for _, sd := range th.Sessions {
+			days[sd.Session.ID] = sd
+		}
+	}
+	for _, sd := range e.Short.Sessions {
+		days[sd.Session.ID] = sd
+	}
+	require.Equal(t, core.RunTotal{Seconds: 1500, Background: 480}, days[a].Run)
+	require.Equal(t, core.RunTotal{Seconds: 300}, days[b].Run)
+	require.Zero(t, days[c].Run, "no run record: none, never a zero of one")
+	require.Equal(t, core.RunTotal{Seconds: 420, Background: 420}, days[d].Run, "it ran on the day: a session-day of it")
+	require.Equal(t, 4, e.Facts.Sessions)
+
+	m, err := monthAt(f.ctx, f.db, nine, nine.AddDate(1, 0, 0), f.loc)
+	require.NoError(t, err)
+	found := false
+	for _, md := range m.Days {
+		if md.Day == e.Day {
+			found = true
+			require.Equal(t, e.Facts, md.Facts, "the month's day counts the same")
+		}
+	}
+	require.True(t, found, e.Day)
 }

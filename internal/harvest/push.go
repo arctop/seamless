@@ -76,6 +76,11 @@ type Push struct {
 	// Tokens' growth since the ledger last counted it (a Codex stop, an older
 	// client, a transcript past the cap).
 	Usage []core.UsageBucket `json:"usage,omitempty"`
+	// Run is the session's run time by quarter-hour (ClaudeHarvest, beside
+	// Usage), at most MaxUsageRows rows, and only with usage rows. Absent, the
+	// daemon leaves the session's run time as it is: an older client sends
+	// none, and a newer one's read stands.
+	Run []core.RunBucket `json:"run,omitempty"`
 	// GitHead is the commit checked out at the hook's cwd (a full hex id), the
 	// stamp on a captured plan or subagent note.
 	GitHead string `json:"git_head,omitempty"`
@@ -143,6 +148,9 @@ func (p Push) Validate() error {
 		}
 	}
 	if err := validUsage(p.Usage, p.Tokens); err != "" {
+		return bad("%s", err)
+	}
+	if err := validRun(p.Run, len(p.Usage) > 0); err != "" {
 		return bad("%s", err)
 	}
 	if p.GitHead != "" && !ValidGitHead(p.GitHead) {
@@ -214,6 +222,36 @@ func validUsage(rows []core.UsageBucket, tokens *core.TokenUsage) string {
 	}
 	if sum := core.SumUsage(rows); sum != *tokens {
 		return fmt.Sprintf("usage rows sum to %d tokens, not the %d of the totals", sum.Total, tokens.Total)
+	}
+	return ""
+}
+
+// validRun checks pushed run rows: at most MaxUsageRows of them, riding with
+// usage rows (usage), each a quarter-hour's start within the span holding
+// counts a bucket can (core.RunBucket.Holds), no bucket twice. It returns the
+// reason, "" for rows that hold (none hold trivially).
+func validRun(rows []core.RunBucket, usage bool) string {
+	if len(rows) == 0 {
+		return ""
+	}
+	if len(rows) > MaxUsageRows {
+		return fmt.Sprintf("%d run rows exceed the %d a push carries", len(rows), MaxUsageRows)
+	}
+	if !usage {
+		return "run rows without the usage rows they ride with"
+	}
+	seen := make(map[int64]bool, len(rows))
+	for _, r := range rows {
+		switch {
+		case !r.Aligned() || r.Bucket.Before(usageEarliest) || r.Bucket.After(usageLatest):
+			return "a run row's bucket is not a quarter-hour's start"
+		case !r.Holds():
+			return fmt.Sprintf("a run row holds %d seconds, %d of them background: a bucket holds 1 to %d, "+
+				"its background part no more than that", r.Seconds, r.Background, core.RunBucketSeconds)
+		case seen[r.Bucket.Unix()]:
+			return "two run rows for one bucket"
+		}
+		seen[r.Bucket.Unix()] = true
 	}
 	return ""
 }

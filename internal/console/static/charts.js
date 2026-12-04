@@ -365,7 +365,7 @@
 (function () {
   var state = new WeakMap(); // chart root -> { raw, data, i }
   var current = null;        // the root showing a readout
-  var TONE = /^(series-[1-5]|series-other|mix-[1-4])$/;
+  var TONE = /^(series-[1-5]( series-striped)?|series-other|mix-[1-4])$/;
 
   function div(cls, text) {
     var e = document.createElement('div');
