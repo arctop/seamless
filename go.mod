@@ -2,6 +2,8 @@ module github.com/arctop/seamless
 
 go 1.27.0
 
+toolchain go1.27.4
+
 require (
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/fsnotify/fsnotify v1.10.1

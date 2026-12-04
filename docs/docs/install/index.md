@@ -245,7 +245,7 @@ a job `seamlessd serve` refuses by design.
 ### Go install and release archives
 
 The remaining routes end up in the same place with less done for you:
-`go install github.com/arctop/seamless/cmd/...@latest` needs Go 1.26+ and
+`go install github.com/arctop/seamless/cmd/...@latest` needs Go 1.27+ and
 reports the release it was installed at (`seamlessd 0.6.0 (commit unknown, built
 unknown, source build)` - the module proxy records no commit or build date), so
 `seamlessd update --check` compares it like any release, though as a source

@@ -548,7 +548,7 @@ install. A client runs no daemon here, so rendering the plist would hand launchd
 a job <code>seamlessd serve</code> refuses by design.</p>
 <h3 id="go-install-and-release-archives">Go install and release archives</h3>
 <p>The remaining routes end up in the same place with less done for you:
-<code>go install github.com/arctop/seamless/cmd/...@latest</code> needs Go 1.26+ and
+<code>go install github.com/arctop/seamless/cmd/...@latest</code> needs Go 1.27+ and
 reports the release it was installed at (<code>seamlessd 0.6.0 (commit unknown, built unknown, source build)</code> - the module proxy records no commit or build date), so
 <code>seamlessd update --check</code> compares it like any release, though as a source
 build it does not check for updates by itself; the

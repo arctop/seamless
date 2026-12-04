@@ -68,7 +68,7 @@ jobs:
           fetch-depth: 0
 
       # go-version-file reads go.mod's `toolchain` line, so the security
-      # toolchain floor (go1.26.11, audit M1) is set in exactly one place.
+      # toolchain floor (go1.27.4, audit M1) is set in exactly one place.
       # cache: false -- the step after keeps this job's cache.
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -109,7 +109,7 @@ jobs:
       # this pin, so a new advisory still turns CI red without a bump here.
       - name: Install govulncheck
         if: needs.changes.outputs.code != 'false'
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
       # build, vet, cross-check, fmt-check, docs-check, installer-check,
       # site-check, lint and vulncheck, at once.
