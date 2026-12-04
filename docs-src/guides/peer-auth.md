@@ -1203,6 +1203,14 @@ back on its next call, exactly as yours does - but a call naming another
 account's agent process, or yours, reopens nothing, and a session in a project
 the account no longer reaches stays expired.
 
+**The Diary tells its agents from yours.** Its sessions count in the
+[Diary](/reference/console/#diary)'s day as yours do, but its agents are
+agents of their own: each wears the color of its client and model, striped,
+in the agents ring and the day rhythm (your agent on the same ones stays
+plain), and every legend, readout and table names it with the account last
+("cc · opus-5-5 · _example_agent"). Its session lines carry the "written by
+account _example_agent" chip.
+
 **A security monitor can tell its work from yours.** With the
 [metadata feed](/guides/security-monitor/#what-a-frame-carries) on, every frame of its
 requests - tool calls, hooks and A2A, writes, proposals, task changes and refused

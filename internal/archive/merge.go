@@ -129,6 +129,10 @@ import (
 // left out: added beside them they would no longer sum to its totals. A
 // session the pass skips (its name taken here) takes none either.
 //
+// session_run, a session's run time (migration 060), rides with the sessions
+// the row pass inserts itself, as the ledger does and for the same reason: a
+// session this instance already had keeps its own.
+//
 // task_body_revisions, a task's earlier bodies (migration 054), rides the same
 // way with the tasks the row pass inserts itself: the bodies, ids, times and a
 // session id. A task this instance already had keeps its own body (first
@@ -136,15 +140,16 @@ import (
 // body the row kept here never had, and numbered beside its own they would
 // interleave two histories.
 var mergeTables = []string{
-	"projects", "sessions", ledgerTable, "tasks", "task_deps", revisionsTable, "trials", "events",
+	"projects", "sessions", ledgerTable, runTable, "tasks", "task_deps", revisionsTable, "trials", "events",
 	"gardener_proposals", "commit_records", "item_provenance",
 }
 
-// ledgerTable is the usage ledger, and revisionsTable the tasks' earlier
-// bodies: the tables the row pass copies only with the parent rows it inserts
-// itself (riders).
+// ledgerTable is the usage ledger, runTable the sessions' run time, and
+// revisionsTable the tasks' earlier bodies: the tables the row pass copies only
+// with the parent rows it inserts itself (riders).
 const (
 	ledgerTable    = "session_usage"
+	runTable       = "session_run"
 	revisionsTable = "task_body_revisions"
 )
 
@@ -161,6 +166,7 @@ type rider struct {
 // (riderInsertSelect, predictRiderInserts), each listed after its parent.
 var riders = map[string]rider{
 	ledgerTable:    {parent: "sessions", column: "session_id", newIDs: "archive_merge_new_sessions"},
+	runTable:       {parent: "sessions", column: "session_id", newIDs: "archive_merge_new_run_sessions"},
 	revisionsTable: {parent: "tasks", column: "task_id", newIDs: "archive_merge_new_tasks"},
 }
 

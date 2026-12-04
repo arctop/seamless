@@ -152,6 +152,14 @@ type Facts struct {
 	// total and output).
 	Tokens int `json:"tokens"`
 	Output int `json:"output"`
+	// RunSeconds is the day's run time: how long its sessions were working
+	// (core.RunBucket), each session's wall clock apart, so sessions at work
+	// at once add up; a session's subagents add nothing of their own.
+	// RunBackground is the part of it when only background commands were
+	// running. Both are 0 where no session recorded run time (a Codex session,
+	// a Claude Code session harvested before run time was).
+	RunSeconds    int `json:"runSeconds,omitempty"`
+	RunBackground int `json:"runBackground,omitempty"`
 	// Sessions counts the session-days: the sessions with ledger buckets,
 	// credited events, or a start or an end on the day. Short counts the
 	// minor ones among them (Entry.Short).
@@ -199,14 +207,16 @@ type Usage struct {
 	Sessions int `json:"sessions"`
 	Reported int `json:"reported"`
 	// Unreported names the session-days with no token record (a live Claude
-	// Code session reports as its prompts are answered and at its end; one
+	// Code session reports as it works -- at its prompts, its subagents' starts
+	// and stops, and its edits -- and at its end; one
 	// ended without its SessionEnd once the daemon reads the usage it owes:
 	// store usage_owed.go).
 	Unreported []Ref `json:"unreported"`
 	// Approximate is set when a session from before the ledger has its stored
 	// total counted on the day it ended, with no hour, thread or minutes.
 	Approximate bool `json:"approximate"`
-	// Agents splits the day by harness and model, most agent time first.
+	// Agents splits the day by harness, model and account, most agent time
+	// first.
 	Agents []AgentUsage `json:"agents"`
 	// Projects splits it by project, most agent time first.
 	Projects []ProjectUsage `json:"projects"`
@@ -215,17 +225,25 @@ type Usage struct {
 	Hours []HourUsage `json:"hours"`
 }
 
-// AgentUsage is one agent's share of a day: one harness and one model.
+// AgentUsage is one agent's share of a day: one harness and one model, run
+// by the owner or by one restricted local account (peer_auth.restricted).
 type AgentUsage struct {
 	// Key names the agent in HourUsage.Agents: harness and model joined by a
-	// slash.
+	// slash ("claude-code/claude-x"), then, for a restricted account's agent,
+	// an @ and the account ("claude-code/claude-x@_example_agent"). The
+	// owner's agents carry no suffix, so an install without restricted
+	// accounts keys every agent as before. A model name may itself hold an @:
+	// read Harness, Model and Account for the parts, never the key.
 	Key string `json:"key"`
 	// Harness is the client discriminator (claude-code, codex), "" when the
 	// session recorded none (an explicit session).
 	Harness string `json:"harness"`
 	// Model is verbatim as the provider names it, "" when no harvest named
 	// one.
-	Model    string          `json:"model"`
+	Model string `json:"model"`
+	// Account is the restricted local account whose sessions these are, ""
+	// for the owner's (sessions.account).
+	Account  string          `json:"account,omitempty"`
 	Minutes  int             `json:"minutes"`
 	Tokens   core.TokenUsage `json:"tokens"`
 	Sessions int             `json:"sessions"`
@@ -367,14 +385,20 @@ type Count struct {
 type SessionDay struct {
 	Session Ref `json:"session"`
 	// Harness and Model are the session's client discriminator and model, as
-	// the Sessions screen shows them.
+	// the Sessions screen shows them; Account the restricted local account
+	// that started it, "" for the owner's.
 	Harness string `json:"harness"`
 	Model   string `json:"model"`
+	Account string `json:"account,omitempty"`
 	// Minutes, Tokens and Hours are its usage on the day (Hours aligned with
 	// Usage.Hours).
 	Minutes int             `json:"minutes"`
 	Tokens  core.TokenUsage `json:"tokens"`
 	Hours   []int           `json:"hours"`
+	// Run is its run time on the day, in seconds, and the part of it when
+	// only its background commands were running (Facts.RunSeconds); zero
+	// when it recorded none.
+	Run core.RunTotal `json:"run,omitzero"`
 	// Unreported is set when the session has no token record at all.
 	// Approximate when it is from before the ledger: its stored total counts
 	// on the day it ended (EndedOn) and on no other.

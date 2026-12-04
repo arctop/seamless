@@ -137,7 +137,8 @@ func scanUsageRows(rows *sql.Rows) ([]UsageRow, error) {
 // see the file comment). No rows, or an incomplete identity, writes nothing,
 // so a transcript with no usage leaves an earlier harvest intact. Rows that do
 // not hold are ErrInvalidUsage. now is the heartbeat an active ambient row
-// takes.
+// takes. It leaves the conversation's run time as it is:
+// ReplaceConversationRead writes both.
 func ReplaceConversationUsage(
 	ctx context.Context,
 	db *sql.DB,
@@ -145,11 +146,37 @@ func ReplaceConversationUsage(
 	rows []core.UsageBucket,
 	now time.Time,
 ) (bool, error) {
-	const op = "store.ReplaceConversationUsage"
-	if externalClient == "" || externalSessionID == "" || len(rows) == 0 {
+	return replaceConversation(ctx, db, "store.ReplaceConversationUsage", externalClient, externalSessionID,
+		ConversationRead{Rows: rows}, now)
+}
+
+// ReplaceConversationRead is ReplaceConversationUsage for a whole read of the
+// conversation's transcripts: its ledger rows, and its run time (ledger_run.go)
+// in the same transaction, split among its sessions the same way. read.Run nil
+// leaves the run time as it is.
+func ReplaceConversationRead(
+	ctx context.Context,
+	db *sql.DB,
+	externalClient, externalSessionID string,
+	read ConversationRead,
+	now time.Time,
+) (bool, error) {
+	return replaceConversation(ctx, db, "store.ReplaceConversationRead", externalClient, externalSessionID, read, now)
+}
+
+// replaceConversation is the replace both entry points share; op names the
+// one called, for its errors.
+func replaceConversation(
+	ctx context.Context,
+	db *sql.DB,
+	op, externalClient, externalSessionID string,
+	read ConversationRead,
+	now time.Time,
+) (bool, error) {
+	if externalClient == "" || externalSessionID == "" || len(read.Rows) == 0 {
 		return false, nil
 	}
-	if err := validUsageRows(rows); err != nil {
+	if err := validRead(read); err != nil {
 		return false, fmt.Errorf("%s: %w", op, err)
 	}
 	tx, err := db.BeginTx(ctx, nil)
@@ -164,7 +191,10 @@ func ReplaceConversationUsage(
 	if len(chain) == 0 {
 		return false, nil
 	}
-	if err := replaceUsageTx(ctx, tx, chain, splitUsage(chain, rows), now); err != nil {
+	if err := replaceUsageTx(ctx, tx, chain, splitUsage(chain, read.Rows), now); err != nil {
+		return false, fmt.Errorf("%s: %w", op, err)
+	}
+	if err := replaceRunTx(ctx, tx, chain, splitRun(chain, read.Run)); err != nil {
 		return false, fmt.Errorf("%s: %w", op, err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -184,11 +214,12 @@ const (
 	// RefreshWritten: the conversation's rows are now the rows given.
 	RefreshWritten
 	// RefreshUnchanged: the ledger already holds exactly the rows given, each
-	// session's totals their sum, so nothing is written.
+	// session's totals their sum, and the run time given (when the read
+	// carries any), so nothing is written.
 	RefreshUnchanged
 	// RefreshBehind: the rows count fewer messages than the conversation's
-	// ledger holds -- a read that a later harvest overtook -- so nothing is
-	// written.
+	// ledger holds, or as many with less run time -- a read that a later
+	// harvest overtook -- so nothing is written.
 	RefreshBehind
 )
 
@@ -202,7 +233,8 @@ const (
 // (RefreshUnchanged), when it writes nothing. A transcript only grows, and a
 // message counts once in it, so a later read never counts fewer messages
 // than an earlier one: whichever of two harvests lands last, the ledger never
-// moves back. Rows that do not hold are ErrInvalidUsage.
+// moves back. Rows that do not hold are ErrInvalidUsage. It leaves the
+// conversation's run time as it is: RefreshConversationRead writes both.
 func RefreshConversationUsage(
 	ctx context.Context,
 	db *sql.DB,
@@ -210,11 +242,41 @@ func RefreshConversationUsage(
 	rows []core.UsageBucket,
 	now time.Time,
 ) (UsageRefresh, error) {
-	const op = "store.RefreshConversationUsage"
+	return refreshConversation(ctx, db, "store.RefreshConversationUsage", externalClient, externalSessionID,
+		ConversationRead{Rows: rows}, now)
+}
+
+// RefreshConversationRead is RefreshConversationUsage for a whole read of the
+// conversation's transcripts: the run time it carries is written in the same
+// transaction, under the same rule. A read counting fewer messages writes
+// neither half (RefreshBehind); one whose rows and run time the conversation
+// holds already writes nothing (RefreshUnchanged); a read whose rows it holds
+// and whose run time grew -- a tool still running, with no model message
+// since -- is written. read.Run nil leaves the run time as it is.
+func RefreshConversationRead(
+	ctx context.Context,
+	db *sql.DB,
+	externalClient, externalSessionID string,
+	read ConversationRead,
+	now time.Time,
+) (UsageRefresh, error) {
+	return refreshConversation(ctx, db, "store.RefreshConversationRead", externalClient, externalSessionID, read, now)
+}
+
+// refreshConversation is the refresh both entry points share; op names the
+// one called, for its errors.
+func refreshConversation(
+	ctx context.Context,
+	db *sql.DB,
+	op, externalClient, externalSessionID string,
+	read ConversationRead,
+	now time.Time,
+) (UsageRefresh, error) {
+	rows := read.Rows
 	if externalClient == "" || externalSessionID == "" || len(rows) == 0 {
 		return RefreshNoConversation, nil
 	}
-	if err := validUsageRows(rows); err != nil {
+	if err := validRead(read); err != nil {
 		return RefreshNoConversation, fmt.Errorf("%s: %w", op, err)
 	}
 	tx, err := db.BeginTx(ctx, nil)
@@ -243,13 +305,30 @@ func RefreshConversationUsage(
 			holds = false
 		}
 	}
+	ownedRun := splitRun(chain, read.Run)
+	runHeld, err := heldRun(ctx, tx, chain, read.Run != nil)
+	if err != nil {
+		return RefreshNoConversation, fmt.Errorf("%s: %w", op, err)
+	}
+	if holds {
+		if holds, err = runHolds(ctx, tx, chain, ownedRun); err != nil {
+			return RefreshNoConversation, fmt.Errorf("%s: %w", op, err)
+		}
+	}
 	switch {
 	case holds:
 		return RefreshUnchanged, nil
 	case usageMessages(rows) < held:
 		return RefreshBehind, nil
+	case usageMessages(rows) == held && read.Run != nil && core.SumRun(read.Run).Seconds < runHeld:
+		// The same messages and less run time: a read a later one overtook
+		// while a tool ran.
+		return RefreshBehind, nil
 	}
 	if err := replaceUsageTx(ctx, tx, chain, owned, now); err != nil {
+		return RefreshNoConversation, fmt.Errorf("%s: %w", op, err)
+	}
+	if err := replaceRunTx(ctx, tx, chain, ownedRun); err != nil {
 		return RefreshNoConversation, fmt.Errorf("%s: %w", op, err)
 	}
 	if err := tx.Commit(); err != nil {

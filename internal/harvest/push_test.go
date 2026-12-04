@@ -137,6 +137,60 @@ func TestDecodePush_Usage(t *testing.T) {
 	require.Equal(t, 0, row.AgentMinutes, "the row above, as an older client pushes it")
 }
 
+// Pushed run rows ride with usage rows, and each must hold: a quarter-hour's
+// start, 1 to 900 seconds, a background part within them, no bucket twice, at
+// most MaxUsageRows. A push that breaks any of it is refused whole, and one
+// with none leaves the session's run time to what the daemon holds.
+func TestDecodePush_Run(t *testing.T) {
+	bucket := time.Date(2026, 11, 20, 9, 15, 0, 0, time.UTC)
+	row := core.UsageBucket{Bucket: bucket, Model: "claude-x", Thread: core.UsageThreadMain, Input: 1, Output: 1, Messages: 1}
+	tokens := row.Tokens()
+	run := core.RunBucket{Bucket: bucket, Seconds: 600, Background: 120}
+	body := func(usage []core.UsageBucket, rows []core.RunBucket) []byte {
+		p := Push{Version: 1, Run: rows}
+		if usage != nil {
+			p.Tokens, p.Usage = &tokens, usage
+		}
+		raw, err := json.Marshal(map[string]any{"session_id": "s", Field: p})
+		require.NoError(t, err)
+		return raw
+	}
+	usage := []core.UsageBucket{row}
+	got, present, err := DecodePush(body(usage, []core.RunBucket{run}))
+	require.NoError(t, err)
+	require.True(t, present)
+	require.Equal(t, []core.RunBucket{run}, got.Run)
+	got, _, err = DecodePush(body(usage, nil))
+	require.NoError(t, err)
+	require.Nil(t, got.Run, "an older client sends none")
+
+	with := func(edit func(*core.RunBucket)) []core.RunBucket {
+		r := run
+		edit(&r)
+		return []core.RunBucket{r}
+	}
+	tooMany := make([]core.RunBucket, MaxUsageRows+1)
+	for i := range tooMany {
+		tooMany[i] = core.RunBucket{Bucket: bucket.Add(time.Duration(i) * core.UsageBucketWidth), Seconds: 1}
+	}
+	for name, b := range map[string][]byte{
+		"without usage rows":    body(nil, []core.RunBucket{run}),
+		"unaligned":             body(usage, with(func(r *core.RunBucket) { r.Bucket = bucket.Add(time.Second) })),
+		"no seconds":            body(usage, with(func(r *core.RunBucket) { r.Seconds, r.Background = 0, 0 })),
+		"past the bucket":       body(usage, with(func(r *core.RunBucket) { r.Seconds = 901 })),
+		"negative background":   body(usage, with(func(r *core.RunBucket) { r.Background = -1 })),
+		"background past it":    body(usage, with(func(r *core.RunBucket) { r.Background = 601 })),
+		"two for one bucket":    body(usage, []core.RunBucket{run, {Bucket: bucket, Seconds: 5}}),
+		"past the cap":          body(usage, tooMany),
+		"before 2000 (aligned)": body(usage, with(func(r *core.RunBucket) { r.Bucket = time.Date(1999, 12, 31, 23, 45, 0, 0, time.UTC) })),
+	} {
+		got, present, err := DecodePush(b)
+		require.ErrorIs(t, err, ErrInvalidPush, name)
+		require.False(t, present, name)
+		require.Equal(t, Push{}, got, name)
+	}
+}
+
 // What the parsers produce always validates: the client never builds a push
 // the daemon would refuse from an ordinary transcript.
 func TestPush_ParserOutputValidates(t *testing.T) {

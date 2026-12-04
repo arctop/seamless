@@ -35,10 +35,11 @@ package main
 // returns at once whatever the transcript's size.
 //
 // A live Claude Code session's usage rides one too (usageJobs): while the
-// Diary is on, the daemon's answer to a prompt asks for it in a header
+// Diary is on, the daemon's answer to a prompt -- or to a subagent's start or
+// stop, or an edit's usage nudge (hook_nudge.go) -- asks for it in a header
 // (harvest.UsageWantedHeader) at most once per its own throttle, and a
 // detached `seam hook-usage` reads the transcript and sends the rows
-// (hook_usage.go), so the prompt waits for none of it. So does the owed usage
+// (hook_usage.go), so the hook waits for none of it. So does the owed usage
 // of this caller's conversations that ended without a SessionEnd harvest
 // (harvest.UsageOwedHeader, carried only while one is owed), read only inside
 // the client's own transcript folder (--owed).
@@ -129,13 +130,14 @@ func buildCapture(ctx context.Context, event, client string, payload []byte, pla
 			return harvest.Push{}, false // Codex has no SessionEnd
 		}
 		push.Findings = harvest.Findings(in.TranscriptPath)
-		if usage, rows, ok := harvest.ClaudeUsage(in.TranscriptPath); ok {
-			push.Tokens = &usage
-			// The usage ledger's rows ride beside the totals they sum to. A
-			// transcript past the cap pushes its totals alone, which the daemon
-			// credits as a client that names no buckets.
-			if len(rows) <= harvest.MaxUsageRows {
-				push.Usage = rows
+		if h, ok := harvest.ClaudeHarvest(in.TranscriptPath); ok {
+			push.Tokens = &h.Totals
+			// The usage ledger's rows ride beside the totals they sum to, and
+			// the run time beside them. A transcript past the cap pushes its
+			// totals alone, which the daemon credits as a client that names
+			// no buckets.
+			if len(h.Rows) <= harvest.MaxUsageRows {
+				push.Usage, push.Run = h.Rows, h.RunWithinCap()
 			}
 		}
 		push.Model = sniffModel(in.TranscriptPath)
@@ -287,11 +289,17 @@ func transcriptJobs(o *hookOpts, event string, payload []byte, wanted string, pe
 	return jobs
 }
 
+// usageAskEvents are the hooks whose answer may ask for the session's usage:
+// a prompt, and the hooks that fire inside a turn -- a subagent's start or
+// stop, an edit's usage nudge (hook_nudge.go). Each payload names the
+// session's id and its main transcript's path.
+var usageAskEvents = []string{"user-prompt-submit", "subagent-start", "subagent-stop", "post-tool-use"}
+
 // usageJobs are the `seam hook-usage` command lines for the usage the
 // daemon's answer asked for, a Claude Code session's only: the session a
-// prompt's payload names, read from the transcript it names, when the answer
-// to that prompt asked (wanted, the harvest.UsageWantedHeader value); and
-// each owed conversation an owed header value names (at most
+// usageAskEvents payload names, read from the transcript it names, when the
+// answer to that hook asked (wanted, the harvest.UsageWantedHeader value);
+// and each owed conversation an owed header value names (at most
 // harvest.MaxPendingPerAnswer, read only inside the client's own transcript
 // folder: --owed). A payload naming no session or transcript asks nothing,
 // and a value that does not parse is skipped.
@@ -308,7 +316,7 @@ func usageJobs(o *hookOpts, event string, payload []byte, wanted string, owed []
 	}
 	job := func(extra ...string) []string { return append(slices.Clone(base), extra...) }
 	var jobs [][]string
-	if event == "user-prompt-submit" && wanted == harvest.UsageWanted {
+	if slices.Contains(usageAskEvents, event) && wanted == harvest.UsageWanted {
 		var in struct {
 			SessionID      string `json:"session_id"`
 			TranscriptPath string `json:"transcript_path"`

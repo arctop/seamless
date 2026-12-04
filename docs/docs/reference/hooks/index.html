@@ -250,7 +250,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </details>
   <p>Seamless installs hooks for two clients: seven for Claude Code (including
@@ -368,7 +368,7 @@ install order:</p>
 <td>command (<code>seam hook post-tool-use</code>)</td>
 <td>10s</td>
 <td><code>/api/hooks/post-tool-use</code></td>
-<td>Captures plan-file iterations (<code>Write</code>/<code>Edit</code>/<code>MultiEdit</code> under the plans dir) and plan approvals (<code>ExitPlanMode</code>), and heartbeats the ambient session for those calls only: <code>seam hook</code> drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing.</td>
+<td>Captures plan-file iterations (<code>Write</code>/<code>Edit</code>/<code>MultiEdit</code> under the plans dir) and plan approvals (<code>ExitPlanMode</code>), and heartbeats the ambient session for those calls only: <code>seam hook</code> drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing. At most once every three minutes a session, an ordinary edit sends a <a href="#usage-nudges">usage nudge</a> instead, which names no tool and no file.</td>
 </tr>
 <tr>
 <td><code>SubagentStart</code></td>
@@ -376,7 +376,7 @@ install order:</p>
 <td>command (<code>seam hook subagent-start</code>)</td>
 <td>10s</td>
 <td><code>/api/hooks/subagent-start</code></td>
-<td>Injects the child briefing - pinned constraints, up to three <code>RELEVANT:</code> memories matched from the child's spawn prompt, and a recall/memory_read footer - into every Task subagent and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session.</td>
+<td>Injects the child briefing - pinned constraints, up to three <code>RELEVANT:</code> memories matched from the child's spawn prompt, and a recall/memory_read footer - into every Task subagent and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session. With the Diary on, it also keeps the parent's <a href="#mid-session-usage">usage ledger current</a>.</td>
 </tr>
 <tr>
 <td><code>SubagentStop</code></td>
@@ -384,7 +384,7 @@ install order:</p>
 <td>command (<code>seam hook subagent-stop</code>)</td>
 <td>10s</td>
 <td><code>/api/hooks/subagent-stop</code></td>
-<td>Caches a planning subagent's prompt and final report as a <code>cc-agent-&lt;agent_id&gt;</code> note in the plan composition.</td>
+<td>Caches a planning subagent's prompt and final report as a <code>cc-agent-&lt;agent_id&gt;</code> note in the plan composition. With the Diary on, it also keeps the parent's <a href="#mid-session-usage">usage ledger current</a>.</td>
 </tr>
 <tr>
 <td><code>PermissionRequest</code></td>
@@ -695,25 +695,29 @@ can stay open for days. While the Diary
 too: by the time a prompt fires, its transcript holds every turn before it,
 and the session's rows are replaced with what that transcript (the transcripts
 of the subagents it launched included) holds, as a <code>SessionEnd</code> harvest
-replaces them. With the Diary off, the hook asks, reads and writes nothing it
-did not before.</p>
+replaces them. One turn can run for hours on a single prompt, so the hooks
+that fire inside a turn ask as well: a subagent's start and stop, and an
+ordinary edit's <a href="#usage-nudges">usage nudge</a>. The same read records the
+session's <a href="../../reference/console/#diary-run-time">run time</a> beside its tokens.
+With the Diary off, these hooks ask, read and write nothing they did not
+before.</p>
 <ul>
 <li><strong>At most once every three minutes a conversation</strong>, by the daemon's own
-throttle, so the client keeps no state. A prompt sooner asks nothing, and so
-does one while a read of its conversation is still running. Reading a 2.6 MB
+throttle, whichever hook asks. A hook sooner asks nothing, and so does one
+while a read of its conversation is still running. Reading a 2.6 MB
 transcript takes about 3 ms; the largest conversation measured, 139 MiB with
 its 35 subagents' transcripts, about 150 ms.</li>
-<li><strong>Never in the prompt's wait.</strong> With peer_auth off, on the agent's own
-computer, the daemon answers the prompt first and reads the transcript after,
+<li><strong>Never in the hook's wait.</strong> With peer_auth off, on the agent's own
+computer, the daemon answers the hook first and reads the transcript after,
 in the background, two reads at most at once. On the peer_auth socket the
 daemon opens no file a hook names: its answer carries
 <code>X-Seamless-Usage-Wanted: 1</code>, and <code>seam hook</code> - only when <code>server_url</code> names
 the socket - starts <code>seam hook-usage</code>, a process of its own in a session of
-its own, which reads the transcript the prompt named and posts the rows to
+its own, which reads the transcript the hook named and posts the rows to
 <code>POST /api/hooks/usage</code> within a minute: a body naming <code>session_id</code> (the
-agent client's own), with the rows and the totals they sum to under
-<code>seamless_capture</code>, validated as a <code>SessionEnd</code> push is. An agent on another
-computer, and the TCP key under peer_auth, are asked nothing: their
+agent client's own), with the rows, the totals they sum to and the run time
+under <code>seamless_capture</code>, validated as a <code>SessionEnd</code> push is. An agent on
+another computer, and the TCP key under peer_auth, are asked nothing: their
 <code>SessionEnd</code> harvests them.</li>
 <li><strong>The route takes a push only where its answer asked for one</strong>: on the
 socket, while the Diary is on, for a session the caller may act on, once for
@@ -729,9 +733,36 @@ whose <code>SessionEnd</code> never comes keeps its usage up to the turn before 
 prompt that asked, and the rest is <a href="#owed-usage">owed</a> once it ends.</li>
 <li><strong>A session in a locked project takes no counts</strong> until the owner approves,
 as at its end, and a session another account started is never asked.</li>
-<li><strong>The write is the prompt's heartbeat.</strong> It moves an active session's
-<code>updated_at</code>, as every harvest does, a moment after the prompt that asked; it
+<li><strong>The write is the hook's heartbeat.</strong> It moves an active session's
+<code>updated_at</code>, as every harvest does, a moment after the hook that asked; it
 never revives a session the agent or the idle reaper ended.</li>
+</ul>
+<h3 id="usage-nudges">Usage nudges</h3>
+<p><code>PostToolUse</code> fires on every <code>Write</code>, <code>Edit</code> and <code>MultiEdit</code>, and <code>seam hook</code>
+sends none of them on unless it is a plan capture. To keep a long turn's usage
+current without a prompt, at most once every three minutes a session it sends
+a <strong>usage nudge</strong> instead: a <code>post-tool-use</code> body holding only <code>session_id</code>,
+<code>transcript_path</code> and <code>hook_event_name</code>. No tool name, no file path, no
+content: what the agent edited never leaves the computer.</p>
+<ul>
+<li><strong>The client keeps the interval</strong>, in one empty file a session under
+seam's folder in the user cache directory (<code>usage-nudge/&lt;session id&gt;</code>,
+<code>~/Library/Caches/seamless/usage-nudge/</code> on macOS, <code>~/.cache/seamless/usage-nudge/</code>
+on Linux), whose modification time says when that session's next nudge may
+go. Files a day past their time are removed when a new session's first one
+is made, and <code>seamlessd uninstall --purge</code> removes the folder. Without a
+cache folder, or a file it cannot write, no nudge is sent.</li>
+<li><strong>It costs the edit no wait.</strong> The daemon answers a nudge before it reads
+anything, so <code>seam hook</code> dials once - never the event's retry budget - and
+gives up after 2s.</li>
+<li><strong>The daemon does nothing else with it</strong>: no heartbeat, no capture, no
+record. It asks for the conversation's usage as a prompt would, on the same
+throttle. When it keeps none of the conversation's usage current - the Diary
+is off, the session is not the caller's or is in a locked project the owner
+has not approved, or nothing can read its transcript - its answer carries
+<code>X-Seamless-Usage-Live: off</code>, and that session's edits wait an hour before
+the next nudge. With the Diary off, a session's edits send at most one nudge
+an hour.</li>
 </ul>
 <h2 id="owed-usage">Owed usage</h2>
 <p>A Claude Code conversation reports its whole usage at <code>SessionEnd</code>, and that
@@ -1010,7 +1041,9 @@ one Claude Code waits on, which makes the harvest reliable.</li>
 <li><strong>The plan-capture hooks are commands for cost.</strong> <code>PostToolUse</code> fires
 machine-wide on every <code>Write</code>/<code>Edit</code>. The <code>seam</code> CLI pre-filters the payload
 locally and drops non-plan events before any config load or network round-trip,
-so the hot path never touches the network.</li>
+so the hot path never touches the network: the only exception is a session's
+<a href="#usage-nudges">usage nudge</a>, at most one every three minutes, which carries
+nothing of the edit.</li>
 <li><strong><code>SubagentStart</code> mirrors the Codex profile.</strong> Both clients run the same
 <code>seam hook subagent-start</code> command, so the subagent lifecycle stays one
 transport and one code path across profiles.</li>
@@ -1207,7 +1240,7 @@ live/schema evidence and the recapture procedure.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </aside>
   

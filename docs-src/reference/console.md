@@ -1038,12 +1038,17 @@ median of the active days before this one (a day with a session, a task closed
 or an item kept): up to the 14 most recent within 90 days, and no comparison
 at all with fewer than 3. Today's tiles show no change, since part of a day
 against a whole one would read as a fall every morning, and its agent time and
-tokens say "so far". Each tile jumps to the part of the entry that lists what
-it counts.
+tokens say "so far". On a day whose sessions recorded
+[run time](#diary-run-time), the agent time tile adds "sessions ran *2h 59m*",
+its split in the tooltip. Each tile jumps to the part of the entry that lists
+what it counts.
 
 **Day rhythm.** One column per hour, agent time stacked by agent, the busiest
 hour's figure on its column. A column's full height stands for at least an
-hour of agent time, so a light day looks light.
+hour of agent time, so a light day looks light. An agent of a
+[restricted local account](/guides/peer-auth/#restricted-local-accounts)
+wears the color of its client and model, striped, stacked over your agent on
+the same ones.
 
 **What was worked on.** The day is written in threads. A **plan** thread is
 one plan in one project: the steps that moved that day and the sessions that
@@ -1052,12 +1057,14 @@ one project's tasks outside any plan that moved, and its sessions whose work
 named no plan or task; sessions in no project make a thread named after their
 working directory's last folder. The spotlight's threads are cards: the plan's
 progress before and after the day ("12 → 14 of 14 steps closed"), each task
-that moved with its status before and after, each session with its agent, what
-it was about, its agent time and tokens, then the hours it was worked in, the
-thread's figures, what its sessions kept and the commits it recorded, and a
-**Why this is here** disclosure listing the facts that scored. The other
-threads are one line each under **Also that day**, and the short sessions one
-collapsed row, **N short sessions**.
+that moved with its status before and after, each session with its agent (and
+"written by account *name*" for a restricted account's session, as on the
+Sessions screen), what it was about, its agent time, how long it
+[ran](#diary-run-time) when it recorded that, and its tokens, then the hours
+it was worked in, the thread's figures, what its sessions kept and the commits
+it recorded, and a **Why this is here** disclosure listing the facts that
+scored. The other threads are one line each under **Also that day**, and the
+short sessions one collapsed row, **N short sessions**.
 
 What a session was about is the first of these that exists: the first line of
 the findings its agent wrote, its first prompt of the day, the first line of
@@ -1067,12 +1074,16 @@ the findings the hooks harvested from its transcript, or "Session in
 **The usage panel.** **Agents**: a ring of model tokens by agent (one client
 and one model, named as its pill reads), the day's total in the center and a
 legend row per agent with its share and figure; a day with one agent draws its
-legend line and no ring. **Token mix**: output, fresh input, cache write and
-cache read, as one bar. **Projects**: bars by agent time, or by model tokens on
-a day with none. Then **Tasks closed**, **Kept** (a superseded or archived
-memory is marked), and **Moments**: plans shipped, commits recorded (with what
-recorded them), flags set, and mishaps the agents reported. **Show as table**
-lists every figure the charts draw.
+legend line and no ring. A restricted local account's agent is a segment of
+its own, striped in the color of its client and model and after your agent on
+the same ones, its name ending with the account
+("cc · opus-5-5 · _example_agent").
+**Token mix**: output, fresh input, cache write and cache read, as one bar.
+**Projects**: bars by agent time, or by model tokens on a day with none. Then
+**Tasks closed**, **Kept** (a superseded or archived memory is marked), and
+**Moments**: plans shipped, commits recorded (with what recorded them), flags
+set, and mishaps the agents reported. **Show as table** lists every figure the
+charts draw.
 
 **The rail.** The month as a heat grid shaded by agent time, then its days,
 newest first: each with a bar of its agent time against the month's busiest
@@ -1134,8 +1145,8 @@ than whole:
 - **Unreported** - a session with no token record at all. It is named in a
   note under the tiles, counted as "(N unreported)" on the tokens tile and on
   its thread's card, and never counted as zero. A Claude Code session reports at its end,
-  and while the Diary is on its prompts keep it current
-  ([mid-session usage](/reference/hooks/#mid-session-usage)); one its client
+  and while the Diary is on its prompts, its subagents and its edits keep it
+  current ([mid-session usage](/reference/hooks/#mid-session-usage)); one its client
   never ends reports after the agent's `session_end` or the idle reaper's
   expiry, when the daemon reads its transcript
   ([owed usage](/reference/hooks/#owed-usage)). A Codex session reports at
@@ -1151,6 +1162,30 @@ than whole:
   plan and loose tasks) is in each thread, and counts in full in each: a
   card's figures say how many of its sessions are shared, and the cards never
   add up to the day.
+
+### Run time {#diary-run-time}
+
+**Run time** is how long a session was working, by the
+clock: the agent's turns, its subagents, and the background commands it
+started that ran to their end. It leaves out every wait: on you (a prompt, a
+permission you decided, a question the agent asked you, a plan it showed you)
+and on nothing at all (a session left open). A turn is read from the
+transcript's own timestamps: the time between two lines counts when a turn is
+open and the later line shows work went on until it (a model message, a
+tool's result, a compaction), so a long tool run counts and idle never does.
+A session's subagents add only the time they worked while the agent itself
+did not, and a background command counts from its launch to the notice that
+it completed or failed; one killed or stopped (a dev server left running) never
+counts. The part of the run time when only background commands were running is
+kept apart, and a session's line says "ran *51m*" with the split in its
+tooltip ("Ran 2h 59m: 35m in turns, 2h 24m background commands"). Run time is
+each session's own: two sessions at work at once make twice the clock, but a
+session's subagents never do, which is where it differs from agent time. Only
+a Claude Code transcript records it, read whenever its usage is; a Codex
+session, and a Claude Code session harvested before run time was recorded,
+have none, and say nothing of it rather than "0m". `seam usage backfill`
+reads an ended session's transcripts again while they are still on its
+computer.
 
 ### Links {#diary-links}
 
@@ -1199,9 +1234,12 @@ figures and the rest of the chart goes quiet. From the keyboard each chart is
 one tab stop. Days and project names are real links, so a modified click opens
 a new tab and the grid works without scripts. Colors name agents only: an
 agent keeps one color for the whole month, and agents past the month's five
-busiest share a neutral Other, whose readout names them. A card's presence
-strip lights whole hours, so its readout gives a stretch of hours, not agent
-minutes.
+busiest share a neutral Other, whose readout names them. A restricted local
+account's agent wears its client and model's color, striped, and its time
+counts toward that color's place among the five; its readouts, the tables and
+the ring's description name the account. Other is never striped, and without
+restricted accounts nothing is. A card's presence strip lights whole hours, so
+its readout gives a stretch of hours, not agent minutes.
 
 **Peeks.** A peek opens beside the day on a window 1380px wide or more, and
 under it below that, and the item you clicked stays where it was. Back closes
@@ -1239,7 +1277,8 @@ items kept (counts, never an item).
 `?format=json` answers with the day model, the same at every level: the day
 and its bounds (`day`, `start`, `end`, `hours`, `today`), `headline`,
 `character` (`word` and `rule`), `facts` (the tiles' and the character's
-counts), `usage` (by agent, project and hour, with the token mix,
+counts, with `runSeconds` and `runBackground` on a day with run time; a
+session-day carries its own as `run`), `usage` (by agent, project and hour, with the token mix,
 `unreported` and `approximate`), `spotlight` and `also` (the threads, each with
 its `score` and `reasons`), `short`, `kept`, `moments`, `sessionsStarted` and
 `projects`; then `month` (the rail's month, its days and its agents) and
@@ -2501,11 +2540,13 @@ switched-off page. It owns no MCP tools. The token record underneath is kept
 either way: the [usage ledger](/reference/storage/#what-lives-only-in-sqlite)
 and the event log the Diary reads are written whether it is on or off, so the
 history is there the moment you turn it on. Turning it on adds one cost that
-is not presentation: while it is on, a Claude Code prompt keeps its session's
-usage ledger current, read after the prompt is answered, at most once every
-three minutes a conversation
+is not presentation: while it is on, a Claude Code prompt, subagent or edit
+keeps its session's usage ledger and run time current, read after the hook is
+answered, at most once every three minutes a conversation
 ([mid-session usage](/reference/hooks/#mid-session-usage)). With it off, every
-hook answers and writes exactly as before.
+hook answers and writes as before, except that a session's ordinary edits send
+one [usage nudge](/reference/hooks/#usage-nudges) an hour, which the daemon
+answers and does nothing with.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched
@@ -2519,7 +2560,7 @@ each row is for - it reports the feature's own rows whether it is on or off.
 |---|---|
 | The console | Immediately - nav entries, screens, the search scope, and the overview tiles appear or disappear on the next render. |
 | A tool call | Immediately - a disabled feature's tool is refused as an unknown tool, whatever list the caller is holding. |
-| A hook | Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt, with no restart. |
+| A hook | Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt or subagent, with no restart; a session's edits follow it within an hour. |
 | The agent briefing | The next session start - repo locks' LOCK lines and write screening's marks read the same stored override the console gates on. |
 | A client's tool list | The next time it lists tools, in practice its next session. Seamless declares `listChanged: false` and sends no tool-list notification, so a connected client keeps the list it already has. |
 | The client-side skill | The next `seamlessd install-hooks` run. The daemon does not reach into `~/.claude/skills` on a toggle, so `seamlessd doctor` raises an **info** line while a skill for a disabled feature is still sitting in a client's skill home. |

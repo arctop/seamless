@@ -24,22 +24,30 @@ import (
 // buckets.
 const MaxUsageRows = 10000
 
-// usageEntry is the tolerant shape of a Claude Code assistant line, as the
-// usage harvest reads it.
+// usageEntry is the tolerant shape of a Claude Code transcript line, as the
+// usage harvest reads it: an assistant line's usage, and what the run reading
+// (run.go) takes from every line that carries a time. The message's content is
+// not decoded here: a tool's result can be megabytes, and run.go decodes the
+// blocks of only the lines it needs them from.
 type usageEntry struct {
 	Type        string `json:"type"`
+	Subtype     string `json:"subtype"`
 	IsSidechain bool   `json:"isSidechain"`
 	Timestamp   string `json:"timestamp"`
 	Message     struct {
-		ID    string `json:"id"`
-		Model string `json:"model"`
-		Usage *struct {
+		ID         string  `json:"id"`
+		Model      string  `json:"model"`
+		StopReason *string `json:"stop_reason"`
+		Usage      *struct {
 			Input         int `json:"input_tokens"`
 			Output        int `json:"output_tokens"`
 			CacheRead     int `json:"cache_read_input_tokens"`
 			CacheCreation int `json:"cache_creation_input_tokens"`
 		} `json:"usage"`
 	} `json:"message"`
+	PermissionDecision *struct {
+		Source string `json:"source"`
+	} `json:"permissionDecision"`
 }
 
 // ClaudeUsage reads a Claude Code transcript once, with the transcripts of the
@@ -88,38 +96,66 @@ type usageEntry struct {
 // no assistant usage in it or its subagents'). It never errors: the SessionEnd
 // hook must always complete.
 func ClaudeUsage(path string) (totals core.TokenUsage, rows []core.UsageBucket, ok bool) {
+	h, ok := ClaudeHarvest(path)
+	return h.Totals, h.Rows, ok
+}
+
+// Harvest is what one pass over a Claude Code session's transcripts reads: its
+// token totals, its usage ledger rows (the totals being their sum), and its
+// run time by quarter-hour (run.go).
+type Harvest struct {
+	Totals core.TokenUsage
+	Rows   []core.UsageBucket
+	Run    []core.RunBucket
+}
+
+// RunWithinCap is the run rows a push may carry: all of them, or none past
+// MaxUsageRows (the daemon then leaves the session's run time as it is).
+func (h Harvest) RunWithinCap() []core.RunBucket {
+	if len(h.Run) > MaxUsageRows {
+		return nil
+	}
+	return h.Run
+}
+
+// ClaudeHarvest is ClaudeUsage's pass, which reads the session's run time as
+// well (run.go): the same files, each read once. ok is ClaudeUsage's: false
+// when no assistant usage was read, whatever run time there is.
+func ClaudeHarvest(path string) (Harvest, bool) {
 	if strings.TrimSpace(path) == "" {
-		return core.TokenUsage{}, nil, false
+		return Harvest{}, false
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return core.TokenUsage{}, nil, false
+		return Harvest{}, false
 	}
 	defer func() { _ = f.Close() }()
 
-	fold := usageFold{rows: map[usageKey]*core.UsageBucket{}, seen: map[string]struct{}{}}
+	fold := usageFold{rows: map[usageKey]*core.UsageBucket{}, seen: map[string]struct{}{}, run: &runFold{}}
 	fold.file(f, false)
 	for _, sub := range SubagentTranscripts(path) {
 		fold.subagent(sub)
 	}
 	if len(fold.rows) == 0 {
-		return core.TokenUsage{}, nil, false
+		return Harvest{}, false
 	}
-	rows = make([]core.UsageBucket, 0, len(fold.rows))
+	rows := make([]core.UsageBucket, 0, len(fold.rows))
 	for _, r := range fold.rows {
 		rows = append(rows, *r)
 	}
 	slices.SortFunc(rows, func(a, b core.UsageBucket) int {
 		return cmp.Or(a.Bucket.Compare(b.Bucket), cmp.Compare(a.Model, b.Model), cmp.Compare(a.Thread, b.Thread))
 	})
-	return core.SumUsage(rows), rows, true
+	return Harvest{Totals: core.SumUsage(rows), Rows: rows, Run: fold.run.buckets()}, true
 }
 
 // usageFold is one session's usage as ClaudeUsage reads it: the ledger rows
-// and the message ids counted so far, across every file it folds in.
+// and the message ids counted so far, across every file it folds in, and its
+// run time.
 type usageFold struct {
 	rows map[usageKey]*core.UsageBucket
 	seen map[string]struct{}
+	run  *runFold
 }
 
 // subagent folds in the subagent transcript SubagentTranscripts listed, when
@@ -148,14 +184,20 @@ func (u usageFold) file(f *os.File, subagent bool) {
 	// own file, never from another transcript. So are the minutes: the file
 	// is one agent.
 	acc := usageAccumulator{rows: u.rows, minutes: map[usageKey]int{}}
+	run := newRunFile(u.run, !subagent)
 	for sc.Scan() {
 		line := sc.Bytes()
-		if !bytes.Contains(line, []byte(`"assistant"`)) {
-			continue // cheap prefilter before a full JSON parse
+		// Cheap prefilters before a full JSON parse: the usage reads assistant
+		// lines, the run time every line that carries a time.
+		if !bytes.Contains(line, []byte(`"assistant"`)) && !bytes.Contains(line, []byte(`"timestamp"`)) {
+			continue
 		}
 		var e usageEntry
 		if err := json.Unmarshal(line, &e); err != nil {
 			continue // tolerant: skip malformed lines
+		}
+		if e.Timestamp != "" {
+			run.line(&e, line)
 		}
 		// An assistant line with no usage block (a text-only or synthetic entry)
 		// is not a billed message.

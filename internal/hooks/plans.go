@@ -27,6 +27,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/harvest"
 	"github.com/arctop/seamless/internal/plans"
 )
 
@@ -34,7 +35,9 @@ import (
 // plans dir) and plan approvals (ExitPlanMode). The seam CLI pre-filters other
 // tools locally, but the daemon still dispatches defensively. A session's
 // first captured iteration may return related prior knowledge as
-// additionalContext; every other outcome is a bare ack.
+// additionalContext; every other outcome is a bare ack. A body with no tool
+// name is an edit's usage nudge (harvest.UsageLiveHeader), which asks for the
+// conversation's usage and nothing else.
 func (h *Handler) postToolUse(w http.ResponseWriter, r *http.Request) {
 	if !verifyBearer(r, h.apiKey) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -48,14 +51,20 @@ func (h *Handler) postToolUse(w http.ResponseWriter, r *http.Request) {
 	if reach != reachOK {
 		p.SessionID = "" // foreignSession: another principal's, or locked
 	}
+	if p.ToolName == "" {
+		h.usageNudge(w, r, p)
+		return
+	}
 
 	// Heartbeat the ambient session. Only plan-file writes (Write/Edit/MultiEdit
-	// under the plans dir) and ExitPlanMode reach this hook: the matcher names
-	// those tools, and `seam hook` drops every other file's write before it
-	// leaves the agent's machine. So this is no heartbeat for a long turn in a
-	// shell or an editor; such work keeps its session live by holding a claim
-	// (core.Session.LiveAsOf). Plan/tool-capture hooks are Claude Code-only
-	// (Codex registers none).
+	// under the plans dir) and ExitPlanMode reach this hook with a tool name:
+	// the matcher names those tools, and `seam hook` drops every other file's
+	// write before it leaves the agent's machine, but for a nudge that names no
+	// tool and no file (usageNudge), which is no heartbeat. So this is no
+	// heartbeat for a long turn in a shell or an editor; such work keeps its
+	// session live by holding a claim (core.Session.LiveAsOf), or, with the
+	// Diary on, by the usage its nudges keep current. Plan/tool-capture hooks
+	// are Claude Code-only (Codex registers none).
 	hbCtx, hbCancel := context.WithTimeout(r.Context(), h.timeout)
 	h.touchAmbient(hbCtx, ClientClaudeCode, p.SessionID)
 	hbCancel()
@@ -88,6 +97,27 @@ func (h *Handler) postToolUse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeHookAck(w)
+}
+
+// usageNudge answers an edit's usage nudge: a post-tool-use body naming no
+// tool, which `seam hook` sends for a session's edits at most once per
+// harvest.UsageNudgeInterval (see harvest's live.go). It asks for the
+// conversation's usage as a subagent's hooks do (askLiveUsageDuring) and
+// does nothing else: no heartbeat (a usage write that lands is one, Replace's
+// rule), no capture, no record. An answer for a conversation whose usage the
+// daemon does not keep current carries harvest.UsageLiveHeader, so the
+// client holds its next nudge back.
+func (h *Handler) usageNudge(w http.ResponseWriter, r *http.Request, p toolPayload) {
+	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
+	defer cancel()
+	read, live := h.askLiveUsageDuring(ctx, w, ClientClaudeCode, p.SessionID, p.TranscriptPath)
+	if !live {
+		w.Header().Set(harvest.UsageLiveHeader, harvest.UsageLiveOff)
+	}
+	writeHookAck(w)
+	if read != nil {
+		read()
+	}
 }
 
 // permissionRequest marks the session's draft plan as presented when the user

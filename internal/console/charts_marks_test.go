@@ -117,6 +117,44 @@ func TestAssignSlots_TopFiveByTotalTiesByKey(t *testing.T) {
 	require.Empty(t, assignSlots(nil))
 }
 
+// Two series may share a slot when one is striped (a restricted account's
+// agent beside its model's): the plain one, then the striped one, each the
+// heaviest of its kind. A third in the same slot and stripe, or a striped
+// series with no slot, folds into Other; without a striped series the fold
+// keeps one series per slot, as it always has.
+func TestFoldSlots_AStripedSeriesSharesItsSlot(t *testing.T) {
+	kept, other := foldSlots([]foldItem{
+		{name: "theirs", slot: 1, striped: true, weight: 40, index: 0},
+		{name: "mine", slot: 1, weight: 30, index: 1},
+		{name: "theirs-light", slot: 1, striped: true, weight: 5, index: 2},
+		{name: "two", slot: 2, weight: 20, index: 3},
+		{name: "tail", slot: 0, striped: true, weight: 9, index: 4},
+		{name: "absent", slot: 2, striped: true, weight: 0, index: 5},
+	})
+	require.Equal(t, []foldItem{
+		{name: "mine", slot: 1, weight: 30, index: 1},
+		{name: "theirs", slot: 1, striped: true, weight: 40, index: 0},
+		{name: "two", slot: 2, weight: 20, index: 3},
+	}, kept, "slot order, a slot's plain series before its striped one, whatever their weights")
+	require.Equal(t, []foldItem{
+		{name: "tail", slot: 0, striped: true, weight: 9, index: 4},
+		{name: "theirs-light", slot: 1, striped: true, weight: 5, index: 2},
+	}, other, "heaviest first")
+
+	kept, other = foldSlots([]foldItem{{name: "a", slot: 1, weight: 2}, {name: "b", slot: 1, weight: 8}})
+	require.Equal(t, []foldItem{{name: "b", slot: 1, weight: 8}}, kept)
+	require.Equal(t, []foldItem{{name: "a", slot: 1, weight: 2}}, other)
+
+	require.Equal(t, "series-2 series-striped", seriesTone(2, true))
+	require.Equal(t, "series-2", seriesTone(2, false))
+	require.Equal(t, "series-other", seriesTone(0, true), "Other's neutral is never striped")
+	require.Empty(t, stripeDefs("ring", nil))
+	require.Empty(t, stripeDefs("ring", []int{0, 6}), "no pattern for a slot out of range")
+	require.Empty(t, stripePaint("ring", "stroke", 0, true))
+	require.Empty(t, stripePaint("ring", "stroke", 3, false))
+	require.Equal(t, "stroke:url(#chart-ring-stripe-3)", stripePaint("ring", "stroke", 3, true))
+}
+
 // Every href a primitive renders is a same-origin path or an in-page anchor,
 // escaped; anything else is text, never a link.
 func TestSafeHref(t *testing.T) {
@@ -278,6 +316,55 @@ func TestRingChart(t *testing.T) {
 		require.Contains(t, got, `series-other" data-lit="1"><i class="chart-swatch" aria-hidden="true"></i><span class="chart-legend-name">far</span>`)
 	})
 
+	t.Run("a striped series follows its slot's plain one, painted by the ring's own pattern", func(t *testing.T) {
+		r := ringSpec{Label: "Model tokens by agent", Unit: unitTokens, Slices: []ringSlice{
+			{Name: "cc · model-a · _example_agent", Slot: 1, Striped: true, Value: 100},
+			{Name: "cc · model-a", Slot: 1, Value: 300},
+			{Name: "cx · model-b", Slot: 2, Value: 100},
+		}}
+		got := string(ringChart(r))
+		segs := chartsTags(got, `<circle class="chart-ring-seg`)
+		require.Len(t, segs, 3, "two series share slot 1: one plain, one striped")
+		require.Contains(t, segs[0], `class="chart-ring-seg series-1"`)
+		require.Contains(t, segs[1], `class="chart-ring-seg series-1 series-striped"`)
+		require.Contains(t, segs[2], `class="chart-ring-seg series-2"`)
+		require.True(t, strings.HasSuffix(chartsAttr(t, segs[1], "style"), ";stroke:url(#chart-ring-stripe-1)"),
+			"painted inline, over the class rule's plain stroke")
+		require.NotContains(t, segs[0], "url(")
+		require.NotContains(t, segs[2], "url(")
+		svg := got[strings.Index(got, "<svg"):strings.Index(got, "</svg>")]
+		require.Contains(t, svg, `<defs><pattern id="chart-ring-stripe-1" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">`+
+			`<rect class="chart-stripe-ground series-1" width="4" height="4"></rect><rect class="chart-stripe series-1" width="2" height="4"></rect></pattern></defs>`,
+			"the pattern lives in the chart's own svg, its stripes in the slot's color")
+		require.Equal(t, 1, strings.Count(got, "<pattern "), "a pattern only for a slot a striped series wears")
+		require.Contains(t, got, `<li class="chart-legend-row series-1 series-striped" data-lit="1">`)
+		hov := chartsMarkPayload(t, got)
+		require.Equal(t, "cc · model-a · _example_agent", hov.Marks[1].Label)
+		require.Equal(t, "20% of 500", hov.Marks[1].Sub)
+		require.Contains(t, got, `aria-label="Model tokens by agent: 500 in total. cc · model-a 60% (300), cc · model-a · _example_agent 20% (100), cx · model-b 20% (100)."`)
+		require.Contains(t, string(ringTable(r)), `<th scope="row">cc · model-a · _example_agent</th>`)
+
+		plain := string(ringChart(two))
+		require.NotContains(t, plain, "<defs>", "no striped series, no defs")
+		require.NotContains(t, plain, "series-striped")
+
+		// A striped series folded into Other leaves Other plain: no pattern,
+		// and its readout names each member in Other's neutral.
+		got = string(ringChart(ringSpec{Slices: []ringSlice{
+			{Name: "a", Slot: 1, Value: 5}, {Name: "b", Slot: 0, Striped: true, Value: 3}, {Name: "c", Slot: 0, Value: 2},
+		}}))
+		require.NotContains(t, got, "<defs>")
+		require.NotContains(t, got, "series-striped")
+		require.Contains(t, got, `<li class="chart-legend-row series-other" data-lit="1">`)
+		require.Equal(t, []markRow{{Tone: "series-other", Value: "3", Name: "b"}, {Tone: "series-other", Value: "2", Name: "c"}},
+			chartsMarkPayload(t, got).Marks[1].Rows)
+
+		// A lone striped series draws its legend line, its swatch striped.
+		got = string(ringChart(ringSpec{Slices: []ringSlice{{Name: "a", Slot: 2, Striped: true, Value: 5}}}))
+		require.Contains(t, got, `<li class="chart-legend-row series-2 series-striped"><i class="chart-swatch" aria-hidden="true"></i>`)
+		require.NotContains(t, got, "<svg")
+	})
+
 	t.Run("names are escaped everywhere they land", func(t *testing.T) {
 		r := ringSpec{Label: chartsNasty, Core: chartsNasty, Slices: []ringSlice{{Name: chartsNasty, Slot: 1, Value: 2}, {Name: "b", Slot: 2, Value: 1}}}
 		for _, got := range []string{string(ringChart(r)), string(ringTable(r))} {
@@ -431,6 +518,38 @@ func TestRhythmChart(t *testing.T) {
 		got = string(rhythmChart(rhythmSpec{Unit: unitMinutes, Hours: short, Series: []rhythmSeries{{Name: "a", Slot: 1, Values: []int64{0, 0, 4}}}}))
 		require.Len(t, chartsTags(got, `<rect class="chart-hit"`), 23)
 		require.Equal(t, "03:00-04:00", chartsMarkPayload(t, got).Marks[2].Label, "the skipped hour is simply not there")
+	})
+
+	t.Run("a striped series stacks over its slot's plain one, painted by the rhythm's own pattern", func(t *testing.T) {
+		r := rhythmSpec{Label: "Agent time by hour", Unit: unitMinutes, Hours: day, Series: []rhythmSeries{
+			{Name: "cc · model-a · _example_agent", Slot: 1, Striped: true, Values: vals(map[int]int64{14: 30, 15: 20})},
+			{Name: "cx · model-b · _example_agent", Slot: 3, Striped: true, Values: vals(map[int]int64{15: 5})},
+			{Name: "cc · model-a", Slot: 1, Values: vals(map[int]int64{14: 20})},
+		}}
+		got := string(rhythmChart(r))
+		svg := got[strings.Index(got, "<svg"):strings.Index(got, "</svg>")]
+		require.Contains(t, svg, `<defs><pattern id="chart-rhythm-stripe-1" `, "in the chart's own svg")
+		require.Contains(t, svg, `</pattern><pattern id="chart-rhythm-stripe-3" `, "a pattern per slot a striped series wears, in slot order")
+		require.Equal(t, 2, strings.Count(svg, "<pattern "))
+		require.Contains(t, svg, `<rect class="chart-stripe series-3" width="2" height="4"></rect>`)
+		col := got[strings.Index(got, `<g class="chart-col" data-i="14"`):]
+		col = col[:strings.Index(col, "</g>")]
+		rect := chartsTags(col, `<rect class="chart-seg`)
+		path := chartsTags(col, `<path class="chart-seg`)
+		require.Len(t, rect, 1)
+		require.Len(t, path, 1)
+		require.Contains(t, rect[0], `class="chart-seg series-1"`, "the plain series at the baseline")
+		require.NotContains(t, rect[0], "style=")
+		require.Contains(t, path[0], `class="chart-seg series-1 series-striped"`, "its striped twin over it")
+		require.Contains(t, path[0], `style="fill:url(#chart-rhythm-stripe-1)"`)
+		require.Contains(t, got, `<ul class="chart-key"><li class="series-1"><i class="chart-swatch" aria-hidden="true"></i>cc · model-a</li>`+
+			`<li class="series-1 series-striped"><i class="chart-swatch" aria-hidden="true"></i>cc · model-a · _example_agent</li><li class="series-3 series-striped">`)
+		require.Equal(t, []markRow{
+			{Tone: "series-1", Value: "20m", Name: "cc · model-a"},
+			{Tone: "series-1 series-striped", Value: "30m", Name: "cc · model-a · _example_agent"},
+		}, chartsMarkPayload(t, got).Marks[14].Rows)
+		require.Contains(t, string(rhythmTable(r)), `<th scope="col" class="num">cc · model-a · _example_agent</th>`)
+		require.NotContains(t, string(rhythmChart(two)), "<defs>", "no striped series, no defs")
 	})
 
 	t.Run("names are escaped in the key, the readout and the table", func(t *testing.T) {
@@ -700,6 +819,30 @@ func TestSeriesTokens_EveryThemeCarriesThem(t *testing.T) {
 		}
 		require.Contains(t, css, ".series-"+slot+" { --chart-c: var("+name+"); }")
 	}
+}
+
+// A striped series draws its stripes in its slot's own color, in every theme:
+// the svg pattern's rects and the CSS swatch read --chart-c, which the slot's
+// class sets from the theme's --series-N, and name no color of their own. A
+// readout key keeps the stripes: charts.js accepts the striped tone.
+func TestSeriesStripes_WearTheSlotsColor(t *testing.T) {
+	css := string(consoleCSS)
+	require.Contains(t, css, ".chart-stripe { fill: var(--chart-c); }")
+	require.Contains(t, css, ".chart-stripe-ground { fill: var(--chart-c); fill-opacity: .35; }")
+	found := false
+	for _, r := range cssRules(t) {
+		if !strings.Contains(r.selector, "series-striped") {
+			continue
+		}
+		found = true
+		require.Contains(t, r.selector, ".series-striped .chart-swatch")
+		require.Contains(t, r.selector, ".hov-key.series-striped")
+		require.Contains(t, r.body, "repeating-linear-gradient(")
+		require.Contains(t, r.body, "var(--chart-c)")
+		require.NotRegexp(t, `#[0-9a-fA-F]{3,8}\b|--series-|rgb|hsl`, r.body, "no color of its own")
+	}
+	require.True(t, found, "the striped swatch has a rule")
+	require.Contains(t, string(chartsJS), "series-[1-5]( series-striped)?", "a striped readout key keeps its class")
 }
 
 // The ring and the columns draw on once and hold still under reduced motion;

@@ -44,9 +44,9 @@ install order:
 | `SessionStart` | `startup\|resume\|clear\|compact` | command (`seam hook session-start`) | 10s | `/api/hooks/session-start` | Registers the agent's cwd in the repo→project map, assembles the `<seam-briefing>`, and creates or resumes an opaque `cc/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
 | `UserPromptSubmit` | none | command (`seam hook user-prompt-submit`) | 5s | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one. A miss is logged as a `hook.prompt` event. With the Diary on, it also keeps the session's [usage ledger current](#mid-session-usage), read after the prompt is answered, at most once every three minutes. |
 | `SessionEnd` | none | command (`seam hook session-end`) | 10s | `/api/hooks/session-end` | Harvests findings and the session's model token usage, and completes the agent's sessions. The usage counts the transcripts of the subagents it launched too, which Claude Code keeps beside the session's (`<session>/subagents/agent-*.jsonl`). When the agent already ended its session with `session_end`, or the idle reaper expired it, the hook records the token usage alone, on that session, which stays as it ended. Bare ack - Claude Code's schema has no `hookSpecificOutput` for `SessionEnd`. |
-| `PostToolUse` | `Write\|Edit\|MultiEdit\|ExitPlanMode` | command (`seam hook post-tool-use`) | 10s | `/api/hooks/post-tool-use` | Captures plan-file iterations (`Write`/`Edit`/`MultiEdit` under the plans dir) and plan approvals (`ExitPlanMode`), and heartbeats the ambient session for those calls only: `seam hook` drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing. |
-| `SubagentStart` | none | command (`seam hook subagent-start`) | 10s | `/api/hooks/subagent-start` | Injects the child briefing - pinned constraints, up to three `RELEVANT:` memories matched from the child's spawn prompt, and a recall/memory_read footer - into every Task subagent and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session. |
-| `SubagentStop` | none | command (`seam hook subagent-stop`) | 10s | `/api/hooks/subagent-stop` | Caches a planning subagent's prompt and final report as a `cc-agent-<agent_id>` note in the plan composition. |
+| `PostToolUse` | `Write\|Edit\|MultiEdit\|ExitPlanMode` | command (`seam hook post-tool-use`) | 10s | `/api/hooks/post-tool-use` | Captures plan-file iterations (`Write`/`Edit`/`MultiEdit` under the plans dir) and plan approvals (`ExitPlanMode`), and heartbeats the ambient session for those calls only: `seam hook` drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing. At most once every three minutes a session, an ordinary edit sends a [usage nudge](#usage-nudges) instead, which names no tool and no file. |
+| `SubagentStart` | none | command (`seam hook subagent-start`) | 10s | `/api/hooks/subagent-start` | Injects the child briefing - pinned constraints, up to three `RELEVANT:` memories matched from the child's spawn prompt, and a recall/memory_read footer - into every Task subagent and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session. With the Diary on, it also keeps the parent's [usage ledger current](#mid-session-usage). |
+| `SubagentStop` | none | command (`seam hook subagent-stop`) | 10s | `/api/hooks/subagent-stop` | Caches a planning subagent's prompt and final report as a `cc-agent-<agent_id>` note in the plan composition. With the Diary on, it also keeps the parent's [usage ledger current](#mid-session-usage). |
 | `PermissionRequest` | `ExitPlanMode` | command (`seam hook permission-request`) | 10s | `/api/hooks/permission-request` | Marks the session's draft plan as presented when the user is prompted to review an `ExitPlanMode` call. |
 
 Timeouts are in seconds, Claude Code's unit. Server-side the briefing and recall
@@ -354,25 +354,29 @@ can stay open for days. While the Diary
 too: by the time a prompt fires, its transcript holds every turn before it,
 and the session's rows are replaced with what that transcript (the transcripts
 of the subagents it launched included) holds, as a `SessionEnd` harvest
-replaces them. With the Diary off, the hook asks, reads and writes nothing it
-did not before.
+replaces them. One turn can run for hours on a single prompt, so the hooks
+that fire inside a turn ask as well: a subagent's start and stop, and an
+ordinary edit's [usage nudge](#usage-nudges). The same read records the
+session's [run time](https://thereisnospoon.org/docs/reference/console/#diary-run-time) beside its tokens.
+With the Diary off, these hooks ask, read and write nothing they did not
+before.
 
 - **At most once every three minutes a conversation**, by the daemon's own
-  throttle, so the client keeps no state. A prompt sooner asks nothing, and so
-  does one while a read of its conversation is still running. Reading a 2.6 MB
+  throttle, whichever hook asks. A hook sooner asks nothing, and so does one
+  while a read of its conversation is still running. Reading a 2.6 MB
   transcript takes about 3 ms; the largest conversation measured, 139 MiB with
   its 35 subagents' transcripts, about 150 ms.
-- **Never in the prompt's wait.** With peer_auth off, on the agent's own
-  computer, the daemon answers the prompt first and reads the transcript after,
+- **Never in the hook's wait.** With peer_auth off, on the agent's own
+  computer, the daemon answers the hook first and reads the transcript after,
   in the background, two reads at most at once. On the peer_auth socket the
   daemon opens no file a hook names: its answer carries
   `X-Seamless-Usage-Wanted: 1`, and `seam hook` - only when `server_url` names
   the socket - starts `seam hook-usage`, a process of its own in a session of
-  its own, which reads the transcript the prompt named and posts the rows to
+  its own, which reads the transcript the hook named and posts the rows to
   `POST /api/hooks/usage` within a minute: a body naming `session_id` (the
-  agent client's own), with the rows and the totals they sum to under
-  `seamless_capture`, validated as a `SessionEnd` push is. An agent on another
-  computer, and the TCP key under peer_auth, are asked nothing: their
+  agent client's own), with the rows, the totals they sum to and the run time
+  under `seamless_capture`, validated as a `SessionEnd` push is. An agent on
+  another computer, and the TCP key under peer_auth, are asked nothing: their
   `SessionEnd` harvests them.
 - **The route takes a push only where its answer asked for one**: on the
   socket, while the Diary is on, for a session the caller may act on, once for
@@ -388,9 +392,37 @@ did not before.
   prompt that asked, and the rest is [owed](#owed-usage) once it ends.
 - **A session in a locked project takes no counts** until the owner approves,
   as at its end, and a session another account started is never asked.
-- **The write is the prompt's heartbeat.** It moves an active session's
-  `updated_at`, as every harvest does, a moment after the prompt that asked; it
+- **The write is the hook's heartbeat.** It moves an active session's
+  `updated_at`, as every harvest does, a moment after the hook that asked; it
   never revives a session the agent or the idle reaper ended.
+
+### Usage nudges {#usage-nudges}
+
+`PostToolUse` fires on every `Write`, `Edit` and `MultiEdit`, and `seam hook`
+sends none of them on unless it is a plan capture. To keep a long turn's usage
+current without a prompt, at most once every three minutes a session it sends
+a **usage nudge** instead: a `post-tool-use` body holding only `session_id`,
+`transcript_path` and `hook_event_name`. No tool name, no file path, no
+content: what the agent edited never leaves the computer.
+
+- **The client keeps the interval**, in one empty file a session under
+  seam's folder in the user cache directory (`usage-nudge/<session id>`,
+  `~/Library/Caches/seamless/usage-nudge/` on macOS, `~/.cache/seamless/usage-nudge/`
+  on Linux), whose modification time says when that session's next nudge may
+  go. Files a day past their time are removed when a new session's first one
+  is made, and `seamlessd uninstall --purge` removes the folder. Without a
+  cache folder, or a file it cannot write, no nudge is sent.
+- **It costs the edit no wait.** The daemon answers a nudge before it reads
+  anything, so `seam hook` dials once - never the event's retry budget - and
+  gives up after 2s.
+- **The daemon does nothing else with it**: no heartbeat, no capture, no
+  record. It asks for the conversation's usage as a prompt would, on the same
+  throttle. When it keeps none of the conversation's usage current - the Diary
+  is off, the session is not the caller's or is in a locked project the owner
+  has not approved, or nothing can read its transcript - its answer carries
+  `X-Seamless-Usage-Live: off`, and that session's edits wait an hour before
+  the next nudge. With the Diary off, a session's edits send at most one nudge
+  an hour.
 
 ## Owed usage {#owed-usage}
 
@@ -630,7 +662,9 @@ has its own reason not to be one:
 - **The plan-capture hooks are commands for cost.** `PostToolUse` fires
   machine-wide on every `Write`/`Edit`. The `seam` CLI pre-filters the payload
   locally and drops non-plan events before any config load or network round-trip,
-  so the hot path never touches the network.
+  so the hot path never touches the network: the only exception is a session's
+  [usage nudge](#usage-nudges), at most one every three minutes, which carries
+  nothing of the edit.
 - **`SubagentStart` mirrors the Codex profile.** Both clients run the same
   `seam hook subagent-start` command, so the subagent lifecycle stays one
   transport and one code path across profiles.

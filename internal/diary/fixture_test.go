@@ -92,7 +92,8 @@ type dmSession struct {
 	Created, Updated                                time.Time
 	Totals                                          core.TokenUsage // stored totals, for a session with no ledger rows
 	Verdict                                         string
-	Explicit                                        bool // a session_start session: no client
+	Explicit                                        bool   // a session_start session: no client
+	Account                                         string // the restricted local account that started it, "" for the owner
 }
 
 // session writes s, filling an id, a name, a status and a client.
@@ -130,11 +131,11 @@ func (f *dmFixture) session(s dmSession) string {
 	}
 	f.exec(`INSERT INTO sessions (id, name, project_slug, status, findings, claude_session_id, external_client,
 		cwd, source, model, ambient, created_at, updated_at, input_tokens, cached_input_tokens,
-		cache_creation_tokens, output_tokens, total_tokens, verdict, flagged_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'startup', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		cache_creation_tokens, output_tokens, total_tokens, verdict, flagged_at, account)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'startup', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.ID, s.Name, s.Project, string(s.Status), s.Findings, ext, client, s.CWD, s.Model, ambient,
 		core.FormatTime(s.Created), core.FormatTime(s.Updated), s.Totals.Input, s.Totals.Cached,
-		s.Totals.CacheCreation, s.Totals.Output, s.Totals.Total, verdict, flagged)
+		s.Totals.CacheCreation, s.Totals.Output, s.Totals.Total, verdict, flagged, s.Account)
 	return s.ID
 }
 
@@ -177,6 +178,13 @@ func (f *dmFixture) work(session string, start time.Time, minutes, output int, m
 		WHERE id = ?`, session)
 	f.exec(`UPDATE sessions SET total_tokens = input_tokens + cached_input_tokens + cache_creation_tokens + output_tokens
 		WHERE id = ?`, session)
+}
+
+// run writes one quarter-hour of a session's run time (session_run).
+func (f *dmFixture) run(session string, bucket time.Time, seconds, background int) {
+	f.tb.Helper()
+	f.exec(`INSERT INTO session_run (session_id, bucket, seconds, background) VALUES (?, ?, ?, ?)`,
+		session, core.FormatTime(core.UsageBucketStart(bucket)), seconds, background)
 }
 
 // event writes one event.

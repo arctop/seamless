@@ -243,6 +243,9 @@ func TestRunHook_OnTheSocketPushesTheCaptures(t *testing.T) {
 		{Bucket: nine.Add(15 * time.Minute), Model: "claude-late", Thread: core.UsageThreadMain, Input: 5, Output: 9,
 			Messages: 1, MinuteMask: 1 << 5, AgentMinutes: 1},
 	}
+	// The run time beside them: the turn opened at 09:00:30 and worked until
+	// m2 at 09:20 (no line closed it), a quarter-hour boundary between.
+	ccRun := []core.RunBucket{{Bucket: nine, Seconds: 870}, {Bucket: nine.Add(15 * time.Minute), Seconds: 300}}
 	cxTokens := core.TokenUsage{Input: 12655 - 9600, Cached: 9600, Output: 75, Total: 12730}
 	report := "Final report: the gardener has three passes."
 	planText := "# Example plan\n\nFix the health check race."
@@ -253,7 +256,7 @@ func TestRunHook_OnTheSocketPushesTheCaptures(t *testing.T) {
 		"subagent-stop?":      {Version: 1, Prompt: "Explore the gardener package and report its structure", Report: report, GitHead: captureHead},
 		"permission-request?": {Version: 1},
 		"session-end?": {Version: 1, Model: "claude-late", Findings: "(auto-harvested) Deployed the ops service; the health check race is fixed.",
-			Tokens: &ccTokens, Usage: ccUsage},
+			Tokens: &ccTokens, Usage: ccUsage, Run: ccRun},
 		"session-start?codex":      nil, // Codex states its model
 		"user-prompt-submit?codex": nil,
 		"subagent-start?codex":     {Version: 1, Prompt: harvest.CodexFirstUserMessage(f.rollout)},

@@ -50,10 +50,13 @@ type ConversationUsage struct {
 	// Minutes is the agent time its sessions' ledger rows hold
 	// (core.SumMinutes).
 	Minutes int
+	// Run is the run time its sessions hold (ledger_run.go).
+	Run core.RunTotal
 	// Holds reports whether the ledger already holds exactly the rows asked
 	// about, split among the conversation's sessions as
 	// ReplaceConversationUsage would split them, each session's totals their
-	// sum: a replace with them would change nothing.
+	// sum, and the run time asked about (when the read carries any): a
+	// replace with them would change nothing.
 	Holds bool
 }
 
@@ -62,11 +65,24 @@ type ConversationUsage struct {
 // incomplete identity has none). Rows that do not hold are ErrInvalidUsage, as
 // they are to the writer.
 func ConversationUsageOf(ctx context.Context, db *sql.DB, externalClient, externalSessionID string, rows []core.UsageBucket) (ConversationUsage, bool, error) {
-	const op = "store.ConversationUsageOf"
+	return conversationReadOf(ctx, db, "store.ConversationUsageOf", externalClient, externalSessionID, ConversationRead{Rows: rows})
+}
+
+// ConversationReadOf is ConversationUsageOf against a whole read: Holds also
+// asks whether the conversation holds the read's run time (read.Run nil asks
+// nothing of it, as ReplaceConversationRead then writes none).
+func ConversationReadOf(ctx context.Context, db *sql.DB, externalClient, externalSessionID string, read ConversationRead) (ConversationUsage, bool, error) {
+	return conversationReadOf(ctx, db, "store.ConversationReadOf", externalClient, externalSessionID, read)
+}
+
+// conversationReadOf is the read both entry points share; op names the one
+// called, for its errors.
+func conversationReadOf(ctx context.Context, db *sql.DB, op, externalClient, externalSessionID string, read ConversationRead) (ConversationUsage, bool, error) {
+	rows := read.Rows
 	if externalClient == "" || externalSessionID == "" {
 		return ConversationUsage{}, false, nil
 	}
-	if err := validUsageRows(rows); err != nil {
+	if err := validRead(read); err != nil {
 		return ConversationUsage{}, false, fmt.Errorf("%s: %w", op, err)
 	}
 	// One transaction, so the sessions and their rows are read at one moment;
@@ -101,6 +117,20 @@ func ConversationUsageOf(ctx context.Context, db *sql.DB, externalClient, extern
 		if !slices.EqualFunc(have, want, sameUsageRow) || s.totals != core.SumUsage(want) {
 			out.Holds = false
 		}
+		run, err := sessionRunTx(ctx, tx, s.id)
+		if err != nil {
+			return ConversationUsage{}, false, fmt.Errorf("%s: %w", op, err)
+		}
+		t := core.SumRun(run)
+		out.Run.Seconds += t.Seconds
+		out.Run.Background += t.Background
+	}
+	if out.Holds {
+		holds, err := runHolds(ctx, tx, chain, splitRun(chain, read.Run))
+		if err != nil {
+			return ConversationUsage{}, false, fmt.Errorf("%s: %w", op, err)
+		}
+		out.Holds = holds
 	}
 	return out, true, nil
 }

@@ -47,6 +47,7 @@ type sessionUse struct {
 	id      string
 	minutes int
 	tokens  core.TokenUsage
+	run     core.RunTotal    // its run time on the day (core.RunBucket)
 	rows    []store.UsageRow // the day's ledger rows of it
 	// unreported: no token record at all. approximate: from before the
 	// ledger, its stored total counted on endedOn alone (counted: today).
@@ -72,7 +73,8 @@ type tally struct {
 	short    int // the minor session-days
 	minutes  int
 	tokens   core.TokenUsage
-	closed   []string // tasks closed as done, by id ascending
+	run      core.RunTotal // the session-days' run time, each session's apart
+	closed   []string      // tasks closed as done, by id ascending
 	created  []string
 	kept     []keptKey
 	drafted  []store.PlanRef
@@ -116,6 +118,16 @@ func (s *span) count(d dayRows) *tally {
 		u.tokens = addTokens(u.tokens, r.Tokens())
 		u.rows = append(u.rows, r)
 		t.minutes += m
+	}
+	// A run bucket is the ledger's too: a session that worked on the day is
+	// a session-day of it, whether or not a message of it landed that day (a
+	// background command that ran past midnight).
+	for _, r := range d.run {
+		u := use(r.SessionID)
+		u.run.Seconds += r.Seconds
+		u.run.Background += r.Background
+		t.run.Seconds += r.Seconds
+		t.run.Background += r.Background
 	}
 	for _, e := range d.events {
 		if credits(e) {
@@ -271,6 +283,7 @@ func (t *tally) places() []ProjectUsage {
 func (t *tally) facts() Facts {
 	f := Facts{
 		Minutes: t.minutes, Tokens: t.tokens.Total, Output: t.tokens.Output,
+		RunSeconds: t.run.Seconds, RunBackground: t.run.Background,
 		Sessions: len(t.sessions), Short: t.short, Projects: len(t.projects), WorkProjects: len(t.working),
 		TasksClosed: len(t.closed), TasksCreated: len(t.created),
 		PlansShipped: len(t.shipped), PlansDrafted: len(t.drafted),

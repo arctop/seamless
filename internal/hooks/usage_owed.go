@@ -164,7 +164,7 @@ func (h *Handler) usageOwedPush(ctx context.Context, w http.ResponseWriter, clie
 			"last changed, under " + harvest.UsageChangedField + " (RFC 3339)"})
 		return
 	}
-	got, ok := h.refreshUsage(ctx, client, externalID, push.Usage)
+	got, ok := h.refreshUsage(ctx, client, externalID, store.ConversationRead{Rows: push.Usage, Run: push.Run})
 	if !ok {
 		writeUsageAnswer(w, http.StatusServiceUnavailable, harvest.UsagePushAnswer{Error: "the session's ledger could not be written"})
 		return

@@ -184,11 +184,19 @@ so losing `seam.db` loses them:
   adds what the session's token counter grew by, a Claude Code conversation
   ended without its `SessionEnd` has its transcript read later
   ([owed usage](/reference/hooks/#owed-usage)), and while the Diary is on a
-  Claude Code prompt keeps a live session's rows current
+  Claude Code prompt, subagent or edit keeps a live session's rows current
   ([mid-session usage](/reference/hooks/#mid-session-usage)). A session's
   token totals are always the sum of its rows. It travels in backups and
   restores with the database; a merge into another instance carries a
-  session's rows only with a session the merge adds. `session_usage_owed`
+  session's rows only with a session the merge adds. `session_run` keeps a
+  Claude Code session's [run time](/reference/console/#diary-run-time) by the
+  same quarter-hours: how many seconds of each it was working, and how many
+  of those only its background commands were running. Every Claude Code read
+  that writes the ledger writes it too, in the same transaction; a session
+  harvested before run time was recorded, or a Codex session, has none. It
+  holds a session id, a time and two counts, travels with the database as the
+  ledger does, and a merge carries it only with a session the merge adds.
+  `session_usage_owed`
   holds one row per conversation whose usage is owed: when it was owed, the
   transcript's last change at the last read, and under peer_auth how often it
   was asked for; a merge leaves it out.

@@ -195,6 +195,16 @@ func seedLedgerRows(t *testing.T, db *sql.DB, id string, rows ...core.UsageBucke
 	require.NoError(t, err)
 }
 
+// seedRunRows gives session id run rows.
+func seedRunRows(t *testing.T, db *sql.DB, id string, rows ...core.RunBucket) {
+	t.Helper()
+	for _, r := range rows {
+		_, err := db.ExecContext(context.Background(), `INSERT INTO session_run (session_id, bucket, seconds, background)
+			VALUES (?, ?, ?, ?)`, id, core.FormatTime(r.Bucket), r.Seconds, r.Background)
+		require.NoError(t, err)
+	}
+}
+
 // requireLedgerSums holds every session of a data dir's database to the
 // ledger's rule: its token totals are the sum of its ledger rows, or it has
 // no rows at all (a session harvested before the ledger, or never).
@@ -528,7 +538,7 @@ func TestImport_Merge(t *testing.T) {
 	require.Empty(t, rep.PathCollisions)
 	require.Empty(t, rep.NameCollisions)
 	require.Equal(t, map[string]int{
-		"projects": 1, "sessions": 1, "session_usage": 2, "tasks": 2, "task_deps": 1,
+		"projects": 1, "sessions": 1, "session_usage": 2, "session_run": 0, "tasks": 2, "task_deps": 1,
 		"task_body_revisions": 1, "trials": 1, "events": 1, "gardener_proposals": 0, "commit_records": 1,
 		"item_provenance": 0,
 	}, rep.Rows)
@@ -617,11 +627,11 @@ func TestImport_MergeSessionNameCollisionIsReported(t *testing.T) {
 	requireLedgerSums(t, dst)
 }
 
-// The usage ledger rides only with the sessions the row pass inserts itself. A
-// session this instance already had keeps its own rows and totals, however the
-// archive's differ, and every session afterwards still sums its rows to its
-// totals; a dry run predicts as much, and the same archive merged again adds
-// nothing.
+// The usage ledger, and the run time beside it, ride only with the sessions the
+// row pass inserts itself. A session this instance already had keeps its own
+// rows and totals, however the archive's differ, and every session afterwards
+// still sums its rows to its totals; a dry run predicts as much, and the same
+// archive merged again adds nothing.
 func TestImport_MergeCarriesTheLedgerOnlyWithTheSessionsItInserts(t *testing.T) {
 	ctx := context.Background()
 	src := seedIndexed(t, specA)
@@ -632,6 +642,8 @@ func TestImport_MergeCarriesTheLedgerOnlyWithTheSessionsItInserts(t *testing.T) 
 		ProjectSlug: specA.project, Status: core.SessionCompleted, CreatedAt: at, UpdatedAt: at}))
 	seedLedgerRows(t, srcDB, "01SESSALPHANEW", core.UsageBucket{Bucket: at, Model: "claude-y", Thread: core.UsageThreadMain,
 		Input: 4, Output: 4, Messages: 1, MinuteMask: 1})
+	seedRunRows(t, srcDB, "01SESSALPHANEW", core.RunBucket{Bucket: at, Seconds: 300, Background: 60})
+	seedRunRows(t, srcDB, specA.sessionID, core.RunBucket{Bucket: at, Seconds: 900})
 	require.NoError(t, srcDB.Close())
 	data := exportOf(t, src)
 
@@ -646,6 +658,7 @@ func TestImport_MergeCarriesTheLedgerOnlyWithTheSessionsItInserts(t *testing.T) 
 			ProjectSlug: specA.project, Status: core.SessionCompleted, CreatedAt: at, UpdatedAt: at}))
 		seedLedgerRows(t, db, specA.sessionID, core.UsageBucket{Bucket: at.Add(time.Hour), Model: "claude-z",
 			Thread: core.UsageThreadMain, Input: 70, Output: 7, Messages: 3, MinuteMask: 0b111})
+		seedRunRows(t, db, specA.sessionID, core.RunBucket{Bucket: at.Add(time.Hour), Seconds: 120})
 		return dir
 	}
 	dry, err := Import(ctx, ImportOptions{DataDir: seedDst(t), Src: bytes.NewReader(data), DryRun: true})
@@ -655,6 +668,7 @@ func TestImport_MergeCarriesTheLedgerOnlyWithTheSessionsItInserts(t *testing.T) 
 	require.NoError(t, err)
 	require.Equal(t, 1, live.Rows["sessions"], "the new session; specA's was here")
 	require.Equal(t, 1, live.Rows["session_usage"], "the new session's row alone")
+	require.Equal(t, 1, live.Rows["session_run"], "and its run time alone")
 	require.Equal(t, live.Rows, dry.Rows, "the dry run predicts the ledger too")
 
 	db, err := store.OpenExisting(filepath.Join(dst, DBName))
@@ -671,12 +685,21 @@ func TestImport_MergeCarriesTheLedgerOnlyWithTheSessionsItInserts(t *testing.T) 
 	require.Len(t, carried, 1)
 	require.Equal(t, core.UsageBucket{Bucket: at, Model: "claude-y", Thread: core.UsageThreadMain, Input: 4, Output: 4,
 		Messages: 1, MinuteMask: 1}, carried[0].UsageBucket)
+	keptRun, err := store.SessionRun(ctx, db, specA.sessionID)
+	require.NoError(t, err)
+	require.Len(t, keptRun, 1)
+	require.Equal(t, 120, keptRun[0].Seconds, "the session the destination had keeps its own run time")
+	carriedRun, err := store.SessionRun(ctx, db, "01SESSALPHANEW")
+	require.NoError(t, err)
+	require.Len(t, carriedRun, 1)
+	require.Equal(t, core.RunBucket{Bucket: at, Seconds: 300, Background: 60}, carriedRun[0].RunBucket)
 	require.NoError(t, db.Close())
 	requireLedgerSums(t, dst)
 
 	again, err := Import(ctx, ImportOptions{DataDir: dst, Src: bytes.NewReader(data)})
 	require.NoError(t, err)
 	require.Zero(t, again.Rows["session_usage"], "the same archive again adds no row")
+	require.Zero(t, again.Rows["session_run"], "nor any run time")
 	requireLedgerSums(t, dst)
 }
 
@@ -886,6 +909,7 @@ func TestImport_MergeAnArchiveFromBefore039(t *testing.T) {
 	require.Equal(t, 1, rep.Rows["sessions"])
 	require.Zero(t, rep.Rows["item_provenance"])
 	require.Zero(t, rep.Rows["session_usage"], "an archive from before the ledger carries none")
+	require.Zero(t, rep.Rows["session_run"], "nor any run time")
 	require.Zero(t, rep.Rows["task_body_revisions"], "nor one from before the task revisions any")
 	require.Equal(t, 2, rep.Rows["tasks"], "its tasks arrive all the same")
 

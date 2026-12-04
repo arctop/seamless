@@ -42,6 +42,18 @@ func ledgerTranscript(t *testing.T) string {
 // every message once, the subagent's included.
 var ledgerTotals = core.TokenUsage{Input: 127, Cached: 1000, CacheCreation: 200, Output: 63, Total: 1390}
 
+// sessionRun is a session's run rows.
+func sessionRun(t *testing.T, db *sql.DB, id string) []core.RunBucket {
+	t.Helper()
+	rows, err := store.SessionRun(context.Background(), db, id)
+	require.NoError(t, err)
+	out := make([]core.RunBucket, len(rows))
+	for i, r := range rows {
+		out[i] = r.RunBucket
+	}
+	return out
+}
+
 // sessionLedger is a session's ledger rows.
 func sessionLedger(t *testing.T, db *sql.DB, id string) []core.UsageBucket {
 	t.Helper()
@@ -76,6 +88,10 @@ func TestSessionEnd_TheDaemonsReadWritesTheLedger(t *testing.T) {
 	require.Len(t, want, 3)
 	require.Equal(t, want, sessionLedger(t, db, sess.ID))
 	require.Equal(t, core.SumUsage(want), sess.Tokens, "the totals are the ledger's sum")
+	h, ok := harvest.ClaudeHarvest(transcript)
+	require.True(t, ok)
+	require.NotEmpty(t, h.Run)
+	require.Equal(t, h.Run, sessionRun(t, db, sess.ID), "the run time from the same pass")
 }
 
 // Under peer_auth `seam hook` pushes the rows beside the totals, and they land
@@ -84,16 +100,19 @@ func TestSessionEnd_TheDaemonsReadWritesTheLedger(t *testing.T) {
 func TestSessionEnd_APushedLedgerLandsAsTheDaemonsReadWould(t *testing.T) {
 	e := newPushHooks(t)
 	transcript := ledgerTranscript(t)
-	totals, rows, ok := harvest.ClaudeUsage(transcript)
+	h, ok := harvest.ClaudeHarvest(transcript)
 	require.True(t, ok)
+	totals, rows := h.Totals, h.Rows
 
 	e.send("session-start", "", map[string]any{"session_id": "ledger-push-1", "cwd": "/work/ops", "source": "startup"}, nil)
 	_, refused := e.send("session-end", "", map[string]any{"session_id": "ledger-push-1", "transcript_path": transcript},
-		map[string]any{"version": 1, "findings": "(auto-harvested) Done.", "tokens": totals, "usage": rows})
+		map[string]any{"version": 1, "findings": "(auto-harvested) Done.", "tokens": totals, "usage": rows, "run": h.Run})
 	require.Empty(t, refused)
 	sess := requireAmbientSession(t, e.db, ClientClaudeCode, "ledger-push-1")
 	require.Equal(t, ledgerTotals, sess.Tokens)
 	require.Equal(t, rows, sessionLedger(t, e.db, sess.ID))
+	require.NotEmpty(t, h.Run)
+	require.Equal(t, h.Run, sessionRun(t, e.db, sess.ID), "the run time lands beside them")
 
 	e.send("session-start", "", map[string]any{"session_id": "ledger-push-2", "cwd": "/work/ops", "source": "startup"}, nil)
 	short := totals
@@ -206,7 +225,7 @@ func TestHomePeer_AMovedConversationsLedgerIsSplitAtTheMove(t *testing.T) {
 
 // The hook body's cap holds a session's rows at the widest a push accepts:
 // MaxUsageRows of them, each with the longest model id a push takes and
-// counts no transcript reaches, beside the longest findings.
+// counts no transcript reaches, as many run rows, beside the longest findings.
 func TestPushedUsage_FitsTheHookBodyCap(t *testing.T) {
 	model := strings.Repeat("m", 200)
 	require.True(t, harvest.ValidModel(model))
@@ -220,10 +239,14 @@ func TestPushedUsage_FitsTheHookBodyCap(t *testing.T) {
 			Messages: big, MinuteMask: core.UsageMinuteMaskAll, AgentMinutes: big}
 	}
 	totals := core.SumUsage(rows)
+	run := make([]core.RunBucket, harvest.MaxUsageRows)
+	for i := range run {
+		run[i] = core.RunBucket{Bucket: rows[i].Bucket, Seconds: core.RunBucketSeconds, Background: core.RunBucketSeconds}
+	}
 	wide := string(rune(0x10348)) // a letter outside the BMP: four bytes in UTF-8
 	require.Len(t, wide, 4)
 	findings := harvest.Prefix + strings.Repeat(wide, harvest.MaxRunes)
-	p := harvest.Push{Version: harvest.PushVersion, Model: model, Findings: findings, Tokens: &totals, Usage: rows}
+	p := harvest.Push{Version: harvest.PushVersion, Model: model, Findings: findings, Tokens: &totals, Usage: rows, Run: run}
 	require.NoError(t, p.Validate())
 	body, err := json.Marshal(map[string]any{
 		"session_id": strings.Repeat("s", 64), "transcript_path": "/" + strings.Repeat("p", 4096),

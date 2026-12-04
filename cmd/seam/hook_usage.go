@@ -108,11 +108,11 @@ func runHookUsage(ctx context.Context, e *env, o *hookUsageOpts, _ []string) err
 		}
 		msg[harvest.UsageChangedField] = changed.Format(time.RFC3339Nano)
 	}
-	totals, rows, ok := harvest.ClaudeUsage(o.path)
-	if !ok || len(rows) > harvest.MaxUsageRows {
+	h, ok := harvest.ClaudeHarvest(o.path)
+	if !ok || len(h.Rows) > harvest.MaxUsageRows {
 		return nil // nothing harvested yet, or more rows than a push carries: the session's end sends them
 	}
-	push := harvest.Push{Version: harvest.PushVersion, Tokens: &totals, Usage: rows}
+	push := harvest.Push{Version: harvest.PushVersion, Tokens: &h.Totals, Usage: h.Rows, Run: h.RunWithinCap()}
 	if err := push.Validate(); err != nil {
 		// A transcript that parsed into something the daemon would refuse
 		// whole (a negative count in a malformed line).

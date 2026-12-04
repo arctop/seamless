@@ -564,16 +564,50 @@ type dyMove struct {
 // dySession is one session's line: what it was about, linked to its page.
 type dySession struct {
 	Pill        template.HTML
+	Account     string        // the restricted local account that started it, "" for the owner's
 	Link        template.HTML // the about sentence, a link to the session
 	Flag        template.HTML // the flag badge, a link to the session
 	FromPrompt  bool          // the sentence is the session's first prompt of the day
 	Minutes     string
 	Tokens      string
+	Run         string // its run time, "" when it recorded none (runFigure)
+	RunTitle    string // the run time's split, for its tooltip (runSplit)
 	Unreported  bool
 	Approximate string // "counted on Nov 12" for a session from before the ledger, "" otherwise
 	Shared      bool
 	Started     bool
 	Ended       bool
+}
+
+// runFigure is a run time in whole minutes, rounded, as the Diary prints
+// durations: "2h 59m", "<1m" for under half a minute, "" for none.
+func runFigure(seconds int) string {
+	if seconds <= 0 {
+		return ""
+	}
+	if m := (seconds + 30) / 60; m > 0 {
+		return diary.Duration(m)
+	}
+	return "<1m"
+}
+
+// runSplit words a run time for its tooltip: what it counts, and with
+// background commands in it, how it splits -- "Ran 2h 59m: 35m in turns,
+// 2h 24m background commands". The two parts add up to the whole as printed.
+func runSplit(t core.RunTotal) string {
+	if t.Seconds <= 0 {
+		return ""
+	}
+	const counts = " Run time counts the agent's turns, its subagents and the background commands it waited on; " +
+		"waits on you and idle time are left out."
+	all := runFigure(t.Seconds)
+	if t.Background <= 0 {
+		return "Ran " + all + "." + counts
+	}
+	bg := (t.Background + 30) / 60
+	turns := max(0, (t.Seconds+30)/60-bg)
+	return "Ran " + all + ": " + diary.Duration(turns) + " in turns, " + runFigure(t.Background) +
+		" background commands." + counts
 }
 
 // dyReason is one fact that put a thread in the spotlight.
@@ -731,20 +765,51 @@ func agentWeight(a diary.AgentUsage) int64 {
 	return int64(a.Minutes)*tokenRoom + min(int64(a.Tokens.Total), tokenRoom-1)
 }
 
+// agentBase is the agent whose color an agent wears: its harness and model,
+// whoever ran it. The owner's agent is its own base, its key unchanged; a
+// restricted account's agent on the same model shares it (its key without
+// the account suffix), and is drawn striped.
+func agentBase(a diary.AgentUsage) string {
+	if a.Account == "" {
+		return a.Key
+	}
+	return strings.TrimSuffix(a.Key, "@"+a.Account)
+}
+
 // agentSlots picks each agent's color for the day: the slots its month's five
-// busiest agents wear, the rest folded into Other. A month that names no agent
-// at all leaves the day's own order to pick.
+// busiest bases wear (agentBase, each the sum of its agents), the rest folded
+// into Other. A restricted account's agent wears its base's slot, keyed by its
+// own key. A month that names no agent at all leaves the day's own order to
+// pick. Without restricted accounts every base is one agent's key, so the
+// slots are the agents' own.
 func agentSlots(month, day []diary.AgentUsage) map[string]int {
 	totals := make(map[string]int64, len(month))
 	for _, a := range month {
-		totals[a.Key] = agentWeight(a)
+		totals[agentBase(a)] += agentWeight(a)
 	}
 	if len(totals) == 0 {
 		for _, a := range day {
-			totals[a.Key] = agentWeight(a)
+			totals[agentBase(a)] += agentWeight(a)
 		}
 	}
-	return assignSlots(totals)
+	slots := assignSlots(totals)
+	for _, a := range slices.Concat(month, day) {
+		if a.Account != "" {
+			slots[a.Key] = slots[agentBase(a)]
+		}
+	}
+	return slots
+}
+
+// agentLabel is an agent's name on the Diary's charts, readouts and tables:
+// agentName, then a restricted account's agent's account,
+// "cc · opus-5-5 · _example_agent".
+func agentLabel(a diary.AgentUsage) string {
+	name := agentName(a.Harness, a.Model)
+	if a.Account != "" {
+		name += " · " + a.Account
+	}
+	return name
 }
 
 // agentName is an agent's short name, as its pill reads: "cc · opus-5-5".
@@ -787,8 +852,15 @@ func diaryTiles(e diary.Entry, u diary.UsualDay) []template.HTML {
 		pts = append(pts, store.TrendBucket{Label: e.Day, Count: now})
 		return spark{Points: pts, Label: fmt.Sprintf("The last %d active days, then this one", len(u.Series))}
 	}
+	// The day's run time rides on the agent time tile, worded apart: it is
+	// the sessions' wall clock, where agent time counts each agent apart.
+	ran := ""
+	if fig := runFigure(f.RunSeconds); fig != "" {
+		ran = "sessions ran " + fig
+	}
 	minutes := tileSpec{Label: "Agent time", Icon: "clock", Value: chartMinutes(int64(f.Minutes)),
-		Sub:   joinSub(soFar, usual(chartMinutes(int64(u.Minutes)))),
+		Sub:   joinSub(soFar, usual(chartMinutes(int64(u.Minutes))), ran),
+		Title: runTileTitle(f),
 		Delta: volumeDelta(f.Minutes, u.Minutes, judged, noJudgment),
 		Spark: series(func(x diary.Facts) int { return x.Minutes }, f.Minutes)}
 	if f.Minutes > 0 {
@@ -823,6 +895,16 @@ func diaryTiles(e diary.Entry, u diary.UsualDay) []template.HTML {
 		Spark:  series(func(x diary.Facts) int { return x.Kept }, f.Kept),
 		Anchor: "#diary-kept"}
 	return []template.HTML{statTile(minutes), statTile(tokens), statTile(closed), statTile(kept)}
+}
+
+// runTileTitle is the agent time tile's tooltip on a day with run time: what
+// each figure counts, and how the run time splits. "" without run time.
+func runTileTitle(f diary.Facts) string {
+	if f.RunSeconds <= 0 {
+		return ""
+	}
+	return "Agent time counts each agent's active minutes apart, its subagents included. " +
+		strings.Replace(runSplit(core.RunTotal{Seconds: f.RunSeconds, Background: f.RunBackground}), "Ran ", "The day's sessions ran ", 1)
 }
 
 // joinSub joins a tile's sub-line phrases with a middle dot, skipping the
@@ -1031,9 +1113,10 @@ func buildSession(sd diary.SessionDay) dySession {
 		cls += " is-prompt"
 	}
 	out := dySession{
-		Pill: agentPill(sd.Harness, sd.Model), Link: refLinkAs(sd.Session, cls, about, title),
+		Pill: agentPill(sd.Harness, sd.Model), Account: sd.Account, Link: refLinkAs(sd.Session, cls, about, title),
 		FromPrompt: sd.AboutFrom == diary.AboutPrompt,
 		Minutes:    diary.Duration(sd.Minutes), Tokens: compactNum(sd.Tokens.Total),
+		Run: runFigure(sd.Run.Seconds), RunTitle: runSplit(sd.Run),
 		Unreported: sd.Unreported, Shared: sd.Shared, Started: sd.Started, Ended: sd.Ended,
 	}
 	if sd.Minutes == 0 && sd.Approximate {
@@ -1113,7 +1196,7 @@ func sessionLink(ref diary.Ref, abouts map[string]string) template.HTML {
 func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string]int, projects map[string]diary.Ref) {
 	ring := ringSpec{Label: "Model tokens by agent", Unit: unitTokens, Core: "tokens"}
 	for _, a := range e.Usage.Agents {
-		ring.Slices = append(ring.Slices, ringSlice{Name: agentName(a.Harness, a.Model), Slot: slots[a.Key],
+		ring.Slices = append(ring.Slices, ringSlice{Name: agentLabel(a), Slot: slots[a.Key], Striped: a.Account != "",
 			Value: int64(a.Tokens.Total)})
 	}
 	v.Ring = ringChart(ring)
@@ -1202,8 +1285,9 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 }
 
 // rhythmSpecOf is the day's agent time by hour, one column per local hour of
-// it, stacked by agent in the agents' colors. Its full height stands for at
-// least an hour of agent time, so a light day reads as light.
+// it, stacked by agent in the agents' colors (a restricted account's agent in
+// its model's, striped). Its full height stands for at least an hour of agent
+// time, so a light day reads as light.
 func rhythmSpecOf(e diary.Entry, hours []time.Time, slots map[string]int) rhythmSpec {
 	spec := rhythmSpec{Label: "Agent time by hour", Unit: unitMinutes, Hours: hours, MinScale: 60}
 	for _, a := range e.Usage.Agents {
@@ -1215,7 +1299,8 @@ func rhythmSpecOf(e diary.Entry, hours []time.Time, slots map[string]int) rhythm
 				}
 			}
 		}
-		spec.Series = append(spec.Series, rhythmSeries{Name: agentName(a.Harness, a.Model), Slot: slots[a.Key], Values: vals})
+		spec.Series = append(spec.Series, rhythmSeries{Name: agentLabel(a), Slot: slots[a.Key], Striped: a.Account != "",
+			Values: vals})
 	}
 	return spec
 }

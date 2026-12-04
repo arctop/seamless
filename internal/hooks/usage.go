@@ -19,10 +19,10 @@ import (
 )
 
 // harvestEndUsage records a Claude Code end's token usage on the
-// conversation: the rows `seam hook` pushed (push non-nil), or its totals
-// alone when it pushed no rows (an older client, a transcript past the cap),
-// credited under the model it sniffed; else, when local, the transcript's own
-// rows. The caller has judged the reach and the disk (metadataOnly,
+// conversation: the rows `seam hook` pushed (push non-nil), with the run time
+// beside them, or its totals alone when it pushed no rows (an older client, a
+// transcript past the cap), credited under the model it sniffed; else, when
+// local, the transcript's own rows and run time. The caller has judged the reach and the disk (metadataOnly,
 // localDiskOK). An end that recorded the usage read the whole conversation,
 // so none of it is owed any more (usage_owed.go).
 func (h *Handler) harvestEndUsage(ctx context.Context, client Client, externalSessionID, transcriptPath string,
@@ -30,12 +30,12 @@ func (h *Handler) harvestEndUsage(ctx context.Context, client Client, externalSe
 	wrote := false
 	switch {
 	case push != nil && len(push.Usage) > 0:
-		wrote = h.replaceUsage(ctx, client, externalSessionID, push.Usage, now)
+		wrote = h.replaceUsage(ctx, client, externalSessionID, store.ConversationRead{Rows: push.Usage, Run: push.Run}, now)
 	case push != nil && push.Tokens != nil:
 		wrote = h.creditUsage(ctx, client, externalSessionID, store.UsageCredit{Cumulative: *push.Tokens, Model: push.Model, At: now})
 	case push == nil && local:
-		if _, rows, ok := claudeTranscriptUsage(transcriptPath); ok {
-			wrote = h.replaceUsage(ctx, client, externalSessionID, rows, now)
+		if read, ok := claudeTranscriptHarvest(transcriptPath); ok {
+			wrote = h.replaceUsage(ctx, client, externalSessionID, read, now)
 		}
 	}
 	if wrote {
@@ -73,10 +73,11 @@ func (h *Handler) creditCodexTurn(ctx context.Context, externalSessionID string,
 	h.creditUsage(ctx, ClientCodex, externalSessionID, store.UsageCredit{Cumulative: cumulative, Model: model, At: now, Turn: true})
 }
 
-// replaceUsage replaces the conversation's ledger rows with a transcript's,
-// reporting whether they landed (the conversation has an ambient row).
-func (h *Handler) replaceUsage(ctx context.Context, client Client, externalSessionID string, rows []core.UsageBucket, now time.Time) bool {
-	found, err := store.ReplaceConversationUsage(ctx, h.db, client.externalIdentity(), externalSessionID, rows, now)
+// replaceUsage replaces the conversation's ledger rows (and its run time, when
+// the read carries any) with a transcript's, reporting whether they landed
+// (the conversation has an ambient row).
+func (h *Handler) replaceUsage(ctx context.Context, client Client, externalSessionID string, read store.ConversationRead, now time.Time) bool {
+	found, err := store.ReplaceConversationRead(ctx, h.db, client.externalIdentity(), externalSessionID, read, now)
 	if err != nil {
 		h.recordHookError(ctx, "session-end-token-harvest", client, err, "external_session_id", externalSessionID)
 		return false

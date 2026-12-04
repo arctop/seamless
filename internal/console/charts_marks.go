@@ -22,7 +22,10 @@ import (
 //
 // Color does one job per chart. A series (an agent) wears an explicit slot,
 // --series-1..5, so it keeps its color on every day the caller draws it; a
-// series with no slot folds into Other's neutral. The single-hue charts never
+// series with no slot folds into Other's neutral. A striped series wears its
+// slot's color in stripes (a restricted account's agent beside its model's
+// plain one): the svg marks paint with a pattern the chart defines in its own
+// <defs> (stripeDefs), the swatches with CSS. The single-hue charts never
 // wear a series color, so nothing beside the ring can be read as an agent:
 // the month grid and the presence strip are brand light (magnitude, as on the
 // Sessions calendar), and the ranked bars and the segmented bar are ink.
@@ -103,6 +106,61 @@ func seriesClass(slot int) string {
 	return "series-other"
 }
 
+// seriesTone is the classes a series mark, its swatch and its readout key
+// wear: its slot's, then series-striped for a striped series in a slot 1..5.
+// Other's neutral is never striped: it is a fold, and its readout and table
+// name every series in it.
+func seriesTone(slot int, striped bool) string {
+	if striped && slot >= 1 && slot <= seriesSlots {
+		return seriesClass(slot) + " series-striped"
+	}
+	return seriesClass(slot)
+}
+
+// stripeID is the id of a chart's stripe pattern for a slot: the chart's kind
+// and the slot, so the ring's and the rhythm's on one page never share an id
+// and every render draws the same one.
+func stripeID(chart string, slot int) string {
+	return "chart-" + chart + "-stripe-" + strconv.Itoa(slot)
+}
+
+// stripeDefs renders the <defs> a chart's striped marks paint with: one
+// pattern per slot in slots (each 1..5, in slot order), nothing for none, so
+// a chart that draws no striped series carries no defs. The patterns live in
+// the chart's own svg, never in page-level defs. Pattern content inherits
+// nothing from the mark it paints, so each stripe carries its slot's class,
+// whose --chart-c the .chart-stripe rules fill with: the slot's color, over a
+// ground of the same color at a lower opacity.
+func stripeDefs(chart string, slots []int) string {
+	slots = slices.Clone(slots)
+	slots = slices.DeleteFunc(slots, func(s int) bool { return s < 1 || s > seriesSlots })
+	if len(slots) == 0 {
+		return ""
+	}
+	slices.Sort(slots)
+	var b strings.Builder
+	b.WriteString(`<defs>`)
+	for _, slot := range slices.Compact(slots) {
+		cls := seriesClass(slot)
+		fmt.Fprintf(&b, `<pattern id="%s" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">`+
+			`<rect class="chart-stripe-ground %s" width="4" height="4"></rect><rect class="chart-stripe %s" width="2" height="4"></rect></pattern>`,
+			stripeID(chart, slot), cls, cls)
+	}
+	b.WriteString(`</defs>`)
+	return b.String()
+}
+
+// stripePaint is the inline style declaration that paints a striped mark's
+// prop (fill or stroke) with its chart's pattern for slot, "" for a plain
+// mark. Inline, because a class rule would win over a presentation attribute
+// and the series rules already set the plain paint by class.
+func stripePaint(chart, prop string, slot int, striped bool) string {
+	if !striped || slot < 1 || slot > seriesSlots {
+		return ""
+	}
+	return prop + ":url(#" + stripeID(chart, slot) + ")"
+}
+
 // assignSlots picks the color slots once for a whole span -- the Diary picks
 // them per month, so an agent wears one color on every day of it. The five
 // largest positive totals take slots 1..5, largest first, ties by key; every
@@ -133,18 +191,21 @@ func assignSlots(totals map[string]int64) map[string]int {
 
 // foldItem is one named series on its way into a chart.
 type foldItem struct {
-	name   string
-	slot   int
-	weight int64
-	index  int // its position in the caller's slice
+	name    string
+	slot    int
+	striped bool
+	weight  int64
+	index   int // its position in the caller's slice
 }
 
-// foldSlots keeps at most one series per slot 1..5 -- the heaviest, ties by
-// name -- and returns them in slot order, with everything else (slot 0, a slot
-// out of range, the lighter of two sharing one) heaviest first for the chart
-// to draw as one Other. A series with no weight is absent and is dropped.
+// foldSlots keeps at most one series per slot 1..5 and stripe -- a plain one
+// and a striped one, each the heaviest of its kind, ties by name -- and
+// returns them in slot order, a slot's plain series before its striped one,
+// with everything else (slot 0, a slot out of range, the lighter of two
+// sharing a slot and a stripe) heaviest first for the chart to draw as one
+// Other. A series with no weight is absent and is dropped.
 func foldSlots(items []foldItem) (kept, other []foldItem) {
-	var bySlot [seriesSlots + 1]*foldItem
+	var bySlot [seriesSlots + 1][2]*foldItem // [slot][plain, striped]
 	for i := range items {
 		it := items[i]
 		if it.weight <= 0 {
@@ -154,20 +215,26 @@ func foldSlots(items []foldItem) (kept, other []foldItem) {
 			other = append(other, it)
 			continue
 		}
-		cur := bySlot[it.slot]
+		kind := 0
+		if it.striped {
+			kind = 1
+		}
+		cur := bySlot[it.slot][kind]
 		switch {
 		case cur == nil:
-			bySlot[it.slot] = &items[i]
+			bySlot[it.slot][kind] = &items[i]
 		case it.weight > cur.weight || (it.weight == cur.weight && it.name < cur.name):
 			other = append(other, *cur)
-			bySlot[it.slot] = &items[i]
+			bySlot[it.slot][kind] = &items[i]
 		default:
 			other = append(other, it)
 		}
 	}
-	for _, it := range bySlot[1:] {
-		if it != nil {
-			kept = append(kept, *it)
+	for _, pair := range bySlot[1:] {
+		for _, it := range pair {
+			if it != nil {
+				kept = append(kept, *it)
+			}
 		}
 	}
 	slices.SortFunc(other, func(a, b foldItem) int {
@@ -309,9 +376,10 @@ func legendRow(lit int, tone, name, share, fig string) string {
 
 // ringSlice is one series' part of the ring's whole.
 type ringSlice struct {
-	Name  string // shown as text
-	Slot  int    // 1..5 wears --series-N; anything else folds into Other
-	Value int64  // zero or below: absent, draws nothing
+	Name    string // shown as text
+	Slot    int    // 1..5 wears --series-N; anything else folds into Other
+	Striped bool   // drawn in its slot's color, striped; beside its slot's plain series, after it
+	Value   int64  // zero or below: absent, draws nothing
 }
 
 // ringSpec is a whole split by series: the day's model tokens by agent.
@@ -326,20 +394,24 @@ type ringSpec struct {
 type ringPart struct {
 	name    string
 	tone    string
+	slot    int  // 0 for Other
+	striped bool // never for Other
 	value   int64
 	members []foldItem // Other's series, heaviest first
 }
 
-// parts folds the slices into at most five slotted segments plus Other, in
-// slot order, so neighbors are the validated neighbors of the palette.
+// parts folds the slices into at most five slotted segments, each with its
+// slot's striped one after it, plus Other, in slot order, so neighbors are
+// the validated neighbors of the palette.
 func (r ringSpec) parts() (parts []ringPart, total int64) {
 	items := make([]foldItem, 0, len(r.Slices))
 	for i, s := range r.Slices {
-		items = append(items, foldItem{name: s.Name, slot: s.Slot, weight: s.Value, index: i})
+		items = append(items, foldItem{name: s.Name, slot: s.Slot, striped: s.Striped, weight: s.Value, index: i})
 	}
 	kept, other := foldSlots(items)
 	for _, k := range kept {
-		parts = append(parts, ringPart{name: k.name, tone: seriesClass(k.slot), value: k.weight})
+		parts = append(parts, ringPart{name: k.name, tone: seriesTone(k.slot, k.striped), slot: k.slot, striped: k.striped,
+			value: k.weight})
 		total += k.weight
 	}
 	if len(other) > 0 {
@@ -369,9 +441,10 @@ func sweepTiming(a, b, total float64) (delay, dur int) {
 	return int(math.Round(d0)), max(1, int(math.Round(d1-d0)))
 }
 
-// ringChart renders the ring: up to five slotted segments plus Other, starting
-// at twelve o'clock, a 2px surface gap between them, the total in the center,
-// and a legend row per segment (swatch, name, share, figure). One segment is no
+// ringChart renders the ring: up to five slotted segments (and a striped one
+// beside each) plus Other, starting at twelve o'clock, a 2px surface gap
+// between them, the total in the center, and a legend row per segment
+// (swatch, name, share, figure). One segment is no
 // split, so it draws no ring, only its legend line; nothing to share renders
 // nothing. On arrival the ring turns into place about its center while its
 // segments light in clockwise, once (static/console.css): transform and
@@ -391,6 +464,7 @@ func ringChart(r ringSpec) template.HTML {
 	mid := ringBox / 2
 	var segs, hits, legend strings.Builder
 	marks := make([]markReadout, 0, len(parts))
+	var striped []int
 	var acc int64
 	for i, p := range parts {
 		a := float64(acc) / float64(total)
@@ -399,8 +473,13 @@ func ringChart(r ringSpec) template.HTML {
 		arc := (b - a) * c
 		g := min(ringGap, arc/2) // a sliver keeps half its length
 		delay, dur := sweepTiming(a, b, ringSweepT)
-		fmt.Fprintf(&segs, `<circle class="chart-ring-seg %s" data-i="%d" cx="%g" cy="%g" r="%g" fill="none" stroke-dasharray="%.2f %.2f" transform="rotate(%.2f %g %g)" style="--d:%dms;--t:%dms"></circle>`,
-			p.tone, i, mid, mid, ringR, arc-g, c, a*360-90+g/2/c*360, mid, mid, delay, dur)
+		paint := ""
+		if sp := stripePaint("ring", "stroke", p.slot, p.striped); sp != "" {
+			paint = ";" + sp
+			striped = append(striped, p.slot)
+		}
+		fmt.Fprintf(&segs, `<circle class="chart-ring-seg %s" data-i="%d" cx="%g" cy="%g" r="%g" fill="none" stroke-dasharray="%.2f %.2f" transform="rotate(%.2f %g %g)" style="--d:%dms;--t:%dms%s"></circle>`,
+			p.tone, i, mid, mid, ringR, arc-g, c, a*360-90+g/2/c*360, mid, mid, delay, dur, paint)
 		// The hit arc spans the whole share and is twice the ring's width, so
 		// the pointer finds a segment without aiming at its painted pixels.
 		fmt.Fprintf(&hits, `<circle class="chart-hit" data-i="%d" cx="%g" cy="%g" r="%g" fill="none" stroke-dasharray="%.2f %.2f" transform="rotate(%.2f %g %g)"></circle>`,
@@ -425,10 +504,10 @@ func ringChart(r ringSpec) template.HTML {
 	}
 	return template.HTML(fmt.Sprintf(`<div class="chart chart-ring"%s><div class="chart-ring-dial">`+
 		`<svg class="chart-svg chart-ring-svg chart-walk" viewBox="0 0 %g %g" width="%g" height="%g" role="img" aria-label="%s" tabindex="0">`+
-		`<g class="chart-ring-segs" style="transform-origin:%gpx %gpx">%s</g><g class="chart-ring-hits">%s</g></svg>`+
+		`%s<g class="chart-ring-segs" style="transform-origin:%gpx %gpx">%s</g><g class="chart-ring-hits">%s</g></svg>`+
 		`<div class="chart-ring-core" aria-hidden="true">%s</div></div><ul class="chart-legend">%s</ul></div>`,
 		markAttr(markData{W: ringBox, H: ringBox, Marks: marks}), ringBox, ringBox, ringBox, ringBox,
-		template.HTMLEscapeString(summary), mid, mid, segs.String(), hits.String(), core, legend.String()))
+		template.HTMLEscapeString(summary), stripeDefs("ring", striped), mid, mid, segs.String(), hits.String(), core, legend.String()))
 }
 
 // ringSummary is the ring's aria-label: the whole, then every part's share.
@@ -453,9 +532,10 @@ func ringSummary(r ringSpec, parts []ringPart, total int64) string {
 
 // rhythmSeries is one series' value in each hourly column.
 type rhythmSeries struct {
-	Name   string
-	Slot   int     // as ringSlice.Slot
-	Values []int64 // one per column of Hours: a missing value is zero, an extra one is ignored
+	Name    string
+	Slot    int     // as ringSlice.Slot
+	Striped bool    // as ringSlice.Striped
+	Values  []int64 // one per column of Hours: a missing value is zero, an extra one is ignored
 }
 
 // rhythmSpec is a day by the hour, stacked by series: agent-minutes by agent.
@@ -463,15 +543,17 @@ type rhythmSpec struct {
 	Label    string         // what is measured ("Agent time by hour")
 	Unit     chartUnit      // how the values print
 	Hours    []time.Time    // the local start of each column: 24, or 23 or 25 on a DST day (the caller's)
-	Series   []rhythmSeries // stacked bottom-up in slot order; folded like the ring
+	Series   []rhythmSeries // stacked bottom-up in slot order, a slot's striped series over its plain one; folded like the ring
 	MinScale int64          // the plot's full height stands for at least this much (0: the busiest hour)
 }
 
 // rhythmPart is one stacked layer: a kept series, or the folded Other.
 type rhythmPart struct {
-	name   string
-	tone   string
-	values []int64 // one per hour
+	name    string
+	tone    string
+	slot    int     // 0 for Other
+	striped bool    // never for Other
+	values  []int64 // one per hour
 }
 
 func (r rhythmSpec) parts() []rhythmPart {
@@ -488,12 +570,13 @@ func (r rhythmSpec) parts() []rhythmPart {
 			}
 		}
 		vals[i] = v
-		items = append(items, foldItem{name: s.Name, slot: s.Slot, weight: sum, index: i})
+		items = append(items, foldItem{name: s.Name, slot: s.Slot, striped: s.Striped, weight: sum, index: i})
 	}
 	kept, other := foldSlots(items)
 	parts := make([]rhythmPart, 0, len(kept)+1)
 	for _, k := range kept {
-		parts = append(parts, rhythmPart{name: k.name, tone: seriesClass(k.slot), values: vals[k.index]})
+		parts = append(parts, rhythmPart{name: k.name, tone: seriesTone(k.slot, k.striped), slot: k.slot, striped: k.striped,
+			values: vals[k.index]})
 	}
 	if len(other) > 0 {
 		sum := make([]int64, n)
@@ -577,24 +660,34 @@ func rhythmChart(r rhythmSpec) template.HTML {
 	var cols, hits strings.Builder
 	marks := make([]markReadout, n)
 	tops := make([]float64, n)
+	// A striped part paints with the chart's pattern for its slot.
+	paints := make([]string, len(parts))
+	var striped []int
+	for i, p := range parts {
+		if sp := stripePaint("rhythm", "fill", p.slot, p.striped); sp != "" {
+			paints[i] = ` style="` + sp + `"`
+			striped = append(striped, p.slot)
+		}
+	}
 	for h := range n {
 		x := rhythmPadX + float64(h)*slot
 		bx, cx := x+(slot-bar)/2, x+slot/2
 		tops[h] = rhythmBase
 		type seg struct {
 			tone   string
+			paint  string
 			y0, y1 float64 // bottom, top
 		}
 		var stack []seg
 		var cum int64
-		for _, p := range parts {
+		for i, p := range parts {
 			v := p.values[h]
 			if v <= 0 {
 				continue
 			}
 			y0 := rhythmBase - float64(cum)/scale*ph
 			cum += v
-			stack = append(stack, seg{p.tone, y0, rhythmBase - float64(cum)/scale*ph})
+			stack = append(stack, seg{p.tone, paints[i], y0, rhythmBase - float64(cum)/scale*ph})
 		}
 		if len(stack) > 0 {
 			// The column rises from its own foot on the baseline: the origin is
@@ -612,12 +705,12 @@ func rhythmChart(r rhythmSpec) template.HTML {
 				}
 				if last {
 					rr := min(rhythmRadius, bar/2, s.y0-top)
-					fmt.Fprintf(&cols, `<path class="chart-seg %s" d="M%.2f %.2fV%.2fA%.2f %.2f 0 0 1 %.2f %.2fH%.2fA%.2f %.2f 0 0 1 %.2f %.2fV%.2fZ"></path>`,
-						s.tone, bx, s.y0, top+rr, rr, rr, bx+rr, top, bx+bar-rr, rr, rr, bx+bar, top+rr, s.y0)
+					fmt.Fprintf(&cols, `<path class="chart-seg %s" d="M%.2f %.2fV%.2fA%.2f %.2f 0 0 1 %.2f %.2fH%.2fA%.2f %.2f 0 0 1 %.2f %.2fV%.2fZ"%s></path>`,
+						s.tone, bx, s.y0, top+rr, rr, rr, bx+rr, top, bx+bar-rr, rr, rr, bx+bar, top+rr, s.y0, s.paint)
 					tops[h] = top
 				} else {
-					fmt.Fprintf(&cols, `<rect class="chart-seg %s" x="%.2f" y="%.2f" width="%.2f" height="%.2f"></rect>`,
-						s.tone, bx, top, bar, s.y0-top)
+					fmt.Fprintf(&cols, `<rect class="chart-seg %s" x="%.2f" y="%.2f" width="%.2f" height="%.2f"%s></rect>`,
+						s.tone, bx, top, bar, s.y0-top, s.paint)
 				}
 			}
 			cols.WriteString(`</g>`)
@@ -674,11 +767,11 @@ func rhythmChart(r rhythmSpec) template.HTML {
 		cmp.Or(r.Label, "By hour"), n, r.Unit.figure(sum), marks[peak].Label, r.Unit.figure(totals[peak]))
 	return template.HTML(fmt.Sprintf(`<div class="chart chart-rhythm"%s><div class="chart-plot">`+
 		`<svg class="chart-svg chart-rhythm-svg chart-walk" viewBox="0 0 %g %g" role="img" aria-label="%s" tabindex="0">`+
-		`<line class="chart-base" x1="0" x2="%g" y1="%g" y2="%g" vector-effect="non-scaling-stroke"></line>`+
+		`%s<line class="chart-base" x1="0" x2="%g" y1="%g" y2="%g" vector-effect="non-scaling-stroke"></line>`+
 		`<g class="chart-cols">%s</g><g class="chart-hits">%s</g></svg>%s</div>`+
 		`<div class="chart-ticks" aria-hidden="true">%s</div>%s</div>`,
 		markAttr(markData{W: rhythmW, H: rhythmH, Start: peak, Marks: marks}), rhythmW, rhythmH, template.HTMLEscapeString(summary),
-		rhythmW, rhythmBase, rhythmBase, cols.String(), hits.String(), capHTML, ticks.String(), key.String()))
+		stripeDefs("rhythm", striped), rhythmW, rhythmBase, rhythmBase, cols.String(), hits.String(), capHTML, ticks.String(), key.String()))
 }
 
 // ---------------------------------------------------------------------------
@@ -1057,6 +1150,7 @@ type tileSpec struct {
 	Delta  delta  // optional comparison (atoms.go): a volume is noJudgment, and an absent one renders nothing
 	Spark  spark  // optional trend; under two points renders nothing
 	Anchor string // optional in-page "#id" the tile jumps to: the section that lists its items
+	Title  string // optional tooltip: what the figures count
 }
 
 // statTile renders a stat tile in the Overview vitals' markup and classes, so
@@ -1072,9 +1166,13 @@ func statTile(t tileSpec) template.HTML {
 		value = "n/a"
 	}
 	label := string(icon(t.Icon)) + template.HTMLEscapeString(t.Label)
-	open, end := `<div class="ov2-vital chart-tile">`, `</div>`
+	title := ""
+	if t.Title != "" {
+		title = ` title="` + template.HTMLEscapeString(t.Title) + `"`
+	}
+	open, end := `<div class="ov2-vital chart-tile"`+title+`>`, `</div>`
 	if a, ok := safeAnchor(t.Anchor); ok {
-		open, end = `<a class="ov2-vital chart-tile" href="`+a+`">`, `</a>`
+		open, end = `<a class="ov2-vital chart-tile" href="`+a+`"`+title+`>`, `</a>`
 		label += string(icon("arrow-down"))
 	}
 	var b strings.Builder

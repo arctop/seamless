@@ -340,7 +340,9 @@ updates itself and keeps beside it `.seamlessd.update.json` (0644, its record),
 A client computer has no data dir: its update record goes under the user
 cache dir (`~/Library/Caches/seamless` on macOS, `~/.cache/seamless` on Linux)
 in `client-update/` (follow.json, follow.log, update.lock), beside the Touch ID
-app refresh's `touchid-update.{json,log,lock}` on any Mac running seam;
+app refresh's `touchid-update.{json,log,lock}` on any Mac running seam, and,
+on any computer whose seam runs Claude Code hooks, `usage-nudge/` (one empty
+file a session: when its edits may next nudge the daemon for its usage);
 `seamlessd uninstall --purge` deletes those files and nothing else there.
 
 Files are the source of truth for durable knowledge; the DB is the record for
@@ -348,7 +350,10 @@ high-churn state (sessions, tasks, trials, events, telemetry) and a rebuildable
 index for the files. A session's model tokens live in the usage ledger
 (`session_usage`, migration 053: per quarter-hour, model and thread, no text),
 written by every harvest whether or not the Diary is on; the session's token
-totals are always the sum of its rows (store/ledger.go).
+totals are always the sum of its rows (store/ledger.go). A Claude Code
+session's run time (`session_run`, migration 060: seconds working per
+quarter-hour, and the background-commands-only part) is written beside it by
+the same reads (store/ledger_run.go, harvest/run.go).
 
 Under `peer_auth` the data dir belongs to the daemon's own OS account instead
 (the guide's layout: `/opt/seamless/data`, 0700), and serve refuses to start
