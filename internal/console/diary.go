@@ -854,9 +854,10 @@ func diaryTiles(e diary.Entry, u diary.UsualDay) []template.HTML {
 	}
 	// The day's run time rides on the agent time tile, worded apart: it is
 	// the sessions' wall clock, where agent time counts each agent apart.
+	// Its phrase never breaks: a wrap inside "4h 40m" strands the minutes.
 	ran := ""
 	if fig := runFigure(f.RunSeconds); fig != "" {
-		ran = "sessions ran " + fig
+		ran = strings.ReplaceAll("sessions ran "+fig, " ", "\u00a0")
 	}
 	minutes := tileSpec{Label: "Agent time", Icon: "clock", Value: chartMinutes(int64(f.Minutes)),
 		Sub:   joinSub(soFar, usual(chartMinutes(int64(u.Minutes))), ran),

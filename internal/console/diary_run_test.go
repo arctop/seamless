@@ -68,7 +68,7 @@ func TestDiary_ADayWithRunTime(t *testing.T) {
 	require.Contains(t, html.UnescapeString(lines[ran]), `title="Ran 45m: 20m in turns, 25m background commands.`)
 	require.Contains(t, lines[ran], `>ran 45m</span>`)
 	require.NotContains(t, lines[none], "dy-sess-run", "no run record: nothing said")
-	require.Contains(t, main, `<span class="ov2-vital-sub">sessions ran 45m</span>`)
+	require.Contains(t, main, "<span class=\"ov2-vital-sub\">sessions\u00a0ran\u00a045m</span>", "one phrase that never breaks")
 	require.Contains(t, html.UnescapeString(main), `title="Agent time counts each agent's active minutes apart, its subagents included. The day's sessions ran 45m: 20m in turns, 25m background commands.`)
 
 	other := day.AddDate(0, 0, -1)
