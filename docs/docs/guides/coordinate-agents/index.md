@@ -262,7 +262,9 @@ repo locks turned on in the server.
 ### Add the hooks to a repository
 
 The reference-transaction hook (the Seamless repository commits this one as
-`.githooks/reference-transaction`):
+`.githooks/reference-transaction`). Its first loop is a separate guard, and it
+needs no `seam`: it keeps each branch named in `hooks.followUpstream` on its
+upstream (see below). Without that setting the loop does nothing.
 
 ```sh
 #!/bin/sh
@@ -274,6 +276,33 @@ case $updates in
 *" refs/"*) ;;
 *) exit 0 ;;
 esac
+
+new_value() {
+	printf '%s\n' "$updates" | awk -v ref="$1" '$3 == ref { new = $2 } END { print new }'
+}
+
+for branch in $(git config --get-all hooks.followUpstream); do
+	branch=${branch#refs/heads/}
+	new=$(new_value "refs/heads/$branch")
+	[ -n "$new" ] || continue
+	case $new in
+	*[!0]*) ;;
+	*) continue ;; # deleting the branch
+	esac
+	upstream=$(git rev-parse -q --symbolic-full-name "$branch@{upstream}" 2>/dev/null) ||
+		upstream=refs/remotes/origin/$branch
+	# A fetch can move the upstream in the same transaction.
+	target=$(new_value "$upstream")
+	if [ -z "$target" ] && ! target=$(git rev-parse -q --verify "$upstream^{commit}"); then
+		echo "reference-transaction: $branch follows $upstream (hooks.followUpstream), which does not exist, so it was not checked" >&2
+		continue
+	fi
+	if ! git merge-base --is-ancestor "$new" "$target"; then
+		echo "reference-transaction: $branch only follows $upstream here (hooks.followUpstream), and $(git rev-parse --short "$new") is not on it." >&2
+		echo "  Commit in a detached worktree or another branch, push it and open a pull request; once that merges, git pull --ff-only brings $branch along." >&2
+		exit 1
+	fi
+done
 
 if ! command -v seam >/dev/null 2>&1; then
 	echo "reference-transaction: seam is not on PATH, so the repository's locks were not checked" >&2
@@ -295,7 +324,8 @@ exit 0
 ```
 
 The pre-push hook is the same script without the first line (git passes it no
-state), with `--hook pre-push` and its own name in the messages. Make both
+state) and without the `hooks.followUpstream` loop (a push moves no branch of
+the checkout), with `--hook pre-push` and its own name in the messages. Make both
 executable, then either:
 
 - commit them under `.githooks/` and run `git config core.hooksPath .githooks`
@@ -316,6 +346,29 @@ lets the update through, so a broken check never wedges git:
   warning and exits 0;
 - with repo locks turned off in the server, or no lock declared for the
   repository, it exits 0 and prints nothing.
+
+### Keep a branch on its upstream
+
+Where a branch takes changes only through pull requests, a commit made on it
+in a clone can never be pushed. It strands there while the remote moves on,
+and the checkout ends up ahead and behind at once. The hook's first loop
+prevents that for each branch named in `hooks.followUpstream`:
+
+```sh
+git config --add hooks.followUpstream main
+```
+
+The branch may then point only at a commit its upstream has
+(`main@{upstream}`, or `origin/main` when none is set). `git pull --ff-only`
+and `git reset --hard origin/main` still move it. A commit, merge,
+cherry-pick, rebase or `update-ref` that would put anything else there is
+refused, `--no-verify` included. Work in a detached worktree or another
+branch, push it and open a pull request; once it merges,
+`git pull --ff-only` brings the branch along.
+
+It is off unless set, because a fork's own main takes commits. To move the
+branch by hand, remove the setting (`git config --unset-all
+hooks.followUpstream`) and add it back afterwards.
 
 ### What a refusal means
 

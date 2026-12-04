@@ -445,6 +445,67 @@ func TestLockCheckHooks_EndToEnd(t *testing.T) {
 	})
 }
 
+// hooks.followUpstream keeps a branch on its upstream, with no lock declared
+// and no seam involved: every way of putting a commit origin lacks on main is
+// refused, --no-verify included; following origin is not; another branch and
+// a detached worktree take commits as before. Without the setting, a commit on
+// main goes through (the control).
+func TestLockCheckHooks_FollowUpstream(t *testing.T) {
+	h := lcNewHarness(t)
+	main := h.clone(t, "main")
+	merger := h.clone(t, "merger") // origin's main moving, as a merged pull request moves it
+	h.mustGit(t, main, "config", "--add", "hooks.followUpstream", "main")
+	mainAt := h.rev(t, main, "refs/heads/main")
+	refused := func(t *testing.T, code int, out string) {
+		t.Helper()
+		require.NotEqual(t, 0, code, out)
+		require.Contains(t, out, "main only follows refs/remotes/origin/main here (hooks.followUpstream)")
+		require.Contains(t, out, "open a pull request")
+		require.Equal(t, mainAt, h.rev(t, main, "refs/heads/main"), "main did not move")
+	}
+
+	code, out := h.git(t, main, "commit", "--allow-empty", "-m", "on main")
+	refused(t, code, out)
+	code, out = h.git(t, main, "commit", "--no-verify", "--allow-empty", "-m", "skipping hooks")
+	refused(t, code, out)
+
+	wt := filepath.Join(h.base, "wt")
+	h.mustGit(t, main, "worktree", "add", "-q", "--detach", wt)
+	h.mustGit(t, wt, "commit", "-q", "--allow-empty", "-m", "detached work")
+	work := h.rev(t, wt, "HEAD")
+	code, out = h.git(t, main, "merge", "--ff-only", work)
+	refused(t, code, out)
+	code, out = h.git(t, main, "cherry-pick", "--allow-empty", work)
+	refused(t, code, out)
+	_, _ = h.git(t, main, "cherry-pick", "--abort")
+	code, out = h.git(t, wt, "update-ref", "refs/heads/main", work)
+	refused(t, code, out)
+
+	h.mustGit(t, main, "checkout", "-q", "-b", "topic")
+	h.mustGit(t, main, "commit", "-q", "--allow-empty", "-m", "topic work")
+	h.mustGit(t, main, "checkout", "-q", "main")
+
+	// origin moves: main follows it, by pull and by a fetch that moves main
+	// and origin/main together.
+	h.mustGit(t, merger, "commit", "-q", "--allow-empty", "-m", "a merged pull request")
+	h.mustGit(t, merger, "push", "-q", "origin", "main")
+	h.mustGit(t, main, "pull", "-q", "--ff-only")
+	require.Equal(t, h.rev(t, merger, "HEAD"), h.rev(t, main, "refs/heads/main"))
+	h.mustGit(t, merger, "commit", "-q", "--allow-empty", "-m", "another merged pull request")
+	h.mustGit(t, merger, "push", "-q", "origin", "main")
+	h.mustGit(t, main, "checkout", "-q", "topic")
+	h.mustGit(t, main, "fetch", "-q", "origin", "main:main")
+	require.Equal(t, h.rev(t, merger, "HEAD"), h.rev(t, main, "refs/heads/main"))
+	h.mustGit(t, main, "checkout", "-q", "main")
+	mainAt = h.rev(t, main, "refs/heads/main")
+	h.mustGit(t, main, "reset", "-q", "--hard", "origin/main~1")
+	h.mustGit(t, main, "reset", "-q", "--hard", "origin/main")
+
+	h.mustGit(t, main, "config", "--unset-all", "hooks.followUpstream")
+	h.mustGit(t, main, "commit", "-q", "--allow-empty", "-m", "on main, unguarded")
+	require.NotEqual(t, mainAt, h.rev(t, main, "refs/heads/main"))
+}
+
 // The scripts refuse on exit 77 alone: an old seam (no lock check: its
 // --help exits 2), a failing one (exit 1) and none at all warn and allow;
 // only the "prepared" state reaches seam, and a transaction with no ref under
