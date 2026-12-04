@@ -10,6 +10,26 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](https://thereisnospoon.org/docs/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.11.6 {#v0-11-6}
+
+Released 2026-12-04 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.6)
+
+### Features
+
+- feat(githooks): hooks.followUpstream keeps a branch on its upstream, so a clone's main stops collecting commits that can never be pushed (#41)
+
+### Fixes
+
+- fix(install.ps1): warn about a held seam.exe only when seam.exe's aside is left
+- fix(seamlessd): the updater the Windows update task runs closes its console window
+- fix(console): a tab open across an update reloads itself once nothing is in progress, and Settings &gt; Updates follows the update in place
+- fix(recall,briefing): a project-less session's findings reach only another project-less session, never a restricted account (#35)
+- fix(site-check): the scenes.js outcome check stops printing "printf: I/O error" in CI (#34)
+
+### Other
+
+- build(deps): bump the go-modules group and move to Go 1.27 with govulncheck v1.10.0 (#42)
+
 ## v0.11.5 {#v0-11-5}
 
 Released 2026-12-01 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.5)
