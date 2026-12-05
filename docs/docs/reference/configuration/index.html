@@ -303,7 +303,7 @@ restart, and stay until reset.</li>
 </tr>
 <tr>
 <td><code>features:</code></td>
-<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening box</td>
+<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening and tell boxes</td>
 <td>Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's <a href="../../reference/hooks/#mid-session-usage">mid-session usage</a> from the next Claude Code prompt or subagent (a session's edits within an hour).</td>
 </tr>
 <tr>
@@ -794,6 +794,11 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </tr>
 <tr>
 <td><code>features.diary</code></td>
+<td>bool</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>features.tell</code></td>
 <td>bool</td>
 <td>-</td>
 </tr>
@@ -1360,6 +1365,14 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># minutes a conversation. The console&#39;s toggle applies without a restart.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_DIARY</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">diary</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Tell: the session_tell MCP tool and seam tell, with which an agent points</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># another live session at a note it left for it. The recipient is told once,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># at its next prompt or Seamless tool call, with the note&#39;s id and never its</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># text; the sender must be able to read the note, and so must the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># recipient&#39;s project. The Home welcome card offers it too. Off, the tool</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># is hidden and seam tell says so; a tell already sent is still delivered.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_TELL</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">tell</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># The write screens behind features.screening (inert while it is off).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">screening</span><span class="p">:</span><span class="w">

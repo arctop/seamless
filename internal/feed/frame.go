@@ -199,6 +199,9 @@ var frameFields = []struct {
 	{"item_ids", "item_ids", tULIDs},
 	{"version", "version", tVersion},
 	{"current", "current_version", tVersion},
+
+	// The tell feature: the session a tell was for (session.told).
+	{"to_session", "to_session_id", tULID},
 }
 
 var versionRe = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)

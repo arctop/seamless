@@ -190,7 +190,10 @@ func CreateTask(ctx context.Context, db *sql.DB, t core.Task) error {
 // agent's claimed task cannot be edited or closed out from under it. The holder
 // itself, an expired lease, and the owner override (ForceReleaseTask) are the
 // only ways past the lock. The lock is judged before anything else, a removal
-// that would be a no-op included.
+// that would be a no-op included. One patch passes it: clearing the open gate
+// of a step and nothing else (passesHolderLock), since the gate waits on a
+// person, not on the holder; the holder is told once (recordGateCleared, a
+// claim notice written in this transaction), unless it cleared the gate itself.
 //
 // updated_account moves only when the title, the body or the gate's words
 // actually change (taskTextAccount, gateTextAccount); a status, project,
@@ -248,7 +251,7 @@ func UpdateTaskDetailed(ctx context.Context, db *sql.DB, id string, patch TaskPa
 	if !ok {
 		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w: %q", ErrTaskNotFound, id)
 	}
-	if t.ClaimLive(now) && t.ClaimedBy != actor {
+	if t.ClaimLive(now) && t.ClaimedBy != actor && !passesHolderLock(t, patch) {
 		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w: task %q held by %q",
 			ErrTaskClaimConflict, id, t.ClaimedBy)
 	}
@@ -258,6 +261,7 @@ func UpdateTaskDetailed(ctx context.Context, db *sql.DB, id string, patch TaskPa
 	}
 
 	res := TaskUpdateResult{From: t.Status}
+	before := t // recordGateCleared judges the holder the update began with
 	fromProject := t.ProjectSlug
 	res.RemovedDependsOn, res.AbsentDependsOn, err = removeDeps(ctx, tx, t.ID, remove)
 	if err != nil {
@@ -373,6 +377,9 @@ func UpdateTaskDetailed(ctx context.Context, db *sql.DB, id string, patch TaskPa
 	// them; refreshing unconditionally keeps the mirror correct without the
 	// writer having to know which fields FTS reads.
 	if err := IndexTaskFTS(ctx, tx, t); err != nil {
+		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", err)
+	}
+	if err := recordGateCleared(ctx, tx, before, patch, actor, now); err != nil {
 		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

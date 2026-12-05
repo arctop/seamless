@@ -236,6 +236,9 @@ func eventSubjectRef(ev core.Event) (kind, id string, ok bool) {
 		core.EventSessionTranscript:
 		// A session's own event is about the session it ran in.
 		return subjectSession, cmp.Or(ev.ItemID, ev.SessionID), cmp.Or(ev.ItemID, ev.SessionID) != ""
+	case core.EventSessionTold:
+		// A tell's item is the note the message is in.
+		kind = subjectNote
 	}
 	if kind == "" || ev.ItemID == "" {
 		return "", "", false

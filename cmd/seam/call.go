@@ -44,6 +44,7 @@ var callTools = []string{
 	"capture_url", "usage_summary",
 	"favorite_set",
 	"locks_list", "locks_declare", "locks_acquire", "locks_release",
+	"session_tell",
 	"access_request",
 }
 

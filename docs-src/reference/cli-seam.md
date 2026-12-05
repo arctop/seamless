@@ -49,7 +49,7 @@ positionals (`ready`, `task list`, `task add`, `plan list`, `status`, `usage`,
 ## JSON output {#json-output}
 
 Every read command takes `--json`: `recall`, `memory read`, `memory list`,
-`note read`, `note list`, `ready`, `task list`, `plan list`, `plan show`,
+`note read`, `note list`, `ready`, `task list`, `task wait`, `plan list`, `plan show`,
 `status`, `sessions`, `mishaps`, `project isolation`, `usage`, and `version`. With it, the
 command prints the daemon's own answer - the tool's result, or the console
 route's JSON - byte for byte, followed by a newline. It is not re-encoded from
@@ -72,7 +72,7 @@ receives something other than `seamlessd`'s answer. What a CLI gains over an MCP
 client is only the pipe: an MCP client caps how much of a result its agent sees,
 and a shell does not.
 
-Three commands assemble or filter their answer, and say so:
+Four commands assemble or filter their answer, and say so:
 
 - `seam status --json` prints the two answers it is made of, each as received:
   `{"healthz": <GET /healthz>, "project_list": <the project_list result>}`. A half
@@ -84,6 +84,9 @@ Three commands assemble or filter their answer, and say so:
 - `seam ready --json` prints `tasks_ready`'s answer, which always carries both
   the `ready` and the `blocked` lists, plus `gated` and `gates` whenever some
   work waits on people; `--blocked` adds nothing to it.
+- `seam task wait --json` prints the wait's own outcome, which no one answer
+  carries: `{"id", "wake", "status", "gate", "claimed", "waited_seconds"}`
+  ([details](#seam_task_wait)).
 
 ## Which session a command acts in {#which-session}
 
@@ -107,7 +110,8 @@ See [How tool calls find their session](/concepts/sessions/#process-binding).
 ## Agent loop
 
 The four commands an agent - or you, standing in for one - uses to start a
-session, write knowledge, and search it back.
+session, write knowledge, and search it back, plus [`seam tell`](#seam_tell),
+which points another live session at a note.
 
 ### seam prime {#seam_prime}
 
@@ -178,6 +182,26 @@ is an error naming the fix. Pass `--project global` to file the note globally
 
 `--project` binds on either side of the URL: `seam capture --project p URL` and
 `seam capture URL --project p` are the same line.
+
+### seam tell {#seam_tell}
+
+```bash
+seam tell --note ID [--session NAME] <session>
+```
+
+Calls `session_tell`: write the message in a note first, then name the session
+to tell - the `cc/<id>` or `cx/<id>` on its briefing's `Seam session` line, a
+`sess/...` name, or its ULID - and the note. It prints
+`told <session> about note <id>: it is told once, at its next prompt or
+Seamless tool call`. The session is told once, with the note's id and project,
+never its text; an idle session is told at its next prompt. `--session` names
+the session the tell comes from, as on the task commands. The server's
+refusals - a note you cannot read, a session not found, not active or another
+account's, a project you may not write into or that may not read the note's,
+too many tells waiting - come back in its words with exit 1. Tells are an
+[optional feature](/reference/console/#optional-features), off by default:
+while it is off on the server, the command says so and exits 1. See
+[session_tell](/reference/mcp/sessions-memory-recall/#tells) for the rules.
 
 ## Memories and notes
 
@@ -390,6 +414,67 @@ Without `--force`, calls `tasks_release`, which only releases a claim you hold.
 `--force` is the owner override and takes a different route entirely: it POSTs
 to the console's release endpoint, which is bearer-authenticated and force-releases
 any holder's claim. Agents on the MCP surface cannot reach that path.
+
+### seam task wait {#seam_task_wait}
+
+```bash
+seam task wait [--until STATES] [--timeout D] [--start-within D] [--interval D] [--json] [--session NAME] <id>
+```
+
+Waits until a task reaches a state. It is made for an agent's background mode:
+the agent is re-invoked when the command exits. It asks `tasks_list id=<id>`
+every `--interval` (default `30s`, at least `2s`), under the fence
+`seam task list --id` meets: a task this connection may not read is refused by
+the first call, and the wait ends there. Every state is read from the task's
+own row, never from its events, so a lapsed lease or a reaped claim, which
+record no transition, still wake it - and the wait sees states, not every
+change between two polls.
+
+| State | Wakes when |
+|---|---|
+| `done`, `dropped` | the task's status is that |
+| `gated` | it has an open gate (a gate-kind task's gate is open until it is cleared) |
+| `gate-cleared` | its gate was cleared |
+| `released` | a claim the wait saw has ended, and the task is open |
+| `claimed` | a live claim holds it |
+| `lapsed` | it is in progress with its lease past |
+| `ready` | it is open, with no open blocker and no open gate |
+
+`--until` takes a comma list of them (default
+`done,dropped,gated,released,lapsed`); an unknown state is a command-line
+error. The first read is the baseline: a state already true then returns at
+once. `ready` comes from the row when the task has no blockers, and otherwise
+from `tasks_ready`'s agent queue for the task's project and plan, which never
+names a blocker the connection may not read: a task outside a
+[fence](/concepts/project-isolation/) that waits on a fenced one wakes when the
+fenced one closes, and the wait learns nothing else about it. `--start-within`
+(default `15m`, `0` for never) wakes `not-started` when the task is still open
+and no claim was seen by then.
+
+It prints one line, which carries ids, states and times only - never the
+title, the body, or a gate's who, what or note:
+
+```text
+seam task wait: task 01K7ABCDEFGHJKMNPQRSTVWXYZ: done; status done; 1260s
+```
+
+`--json` prints one object instead: `id`, `wake`, `status`, `gate` (`open`,
+`cleared` or `none`), `claimed` (whether a live claim holds the task) and
+`waited_seconds`. The command exits 0 on a wake; 124 when `--timeout` (default
+`4h`) ends the wait, the line then saying `timeout` and the last status read; 1
+on a refusal or an error; and 2 on a bad command line. A daemon restart, as an
+automatic update performs, does not end the wait: a poll that cannot connect
+dials the daemon again for up to 30 seconds.
+
+Each poll is a tool call, logged like any other, and the wait's volume was
+measured on a scratch daemon: one poll records one `tool.call` event holding
+the task's answer - the task's JSON plus about 175 bytes, 509 bytes for a task
+with a 200-character body and 4,356 for one with a 4,000-character body - and
+moves the heartbeat of the session it acts as, which keeps that session live
+while it waits. One waiting hour at the default interval is 120 such events,
+about 61 KB, or 520 KB for the larger task; a 10-second interval would make it
+360 events and up to 1.6 MB. Tool events are pruned after
+`gardener.tool_event_retention_days` (30 by default).
 
 ## Repo locks
 

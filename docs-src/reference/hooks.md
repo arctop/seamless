@@ -247,6 +247,20 @@ it first instead, and whichever does carries it alone. The conversation's
 sessions are its ambient session and every explicit session `session_start`
 linked to it. See [lease-based task claiming](/concepts/lease-based-task-claiming/).
 
+Two notices that are not losses ride the same delivery, once each. A session
+holding a step whose open gate someone else clears - another session with
+`tasks_update gate_clear`, or you with **Mark as handled** in the console - is
+told `Gate cleared: the gate on task <id> in project <project> was cleared at
+<time>. Read it with tasks_list id=<id>.`, whether its lease is live or lapsed;
+clearing its own gate tells it nothing. With the
+[tell](/reference/mcp/sessions-memory-recall/#tells) optional feature on, a
+session another session pointed at a note with `session_tell` or
+[`seam tell`](/reference/cli-seam/#seam_tell) is told `Message: session <name>
+left a message for you in note <id> (project <project>) at <time>. Read it with
+notes_read id=<id>, act on it, and answer in that note.`, naming the sender only
+when this session may see it. Neither carries a word of the task, its gate or
+the note.
+
 ## Transcript copies {#transcripts}
 
 Every `SessionStart` records the `transcript_path` its payload names on the

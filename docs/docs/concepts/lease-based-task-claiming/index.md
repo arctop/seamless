@@ -42,7 +42,10 @@ clock.
   Seamless tool result, prompt injection or session-start briefing carries a
   `Claim lost:` notice: the task, when, and the session that took it when the
   holder may see that session (another session otherwise), with what to do
-  next.
+  next. A holder keeps its claim, and is told the same way with a
+  `Gate cleared:` notice, when someone else clears its step's
+  [gate](https://thereisnospoon.org/docs/concepts/tasks-and-plans/#gates) - the one change a live claim does
+  not hold off.
 - **Release follows the work.** Finishing or dropping the task frees it,
   `tasks_release` frees it explicitly, and ending a session frees every claim
   the session held.

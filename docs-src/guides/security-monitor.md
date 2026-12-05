@@ -84,8 +84,9 @@ must fit:
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`.
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
   `is_error`, `ambient`, `favorite`, `matched`.
-- **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`, and
-  `item_ids` joined with commas.
+- **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
+  `to_session_id` (the session a `session.told` tell was for), and `item_ids`
+  joined with commas.
 - **Lists of codes, joined with commas:** `verdicts`, `reasons`.
 - **Versions:** `version`, `current_version`.
 

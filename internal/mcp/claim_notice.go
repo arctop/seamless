@@ -6,7 +6,9 @@ package mcp
 // the next tool result credited to it, once (store.DeliverClaimNotices). The
 // hooks deliver the same notices in a prompt's or a session start's injection
 // (internal/hooks/claim_notice.go); whichever reaches the session first carries
-// each one.
+// each one. The same rows carry two notices that are not losses, delivered
+// the same way: a gate someone else cleared on a step the session holds, and
+// a tell (session_tell, tools_tell.go) pointing it at a note.
 
 import (
 	"context"

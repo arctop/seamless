@@ -1481,6 +1481,11 @@ func (s *Service) taskStatus(w http.ResponseWriter, r *http.Request) {
 // optional one-line note: a step's gate clears and the step goes ahead once
 // nothing else blocks it; a gate clears and closes as done, which unblocks
 // the tasks that depend on it. The clearance names the owner.
+//
+// A step a live claim holds is cleared all the same, as tasks_update
+// gate_clear clears it for any session (the store's holder-lock exception,
+// passesHolderLock): the gate waits on a person, not on the holder, and the
+// holder is told once. A gate-kind task a claim holds is refused (refusedHeld).
 func (s *Service) taskGateClear(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	t, ok := s.taskForAction(w, r)
@@ -1496,7 +1501,7 @@ func (s *Service) taskGateClear(w http.ResponseWriter, r *http.Request) {
 		s.taskAnswer(w, r, t.ID, next, http.StatusOK, "notice", "The gate is already handled.")
 		return
 	}
-	if s.refusedHeld(w, r, t, next) {
+	if t.IsGate() && s.refusedHeld(w, r, t, next) {
 		return
 	}
 	// One line: a note typed across lines, or padded, reads as one.
@@ -1619,8 +1624,9 @@ type taskActions struct {
 	Done, Drop bool
 	// Reopen: a done or dropped task.
 	Reopen bool
-	// Handle: the task's own gate is open and no live claim holds the task:
-	// Mark as handled, with a note.
+	// Handle: the task's own gate is open and no live claim holds the task,
+	// or a live claim holds a step whose own gate is open (clearing a step's
+	// gate passes its holder's claim): Mark as handled, with a note.
 	Handle bool
 	// WaitOn: an open or in-progress task no live claim holds, whose own gate
 	// is not open: Waits on someone sets one (who and what).
@@ -1635,6 +1641,7 @@ func actionsFor(t core.Task, live bool) taskActions {
 	case t.Status.Closed():
 		a.Reopen = true
 	case live:
+		a.Handle = t.Gate.Open() && !t.IsGate()
 	default:
 		a.Handle = t.Gate.Open()
 		a.Done = !(t.IsGate() && a.Handle)

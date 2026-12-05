@@ -93,6 +93,40 @@ type TaskGateClear struct {
 	Note string
 }
 
+// gateClearOnly reports whether the patch's one change is clearing the gate
+// (its note included). IfClaimedBy changes nothing, so it may ride along; any
+// status, text, project, kind, gate, dependency or commit change may not.
+func (p TaskPatch) gateClearOnly() bool {
+	return p.ClearGate != nil && p.Status == nil && p.Title == nil && p.Body == nil && p.AppendBody == nil &&
+		p.ProjectSlug == nil && len(p.AddDependsOn) == 0 && len(p.RemoveDependsOn) == 0 &&
+		len(p.AddCommits) == 0 && p.Kind == nil && p.Gate == nil
+}
+
+// passesHolderLock reports whether a patch from someone other than the holder
+// of t's live claim may still apply: clearing the open gate of a step, and
+// nothing else. The gate waits on a person, not on the holder, so whoever saw
+// the person act may say so; the holder learns it once (recordGateCleared).
+// A gate-kind task, a status, claim, text, dependency or gate edit, and a
+// clearing of a gate that is not open keep the lock (UpdateTask's
+// ErrTaskClaimConflict).
+func passesHolderLock(t core.Task, p TaskPatch) bool {
+	return p.gateClearOnly() && t.Kind == core.TaskKindStep && t.Gate.Open()
+}
+
+// recordGateCleared tells the session that holds step before, as it was when
+// the update began, that the update cleared its gate (ClaimGateCleared), in
+// the update's transaction. Nothing is recorded when the patch clears no gate,
+// the task is not a step in progress with a holder, or the holder cleared it
+// itself: it knows. A lapsed lease still names its holder, which is told too.
+func recordGateCleared(ctx context.Context, tx claimNoticeExecutor, before core.Task, p TaskPatch, actor string, now time.Time) error {
+	if p.ClearGate == nil || before.Kind != core.TaskKindStep || before.Status != core.TaskInProgress ||
+		before.ClaimedBy == "" || before.ClaimedBy == actor {
+		return nil
+	}
+	return RecordClaimNotice(ctx, tx, ClaimNotice{SessionID: before.ClaimedBy, Kind: ClaimResourceTask,
+		ResourceID: before.ID, Project: before.ProjectSlug, Reason: ClaimGateCleared, LostAt: now.UTC()})
+}
+
 // checkGate refuses a patch that both edits and clears the gate: the two
 // orders mean different things, so neither is guessed.
 func (p TaskPatch) checkGate() error {

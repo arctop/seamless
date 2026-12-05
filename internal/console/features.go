@@ -180,6 +180,9 @@ var featureIcons = map[features.Key]string{
 	features.Screening: "shield",
 	features.RepoLocks: "git-branch",
 	features.Diary:     "book-open",
+
+	// The tell feature.
+	features.Tell: "message-square",
 }
 
 // featureIconDefault is the Features section's own glyph.

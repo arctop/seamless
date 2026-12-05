@@ -1,6 +1,6 @@
 ---
 title: Sessions, memory & recall
-description: The nine tools an agent uses most - open a session, write, edit and read memory, and search the store.
+description: The ten tools an agent uses most - open a session, write, edit and read memory, search the store, and tell another session about a note.
 generate: mcp-tools
 tools:
   - session_start
@@ -12,9 +12,11 @@ tools:
   - memory_read
   - memory_delete
   - recall
+  - session_tell
 ---
 
-These nine tools are the agent loop. In a repo mapped to a project, most of them
+These ten tools are the agent loop (`session_tell` while the tell feature is
+on). In a repo mapped to a project, most of them
 need no `project` argument at all: the connection is bound to a session -
 automatically for a Claude Code or Codex agent, by `session_start` for any other
 client - and everything inherits that session's scope.
@@ -66,6 +68,49 @@ the connection lost an explicit `session_start` binding - those live in daemon
 memory, so a restart or reconnect drops them. Re-run `session_start` with the
 same name to rebind. A Claude Code or Codex agent's automatic binding is not lost
 this way.
+
+## Telling another session {#tells}
+
+`session_tell` belongs to the tell
+[optional feature](/reference/console/#optional-features), off by default:
+`features.tell: true`, `SEAMLESS_FEATURES_TELL=true`, Settings → Features, or
+the Home welcome card's box turns it on. It points another live session at a
+note you left for it. Write the message in a note first - one the other session
+can read - then call `session_tell` with `to` (its `cc/<id>` or `cx/<id>` name,
+a `sess/...` name, or its ULID) and `note` (the note's id). The note carries the
+message and, in time, the answer; the tell is only the pointer.
+
+The session is told once. Its next Seamless tool result carries the notice as
+an extra text item, or, if a prompt comes first, the prompt's context leads with
+it - so an idle session is told at its next prompt or Seamless tool call, and
+not before:
+
+```text
+Message: session cc/7d0e9b4c left a message for you in note 01M92S421DZ5K51GJ8RXBPZHJ4 (project acme-app) at 14:02. Read it with notes_read id=01M92S421DZ5K51GJ8RXBPZHJ4, act on it, and answer in that note.
+```
+
+The notice never holds a word of the note. It names the sender only where the
+recipient may see that session, and says `another session` otherwise. `seam`
+CLI calls never take it: they are not the agent. Each rule refuses in a
+sentence of its own, and none quotes the note:
+
+- **The sender reads the note**, as `notes_read` by id would: a note it may
+  not read is refused, and one a restricted account cannot reach at all reads
+  as missing.
+- **The recipient is a live session of the same account**: it resolves as a
+  `session=` handle does, and is active. A restricted account tells only its
+  own sessions, and the owner none of a restricted account's.
+- **The sender may write into the recipient's project**: the pointer and the
+  sender's name land in that project's next context, so a fenced conversation
+  cannot signal out through a tell.
+- **The recipient's project may read the note's project.**
+- **At most 20 tells wait for one session**; one that has been told makes room.
+
+A tell is recorded as a claim notice (the `claim_notices` row a lost claim
+uses: kind `note`, reason `message`) and as a `session.told` event naming the
+sender, the note and the recipient by id only. It files no access request.
+Turning the feature off hides the tool; a tell already sent is still delivered.
+From a shell, [`seam tell`](/reference/cli-seam/#seam_tell) makes the same call.
 
 ## Edit, update, append, supersede, or delete?
 

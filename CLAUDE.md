@@ -408,7 +408,9 @@ held with a lease as a claim is), gardener (`gardener_proposals`, `gardener_appl
 natural-language `gardener_request` and the project-split planner
 `gardener_split` -- both LLM-backed, and both only ever propose), utility
 (`capture_url`, `usage_summary`, `favorite_set` -- star/unstar any entity;
-starred memories pin into briefings and boost recall). Project and session are inherited from the
+starred memories pin into briefings and boost recall), tell (`session_tell` --
+an optional feature, off by default: points another live session at a note,
+which it is told about once as a claim notice, `seam tell` from a shell). Project and session are inherited from the
 session binding; agents in mapped repos rarely pass `project` explicitly. A
 Claude Code or Codex agent's connection is bound to its own ambient session
 automatically (the agent-process identity, `internal/mcp/agent_binding.go`), so
@@ -428,8 +430,12 @@ A "plan" is not a primitive -- it is a composition keyed by `plan:<slug>`:
   a lease (default 900s, at most 4 hours); while the lease is live the claim keeps
   its session live, so the idle reaper leaves a quiet holder alone; re-claiming
   refreshes the lease (heartbeat); an expired lease is reclaimable, and a holder
-  whose claim is taken over, force-released or reaped is told once. `tasks_release` (or closing the task, or `session_end`)
-  frees it. The briefing surfaces each active plan as a `PLAN: <slug> -- ...` line.
+  whose claim is taken over, force-released or reaped is told once. A live claim
+  refuses every other session's update except clearing a step's gate (gate_clear,
+  with gate_note, alone): the gate waits on a person, so it clears over the claim
+  and the holder is told once (`Gate cleared:`). `tasks_release` (or closing the task, or `session_end`)
+  frees it. `seam task wait <id>` waits in an agent's background mode until a
+  task is done, dropped, gated, released or lapsed. The briefing surfaces each active plan as a `PLAN: <slug> -- ...` line.
 
 Claude Code plan mode feeds this automatically (`internal/hooks` capture +
 `internal/plans` vocabulary): plan-file saves upsert a `cc-plan-<basename>` note

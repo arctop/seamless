@@ -1,0 +1,501 @@
+package main
+
+// seam task wait -- wait until a task reaches a state. It is made for an agent
+// harness's background mode, as seam lock acquire --wait is (lock_wait.go):
+// the command exits when the task is done, dropped, gated, released or lapsed
+// (--until picks the states), and the agent is re-invoked then.
+//
+// Each poll is one tasks_list id=<id>, under the fence seam task list --id
+// meets: a task this connection may not read is refused on the first ask, and
+// the wait ends there. Every state is read from the task's own row on each
+// poll, never from its events, since a lapsed lease and a reaped claim record
+// no task.transition. So a wait sees states, not every change between two
+// polls: a claim taken and released inside one interval is not seen.
+//
+// Unlike a lock wait, it rides out a daemon restart (an automatic update
+// performs one): a poll that cannot reach the daemon dials it afresh, on
+// dialretry.go's backoff, until twDialBudget is spent. Every poll is a read, so
+// asking again is always safe.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	mcpclient "github.com/mark3labs/mcp-go/client"
+
+	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/validate"
+)
+
+var taskWaitCmd = spec("task wait", groupTasks,
+	"wait until a task is done, dropped, gated, released or lapsed (--until picks the states)",
+	exactly(1, "id"), bindTaskWait, runTaskWait).withLong(`Asks tasks_list for the task every --interval and exits when it reaches one of
+the --until states:
+
+  done, dropped   its status
+  gated           it has an open gate (a gate-kind task's is open until cleared)
+  gate-cleared    its gate was cleared
+  released        a claim the wait saw has ended, and the task is open
+  claimed         a live claim holds it
+  lapsed          it is in progress with its lease past
+  ready           it is open, with no open blocker and no open gate
+
+The first read is the baseline: a state already true then returns at once.
+--start-within wakes not-started when the task is still open and no claim was
+seen by then. The one line it prints carries ids, states and times only:
+
+  seam task wait: task <id>: <wake>; status <status>; <seconds>s
+
+Exit 0 on a wake, 124 when --timeout ends the wait (the line says timeout), 1
+on a refusal or an error, 2 on a bad command line. A daemon restart does not
+end the wait: it dials the daemon again for up to 30s.`)
+
+// The states --until takes, and the two wakes it does not.
+const (
+	twDone        = "done"
+	twDropped     = "dropped"
+	twGated       = "gated"
+	twGateCleared = "gate-cleared"
+	twReleased    = "released"
+	twClaimed     = "claimed"
+	twLapsed      = "lapsed"
+	twReady       = "ready"
+
+	twNotStarted = "not-started" // --start-within
+	twTimedOut   = "timeout"     // --timeout
+)
+
+// twStates are the states --until takes, in the order a read that shows more
+// than one of them names them.
+var twStates = []string{twDone, twDropped, twGated, twGateCleared, twReleased, twClaimed, twLapsed, twReady}
+
+// twDefaultUntil is --until's default: the states that change what the waiter
+// should do next, finished or not. claimed, gate-cleared and ready are asked
+// for by name.
+var twDefaultUntil = []string{twDone, twDropped, twGated, twReleased, twLapsed}
+
+const (
+	twDefaultTimeout     = 4 * time.Hour
+	twDefaultStartWithin = 15 * time.Minute
+	// twDefaultInterval paces the polls. Each is a tool call the daemon logs
+	// whole -- a tool.call event holding the task's answer, measured at its
+	// JSON plus about 175 bytes -- and a heartbeat that keeps the waiting
+	// session live. 30s holds one waiting hour to 120 events (about 520 KB for
+	// a task with a 4 KB body) where 10s would log 360 (1.6 MB).
+	twDefaultInterval = 30 * time.Second
+
+	// twExitTimeout is a wait that ran out its --timeout: timeout(1)'s code,
+	// so a harness tells "the task did not move" from "the wait went wrong".
+	twExitTimeout = 124
+
+	// twDialBudget is how long one poll dials a daemon that does not answer
+	// before the wait ends with an error: the bridge's span (proxyDialBudget),
+	// an update's restart with room to spare.
+	twDialBudget = proxyDialBudget
+)
+
+// twIntervalFloor is the least --interval: each poll is a tool call the daemon
+// logs. A variable so a test can poll without waiting.
+var twIntervalFloor = 2 * time.Second
+
+// twNewRetry is the dial retry policy a wait uses (dialretry.go). A variable
+// so a test can swap the clock.
+var twNewRetry = newDialRetry
+
+// The gate a task answer carries, as --json names it.
+const (
+	twGateNone   = "none"
+	twGateOpen   = "open"
+	twGateClosed = "cleared"
+)
+
+type taskWaitOpts struct {
+	until       *[]string
+	timeout     *time.Duration
+	startWithin *time.Duration
+	interval    *time.Duration
+	asJSON      *bool
+	session     *string
+}
+
+func bindTaskWait(fs *flag.FlagSet) *taskWaitOpts {
+	o := &taskWaitOpts{
+		until: new([]string), timeout: new(time.Duration),
+		startWithin: new(time.Duration), interval: new(time.Duration),
+	}
+	*o.until = slices.Clone(twDefaultUntil)
+	*o.timeout, *o.startWithin, *o.interval = twDefaultTimeout, twDefaultStartWithin, twDefaultInterval
+	fs.Var(&twUntilValue{val: o.until}, "until",
+		"wake on any of these comma-separated `STATES`: "+strings.Join(twStates, ", "))
+	fs.Var(&twDurationValue{val: o.timeout, want: "a positive duration, such as 30m or 4h"}, "timeout",
+		"give up after `DURATION`, exiting 124")
+	fs.Var(&twDurationValue{val: o.startWithin, never: true, want: "0 (never) or a positive duration, such as 15m"},
+		"start-within", "wake not-started when the task is still unclaimed after `DURATION` (0: never)")
+	fs.Var(&twDurationValue{val: o.interval, floor: &twIntervalFloor, want: "a duration of at least 2s, such as 10s or 1m"},
+		"interval", "ask every `DURATION` (each ask is one tasks_list call)")
+	o.asJSON = jsonFlag(fs, "print the wake as one JSON object (id, wake, status, gate, claimed, waited_seconds) instead of the line")
+	o.session = actorSessionFlag(fs)
+	return o
+}
+
+// twUntilValue is --until: a comma list of known states. An unknown one is
+// refused at parse time, so a typo never waits for a state that cannot come.
+type twUntilValue struct{ val *[]string }
+
+func (u *twUntilValue) String() string {
+	if u.val == nil {
+		return ""
+	}
+	return strings.Join(*u.val, ",")
+}
+
+func (u *twUntilValue) Set(s string) error {
+	var states []string
+	for st := range strings.SplitSeq(s, ",") {
+		st = strings.TrimSpace(st)
+		switch {
+		case st == "":
+		case !slices.Contains(twStates, st):
+			return fmt.Errorf("unknown state %q: valid states are %s", st, strings.Join(twStates, ", "))
+		case !slices.Contains(states, st):
+			states = append(states, st)
+		}
+	}
+	if len(states) == 0 {
+		return fmt.Errorf("name at least one state: %s", strings.Join(twStates, ", "))
+	}
+	*u.val = states
+	return nil
+}
+
+// twDurationValue is a duration flag that refuses what its contract does not
+// take: anything not positive, anything under its floor, and 0 unless 0 means
+// never.
+type twDurationValue struct {
+	val   *time.Duration
+	floor *time.Duration // the least value taken; nil: any positive one
+	never bool           // 0 is taken, and means never
+	want  string         // the contract, as the refusal says it
+}
+
+func (d *twDurationValue) String() string {
+	if d.val == nil {
+		return time.Duration(0).String() // the zero value's own text, so PrintDefaults omits it
+	}
+	return d.val.String()
+}
+
+func (d *twDurationValue) Set(s string) error {
+	v, err := time.ParseDuration(s)
+	switch {
+	case err == nil && v == 0 && d.never:
+	case err != nil || v <= 0, d.floor != nil && v < *d.floor:
+		return errors.New("must be " + d.want)
+	}
+	*d.val = v
+	return nil
+}
+
+func runTaskWait(ctx context.Context, e *env, o *taskWaitOpts, pos []string) error {
+	w := &twWaiter{e: e, o: o, id: pos[0], retry: twNewRetry(twDialBudget)}
+	defer w.hangUp()
+	return w.wait(ctx)
+}
+
+// twWaiter is one wait: its connection, dialed afresh after the daemon went
+// away, and what it has seen so far.
+type twWaiter struct {
+	e     *env
+	o     *taskWaitOpts
+	id    string
+	retry *dialRetry
+	cli   *mcpclient.Client
+	// saidDown is set once the wait has said the daemon is not answering, so
+	// an outage is said once.
+	saidDown bool
+}
+
+// twRow is what a wait reads of a task: ids, states and times, never its
+// title, its body or its gate's words.
+type twRow struct {
+	id, project, plan string
+	status            core.TaskStatus
+	claimedBy         string
+	lease             time.Time // zero: none
+	gate              string    // twGateNone, twGateOpen or twGateClosed
+	gateKind          bool
+	blockers          bool // it names blockers, or withholds some
+	ready             bool // judged only when --until asks for ready
+}
+
+// held reports a claim, live or lapsed: in progress with a holder.
+func (r twRow) held() bool { return r.status == core.TaskInProgress && r.claimedBy != "" }
+
+// live reports a claim whose lease runs past now (core.Task.ClaimLive).
+func (r twRow) live(now time.Time) bool { return r.held() && r.lease.After(now) }
+
+// mayBeReady reports what the row alone says of ready: open, a step, and no
+// open gate of its own. Its blockers are the rest.
+func (r twRow) mayBeReady() bool {
+	return r.status == core.TaskOpen && !r.gateKind && r.gate != twGateOpen
+}
+
+// is reports whether the row shows state. seen is whether an earlier read
+// showed a claim, which released needs: the row alone cannot tell a released
+// task from one never claimed.
+func (r twRow) is(state string, seen bool, now time.Time) bool {
+	switch state {
+	case twDone:
+		return r.status == core.TaskDone
+	case twDropped:
+		return r.status == core.TaskDropped
+	case twGated:
+		return r.gate == twGateOpen
+	case twGateCleared:
+		return r.gate == twGateClosed
+	case twReleased:
+		return seen && r.status == core.TaskOpen && r.claimedBy == ""
+	case twClaimed:
+		return r.live(now)
+	case twLapsed:
+		return r.held() && !r.live(now)
+	case twReady:
+		return r.ready
+	}
+	return false
+}
+
+// wait reads the task until it shows an awaited state, --start-within or
+// --timeout ends the wait, or the command is interrupted.
+func (w *twWaiter) wait(ctx context.Context) error {
+	sig, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// The deadline bounds every read too, so a daemon that takes a request and
+	// never answers cannot hold the wait past it.
+	ctx, cancel := context.WithTimeout(sig, *w.o.timeout)
+	defer cancel()
+	start := w.e.clock()
+	var startDue <-chan time.Time
+	if *w.o.startWithin > 0 {
+		t := time.NewTimer(*w.o.startWithin)
+		defer t.Stop()
+		startDue = t.C
+	}
+
+	var row twRow
+	read, seen, late := false, false, false
+	for ctx.Err() == nil {
+		r, err := w.read(ctx)
+		switch {
+		case err != nil && ctx.Err() == nil:
+			return err // a refusal or an error: never the deadline or an interrupt
+		case err == nil:
+			row, read = r, true
+			now := w.e.clock()
+			if wake := w.judge(row, seen, late, now); wake != "" {
+				return w.report(row, wake, now.Sub(start), now)
+			}
+			seen = seen || row.held()
+		}
+		next := time.NewTimer(*w.o.interval)
+		select {
+		case <-next.C:
+		case <-startDue:
+			startDue, late = nil, true // read again at once, to judge not-started
+		case <-ctx.Done():
+		}
+		next.Stop()
+	}
+	if sig.Err() != nil {
+		return fmt.Errorf("the wait for task %s was interrupted", w.id)
+	}
+	now := w.e.clock()
+	if !read {
+		row = twRow{id: w.id, status: "unknown", gate: twGateNone}
+	}
+	if err := w.report(row, twTimedOut, now.Sub(start), now); err != nil {
+		return err
+	}
+	return &twTimeoutError{id: w.id, after: *w.o.timeout}
+}
+
+// judge names the wake a read shows, "" for none: the first awaited state it
+// shows, else not-started once --start-within has passed with the task still
+// open and no claim seen.
+func (w *twWaiter) judge(row twRow, seen, late bool, now time.Time) string {
+	for _, state := range twStates {
+		if slices.Contains(*w.o.until, state) && row.is(state, seen, now) {
+			return state
+		}
+	}
+	if late && !seen && row.status == core.TaskOpen && row.claimedBy == "" {
+		return twNotStarted
+	}
+	return ""
+}
+
+// read asks tasks_list for the task, and, when the wait is for ready and the
+// row alone cannot settle it, tasks_ready for the task's queue: a task with
+// blockers is ready when the queue lists it. That answer never names a
+// blocker the connection may not read, so a task waiting on a fenced one
+// becomes ready here when the fenced one closes, and the wait learns nothing
+// else about it.
+func (w *twWaiter) read(ctx context.Context) (twRow, error) {
+	out, err := w.call(ctx, "tasks_list", map[string]any{"id": w.id, "session": *w.o.session})
+	if err != nil {
+		return twRow{}, err
+	}
+	row, err := twParseRow(out)
+	if err != nil {
+		return twRow{}, err
+	}
+	if !slices.Contains(*w.o.until, twReady) || !row.mayBeReady() {
+		return row, nil
+	}
+	if !row.blockers {
+		row.ready = true
+		return row, nil
+	}
+	args := map[string]any{"project": row.project, "agent": true, "session": *w.o.session}
+	if row.project == "" {
+		args["project"] = validate.GlobalProject // "" would be the session's own project
+	}
+	if row.plan != "" {
+		args["plan"] = row.plan
+	}
+	queue, err := w.call(ctx, "tasks_ready", args)
+	if err != nil {
+		return twRow{}, err
+	}
+	ready, _ := queue["ready"].([]any)
+	row.ready = slices.ContainsFunc(ready, func(t any) bool {
+		m, _ := t.(map[string]any)
+		return str(m["id"]) == row.id
+	})
+	return row, nil
+}
+
+// twParseRow reads the one task a tasks_list id answer holds.
+func twParseRow(out map[string]any) (twRow, error) {
+	tasks, _ := out["tasks"].([]any)
+	if len(tasks) != 1 {
+		return twRow{}, fmt.Errorf("unreadable tasks_list response from seamlessd: %d tasks for one id", len(tasks))
+	}
+	m, _ := tasks[0].(map[string]any)
+	r := twRow{
+		id: str(m["id"]), project: str(m["project"]), plan: str(m["plan"]),
+		status: core.TaskStatus(str(m["status"])), claimedBy: str(m["claimed_by"]),
+		gate: twGateNone, gateKind: str(m["kind"]) == string(core.TaskKindGate),
+		blockers: len(strs(m["depends_on"])) > 0 || num(m["depends_on_withheld"]) > 0,
+	}
+	if r.id == "" || !r.status.Valid() {
+		return twRow{}, errors.New("unreadable tasks_list response from seamlessd: no task id or status")
+	}
+	if ts := str(m["lease_expires_at"]); ts != "" {
+		lease, err := core.ParseTime(ts)
+		if err != nil {
+			return twRow{}, fmt.Errorf("unreadable tasks_list response from seamlessd: %w", err)
+		}
+		r.lease = lease
+	}
+	if g, ok := m["gate"].(map[string]any); ok {
+		r.gate = twGateClosed
+		if g["open"] == true {
+			r.gate = twGateOpen
+		}
+	}
+	return r, nil
+}
+
+// call asks a tool once. A poll that cannot reach the daemon -- refused while
+// it restarts -- dials it afresh after dialBackoff until twDialBudget is
+// spent; anything the daemon answers, a refusal included, is the answer.
+func (w *twWaiter) call(ctx context.Context, tool string, args map[string]any) (map[string]any, error) {
+	start := w.retry.now()
+	for n := 1; ; n++ {
+		out, err := w.ask(ctx, tool, args)
+		if err == nil || !isDialError(err) {
+			return out, err
+		}
+		// The connection went with the daemon. It is dropped, not closed:
+		// closing would send its session's DELETE into the refused port.
+		w.cli = nil
+		elapsed := w.retry.now().Sub(start)
+		if ctx.Err() != nil || elapsed >= w.retry.budget {
+			return nil, fmt.Errorf("seamlessd did not answer for %s: %w", elapsed.Round(100*time.Millisecond), err)
+		}
+		if !w.saidDown {
+			w.saidDown = true
+			fmt.Fprintf(w.e.stderr, "seam task wait: seamlessd is not answering; dialing it again for up to %s\n", w.retry.budget)
+		}
+		if werr := w.retry.wait(ctx, min(w.retry.backoff(n), w.retry.budget-elapsed)); werr != nil {
+			return nil, werr
+		}
+	}
+}
+
+// ask calls tool on the wait's connection, dialing one first when it has none.
+func (w *twWaiter) ask(ctx context.Context, tool string, args map[string]any) (map[string]any, error) {
+	if w.cli == nil {
+		cli, _, err := w.e.dial(ctx)
+		if err != nil {
+			return nil, err
+		}
+		w.cli, w.saidDown = cli, false
+	}
+	return callTool(ctx, w.cli, tool, args)
+}
+
+// hangUp drops the wait's connection, if it has one.
+func (w *twWaiter) hangUp() {
+	if w.cli != nil {
+		_ = w.cli.Close()
+		w.cli = nil
+	}
+}
+
+// twWake is --json's answer.
+type twWake struct {
+	ID            string `json:"id"`
+	Wake          string `json:"wake"`
+	Status        string `json:"status"`
+	Gate          string `json:"gate"`
+	Claimed       bool   `json:"claimed"`
+	WaitedSeconds int64  `json:"waited_seconds"`
+}
+
+// report prints the wake: one line, or one JSON object with --json.
+func (w *twWaiter) report(row twRow, wake string, waited time.Duration, now time.Time) error {
+	secs := int64(max(waited, 0) / time.Second)
+	if *w.o.asJSON {
+		b, err := json.Marshal(twWake{ID: row.id, Wake: wake, Status: string(row.status), Gate: row.gate,
+			Claimed: row.live(now), WaitedSeconds: secs})
+		if err != nil {
+			return err
+		}
+		return writeRaw(w.e.stdout, b)
+	}
+	_, err := fmt.Fprintf(w.e.stdout, "seam task wait: task %s: %s; status %s; %ds\n", row.id, wake, row.status, secs)
+	return err
+}
+
+// twTimeoutError is a wait whose --timeout ran out: exit 124.
+type twTimeoutError struct {
+	id    string
+	after time.Duration
+}
+
+func (e *twTimeoutError) Error() string {
+	return fmt.Sprintf("timed out after %s waiting for task %s", e.after, e.id)
+}
+
+func (e *twTimeoutError) seamExitCode() int { return twExitTimeout }

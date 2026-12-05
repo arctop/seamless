@@ -88,7 +88,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening or tell box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -520,11 +520,13 @@ and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers one optional feature as
-an unchecked box, **Also turn on write screening**: it rides with whichever
-button you press, and unticked it changes nothing at any level. It is a
-feature, not part of a level, because it changes what your agents receive (see
-[Held](#held)); once the card is gone, Settings > Features is the way in.
+back, on any device. Beside the levels the card offers two optional features as
+unchecked boxes, **Also turn on write screening** and **Also turn on tells**:
+each rides with whichever button you press, and unticked it changes nothing at
+any level. They are features, not part of a level, because they change what
+your agents receive (see [Held](#held)) or can do (a [tell](#optional-features)
+points another live session at a note); once the card is gone, Settings >
+Features is the way in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's **Change experience
 level** action goes there too.
@@ -2587,7 +2589,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are four today. [Momentum](#momentum) and the Now screen's
+There are five today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -2598,8 +2600,8 @@ screens, the trials search scope, and the `lab_open`, `trial_record`, and
 `trial_query` MCP tools. Screens and tools move together on purpose, so an
 agent never sees a tool for a screen you switched off.
 
-**Write screening** is the only feature that changes what agents receive
-rather than what the console shows. On, every agent write to a memory or note
+**Write screening** changes what agents receive rather than what the console
+shows. On, every agent write to a memory or note
 is screened, the suspicious ones - and any change to a binding rule by a
 session that read outside text, and any supersede or delete of a constraint -
 wait on the [Held](#held) screen instead of landing, and briefing and recall
@@ -2633,6 +2635,16 @@ answered, at most once every three minutes a conversation
 hook answers and writes as before, except that a session's ordinary edits send
 one [usage nudge](https://thereisnospoon.org/docs/reference/hooks/#usage-nudges) an hour, which the daemon
 answers and does nothing with.
+
+**Tell** owns the `session_tell` MCP tool and `seam tell`: an agent writes a
+message in a note and points another live session at it, and that session is
+told once, at its next prompt or Seamless tool call, with the note's id and
+never its text ([the rules](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/#tells)).
+Turn it on here, with the Home welcome card's box, with `features.tell: true`
+in the config file, or with `SEAMLESS_FEATURES_TELL=true`. Like write
+screening it changes what agents get rather than what the console shows: it
+owns no screen. Turning it off hides the tool; a tell already sent is still
+delivered, and no note is touched.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched

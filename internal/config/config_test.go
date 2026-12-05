@@ -511,6 +511,37 @@ features:
 	require.Error(t, err, "present but uninterpretable is an error, never a silent default")
 }
 
+// Tell is an optional feature like the others: off by default, on from the
+// file, and the environment wins over the file in both directions.
+func TestLoadFrom_FeaturesTellFileAndEnv(t *testing.T) {
+	cfg, err := LoadFrom("")
+	require.NoError(t, err)
+	require.False(t, cfg.Features.Tell, "tells ship off")
+
+	path := writeConfig(t, `
+features:
+  tell: true
+`)
+	cfg, err = LoadFrom(path)
+	require.NoError(t, err)
+	require.True(t, cfg.Features.Tell)
+	require.False(t, cfg.Features.Research, "the tell key turns on nothing else")
+
+	t.Setenv("SEAMLESS_FEATURES_TELL", "false")
+	cfg, err = LoadFrom(path)
+	require.NoError(t, err)
+	require.False(t, cfg.Features.Tell, "env wins over file")
+
+	t.Setenv("SEAMLESS_FEATURES_TELL", "1")
+	cfg, err = LoadFrom("")
+	require.NoError(t, err)
+	require.True(t, cfg.Features.Tell, "env alone enables the feature")
+
+	t.Setenv("SEAMLESS_FEATURES_TELL", "sometimes")
+	_, err = LoadFrom("")
+	require.Error(t, err, "present but uninterpretable is an error, never a silent default")
+}
+
 func TestLoadFrom_FeaturesStrictYAML(t *testing.T) {
 	path := writeConfig(t, `
 features:
@@ -845,7 +876,7 @@ features:
 
 	raw, err := json.Marshal(cfg.Features)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false}`, string(raw))
+	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tell":false}`, string(raw))
 	require.Equal(t, []string{"SEAMLESS_FEATURES_MOMENTUM", "SEAMLESS_FEATURES_GAMIFICATION"}, RetiredFeatureEnv)
 }
 

@@ -44,6 +44,7 @@ func commands() []cmd {
 		rememberCmd,
 		recallCmd,
 		captureCmd,
+		tellCmd,
 
 		memoryReadCmd,
 		memoryListCmd,
@@ -63,6 +64,7 @@ func commands() []cmd {
 		taskClaimCmd,
 		taskHeartbeatCmd,
 		taskReleaseCmd,
+		taskWaitCmd,
 
 		planListCmd,
 		planShowCmd,

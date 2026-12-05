@@ -1430,6 +1430,26 @@ var dgAccepted = []struct {
 	{"tools_list.json", "work-record passes: the kind enum",
 		"\"merge_plans\",\n              \"stale_task\",\n              \"settle_plan\"\n",
 		"\"merge_plans\"\n", 1},
+
+	// Open: wait, wake and tell (task 01M92KX5JVVBBRWZRJD4RX7HFJ). The tell
+	// optional feature joins the registry (off, so session_tell stays out of
+	// tools/list), which moves the Settings subnav's count and adds its
+	// unchecked box to the Home welcome card. Clearing a step's gate now
+	// passes its holder's live claim, which tasks_update's description says.
+	{"console.txt", "tell: the Settings subnav counts five features",
+		"1 of 5 on", "1 of 4 on", 2},
+	{"console.txt", "tell: the Home welcome card offers tells, unchecked",
+		"\n    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"tell\">\n" +
+			"      <input type=\"checkbox\" name=\"feature_tell\" value=\"1\">\n" +
+			"      <span><strong>Also turn on tells</strong>\n" +
+			"        <small>An agent can leave a message for another live session in a note, and that session is told once, " +
+			"at its next prompt or Seamless tool call. This changes what your agents can do, unlike the level. Off by default; " +
+			"Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
+			"    </label>\n    ", "", 1},
+	{"tools_list.json", "tell: tasks_update says a step's gate clears over its holder's claim",
+		"releases it. The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, " +
+			"not on the holder, so it clears over the claim, and the holder is told once.\",",
+		"releases it.\",", 1},
 }
 
 // dgAccept maps the accepted differences in file's normalized text back to

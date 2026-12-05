@@ -106,7 +106,9 @@ var viewTables = []struct {
 	// A claim notice names the task (an item of one project) or the repo lock
 	// (no project's; its row carries '') a session lost, the session that held
 	// it and the one that took it: hidden with the project, either session, or
-	// the item.
+	// the item. A gate_cleared notice names the step (new_holder ''), and a
+	// tell's (kind note) the note, in its project, and the sender in
+	// new_holder: the same clause hides both.
 	{"claim_notices", "project_slug NOT IN %[1]s AND session_id NOT IN %[2]s AND new_holder NOT IN %[2]s AND resource_id NOT IN %[3]s"},
 	// A repo lock's listed projects (migration 047): a hidden project's row is
 	// hidden with it, as repo_map's are. The lock itself is no project's
