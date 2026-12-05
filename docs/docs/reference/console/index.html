@@ -610,7 +610,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Dismiss the welcome card</td>
 <td><code>POST /console/settings/level/welcome</code></td>
-<td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening or tell box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
+<td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, tell or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
 </tr>
 <tr>
 <td>Show or hide the sidebar byline</td>
@@ -2718,6 +2718,10 @@ next.</li>
 </ul>
 </li>
 </ul>
+<p>While <a href="#optional-features">tool-time rules</a> are on, a memory's facts also
+show its triggers (<code>Bash: make\s+install (refuse)</code>, or <code>trigger 2: skipped</code>
+with the reason in its tooltip), and its <strong>In use</strong> card says how many times
+they matched (&quot;matched 3 times&quot;).</p>
 <p>An archived or superseded memory keeps its banner and <strong>Restore</strong> at the top
 of the page, and a note <a href="#held">Held</a> keeps says so there. A locked project's
 item answers as it always did, and its items are absent from every other
@@ -3560,7 +3564,7 @@ data, what is kept (&quot;Data kept: 12 trials across 3 labs&quot;). A switch sa
 soon as you flip it, with no Save button: the toast names the change
 (&quot;Diary is off. Agents see it from their next session.&quot;) and offers
 <strong>Undo</strong>. Without JavaScript the section keeps a <strong>Save features</strong> button.</p>
-<p>There are five today. <a href="#momentum">Momentum</a> and the Now screen's
+<p>There are six today. <a href="#momentum">Momentum</a> and the Now screen's
 <a href="#now-arcade">arcade</a> used to be optional features; they are always on now,
 with no switch here. A config file that still names <code>features.momentum</code>
 or <code>features.gamification</code> loads, the key switches nothing, and
@@ -3610,6 +3614,19 @@ in the config file, or with <code>SEAMLESS_FEATURES_TELL=true</code>. Like write
 screening it changes what agents get rather than what the console shows: it
 owns no screen. Turning it off hides the tool; a tell already sent is still
 delivered, and no note is touched.</p>
+<p><strong>Tool-time rules</strong> let a memory carry <a href="../../concepts/memory/#triggers">triggers</a>:
+patterns over the Bash commands agents run. While it is on, Claude Code's
+<code>PreToolUse</code> <a href="../../reference/hooks/#tool-time-rules">hook</a> matches each Bash
+command against them and shows the agent the memory a command matched
+(warn), or refuses the command when the memory's trigger says refuse and the
+owner confirmed the memory. It owns the <code>triggers</code> argument of <code>memory_write</code>
+and <code>memory_edit</code>, a memory's triggers on its <a href="#item-page">own page</a>, and the
+hook itself, which <code>seamlessd install-hooks</code> writes only while the feature is
+on: turning it on takes effect once the next install (or update) adds the
+hook, and <code>seamlessd doctor</code> warns while the two disagree. Its row's chip
+counts the triggers kept. Turning it off deletes no trigger: they stay in
+the memories' files. The Home welcome card offers it, unchecked, beside
+write screening and tells, because all three change what agents receive.</p>
 <p><strong>Nothing is ever deleted.</strong> Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short &quot;switched
 off&quot; page that links back here (a JSON caller gets a 403), and switching it back
@@ -3648,6 +3665,10 @@ each row is for - it reports the feature's own rows whether it is on or off.</p>
 <tr>
 <td>The client-side skill</td>
 <td>The next <code>seamlessd install-hooks</code> run. The daemon does not reach into <code>~/.claude/skills</code> on a toggle, so <code>seamlessd doctor</code> raises an <strong>info</strong> line while a skill for a disabled feature is still sitting in a client's skill home.</td>
+</tr>
+<tr>
+<td>The tool-time rules hook</td>
+<td>Its answers follow the switch at once (off, the plain ack); the hook itself is added or removed by the next <code>seamlessd install-hooks</code> run, and <code>seamlessd doctor</code> warns until then.</td>
 </tr>
 </tbody>
 </table>

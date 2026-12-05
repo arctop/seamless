@@ -41,6 +41,7 @@ func memoryWriteTool() mcp.Tool {
 		mcp.WithString("project", mcp.Description(writeProjectArgDesc)),
 		mcp.WithArray("tags", mcp.WithStringItems(), mcp.Description("tags, replacing all (a comma-separated string is also accepted); omit to leave an existing memory's tags untouched, and note an empty list reads as absent, not as a clear")),
 		mcp.WithString("supersedes", mcp.Description("name of an existing memory this one replaces; that memory is marked superseded (invalid) and pointed here")),
+		withTriggersParam(),
 	)
 }
 
@@ -61,6 +62,11 @@ func (s *Server) handleMemoryWrite(ctx context.Context, req mcp.CallToolRequest)
 		return errResult("memory_write", fmt.Errorf("invalid kind %q", kindStr))
 	}
 	project, err := s.resolveWriteScope(ctx, argString(req, "project"))
+	if err != nil {
+		return errResult("memory_write", err)
+	}
+	// Tool-time rules (triggers.go): checked whole before anything lands.
+	triggers, setTriggers, err := s.triggersArg(ctx, req)
 	if err != nil {
 		return errResult("memory_write", err)
 	}
@@ -223,6 +229,10 @@ func (s *Server) handleMemoryWrite(ctx context.Context, req mcp.CallToolRequest)
 				mem.Tags, mem.Favorite, mem.Extra = onDisk.Tags, onDisk.Favorite, onDisk.Extra
 				// Provenance stamps have no argument either, and no write removes one.
 				mem.MayContain = onDisk.MayContain
+				// A memory's triggers live in its file whether tool-time rules are
+				// on or off: a rewrite keeps them unless a triggers argument
+				// replaces them below.
+				mem.Triggers = onDisk.Triggers
 				replaced = onDisk
 			}
 			// This write replaces the body and the description, so a restricted
@@ -252,6 +262,9 @@ func (s *Server) handleMemoryWrite(ctx context.Context, req mcp.CallToolRequest)
 		// same as notes_update, and the parameter description says so.
 		if argPresent(req, "tags") {
 			mem.Tags = argStrings(req, "tags")
+		}
+		if setTriggers {
+			mem.Triggers = triggers
 		}
 		// Before the judge, so a held write holds its stamps too.
 		stampMemory(ctx, &mem)
@@ -296,6 +309,9 @@ func (s *Server) handleMemoryWrite(ctx context.Context, req mcp.CallToolRequest)
 	}
 	if hint := stageHeaderHint(kind, body); hint != "" {
 		resp["stage_hint"] = hint
+	}
+	if note := s.triggersNote(ctx, written); note != "" {
+		resp["triggers_note"] = note
 	}
 	// Canonicalized like every other name, so `supersedes: "My Old Note"`
 	// resolves to the same memory `memory_write name: "my-old-note"` created.
@@ -659,6 +675,8 @@ func (s *Server) handleMemoryRead(ctx context.Context, req mcp.CallToolRequest) 
 	}
 	// The file's stamps: which fenced projects' content this memory may hold.
 	putStamps(ctx, out, mem.MayContain, mem.Project)
+	// Its triggers, while tool-time rules are on (triggers.go).
+	s.putTriggers(ctx, out, mem)
 	shadow.render(out)
 	if !mem.Active() {
 		warning, fenced := s.supersededWarning(ctx, mem)

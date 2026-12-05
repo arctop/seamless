@@ -140,6 +140,19 @@ func runInstallHooks(args []string) error {
 	}
 	configPath := absConfigPath(cfg.SourcePath())
 
+	// The optional features the install follows (the skills, and Claude Code's
+	// tool rules hook), read at most once, and only when something needs them:
+	// a second read would ask the server again, or reopen the database, and
+	// print its warning twice.
+	var feats *config.Features
+	features := func() config.Features {
+		if feats == nil {
+			f := installFeatures(cfg, dialURL)
+			feats = &f
+		}
+		return *feats
+	}
+
 	// The chat surface installs no skills, so its options load only when a hook
 	// client is in the selection -- a desktop-only run must not depend on them.
 	var skillOpts agentskills.Options
@@ -148,13 +161,7 @@ func runInstallHooks(args []string) error {
 		if err != nil {
 			return fmt.Errorf("seamlessd.install-hooks: %w", err)
 		}
-		// A client has no database here, so the stored override lives on the
-		// server and is read over HTTP; a server reads its own row.
-		if cfg.IsClient() {
-			skillOpts.DisabledSkills = disabledFeatureSkills(clientFeatures(cfg, dialURL))
-		} else {
-			skillOpts.DisabledSkills = disabledFeatureSkills(effectiveFeatures(cfg))
-		}
+		skillOpts.DisabledSkills = disabledFeatureSkills(features())
 	}
 
 	for _, target := range targets {
@@ -180,7 +187,7 @@ func runInstallHooks(args []string) error {
 			}
 		default:
 			client = hooks.ClientClaudeCode
-			if err := installClaudeHooks(cfg, *settings, baseURL, seamBin, configPath, *mcpFlag); err != nil {
+			if err := installClaudeHooks(cfg, *settings, baseURL, seamBin, configPath, *mcpFlag, features().ToolRules); err != nil {
 				return fmt.Errorf("seamlessd.install-hooks: %w", err)
 			}
 		}
@@ -203,6 +210,18 @@ func runInstallHooks(args []string) error {
 		fmt.Printf("\n%s %s %s\n", dim("client of"), baseURL, dim("(no daemon or service on this machine)"))
 	}
 	return nil
+}
+
+// installFeatures resolves the optional features an install wires: as this
+// daemon does (effectiveFeatures: its stored override over the file/env base),
+// or on a client computer, which has no database, as its server reports them
+// over dialURL (clientFeatures). Both are failure-soft: an unreadable answer
+// warns and falls back to the file/env base. runInstallHooks reads it once.
+func installFeatures(cfg config.Config, dialURL string) config.Features {
+	if cfg.IsClient() {
+		return clientFeatures(cfg, dialURL)
+	}
+	return effectiveFeatures(cfg)
 }
 
 // effectiveFeatures resolves the optional-features config the way every live
@@ -797,7 +816,11 @@ func claudeDesktopSurfaceDetected() bool {
 // Code runs managed hooks alongside the user's, so writing it here too would run
 // it twice, and a copy here from an earlier install is removed. A managed file
 // that cannot be read covers nothing -- Claude Code cannot apply it either.
-func installClaudeHooks(cfg config.Config, settings, baseURL, seamBin, configPath string, doMCP bool) error {
+//
+// toolRules writes tool-time rules' PreToolUse hook, which is wanted only
+// while the feature is on (installFeatures; doctor_triggers.go), and removes
+// it otherwise.
+func installClaudeHooks(cfg config.Config, settings, baseURL, seamBin, configPath string, doMCP, toolRules bool) error {
 	path, err := expandHome(settings)
 	if err != nil {
 		return err
@@ -805,6 +828,7 @@ func installClaudeHooks(cfg config.Config, settings, baseURL, seamBin, configPat
 	opts := hooks.InstallOptions{
 		Client: hooks.ClientClaudeCode, SettingsPath: path, BaseURL: baseURL,
 		APIKey: cfg.MCP.APIKey, SeamBin: seamBin, ConfigPath: configPath,
+		ToolRules: toolRules,
 	}
 	profile, err := hooks.InstalledEvents(hooks.ClientClaudeCode)
 	if err != nil {
@@ -812,6 +836,7 @@ func installClaudeHooks(cfg config.Config, settings, baseURL, seamBin, configPat
 	}
 	managed := inspectClaudeManagedHooks(claudeManagedSettingsDir(), opts).without(path)
 	opts.Covered = managed.covered(profile)
+	opts.Covered = append(opts.Covered, toolRulesCovered(managed, opts)...)
 	res, err := hooks.Install(opts)
 	if err != nil {
 		return err

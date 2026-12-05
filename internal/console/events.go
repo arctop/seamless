@@ -206,6 +206,8 @@ func eventSubjectRef(ev core.Event) (kind, id string, ok bool) {
 		kind = subjectNote
 	case core.EventTaskTransition:
 		kind = subjectTask
+	case core.EventRuleMatched:
+		kind = subjectMemory // ItemID is the memory whose trigger matched
 	case core.EventTrialRecorded:
 		kind = subjectTrial
 	case core.EventPlanShipped:

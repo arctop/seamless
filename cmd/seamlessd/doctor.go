@@ -178,6 +178,8 @@ func doctorOn(args []string, m doctorMachine) error {
 	// a project", so it needs no current schema; nil reads the file's locks only.
 	checks = append(checks, mcpToolsCheck(ctx, cfg, d.current))
 	checks = append(checks, agentClientChecks(cfg, d)...)
+	// Tool-time rules: no rows while the feature is off and nothing of it is anywhere.
+	checks = append(checks, toolRulesDoctorChecks(ctx, cfg, d)...)
 	checks = append(checks, gardenerCheck(cfg))
 	// The settings row it reads dates from migration 001, so any schema
 	// answers it; with no database it reads the file's switches alone.
@@ -301,6 +303,8 @@ func clientChecks(cfg config.Config) []check {
 	}
 	checks = append(checks, claudeRuntimeChecks()...)
 	checks = append(checks, hooksCheck(cfg))
+	// Tool-time rules' hook against the server's feature state (doctor_triggers.go).
+	checks = append(checks, clientToolRulesChecks(cfg)...)
 	checks = append(checks, clientSeamChecks(cfg)...)
 	// Whether this computer's binaries follow its server, and what its
 	// follower last did (doctor_client_update.go).

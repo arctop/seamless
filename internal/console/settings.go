@@ -216,6 +216,8 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		PreviewProjects:        previewProjects,
 		PreviewProject:         previewProject,
 	}
+	// Tool-time rules' row counts its triggers here (toolrules.go).
+	data.Features = s.toolRulesKept(ctx, data.Features)
 	data.SectionStatus = s.settingsSectionStates(&data, lvl.Level, time.Now())
 	data.Subnav = settingsSubnav(lvl.Level, section.ID, data.SectionStatus)
 	s.render(w, r, "settings", pageData{
@@ -322,10 +324,10 @@ func (s *Service) settingsLevelWelcome(w http.ResponseWriter, r *http.Request) {
 }
 
 // welcomeOptInFeatures are the optional features the Home welcome card may
-// turn on beside the level choice. Only write screening and tells: they change
-// what agents receive or can do, so each is offered as its own choice there
-// instead of hiding inside a level.
-var welcomeOptInFeatures = []features.Key{features.Screening, features.Tell}
+// turn on beside the level choice, in the card's order. Only write screening,
+// tells and tool-time rules: they change what agents receive or can do, so
+// each is offered as its own choice there instead of hiding inside a level.
+var welcomeOptInFeatures = []features.Key{features.Screening, features.Tell, features.ToolRules}
 
 // welcomeFeatureOptIn applies the welcome card's feature boxes posted with a
 // level choice or a dismissal. An absent box changes nothing, at any level; a

@@ -744,7 +744,7 @@ func TestFeatureCards_RenderOnePerRegistryEntry(t *testing.T) {
 	require.True(t, on[0].Enabled)
 	require.Equal(t, "Data kept: 1 trial across 1 lab.", on[0].DataKept)
 
-	diary := cards[3]
+	diary := cards[3] // the registry's order: research, screening, repo_locks, diary, then the later ones
 	require.Equal(t, string(features.Diary), diary.Key)
 	require.Equal(t, "feature_diary", diary.Field)
 	require.False(t, diary.Enabled)
@@ -985,7 +985,7 @@ func TestSettingsFeaturesSave_RecordsAnEvent(t *testing.T) {
 	}
 	require.NotNil(t, found, "the toggle must be visible in Activity")
 	require.Equal(t, "console", found.Payload["by"])
-	require.Equal(t, "optional features changed (research on, screening off, repo_locks off, diary off, tell off)", eventSummary(*found))
+	require.Equal(t, "optional features changed (research on, screening off, repo_locks off, diary off, tell off, tool_rules off)", eventSummary(*found))
 
 	rr = postForm(mux, "/console/settings/features/reset", "")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -1028,7 +1028,7 @@ func TestSettingsJSON_ExposesTheFeatureContract(t *testing.T) {
 	require.Equal(t, "feature_research", cards[0].Field)
 	require.NotEmpty(t, cards[0].WhenOff)
 
-	require.JSONEq(t, `{"research": false, "screening": false, "repo_locks": false, "diary": false, "tell": false}`, string(raw["featuresConfig"]))
+	require.JSONEq(t, `{"research": false, "screening": false, "repo_locks": false, "diary": false, "tell": false, "tool_rules": false}`, string(raw["featuresConfig"]))
 	require.Equal(t, "false", string(raw["featuresOverridden"]))
 }
 

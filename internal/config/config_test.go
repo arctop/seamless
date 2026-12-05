@@ -876,7 +876,7 @@ features:
 
 	raw, err := json.Marshal(cfg.Features)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tell":false}`, string(raw))
+	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tell":false,"tool_rules":false}`, string(raw))
 	require.Equal(t, []string{"SEAMLESS_FEATURES_MOMENTUM", "SEAMLESS_FEATURES_GAMIFICATION"}, RetiredFeatureEnv)
 }
 

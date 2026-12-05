@@ -1040,6 +1040,13 @@ type welcomeCard struct {
 	// owner sees. TellField is its checkbox's form field (feature_tell).
 	OfferTell bool
 	TellField string
+
+	// OfferToolRules offers tool-time rules the same way, while they are
+	// off: they too change what agents receive (a Bash command's rule), and
+	// take effect once seamlessd install-hooks adds their hook.
+	OfferToolRules bool
+	// ToolRulesField is that checkbox's form field (feature_tool_rules).
+	ToolRulesField string
 }
 
 // spotlightData is the memory-of-the-month panel payload: the winner (when
@@ -1327,6 +1334,9 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
 				// The tell feature: nothing to wire, so offered whenever it is off.
 				OfferTell: !features.Enabled(feats, features.Tell),
 				TellField: featureField(features.Tell),
+
+				OfferToolRules: !features.Enabled(feats, features.ToolRules),
+				ToolRulesField: featureField(features.ToolRules),
 			}
 		}
 	}

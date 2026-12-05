@@ -569,8 +569,10 @@ seamlessd install-hooks --client claude
 The explicit flag selects only Claude Code. Omit it to use the normal
 detection-based installer, which prompts on a terminal and can wire Codex too.
 
-This merges seven hook entries into your Claude Code `settings.json`, preserving
-everything already there and backing the file up once before the first change.
+This merges seven hook entries into your Claude Code `settings.json` (an eighth,
+`PreToolUse` on Bash, while [tool-time rules](/reference/hooks/#tool-time-rules)
+are on), preserving everything already there and backing the file up once
+before the first change.
 It is idempotent: an already-current file is left untouched. If your
 organization's [managed settings](/reference/cli-seamlessd/#seamlessd_install_hooks_managed)
 already carry a Seamless hook, that event is left to them and not written
@@ -1070,7 +1072,9 @@ the next install run takes it back out.
 
 ## The five hooks, and what they inject
 
-Codex installs five hooks against seven for Claude Code: `SessionStart`
+Codex installs five hooks against seven for Claude Code (eight while
+[tool-time rules](/reference/hooks/#tool-time-rules) are on: Codex gets no
+`PreToolUse`): `SessionStart`
 injects the `<seam-briefing>` and creates or resumes the opaque `cx/...`
 ambient session, `UserPromptSubmit` injects `<seam-recall>` on a match,
 `Stop` heartbeats and harvests findings at every turn end, and
@@ -3984,11 +3988,12 @@ tags: [x, y]
 body markdown
 ```
 
-Two more keys appear only with optional features: `account` names the
+Three more keys appear only with optional features: `account` names the
 [restricted local account](/guides/peer-auth/#restricted-local-accounts) that
-wrote the content, and `may_contain` lists
+wrote the content, `may_contain` lists
 [provenance stamps](/concepts/project-isolation/#provenance-stamps) naming the
-fenced projects whose content the writing conversation held.
+fenced projects whose content the writing conversation held, and `triggers`
+ties the memory to the commands it is about ([below](#triggers)).
 [Storage](/reference/storage/#memory-frontmatter) has every field.
 
 ## The description is the product
@@ -4092,6 +4097,44 @@ the new memory with `supersedes`, so the old one stays readable as history.
 Never hand-stamp `invalid_at` or `superseded_by` in a file. They are set by the
 supersede path, which also updates the indexes; editing them by hand leaves the
 database disagreeing with the disk.
+
+## Triggers: a memory at the command it is about {#triggers}
+
+A briefing and recall bring a memory in when a session starts or a prompt
+mentions its topic. A gotcha about a command is most useful at the moment an
+agent runs that command, which can be hours later. With
+[tool-time rules](/reference/hooks/#tool-time-rules) on (an optional feature,
+off by default), a memory can carry triggers: patterns over the Bash commands
+agents run.
+
+```yaml
+triggers:
+  - tool: Bash
+    command: '^git\s+push\b.*--force'
+    mode: refuse
+  - tool: Bash
+    command: 'make\s+install'
+```
+
+- `tool` is `Bash`, the one tool a trigger reads today, and `command` an
+  [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere
+  in the command (anchor it with `^` and `$` to match the whole), at most 512
+  bytes. A memory carries at most 8.
+- `mode` is `warn` (the default) or `refuse`. A warn shows the agent the
+  memory beside the command's result, after the command ran. A refuse stops
+  the command, but only on a memory the owner confirmed (write screening's
+  release, **Mark safe** or **Accept**) as it reads now; on an agent-written
+  memory it warns, and says so.
+
+Agents set them with `memory_write` and `memory_edit` (`triggers`, and
+`triggers_clear` to remove them all), arguments that exist only while the
+feature is on; `memory_read` returns them. An invalid entry is refused naming
+its field (`invalid triggers: triggers[0].command: ...`), and nothing is
+written. A trigger written by hand that the index cannot apply is skipped,
+never the memory: it stays indexed, `memory_read` and the memory's console
+page name the skipped entry, and `seamlessd doctor` lists it. A supersede
+copies no trigger to the replacement, and a gardener merge keeps the
+survivor's, so a retired memory's rules stop with it.
 
 ## Memory or note?
 
@@ -7134,7 +7177,7 @@ way round and the result is the same.
 Seamless treats them alike wherever the client allows it, and the differences
 are written down:
 
-- Claude Code runs seven hooks and Codex five. Claude Code's plan mode is
+- Claude Code runs seven hooks (eight with tool-time rules on) and Codex five. Claude Code's plan mode is
   captured into notes and a tracking task; Codex has no plan-mode capture.
 - Codex caps what a hook may put in front of the model, so Seamless holds each
   of its Codex responses to 2,400 estimated tokens.
@@ -12778,6 +12821,7 @@ not:
 | `update.available` | `config` | `info` | `success` |
 | `corpus.reviewed` | `finding` | `info` | `success` |
 | `tool.call` | `agent` | `info` | `failure` on a tool error, else `success` |
+| `rule.matched` | `agent` | `medium` when the rule refused the command, else `low` | `blocked` when refused, else `success` |
 
 Write screening's own events, and what each one's payload holds, are in
 [its event table](/guides/write-screening/#events).
@@ -12800,6 +12844,12 @@ project's always is. What its frames carry:
 |---|---|
 | `access.console_lock_changed` | `action` (`lock` or `remove`), `proof` (`passkey`, or `import` for an archive import), `by` `console` for a passkey's change, whose actor is then the owner, the approving passkey's id as `item_id`, and the `leases`, `grants` and `unlocks` a new lock ended |
 | `access.console_lock_failed` | `action` and `reason`: `mismatch` (the finish named another project or direction than its ceremony's), `assertion`, `credential` (a passkey that is not enrolled), `counter`, `race` (another use of the passkey came first), `state` (the project changed since the ceremony began) or `error`. Only a ceremony that began records one |
+
+A [tool-time rule](/reference/hooks/#tool-time-rules) that matched an
+agent's command records `rule.matched`, one event per memory the answer
+named. Its frame carries `item_ids` (the memory), `tool` (`bash`), `mode`
+(the trigger's, `warn` or `refuse`) and `outcome` (`warned`, or `refused` when
+the command was refused), never the command.
 
 ### The two requests
 
@@ -14201,6 +14251,18 @@ else. Using edit to change what a memory claims silently rewrites the record.
 without rewriting its body, and `tags_remove` is the only way to clear a tag at
 all - an empty `tags` array reads as absent everywhere else.
 
+With [tool-time rules](/reference/hooks/#tool-time-rules) on
+(`features.tool_rules`, off by default), `memory_write` and `memory_edit` also
+take `triggers`: a list of `{"tool": "Bash", "command": <RE2 pattern>,
+"mode": "warn" | "refuse"}`, at most 8, each pattern at most 512 bytes; and
+`memory_edit` takes `triggers_clear` to remove them all. An invalid entry is
+refused naming its field, and nothing is written. A `memory_write` that does
+not pass `triggers` keeps the memory's. `memory_read` returns them, with
+`triggers_skipped` naming an entry written by hand that the index skips, and
+a write of a refuse trigger the owner has not confirmed answers with a
+`triggers_note` saying it warns until then. Off, the arguments do not exist.
+See [triggers](/concepts/memory/#triggers).
+
 ## Concurrency: content_hash and expect_hash
 
 `memory_read` and `notes_read` return a `content_hash` - the SHA-256 of the whole
@@ -14353,6 +14415,7 @@ Create or update a durable memory -- the compact knowledge a future session must
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `supersedes` | string | no | name of an existing memory this one replaces; that memory is marked superseded (invalid) and pointed here |
 | `tags` | array | no | tags, replacing all (a comma-separated string is also accepted); omit to leave an existing memory's tags untouched, and note an empty list reads as absent, not as a clear |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
 
 ## memory_append {#memory_append}
 
@@ -14379,6 +14442,8 @@ Edit an existing memory in place with exact search/replace, instead of resending
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `tags_add` | array | no | tags to add, leaving the rest in place (a comma-separated string is also accepted) |
 | `tags_remove` | array | no | tags to remove, leaving the rest in place; this is how a tag gets cleared (a comma-separated string is also accepted) |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
+| `triggers_clear` | boolean | no | true removes every trigger the memory has: the only way to clear them, since an empty triggers list reads as absent. Offered only while tool-time rules are on |
 
 ## memory_read {#memory_read}
 
@@ -18503,7 +18568,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening and tell boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). |
+| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening, tell and tool-time-rules boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
 | `console.level` | Settings → [Experience](/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](/reference/console/#backups) | From the next scheduled backup. |
 
@@ -18861,6 +18926,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.repo_locks` | bool | - |
 | `features.diary` | bool | - |
 | `features.tell` | bool | - |
+| `features.tool_rules` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -19165,6 +19231,18 @@ features:
   # is hidden and seam tell says so; a tell already sent is still delivered.
   # env: SEAMLESS_FEATURES_TELL
   tell: false
+  # Tool-time rules: a memory may carry triggers, patterns over the Bash
+  # commands agents run (frontmatter triggers, or memory_write's and
+  # memory_edit's triggers argument, which exists only while this is on).
+  # Claude Code's PreToolUse hook matches every Bash call against the triggers
+  # in the session's scope: a match shows the agent that memory beside the
+  # command's result, or refuses the command when the trigger says refuse and
+  # you confirmed the memory under write screening. seamlessd install-hooks
+  # wires the hook only while this is on, so run it (or let an update run it)
+  # after turning it on or off; doctor warns while the two disagree. Off, no
+  # trigger is deleted.
+  # env: SEAMLESS_FEATURES_TOOL_RULES
+  tool_rules: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -19627,7 +19705,8 @@ URL: https://thereisnospoon.org/docs/reference/hooks/
 
 
 Seamless installs hooks for two clients: seven for Claude Code (including
-plan-mode capture) and five for [Codex](#codex-local-host-five-hooks). The
+plan-mode capture), and an eighth while [tool-time rules](#tool-time-rules)
+are on, and five for [Codex](#codex-local-host-five-hooks). The
 hooks are what makes sessions ambient - an agent gets a briefing at session
 start, its prompts get matched against stored memories, and its findings get
 harvested, all without the agent calling a single MCP tool. Every hook fails
@@ -19651,12 +19730,13 @@ hook client.
 
 | | Claude Code | Codex (app, CLI, IDE) | Claude app chat |
 |---|---|---|---|
-| Hooks installed | seven | five | none - MCP only |
+| Hooks installed | seven, eight with [tool-time rules](#tool-time-rules) on | five | none - MCP only |
 | Command form | exec form (`command` + `args`), identical on every OS | shell string, plus a `command_windows` variant | - |
 | Session close | `SessionEnd` harvests and completes | no `SessionEnd` - [the idle reaper expires it](/codex-cli/#no-sessionend-the-reaper-closes-sessions) | explicit `session_end`, or it never closes |
 | Trust gate | none | [/hooks approval](/codex-cli/#trust-the-hooks-once) before any hook runs | - |
 | Injection cap | none | 2,400 estimated tokens per response | - |
 | Plan capture | `PostToolUse` + `PermissionRequest` | none | - |
+| Tool-time rules | `PreToolUse` on `Bash`, while the feature is on | none | - |
 
 ## Claude Code: seven hooks
 
@@ -19676,6 +19756,10 @@ install order:
 Timeouts are in seconds, Claude Code's unit. Server-side the briefing and recall
 paths are additionally bounded at 2s and the capture paths at 8s, so a slow store
 cannot spend the whole hook budget.
+
+While [tool-time rules](#tool-time-rules) are on, `install-hooks` adds an
+eighth, `PreToolUse` on `Bash` (3s, `seam hook pre-tool-use`), from its own
+definition beside `seamlessHooks` (`internal/hooks/install_toolrules.go`).
 
 Under `peer_auth`, a `SessionStart` in a locked project's repository answers
 with the locked notice instead of the briefing. The notice gives the lock's
@@ -19787,7 +19871,8 @@ a relayed `unauthorized` would land in every prompt. Only a misconfigured
 event name or `--client` value (an install bug, not a runtime condition) is a
 hard error.
 Each hook also gives up 1s before its client would kill it - at 4s on
-`UserPromptSubmit`, 9s on the rest - so a server that never answers, such as
+`UserPromptSubmit`, 9s on the rest, and `PreToolUse`, which runs before every
+Bash call, at 1s after a single dial - so a server that never answers, such as
 one on a LAN the laptop has left, where a dial hangs rather than being
 refused, still ends in a quiet exit 0 rather than a hook-timeout warning. A
 reply reaches stdout only once all of it has arrived: one the deadline or a
@@ -20161,6 +20246,71 @@ holder at all (its release, or the owner's force-release, which the
 started before repo locks were on records nothing and hears nothing until
 its next start.
 
+## Tool-time rules {#tool-time-rules}
+
+Tool-time rules are an [optional feature](/reference/console/#optional-features)
+(`features.tool_rules`, off by default; Settings → Features in the console).
+A memory can carry [`triggers`](/concepts/memory/#triggers): patterns over the
+Bash commands an agent runs, each with a mode, `warn` (the default) or
+`refuse`. While the feature is on, `seamlessd install-hooks` adds an eighth
+Claude Code hook:
+
+| Event | Matcher | Transport | Timeout | Endpoint | Effect |
+|---|---|---|---|---|---|
+| `PreToolUse` | `Bash` | command (`seam hook pre-tool-use`) | 3s | `/api/hooks/pre-tool-use` | Matches the command against the triggers of the memories in the session's scope, and warns or refuses. |
+
+Before every Bash call, the daemon matches the command (its first 64 KiB)
+against the triggers of the active memories in the session's scope: its
+project and, unless the project is sealed, the global scope, with the
+projects a conversation's live grants open beside them. Every match is
+checked against the caller's own reach, so a locked project, a restricted
+account's fence and isolation hold here as they hold for recall.
+
+- **No match**, the feature off, a tool other than Bash, or a Codex request:
+  the plain ack, and the command runs as it would have.
+- **A warn**: one `<seam-rule>` block per matched memory, at most two, as
+  `additionalContext`. Claude Code hands it to the agent beside the command's
+  result: **the command has already run** when the agent reads the rule. A
+  warn is a reminder for the next command, not a guard on this one.
+- **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
+  shows the agent the blocks and what to do. A refuse takes effect only on a
+  memory the owner confirmed as it reads now - [write
+  screening](/guides/write-screening/)'s release, **Mark safe** or **Accept**,
+  a confirmation that lapses when the memory or its triggers change. On any
+  other memory a refuse trigger warns, and its block says so.
+  A refuse wins over a warn, and a refusing memory is named first.
+
+```text
+<seam-rule>This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push</seam-rule>
+Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.
+```
+
+An unconfirmed refuse rule's block ends `[a refuse rule the owner has not
+confirmed, so it warns]` before its `memory_read` pointer, and
+`memory_write`'s answer says the same when an agent writes one.
+
+Each named memory is recorded as a `rule.matched` event: the memory, the tool,
+the trigger's mode and the outcome (`warned` or `refused`), never the command,
+which can hold a secret. The text is recorded as an injection with no utility
+weight: a rule shown at a command is exposure, not demand.
+
+**The cost, and why the hook follows the feature.** The hook fires before
+every Bash call, and starting `seam` for one costs tens of milliseconds of
+the agent's time, so it is installed only while the feature is on. Turning
+the feature on or off takes effect for the hook at the next
+`seamlessd install-hooks`, which an update reruns. `seamlessd doctor` warns
+when the two disagree: the feature on with no hook (no Bash call is
+checked), or the hook installed with the feature off (every Bash call starts
+`seam` for nothing). It also names the memories whose triggers the index
+skips (`triggers`).
+
+**Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
+gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,
+slow or unreachable lets the command run unchecked, with an exit 0 and
+nothing on stdout. A scope's triggers are compiled once and cached for ten
+seconds, so a new trigger applies within ten seconds, while an archived,
+superseded or edited memory stops applying at once.
+
 ## What rides on the query string
 
 A hook body is the agent client's schema, not Seamless's, so everything
@@ -20284,7 +20434,7 @@ What they drive:
 
 ## Why every Claude Code hook is a command {#why-every-hook-is-a-command}
 
-All seven Claude Code hooks are `command` hooks running `seam hook <event>`,
+All Claude Code hooks (seven, eight with tool-time rules on) are `command` hooks running `seam hook <event>`,
 whatever the transport: a plain-http loopback daemon, an `https://` Server, a
 relay or a peer_auth socket. (Codex, above, uses `command` for all five - it has
 no http hook type.) Claude Code also supports `http` hooks, and each hook here
@@ -20303,6 +20453,11 @@ has its own reason not to be one:
   so the hot path never touches the network: the only exception is a session's
   [usage nudge](#usage-nudges), at most one every three minutes, which carries
   nothing of the edit.
+- **`PreToolUse` must fail open at once.** It runs before every Bash call, so
+  a daemon that is down must cost the call nothing: `seam hook pre-tool-use`
+  dials once, with no retry, and exits 0 with nothing on stdout when it
+  cannot reach the daemon, and the socket, relay and `tls.ca_file` transports
+  the other hooks need are the same.
 - **`SubagentStart` mirrors the Codex profile.** Both clients run the same
   `seam hook subagent-start` command, so the subagent lifecycle stays one
   transport and one code path across profiles.
@@ -20422,6 +20577,11 @@ sits safely on the matcher group exactly as it does for Claude Code.
 
 Install behavior:
 
+- **`PreToolUse` follows the feature.** It is written only while
+  [tool-time rules](#tool-time-rules) are on (the effective setting, the
+  console's switch included), and the next install while they are off
+  removes it. `seamlessd uninstall` removes it either way. A Codex install never
+  writes one.
 - **Unknown keys are preserved.** The file is decoded into a generic map, so
   everything Seamless does not own survives.
 - **Backed up once.** The first time Seamless changes a hook file it copies it to
@@ -21259,7 +21419,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening or tell box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, tell or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -22873,6 +23033,11 @@ Every item reads the same way:
     project. A plan has no place in a list, so its page has no previous or
     next.
 
+While [tool-time rules](#optional-features) are on, a memory's facts also
+show its triggers (`Bash: make\s+install (refuse)`, or `trigger 2: skipped`
+with the reason in its tooltip), and its **In use** card says how many times
+they matched ("matched 3 times").
+
 An archived or superseded memory keeps its banner and **Restore** at the top
 of the page, and a note [Held](#held) keeps says so there. A locked project's
 item answers as it always did, and its items are absent from every other
@@ -23760,7 +23925,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are five today. [Momentum](#momentum) and the Now screen's
+There are six today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -23817,6 +23982,20 @@ screening it changes what agents get rather than what the console shows: it
 owns no screen. Turning it off hides the tool; a tell already sent is still
 delivered, and no note is touched.
 
+**Tool-time rules** let a memory carry [triggers](/concepts/memory/#triggers):
+patterns over the Bash commands agents run. While it is on, Claude Code's
+`PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash
+command against them and shows the agent the memory a command matched
+(warn), or refuses the command when the memory's trigger says refuse and the
+owner confirmed the memory. It owns the `triggers` argument of `memory_write`
+and `memory_edit`, a memory's triggers on its [own page](#item-page), and the
+hook itself, which `seamlessd install-hooks` writes only while the feature is
+on: turning it on takes effect once the next install (or update) adds the
+hook, and `seamlessd doctor` warns while the two disagree. Its row's chip
+counts the triggers kept. Turning it off deletes no trigger: they stay in
+the memories' files. The Home welcome card offers it, unchecked, beside
+write screening and tells, because all three change what agents receive.
+
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched
 off" page that links back here (a JSON caller gets a 403), and switching it back
@@ -23833,6 +24012,7 @@ each row is for - it reports the feature's own rows whether it is on or off.
 | The agent briefing | The next session start - repo locks' LOCK lines and write screening's marks read the same stored override the console gates on. |
 | A client's tool list | The next time it lists tools, in practice its next session. Seamless declares `listChanged: false` and sends no tool-list notification, so a connected client keeps the list it already has. |
 | The client-side skill | The next `seamlessd install-hooks` run. The daemon does not reach into `~/.claude/skills` on a toggle, so `seamlessd doctor` raises an **info** line while a skill for a disabled feature is still sitting in a client's skill home. |
+| The tool-time rules hook | Its answers follow the switch at once (off, the plain ack); the hook itself is added or removed by the next `seamlessd install-hooks` run, and `seamlessd doctor` warns until then. |
 
 Each save writes a **stored override** row in the database - the same layer the
 briefing form uses. It wins over file and env, never touches your config file,
@@ -24356,6 +24536,7 @@ Field by field:
 | `favorite` | author | `true` when starred (console, `seam fav`, or `favorite_set`). A starred memory is pinned within its section of its project's briefings and boosted in recall. Omitted when false; hand-editing it works - the watcher reindexes. Starring never bumps `updated`. |
 | `tags` | author | Flow-style list. Omitted when empty. Also the `plan:<slug>` composition key. |
 | `may_contain` | system | [Provenance stamps](/concepts/project-isolation/#provenance-stamps): one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in. Written only with `isolation.requests` on, and no write removes one. |
+| `triggers` | author | [Tool-time rules](/reference/hooks/#tool-time-rules): a block list of entries, each `tool: Bash`, `command:` an RE2 pattern over the command (at most 512 bytes), and `mode: warn` or `refuse` (warn when omitted); at most 8. Omitted when empty. `memory_write` and `memory_edit` set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and `seamlessd doctor` names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See [triggers](/concepts/memory/#triggers). |
 
 Timestamps are RFC3339 strings on disk. Any key not in that set is preserved
 verbatim through a parse/render round-trip (Obsidian plugin fields and the like
@@ -24430,6 +24611,10 @@ losslessly, same as memories.
   and body. Self-contained, managed directly by the files layer.
 - `embeddings` - one float32 BLOB vector per item (little-endian), with its model
   and dims. Brute-force cosine; there is no vector database.
+- `memory_triggers` - each memory's [triggers](/concepts/memory/#triggers) as
+  the index read them: tool, pattern and effective mode for an entry the
+  [tool-time rules](/reference/hooks/#tool-time-rules) matcher applies, and
+  the reason for one it skips. Written whether or not the feature is on.
 
 **DB-of-record state that exists nowhere else.** These have no file behind them,
 so losing `seam.db` loses them:
@@ -24477,7 +24662,9 @@ so losing `seam.db` loses them:
   holder and its waiters that server's sessions.
 - `trials` - research lab records with queryable JSON metrics.
 - `events` - the append-only log behind telemetry, the console feed, and
-  retrieval stats.
+  retrieval stats. A `rule.matched` event (tool-time rules) names the memory,
+  the tool, the trigger's mode and the outcome, never the command, and is kept
+  like the rest: only the transport events are pruned.
 - `retrieval_stats` - inject/read counters plus the per-memory time-decayed
   utility score with its per-signal demand breakdown, rebuilt from events.
 - `projects` - slugs, parent topology, retirement.

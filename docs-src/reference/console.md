@@ -90,7 +90,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening or tell box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, tell or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -1637,6 +1637,11 @@ Every item reads the same way:
     project. A plan has no place in a list, so its page has no previous or
     next.
 
+While [tool-time rules](#optional-features) are on, a memory's facts also
+show its triggers (`Bash: make\s+install (refuse)`, or `trigger 2: skipped`
+with the reason in its tooltip), and its **In use** card says how many times
+they matched ("matched 3 times").
+
 An archived or superseded memory keeps its banner and **Restore** at the top
 of the page, and a note [Held](#held) keeps says so there. A locked project's
 item answers as it always did, and its items are absent from every other
@@ -2524,7 +2529,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are five today. [Momentum](#momentum) and the Now screen's
+There are six today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -2581,6 +2586,20 @@ screening it changes what agents get rather than what the console shows: it
 owns no screen. Turning it off hides the tool; a tell already sent is still
 delivered, and no note is touched.
 
+**Tool-time rules** let a memory carry [triggers](/concepts/memory/#triggers):
+patterns over the Bash commands agents run. While it is on, Claude Code's
+`PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash
+command against them and shows the agent the memory a command matched
+(warn), or refuses the command when the memory's trigger says refuse and the
+owner confirmed the memory. It owns the `triggers` argument of `memory_write`
+and `memory_edit`, a memory's triggers on its [own page](#item-page), and the
+hook itself, which `seamlessd install-hooks` writes only while the feature is
+on: turning it on takes effect once the next install (or update) adds the
+hook, and `seamlessd doctor` warns while the two disagree. Its row's chip
+counts the triggers kept. Turning it off deletes no trigger: they stay in
+the memories' files. The Home welcome card offers it, unchecked, beside
+write screening and tells, because all three change what agents receive.
+
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched
 off" page that links back here (a JSON caller gets a 403), and switching it back
@@ -2597,6 +2616,7 @@ each row is for - it reports the feature's own rows whether it is on or off.
 | The agent briefing | The next session start - repo locks' LOCK lines and write screening's marks read the same stored override the console gates on. |
 | A client's tool list | The next time it lists tools, in practice its next session. Seamless declares `listChanged: false` and sends no tool-list notification, so a connected client keeps the list it already has. |
 | The client-side skill | The next `seamlessd install-hooks` run. The daemon does not reach into `~/.claude/skills` on a toggle, so `seamlessd doctor` raises an **info** line while a skill for a disabled feature is still sitting in a client's skill home. |
+| The tool-time rules hook | Its answers follow the switch at once (off, the plain ack); the hook itself is added or removed by the next `seamlessd install-hooks` run, and `seamlessd doctor` warns until then. |
 
 Each save writes a **stored override** row in the database - the same layer the
 briefing form uses. It wins over file and env, never touches your config file,

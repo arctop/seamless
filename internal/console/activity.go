@@ -300,6 +300,8 @@ func eventSummary(e core.Event) string {
 			return "task -> " + statusWord(to).Text
 		}
 		return "task transition"
+	case core.EventRuleMatched:
+		return ruleMatchedSummary(p)
 	case core.EventInjected:
 		if hook := payloadStr(p, "hook"); hook != "" {
 			return hook + " injection"

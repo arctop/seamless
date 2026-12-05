@@ -24,5 +24,11 @@ func MemoryDigest(m Memory) string {
 		b.WriteString(field)
 		b.WriteByte('|')
 	}
+	// Tool-time rules (trigger.go): a memory's triggers tell agents what to
+	// do with their commands, so they are part of what the owner confirmed. A
+	// memory without any digests exactly as it did before triggers existed.
+	if len(m.Triggers) > 0 {
+		b.WriteString(triggersDigest(m.Triggers))
+	}
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(b.String())))
 }

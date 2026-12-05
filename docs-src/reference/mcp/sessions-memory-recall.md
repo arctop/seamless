@@ -150,6 +150,18 @@ else. Using edit to change what a memory claims silently rewrites the record.
 without rewriting its body, and `tags_remove` is the only way to clear a tag at
 all - an empty `tags` array reads as absent everywhere else.
 
+With [tool-time rules](/reference/hooks/#tool-time-rules) on
+(`features.tool_rules`, off by default), `memory_write` and `memory_edit` also
+take `triggers`: a list of `{"tool": "Bash", "command": <RE2 pattern>,
+"mode": "warn" | "refuse"}`, at most 8, each pattern at most 512 bytes; and
+`memory_edit` takes `triggers_clear` to remove them all. An invalid entry is
+refused naming its field, and nothing is written. A `memory_write` that does
+not pass `triggers` keeps the memory's. `memory_read` returns them, with
+`triggers_skipped` naming an entry written by hand that the index skips, and
+a write of a refuse trigger the owner has not confirmed answers with a
+`triggers_note` saying it warns until then. Off, the arguments do not exist.
+See [triggers](/concepts/memory/#triggers).
+
 ## Concurrency: content_hash and expect_hash
 
 `memory_read` and `notes_read` return a `content_hash` - the SHA-256 of the whole

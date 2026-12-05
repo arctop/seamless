@@ -303,8 +303,8 @@ restart, and stay until reset.</li>
 </tr>
 <tr>
 <td><code>features:</code></td>
-<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening and tell boxes</td>
-<td>Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's <a href="../../reference/hooks/#mid-session-usage">mid-session usage</a> from the next Claude Code prompt or subagent (a session's edits within an hour).</td>
+<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening, tell and tool-time-rules boxes</td>
+<td>Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's <a href="../../reference/hooks/#mid-session-usage">mid-session usage</a> from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' <a href="../../reference/hooks/#tool-time-rules">hook</a> answers follow it from the next Bash call, but the hook itself is added or removed by the next <code>seamlessd install-hooks</code>.</td>
 </tr>
 <tr>
 <td><code>console.level</code></td>
@@ -799,6 +799,11 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </tr>
 <tr>
 <td><code>features.tell</code></td>
+<td>bool</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>features.tool_rules</code></td>
 <td>bool</td>
 <td>-</td>
 </tr>
@@ -1373,6 +1378,18 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># is hidden and seam tell says so; a tell already sent is still delivered.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_TELL</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">tell</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Tool-time rules: a memory may carry triggers, patterns over the Bash</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># commands agents run (frontmatter triggers, or memory_write&#39;s and</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># memory_edit&#39;s triggers argument, which exists only while this is on).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Claude Code&#39;s PreToolUse hook matches every Bash call against the triggers</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># in the session&#39;s scope: a match shows the agent that memory beside the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># command&#39;s result, or refuses the command when the trigger says refuse and</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># you confirmed the memory under write screening. seamlessd install-hooks</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># wires the hook only while this is on, so run it (or let an update run it)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># after turning it on or off; doctor warns while the two disagree. Off, no</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># trigger is deleted.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_TOOL_RULES</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">tool_rules</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># The write screens behind features.screening (inert while it is off).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">screening</span><span class="p">:</span><span class="w">

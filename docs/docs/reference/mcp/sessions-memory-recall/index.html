@@ -395,6 +395,16 @@ else. Using edit to change what a memory claims silently rewrites the record.</p
 <p><code>memory_edit</code> is also the only way to change a memory's <code>description</code> or tags
 without rewriting its body, and <code>tags_remove</code> is the only way to clear a tag at
 all - an empty <code>tags</code> array reads as absent everywhere else.</p>
+<p>With <a href="../../../reference/hooks/#tool-time-rules">tool-time rules</a> on
+(<code>features.tool_rules</code>, off by default), <code>memory_write</code> and <code>memory_edit</code> also
+take <code>triggers</code>: a list of <code>{&quot;tool&quot;: &quot;Bash&quot;, &quot;command&quot;: &lt;RE2 pattern&gt;, &quot;mode&quot;: &quot;warn&quot; | &quot;refuse&quot;}</code>, at most 8, each pattern at most 512 bytes; and
+<code>memory_edit</code> takes <code>triggers_clear</code> to remove them all. An invalid entry is
+refused naming its field, and nothing is written. A <code>memory_write</code> that does
+not pass <code>triggers</code> keeps the memory's. <code>memory_read</code> returns them, with
+<code>triggers_skipped</code> naming an entry written by hand that the index skips, and
+a write of a refuse trigger the owner has not confirmed answers with a
+<code>triggers_note</code> saying it warns until then. Off, the arguments do not exist.
+See <a href="../../../concepts/memory/#triggers">triggers</a>.</p>
 <h2 id="concurrency-content-hash-and-expect-hash">Concurrency: content_hash and expect_hash</h2>
 <p><code>memory_read</code> and <code>notes_read</code> return a <code>content_hash</code> - the SHA-256 of the whole
 file. Pass it back as <code>expect_hash</code> on <code>memory_edit</code>, <code>notes_edit</code>, or
@@ -735,6 +745,12 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 <td>no</td>
 <td>tags, replacing all (a comma-separated string is also accepted); omit to leave an existing memory's tags untouched, and note an empty list reads as absent, not as a clear</td>
 </tr>
+<tr>
+<td><code>triggers</code></td>
+<td>array</td>
+<td>no</td>
+<td>Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -838,6 +854,18 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 <td>array</td>
 <td>no</td>
 <td>tags to remove, leaving the rest in place; this is how a tag gets cleared (a comma-separated string is also accepted)</td>
+</tr>
+<tr>
+<td><code>triggers</code></td>
+<td>array</td>
+<td>no</td>
+<td>Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on</td>
+</tr>
+<tr>
+<td><code>triggers_clear</code></td>
+<td>boolean</td>
+<td>no</td>
+<td>true removes every trigger the memory has: the only way to clear them, since an empty triggers list reads as absent. Offered only while tool-time rules are on</td>
 </tr>
 </tbody>
 </table>

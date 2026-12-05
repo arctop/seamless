@@ -137,6 +137,18 @@ else. Using edit to change what a memory claims silently rewrites the record.
 without rewriting its body, and `tags_remove` is the only way to clear a tag at
 all - an empty `tags` array reads as absent everywhere else.
 
+With [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) on
+(`features.tool_rules`, off by default), `memory_write` and `memory_edit` also
+take `triggers`: a list of `{"tool": "Bash", "command": <RE2 pattern>,
+"mode": "warn" | "refuse"}`, at most 8, each pattern at most 512 bytes; and
+`memory_edit` takes `triggers_clear` to remove them all. An invalid entry is
+refused naming its field, and nothing is written. A `memory_write` that does
+not pass `triggers` keeps the memory's. `memory_read` returns them, with
+`triggers_skipped` naming an entry written by hand that the index skips, and
+a write of a refuse trigger the owner has not confirmed answers with a
+`triggers_note` saying it warns until then. Off, the arguments do not exist.
+See [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers).
+
 ## Concurrency: content_hash and expect_hash
 
 `memory_read` and `notes_read` return a `content_hash` - the SHA-256 of the whole
@@ -289,6 +301,7 @@ Create or update a durable memory -- the compact knowledge a future session must
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `supersedes` | string | no | name of an existing memory this one replaces; that memory is marked superseded (invalid) and pointed here |
 | `tags` | array | no | tags, replacing all (a comma-separated string is also accepted); omit to leave an existing memory's tags untouched, and note an empty list reads as absent, not as a clear |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
 
 ## memory_append {#memory_append}
 
@@ -315,6 +328,8 @@ Edit an existing memory in place with exact search/replace, instead of resending
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `tags_add` | array | no | tags to add, leaving the rest in place (a comma-separated string is also accepted) |
 | `tags_remove` | array | no | tags to remove, leaving the rest in place; this is how a tag gets cleared (a comma-separated string is also accepted) |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
+| `triggers_clear` | boolean | no | true removes every trigger the memory has: the only way to clear them, since an empty triggers list reads as absent. Offered only while tool-time rules are on |
 
 ## memory_read {#memory_read}
 

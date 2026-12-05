@@ -93,3 +93,31 @@ func TestProvenance_OnMarksEveryInjectedMemory(t *testing.T) {
 	global := svc.MemoryProvenance(ctx, []core.Memory{{ID: "01GOT", Project: ""}})
 	require.Equal(t, Provenance{}, global["01GOT"])
 }
+
+// A confirmation stamped at the write (screening's release) digests the body
+// as the agent gave it; the file holds it with a final newline (files
+// wrapDocument). That is still the confirmed content -- a refuse trigger
+// takes effect on it -- and any other change is not.
+func TestProvenance_ConfirmationSurvivesTheFilesFinalNewline(t *testing.T) {
+	db := setupDB(t)
+	ctx := context.Background()
+	insMem(t, db, "01NL", "constraint", "no-make-install", "never run make install", "app")
+	given := core.Memory{ID: "01NL", Kind: core.KindConstraint, Project: "app", Name: "no-make-install",
+		Description: "never run make install", Body: "Use make build.", FilePath: "memory/app/no-make-install.md"}
+	require.NoError(t, store.UpsertOwnerConfirmation(ctx, db, given.ID, core.MemoryDigest(given),
+		store.ConfirmedViaRelease, time.Now().UTC()))
+	row := given
+	row.Body = "" // an index row carries no body: the file is read
+	svc := New(db, nil, budgets(), nil)
+	for body, want := range map[string]bool{
+		"Use make build.\n":   true,
+		"Use make build.":     true,
+		"Use make build.\n\n": false,
+		"Use make check.\n":   false,
+	} {
+		onDisk := given
+		onDisk.Body = body
+		svc.SetBodyReader(fakeBodies{given.FilePath: onDisk})
+		require.Equal(t, want, svc.MemoryProvenance(ctx, []core.Memory{row})["01NL"].OwnerConfirmed, "%q", body)
+	}
+}

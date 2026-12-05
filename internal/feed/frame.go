@@ -244,6 +244,10 @@ var shapes = map[core.EventKind]eventShape{
 	core.EventBackupDeleted:           {"file", "low", "success"},
 	core.EventBackupRestored:          {"file", "high", "success"},
 	core.EventBackupRestoreFailed:     {"file", "medium", "failure"},
+
+	// Tool-time rules: a memory's trigger matched an agent's Bash command
+	// (a refusal is blocked, medium: see frame).
+	core.EventRuleMatched: {"agent", "low", "success"},
 }
 
 // session is what the feed knows of an event's session.
@@ -348,6 +352,11 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 	case core.EventToolCall:
 		if isErr, _ := f.Fields["is_error"].(bool); isErr {
 			f.Outcome = "failure"
+		}
+	case core.EventRuleMatched:
+		// A refuse the owner confirmed stopped the agent's command.
+		if o, _ := f.Fields["outcome"].(string); o == "refused" {
+			f.Severity, f.Outcome = "medium", "blocked"
 		}
 	case core.EventUpdateFailed:
 		// update.release_signers refused a release the owner did not sign

@@ -183,6 +183,9 @@ var featureIcons = map[features.Key]string{
 
 	// The tell feature.
 	features.Tell: "message-square",
+
+	// Tool-time rules: patterns over the commands agents run.
+	features.ToolRules: "terminal",
 }
 
 // featureIconDefault is the Features section's own glyph.

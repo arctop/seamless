@@ -73,6 +73,12 @@ func Uninstall(opts UninstallOptions) (UninstallResult, error) {
 			hooksObj[hs.Event] = arr
 		}
 	}
+	// The tool rules hook goes too, whether or not its feature is on now
+	// (install_toolrules.go); a file that never held one says nothing about it.
+	if dropToolRulesHook(client, hooksObj, "", "", opts.BaseURL) {
+		res.Changed = true
+		res.Actions = append(res.Actions, toolRulesHook.Event+": removed")
+	}
 	if !res.Changed {
 		return res, nil
 	}

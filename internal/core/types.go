@@ -158,6 +158,12 @@ type Memory struct {
 	// Extra preserves unknown frontmatter keys (e.g. Obsidian plugin fields) so
 	// a parse -> render round-trip is lossless. Not mirrored to the index.
 	Extra map[string]any `json:"extra,omitempty"`
+
+	// Triggers are the memory's tool-time rules (frontmatter triggers, the
+	// tool_rules feature; see MemoryTrigger), mirrored into memory_triggers
+	// rather than the memory's own index row. A value that is not a list of
+	// entries stays in Extra, as an unknown key would.
+	Triggers []MemoryTrigger `json:"triggers,omitempty"`
 }
 
 // Active reports whether the memory is still valid (not superseded or archived).
@@ -847,6 +853,11 @@ const (
 	// Tells (the tell optional feature, session_tell). Ids only: never the
 	// note's text.
 	EventSessionTold EventKind = "session.told" // a session pointed another at a note it left there (session_id: the sender, "" for none; item_id: the note; project: the note's; payload: to_session, the recipient's id)
+
+	// Tool-time rules (the tool_rules optional feature, internal/hooks
+	// toolrules.go). The payload carries ids, the tool and fixed words, never
+	// the command: a command can hold a secret.
+	EventRuleMatched EventKind = "rule.matched" // a memory's trigger matched an agent's tool call at PreToolUse, one event per memory the answer named (item_id: the memory; session_id when known; payload: item_ids, tool -- lowercase, bash -- mode -- the trigger's, warn or refuse -- and outcome -- warned or refused)
 )
 
 // Event is one entry in the append-only log. Payload carries kind-specific

@@ -380,6 +380,10 @@ tags: [x, y]
 may_contain:               # provenance stamps (isolation.requests only); never removed by a write
   - project: example-legal
     grant: 01M7...
+triggers:                  # tool-time rules (features.tool_rules); at most 8
+  - tool: Bash             # the one tool a trigger reads
+    command: 'make\s+install'  # RE2 over the command, <= 512 bytes
+    mode: warn             # warn (default) | refuse (owner-confirmed memories only)
 ---
 body markdown
 ```

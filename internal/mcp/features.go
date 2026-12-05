@@ -71,6 +71,8 @@ func (s *Server) exposedTools(ctx context.Context, tools []mcp.Tool) []mcp.Tool 
 	if access.AccountOf(ctx) != "" {
 		tools = restrictedToolText(tools, access.ReachShaped(ctx))
 	}
+	// Tool-time rules' arguments exist only while the feature is on (triggers.go).
+	tools = s.offerTriggers(ctx, tools)
 	hidden := features.HiddenTools(s.effectiveFeatures(ctx))
 	if len(hidden) == 0 {
 		return tools

@@ -366,6 +366,13 @@ type Features struct {
 	// with the note's id and never its text. A tell already sent is delivered
 	// whether it is on or off.
 	Tell bool `yaml:"tell" json:"tell"`
+
+	// ToolRules enables tool-time rules: memories carry triggers (patterns
+	// over the Bash commands agents run), memory_write and memory_edit take a
+	// triggers argument, and Claude Code's PreToolUse hook shows an agent the
+	// memory its command matched, or refuses the command on a rule the owner
+	// confirmed. seamlessd install-hooks wires the hook only while this is on.
+	ToolRules bool `yaml:"tool_rules" json:"tool_rules"`
 }
 
 // RetiredFeatureEnv are the environment overrides of the retired feature keys
@@ -1113,6 +1120,9 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envBool("SEAMLESS_FEATURES_TELL", &c.Features.Tell); err != nil {
+		return err
+	}
+	if err := envBool("SEAMLESS_FEATURES_TOOL_RULES", &c.Features.ToolRules); err != nil {
 		return err
 	}
 	envStrSlice("SEAMLESS_SCREENING_URL_ALLOWLIST", &c.Screening.URLAllowlist)

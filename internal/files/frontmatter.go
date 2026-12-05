@@ -151,7 +151,7 @@ var memoryKnownKeys = map[string]bool{
 	"project": true, "created": true, "updated": true, "valid_from": true,
 	"invalid_at": true, "superseded_by": true, "source_session": true,
 	"model": true, "favorite": true, "tags": true, "account": true,
-	stampsKey: true,
+	stampsKey: true, triggersKey: true,
 }
 
 // memoryFrontmatter mirrors a memory file's YAML frontmatter. Timestamps are
@@ -175,6 +175,7 @@ type memoryFrontmatter struct {
 	Favorite      bool           `yaml:"favorite"`
 	Tags          []string       `yaml:"tags"`
 	MayContain    []stampEntry   `yaml:"may_contain"`
+	Triggers      triggersField  `yaml:"triggers"`
 	Extra         map[string]any `yaml:"-"`
 }
 
@@ -187,7 +188,9 @@ func (fm *memoryFrontmatter) UnmarshalYAML(value *yaml.Node) error {
 	if err != nil {
 		return err
 	}
-	fm.Extra = extra
+	// A triggers value that is not a list of entries stays where the release
+	// before the key kept it (frontmatter_triggers.go).
+	fm.Extra = withRawTriggers(extra, fm.Triggers)
 	return nil
 }
 
@@ -215,7 +218,10 @@ func (fm *memoryFrontmatter) MarshalYAML() (any, error) {
 	if err := b.putStamps(fm.MayContain); err != nil {
 		return nil, err
 	}
-	if err := b.putExtra(extraBeside(fm.Extra, fm.MayContain)); err != nil {
+	if err := b.putTriggers(fm.Triggers.entries); err != nil {
+		return nil, err
+	}
+	if err := b.putExtra(extraBeside(extraBesideTriggers(fm.Extra, fm.Triggers.entries), fm.MayContain)); err != nil {
 		return nil, err
 	}
 	return b.n, nil

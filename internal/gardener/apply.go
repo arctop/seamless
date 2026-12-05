@@ -239,6 +239,8 @@ func (s *Service) applyMerge(ctx context.Context, p store.Proposal, now time.Tim
 		return nil, err
 	}
 	// Supersession keeps the union of both memories' provenance stamps.
+	// Tool-time rules' triggers are not carried: the survivor keeps its own,
+	// and the dropped memory's stop applying with it.
 	if _, err := lifecycle.UnionStamps(ctx, s.files, keep, updated.MayContain); err != nil {
 		return nil, fmt.Errorf("%s superseded, but its provenance stamps were not carried to %s: %w",
 			lifecycle.MemoryRef(updated.Project, updated.Name), lifecycle.MemoryRef(keep.Project, keep.Name), err)

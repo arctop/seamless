@@ -239,6 +239,7 @@
       {{- with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
       {{- with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
       {{- range .Tags}} <span class="badge">{{.}}</span>{{end}}
+      {{- range .Triggers}} <span class="kind faint mono" data-trigger{{if .Skipped}} data-trigger-skipped title="Skipped: {{.Skipped}}"{{else}} title="Tool-time rule: a Bash command this pattern matches shows the agent this memory (warn), or is refused (refuse, on a memory the owner confirmed)"{{end}}>{{.Label}}</span>{{end}}
       {{- if .Source}}
       <span class="item-fact item-source">written in {{if .SourceID}}<a href="/console/sessions/{{.SourceID}}">{{.Source}}</a>{{else}}<span>{{.Source}}</span>{{end}}</span>{{end}}
       <span class="item-fact">updated {{agoTime .Updated}}</span>
@@ -269,6 +270,9 @@
           {{template "memory-utility" .}}
         </div>
         <p class="item-card-sub"><span title="Explicit memory_read lookups. Near-zero by design: a briefing already carries the body (counted under surfaced), so agents rarely read a memory again that they already have.">read {{.Reads}}&times;</span>{{if .LastInjected}} &middot; last surfaced {{agoTime .LastInjected}}{{end}}</p>
+        {{- if .RuleMatches}}
+        <p class="item-card-sub" data-rule-matches><span title="How many times one of this memory's triggers matched an agent's Bash command (rule.matched events)">matched {{.RuleMatches}} {{if eq .RuleMatches 1}}time{{else}}times{{end}}</span></p>
+        {{- end}}
         {{- with .SurfacedTo}}
         <div class="item-sessions" id="surfaced-to">
           {{range .Latest}}{{template "memory-surfaced-session" .}} {{end}}

@@ -124,7 +124,9 @@ the next install run takes it back out.
 
 ## The five hooks, and what they inject
 
-Codex installs five hooks against seven for Claude Code: `SessionStart`
+Codex installs five hooks against seven for Claude Code (eight while
+[tool-time rules](/reference/hooks/#tool-time-rules) are on: Codex gets no
+`PreToolUse`): `SessionStart`
 injects the `<seam-briefing>` and creates or resumes the opaque `cx/...`
 ambient session, `UserPromptSubmit` injects `<seam-recall>` on a match,
 `Stop` heartbeats and harvests findings at every turn end, and

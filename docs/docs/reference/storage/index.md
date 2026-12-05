@@ -90,6 +90,7 @@ Field by field:
 | `favorite` | author | `true` when starred (console, `seam fav`, or `favorite_set`). A starred memory is pinned within its section of its project's briefings and boosted in recall. Omitted when false; hand-editing it works - the watcher reindexes. Starring never bumps `updated`. |
 | `tags` | author | Flow-style list. Omitted when empty. Also the `plan:<slug>` composition key. |
 | `may_contain` | system | [Provenance stamps](https://thereisnospoon.org/docs/concepts/project-isolation/#provenance-stamps): one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in. Written only with `isolation.requests` on, and no write removes one. |
+| `triggers` | author | [Tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules): a block list of entries, each `tool: Bash`, `command:` an RE2 pattern over the command (at most 512 bytes), and `mode: warn` or `refuse` (warn when omitted); at most 8. Omitted when empty. `memory_write` and `memory_edit` set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and `seamlessd doctor` names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers). |
 
 Timestamps are RFC3339 strings on disk. Any key not in that set is preserved
 verbatim through a parse/render round-trip (Obsidian plugin fields and the like
@@ -164,6 +165,10 @@ losslessly, same as memories.
   and body. Self-contained, managed directly by the files layer.
 - `embeddings` - one float32 BLOB vector per item (little-endian), with its model
   and dims. Brute-force cosine; there is no vector database.
+- `memory_triggers` - each memory's [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers) as
+  the index read them: tool, pattern and effective mode for an entry the
+  [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) matcher applies, and
+  the reason for one it skips. Written whether or not the feature is on.
 
 **DB-of-record state that exists nowhere else.** These have no file behind them,
 so losing `seam.db` loses them:
@@ -211,7 +216,9 @@ so losing `seam.db` loses them:
   holder and its waiters that server's sessions.
 - `trials` - research lab records with queryable JSON metrics.
 - `events` - the append-only log behind telemetry, the console feed, and
-  retrieval stats.
+  retrieval stats. A `rule.matched` event (tool-time rules) names the memory,
+  the tool, the trigger's mode and the outcome, never the command, and is kept
+  like the rest: only the transport events are pruned.
 - `retrieval_stats` - inject/read counters plus the per-memory time-decayed
   utility score with its per-signal demand breakdown, rebuilt from events.
 - `projects` - slugs, parent topology, retirement.
