@@ -333,6 +333,8 @@ cannot signal out through a tell.</li>
 <p>A tell is recorded as a claim notice (the <code>claim_notices</code> row a lost claim
 uses: kind <code>note</code>, reason <code>message</code>) and as a <code>session.told</code> event naming the
 sender, the note and the recipient by id only. It files no access request.
+The gardener's upkeep deletes a delivered notice once it is older than
+<code>gardener.tool_event_retention_days</code> (30 by default); one still waiting stays.
 Turning the feature off hides the tool; a tell already sent is still delivered.
 From a shell, <a href="../../../reference/cli-seam/#seam_tell"><code>seam tell</code></a> makes the same call.</p>
 <h2 id="edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete?</h2>

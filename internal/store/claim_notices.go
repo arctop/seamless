@@ -266,6 +266,25 @@ func PendingClaimNotices(ctx context.Context, db *sql.DB, sessionID string) ([]C
 	return notices, nil
 }
 
+// PruneDeliveredClaimNotices deletes the notices delivered before cutoff and
+// returns how many it deleted. Every reader asks only for pending notices, so
+// a delivered row is never read again; the gardener's upkeep prunes them on
+// the tool-event retention window, keeping the table bounded now that tells
+// and gate notices add to it. A pending notice is kept however old: its
+// conversation may still come back for it.
+func PruneDeliveredClaimNotices(ctx context.Context, db *sql.DB, cutoff time.Time) (int64, error) {
+	res, err := db.ExecContext(ctx, `DELETE FROM claim_notices WHERE delivered_at IS NOT NULL AND delivered_at < ?`,
+		core.FormatTime(cutoff))
+	if err != nil {
+		return 0, fmt.Errorf("store.PruneDeliveredClaimNotices: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("store.PruneDeliveredClaimNotices: rows affected: %w", err)
+	}
+	return n, nil
+}
+
 // scanClaimNotices reads every row a claimNoticeCols query returns, closing
 // them.
 func scanClaimNotices(rows *sql.Rows) ([]ClaimNotice, error) {
