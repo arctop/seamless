@@ -52,7 +52,12 @@ func newTranscriptEnv(t *testing.T, view *access.View, maxBytes int64) *transcri
 	svc, err := transcripts.New(transcripts.Config{DataDir: dir, DB: db, Events: rec, LocalHost: localHostName, MaxBytes: maxBytes})
 	require.NoError(t, err)
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
-	h := NewHandler(Config{DB: db, Retrieve: ret, Events: rec, APIKey: testKey, LocalHost: localHostName, Transcripts: svc})
+	h := NewHandler(Config{DB: db, Retrieve: ret, Events: rec, APIKey: testKey, LocalHost: localHostName, Transcripts: svc,
+		// A bound no hook here reaches, as locked_test.go's: on a loaded
+		// machine the session-end handler's earlier work can spend the 2
+		// seconds, and the transcript record these tests read is then refused
+		// (TestTranscript_RemoteAgentIsRecordedNotCopied lost "remote" that way).
+		Timeout: time.Minute})
 	mux := http.NewServeMux()
 	h.Register(mux)
 	var handler http.Handler = mux
