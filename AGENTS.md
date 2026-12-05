@@ -1450,6 +1450,48 @@ URLs and no feature state.
   (`static/diary.js`), and an open peek survives the morph. Its g-chord is
   `d`; Devices moved to `c` (`TestScreenChords_AreUniqueAcrossEveryScreen`).
 
+### Tool-time rules (`internal/hooks/toolrules.go`, `internal/retrieve/toolrules.go`)
+
+The `tool_rules` feature (off by default; off is exactly the previous
+behavior). Docs: docs-src/reference/hooks.md#tool-time-rules and
+docs-src/concepts/memory.md#triggers.
+
+- **Off, nothing exists.** `/api/hooks/pre-tool-use` answers the plain ack
+  before it reads or writes anything; `memory_write` and `memory_edit` have no
+  `triggers`/`triggers_clear` (the switch is live: `offerTriggers` strips them
+  from tools/list and `liveToolSchema` from validation, so the
+  unknown-parameter refusal is the old one; `Catalog` keeps them for the
+  docs); `memory_read` says nothing about triggers.
+- **The hook row follows the feature.** `PreToolUse` lives in its own
+  `toolRulesHook`, never in `seamlessHooks` or `codexHooks`: a `seam` spawn
+  measured above 15 ms median, too much to add to every Bash call of every
+  install. `install-hooks` writes it only while the effective feature is on
+  (`installFeatures`, the stored override included, read once with the
+  skills') and removes it otherwise; uninstall removes it always; doctor's
+  `tool rules hook` warns while the two disagree. `seam hook pre-tool-use`
+  dials once (`hookNoDialRetry`) within 1s, and the daemon's work is bounded by
+  `hooks.ToolRulesHookTimeout`, half that (pinned by cmd/seam's hook test).
+- **A refuse takes effect only on owner-confirmed content.** Each refusing
+  hit asks `retrieve.MemoryProvenance(...).OwnerConfirmed`, whatever write
+  screening's state; `core.MemoryDigest` covers the triggers, so an edit to
+  one lapses the confirmation. Anything else warns and says so. An
+  agent-written memory never refuses a command.
+- **A match is re-checked at match time.** The per-scope rule cache
+  (`toolRulesTTL`) only decides what may match; every hit is re-read from the
+  index (active, in scope, its trigger still there) and checked against
+  `access.Visible`, so the fences hold as recall's do
+  (`TestPeerAuthMatrix_ToolRules`).
+- **The command is never recorded.** `rule.matched` carries `item_ids`, the
+  lowercased tool, the mode and the outcome; the injection record holds the
+  text the agent saw, under hook `pre-tool-use`, with no utility weight.
+- **A bad hand-edited trigger skips the trigger, never the memory.** The files
+  layer parses tolerantly (`triggersField`), the indexer mirrors every entry
+  into `memory_triggers` with its problem, only rows with none apply, and
+  doctor's `triggers` check names the active ones.
+- **Carry-over.** A `memory_write` that does not name `triggers` keeps the
+  file's; a supersede copies none to the replacement; a gardener merge keeps
+  the survivor's (`lifecycle.UnionStamps` never unions them).
+
 ### FTS5 and LIKE escaping (`internal/store`)
 
 - User text reaching `MATCH` goes through `ftsQuery` (`fts.go`): it splits on

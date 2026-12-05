@@ -241,7 +241,7 @@ func TestInstallClaudeHooksLeavesManagedEventsToManagedSettings(t *testing.T) {
 	writeDoctorHookSettings(t, w.userPath, settings)
 
 	out := captureStdout(t, func() error {
-		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false)
+		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false, false)
 	})
 	require.Contains(t, out, "7 removed")
 	require.Contains(t, out, allClaudeEvents+" run from "+tildePath(managed)+"; not written here")
@@ -258,7 +258,7 @@ func TestInstallClaudeHooksLeavesManagedEventsToManagedSettings(t *testing.T) {
 	require.Equal(t, statusOK, chk.status, chk.detail)
 
 	out = captureStdout(t, func() error {
-		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false)
+		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false, false)
 	})
 	require.Contains(t, out, "7 managed")
 	require.NotContains(t, out, "removed")
@@ -271,7 +271,7 @@ func TestInstallClaudeHooksReportsDriftInManagedSettings(t *testing.T) {
 	w.writeManaged(t, claudeManagedSettingsFile, filepath.Join(t.TempDir(), seamBinName()), "SessionStart")
 
 	out := captureStdout(t, func() error {
-		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false)
+		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false, false)
 	})
 	require.Contains(t, out, "differ from this install: SessionStart")
 	require.Contains(t, out, "6 added")
@@ -457,7 +457,7 @@ func TestInstallClaudeHooksJudgesManagedHooksNamingASharedConfig(t *testing.T) {
 	w.writeManagedNaming(t, claudeManagedSettingsFile, w.seamBin, shared)
 	install := func() string {
 		return captureStdout(t, func() error {
-			return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false)
+			return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false, false)
 		})
 	}
 

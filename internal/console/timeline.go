@@ -56,6 +56,8 @@ func ptlClass(kind string, isError bool) string {
 		return "inject"
 	case "memory.written", "note.written", "trial.recorded":
 		return "write"
+	case "rule.matched":
+		return "inject"
 	default:
 		return "tool"
 	}

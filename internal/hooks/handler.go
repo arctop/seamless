@@ -205,6 +205,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/hooks/subagent-stop", h.subagentStop)
 	mux.HandleFunc("POST /api/hooks/permission-request", h.permissionRequest)
 	mux.HandleFunc("POST /api/hooks/session-taint", h.sessionTaint)
+	mux.HandleFunc("POST /api/hooks/pre-tool-use", h.preToolUse)
 	mux.HandleFunc("POST "+harvest.TranscriptEndpoint, h.transcriptUpload)
 	mux.HandleFunc("POST "+transcriptKeepPattern, h.transcriptKeep)
 	mux.HandleFunc("GET "+harvest.UsageBackfillEndpoint, h.usageBackfillList)
@@ -332,6 +333,11 @@ type hookResponse struct {
 type hookSpecificOutput struct {
 	HookEventName     string `json:"hookEventName"`
 	AdditionalContext string `json:"additionalContext"`
+
+	// PreToolUse's decision (toolrules.go): deny with its reason when a rule
+	// refuses the call. Empty on every other answer, which leaves them out.
+	PermissionDecision       string `json:"permissionDecision,omitempty"`
+	PermissionDecisionReason string `json:"permissionDecisionReason,omitempty"`
 }
 
 func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {

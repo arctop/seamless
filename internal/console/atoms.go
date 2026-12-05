@@ -237,6 +237,9 @@ func evtSev(kind string) string {
 		return sevInject
 	case "memory.written", "note.written", "trial.recorded":
 		return sevWrite
+	case "rule.matched":
+		// A tool-time rule put memory text in front of the agent.
+		return sevInject
 	default:
 		return sevSystem
 	}

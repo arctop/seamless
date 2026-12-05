@@ -33,11 +33,12 @@ tags: [x, y]
 body markdown
 ```
 
-Two more keys appear only with optional features: `account` names the
+Three more keys appear only with optional features: `account` names the
 [restricted local account](https://thereisnospoon.org/docs/guides/peer-auth/#restricted-local-accounts) that
-wrote the content, and `may_contain` lists
+wrote the content, `may_contain` lists
 [provenance stamps](https://thereisnospoon.org/docs/concepts/project-isolation/#provenance-stamps) naming the
-fenced projects whose content the writing conversation held.
+fenced projects whose content the writing conversation held, and `triggers`
+ties the memory to the commands it is about ([below](#triggers)).
 [Storage](https://thereisnospoon.org/docs/reference/storage/#memory-frontmatter) has every field.
 
 ## The description is the product
@@ -141,6 +142,44 @@ the new memory with `supersedes`, so the old one stays readable as history.
 Never hand-stamp `invalid_at` or `superseded_by` in a file. They are set by the
 supersede path, which also updates the indexes; editing them by hand leaves the
 database disagreeing with the disk.
+
+## Triggers: a memory at the command it is about {#triggers}
+
+A briefing and recall bring a memory in when a session starts or a prompt
+mentions its topic. A gotcha about a command is most useful at the moment an
+agent runs that command, which can be hours later. With
+[tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) on (an optional feature,
+off by default), a memory can carry triggers: patterns over the Bash commands
+agents run.
+
+```yaml
+triggers:
+  - tool: Bash
+    command: '^git\s+push\b.*--force'
+    mode: refuse
+  - tool: Bash
+    command: 'make\s+install'
+```
+
+- `tool` is `Bash`, the one tool a trigger reads today, and `command` an
+  [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere
+  in the command (anchor it with `^` and `$` to match the whole), at most 512
+  bytes. A memory carries at most 8.
+- `mode` is `warn` (the default) or `refuse`. A warn shows the agent the
+  memory beside the command's result, after the command ran. A refuse stops
+  the command, but only on a memory the owner confirmed (write screening's
+  release, **Mark safe** or **Accept**) as it reads now; on an agent-written
+  memory it warns, and says so.
+
+Agents set them with `memory_write` and `memory_edit` (`triggers`, and
+`triggers_clear` to remove them all), arguments that exist only while the
+feature is on; `memory_read` returns them. An invalid entry is refused naming
+its field (`invalid triggers: triggers[0].command: ...`), and nothing is
+written. A trigger written by hand that the index cannot apply is skipped,
+never the memory: it stays indexed, `memory_read` and the memory's console
+page name the skipped entry, and `seamlessd doctor` lists it. A supersede
+copies no trigger to the replacement, and a gardener merge keeps the
+survivor's, so a retired memory's rules stop with it.
 
 ## Memory or note?
 

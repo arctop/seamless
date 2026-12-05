@@ -39,6 +39,8 @@ import (
 //     numbers that cannot be compared.
 //   - memories_index, notes_index, fts: rebuildable mirrors of the files, which
 //     the files pass has already refreshed through the files layer.
+//   - memory_triggers: the mirror of each memory's triggers (migration 062),
+//     refreshed by the same files pass with the memory it belongs to.
 //   - retrieval_stats: recomputed from the merged event log by
 //     store.RebuildRetrievalStats.
 //   - jobs: a work queue, not a record of anything.

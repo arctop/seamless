@@ -18,11 +18,16 @@ import (
 // least hookDeadlineMargin under it: a hook whose daemon cannot be reached,
 // whether its dials are refused or hang, then fails open on its own before its
 // client kills it.
+//
+// Claude Code's includes the tool rules hook (pre-tool-use), which
+// install-hooks writes only while its feature is on: the CLI's budget and
+// deadline for it must fit whenever it is written.
 func CommandHookTimeouts(client Client) (map[string]time.Duration, error) {
-	_, profile, err := resolveHookProfile(client)
+	resolved, profile, err := resolveHookProfile(client)
 	if err != nil {
 		return nil, fmt.Errorf("hooks.CommandHookTimeouts: %w", err)
 	}
+	profile = withToolRulesHook(resolved, profile, true)
 	out := make(map[string]time.Duration, len(profile))
 	for _, hs := range profile {
 		out[hs.CLIArg] = time.Duration(hs.Timeout) * time.Second

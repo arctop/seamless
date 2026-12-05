@@ -573,6 +573,12 @@ not:</p>
 <td><code>info</code></td>
 <td><code>failure</code> on a tool error, else <code>success</code></td>
 </tr>
+<tr>
+<td><code>rule.matched</code></td>
+<td><code>agent</code></td>
+<td><code>medium</code> when the rule refused the command, else <code>low</code></td>
+<td><code>blocked</code> when refused, else <code>success</code></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -634,6 +640,11 @@ project's always is. What its frames carry:</p>
 </tbody>
 </table>
 </div>
+<p>A <a href="../../reference/hooks/#tool-time-rules">tool-time rule</a> that matched an
+agent's command records <code>rule.matched</code>, one event per memory the answer
+named. Its frame carries <code>item_ids</code> (the memory), <code>tool</code> (<code>bash</code>), <code>mode</code>
+(the trigger's, <code>warn</code> or <code>refuse</code>) and <code>outcome</code> (<code>warned</code>, or <code>refused</code> when
+the command was refused), never the command.</p>
 <h3 id="the-two-requests">The two requests</h3>
 <p>Both are HTTP/1.1 on the socket, one request to a connection, and the feed waits
 up to 30 seconds for an answer.</p>

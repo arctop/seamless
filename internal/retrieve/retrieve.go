@@ -43,6 +43,11 @@ type Service struct {
 	// sessionIdle is the liveness threshold the repo-lock presence line
 	// counts a session live by (SetSessionIdle); <= 0 is core.SessionIdleTTL.
 	sessionIdle time.Duration
+
+	// toolRules caches the tool-time rules' compiled triggers per scope
+	// (toolrules.go); nil, as in a Service built without New, builds them on
+	// every call.
+	toolRules *toolRulesCache
 }
 
 // UpdateNoticeFunc returns the one-line Seamless update notice for a briefing
@@ -74,6 +79,8 @@ func New(db *sql.DB, embedder llm.Embedder, budgets config.Budgets, logger *slog
 		search:   config.Defaults().Search,
 		logger:   logger,
 		corpus:   newCorpusCache(),
+
+		toolRules: newToolRulesCache(),
 	}
 }
 

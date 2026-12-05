@@ -502,6 +502,9 @@ func uninstallClientHooks(client hooks.Client, path string, statusOpts hooks.Ins
 	fmt.Printf("\n%s\n", bold(label))
 
 	statusOpts.Client = client
+	// Tool-time rules' PreToolUse counts too, on or off: uninstall removes it
+	// either way (hooks.Uninstall), and a managed copy is left behind as well.
+	statusOpts.ToolRules = true
 	if dryRun {
 		statusOpts.SettingsPath = expanded
 		status, err := hooks.InstalledStatus(statusOpts)

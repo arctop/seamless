@@ -75,3 +75,51 @@ func TestArchive_KeepsTheStamps(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, stamps, onDisk.MayContain)
 }
+
+// Triggers are not stamps (UnionStamps): a supersede copies none of the old
+// memory's triggers to the replacement, and the retired memory's stop
+// applying with it, while the replacement keeps its own.
+func TestSupersede_CarriesNoTriggers(t *testing.T) {
+	ctx := context.Background()
+	mgr, db := newManager(t)
+	old := writeMemory(t, mgr, core.Memory{Kind: core.KindConstraint, Name: "rule-old", Project: "example-ops",
+		Description: "old", Body: "old\n", Triggers: []core.MemoryTrigger{
+			{Tool: core.TriggerToolBash, Command: `make\s+install`, Mode: core.TriggerModeRefuse},
+		}})
+	repl := writeMemory(t, mgr, core.Memory{Kind: core.KindConstraint, Name: "rule-new", Project: "example-ops",
+		Description: "new", Body: "new\n", Triggers: []core.MemoryTrigger{
+			{Tool: core.TriggerToolBash, Command: `make\s+check`},
+		}})
+	plain := writeMemory(t, mgr, core.Memory{Kind: core.KindConstraint, Name: "rule-plain", Project: "example-ops",
+		Description: "plain", Body: "plain\n"})
+
+	before, err := store.ActiveTriggersForScopes(ctx, db, []string{"example-ops", ""})
+	require.NoError(t, err)
+	require.Len(t, before, 2)
+
+	full, err := mgr.Store().ReadMemory(old.FilePath)
+	require.NoError(t, err)
+	updated, err := lifecycle.Supersede(ctx, mgr, full, repl, time.Now().UTC())
+	require.NoError(t, err)
+	require.Equal(t, full.Triggers, updated.Triggers, "the tombstone keeps its own file's triggers as written")
+	got, err := lifecycle.UnionStamps(ctx, mgr, repl, updated.MayContain)
+	require.NoError(t, err)
+	require.Equal(t, repl.Triggers, got.Triggers, "the replacement keeps its own triggers and gains none")
+
+	after, err := store.ActiveTriggersForScopes(ctx, db, []string{"example-ops", ""})
+	require.NoError(t, err)
+	require.Len(t, after, 1, "the retired memory's trigger stopped applying")
+	require.Equal(t, repl.ID, after[0].MemoryID)
+
+	// A replacement with no triggers of its own gains none from what it replaced.
+	fullNew, err := mgr.Store().ReadMemory(repl.FilePath)
+	require.NoError(t, err)
+	_, err = lifecycle.Supersede(ctx, mgr, fullNew, plain, time.Now().UTC())
+	require.NoError(t, err)
+	onDisk, err := mgr.Store().ReadMemory(plain.FilePath)
+	require.NoError(t, err)
+	require.Empty(t, onDisk.Triggers)
+	none, err := store.ActiveTriggersForScopes(ctx, db, []string{"example-ops", ""})
+	require.NoError(t, err)
+	require.Empty(t, none)
+}

@@ -164,6 +164,7 @@ not:
 | `update.available` | `config` | `info` | `success` |
 | `corpus.reviewed` | `finding` | `info` | `success` |
 | `tool.call` | `agent` | `info` | `failure` on a tool error, else `success` |
+| `rule.matched` | `agent` | `medium` when the rule refused the command, else `low` | `blocked` when refused, else `success` |
 
 Write screening's own events, and what each one's payload holds, are in
 [its event table](/guides/write-screening/#events).
@@ -186,6 +187,12 @@ project's always is. What its frames carry:
 |---|---|
 | `access.console_lock_changed` | `action` (`lock` or `remove`), `proof` (`passkey`, or `import` for an archive import), `by` `console` for a passkey's change, whose actor is then the owner, the approving passkey's id as `item_id`, and the `leases`, `grants` and `unlocks` a new lock ended |
 | `access.console_lock_failed` | `action` and `reason`: `mismatch` (the finish named another project or direction than its ceremony's), `assertion`, `credential` (a passkey that is not enrolled), `counter`, `race` (another use of the passkey came first), `state` (the project changed since the ceremony began) or `error`. Only a ceremony that began records one |
+
+A [tool-time rule](/reference/hooks/#tool-time-rules) that matched an
+agent's command records `rule.matched`, one event per memory the answer
+named. Its frame carries `item_ids` (the memory), `tool` (`bash`), `mode`
+(the trigger's, `warn` or `refuse`) and `outcome` (`warned`, or `refused` when
+the command was refused), never the command.
 
 ### The two requests
 

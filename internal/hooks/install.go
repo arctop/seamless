@@ -155,6 +155,13 @@ type InstallOptions struct {
 	// (actions "managed" and "removed"). Only Install reads it; a name outside
 	// the client's profile is an error.
 	Covered []string
+
+	// ToolRules adds Claude Code's PreToolUse hook to the profile: the
+	// tool_rules optional feature is on (install_toolrules.go). Off, Install
+	// removes the copy it owns (action "PreToolUse: removed", and nothing at
+	// all when there is none), and InstalledStatus leaves the event out. Codex
+	// ignores it.
+	ToolRules bool
 }
 
 // InstallResult reports what an install did.
@@ -182,6 +189,7 @@ func Install(opts InstallOptions) (InstallResult, error) {
 	if err != nil {
 		return InstallResult{}, fmt.Errorf("hooks.Install: %w", err)
 	}
+	profile = withToolRulesHook(client, profile, opts.ToolRules)
 	// The hooks write no key into the file -- `seam hook` reads it from the
 	// config at hook time -- but hooks wired against a config without one could
 	// never authenticate, and would fail open on every call. A socket install
@@ -255,6 +263,13 @@ func Install(opts InstallOptions) (InstallResult, error) {
 		}
 		hooksObj[hs.Event] = arr
 	}
+	// The tool rules hook is wanted only while its feature is on: off, a copy
+	// an earlier install wrote goes, and an install that never wrote one says
+	// nothing about it.
+	if !opts.ToolRules && dropToolRulesHook(client, hooksObj, opts.SeamBin, opts.ConfigPath, opts.BaseURL) {
+		res.Changed = true
+		res.Actions = append(res.Actions, toolRulesHook.Event+": removed")
+	}
 	if !res.Changed {
 		return res, nil
 	}
@@ -303,10 +318,11 @@ func InstalledEvents(client Client) ([]string, error) {
 // contract, so drift between the two copies is a silent no-op rather than an
 // error: install-hooks would write a command line the CLI rejects, or forward to
 // a route that is not there, and the only symptom would be a briefing that
-// stopped arriving.
+// stopped arriving. The tool rules hook is in it, though install-hooks writes
+// it only while its feature is on.
 func CommandHookEndpoints() map[string]string {
 	out := make(map[string]string)
-	for _, profile := range [][]hookSpec{seamlessHooks, codexHooks} {
+	for _, profile := range [][]hookSpec{seamlessHooks, codexHooks, {toolRulesHook}} {
 		for _, hs := range profile {
 			out[hs.CLIArg] = hs.Endpoint
 		}
@@ -317,12 +333,14 @@ func CommandHookEndpoints() map[string]string {
 // InstalledStatus classifies every event in a client's profile against the
 // exact desired definition described by opts. An event is Current only when it
 // has exactly one current definition and no stale owned duplicate. A missing or
-// empty file yields an empty status and no error.
+// empty file yields an empty status and no error. The tool rules hook's event
+// is judged only when opts.ToolRules is set.
 func InstalledStatus(opts InstallOptions) (InstallStatus, error) {
 	client, profile, err := resolveHookProfile(opts.Client)
 	if err != nil {
 		return InstallStatus{}, fmt.Errorf("hooks.InstalledStatus: %w", err)
 	}
+	profile = withToolRulesHook(client, profile, opts.ToolRules)
 	if strings.TrimSpace(opts.SettingsPath) == "" {
 		return InstallStatus{}, fmt.Errorf("hooks.InstalledStatus: settings path is required")
 	}

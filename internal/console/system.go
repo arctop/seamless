@@ -235,6 +235,9 @@ var systemChains = map[core.EventKind]systemChain{
 
 	// The tell feature: a tell is a pending notice row for the recipient.
 	core.EventSessionTold: {Hops: []string{"mcp", "sessions", "database"}},
+
+	// Tool-time rules: a Bash call's hook, matched against the scope's triggers.
+	core.EventRuleMatched: {Hops: []string{"hooks", "retrieval", "database"}},
 }
 
 // systemData is the System screen's payload: the parts in deck order, the

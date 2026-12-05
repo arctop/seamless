@@ -135,6 +135,7 @@ func RenderMemory(m core.Memory) (string, error) {
 		Favorite:      m.Favorite,
 		Tags:          m.Tags,
 		MayContain:    stampEntries(m.MayContain),
+		Triggers:      triggersField{entries: m.Triggers},
 		Extra:         m.Extra,
 	}
 	if m.InvalidAt != nil {
@@ -199,6 +200,7 @@ func ParseMemory(content, relPath string) (core.Memory, error) {
 		Favorite:      fm.Favorite,
 		ContentHash:   ContentHash(content),
 		MayContain:    stampsOf(fm.MayContain),
+		Triggers:      fm.Triggers.entries,
 		Extra:         fm.Extra,
 	}, nil
 }

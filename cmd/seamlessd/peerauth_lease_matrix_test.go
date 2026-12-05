@@ -412,10 +412,14 @@ func lmFirstJSON(text string) string {
 // owner's usage fill, probed without the rows a fill carries: an answer is a
 // refusal, never a session's path or a write. "usage" is the Diary's
 // mid-session usage push, probed the same way, with the Diary off as on every
-// default install: an answer is a refusal, never a write.
+// default install: an answer is a refusal, never a write. "pre-tool-use" is
+// tool-time rules' hook, off here as on every default install: an answer is
+// the plain ack (TestPeerAuthMatrix_ToolRules runs it on).
 var lmHookEvents = []string{"session-start", "user-prompt-submit", "stop", "post-tool-use", "subagent-start",
 	"subagent-stop", "permission-request", "session-taint", "transcript", "transcript/01MLMPR0BEAAAAAAAAAAAAAAAA",
-	"usage-backfill", "usage", "session-end"}
+	"usage-backfill", "usage",
+	"pre-tool-use",
+	"session-end"}
 
 // lmHookBody is one hook event's body naming the agent session id.
 func lmHookBody(id, cwd string) map[string]any {

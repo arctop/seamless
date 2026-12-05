@@ -250,7 +250,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#the-description-is-the-product">The description is the product</a></li><li class="lvl-2"><a href="#the-nine-kinds">The nine kinds</a></li><li class="lvl-2"><a href="#supersession-how-the-store-stays-honest">Supersession: how the store stays honest</a></li><li class="lvl-2"><a href="#edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete</a></li><li class="lvl-2"><a href="#memory-or-note">Memory or note?</a></li><li class="lvl-2"><a href="#global-vs-project">Global vs. project</a></li>
+      <li class="lvl-2"><a href="#the-description-is-the-product">The description is the product</a></li><li class="lvl-2"><a href="#the-nine-kinds">The nine kinds</a></li><li class="lvl-2"><a href="#supersession-how-the-store-stays-honest">Supersession: how the store stays honest</a></li><li class="lvl-2"><a href="#edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete</a></li><li class="lvl-2"><a href="#triggers">Triggers: a memory at the command it is about</a></li><li class="lvl-2"><a href="#memory-or-note">Memory or note?</a></li><li class="lvl-2"><a href="#global-vs-project">Global vs. project</a></li>
     </ul>
   </details>
   <p>In Seamless, a memory is one markdown file with YAML frontmatter holding one
@@ -280,11 +280,12 @@ the system needs your permission to be inspected.</p>
 </span></span></span><span class="line"><span class="cl"><span class="nn">---</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="l">body markdown</span><span class="w">
 </span></span></span></code></pre></div>
-<p>Two more keys appear only with optional features: <code>account</code> names the
+<p>Three more keys appear only with optional features: <code>account</code> names the
 <a href="../../guides/peer-auth/#restricted-local-accounts">restricted local account</a> that
-wrote the content, and <code>may_contain</code> lists
+wrote the content, <code>may_contain</code> lists
 <a href="../../concepts/project-isolation/#provenance-stamps">provenance stamps</a> naming the
-fenced projects whose content the writing conversation held.
+fenced projects whose content the writing conversation held, and <code>triggers</code>
+ties the memory to the commands it is about (<a href="#triggers">below</a>).
 <a href="../../reference/storage/#memory-frontmatter">Storage</a> has every field.</p>
 <h2 id="the-description-is-the-product">The description is the product</h2>
 <p>Everything above the body is bookkeeping except one field. <strong>The <code>description</code> is
@@ -441,6 +442,40 @@ the new memory with <code>supersedes</code>, so the old one stays readable as hi
 <p>Never hand-stamp <code>invalid_at</code> or <code>superseded_by</code> in a file. They are set by the
 supersede path, which also updates the indexes; editing them by hand leaves the
 database disagreeing with the disk.</p>
+<h2 id="triggers">Triggers: a memory at the command it is about</h2>
+<p>A briefing and recall bring a memory in when a session starts or a prompt
+mentions its topic. A gotcha about a command is most useful at the moment an
+agent runs that command, which can be hours later. With
+<a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> on (an optional feature,
+off by default), a memory can carry triggers: patterns over the Bash commands
+agents run.</p>
+<div class="code-block" data-lang="yaml"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nt">triggers</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span>- <span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="l">Bash</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s1">&#39;^git\s+push\b.*--force&#39;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l">refuse</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span>- <span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="l">Bash</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s1">&#39;make\s+install&#39;</span><span class="w">
+</span></span></span></code></pre></div>
+<ul>
+<li><code>tool</code> is <code>Bash</code>, the one tool a trigger reads today, and <code>command</code> an
+<a href="https://github.com/google/re2/wiki/Syntax">RE2</a> pattern matched anywhere
+in the command (anchor it with <code>^</code> and <code>$</code> to match the whole), at most 512
+bytes. A memory carries at most 8.</li>
+<li><code>mode</code> is <code>warn</code> (the default) or <code>refuse</code>. A warn shows the agent the
+memory beside the command's result, after the command ran. A refuse stops
+the command, but only on a memory the owner confirmed (write screening's
+release, <strong>Mark safe</strong> or <strong>Accept</strong>) as it reads now; on an agent-written
+memory it warns, and says so.</li>
+</ul>
+<p>Agents set them with <code>memory_write</code> and <code>memory_edit</code> (<code>triggers</code>, and
+<code>triggers_clear</code> to remove them all), arguments that exist only while the
+feature is on; <code>memory_read</code> returns them. An invalid entry is refused naming
+its field (<code>invalid triggers: triggers[0].command: ...</code>), and nothing is
+written. A trigger written by hand that the index cannot apply is skipped,
+never the memory: it stays indexed, <code>memory_read</code> and the memory's console
+page name the skipped entry, and <code>seamlessd doctor</code> lists it. A supersede
+copies no trigger to the replacement, and a gardener merge keeps the
+survivor's, so a retired memory's rules stop with it.</p>
 <h2 id="memory-or-note">Memory or note?</h2>
 <p>The single most common confusion:</p>
 <div class="table-wrap">
@@ -505,7 +540,7 @@ the global scope. Pass <code>project: global</code> to mean it on purpose. See
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#the-description-is-the-product">The description is the product</a></li><li class="lvl-2"><a href="#the-nine-kinds">The nine kinds</a></li><li class="lvl-2"><a href="#supersession-how-the-store-stays-honest">Supersession: how the store stays honest</a></li><li class="lvl-2"><a href="#edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete</a></li><li class="lvl-2"><a href="#memory-or-note">Memory or note?</a></li><li class="lvl-2"><a href="#global-vs-project">Global vs. project</a></li>
+      <li class="lvl-2"><a href="#the-description-is-the-product">The description is the product</a></li><li class="lvl-2"><a href="#the-nine-kinds">The nine kinds</a></li><li class="lvl-2"><a href="#supersession-how-the-store-stays-honest">Supersession: how the store stays honest</a></li><li class="lvl-2"><a href="#edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete</a></li><li class="lvl-2"><a href="#triggers">Triggers: a memory at the command it is about</a></li><li class="lvl-2"><a href="#memory-or-note">Memory or note?</a></li><li class="lvl-2"><a href="#global-vs-project">Global vs. project</a></li>
     </ul>
   </aside>
   

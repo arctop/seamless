@@ -827,6 +827,14 @@ func dgRunScript(t *testing.T, s *dgScript) {
 	})
 	s.ok(loose, "recall-unbound-global", "recall", map[string]any{"query": "example style guide"})
 	s.ok(loose, "project-list-unbound", "project_list", map[string]any{})
+
+	// ---- tool-time rules (tool_rules, off by default) -------------------
+	// The PreToolUse hook's route answers the plain ack while the feature is
+	// off, before it reads or writes anything; no install wires the hook then.
+	s.hook("hook-pre-tool-use-off", "pre-tool-use", nil, map[string]any{
+		"session_id": "dg-claude-0001", "cwd": dgRepoA, "hook_event_name": "PreToolUse",
+		"tool_name": "Bash", "tool_input": map[string]any{"command": "make example-deploy"},
+	})
 }
 
 // dgConsolePages are the console pages captured after the script, read with
@@ -1436,8 +1444,8 @@ var dgAccepted = []struct {
 	// tools/list), which moves the Settings subnav's count and adds its
 	// unchecked box to the Home welcome card. Clearing a step's gate now
 	// passes its holder's live claim, which tasks_update's description says.
-	{"console.txt", "tell: the Settings subnav counts five features",
-		"1 of 5 on", "1 of 4 on", 2},
+	{"console.txt", "tell and tool rules: the Settings subnav counts six features",
+		"1 of 6 on", "1 of 4 on", 2},
 	{"console.txt", "tell: the Home welcome card offers tells, unchecked",
 		"\n    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"tell\">\n" +
 			"      <input type=\"checkbox\" name=\"feature_tell\" value=\"1\">\n" +
@@ -1450,6 +1458,27 @@ var dgAccepted = []struct {
 		"releases it. The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, " +
 			"not on the holder, so it clears over the claim, and the holder is told once.\",",
 		"releases it.\",", 1},
+
+	// Open: tool-time rules (task 01M92KX5R0X4NT3V4SFRFMTVP2), an optional
+	// feature, off by default. Off, every install still gains its route, whose
+	// answer is the plain ack (the script's last step); the feature registry's
+	// sixth row, which Settings counts (the tell entry above counts both); and
+	// the Home welcome card's unchecked opt-in after write screening's and
+	// tells', shown to every install that has not picked a level yet.
+	{"transcript.json", "tool rules: the pre-tool-use route's off answer, the plain ack",
+		",\n  {\n    \"request\": {\n      \"body\": {\n        \"cwd\": \"/work/example-open-alpha\",\n" +
+			"        \"hook_event_name\": \"PreToolUse\",\n        \"session_id\": \"dg-claude-0001\",\n" +
+			"        \"tool_input\": {\n          \"command\": \"make example-deploy\"\n        },\n        \"tool_name\": \"Bash\"\n" +
+			"      }\n    },\n    \"result\": {\n      \"continue\": true,\n      \"suppressOutput\": true\n    },\n" +
+			"    \"status\": 200,\n    \"step\": \"122-hook-pre-tool-use-off\",\n    \"surface\": \"hook pre-tool-use\"\n  }", "", 1},
+	{"console.txt", "tool rules: the Home welcome card offers the feature, unchecked",
+		"    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"tool_rules\">\n" +
+			"      <input type=\"checkbox\" name=\"feature_tool_rules\" value=\"1\">\n" +
+			"      <span><strong>Also turn on tool-time rules</strong>\n" +
+			"        <small>A memory can carry triggers, patterns over the Bash commands agents run, and Claude Code shows the agent " +
+			"the memory a command matched. It takes effect once <span class=\"mono\">seamlessd install-hooks</span> adds its hook. " +
+			"Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
+			"    </label>\n    \n", "", 1},
 }
 
 // dgAccept maps the accepted differences in file's normalized text back to

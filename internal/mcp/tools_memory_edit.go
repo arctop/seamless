@@ -9,6 +9,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/files"
 )
 
 // editVsSupersede is the lifecycle boundary both edit tools police, in one place
@@ -57,6 +58,8 @@ func memoryEditTool() mcp.Tool {
 		mcp.WithString("description", mcp.Description("replace the one-line description (<=150 chars -- the only text shown in indexes); omit to leave it untouched")),
 		mcp.WithArray("tags_add", mcp.WithStringItems(), mcp.Description("tags to add, leaving the rest in place (a comma-separated string is also accepted)")),
 		mcp.WithArray("tags_remove", mcp.WithStringItems(), mcp.Description("tags to remove, leaving the rest in place; this is how a tag gets cleared (a comma-separated string is also accepted)")),
+		withTriggersParam(),
+		withTriggersClearParam(),
 	)
 }
 
@@ -84,7 +87,20 @@ func (s *Server) handleMemoryEdit(ctx context.Context, req mcp.CallToolRequest) 
 			return errResult("memory_edit", err)
 		}
 	}
-	metadata := argPresent(req, "description") || argPresent(req, "tags_add") || argPresent(req, "tags_remove")
+	// Tool-time rules (triggers.go): checked whole before anything lands.
+	triggers, setTriggers, err := s.triggersArg(ctx, req)
+	if err != nil {
+		return errResult("memory_edit", err)
+	}
+	clearTriggers, err := s.triggersClearArg(ctx, req)
+	if err != nil {
+		return errResult("memory_edit", err)
+	}
+	if setTriggers && clearTriggers {
+		return errResult("memory_edit", errTriggersAndClear)
+	}
+	metadata := argPresent(req, "description") || argPresent(req, "tags_add") || argPresent(req, "tags_remove") ||
+		setTriggers || clearTriggers
 	if len(edits) == 0 && !metadata {
 		return errResult("memory_edit", errors.New(
 			"nothing to change: pass edits, and/or description, tags_add, tags_remove"))
@@ -170,6 +186,12 @@ func (s *Server) handleMemoryEdit(ctx context.Context, req mcp.CallToolRequest) 
 			drop := argStrings(req, "tags_remove")
 			cur.Tags = slices.DeleteFunc(cur.Tags, func(t string) bool { return slices.Contains(drop, t) })
 		}
+		if setTriggers {
+			cur.Triggers = triggers
+		}
+		if clearTriggers {
+			files.ClearTriggers(&cur)
+		}
 		cur.Updated = now
 		// Model attribution follows the CONTENT, the rule memory_write and
 		// memory_append both apply: the replacement prose was produced by the model
@@ -192,9 +214,10 @@ func (s *Server) handleMemoryEdit(ctx context.Context, req mcp.CallToolRequest) 
 			textOwned(oldBody, newBody, false) && textOwned(before.Description, cur.Description, true))
 		cur.Favorite = starAfter(cur.Favorite, judge.account,
 			newBody != oldBody || cur.Description != before.Description)
-		// An edit that writes text -- body edits, a description, added tags --
-		// carries the conversation's stamps; a tag removal alone writes none.
-		if len(edits) > 0 || argPresent(req, "description") || argPresent(req, "tags_add") {
+		// An edit that writes text -- body edits, a description, added tags,
+		// triggers -- carries the conversation's stamps; a tag removal alone,
+		// or clearing the triggers, writes none.
+		if len(edits) > 0 || argPresent(req, "description") || argPresent(req, "tags_add") || setTriggers {
 			stampMemory(ctx, &cur)
 		}
 		// A restricted account's edit of a briefing-injected kind -- its own
@@ -240,6 +263,9 @@ func (s *Server) handleMemoryEdit(ctx context.Context, req mcp.CallToolRequest) 
 	// one that leaves the stage headerless still renders as status unknown.
 	if hint := stageHeaderHint(mem.Kind, newBody); hint != "" {
 		resp["stage_hint"] = hint
+	}
+	if note := s.triggersNote(ctx, mem); note != "" {
+		resp["triggers_note"] = note
 	}
 	return jsonResult(s.withholdContent(ctx, mem.Project, resp, memoryEditContentFields))
 }

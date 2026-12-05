@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
@@ -137,7 +138,23 @@ func (s *Service) stillConfirmed(m core.Memory, digest string) bool {
 		}
 		full = read
 	}
-	return core.MemoryDigest(full) == digest
+	return sameContent(full, digest)
+}
+
+// sameContent reports whether full, a memory as its file holds it, still
+// says what digest fingerprints. A body that does not end in a newline is
+// written with one (files wrapDocument), while a confirmation stamped at the
+// write (screening's release) digests the body as it was given: the same
+// text one final newline short still matches. Nothing else does.
+func sameContent(full core.Memory, digest string) bool {
+	if core.MemoryDigest(full) == digest {
+		return true
+	}
+	if body, ok := strings.CutSuffix(full.Body, "\n"); ok {
+		full.Body = body
+		return core.MemoryDigest(full) == digest
+	}
+	return false
 }
 
 // provenanceMarks maps each memory to its line suffix. Callers ask
@@ -312,8 +329,7 @@ func (s *Service) addTrusted(ctx context.Context, w *withholding, mems []core.Me
 		if !ok {
 			continue
 		}
-		digest := core.MemoryDigest(full)
-		if (hasConf && conf == digest) || (reviewed && rec.ReviewDigest == digest) {
+		if (hasConf && sameContent(full, conf)) || (reviewed && sameContent(full, rec.ReviewDigest)) {
 			w.trusted[m.ID] = true
 		}
 	}

@@ -174,6 +174,11 @@ type memoryItem struct {
 	// in M mishap reports" first, and only while M is above zero. A review's
 	// count: no band, no delta, and no weight in utility.
 	MishapReports int
+
+	// Tool-time rules, while the feature is on (toolrules.go): the memory's
+	// triggers, and how many times one matched an agent's command.
+	Triggers    []memoryTriggerFact
+	RuleMatches int
 }
 
 // memoryNoun is what a list of n memories of kind calls them.
@@ -279,6 +284,8 @@ func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memor
 	} else {
 		item.MishapReports = n
 	}
+
+	s.fillToolRules(ctx, item, d.ID)
 	page.Memory = item
 	s.render(w, r, "memories", pageData{Title: "Memory " + d.Name, Active: "memories", Data: memoriesData{Item: page}})
 }

@@ -229,6 +229,18 @@ features:
   # is hidden and seam tell says so; a tell already sent is still delivered.
   # env: SEAMLESS_FEATURES_TELL
   tell: false
+  # Tool-time rules: a memory may carry triggers, patterns over the Bash
+  # commands agents run (frontmatter triggers, or memory_write's and
+  # memory_edit's triggers argument, which exists only while this is on).
+  # Claude Code's PreToolUse hook matches every Bash call against the triggers
+  # in the session's scope: a match shows the agent that memory beside the
+  # command's result, or refuses the command when the trigger says refuse and
+  # you confirmed the memory under write screening. seamlessd install-hooks
+  # wires the hook only while this is on, so run it (or let an update run it)
+  # after turning it on or off; doctor warns while the two disagree. Off, no
+  # trigger is deleted.
+  # env: SEAMLESS_FEATURES_TOOL_RULES
+  tool_rules: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:

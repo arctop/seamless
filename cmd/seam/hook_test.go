@@ -263,6 +263,8 @@ func TestRunHook_BudgetAndDeadlineFollowTheEventAndClient(t *testing.T) {
 			[]time.Duration{100 * ms, 200 * ms, 400 * ms, 300 * ms},
 			"seam hook: request not sent after 5 attempts over 1s",
 		},
+		// pre-tool-use dials once: no wait, and the one refusal ends it.
+		hookNoDialRetry: {nil, "seam hook: request not sent: "},
 	}
 	for _, client := range append([]string{""}, hookClients...) {
 		for _, h := range hookEvents {
@@ -284,6 +286,9 @@ func TestRunHook_BudgetAndDeadlineFollowTheEventAndClient(t *testing.T) {
 				require.Contains(t, errb.String(), want.msg)
 				require.Equal(t, want.waits, clk.recorded())
 				require.Equal(t, budget, clk.waited())
+				if budget == hookNoDialRetry {
+					return // no wait to read the deadline from: hook_pre_tool_test.go pins it on the real clock
+				}
 
 				deadline := clk.lastDeadline()
 				require.False(t, deadline.IsZero(), "the retries ran without a deadline")
@@ -507,7 +512,8 @@ func TestRunHook_GivesUpAtItsDeadlineWhateverTheNetworkDoes(t *testing.T) {
 // client joins without a decision about its budget. Each budget also leaves at
 // least 3s of the event's deadline for an attempt that connects at the end of
 // it: more than the 2s the daemon gives itself for a briefing or a recall
-// (internal/hooks handler.go hookTimeout).
+// (internal/hooks handler.go hookTimeout). pre-tool-use dials once (a Bash
+// call waits on it) and leaves twice the daemon's 500ms for the answer.
 func TestHookDialBudgets_ByClientAndEvent(t *testing.T) {
 	const full, short = 5 * time.Second, time.Second
 	want := map[string]map[string]time.Duration{
@@ -521,6 +527,7 @@ func TestHookDialBudgets_ByClientAndEvent(t *testing.T) {
 			"permission-request": full,
 			"stop":               short,
 			"session-taint":      full,
+			"pre-tool-use":       0,
 		},
 		"codex": {
 			"session-start":      full,
@@ -532,6 +539,7 @@ func TestHookDialBudgets_ByClientAndEvent(t *testing.T) {
 			"permission-request": full,
 			"stop":               short,
 			"session-taint":      full,
+			"pre-tool-use":       0,
 		},
 	}
 	got := map[string]map[string]time.Duration{}
@@ -539,7 +547,12 @@ func TestHookDialBudgets_ByClientAndEvent(t *testing.T) {
 		got[client] = map[string]time.Duration{}
 		for _, h := range hookEvents {
 			got[client][h.event] = h.dialBudgetFor(client)
-			require.GreaterOrEqual(t, h.deadline-got[client][h.event], 3*time.Second,
+			// pre-tool-use's daemon gives itself ToolRulesHookTimeout, not 2s.
+			served := 3 * time.Second
+			if h.event == "pre-tool-use" {
+				served = 2 * hooks.ToolRulesHookTimeout
+			}
+			require.GreaterOrEqual(t, h.deadline-got[client][h.event], served,
 				"%s/%s: an attempt that connects at the end of the budget must still have time to be served", client, h.event)
 		}
 	}
@@ -636,8 +649,8 @@ func TestHookDeadlines_EndBeforeEveryClientKillsTheHook(t *testing.T) {
 }
 
 // The deadlines by event, pinned whole so no event joins without one: a second
-// under the 10s every client gives a command hook, and under the 5s both
-// clients give user-prompt-submit.
+// under the 10s every client gives a command hook, under the 5s both clients
+// give user-prompt-submit, and under the 3s Claude Code gives pre-tool-use.
 func TestHookDeadlines_ByEvent(t *testing.T) {
 	const s = time.Second
 	want := map[string]time.Duration{
@@ -650,6 +663,7 @@ func TestHookDeadlines_ByEvent(t *testing.T) {
 		"permission-request": 9 * s,
 		"stop":               9 * s,
 		"session-taint":      9 * s,
+		"pre-tool-use":       1 * s,
 	}
 	got := map[string]time.Duration{}
 	for _, h := range hookEvents {
@@ -665,9 +679,10 @@ func TestHookCmd_HelpDerivesTheDialBudgetsAndDeadlines(t *testing.T) {
 	help := commandHelp(hookCmd)
 	require.Contains(t, help, "\ndial retry: 5s for session-start, session-end, post-tool-use, "+
 		"subagent-start, subagent-stop (claude-code), permission-request, session-taint; "+
-		"1s for user-prompt-submit, subagent-stop (codex), stop\n")
+		"1s for user-prompt-submit, subagent-stop (codex), stop; 0s for pre-tool-use\n")
 	require.Contains(t, help, "\ndeadline: 9s for session-start, session-end, post-tool-use, "+
-		"subagent-start, subagent-stop, permission-request, stop, session-taint; 4s for user-prompt-submit\n")
+		"subagent-start, subagent-stop, permission-request, stop, session-taint; 4s for user-prompt-submit; "+
+		"1s for pre-tool-use\n")
 }
 
 // The pin that keeps the CLI's copy of the event table honest against the
