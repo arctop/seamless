@@ -76,6 +76,67 @@ func TestSessionEnd_AllTypedMishapsOmitTheUntypedCount(t *testing.T) {
 	require.ElementsMatch(t, []any{"live-state", "fabricated"}, types)
 }
 
+// One entry of each newer type, two relayed for a subagent: every one is
+// typed, so the answer carries no mishaps_untyped, and the relayed ones keep
+// who they are about beside the type.
+func TestSessionEnd_RecordsTheNewerTypesAndAttributions(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	cli := dialClient(t, ctx, url, testKey)
+
+	callJSON(t, ctx, cli, "session_start", map[string]any{"cwd": "/work/demo"})
+	stray := "stray-file: left a scratch dump in the repository root"
+	skipped := "skipped-step (agent rg2): committed before the gate ran"
+	refused := "Guard-Refusal(agent a, reported earlier in the wave) : the commit hook refused the runbook edit"
+	end := callJSON(t, ctx, cli, "session_end", map[string]any{
+		"findings": "done",
+		"mishaps":  []string{stray, skipped, refused},
+	})
+	require.Equal(t, float64(3), end["mishaps_recorded"])
+	require.NotContains(t, end, "mishaps_untyped", "every newer type is a type")
+
+	byDesc := map[string]map[string]any{}
+	for _, m := range mishapEvents(t, db) {
+		byDesc[m["description"].(string)] = m
+	}
+	require.Len(t, byDesc, 3, "every description is the entry as written, prefix and all")
+	require.Equal(t, "stray-file", byDesc[stray]["type"])
+	require.NotContains(t, byDesc[stray], "attribution", "no parenthetical, no attribution")
+	require.Equal(t, "skipped-step", byDesc[skipped]["type"])
+	require.Equal(t, "agent rg2", byDesc[skipped]["attribution"])
+	require.Equal(t, "guard-refusal", byDesc[refused]["type"])
+	require.Equal(t, "agent a, reported earlier in the wave", byDesc[refused]["attribution"])
+}
+
+// A parenthetical the prefix rule cannot read leaves its entry untyped, never
+// refused: recorded as written, counted in mishaps_untyped, no attribution.
+func TestSessionEnd_UnreadableAttributionsAreUntyped(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	cli := dialClient(t, ctx, url, testKey)
+
+	callJSON(t, ctx, cli, "session_start", map[string]any{"cwd": "/work/demo"})
+	over := "shell-trap (" + strings.Repeat("a", 95) + "): the parenthetical runs past its bound"
+	unclosed := "shell-trap (agent rg2: never closed"
+	unknown := "note (agent rg2): not a type"
+	end := callJSON(t, ctx, cli, "session_end", map[string]any{
+		"findings": "done",
+		"mishaps":  []string{over, unclosed, unknown, "other (agent b): typed"},
+	})
+	require.Equal(t, float64(4), end["mishaps_recorded"])
+	require.Equal(t, float64(3), end["mishaps_untyped"])
+	byDesc := map[string]map[string]any{}
+	for _, m := range mishapEvents(t, db) {
+		byDesc[m["description"].(string)] = m
+	}
+	require.Len(t, byDesc, 4)
+	for _, desc := range []string{over, unclosed, unknown} {
+		require.NotContains(t, byDesc[desc], "type", "%q", desc)
+		require.NotContains(t, byDesc[desc], "attribution", "%q", desc)
+	}
+	require.Equal(t, "agent b", byDesc["other (agent b): typed"]["attribution"])
+}
+
 // session_end's mishaps argument asks for the prefix in the guidance's own
 // words, which name core's vocabulary, and keeps the exact-slug instruction.
 func TestSessionEndTool_MishapsAskForTheTypePrefix(t *testing.T) {
@@ -95,4 +156,5 @@ func TestSessionEndTool_MishapsAskForTheTypePrefix(t *testing.T) {
 	require.Contains(t, desc, "exact slug")
 	require.True(t, strings.Contains(desc, `"ignored-warning: violated chroma-boot-race by ..."`),
 		"the example shows a typed entry naming its memory")
+	require.Contains(t, desc, "in parentheses before the colon", "a relayed report names its subagent")
 }

@@ -1119,6 +1119,13 @@ time unless `--days` narrows it; `--type` keeps one type's reports (`untyped`:
 those that named none) and `--project` one project's (`global`: the global
 scope's). The type table always counts every type in the scope and window. It
 reads `/console/mishaps?format=json`; `--json` prints that answer as-is.
+Each memory's line reads "named in 3 reports, surfaced 41 times": the reports
+that named it, and the times it surfaced to agents in the window. All time,
+that is the retrieval statistics as of their last rebuild, the count the
+memory's console page shows; with `--days`, it is counted from the event log.
+A report relayed for a subagent ends with who it is for,
+`(cc/quiet-otter, for agent x)`: the name its prefix gave in parentheses before
+the colon ([attribution](https://thereisnospoon.org/docs/concepts/sessions/#mishaps)).
 
 ### seam usage {#seam_usage}
 

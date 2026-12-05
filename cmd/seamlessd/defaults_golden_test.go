@@ -1402,6 +1402,18 @@ var dgAccepted = []struct {
 			"      <a class=\"\" href=\"/console/sessions?status=active&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Active</a>\n" +
 			"      <a class=\"\" href=\"/console/sessions?status=completed&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Completed</a>\n" +
 			"      <a class=\"\" href=\"/console/sessions?status=expired&amp;w=24h&amp;sort=recent&amp;q=&amp;day=&amp;retained=\">Expired</a>\n", 1},
+
+	// Mishap types and attribution (plan:workflow-gaps WG-5, task
+	// 01M92KTZ2B48FR5HXYAMP5RRC5): every install's mishap guidance
+	// (agentguide.MishapPrefix, in the MCP instructions and in session_end's
+	// mishaps argument) names the three new types and asks a report relayed
+	// for a subagent to name it in parentheses before the colon.
+	{"initialize.json", "mishaps: the instructions name the new types and the attribution",
+		`Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal or other); an entry relayed for a subagent names the subagent in parentheses before the colon, as in \"shell-trap (agent x): ...\".`,
+		`Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated or other).`, 1},
+	{"tools_list.json", "mishaps: session_end's mishaps names the new types and the attribution",
+		`Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal or other); an entry relayed for a subagent names the subagent in parentheses before the colon, as in \"shell-trap (agent x): ...\".`,
+		`Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated or other).`, 1},
 }
 
 // dgAccept maps the accepted differences in file's normalized text back to

@@ -12,15 +12,23 @@ const MCPInstructions = "Use Seamless as durable context. Recall before guessing
 	"For non-trivial work, read injected briefing/recall context before searching again. Claude Code and Codex hooks start your session and bind your tool calls to it, so you rarely need session_start: call it only from a client without hooks (with cwd or project) or to move this connection to another project. Close with session_end and concise findings when the work needs a handoff. If this session caused any mishaps (an action a warning said not to take, live state touched by mistake), self-report them in session_end's mishaps field -- recurrence review is how they get fixed. " + MishapPrefix + ". Claim shared plan steps with tasks_claim before working them. When writing a memory, " + KindDiscriminator + "; " + StageContract + ". Task vs stage: " + TaskVsStage + ". " + EditVsSupersede
 
 // MishapPrefix asks a session_end mishap entry to name its kind, so a
-// recurrence review can count the reports by kind. session_end's mishaps
-// argument and MCPInstructions both render it.
-const MishapPrefix = "Begin each mishap entry with its type and a colon (" + MishapTypeList + ")"
+// recurrence review can count the reports by kind, and a report relayed for a
+// subagent to name it (MishapAttribution), so the review can tell whose it
+// was. session_end's mishaps argument and MCPInstructions both render it.
+const MishapPrefix = "Begin each mishap entry with its type and a colon (" + MishapTypeList + "); " + MishapAttribution +
+	", as in \"shell-trap (agent x): ...\""
 
 // MishapTypeList is the mishap types as the guidance names them.
 // core.MishapTypes is the vocabulary; this package imports nothing, so
 // guidance_test holds this list to it, word for word and in order, and the
 // onboarding skill names it too (RequiredWorkflowTerms).
-const MishapTypeList = "shell-trap, wrong-target, live-state, ignored-warning, fabricated or other"
+const MishapTypeList = "shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal or other"
+
+// MishapAttribution is the clause that asks a mishap entry an agent relays for
+// a subagent to name it: in one parenthetical between the type and the colon,
+// which core.ParseMishapEntry reads as the report's attribution. Subagents
+// share their parent's session, so the parent's report is their only channel.
+const MishapAttribution = "an entry relayed for a subagent names the subagent in parentheses before the colon"
 
 // KindDiscriminator is the constraint-vs-convention call an agent makes at
 // memory_write time. The memory_write kind parameter and MCPInstructions both
@@ -72,6 +80,7 @@ func RequiredWorkflowTerms() []string {
 		"inputSchema",
 		"mishaps",
 		MishapTypeList,
+		"in parentheses before the colon",
 		"constraint",
 		"convention",
 		"kind=stage",

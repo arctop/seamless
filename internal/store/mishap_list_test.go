@@ -174,3 +174,69 @@ func TestMishaps_ReadThroughTheView(t *testing.T) {
 	require.Equal(t, map[core.MishapType]int{"shell-trap": 1}, tally.ByType)
 	require.Equal(t, map[string]int{"MEM1": 1}, tally.ByMemory)
 }
+
+// A typed report reads the attribution recorded beside its type. A report
+// read as untyped reads none, its text keeping the parenthetical, and a
+// report recorded before attributions existed is not re-read from its text.
+func TestListMishaps_ReadsTheAttribution(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	id := func(n string) string { return "01MS00000000000000000000" + n }
+	mishapAt(t, db, id("01"), "S1", "demo", `{"description":"skipped-step (agent rg2): committed early","type":"skipped-step","attribution":"agent rg2"}`, now.Add(-time.Hour))
+	mishapAt(t, db, id("02"), "S1", "demo", `{"description":"future-type (agent rg2): x","type":"future-type","attribution":"agent rg2"}`, now.Add(-2*time.Hour))
+	mishapAt(t, db, id("03"), "S1", "demo", `{"description":"stray-file: odd","type":"stray-file","attribution":7}`, now.Add(-3*time.Hour))
+	mishapAt(t, db, id("04"), "S1", "demo", `{"description":"shell-trap (agent rg2): written before attributions"}`, now.Add(-4*time.Hour))
+
+	rows, err := ListMishaps(ctx, db, MishapFilter{})
+	require.NoError(t, err)
+	require.Equal(t, []string{id("01"), id("02"), id("03"), id("04")}, mishapIDs(rows))
+	require.Equal(t, core.MishapSkippedStep, rows[0].Type)
+	require.Equal(t, "agent rg2", rows[0].Attribution)
+	require.Equal(t, "skipped-step (agent rg2): committed early", rows[0].Description, "the description keeps its prefix")
+	require.Empty(t, rows[1].Type, "a type outside the vocabulary reads as none")
+	require.Empty(t, rows[1].Attribution, "and so does the attribution its prefix carried")
+	require.Equal(t, "future-type (agent rg2): x", rows[1].Description)
+	require.Equal(t, core.MishapStrayFile, rows[2].Type)
+	require.Empty(t, rows[2].Attribution, "an attribution that is no string names no one")
+	require.Empty(t, rows[3].Type, "no backfill: an old report stays untyped")
+	require.Empty(t, rows[3].Attribution)
+}
+
+// A reader whose vocabulary lacks a type, as a release from before it does,
+// counts a report of that type as untyped: in its rows, its chips and its
+// untyped filter. The stored word never makes a type; the vocabulary does.
+func TestMishaps_AReaderWithoutATypeCountsItUntyped(t *testing.T) {
+	saved := core.MishapTypes
+	t.Cleanup(func() { core.MishapTypes = saved })
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	mishapAt(t, db, "01MS0000000000000000000001", "S1", "demo",
+		`{"description":"stray-file (agent rg2): left a dump","type":"stray-file","attribution":"agent rg2"}`, now.Add(-time.Hour))
+	mishapAt(t, db, "01MS0000000000000000000002", "S1", "demo", `{"description":"shell-trap: quoting","type":"shell-trap"}`, now.Add(-2*time.Hour))
+
+	core.MishapTypes = []core.MishapType{core.MishapShellTrap, core.MishapWrongTarget, core.MishapLiveState,
+		core.MishapIgnoredWarning, core.MishapFabricated, core.MishapOther}
+	rows, err := ListMishaps(ctx, db, MishapFilter{})
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	require.Empty(t, rows[0].Type)
+	require.Empty(t, rows[0].Attribution)
+	require.Equal(t, "stray-file (agent rg2): left a dump", rows[0].Description)
+	tally, err := CountMishaps(ctx, db, MishapFilter{})
+	require.NoError(t, err)
+	require.Equal(t, map[core.MishapType]int{"shell-trap": 1, "": 1}, tally.ByType)
+	untyped, err := ListMishaps(ctx, db, MishapFilter{Type: core.MishapUntyped})
+	require.NoError(t, err)
+	require.Equal(t, []string{"01MS0000000000000000000001"}, mishapIDs(untyped))
+	_, err = ListMishaps(ctx, db, MishapFilter{Type: "stray-file"})
+	require.ErrorContains(t, err, `invalid mishap type "stray-file"`, "a filter word it does not know is refused")
+
+	// This release knows the type.
+	core.MishapTypes = saved
+	rows, err = ListMishaps(ctx, db, MishapFilter{})
+	require.NoError(t, err)
+	require.Equal(t, core.MishapStrayFile, rows[0].Type)
+	require.Equal(t, "agent rg2", rows[0].Attribution)
+}

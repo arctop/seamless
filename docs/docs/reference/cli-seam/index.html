@@ -1103,7 +1103,14 @@ of how many there are of each type and of the memories the reports named. All
 time unless <code>--days</code> narrows it; <code>--type</code> keeps one type's reports (<code>untyped</code>:
 those that named none) and <code>--project</code> one project's (<code>global</code>: the global
 scope's). The type table always counts every type in the scope and window. It
-reads <code>/console/mishaps?format=json</code>; <code>--json</code> prints that answer as-is.</p>
+reads <code>/console/mishaps?format=json</code>; <code>--json</code> prints that answer as-is.
+Each memory's line reads &quot;named in 3 reports, surfaced 41 times&quot;: the reports
+that named it, and the times it surfaced to agents in the window. All time,
+that is the retrieval statistics as of their last rebuild, the count the
+memory's console page shows; with <code>--days</code>, it is counted from the event log.
+A report relayed for a subagent ends with who it is for,
+<code>(cc/quiet-otter, for agent x)</code>: the name its prefix gave in parentheses before
+the colon (<a href="../../concepts/sessions/#mishaps">attribution</a>).</p>
 <h3 id="seam_usage">seam usage</h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam usage <span class="o">[</span>--json<span class="o">]</span>
 </span></span></code></pre></div>

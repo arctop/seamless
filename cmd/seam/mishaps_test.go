@@ -6,20 +6,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// fxMishaps is the console's mishap list: two typed reports (one naming a
-// memory), an old untyped one, and a memory gone from the index.
-const fxMishaps = `{"window":"all","windowLabel":"all time","total":3,"shown":3,"types":[` +
+// fxMishaps is the console's mishap list: four typed reports (one naming a
+// memory, two relayed for a subagent, one of them with no session), an old
+// untyped one, and a memory gone from the index.
+const fxMishaps = `{"window":"all","windowLabel":"all time","total":5,"shown":5,"types":[` +
 	`{"type":"shell-trap","meaning":"m","count":2},{"type":"wrong-target","meaning":"m","count":0},` +
 	`{"type":"live-state","meaning":"m","count":0},{"type":"ignored-warning","meaning":"m","count":0},` +
-	`{"type":"fabricated","meaning":"m","count":0},{"type":"other","meaning":"m","count":0},` +
-	`{"type":"untyped","meaning":"m","count":1}],"mishaps":[` +
+	`{"type":"fabricated","meaning":"m","count":0},{"type":"stray-file","meaning":"m","count":0},` +
+	`{"type":"skipped-step","meaning":"m","count":1},{"type":"guard-refusal","meaning":"m","count":1},` +
+	`{"type":"other","meaning":"m","count":0},{"type":"untyped","meaning":"m","count":1}],"mishaps":[` +
 	`{"id":"01KMMMMMMMMMMMMMMMMMMMMMM1","ts":"2999-01-01T00:00:00Z","type":"shell-trap","text":"a bare == in zsh died",` +
 	`"description":"shell-trap: a bare == in zsh died","project":"example-project","sessionId":"01KHHHHHHHHHHHHHHHHHHHHHHH","session":"cc/quiet-otter"},` +
+	`{"id":"01KMMMMMMMMMMMMMMMMMMMMMM4","ts":"2999-01-01T00:00:00Z","type":"skipped-step","attribution":"agent rg2","text":"committed before the gate",` +
+	`"description":"skipped-step (agent rg2): committed before the gate","project":"example-project","sessionId":"01KHHHHHHHHHHHHHHHHHHHHHHH","session":"cc/quiet-otter"},` +
 	`{"id":"01KMMMMMMMMMMMMMMMMMMMMMM2","ts":"2999-01-01T00:00:00Z","type":"shell-trap","text":"zsh-equals-expansion bit again",` +
 	`"description":"shell-trap: zsh-equals-expansion bit again","memories":[{"id":"01KAAAAAAAAAAAAAAAAAAAAAAA","name":"zsh-equals-expansion"}]},` +
+	`{"id":"01KMMMMMMMMMMMMMMMMMMMMMM5","ts":"2999-01-01T00:00:00Z","type":"guard-refusal","attribution":"agent a","text":"the commit hook refused the edit",` +
+	`"description":"guard-refusal (agent a): the commit hook refused the edit"},` +
 	`{"id":"01KMMMMMMMMMMMMMMMMMMMMMM3","ts":"0001-01-01T00:00:00Z","text":"pkill matched the live daemon","description":"pkill matched the live daemon","project":"example-project"}` +
-	`],"memories":[{"id":"01KAAAAAAAAAAAAAAAAAAAAAAA","name":"zsh-equals-expansion","count":2},` +
-	`{"id":"01KBBBBBBBBBBBBBBBBBBBBBBB","missing":true,"count":1}]}`
+	`],"memories":[{"id":"01KAAAAAAAAAAAAAAAAAAAAAAA","name":"zsh-equals-expansion","count":2,"surfaced":14},` +
+	`{"id":"01KBBBBBBBBBBBBBBBBBBBBBBB","missing":true,"count":1,"surfaced":1}]}`
 
 // fxMishapsTrap is the list filtered to one type, cut at its first report.
 const fxMishapsTrap = `{"type":"shell-trap","days":3,"windowLabel":"last 3 days","total":3,"shown":2,"types":[` +
@@ -38,21 +44,26 @@ func TestMishaps_TableByTypeThenTheReports(t *testing.T) {
 	fx := mishapsFixture(t)
 	out, errb, code := fx.run(t, "mishaps")
 	require.Equal(t, 0, code, errb)
-	require.Equal(t, "3 mishaps reported (all time)\n"+
+	require.Equal(t, "5 mishaps reported (all time)\n"+
 		"  shell-trap       2\n"+
 		"  wrong-target     0\n"+
 		"  live-state       0\n"+
 		"  ignored-warning  0\n"+
 		"  fabricated       0\n"+
+		"  stray-file       0\n"+
+		"  skipped-step     1\n"+
+		"  guard-refusal    1\n"+
 		"  other            0\n"+
 		"  untyped          1\n"+
 		"\n"+
 		"memories named:\n"+
-		"  zsh-equals-expansion             2\n"+
-		"  01KBBBBB (no longer in the index) 1\n"+
+		"  zsh-equals-expansion             named in 2 reports, surfaced 14 times\n"+
+		"  01KBBBBB (no longer in the index) named in 1 report, surfaced 1 time\n"+
 		"\n"+
 		"  now   shell-trap       example-project a bare == in zsh died  (cc/quiet-otter)\n"+
+		"  now   skipped-step     example-project committed before the gate  (cc/quiet-otter, for agent rg2)\n"+
 		"  now   shell-trap       global         zsh-equals-expansion bit again\n"+
+		"  now   guard-refusal    global         the commit hook refused the edit  (for agent a)\n"+
 		"  -     untyped          example-project pkill matched the live daemon\n", out)
 }
 
@@ -82,7 +93,7 @@ func TestMishaps_JSONIsTheConsoleAnswer(t *testing.T) {
 // refused at parse time, naming what they take.
 func TestMishapsParse_RefusesBadFlags(t *testing.T) {
 	_, err := parse(commands(), []string{"mishaps", "--type", "shell_trap"})
-	require.ErrorContains(t, err, "valid values are shell-trap, wrong-target, live-state, ignored-warning, fabricated, other, untyped")
+	require.ErrorContains(t, err, "valid values are shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal, other, untyped")
 	_, err = parse(commands(), []string{"mishaps", "--days", "0"})
 	require.ErrorContains(t, err, "must be a positive integer")
 	_, err = parse(commands(), []string{"mishaps", "extra"})

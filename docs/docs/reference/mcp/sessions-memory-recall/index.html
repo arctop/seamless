@@ -607,7 +607,7 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 <td><code>mishaps</code></td>
 <td>array</td>
 <td>no</td>
-<td>Self-report mishaps this session caused: an action a warning or convention said not to take, live state touched by mistake, a command that hit the wrong target. Pass an array with one short entry per incident; omit when none happened. Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated or other). When a mishap violated a stored memory, name that memory by its exact slug in the entry (e.g. &quot;ignored-warning: violated chroma-boot-race by ...&quot;) -- the report is then linked to it. Recorded for recurrence review, not blame -- report them even when fully recovered.</td>
+<td>Self-report mishaps this session caused: an action a warning or convention said not to take, live state touched by mistake, a command that hit the wrong target. Pass an array with one short entry per incident; omit when none happened. Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal or other); an entry relayed for a subagent names the subagent in parentheses before the colon, as in &quot;shell-trap (agent x): ...&quot;. When a mishap violated a stored memory, name that memory by its exact slug in the entry (e.g. &quot;ignored-warning: violated chroma-boot-race by ...&quot;) -- the report is then linked to it. Recorded for recurrence review, not blame -- report them even when fully recovered.</td>
 </tr>
 <tr>
 <td><code>reason</code></td>

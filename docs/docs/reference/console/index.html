@@ -2077,8 +2077,10 @@ the same ones, its name ending with the account
 <strong>Projects</strong>: bars by agent time, or by model tokens on a day with none. Then
 <strong>Tasks closed</strong>, <strong>Kept</strong> (a superseded or archived memory is marked), and
 <strong>Moments</strong>: plans shipped, commits recorded (with what recorded them), flags
-set, and mishaps the agents reported. <strong>Show as table</strong> lists every figure the
-charts draw.</p>
+set, and mishaps the agents reported, each with its type and the session that
+reported it, and, for one it relayed for a subagent, who it was for (&quot;reported
+by cc/quiet-otter for agent x&quot;; <code>attribution</code> in the JSON). <strong>Show as table</strong>
+lists every figure the charts draw.</p>
 <p><strong>The rail.</strong> The month as a heat grid shaded by agent time, then its days,
 newest first: each with a bar of its agent time against the month's busiest
 day, the figure, a dot for each of its top projects, and its sessions and
@@ -2615,7 +2617,8 @@ last marked them reviewed (nothing at zero), and <code>g</code> then <code>f</co
 Overview's mishap card and the check-in's mishap count open it too.</p>
 <ul>
 <li><strong>Type chips</strong> - All, then each type with its count - <code>shell-trap</code>,
-<code>wrong-target</code>, <code>live-state</code>, <code>ignored-warning</code>, <code>fabricated</code>, <code>other</code> - and
+<code>wrong-target</code>, <code>live-state</code>, <code>ignored-warning</code>, <code>fabricated</code>, <code>stray-file</code>,
+<code>skipped-step</code>, <code>guard-refusal</code>, <code>other</code> - and
 <strong>untyped</strong>: reports that named no type, among them every report written
 before types existed. The counts cover the project and window in view
 whatever type is selected; point at a chip for what its type means.</li>
@@ -2627,18 +2630,33 @@ report the page drew, so one that arrives while you read stays new.</li>
 <li><strong>Reports</strong> - each with its type (or <code>untyped</code>), its text with the type
 prefix taken off, its project (click it to keep only that scope's reports),
 the session that reported it with its agent, and the memories it named.
+A report relayed for a subagent says who it is for (<strong>for agent x</strong>): the
+name its prefix gave in parentheses before the colon
+(<a href="../../concepts/sessions/#mishaps">attribution</a>). A report recorded before
+attributions existed keeps the type it was recorded with, so one written
+<code>shell-trap (agent x): ...</code> then still reads untyped.
 Click a row to read its event in the <a href="#read-in-place">reading panel</a>.</li>
-<li><strong>Memories named</strong> - every memory the reports in view named, with how many
-named it. A memory many reports name is one that is not preventing its
-mishap.</li>
+<li><strong>Memories named</strong> - every memory the reports in view named: &quot;named in 3
+reports, surfaced 41 times&quot;, how many of the reports in view named it, and
+how many times it surfaced to agents in the window, whatever the type and
+project. All time, that is the retrieval statistics as of their last
+rebuild, the count the memory's own page shows: the daemon's upkeep
+rebuilds them on its schedule, and the Overview, the Memories screen, a
+memory's page and the Retrieval screen as they open, but this screen never
+does, so its live updates stay quick. A narrower window is counted from the
+event log. A memory many reports name is one that is not preventing its
+mishap: surfaced often, agents saw it and did not heed it; surfaced rarely,
+it is not reaching them. Neither number has a target, so neither is judged.</li>
 </ul>
 <p>Filters: <code>?type=</code> (a type, or <code>untyped</code>), <code>?project=</code> (a slug, or <code>global</code>),
 and the window <code>?w=24h|7d|30d|all</code> (all time by default) or <code>?days=N</code>. A value
 the page cannot read is a 400 naming what it takes. <code>?format=json</code> answers
 <code>total</code>, <code>types</code> (each with its <code>count</code> and <code>meaning</code>), <code>shown</code> (the reports the
-filters select), <code>mishaps</code> (each with <code>type</code>, <code>text</code>, the recorded
-<code>description</code>, <code>project</code>, <code>sessionId</code>, <code>session</code> and <code>memories</code>), <code>memories</code>
-(each with its <code>count</code>), <code>review</code> (<code>at</code>, when you last marked the reports
+filters select), <code>mishaps</code> (each with <code>type</code>, <code>attribution</code> when it names one,
+<code>text</code>, the recorded <code>description</code>, <code>project</code>, <code>sessionId</code>, <code>session</code> and
+<code>memories</code>), <code>memories</code> (each with its <code>count</code>, and <code>surfaced</code>, the times it
+surfaced in the window, all time from the retrieval statistics and a narrower
+window from the event log), <code>review</code> (<code>at</code>, when you last marked the reports
 reviewed, and <code>new</code>, how many arrived since; absent while no report exists),
 each report's <code>new</code>, and <code>locked</code> while peer_auth leaves locked projects
 out. The list holds the newest 200.</p>
@@ -2682,7 +2700,9 @@ which moves under the body on a narrow screen:
 <li>a memory: <strong>In use</strong> (how often it surfaced, how long ago, its utility
 score, the sessions it surfaced to), what replaced it and what it
 replaces, up to five more of its kind in its project with a link to all,
-and its file path;</li>
+and its file path. Once a <a href="#mishaps">mishap report</a> has named the
+memory, <strong>In use</strong> opens with how many have (&quot;named in 3 mishap
+reports&quot;, the Mishaps page's count for it), with no band and no change;</li>
 <li>a note: <strong>On this page</strong> (its h2 and h3 headings as links, once there are
 two), the plans it is <strong>part of</strong> with their progress, more notes in its
 project (its working copies left out, as on the list), and its file path;</li>

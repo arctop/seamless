@@ -19,13 +19,20 @@ const mishapsArgDesc = "Self-report mishaps this session caused: an action a war
 // mishapPayload is the agent.mishap event payload for one reported entry. The
 // description is the entry as the agent wrote it (truncated to maxChars), type
 // prefix and all, exactly as before types existed; an entry that opens with a
-// type (core.ParseMishap) adds "type", and only then. The memory scan runs over
-// the whole entry, so a slug named anywhere in it links, prefix or not. An
-// untyped entry is recorded as it always was: never refused.
+// type (core.ParseMishapEntry) adds "type", and only then, and one whose
+// prefix names who it is about in parentheses ("shell-trap (agent rg2): ...",
+// a report relayed for a subagent) adds that as "attribution", omitted when
+// empty. The memory scan runs over the whole entry, so a slug named anywhere
+// in it links, prefix or not. An untyped entry is recorded as it always was:
+// never refused. The metadata feed (internal/feed) never carries the
+// attribution: like the description, it is the agent's own words.
 func mishapPayload(entry string, maxChars int, corpus []core.Memory) map[string]any {
 	payload := map[string]any{"description": events.Truncate(entry, maxChars)}
-	if typ, _ := core.ParseMishap(entry); typ != "" {
+	if typ, who, _ := core.ParseMishapEntry(entry); typ != "" {
 		payload["type"] = string(typ)
+		if who != "" {
+			payload["attribution"] = who
+		}
 	}
 	if ids := mishapMemoryIDs(entry, corpus); len(ids) > 0 {
 		payload["item_ids"] = ids

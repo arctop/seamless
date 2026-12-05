@@ -55,3 +55,17 @@ func TestMishapPrefix_ListsTheVocabulary(t *testing.T) {
 	require.Contains(t, MishapPrefix, "type and a colon ("+MishapTypeList+")")
 	require.Contains(t, MCPInstructions, MishapPrefix, "the server-wide guidance asks for the prefix too")
 }
+
+// The prefix sentence asks a relayed report to name its subagent, and its
+// example is one core reads that way: the type, who it is about, the text.
+func TestMishapPrefix_AsksARelayedReportToNameItsSubagent(t *testing.T) {
+	require.Contains(t, MishapPrefix, "); "+MishapAttribution+", as in ")
+	_, example, ok := strings.Cut(MishapPrefix, `as in "`)
+	require.True(t, ok, "the clause shows an example")
+	example, _, ok = strings.Cut(example, `"`)
+	require.True(t, ok)
+	typ, who, rest := core.ParseMishapEntry(example)
+	require.Equal(t, core.MishapShellTrap, typ)
+	require.Equal(t, "agent x", who)
+	require.Equal(t, "...", rest)
+}

@@ -267,20 +267,30 @@ func TestSeedReview(t *testing.T) {
 	})
 
 	// Mishaps, the held write, the lock request, sessions and usage.
-	t.Run("8 mishap reports", func(t *testing.T) {
+	t.Run("11 mishap reports", func(t *testing.T) {
 		reports, err := store.ListMishaps(ctx, db, store.MishapFilter{Project: ReviewOps, ByProject: true})
 		require.NoError(t, err)
-		require.Len(t, reports, 8)
-		types := map[core.MishapType]bool{}
+		require.Len(t, reports, 11)
+		types := map[core.MishapType]int{}
 		named := 0
+		var relayed []string
 		for _, r := range reports {
-			types[r.Type] = true
+			types[r.Type]++
 			if len(r.ItemIDs) > 0 {
 				named++
 			}
+			if r.Attribution != "" {
+				relayed = append(relayed, string(r.Type)+" for "+r.Attribution)
+			}
 		}
 		require.Len(t, types, len(core.MishapTypes)+1, "every type, and untyped")
+		for _, typ := range core.MishapTypes {
+			require.Equal(t, 1, types[typ], "one report of %s", typ)
+		}
+		require.Equal(t, 2, types[""], "two untyped")
 		require.Equal(t, 1, named)
+		require.Equal(t, []string{"skipped-step for subagent schema-check"}, relayed, "one relayed for a subagent")
+		require.Contains(t, reviewItem(t, fx, ReviewMishaps).Detail, "1 relayed for a subagent")
 	})
 	t.Run("one held write", func(t *testing.T) {
 		held, err := store.HeldWrites(ctx, db, store.HeldStatusHeld, 0)

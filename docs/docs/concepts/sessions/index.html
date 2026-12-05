@@ -717,12 +717,29 @@ shell or tool quirk broke a command), <code>wrong-target</code> (the wrong file,
 repository, branch, project or host), <code>live-state</code> (a running daemon, its data
 or a service touched by mistake), <code>ignored-warning</code> (something a warning,
 memory, convention or gate said not to do), <code>fabricated</code> (a made-up id, path,
-flag or fact used as real), or <code>other</code>. An entry with no type, or a word that is
-not one, is recorded as it always was, untyped, and the answer counts those in
-<code>mishaps_untyped</code>. Name the memory a mishap violated by its exact slug and the
-report links to it. The <a href="../../reference/console/#mishaps">Mishaps</a> screen and
+flag or fact used as real), <code>stray-file</code> (a scratch, temporary or output file
+written to the wrong place or left behind), <code>skipped-step</code> (a required step
+skipped or done out of order: work before a claim, a commit without its lock or
+gate, an edit during a check), <code>guard-refusal</code> (a guard, hook or permission
+check refused an action the work needed, rightly or by a false positive), or
+<code>other</code>. An entry with no type, or a word that is not one, is recorded as it
+always was, untyped, and the answer counts those in <code>mishaps_untyped</code>. Name the
+memory a mishap violated by its exact slug and the report links to it.</p>
+<p>A subagent shares its parent's session, so a mishap it caused reaches the
+record through the parent's report. The parent names the subagent in
+parentheses between the type and the colon -
+<code>shell-trap (agent x): a bare == died</code> - and the report keeps that name beside
+its type, as its attribution. The parenthetical, parentheses included, holds at
+most 96 bytes; one that is longer, unclosed, or not followed by the colon
+leaves the entry untyped. The type a report was recorded with is the one it
+keeps: nothing re-reads an older report's text, so one written as
+<code>shell-trap (agent x): ...</code> before attributions existed stays untyped, and a
+release that does not know a newer type counts that type's reports as untyped.</p>
+<p>The <a href="../../reference/console/#mishaps">Mishaps</a> screen and
 <a href="../../reference/cli-seam/#seam_mishaps"><code>seam mishaps</code></a> count reports by type and
-by the memories they named.</p>
+by the memories they named, with how many times each of those memories surfaced
+to agents in the same window. A memory's own page says how many reports named
+it, once one has (<a href="../../reference/console/#item-page">its page</a>).</p>
 <h2 id="flag">Flagging a session</h2>
 <p>A session that stands out as a whole - a big win, a bad failure, a run worth
 re-reading for another reason - can be flagged: <code>session_update</code> or

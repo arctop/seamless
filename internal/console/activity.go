@@ -315,6 +315,11 @@ func eventSummary(e core.Event) string {
 	case core.EventAgentMishap:
 		desc := payloadStr(p, "description")
 		if typ := mishapTypeOf(p); typ != "" {
+			// A report relayed for a subagent keeps who it is about, which
+			// MishapText takes off with the prefix.
+			if who := payloadStr(p, "attribution"); who != "" {
+				return "mishap (" + string(typ) + ", for " + who + "): " + snippet(core.MishapText(desc, typ), 120)
+			}
 			return "mishap (" + string(typ) + "): " + snippet(core.MishapText(desc, typ), 120)
 		}
 		return "mishap: " + snippet(desc, 120)
