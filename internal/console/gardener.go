@@ -159,6 +159,10 @@ type proposalCard struct {
 	StaleTask  *staleTaskView  `json:"staleTask,omitempty"`
 	SettlePlan *settlePlanView `json:"settlePlan,omitempty"`
 
+	// AddTrigger (give a memory agents' mishap reports keep naming a warn
+	// trigger, a tool-time rule).
+	AddTrigger *addTriggerView `json:"addTrigger,omitempty"`
+
 	// Inbox projections. These drive the rail row and the reader's action
 	// footer only; every one is json:"-" because ?format=json is the seam CLI's
 	// contract and its shape (groups/cards/counts) must not move.
@@ -284,6 +288,7 @@ var queueTaxonomy = []queueSection{
 var sectionOfKind = map[string]string{
 	store.ProposalToolError:    "errors",
 	store.ProposalMemoryWanted: "errors",
+	store.ProposalAddTrigger:   "errors",
 	store.ProposalMerge:        "cleanup",
 	store.ProposalConsolidate:  "cleanup",
 	store.ProposalArchive:      "cleanup",
@@ -519,6 +524,92 @@ type settleStepView struct {
 	Status string `json:"status"`
 }
 
+// addTriggerView is an add_trigger proposal: the memory, the trigger the
+// apply adds (always mode warn, whatever the payload says: the apply writes
+// nothing else), the model's line on what it catches, and the evidence -- the
+// mishap reports that named the memory, the commands they quote with whether
+// the pattern matches each, and how often briefings and recall surfaced the
+// memory in the same window.
+type addTriggerView struct {
+	MemoryID    string               `json:"memoryId"`
+	Name        string               `json:"name"`
+	Project     string               `json:"project,omitempty"`
+	MemoryKind  string               `json:"memoryKind,omitempty"`
+	Description string               `json:"description,omitempty"`
+	Tool        string               `json:"tool"`
+	Pattern     string               `json:"pattern"`
+	Mode        string               `json:"mode"`
+	PatternWhy  string               `json:"why,omitempty"`
+	ReportCount int                  `json:"reportCount"`
+	WindowDays  int                  `json:"windowDays"`
+	Surfaced    int                  `json:"surfaced"`
+	Reports     []triggerReportView  `json:"reports,omitempty"`
+	Commands    []triggerCommandView `json:"commands,omitempty"`
+	Model       string               `json:"model,omitempty"`
+}
+
+// triggerReportView is one mishap report an add_trigger proposal lists.
+type triggerReportView struct {
+	ID          string `json:"id"`
+	At          string `json:"at"`
+	Project     string `json:"project"`
+	Type        string `json:"type,omitempty"`
+	Attribution string `json:"attribution,omitempty"`
+	Text        string `json:"text"`
+}
+
+// Day is the UTC date of the report, "" when unknown.
+func (v triggerReportView) Day() string {
+	at, err := core.ParseTime(v.At)
+	if err != nil || at.IsZero() {
+		return ""
+	}
+	return at.UTC().Format("2006-01-02")
+}
+
+// Said is the report as the card shows it: its text, led by its type when the
+// text does not already open with it (a report keeps the prefix its agent
+// wrote, so a typed one usually does).
+func (v triggerReportView) Said() string {
+	if typ, _, _ := core.ParseMishapEntry(v.Text); v.Type == "" || string(typ) == v.Type {
+		return v.Text
+	}
+	return v.Type + ": " + v.Text
+}
+
+// triggerCommandView is one command the reports quote, and whether the drafted
+// pattern matches it.
+type triggerCommandView struct {
+	Command string `json:"command"`
+	Matches bool   `json:"matches"`
+}
+
+// addTriggerFrom reads an add_trigger payload into its view.
+func addTriggerFrom(p map[string]any) *addTriggerView {
+	trig := payloadMap(p, "trigger")
+	v := &addTriggerView{
+		MemoryID: payloadStr(p, "id"), Name: payloadStr(p, "name"), Project: payloadStr(p, "project"),
+		MemoryKind: payloadStr(p, "memory_kind"), Description: payloadStr(p, "description"),
+		Tool: payloadStr(trig, "tool"), Pattern: payloadStr(trig, "command"), Mode: core.TriggerModeWarn,
+		PatternWhy:  payloadStr(p, "why"),
+		ReportCount: payloadInt(p, "report_count"), WindowDays: payloadInt(p, "window_days"),
+		Surfaced: payloadInt(p, "surfaced"), Model: payloadStr(p, "model"),
+	}
+	if v.Tool == "" {
+		v.Tool = core.TriggerToolBash
+	}
+	for _, r := range payloadList(p, "reports") {
+		v.Reports = append(v.Reports, triggerReportView{
+			ID: payloadStr(r, "id"), At: payloadStr(r, "at"), Project: payloadStr(r, "project"),
+			Type: payloadStr(r, "type"), Attribution: payloadStr(r, "attribution"), Text: payloadStr(r, "text"),
+		})
+	}
+	for _, c := range payloadList(p, "commands") {
+		v.Commands = append(v.Commands, triggerCommandView{Command: payloadStr(c, "command"), Matches: payloadBool(c, "matches")})
+	}
+	return v
+}
+
 // planGroup collects the pending proposals of one plan (a split batch) so the
 // console reviews them together: the setup card first, then the per-memory
 // reproject cards, with Targets listing the projects a reproject may retarget to.
@@ -622,7 +713,7 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 		Groups:          groups,
 		Cards:           ungroupedRows(sections),
 		Sections:        sections,
-		Status:          s.gardenerStatus(),
+		Status:          s.gardenerStatus(ctx),
 		Contract:        gardenerContract(s.gardenerSwitches(ctx)),
 		Recent:          recent,
 		Decided:         decided,
@@ -1047,11 +1138,11 @@ func (s *Service) produced(ctx context.Context, result map[string]any) []produce
 }
 
 // gardenerStatus builds the status line from the gardener's bookkeeping.
-func (s *Service) gardenerStatus() *gardenerStatusView {
+func (s *Service) gardenerStatus(ctx context.Context) *gardenerStatusView {
 	if s.cfg.Gardener == nil {
 		return &gardenerStatusView{Empty: "The garden is tidy. Nothing is waiting on you.", Tidy: true}
 	}
-	return statusView(s.cfg.Gardener.Status(), time.Now())
+	return statusView(s.cfg.Gardener.Status(ctx), time.Now())
 }
 
 // statusView is the status line for st as of now.
@@ -1294,6 +1385,12 @@ func rowSummary(kind string, c proposalCard) (title, detail string) {
 				v.Done, v.Total, plural(len(v.Steps), "open step", "open steps"))
 		}
 		return "Settle stalled plan", ""
+	case store.ProposalAddTrigger:
+		if v := c.AddTrigger; v != nil {
+			return "Add a warn trigger", v.Name + " · " + projectLabel(v.Project) + " · " +
+				plural(v.ReportCount, "mishap report", "mishap reports")
+		}
+		return "Add a warn trigger", ""
 	default:
 		return c.Label, ""
 	}
@@ -1490,6 +1587,11 @@ func (s *Service) toProposalCard(ctx context.Context, p store.Proposal) proposal
 		}
 		c.SettlePlan = sp
 		c.Reason = payloadStr(p.Payload, "reason")
+	case store.ProposalAddTrigger:
+		c.AddTrigger = addTriggerFrom(p.Payload)
+		// The pattern is made of the reports' words, so the memory records
+		// what their sessions may contain, as a digest's note does.
+		c.MayContain = digestMayContain(p.Payload, c.AddTrigger.Project)
 	case store.ProposalToolError:
 		c.ToolError = &toolErrorView{
 			Project:        payloadStr(p.Payload, "project"),
@@ -1605,6 +1707,8 @@ func proposalPresentation(kind string) (label, eyebrow, iconName, tone string) {
 		return "Settle a stale task", "Task hygiene", "list-checks", "warn"
 	case store.ProposalSettlePlan:
 		return "Settle a stalled plan", "Planning hygiene", "clock", "warn"
+	case store.ProposalAddTrigger:
+		return "Add a tool-time rule to a memory", "Mishap pattern", "terminal", "danger"
 	default:
 		return "Review a knowledge change", "Proposal", "sprout", "brand"
 	}
@@ -1866,6 +1970,17 @@ func proposalWhy(kind string, p map[string]any, c proposalCard) string {
 		return "Nobody has touched this ready task in a long while."
 	case store.ProposalSettlePlan:
 		return "Nothing in this plan has moved in a long while."
+	case store.ProposalAddTrigger:
+		if v := c.AddTrigger; v != nil && v.ReportCount > 0 && v.WindowDays > 0 {
+			why := fmt.Sprintf("Agents' mishap reports named this memory %s in the last %s",
+				plural(v.ReportCount, "time", "times"), plural(v.WindowDays, "day", "days"))
+			if v.Surfaced > 0 {
+				why += fmt.Sprintf(", though briefings and recall surfaced it %s in that time",
+					plural(v.Surfaced, "time", "times"))
+			}
+			return why + "."
+		}
+		return "Agents' mishap reports keep naming this memory."
 	}
 	return "The gardener raised it for your review."
 }

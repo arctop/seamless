@@ -32,3 +32,19 @@ func MemoryDigest(m Memory) string {
 	}
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(b.String())))
 }
+
+// MemoryDigestMatches reports whether full, a memory as its file holds it,
+// still says what digest fingerprints. A body that does not end in a newline
+// is written with one (the files layer's wrapDocument), while a confirmation
+// stamped at the write digests the body as it was given: the same text one
+// final newline short still matches. Nothing else does.
+func MemoryDigestMatches(full Memory, digest string) bool {
+	if MemoryDigest(full) == digest {
+		return true
+	}
+	if body, ok := strings.CutSuffix(full.Body, "\n"); ok {
+		full.Body = body
+		return MemoryDigest(full) == digest
+	}
+	return false
+}

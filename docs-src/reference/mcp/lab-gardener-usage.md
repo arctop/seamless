@@ -60,11 +60,16 @@ Its passes:
 | copy-relocate | A stamped memory whose stamps and source references all name one other project. Proposes a **relocate** into that project. |
 | stalled-plan | A composed plan nothing moved in for `gardener.stalled_plan_days`: open steps none claimed, starred or waiting on people, or a plan note with no steps. Proposes a **settle_plan**: applying drops the open steps, or marks the empty plan's note abandoned. At most three a run. |
 | stale-task | An open, ready step untouched for `gardener.stale_task_days`. Proposes a **stale_task**: applying drops it, or marks it done when commits recorded on the task or a mapped repository's commit subjects name it. At most five a run. |
+| mishap-trigger | Only while [tool-time rules](/reference/hooks/#tool-time-rules) are on, with a chat model: an active memory with no trigger that `gardener.trigger_mishaps` mishap reports of the last `gardener.trigger_mishap_days` days named. Proposes an **add_trigger**: applying adds the drafted pattern to the memory as one `warn` trigger, never `refuse`. At most three a run. |
 
 A `stale_task` or `settle_plan` whose task or plan was claimed, touched, starred
 or closed since it was raised is moot: `gardener_apply` settles it as dismissed
 and says why under `settled`. Each applied close adds one line to the task's
-body naming the proposal, and Undo on the console reopens it.
+body naming the proposal, and Undo on the console reopens it. So is an
+`add_trigger` whose memory gained a trigger by another route. An agent's apply
+of an `add_trigger` lets an owner confirmation of the memory lapse, as any
+change does, and its answer says so (`confirmation_lapsed`); while tool-time
+rules are off, the apply is refused and the proposal waits.
 
 Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.

@@ -127,6 +127,8 @@ func (s *Service) invertApply(ctx context.Context, p store.Proposal, now time.Ti
 		return s.undoStaleTask(ctx, p, now)
 	case store.ProposalSettlePlan:
 		return s.undoSettlePlanProposal(ctx, p, now)
+	case store.ProposalAddTrigger:
+		return s.undoAddTrigger(ctx, p, now)
 	default:
 		return fmt.Errorf("no undo for proposal kind %q", p.Kind)
 	}

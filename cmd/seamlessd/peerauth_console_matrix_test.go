@@ -910,7 +910,7 @@ func TestPeerAuthMatrix_ConsoleGardenerRun(t *testing.T) {
 	finished := func(n int) {
 		t.Helper()
 		require.Eventually(t, func() bool {
-			st := garden.Status()
+			st := garden.Status(context.Background())
 			return st.Running == nil && st.Last != nil && countRuns(t, d) >= n
 		}, 20*time.Second, 20*time.Millisecond)
 	}
@@ -952,7 +952,7 @@ func TestPeerAuthMatrix_ConsoleGardenerRun(t *testing.T) {
 		require.Equal(t, http.StatusSeeOther, status, c.caller.name)
 		require.Contains(t, hdr.Get("Location"), "notice=", c.caller.name)
 		finished(3 + i)
-		require.Equal(t, c.want, garden.Status().Last.By, c.caller.name)
+		require.Equal(t, c.want, garden.Status(context.Background()).Last.By, c.caller.name)
 	}
 }
 

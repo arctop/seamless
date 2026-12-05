@@ -1003,6 +1003,16 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td><code>30</code></td>
 </tr>
 <tr>
+<td><code>gardener.trigger_mishaps</code></td>
+<td>int</td>
+<td><code>3</code></td>
+</tr>
+<tr>
+<td><code>gardener.trigger_mishap_days</code></td>
+<td>int</td>
+<td><code>30</code></td>
+</tr>
+<tr>
 <td><code>capture.allowed_ports</code></td>
 <td>[]int</td>
 <td><code>[80, 443]</code></td>
@@ -1540,8 +1550,8 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Minutes between gardener passes: the upkeep, then, when enabled, the</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># digest, stale-plan, stalled-plan, stale-task, memory-wanted, tool-error,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># copy-relocate).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># digest, stale-plan, stalled-plan, stale-task, mishap-trigger, memory-wanted,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># tool-error, copy-relocate).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_INTERVAL_MINUTES</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">interval_minutes</span><span class="p">:</span><span class="w"> </span><span class="m">60</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Cosine similarity at/above which two active memories are proposed for a merge.</span><span class="w">
@@ -1605,6 +1615,17 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># note marked abandoned. Captured plans are stale_plan_days&#39; business.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># stalled_plan_days: 30</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># The mishap-trigger pass, shown at its defaults; 0 in either key disables</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># it. It runs only while features.tool_rules is on and a chat model is</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># configured. An active memory without triggers that agents&#39; mishap reports</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># name at least trigger_mishaps times within trigger_mishap_days days is</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposed for a warn trigger whose pattern the chat model drafts from the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># reports. Both keys stay commented out here: a release older than them would</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># refuse them.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_TRIGGER_MISHAPS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># trigger_mishaps: 3</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># trigger_mishap_days: 30</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">capture</span><span class="p">:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Destination ports the capture_url tool may dial, enforced in the dialer on</span><span class="w">

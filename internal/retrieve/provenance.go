@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
@@ -16,13 +15,16 @@ import (
 // owner confirmed its current content or an agent wrote it, and from which
 // session. Off, nothing here runs and every line renders exactly as before.
 //
-// "Owner-confirmed" has one meaning: the owner released a held write of this
-// content on the console's Held screen, and the memory still says exactly
-// what it said then (store.OwnerConfirmations holds the core.MemoryDigest of
-// the confirmed content; any later change -- an agent's edit, a hand edit of
-// the file -- no longer matches, so the mark lapses on its own). Everything
-// else is "agent-written": the memory reached the corpus through an agent's
-// write, the gardener, or a path that recorded no owner decision.
+// "Owner-confirmed" has one meaning: the owner confirmed this content on the
+// console -- released a held write of it, marked it safe or accepted its
+// drift, or applied (or undid) a gardener proposal that adds a trigger to a
+// memory that still read as the owner confirmed it -- and the memory still
+// says exactly what it said then (store.OwnerConfirmations holds the
+// core.MemoryDigest of the confirmed content; any later change -- an agent's
+// edit, a hand edit of the file -- no longer matches, so the mark lapses on
+// its own). Everything else is "agent-written": the memory reached the corpus
+// through an agent's write, the gardener, or a path that recorded no owner
+// decision.
 
 // Provenance labels, as agents read them.
 const (
@@ -138,23 +140,7 @@ func (s *Service) stillConfirmed(m core.Memory, digest string) bool {
 		}
 		full = read
 	}
-	return sameContent(full, digest)
-}
-
-// sameContent reports whether full, a memory as its file holds it, still
-// says what digest fingerprints. A body that does not end in a newline is
-// written with one (files wrapDocument), while a confirmation stamped at the
-// write (screening's release) digests the body as it was given: the same
-// text one final newline short still matches. Nothing else does.
-func sameContent(full core.Memory, digest string) bool {
-	if core.MemoryDigest(full) == digest {
-		return true
-	}
-	if body, ok := strings.CutSuffix(full.Body, "\n"); ok {
-		full.Body = body
-		return core.MemoryDigest(full) == digest
-	}
-	return false
+	return core.MemoryDigestMatches(full, digest)
 }
 
 // provenanceMarks maps each memory to its line suffix. Callers ask
@@ -212,7 +198,8 @@ func (s *Service) hitMemories(ctx context.Context, hits []promptHit) []core.Memo
 //     it on the console, lockdown or not.
 //   - lockdown: only trusted memories are injected. Trusted means the owner
 //     confirmed this exact content (a release, a mark-safe, an accepted
-//     drift: owner_confirmations), or the review marked it safe and it still
+//     drift, the owner's apply or undo of a gardener trigger proposal:
+//     owner_confirmations), or the review marked it safe and it still
 //     digests as the review read it. An agent's later change lapses both, so
 //     an agent-written memory created or changed since the review waits for
 //     the owner or the next review.
@@ -329,7 +316,7 @@ func (s *Service) addTrusted(ctx context.Context, w *withholding, mems []core.Me
 		if !ok {
 			continue
 		}
-		if (hasConf && sameContent(full, conf)) || (reviewed && sameContent(full, rec.ReviewDigest)) {
+		if (hasConf && core.MemoryDigestMatches(full, conf)) || (reviewed && core.MemoryDigestMatches(full, rec.ReviewDigest)) {
 			w.trusted[m.ID] = true
 		}
 	}

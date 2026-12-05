@@ -651,6 +651,17 @@ type Gardener struct {
 	// open steps dropped, an empty one (a narrative note, no steps, no plan
 	// note updated in this many days) has its note marked abandoned.
 	StalledPlanDays int `yaml:"stalled_plan_days"`
+
+	// The mishap-trigger pass (tool-time rules): an active memory without
+	// triggers that agents' mishap reports have named at least TriggerMishaps
+	// times in the last TriggerMishapDays days is proposed for a warn
+	// trigger, its pattern drafted by the chat model. It runs only while the
+	// tool_rules feature is on and a chat model is configured; 0 in either
+	// key disables it.
+	TriggerMishaps int `yaml:"trigger_mishaps"`
+	// TriggerMishapDays is the trailing window of mishap reports the
+	// mishap-trigger pass counts.
+	TriggerMishapDays int `yaml:"trigger_mishap_days"`
 }
 
 // Defaults returns the built-in configuration. File and env values are layered
@@ -719,6 +730,10 @@ func Defaults() Config {
 			// The work record's passes (stale-task, stalled-plan).
 			StaleTaskDays:   60,
 			StalledPlanDays: 30,
+
+			// The mishap-trigger pass (runs only with tool_rules on).
+			TriggerMishaps:    3,
+			TriggerMishapDays: 30,
 		},
 		Capture:     Capture{AllowedPorts: defaultAllowedPorts()},
 		PlanCapture: PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
@@ -988,6 +1003,15 @@ func (c Config) Validate() error {
 	if int64(c.Gardener.StalledPlanDays) > maxDurationDays {
 		return fmt.Errorf("config: gardener.stalled_plan_days must be <= %d", maxDurationDays)
 	}
+	if c.Gardener.TriggerMishaps < 0 {
+		return fmt.Errorf("config: gardener.trigger_mishaps must be >= 0")
+	}
+	if c.Gardener.TriggerMishapDays < 0 {
+		return fmt.Errorf("config: gardener.trigger_mishap_days must be >= 0")
+	}
+	if int64(c.Gardener.TriggerMishapDays) > maxDurationDays {
+		return fmt.Errorf("config: gardener.trigger_mishap_days must be <= %d", maxDurationDays)
+	}
 	if c.Gardener.SessionIdleMinutes <= 0 || int64(c.Gardener.SessionIdleMinutes) > maxDurationMinutes {
 		return fmt.Errorf("config: gardener.session_idle_minutes must be in [1, %d]", maxDurationMinutes)
 	}
@@ -1197,6 +1221,12 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_STALLED_PLAN_DAYS", &c.Gardener.StalledPlanDays); err != nil {
+		return err
+	}
+	if err := envInt("SEAMLESS_GARDENER_TRIGGER_MISHAPS", &c.Gardener.TriggerMishaps); err != nil {
+		return err
+	}
+	if err := envInt("SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS", &c.Gardener.TriggerMishapDays); err != nil {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_SESSION_IDLE_MINUTES", &c.Gardener.SessionIdleMinutes); err != nil {

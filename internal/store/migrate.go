@@ -195,6 +195,9 @@ var migration061 string
 //go:embed migrations/062_memory_triggers.sql
 var migration062 string
 
+//go:embed migrations/063_gardener_add_trigger_kind.sql
+var migration063 string
+
 // Migration is a single numbered schema migration.
 type Migration struct {
 	Version int
@@ -303,6 +306,7 @@ func migrationList() []Migration {
 		{Version: 60, SQL: migration060},
 		{Version: 61, SQL: migration061},
 		{Version: 62, SQL: migration062},
+		{Version: 63, SQL: migration063},
 	}
 }
 

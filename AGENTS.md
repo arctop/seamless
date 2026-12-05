@@ -821,8 +821,9 @@ any of it.
   it writes; supersession unions through `lifecycle.UnionStamps` (memory_write,
   the gardener, screening release); flag flips stamp nothing; reads name only
   `View.Listed` projects; a gardener write that folds stamped items carries
-  their union (merge, consolidate with retired sources, and the digest, whose
-  proposal records its findings' stamps under `may_contain`).
+  their union (merge, consolidate with retired sources, the digest, whose
+  proposal records its findings' stamps under `may_contain`, and add_trigger,
+  whose proposal records those of the sessions its reports came from).
 - **Source references are body text in one form, and the gardener reads them
   only from stamped memories** (`isolation.requests`; `core.Citations`,
   `gardener/copies.go`). An item names another project's item as
@@ -1491,6 +1492,20 @@ docs-src/concepts/memory.md#triggers.
 - **Carry-over.** A `memory_write` that does not name `triggers` keeps the
   file's; a supersede copies none to the replacement; a gardener merge keeps
   the survivor's (`lifecycle.UnionStamps` never unions them).
+- **The gardener proposes a warn trigger, never a refuse**
+  (`internal/gardener/mishap_triggers.go`). The mishap-trigger pass exists
+  only while the feature is on: off, it is neither run nor listed among the
+  skips, so the Gardener status of an install without the feature is
+  unchanged. It drafts only for a memory whose file holds no trigger at all
+  (`hasAnyTrigger`: an invalid entry or a raw value counts), from reports
+  whose project may write into the memory's (`store.CanWrite`; a project-less
+  report counts for nothing), and keeps a draft only when
+  `core.ValidateTrigger` passes, neither the empty command nor a bare `ls` or
+  `pwd` matches (`ordinaryCommands`), and, when the reports quote commands,
+  one of them does. Apply writes that one trigger
+  as `warn` whatever the payload says; the owner's apply or undo re-stamps a
+  confirmation the memory still read as (`store.ConfirmedViaGardener`), and an
+  agent's lets it lapse.
 
 ### FTS5 and LIKE escaping (`internal/store`)
 

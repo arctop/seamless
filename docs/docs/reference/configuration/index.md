@@ -442,6 +442,8 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `gardener.auto_apply` | []string | - |
 | `gardener.stale_task_days` | int | `60` |
 | `gardener.stalled_plan_days` | int | `30` |
+| `gardener.trigger_mishaps` | int | `3` |
+| `gardener.trigger_mishap_days` | int | `30` |
 | `capture.allowed_ports` | []int | `[80, 443]` |
 | `plan_capture.enabled` | bool | `true` |
 | `plan_capture.auto_task` | bool | `true` |
@@ -869,8 +871,8 @@ gardener:
   enabled: true
   # Minutes between gardener passes: the upkeep, then, when enabled, the
   # proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,
-  # digest, stale-plan, stalled-plan, stale-task, memory-wanted, tool-error,
-  # copy-relocate).
+  # digest, stale-plan, stalled-plan, stale-task, mishap-trigger, memory-wanted,
+  # tool-error, copy-relocate).
   # env: SEAMLESS_GARDENER_INTERVAL_MINUTES
   interval_minutes: 60
   # Cosine similarity at/above which two active memories are proposed for a merge.
@@ -934,6 +936,17 @@ gardener:
   # note marked abandoned. Captured plans are stale_plan_days' business.
   # env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS
   # stalled_plan_days: 30
+  # The mishap-trigger pass, shown at its defaults; 0 in either key disables
+  # it. It runs only while features.tool_rules is on and a chat model is
+  # configured. An active memory without triggers that agents' mishap reports
+  # name at least trigger_mishaps times within trigger_mishap_days days is
+  # proposed for a warn trigger whose pattern the chat model drafts from the
+  # reports. Both keys stay commented out here: a release older than them would
+  # refuse them.
+  # env: SEAMLESS_GARDENER_TRIGGER_MISHAPS
+  # trigger_mishaps: 3
+  # env: SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS
+  # trigger_mishap_days: 30
 
 capture:
   # Destination ports the capture_url tool may dial, enforced in the dialer on

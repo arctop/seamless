@@ -712,6 +712,14 @@ func TestValidate(t *testing.T) {
 		{"zero-stalled-plan-days-ok", func(c *Config) { c.Gardener.StalledPlanDays = 0 }, false},
 		{"negative-stalled-plan-days", func(c *Config) { c.Gardener.StalledPlanDays = -1 }, true},
 		{"overflowing-stalled-plan-days", func(c *Config) { c.Gardener.StalledPlanDays = int(maxDurationDays) + 1 }, true},
+
+		// The mishap-trigger pass: 0 in either knob turns it off, a negative
+		// count or window is refused, and so is an overflowing window.
+		{"zero-trigger-mishaps-ok", func(c *Config) { c.Gardener.TriggerMishaps = 0 }, false},
+		{"negative-trigger-mishaps", func(c *Config) { c.Gardener.TriggerMishaps = -1 }, true},
+		{"zero-trigger-mishap-days-ok", func(c *Config) { c.Gardener.TriggerMishapDays = 0 }, false},
+		{"negative-trigger-mishap-days", func(c *Config) { c.Gardener.TriggerMishapDays = -1 }, true},
+		{"overflowing-trigger-mishap-days", func(c *Config) { c.Gardener.TriggerMishapDays = int(maxDurationDays) + 1 }, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -904,4 +912,34 @@ func TestGdLoadFrom_WorkRecordPassWindows(t *testing.T) {
 	t.Setenv("SEAMLESS_GARDENER_STALE_TASK_DAYS", "-1")
 	_, err = LoadFrom(path)
 	require.ErrorContains(t, err, "gardener.stale_task_days must be >= 0")
+}
+
+// The mishap-trigger pass (gardener.trigger_mishaps, gardener.trigger_mishap_days):
+// 3 reports in 30 days by default, a file value over the default, an env value
+// over the file, 0 from either turns the pass off, and a negative is refused.
+func TestGdLoadFrom_MishapTriggerKnobs(t *testing.T) {
+	isolateUpdateEnv(t)
+	require.Equal(t, 3, Defaults().Gardener.TriggerMishaps)
+	require.Equal(t, 30, Defaults().Gardener.TriggerMishapDays)
+
+	path := writeConfig(t, "gardener:\n  trigger_mishaps: 0\n  trigger_mishap_days: 14\n")
+	cfg, err := LoadFrom(path)
+	require.NoError(t, err)
+	require.Zero(t, cfg.Gardener.TriggerMishaps, "0 is a valid value: the pass is off")
+	require.Equal(t, 14, cfg.Gardener.TriggerMishapDays)
+
+	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAPS", "5")
+	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS", "0")
+	cfg, err = LoadFrom(path)
+	require.NoError(t, err)
+	require.Equal(t, 5, cfg.Gardener.TriggerMishaps, "env wins over file")
+	require.Zero(t, cfg.Gardener.TriggerMishapDays, "env wins over file")
+
+	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAPS", "-1")
+	_, err = LoadFrom(path)
+	require.ErrorContains(t, err, "gardener.trigger_mishaps must be >= 0")
+	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAPS", "3")
+	t.Setenv("SEAMLESS_GARDENER_TRIGGER_MISHAP_DAYS", "-2")
+	_, err = LoadFrom(path)
+	require.ErrorContains(t, err, "gardener.trigger_mishap_days must be >= 0")
 }

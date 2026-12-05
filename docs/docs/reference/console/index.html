@@ -2648,7 +2648,10 @@ memory's page and the Retrieval screen as they open, but this screen never
 does, so its live updates stay quick. A narrower window is counted from the
 event log. A memory many reports name is one that is not preventing its
 mishap: surfaced often, agents saw it and did not heed it; surfaced rarely,
-it is not reaching them. Neither number has a target, so neither is judged.</li>
+it is not reaching them. Neither number has a target, so neither is judged.
+While <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> are on, the
+gardener proposes a warn trigger for such a memory, to put it in front of
+the agent at the command itself (<a href="#gardener">Gardener</a>).</li>
 </ul>
 <p>Filters: <code>?type=</code> (a type, or <code>untyped</code>), <code>?project=</code> (a slug, or <code>global</code>),
 and the window <code>?w=24h|7d|30d|all</code> (all time by default) or <code>?days=N</code>. A value
@@ -3227,7 +3230,14 @@ digest or consolidated memory with its body rendered, the reproject's source and
 destination, the rekind's from and to kinds, the split's children and shared
 parent, and the <strong>knowledge gap</strong>
 card with the queries agents kept searching for in vain - applying that one
-opens a task; nothing is written until someone writes the memory.</p>
+opens a task; nothing is written until someone writes the memory. A
+<strong>tool-time rule</strong> card (only while
+<a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> are on, under Errors &amp;
+gaps) shows the memory agents' mishap reports keep naming, the trigger
+pattern the chat model drafted and what it catches, how often the memory was
+named and surfaced in the window, the reports, and each command they quote
+with whether the pattern matches it; applying adds the trigger with mode
+<code>warn</code>, and Undo removes it.</p>
 <p>Split batches are grouped by plan and reviewed together, setup card first, with
 <strong>Apply whole plan</strong> and <strong>Dismiss all N</strong>.</p>
 <p>Under the head and its status line (below), one line says who may apply a
@@ -3257,8 +3267,10 @@ automatic apply applied that is still applied, uncapped, each with its Undo
 below it, so each appears once.</p>
 <p>A status line under the head says what the background passes are doing: when
 the last pass ran and when the next one is due, each check a pass skips and why
-(dedup with no embeddings, digest with no chat model, a pass the config turns
-off), and any check that failed. An empty queue reads &quot;The garden is tidy&quot; only
+(dedup with no embeddings, digest and mishap-trigger with no chat model, a pass
+the config turns off), and any check that failed. The mishap-trigger check
+exists only while tool-time rules are on, so with them off it is neither run
+nor listed. An empty queue reads &quot;The garden is tidy&quot; only
 after a pass that ran every check; otherwise it says what did not run. <strong>Run a
 pass now</strong> starts the passes without waiting for the next one; it is refused
 while a pass runs. With <code>gardener.enabled: false</code> the line reads &quot;Suggestions

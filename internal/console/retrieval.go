@@ -318,9 +318,9 @@ func (s *Service) proposalsWaiting(ctx context.Context) map[string]waitingPropos
 }
 
 // proposalMemoryIDs lists the memories a proposal acts on, by kind: the one
-// memory an archive, rekind, reproject or relocate names, both sides of a
-// merge, and every source a consolidate supersedes. The other kinds act on no
-// existing memory.
+// memory an archive, rekind, reproject, relocate or add_trigger names, both
+// sides of a merge, and every source a consolidate supersedes. The other
+// kinds act on no existing memory.
 func proposalMemoryIDs(p store.Proposal) []string {
 	var ids []string
 	add := func(m map[string]any) {
@@ -329,7 +329,8 @@ func proposalMemoryIDs(p store.Proposal) []string {
 		}
 	}
 	switch p.Kind {
-	case store.ProposalArchive, store.ProposalRekind, store.ProposalReproject, store.ProposalRelocate:
+	case store.ProposalArchive, store.ProposalRekind, store.ProposalReproject, store.ProposalRelocate,
+		store.ProposalAddTrigger:
 		add(p.Payload)
 	case store.ProposalMerge:
 		for _, side := range []string{"keep", "drop"} {

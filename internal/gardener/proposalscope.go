@@ -179,6 +179,23 @@ func ResolveProposalScope(ctx context.Context, db *sql.DB, p store.Proposal) (Pr
 			return ProposalScope{}, err
 		}
 
+	case store.ProposalAddTrigger:
+		// One memory, as for archive and rekind, plus every listed report's
+		// project: the payload carries each report's text, and the pattern
+		// was drafted from their words (mishap-trigger). A proposal listing no
+		// report names evidence nothing can attribute, so it fails closed, as
+		// does a report without its project key.
+		if err := set.addAnchored(ctx, db, p.Payload, "id", "project", memoryAnchor); err != nil {
+			return ProposalScope{}, err
+		}
+		reports := payloadObjects(p.Payload, "reports")
+		if len(reports) == 0 {
+			set.fail()
+		}
+		for _, r := range reports {
+			set.addKey(r, "project")
+		}
+
 	case store.ProposalDigest, store.ProposalMemoryWanted, store.ProposalToolError:
 		// Derived from a project's own sessions, recall misses, or tool errors,
 		// and each carries that project directly. The key must be PRESENT: "" is

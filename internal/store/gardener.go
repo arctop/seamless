@@ -60,6 +60,12 @@ const (
 	// (a narrative note and no steps) has its note tagged plan-status:abandoned.
 	// Captured plans stay the stale-plan pass's (abandon_plan, ship_plan).
 	ProposalSettlePlan = "settle_plan"
+	// ProposalAddTrigger adds one warn trigger (tool-time rules) to an active
+	// memory that carries none and keeps being named in agents' mishap reports
+	// (migration 063): the mishap-trigger pass drafts the pattern with the chat
+	// model from the reports and the memory, and applying writes it with mode
+	// warn only, since a refuse needs the owner's confirmation.
+	ProposalAddTrigger = "add_trigger"
 )
 
 // ProposalKinds lists every valid proposal kind. This is the canonical set:
@@ -69,7 +75,7 @@ var ProposalKinds = []string{
 	ProposalMerge, ProposalArchive, ProposalDigest, ProposalConsolidate,
 	ProposalReproject, ProposalSplit, ProposalAbandonPlan, ProposalMemoryWanted,
 	ProposalToolError, ProposalRekind, ProposalShipPlan, ProposalRelocate,
-	ProposalMergePlans, ProposalStaleTask, ProposalSettlePlan,
+	ProposalMergePlans, ProposalStaleTask, ProposalSettlePlan, ProposalAddTrigger,
 }
 
 // Proposal is one gardener suggestion awaiting owner review. Payload carries the

@@ -119,11 +119,11 @@ type systemPart struct {
 // gardenerFacts are the gardener's last and next pass and the checks a pass
 // skips, as the System readout says them. No counts: a pass spans every
 // project, a locked one included.
-func gardenerFacts(g *gardener.Service, now time.Time) []systemFact {
+func gardenerFacts(ctx context.Context, g *gardener.Service, now time.Time) []systemFact {
 	if g == nil {
 		return nil
 	}
-	st := g.Status()
+	st := g.Status(ctx)
 	var out []systemFact
 	switch {
 	case !st.Proposing:
@@ -629,7 +629,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		Hero:       systemStat{Value: countWord(nav.PendingProposals), Label: "proposals waiting for you"},
 		SparkLabel: "Gardener actions per minute",
 		Metrics:    []systemStat{{Label: "Runs every", Value: fmt.Sprint(s.cfg.GardenerCfg.IntervalMinutes), Unit: "min"}},
-		Facts:      gardenerFacts(s.cfg.Gardener, now),
+		Facts:      gardenerFacts(ctx, s.cfg.Gardener, now),
 		Talks:      []string{"memories", "a2a"},
 		Href:       "/console/gardener", HrefLabel: "Open Gardener",
 	}

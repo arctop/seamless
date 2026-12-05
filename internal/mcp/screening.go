@@ -303,6 +303,24 @@ func (s *Server) judgeGardenerApply(ctx context.Context, p store.Proposal, sessi
 		itemKind = core.ItemKindNote
 		name = core.Slugify(payloadText(p.Payload, "title"))
 		text = payloadText(p.Payload, "title") + "\n" + payloadText(p.Payload, "body")
+	case store.ProposalAddTrigger:
+		// A trigger changes when a memory is put in front of agents, never
+		// what it says, so no text is screened: a briefing-injected kind is
+		// held for a marked session and under lockdown, as any change to
+		// one is.
+		m, ok, lerr := lookup(payloadText(p.Payload, "id"))
+		if lerr != nil {
+			return nil, judged{}, false, lerr
+		}
+		if ok {
+			target = m
+			if tainted && screening.IsBriefingKind(m.Kind) {
+				reasons = append(reasons, screening.ReasonTaintedSession)
+			}
+			if lockdown && screening.IsBriefingKind(m.Kind) {
+				reasons = append(reasons, screening.ReasonLockdown)
+			}
+		}
 	}
 	if target.ID != "" {
 		project, name, writesKind = target.Project, target.Name, target.Kind

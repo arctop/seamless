@@ -259,6 +259,25 @@ func TestResolveProposalScope_EveryKind(t *testing.T) {
 			payload: map[string]any{"variant": "empty", "project": "beta", "slug": "beta-plan", "note": betaNote},
 			want:    []string{"beta"},
 		},
+		{
+			// The memory, plus the project of every report the payload lists:
+			// it carries their text.
+			name: "add_trigger: the memory and its reports' projects",
+			kind: store.ProposalAddTrigger,
+			payload: map[string]any{"id": f.globMem, "project": "", "reports": []any{
+				map[string]any{"id": "r1", "project": "alpha", "text": "ran it"},
+				map[string]any{"id": "r2", "project": "beta", "text": "ran it again"},
+			}},
+			want: []string{"", "alpha", "beta"},
+		},
+		{
+			name: "add_trigger: a project's own memory and reports",
+			kind: store.ProposalAddTrigger,
+			payload: map[string]any{"id": f.alphaMem, "project": "alpha", "reports": []map[string]any{
+				{"id": "r1", "project": "alpha", "text": "ran it"},
+			}},
+			want: []string{"alpha"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			covered[tc.kind] = true
@@ -392,6 +411,32 @@ func TestResolveProposalScope_FailsClosed(t *testing.T) {
 			name:    "settle_plan with no project key",
 			kind:    store.ProposalSettlePlan,
 			payload: map[string]any{"slug": "rollout", "steps": []any{map[string]any{"id": gone}}},
+		},
+		{
+			// Its evidence is the reports' text: listing none names nothing
+			// the fence could judge, whatever the memory.
+			name:    "add_trigger listing no report",
+			kind:    store.ProposalAddTrigger,
+			payload: map[string]any{"id": f.alphaMem, "project": "alpha"},
+		},
+		{
+			name:    "add_trigger with an empty report list",
+			kind:    store.ProposalAddTrigger,
+			payload: map[string]any{"id": f.alphaMem, "project": "alpha", "reports": []any{}},
+		},
+		{
+			name: "add_trigger listing a report without its project key",
+			kind: store.ProposalAddTrigger,
+			payload: map[string]any{"id": f.alphaMem, "project": "alpha", "reports": []any{
+				map[string]any{"id": "r1", "text": "ran it"},
+			}},
+		},
+		{
+			name: "add_trigger whose memory is gone and unattributed",
+			kind: store.ProposalAddTrigger,
+			payload: map[string]any{"id": gone, "reports": []any{
+				map[string]any{"id": "r1", "project": "alpha", "text": "ran it"},
+			}},
 		},
 		{
 			name:    "an empty payload",

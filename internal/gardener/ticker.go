@@ -71,13 +71,15 @@ type Status struct {
 }
 
 // Status reports the pass bookkeeping as of now. The runs are copies: a caller
-// may keep them.
-func (s *Service) Status() Status {
+// may keep them. ctx is for the skips' live feature read (Skips), done before
+// the bookkeeping lock is taken.
+func (s *Service) Status(ctx context.Context) Status {
+	skips := s.Skips(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := Status{
 		Proposing: s.cfg.Propose, Scheduled: s.scheduled, Interval: s.cfg.Interval,
-		Next: s.next, Housekept: s.housekept, Skips: s.Skips(),
+		Next: s.next, Housekept: s.housekept, Skips: skips,
 	}
 	if s.pass != nil {
 		r := *s.pass
