@@ -158,14 +158,16 @@
     </div>
   </div>
 </div>
-<script src="/console/static/interactions.js?v=<hash:11>"></script>
-<script src="/console/static/search.js?v=<hash:12>"></script>
-<script src="/console/static/library.js?v=<hash:13>"></script>
-<script src="/console/static/scope.js?v=<hash:14>"></script>
-<script src="/console/static/charts.js?v=<hash:15>"></script>
-<script src="/console/static/navigation.js?v=<hash:16>"></script>
-<script src="/console/static/shell.js?v=<hash:17>"></script>
-<script src="/console/static/panel.js?v=<hash:18>"></script>
+
+<script src="/console/static/build.js?v=<hash:11>"></script>
+<script src="/console/static/interactions.js?v=<hash:12>"></script>
+<script src="/console/static/search.js?v=<hash:13>"></script>
+<script src="/console/static/library.js?v=<hash:14>"></script>
+<script src="/console/static/scope.js?v=<hash:15>"></script>
+<script src="/console/static/charts.js?v=<hash:16>"></script>
+<script src="/console/static/navigation.js?v=<hash:17>"></script>
+<script src="/console/static/shell.js?v=<hash:18>"></script>
+<script src="/console/static/panel.js?v=<hash:19>"></script>
 <script>
 (function () {
   
@@ -327,6 +329,10 @@
       connected = true; setOrb(true); setLive(true);
       if (missed) { missed = false; catchUp(); }
     };
+    
+    es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });
     es.onmessage = function (ev) {
       
       
@@ -1075,14 +1081,16 @@
     </div>
   </div>
 </div>
-<script src="/console/static/interactions.js?v=<hash:11>"></script>
-<script src="/console/static/search.js?v=<hash:12>"></script>
-<script src="/console/static/library.js?v=<hash:13>"></script>
-<script src="/console/static/scope.js?v=<hash:14>"></script>
-<script src="/console/static/charts.js?v=<hash:15>"></script>
-<script src="/console/static/navigation.js?v=<hash:16>"></script>
-<script src="/console/static/shell.js?v=<hash:17>"></script>
-<script src="/console/static/panel.js?v=<hash:18>"></script>
+
+<script src="/console/static/build.js?v=<hash:11>"></script>
+<script src="/console/static/interactions.js?v=<hash:12>"></script>
+<script src="/console/static/search.js?v=<hash:13>"></script>
+<script src="/console/static/library.js?v=<hash:14>"></script>
+<script src="/console/static/scope.js?v=<hash:15>"></script>
+<script src="/console/static/charts.js?v=<hash:16>"></script>
+<script src="/console/static/navigation.js?v=<hash:17>"></script>
+<script src="/console/static/shell.js?v=<hash:18>"></script>
+<script src="/console/static/panel.js?v=<hash:19>"></script>
 <script>
 (function () {
   
@@ -1244,6 +1252,10 @@
       connected = true; setOrb(true); setLive(true);
       if (missed) { missed = false; catchUp(); }
     };
+    
+    es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });
     es.onmessage = function (ev) {
       
       
@@ -1631,7 +1643,7 @@
   syncSky();
 })();
 </script>
-<script src="/console/static/sky.js?v=<hash:19>"></script>
+<script src="/console/static/sky.js?v=<hash:20>"></script>
 
 </body>
 </html>
@@ -1969,14 +1981,16 @@
     </div>
   </div>
 </div>
-<script src="/console/static/interactions.js?v=<hash:11>"></script>
-<script src="/console/static/search.js?v=<hash:12>"></script>
-<script src="/console/static/library.js?v=<hash:13>"></script>
-<script src="/console/static/scope.js?v=<hash:14>"></script>
-<script src="/console/static/charts.js?v=<hash:15>"></script>
-<script src="/console/static/navigation.js?v=<hash:16>"></script>
-<script src="/console/static/shell.js?v=<hash:17>"></script>
-<script src="/console/static/panel.js?v=<hash:18>"></script>
+
+<script src="/console/static/build.js?v=<hash:11>"></script>
+<script src="/console/static/interactions.js?v=<hash:12>"></script>
+<script src="/console/static/search.js?v=<hash:13>"></script>
+<script src="/console/static/library.js?v=<hash:14>"></script>
+<script src="/console/static/scope.js?v=<hash:15>"></script>
+<script src="/console/static/charts.js?v=<hash:16>"></script>
+<script src="/console/static/navigation.js?v=<hash:17>"></script>
+<script src="/console/static/shell.js?v=<hash:18>"></script>
+<script src="/console/static/panel.js?v=<hash:19>"></script>
 <script>
 (function () {
   
@@ -2138,6 +2152,10 @@
       connected = true; setOrb(true); setLive(true);
       if (missed) { missed = false; catchUp(); }
     };
+    
+    es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });
     es.onmessage = function (ev) {
       
       
@@ -2858,14 +2876,16 @@
     </div>
   </div>
 </div>
-<script src="/console/static/interactions.js?v=<hash:11>"></script>
-<script src="/console/static/search.js?v=<hash:12>"></script>
-<script src="/console/static/library.js?v=<hash:13>"></script>
-<script src="/console/static/scope.js?v=<hash:14>"></script>
-<script src="/console/static/charts.js?v=<hash:15>"></script>
-<script src="/console/static/navigation.js?v=<hash:16>"></script>
-<script src="/console/static/shell.js?v=<hash:17>"></script>
-<script src="/console/static/panel.js?v=<hash:18>"></script>
+
+<script src="/console/static/build.js?v=<hash:11>"></script>
+<script src="/console/static/interactions.js?v=<hash:12>"></script>
+<script src="/console/static/search.js?v=<hash:13>"></script>
+<script src="/console/static/library.js?v=<hash:14>"></script>
+<script src="/console/static/scope.js?v=<hash:15>"></script>
+<script src="/console/static/charts.js?v=<hash:16>"></script>
+<script src="/console/static/navigation.js?v=<hash:17>"></script>
+<script src="/console/static/shell.js?v=<hash:18>"></script>
+<script src="/console/static/panel.js?v=<hash:19>"></script>
 <script>
 (function () {
   
@@ -3027,6 +3047,10 @@
       connected = true; setOrb(true); setLive(true);
       if (missed) { missed = false; catchUp(); }
     };
+    
+    es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });
     es.onmessage = function (ev) {
       
       
@@ -4546,14 +4570,16 @@
     </div>
   </div>
 </div>
-<script src="/console/static/interactions.js?v=<hash:11>"></script>
-<script src="/console/static/search.js?v=<hash:12>"></script>
-<script src="/console/static/library.js?v=<hash:13>"></script>
-<script src="/console/static/scope.js?v=<hash:14>"></script>
-<script src="/console/static/charts.js?v=<hash:15>"></script>
-<script src="/console/static/navigation.js?v=<hash:16>"></script>
-<script src="/console/static/shell.js?v=<hash:17>"></script>
-<script src="/console/static/panel.js?v=<hash:18>"></script>
+
+<script src="/console/static/build.js?v=<hash:11>"></script>
+<script src="/console/static/interactions.js?v=<hash:12>"></script>
+<script src="/console/static/search.js?v=<hash:13>"></script>
+<script src="/console/static/library.js?v=<hash:14>"></script>
+<script src="/console/static/scope.js?v=<hash:15>"></script>
+<script src="/console/static/charts.js?v=<hash:16>"></script>
+<script src="/console/static/navigation.js?v=<hash:17>"></script>
+<script src="/console/static/shell.js?v=<hash:18>"></script>
+<script src="/console/static/panel.js?v=<hash:19>"></script>
 <script>
 (function () {
   
@@ -4715,6 +4741,10 @@
       connected = true; setOrb(true); setLive(true);
       if (missed) { missed = false; catchUp(); }
     };
+    
+    es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });
     es.onmessage = function (ev) {
       
       
@@ -5372,14 +5402,16 @@
     </div>
   </div>
 </div>
-<script src="/console/static/interactions.js?v=<hash:11>"></script>
-<script src="/console/static/search.js?v=<hash:12>"></script>
-<script src="/console/static/library.js?v=<hash:13>"></script>
-<script src="/console/static/scope.js?v=<hash:14>"></script>
-<script src="/console/static/charts.js?v=<hash:15>"></script>
-<script src="/console/static/navigation.js?v=<hash:16>"></script>
-<script src="/console/static/shell.js?v=<hash:17>"></script>
-<script src="/console/static/panel.js?v=<hash:18>"></script>
+
+<script src="/console/static/build.js?v=<hash:11>"></script>
+<script src="/console/static/interactions.js?v=<hash:12>"></script>
+<script src="/console/static/search.js?v=<hash:13>"></script>
+<script src="/console/static/library.js?v=<hash:14>"></script>
+<script src="/console/static/scope.js?v=<hash:15>"></script>
+<script src="/console/static/charts.js?v=<hash:16>"></script>
+<script src="/console/static/navigation.js?v=<hash:17>"></script>
+<script src="/console/static/shell.js?v=<hash:18>"></script>
+<script src="/console/static/panel.js?v=<hash:19>"></script>
 <script>
 (function () {
   
@@ -5541,6 +5573,10 @@
       connected = true; setOrb(true); setLive(true);
       if (missed) { missed = false; catchUp(); }
     };
+    
+    es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });
     es.onmessage = function (ev) {
       
       
@@ -5863,6 +5899,7 @@
 
 <script>
 window.SEAM_NO_LIVE_REFRESH = true; 
+window.SEAM_NO_BUILD_RELOAD = true; 
 (function () {
   function busy(formID, btnID, label) {
     var form = document.getElementById(formID);
@@ -6458,6 +6495,52 @@ window.SEAM_NO_LIVE_REFRESH = true;
   document.addEventListener('seam:content-updated', filterWorkspaces);
   filterWorkspaces();
 })();
+(function () {
+  
+  
+  
+  
+  
+  
+  
+  
+  var timer = null;
+  function section() { return document.getElementById('updates'); }
+  function applying() { return !!document.querySelector('#updates [data-update-applying]'); }
+  function redraw() {
+    if (!window.SeamConsole || !window.SeamConsole.patchPage) return Promise.resolve(false);
+    return fetch(location.href, {
+      credentials: 'same-origin', cache: 'no-store',
+      headers: { Accept: 'text/html', 'X-Seam-Partial': '1' }
+    }).then(function (res) {
+      var final = new URL(res.url || location.href, location.href);
+      if (final.pathname === '/console/login') { location.assign(final.href); return false; }
+      if (!res.ok) return false;
+      return res.text().then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        if (!doc.getElementById('updates')) return false;
+        return window.SeamConsole.patchPage(doc, 'updates', res.headers.get('X-Seam-Build'));
+      });
+    }).catch(function () { return false; });
+  }
+  function schedule(delay) {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function () {
+      timer = null;
+      if (!section()) return;
+      if (document.hidden || document.querySelector('.settings-page form.is-dirty')) { schedule(2000); return; }
+      redraw().then(function () { if (section() && applying() && !timer) schedule(3000); });
+    }, delay);
+  }
+  function follow() { if (section() && applying() && !timer) schedule(3000); }
+  document.addEventListener('seam:event', function (e) {
+    var kind = e.detail && e.detail.kind;
+    if (typeof kind === 'string' && kind.indexOf('update.') === 0 && section()) schedule(600);
+  });
+  document.addEventListener('seam:stream-resumed', function () { if (section()) schedule(600); });
+  document.addEventListener('seam:content-updated', follow);
+  follow();
+})();
 </script>
 
 
@@ -6547,14 +6630,16 @@ window.SEAM_NO_LIVE_REFRESH = true;
     </div>
   </div>
 </div>
-<script src="/console/static/interactions.js?v=<hash:11>"></script>
-<script src="/console/static/search.js?v=<hash:12>"></script>
-<script src="/console/static/library.js?v=<hash:13>"></script>
-<script src="/console/static/scope.js?v=<hash:14>"></script>
-<script src="/console/static/charts.js?v=<hash:15>"></script>
-<script src="/console/static/navigation.js?v=<hash:16>"></script>
-<script src="/console/static/shell.js?v=<hash:17>"></script>
-<script src="/console/static/panel.js?v=<hash:18>"></script>
+
+<script src="/console/static/build.js?v=<hash:11>"></script>
+<script src="/console/static/interactions.js?v=<hash:12>"></script>
+<script src="/console/static/search.js?v=<hash:13>"></script>
+<script src="/console/static/library.js?v=<hash:14>"></script>
+<script src="/console/static/scope.js?v=<hash:15>"></script>
+<script src="/console/static/charts.js?v=<hash:16>"></script>
+<script src="/console/static/navigation.js?v=<hash:17>"></script>
+<script src="/console/static/shell.js?v=<hash:18>"></script>
+<script src="/console/static/panel.js?v=<hash:19>"></script>
 <script>
 (function () {
   
@@ -6716,6 +6801,10 @@ window.SEAM_NO_LIVE_REFRESH = true;
       connected = true; setOrb(true); setLive(true);
       if (missed) { missed = false; catchUp(); }
     };
+    
+    es.addEventListener('build', function (ev) {
+      if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
+    });
     es.onmessage = function (ev) {
       
       
@@ -7036,8 +7125,8 @@ window.SEAM_NO_LIVE_REFRESH = true;
 })();
 </script>
 
-<script src="/console/static/passkey.js?v=<hash:20>"></script>
-<script src="/console/static/backups.js?v=<hash:21>"></script>
+<script src="/console/static/passkey.js?v=<hash:21>"></script>
+<script src="/console/static/backups.js?v=<hash:22>"></script>
 
 </body>
 </html>
