@@ -605,8 +605,9 @@ type Gardener struct {
 	// monthly digest proposal.
 	DigestDays int `yaml:"digest_days"`
 	// ToolEventRetentionDays is the age beyond which transport-level Interactions
-	// events (tool.call, hook.prompt) are pruned by the gardener. 0 disables the
-	// prune; domain events are never pruned regardless.
+	// events (tool.call, hook.prompt) are pruned by the gardener, and so are
+	// claim notices delivered that long ago. 0 disables the prune; domain
+	// events and pending notices are never pruned regardless.
 	ToolEventRetentionDays int `yaml:"tool_event_retention_days"`
 	// StalePlanDays is the age beyond which a captured, never-approved Claude
 	// Code plan (plan-status draft/presented) is proposed for abandonment.

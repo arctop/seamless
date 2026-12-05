@@ -109,6 +109,8 @@ sentence of its own, and none quotes the note:
 A tell is recorded as a claim notice (the `claim_notices` row a lost claim
 uses: kind `note`, reason `message`) and as a `session.told` event naming the
 sender, the note and the recipient by id only. It files no access request.
+The gardener's upkeep deletes a delivered notice once it is older than
+`gardener.tool_event_retention_days` (30 by default); one still waiting stays.
 Turning the feature off hides the tool; a tell already sent is still delivered.
 From a shell, [`seam tell`](/reference/cli-seam/#seam_tell) makes the same call.
 

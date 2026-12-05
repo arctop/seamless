@@ -350,6 +350,10 @@ func (s *Service) Housekeep(ctx context.Context) {
 	// (built above) are unaffected.
 	s.pruneToolEvents(ctx)
 
+	// Bound claim_notices the same way: a delivered notice is never read
+	// again.
+	s.pruneDeliveredNotices(ctx)
+
 	// Reap sessions that went idle without a graceful session_end (crashed agents,
 	// explicit session_starts whose agent never ended them). Keeps the "active" set
 	// honest -- the only reliable close for these, since no hook fires on a kill.
@@ -478,6 +482,26 @@ func (s *Service) pruneToolEvents(ctx context.Context) {
 	}
 	if n > 0 {
 		s.logger.Info("gardener pruned tool events", "deleted", n, "older_than_days", s.cfg.ToolEventRetentionDays)
+	}
+}
+
+// pruneDeliveredNotices deletes the claim notices (lost claims and locks,
+// cleared gates, tells) delivered longer ago than the tool-event retention
+// window (store.PruneDeliveredClaimNotices): nothing reads a delivered one
+// again. A pending notice is never touched. A non-positive retention or a nil
+// db disables it. Best-effort: a failure is logged, not returned.
+func (s *Service) pruneDeliveredNotices(ctx context.Context) {
+	if s.db == nil || s.cfg.ToolEventRetentionDays <= 0 {
+		return
+	}
+	cutoff := s.now().UTC().AddDate(0, 0, -s.cfg.ToolEventRetentionDays)
+	n, err := store.PruneDeliveredClaimNotices(ctx, s.db, cutoff)
+	if err != nil {
+		s.logger.Warn("gardener: prune delivered claim notices", "error", err)
+		return
+	}
+	if n > 0 {
+		s.logger.Info("gardener pruned delivered claim notices", "deleted", n, "older_than_days", s.cfg.ToolEventRetentionDays)
 	}
 }
 

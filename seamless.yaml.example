@@ -407,7 +407,8 @@ gardener:
   # env: SEAMLESS_GARDENER_DIGEST_DAYS
   digest_days: 30
   # Age (days) beyond which transport-level Interactions events (tool.call,
-  # hook.prompt) are pruned. 0 disables the prune. Domain events are never pruned.
+  # hook.prompt) are pruned, and so are claim notices delivered that long ago.
+  # 0 disables the prune. Domain events and pending notices are never pruned.
   # env: SEAMLESS_TOOL_EVENT_RETENTION_DAYS
   tool_event_retention_days: 30
   # Days after which a captured Claude Code plan still in draft/presented is
