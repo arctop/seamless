@@ -258,6 +258,9 @@
 {{define "item-side"}}{{with .Memory}}{{$m := .}}
       <section class="item-card" data-item-card="in-use">
         <h2 class="item-card-hd">In use</h2>
+        {{- if .MishapReports}}
+        <p class="item-card-sub item-in-use-mishaps" data-in-use="mishaps"><a href="/console/mishaps" title="Mishap reports that named this memory by its exact name: one many reports name is not preventing its mishap">named in {{.MishapReports}} mishap {{if eq .MishapReports 1}}report{{else}}reports{{end}}</a></p>
+        {{- end}}
         <div class="item-stats">
           {{- if .Injects}}
           <span class="item-stat" title="How many times this memory entered an agent's context: briefings, prompt-matched recall, recall answers"><strong>{{.Injects}}&times;</strong><span>surfaced to agents</span></span>

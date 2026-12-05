@@ -630,6 +630,7 @@ type dyItem struct {
 	Mark string // "superseded", "archived", "new", a verdict, an outcome
 	Tone string // the mark's badge tone
 	Sub  string // a second, quieter phrase
+	For  string // a mishap relayed for a subagent: who it is about
 	At   time.Time
 }
 
@@ -1280,7 +1281,7 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 	}
 	for _, m := range e.Moments.Mishaps {
 		v.Mishaps = append(v.Mishaps, dyItem{Icon: "triangle-alert", Link: refLink(m.Event, ""), Mark: m.Type,
-			Sub: cmp.Or(abouts[m.Session.ID], refName(m.Session)), At: m.At})
+			Sub: cmp.Or(abouts[m.Session.ID], refName(m.Session)), For: m.Attribution, At: m.At})
 	}
 	v.Moments = len(v.Shipped)+len(v.Commits)+len(v.Flags)+len(v.Mishaps) > 0
 }

@@ -1147,8 +1147,10 @@ the same ones, its name ending with the account
 **Projects**: bars by agent time, or by model tokens on a day with none. Then
 **Tasks closed**, **Kept** (a superseded or archived memory is marked), and
 **Moments**: plans shipped, commits recorded (with what recorded them), flags
-set, and mishaps the agents reported. **Show as table** lists every figure the
-charts draw.
+set, and mishaps the agents reported, each with its type and the session that
+reported it, and, for one it relayed for a subagent, who it was for ("reported
+by cc/quiet-otter for agent x"; `attribution` in the JSON). **Show as table**
+lists every figure the charts draw.
 
 **The rail.** The month as a heat grid shaded by agent time, then its days,
 newest first: each with a bar of its agent time against the month's busiest
@@ -1599,7 +1601,8 @@ last marked them reviewed (nothing at zero), and `g` then `f` opens it; the
 Overview's mishap card and the check-in's mishap count open it too.
 
 - **Type chips** - All, then each type with its count - `shell-trap`,
-  `wrong-target`, `live-state`, `ignored-warning`, `fabricated`, `other` - and
+  `wrong-target`, `live-state`, `ignored-warning`, `fabricated`, `stray-file`,
+  `skipped-step`, `guard-refusal`, `other` - and
   **untyped**: reports that named no type, among them every report written
   before types existed. The counts cover the project and window in view
   whatever type is selected; point at a chip for what its type means.
@@ -1611,18 +1614,33 @@ Overview's mishap card and the check-in's mishap count open it too.
 - **Reports** - each with its type (or `untyped`), its text with the type
   prefix taken off, its project (click it to keep only that scope's reports),
   the session that reported it with its agent, and the memories it named.
+  A report relayed for a subagent says who it is for (**for agent x**): the
+  name its prefix gave in parentheses before the colon
+  ([attribution](https://thereisnospoon.org/docs/concepts/sessions/#mishaps)). A report recorded before
+  attributions existed keeps the type it was recorded with, so one written
+  `shell-trap (agent x): ...` then still reads untyped.
   Click a row to read its event in the [reading panel](#read-in-place).
-- **Memories named** - every memory the reports in view named, with how many
-  named it. A memory many reports name is one that is not preventing its
-  mishap.
+- **Memories named** - every memory the reports in view named: "named in 3
+  reports, surfaced 41 times", how many of the reports in view named it, and
+  how many times it surfaced to agents in the window, whatever the type and
+  project. All time, that is the retrieval statistics as of their last
+  rebuild, the count the memory's own page shows: the daemon's upkeep
+  rebuilds them on its schedule, and the Overview, the Memories screen, a
+  memory's page and the Retrieval screen as they open, but this screen never
+  does, so its live updates stay quick. A narrower window is counted from the
+  event log. A memory many reports name is one that is not preventing its
+  mishap: surfaced often, agents saw it and did not heed it; surfaced rarely,
+  it is not reaching them. Neither number has a target, so neither is judged.
 
 Filters: `?type=` (a type, or `untyped`), `?project=` (a slug, or `global`),
 and the window `?w=24h|7d|30d|all` (all time by default) or `?days=N`. A value
 the page cannot read is a 400 naming what it takes. `?format=json` answers
 `total`, `types` (each with its `count` and `meaning`), `shown` (the reports the
-filters select), `mishaps` (each with `type`, `text`, the recorded
-`description`, `project`, `sessionId`, `session` and `memories`), `memories`
-(each with its `count`), `review` (`at`, when you last marked the reports
+filters select), `mishaps` (each with `type`, `attribution` when it names one,
+`text`, the recorded `description`, `project`, `sessionId`, `session` and
+`memories`), `memories` (each with its `count`, and `surfaced`, the times it
+surfaced in the window, all time from the retrieval statistics and a narrower
+window from the event log), `review` (`at`, when you last marked the reports
 reviewed, and `new`, how many arrived since; absent while no report exists),
 each report's `new`, and `locked` while peer_auth leaves locked projects
 out. The list holds the newest 200.
@@ -1668,7 +1686,9 @@ Every item reads the same way:
   - a memory: **In use** (how often it surfaced, how long ago, its utility
     score, the sessions it surfaced to), what replaced it and what it
     replaces, up to five more of its kind in its project with a link to all,
-    and its file path;
+    and its file path. Once a [mishap report](#mishaps) has named the
+    memory, **In use** opens with how many have ("named in 3 mishap
+    reports", the Mishaps page's count for it), with no band and no change;
   - a note: **On this page** (its h2 and h3 headings as links, once there are
     two), the plans it is **part of** with their progress, more notes in its
     project (its working copies left out, as on the list), and its file path;

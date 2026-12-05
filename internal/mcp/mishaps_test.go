@@ -50,9 +50,11 @@ func TestMishapMemoryIDs_SkipsBlankRows(t *testing.T) {
 	require.Nil(t, mishapMemoryIDs("chroma-boot text", corpus))
 }
 
-// mishapPayload adds "type" only for an entry that opens with one, keeps the
-// description the entry as written, and scans the whole entry for slugs. The
-// untyped payloads are exactly the shape every report had before types.
+// mishapPayload adds "type" only for an entry that opens with one, and
+// "attribution" only for a typed entry whose prefix names who it is about,
+// keeps the description the entry as written, and scans the whole entry for
+// slugs. The untyped payloads are exactly the shape every report had before
+// types.
 func TestMishapPayload(t *testing.T) {
 	corpus := []core.Memory{{ID: "M1", Name: "zsh-equals-expansion"}}
 	for _, tc := range []struct {
@@ -66,13 +68,29 @@ func TestMishapPayload(t *testing.T) {
 			"description": "zsh-equals-expansion: bit again", "item_ids": []string{"M1"}}},
 		{"old free text", "pkill matched the live daemon", map[string]any{"description": "pkill matched the live daemon"}},
 		{"unknown word", "note: slow build", map[string]any{"description": "note: slow build"}},
+		{"attributed", "shell-trap (agent rg2): a bare == died", map[string]any{
+			"description": "shell-trap (agent rg2): a bare == died", "type": "shell-trap", "attribution": "agent rg2"}},
+		{"attributed and linked", "ignored-warning(agent b): violated zsh-equals-expansion", map[string]any{
+			"description": "ignored-warning(agent b): violated zsh-equals-expansion", "type": "ignored-warning",
+			"attribution": "agent b", "item_ids": []string{"M1"}}},
+		{"an empty attribution is left out", "stray-file (): left a dump", map[string]any{
+			"description": "stray-file (): left a dump", "type": "stray-file"}},
+		{"an attribution on an unknown word is no prefix", "note (agent rg2): slow build", map[string]any{
+			"description": "note (agent rg2): slow build"}},
+		{"an unclosed parenthetical is no prefix", "guard-refusal (agent rg2: refused", map[string]any{
+			"description": "guard-refusal (agent rg2: refused"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.want, mishapPayload(tc.entry, 4000, corpus))
 		})
 	}
-	// Truncation trims the description, never the type read from the whole entry.
+	// Truncation trims the description, never the type or the attribution
+	// read from the whole entry.
 	long := mishapPayload("live-state: "+strings.Repeat("x", 100), 20, nil)
 	require.Equal(t, "live-state", long["type"])
 	require.True(t, strings.HasPrefix(long["description"].(string), "live-state: xxxxxxxx\n"), long["description"])
+	long = mishapPayload("live-state (agent rg2): "+strings.Repeat("x", 100), 12, nil)
+	require.Equal(t, "live-state", long["type"])
+	require.Equal(t, "agent rg2", long["attribution"])
+	require.True(t, strings.HasPrefix(long["description"].(string), "live-state (\n"), long["description"])
 }

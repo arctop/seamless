@@ -489,12 +489,16 @@ type Flag struct {
 // Mishap is one self-reported mishap: the event (its page), and the session
 // that reported it. Type is the kind the report named (a core.MishapTypes
 // slug), "" for one that named none; a typed report's event title is its
-// text without the type prefix.
+// text without the type prefix. Attribution is who a report the session
+// relayed for a subagent is about, the name its prefix gave in parentheses,
+// which the title loses with the prefix; "" for none, and for every untyped
+// report.
 type Mishap struct {
-	Event   Ref       `json:"event"`
-	Session Ref       `json:"session"`
-	At      time.Time `json:"at"`
-	Type    string    `json:"type,omitempty"`
+	Event       Ref       `json:"event"`
+	Session     Ref       `json:"session"`
+	At          time.Time `json:"at"`
+	Type        string    `json:"type,omitempty"`
+	Attribution string    `json:"attribution,omitempty"`
 }
 
 // Reason is one fact that scored a thread.

@@ -791,20 +791,26 @@ func (r *reviewSeeder) plans() error {
 
 // mishaps records the agent.mishap reports, each from a finished session of
 // ReviewOps at its end, as session_end records them (mcp.mishapPayload): the
-// type the text opens with, and the memories it names by slug.
+// type the text opens with, who its prefix names in parentheses, and the
+// memories it names by slug.
 func (r *reviewSeeder) mishaps() error {
 	var ids []string
 	types := map[core.MishapType]bool{}
+	relayed := 0
 	for i, text := range reviewMishaps {
 		by, err := r.recentFinished(1 + 9*i)
 		if err != nil {
 			return err
 		}
 		payload := map[string]any{"description": text}
-		typ, _ := core.ParseMishap(text)
+		typ, who, _ := core.ParseMishapEntry(text)
 		if typ != "" {
 			payload["type"] = string(typ)
 			types[typ] = true
+			if who != "" {
+				payload["attribution"] = who
+				relayed++
+			}
 		}
 		var named []string
 		for name, m := range r.mems {
@@ -822,8 +828,8 @@ func (r *reviewSeeder) mishaps() error {
 		}
 		ids = append(ids, by.ID)
 	}
-	r.add(ReviewMishaps, "/console/mishaps", fmt.Sprintf("%d reports in %s, %d types and %d untyped, one names %s",
-		len(reviewMishaps), ReviewOps, len(types), len(reviewMishaps)-countTyped(), reviewMishapMemory), ids...)
+	r.add(ReviewMishaps, "/console/mishaps", fmt.Sprintf("%d reports in %s, %d types and %d untyped, one names %s, %d relayed for a subagent",
+		len(reviewMishaps), ReviewOps, len(types), len(reviewMishaps)-countTyped(), reviewMishapMemory, relayed), ids...)
 	return nil
 }
 
@@ -951,14 +957,18 @@ var reviewMemories = []struct {
 // reviewMishapMemory is the memory one mishap report names.
 const reviewMishapMemory = "ops-no-migrations-during-backups"
 
-// reviewMishaps are the agent.mishap reports: six typed, two untyped. The
-// Overview's card shows six.
+// reviewMishaps are the agent.mishap reports: nine typed, one of each type
+// (one of them relayed for a subagent), and two untyped. The Overview's card
+// shows six.
 var reviewMishaps = []string{
 	"shell-trap: an unquoted == in zsh stopped the cleanup script halfway; reran it with the argument quoted.",
 	"wrong-target: restarted the staging alert router instead of the scratch one; it was back within a minute.",
 	"live-state: wrote a test row into the live metrics database; deleted it right after.",
 	"ignored-warning: ran the index migration although " + reviewMishapMemory + " says not to; the backup had already finished.",
 	"fabricated: reported the disk inventory as verified before the health check had run; corrected it in the findings.",
+	"stray-file: left a database dump in the repository root; moved it to the scratch folder.",
+	"skipped-step (subagent schema-check): edited the index migration before claiming its task; claimed it and re-ran the check.",
+	"guard-refusal: the commit hook refused the runbook commit for a missing changelog line; added the line and committed.",
 	"other: left a scratch daemon running on a shared port for an hour.",
 	"Forgot to release the claim on the alert routing task before ending the session.",
 	"Pushed the runbook edit to the wrong branch and moved it back.",

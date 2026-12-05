@@ -21,6 +21,11 @@ func TestParseMishap(t *testing.T) {
 			"violated chroma-boot-race by booting first"},
 		{"fabricated", "fabricated: passed a --force flag the tool does not have", MishapFabricated,
 			"passed a --force flag the tool does not have"},
+		{"stray file", "stray-file: left a scratch dump in the repository root", MishapStrayFile,
+			"left a scratch dump in the repository root"},
+		{"skipped step", "skipped-step: committed before the gate ran", MishapSkippedStep, "committed before the gate ran"},
+		{"guard refusal", "guard-refusal: the commit hook refused a needed commit", MishapGuardRefusal,
+			"the commit hook refused a needed commit"},
 		{"other", "other: something else", MishapOther, "something else"},
 		{"upper case", "Shell-Trap: quoting", MishapShellTrap, "quoting"},
 		{"spaces for dashes", "wrong target: the main clone", MishapWrongTarget, "the main clone"},
@@ -34,6 +39,9 @@ func TestParseMishap(t *testing.T) {
 		{"colon one byte too far", "shell-trap" + strings.Repeat(" ", 22) + ": late", "",
 			"shell-trap" + strings.Repeat(" ", 22) + ": late"},
 		{"the bound counts after the leading space", "   shell-trap" + strings.Repeat(" ", 21) + ": late", MishapShellTrap, "late"},
+		// A parenthetical naming who the report is about comes off with the prefix.
+		{"attributed", "shell-trap (agent rg2): x", MishapShellTrap, "x"},
+		{"a colon after the prefix stays in the text", "shell-trap: ran f(x): twice", MishapShellTrap, "ran f(x): twice"},
 
 		// Untyped: never refused, the text as it was.
 		{"old free text", "pkill -f matched the live daemon as well as the scratch one", "",
@@ -53,6 +61,8 @@ func TestParseMishap(t *testing.T) {
 		{"the filter word is no type", "untyped: a report", "", "untyped: a report"},
 		{"near miss", "shell-traps: two of them", "", "shell-traps: two of them"},
 		{"joined words", "shelltrap: x", "", "shelltrap: x"},
+		{"a parenthesis in old free text", "pkill (the wrong one): matched the live daemon", "",
+			"pkill (the wrong one): matched the live daemon"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -63,7 +73,69 @@ func TestParseMishap(t *testing.T) {
 	}
 }
 
-// The vocabulary is the six frozen slugs, in order, each with a meaning, and
+// An entry relayed for another agent names it in one parenthetical between
+// its type and its colon; the attribution comes back beside the type. Any
+// parenthetical the rule does not read leaves the whole entry untyped.
+func TestParseMishapEntry_Attribution(t *testing.T) {
+	// paren is a parenthetical of exactly n bytes, parentheses included.
+	paren := func(n int) string { return "(" + strings.Repeat("a", n-2) + ")" }
+	cases := []struct {
+		name, text  string
+		typ         MishapType
+		who, rest   string
+		untypedAsIs bool
+	}{
+		{name: "one agent", text: "shell-trap (agent rg2): x", typ: MishapShellTrap, who: "agent rg2", rest: "x"},
+		{name: "a phrase", text: "other (agent a, reported earlier in the wave): x", typ: MishapOther,
+			who: "agent a, reported earlier in the wave", rest: "x"},
+		{name: "no attribution, a space before the colon", text: "Shell-Trap : x", typ: MishapShellTrap, rest: "x"},
+		{name: "no space before the parenthesis", text: "shell-trap(agent): x", typ: MishapShellTrap, who: "agent", rest: "x"},
+		{name: "spaces inside and around", text: "  stray-file (  agent   x ) :  left a dump  ", typ: MishapStrayFile,
+			who: "agent x", rest: "left a dump"},
+		{name: "a new type, spelled loosely", text: "Guard_Refusal (agent c): the hook said no", typ: MishapGuardRefusal,
+			who: "agent c", rest: "the hook said no"},
+		{name: "a line break inside", text: "skipped-step (agent\n  rg2): x", typ: MishapSkippedStep, who: "agent rg2", rest: "x"},
+		{name: "parentheses nest", text: "skipped-step (agent b (the reviewer)): x", typ: MishapSkippedStep,
+			who: "agent b (the reviewer)", rest: "x"},
+		{name: "a colon inside the parenthetical", text: "shell-trap (task 01M: step 2): x", typ: MishapShellTrap,
+			who: "task 01M: step 2", rest: "x"},
+		{name: "an empty parenthetical", text: "fabricated (): x", typ: MishapFabricated, rest: "x"},
+		{name: "the parenthetical at its bound", text: "other " + paren(96) + ": x", typ: MishapOther,
+			who: strings.Repeat("a", 94), rest: "x"},
+		// The parenthesis may open at byte 31 (the 32nd), as a colon may sit there.
+		{name: "the parenthesis at the last place a prefix may end",
+			text: "shell-trap" + strings.Repeat(" ", 21) + "(agent): late", typ: MishapShellTrap, who: "agent", rest: "late"},
+
+		{name: "the parenthetical one byte over its bound", text: "other " + paren(97) + ": x", untypedAsIs: true},
+		{name: "unclosed", text: "shell-trap (agent rg2: x", untypedAsIs: true},
+		{name: "an unknown type", text: "note (agent rg2): x", untypedAsIs: true},
+		{name: "no type before it", text: "(agent rg2): x", untypedAsIs: true},
+		{name: "no colon after it", text: "shell-trap (agent rg2) x: y", untypedAsIs: true},
+		{name: "two parentheticals", text: "shell-trap (agent a) (agent b): x", untypedAsIs: true},
+		{name: "nothing after it", text: "live-state (agent a)", untypedAsIs: true},
+		{name: "the parenthesis one byte too far", text: "shell-trap" + strings.Repeat(" ", 22) + "(agent): late", untypedAsIs: true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			typ, who, rest := ParseMishapEntry(c.text)
+			if c.untypedAsIs {
+				require.Empty(t, typ)
+				require.Empty(t, who)
+				require.Equal(t, c.text, rest, "an untyped entry is the text as written")
+				return
+			}
+			require.Equal(t, c.typ, typ)
+			require.Equal(t, c.who, who)
+			require.Equal(t, c.rest, rest)
+			// ParseMishap reads the same type and text, without the attribution.
+			ptyp, prest := ParseMishap(c.text)
+			require.Equal(t, typ, ptyp)
+			require.Equal(t, rest, prest)
+		})
+	}
+}
+
+// The vocabulary is the nine frozen slugs, in order, each with a meaning, and
 // the untyped filter word is none of them.
 func TestMishapTypes_Vocabulary(t *testing.T) {
 	var slugs []string
@@ -74,8 +146,12 @@ func TestMishapTypes_Vocabulary(t *testing.T) {
 		require.True(t, strings.HasSuffix(typ.Meaning(), "."), "%s: a meaning is a sentence", typ)
 		parsed, _ := ParseMishap(string(typ) + ": x")
 		require.Equal(t, typ, parsed, "every type parses as its own prefix")
+		parsed, who, rest := ParseMishapEntry(string(typ) + " (agent x): y")
+		require.Equal(t, []string{string(typ), "agent x", "y"}, []string{string(parsed), who, rest},
+			"every type takes an attribution")
 	}
-	require.Equal(t, []string{"shell-trap", "wrong-target", "live-state", "ignored-warning", "fabricated", "other"}, slugs)
+	require.Equal(t, []string{"shell-trap", "wrong-target", "live-state", "ignored-warning", "fabricated",
+		"stray-file", "skipped-step", "guard-refusal", "other"}, slugs)
 	require.False(t, MishapType(MishapUntyped).Valid())
 	require.False(t, MishapType("").Valid())
 	require.Empty(t, MishapType("note").Meaning())
@@ -91,4 +167,23 @@ func TestMishapText(t *testing.T) {
 	require.Equal(t, "other: x", MishapText("other: x", MishapShellTrap))
 	require.Equal(t, "no prefix at all", MishapText("no prefix at all", MishapFabricated))
 	require.Equal(t, "untyped: x", MishapText("untyped: x", MishapUntyped))
+	// The attribution comes off with the prefix; an untyped report keeps it.
+	require.Equal(t, "a bare == died", MishapText("shell-trap (agent rg2): a bare == died", MishapShellTrap))
+	require.Equal(t, "left a dump", MishapText("stray-file(agent x) : left a dump", MishapStrayFile))
+	require.Equal(t, "shell-trap (agent rg2): a bare == died", MishapText("shell-trap (agent rg2): a bare == died", ""))
+	require.Equal(t, "shell-trap (agent rg2 a bare", MishapText("shell-trap (agent rg2 a bare", MishapShellTrap))
+}
+
+// A reader whose vocabulary lacks a type (a release from before it) reads a
+// report of that type as untyped, its text as written: the vocabulary, not
+// the stored word, decides what a type is.
+func TestMishapTypes_AReaderWithoutATypeReadsItUntyped(t *testing.T) {
+	saved := MishapTypes
+	t.Cleanup(func() { MishapTypes = saved })
+	MishapTypes = []MishapType{MishapShellTrap, MishapWrongTarget, MishapLiveState, MishapIgnoredWarning, MishapFabricated, MishapOther}
+
+	require.False(t, MishapStrayFile.Valid())
+	typ, who, rest := ParseMishapEntry("stray-file (agent x): left a dump")
+	require.Equal(t, []string{"", "", "stray-file (agent x): left a dump"}, []string{string(typ), who, rest})
+	require.Equal(t, "stray-file (agent x): left a dump", MishapText("stray-file (agent x): left a dump", MishapStrayFile))
 }

@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +18,9 @@ import (
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
+	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/store/storetest"
 )
 
 // msFleet seeds a session, a memory, and five mishaps: three typed (one
@@ -74,6 +79,7 @@ type msJSON struct {
 	Mishaps []struct {
 		ID          string `json:"id"`
 		Type        string `json:"type"`
+		Attribution string `json:"attribution"`
 		Text        string `json:"text"`
 		Description string `json:"description"`
 		Project     string `json:"project"`
@@ -85,9 +91,10 @@ type msJSON struct {
 		} `json:"memories"`
 	} `json:"mishaps"`
 	Memories []struct {
-		ID    string `json:"id"`
-		Name  string `json:"name"`
-		Count int    `json:"count"`
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Count    int    `json:"count"`
+		Surfaced *int   `json:"surfaced"`
 	} `json:"memories"`
 }
 
@@ -118,13 +125,15 @@ func TestMishapsPage_JSONListsByType(t *testing.T) {
 	require.Equal(t, 6, all.Shown)
 	require.Equal(t, []string{f.trap, f.trapLinked, f.target, f.plain, f.linked, f.oldFab}, all.ids(), "newest first")
 	require.Equal(t, map[string]int{"shell-trap": 2, "wrong-target": 1, "live-state": 0, "ignored-warning": 0,
-		"fabricated": 1, "other": 0, "untyped": 2}, all.counts(), "every type, zeros included, then the untyped")
+		"fabricated": 1, "stray-file": 0, "skipped-step": 0, "guard-refusal": 0, "other": 0, "untyped": 2}, all.counts(),
+		"every type, zeros included, then the untyped")
 	var order []string
 	for _, tc := range all.Types {
 		order = append(order, tc.Type)
 		require.NotEmpty(t, tc.Meaning, tc.Type)
 	}
-	require.Equal(t, []string{"shell-trap", "wrong-target", "live-state", "ignored-warning", "fabricated", "other", "untyped"}, order)
+	require.Equal(t, []string{"shell-trap", "wrong-target", "live-state", "ignored-warning", "fabricated",
+		"stray-file", "skipped-step", "guard-refusal", "other", "untyped"}, order)
 
 	// A typed report: the text without its prefix, the description as recorded.
 	require.Equal(t, "shell-trap", all.Mishaps[0].Type)
@@ -139,11 +148,15 @@ func TestMishapsPage_JSONListsByType(t *testing.T) {
 	require.Equal(t, "violated zsh-equals-expansion again", all.Mishaps[4].Text)
 	require.Len(t, all.Mishaps[4].Memories, 1)
 	require.Equal(t, "zsh-equals-expansion", all.Mishaps[4].Memories[0].Name)
-	// The memories block: how many reports named each memory.
+	// The memories block: how many reports named each memory, and how often
+	// it surfaced (never, here: the key is there at zero).
 	require.Len(t, all.Memories, 1)
 	require.Equal(t, f.memID, all.Memories[0].ID)
 	require.Equal(t, "zsh-equals-expansion", all.Memories[0].Name)
 	require.Equal(t, 2, all.Memories[0].Count)
+	require.NotNil(t, all.Memories[0].Surfaced, "the answer carries surfaced at zero")
+	require.Zero(t, *all.Memories[0].Surfaced)
+	require.Empty(t, all.Mishaps[0].Attribution, "a report naming no one carries no attribution")
 
 	for _, tc := range []struct {
 		path     string
@@ -188,7 +201,7 @@ func TestMishapsPage_JSONListsByType(t *testing.T) {
 func TestMishapsPage_RefusesWhatItCannotRead(t *testing.T) {
 	_, mux := newConsole(t)
 	for path, want := range map[string]string{
-		"/console/mishaps?type=bogus":       "valid values are shell-trap, wrong-target, live-state, ignored-warning, fabricated, other, untyped",
+		"/console/mishaps?type=bogus":       "valid values are shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal, other, untyped",
 		"/console/mishaps?type=shell_trap":  `invalid type "shell_trap"`,
 		"/console/mishaps?w=1y":             `invalid w "1y"`,
 		"/console/mishaps?days=0":           `invalid days "0"`,
@@ -233,9 +246,17 @@ func TestMishapsPage_RendersChipsRowsAndMemories(t *testing.T) {
 	require.Contains(t, body, `href="/console/sessions/`+f.sess+`" data-peek`)
 	require.Contains(t, body, `<a href="/console/mishaps?project=demo" data-seam-query title="Only this scope's mishaps">`)
 	require.Contains(t, body, `<a href="/console/mishaps?project=global" data-seam-query`)
-	// The memories block links the memory and counts its reports.
+	// The memories block links the memory, counts its reports and says how
+	// often it surfaced in the window.
 	require.Contains(t, body, `<a href="/console/memories/`+f.memID+`" data-peek>zsh-equals-expansion</a>`)
-	require.Contains(t, body, `<strong title="Reports that named it">2</strong>`)
+	require.Contains(t, body, `<span class="mishap-mem-recur">named in <strong title="Reports that named it">2</strong> reports, surfaced <strong title="`)
+	require.Contains(t, body, `">0</strong> times</span></li>`)
+	require.Contains(t, body, "how many of these reports named each memory, and how often it surfaced to agents (all time)")
+	for _, typ := range []core.MishapType{core.MishapStrayFile, core.MishapSkippedStep, core.MishapGuardRefusal} {
+		require.Contains(t, body, `href="/console/mishaps?type=`+string(typ)+`" data-mishap-type="`+string(typ)+`" title="`+
+			typ.Meaning()+`"><span>`+string(typ)+`</span><strong>0</strong></a>`, "every type has its chip")
+	}
+	require.NotContains(t, body, `class="mishap-attribution"`, "no report here names whom it is about")
 	// The window links keep the type and project.
 	typed := getHTMLBody(t, mux, "/console/mishaps?type=shell-trap&project=demo")
 	require.Contains(t, typed, `href="/console/mishaps?project=demo&amp;type=shell-trap&amp;w=7d"`)
@@ -279,6 +300,13 @@ func TestEventSummary_MishapType(t *testing.T) {
 		Payload: map[string]any{"description": "other: old"}}), "a prefix with no recorded type is plain text")
 	require.Equal(t, "mishap: odd", eventSummary(core.Event{Kind: core.EventAgentMishap,
 		Payload: map[string]any{"description": "odd", "type": "not-a-type"}}))
+	// A report relayed for a subagent keeps who it is about beside its type.
+	require.Equal(t, "mishap (skipped-step, for agent rg2): committed early", eventSummary(core.Event{Kind: core.EventAgentMishap,
+		Payload: map[string]any{"description": "skipped-step (agent rg2): committed early", "type": "skipped-step",
+			"attribution": "agent rg2"}}))
+	require.Equal(t, "mishap: shell-trap (agent rg2): written before attributions", eventSummary(core.Event{Kind: core.EventAgentMishap,
+		Payload: map[string]any{"description": "shell-trap (agent rg2): written before attributions"}}),
+		"an old report recorded untyped reads as written")
 }
 
 // The screen is a sidebar row under Live (plan:console-ux-pass UX 14), at
@@ -346,4 +374,254 @@ func TestDiary_MishapMomentShowsItsType(t *testing.T) {
 		types[m.Event.Title] = m.Type
 	}
 	require.Equal(t, map[string]string{"a bare == in zsh died": "shell-trap", "pkill matched the live daemon": ""}, types)
+}
+
+// The Diary's mishap moment says whom a report relayed for a subagent is for,
+// after the session that reported it, as the Mishaps page does, though its
+// title loses the parenthetical with the prefix; its JSON carries the
+// attribution beside the type, and a report without one renders as it did.
+func TestDiary_MishapMomentSaysWhomItIsFor(t *testing.T) {
+	db, mux := newConsoleFeatures(t, config.Features{Diary: true})
+	ctx := context.Background()
+	noon := dyMidnight(time.Now()).AddDate(0, 0, -1).Add(12 * time.Hour)
+	sess := mustID(t)
+	require.NoError(t, store.CreateSession(ctx, db, core.Session{
+		ID: sess, Name: "cc/diary-relay", ProjectSlug: "demo", Status: core.SessionCompleted,
+		Ambient: true, CreatedAt: noon.UTC(), UpdatedAt: noon.Add(time.Hour).UTC(),
+	}))
+	rec := events.NewRecorder(db)
+	for i, p := range []map[string]any{
+		{"description": "skipped-step (agent rg2): committed before the gate", "type": "skipped-step", "attribution": "agent rg2"},
+		{"description": "shell-trap: a bare == in zsh died", "type": "shell-trap"},
+	} {
+		_, err := rec.Record(ctx, core.Event{Kind: core.EventAgentMishap, SessionID: sess, ProjectSlug: "demo",
+			TS: noon.Add(time.Duration(i+1) * time.Minute).UTC(), Payload: p})
+		require.NoError(t, err)
+	}
+	path := "/console/diary?day=" + noon.Format("2006-01-02")
+	body := getHTMLBody(t, mux, path)
+	require.Contains(t, body, `<span class="dy-item-sub">reported by cc/diary-relay <span class="mishap-attribution" title="Relayed for another agent: who the report named in parentheses before its colon">for agent rg2</span></span>`)
+	require.Contains(t, body, `<span class="dy-item-sub">reported by cc/diary-relay</span>`, "a report without one renders as it did")
+	require.Equal(t, 1, strings.Count(body, `class="mishap-attribution"`))
+	require.Contains(t, body, `>committed before the gate</a>`, "the title without its prefix")
+
+	var day struct {
+		Moments struct {
+			Mishaps []struct {
+				Type        string `json:"type"`
+				Attribution string `json:"attribution"`
+				Event       struct {
+					Title string `json:"title"`
+				} `json:"event"`
+			} `json:"mishaps"`
+		} `json:"moments"`
+	}
+	getJSON(t, mux, path+"&format=json", &day)
+	who := map[string]string{}
+	for _, m := range day.Moments.Mishaps {
+		who[m.Event.Title] = m.Type + "|" + m.Attribution
+	}
+	require.Equal(t, map[string]string{"committed before the gate": "skipped-step|agent rg2", "a bare == in zsh died": "shell-trap|"}, who)
+}
+
+// msRecord records one event with its time and payload.
+func msRecord(t *testing.T, rec *events.Recorder, kind core.EventKind, session, project, item string, ts time.Time, payload map[string]any) string {
+	t.Helper()
+	id, err := rec.Record(context.Background(), core.Event{Kind: kind, SessionID: session, ProjectSlug: project, ItemID: item,
+		TS: ts, Payload: payload})
+	require.NoError(t, err)
+	return id
+}
+
+// msSection is the stretch of body from the first occurrence of start to the
+// first end after it.
+func msSection(t *testing.T, body, start, end string) string {
+	t.Helper()
+	i := strings.Index(body, start)
+	require.NotEqual(t, -1, i, "no %q", start)
+	j := strings.Index(body[i:], end)
+	require.NotEqual(t, -1, j, "no %q after %q", end, start)
+	return body[i : i+j]
+}
+
+// A report relayed for a subagent shows who it is about beside its session,
+// its text without the prefix; each memory named says how many reports named
+// it and how often it surfaced to agents in the page's window, whatever the
+// type filter, with no band and no delta. All time is the retrieval
+// statistics as of their last rebuild, which the page never runs; a window
+// counts the event log.
+func TestMishapsPage_AttributionAndSurfacedCounts(t *testing.T) {
+	db, mux := newConsole(t)
+	f := seedMishapFleet(t, db)
+	rec := events.NewRecorder(db)
+	now := time.Now().UTC()
+	relayed := msRecord(t, rec, core.EventAgentMishap, f.sess, "demo", "", now.Add(-30*time.Second), map[string]any{
+		"description": "skipped-step (agent rg2): committed before the gate", "type": "skipped-step",
+		"attribution": "agent rg2", "item_ids": []string{f.memID}})
+	// Two injections in the last day (by the item_id column, and in a list
+	// beside another id), one nine days old, and a read, which is no injection.
+	msRecord(t, rec, core.EventInjected, f.sess, "demo", f.memID, now.Add(-time.Hour), map[string]any{"hook": "session-start"})
+	msRecord(t, rec, core.EventInjected, f.sess, "demo", "", now.Add(-2*time.Hour),
+		map[string]any{"source": "recall", "item_ids": []string{f.memID, "01KOTHERMEMORY0000000000000"}})
+	msRecord(t, rec, core.EventInjected, f.sess, "demo", "", now.AddDate(0, 0, -9),
+		map[string]any{"hook": "user-prompt-submit", "item_ids": []string{f.memID}})
+	msRecord(t, rec, core.EventMemoryRead, f.sess, "demo", f.memID, now.Add(-3*time.Hour), map[string]any{})
+
+	var all msJSON
+	getJSON(t, mux, "/console/mishaps?format=json", &all)
+	require.Equal(t, relayed, all.Mishaps[0].ID)
+	require.Equal(t, "skipped-step", all.Mishaps[0].Type)
+	require.Equal(t, "agent rg2", all.Mishaps[0].Attribution)
+	require.Equal(t, "committed before the gate", all.Mishaps[0].Text, "the attribution comes off with the prefix")
+	require.Equal(t, "skipped-step (agent rg2): committed before the gate", all.Mishaps[0].Description)
+	require.Len(t, all.Memories, 1)
+	require.Equal(t, 3, all.Memories[0].Count)
+	require.Equal(t, 0, *all.Memories[0].Surfaced, "no rebuild yet: the statistics hold nothing")
+	require.NoError(t, store.RebuildRetrievalStats(context.Background(), db))
+	var rebuilt msJSON
+	getJSON(t, mux, "/console/mishaps?format=json", &rebuilt)
+	require.Equal(t, 3, *rebuilt.Memories[0].Surfaced, "every injection of all time, as the rebuild counted it")
+
+	var week msJSON
+	getJSON(t, mux, "/console/mishaps?format=json&w=7d", &week)
+	require.Equal(t, 3, week.Memories[0].Count)
+	require.Equal(t, 2, *week.Memories[0].Surfaced, "the window's injections only")
+	var typed msJSON
+	getJSON(t, mux, "/console/mishaps?format=json&w=7d&type=skipped-step", &typed)
+	require.Equal(t, 1, typed.Memories[0].Count, "the type filter narrows the reports")
+	require.Equal(t, 2, *typed.Memories[0].Surfaced, "and never the surfaced count")
+
+	body := getHTMLBody(t, mux, "/console/mishaps?w=7d")
+	require.Contains(t, body, `<span class="mishap-attribution" title="Relayed for another agent: who the report named in parentheses before its colon">for agent rg2</span>`)
+	require.Contains(t, body, `<a class="mishap-text" href="/console/events/`+relayed+`" data-peek>committed before the gate</a>`)
+	require.Equal(t, 1, strings.Count(body, `class="mishap-attribution"`), "only the relayed report names whom it is about")
+	mem := msSection(t, body, `<ol class="mishap-mem-list">`, `</ol>`)
+	require.Contains(t, mem, `named in <strong title="Reports that named it">3</strong> reports, surfaced <strong title="`)
+	require.Contains(t, mem, `">2</strong> times</span></li>`)
+	require.NotContains(t, mem, `class="delta"`, "a count with no target carries no delta")
+	require.NotContains(t, mem, `class="band`, "and no band")
+	require.Contains(t, body, "how often it surfaced to agents (last 7d)")
+	require.Contains(t, mem, `title="Times it entered an agent's context in this window: briefings, prompt-matched recall, recall answers">2</strong>`)
+	allTime := msSection(t, getHTMLBody(t, mux, "/console/mishaps"), `<ol class="mishap-mem-list">`, `</ol>`)
+	require.Contains(t, allTime, `title="Times it entered an agent's context, as the retrieval statistics counted them at their last rebuild (the count on its own page): briefings, prompt-matched recall, recall answers">3</strong> times`)
+
+	// An injection recorded since the rebuild: the window counts it at once,
+	// all time once the statistics are next rebuilt.
+	msRecord(t, rec, core.EventInjected, f.sess, "demo", f.memID, time.Now().UTC(), map[string]any{"hook": "session-start"})
+	var weekAfter, allAfter, allRebuilt msJSON
+	getJSON(t, mux, "/console/mishaps?format=json&w=7d", &weekAfter)
+	require.Equal(t, 3, *weekAfter.Memories[0].Surfaced)
+	getJSON(t, mux, "/console/mishaps?format=json", &allAfter)
+	require.Equal(t, 3, *allAfter.Memories[0].Surfaced, "as of the last rebuild")
+	require.NoError(t, store.RebuildRetrievalStats(context.Background(), db))
+	getJSON(t, mux, "/console/mishaps?format=json", &allRebuilt)
+	require.Equal(t, 4, *allRebuilt.Memories[0].Surfaced)
+}
+
+// msItemConsoles builds two consoles over one store with the files layer:
+// one reading the whole store, and one reading it through a view that hides
+// the locked project, as peer_auth's lock does.
+func msItemConsoles(t *testing.T, locked string) (db *sql.DB, mgr *files.Manager, open, view *http.ServeMux) {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "seam.db")
+	db, err := storetest.OpenFresh(t, path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	dataDir := filepath.Join(dir, "data")
+	mgr, err = files.NewManager(dataDir, db, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = mgr.Close() })
+	hidden, err := store.OpenView(path, []string{locked})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = hidden.Close() })
+	console := func(read *sql.DB) *http.ServeMux {
+		svc, err := New(Config{DB: read, WriteDB: db, Events: events.NewRecorder(db).ReadingFrom(read), Files: mgr,
+			DataDir: dataDir, APIKey: testKey, Level: "advanced"})
+		require.NoError(t, err)
+		mux := http.NewServeMux()
+		svc.Register(mux)
+		return mux
+	}
+	return db, mgr, console(db), console(hidden)
+}
+
+// A memory's own page opens its In use card with how many mishap reports
+// named it, the Mishaps page's count for it, only when there are some. A
+// locked project's reports are absent from the count. On the Mishaps page a
+// locked project's memory has no statistics on the locked console, all time
+// or in a window, even when a visible report names it; a visible memory's
+// all-time count is its own page's, every injection the statistics counted,
+// while a window counts the visible events alone.
+func TestMishapsItemPage_NamedInMishapReports(t *testing.T) {
+	db, mgr, open, locked := msItemConsoles(t, "example-locked")
+	rec := events.NewRecorder(db)
+	now := time.Now().UTC()
+	shared := libMemory(t, mgr, core.KindConstraint, "", "no-migrations-during-backups", now.Add(-time.Hour))
+	once := libMemory(t, mgr, core.KindGotcha, "example-open", "router-reload-drops-silences", now.Add(-time.Hour))
+	never := libMemory(t, mgr, core.KindGotcha, "example-open", "cache-purge-lag", now.Add(-time.Hour))
+	sealed := libMemory(t, mgr, core.KindGotcha, "example-locked", "ledger-export-path", now.Add(-time.Hour))
+	report := func(project string, ts time.Time, ids ...string) {
+		msRecord(t, rec, core.EventAgentMishap, "", project, "", ts, map[string]any{
+			"description": "ignored-warning: named " + strings.Join(ids, " "), "type": "ignored-warning", "item_ids": ids})
+	}
+	// The first report is visible on both consoles and names the locked
+	// project's memory, so its id reaches the locked console's reads.
+	report("example-open", now.Add(-6*time.Minute), sealed.ID)
+	report("example-open", now.Add(-5*time.Minute), shared.ID)
+	report("example-open", now.Add(-4*time.Minute), shared.ID, shared.ID, once.ID)
+	report("example-locked", now.Add(-3*time.Minute), shared.ID, sealed.ID)
+	// Another kind's item_ids name nothing; an injection is no report.
+	msRecord(t, rec, core.EventSessionEnded, "", "example-open", "", now.Add(-2*time.Minute), map[string]any{"item_ids": []string{never.ID}})
+	msRecord(t, rec, core.EventInjected, "", "example-open", "", now.Add(-time.Minute), map[string]any{"item_ids": []string{shared.ID, never.ID}})
+	msRecord(t, rec, core.EventInjected, "", "example-locked", "", now.Add(-time.Minute), map[string]any{"item_ids": []string{shared.ID, sealed.ID}})
+
+	card := func(mux *http.ServeMux, m core.Memory) string {
+		t.Helper()
+		return msSection(t, itFrame(t, getHTMLBody(t, mux, "/console/memories/"+m.ID)),
+			`<section class="item-card" data-item-card="in-use">`, `</section>`)
+	}
+	line := func(n, noun string) string {
+		return `<h2 class="item-card-hd">In use</h2>
+        <p class="item-card-sub item-in-use-mishaps" data-in-use="mishaps"><a href="/console/mishaps" title="Mishap reports that named this memory by its exact name: one many reports name is not preventing its mishap">named in ` +
+			n + ` mishap ` + noun + `</a></p>`
+	}
+	require.Contains(t, card(open, shared), line("3", "reports"), "first in the card, a report naming it twice counted once")
+	require.Contains(t, card(locked, shared), line("2", "reports"), "the locked project's report is absent")
+	require.Contains(t, card(open, once), line("1", "report"))
+	require.NotContains(t, card(open, never), `data-in-use="mishaps"`, "a memory never named shows nothing")
+	require.NotContains(t, card(open, shared), `class="delta"`)
+	require.NotContains(t, card(open, shared), `class="band`)
+
+	// The memory's own page counts every injection the statistics read, the
+	// locked project's too, on either console.
+	require.Contains(t, card(locked, shared), `<strong>2&times;</strong><span>surfaced to agents</span>`)
+
+	// The page's count is the Mishaps page's, and so is the lock's absence:
+	// [named in, surfaced] per memory, all time and in a window. The memory
+	// pages above rebuilt the statistics; rebuilt again here so nothing leans
+	// on that.
+	require.NoError(t, store.RebuildRetrievalStats(context.Background(), db))
+	for _, tc := range []struct {
+		name                string
+		mux                 *http.ServeMux
+		window              string
+		shared, sealedCount [2]int
+	}{
+		{"open, all time", open, "", [2]int{3, 2}, [2]int{2, 1}},
+		{"locked, all time", locked, "", [2]int{2, 2}, [2]int{1, 0}},
+		{"open, 7d", open, "&w=7d", [2]int{3, 2}, [2]int{2, 1}},
+		{"locked, 7d", locked, "&w=7d", [2]int{2, 1}, [2]int{1, 0}},
+	} {
+		var page msJSON
+		getJSON(t, tc.mux, "/console/mishaps?format=json"+tc.window, &page)
+		counts := map[string][2]int{}
+		for _, m := range page.Memories {
+			counts[m.ID] = [2]int{m.Count, *m.Surfaced}
+		}
+		require.Equal(t, tc.shared, counts[shared.ID], tc.name)
+		require.Equal(t, tc.sealedCount, counts[sealed.ID], tc.name+": the locked project's memory surfaces nowhere on the locked console")
+		require.Equal(t, [2]int{1, 0}, counts[once.ID], tc.name)
+		require.NotContains(t, counts, never.ID, tc.name)
+	}
 }

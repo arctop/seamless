@@ -167,6 +167,13 @@ type memoryItem struct {
 	MoreTitle string
 	MoreAll   frameLink
 	MoreTotal int
+
+	// Mishap recurrence: how many agent.mishap reports named this memory, all
+	// time, through the request's handle (store.CountMishapsNaming), the
+	// Mishaps page's count for it with no filter. The In use card says "named
+	// in M mishap reports" first, and only while M is above zero. A review's
+	// count: no band, no delta, and no weight in utility.
+	MishapReports int
 }
 
 // memoryNoun is what a list of n memories of kind calls them.
@@ -264,6 +271,13 @@ func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memor
 	item.MoreAll = frameLink{
 		Label: fmt.Sprintf("All %d %s%s", total, memoryNoun(d.Kind, total), scopeWords(d.Project, true, "shared globally")),
 		Href:  listHref(memoriesListPath, d.Project, d.Kind, libQuery{}),
+	}
+	// The In use card's mishap line. A count that fails costs the line, never
+	// the page, as the card's surfaced sessions do (surfacedToOf).
+	if n, err := store.CountMishapsNaming(ctx, s.db(ctx), d.ID); err != nil {
+		s.logger.Warn("console: memory mishap reports", "id", d.ID, "error", err)
+	} else {
+		item.MishapReports = n
 	}
 	page.Memory = item
 	s.render(w, r, "memories", pageData{Title: "Memory " + d.Name, Active: "memories", Data: memoriesData{Item: page}})

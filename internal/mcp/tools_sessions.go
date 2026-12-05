@@ -777,8 +777,9 @@ func (s *Server) handleSessionEnd(ctx context.Context, req mcp.CallToolRequest) 
 	// item_ids, so nothing ever re-matches against a corpus that has since
 	// changed. The linkage feeds the briefing's mishap promotion
 	// (store.RecentMishapItemIDs) and deliberately NOT the utility score. An
-	// entry that opens with its type adds it to the payload (mishapPayload);
-	// the description stays the entry as written.
+	// entry that opens with its type adds it to the payload (mishapPayload),
+	// and the attribution its prefix names in parentheses with it; the
+	// description stays the entry as written.
 	corpus := s.mishapMatchCorpus(ctx, sess.ProjectSlug, len(mishaps))
 	untyped := 0
 	for _, m := range mishaps {

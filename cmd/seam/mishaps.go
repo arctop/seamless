@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -20,9 +21,13 @@ var mishapsCmd = spec("mishaps", groupObservability, "list self-reported mishaps
 	noArgs(), bindMishaps, runMishaps).
 	withLong(`Lists the mishaps agents reported at session_end, newest first, under a
 table of how many there are of each type and of the memories the reports named:
-a memory many reports name is one that is not preventing its mishap. A report
-names its type as a prefix ("shell-trap: ..."); one written before types
-existed, or without a prefix, is untyped.
+a memory many reports name is one that is not preventing its mishap. Each memory
+says how many reports named it and how many times it surfaced to agents in the
+window: all time, as the retrieval statistics counted it at their last rebuild;
+with --days, from the event log. A report names its type as a prefix
+("shell-trap: ..."); one written before types existed, or without a prefix, is
+untyped. A report relayed for a subagent names it in parentheses before the
+colon ("shell-trap (agent x): ..."), and its line says who it is for.
 
 All time unless --days narrows it. --type keeps one type's reports (untyped:
 those that named none) and --project one project's (global: the global
@@ -55,19 +60,21 @@ type mishapsAnswer struct {
 		Count int    `json:"count"`
 	} `json:"types"`
 	Mishaps []struct {
-		ID        string    `json:"id"`
-		When      time.Time `json:"ts"`
-		Type      string    `json:"type"`
-		Text      string    `json:"text"`
-		Project   string    `json:"project"`
-		SessionID string    `json:"sessionId"`
-		Session   string    `json:"session"`
+		ID          string    `json:"id"`
+		When        time.Time `json:"ts"`
+		Type        string    `json:"type"`
+		Attribution string    `json:"attribution"`
+		Text        string    `json:"text"`
+		Project     string    `json:"project"`
+		SessionID   string    `json:"sessionId"`
+		Session     string    `json:"session"`
 	} `json:"mishaps"`
 	Memories []struct {
-		ID      string `json:"id"`
-		Name    string `json:"name"`
-		Missing bool   `json:"missing"`
-		Count   int    `json:"count"`
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Missing  bool   `json:"missing"`
+		Count    int    `json:"count"`
+		Surfaced int    `json:"surfaced"`
 	} `json:"memories"`
 	// Locked names the locked projects whose reports the console left out
 	// (peer_auth; absent otherwise).
@@ -109,8 +116,10 @@ func runMishaps(_ context.Context, e *env, o *mishapsOpts, _ []string) error {
 	return nil
 }
 
-// printMishaps renders the answer: the count by type, the memories named,
-// then the reports.
+// printMishaps renders the answer: the count by type, the memories named
+// with how many reports named each and how often it surfaced to agents in the
+// window, then the reports, each naming its session and, when it was relayed
+// for a subagent, who it is for.
 func printMishaps(out io.Writer, d mishapsAnswer, typ string) {
 	fmt.Fprintf(out, "%s reported (%s)\n", countNoun(d.Total, "mishap", "mishaps"), d.WindowLabel)
 	for _, tc := range d.Types {
@@ -123,7 +132,8 @@ func printMishaps(out io.Writer, d mishapsAnswer, typ string) {
 			if m.Missing {
 				name = shortID(m.ID) + " (no longer in the index)"
 			}
-			fmt.Fprintf(out, "  %-32s %d\n", name, m.Count)
+			fmt.Fprintf(out, "  %-32s named in %s, surfaced %s\n", name,
+				countNoun(m.Count, "report", "reports"), countNoun(m.Surfaced, "time", "times"))
 		}
 	}
 	if typ != "" {
@@ -145,8 +155,15 @@ func printMishaps(out io.Writer, d mishapsAnswer, typ string) {
 			project = "global"
 		}
 		line := fmt.Sprintf("  %-5s %-16s %-14s %s", agoShort(m.When), t, printable(project), printable(m.Text))
+		var by []string
 		if m.Session != "" {
-			line += "  (" + printable(m.Session) + ")"
+			by = append(by, printable(m.Session))
+		}
+		if m.Attribution != "" {
+			by = append(by, "for "+printable(m.Attribution))
+		}
+		if len(by) > 0 {
+			line += "  (" + strings.Join(by, ", ") + ")"
 		}
 		fmt.Fprintln(out, line)
 	}

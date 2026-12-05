@@ -477,12 +477,31 @@ shell or tool quirk broke a command), `wrong-target` (the wrong file,
 repository, branch, project or host), `live-state` (a running daemon, its data
 or a service touched by mistake), `ignored-warning` (something a warning,
 memory, convention or gate said not to do), `fabricated` (a made-up id, path,
-flag or fact used as real), or `other`. An entry with no type, or a word that is
-not one, is recorded as it always was, untyped, and the answer counts those in
-`mishaps_untyped`. Name the memory a mishap violated by its exact slug and the
-report links to it. The [Mishaps](https://thereisnospoon.org/docs/reference/console/#mishaps) screen and
+flag or fact used as real), `stray-file` (a scratch, temporary or output file
+written to the wrong place or left behind), `skipped-step` (a required step
+skipped or done out of order: work before a claim, a commit without its lock or
+gate, an edit during a check), `guard-refusal` (a guard, hook or permission
+check refused an action the work needed, rightly or by a false positive), or
+`other`. An entry with no type, or a word that is not one, is recorded as it
+always was, untyped, and the answer counts those in `mishaps_untyped`. Name the
+memory a mishap violated by its exact slug and the report links to it.
+
+A subagent shares its parent's session, so a mishap it caused reaches the
+record through the parent's report. The parent names the subagent in
+parentheses between the type and the colon -
+`shell-trap (agent x): a bare == died` - and the report keeps that name beside
+its type, as its attribution. The parenthetical, parentheses included, holds at
+most 96 bytes; one that is longer, unclosed, or not followed by the colon
+leaves the entry untyped. The type a report was recorded with is the one it
+keeps: nothing re-reads an older report's text, so one written as
+`shell-trap (agent x): ...` before attributions existed stays untyped, and a
+release that does not know a newer type counts that type's reports as untyped.
+
+The [Mishaps](https://thereisnospoon.org/docs/reference/console/#mishaps) screen and
 [`seam mishaps`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_mishaps) count reports by type and
-by the memories they named.
+by the memories they named, with how many times each of those memories surfaced
+to agents in the same window. A memory's own page says how many reports named
+it, once one has ([its page](https://thereisnospoon.org/docs/reference/console/#item-page)).
 
 ## Flagging a session {#flag}
 
