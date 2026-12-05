@@ -1034,6 +1034,12 @@ type welcomeCard struct {
 	OfferScreening bool
 	// ScreeningField is the checkbox's form field (feature_screening).
 	ScreeningField string
+
+	// OfferTell offers tells (session_tell, seam tell) the same way, while
+	// the feature is off: it too changes what agents can do, not what the
+	// owner sees. TellField is its checkbox's form field (feature_tell).
+	OfferTell bool
+	TellField string
 }
 
 // spotlightData is the memory-of-the-month panel payload: the winner (when
@@ -1317,6 +1323,10 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
 				// a box that could turn on nothing would be a fake control.
 				OfferScreening: !features.Enabled(feats, features.Screening) && s.cfg.Screening != nil,
 				ScreeningField: featureField(features.Screening),
+
+				// The tell feature: nothing to wire, so offered whenever it is off.
+				OfferTell: !features.Enabled(feats, features.Tell),
+				TellField: featureField(features.Tell),
 			}
 		}
 	}

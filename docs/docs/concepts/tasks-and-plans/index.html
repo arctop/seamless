@@ -297,6 +297,18 @@ the gate.</li>
 keeps who, what and the clearance - when, by which session, the note. A step
 keeps its status, so an open step becomes ready the moment nothing else holds
 it; a gate task closes as <code>done</code>, which unblocks every step behind it.</p>
+<p>A step can gain a gate while an agent holds it - the agent reached a point
+only the owner can decide. Clearing that gate passes the holder's claim, the
+one update another session may make to a held task: the gate waits on a
+person, not on the holder, so whoever records the decision should not wait for
+the agent's lease to lapse. The call may carry <code>gate_note</code> and nothing else;
+the claim, the lease and the status stay as they were, and the holder is told
+once, at its next tool call, prompt or session start, that the gate was
+cleared and to read the task (never the note itself). Clearing its own gate
+tells it nothing. The console's <strong>Mark as handled</strong> passes the claim the same
+way. An agent that would rather wait than poll runs
+<a href="../../reference/cli-seam/#seam_task_wait"><code>seam task wait &lt;id&gt; --until gate-cleared</code></a>
+in its background mode and is re-invoked when the gate clears.</p>
 <p><code>tasks_ready</code> lists the work that waits on people apart from the ready queue,
 and only when there is some: <code>gated</code> holds the steps whose own gate is open or
 that an open gate blocks, and <code>gates</code> the gate tasks, ordered by who must act -
@@ -398,6 +410,11 @@ the two clocks below. This is the subtlety most likely to bite you.</li>
 <li><strong>Closing frees it.</strong> <code>tasks_release</code>, <code>tasks_update</code> to <code>done</code>/<code>dropped</code>, or
 <code>session_end</code> (which releases all of a session's claims).</li>
 </ol>
+<p>An agent that hands a task to another and needs to know when it moves does not
+have to poll by hand: <code>seam task wait &lt;id&gt;</code> exits when the task is done,
+dropped, gated, released or its lease lapses (<code>--until</code> picks the states), and
+is made for an agent's background mode
+(<a href="../../reference/cli-seam/#seam_task_wait">details</a>).</p>
 <p>(<a href="../../concepts/lease-based-task-claiming/">Lease-based task claiming</a> defines the
 primitive on its own; the
 <a href="../../../scenarios/task-collision/">two-agents scenario</a> shows a live claim collision.)</p>

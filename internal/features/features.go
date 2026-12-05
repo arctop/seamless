@@ -81,6 +81,15 @@ const RepoLocks Key = "repo_locks"
 // (internal/hooks usage_live.go).
 const Diary Key = "diary"
 
+// Tell covers session_tell and `seam tell`: a session points another live
+// session at a note it left there, and the recipient is told once, at its
+// next prompt or Seamless tool call, with the note's id and never its text.
+// The note carries the message and the answer; the tell is only the pointer,
+// so the reads it leads to keep every fence a read has. It owns no console
+// screen, and turning it off deletes nothing: a tell already sent is still
+// delivered.
+const Tell Key = "tell"
+
 // Feature describes one optional feature and every surface it owns.
 type Feature struct {
 	// Key is the stable identifier (also the settings anchor and form field).
@@ -204,6 +213,16 @@ var registry = []Feature{
 		Default: false,
 		get:     func(c config.Features) bool { return c.Diary },
 		set:     func(c *config.Features, on bool) { c.Diary = on },
+	},
+	{
+		Key:     Tell,
+		Label:   "Tell",
+		Blurb:   "Lets an agent leave a message for another live session: it writes the message in a note and points that session at it, which is told once, at its next prompt or Seamless tool call, with the note's id and never its text. The sender must be able to read the note, and so must the recipient's project.",
+		Line:    "Agents point a live session at a note they left for it.",
+		Tools:   []string{"session_tell"},
+		Default: false,
+		get:     func(c config.Features) bool { return c.Tell },
+		set:     func(c *config.Features, on bool) { c.Tell = on },
 	},
 }
 

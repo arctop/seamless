@@ -44,7 +44,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](https://thereisnospoon.org/docs/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](https://thereisnospoon.org/docs/reference/console/#optional-features), or the Home welcome card's write-screening box | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](https://thereisnospoon.org/docs/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). |
+| `features:` | Settings → [Features](https://thereisnospoon.org/docs/reference/console/#optional-features), or the Home welcome card's write-screening and tell boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](https://thereisnospoon.org/docs/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). |
 | `console.level` | Settings → [Experience](https://thereisnospoon.org/docs/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](https://thereisnospoon.org/docs/reference/console/#backups) | From the next scheduled backup. |
 
@@ -401,6 +401,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.screening` | bool | - |
 | `features.repo_locks` | bool | - |
 | `features.diary` | bool | - |
+| `features.tell` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -697,6 +698,14 @@ features:
   # minutes a conversation. The console's toggle applies without a restart.
   # env: SEAMLESS_FEATURES_DIARY
   diary: false
+  # Tell: the session_tell MCP tool and seam tell, with which an agent points
+  # another live session at a note it left for it. The recipient is told once,
+  # at its next prompt or Seamless tool call, with the note's id and never its
+  # text; the sender must be able to read the note, and so must the
+  # recipient's project. The Home welcome card offers it too. Off, the tool
+  # is hidden and seam tell says so; a tell already sent is still delivered.
+  # env: SEAMLESS_FEATURES_TELL
+  tell: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:

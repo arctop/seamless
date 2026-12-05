@@ -322,10 +322,10 @@ func (s *Service) settingsLevelWelcome(w http.ResponseWriter, r *http.Request) {
 }
 
 // welcomeOptInFeatures are the optional features the Home welcome card may
-// turn on beside the level choice. Only write screening: it changes what
-// agents receive, so it is offered as its own choice there instead of hiding
-// inside a level.
-var welcomeOptInFeatures = []features.Key{features.Screening}
+// turn on beside the level choice. Only write screening and tells: they change
+// what agents receive or can do, so each is offered as its own choice there
+// instead of hiding inside a level.
+var welcomeOptInFeatures = []features.Key{features.Screening, features.Tell}
 
 // welcomeFeatureOptIn applies the welcome card's feature boxes posted with a
 // level choice or a dismissal. An absent box changes nothing, at any level; a

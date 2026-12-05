@@ -221,6 +221,14 @@ features:
   # minutes a conversation. The console's toggle applies without a restart.
   # env: SEAMLESS_FEATURES_DIARY
   diary: false
+  # Tell: the session_tell MCP tool and seam tell, with which an agent points
+  # another live session at a note it left for it. The recipient is told once,
+  # at its next prompt or Seamless tool call, with the note's id and never its
+  # text; the sender must be able to read the note, and so must the
+  # recipient's project. The Home welcome card offers it too. Off, the tool
+  # is hidden and seam tell says so; a tell already sent is still delivered.
+  # env: SEAMLESS_FEATURES_TELL
+  tell: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:

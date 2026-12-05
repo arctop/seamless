@@ -75,11 +75,12 @@ func TestRegistry_DiaryEntry(t *testing.T) {
 
 func TestRegistry_OrderIsResearchThenScreeningThenRepoLocksThenDiary(t *testing.T) {
 	reg := Registry()
-	require.Len(t, reg, 4)
+	require.Len(t, reg, 5)
 	require.Equal(t, Research, reg[0].Key, "registry order is the Settings card order")
 	require.Equal(t, Screening, reg[1].Key)
 	require.Equal(t, RepoLocks, reg[2].Key)
 	require.Equal(t, Diary, reg[3].Key)
+	require.Equal(t, Tell, reg[4].Key)
 }
 
 func TestRegistry_WellFormed(t *testing.T) {
@@ -127,19 +128,42 @@ func TestDefaults_MatchConfigDefaults(t *testing.T) {
 func TestHiddenTools(t *testing.T) {
 	hidden := HiddenTools(config.Features{Research: false})
 	require.Equal(t, map[string]bool{"lab_open": true, "trial_record": true, "trial_query": true,
-		"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true}, hidden)
-	require.Equal(t, map[string]bool{"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true},
+		"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true,
+		"session_tell": true}, hidden)
+	require.Equal(t, map[string]bool{"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true,
+		"session_tell": true},
 		HiddenTools(config.Features{Research: true}), "repo locks stay hidden until they are on")
 
-	require.Empty(t, HiddenTools(config.Features{Research: true, RepoLocks: true}),
+	require.Empty(t, HiddenTools(config.Features{Research: true, RepoLocks: true, Tell: true}),
 		"with every feature on, nothing is hidden")
 	require.Equal(t, HiddenTools(config.Features{}), HiddenTools(config.Features{Diary: true}),
 		"the Diary hides and shows no agent tool")
+	require.Equal(t, map[string]bool{"session_tell": true}, HiddenTools(config.Features{Research: true, RepoLocks: true}),
+		"tells stay hidden until they are on")
 }
 
 func TestToolOwners(t *testing.T) {
 	owners := ToolOwners()
 	require.Equal(t, Research, owners["trial_record"])
 	require.Equal(t, RepoLocks, owners["locks_acquire"])
-	require.Len(t, owners, 7)
+	require.Equal(t, Tell, owners["session_tell"])
+	require.Len(t, owners, 8)
+}
+
+func TestRegistry_TellEntry(t *testing.T) {
+	f, ok := Get(Tell)
+	require.True(t, ok)
+	require.Equal(t, Key("tell"), f.Key)
+	require.Equal(t, "Tell", f.Label)
+	require.NotEmpty(t, f.Blurb)
+	require.Equal(t, []string{"session_tell"}, f.Tools)
+	require.Empty(t, f.NavIDs, "tells own no console screen")
+	require.Empty(t, f.RoutePrefixes)
+	require.Empty(t, f.Surfaces)
+	require.Empty(t, f.Skill)
+	require.False(t, f.Default, "optional features ship off")
+
+	var c config.Features
+	f.Set(&c, true)
+	require.Equal(t, config.Features{Tell: true}, c, "the tell switch is features.tell and nothing else")
 }

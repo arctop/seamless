@@ -4548,6 +4548,11 @@ itself: an agent running a long test run or waiting on CI keeps its session by
 holding the claim or lock for that work. A claim or lock the reaper releases
 once its lease lapsed is news to its holder, which is told once on its next
 call or prompt.
+So is a gate someone else clears on a step it holds, and, with the
+[tell](/reference/mcp/sessions-memory-recall/#tells) feature on, a note another
+session points it at. An agent that waits on a task with
+[`seam task wait`](/reference/cli-seam/#seam_task_wait) keeps its session live
+while it waits: each poll is a Seamless tool call.
 An agent that was only idle gets its session
 back: the next Seamless tool call from the same live agent process reactivates
 the expired ambient session (recorded as a `session.started` event marked
@@ -4843,6 +4848,19 @@ keeps who, what and the clearance - when, by which session, the note. A step
 keeps its status, so an open step becomes ready the moment nothing else holds
 it; a gate task closes as `done`, which unblocks every step behind it.
 
+A step can gain a gate while an agent holds it - the agent reached a point
+only the owner can decide. Clearing that gate passes the holder's claim, the
+one update another session may make to a held task: the gate waits on a
+person, not on the holder, so whoever records the decision should not wait for
+the agent's lease to lapse. The call may carry `gate_note` and nothing else;
+the claim, the lease and the status stay as they were, and the holder is told
+once, at its next tool call, prompt or session start, that the gate was
+cleared and to read the task (never the note itself). Clearing its own gate
+tells it nothing. The console's **Mark as handled** passes the claim the same
+way. An agent that would rather wait than poll runs
+[`seam task wait <id> --until gate-cleared`](/reference/cli-seam/#seam_task_wait)
+in its background mode and is re-invoked when the gate clears.
+
 `tasks_ready` lists the work that waits on people apart from the ready queue,
 and only when there is some: `gated` holds the steps whose own gate is open or
 that an open gate blocks, and `gates` the gate tasks, ordered by who must act -
@@ -4918,6 +4936,12 @@ Four rules carry the whole model:
    the two clocks below. This is the subtlety most likely to bite you.
 4. **Closing frees it.** `tasks_release`, `tasks_update` to `done`/`dropped`, or
    `session_end` (which releases all of a session's claims).
+
+An agent that hands a task to another and needs to know when it moves does not
+have to poll by hand: `seam task wait <id>` exits when the task is done,
+dropped, gated, released or its lease lapses (`--until` picks the states), and
+is made for an agent's background mode
+([details](/reference/cli-seam/#seam_task_wait)).
 
 ([Lease-based task claiming](/concepts/lease-based-task-claiming/) defines the
 primitive on its own; the
@@ -6414,7 +6438,10 @@ clock.
   Seamless tool result, prompt injection or session-start briefing carries a
   `Claim lost:` notice: the task, when, and the session that took it when the
   holder may see that session (another session otherwise), with what to do
-  next.
+  next. A holder keeps its claim, and is told the same way with a
+  `Gate cleared:` notice, when someone else clears its step's
+  [gate](/concepts/tasks-and-plans/#gates) - the one change a live claim does
+  not hold off.
 - **Release follows the work.** Finishing or dropping the task frees it,
   `tasks_release` frees it explicitly, and ending a session frees every claim
   the session held.
@@ -12671,8 +12698,9 @@ must fit:
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`.
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
   `is_error`, `ambient`, `favorite`, `matched`.
-- **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`, and
-  `item_ids` joined with commas.
+- **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
+  `to_session_id` (the session a `session.told` tell was for), and `item_ids`
+  joined with commas.
 - **Lists of codes, joined with commas:** `verdicts`, `reasons`.
 - **Versions:** `version`, `current_version`.
 
@@ -13374,9 +13402,9 @@ ship **off**. Nothing is broken and nothing was deleted - the feature's data is
 untouched, and every surface returns the moment it is switched back on. Tools
 and whole screens belong to research (the Labs and Trials screens, the trials
 search scope, and `lab_open`, `trial_record`, `trial_query`); the Locks
-screen, the `locks_*` tools and `seam lock` belong to repo locks; and the Diary
+screen, the `locks_*` tools and `seam lock` belong to repo locks; the Diary
 screen, with its Open in Diary link on a Sessions day view, belongs to the
-Diary. [Momentum](/reference/console/#momentum) (finish-line cards, the
+Diary; and the `session_tell` tool and `seam tell` belong to tells. [Momentum](/reference/console/#momentum) (finish-line cards, the
 capture calendar, payoff moments, maturity stages, milestones) and the Now
 screen's [arcade](/reference/console/#now-arcade) are not optional: they are
 always on, and the `features.momentum` and `features.gamification` keys they
@@ -13385,7 +13413,7 @@ used to have switch nothing (`seamlessd doctor` names them for removal).
 **Fix.** Turn the feature on in the console under Settings → Features (or set
 its `features:` key in YAML, or `SEAMLESS_FEATURES_RESEARCH=1` /
 `SEAMLESS_FEATURES_SCREENING=1` / `SEAMLESS_FEATURES_REPO_LOCKS=1` /
-`SEAMLESS_FEATURES_DIARY=1`). The
+`SEAMLESS_FEATURES_DIARY=1` / `SEAMLESS_FEATURES_TELL=1`). The
 console toggle stores an override that beats both the file and the
 environment, so check it before you edit YAML.
 
@@ -14006,13 +14034,13 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 
 ## The tool surface
 
-Seamless registers **37 tools**, and a 38th, `access_request`, on a daemon whose
+Seamless registers **38 tools**, and a 39th, `access_request`, on a daemon whose
 `peer_auth` locks a project, or whose access requests (`isolation.requests`) are
 on without `peer_auth`. They are documented in groups:
 
 | Group | Tools |
 |---|---|
-| Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall` |
+| Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall`, `session_tell` (an optional feature) |
 | Notes, projects, and capture | `notes_create`, `notes_read`, `notes_update`, `notes_edit`, `notes_append`, `notes_delete`, `project_list`, `project_create`, `capture_url`, `access_request` (locked projects, or access requests without `peer_auth`) |
 | [Tasks](/reference/mcp/tasks/) | `tasks_add`, `tasks_update`, `tasks_ready`, `tasks_list`, `tasks_claim`, `tasks_release` |
 | Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_apply`, `usage_summary`, `favorite_set` |
@@ -14023,7 +14051,7 @@ smaller. Tools belonging to an
 [optional feature](/reference/console/#optional-features) are hidden from
 `tools/list` while that feature is off, and a call to one is refused as an
 unknown tool. Optional features ship off, so a fresh install advertises fewer
-than 37 until you turn one on - each affected tool says so on its own reference
+than 38 until you turn one on - each affected tool says so on its own reference
 page. Nothing about registration changes: the catalog these pages are generated
 from, and the registered-tool count `seamlessd doctor` asserts, stay the full
 set either way.
@@ -14038,7 +14066,8 @@ own registration, so they cannot drift from what the daemon accepts.
 URL: https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/
 
 
-These nine tools are the agent loop. In a repo mapped to a project, most of them
+These ten tools are the agent loop (`session_tell` while the tell feature is
+on). In a repo mapped to a project, most of them
 need no `project` argument at all: the connection is bound to a session -
 automatically for a Claude Code or Codex agent, by `session_start` for any other
 client - and everything inherits that session's scope.
@@ -14090,6 +14119,49 @@ the connection lost an explicit `session_start` binding - those live in daemon
 memory, so a restart or reconnect drops them. Re-run `session_start` with the
 same name to rebind. A Claude Code or Codex agent's automatic binding is not lost
 this way.
+
+## Telling another session {#tells}
+
+`session_tell` belongs to the tell
+[optional feature](/reference/console/#optional-features), off by default:
+`features.tell: true`, `SEAMLESS_FEATURES_TELL=true`, Settings → Features, or
+the Home welcome card's box turns it on. It points another live session at a
+note you left for it. Write the message in a note first - one the other session
+can read - then call `session_tell` with `to` (its `cc/<id>` or `cx/<id>` name,
+a `sess/...` name, or its ULID) and `note` (the note's id). The note carries the
+message and, in time, the answer; the tell is only the pointer.
+
+The session is told once. Its next Seamless tool result carries the notice as
+an extra text item, or, if a prompt comes first, the prompt's context leads with
+it - so an idle session is told at its next prompt or Seamless tool call, and
+not before:
+
+```text
+Message: session cc/7d0e9b4c left a message for you in note 01M92S421DZ5K51GJ8RXBPZHJ4 (project acme-app) at 14:02. Read it with notes_read id=01M92S421DZ5K51GJ8RXBPZHJ4, act on it, and answer in that note.
+```
+
+The notice never holds a word of the note. It names the sender only where the
+recipient may see that session, and says `another session` otherwise. `seam`
+CLI calls never take it: they are not the agent. Each rule refuses in a
+sentence of its own, and none quotes the note:
+
+- **The sender reads the note**, as `notes_read` by id would: a note it may
+  not read is refused, and one a restricted account cannot reach at all reads
+  as missing.
+- **The recipient is a live session of the same account**: it resolves as a
+  `session=` handle does, and is active. A restricted account tells only its
+  own sessions, and the owner none of a restricted account's.
+- **The sender may write into the recipient's project**: the pointer and the
+  sender's name land in that project's next context, so a fenced conversation
+  cannot signal out through a tell.
+- **The recipient's project may read the note's project.**
+- **At most 20 tells wait for one session**; one that has been told makes room.
+
+A tell is recorded as a claim notice (the `claim_notices` row a lost claim
+uses: kind `note`, reason `message`) and as a `session.told` event naming the
+sender, the note and the recipient by id only. It files no access request.
+Turning the feature off hides the tool; a tell already sent is still delivered.
+From a shell, [`seam tell`](/reference/cli-seam/#seam_tell) makes the same call.
 
 ## Edit, update, append, supersede, or delete?
 
@@ -14340,6 +14412,18 @@ Search durable knowledge (memories, notes) and the work record (tasks, trials, s
 | `project` | string | no | project slug; defaults to the bound session's project |
 | `query` | string | no | what you are looking for; required unless kind is set (kind alone lists that kind newest-first) |
 | `scope` | string | no | what to search (default all). One of: `all`, `memories`, `notes`, `tasks`, `trials`, `sessions`. |
+| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
+
+## session_tell {#session_tell}
+
+Tell another live session about a note you left for it. Write the message in a note first (notes_create, or a note you both can read), then name the session (to) and the note (note). The session is told once, at its next prompt or Seamless tool call -- an idle session at its next prompt -- with the note's id and project and, where it may see it, your session's name; never the note's text, which it reads with notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not found, not active, or another account's; a session whose project you may not write into, or whose project may not read the note's; and a session with 20 tells already waiting.
+
+**Optional** - part of *Tell*, hidden when the `tell` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `to` | string | **yes** | the session to tell: its name -- the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name -- or its session ULID |
+| `note` | string | **yes** | the id (ULID) of the note your message is in |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ---
@@ -14715,6 +14799,20 @@ A task that waits on a person, or on an event outside Seamless, carries a gate
   A step keeps its status; a task of kind `gate` closes as `done` (a
   `gate_clear` that also asks for another status is refused). Reopening a
   cleared gate task opens its gate again.
+- Clearing a step's gate passes the holder's claim. A step another live
+  session holds refuses every other update, but a call whose only change is
+  `gate_clear` (with `gate_note`) clears it anyway, because the gate waits on a
+  person, not on the holder: the reviewer who signs off should not have to
+  wait for the agent's lease to lapse. The claim, the lease and the status stay
+  as they were, and the holder is told once, as a lost claim is (below): its
+  next tool result, prompt or session start carries `Gate cleared: the gate on
+  task <id> in project <p> was cleared at <clock>. Read it with tasks_list
+  id=<id>.` - never the note, which `tasks_list` shows it. The holder's own
+  clear tells no one. A `gate_clear` that also changes anything else - the
+  status, the text, the blockers, the gate's own lines - is held to the claim
+  like any other update. The console's **Mark as handled** follows the same
+  rule: it is offered on a held step whose gate is open, and nowhere else a
+  live claim holds the task.
 - Every task answer carries the gate as `gate` - `who`, `what`, `open`, the
   optional lines, and once cleared `cleared_at`, `cleared_by` and `note` - and
   a gate task says `"kind": "gate"`. A task without a gate carries neither key.
@@ -14783,7 +14881,7 @@ withholds, gets the generic words.
 | Call | Refuses when |
 |---|---|
 | `tasks_add` | A blocker is missing, the new dependency would create a cycle, or the gate breaks the [gate rules](#gates) |
-| `tasks_update` | Nothing was supplied to change, a new dependency is invalid, one id is both added and removed, a `commits` entry is not a full commit id, the gate would break the [gate rules](#gates), one call both edits and clears the gate, `gate_clear` finds no open gate, `gate_note` comes without `gate_clear`, or another live session holds the task; with `isolation.requests` on, a [receipt](#receipts) that breaks its rule |
+| `tasks_update` | Nothing was supplied to change, a new dependency is invalid, one id is both added and removed, a `commits` entry is not a full commit id, the gate would break the [gate rules](#gates), one call both edits and clears the gate, `gate_clear` finds no open gate, `gate_note` comes without `gate_clear`, or another live session holds the task (unless the call only clears a step's gate: [Gates](#gates)); with `isolation.requests` on, a [receipt](#receipts) that breaks its rule |
 | `tasks_claim` | The task is blocked, gated (a gate task, or a step whose own gate is open: `task gated`, naming who and what), closed, or held by another live claimant; each error names the actual cause. Also `lease_seconds` that is not positive, or above the 14400-second ceiling (the refusal names it) |
 | `tasks_release` | The acting session is not the holder; force release exists only on the owner console/CLI surface |
 
@@ -14835,7 +14933,7 @@ Add a task to the dependency-aware ready queue. depends_on lists task ids that m
 
 ## tasks_update {#tasks_update}
 
-Update a task: change status (open|in_progress|done|dropped), edit title/body, add or remove dependencies, or set, edit or clear its gate. body replaces the WHOLE body; to add to it -- a finding, a note, progress -- pass body_append instead, which adds a UTC-timestamped line and keeps everything already there. The body a change replaces or appends to is kept, with when and by which session (the newest 20 per task): tasks_list id=&lt;id&gt; body_revisions=true reads them back. Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it.
+Update a task: change status (open|in_progress|done|dropped), edit title/body, add or remove dependencies, or set, edit or clear its gate. body replaces the WHOLE body; to add to it -- a finding, a note, progress -- pass body_append instead, which adds a UTC-timestamped line and keeps everything already there. The body a change replaces or appends to is kept, with when and by which session (the newest 20 per task): tasks_list id=&lt;id&gt; body_revisions=true reads them back. Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it. The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, not on the holder, so it clears over the claim, and the holder is told once.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -15318,7 +15416,7 @@ positionals (`ready`, `task list`, `task add`, `plan list`, `status`, `usage`,
 ## JSON output {#json-output}
 
 Every read command takes `--json`: `recall`, `memory read`, `memory list`,
-`note read`, `note list`, `ready`, `task list`, `plan list`, `plan show`,
+`note read`, `note list`, `ready`, `task list`, `task wait`, `plan list`, `plan show`,
 `status`, `sessions`, `mishaps`, `project isolation`, `usage`, and `version`. With it, the
 command prints the daemon's own answer - the tool's result, or the console
 route's JSON - byte for byte, followed by a newline. It is not re-encoded from
@@ -15341,7 +15439,7 @@ receives something other than `seamlessd`'s answer. What a CLI gains over an MCP
 client is only the pipe: an MCP client caps how much of a result its agent sees,
 and a shell does not.
 
-Three commands assemble or filter their answer, and say so:
+Four commands assemble or filter their answer, and say so:
 
 - `seam status --json` prints the two answers it is made of, each as received:
   `{"healthz": <GET /healthz>, "project_list": <the project_list result>}`. A half
@@ -15353,6 +15451,9 @@ Three commands assemble or filter their answer, and say so:
 - `seam ready --json` prints `tasks_ready`'s answer, which always carries both
   the `ready` and the `blocked` lists, plus `gated` and `gates` whenever some
   work waits on people; `--blocked` adds nothing to it.
+- `seam task wait --json` prints the wait's own outcome, which no one answer
+  carries: `{"id", "wake", "status", "gate", "claimed", "waited_seconds"}`
+  ([details](#seam_task_wait)).
 
 ## Which session a command acts in {#which-session}
 
@@ -15376,7 +15477,8 @@ See [How tool calls find their session](/concepts/sessions/#process-binding).
 ## Agent loop
 
 The four commands an agent - or you, standing in for one - uses to start a
-session, write knowledge, and search it back.
+session, write knowledge, and search it back, plus [`seam tell`](#seam_tell),
+which points another live session at a note.
 
 ### seam prime {#seam_prime}
 
@@ -15447,6 +15549,26 @@ is an error naming the fix. Pass `--project global` to file the note globally
 
 `--project` binds on either side of the URL: `seam capture --project p URL` and
 `seam capture URL --project p` are the same line.
+
+### seam tell {#seam_tell}
+
+```bash
+seam tell --note ID [--session NAME] <session>
+```
+
+Calls `session_tell`: write the message in a note first, then name the session
+to tell - the `cc/<id>` or `cx/<id>` on its briefing's `Seam session` line, a
+`sess/...` name, or its ULID - and the note. It prints
+`told <session> about note <id>: it is told once, at its next prompt or
+Seamless tool call`. The session is told once, with the note's id and project,
+never its text; an idle session is told at its next prompt. `--session` names
+the session the tell comes from, as on the task commands. The server's
+refusals - a note you cannot read, a session not found, not active or another
+account's, a project you may not write into or that may not read the note's,
+too many tells waiting - come back in its words with exit 1. Tells are an
+[optional feature](/reference/console/#optional-features), off by default:
+while it is off on the server, the command says so and exits 1. See
+[session_tell](/reference/mcp/sessions-memory-recall/#tells) for the rules.
 
 ## Memories and notes
 
@@ -15659,6 +15781,67 @@ Without `--force`, calls `tasks_release`, which only releases a claim you hold.
 `--force` is the owner override and takes a different route entirely: it POSTs
 to the console's release endpoint, which is bearer-authenticated and force-releases
 any holder's claim. Agents on the MCP surface cannot reach that path.
+
+### seam task wait {#seam_task_wait}
+
+```bash
+seam task wait [--until STATES] [--timeout D] [--start-within D] [--interval D] [--json] [--session NAME] <id>
+```
+
+Waits until a task reaches a state. It is made for an agent's background mode:
+the agent is re-invoked when the command exits. It asks `tasks_list id=<id>`
+every `--interval` (default `30s`, at least `2s`), under the fence
+`seam task list --id` meets: a task this connection may not read is refused by
+the first call, and the wait ends there. Every state is read from the task's
+own row, never from its events, so a lapsed lease or a reaped claim, which
+record no transition, still wake it - and the wait sees states, not every
+change between two polls.
+
+| State | Wakes when |
+|---|---|
+| `done`, `dropped` | the task's status is that |
+| `gated` | it has an open gate (a gate-kind task's gate is open until it is cleared) |
+| `gate-cleared` | its gate was cleared |
+| `released` | a claim the wait saw has ended, and the task is open |
+| `claimed` | a live claim holds it |
+| `lapsed` | it is in progress with its lease past |
+| `ready` | it is open, with no open blocker and no open gate |
+
+`--until` takes a comma list of them (default
+`done,dropped,gated,released,lapsed`); an unknown state is a command-line
+error. The first read is the baseline: a state already true then returns at
+once. `ready` comes from the row when the task has no blockers, and otherwise
+from `tasks_ready`'s agent queue for the task's project and plan, which never
+names a blocker the connection may not read: a task outside a
+[fence](/concepts/project-isolation/) that waits on a fenced one wakes when the
+fenced one closes, and the wait learns nothing else about it. `--start-within`
+(default `15m`, `0` for never) wakes `not-started` when the task is still open
+and no claim was seen by then.
+
+It prints one line, which carries ids, states and times only - never the
+title, the body, or a gate's who, what or note:
+
+```text
+seam task wait: task 01K7ABCDEFGHJKMNPQRSTVWXYZ: done; status done; 1260s
+```
+
+`--json` prints one object instead: `id`, `wake`, `status`, `gate` (`open`,
+`cleared` or `none`), `claimed` (whether a live claim holds the task) and
+`waited_seconds`. The command exits 0 on a wake; 124 when `--timeout` (default
+`4h`) ends the wait, the line then saying `timeout` and the last status read; 1
+on a refusal or an error; and 2 on a bad command line. A daemon restart, as an
+automatic update performs, does not end the wait: a poll that cannot connect
+dials the daemon again for up to 30 seconds.
+
+Each poll is a tool call, logged like any other, and the wait's volume was
+measured on a scratch daemon: one poll records one `tool.call` event holding
+the task's answer - the task's JSON plus about 175 bytes, 509 bytes for a task
+with a 200-character body and 4,356 for one with a 4,000-character body - and
+moves the heartbeat of the session it acts as, which keeps that session live
+while it waits. One waiting hour at the default interval is 120 such events,
+about 61 KB, or 520 KB for the larger task; a 10-second interval would make it
+360 events and up to 1.6 MB. Tool events are pruned after
+`gardener.tool_event_retention_days` (30 by default).
 
 ## Repo locks
 
@@ -18320,7 +18503,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening box | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). |
+| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening and tell boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). |
 | `console.level` | Settings → [Experience](/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](/reference/console/#backups) | From the next scheduled backup. |
 
@@ -18677,6 +18860,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.screening` | bool | - |
 | `features.repo_locks` | bool | - |
 | `features.diary` | bool | - |
+| `features.tell` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -18973,6 +19157,14 @@ features:
   # minutes a conversation. The console's toggle applies without a restart.
   # env: SEAMLESS_FEATURES_DIARY
   diary: false
+  # Tell: the session_tell MCP tool and seam tell, with which an agent points
+  # another live session at a note it left for it. The recipient is told once,
+  # at its next prompt or Seamless tool call, with the note's id and never its
+  # text; the sender must be able to read the note, and so must the
+  # recipient's project. The Home welcome card offers it too. Off, the tool
+  # is hidden and seam tell says so; a tell already sent is still delivered.
+  # env: SEAMLESS_FEATURES_TELL
+  tell: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -19677,6 +19869,20 @@ one may see it, and what to do; a Seamless tool result may carry
 it first instead, and whichever does carries it alone. The conversation's
 sessions are its ambient session and every explicit session `session_start`
 linked to it. See [lease-based task claiming](/concepts/lease-based-task-claiming/).
+
+Two notices that are not losses ride the same delivery, once each. A session
+holding a step whose open gate someone else clears - another session with
+`tasks_update gate_clear`, or you with **Mark as handled** in the console - is
+told `Gate cleared: the gate on task <id> in project <project> was cleared at
+<time>. Read it with tasks_list id=<id>.`, whether its lease is live or lapsed;
+clearing its own gate tells it nothing. With the
+[tell](/reference/mcp/sessions-memory-recall/#tells) optional feature on, a
+session another session pointed at a note with `session_tell` or
+[`seam tell`](/reference/cli-seam/#seam_tell) is told `Message: session <name>
+left a message for you in note <id> (project <project>) at <time>. Read it with
+notes_read id=<id>, act on it, and answer in that note.`, naming the sender only
+when this session may see it. Neither carries a word of the task, its gate or
+the note.
 
 ## Transcript copies {#transcripts}
 
@@ -21053,7 +21259,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening or tell box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -21485,11 +21691,13 @@ and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers one optional feature as
-an unchecked box, **Also turn on write screening**: it rides with whichever
-button you press, and unticked it changes nothing at any level. It is a
-feature, not part of a level, because it changes what your agents receive (see
-[Held](#held)); once the card is gone, Settings > Features is the way in.
+back, on any device. Beside the levels the card offers two optional features as
+unchecked boxes, **Also turn on write screening** and **Also turn on tells**:
+each rides with whichever button you press, and unticked it changes nothing at
+any level. They are features, not part of a level, because they change what
+your agents receive (see [Held](#held)) or can do (a [tell](#optional-features)
+points another live session at a note); once the card is gone, Settings >
+Features is the way in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's **Change experience
 level** action goes there too.
@@ -23552,7 +23760,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are four today. [Momentum](#momentum) and the Now screen's
+There are five today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -23563,8 +23771,8 @@ screens, the trials search scope, and the `lab_open`, `trial_record`, and
 `trial_query` MCP tools. Screens and tools move together on purpose, so an
 agent never sees a tool for a screen you switched off.
 
-**Write screening** is the only feature that changes what agents receive
-rather than what the console shows. On, every agent write to a memory or note
+**Write screening** changes what agents receive rather than what the console
+shows. On, every agent write to a memory or note
 is screened, the suspicious ones - and any change to a binding rule by a
 session that read outside text, and any supersede or delete of a constraint -
 wait on the [Held](#held) screen instead of landing, and briefing and recall
@@ -23598,6 +23806,16 @@ answered, at most once every three minutes a conversation
 hook answers and writes as before, except that a session's ordinary edits send
 one [usage nudge](/reference/hooks/#usage-nudges) an hour, which the daemon
 answers and does nothing with.
+
+**Tell** owns the `session_tell` MCP tool and `seam tell`: an agent writes a
+message in a note and points another live session at it, and that session is
+told once, at its next prompt or Seamless tool call, with the note's id and
+never its text ([the rules](/reference/mcp/sessions-memory-recall/#tells)).
+Turn it on here, with the Home welcome card's box, with `features.tell: true`
+in the config file, or with `SEAMLESS_FEATURES_TELL=true`. Like write
+screening it changes what agents get rather than what the console shows: it
+owns no screen. Turning it off hides the tool; a tell already sent is still
+delivered, and no note is touched.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched
@@ -25352,8 +25570,8 @@ Two places outside `internal/mcp` also track the surface:
   doctor` reports registered against exposed: it reads the effective feature
   state from `GET /console/settings?format=json` and subtracts the tools of the
   features that are off, derived from the registry rather than from a second
-  number to keep current (`37 registered, 30 exposed (research, repo_locks
-  disabled)`; `37 tools (expected 37)` when everything is on). With that state
+  number to keep current (`38 registered, 30 exposed (research, repo_locks,
+  tell disabled)`; `38 tools (expected 38)` when everything is on). With that state
   unreadable - an
   unreachable endpoint, or a pre-features daemon whose settings JSON carries no
   `featuresConfig` - it judges a **range** instead of a number and says why,

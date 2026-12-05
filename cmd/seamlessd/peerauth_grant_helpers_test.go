@@ -228,6 +228,7 @@ func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 	// Research on, so the trial tools are registered and probed; screening
 	// built and off, as serve builds it.
 	feats := config.Features{Research: true, RepoLocks: true}
+	feats.Tell = true // the tell feature: session_tell is registered and probed
 	ret.SetFeaturesConfig(feats)
 	screen := screening.New(screening.Config{DB: db, Files: mgr, Events: r.rec, Gardener: garden,
 		Enabled: func(context.Context) bool { return false }})
@@ -753,6 +754,10 @@ func gmWriteProbes(it gmItems) map[string][]map[string]any {
 			{"kind": "session", "id": it.sessID, "favorite": true}, {"kind": "project", "id": p, "favorite": true},
 			{"kind": "plan", "id": it.plan, "favorite": true},
 		},
+
+		// The tell feature: the target's session told about the target's
+		// note, a write into the target's project like any other.
+		"session_tell": {{"to": it.sessName, "note": it.noteID}, {"to": it.sessID, "note": it.noteID}},
 	}
 }
 

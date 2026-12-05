@@ -232,6 +232,9 @@ var systemChains = map[core.EventKind]systemChain{
 	core.EventBackupDeleted:       {Hops: []string{"backups"}},
 	core.EventBackupRestored:      {Hops: []string{"backups", "database"}},
 	core.EventBackupRestoreFailed: {Hops: []string{"backups"}},
+
+	// The tell feature: a tell is a pending notice row for the recipient.
+	core.EventSessionTold: {Hops: []string{"mcp", "sessions", "database"}},
 }
 
 // systemData is the System screen's payload: the parts in deck order, the

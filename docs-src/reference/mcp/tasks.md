@@ -79,6 +79,20 @@ A task that waits on a person, or on an event outside Seamless, carries a gate
   A step keeps its status; a task of kind `gate` closes as `done` (a
   `gate_clear` that also asks for another status is refused). Reopening a
   cleared gate task opens its gate again.
+- Clearing a step's gate passes the holder's claim. A step another live
+  session holds refuses every other update, but a call whose only change is
+  `gate_clear` (with `gate_note`) clears it anyway, because the gate waits on a
+  person, not on the holder: the reviewer who signs off should not have to
+  wait for the agent's lease to lapse. The claim, the lease and the status stay
+  as they were, and the holder is told once, as a lost claim is (below): its
+  next tool result, prompt or session start carries `Gate cleared: the gate on
+  task <id> in project <p> was cleared at <clock>. Read it with tasks_list
+  id=<id>.` - never the note, which `tasks_list` shows it. The holder's own
+  clear tells no one. A `gate_clear` that also changes anything else - the
+  status, the text, the blockers, the gate's own lines - is held to the claim
+  like any other update. The console's **Mark as handled** follows the same
+  rule: it is offered on a held step whose gate is open, and nowhere else a
+  live claim holds the task.
 - Every task answer carries the gate as `gate` - `who`, `what`, `open`, the
   optional lines, and once cleared `cleared_at`, `cleared_by` and `note` - and
   a gate task says `"kind": "gate"`. A task without a gate carries neither key.
@@ -147,7 +161,7 @@ withholds, gets the generic words.
 | Call | Refuses when |
 |---|---|
 | `tasks_add` | A blocker is missing, the new dependency would create a cycle, or the gate breaks the [gate rules](#gates) |
-| `tasks_update` | Nothing was supplied to change, a new dependency is invalid, one id is both added and removed, a `commits` entry is not a full commit id, the gate would break the [gate rules](#gates), one call both edits and clears the gate, `gate_clear` finds no open gate, `gate_note` comes without `gate_clear`, or another live session holds the task; with `isolation.requests` on, a [receipt](#receipts) that breaks its rule |
+| `tasks_update` | Nothing was supplied to change, a new dependency is invalid, one id is both added and removed, a `commits` entry is not a full commit id, the gate would break the [gate rules](#gates), one call both edits and clears the gate, `gate_clear` finds no open gate, `gate_note` comes without `gate_clear`, or another live session holds the task (unless the call only clears a step's gate: [Gates](#gates)); with `isolation.requests` on, a [receipt](#receipts) that breaks its rule |
 | `tasks_claim` | The task is blocked, gated (a gate task, or a step whose own gate is open: `task gated`, naming who and what), closed, or held by another live claimant; each error names the actual cause. Also `lease_seconds` that is not positive, or above the 14400-second ceiling (the refusal names it) |
 | `tasks_release` | The acting session is not the holder; force release exists only on the owner console/CLI surface |
 

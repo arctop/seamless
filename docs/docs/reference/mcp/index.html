@@ -316,7 +316,7 @@ session ULID.</li>
 transport failures.</li>
 </ul>
 <h2 id="the-tool-surface">The tool surface</h2>
-<p>Seamless registers <strong>37 tools</strong>, and a 38th, <code>access_request</code>, on a daemon whose
+<p>Seamless registers <strong>38 tools</strong>, and a 39th, <code>access_request</code>, on a daemon whose
 <code>peer_auth</code> locks a project, or whose access requests (<code>isolation.requests</code>) are
 on without <code>peer_auth</code>. They are documented in groups:</p>
 <div class="table-wrap">
@@ -330,7 +330,7 @@ on without <code>peer_auth</code>. They are documented in groups:</p>
 <tbody>
 <tr>
 <td>Sessions, memory, and recall</td>
-<td><code>session_start</code>, <code>session_update</code>, <code>session_end</code>, <code>memory_write</code>, <code>memory_append</code>, <code>memory_edit</code>, <code>memory_read</code>, <code>memory_delete</code>, <code>recall</code></td>
+<td><code>session_start</code>, <code>session_update</code>, <code>session_end</code>, <code>memory_write</code>, <code>memory_append</code>, <code>memory_edit</code>, <code>memory_read</code>, <code>memory_delete</code>, <code>recall</code>, <code>session_tell</code> (an optional feature)</td>
 </tr>
 <tr>
 <td>Notes, projects, and capture</td>
@@ -356,7 +356,7 @@ smaller. Tools belonging to an
 <a href="../../reference/console/#optional-features">optional feature</a> are hidden from
 <code>tools/list</code> while that feature is off, and a call to one is refused as an
 unknown tool. Optional features ship off, so a fresh install advertises fewer
-than 37 until you turn one on - each affected tool says so on its own reference
+than 38 until you turn one on - each affected tool says so on its own reference
 page. Nothing about registration changes: the catalog these pages are generated
 from, and the registered-tool count <code>seamlessd doctor</code> asserts, stay the full
 set either way.</p>

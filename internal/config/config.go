@@ -359,6 +359,13 @@ type Features struct {
 	// off; while it is on, a Claude Code prompt also keeps its session's
 	// ledger current (internal/hooks usage_live.go).
 	Diary bool `yaml:"diary" json:"diary"`
+
+	// Tell enables tells: the session_tell MCP tool and `seam tell`, with
+	// which a session points another live session at a note it left there.
+	// The recipient is told once, at its next prompt or Seamless tool call,
+	// with the note's id and never its text. A tell already sent is delivered
+	// whether it is on or off.
+	Tell bool `yaml:"tell" json:"tell"`
 }
 
 // RetiredFeatureEnv are the environment overrides of the retired feature keys
@@ -1103,6 +1110,9 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envBool("SEAMLESS_FEATURES_DIARY", &c.Features.Diary); err != nil {
+		return err
+	}
+	if err := envBool("SEAMLESS_FEATURES_TELL", &c.Features.Tell); err != nil {
 		return err
 	}
 	envStrSlice("SEAMLESS_SCREENING_URL_ALLOWLIST", &c.Screening.URLAllowlist)

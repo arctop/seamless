@@ -56,6 +56,19 @@ keeps who, what and the clearance - when, by which session, the note. A step
 keeps its status, so an open step becomes ready the moment nothing else holds
 it; a gate task closes as `done`, which unblocks every step behind it.
 
+A step can gain a gate while an agent holds it - the agent reached a point
+only the owner can decide. Clearing that gate passes the holder's claim, the
+one update another session may make to a held task: the gate waits on a
+person, not on the holder, so whoever records the decision should not wait for
+the agent's lease to lapse. The call may carry `gate_note` and nothing else;
+the claim, the lease and the status stay as they were, and the holder is told
+once, at its next tool call, prompt or session start, that the gate was
+cleared and to read the task (never the note itself). Clearing its own gate
+tells it nothing. The console's **Mark as handled** passes the claim the same
+way. An agent that would rather wait than poll runs
+[`seam task wait <id> --until gate-cleared`](/reference/cli-seam/#seam_task_wait)
+in its background mode and is re-invoked when the gate clears.
+
 `tasks_ready` lists the work that waits on people apart from the ready queue,
 and only when there is some: `gated` holds the steps whose own gate is open or
 that an open gate blocks, and `gates` the gate tasks, ordered by who must act -
@@ -136,6 +149,12 @@ Four rules carry the whole model:
    the two clocks below. This is the subtlety most likely to bite you.
 4. **Closing frees it.** `tasks_release`, `tasks_update` to `done`/`dropped`, or
    `session_end` (which releases all of a session's claims).
+
+An agent that hands a task to another and needs to know when it moves does not
+have to poll by hand: `seam task wait <id>` exits when the task is done,
+dropped, gated, released or its lease lapses (`--until` picks the states), and
+is made for an agent's background mode
+([details](/reference/cli-seam/#seam_task_wait)).
 
 ([Lease-based task claiming](/concepts/lease-based-task-claiming/) defines the
 primitive on its own; the

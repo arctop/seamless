@@ -506,6 +506,9 @@ var eventLabels = map[string]string{
 	"backup.deleted":             "Backup deleted",
 	"backup.restored":            "Backup restored",
 	"backup.restore_failed":      "Restore failed",
+
+	// The tell feature.
+	"session.told": "Session told",
 }
 
 // evtLabel names an event kind for a reader. An unlisted kind is spelled out

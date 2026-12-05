@@ -600,6 +600,16 @@ one may see it, and what to do; a Seamless tool result may carry
 it first instead, and whichever does carries it alone. The conversation's
 sessions are its ambient session and every explicit session <code>session_start</code>
 linked to it. See <a href="../../concepts/lease-based-task-claiming/">lease-based task claiming</a>.</p>
+<p>Two notices that are not losses ride the same delivery, once each. A session
+holding a step whose open gate someone else clears - another session with
+<code>tasks_update gate_clear</code>, or you with <strong>Mark as handled</strong> in the console - is
+told <code>Gate cleared: the gate on task &lt;id&gt; in project &lt;project&gt; was cleared at &lt;time&gt;. Read it with tasks_list id=&lt;id&gt;.</code>, whether its lease is live or lapsed;
+clearing its own gate tells it nothing. With the
+<a href="../../reference/mcp/sessions-memory-recall/#tells">tell</a> optional feature on, a
+session another session pointed at a note with <code>session_tell</code> or
+<a href="../../reference/cli-seam/#seam_tell"><code>seam tell</code></a> is told <code>Message: session &lt;name&gt; left a message for you in note &lt;id&gt; (project &lt;project&gt;) at &lt;time&gt;. Read it with notes_read id=&lt;id&gt;, act on it, and answer in that note.</code>, naming the sender only
+when this session may see it. Neither carries a word of the task, its gate or
+the note.</p>
 <h2 id="transcripts">Transcript copies</h2>
 <p>Every <code>SessionStart</code> records the <code>transcript_path</code> its payload names on the
 session, for every session: under peer_auth the daemon only records it, never
