@@ -459,18 +459,37 @@ func TestPropose_DegradesWithoutEmbedderOrChat(t *testing.T) {
 	want := []SkippedPass{{Pass: PassDedup, Reason: "no embeddings"}, {Pass: PassDigest, Reason: "no chat model"}}
 	require.Equal(t, want, res.Skipped)
 	require.True(t, res.OK(), "a skipped pass is not a failed one")
-	require.Equal(t, want, g.Skips())
+	require.Equal(t, want, g.Skips(ctx), "tool-time rules are off, so the mishap-trigger pass is not there to skip")
 }
 
 // A pass the config turns off is skipped with that reason, in run order.
 func TestSkips_ConfigOffPasses(t *testing.T) {
+	ctx := context.Background()
 	g := New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, Config{StalePlanDays: 0, StaleStageDays: 0}, slog.Default())
 	require.Equal(t, []SkippedPass{
 		{Pass: PassStaleStage, Reason: "off in the config"},
 		{Pass: PassStalePlan, Reason: "off in the config"},
 		{Pass: PassStalledPlan, Reason: "off in the config"},
 		{Pass: PassStaleTask, Reason: "off in the config"},
-	}, g.Skips())
-	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30}, slog.Default())
-	require.Empty(t, g.Skips())
+	}, g.Skips(ctx))
+	on := Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30}
+	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, on, slog.Default())
+	require.Empty(t, g.Skips(ctx))
+
+	// The mishap-trigger pass is listed only while tool-time rules are on:
+	// then a 0 in either knob turns it off, and so does a missing chat model.
+	on.Features.ToolRules = true
+	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, on, slog.Default())
+	require.Equal(t, []SkippedPass{{Pass: PassMishapTrigger, Reason: "off in the config"}}, g.Skips(ctx))
+	on.TriggerMishaps, on.TriggerMishapDays = 3, 0
+	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, on, slog.Default())
+	require.Equal(t, []SkippedPass{{Pass: PassMishapTrigger, Reason: "off in the config"}}, g.Skips(ctx))
+	on.TriggerMishapDays = 30
+	g = New(nil, nil, fakeEmbedder{}, nil, nil, on, slog.Default())
+	require.Equal(t, []SkippedPass{
+		{Pass: PassDigest, Reason: "no chat model"},
+		{Pass: PassMishapTrigger, Reason: "no chat model"},
+	}, g.Skips(ctx))
+	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, on, slog.Default())
+	require.Empty(t, g.Skips(ctx))
 }

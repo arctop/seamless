@@ -661,6 +661,26 @@
   </div>
   {{end}}
   <div class="proposal-assurance">{{icon "check"}} Opens a task in the queue; nothing changes until someone fixes the surface.</div>
+{{else if eq .Kind "add_trigger"}}
+  {{with .AddTrigger}}
+  <div class="proposal-object">
+    <span class="proposal-object-icon danger">{{icon "triangle-alert"}}</span>
+    <div><span>Memory agents' mishap reports keep naming</span><a href="/console/memories/{{.MemoryID}}" data-peek>{{.Name}}</a>{{if .Description}}<p>{{.Description}}</p>{{end}}</div>
+    <div class="proposal-object-tags"><span>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}</span>{{if .MemoryKind}}<span>{{.MemoryKind}}</span>{{end}}</div>
+  </div>
+  <div class="proposal-object outcome">
+    <span class="proposal-object-icon pop">{{icon "terminal"}}</span>
+    <div><span>Trigger the apply adds</span><code class="mono" data-trigger-pattern>{{.Pattern}}</code><p>{{.Tool}} commands it matches, mode {{.Mode}}</p></div>
+    <div class="proposal-object-tags"><span class="badge warn">{{.Mode}}</span></div>
+  </div>
+  {{if .PatternWhy}}<div class="proposal-reason"><span>What it catches</span><p>{{.PatternWhy}}{{if .Model}} <small>Drafted by {{.Model}}.</small>{{end}}</p></div>{{end}}
+  <div class="proposal-signal">Named in {{.ReportCount}} mishap report{{if ne .ReportCount 1}}s{{end}} in the last {{.WindowDays}} day{{if ne .WindowDays 1}}s{{end}}; briefings and recall surfaced it {{.Surfaced}} time{{if ne .Surfaced 1}}s{{end}} in that time.</div>
+  {{if .Reports}}<div class="proposal-query-list"><span>Reports that named it</span><div>{{range .Reports}}<em data-trigger-report>{{with .Day}}{{.}} &middot; {{end}}{{if .Project}}{{.Project}}{{else}}global{{end}} &middot; {{.Said}}</em>{{end}}</div></div>{{end}}
+  {{if .Commands}}<div class="proposal-query-list"><span>Commands they quote</span><div>{{range .Commands}}<em data-trigger-command{{if .Matches}} data-matches{{end}}>{{.Command}} &middot; {{if .Matches}}matches{{else}}does not match{{end}}</em>{{end}}</div></div>{{end}}
+  {{if and .Model (not .PatternWhy)}}<div class="proposal-signal">Drafted by {{.Model}}.</div>{{end}}
+  {{end}}
+  {{if .MayContain}}<div class="proposal-assurance">{{icon "lock"}} The memory records that it {{.MayContain}}, as the reports' sessions do.</div>{{end}}
+  <div class="proposal-assurance">{{icon "terminal"}} Adds the trigger with mode warn: while tool-time rules are on, a Bash command it matches shows the agent this memory beside the command's result; nothing is refused. Undo removes the trigger.</div>
 {{else if eq .Kind "split"}}
   {{with .Split}}
   <div class="proposal-topology">

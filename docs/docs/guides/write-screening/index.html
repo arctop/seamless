@@ -571,13 +571,12 @@ other tools ran. The guard is a hook of your own.</p>
 prompt-matched <code>seam-recall</code> block ends with a mark:</p>
 <ul>
 <li><code>[owner-confirmed]</code> - you released a held write of exactly this content (the
-console stores a fingerprint of its kind, scope, name, description and
-body). Any later change - an agent's edit, an append, a hand edit of the file
-<ul>
-<li>no longer matches, and the mark lapses on its own. A star or a tag change
-does not lapse it.</li>
-</ul>
-</li>
+console stores a fingerprint of its kind, scope, name, description, body
+and any <a href="../../concepts/memory/#triggers">triggers</a>). Any later change - an
+agent's edit, an append, a hand edit of the file - no longer matches, and
+the mark lapses on its own. A star or a tag change does not lapse it, and
+neither does your own <strong>Apply</strong> or <strong>Undo</strong> of a gardener proposal that adds
+a trigger to the memory: you approved exactly that change.</li>
 <li><code>[agent-written, session cc/...]</code> - everything else, with the session that
 last wrote the content through Seamless. The session is named only when it
 ran in the memory's own scope: a global memory written from inside a project

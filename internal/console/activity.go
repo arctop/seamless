@@ -134,6 +134,14 @@ func eventSummary(e core.Event) string {
 	case core.EventSessionEnded:
 		return "session ended"
 	case core.EventMemoryWritten:
+		// A gardener trigger's apply and undo (add_trigger) say what changed:
+		// the undo is a "restored" write, but the memory was never retired.
+		if added, _ := p["trigger_added"].(bool); added {
+			return "added a trigger to memory " + payloadStr(p, "name")
+		}
+		if removed, _ := p["trigger_removed"].(bool); removed {
+			return "removed a trigger from memory " + payloadStr(p, "name")
+		}
 		if payloadStr(p, "restored") != "" {
 			return "restored memory " + payloadStr(p, "name")
 		}
@@ -564,6 +572,9 @@ var proposalWork = map[string]string{
 	// The work record's kinds.
 	store.ProposalStaleTask:  "settling a stale task",
 	store.ProposalSettlePlan: "settling a stalled plan",
+
+	// Tool-time rules.
+	store.ProposalAddTrigger: "adding a trigger to a memory",
 }
 
 // proposalDone says what applying a gardener proposal kind did, as a past
@@ -588,6 +599,9 @@ var proposalDone = map[string]string{
 	// The work record's kinds.
 	store.ProposalStaleTask:  "settled a stale task",
 	store.ProposalSettlePlan: "settled a stalled plan",
+
+	// Tool-time rules.
+	store.ProposalAddTrigger: "added a trigger to a memory",
 }
 
 // gardenerSummary says what the gardener did, in words: the ledger reads

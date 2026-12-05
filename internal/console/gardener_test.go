@@ -717,7 +717,7 @@ func TestGdRunNow_RunsAndRefusesAnOverlap(t *testing.T) {
 	require.Equal(t, "A pass is already running. Its proposals appear here when it finishes.", msg)
 
 	close(chat.release)
-	require.Eventually(t, func() bool { return garden.Status().Last != nil }, 10*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return garden.Status(context.Background()).Last != nil }, 10*time.Second, 10*time.Millisecond)
 	page = getPeek(t, mux, "/console/gardener").Body.String()
 	require.Contains(t, page, "Last pass just now")
 	digests, err := store.PendingProposals(ctx, db, store.ProposalDigest)

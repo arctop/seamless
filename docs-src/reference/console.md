@@ -1568,6 +1568,9 @@ Overview's mishap card and the check-in's mishap count open it too.
   event log. A memory many reports name is one that is not preventing its
   mishap: surfaced often, agents saw it and did not heed it; surfaced rarely,
   it is not reaching them. Neither number has a target, so neither is judged.
+  While [tool-time rules](/reference/hooks/#tool-time-rules) are on, the
+  gardener proposes a warn trigger for such a memory, to put it in front of
+  the agent at the command itself ([Gardener](#gardener)).
 
 Filters: `?type=` (a type, or `untyped`), `?project=` (a slug, or `global`),
 and the window `?w=24h|7d|30d|all` (all time by default) or `?days=N`. A value
@@ -2156,7 +2159,14 @@ digest or consolidated memory with its body rendered, the reproject's source and
 destination, the rekind's from and to kinds, the split's children and shared
 parent, and the **knowledge gap**
 card with the queries agents kept searching for in vain - applying that one
-opens a task; nothing is written until someone writes the memory.
+opens a task; nothing is written until someone writes the memory. A
+**tool-time rule** card (only while
+[tool-time rules](/reference/hooks/#tool-time-rules) are on, under Errors &
+gaps) shows the memory agents' mishap reports keep naming, the trigger
+pattern the chat model drafted and what it catches, how often the memory was
+named and surfaced in the window, the reports, and each command they quote
+with whether the pattern matches it; applying adds the trigger with mode
+`warn`, and Undo removes it.
 
 Split batches are grouped by plan and reviewed together, setup card first, with
 **Apply whole plan** and **Dismiss all N**.
@@ -2190,8 +2200,10 @@ below it, so each appears once.
 
 A status line under the head says what the background passes are doing: when
 the last pass ran and when the next one is due, each check a pass skips and why
-(dedup with no embeddings, digest with no chat model, a pass the config turns
-off), and any check that failed. An empty queue reads "The garden is tidy" only
+(dedup with no embeddings, digest and mishap-trigger with no chat model, a pass
+the config turns off), and any check that failed. The mishap-trigger check
+exists only while tool-time rules are on, so with them off it is neither run
+nor listed. An empty queue reads "The garden is tidy" only
 after a pass that ran every check; otherwise it says what did not run. **Run a
 pass now** starts the passes without waiting for the next one; it is refused
 while a pass runs. With `gardener.enabled: false` the line reads "Suggestions

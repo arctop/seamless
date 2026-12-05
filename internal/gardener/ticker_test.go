@@ -105,13 +105,13 @@ func (d *gdSchedule) pending(t *testing.T) []store.Proposal {
 // session is reaped. No proposal pass runs, on the schedule or when asked.
 func TestSchedule_SuggestionsOffStillReaps(t *testing.T) {
 	d := gdNewSchedule(t, false, 0, nil)
-	require.Eventually(t, func() bool { return !d.g.Status().Housekept.IsZero() }, 10*time.Second, 10*time.Millisecond,
+	require.Eventually(t, func() bool { return !d.g.Status(context.Background()).Housekept.IsZero() }, 10*time.Second, 10*time.Millisecond,
 		"the first tick's upkeep runs")
 	got, _, err := store.SessionByID(d.ctx, d.g.db, d.session)
 	require.NoError(t, err)
 	require.Equal(t, core.SessionExpired, got.Status, "the idle session is reaped with suggestions off")
 	require.Empty(t, d.pending(t), "no proposal: the stale memory is not proposed")
-	st := d.g.Status()
+	st := d.g.Status(context.Background())
 	require.False(t, st.Proposing)
 	require.True(t, st.Scheduled)
 	require.Nil(t, st.Last, "no pass ran")
@@ -123,14 +123,14 @@ func TestSchedule_SuggestionsOffStillReaps(t *testing.T) {
 // both the reap and the proposal, and the pass is recorded as the schedule's.
 func TestSchedule_SuggestionsOnReapsAndProposes(t *testing.T) {
 	d := gdNewSchedule(t, true, 0, nil)
-	require.Eventually(t, func() bool { return d.g.Status().Last != nil }, 10*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return d.g.Status(context.Background()).Last != nil }, 10*time.Second, 10*time.Millisecond)
 	got, _, err := store.SessionByID(d.ctx, d.g.db, d.session)
 	require.NoError(t, err)
 	require.Equal(t, core.SessionExpired, got.Status)
 	ps := d.pending(t)
 	require.Len(t, ps, 1)
 	require.Equal(t, "ancient", ps[0].Payload["name"])
-	last := d.g.Status().Last
+	last := d.g.Status(context.Background()).Last
 	require.Equal(t, TriggerSchedule, last.Trigger)
 	require.Empty(t, last.By)
 	require.True(t, last.OK())
@@ -158,7 +158,7 @@ func TestRunNow_RefusesWhileAPassRuns(t *testing.T) {
 	require.NoError(t, d.g.RunNow(owner))
 	require.ErrorIs(t, d.g.RunNow(owner), ErrPassRunning, "queued counts as running")
 	<-entered
-	st := d.g.Status()
+	st := d.g.Status(context.Background())
 	require.NotNil(t, st.Running)
 	require.Equal(t, TriggerOwner, st.Running.Trigger)
 	require.Equal(t, ByOwner, st.Running.By)
@@ -166,8 +166,8 @@ func TestRunNow_RefusesWhileAPassRuns(t *testing.T) {
 	require.ErrorIs(t, d.g.RunNow(WithActor(d.ctx, "cc/agent")), ErrPassRunning, "the overlap is refused")
 	close(release)
 
-	require.Eventually(t, func() bool { return d.g.Status().Last != nil }, 10*time.Second, 10*time.Millisecond)
-	st = d.g.Status()
+	require.Eventually(t, func() bool { return d.g.Status(context.Background()).Last != nil }, 10*time.Second, 10*time.Millisecond)
+	st = d.g.Status(context.Background())
 	require.Nil(t, st.Running)
 	require.Equal(t, TriggerOwner, st.Last.Trigger)
 	require.Equal(t, ByOwner, st.Last.By)
@@ -190,7 +190,7 @@ func TestRunNow_RefusesWhileAPassRuns(t *testing.T) {
 	hold = false
 	require.NoError(t, d.g.RunNow(owner), "after the pass, a new one is accepted")
 	require.Eventually(t, func() bool {
-		st := d.g.Status()
+		st := d.g.Status(context.Background())
 		return st.Running == nil && st.Last != nil && st.Last.Queued.After(first)
 	}, 10*time.Second, 10*time.Millisecond)
 }
@@ -200,7 +200,7 @@ func TestRunNow_RefusesWhileAPassRuns(t *testing.T) {
 func TestRunNow_RefusesWithoutTheSchedule(t *testing.T) {
 	g := New(nil, nil, nil, nil, nil, Config{Propose: true}, slog.Default())
 	require.ErrorIs(t, g.RunNow(context.Background()), ErrNotScheduled)
-	require.False(t, g.Status().Scheduled)
+	require.False(t, g.Status(context.Background()).Scheduled)
 
 	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
 	require.NoError(t, err)
@@ -208,11 +208,11 @@ func TestRunNow_RefusesWithoutTheSchedule(t *testing.T) {
 	g = New(db, nil, nil, nil, nil, Config{Propose: true}, slog.Default())
 	ctx, cancel := context.WithCancel(context.Background())
 	g.Start(ctx)
-	require.True(t, g.Status().Scheduled)
+	require.True(t, g.Status(context.Background()).Scheduled)
 	cancel()
 	g.Wait()
 	require.ErrorIs(t, g.RunNow(context.Background()), ErrNotScheduled)
-	st := g.Status()
+	st := g.Status(context.Background())
 	require.False(t, st.Scheduled)
 	require.True(t, st.Next.IsZero())
 	require.Nil(t, st.Running)

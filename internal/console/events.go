@@ -437,6 +437,8 @@ func proposalNames(p store.Proposal) []proposalName {
 		add(subjectTask, payloadStr(p.Payload, "id"), "the task it settles")
 	case store.ProposalSettlePlan:
 		add(subjectPlan, payloadStr(p.Payload, "slug"), "the plan it settles")
+	case store.ProposalAddTrigger:
+		add(subjectMemory, payloadStr(p.Payload, "id"), "the memory to give a trigger")
 	}
 	return out
 }

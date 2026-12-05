@@ -240,10 +240,24 @@ func nonNilStrings(s []string) []string {
 // Owner confirmations
 // ---------------------------------------------------------------------------
 
-// ConfirmedViaRelease is owner_confirmations.via for a confirmation the owner
-// gave by releasing a held write of the content -- today the only way one is
-// given; the column leaves room for others.
-const ConfirmedViaRelease = "release"
+// owner_confirmations.via names how the owner confirmed a content. Write
+// screening's release, its Mark safe and its Accept are three ways
+// (ConfirmedViaRelease here; screening.ConfirmedViaReview and
+// ConfirmedViaDrift); the owner's apply or undo of a gardener proposal that
+// adds or removes a trigger is a fourth (ConfirmedViaGardener). The column
+// leaves room for others.
+const (
+	// ConfirmedViaRelease is a confirmation the owner gave by releasing a held
+	// write of the content.
+	ConfirmedViaRelease = "release"
+	// ConfirmedViaGardener carries a confirmation over a change the owner
+	// approved in exactly that form: applying, or undoing, a gardener
+	// add_trigger proposal on the console, while the memory still read as
+	// confirmed. The memory's content is what was confirmed plus (or minus)
+	// that one trigger, so the confirmation is stamped anew for it rather
+	// than left to lapse. An agent's apply lets it lapse.
+	ConfirmedViaGardener = "gardener"
+)
 
 // UpsertOwnerConfirmation records that the owner confirmed an item's content,
 // stamped with its core.MemoryDigest.

@@ -449,6 +449,7 @@ func TestStProposalMemoryIDs_ByKind(t *testing.T) {
 		{store.ProposalRekind, map[string]any{"id": "m1"}, []string{"m1"}},
 		{store.ProposalReproject, map[string]any{"id": "m1", "to": "x"}, []string{"m1"}},
 		{store.ProposalRelocate, map[string]any{"id": "m1", "to": "x"}, []string{"m1"}},
+		{store.ProposalAddTrigger, map[string]any{"id": "m1", "reports": []any{map[string]any{"project": "x"}}}, []string{"m1"}},
 		{store.ProposalMerge, map[string]any{"keep": map[string]any{"id": "k"}, "drop": map[string]any{"id": "d"}}, []string{"k", "d"}},
 		{store.ProposalConsolidate, map[string]any{"sources": []any{map[string]any{"id": "s1"}, map[string]any{"id": "s2"}}}, []string{"s1", "s2"}},
 		{store.ProposalDigest, map[string]any{"project": "x"}, nil},

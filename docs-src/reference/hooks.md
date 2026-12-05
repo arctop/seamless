@@ -575,9 +575,10 @@ account's fence and isolation hold here as they hold for recall.
   shows the agent the blocks and what to do. A refuse takes effect only on a
   memory the owner confirmed as it reads now - [write
   screening](/guides/write-screening/)'s release, **Mark safe** or **Accept**,
-  a confirmation that lapses when the memory or its triggers change. On any
-  other memory a refuse trigger warns, and its block says so.
-  A refuse wins over a warn, and a refusing memory is named first.
+  a confirmation that lapses when the memory or its triggers change (the
+  owner's own apply or undo of a gardener **add_trigger** on the console
+  carries it over). On any other memory a refuse trigger warns, and its block
+  says so. A refuse wins over a warn, and a refusing memory is named first.
 
 ```text
 <seam-rule>This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push</seam-rule>
@@ -609,6 +610,14 @@ slow or unreachable lets the command run unchecked, with an exit 0 and
 nothing on stdout. A scope's triggers are compiled once and cached for ten
 seconds, so a new trigger applies within ten seconds, while an archived,
 superseded or edited memory stops applying at once.
+
+**Where triggers come from.** An agent writes them (`memory_write`,
+`memory_edit`), the owner edits a memory's file, or the gardener proposes one:
+while the feature is on, its [mishap-trigger
+pass](/concepts/gardener/#what-it-looks-for) drafts a warn trigger for a
+memory with none that agents' mishap reports keep naming
+(`gardener.trigger_mishaps` reports in `gardener.trigger_mishap_days` days,
+3 and 30 by default), and applying the **add_trigger** proposal adds it.
 
 ## What rides on the query string
 

@@ -87,7 +87,8 @@ retagging:
 A config that names any other kind is refused at load, and `seamlessd doctor`
 says why; the console's form refuses it too. Every other kind is a judgment
 call (archive, merge, digest, reproject, relocate, rekind, merge_plans,
-stale_task, settle_plan), and a consolidate or a split cannot be undone.
+stale_task, settle_plan, add_trigger), and a consolidate or a split cannot be
+undone.
 
 A proposal of a kind you named is applied at the end of the pass that raised
 it, in the name `auto`. The decision history lists it under **Applied
@@ -122,6 +123,7 @@ and a proposal you undo comes back to you, never to automatic apply.
 | **copy-relocate** | A stamped memory that cites at least one item, whose stamps and [source references](https://thereisnospoon.org/docs/concepts/project-isolation/#source-references) all name one other project | **relocate** into that project, the one the copy is about |
 | **stalled-plan** | A composed plan nothing moved in for `gardener.stalled_plan_days` (30): open steps, none claimed, starred or waiting on people; or a plan note with no steps | **settle_plan**: a stalled plan's open steps are dropped (a drop never counts as shipping it); an empty plan's note is marked abandoned, which takes it off the active board |
 | **stale-task** | An open, ready step (no unfinished blocker, no open gate, not starred) untouched for `gardener.stale_task_days` (60) | **stale_task**: dropped, or marked done when commits recorded on the task, or a commit subject in one of this computer's mapped repositories, name it |
+| **mishap-trigger** | Only while [tool-time rules](https://thereisnospoon.org/docs/concepts/memory/#triggers) are on: an active memory with no trigger that `gardener.trigger_mishaps` (3) mishap reports of the last `gardener.trigger_mishap_days` (30) named | **add_trigger**: one warn trigger whose pattern the chat model drafted from the memory and the reports |
 
 The memory-wanted pass is the one place the gardener asks *for* knowledge
 instead of curating what exists: recurring zero-hit `recall` queries are demand
@@ -150,6 +152,45 @@ raised makes it moot: it is settled as dismissed, and that holds until the task
 or plan moves and goes idle again. The Plans board's **Stalled** group uses the
 same stalled rule with its own seven days. A captured plan nobody approved
 stays the stale-plan pass's, and `0` turns either pass off.
+
+The mishap-trigger pass reads the mishap reports agents file at `session_end`.
+A memory named in report after report is one that did not prevent what it
+warns about: it was in the briefing, or a recall away, and the agent ran the
+command anyway. A [tool-time rule](https://thereisnospoon.org/docs/concepts/memory/#triggers) puts the memory
+in front of the agent when it runs that command, so the pass asks the chat
+model for one RE2 pattern over the Bash command line, from the memory and up to
+ten of the newest reports, and checks it before proposing anything: it must be
+a valid trigger, must match neither an empty command nor a bare `ls` or `pwd`
+(one that did would match nearly every command), and must match at least one
+of the commands the reports quote in backticks, when they quote any. The card
+shows the pattern, the model's line on what it catches, how often the memory
+was named and how often briefings and recall surfaced it in the same window,
+the reports, and each quoted command with whether the pattern matches it.
+
+- Applying adds the trigger with mode `warn`, whatever the proposal says: a
+  `refuse` takes effect only on a memory you confirmed, and stays yours to
+  write. Undo removes exactly that trigger and leaves any other; once that
+  trigger was removed or changed by another route, Undo refuses and leaves
+  the memory as it is.
+- Applied or undone by you on the console, a memory that read as
+  [owner-confirmed](https://thereisnospoon.org/docs/guides/write-screening/) stays confirmed; an agent's
+  apply lets the confirmation lapse, as any change does, and its answer says so.
+- A memory that gained a trigger by another route since makes the proposal
+  moot: it is settled as dismissed.
+- A report counts for a memory only when its project may write into the
+  memory's: its own project's always, and an open project's for a global
+  memory or for another project's that is not sealed. A confidential or sealed
+  project's reports never shape, or appear in, a proposal about a memory
+  outside it, and a report from a session bound to no project counts for
+  nothing.
+- At most three proposals and five drafts a run, the most-named memories first.
+  A dismissal holds until a newer report names the memory, and so does a
+  draft that came to nothing usable (or until the daemon restarts); a hide
+  holds for good.
+
+The pass exists only while tool-time rules are on (off, it neither runs nor
+shows as skipped), and runs only with a chat model; `0` in either key turns it
+off.
 
 Four more proposal types come from an action rather than the timer:
 
@@ -282,9 +323,9 @@ whose memory is gone. Then, when `gardener.enabled` is on, the
 pass proposes anything, while the upkeep keeps its schedule and your requests
 still propose. The Gardener screen says which: its status line shows when the
 last pass ran and when the next is due, each pass that was skipped and why
-(dedup without embeddings, digest without a chat model, a pass the config turns
-off), and any that failed. **Run a pass now** runs the proposal passes without
-waiting; it is refused while one runs.
+(dedup without embeddings, digest and mishap-trigger without a chat model, a
+pass the config turns off), and any that failed. **Run a pass now** runs the
+proposal passes without waiting; it is refused while one runs.
 
 Everything in this page is tunable - see
 [Configuration](https://thereisnospoon.org/docs/reference/configuration/).

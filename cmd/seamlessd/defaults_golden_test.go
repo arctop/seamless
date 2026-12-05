@@ -1423,6 +1423,25 @@ var dgAccepted = []struct {
 		`Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal or other); an entry relayed for a subagent names the subagent in parentheses before the colon, as in \"shell-trap (agent x): ...\".`,
 		`Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated or other).`, 1},
 
+	// Open: the mishap-trigger pass (plan:workflow-gaps WG-6), a proposal kind
+	// every install's gardener_proposals and gardener_apply name: add_trigger.
+	// The pass itself exists only while tool-time rules are on, so nothing
+	// else of a default install changes. These map the branch's text to the
+	// work-record entries' branch text just below, so they go first.
+	{"tools_list.json", "mishap-trigger: gardener_proposals' description",
+		"settle a ready task nobody has touched in months, settle a composed plan that stalled or never got steps, " +
+			"or add a warn trigger to a memory agents' mishap reports keep naming). Review,",
+		"settle a ready task nobody has touched in months, or settle a composed plan that stalled or never got steps). Review,", 1},
+	{"tools_list.json", "mishap-trigger: gardener_apply's description",
+		"or mark an empty plan's note abandoned; add_trigger -> add the drafted warn trigger to the memory). A proposal " +
+			"whose memory has gone inactive or gained a trigger, or whose task or plan was claimed, touched or closed, " +
+			"since it was raised is settled",
+		"or mark an empty plan's note abandoned). A proposal whose memory has gone inactive, or whose task or plan was " +
+			"claimed, touched or closed, since it was raised is settled", 1},
+	{"tools_list.json", "mishap-trigger: the kind enum",
+		"\"settle_plan\",\n              \"add_trigger\"\n",
+		"\"settle_plan\"\n", 1},
+
 	// Open: the gardener's work-record passes (task 01M92KTZ7BN9EVQ6SM1YFYEG4W),
 	// two proposal kinds every install's gardener_proposals and gardener_apply
 	// name: stale_task and settle_plan.

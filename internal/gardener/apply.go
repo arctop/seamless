@@ -33,12 +33,14 @@ var Decisions = []string{DecisionApply, DecisionDismiss, DecisionHide}
 // on the kind: an archive retires the memory (invalid, but still readable), a
 // merge supersedes the "drop" memory by the "keep" memory, a digest writes the
 // summary as a note, a memory_wanted opens a task to write the missing
-// knowledge, and a rekind reclassifies the memory's kind in place; on the
-// work record, a stale_task drops the task (or marks it done on evidence) and
-// a settle_plan drops a stalled plan's open steps or marks an empty plan's
-// narrative abandoned. A proposal whose memory went inactive since it was
-// raised, or whose task or plan moved on, is moot: it is settled as a
-// dismissal instead, and the result says so under "settled" (see moot.go). If
+// knowledge, a rekind reclassifies the memory's kind in place, and an
+// add_trigger gives the memory its drafted warn trigger (mishap_triggers.go);
+// on the work record, a stale_task drops the task (or marks it done on
+// evidence) and a settle_plan drops a stalled plan's open steps or marks an
+// empty plan's narrative abandoned. A proposal whose memory went inactive
+// since it was raised, or gained a trigger by another route, or whose task or
+// plan moved on, is moot: it is settled as a dismissal instead, and the
+// result says so under "settled" (see moot.go). If
 // the effect cannot be carried out for another reason (e.g. a referenced memory
 // has since been deleted), the proposal is left pending and an error is
 // returned, so the owner can retry or dismiss.
@@ -104,11 +106,14 @@ func (s *Service) Apply(ctx context.Context, id string) (map[string]any, error) 
 		result, err = s.applyStaleTask(ctx, p, now)
 	case store.ProposalSettlePlan:
 		result, err = s.applySettlePlanProposal(ctx, p, now)
+	case store.ProposalAddTrigger:
+		result, err = s.applyAddTrigger(ctx, p, now)
 	default:
 		return nil, fmt.Errorf("unknown proposal kind %q", p.Kind)
 	}
 	// A work-record apply re-checks the task or plan inside its own write, and
-	// one that moved on since the moot check above is moot all the same.
+	// one that moved on since the moot check above is moot all the same; so
+	// does an add_trigger whose memory gained a trigger in between.
 	var moot errWentMoot
 	if errors.As(err, &moot) {
 		if err := s.settleMoot(ctx, p, moot.reason); err != nil {

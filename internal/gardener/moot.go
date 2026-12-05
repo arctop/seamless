@@ -22,6 +22,11 @@ import (
 // raised again for that memory, so an absence keeps the apply's error and leaves
 // the owner to decide.
 //
+// An add_trigger goes moot, past its memory's inactivity, when the memory
+// gained a trigger by another route (a hand edit, an agent's memory_edit):
+// the pass proposes only for a memory that has none, so the proposal no
+// longer stands as raised (mishap_triggers.go).
+//
 // The work record's kinds go moot when the world they judged moved: a stale
 // task closed, claimed, touched, starred or deleted since (stale_tasks.go), a
 // stalled plan whose steps moved, gained a claim, a star or a gate, or an
@@ -34,7 +39,8 @@ import (
 // already skips sources that went inactive, and its target is resolve-or-create.
 func mootSubjects(p store.Proposal) []string {
 	switch p.Kind {
-	case store.ProposalArchive, store.ProposalRekind, store.ProposalReproject, store.ProposalRelocate:
+	case store.ProposalArchive, store.ProposalRekind, store.ProposalReproject, store.ProposalRelocate,
+		store.ProposalAddTrigger:
 		return []string{payloadString(p.Payload, "id")}
 	case store.ProposalMerge:
 		return []string{
@@ -65,6 +71,9 @@ func (s *Service) mootReason(ctx context.Context, p store.Proposal) (string, err
 		if ok && m.InvalidAt != nil {
 			return fmt.Sprintf("memory %s is already inactive", lifecycle.MemoryRef(m.Project, m.Name)), nil
 		}
+	}
+	if p.Kind == store.ProposalAddTrigger {
+		return s.addTriggerMoot(ctx, p)
 	}
 	return "", nil
 }

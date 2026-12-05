@@ -925,9 +925,10 @@ warn is a reminder for the next command, not a guard on this one.</li>
 shows the agent the blocks and what to do. A refuse takes effect only on a
 memory the owner confirmed as it reads now - <a href="../../guides/write-screening/">write
 screening</a>'s release, <strong>Mark safe</strong> or <strong>Accept</strong>,
-a confirmation that lapses when the memory or its triggers change. On any
-other memory a refuse trigger warns, and its block says so.
-A refuse wins over a warn, and a refusing memory is named first.</li>
+a confirmation that lapses when the memory or its triggers change (the
+owner's own apply or undo of a gardener <strong>add_trigger</strong> on the console
+carries it over). On any other memory a refuse trigger warns, and its block
+says so. A refuse wins over a warn, and a refusing memory is named first.</li>
 </ul>
 <div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">&lt;seam-rule&gt;This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push&lt;/seam-rule&gt;
 </span></span><span class="line"><span class="cl">Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.
@@ -953,6 +954,13 @@ slow or unreachable lets the command run unchecked, with an exit 0 and
 nothing on stdout. A scope's triggers are compiled once and cached for ten
 seconds, so a new trigger applies within ten seconds, while an archived,
 superseded or edited memory stops applying at once.</p>
+<p><strong>Where triggers come from.</strong> An agent writes them (<code>memory_write</code>,
+<code>memory_edit</code>), the owner edits a memory's file, or the gardener proposes one:
+while the feature is on, its <a href="../../concepts/gardener/#what-it-looks-for">mishap-trigger
+pass</a> drafts a warn trigger for a
+memory with none that agents' mishap reports keep naming
+(<code>gardener.trigger_mishaps</code> reports in <code>gardener.trigger_mishap_days</code> days,
+3 and 30 by default), and applying the <strong>add_trigger</strong> proposal adds it.</p>
 <h2 id="what-rides-on-the-query-string">What rides on the query string</h2>
 <p>A hook body is the agent client's schema, not Seamless's, so everything
 Seamless needs <em>about</em> the call travels beside it as query parameters on the

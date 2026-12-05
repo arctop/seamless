@@ -525,6 +525,9 @@ func runServe(args []string) error {
 	gardenCfg := gardener.FromConfig(cfg.Gardener)
 	// The reaper reads a reaped session's transcript only without peer_auth.
 	gardenCfg.PeerAuth = cfg.PeerAuth.Enabled
+	// The mishap-trigger pass runs only while tool-time rules are on: the
+	// file/env features, under the console's stored override, read live.
+	gardenCfg.Features = cfg.Features
 	garden := gardener.New(db, mgr, embedder, chat, rec, gardenCfg, logger)
 	// Write screening (the screening optional feature): the held queue and the
 	// session marks. Built unconditionally and inert while the feature is off --

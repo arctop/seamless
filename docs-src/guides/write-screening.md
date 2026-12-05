@@ -230,10 +230,12 @@ While the feature is on, every memory line in a briefing and in the
 prompt-matched `seam-recall` block ends with a mark:
 
 - `[owner-confirmed]` - you released a held write of exactly this content (the
-  console stores a fingerprint of its kind, scope, name, description and
-  body). Any later change - an agent's edit, an append, a hand edit of the file
-  - no longer matches, and the mark lapses on its own. A star or a tag change
-  does not lapse it.
+  console stores a fingerprint of its kind, scope, name, description, body
+  and any [triggers](/concepts/memory/#triggers)). Any later change - an
+  agent's edit, an append, a hand edit of the file - no longer matches, and
+  the mark lapses on its own. A star or a tag change does not lapse it, and
+  neither does your own **Apply** or **Undo** of a gardener proposal that adds
+  a trigger to the memory: you approved exactly that change.
 - `[agent-written, session cc/...]` - everything else, with the session that
   last wrote the content through Seamless. The session is named only when it
   ran in the memory's own scope: a global memory written from inside a project
