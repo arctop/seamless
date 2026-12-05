@@ -44,7 +44,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](https://thereisnospoon.org/docs/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](https://thereisnospoon.org/docs/reference/console/#optional-features), or the Home welcome card's write-screening box | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](https://thereisnospoon.org/docs/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). |
+| `features:` | Settings → [Features](https://thereisnospoon.org/docs/reference/console/#optional-features), or the Home welcome card's write-screening, tell and tool-time-rules boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](https://thereisnospoon.org/docs/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
 | `console.level` | Settings → [Experience](https://thereisnospoon.org/docs/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](https://thereisnospoon.org/docs/reference/console/#backups) | From the next scheduled backup. |
 
@@ -401,6 +401,8 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.screening` | bool | - |
 | `features.repo_locks` | bool | - |
 | `features.diary` | bool | - |
+| `features.tell` | bool | - |
+| `features.tool_rules` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -438,6 +440,8 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `gardener.session_idle_minutes` | int | `45` |
 | `gardener.agents_may_apply` | bool, optional | unset |
 | `gardener.auto_apply` | []string | - |
+| `gardener.stale_task_days` | int | `60` |
+| `gardener.stalled_plan_days` | int | `30` |
 | `capture.allowed_ports` | []int | `[80, 443]` |
 | `plan_capture.enabled` | bool | `true` |
 | `plan_capture.auto_task` | bool | `true` |
@@ -695,6 +699,26 @@ features:
   # minutes a conversation. The console's toggle applies without a restart.
   # env: SEAMLESS_FEATURES_DIARY
   diary: false
+  # Tell: the session_tell MCP tool and seam tell, with which an agent points
+  # another live session at a note it left for it. The recipient is told once,
+  # at its next prompt or Seamless tool call, with the note's id and never its
+  # text; the sender must be able to read the note, and so must the
+  # recipient's project. The Home welcome card offers it too. Off, the tool
+  # is hidden and seam tell says so; a tell already sent is still delivered.
+  # env: SEAMLESS_FEATURES_TELL
+  tell: false
+  # Tool-time rules: a memory may carry triggers, patterns over the Bash
+  # commands agents run (frontmatter triggers, or memory_write's and
+  # memory_edit's triggers argument, which exists only while this is on).
+  # Claude Code's PreToolUse hook matches every Bash call against the triggers
+  # in the session's scope: a match shows the agent that memory beside the
+  # command's result, or refuses the command when the trigger says refuse and
+  # you confirmed the memory under write screening. seamlessd install-hooks
+  # wires the hook only while this is on, so run it (or let an update run it)
+  # after turning it on or off; doctor warns while the two disagree. Off, no
+  # trigger is deleted.
+  # env: SEAMLESS_FEATURES_TOOL_RULES
+  tool_rules: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -845,7 +869,8 @@ gardener:
   enabled: true
   # Minutes between gardener passes: the upkeep, then, when enabled, the
   # proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,
-  # digest, stale-plan, memory-wanted, tool-error, copy-relocate).
+  # digest, stale-plan, stalled-plan, stale-task, memory-wanted, tool-error,
+  # copy-relocate).
   # env: SEAMLESS_GARDENER_INTERVAL_MINUTES
   interval_minutes: 60
   # Cosine similarity at/above which two active memories are proposed for a merge.
@@ -860,7 +885,8 @@ gardener:
   # env: SEAMLESS_GARDENER_DIGEST_DAYS
   digest_days: 30
   # Age (days) beyond which transport-level Interactions events (tool.call,
-  # hook.prompt) are pruned. 0 disables the prune. Domain events are never pruned.
+  # hook.prompt) are pruned, and so are claim notices delivered that long ago.
+  # 0 disables the prune. Domain events and pending notices are never pruned.
   # env: SEAMLESS_TOOL_EVENT_RETENTION_DAYS
   tool_event_retention_days: 30
   # Days after which a captured Claude Code plan still in draft/presented is
@@ -895,6 +921,19 @@ gardener:
   # console's choice wins over this until you reset it there.
   # env: SEAMLESS_GARDENER_AUTO_APPLY (comma-separated)
   # auto_apply: [memory_wanted, tool_error]
+  # The work record's passes, shown at their defaults; 0 disables one. Both
+  # keys stay commented out here: a release older than them would refuse them.
+  # Days an open, ready step (no unfinished blocker, no open gate, not starred)
+  # goes untouched before it is proposed for settling: dropped, or done when
+  # commits recorded on the task or a mapped repo's history name it.
+  # env: SEAMLESS_GARDENER_STALE_TASK_DAYS
+  # stale_task_days: 60
+  # Days a composed plan goes with nothing moving before it is proposed for
+  # settling: a stalled plan (open steps, none claimed, none waiting on people)
+  # has its open steps dropped, an empty one (a plan note and no steps) has its
+  # note marked abandoned. Captured plans are stale_plan_days' business.
+  # env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS
+  # stalled_plan_days: 30
 
 capture:
   # Destination ports the capture_url tool may dial, enforced in the dialer on

@@ -404,6 +404,11 @@ the file lands in <code>memory/_global/</code>. Notes work the same way, under
 <td>system</td>
 <td><a href="../../concepts/project-isolation/#provenance-stamps">Provenance stamps</a>: one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in. Written only with <code>isolation.requests</code> on, and no write removes one.</td>
 </tr>
+<tr>
+<td><code>triggers</code></td>
+<td>author</td>
+<td><a href="../../reference/hooks/#tool-time-rules">Tool-time rules</a>: a block list of entries, each <code>tool: Bash</code>, <code>command:</code> an RE2 pattern over the command (at most 512 bytes), and <code>mode: warn</code> or <code>refuse</code> (warn when omitted); at most 8. Omitted when empty. <code>memory_write</code> and <code>memory_edit</code> set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and <code>seamlessd doctor</code> names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See <a href="../../concepts/memory/#triggers">triggers</a>.</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -504,6 +509,10 @@ losslessly, same as memories.</p>
 and body. Self-contained, managed directly by the files layer.</li>
 <li><code>embeddings</code> - one float32 BLOB vector per item (little-endian), with its model
 and dims. Brute-force cosine; there is no vector database.</li>
+<li><code>memory_triggers</code> - each memory's <a href="../../concepts/memory/#triggers">triggers</a> as
+the index read them: tool, pattern and effective mode for an entry the
+<a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> matcher applies, and
+the reason for one it skips. Written whether or not the feature is on.</li>
 </ul>
 <p><strong>DB-of-record state that exists nowhere else.</strong> These have no file behind them,
 so losing <code>seam.db</code> loses them:</p>
@@ -551,7 +560,9 @@ another instance does not: a lock is that server's declaration, and its
 holder and its waiters that server's sessions.</li>
 <li><code>trials</code> - research lab records with queryable JSON metrics.</li>
 <li><code>events</code> - the append-only log behind telemetry, the console feed, and
-retrieval stats.</li>
+retrieval stats. A <code>rule.matched</code> event (tool-time rules) names the memory,
+the tool, the trigger's mode and the outcome, never the command, and is kept
+like the rest: only the transport events are pruned.</li>
 <li><code>retrieval_stats</code> - inject/read counters plus the per-memory time-decayed
 utility score with its per-signal demand breakdown, rebuilt from events.</li>
 <li><code>projects</code> - slugs, parent topology, retirement.</li>

@@ -697,12 +697,10 @@ func planCounts(rows []planStepVM) []planCountVM {
 // planStalled reports whether a plan's head marks it stalled (the plan note's
 // Stalled state): it has open steps, none held by a live claim, and nothing
 // moved for longer than planStalledAfter, the board's threshold, as of now.
-// days is for how long, in whole days.
+// days is for how long, in whole days. The rule is store.PlanStalled, the one
+// the gardener's stalled-plan pass asks with its own threshold.
 func planStalled(last, now time.Time, open, held int) (stalled bool, days int) {
-	if open == 0 || held > 0 || last.IsZero() || now.Sub(last) <= planStalledAfter {
-		return false, 0
-	}
-	return true, int(now.Sub(last) / (24 * time.Hour))
+	return store.PlanStalled(last, now, open, held, planStalledAfter)
 }
 
 // gateHolds fills what each unfinished gate among rows holds: the unfinished
@@ -1313,10 +1311,10 @@ func blockersRemovedOnly(payload map[string]any) bool {
 }
 
 // stalePlanSlugs flags the plans a pending gardener settlement names -- the
-// ship-plan / abandon-plan proposals /console/gardener is already showing.
-// This reuses that queue rather than re-running any git stamp check per page
-// load. One query; the badge is decoration, so an error costs it and nothing
-// else.
+// ship-plan / abandon-plan / merge-plans / settle-plan proposals
+// /console/gardener is already showing. This reuses that queue rather than
+// re-running any git stamp check per page load. One query; the badge is
+// decoration, so an error costs it and nothing else.
 func (s *Service) stalePlanSlugs(ctx context.Context, project string) map[string]bool {
 	proposals, err := store.PendingProposals(ctx, s.db(ctx), "")
 	if err != nil {
@@ -1326,7 +1324,7 @@ func (s *Service) stalePlanSlugs(ctx context.Context, project string) map[string
 	out := map[string]bool{}
 	for _, p := range proposals {
 		switch p.Kind {
-		case store.ProposalShipPlan, store.ProposalAbandonPlan, store.ProposalMergePlans:
+		case store.ProposalShipPlan, store.ProposalAbandonPlan, store.ProposalMergePlans, store.ProposalSettlePlan:
 		default:
 			continue
 		}

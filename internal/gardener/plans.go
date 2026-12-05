@@ -106,6 +106,9 @@ func (s *Service) proposeStalePlans(ctx context.Context, seen seenKeys) (int, er
 			payload["merge_into"] = merge.slug
 			payload["merge_into_title"] = merge.title
 			payload["shared_tokens"] = merge.shared
+			// The target is a composition of the capture's own project
+			// (mergeTarget); naming it lets the scope resolver say so.
+			payload["merge_into_project"] = n.Project
 		}
 		if ev.shipped() {
 			payload["repo"] = ev.repo

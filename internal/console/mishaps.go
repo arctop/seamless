@@ -2,15 +2,17 @@ package console
 
 // The Mishaps screen (/console/mishaps): every mishap agents reported at
 // session_end, newest first, filtered by type, project and window, with the
-// count of each type and of each memory the reports named -- a recurrence
-// review's two questions: which kinds keep happening, and which memories
-// fail to prevent their mishap. seam mishaps reads its JSON.
+// count of each type and of each memory the reports named, beside how often
+// that memory surfaced to agents in the window -- a recurrence review's two
+// questions: which kinds keep happening, and which memories fail to prevent
+// their mishap. seam mishaps reads its JSON.
 
 import (
 	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -101,13 +103,15 @@ type mishapTypeCount struct {
 }
 
 // mishapListRow is one report: its text with the type prefix taken off (Text)
-// and as recorded (Description), its type, where it was reported and by
+// and as recorded (Description), its type, who it is about when the session
+// relayed it for another agent (Attribution), where it was reported and by
 // which session, and the memories it named.
 type mishapListRow struct {
 	ID          string            `json:"id"`
 	When        time.Time         `json:"ts"`
 	Type        string            `json:"type,omitempty"`
 	Meaning     string            `json:"-"`
+	Attribution string            `json:"attribution,omitempty"`
 	Text        string            `json:"text"`
 	Description string            `json:"description"`
 	Project     string            `json:"project,omitempty"`
@@ -133,10 +137,17 @@ type mishapMemoryRef struct {
 	Missing bool   `json:"missing,omitempty"`
 }
 
-// mishapMemoryCount is a memory and the number of selected reports naming it.
+// mishapMemoryCount is a memory, the number of selected reports naming it,
+// and how many times it surfaced to agents in the page's window (all time:
+// store.InjectCounts, the retrieval statistics as of their last rebuild; a
+// window: store.CountInjections over the event log): named often and
+// surfaced often, agents saw it and did not heed it; surfaced rarely, it is
+// not reaching them. Neither number has a target, so the page judges
+// neither: no band, no delta.
 type mishapMemoryCount struct {
 	mishapMemoryRef
-	Count int `json:"count"`
+	Count    int `json:"count"`
+	Surfaced int `json:"surfaced"`
 }
 
 // mishapLink is one chip or window choice: its label, its count where it has
@@ -258,6 +269,24 @@ func (s *Service) mishapsPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	// How often each memory named surfaced to agents in the page's window,
+	// whatever the type and project filters: a memory reaches every scope it
+	// is visible to, and the count reads the request's handle. All time is the
+	// retrieval statistics as of their last rebuild (store.InjectCounts), the
+	// memory pages' surfaced count, never rebuilt here: replaying every
+	// injection ever recorded costs about a second on a large log, and the
+	// page re-renders on each one. A window counts its own events.
+	named := slices.Collect(maps.Keys(tally.ByMemory))
+	var surfaced map[string]int
+	if data.Since.IsZero() {
+		surfaced, err = store.InjectCounts(ctx, s.db(ctx), named)
+	} else {
+		surfaced, err = store.CountInjections(ctx, s.db(ctx), named, data.Since)
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 
 	data.Types, data.Total = mishapTypeCounts(tally.ByType)
 	data.Shown = data.Total
@@ -278,7 +307,7 @@ func (s *Service) mishapsPage(w http.ResponseWriter, r *http.Request) {
 	data.Mishaps = make([]mishapListRow, 0, len(reports))
 	for _, rep := range reports {
 		row := mishapListRow{
-			ID: rep.ID, When: rep.At, Type: string(rep.Type), Meaning: rep.Type.Meaning(),
+			ID: rep.ID, When: rep.At, Type: string(rep.Type), Meaning: rep.Type.Meaning(), Attribution: rep.Attribution,
 			Text:        core.MishapText(rep.Description, rep.Type),
 			Description: rep.Description, Project: rep.Project, SessionID: rep.SessionID,
 			ProjectHref: mishapsQuery{typ: q.typ, project: cmp.Or(rep.Project, validate.GlobalProject),
@@ -296,7 +325,7 @@ func (s *Service) mishapsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Memories = make([]mishapMemoryCount, 0, len(tally.ByMemory))
 	for id, n := range tally.ByMemory {
-		data.Memories = append(data.Memories, mishapMemoryCount{mishapMemoryRef: mems[id], Count: n})
+		data.Memories = append(data.Memories, mishapMemoryCount{mishapMemoryRef: mems[id], Count: n, Surfaced: surfaced[id]})
 	}
 	slices.SortFunc(data.Memories, func(a, b mishapMemoryCount) int {
 		return cmp.Or(b.Count-a.Count, cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))

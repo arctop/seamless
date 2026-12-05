@@ -23,6 +23,8 @@ func TestCommandHookTimeouts_ByClient(t *testing.T) {
 			"subagent-start":     10 * s,
 			"subagent-stop":      10 * s,
 			"permission-request": 10 * s,
+			// Written only while tool-time rules are on (install_toolrules.go).
+			"pre-tool-use": 3 * s,
 		},
 		ClientCodex: {
 			"session-start":      10 * s,
@@ -50,7 +52,8 @@ func TestCommandHookTimeouts_ByClient(t *testing.T) {
 
 // The accessor reads the tables Install builds from, so it must agree with what
 // Install actually writes: install every client on both transports and read
-// each command hook's event and timeout back out of the file.
+// each command hook's event and timeout back out of the file. Tool-time rules
+// are on, so the Claude Code file holds every hook its profile can hold.
 func TestCommandHookTimeouts_MatchWhatInstallWrites(t *testing.T) {
 	for _, client := range HookClients {
 		t.Run(string(client), func(t *testing.T) {
@@ -59,7 +62,7 @@ func TestCommandHookTimeouts_MatchWhatInstallWrites(t *testing.T) {
 				path := filepath.Join(t.TempDir(), "hooks.json")
 				_, err := Install(InstallOptions{
 					Client: client, SettingsPath: path, BaseURL: base, APIKey: "k",
-					SeamBin: "/opt/bin/seam", ConfigPath: "/etc/seamless.yaml",
+					SeamBin: "/opt/bin/seam", ConfigPath: "/etc/seamless.yaml", ToolRules: true,
 				})
 				require.NoError(t, err)
 				for arg, timeout := range writtenCommandHookTimeouts(t, path) {

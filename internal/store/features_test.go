@@ -72,7 +72,7 @@ func TestFeaturesConfigStoredShapeMatchesMigration(t *testing.T) {
 	raw, found, err := GetSetting(ctx, db, SettingFeaturesConfig)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false}`, raw,
+	require.Equal(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tell":false,"tool_rules":false}`, raw,
 		"the migration's seeded {\"research\":true} decodes over this shape: absent keys stay at the base value")
 }
 

@@ -60,6 +60,8 @@ func (s *Server) validateMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.To
 		if !ok {
 			return errResult(req.Params.Name, errNoSchema)
 		}
+		// The schema as tools/list shows it now: tool-time rules' arguments only while the feature is on.
+		schema = s.liveToolSchema(ctx, req.Params.Name, schema)
 		raw, ok := argumentsMap(req)
 		if !ok {
 			return errResult(req.Params.Name, errNonObjectArgs)

@@ -17,6 +17,21 @@ package store
 // row's delivered_at is the claim, as access_moves.briefed_at is for a move's
 // briefing (ClaimMoveBriefing), so "once" holds across a daemon restart and two
 // concurrent deliveries cannot both carry a notice.
+//
+// Two notices that are not losses ride the same table and the same delivery,
+// with no migration of their own; each column keeps its type and only its
+// reading changes:
+//
+//	reason        resource_kind  resource_id  new_holder       lease_expires_at  lost_at
+//	gate_cleared  task           the step's   ""               NULL              when the gate was cleared
+//	message       note           the note's   the sender's id  NULL              when the tell was sent
+//
+// A gate cleared on a step a session holds (ClaimGateCleared) is told to the
+// holder unless the holder cleared it (recordGateCleared, in UpdateTask's
+// transaction). A tell (the tell optional feature, ClaimTellMessage) is a
+// session's pointer to a note another session left for it (RecordTell):
+// new_holder is the sender, named in the text only where the reader may see
+// it, as a new holder is. Neither carries text from the task or the note.
 
 import (
 	"context"
@@ -52,11 +67,25 @@ const (
 	ClaimLostReaped = "reaped"
 )
 
+// ClaimResourceNote is the kind of a tell's notice: its resource id is the
+// note the message is in (ClaimTellMessage, the only reason it takes).
+const ClaimResourceNote = "note"
+
+// The two notices that are not losses (the file comment's table).
+const (
+	// ClaimGateCleared: someone other than the holder cleared the gate on a
+	// step the session holds (kind task only).
+	ClaimGateCleared = "gate_cleared"
+	// ClaimTellMessage: a session left a message for this one in a note (kind
+	// note only).
+	ClaimTellMessage = "message"
+)
+
 // claimResourceKinds and claimLostReasons are the kinds and reasons
 // RecordClaimNotice accepts.
 var (
-	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock}
-	claimLostReasons   = []string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped}
+	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceNote}
+	claimLostReasons   = []string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped, ClaimGateCleared, ClaimTellMessage}
 )
 
 // ErrInvalidClaimNotice is a notice RecordClaimNotice refuses: one nobody could
@@ -102,43 +131,64 @@ type claimNoticeExecutor interface {
 // takes the claim away (ex is that *sql.Tx), so the notice exists exactly when
 // the loss does. It mints the id when n.ID is empty. A notice without a
 // session, a known kind, a resource id, a known reason or the time of the loss
-// is refused (ErrInvalidClaimNotice).
+// is refused (ErrInvalidClaimNotice), as is a reason on a kind it does not
+// fit: a message is on a note and only a message is, and a cleared gate is on
+// a task.
 func RecordClaimNotice(ctx context.Context, ex claimNoticeExecutor, n ClaimNotice) error {
 	const op = "store.RecordClaimNotice"
+	if err := n.prepare(); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if _, err := ex.ExecContext(ctx, `INSERT INTO claim_notices (`+claimNoticeInsertCols+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, n.insertArgs()...); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
+// claimNoticeInsertCols are the columns a recorded notice fills, in
+// insertArgs' order.
+const claimNoticeInsertCols = `id, session_id, resource_kind, resource_id, resource_label, project_slug,
+	new_holder, reason, lease_expires_at, lost_at`
+
+// prepare checks n against RecordClaimNotice's refusals and mints its id when
+// it has none.
+func (n *ClaimNotice) prepare() error {
 	switch {
 	case strings.TrimSpace(n.SessionID) == "":
-		return fmt.Errorf("%s: %w: no session", op, ErrInvalidClaimNotice)
+		return fmt.Errorf("%w: no session", ErrInvalidClaimNotice)
 	case !slices.Contains(claimResourceKinds, n.Kind):
-		return fmt.Errorf("%s: %w: resource kind %q: valid values are %s", op, ErrInvalidClaimNotice,
+		return fmt.Errorf("%w: resource kind %q: valid values are %s", ErrInvalidClaimNotice,
 			n.Kind, strings.Join(claimResourceKinds, ", "))
 	case strings.TrimSpace(n.ResourceID) == "":
-		return fmt.Errorf("%s: %w: no resource id", op, ErrInvalidClaimNotice)
+		return fmt.Errorf("%w: no resource id", ErrInvalidClaimNotice)
 	case !slices.Contains(claimLostReasons, n.Reason):
-		return fmt.Errorf("%s: %w: reason %q: valid values are %s", op, ErrInvalidClaimNotice,
+		return fmt.Errorf("%w: reason %q: valid values are %s", ErrInvalidClaimNotice,
 			n.Reason, strings.Join(claimLostReasons, ", "))
+	case (n.Kind == ClaimResourceNote) != (n.Reason == ClaimTellMessage),
+		n.Reason == ClaimGateCleared && n.Kind != ClaimResourceTask:
+		return fmt.Errorf("%w: reason %q does not fit resource kind %q", ErrInvalidClaimNotice, n.Reason, n.Kind)
 	case n.LostAt.IsZero():
-		return fmt.Errorf("%s: %w: no time of loss", op, ErrInvalidClaimNotice)
+		return fmt.Errorf("%w: no time of loss", ErrInvalidClaimNotice)
 	}
 	if n.ID == "" {
 		id, err := core.NewID()
 		if err != nil {
-			return fmt.Errorf("%s: %w", op, err)
+			return err
 		}
 		n.ID = id
 	}
+	return nil
+}
+
+// insertArgs are n's values for claimNoticeInsertCols.
+func (n ClaimNotice) insertArgs() []any {
 	var lease any // NULL: the claim carried no lease
 	if n.LeaseExpiresAt != nil {
 		lease = core.FormatTime(*n.LeaseExpiresAt)
 	}
-	if _, err := ex.ExecContext(ctx, `INSERT INTO claim_notices
-		(id, session_id, resource_kind, resource_id, resource_label, project_slug, new_holder, reason,
-		 lease_expires_at, lost_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		n.ID, n.SessionID, n.Kind, n.ResourceID, n.Label, n.Project, n.NewHolder, n.Reason,
-		lease, core.FormatTime(n.LostAt)); err != nil {
-		return fmt.Errorf("%s: %w", op, err)
-	}
-	return nil
+	return []any{n.ID, n.SessionID, n.Kind, n.ResourceID, n.Label, n.Project, n.NewHolder, n.Reason,
+		lease, core.FormatTime(n.LostAt)}
 }
 
 const claimNoticeCols = `id, session_id, resource_kind, resource_id, resource_label, project_slug,
@@ -216,6 +266,25 @@ func PendingClaimNotices(ctx context.Context, db *sql.DB, sessionID string) ([]C
 	return notices, nil
 }
 
+// PruneDeliveredClaimNotices deletes the notices delivered before cutoff and
+// returns how many it deleted. Every reader asks only for pending notices, so
+// a delivered row is never read again; the gardener's upkeep prunes them on
+// the tool-event retention window, keeping the table bounded now that tells
+// and gate notices add to it. A pending notice is kept however old: its
+// conversation may still come back for it.
+func PruneDeliveredClaimNotices(ctx context.Context, db *sql.DB, cutoff time.Time) (int64, error) {
+	res, err := db.ExecContext(ctx, `DELETE FROM claim_notices WHERE delivered_at IS NOT NULL AND delivered_at < ?`,
+		core.FormatTime(cutoff))
+	if err != nil {
+		return 0, fmt.Errorf("store.PruneDeliveredClaimNotices: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("store.PruneDeliveredClaimNotices: rows affected: %w", err)
+	}
+	return n, nil
+}
+
 // scanClaimNotices reads every row a claimNoticeCols query returns, closing
 // them.
 func scanClaimNotices(rows *sql.Rows) ([]ClaimNotice, error) {
@@ -254,11 +323,11 @@ func scanClaimNotices(rows *sql.Rows) ([]ClaimNotice, error) {
 }
 
 // ClaimNoticeTexts renders notices for the request in ctx (ClaimNotice.Text).
-// The session that holds a claim now is named only when this request may see
-// it: a session its own principal started (access.SessionAccountOK), in a
-// project it may see (access.Visible). Any other new holder is "another
-// session", as is one this read cannot find: a less specific notice, never a
-// wrong one.
+// The session that holds a claim now, or that sent a tell, is named only when
+// this request may see it: a session its own principal started
+// (access.SessionAccountOK), in a project it may see (access.Visible). Any
+// other is "another session", as is one this read cannot find: a less specific
+// notice, never a wrong one.
 func ClaimNoticeTexts(ctx context.Context, db *sql.DB, notices []ClaimNotice) []string {
 	out := make([]string, 0, len(notices))
 	for _, n := range notices {
@@ -290,8 +359,16 @@ func claimNoticeHolderName(ctx context.Context, db *sql.DB, id string) string {
 // when it was lost and to whom, and what to do now. newHolder is the name to
 // give the session that holds the resource now; "" says "another session"
 // (ClaimNoticeTexts decides which this reader may see). It carries identifiers
-// and times only: no text from the resource itself.
+// and times only: no text from the resource itself. A cleared gate and a tell
+// read as what they are (gateClearedText, tellText), newHolder naming a tell's
+// sender.
 func (n ClaimNotice) Text(newHolder string) string {
+	switch n.Reason {
+	case ClaimGateCleared:
+		return n.gateClearedText()
+	case ClaimTellMessage:
+		return n.tellText(newHolder)
+	}
 	w := n.words()
 	what := n.Kind + " " + n.ResourceID
 	if n.Kind == ClaimResourceLock {
@@ -329,6 +406,42 @@ func (n ClaimNotice) Text(newHolder string) string {
 			", when this session had gone idle. " + w.Take + " it again" + w.how + " if it is still free, or pick other work." + w.keep
 	}
 	return w.title + ": your " + w.hold + " on " + what + " ended at " + at + "."
+}
+
+// where is the notice's project as a phrase: "in project p", or the global
+// scope's words.
+func (n ClaimNotice) where() string {
+	if n.Project == "" {
+		return "in the global scope"
+	}
+	return "in project " + n.Project
+}
+
+// gateClearedText is a cleared gate's notice: which step, where and when, and
+// how to read what the clearing said. Never the gate's note: the holder reads
+// that through the task, under its own read fence.
+func (n ClaimNotice) gateClearedText() string {
+	return "Gate cleared: the gate on task " + n.ResourceID + " " + n.where() + " was cleared at " +
+		access.Clock(n.LostAt) + ". Read it with tasks_list id=" + n.ResourceID + "."
+}
+
+// tellText is a tell's notice: who left a message (sender, "" for another
+// session, or for none when the tell came from no session), in which note,
+// and what to do. Never the note's text: the recipient reads that itself.
+func (n ClaimNotice) tellText(sender string) string {
+	who := "another session left a message for you"
+	switch {
+	case sender != "":
+		who = "session " + sender + " left a message for you"
+	case n.NewHolder == "":
+		who = "a message was left for you"
+	}
+	where := "project " + n.Project
+	if n.Project == "" {
+		where = "the global scope"
+	}
+	return "Message: " + who + " in note " + n.ResourceID + " (" + where + ") at " + access.Clock(n.LostAt) +
+		". Read it with notes_read id=" + n.ResourceID + ", act on it, and answer in that note."
 }
 
 // claimNoticeWords are the words a notice uses for its kind of hold.

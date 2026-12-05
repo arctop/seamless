@@ -21,6 +21,13 @@ import (
 // mid-reindex rather than deleted, and a settled archive proposal is never
 // raised again for that memory, so an absence keeps the apply's error and leaves
 // the owner to decide.
+//
+// The work record's kinds go moot when the world they judged moved: a stale
+// task closed, claimed, touched, starred or deleted since (stale_tasks.go), a
+// stalled plan whose steps moved, gained a claim, a star or a gate, or an
+// empty plan that gained a step or a capture, or whose notes or status changed
+// (stalled_plans.go). Tasks live in the database, not in an index, so a task's
+// absence is a real deletion and settles too.
 
 // mootSubjects lists the memories a proposal acts on, for the kinds whose
 // whole effect is on existing memories. Consolidate is absent: its apply
@@ -41,6 +48,12 @@ func mootSubjects(p store.Proposal) []string {
 // mootReason says why a pending proposal can no longer be applied as raised,
 // or "" when it still stands.
 func (s *Service) mootReason(ctx context.Context, p store.Proposal) (string, error) {
+	switch p.Kind {
+	case store.ProposalStaleTask:
+		return s.staleTaskMoot(ctx, p)
+	case store.ProposalSettlePlan:
+		return s.settlePlanMoot(ctx, p)
+	}
 	for _, id := range mootSubjects(p) {
 		if id == "" {
 			continue

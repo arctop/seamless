@@ -612,6 +612,8 @@ func TestRunInstallHooks_ServerURLWritesTheClientConfigAndOpensNoDatabase(t *tes
 
 	// The feature state came over the wire. research is off in this machine's
 	// (default) config and on at the server, and the skill follows the server.
+	// Read once: the skills and the tool rules hook follow the same answer
+	// (installFeatures).
 	require.Len(t, *seen, 1)
 	require.FileExists(t, filepath.Join(home, ".claude", "skills", agentskills.ResearchName, "SKILL.md"))
 

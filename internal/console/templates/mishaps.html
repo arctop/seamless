@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="ops-page" data-ops="mishaps">
 <header class="mv2-bar">
-  <h1>{{icon "triangle-alert"}}Mishaps</h1>{{about "What agents reported going wrong at session end, newest first and counted by type. A report names its type as a prefix (shell-trap: ...); one from before types reads untyped. A memory many reports name is one that is not preventing its mishap."}}
+  <h1>{{icon "triangle-alert"}}Mishaps</h1>{{about "What agents reported going wrong at session end, newest first and counted by type. A report names its type as a prefix (shell-trap: ...); one from before types reads untyped. A report relayed for a subagent names it in parentheses before the colon (shell-trap (agent x): ...). A memory many reports name is one that is not preventing its mishap: surfaced often, agents saw it and did not heed it; surfaced rarely, it is not reaching them."}}
   <span class="mv2-count" aria-label="{{.Total}} mishaps reported, {{.WindowLabel}}">
     <strong>{{.Total}}</strong>reported<small>{{.WindowLabel}}</small>
   </span>
@@ -61,7 +61,7 @@
         {{if .Type}}<span class="badge mishap-type" data-mishap-type="{{.Type}}" title="{{.Meaning}}">{{.Type}}</span>{{else}}<span class="badge mishap-type is-untyped" data-mishap-type="untyped" title="This report named no type">untyped</span>{{end}}{{if .New}}<span class="badge warn mishap-new" title="Reported after you last marked the reports reviewed">new</span>{{end}}
         <div class="sess-copy">
           <a class="mishap-text" href="/console/events/{{.ID}}" data-peek>{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}</a>
-          <div class="mishap-meta">{{if .SessionID}}<a class="mono-id" href="/console/sessions/{{.SessionID}}" data-peek title="The session that reported it">{{if .Session}}{{.Session}}{{else}}{{shortID .SessionID}}{{end}}</a>{{agentPill .Harness .Model}}{{end}}{{range .Memories}}<span class="mishap-named">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek title="A memory this report named">{{.Name}}</a>{{end}}</span>{{end}}</div>
+          <div class="mishap-meta">{{if .SessionID}}<a class="mono-id" href="/console/sessions/{{.SessionID}}" data-peek title="The session that reported it">{{if .Session}}{{.Session}}{{else}}{{shortID .SessionID}}{{end}}</a>{{agentPill .Harness .Model}}{{end}}{{with .Attribution}}<span class="mishap-attribution" title="Relayed for another agent: who the report named in parentheses before its colon">for {{.}}</span>{{end}}{{range .Memories}}<span class="mishap-named">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek title="A memory this report named">{{.Name}}</a>{{end}}</span>{{end}}</div>
         </div>
       </div>
       <span class="proj"><a href="{{.ProjectHref}}" data-seam-query title="Only this scope's mishaps">{{icon "folder-tree"}}{{if .Project}}{{.Project}}{{else}}global{{end}}</a></span>
@@ -80,12 +80,13 @@
       <span class="ops-stage-eyebrow">Recurrence</span>
       <strong id="mishaps-mem-h">Memories named</strong>
     </div>
-    <div class="ops-stage-meta">how many of these reports named each memory</div>
+    <div class="ops-stage-meta">how many of these reports named each memory, and how often it surfaced to agents ({{.WindowLabel}})</div>
   </header>
   {{if .Memories}}
+  {{- $allTime := .Since.IsZero}}
   <ol class="mishap-mem-list">
     {{range .Memories}}
-    <li><span class="mishap-mem-name">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a>{{with .Kind}}<span class="kind faint">{{.}}</span>{{end}}{{end}}</span><span class="mishap-mem-scope">{{if .Missing}}removed{{else if .Project}}{{.Project}}{{else}}global{{end}}</span><strong title="Reports that named it">{{.Count}}</strong></li>
+    <li class="mishap-mem-row"><span class="mishap-mem-name">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a>{{with .Kind}}<span class="kind faint">{{.}}</span>{{end}}{{end}}</span><span class="mishap-mem-scope">{{if .Missing}}removed{{else if .Project}}{{.Project}}{{else}}global{{end}}</span><span class="mishap-mem-recur">named in <strong title="Reports that named it">{{.Count}}</strong> {{if eq .Count 1}}report{{else}}reports{{end}}, surfaced <strong title="{{if $allTime}}Times it entered an agent's context, as the retrieval statistics counted them at their last rebuild (the count on its own page){{else}}Times it entered an agent's context in this window{{end}}: briefings, prompt-matched recall, recall answers">{{.Surfaced}}</strong> {{if eq .Surfaced 1}}time{{else}}times{{end}}</span></li>
     {{end}}
   </ol>
   {{else}}

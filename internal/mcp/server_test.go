@@ -75,7 +75,7 @@ func newServerFiles(t *testing.T, tune func(*mcpserver.Config)) (string, *sql.DB
 		// test that uses this helper. The feature-gate tests construct their own
 		// servers (tune can set Features back to the default) precisely so the
 		// two concerns stay separable.
-		Features: config.Features{Research: true, RepoLocks: true},
+		Features: config.Features{Research: true, RepoLocks: true, Tell: true},
 	}
 	if tune != nil {
 		tune(&cfg)

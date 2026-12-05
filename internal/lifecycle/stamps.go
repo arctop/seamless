@@ -25,6 +25,15 @@ type MemoryMutator interface {
 // replacement that gains nothing is not rewritten. With no stamps to add it
 // touches nothing, so a corpus that never carried a stamp sees no extra
 // write.
+//
+// Triggers (core.MemoryTrigger, the tool_rules feature) are not carried the
+// way stamps are. A stamp is a warning about what content may hold, so it
+// must follow the content; a trigger is a rule its writer chose, so it stays
+// with the memory that holds it. A supersede copies no trigger to the
+// replacement -- the retired memory's triggers stop applying with it, and the
+// replacement applies only its own -- and a gardener merge, which supersedes
+// the absorbed memory by the survivor, keeps the survivor's triggers alone
+// (internal/gardener apply.go).
 func UnionStamps(ctx context.Context, m MemoryMutator, replacement core.Memory, stamps []core.Stamp) (core.Memory, error) {
 	if len(stamps) == 0 {
 		return replacement, nil

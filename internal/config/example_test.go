@@ -68,6 +68,19 @@ func TestExampleConfigLoads(t *testing.T) {
 	require.NotContains(t, "\n"+text, "\n  agents_may_apply:", "the agents switch stays commented out")
 	require.NotContains(t, "\n"+text, "\n  auto_apply:", "automatic apply stays commented out")
 
+	// The work record's two passes are documented at their defaults with
+	// their env overrides, but commented out for the same reason.
+	for _, line := range []string{
+		"  # env: SEAMLESS_GARDENER_STALE_TASK_DAYS\n", "  # stale_task_days: 60\n",
+		"  # env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS\n", "  # stalled_plan_days: 30\n",
+	} {
+		require.Contains(t, text, line)
+	}
+	require.Equal(t, 60, Defaults().Gardener.StaleTaskDays, "the example shows the default")
+	require.Equal(t, 30, Defaults().Gardener.StalledPlanDays, "the example shows the default")
+	require.NotContains(t, "\n"+text, "\n  stale_task_days:", "the stale-task key stays commented out")
+	require.NotContains(t, "\n"+text, "\n  stalled_plan_days:", "the stalled-plan key stays commented out")
+
 	// The backup block is documented but commented out whole: a backup: key
 	// pins the file to a release that knows the block, and a rollback to an
 	// older one would refuse it (AGENTS.md "Release discipline").

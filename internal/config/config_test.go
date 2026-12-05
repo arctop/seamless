@@ -511,6 +511,37 @@ features:
 	require.Error(t, err, "present but uninterpretable is an error, never a silent default")
 }
 
+// Tell is an optional feature like the others: off by default, on from the
+// file, and the environment wins over the file in both directions.
+func TestLoadFrom_FeaturesTellFileAndEnv(t *testing.T) {
+	cfg, err := LoadFrom("")
+	require.NoError(t, err)
+	require.False(t, cfg.Features.Tell, "tells ship off")
+
+	path := writeConfig(t, `
+features:
+  tell: true
+`)
+	cfg, err = LoadFrom(path)
+	require.NoError(t, err)
+	require.True(t, cfg.Features.Tell)
+	require.False(t, cfg.Features.Research, "the tell key turns on nothing else")
+
+	t.Setenv("SEAMLESS_FEATURES_TELL", "false")
+	cfg, err = LoadFrom(path)
+	require.NoError(t, err)
+	require.False(t, cfg.Features.Tell, "env wins over file")
+
+	t.Setenv("SEAMLESS_FEATURES_TELL", "1")
+	cfg, err = LoadFrom("")
+	require.NoError(t, err)
+	require.True(t, cfg.Features.Tell, "env alone enables the feature")
+
+	t.Setenv("SEAMLESS_FEATURES_TELL", "sometimes")
+	_, err = LoadFrom("")
+	require.Error(t, err, "present but uninterpretable is an error, never a silent default")
+}
+
 func TestLoadFrom_FeaturesStrictYAML(t *testing.T) {
 	path := writeConfig(t, `
 features:
@@ -672,6 +703,15 @@ func TestValidate(t *testing.T) {
 		{"client-with-server-cert", func(c *Config) {
 			c.Role, c.AdvertisedURL, c.TLS = RoleClient, "https://seam.lan", TLS{CertFile: "c.pem", KeyFile: "k.pem"}
 		}, true},
+
+		// The work record's passes: 0 turns one off, a negative or an
+		// overflowing window is refused.
+		{"zero-stale-task-days-ok", func(c *Config) { c.Gardener.StaleTaskDays = 0 }, false},
+		{"negative-stale-task-days", func(c *Config) { c.Gardener.StaleTaskDays = -1 }, true},
+		{"overflowing-stale-task-days", func(c *Config) { c.Gardener.StaleTaskDays = int(maxDurationDays) + 1 }, true},
+		{"zero-stalled-plan-days-ok", func(c *Config) { c.Gardener.StalledPlanDays = 0 }, false},
+		{"negative-stalled-plan-days", func(c *Config) { c.Gardener.StalledPlanDays = -1 }, true},
+		{"overflowing-stalled-plan-days", func(c *Config) { c.Gardener.StalledPlanDays = int(maxDurationDays) + 1 }, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -836,6 +876,32 @@ features:
 
 	raw, err := json.Marshal(cfg.Features)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false}`, string(raw))
+	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tell":false,"tool_rules":false}`, string(raw))
 	require.Equal(t, []string{"SEAMLESS_FEATURES_MOMENTUM", "SEAMLESS_FEATURES_GAMIFICATION"}, RetiredFeatureEnv)
+}
+
+// The work record's passes (gardener.stale_task_days, gardener.stalled_plan_days):
+// 60 and 30 by default, a file value over the default, an env value over the
+// file, and 0 from either turns the pass off.
+func TestGdLoadFrom_WorkRecordPassWindows(t *testing.T) {
+	isolateUpdateEnv(t)
+	require.Equal(t, 60, Defaults().Gardener.StaleTaskDays)
+	require.Equal(t, 30, Defaults().Gardener.StalledPlanDays)
+
+	path := writeConfig(t, "gardener:\n  stale_task_days: 0\n  stalled_plan_days: 45\n")
+	cfg, err := LoadFrom(path)
+	require.NoError(t, err)
+	require.Zero(t, cfg.Gardener.StaleTaskDays, "0 is a valid value: the pass is off")
+	require.Equal(t, 45, cfg.Gardener.StalledPlanDays)
+
+	t.Setenv("SEAMLESS_GARDENER_STALE_TASK_DAYS", "90")
+	t.Setenv("SEAMLESS_GARDENER_STALLED_PLAN_DAYS", "0")
+	cfg, err = LoadFrom(path)
+	require.NoError(t, err)
+	require.Equal(t, 90, cfg.Gardener.StaleTaskDays, "env wins over file")
+	require.Zero(t, cfg.Gardener.StalledPlanDays, "env wins over file")
+
+	t.Setenv("SEAMLESS_GARDENER_STALE_TASK_DAYS", "-1")
+	_, err = LoadFrom(path)
+	require.ErrorContains(t, err, "gardener.stale_task_days must be >= 0")
 }

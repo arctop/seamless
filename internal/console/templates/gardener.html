@@ -21,6 +21,7 @@
         <a class="{{if eq .TypeFilter "errors"}}on{{end}}" href="/console/gardener?group=errors&amp;src={{.SrcFilter}}">Errors &amp; gaps</a>
         <a class="{{if eq .TypeFilter "cleanup"}}on{{end}}" href="/console/gardener?group=cleanup&amp;src={{.SrcFilter}}">Memory cleanup</a>
         <a class="{{if eq .TypeFilter "plans"}}on{{end}}" href="/console/gardener?group=plans&amp;src={{.SrcFilter}}">Plan settlements</a>
+        <a class="{{if eq .TypeFilter "tasks"}}on{{end}}" href="/console/gardener?group=tasks&amp;src={{.SrcFilter}}">Task cleanup</a>
         <a class="{{if eq .TypeFilter "digests"}}on{{end}}" href="/console/gardener?group=digests&amp;src={{.SrcFilter}}">Digests</a>
       </div>
     </div>
@@ -616,6 +617,26 @@
   </div>
   {{end}}
   <div class="proposal-assurance">{{icon "file-text"}} Moves the capture and its agent-cache notes onto the surviving plan's tag and marks the capture merged; nothing is deleted, and undo puts every note back.</div>
+{{else if eq .Kind "stale_task"}}
+  {{with .StaleTask}}
+  <div class="proposal-object">
+    <span class="proposal-object-icon warn">{{icon "list-checks"}}</span>
+    <div><span>Ready task nobody has touched</span><a href="/console/tasks/{{.TaskID}}" data-peek>{{shownTitle .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{if .PlanSlug}} &middot; plan <a href="{{planHref .Project .PlanSlug}}">{{.PlanSlug}}</a>{{end}}{{with .TouchedDay}} &middot; untouched since {{.}}{{end}}</p></div>
+    <span class="badge {{if .Done}}ok{{else}}warn{{end}}">{{if .Done}}done{{else}}drop{{end}}</span>
+  </div>
+  {{if .Recorded}}<div class="proposal-query-list"><span>Commits recorded on the task</span><div>{{range .Recorded}}<em>{{.}}</em>{{end}}</div></div>{{end}}
+  {{if .Commits}}<div class="proposal-query-list"><span>Commits whose subject names the task</span><div>{{range .Commits}}<em>{{.}}</em>{{end}}</div></div>{{end}}
+  <div class="proposal-assurance">{{icon "list-checks"}} {{if .Done}}Marks the task done{{else}}Drops the task{{end}} and adds one line to its body saying why; undo reopens it.</div>
+  {{end}}
+{{else if eq .Kind "settle_plan"}}
+  {{with .SettlePlan}}
+  <div class="proposal-object">
+    <span class="proposal-object-icon warn">{{icon "clock"}}</span>
+    <div><span>{{if .Empty}}Plan with a narrative and no steps{{else}}Plan nothing moved in{{end}}</span><a href="{{planHref .Project .Slug}}">{{shownTitle .Title}}</a><p>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}global{{end}}{{if not .Empty}} &middot; {{.Done}} of {{.Total}} done{{end}} &middot; idle {{.IdleDays}} day{{if ne .IdleDays 1}}s{{end}}</p></div>
+  </div>
+  {{if .Steps}}<div class="proposal-query-list"><span>Open steps it drops</span><div>{{range .Steps}}<em><a href="/console/tasks/{{.ID}}" data-peek>{{shownTitle .Title}}</a></em>{{end}}</div></div>{{end}}
+  <div class="proposal-assurance">{{icon "file-text"}} {{if .Empty}}Marks the plan note abandoned, which takes the plan off the active board; the note is not deleted, and undo restores its status.{{else}}Drops each open step and adds one line to its body saying why; a drop never counts as shipping the plan, and undo reopens the steps.{{end}}</div>
+  {{end}}
 {{else if eq .Kind "memory_wanted"}}
   {{with .MemoryWanted}}
   <div class="proposal-query-list"><span>Searched, not found</span><div>{{range .Queries}}<em>{{.}}</em>{{end}}</div></div>

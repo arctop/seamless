@@ -396,6 +396,11 @@ itself: an agent running a long test run or waiting on CI keeps its session by
 holding the claim or lock for that work. A claim or lock the reaper releases
 once its lease lapsed is news to its holder, which is told once on its next
 call or prompt.
+So is a gate someone else clears on a step it holds, and, with the
+[tell](/reference/mcp/sessions-memory-recall/#tells) feature on, a note another
+session points it at. An agent that waits on a task with
+[`seam task wait`](/reference/cli-seam/#seam_task_wait) keeps its session live
+while it waits: each poll is a Seamless tool call.
 An agent that was only idle gets its session
 back: the next Seamless tool call from the same live agent process reactivates
 the expired ambient session (recorded as a `session.started` event marked
@@ -450,12 +455,31 @@ shell or tool quirk broke a command), `wrong-target` (the wrong file,
 repository, branch, project or host), `live-state` (a running daemon, its data
 or a service touched by mistake), `ignored-warning` (something a warning,
 memory, convention or gate said not to do), `fabricated` (a made-up id, path,
-flag or fact used as real), or `other`. An entry with no type, or a word that is
-not one, is recorded as it always was, untyped, and the answer counts those in
-`mishaps_untyped`. Name the memory a mishap violated by its exact slug and the
-report links to it. The [Mishaps](/reference/console/#mishaps) screen and
+flag or fact used as real), `stray-file` (a scratch, temporary or output file
+written to the wrong place or left behind), `skipped-step` (a required step
+skipped or done out of order: work before a claim, a commit without its lock or
+gate, an edit during a check), `guard-refusal` (a guard, hook or permission
+check refused an action the work needed, rightly or by a false positive), or
+`other`. An entry with no type, or a word that is not one, is recorded as it
+always was, untyped, and the answer counts those in `mishaps_untyped`. Name the
+memory a mishap violated by its exact slug and the report links to it.
+
+A subagent shares its parent's session, so a mishap it caused reaches the
+record through the parent's report. The parent names the subagent in
+parentheses between the type and the colon -
+`shell-trap (agent x): a bare == died` - and the report keeps that name beside
+its type, as its attribution. The parenthetical, parentheses included, holds at
+most 96 bytes; one that is longer, unclosed, or not followed by the colon
+leaves the entry untyped. The type a report was recorded with is the one it
+keeps: nothing re-reads an older report's text, so one written as
+`shell-trap (agent x): ...` before attributions existed stays untyped, and a
+release that does not know a newer type counts that type's reports as untyped.
+
+The [Mishaps](/reference/console/#mishaps) screen and
 [`seam mishaps`](/reference/cli-seam/#seam_mishaps) count reports by type and
-by the memories they named.
+by the memories they named, with how many times each of those memories surfaced
+to agents in the same window. A memory's own page says how many reports named
+it, once one has ([its page](/reference/console/#item-page)).
 
 ## Flagging a session {#flag}
 

@@ -168,6 +168,9 @@ func eventSummary(e core.Event) string {
 		return "session flag cleared"
 	case core.EventSessionTranscript:
 		return "transcript " + core.TranscriptCopy(payloadStr(p, "copy")).Explain()
+	case core.EventSessionTold:
+		// Ids only, as the event holds: the note and the session told.
+		return "told session " + shortID(payloadStr(p, "to_session")) + " about note " + shortID(e.ItemID)
 	case core.EventAccessRefused:
 		line := "access refused (" + payloadStr(p, "reason") + ")"
 		if tool := payloadStr(p, "tool"); tool != "" {
@@ -297,6 +300,8 @@ func eventSummary(e core.Event) string {
 			return "task -> " + statusWord(to).Text
 		}
 		return "task transition"
+	case core.EventRuleMatched:
+		return ruleMatchedSummary(p)
 	case core.EventInjected:
 		if hook := payloadStr(p, "hook"); hook != "" {
 			return hook + " injection"
@@ -315,6 +320,11 @@ func eventSummary(e core.Event) string {
 	case core.EventAgentMishap:
 		desc := payloadStr(p, "description")
 		if typ := mishapTypeOf(p); typ != "" {
+			// A report relayed for a subagent keeps who it is about, which
+			// MishapText takes off with the prefix.
+			if who := payloadStr(p, "attribution"); who != "" {
+				return "mishap (" + string(typ) + ", for " + who + "): " + snippet(core.MishapText(desc, typ), 120)
+			}
 			return "mishap (" + string(typ) + "): " + snippet(core.MishapText(desc, typ), 120)
 		}
 		return "mishap: " + snippet(desc, 120)
@@ -550,6 +560,10 @@ var proposalWork = map[string]string{
 	store.ProposalShipPlan:     "settling a plan as shipped",
 	store.ProposalRelocate:     "relocating a memory",
 	store.ProposalMergePlans:   "merging duplicate plans",
+
+	// The work record's kinds.
+	store.ProposalStaleTask:  "settling a stale task",
+	store.ProposalSettlePlan: "settling a stalled plan",
 }
 
 // proposalDone says what applying a gardener proposal kind did, as a past
@@ -570,6 +584,10 @@ var proposalDone = map[string]string{
 	store.ProposalShipPlan:     "settled a plan as shipped",
 	store.ProposalRelocate:     "relocated a memory",
 	store.ProposalMergePlans:   "merged duplicate plans",
+
+	// The work record's kinds.
+	store.ProposalStaleTask:  "settled a stale task",
+	store.ProposalSettlePlan: "settled a stalled plan",
 }
 
 // gardenerSummary says what the gardener did, in words: the ledger reads

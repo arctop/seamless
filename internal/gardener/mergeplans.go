@@ -85,7 +85,10 @@ func (s *Service) mergeTarget(ctx context.Context, n core.Note, slug string) mer
 		if r.Slug == slug || r.Total == 0 {
 			continue
 		}
-		primary, _, ok, err := plans.Composition(ctx, s.db, r.Slug)
+		// The candidate's narrative in the capture's own project: a plan is
+		// keyed by project and slug, and the same slug elsewhere is another
+		// plan, whose title must not reach this project's proposal.
+		primary, _, ok, err := plans.CompositionIn(ctx, s.db, n.Project, r.Slug)
 		if err != nil || !ok {
 			continue // a task-only plan has no narrative to compare against
 		}
@@ -152,8 +155,9 @@ func (s *Service) applyMergePlans(ctx context.Context, p store.Proposal, now tim
 
 	// The capture's supporting notes -- cached subagent runs and anything else
 	// tagged into the composition -- follow it, so the target inherits the whole
-	// narrative rather than a stranded plan note.
-	moved, err := s.retagComposition(ctx, source, target, now)
+	// narrative rather than a stranded plan note. Only the capture's project's:
+	// the same slug in another project is another plan.
+	moved, err := s.retagComposition(ctx, written.Project, source, target, now)
 	if err != nil {
 		return nil, err
 	}
@@ -217,18 +221,21 @@ func (s *Service) undoMergePlans(ctx context.Context, p store.Proposal, now time
 	return err
 }
 
-// retagComposition moves every note still tagged plan:<source> onto the target
-// slug, returning the ids it moved so undo can invert exactly this set. Each
-// note is retagged under its own lock: the capture hook rewrites these same
-// files whenever a subagent finishes, and an unlocked read-then-write would
-// erase a report that landed in between.
-func (s *Service) retagComposition(ctx context.Context, source, target string, now time.Time) ([]string, error) {
-	tagged, err := store.NotesByTag(ctx, s.db, "", plans.SlugTag(source))
+// retagComposition moves every note of project still tagged plan:<source>
+// onto the target slug, returning the ids it moved so undo can invert exactly
+// this set. Each note is retagged under its own lock: the capture hook
+// rewrites these same files whenever a subagent finishes, and an unlocked
+// read-then-write would erase a report that landed in between.
+func (s *Service) retagComposition(ctx context.Context, project, source, target string, now time.Time) ([]string, error) {
+	tagged, err := store.NotesByTag(ctx, s.db, project, plans.SlugTag(source))
 	if err != nil {
 		return nil, err
 	}
 	moved := make([]string, 0, len(tagged))
 	for _, n := range tagged {
+		if n.Project != project {
+			continue // NotesByTag reads "" as every project; the global scope is its own
+		}
 		mutated := false
 		if _, err := s.files.MutateNote(ctx, n.FilePath, func(_ context.Context, note core.Note) (core.Note, error) {
 			if plans.SlugFromTags(note.Tags) != source {

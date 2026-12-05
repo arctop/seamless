@@ -660,8 +660,13 @@ func TestTkActionsFor(t *testing.T) {
 		{"open gate", core.Task{Status: core.TaskOpen, Kind: core.TaskKindGate, Gate: gate}, false, taskActions{Handle: true, Drop: true}},
 		{"a step's open gate", core.Task{Status: core.TaskOpen, Gate: gate}, false, taskActions{Handle: true, Done: true, Drop: true}},
 		{"a step's cleared gate", core.Task{Status: core.TaskOpen, Gate: cleared}, false, taskActions{Done: true, Drop: true, WaitOn: true}},
-		{"a gate held live", core.Task{Status: core.TaskInProgress, Gate: gate, ClaimedBy: "s"}, true, taskActions{Release: true, Held: true}},
+		{"a gate held live", core.Task{Status: core.TaskInProgress, Gate: gate, ClaimedBy: "s"}, true, taskActions{Release: true, Held: true, Handle: true}},
 		{"a closed gate", core.Task{Status: core.TaskDone, Kind: core.TaskKindGate, Gate: cleared}, false, taskActions{Reopen: true}},
+
+		// A held step's open gate is cleared over its claim (the holder is told
+		// once); a held gate-kind task's is not, and a cleared gate offers none.
+		{"a gate-kind task held live", core.Task{Status: core.TaskInProgress, Kind: core.TaskKindGate, Gate: gate, ClaimedBy: "s"}, true, taskActions{Release: true, Held: true}},
+		{"a step's cleared gate held live", core.Task{Status: core.TaskInProgress, Gate: cleared, ClaimedBy: "s"}, true, taskActions{Release: true, Held: true}},
 	} {
 		require.Equal(t, tc.want, actionsFor(tc.task, tc.live), tc.name)
 	}

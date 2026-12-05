@@ -1033,6 +1033,8 @@ func TestImport_MergeLeavesTablesOutsideTheContractAlone(t *testing.T) {
 
 	mayChange := map[string]bool{
 		"memories_index": true, "notes_index": true, "fts": true, "retrieval_stats": true,
+		// The mirror of a memory's triggers, refreshed by the files pass.
+		"memory_triggers": true,
 	}
 	for _, table := range mergeTables {
 		mayChange[table] = true

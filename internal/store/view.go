@@ -71,7 +71,7 @@ var viewTables = []struct {
 	{"retrieval_stats", "item_id NOT IN %[3]s"},
 	{"repo_map", "slug NOT IN %[1]s"},
 	// Proposal and job payloads are untyped JSON that names projects and items
-	// under many keys (gardener.ResolveProposalScope decodes eleven kinds). The
+	// under many keys (gardener.ResolveProposalScope decodes every kind). The
 	// view does not decode them: any text value anywhere in the payload equal to
 	// a hidden slug or a hidden item id hides the row. That can only ever hide
 	// more than the precise answer, never less.
@@ -106,12 +106,17 @@ var viewTables = []struct {
 	// A claim notice names the task (an item of one project) or the repo lock
 	// (no project's; its row carries '') a session lost, the session that held
 	// it and the one that took it: hidden with the project, either session, or
-	// the item.
+	// the item. A gate_cleared notice names the step (new_holder ''), and a
+	// tell's (kind note) the note, in its project, and the sender in
+	// new_holder: the same clause hides both.
 	{"claim_notices", "project_slug NOT IN %[1]s AND session_id NOT IN %[2]s AND new_holder NOT IN %[2]s AND resource_id NOT IN %[3]s"},
 	// A repo lock's listed projects (migration 047): a hidden project's row is
 	// hidden with it, as repo_map's are. The lock itself is no project's
 	// (viewExempt).
 	{"repo_lock_projects", "project_slug NOT IN %[1]s"},
+	// A memory's triggers (migration 062) are its content: hidden with the
+	// memory, by the project it is in.
+	{"memory_triggers", "memory_id NOT IN %[3]s"},
 }
 
 // payloadVisible keeps a row whose JSON payload mentions no hidden slug and no

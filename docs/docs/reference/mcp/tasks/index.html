@@ -313,6 +313,18 @@ removes a step's gate without clearing it.</li>
 A step keeps its status; a task of kind <code>gate</code> closes as <code>done</code> (a
 <code>gate_clear</code> that also asks for another status is refused). Reopening a
 cleared gate task opens its gate again.</li>
+<li>Clearing a step's gate passes the holder's claim. A step another live
+session holds refuses every other update, but a call whose only change is
+<code>gate_clear</code> (with <code>gate_note</code>) clears it anyway, because the gate waits on a
+person, not on the holder: the reviewer who signs off should not have to
+wait for the agent's lease to lapse. The claim, the lease and the status stay
+as they were, and the holder is told once, as a lost claim is (below): its
+next tool result, prompt or session start carries <code>Gate cleared: the gate on task &lt;id&gt; in project &lt;p&gt; was cleared at &lt;clock&gt;. Read it with tasks_list id=&lt;id&gt;.</code> - never the note, which <code>tasks_list</code> shows it. The holder's own
+clear tells no one. A <code>gate_clear</code> that also changes anything else - the
+status, the text, the blockers, the gate's own lines - is held to the claim
+like any other update. The console's <strong>Mark as handled</strong> follows the same
+rule: it is offered on a held step whose gate is open, and nowhere else a
+live claim holds the task.</li>
 <li>Every task answer carries the gate as <code>gate</code> - <code>who</code>, <code>what</code>, <code>open</code>, the
 optional lines, and once cleared <code>cleared_at</code>, <code>cleared_by</code> and <code>note</code> - and
 a gate task says <code>&quot;kind&quot;: &quot;gate&quot;</code>. A task without a gate carries neither key.</li>
@@ -382,7 +394,7 @@ withholds, gets the generic words.</p>
 </tr>
 <tr>
 <td><code>tasks_update</code></td>
-<td>Nothing was supplied to change, a new dependency is invalid, one id is both added and removed, a <code>commits</code> entry is not a full commit id, the gate would break the <a href="#gates">gate rules</a>, one call both edits and clears the gate, <code>gate_clear</code> finds no open gate, <code>gate_note</code> comes without <code>gate_clear</code>, or another live session holds the task; with <code>isolation.requests</code> on, a <a href="#receipts">receipt</a> that breaks its rule</td>
+<td>Nothing was supplied to change, a new dependency is invalid, one id is both added and removed, a <code>commits</code> entry is not a full commit id, the gate would break the <a href="#gates">gate rules</a>, one call both edits and clears the gate, <code>gate_clear</code> finds no open gate, <code>gate_note</code> comes without <code>gate_clear</code>, or another live session holds the task (unless the call only clears a step's gate: <a href="#gates">Gates</a>); with <code>isolation.requests</code> on, a <a href="#receipts">receipt</a> that breaks its rule</td>
 </tr>
 <tr>
 <td><code>tasks_claim</code></td>
@@ -501,7 +513,7 @@ sealed sends none. Off, the argument does not exist. See
 </table>
 </div>
 <h2 id="tasks_update">tasks_update</h2>
-<p>Update a task: change status (open|in_progress|done|dropped), edit title/body, add or remove dependencies, or set, edit or clear its gate. body replaces the WHOLE body; to add to it -- a finding, a note, progress -- pass body_append instead, which adds a UTC-timestamped line and keeps everything already there. The body a change replaces or appends to is kept, with when and by which session (the newest 20 per task): tasks_list id=&lt;id&gt; body_revisions=true reads them back. Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it.</p>
+<p>Update a task: change status (open|in_progress|done|dropped), edit title/body, add or remove dependencies, or set, edit or clear its gate. body replaces the WHOLE body; to add to it -- a finding, a note, progress -- pass body_append instead, which adds a UTC-timestamped line and keeps everything already there. The body a change replaces or appends to is kept, with when and by which session (the newest 20 per task): tasks_list id=&lt;id&gt; body_revisions=true reads them back. Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it. The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, not on the holder, so it clears over the claim, and the holder is told once.</p>
 <div class="table-wrap">
 <table>
 <thead>

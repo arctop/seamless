@@ -39,6 +39,8 @@ import (
 //     numbers that cannot be compared.
 //   - memories_index, notes_index, fts: rebuildable mirrors of the files, which
 //     the files pass has already refreshed through the files layer.
+//   - memory_triggers: the mirror of each memory's triggers (migration 062),
+//     refreshed by the same files pass with the memory it belongs to.
 //   - retrieval_stats: recomputed from the merged event log by
 //     store.RebuildRetrievalStats.
 //   - jobs: a work queue, not a record of anything.
@@ -72,10 +74,11 @@ import (
 //     server and the codes that pair them. A relay pinned that server's
 //     certificate, and a key device's key was issued by it; merging either
 //     would admit a computer nobody paired here, and a code would pair one.
-//   - claim_notices: one-time notices to this machine's sessions of the
-//     claims they lost here, each read once by its session's next hook or
-//     tool result. Merged, a notice would tell a session of a claim it never
-//     held on the destination.
+//   - claim_notices: one-time notices to this machine's sessions -- of the
+//     claims they lost here, of a gate cleared on a step they held, and of a
+//     tell another session sent them -- each read once by its session's next
+//     hook or tool result. Merged, a notice would tell a session of a claim,
+//     a gate or a message it never had on the destination.
 //   - repo_locks, repo_lock_aliases, repo_lock_projects: the repo locks declared on the
 //     exporting server. A declaration is that server's owner's decision
 //     (declared once per repository, from its own machines), a path alias

@@ -610,7 +610,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Dismiss the welcome card</td>
 <td><code>POST /console/settings/level/welcome</code></td>
-<td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
+<td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, tell or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
 </tr>
 <tr>
 <td>Show or hide the sidebar byline</td>
@@ -1175,11 +1175,13 @@ transport), Retrieval (the analytics), Context, the Knowledge engine settings,
 and raw event payloads.</p>
 <p>A fresh installation starts at <strong>Basic</strong>, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers one optional feature as
-an unchecked box, <strong>Also turn on write screening</strong>: it rides with whichever
-button you press, and unticked it changes nothing at any level. It is a
-feature, not part of a level, because it changes what your agents receive (see
-<a href="#held">Held</a>); once the card is gone, Settings &gt; Features is the way in.
+back, on any device. Beside the levels the card offers two optional features as
+unchecked boxes, <strong>Also turn on write screening</strong> and <strong>Also turn on tells</strong>:
+each rides with whichever button you press, and unticked it changes nothing at
+any level. They are features, not part of a level, because they change what
+your agents receive (see <a href="#held">Held</a>) or can do (a <a href="#optional-features">tell</a>
+points another live session at a note); once the card is gone, Settings &gt;
+Features is the way in.
 <strong>Settings &gt; Experience</strong> shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's <strong>Change experience
 level</strong> action goes there too.</p>
@@ -2077,8 +2079,10 @@ the same ones, its name ending with the account
 <strong>Projects</strong>: bars by agent time, or by model tokens on a day with none. Then
 <strong>Tasks closed</strong>, <strong>Kept</strong> (a superseded or archived memory is marked), and
 <strong>Moments</strong>: plans shipped, commits recorded (with what recorded them), flags
-set, and mishaps the agents reported. <strong>Show as table</strong> lists every figure the
-charts draw.</p>
+set, and mishaps the agents reported, each with its type and the session that
+reported it, and, for one it relayed for a subagent, who it was for (&quot;reported
+by cc/quiet-otter for agent x&quot;; <code>attribution</code> in the JSON). <strong>Show as table</strong>
+lists every figure the charts draw.</p>
 <p><strong>The rail.</strong> The month as a heat grid shaded by agent time, then its days,
 newest first: each with a bar of its agent time against the month's busiest
 day, the figure, a dot for each of its top projects, and its sessions and
@@ -2615,7 +2619,8 @@ last marked them reviewed (nothing at zero), and <code>g</code> then <code>f</co
 Overview's mishap card and the check-in's mishap count open it too.</p>
 <ul>
 <li><strong>Type chips</strong> - All, then each type with its count - <code>shell-trap</code>,
-<code>wrong-target</code>, <code>live-state</code>, <code>ignored-warning</code>, <code>fabricated</code>, <code>other</code> - and
+<code>wrong-target</code>, <code>live-state</code>, <code>ignored-warning</code>, <code>fabricated</code>, <code>stray-file</code>,
+<code>skipped-step</code>, <code>guard-refusal</code>, <code>other</code> - and
 <strong>untyped</strong>: reports that named no type, among them every report written
 before types existed. The counts cover the project and window in view
 whatever type is selected; point at a chip for what its type means.</li>
@@ -2627,18 +2632,33 @@ report the page drew, so one that arrives while you read stays new.</li>
 <li><strong>Reports</strong> - each with its type (or <code>untyped</code>), its text with the type
 prefix taken off, its project (click it to keep only that scope's reports),
 the session that reported it with its agent, and the memories it named.
+A report relayed for a subagent says who it is for (<strong>for agent x</strong>): the
+name its prefix gave in parentheses before the colon
+(<a href="../../concepts/sessions/#mishaps">attribution</a>). A report recorded before
+attributions existed keeps the type it was recorded with, so one written
+<code>shell-trap (agent x): ...</code> then still reads untyped.
 Click a row to read its event in the <a href="#read-in-place">reading panel</a>.</li>
-<li><strong>Memories named</strong> - every memory the reports in view named, with how many
-named it. A memory many reports name is one that is not preventing its
-mishap.</li>
+<li><strong>Memories named</strong> - every memory the reports in view named: &quot;named in 3
+reports, surfaced 41 times&quot;, how many of the reports in view named it, and
+how many times it surfaced to agents in the window, whatever the type and
+project. All time, that is the retrieval statistics as of their last
+rebuild, the count the memory's own page shows: the daemon's upkeep
+rebuilds them on its schedule, and the Overview, the Memories screen, a
+memory's page and the Retrieval screen as they open, but this screen never
+does, so its live updates stay quick. A narrower window is counted from the
+event log. A memory many reports name is one that is not preventing its
+mishap: surfaced often, agents saw it and did not heed it; surfaced rarely,
+it is not reaching them. Neither number has a target, so neither is judged.</li>
 </ul>
 <p>Filters: <code>?type=</code> (a type, or <code>untyped</code>), <code>?project=</code> (a slug, or <code>global</code>),
 and the window <code>?w=24h|7d|30d|all</code> (all time by default) or <code>?days=N</code>. A value
 the page cannot read is a 400 naming what it takes. <code>?format=json</code> answers
 <code>total</code>, <code>types</code> (each with its <code>count</code> and <code>meaning</code>), <code>shown</code> (the reports the
-filters select), <code>mishaps</code> (each with <code>type</code>, <code>text</code>, the recorded
-<code>description</code>, <code>project</code>, <code>sessionId</code>, <code>session</code> and <code>memories</code>), <code>memories</code>
-(each with its <code>count</code>), <code>review</code> (<code>at</code>, when you last marked the reports
+filters select), <code>mishaps</code> (each with <code>type</code>, <code>attribution</code> when it names one,
+<code>text</code>, the recorded <code>description</code>, <code>project</code>, <code>sessionId</code>, <code>session</code> and
+<code>memories</code>), <code>memories</code> (each with its <code>count</code>, and <code>surfaced</code>, the times it
+surfaced in the window, all time from the retrieval statistics and a narrower
+window from the event log), <code>review</code> (<code>at</code>, when you last marked the reports
 reviewed, and <code>new</code>, how many arrived since; absent while no report exists),
 each report's <code>new</code>, and <code>locked</code> while peer_auth leaves locked projects
 out. The list holds the newest 200.</p>
@@ -2682,7 +2702,9 @@ which moves under the body on a narrow screen:
 <li>a memory: <strong>In use</strong> (how often it surfaced, how long ago, its utility
 score, the sessions it surfaced to), what replaced it and what it
 replaces, up to five more of its kind in its project with a link to all,
-and its file path;</li>
+and its file path. Once a <a href="#mishaps">mishap report</a> has named the
+memory, <strong>In use</strong> opens with how many have (&quot;named in 3 mishap
+reports&quot;, the Mishaps page's count for it), with no band and no change;</li>
 <li>a note: <strong>On this page</strong> (its h2 and h3 headings as links, once there are
 two), the plans it is <strong>part of</strong> with their progress, more notes in its
 project (its working copies left out, as on the list), and its file path;</li>
@@ -2696,6 +2718,10 @@ next.</li>
 </ul>
 </li>
 </ul>
+<p>While <a href="#optional-features">tool-time rules</a> are on, a memory's facts also
+show its triggers (<code>Bash: make\s+install (refuse)</code>, or <code>trigger 2: skipped</code>
+with the reason in its tooltip), and its <strong>In use</strong> card says how many times
+they matched (&quot;matched 3 times&quot;).</p>
 <p>An archived or superseded memory keeps its banner and <strong>Restore</strong> at the top
 of the page, and a note <a href="#held">Held</a> keeps says so there. A locked project's
 item answers as it always did, and its items are absent from every other
@@ -3210,7 +3236,7 @@ Gardener</strong>, and <strong>Ask for a cleanup</strong> is a button that unfol
 (with no chat model configured it is one line pointing at Settings); the queue
 follows, as a rail of proposals beside the reader. From the Standard level,
 <strong>Type</strong> (All, Split plans, Errors &amp; gaps, Memory cleanup, Plan settlements,
-Digests: <code>?group=</code>) and <strong>Source</strong> (All, Asked by you, Background: <code>?src=</code>)
+Task cleanup, Digests: <code>?group=</code>) and <strong>Source</strong> (All, Asked by you, Background: <code>?src=</code>)
 narrow the rail. The
 reader says why each proposal was raised in a plain sentence. A merge shows
 both memories side by side - each body, when it last changed, when it was
@@ -3252,7 +3278,8 @@ decision records who made it. The newest ten land in <strong>Recently decided</s
 an Undo; the <strong>decision history</strong> (<code>/console/gardener/decisions</code>) pages
 through all of them, newest first, with the outcome, who decided (you; an
 agent, by its session's name when a session made the call; automatic apply;
-the gardener settling a proposal whose memory had gone inactive; or unknown
+the gardener settling a proposal whose memory had gone inactive or whose task
+or plan had moved on; or unknown
 for a decision made before this was recorded), the note or task an apply
 produced, and Undo wherever it can be taken back. A hide is additionally listed under <strong>Hidden forever</strong>, where
 <strong>Unhide</strong> lifts the block without returning the proposal to the queue. The
@@ -3537,7 +3564,7 @@ data, what is kept (&quot;Data kept: 12 trials across 3 labs&quot;). A switch sa
 soon as you flip it, with no Save button: the toast names the change
 (&quot;Diary is off. Agents see it from their next session.&quot;) and offers
 <strong>Undo</strong>. Without JavaScript the section keeps a <strong>Save features</strong> button.</p>
-<p>There are four today. <a href="#momentum">Momentum</a> and the Now screen's
+<p>There are six today. <a href="#momentum">Momentum</a> and the Now screen's
 <a href="#now-arcade">arcade</a> used to be optional features; they are always on now,
 with no switch here. A config file that still names <code>features.momentum</code>
 or <code>features.gamification</code> loads, the key switches nothing, and
@@ -3546,8 +3573,8 @@ or <code>features.gamification</code> loads, the key switches nothing, and
 screens, the trials search scope, and the <code>lab_open</code>, <code>trial_record</code>, and
 <code>trial_query</code> MCP tools. Screens and tools move together on purpose, so an
 agent never sees a tool for a screen you switched off.</p>
-<p><strong>Write screening</strong> is the only feature that changes what agents receive
-rather than what the console shows. On, every agent write to a memory or note
+<p><strong>Write screening</strong> changes what agents receive rather than what the console
+shows. On, every agent write to a memory or note
 is screened, the suspicious ones - and any change to a binding rule by a
 session that read outside text, and any supersede or delete of a constraint -
 wait on the <a href="#held">Held</a> screen instead of landing, and briefing and recall
@@ -3578,6 +3605,28 @@ answered, at most once every three minutes a conversation
 hook answers and writes as before, except that a session's ordinary edits send
 one <a href="../../reference/hooks/#usage-nudges">usage nudge</a> an hour, which the daemon
 answers and does nothing with.</p>
+<p><strong>Tell</strong> owns the <code>session_tell</code> MCP tool and <code>seam tell</code>: an agent writes a
+message in a note and points another live session at it, and that session is
+told once, at its next prompt or Seamless tool call, with the note's id and
+never its text (<a href="../../reference/mcp/sessions-memory-recall/#tells">the rules</a>).
+Turn it on here, with the Home welcome card's box, with <code>features.tell: true</code>
+in the config file, or with <code>SEAMLESS_FEATURES_TELL=true</code>. Like write
+screening it changes what agents get rather than what the console shows: it
+owns no screen. Turning it off hides the tool; a tell already sent is still
+delivered, and no note is touched.</p>
+<p><strong>Tool-time rules</strong> let a memory carry <a href="../../concepts/memory/#triggers">triggers</a>:
+patterns over the Bash commands agents run. While it is on, Claude Code's
+<code>PreToolUse</code> <a href="../../reference/hooks/#tool-time-rules">hook</a> matches each Bash
+command against them and shows the agent the memory a command matched
+(warn), or refuses the command when the memory's trigger says refuse and the
+owner confirmed the memory. It owns the <code>triggers</code> argument of <code>memory_write</code>
+and <code>memory_edit</code>, a memory's triggers on its <a href="#item-page">own page</a>, and the
+hook itself, which <code>seamlessd install-hooks</code> writes only while the feature is
+on: turning it on takes effect once the next install (or update) adds the
+hook, and <code>seamlessd doctor</code> warns while the two disagree. Its row's chip
+counts the triggers kept. Turning it off deletes no trigger: they stay in
+the memories' files. The Home welcome card offers it, unchecked, beside
+write screening and tells, because all three change what agents receive.</p>
 <p><strong>Nothing is ever deleted.</strong> Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short &quot;switched
 off&quot; page that links back here (a JSON caller gets a 403), and switching it back
@@ -3616,6 +3665,10 @@ each row is for - it reports the feature's own rows whether it is on or off.</p>
 <tr>
 <td>The client-side skill</td>
 <td>The next <code>seamlessd install-hooks</code> run. The daemon does not reach into <code>~/.claude/skills</code> on a toggle, so <code>seamlessd doctor</code> raises an <strong>info</strong> line while a skill for a disabled feature is still sitting in a client's skill home.</td>
+</tr>
+<tr>
+<td>The tool-time rules hook</td>
+<td>Its answers follow the switch at once (off, the plain ack); the hook itself is added or removed by the next <code>seamlessd install-hooks</code> run, and <code>seamlessd doctor</code> warns until then.</td>
 </tr>
 </tbody>
 </table>

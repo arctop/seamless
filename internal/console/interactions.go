@@ -226,6 +226,8 @@ func volCategory(kind string) string {
 		return "session"
 	case strings.HasPrefix(kind, "plan."), kind == string(core.EventSubagentCaptured):
 		return "plan"
+	case kind == string(core.EventRuleMatched):
+		return "inject"
 	default:
 		return ""
 	}

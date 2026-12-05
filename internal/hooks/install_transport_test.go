@@ -26,7 +26,7 @@ const httpsBase = "https://seam.example:8443"
 // written as `seam hook ` and fail open on every call.
 func TestHookSpecCLIArgsDeriveFromEndpoints(t *testing.T) {
 	endpoints := CommandHookEndpoints()
-	for _, profile := range [][]hookSpec{seamlessHooks, codexHooks} {
+	for _, profile := range [][]hookSpec{seamlessHooks, codexHooks, {toolRulesHook}} {
 		for _, hs := range profile {
 			require.NotEmpty(t, hs.CLIArg, "%s", hs.Event)
 			require.Equal(t, pathpkg.Base(hs.Endpoint), hs.CLIArg, "%s", hs.Event)

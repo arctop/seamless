@@ -359,6 +359,20 @@ type Features struct {
 	// off; while it is on, a Claude Code prompt also keeps its session's
 	// ledger current (internal/hooks usage_live.go).
 	Diary bool `yaml:"diary" json:"diary"`
+
+	// Tell enables tells: the session_tell MCP tool and `seam tell`, with
+	// which a session points another live session at a note it left there.
+	// The recipient is told once, at its next prompt or Seamless tool call,
+	// with the note's id and never its text. A tell already sent is delivered
+	// whether it is on or off.
+	Tell bool `yaml:"tell" json:"tell"`
+
+	// ToolRules enables tool-time rules: memories carry triggers (patterns
+	// over the Bash commands agents run), memory_write and memory_edit take a
+	// triggers argument, and Claude Code's PreToolUse hook shows an agent the
+	// memory its command matched, or refuses the command on a rule the owner
+	// confirmed. seamlessd install-hooks wires the hook only while this is on.
+	ToolRules bool `yaml:"tool_rules" json:"tool_rules"`
 }
 
 // RetiredFeatureEnv are the environment overrides of the retired feature keys
@@ -591,8 +605,9 @@ type Gardener struct {
 	// monthly digest proposal.
 	DigestDays int `yaml:"digest_days"`
 	// ToolEventRetentionDays is the age beyond which transport-level Interactions
-	// events (tool.call, hook.prompt) are pruned by the gardener. 0 disables the
-	// prune; domain events are never pruned regardless.
+	// events (tool.call, hook.prompt) are pruned by the gardener, and so are
+	// claim notices delivered that long ago. 0 disables the prune; domain
+	// events and pending notices are never pruned regardless.
 	ToolEventRetentionDays int `yaml:"tool_event_retention_days"`
 	// StalePlanDays is the age beyond which a captured, never-approved Claude
 	// Code plan (plan-status draft/presented) is proposed for abandonment.
@@ -623,6 +638,19 @@ type Gardener struct {
 	// applies nothing by itself. Only GardenerAutoApplyKinds may be named:
 	// Validate refuses any other kind.
 	AutoApply []string `yaml:"auto_apply"`
+
+	// The work record's passes. Each only proposes; 0 disables the pass.
+	// StaleTaskDays is the age (days since last touched) beyond which an
+	// open, ready step -- no unfinished blocker, no open gate, not a
+	// favorite -- is proposed for settling: dropped, or done when evidence
+	// says the work landed.
+	StaleTaskDays int `yaml:"stale_task_days"`
+	// StalledPlanDays is the age beyond which a composed plan is proposed for
+	// settling: a stalled one (unfinished steps, none held by a live claim,
+	// none waiting on people, no step touched in this many days) has its
+	// open steps dropped, an empty one (a narrative note, no steps, no plan
+	// note updated in this many days) has its note marked abandoned.
+	StalledPlanDays int `yaml:"stalled_plan_days"`
 }
 
 // Defaults returns the built-in configuration. File and env values are layered
@@ -687,6 +715,10 @@ func Defaults() Config {
 			StalePlanDays:          14,
 			StaleStageDays:         14,
 			SessionIdleMinutes:     45,
+
+			// The work record's passes (stale-task, stalled-plan).
+			StaleTaskDays:   60,
+			StalledPlanDays: 30,
 		},
 		Capture:     Capture{AllowedPorts: defaultAllowedPorts()},
 		PlanCapture: PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
@@ -944,6 +976,18 @@ func (c Config) Validate() error {
 	if int64(c.Gardener.StaleStageDays) > maxDurationDays {
 		return fmt.Errorf("config: gardener.stale_stage_days must be <= %d", maxDurationDays)
 	}
+	if c.Gardener.StaleTaskDays < 0 {
+		return fmt.Errorf("config: gardener.stale_task_days must be >= 0")
+	}
+	if int64(c.Gardener.StaleTaskDays) > maxDurationDays {
+		return fmt.Errorf("config: gardener.stale_task_days must be <= %d", maxDurationDays)
+	}
+	if c.Gardener.StalledPlanDays < 0 {
+		return fmt.Errorf("config: gardener.stalled_plan_days must be >= 0")
+	}
+	if int64(c.Gardener.StalledPlanDays) > maxDurationDays {
+		return fmt.Errorf("config: gardener.stalled_plan_days must be <= %d", maxDurationDays)
+	}
 	if c.Gardener.SessionIdleMinutes <= 0 || int64(c.Gardener.SessionIdleMinutes) > maxDurationMinutes {
 		return fmt.Errorf("config: gardener.session_idle_minutes must be in [1, %d]", maxDurationMinutes)
 	}
@@ -1076,6 +1120,12 @@ func (c *Config) applyEnv() error {
 	if err := envBool("SEAMLESS_FEATURES_DIARY", &c.Features.Diary); err != nil {
 		return err
 	}
+	if err := envBool("SEAMLESS_FEATURES_TELL", &c.Features.Tell); err != nil {
+		return err
+	}
+	if err := envBool("SEAMLESS_FEATURES_TOOL_RULES", &c.Features.ToolRules); err != nil {
+		return err
+	}
 	envStrSlice("SEAMLESS_SCREENING_URL_ALLOWLIST", &c.Screening.URLAllowlist)
 	if err := envInt("SEAMLESS_SCREENING_BLOB_MIN_LENGTH", &c.Screening.BlobMinLength); err != nil {
 		return err
@@ -1141,6 +1191,12 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_STALE_STAGE_DAYS", &c.Gardener.StaleStageDays); err != nil {
+		return err
+	}
+	if err := envInt("SEAMLESS_GARDENER_STALE_TASK_DAYS", &c.Gardener.StaleTaskDays); err != nil {
+		return err
+	}
+	if err := envInt("SEAMLESS_GARDENER_STALLED_PLAN_DAYS", &c.Gardener.StalledPlanDays); err != nil {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_SESSION_IDLE_MINUTES", &c.Gardener.SessionIdleMinutes); err != nil {

@@ -5,20 +5,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sessions, memory &amp; recall - Seamless docs</title>
-<meta name="description" content="The nine tools an agent uses most - open a session, write, edit and read memory, and search the store.">
+<meta name="description" content="The ten tools an agent uses most - open a session, write, edit and read memory, search the store, and tell another session about a note.">
 <link rel="canonical" href="https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/">
 <meta name="robots" content="max-image-preview:large, max-snippet:-1">
 <meta property="og:site_name" content="Seamless">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/">
 <meta property="og:title" content="Sessions, memory &amp; recall - Seamless docs">
-<meta property="og:description" content="The nine tools an agent uses most - open a session, write, edit and read memory, and search the store.">
+<meta property="og:description" content="The ten tools an agent uses most - open a session, write, edit and read memory, search the store, and tell another session about a note.">
 <meta property="og:image" content="https://thereisnospoon.org/static/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Seamless - every agent you run should know what the others learned.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://thereisnospoon.org/docs/reference/"},{"@type":"ListItem","position":3,"name":"Sessions, memory \u0026 recall","item":"https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/"}]},{"@type":"TechArticle","headline":"Sessions, memory \u0026 recall - Seamless docs","description":"The nine tools an agent uses most - open a session, write, edit and read memory, and search the store.","url":"https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://thereisnospoon.org/docs/reference/"},{"@type":"ListItem","position":3,"name":"Sessions, memory \u0026 recall","item":"https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/"}]},{"@type":"TechArticle","headline":"Sessions, memory \u0026 recall - Seamless docs","description":"The ten tools an agent uses most - open a session, write, edit and read memory, search the store, and tell another session about a note.","url":"https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1f5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070a13">
 <link rel="icon" type="image/svg+xml" href="../../../../static/favicon.svg">
@@ -246,14 +246,15 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
 </nav>
 
   <h1>Sessions, memory &amp; recall</h1>
-  <p class="lede">The nine tools an agent uses most - open a session, write, edit and read memory, and search the store.</p>
+  <p class="lede">The ten tools an agent uses most - open a session, write, edit and read memory, search the store, and tell another session about a note.</p>
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#the-shape-of-a-session">The shape of a session</a></li><li class="lvl-2"><a href="#edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete?</a></li><li class="lvl-3"><a href="#edit-vs-supersede">Edit vs. supersede</a></li><li class="lvl-2"><a href="#concurrency-content-hash-and-expect-hash">Concurrency: content_hash and expect_hash</a></li><li class="lvl-2"><a href="#scope">Scope</a></li><li class="lvl-2"><a href="#recall-is-the-only-search-tool">Recall is the only search tool</a></li><li class="lvl-2"><a href="#results-and-failures">Results and failures</a></li><li class="lvl-2"><a href="#session_start">session_start</a></li><li class="lvl-2"><a href="#session_update">session_update</a></li><li class="lvl-2"><a href="#session_end">session_end</a></li><li class="lvl-2"><a href="#memory_write">memory_write</a></li><li class="lvl-2"><a href="#memory_append">memory_append</a></li><li class="lvl-2"><a href="#memory_edit">memory_edit</a></li><li class="lvl-2"><a href="#memory_read">memory_read</a></li><li class="lvl-2"><a href="#memory_delete">memory_delete</a></li><li class="lvl-2"><a href="#recall">recall</a></li>
+      <li class="lvl-2"><a href="#the-shape-of-a-session">The shape of a session</a></li><li class="lvl-2"><a href="#tells">Telling another session</a></li><li class="lvl-2"><a href="#edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete?</a></li><li class="lvl-3"><a href="#edit-vs-supersede">Edit vs. supersede</a></li><li class="lvl-2"><a href="#concurrency-content-hash-and-expect-hash">Concurrency: content_hash and expect_hash</a></li><li class="lvl-2"><a href="#scope">Scope</a></li><li class="lvl-2"><a href="#recall-is-the-only-search-tool">Recall is the only search tool</a></li><li class="lvl-2"><a href="#results-and-failures">Results and failures</a></li><li class="lvl-2"><a href="#session_start">session_start</a></li><li class="lvl-2"><a href="#session_update">session_update</a></li><li class="lvl-2"><a href="#session_end">session_end</a></li><li class="lvl-2"><a href="#memory_write">memory_write</a></li><li class="lvl-2"><a href="#memory_append">memory_append</a></li><li class="lvl-2"><a href="#memory_edit">memory_edit</a></li><li class="lvl-2"><a href="#memory_read">memory_read</a></li><li class="lvl-2"><a href="#memory_delete">memory_delete</a></li><li class="lvl-2"><a href="#recall">recall</a></li><li class="lvl-2"><a href="#session_tell">session_tell</a></li>
     </ul>
   </details>
-  <p>These nine tools are the agent loop. In a repo mapped to a project, most of them
+  <p>These ten tools are the agent loop (<code>session_tell</code> while the tell feature is
+on). In a repo mapped to a project, most of them
 need no <code>project</code> argument at all: the connection is bound to a session -
 automatically for a Claude Code or Codex agent, by <code>session_start</code> for any other
 client - and everything inherits that session's scope.</p>
@@ -297,6 +298,45 @@ the connection lost an explicit <code>session_start</code> binding - those live 
 memory, so a restart or reconnect drops them. Re-run <code>session_start</code> with the
 same name to rebind. A Claude Code or Codex agent's automatic binding is not lost
 this way.</p>
+<h2 id="tells">Telling another session</h2>
+<p><code>session_tell</code> belongs to the tell
+<a href="../../../reference/console/#optional-features">optional feature</a>, off by default:
+<code>features.tell: true</code>, <code>SEAMLESS_FEATURES_TELL=true</code>, Settings → Features, or
+the Home welcome card's box turns it on. It points another live session at a
+note you left for it. Write the message in a note first - one the other session
+can read - then call <code>session_tell</code> with <code>to</code> (its <code>cc/&lt;id&gt;</code> or <code>cx/&lt;id&gt;</code> name,
+a <code>sess/...</code> name, or its ULID) and <code>note</code> (the note's id). The note carries the
+message and, in time, the answer; the tell is only the pointer.</p>
+<p>The session is told once. Its next Seamless tool result carries the notice as
+an extra text item, or, if a prompt comes first, the prompt's context leads with
+it - so an idle session is told at its next prompt or Seamless tool call, and
+not before:</p>
+<div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">Message: session cc/7d0e9b4c left a message for you in note 01M92S421DZ5K51GJ8RXBPZHJ4 (project acme-app) at 14:02. Read it with notes_read id=01M92S421DZ5K51GJ8RXBPZHJ4, act on it, and answer in that note.
+</span></span></code></pre></div>
+<p>The notice never holds a word of the note. It names the sender only where the
+recipient may see that session, and says <code>another session</code> otherwise. <code>seam</code>
+CLI calls never take it: they are not the agent. Each rule refuses in a
+sentence of its own, and none quotes the note:</p>
+<ul>
+<li><strong>The sender reads the note</strong>, as <code>notes_read</code> by id would: a note it may
+not read is refused, and one a restricted account cannot reach at all reads
+as missing.</li>
+<li><strong>The recipient is a live session of the same account</strong>: it resolves as a
+<code>session=</code> handle does, and is active. A restricted account tells only its
+own sessions, and the owner none of a restricted account's.</li>
+<li><strong>The sender may write into the recipient's project</strong>: the pointer and the
+sender's name land in that project's next context, so a fenced conversation
+cannot signal out through a tell.</li>
+<li><strong>The recipient's project may read the note's project.</strong></li>
+<li><strong>At most 20 tells wait for one session</strong>; one that has been told makes room.</li>
+</ul>
+<p>A tell is recorded as a claim notice (the <code>claim_notices</code> row a lost claim
+uses: kind <code>note</code>, reason <code>message</code>) and as a <code>session.told</code> event naming the
+sender, the note and the recipient by id only. It files no access request.
+The gardener's upkeep deletes a delivered notice once it is older than
+<code>gardener.tool_event_retention_days</code> (30 by default); one still waiting stays.
+Turning the feature off hides the tool; a tell already sent is still delivered.
+From a shell, <a href="../../../reference/cli-seam/#seam_tell"><code>seam tell</code></a> makes the same call.</p>
 <h2 id="edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete?</h2>
 <p>Five ways to change memory, and picking the wrong one is how a store rots:</p>
 <div class="table-wrap">
@@ -357,6 +397,16 @@ else. Using edit to change what a memory claims silently rewrites the record.</p
 <p><code>memory_edit</code> is also the only way to change a memory's <code>description</code> or tags
 without rewriting its body, and <code>tags_remove</code> is the only way to clear a tag at
 all - an empty <code>tags</code> array reads as absent everywhere else.</p>
+<p>With <a href="../../../reference/hooks/#tool-time-rules">tool-time rules</a> on
+(<code>features.tool_rules</code>, off by default), <code>memory_write</code> and <code>memory_edit</code> also
+take <code>triggers</code>: a list of <code>{&quot;tool&quot;: &quot;Bash&quot;, &quot;command&quot;: &lt;RE2 pattern&gt;, &quot;mode&quot;: &quot;warn&quot; | &quot;refuse&quot;}</code>, at most 8, each pattern at most 512 bytes; and
+<code>memory_edit</code> takes <code>triggers_clear</code> to remove them all. An invalid entry is
+refused naming its field, and nothing is written. A <code>memory_write</code> that does
+not pass <code>triggers</code> keeps the memory's. <code>memory_read</code> returns them, with
+<code>triggers_skipped</code> naming an entry written by hand that the index skips, and
+a write of a refuse trigger the owner has not confirmed answers with a
+<code>triggers_note</code> saying it warns until then. Off, the arguments do not exist.
+See <a href="../../../concepts/memory/#triggers">triggers</a>.</p>
 <h2 id="concurrency-content-hash-and-expect-hash">Concurrency: content_hash and expect_hash</h2>
 <p><code>memory_read</code> and <code>notes_read</code> return a <code>content_hash</code> - the SHA-256 of the whole
 file. Pass it back as <code>expect_hash</code> on <code>memory_edit</code>, <code>notes_edit</code>, or
@@ -607,7 +657,7 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 <td><code>mishaps</code></td>
 <td>array</td>
 <td>no</td>
-<td>Self-report mishaps this session caused: an action a warning or convention said not to take, live state touched by mistake, a command that hit the wrong target. Pass an array with one short entry per incident; omit when none happened. Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated or other). When a mishap violated a stored memory, name that memory by its exact slug in the entry (e.g. &quot;ignored-warning: violated chroma-boot-race by ...&quot;) -- the report is then linked to it. Recorded for recurrence review, not blame -- report them even when fully recovered.</td>
+<td>Self-report mishaps this session caused: an action a warning or convention said not to take, live state touched by mistake, a command that hit the wrong target. Pass an array with one short entry per incident; omit when none happened. Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal or other); an entry relayed for a subagent names the subagent in parentheses before the colon, as in &quot;shell-trap (agent x): ...&quot;. When a mishap violated a stored memory, name that memory by its exact slug in the entry (e.g. &quot;ignored-warning: violated chroma-boot-race by ...&quot;) -- the report is then linked to it. Recorded for recurrence review, not blame -- report them even when fully recovered.</td>
 </tr>
 <tr>
 <td><code>reason</code></td>
@@ -696,6 +746,12 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 <td>array</td>
 <td>no</td>
 <td>tags, replacing all (a comma-separated string is also accepted); omit to leave an existing memory's tags untouched, and note an empty list reads as absent, not as a clear</td>
+</tr>
+<tr>
+<td><code>triggers</code></td>
+<td>array</td>
+<td>no</td>
+<td>Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on</td>
 </tr>
 </tbody>
 </table>
@@ -800,6 +856,18 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 <td>array</td>
 <td>no</td>
 <td>tags to remove, leaving the rest in place; this is how a tag gets cleared (a comma-separated string is also accepted)</td>
+</tr>
+<tr>
+<td><code>triggers</code></td>
+<td>array</td>
+<td>no</td>
+<td>Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on</td>
+</tr>
+<tr>
+<td><code>triggers_clear</code></td>
+<td>boolean</td>
+<td>no</td>
+<td>true removes every trigger the memory has: the only way to clear them, since an empty triggers list reads as absent. Offered only while tool-time rules are on</td>
 </tr>
 </tbody>
 </table>
@@ -930,6 +998,41 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 </tbody>
 </table>
 </div>
+<h2 id="session_tell">session_tell</h2>
+<p>Tell another live session about a note you left for it. Write the message in a note first (notes_create, or a note you both can read), then name the session (to) and the note (note). The session is told once, at its next prompt or Seamless tool call -- an idle session at its next prompt -- with the note's id and project and, where it may see it, your session's name; never the note's text, which it reads with notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not found, not active, or another account's; a session whose project you may not write into, or whose project may not read the note's; and a session with 20 tells already waiting.</p>
+<p><strong>Optional</strong> - part of <em>Tell</em>, hidden when the <code>tell</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>to</code></td>
+<td>string</td>
+<td><strong>yes</strong></td>
+<td>the session to tell: its name -- the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name -- or its session ULID</td>
+</tr>
+<tr>
+<td><code>note</code></td>
+<td>string</td>
+<td><strong>yes</strong></td>
+<td>the id (ULID) of the note your message is in</td>
+</tr>
+<tr>
+<td><code>session</code></td>
+<td>string</td>
+<td>no</td>
+<td>the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless</td>
+</tr>
+</tbody>
+</table>
+</div>
 
 </article>
 
@@ -947,7 +1050,7 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#the-shape-of-a-session">The shape of a session</a></li><li class="lvl-2"><a href="#edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete?</a></li><li class="lvl-3"><a href="#edit-vs-supersede">Edit vs. supersede</a></li><li class="lvl-2"><a href="#concurrency-content-hash-and-expect-hash">Concurrency: content_hash and expect_hash</a></li><li class="lvl-2"><a href="#scope">Scope</a></li><li class="lvl-2"><a href="#recall-is-the-only-search-tool">Recall is the only search tool</a></li><li class="lvl-2"><a href="#results-and-failures">Results and failures</a></li><li class="lvl-2"><a href="#session_start">session_start</a></li><li class="lvl-2"><a href="#session_update">session_update</a></li><li class="lvl-2"><a href="#session_end">session_end</a></li><li class="lvl-2"><a href="#memory_write">memory_write</a></li><li class="lvl-2"><a href="#memory_append">memory_append</a></li><li class="lvl-2"><a href="#memory_edit">memory_edit</a></li><li class="lvl-2"><a href="#memory_read">memory_read</a></li><li class="lvl-2"><a href="#memory_delete">memory_delete</a></li><li class="lvl-2"><a href="#recall">recall</a></li>
+      <li class="lvl-2"><a href="#the-shape-of-a-session">The shape of a session</a></li><li class="lvl-2"><a href="#tells">Telling another session</a></li><li class="lvl-2"><a href="#edit-update-append-supersede-or-delete">Edit, update, append, supersede, or delete?</a></li><li class="lvl-3"><a href="#edit-vs-supersede">Edit vs. supersede</a></li><li class="lvl-2"><a href="#concurrency-content-hash-and-expect-hash">Concurrency: content_hash and expect_hash</a></li><li class="lvl-2"><a href="#scope">Scope</a></li><li class="lvl-2"><a href="#recall-is-the-only-search-tool">Recall is the only search tool</a></li><li class="lvl-2"><a href="#results-and-failures">Results and failures</a></li><li class="lvl-2"><a href="#session_start">session_start</a></li><li class="lvl-2"><a href="#session_update">session_update</a></li><li class="lvl-2"><a href="#session_end">session_end</a></li><li class="lvl-2"><a href="#memory_write">memory_write</a></li><li class="lvl-2"><a href="#memory_append">memory_append</a></li><li class="lvl-2"><a href="#memory_edit">memory_edit</a></li><li class="lvl-2"><a href="#memory_read">memory_read</a></li><li class="lvl-2"><a href="#memory_delete">memory_delete</a></li><li class="lvl-2"><a href="#recall">recall</a></li><li class="lvl-2"><a href="#session_tell">session_tell</a></li>
     </ul>
   </aside>
   

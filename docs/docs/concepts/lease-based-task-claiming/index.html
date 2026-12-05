@@ -291,7 +291,10 @@ a session gone idle, the session that held it is told once. Its next
 Seamless tool result, prompt injection or session-start briefing carries a
 <code>Claim lost:</code> notice: the task, when, and the session that took it when the
 holder may see that session (another session otherwise), with what to do
-next.</li>
+next. A holder keeps its claim, and is told the same way with a
+<code>Gate cleared:</code> notice, when someone else clears its step's
+<a href="../../concepts/tasks-and-plans/#gates">gate</a> - the one change a live claim does
+not hold off.</li>
 <li><strong>Release follows the work.</strong> Finishing or dropping the task frees it,
 <code>tasks_release</code> frees it explicitly, and ending a session frees every claim
 the session held.</li>

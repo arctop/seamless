@@ -40,11 +40,12 @@ import (
 type hookEvent struct {
 	event    string
 	endpoint string
-	// dialBudget is hookFullDialBudget or hookShortDialBudget: every client's,
-	// unless hookClientDialBudgets overrides it for one (see dialBudgetFor).
+	// dialBudget is hookFullDialBudget, hookShortDialBudget or
+	// hookNoDialRetry: every client's, unless hookClientDialBudgets overrides
+	// it for one (see dialBudgetFor).
 	dialBudget time.Duration
-	// deadline is hookDeadline or hookPromptDeadline, for every client: each
-	// gives an event the same timeout.
+	// deadline is hookDeadline, hookPromptDeadline or hookToolDeadline, for
+	// every client: each gives an event the same timeout.
 	deadline time.Duration
 }
 
@@ -80,6 +81,13 @@ var hookEvents = []hookEvent{
 	// marks the session (write screening). A full budget: a mark lost to a
 	// restart would let the session write binding rules unheld.
 	{"session-taint", "/api/hooks/session-taint", hookFullDialBudget, hookDeadline},
+
+	// Claude Code only, and only while tool-time rules are on (install-hooks
+	// writes it then): every Bash call waits on it, so it dials once and gives
+	// up at hookToolDeadline. A daemon that is down costs the command no wait,
+	// and a command run unchecked during a restart is the fail-open the
+	// feature promises.
+	{"pre-tool-use", "/api/hooks/pre-tool-use", hookNoDialRetry, hookToolDeadline},
 }
 
 // hookClientDialBudget gives one client its own dial budget for one event.
@@ -176,7 +184,8 @@ var hookIdentityParams = []string{"host", "repo_root", "main_root", "origin", "a
 // every prompt in user-prompt-submit's case -- so each deadline sits
 // hookDeadlineMargin under the timeout every client gives that event
 // (hook_test.go pins it against internal/hooks): 10s for every command hook
-// but user-prompt-submit, which both clients kill at 5s.
+// but user-prompt-submit, which both clients kill at 5s, and pre-tool-use,
+// which Claude Code kills at 3s (hookToolDeadline).
 //
 // A deadline covers everything the hook does from the moment it knows its
 // event: reading the payload, loading config, every attempt and the waits
@@ -200,6 +209,13 @@ const (
 	hookDeadline       = 10*time.Second - hookDeadlineMargin
 	hookPromptDeadline = 5*time.Second - hookDeadlineMargin
 )
+
+// hookToolDeadline bounds pre-tool-use, the tool rules hook, which Claude Code
+// runs before every Bash call while tool-time rules are on: the agent's
+// command waits on it. Twice the daemon's own bound on the work
+// (internal/hooks ToolRulesHookTimeout, 500ms), so a loaded machine's answer
+// still lands, and hookDeadlineMargin under the 3s Claude Code gives the hook.
+const hookToolDeadline = time.Second
 
 // hookNudgeDeadline bounds an edit's usage nudge (hook_nudge.go), which dials
 // once: the daemon answers it before it reads anything, and an edit is worth
@@ -237,6 +253,12 @@ const (
 	hookFullDialBudget  = 5 * time.Second
 	hookShortDialBudget = time.Second
 )
+
+// hookNoDialRetry is the budget of a hook that dials once: a refused dial
+// fails it open at once. pre-tool-use takes it, since a Bash call waits on
+// the hook, and a rule missed while the daemon restarts costs one command's
+// check.
+const hookNoDialRetry time.Duration = 0
 
 // hookOpts carries the flags for `seam hook`.
 type hookOpts struct {
@@ -291,6 +313,9 @@ var hookCmd = spec("hook", groupHooks, "forward the stdin hook payload to seamle
 		"\ndeadline: " + hookDurationsHelp(func(h hookEvent, _ string) time.Duration { return h.deadline }) + `
 
 Your agent client (Claude Code or Codex) invokes this; it is not run by hand.
+pre-tool-use is Claude Code only, wired only while tool-time rules are on, and
+runs before every Bash call: it dials once, and a daemon that is down or slow
+lets the command run unchecked.
 post-tool-use is Claude Code only and fires machine-wide
 on every Write/Edit, so it is pre-filtered locally: a non-plan file never reaches
 the network. At most once every ` + harvest.UsageNudgeInterval.String() + ` for a session, such an edit

@@ -90,7 +90,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, tell or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -522,11 +522,13 @@ and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers one optional feature as
-an unchecked box, **Also turn on write screening**: it rides with whichever
-button you press, and unticked it changes nothing at any level. It is a
-feature, not part of a level, because it changes what your agents receive (see
-[Held](#held)); once the card is gone, Settings > Features is the way in.
+back, on any device. Beside the levels the card offers two optional features as
+unchecked boxes, **Also turn on write screening** and **Also turn on tells**:
+each rides with whichever button you press, and unticked it changes nothing at
+any level. They are features, not part of a level, because they change what
+your agents receive (see [Held](#held)) or can do (a [tell](#optional-features)
+points another live session at a note); once the card is gone, Settings >
+Features is the way in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's **Change experience
 level** action goes there too.
@@ -1082,8 +1084,10 @@ the same ones, its name ending with the account
 **Projects**: bars by agent time, or by model tokens on a day with none. Then
 **Tasks closed**, **Kept** (a superseded or archived memory is marked), and
 **Moments**: plans shipped, commits recorded (with what recorded them), flags
-set, and mishaps the agents reported. **Show as table** lists every figure the
-charts draw.
+set, and mishaps the agents reported, each with its type and the session that
+reported it, and, for one it relayed for a subagent, who it was for ("reported
+by cc/quiet-otter for agent x"; `attribution` in the JSON). **Show as table**
+lists every figure the charts draw.
 
 **The rail.** The month as a heat grid shaded by agent time, then its days,
 newest first: each with a bar of its agent time against the month's busiest
@@ -1534,7 +1538,8 @@ last marked them reviewed (nothing at zero), and `g` then `f` opens it; the
 Overview's mishap card and the check-in's mishap count open it too.
 
 - **Type chips** - All, then each type with its count - `shell-trap`,
-  `wrong-target`, `live-state`, `ignored-warning`, `fabricated`, `other` - and
+  `wrong-target`, `live-state`, `ignored-warning`, `fabricated`, `stray-file`,
+  `skipped-step`, `guard-refusal`, `other` - and
   **untyped**: reports that named no type, among them every report written
   before types existed. The counts cover the project and window in view
   whatever type is selected; point at a chip for what its type means.
@@ -1546,18 +1551,33 @@ Overview's mishap card and the check-in's mishap count open it too.
 - **Reports** - each with its type (or `untyped`), its text with the type
   prefix taken off, its project (click it to keep only that scope's reports),
   the session that reported it with its agent, and the memories it named.
+  A report relayed for a subagent says who it is for (**for agent x**): the
+  name its prefix gave in parentheses before the colon
+  ([attribution](/concepts/sessions/#mishaps)). A report recorded before
+  attributions existed keeps the type it was recorded with, so one written
+  `shell-trap (agent x): ...` then still reads untyped.
   Click a row to read its event in the [reading panel](#read-in-place).
-- **Memories named** - every memory the reports in view named, with how many
-  named it. A memory many reports name is one that is not preventing its
-  mishap.
+- **Memories named** - every memory the reports in view named: "named in 3
+  reports, surfaced 41 times", how many of the reports in view named it, and
+  how many times it surfaced to agents in the window, whatever the type and
+  project. All time, that is the retrieval statistics as of their last
+  rebuild, the count the memory's own page shows: the daemon's upkeep
+  rebuilds them on its schedule, and the Overview, the Memories screen, a
+  memory's page and the Retrieval screen as they open, but this screen never
+  does, so its live updates stay quick. A narrower window is counted from the
+  event log. A memory many reports name is one that is not preventing its
+  mishap: surfaced often, agents saw it and did not heed it; surfaced rarely,
+  it is not reaching them. Neither number has a target, so neither is judged.
 
 Filters: `?type=` (a type, or `untyped`), `?project=` (a slug, or `global`),
 and the window `?w=24h|7d|30d|all` (all time by default) or `?days=N`. A value
 the page cannot read is a 400 naming what it takes. `?format=json` answers
 `total`, `types` (each with its `count` and `meaning`), `shown` (the reports the
-filters select), `mishaps` (each with `type`, `text`, the recorded
-`description`, `project`, `sessionId`, `session` and `memories`), `memories`
-(each with its `count`), `review` (`at`, when you last marked the reports
+filters select), `mishaps` (each with `type`, `attribution` when it names one,
+`text`, the recorded `description`, `project`, `sessionId`, `session` and
+`memories`), `memories` (each with its `count`, and `surfaced`, the times it
+surfaced in the window, all time from the retrieval statistics and a narrower
+window from the event log), `review` (`at`, when you last marked the reports
 reviewed, and `new`, how many arrived since; absent while no report exists),
 each report's `new`, and `locked` while peer_auth leaves locked projects
 out. The list holds the newest 200.
@@ -1603,7 +1623,9 @@ Every item reads the same way:
   - a memory: **In use** (how often it surfaced, how long ago, its utility
     score, the sessions it surfaced to), what replaced it and what it
     replaces, up to five more of its kind in its project with a link to all,
-    and its file path;
+    and its file path. Once a [mishap report](#mishaps) has named the
+    memory, **In use** opens with how many have ("named in 3 mishap
+    reports", the Mishaps page's count for it), with no band and no change;
   - a note: **On this page** (its h2 and h3 headings as links, once there are
     two), the plans it is **part of** with their progress, more notes in its
     project (its working copies left out, as on the list), and its file path;
@@ -1614,6 +1636,11 @@ Every item reads the same way:
     [Plans](#plans)): its narrative note, the notes attached to it and its
     project. A plan has no place in a list, so its page has no previous or
     next.
+
+While [tool-time rules](#optional-features) are on, a memory's facts also
+show its triggers (`Bash: make\s+install (refuse)`, or `trigger 2: skipped`
+with the reason in its tooltip), and its **In use** card says how many times
+they matched ("matched 3 times").
 
 An archived or superseded memory keeps its banner and **Restore** at the top
 of the page, and a note [Held](#held) keeps says so there. A locked project's
@@ -2140,7 +2167,7 @@ Gardener**, and **Ask for a cleanup** is a button that unfolds the ask box
 (with no chat model configured it is one line pointing at Settings); the queue
 follows, as a rail of proposals beside the reader. From the Standard level,
 **Type** (All, Split plans, Errors & gaps, Memory cleanup, Plan settlements,
-Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
+Task cleanup, Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
 narrow the rail. The
 reader says why each proposal was raised in a plain sentence. A merge shows
 both memories side by side - each body, when it last changed, when it was
@@ -2185,7 +2212,8 @@ decision records who made it. The newest ten land in **Recently decided** with
 an Undo; the **decision history** (`/console/gardener/decisions`) pages
 through all of them, newest first, with the outcome, who decided (you; an
 agent, by its session's name when a session made the call; automatic apply;
-the gardener settling a proposal whose memory had gone inactive; or unknown
+the gardener settling a proposal whose memory had gone inactive or whose task
+or plan had moved on; or unknown
 for a decision made before this was recorded), the note or task an apply
 produced, and Undo wherever it can be taken back. A hide is additionally listed under **Hidden forever**, where
 **Unhide** lifts the block without returning the proposal to the queue. The
@@ -2501,7 +2529,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are four today. [Momentum](#momentum) and the Now screen's
+There are six today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -2512,8 +2540,8 @@ screens, the trials search scope, and the `lab_open`, `trial_record`, and
 `trial_query` MCP tools. Screens and tools move together on purpose, so an
 agent never sees a tool for a screen you switched off.
 
-**Write screening** is the only feature that changes what agents receive
-rather than what the console shows. On, every agent write to a memory or note
+**Write screening** changes what agents receive rather than what the console
+shows. On, every agent write to a memory or note
 is screened, the suspicious ones - and any change to a binding rule by a
 session that read outside text, and any supersede or delete of a constraint -
 wait on the [Held](#held) screen instead of landing, and briefing and recall
@@ -2548,6 +2576,30 @@ hook answers and writes as before, except that a session's ordinary edits send
 one [usage nudge](/reference/hooks/#usage-nudges) an hour, which the daemon
 answers and does nothing with.
 
+**Tell** owns the `session_tell` MCP tool and `seam tell`: an agent writes a
+message in a note and points another live session at it, and that session is
+told once, at its next prompt or Seamless tool call, with the note's id and
+never its text ([the rules](/reference/mcp/sessions-memory-recall/#tells)).
+Turn it on here, with the Home welcome card's box, with `features.tell: true`
+in the config file, or with `SEAMLESS_FEATURES_TELL=true`. Like write
+screening it changes what agents get rather than what the console shows: it
+owns no screen. Turning it off hides the tool; a tell already sent is still
+delivered, and no note is touched.
+
+**Tool-time rules** let a memory carry [triggers](/concepts/memory/#triggers):
+patterns over the Bash commands agents run. While it is on, Claude Code's
+`PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash
+command against them and shows the agent the memory a command matched
+(warn), or refuses the command when the memory's trigger says refuse and the
+owner confirmed the memory. It owns the `triggers` argument of `memory_write`
+and `memory_edit`, a memory's triggers on its [own page](#item-page), and the
+hook itself, which `seamlessd install-hooks` writes only while the feature is
+on: turning it on takes effect once the next install (or update) adds the
+hook, and `seamlessd doctor` warns while the two disagree. Its row's chip
+counts the triggers kept. Turning it off deletes no trigger: they stay in
+the memories' files. The Home welcome card offers it, unchecked, beside
+write screening and tells, because all three change what agents receive.
+
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched
 off" page that links back here (a JSON caller gets a 403), and switching it back
@@ -2564,6 +2616,7 @@ each row is for - it reports the feature's own rows whether it is on or off.
 | The agent briefing | The next session start - repo locks' LOCK lines and write screening's marks read the same stored override the console gates on. |
 | A client's tool list | The next time it lists tools, in practice its next session. Seamless declares `listChanged: false` and sends no tool-list notification, so a connected client keeps the list it already has. |
 | The client-side skill | The next `seamlessd install-hooks` run. The daemon does not reach into `~/.claude/skills` on a toggle, so `seamlessd doctor` raises an **info** line while a skill for a disabled feature is still sitting in a client's skill home. |
+| The tool-time rules hook | Its answers follow the switch at once (off, the plain ack); the hook itself is added or removed by the next `seamlessd install-hooks` run, and `seamlessd doctor` warns until then. |
 
 Each save writes a **stored override** row in the database - the same layer the
 briefing form uses. It wins over file and env, never touches your config file,

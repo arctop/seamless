@@ -81,6 +81,28 @@ const RepoLocks Key = "repo_locks"
 // (internal/hooks usage_live.go).
 const Diary Key = "diary"
 
+// Tell covers session_tell and `seam tell`: a session points another live
+// session at a note it left there, and the recipient is told once, at its
+// next prompt or Seamless tool call, with the note's id and never its text.
+// The note carries the message and the answer; the tell is only the pointer,
+// so the reads it leads to keep every fence a read has. It owns no console
+// screen, and turning it off deletes nothing: a tell already sent is still
+// delivered.
+const Tell Key = "tell"
+
+// ToolRules covers tool-time rules: a memory may carry triggers, patterns
+// over the Bash commands agents run, and while the feature is on Claude
+// Code's PreToolUse hook matches every Bash call against the triggers in the
+// session's scope. A match puts the memory in front of the agent beside the
+// command's result (warn), or refuses the command before it runs (refuse, on
+// a memory the owner confirmed only). It owns no MCP tool: it adds
+// the triggers argument to memory_write and memory_edit, shows a memory's
+// triggers on its console page, and answers the hook. The hook itself is
+// wired by seamlessd install-hooks, which installs it only while the feature
+// is on (each Bash call pays for a process start), and doctor warns when the
+// two disagree. Turning it off deletes no trigger: they stay in the files.
+const ToolRules Key = "tool_rules"
+
 // Feature describes one optional feature and every surface it owns.
 type Feature struct {
 	// Key is the stable identifier (also the settings anchor and form field).
@@ -204,6 +226,32 @@ var registry = []Feature{
 		Default: false,
 		get:     func(c config.Features) bool { return c.Diary },
 		set:     func(c *config.Features, on bool) { c.Diary = on },
+	},
+	{
+		Key:     Tell,
+		Label:   "Tell",
+		Blurb:   "Lets an agent leave a message for another live session: it writes the message in a note and points that session at it, which is told once, at its next prompt or Seamless tool call, with the note's id and never its text. The sender must be able to read the note, and so must the recipient's project.",
+		Line:    "Agents point a live session at a note they left for it.",
+		Tools:   []string{"session_tell"},
+		Default: false,
+		get:     func(c config.Features) bool { return c.Tell },
+		set:     func(c *config.Features, on bool) { c.Tell = on },
+	},
+	{
+		Key:   ToolRules,
+		Label: "Tool-time rules",
+		Blurb: "Memories can carry triggers, patterns over the Bash commands agents run. When a command matches one, " +
+			"Claude Code shows the agent that memory beside the command's result, or refuses the command when the rule " +
+			"says refuse and you confirmed the memory (write screening's release, mark safe or accept). Claude Code runs the check " +
+			"once seamlessd install-hooks has added its hook, which it does only while this is on; an update does it too.",
+		Line: "Shows an agent the memory its Bash command matched, as it runs it.",
+		Surfaces: []string{
+			"the triggers argument of memory_write and memory_edit",
+			"a memory's triggers and match count on its page",
+		},
+		Default: false,
+		get:     func(c config.Features) bool { return c.ToolRules },
+		set:     func(c *config.Features, on bool) { c.ToolRules = on },
 	},
 }
 

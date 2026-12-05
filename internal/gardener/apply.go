@@ -33,8 +33,11 @@ var Decisions = []string{DecisionApply, DecisionDismiss, DecisionHide}
 // on the kind: an archive retires the memory (invalid, but still readable), a
 // merge supersedes the "drop" memory by the "keep" memory, a digest writes the
 // summary as a note, a memory_wanted opens a task to write the missing
-// knowledge, and a rekind reclassifies the memory's kind in place. A proposal
-// whose memory went inactive since it was raised is moot: it is settled as a
+// knowledge, and a rekind reclassifies the memory's kind in place; on the
+// work record, a stale_task drops the task (or marks it done on evidence) and
+// a settle_plan drops a stalled plan's open steps or marks an empty plan's
+// narrative abandoned. A proposal whose memory went inactive since it was
+// raised, or whose task or plan moved on, is moot: it is settled as a
 // dismissal instead, and the result says so under "settled" (see moot.go). If
 // the effect cannot be carried out for another reason (e.g. a referenced memory
 // has since been deleted), the proposal is left pending and an error is
@@ -97,8 +100,22 @@ func (s *Service) Apply(ctx context.Context, id string) (map[string]any, error) 
 		result, err = s.applyToolError(ctx, p, now)
 	case store.ProposalRekind:
 		result, err = s.applyRekind(ctx, p, now)
+	case store.ProposalStaleTask:
+		result, err = s.applyStaleTask(ctx, p, now)
+	case store.ProposalSettlePlan:
+		result, err = s.applySettlePlanProposal(ctx, p, now)
 	default:
 		return nil, fmt.Errorf("unknown proposal kind %q", p.Kind)
+	}
+	// A work-record apply re-checks the task or plan inside its own write, and
+	// one that moved on since the moot check above is moot all the same.
+	var moot errWentMoot
+	if errors.As(err, &moot) {
+		if err := s.settleMoot(ctx, p, moot.reason); err != nil {
+			return nil, err
+		}
+		return map[string]any{"status": store.ProposalDismissed, "kind": p.Kind,
+			"settled": moot.reason + " -- nothing left to apply"}, nil
 	}
 	if err != nil {
 		return nil, err // leave the proposal pending; the effect did not happen
@@ -222,6 +239,8 @@ func (s *Service) applyMerge(ctx context.Context, p store.Proposal, now time.Tim
 		return nil, err
 	}
 	// Supersession keeps the union of both memories' provenance stamps.
+	// Tool-time rules' triggers are not carried: the survivor keeps its own,
+	// and the dropped memory's stop applying with it.
 	if _, err := lifecycle.UnionStamps(ctx, s.files, keep, updated.MayContain); err != nil {
 		return nil, fmt.Errorf("%s superseded, but its provenance stamps were not carried to %s: %w",
 			lifecycle.MemoryRef(updated.Project, updated.Name), lifecycle.MemoryRef(keep.Project, keep.Name), err)

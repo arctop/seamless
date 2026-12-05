@@ -94,6 +94,11 @@ func (ix *Indexer) IndexMemory(ctx context.Context, m core.Memory) error {
 	if err := store.ProvenanceMirror(ctx, tx, kindMemory, m.ID, m.Project, m.MayContain, time.Now().UTC()); err != nil {
 		return fmt.Errorf("files.IndexMemory: %w", err)
 	}
+	// The triggers the file carries, in the same transaction: memory_triggers
+	// mirrors the triggers key, a bad entry skipped with why (triggerRows).
+	if err := store.MirrorMemoryTriggers(ctx, tx, m.ID, triggerRows(m)); err != nil {
+		return fmt.Errorf("files.IndexMemory: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("files.IndexMemory: commit: %w", err)
 	}
@@ -187,6 +192,12 @@ func (ix *Indexer) DeleteByFilePath(ctx context.Context, relPath string) error {
 	// The item left the corpus, so its stamps leave the index with it.
 	if err := store.ProvenanceForget(ctx, tx, kind, id); err != nil {
 		return fmt.Errorf("files.DeleteByFilePath: %w", err)
+	}
+	// And a memory's triggers with it.
+	if kind == kindMemory {
+		if err := store.ForgetMemoryTriggers(ctx, tx, id); err != nil {
+			return fmt.Errorf("files.DeleteByFilePath: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("files.DeleteByFilePath: commit: %w", err)

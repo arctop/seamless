@@ -446,6 +446,10 @@ func evtTone(kind string) string {
 		return "ok"
 	case strings.HasPrefix(kind, "memory.read"), strings.HasPrefix(kind, "memory.written"), strings.HasPrefix(kind, "note."):
 		return "ok"
+	case kind == "rule.matched":
+		// A tool-time rule shown at a command: context delivered, as an
+		// injection is.
+		return "brand"
 	default:
 		return ""
 	}
@@ -506,6 +510,12 @@ var eventLabels = map[string]string{
 	"backup.deleted":             "Backup deleted",
 	"backup.restored":            "Backup restored",
 	"backup.restore_failed":      "Restore failed",
+
+	// The tell feature.
+	"session.told": "Session told",
+
+	// Tool-time rules (the tool_rules feature).
+	"rule.matched": "Rule matched",
 }
 
 // evtLabel names an event kind for a reader. An unlisted kind is spelled out
@@ -583,6 +593,8 @@ func evtIcon(kind string) string {
 		return "search"
 	case kind == "mishaps.reviewed":
 		return "check"
+	case kind == "rule.matched":
+		return "shield-check"
 	default:
 		return "activity"
 	}

@@ -7437,6 +7437,18 @@ body:has(.build-notice-card:not([hidden])) .main { padding-bottom: calc(112px + 
 .mishap-mem-scope { color: var(--muted); font-family: var(--font-mono); }
 .mishap-mem-list strong { justify-self: end; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .mishap-none { margin: 12px 4px 0; color: var(--muted); font-size: var(--text-xs); }
+/* A memory's last column reads "named in M reports, surfaced N times", and a
+   report relayed for a subagent names it ("for agent x") in its meta line, as
+   the Diary's mishap moment does after "reported by".
+   A memory's own page opens its In use card with "named in M mishap reports". */
+.mishap-mem-list li.mishap-mem-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+.mishap-mem-recur { justify-self: end; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mishap-mem-recur strong { font-weight: 600; }
+.mishap-attribution { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.item-card .item-in-use-mishaps { margin: 0 0 10px; }
+@media (max-width: 720px) {
+  .mishap-mem-list li.mishap-mem-row { grid-template-columns: minmax(0, 1fr) auto; }
+}
 @media (max-width: 720px) {
   .mishap-mem-list li { grid-template-columns: minmax(0, 1fr) 3em; }
   .mishap-mem-scope { display: none; }

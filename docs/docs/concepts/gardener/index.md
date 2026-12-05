@@ -86,8 +86,8 @@ retagging:
 
 A config that names any other kind is refused at load, and `seamlessd doctor`
 says why; the console's form refuses it too. Every other kind is a judgment
-call (archive, merge, digest, reproject, relocate, rekind, merge_plans), and a
-consolidate or a split cannot be undone.
+call (archive, merge, digest, reproject, relocate, rekind, merge_plans,
+stale_task, settle_plan), and a consolidate or a split cannot be undone.
 
 A proposal of a kind you named is applied at the end of the pass that raised
 it, in the name `auto`. The decision history lists it under **Applied
@@ -120,6 +120,8 @@ and a proposal you undo comes back to you, never to automatic apply.
 | **memory-wanted** | The same recall query returned zero hits in 2+ sessions inside 14 days | **memory_wanted**: write the knowledge agents keep searching for; applying opens a task in the queue |
 | **tool-error** | The same normalized tool or hook error, 3+ times inside 14 days and still recent; tool errors must span 2+ sessions | **tool_error**: investigate and fix the recurring failure; applying opens a task with the observed error evidence |
 | **copy-relocate** | A stamped memory that cites at least one item, whose stamps and [source references](https://thereisnospoon.org/docs/concepts/project-isolation/#source-references) all name one other project | **relocate** into that project, the one the copy is about |
+| **stalled-plan** | A composed plan nothing moved in for `gardener.stalled_plan_days` (30): open steps, none claimed, starred or waiting on people; or a plan note with no steps | **settle_plan**: a stalled plan's open steps are dropped (a drop never counts as shipping it); an empty plan's note is marked abandoned, which takes it off the active board |
+| **stale-task** | An open, ready step (no unfinished blocker, no open gate, not starred) untouched for `gardener.stale_task_days` (60) | **stale_task**: dropped, or marked done when commits recorded on the task, or a commit subject in one of this computer's mapped repositories, name it |
 
 The memory-wanted pass is the one place the gardener asks *for* knowledge
 instead of curating what exists: recurring zero-hit `recall` queries are demand
@@ -133,6 +135,21 @@ workflow. It also watches hook errors, which are swallowed fail-open and never
 reach an agent - recurrence here is the one place they surface. Applying its
 proposal opens a repair task rather than pretending the gardener can fix code
 or configuration itself.
+
+The stalled-plan and stale-task passes read the work record rather than
+knowledge. Tasks get created faster than they get closed, and a ready one
+nobody picks up sits on every agent's ready queue as if it were wanted; a plan
+one step from shipped for months reads as work in progress. Each pass proposes
+a few at a time, the longest idle first (three plans and five tasks a run), and
+a step of a plan a pending **settle_plan** covers is asked about once, as part
+of its plan. Applying closes each task with one line in its body naming the
+proposal and the day it was last touched, recorded as the gardener's change;
+Undo reopens what the apply closed and puts an abandoned note's status back. A
+task or plan someone claimed, touched, starred or closed since the proposal was
+raised makes it moot: it is settled as dismissed, and that holds until the task
+or plan moves and goes idle again. The Plans board's **Stalled** group uses the
+same stalled rule with its own seven days. A captured plan nobody approved
+stays the stale-plan pass's, and `0` turns either pass off.
 
 Four more proposal types come from an action rather than the timer:
 
@@ -204,7 +221,8 @@ bypass the review step - what comes back is still a proposal.
 
 A proposal is resolved on the console, by an agent through `gardener_apply`, by
 automatic apply for a kind you opted in, or by the gardener itself when the
-memory it was about has already gone inactive.
+memory it was about has already gone inactive, or the task or plan it was about
+has moved on.
 Each decision records who made it, on the proposal and on its `gardener.action`
 event (`by`):
 
@@ -212,7 +230,7 @@ event (`by`):
 |---|---|
 | `owner` | you, on the console (the event says `console`); a held agent apply you release from **Held** counts as yours |
 | a session's name | an agent, through `gardener_apply`; `agent` when no session names the call |
-| `gardener` | the gardener's upkeep, settling a proposal whose memory went inactive |
+| `gardener` | the gardener's upkeep, settling a proposal whose memory went inactive or whose task or plan moved on |
 | `auto` | automatic apply (`gardener.auto_apply`), applying a new proposal of a kind you named |
 | unknown | a decision made before Seamless recorded this, or by an older release |
 

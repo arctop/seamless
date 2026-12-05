@@ -1,9 +1,10 @@
 # Hooks
 
-> The hooks Seamless installs per client - seven for Claude Code, five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.
+> The hooks Seamless installs per client - seven for Claude Code (eight with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.
 
 Seamless installs hooks for two clients: seven for Claude Code (including
-plan-mode capture) and five for [Codex](#codex-local-host-five-hooks). The
+plan-mode capture), and an eighth while [tool-time rules](#tool-time-rules)
+are on, and five for [Codex](#codex-local-host-five-hooks). The
 hooks are what makes sessions ambient - an agent gets a briefing at session
 start, its prompts get matched against stored memories, and its findings get
 harvested, all without the agent calling a single MCP tool. Every hook fails
@@ -27,12 +28,13 @@ hook client.
 
 | | Claude Code | Codex (app, CLI, IDE) | Claude app chat |
 |---|---|---|---|
-| Hooks installed | seven | five | none - MCP only |
+| Hooks installed | seven, eight with [tool-time rules](#tool-time-rules) on | five | none - MCP only |
 | Command form | exec form (`command` + `args`), identical on every OS | shell string, plus a `command_windows` variant | - |
 | Session close | `SessionEnd` harvests and completes | no `SessionEnd` - [the idle reaper expires it](https://thereisnospoon.org/docs/codex-cli/#no-sessionend-the-reaper-closes-sessions) | explicit `session_end`, or it never closes |
 | Trust gate | none | [/hooks approval](https://thereisnospoon.org/docs/codex-cli/#trust-the-hooks-once) before any hook runs | - |
 | Injection cap | none | 2,400 estimated tokens per response | - |
 | Plan capture | `PostToolUse` + `PermissionRequest` | none | - |
+| Tool-time rules | `PreToolUse` on `Bash`, while the feature is on | none | - |
 
 ## Claude Code: seven hooks
 
@@ -52,6 +54,10 @@ install order:
 Timeouts are in seconds, Claude Code's unit. Server-side the briefing and recall
 paths are additionally bounded at 2s and the capture paths at 8s, so a slow store
 cannot spend the whole hook budget.
+
+While [tool-time rules](#tool-time-rules) are on, `install-hooks` adds an
+eighth, `PreToolUse` on `Bash` (3s, `seam hook pre-tool-use`), from its own
+definition beside `seamlessHooks` (`internal/hooks/install_toolrules.go`).
 
 Under `peer_auth`, a `SessionStart` in a locked project's repository answers
 with the locked notice instead of the briefing. The notice gives the lock's
@@ -163,7 +169,8 @@ a relayed `unauthorized` would land in every prompt. Only a misconfigured
 event name or `--client` value (an install bug, not a runtime condition) is a
 hard error.
 Each hook also gives up 1s before its client would kill it - at 4s on
-`UserPromptSubmit`, 9s on the rest - so a server that never answers, such as
+`UserPromptSubmit`, 9s on the rest, and `PreToolUse`, which runs before every
+Bash call, at 1s after a single dial - so a server that never answers, such as
 one on a LAN the laptop has left, where a dial hangs rather than being
 refused, still ends in a quiet exit 0 rather than a hook-timeout warning. A
 reply reaches stdout only once all of it has arrived: one the deadline or a
@@ -245,6 +252,20 @@ one may see it, and what to do; a Seamless tool result may carry
 it first instead, and whichever does carries it alone. The conversation's
 sessions are its ambient session and every explicit session `session_start`
 linked to it. See [lease-based task claiming](https://thereisnospoon.org/docs/concepts/lease-based-task-claiming/).
+
+Two notices that are not losses ride the same delivery, once each. A session
+holding a step whose open gate someone else clears - another session with
+`tasks_update gate_clear`, or you with **Mark as handled** in the console - is
+told `Gate cleared: the gate on task <id> in project <project> was cleared at
+<time>. Read it with tasks_list id=<id>.`, whether its lease is live or lapsed;
+clearing its own gate tells it nothing. With the
+[tell](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/#tells) optional feature on, a
+session another session pointed at a note with `session_tell` or
+[`seam tell`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_tell) is told `Message: session <name>
+left a message for you in note <id> (project <project>) at <time>. Read it with
+notes_read id=<id>, act on it, and answer in that note.`, naming the sender only
+when this session may see it. Neither carries a word of the task, its gate or
+the note.
 
 ## Transcript copies {#transcripts}
 
@@ -523,6 +544,71 @@ holder at all (its release, or the owner's force-release, which the
 started before repo locks were on records nothing and hears nothing until
 its next start.
 
+## Tool-time rules {#tool-time-rules}
+
+Tool-time rules are an [optional feature](https://thereisnospoon.org/docs/reference/console/#optional-features)
+(`features.tool_rules`, off by default; Settings → Features in the console).
+A memory can carry [`triggers`](https://thereisnospoon.org/docs/concepts/memory/#triggers): patterns over the
+Bash commands an agent runs, each with a mode, `warn` (the default) or
+`refuse`. While the feature is on, `seamlessd install-hooks` adds an eighth
+Claude Code hook:
+
+| Event | Matcher | Transport | Timeout | Endpoint | Effect |
+|---|---|---|---|---|---|
+| `PreToolUse` | `Bash` | command (`seam hook pre-tool-use`) | 3s | `/api/hooks/pre-tool-use` | Matches the command against the triggers of the memories in the session's scope, and warns or refuses. |
+
+Before every Bash call, the daemon matches the command (its first 64 KiB)
+against the triggers of the active memories in the session's scope: its
+project and, unless the project is sealed, the global scope, with the
+projects a conversation's live grants open beside them. Every match is
+checked against the caller's own reach, so a locked project, a restricted
+account's fence and isolation hold here as they hold for recall.
+
+- **No match**, the feature off, a tool other than Bash, or a Codex request:
+  the plain ack, and the command runs as it would have.
+- **A warn**: one `<seam-rule>` block per matched memory, at most two, as
+  `additionalContext`. Claude Code hands it to the agent beside the command's
+  result: **the command has already run** when the agent reads the rule. A
+  warn is a reminder for the next command, not a guard on this one.
+- **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
+  shows the agent the blocks and what to do. A refuse takes effect only on a
+  memory the owner confirmed as it reads now - [write
+  screening](https://thereisnospoon.org/docs/guides/write-screening/)'s release, **Mark safe** or **Accept**,
+  a confirmation that lapses when the memory or its triggers change. On any
+  other memory a refuse trigger warns, and its block says so.
+  A refuse wins over a warn, and a refusing memory is named first.
+
+```text
+<seam-rule>This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push</seam-rule>
+Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.
+```
+
+An unconfirmed refuse rule's block ends `[a refuse rule the owner has not
+confirmed, so it warns]` before its `memory_read` pointer, and
+`memory_write`'s answer says the same when an agent writes one.
+
+Each named memory is recorded as a `rule.matched` event: the memory, the tool,
+the trigger's mode and the outcome (`warned` or `refused`), never the command,
+which can hold a secret. The text is recorded as an injection with no utility
+weight: a rule shown at a command is exposure, not demand.
+
+**The cost, and why the hook follows the feature.** The hook fires before
+every Bash call, and starting `seam` for one costs tens of milliseconds of
+the agent's time, so it is installed only while the feature is on. Turning
+the feature on or off takes effect for the hook at the next
+`seamlessd install-hooks`, which an update reruns. `seamlessd doctor` warns
+when the two disagree: the feature on with no hook (no Bash call is
+checked), or the hook installed with the feature off (every Bash call starts
+`seam` for nothing). It also names the memories whose triggers the index
+skips (`triggers`).
+
+**Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
+gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,
+slow or unreachable lets the command run unchecked, with an exit 0 and
+nothing on stdout. A scope's triggers are compiled once and cached for ten
+seconds, so a new trigger applies within ten seconds, while an archived,
+superseded or edited memory stops applying at once.
+
 ## What rides on the query string
 
 A hook body is the agent client's schema, not Seamless's, so everything
@@ -646,7 +732,7 @@ What they drive:
 
 ## Why every Claude Code hook is a command {#why-every-hook-is-a-command}
 
-All seven Claude Code hooks are `command` hooks running `seam hook <event>`,
+All Claude Code hooks (seven, eight with tool-time rules on) are `command` hooks running `seam hook <event>`,
 whatever the transport: a plain-http loopback daemon, an `https://` Server, a
 relay or a peer_auth socket. (Codex, above, uses `command` for all five - it has
 no http hook type.) Claude Code also supports `http` hooks, and each hook here
@@ -665,6 +751,11 @@ has its own reason not to be one:
   so the hot path never touches the network: the only exception is a session's
   [usage nudge](#usage-nudges), at most one every three minutes, which carries
   nothing of the edit.
+- **`PreToolUse` must fail open at once.** It runs before every Bash call, so
+  a daemon that is down must cost the call nothing: `seam hook pre-tool-use`
+  dials once, with no retry, and exits 0 with nothing on stdout when it
+  cannot reach the daemon, and the socket, relay and `tls.ca_file` transports
+  the other hooks need are the same.
 - **`SubagentStart` mirrors the Codex profile.** Both clients run the same
   `seam hook subagent-start` command, so the subagent lifecycle stays one
   transport and one code path across profiles.
@@ -784,6 +875,11 @@ sits safely on the matcher group exactly as it does for Claude Code.
 
 Install behavior:
 
+- **`PreToolUse` follows the feature.** It is written only while
+  [tool-time rules](#tool-time-rules) are on (the effective setting, the
+  console's switch included), and the next install while they are off
+  removes it. `seamlessd uninstall` removes it either way. A Codex install never
+  writes one.
 - **Unknown keys are preserved.** The file is decoded into a generic map, so
   everything Seamless does not own survives.
 - **Backed up once.** The first time Seamless changes a hook file it copies it to

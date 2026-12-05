@@ -206,6 +206,8 @@ func eventSubjectRef(ev core.Event) (kind, id string, ok bool) {
 		kind = subjectNote
 	case core.EventTaskTransition:
 		kind = subjectTask
+	case core.EventRuleMatched:
+		kind = subjectMemory // ItemID is the memory whose trigger matched
 	case core.EventTrialRecorded:
 		kind = subjectTrial
 	case core.EventPlanShipped:
@@ -236,6 +238,9 @@ func eventSubjectRef(ev core.Event) (kind, id string, ok bool) {
 		core.EventSessionTranscript:
 		// A session's own event is about the session it ran in.
 		return subjectSession, cmp.Or(ev.ItemID, ev.SessionID), cmp.Or(ev.ItemID, ev.SessionID) != ""
+	case core.EventSessionTold:
+		// A tell's item is the note the message is in.
+		kind = subjectNote
 	}
 	if kind == "" || ev.ItemID == "" {
 		return "", "", false
@@ -427,6 +432,10 @@ func proposalNames(p store.Proposal) []proposalName {
 			}
 		}
 	case store.ProposalAbandonPlan, store.ProposalShipPlan, store.ProposalMergePlans:
+		add(subjectPlan, payloadStr(p.Payload, "slug"), "the plan it settles")
+	case store.ProposalStaleTask:
+		add(subjectTask, payloadStr(p.Payload, "id"), "the task it settles")
+	case store.ProposalSettlePlan:
 		add(subjectPlan, payloadStr(p.Payload, "slug"), "the plan it settles")
 	}
 	return out

@@ -58,6 +58,13 @@ Its passes:
 | memory-wanted | The same recall query missing across sessions. Proposes a **memory_wanted**: applying opens a task to write the knowledge agents keep searching for. |
 | tool-error | The same normalized tool or hook error recurring (tool errors across 2+ sessions). Proposes a **tool_error**: applying opens an investigation task with the observed evidence. |
 | copy-relocate | A stamped memory whose stamps and source references all name one other project. Proposes a **relocate** into that project. |
+| stalled-plan | A composed plan nothing moved in for `gardener.stalled_plan_days`: open steps none claimed, starred or waiting on people, or a plan note with no steps. Proposes a **settle_plan**: applying drops the open steps, or marks the empty plan's note abandoned. At most three a run. |
+| stale-task | An open, ready step untouched for `gardener.stale_task_days`. Proposes a **stale_task**: applying drops it, or marks it done when commits recorded on the task or a mapped repository's commit subjects name it. At most five a run. |
+
+A `stale_task` or `settle_plan` whose task or plan was claimed, touched, starred
+or closed since it was raised is moot: `gardener_apply` settles it as dismissed
+and says why under `settled`. Each applied close adds one line to the task's
+body naming the proposal, and Undo on the console reopens it.
 
 Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.

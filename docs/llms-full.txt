@@ -569,8 +569,10 @@ seamlessd install-hooks --client claude
 The explicit flag selects only Claude Code. Omit it to use the normal
 detection-based installer, which prompts on a terminal and can wire Codex too.
 
-This merges seven hook entries into your Claude Code `settings.json`, preserving
-everything already there and backing the file up once before the first change.
+This merges seven hook entries into your Claude Code `settings.json` (an eighth,
+`PreToolUse` on Bash, while [tool-time rules](/reference/hooks/#tool-time-rules)
+are on), preserving everything already there and backing the file up once
+before the first change.
 It is idempotent: an already-current file is left untouched. If your
 organization's [managed settings](/reference/cli-seamlessd/#seamlessd_install_hooks_managed)
 already carry a Seamless hook, that event is left to them and not written
@@ -1070,7 +1072,9 @@ the next install run takes it back out.
 
 ## The five hooks, and what they inject
 
-Codex installs five hooks against seven for Claude Code: `SessionStart`
+Codex installs five hooks against seven for Claude Code (eight while
+[tool-time rules](/reference/hooks/#tool-time-rules) are on: Codex gets no
+`PreToolUse`): `SessionStart`
 injects the `<seam-briefing>` and creates or resumes the opaque `cx/...`
 ambient session, `UserPromptSubmit` injects `<seam-recall>` on a match,
 `Stop` heartbeats and harvests findings at every turn end, and
@@ -3984,11 +3988,12 @@ tags: [x, y]
 body markdown
 ```
 
-Two more keys appear only with optional features: `account` names the
+Three more keys appear only with optional features: `account` names the
 [restricted local account](/guides/peer-auth/#restricted-local-accounts) that
-wrote the content, and `may_contain` lists
+wrote the content, `may_contain` lists
 [provenance stamps](/concepts/project-isolation/#provenance-stamps) naming the
-fenced projects whose content the writing conversation held.
+fenced projects whose content the writing conversation held, and `triggers`
+ties the memory to the commands it is about ([below](#triggers)).
 [Storage](/reference/storage/#memory-frontmatter) has every field.
 
 ## The description is the product
@@ -4092,6 +4097,44 @@ the new memory with `supersedes`, so the old one stays readable as history.
 Never hand-stamp `invalid_at` or `superseded_by` in a file. They are set by the
 supersede path, which also updates the indexes; editing them by hand leaves the
 database disagreeing with the disk.
+
+## Triggers: a memory at the command it is about {#triggers}
+
+A briefing and recall bring a memory in when a session starts or a prompt
+mentions its topic. A gotcha about a command is most useful at the moment an
+agent runs that command, which can be hours later. With
+[tool-time rules](/reference/hooks/#tool-time-rules) on (an optional feature,
+off by default), a memory can carry triggers: patterns over the Bash commands
+agents run.
+
+```yaml
+triggers:
+  - tool: Bash
+    command: '^git\s+push\b.*--force'
+    mode: refuse
+  - tool: Bash
+    command: 'make\s+install'
+```
+
+- `tool` is `Bash`, the one tool a trigger reads today, and `command` an
+  [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere
+  in the command (anchor it with `^` and `$` to match the whole), at most 512
+  bytes. A memory carries at most 8.
+- `mode` is `warn` (the default) or `refuse`. A warn shows the agent the
+  memory beside the command's result, after the command ran. A refuse stops
+  the command, but only on a memory the owner confirmed (write screening's
+  release, **Mark safe** or **Accept**) as it reads now; on an agent-written
+  memory it warns, and says so.
+
+Agents set them with `memory_write` and `memory_edit` (`triggers`, and
+`triggers_clear` to remove them all), arguments that exist only while the
+feature is on; `memory_read` returns them. An invalid entry is refused naming
+its field (`invalid triggers: triggers[0].command: ...`), and nothing is
+written. A trigger written by hand that the index cannot apply is skipped,
+never the memory: it stays indexed, `memory_read` and the memory's console
+page name the skipped entry, and `seamlessd doctor` lists it. A supersede
+copies no trigger to the replacement, and a gardener merge keeps the
+survivor's, so a retired memory's rules stop with it.
 
 ## Memory or note?
 
@@ -4548,6 +4591,11 @@ itself: an agent running a long test run or waiting on CI keeps its session by
 holding the claim or lock for that work. A claim or lock the reaper releases
 once its lease lapsed is news to its holder, which is told once on its next
 call or prompt.
+So is a gate someone else clears on a step it holds, and, with the
+[tell](/reference/mcp/sessions-memory-recall/#tells) feature on, a note another
+session points it at. An agent that waits on a task with
+[`seam task wait`](/reference/cli-seam/#seam_task_wait) keeps its session live
+while it waits: each poll is a Seamless tool call.
 An agent that was only idle gets its session
 back: the next Seamless tool call from the same live agent process reactivates
 the expired ambient session (recorded as a `session.started` event marked
@@ -4602,12 +4650,31 @@ shell or tool quirk broke a command), `wrong-target` (the wrong file,
 repository, branch, project or host), `live-state` (a running daemon, its data
 or a service touched by mistake), `ignored-warning` (something a warning,
 memory, convention or gate said not to do), `fabricated` (a made-up id, path,
-flag or fact used as real), or `other`. An entry with no type, or a word that is
-not one, is recorded as it always was, untyped, and the answer counts those in
-`mishaps_untyped`. Name the memory a mishap violated by its exact slug and the
-report links to it. The [Mishaps](/reference/console/#mishaps) screen and
+flag or fact used as real), `stray-file` (a scratch, temporary or output file
+written to the wrong place or left behind), `skipped-step` (a required step
+skipped or done out of order: work before a claim, a commit without its lock or
+gate, an edit during a check), `guard-refusal` (a guard, hook or permission
+check refused an action the work needed, rightly or by a false positive), or
+`other`. An entry with no type, or a word that is not one, is recorded as it
+always was, untyped, and the answer counts those in `mishaps_untyped`. Name the
+memory a mishap violated by its exact slug and the report links to it.
+
+A subagent shares its parent's session, so a mishap it caused reaches the
+record through the parent's report. The parent names the subagent in
+parentheses between the type and the colon -
+`shell-trap (agent x): a bare == died` - and the report keeps that name beside
+its type, as its attribution. The parenthetical, parentheses included, holds at
+most 96 bytes; one that is longer, unclosed, or not followed by the colon
+leaves the entry untyped. The type a report was recorded with is the one it
+keeps: nothing re-reads an older report's text, so one written as
+`shell-trap (agent x): ...` before attributions existed stays untyped, and a
+release that does not know a newer type counts that type's reports as untyped.
+
+The [Mishaps](/reference/console/#mishaps) screen and
 [`seam mishaps`](/reference/cli-seam/#seam_mishaps) count reports by type and
-by the memories they named.
+by the memories they named, with how many times each of those memories surfaced
+to agents in the same window. A memory's own page says how many reports named
+it, once one has ([its page](/reference/console/#item-page)).
 
 ## Flagging a session {#flag}
 
@@ -4824,6 +4891,19 @@ keeps who, what and the clearance - when, by which session, the note. A step
 keeps its status, so an open step becomes ready the moment nothing else holds
 it; a gate task closes as `done`, which unblocks every step behind it.
 
+A step can gain a gate while an agent holds it - the agent reached a point
+only the owner can decide. Clearing that gate passes the holder's claim, the
+one update another session may make to a held task: the gate waits on a
+person, not on the holder, so whoever records the decision should not wait for
+the agent's lease to lapse. The call may carry `gate_note` and nothing else;
+the claim, the lease and the status stay as they were, and the holder is told
+once, at its next tool call, prompt or session start, that the gate was
+cleared and to read the task (never the note itself). Clearing its own gate
+tells it nothing. The console's **Mark as handled** passes the claim the same
+way. An agent that would rather wait than poll runs
+[`seam task wait <id> --until gate-cleared`](/reference/cli-seam/#seam_task_wait)
+in its background mode and is re-invoked when the gate clears.
+
 `tasks_ready` lists the work that waits on people apart from the ready queue,
 and only when there is some: `gated` holds the steps whose own gate is open or
 that an open gate blocks, and `gates` the gate tasks, ordered by who must act -
@@ -4899,6 +4979,12 @@ Four rules carry the whole model:
    the two clocks below. This is the subtlety most likely to bite you.
 4. **Closing frees it.** `tasks_release`, `tasks_update` to `done`/`dropped`, or
    `session_end` (which releases all of a session's claims).
+
+An agent that hands a task to another and needs to know when it moves does not
+have to poll by hand: `seam task wait <id>` exits when the task is done,
+dropped, gated, released or its lease lapses (`--until` picks the states), and
+is made for an agent's background mode
+([details](/reference/cli-seam/#seam_task_wait)).
 
 ([Lease-based task claiming](/concepts/lease-based-task-claiming/) defines the
 primitive on its own; the
@@ -6071,8 +6157,8 @@ retagging:
 
 A config that names any other kind is refused at load, and `seamlessd doctor`
 says why; the console's form refuses it too. Every other kind is a judgment
-call (archive, merge, digest, reproject, relocate, rekind, merge_plans), and a
-consolidate or a split cannot be undone.
+call (archive, merge, digest, reproject, relocate, rekind, merge_plans,
+stale_task, settle_plan), and a consolidate or a split cannot be undone.
 
 A proposal of a kind you named is applied at the end of the pass that raised
 it, in the name `auto`. The decision history lists it under **Applied
@@ -6105,6 +6191,8 @@ and a proposal you undo comes back to you, never to automatic apply.
 | **memory-wanted** | The same recall query returned zero hits in 2+ sessions inside 14 days | **memory_wanted**: write the knowledge agents keep searching for; applying opens a task in the queue |
 | **tool-error** | The same normalized tool or hook error, 3+ times inside 14 days and still recent; tool errors must span 2+ sessions | **tool_error**: investigate and fix the recurring failure; applying opens a task with the observed error evidence |
 | **copy-relocate** | A stamped memory that cites at least one item, whose stamps and [source references](/concepts/project-isolation/#source-references) all name one other project | **relocate** into that project, the one the copy is about |
+| **stalled-plan** | A composed plan nothing moved in for `gardener.stalled_plan_days` (30): open steps, none claimed, starred or waiting on people; or a plan note with no steps | **settle_plan**: a stalled plan's open steps are dropped (a drop never counts as shipping it); an empty plan's note is marked abandoned, which takes it off the active board |
+| **stale-task** | An open, ready step (no unfinished blocker, no open gate, not starred) untouched for `gardener.stale_task_days` (60) | **stale_task**: dropped, or marked done when commits recorded on the task, or a commit subject in one of this computer's mapped repositories, name it |
 
 The memory-wanted pass is the one place the gardener asks *for* knowledge
 instead of curating what exists: recurring zero-hit `recall` queries are demand
@@ -6118,6 +6206,21 @@ workflow. It also watches hook errors, which are swallowed fail-open and never
 reach an agent - recurrence here is the one place they surface. Applying its
 proposal opens a repair task rather than pretending the gardener can fix code
 or configuration itself.
+
+The stalled-plan and stale-task passes read the work record rather than
+knowledge. Tasks get created faster than they get closed, and a ready one
+nobody picks up sits on every agent's ready queue as if it were wanted; a plan
+one step from shipped for months reads as work in progress. Each pass proposes
+a few at a time, the longest idle first (three plans and five tasks a run), and
+a step of a plan a pending **settle_plan** covers is asked about once, as part
+of its plan. Applying closes each task with one line in its body naming the
+proposal and the day it was last touched, recorded as the gardener's change;
+Undo reopens what the apply closed and puts an abandoned note's status back. A
+task or plan someone claimed, touched, starred or closed since the proposal was
+raised makes it moot: it is settled as dismissed, and that holds until the task
+or plan moves and goes idle again. The Plans board's **Stalled** group uses the
+same stalled rule with its own seven days. A captured plan nobody approved
+stays the stale-plan pass's, and `0` turns either pass off.
 
 Four more proposal types come from an action rather than the timer:
 
@@ -6189,7 +6292,8 @@ bypass the review step - what comes back is still a proposal.
 
 A proposal is resolved on the console, by an agent through `gardener_apply`, by
 automatic apply for a kind you opted in, or by the gardener itself when the
-memory it was about has already gone inactive.
+memory it was about has already gone inactive, or the task or plan it was about
+has moved on.
 Each decision records who made it, on the proposal and on its `gardener.action`
 event (`by`):
 
@@ -6197,7 +6301,7 @@ event (`by`):
 |---|---|
 | `owner` | you, on the console (the event says `console`); a held agent apply you release from **Held** counts as yours |
 | a session's name | an agent, through `gardener_apply`; `agent` when no session names the call |
-| `gardener` | the gardener's upkeep, settling a proposal whose memory went inactive |
+| `gardener` | the gardener's upkeep, settling a proposal whose memory went inactive or whose task or plan moved on |
 | `auto` | automatic apply (`gardener.auto_apply`), applying a new proposal of a kind you named |
 | unknown | a decision made before Seamless recorded this, or by an older release |
 
@@ -6377,7 +6481,10 @@ clock.
   Seamless tool result, prompt injection or session-start briefing carries a
   `Claim lost:` notice: the task, when, and the session that took it when the
   holder may see that session (another session otherwise), with what to do
-  next.
+  next. A holder keeps its claim, and is told the same way with a
+  `Gate cleared:` notice, when someone else clears its step's
+  [gate](/concepts/tasks-and-plans/#gates) - the one change a live claim does
+  not hold off.
 - **Release follows the work.** Finishing or dropping the task frees it,
   `tasks_release` frees it explicitly, and ending a session frees every claim
   the session held.
@@ -7070,7 +7177,7 @@ way round and the result is the same.
 Seamless treats them alike wherever the client allows it, and the differences
 are written down:
 
-- Claude Code runs seven hooks and Codex five. Claude Code's plan mode is
+- Claude Code runs seven hooks (eight with tool-time rules on) and Codex five. Claude Code's plan mode is
   captured into notes and a tracking task; Codex has no plan-mode capture.
 - Codex caps what a hook may put in front of the model, so Seamless holds each
   of its Codex responses to 2,400 estimated tokens.
@@ -12634,8 +12741,9 @@ must fit:
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`.
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
   `is_error`, `ambient`, `favorite`, `matched`.
-- **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`, and
-  `item_ids` joined with commas.
+- **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
+  `to_session_id` (the session a `session.told` tell was for), and `item_ids`
+  joined with commas.
 - **Lists of codes, joined with commas:** `verdicts`, `reasons`.
 - **Versions:** `version`, `current_version`.
 
@@ -12713,6 +12821,7 @@ not:
 | `update.available` | `config` | `info` | `success` |
 | `corpus.reviewed` | `finding` | `info` | `success` |
 | `tool.call` | `agent` | `info` | `failure` on a tool error, else `success` |
+| `rule.matched` | `agent` | `medium` when the rule refused the command, else `low` | `blocked` when refused, else `success` |
 
 Write screening's own events, and what each one's payload holds, are in
 [its event table](/guides/write-screening/#events).
@@ -12735,6 +12844,12 @@ project's always is. What its frames carry:
 |---|---|
 | `access.console_lock_changed` | `action` (`lock` or `remove`), `proof` (`passkey`, or `import` for an archive import), `by` `console` for a passkey's change, whose actor is then the owner, the approving passkey's id as `item_id`, and the `leases`, `grants` and `unlocks` a new lock ended |
 | `access.console_lock_failed` | `action` and `reason`: `mismatch` (the finish named another project or direction than its ceremony's), `assertion`, `credential` (a passkey that is not enrolled), `counter`, `race` (another use of the passkey came first), `state` (the project changed since the ceremony began) or `error`. Only a ceremony that began records one |
+
+A [tool-time rule](/reference/hooks/#tool-time-rules) that matched an
+agent's command records `rule.matched`, one event per memory the answer
+named. Its frame carries `item_ids` (the memory), `tool` (`bash`), `mode`
+(the trigger's, `warn` or `refuse`) and `outcome` (`warned`, or `refused` when
+the command was refused), never the command.
 
 ### The two requests
 
@@ -13337,9 +13452,9 @@ ship **off**. Nothing is broken and nothing was deleted - the feature's data is
 untouched, and every surface returns the moment it is switched back on. Tools
 and whole screens belong to research (the Labs and Trials screens, the trials
 search scope, and `lab_open`, `trial_record`, `trial_query`); the Locks
-screen, the `locks_*` tools and `seam lock` belong to repo locks; and the Diary
+screen, the `locks_*` tools and `seam lock` belong to repo locks; the Diary
 screen, with its Open in Diary link on a Sessions day view, belongs to the
-Diary. [Momentum](/reference/console/#momentum) (finish-line cards, the
+Diary; and the `session_tell` tool and `seam tell` belong to tells. [Momentum](/reference/console/#momentum) (finish-line cards, the
 capture calendar, payoff moments, maturity stages, milestones) and the Now
 screen's [arcade](/reference/console/#now-arcade) are not optional: they are
 always on, and the `features.momentum` and `features.gamification` keys they
@@ -13348,7 +13463,7 @@ used to have switch nothing (`seamlessd doctor` names them for removal).
 **Fix.** Turn the feature on in the console under Settings → Features (or set
 its `features:` key in YAML, or `SEAMLESS_FEATURES_RESEARCH=1` /
 `SEAMLESS_FEATURES_SCREENING=1` / `SEAMLESS_FEATURES_REPO_LOCKS=1` /
-`SEAMLESS_FEATURES_DIARY=1`). The
+`SEAMLESS_FEATURES_DIARY=1` / `SEAMLESS_FEATURES_TELL=1`). The
 console toggle stores an override that beats both the file and the
 environment, so check it before you edit YAML.
 
@@ -13969,13 +14084,13 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 
 ## The tool surface
 
-Seamless registers **37 tools**, and a 38th, `access_request`, on a daemon whose
+Seamless registers **38 tools**, and a 39th, `access_request`, on a daemon whose
 `peer_auth` locks a project, or whose access requests (`isolation.requests`) are
 on without `peer_auth`. They are documented in groups:
 
 | Group | Tools |
 |---|---|
-| Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall` |
+| Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall`, `session_tell` (an optional feature) |
 | Notes, projects, and capture | `notes_create`, `notes_read`, `notes_update`, `notes_edit`, `notes_append`, `notes_delete`, `project_list`, `project_create`, `capture_url`, `access_request` (locked projects, or access requests without `peer_auth`) |
 | [Tasks](/reference/mcp/tasks/) | `tasks_add`, `tasks_update`, `tasks_ready`, `tasks_list`, `tasks_claim`, `tasks_release` |
 | Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_apply`, `usage_summary`, `favorite_set` |
@@ -13986,7 +14101,7 @@ smaller. Tools belonging to an
 [optional feature](/reference/console/#optional-features) are hidden from
 `tools/list` while that feature is off, and a call to one is refused as an
 unknown tool. Optional features ship off, so a fresh install advertises fewer
-than 37 until you turn one on - each affected tool says so on its own reference
+than 38 until you turn one on - each affected tool says so on its own reference
 page. Nothing about registration changes: the catalog these pages are generated
 from, and the registered-tool count `seamlessd doctor` asserts, stay the full
 set either way.
@@ -14001,7 +14116,8 @@ own registration, so they cannot drift from what the daemon accepts.
 URL: https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/
 
 
-These nine tools are the agent loop. In a repo mapped to a project, most of them
+These ten tools are the agent loop (`session_tell` while the tell feature is
+on). In a repo mapped to a project, most of them
 need no `project` argument at all: the connection is bound to a session -
 automatically for a Claude Code or Codex agent, by `session_start` for any other
 client - and everything inherits that session's scope.
@@ -14054,6 +14170,51 @@ memory, so a restart or reconnect drops them. Re-run `session_start` with the
 same name to rebind. A Claude Code or Codex agent's automatic binding is not lost
 this way.
 
+## Telling another session {#tells}
+
+`session_tell` belongs to the tell
+[optional feature](/reference/console/#optional-features), off by default:
+`features.tell: true`, `SEAMLESS_FEATURES_TELL=true`, Settings → Features, or
+the Home welcome card's box turns it on. It points another live session at a
+note you left for it. Write the message in a note first - one the other session
+can read - then call `session_tell` with `to` (its `cc/<id>` or `cx/<id>` name,
+a `sess/...` name, or its ULID) and `note` (the note's id). The note carries the
+message and, in time, the answer; the tell is only the pointer.
+
+The session is told once. Its next Seamless tool result carries the notice as
+an extra text item, or, if a prompt comes first, the prompt's context leads with
+it - so an idle session is told at its next prompt or Seamless tool call, and
+not before:
+
+```text
+Message: session cc/7d0e9b4c left a message for you in note 01M92S421DZ5K51GJ8RXBPZHJ4 (project acme-app) at 14:02. Read it with notes_read id=01M92S421DZ5K51GJ8RXBPZHJ4, act on it, and answer in that note.
+```
+
+The notice never holds a word of the note. It names the sender only where the
+recipient may see that session, and says `another session` otherwise. `seam`
+CLI calls never take it: they are not the agent. Each rule refuses in a
+sentence of its own, and none quotes the note:
+
+- **The sender reads the note**, as `notes_read` by id would: a note it may
+  not read is refused, and one a restricted account cannot reach at all reads
+  as missing.
+- **The recipient is a live session of the same account**: it resolves as a
+  `session=` handle does, and is active. A restricted account tells only its
+  own sessions, and the owner none of a restricted account's.
+- **The sender may write into the recipient's project**: the pointer and the
+  sender's name land in that project's next context, so a fenced conversation
+  cannot signal out through a tell.
+- **The recipient's project may read the note's project.**
+- **At most 20 tells wait for one session**; one that has been told makes room.
+
+A tell is recorded as a claim notice (the `claim_notices` row a lost claim
+uses: kind `note`, reason `message`) and as a `session.told` event naming the
+sender, the note and the recipient by id only. It files no access request.
+The gardener's upkeep deletes a delivered notice once it is older than
+`gardener.tool_event_retention_days` (30 by default); one still waiting stays.
+Turning the feature off hides the tool; a tell already sent is still delivered.
+From a shell, [`seam tell`](/reference/cli-seam/#seam_tell) makes the same call.
+
 ## Edit, update, append, supersede, or delete?
 
 Five ways to change memory, and picking the wrong one is how a store rots:
@@ -14091,6 +14252,18 @@ else. Using edit to change what a memory claims silently rewrites the record.
 `memory_edit` is also the only way to change a memory's `description` or tags
 without rewriting its body, and `tags_remove` is the only way to clear a tag at
 all - an empty `tags` array reads as absent everywhere else.
+
+With [tool-time rules](/reference/hooks/#tool-time-rules) on
+(`features.tool_rules`, off by default), `memory_write` and `memory_edit` also
+take `triggers`: a list of `{"tool": "Bash", "command": <RE2 pattern>,
+"mode": "warn" | "refuse"}`, at most 8, each pattern at most 512 bytes; and
+`memory_edit` takes `triggers_clear` to remove them all. An invalid entry is
+refused naming its field, and nothing is written. A `memory_write` that does
+not pass `triggers` keeps the memory's. `memory_read` returns them, with
+`triggers_skipped` naming an entry written by hand that the index skips, and
+a write of a refuse trigger the owner has not confirmed answers with a
+`triggers_note` saying it warns until then. Off, the arguments do not exist.
+See [triggers](/concepts/memory/#triggers).
 
 ## Concurrency: content_hash and expect_hash
 
@@ -14224,7 +14397,7 @@ Complete the current session, persisting its findings for future briefings, and 
 |---|---|---|---|
 | `findings` | string | **yes** | Final findings: what was learned, decided, or left open. Prefer a tight summary (briefings show a short preview), but long findings are stored in full -- they are not rejected. |
 | `commits` | array | no | Full ids of the commits this session made, recorded on the session for an integrity monitor that matches a branch's commits to the work that made them: the 40- or 64-character hex id git prints, never an abbreviation (git rev-parse &lt;short id&gt; expands one); a short id here refuses the whole call. At most 256 per call; repeats are ignored. Offered only while this server records commits (commits.record) |
-| `mishaps` | array | no | Self-report mishaps this session caused: an action a warning or convention said not to take, live state touched by mistake, a command that hit the wrong target. Pass an array with one short entry per incident; omit when none happened. Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated or other). When a mishap violated a stored memory, name that memory by its exact slug in the entry (e.g. "ignored-warning: violated chroma-boot-race by ...") -- the report is then linked to it. Recorded for recurrence review, not blame -- report them even when fully recovered. |
+| `mishaps` | array | no | Self-report mishaps this session caused: an action a warning or convention said not to take, live state touched by mistake, a command that hit the wrong target. Pass an array with one short entry per incident; omit when none happened. Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal or other); an entry relayed for a subagent names the subagent in parentheses before the colon, as in "shell-trap (agent x): ...". When a mishap violated a stored memory, name that memory by its exact slug in the entry (e.g. "ignored-warning: violated chroma-boot-race by ...") -- the report is then linked to it. Recorded for recurrence review, not blame -- report them even when fully recovered. |
 | `reason` | string | no | Why the verdict, one short line; only with a verdict other than none |
 | `session` | string | no | Session to operate on: a name (the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a sess/* name) or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- so pass it only to act on another session, or when a call reports the session as ambiguous |
 | `session_id` | string | no | Session ULID to operate on; takes precedence over session and the bound session |
@@ -14244,6 +14417,7 @@ Create or update a durable memory -- the compact knowledge a future session must
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `supersedes` | string | no | name of an existing memory this one replaces; that memory is marked superseded (invalid) and pointed here |
 | `tags` | array | no | tags, replacing all (a comma-separated string is also accepted); omit to leave an existing memory's tags untouched, and note an empty list reads as absent, not as a clear |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
 
 ## memory_append {#memory_append}
 
@@ -14270,6 +14444,8 @@ Edit an existing memory in place with exact search/replace, instead of resending
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `tags_add` | array | no | tags to add, leaving the rest in place (a comma-separated string is also accepted) |
 | `tags_remove` | array | no | tags to remove, leaving the rest in place; this is how a tag gets cleared (a comma-separated string is also accepted) |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
+| `triggers_clear` | boolean | no | true removes every trigger the memory has: the only way to clear them, since an empty triggers list reads as absent. Offered only while tool-time rules are on |
 
 ## memory_read {#memory_read}
 
@@ -14303,6 +14479,18 @@ Search durable knowledge (memories, notes) and the work record (tasks, trials, s
 | `project` | string | no | project slug; defaults to the bound session's project |
 | `query` | string | no | what you are looking for; required unless kind is set (kind alone lists that kind newest-first) |
 | `scope` | string | no | what to search (default all). One of: `all`, `memories`, `notes`, `tasks`, `trials`, `sessions`. |
+| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
+
+## session_tell {#session_tell}
+
+Tell another live session about a note you left for it. Write the message in a note first (notes_create, or a note you both can read), then name the session (to) and the note (note). The session is told once, at its next prompt or Seamless tool call -- an idle session at its next prompt -- with the note's id and project and, where it may see it, your session's name; never the note's text, which it reads with notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not found, not active, or another account's; a session whose project you may not write into, or whose project may not read the note's; and a session with 20 tells already waiting.
+
+**Optional** - part of *Tell*, hidden when the `tell` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `to` | string | **yes** | the session to tell: its name -- the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name -- or its session ULID |
+| `note` | string | **yes** | the id (ULID) of the note your message is in |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ---
@@ -14678,6 +14866,20 @@ A task that waits on a person, or on an event outside Seamless, carries a gate
   A step keeps its status; a task of kind `gate` closes as `done` (a
   `gate_clear` that also asks for another status is refused). Reopening a
   cleared gate task opens its gate again.
+- Clearing a step's gate passes the holder's claim. A step another live
+  session holds refuses every other update, but a call whose only change is
+  `gate_clear` (with `gate_note`) clears it anyway, because the gate waits on a
+  person, not on the holder: the reviewer who signs off should not have to
+  wait for the agent's lease to lapse. The claim, the lease and the status stay
+  as they were, and the holder is told once, as a lost claim is (below): its
+  next tool result, prompt or session start carries `Gate cleared: the gate on
+  task <id> in project <p> was cleared at <clock>. Read it with tasks_list
+  id=<id>.` - never the note, which `tasks_list` shows it. The holder's own
+  clear tells no one. A `gate_clear` that also changes anything else - the
+  status, the text, the blockers, the gate's own lines - is held to the claim
+  like any other update. The console's **Mark as handled** follows the same
+  rule: it is offered on a held step whose gate is open, and nowhere else a
+  live claim holds the task.
 - Every task answer carries the gate as `gate` - `who`, `what`, `open`, the
   optional lines, and once cleared `cleared_at`, `cleared_by` and `note` - and
   a gate task says `"kind": "gate"`. A task without a gate carries neither key.
@@ -14746,7 +14948,7 @@ withholds, gets the generic words.
 | Call | Refuses when |
 |---|---|
 | `tasks_add` | A blocker is missing, the new dependency would create a cycle, or the gate breaks the [gate rules](#gates) |
-| `tasks_update` | Nothing was supplied to change, a new dependency is invalid, one id is both added and removed, a `commits` entry is not a full commit id, the gate would break the [gate rules](#gates), one call both edits and clears the gate, `gate_clear` finds no open gate, `gate_note` comes without `gate_clear`, or another live session holds the task; with `isolation.requests` on, a [receipt](#receipts) that breaks its rule |
+| `tasks_update` | Nothing was supplied to change, a new dependency is invalid, one id is both added and removed, a `commits` entry is not a full commit id, the gate would break the [gate rules](#gates), one call both edits and clears the gate, `gate_clear` finds no open gate, `gate_note` comes without `gate_clear`, or another live session holds the task (unless the call only clears a step's gate: [Gates](#gates)); with `isolation.requests` on, a [receipt](#receipts) that breaks its rule |
 | `tasks_claim` | The task is blocked, gated (a gate task, or a step whose own gate is open: `task gated`, naming who and what), closed, or held by another live claimant; each error names the actual cause. Also `lease_seconds` that is not positive, or above the 14400-second ceiling (the refusal names it) |
 | `tasks_release` | The acting session is not the holder; force release exists only on the owner console/CLI surface |
 
@@ -14798,7 +15000,7 @@ Add a task to the dependency-aware ready queue. depends_on lists task ids that m
 
 ## tasks_update {#tasks_update}
 
-Update a task: change status (open|in_progress|done|dropped), edit title/body, add or remove dependencies, or set, edit or clear its gate. body replaces the WHOLE body; to add to it -- a finding, a note, progress -- pass body_append instead, which adds a UTC-timestamped line and keeps everything already there. The body a change replaces or appends to is kept, with when and by which session (the newest 20 per task): tasks_list id=&lt;id&gt; body_revisions=true reads them back. Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it.
+Update a task: change status (open|in_progress|done|dropped), edit title/body, add or remove dependencies, or set, edit or clear its gate. body replaces the WHOLE body; to add to it -- a finding, a note, progress -- pass body_append instead, which adds a UTC-timestamped line and keeps everything already there. The body a change replaces or appends to is kept, with when and by which session (the newest 20 per task): tasks_list id=&lt;id&gt; body_revisions=true reads them back. Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it. The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, not on the holder, so it clears over the claim, and the holder is told once.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -15059,6 +15261,13 @@ Its passes:
 | memory-wanted | The same recall query missing across sessions. Proposes a **memory_wanted**: applying opens a task to write the knowledge agents keep searching for. |
 | tool-error | The same normalized tool or hook error recurring (tool errors across 2+ sessions). Proposes a **tool_error**: applying opens an investigation task with the observed evidence. |
 | copy-relocate | A stamped memory whose stamps and source references all name one other project. Proposes a **relocate** into that project. |
+| stalled-plan | A composed plan nothing moved in for `gardener.stalled_plan_days`: open steps none claimed, starred or waiting on people, or a plan note with no steps. Proposes a **settle_plan**: applying drops the open steps, or marks the empty plan's note abandoned. At most three a run. |
+| stale-task | An open, ready step untouched for `gardener.stale_task_days`. Proposes a **stale_task**: applying drops it, or marks it done when commits recorded on the task or a mapped repository's commit subjects name it. At most five a run. |
+
+A `stale_task` or `settle_plan` whose task or plan was claimed, touched, starred
+or closed since it was raised is moot: `gardener_apply` settles it as dismissed
+and says why under `settled`. Each applied close adds one line to the task's
+body naming the proposal, and Undo on the console reopens it.
 
 Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.
@@ -15164,11 +15373,11 @@ Query recorded trials, filtered by lab, outcome, and/or an exact-match metrics f
 
 ## gardener_proposals {#gardener_proposals}
 
-List pending gardener proposals (merge/consolidate duplicate memories, archive stale memories, write a monthly session digest, reproject a memory to another project, rekind a memory to a different kind, set up a project split, abandon a never-approved captured plan, fold a stranded captured plan into the composition that carries its steps, write a memory agents keep searching for in vain, or fix an error agents keep hitting). Review, then apply, dismiss or hide each with gardener_apply. Read-only.
+List pending gardener proposals (merge/consolidate duplicate memories, archive stale memories, write a monthly session digest, reproject a memory to another project, rekind a memory to a different kind, set up a project split, abandon a never-approved captured plan, fold a stranded captured plan into the composition that carries its steps, write a memory agents keep searching for in vain, fix an error agents keep hitting, settle a ready task nobody has touched in months, or settle a composed plan that stalled or never got steps). Review, then apply, dismiss or hide each with gardener_apply. Read-only.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
-| `kind` | string | no | filter by proposal kind (default: all pending). One of: `merge`, `archive`, `digest`, `consolidate`, `reproject`, `split`, `abandon_plan`, `memory_wanted`, `tool_error`, `rekind`, `ship_plan`, `relocate`, `merge_plans`. |
+| `kind` | string | no | filter by proposal kind (default: all pending). One of: `merge`, `archive`, `digest`, `consolidate`, `reproject`, `split`, `abandon_plan`, `memory_wanted`, `tool_error`, `rekind`, `ship_plan`, `relocate`, `merge_plans`, `stale_task`, `settle_plan`. |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ## gardener_request {#gardener_request}
@@ -15193,7 +15402,7 @@ Plan a project SPLIT: divide one existing project into two or more NEW child pro
 
 ## gardener_apply {#gardener_apply}
 
-Resolve a gardener proposal. action=apply carries out the effect (archive -&gt; retire the memory; merge -&gt; supersede the older by the newer; consolidate -&gt; write a unified memory superseding its sources; digest -&gt; save the summary as a note; reproject -&gt; move the memory to another project; rekind -&gt; reclassify the memory's kind in place; split -&gt; create the child/shared projects, link the family, parent the children, retire the source; memory_wanted -&gt; open a task to write the missing memory; tool_error -&gt; open a task to fix the recurring error; merge_plans -&gt; retag a stranded captured plan's notes onto the plan that holds the steps and settle the capture as merged). A proposal whose memory has gone inactive since it was raised is settled as dismissed instead, with the reason under settled. Rejecting has two strengths: action=dismiss discards this proposal and the evidence behind it, so a pattern that keeps recurring is raised again later; action=hide blocks the pattern permanently, so no recurrence re-raises it. Prefer dismiss unless the suggestion is wrong in principle rather than wrong for now. Both are reversible by the owner from the console. The owner can switch agents' applying off (gardener.agents_may_apply): gardener_proposals then says so, and this tool refuses apply, dismiss and hide alike, leaving every decision to the owner on the console.
+Resolve a gardener proposal. action=apply carries out the effect (archive -&gt; retire the memory; merge -&gt; supersede the older by the newer; consolidate -&gt; write a unified memory superseding its sources; digest -&gt; save the summary as a note; reproject -&gt; move the memory to another project; rekind -&gt; reclassify the memory's kind in place; split -&gt; create the child/shared projects, link the family, parent the children, retire the source; memory_wanted -&gt; open a task to write the missing memory; tool_error -&gt; open a task to fix the recurring error; merge_plans -&gt; retag a stranded captured plan's notes onto the plan that holds the steps and settle the capture as merged; stale_task -&gt; drop the task, or mark it done when commits name it; settle_plan -&gt; drop a stalled plan's open steps, or mark an empty plan's note abandoned). A proposal whose memory has gone inactive, or whose task or plan was claimed, touched or closed, since it was raised is settled as dismissed instead, with the reason under settled. Rejecting has two strengths: action=dismiss discards this proposal and the evidence behind it, so a pattern that keeps recurring is raised again later; action=hide blocks the pattern permanently, so no recurrence re-raises it. Prefer dismiss unless the suggestion is wrong in principle rather than wrong for now. Both are reversible by the owner from the console. The owner can switch agents' applying off (gardener.agents_may_apply): gardener_proposals then says so, and this tool refuses apply, dismiss and hide alike, leaving every decision to the owner on the console.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -15274,7 +15483,7 @@ positionals (`ready`, `task list`, `task add`, `plan list`, `status`, `usage`,
 ## JSON output {#json-output}
 
 Every read command takes `--json`: `recall`, `memory read`, `memory list`,
-`note read`, `note list`, `ready`, `task list`, `plan list`, `plan show`,
+`note read`, `note list`, `ready`, `task list`, `task wait`, `plan list`, `plan show`,
 `status`, `sessions`, `mishaps`, `project isolation`, `usage`, and `version`. With it, the
 command prints the daemon's own answer - the tool's result, or the console
 route's JSON - byte for byte, followed by a newline. It is not re-encoded from
@@ -15297,7 +15506,7 @@ receives something other than `seamlessd`'s answer. What a CLI gains over an MCP
 client is only the pipe: an MCP client caps how much of a result its agent sees,
 and a shell does not.
 
-Three commands assemble or filter their answer, and say so:
+Four commands assemble or filter their answer, and say so:
 
 - `seam status --json` prints the two answers it is made of, each as received:
   `{"healthz": <GET /healthz>, "project_list": <the project_list result>}`. A half
@@ -15309,6 +15518,9 @@ Three commands assemble or filter their answer, and say so:
 - `seam ready --json` prints `tasks_ready`'s answer, which always carries both
   the `ready` and the `blocked` lists, plus `gated` and `gates` whenever some
   work waits on people; `--blocked` adds nothing to it.
+- `seam task wait --json` prints the wait's own outcome, which no one answer
+  carries: `{"id", "wake", "status", "gate", "claimed", "waited_seconds"}`
+  ([details](#seam_task_wait)).
 
 ## Which session a command acts in {#which-session}
 
@@ -15332,7 +15544,8 @@ See [How tool calls find their session](/concepts/sessions/#process-binding).
 ## Agent loop
 
 The four commands an agent - or you, standing in for one - uses to start a
-session, write knowledge, and search it back.
+session, write knowledge, and search it back, plus [`seam tell`](#seam_tell),
+which points another live session at a note.
 
 ### seam prime {#seam_prime}
 
@@ -15403,6 +15616,26 @@ is an error naming the fix. Pass `--project global` to file the note globally
 
 `--project` binds on either side of the URL: `seam capture --project p URL` and
 `seam capture URL --project p` are the same line.
+
+### seam tell {#seam_tell}
+
+```bash
+seam tell --note ID [--session NAME] <session>
+```
+
+Calls `session_tell`: write the message in a note first, then name the session
+to tell - the `cc/<id>` or `cx/<id>` on its briefing's `Seam session` line, a
+`sess/...` name, or its ULID - and the note. It prints
+`told <session> about note <id>: it is told once, at its next prompt or
+Seamless tool call`. The session is told once, with the note's id and project,
+never its text; an idle session is told at its next prompt. `--session` names
+the session the tell comes from, as on the task commands. The server's
+refusals - a note you cannot read, a session not found, not active or another
+account's, a project you may not write into or that may not read the note's,
+too many tells waiting - come back in its words with exit 1. Tells are an
+[optional feature](/reference/console/#optional-features), off by default:
+while it is off on the server, the command says so and exits 1. See
+[session_tell](/reference/mcp/sessions-memory-recall/#tells) for the rules.
 
 ## Memories and notes
 
@@ -15615,6 +15848,67 @@ Without `--force`, calls `tasks_release`, which only releases a claim you hold.
 `--force` is the owner override and takes a different route entirely: it POSTs
 to the console's release endpoint, which is bearer-authenticated and force-releases
 any holder's claim. Agents on the MCP surface cannot reach that path.
+
+### seam task wait {#seam_task_wait}
+
+```bash
+seam task wait [--until STATES] [--timeout D] [--start-within D] [--interval D] [--json] [--session NAME] <id>
+```
+
+Waits until a task reaches a state. It is made for an agent's background mode:
+the agent is re-invoked when the command exits. It asks `tasks_list id=<id>`
+every `--interval` (default `30s`, at least `2s`), under the fence
+`seam task list --id` meets: a task this connection may not read is refused by
+the first call, and the wait ends there. Every state is read from the task's
+own row, never from its events, so a lapsed lease or a reaped claim, which
+record no transition, still wake it - and the wait sees states, not every
+change between two polls.
+
+| State | Wakes when |
+|---|---|
+| `done`, `dropped` | the task's status is that |
+| `gated` | it has an open gate (a gate-kind task's gate is open until it is cleared) |
+| `gate-cleared` | its gate was cleared |
+| `released` | a claim the wait saw has ended, and the task is open |
+| `claimed` | a live claim holds it |
+| `lapsed` | it is in progress with its lease past |
+| `ready` | it is open, with no open blocker and no open gate |
+
+`--until` takes a comma list of them (default
+`done,dropped,gated,released,lapsed`); an unknown state is a command-line
+error. The first read is the baseline: a state already true then returns at
+once. `ready` comes from the row when the task has no blockers, and otherwise
+from `tasks_ready`'s agent queue for the task's project and plan, which never
+names a blocker the connection may not read: a task outside a
+[fence](/concepts/project-isolation/) that waits on a fenced one wakes when the
+fenced one closes, and the wait learns nothing else about it. `--start-within`
+(default `15m`, `0` for never) wakes `not-started` when the task is still open
+and no claim was seen by then.
+
+It prints one line, which carries ids, states and times only - never the
+title, the body, or a gate's who, what or note:
+
+```text
+seam task wait: task 01K7ABCDEFGHJKMNPQRSTVWXYZ: done; status done; 1260s
+```
+
+`--json` prints one object instead: `id`, `wake`, `status`, `gate` (`open`,
+`cleared` or `none`), `claimed` (whether a live claim holds the task) and
+`waited_seconds`. The command exits 0 on a wake; 124 when `--timeout` (default
+`4h`) ends the wait, the line then saying `timeout` and the last status read; 1
+on a refusal or an error; and 2 on a bad command line. A daemon restart, as an
+automatic update performs, does not end the wait: a poll that cannot connect
+dials the daemon again for up to 30 seconds.
+
+Each poll is a tool call, logged like any other, and the wait's volume was
+measured on a scratch daemon: one poll records one `tool.call` event holding
+the task's answer - the task's JSON plus about 175 bytes, 509 bytes for a task
+with a 200-character body and 4,356 for one with a 4,000-character body - and
+moves the heartbeat of the session it acts as, which keeps that session live
+while it waits. One waiting hour at the default interval is 120 such events,
+about 61 KB, or 520 KB for the larger task; a 10-second interval would make it
+360 events and up to 1.6 MB. Tool events are pruned after
+`gardener.tool_event_retention_days` (30 by default).
 
 ## Repo locks
 
@@ -16345,6 +16639,13 @@ time unless `--days` narrows it; `--type` keeps one type's reports (`untyped`:
 those that named none) and `--project` one project's (`global`: the global
 scope's). The type table always counts every type in the scope and window. It
 reads `/console/mishaps?format=json`; `--json` prints that answer as-is.
+Each memory's line reads "named in 3 reports, surfaced 41 times": the reports
+that named it, and the times it surfaced to agents in the window. All time,
+that is the retrieval statistics as of their last rebuild, the count the
+memory's console page shows; with `--days`, it is counted from the event log.
+A report relayed for a subagent ends with who it is for,
+`(cc/quiet-otter, for agent x)`: the name its prefix gave in parentheses before
+the colon ([attribution](/concepts/sessions/#mishaps)).
 
 ### seam usage {#seam_usage}
 
@@ -18269,7 +18570,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening box | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). |
+| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening, tell and tool-time-rules boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
 | `console.level` | Settings → [Experience](/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](/reference/console/#backups) | From the next scheduled backup. |
 
@@ -18626,6 +18927,8 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.screening` | bool | - |
 | `features.repo_locks` | bool | - |
 | `features.diary` | bool | - |
+| `features.tell` | bool | - |
+| `features.tool_rules` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -18663,6 +18966,8 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `gardener.session_idle_minutes` | int | `45` |
 | `gardener.agents_may_apply` | bool, optional | unset |
 | `gardener.auto_apply` | []string | - |
+| `gardener.stale_task_days` | int | `60` |
+| `gardener.stalled_plan_days` | int | `30` |
 | `capture.allowed_ports` | []int | `[80, 443]` |
 | `plan_capture.enabled` | bool | `true` |
 | `plan_capture.auto_task` | bool | `true` |
@@ -18920,6 +19225,26 @@ features:
   # minutes a conversation. The console's toggle applies without a restart.
   # env: SEAMLESS_FEATURES_DIARY
   diary: false
+  # Tell: the session_tell MCP tool and seam tell, with which an agent points
+  # another live session at a note it left for it. The recipient is told once,
+  # at its next prompt or Seamless tool call, with the note's id and never its
+  # text; the sender must be able to read the note, and so must the
+  # recipient's project. The Home welcome card offers it too. Off, the tool
+  # is hidden and seam tell says so; a tell already sent is still delivered.
+  # env: SEAMLESS_FEATURES_TELL
+  tell: false
+  # Tool-time rules: a memory may carry triggers, patterns over the Bash
+  # commands agents run (frontmatter triggers, or memory_write's and
+  # memory_edit's triggers argument, which exists only while this is on).
+  # Claude Code's PreToolUse hook matches every Bash call against the triggers
+  # in the session's scope: a match shows the agent that memory beside the
+  # command's result, or refuses the command when the trigger says refuse and
+  # you confirmed the memory under write screening. seamlessd install-hooks
+  # wires the hook only while this is on, so run it (or let an update run it)
+  # after turning it on or off; doctor warns while the two disagree. Off, no
+  # trigger is deleted.
+  # env: SEAMLESS_FEATURES_TOOL_RULES
+  tool_rules: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -19070,7 +19395,8 @@ gardener:
   enabled: true
   # Minutes between gardener passes: the upkeep, then, when enabled, the
   # proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,
-  # digest, stale-plan, memory-wanted, tool-error, copy-relocate).
+  # digest, stale-plan, stalled-plan, stale-task, memory-wanted, tool-error,
+  # copy-relocate).
   # env: SEAMLESS_GARDENER_INTERVAL_MINUTES
   interval_minutes: 60
   # Cosine similarity at/above which two active memories are proposed for a merge.
@@ -19085,7 +19411,8 @@ gardener:
   # env: SEAMLESS_GARDENER_DIGEST_DAYS
   digest_days: 30
   # Age (days) beyond which transport-level Interactions events (tool.call,
-  # hook.prompt) are pruned. 0 disables the prune. Domain events are never pruned.
+  # hook.prompt) are pruned, and so are claim notices delivered that long ago.
+  # 0 disables the prune. Domain events and pending notices are never pruned.
   # env: SEAMLESS_TOOL_EVENT_RETENTION_DAYS
   tool_event_retention_days: 30
   # Days after which a captured Claude Code plan still in draft/presented is
@@ -19120,6 +19447,19 @@ gardener:
   # console's choice wins over this until you reset it there.
   # env: SEAMLESS_GARDENER_AUTO_APPLY (comma-separated)
   # auto_apply: [memory_wanted, tool_error]
+  # The work record's passes, shown at their defaults; 0 disables one. Both
+  # keys stay commented out here: a release older than them would refuse them.
+  # Days an open, ready step (no unfinished blocker, no open gate, not starred)
+  # goes untouched before it is proposed for settling: dropped, or done when
+  # commits recorded on the task or a mapped repo's history name it.
+  # env: SEAMLESS_GARDENER_STALE_TASK_DAYS
+  # stale_task_days: 60
+  # Days a composed plan goes with nothing moving before it is proposed for
+  # settling: a stalled plan (open steps, none claimed, none waiting on people)
+  # has its open steps dropped, an empty one (a plan note and no steps) has its
+  # note marked abandoned. Captured plans are stale_plan_days' business.
+  # env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS
+  # stalled_plan_days: 30
 
 capture:
   # Destination ports the capture_url tool may dial, enforced in the dialer on
@@ -19368,7 +19708,8 @@ URL: https://thereisnospoon.org/docs/reference/hooks/
 
 
 Seamless installs hooks for two clients: seven for Claude Code (including
-plan-mode capture) and five for [Codex](#codex-local-host-five-hooks). The
+plan-mode capture), and an eighth while [tool-time rules](#tool-time-rules)
+are on, and five for [Codex](#codex-local-host-five-hooks). The
 hooks are what makes sessions ambient - an agent gets a briefing at session
 start, its prompts get matched against stored memories, and its findings get
 harvested, all without the agent calling a single MCP tool. Every hook fails
@@ -19392,12 +19733,13 @@ hook client.
 
 | | Claude Code | Codex (app, CLI, IDE) | Claude app chat |
 |---|---|---|---|
-| Hooks installed | seven | five | none - MCP only |
+| Hooks installed | seven, eight with [tool-time rules](#tool-time-rules) on | five | none - MCP only |
 | Command form | exec form (`command` + `args`), identical on every OS | shell string, plus a `command_windows` variant | - |
 | Session close | `SessionEnd` harvests and completes | no `SessionEnd` - [the idle reaper expires it](/codex-cli/#no-sessionend-the-reaper-closes-sessions) | explicit `session_end`, or it never closes |
 | Trust gate | none | [/hooks approval](/codex-cli/#trust-the-hooks-once) before any hook runs | - |
 | Injection cap | none | 2,400 estimated tokens per response | - |
 | Plan capture | `PostToolUse` + `PermissionRequest` | none | - |
+| Tool-time rules | `PreToolUse` on `Bash`, while the feature is on | none | - |
 
 ## Claude Code: seven hooks
 
@@ -19417,6 +19759,10 @@ install order:
 Timeouts are in seconds, Claude Code's unit. Server-side the briefing and recall
 paths are additionally bounded at 2s and the capture paths at 8s, so a slow store
 cannot spend the whole hook budget.
+
+While [tool-time rules](#tool-time-rules) are on, `install-hooks` adds an
+eighth, `PreToolUse` on `Bash` (3s, `seam hook pre-tool-use`), from its own
+definition beside `seamlessHooks` (`internal/hooks/install_toolrules.go`).
 
 Under `peer_auth`, a `SessionStart` in a locked project's repository answers
 with the locked notice instead of the briefing. The notice gives the lock's
@@ -19528,7 +19874,8 @@ a relayed `unauthorized` would land in every prompt. Only a misconfigured
 event name or `--client` value (an install bug, not a runtime condition) is a
 hard error.
 Each hook also gives up 1s before its client would kill it - at 4s on
-`UserPromptSubmit`, 9s on the rest - so a server that never answers, such as
+`UserPromptSubmit`, 9s on the rest, and `PreToolUse`, which runs before every
+Bash call, at 1s after a single dial - so a server that never answers, such as
 one on a LAN the laptop has left, where a dial hangs rather than being
 refused, still ends in a quiet exit 0 rather than a hook-timeout warning. A
 reply reaches stdout only once all of it has arrived: one the deadline or a
@@ -19610,6 +19957,20 @@ one may see it, and what to do; a Seamless tool result may carry
 it first instead, and whichever does carries it alone. The conversation's
 sessions are its ambient session and every explicit session `session_start`
 linked to it. See [lease-based task claiming](/concepts/lease-based-task-claiming/).
+
+Two notices that are not losses ride the same delivery, once each. A session
+holding a step whose open gate someone else clears - another session with
+`tasks_update gate_clear`, or you with **Mark as handled** in the console - is
+told `Gate cleared: the gate on task <id> in project <project> was cleared at
+<time>. Read it with tasks_list id=<id>.`, whether its lease is live or lapsed;
+clearing its own gate tells it nothing. With the
+[tell](/reference/mcp/sessions-memory-recall/#tells) optional feature on, a
+session another session pointed at a note with `session_tell` or
+[`seam tell`](/reference/cli-seam/#seam_tell) is told `Message: session <name>
+left a message for you in note <id> (project <project>) at <time>. Read it with
+notes_read id=<id>, act on it, and answer in that note.`, naming the sender only
+when this session may see it. Neither carries a word of the task, its gate or
+the note.
 
 ## Transcript copies {#transcripts}
 
@@ -19888,6 +20249,71 @@ holder at all (its release, or the owner's force-release, which the
 started before repo locks were on records nothing and hears nothing until
 its next start.
 
+## Tool-time rules {#tool-time-rules}
+
+Tool-time rules are an [optional feature](/reference/console/#optional-features)
+(`features.tool_rules`, off by default; Settings → Features in the console).
+A memory can carry [`triggers`](/concepts/memory/#triggers): patterns over the
+Bash commands an agent runs, each with a mode, `warn` (the default) or
+`refuse`. While the feature is on, `seamlessd install-hooks` adds an eighth
+Claude Code hook:
+
+| Event | Matcher | Transport | Timeout | Endpoint | Effect |
+|---|---|---|---|---|---|
+| `PreToolUse` | `Bash` | command (`seam hook pre-tool-use`) | 3s | `/api/hooks/pre-tool-use` | Matches the command against the triggers of the memories in the session's scope, and warns or refuses. |
+
+Before every Bash call, the daemon matches the command (its first 64 KiB)
+against the triggers of the active memories in the session's scope: its
+project and, unless the project is sealed, the global scope, with the
+projects a conversation's live grants open beside them. Every match is
+checked against the caller's own reach, so a locked project, a restricted
+account's fence and isolation hold here as they hold for recall.
+
+- **No match**, the feature off, a tool other than Bash, or a Codex request:
+  the plain ack, and the command runs as it would have.
+- **A warn**: one `<seam-rule>` block per matched memory, at most two, as
+  `additionalContext`. Claude Code hands it to the agent beside the command's
+  result: **the command has already run** when the agent reads the rule. A
+  warn is a reminder for the next command, not a guard on this one.
+- **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
+  shows the agent the blocks and what to do. A refuse takes effect only on a
+  memory the owner confirmed as it reads now - [write
+  screening](/guides/write-screening/)'s release, **Mark safe** or **Accept**,
+  a confirmation that lapses when the memory or its triggers change. On any
+  other memory a refuse trigger warns, and its block says so.
+  A refuse wins over a warn, and a refusing memory is named first.
+
+```text
+<seam-rule>This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push</seam-rule>
+Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.
+```
+
+An unconfirmed refuse rule's block ends `[a refuse rule the owner has not
+confirmed, so it warns]` before its `memory_read` pointer, and
+`memory_write`'s answer says the same when an agent writes one.
+
+Each named memory is recorded as a `rule.matched` event: the memory, the tool,
+the trigger's mode and the outcome (`warned` or `refused`), never the command,
+which can hold a secret. The text is recorded as an injection with no utility
+weight: a rule shown at a command is exposure, not demand.
+
+**The cost, and why the hook follows the feature.** The hook fires before
+every Bash call, and starting `seam` for one costs tens of milliseconds of
+the agent's time, so it is installed only while the feature is on. Turning
+the feature on or off takes effect for the hook at the next
+`seamlessd install-hooks`, which an update reruns. `seamlessd doctor` warns
+when the two disagree: the feature on with no hook (no Bash call is
+checked), or the hook installed with the feature off (every Bash call starts
+`seam` for nothing). It also names the memories whose triggers the index
+skips (`triggers`).
+
+**Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
+gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,
+slow or unreachable lets the command run unchecked, with an exit 0 and
+nothing on stdout. A scope's triggers are compiled once and cached for ten
+seconds, so a new trigger applies within ten seconds, while an archived,
+superseded or edited memory stops applying at once.
+
 ## What rides on the query string
 
 A hook body is the agent client's schema, not Seamless's, so everything
@@ -20011,7 +20437,7 @@ What they drive:
 
 ## Why every Claude Code hook is a command {#why-every-hook-is-a-command}
 
-All seven Claude Code hooks are `command` hooks running `seam hook <event>`,
+All Claude Code hooks (seven, eight with tool-time rules on) are `command` hooks running `seam hook <event>`,
 whatever the transport: a plain-http loopback daemon, an `https://` Server, a
 relay or a peer_auth socket. (Codex, above, uses `command` for all five - it has
 no http hook type.) Claude Code also supports `http` hooks, and each hook here
@@ -20030,6 +20456,11 @@ has its own reason not to be one:
   so the hot path never touches the network: the only exception is a session's
   [usage nudge](#usage-nudges), at most one every three minutes, which carries
   nothing of the edit.
+- **`PreToolUse` must fail open at once.** It runs before every Bash call, so
+  a daemon that is down must cost the call nothing: `seam hook pre-tool-use`
+  dials once, with no retry, and exits 0 with nothing on stdout when it
+  cannot reach the daemon, and the socket, relay and `tls.ca_file` transports
+  the other hooks need are the same.
 - **`SubagentStart` mirrors the Codex profile.** Both clients run the same
   `seam hook subagent-start` command, so the subagent lifecycle stays one
   transport and one code path across profiles.
@@ -20149,6 +20580,11 @@ sits safely on the matcher group exactly as it does for Claude Code.
 
 Install behavior:
 
+- **`PreToolUse` follows the feature.** It is written only while
+  [tool-time rules](#tool-time-rules) are on (the effective setting, the
+  console's switch included), and the next install while they are off
+  removes it. `seamlessd uninstall` removes it either way. A Codex install never
+  writes one.
 - **Unknown keys are preserved.** The file is decoded into a generic map, so
   everything Seamless does not own survives.
 - **Backed up once.** The first time Seamless changes a hook file it copies it to
@@ -20986,7 +21422,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, tell or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -21418,11 +21854,13 @@ and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers one optional feature as
-an unchecked box, **Also turn on write screening**: it rides with whichever
-button you press, and unticked it changes nothing at any level. It is a
-feature, not part of a level, because it changes what your agents receive (see
-[Held](#held)); once the card is gone, Settings > Features is the way in.
+back, on any device. Beside the levels the card offers two optional features as
+unchecked boxes, **Also turn on write screening** and **Also turn on tells**:
+each rides with whichever button you press, and unticked it changes nothing at
+any level. They are features, not part of a level, because they change what
+your agents receive (see [Held](#held)) or can do (a [tell](#optional-features)
+points another live session at a note); once the card is gone, Settings >
+Features is the way in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's **Change experience
 level** action goes there too.
@@ -22045,8 +22483,10 @@ the same ones, its name ending with the account
 **Projects**: bars by agent time, or by model tokens on a day with none. Then
 **Tasks closed**, **Kept** (a superseded or archived memory is marked), and
 **Moments**: plans shipped, commits recorded (with what recorded them), flags
-set, and mishaps the agents reported. **Show as table** lists every figure the
-charts draw.
+set, and mishaps the agents reported, each with its type and the session that
+reported it, and, for one it relayed for a subagent, who it was for ("reported
+by cc/quiet-otter for agent x"; `attribution` in the JSON). **Show as table**
+lists every figure the charts draw.
 
 **The rail.** The month as a heat grid shaded by agent time, then its days,
 newest first: each with a bar of its agent time against the month's busiest
@@ -22497,7 +22937,8 @@ last marked them reviewed (nothing at zero), and `g` then `f` opens it; the
 Overview's mishap card and the check-in's mishap count open it too.
 
 - **Type chips** - All, then each type with its count - `shell-trap`,
-  `wrong-target`, `live-state`, `ignored-warning`, `fabricated`, `other` - and
+  `wrong-target`, `live-state`, `ignored-warning`, `fabricated`, `stray-file`,
+  `skipped-step`, `guard-refusal`, `other` - and
   **untyped**: reports that named no type, among them every report written
   before types existed. The counts cover the project and window in view
   whatever type is selected; point at a chip for what its type means.
@@ -22509,18 +22950,33 @@ Overview's mishap card and the check-in's mishap count open it too.
 - **Reports** - each with its type (or `untyped`), its text with the type
   prefix taken off, its project (click it to keep only that scope's reports),
   the session that reported it with its agent, and the memories it named.
+  A report relayed for a subagent says who it is for (**for agent x**): the
+  name its prefix gave in parentheses before the colon
+  ([attribution](/concepts/sessions/#mishaps)). A report recorded before
+  attributions existed keeps the type it was recorded with, so one written
+  `shell-trap (agent x): ...` then still reads untyped.
   Click a row to read its event in the [reading panel](#read-in-place).
-- **Memories named** - every memory the reports in view named, with how many
-  named it. A memory many reports name is one that is not preventing its
-  mishap.
+- **Memories named** - every memory the reports in view named: "named in 3
+  reports, surfaced 41 times", how many of the reports in view named it, and
+  how many times it surfaced to agents in the window, whatever the type and
+  project. All time, that is the retrieval statistics as of their last
+  rebuild, the count the memory's own page shows: the daemon's upkeep
+  rebuilds them on its schedule, and the Overview, the Memories screen, a
+  memory's page and the Retrieval screen as they open, but this screen never
+  does, so its live updates stay quick. A narrower window is counted from the
+  event log. A memory many reports name is one that is not preventing its
+  mishap: surfaced often, agents saw it and did not heed it; surfaced rarely,
+  it is not reaching them. Neither number has a target, so neither is judged.
 
 Filters: `?type=` (a type, or `untyped`), `?project=` (a slug, or `global`),
 and the window `?w=24h|7d|30d|all` (all time by default) or `?days=N`. A value
 the page cannot read is a 400 naming what it takes. `?format=json` answers
 `total`, `types` (each with its `count` and `meaning`), `shown` (the reports the
-filters select), `mishaps` (each with `type`, `text`, the recorded
-`description`, `project`, `sessionId`, `session` and `memories`), `memories`
-(each with its `count`), `review` (`at`, when you last marked the reports
+filters select), `mishaps` (each with `type`, `attribution` when it names one,
+`text`, the recorded `description`, `project`, `sessionId`, `session` and
+`memories`), `memories` (each with its `count`, and `surfaced`, the times it
+surfaced in the window, all time from the retrieval statistics and a narrower
+window from the event log), `review` (`at`, when you last marked the reports
 reviewed, and `new`, how many arrived since; absent while no report exists),
 each report's `new`, and `locked` while peer_auth leaves locked projects
 out. The list holds the newest 200.
@@ -22566,7 +23022,9 @@ Every item reads the same way:
   - a memory: **In use** (how often it surfaced, how long ago, its utility
     score, the sessions it surfaced to), what replaced it and what it
     replaces, up to five more of its kind in its project with a link to all,
-    and its file path;
+    and its file path. Once a [mishap report](#mishaps) has named the
+    memory, **In use** opens with how many have ("named in 3 mishap
+    reports", the Mishaps page's count for it), with no band and no change;
   - a note: **On this page** (its h2 and h3 headings as links, once there are
     two), the plans it is **part of** with their progress, more notes in its
     project (its working copies left out, as on the list), and its file path;
@@ -22577,6 +23035,11 @@ Every item reads the same way:
     [Plans](#plans)): its narrative note, the notes attached to it and its
     project. A plan has no place in a list, so its page has no previous or
     next.
+
+While [tool-time rules](#optional-features) are on, a memory's facts also
+show its triggers (`Bash: make\s+install (refuse)`, or `trigger 2: skipped`
+with the reason in its tooltip), and its **In use** card says how many times
+they matched ("matched 3 times").
 
 An archived or superseded memory keeps its banner and **Restore** at the top
 of the page, and a note [Held](#held) keeps says so there. A locked project's
@@ -23103,7 +23566,7 @@ Gardener**, and **Ask for a cleanup** is a button that unfolds the ask box
 (with no chat model configured it is one line pointing at Settings); the queue
 follows, as a rail of proposals beside the reader. From the Standard level,
 **Type** (All, Split plans, Errors & gaps, Memory cleanup, Plan settlements,
-Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
+Task cleanup, Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
 narrow the rail. The
 reader says why each proposal was raised in a plain sentence. A merge shows
 both memories side by side - each body, when it last changed, when it was
@@ -23148,7 +23611,8 @@ decision records who made it. The newest ten land in **Recently decided** with
 an Undo; the **decision history** (`/console/gardener/decisions`) pages
 through all of them, newest first, with the outcome, who decided (you; an
 agent, by its session's name when a session made the call; automatic apply;
-the gardener settling a proposal whose memory had gone inactive; or unknown
+the gardener settling a proposal whose memory had gone inactive or whose task
+or plan had moved on; or unknown
 for a decision made before this was recorded), the note or task an apply
 produced, and Undo wherever it can be taken back. A hide is additionally listed under **Hidden forever**, where
 **Unhide** lifts the block without returning the proposal to the queue. The
@@ -23464,7 +23928,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are four today. [Momentum](#momentum) and the Now screen's
+There are six today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -23475,8 +23939,8 @@ screens, the trials search scope, and the `lab_open`, `trial_record`, and
 `trial_query` MCP tools. Screens and tools move together on purpose, so an
 agent never sees a tool for a screen you switched off.
 
-**Write screening** is the only feature that changes what agents receive
-rather than what the console shows. On, every agent write to a memory or note
+**Write screening** changes what agents receive rather than what the console
+shows. On, every agent write to a memory or note
 is screened, the suspicious ones - and any change to a binding rule by a
 session that read outside text, and any supersede or delete of a constraint -
 wait on the [Held](#held) screen instead of landing, and briefing and recall
@@ -23511,6 +23975,30 @@ hook answers and writes as before, except that a session's ordinary edits send
 one [usage nudge](/reference/hooks/#usage-nudges) an hour, which the daemon
 answers and does nothing with.
 
+**Tell** owns the `session_tell` MCP tool and `seam tell`: an agent writes a
+message in a note and points another live session at it, and that session is
+told once, at its next prompt or Seamless tool call, with the note's id and
+never its text ([the rules](/reference/mcp/sessions-memory-recall/#tells)).
+Turn it on here, with the Home welcome card's box, with `features.tell: true`
+in the config file, or with `SEAMLESS_FEATURES_TELL=true`. Like write
+screening it changes what agents get rather than what the console shows: it
+owns no screen. Turning it off hides the tool; a tell already sent is still
+delivered, and no note is touched.
+
+**Tool-time rules** let a memory carry [triggers](/concepts/memory/#triggers):
+patterns over the Bash commands agents run. While it is on, Claude Code's
+`PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash
+command against them and shows the agent the memory a command matched
+(warn), or refuses the command when the memory's trigger says refuse and the
+owner confirmed the memory. It owns the `triggers` argument of `memory_write`
+and `memory_edit`, a memory's triggers on its [own page](#item-page), and the
+hook itself, which `seamlessd install-hooks` writes only while the feature is
+on: turning it on takes effect once the next install (or update) adds the
+hook, and `seamlessd doctor` warns while the two disagree. Its row's chip
+counts the triggers kept. Turning it off deletes no trigger: they stay in
+the memories' files. The Home welcome card offers it, unchecked, beside
+write screening and tells, because all three change what agents receive.
+
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched
 off" page that links back here (a JSON caller gets a 403), and switching it back
@@ -23527,6 +24015,7 @@ each row is for - it reports the feature's own rows whether it is on or off.
 | The agent briefing | The next session start - repo locks' LOCK lines and write screening's marks read the same stored override the console gates on. |
 | A client's tool list | The next time it lists tools, in practice its next session. Seamless declares `listChanged: false` and sends no tool-list notification, so a connected client keeps the list it already has. |
 | The client-side skill | The next `seamlessd install-hooks` run. The daemon does not reach into `~/.claude/skills` on a toggle, so `seamlessd doctor` raises an **info** line while a skill for a disabled feature is still sitting in a client's skill home. |
+| The tool-time rules hook | Its answers follow the switch at once (off, the plain ack); the hook itself is added or removed by the next `seamlessd install-hooks` run, and `seamlessd doctor` warns until then. |
 
 Each save writes a **stored override** row in the database - the same layer the
 briefing form uses. It wins over file and env, never touches your config file,
@@ -24050,6 +24539,7 @@ Field by field:
 | `favorite` | author | `true` when starred (console, `seam fav`, or `favorite_set`). A starred memory is pinned within its section of its project's briefings and boosted in recall. Omitted when false; hand-editing it works - the watcher reindexes. Starring never bumps `updated`. |
 | `tags` | author | Flow-style list. Omitted when empty. Also the `plan:<slug>` composition key. |
 | `may_contain` | system | [Provenance stamps](/concepts/project-isolation/#provenance-stamps): one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in. Written only with `isolation.requests` on, and no write removes one. |
+| `triggers` | author | [Tool-time rules](/reference/hooks/#tool-time-rules): a block list of entries, each `tool: Bash`, `command:` an RE2 pattern over the command (at most 512 bytes), and `mode: warn` or `refuse` (warn when omitted); at most 8. Omitted when empty. `memory_write` and `memory_edit` set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and `seamlessd doctor` names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See [triggers](/concepts/memory/#triggers). |
 
 Timestamps are RFC3339 strings on disk. Any key not in that set is preserved
 verbatim through a parse/render round-trip (Obsidian plugin fields and the like
@@ -24124,6 +24614,10 @@ losslessly, same as memories.
   and body. Self-contained, managed directly by the files layer.
 - `embeddings` - one float32 BLOB vector per item (little-endian), with its model
   and dims. Brute-force cosine; there is no vector database.
+- `memory_triggers` - each memory's [triggers](/concepts/memory/#triggers) as
+  the index read them: tool, pattern and effective mode for an entry the
+  [tool-time rules](/reference/hooks/#tool-time-rules) matcher applies, and
+  the reason for one it skips. Written whether or not the feature is on.
 
 **DB-of-record state that exists nowhere else.** These have no file behind them,
 so losing `seam.db` loses them:
@@ -24171,7 +24665,9 @@ so losing `seam.db` loses them:
   holder and its waiters that server's sessions.
 - `trials` - research lab records with queryable JSON metrics.
 - `events` - the append-only log behind telemetry, the console feed, and
-  retrieval stats.
+  retrieval stats. A `rule.matched` event (tool-time rules) names the memory,
+  the tool, the trigger's mode and the outcome, never the command, and is kept
+  like the rest: only the transport events are pruned.
 - `retrieval_stats` - inject/read counters plus the per-memory time-decayed
   utility score with its per-signal demand breakdown, rebuilt from events.
 - `projects` - slugs, parent topology, retirement.
@@ -24753,7 +25249,7 @@ violation is visible in the import block.
 | `files` | domain | The markdown layer: frontmatter parse/render, atomic writes, the watcher, startup reconciliation, and synchronous indexing of what it wrote. | `core`, `llm`, `store`, `validate` |
 | `lifecycle` | domain | Supersession, archival, provenance. The only writer of `invalid_at`/`superseded_by`. | `core`, `files` |
 | `retrieve` | domain | The briefing assembler, the prompt-context matcher, and recall/search (FTS5 + cosine, RRF-fused). | `config`, `core`, `llm`, `plans`, `store` |
-| `gardener` | domain | The timed passes (dedup, staleness, digest, stale-plan) and request-driven interpretation. Writes proposals; never mutates a memory. | `config`, `core`, `events`, `files`, `lifecycle`, `llm`, `plans`, `store` |
+| `gardener` | domain | The timed passes (dedup, staleness, digest, stale-plan, and the work record's stalled-plan and stale-task) and request-driven interpretation. Writes proposals; never mutates a memory, a task or a plan until one is applied. | `config`, `core`, `events`, `files`, `gitread`, `harvest`, `lifecycle`, `llm`, `plans`, `store` |
 | `plans` | domain | The captured-plan vocabulary: note-slug prefixes, the `plan-status` tag lifecycle, the tracking-task composition. One home so the tag spellings cannot drift. | `core`, `store` |
 | `capture` | domain | SSRF-safe URL fetch: private-IP rejection, a pinned dialer, a port allowlist, redirect validation, a size cap. | - |
 | `archive` | domain | Instance archives: `VACUUM INTO` snapshot + corpus + manifest out, guarded tar extraction and restore-or-merge back in. Never imports `config` - an archive is described by its manifest and the data dir it is handed, not by whichever process is holding it. | `core`, `files`, `llm`, `store`, `validate` |
@@ -25264,8 +25760,8 @@ Two places outside `internal/mcp` also track the surface:
   doctor` reports registered against exposed: it reads the effective feature
   state from `GET /console/settings?format=json` and subtracts the tools of the
   features that are off, derived from the registry rather than from a second
-  number to keep current (`37 registered, 30 exposed (research, repo_locks
-  disabled)`; `37 tools (expected 37)` when everything is on). With that state
+  number to keep current (`38 registered, 30 exposed (research, repo_locks,
+  tell disabled)`; `38 tools (expected 38)` when everything is on). With that state
   unreadable - an
   unreachable endpoint, or a pre-features daemon whose settings JSON carries no
   `featuresConfig` - it judges a **range** instead of a number and says why,

@@ -242,7 +242,7 @@ func TestWelcomeCard_TickedOptInTurnsScreeningOn(t *testing.T) {
 	evs := featureEvents(t, f.db)
 	require.Len(t, evs, 1)
 	require.Equal(t, "console", evs[0].Payload["by"])
-	require.Equal(t, map[string]any{"research": true, "screening": true, "repo_locks": false, "diary": false},
+	require.Equal(t, map[string]any{"research": true, "screening": true, "repo_locks": false, "diary": false, "tell": false, "tool_rules": false},
 		evs[0].Payload["features"])
 	level, _, _, _, err := store.ConsoleLevel(context.Background(), f.db, "basic")
 	require.NoError(t, err)
@@ -250,7 +250,7 @@ func TestWelcomeCard_TickedOptInTurnsScreeningOn(t *testing.T) {
 	// Once on, the card no longer offers it.
 	require.NoError(t, store.SetSetting(context.Background(), f.db, store.SettingConsoleLevel,
 		`{"level":"standard","source":"chosen","welcomed":false}`))
-	require.NotContains(t, getPeek(t, f.mux, "/console/").Body.String(), `data-welcome-optin`)
+	require.NotContains(t, getPeek(t, f.mux, "/console/").Body.String(), `data-welcome-optin="screening"`)
 
 	// The dismissal carries the box too, and a present box with another value
 	// is refused rather than read as off.

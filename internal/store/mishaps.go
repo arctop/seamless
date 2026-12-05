@@ -108,6 +108,13 @@ type MishapReport struct {
 	// report written before types existed. A payload type outside
 	// core.MishapTypes reads as none too, here and in every filter.
 	Type core.MishapType
+	// Attribution is who the report is about, as its type prefix named it in
+	// parentheses (a report relayed for a subagent), recorded beside the type
+	// at ingestion; "" for none. It belongs to the prefix: a report read as
+	// untyped reads none, its text keeping the parenthetical as written. No
+	// report recorded before attributions existed carries one: nothing is
+	// re-read from its text.
+	Attribution string
 	// Description is the report as the agent wrote it, type prefix and all.
 	Description string
 	// ItemIDs are the memories the report named, matched once at ingestion.
@@ -194,7 +201,7 @@ func ListMishaps(ctx context.Context, db *sql.DB, f MishapFilter) ([]MishapRepor
 		if r.At, err = core.ParseTime(ts); err != nil {
 			return nil, fmt.Errorf("store.ListMishaps: event %s: %w", r.ID, err)
 		}
-		r.Type, r.Description, r.ItemIDs = decodeMishap(payload)
+		decodeMishap(payload, &r)
 		out = append(out, r)
 	}
 	if err := rows.Err(); err != nil {
@@ -203,28 +210,28 @@ func ListMishaps(ctx context.Context, db *sql.DB, f MishapFilter) ([]MishapRepor
 	return out, nil
 }
 
-// decodeMishap reads a mishap payload's type, description and memory ids.
-// Each field is read on its own, so one of an unexpected shape costs only
-// itself; a type outside the vocabulary reads as none.
-func decodeMishap(payload string) (core.MishapType, string, []string) {
+// decodeMishap reads a mishap payload's type, attribution, description and
+// memory ids into r. Each field is read on its own, so one of an unexpected
+// shape costs only itself; a type outside the vocabulary reads as none, and
+// so does the attribution its prefix carried.
+func decodeMishap(payload string, r *MishapReport) {
 	var p map[string]any
 	if payload == "" || json.Unmarshal([]byte(payload), &p) != nil {
-		return "", "", nil
+		return
 	}
 	typ, _ := p["type"].(string)
-	if !core.MishapType(typ).Valid() {
-		typ = ""
+	if core.MishapType(typ).Valid() {
+		r.Type = core.MishapType(typ)
+		r.Attribution, _ = p["attribution"].(string)
 	}
-	desc, _ := p["description"].(string)
-	var ids []string
+	r.Description, _ = p["description"].(string)
 	if list, ok := p["item_ids"].([]any); ok {
 		for _, v := range list {
 			if id, ok := v.(string); ok && id != "" {
-				ids = append(ids, id)
+				r.ItemIDs = append(r.ItemIDs, id)
 			}
 		}
 	}
-	return core.MishapType(typ), desc, ids
 }
 
 // CountMishaps tallies the reports f selects: by type over its scope and

@@ -123,6 +123,10 @@ func (s *Service) invertApply(ctx context.Context, p store.Proposal, now time.Ti
 		return s.undoMergePlans(ctx, p, now)
 	case store.ProposalMemoryWanted, store.ProposalToolError:
 		return s.undoOpenedTask(ctx, p, now)
+	case store.ProposalStaleTask:
+		return s.undoStaleTask(ctx, p, now)
+	case store.ProposalSettlePlan:
+		return s.undoSettlePlanProposal(ctx, p, now)
 	default:
 		return fmt.Errorf("no undo for proposal kind %q", p.Kind)
 	}
