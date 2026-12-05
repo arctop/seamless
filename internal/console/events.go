@@ -428,6 +428,10 @@ func proposalNames(p store.Proposal) []proposalName {
 		}
 	case store.ProposalAbandonPlan, store.ProposalShipPlan, store.ProposalMergePlans:
 		add(subjectPlan, payloadStr(p.Payload, "slug"), "the plan it settles")
+	case store.ProposalStaleTask:
+		add(subjectTask, payloadStr(p.Payload, "id"), "the task it settles")
+	case store.ProposalSettlePlan:
+		add(subjectPlan, payloadStr(p.Payload, "slug"), "the plan it settles")
 	}
 	return out
 }

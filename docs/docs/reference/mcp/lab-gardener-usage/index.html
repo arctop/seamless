@@ -327,9 +327,21 @@ new proposal of a named kind by itself, recorded as <code>auto</code>.</p>
 <td>copy-relocate</td>
 <td>A stamped memory whose stamps and source references all name one other project. Proposes a <strong>relocate</strong> into that project.</td>
 </tr>
+<tr>
+<td>stalled-plan</td>
+<td>A composed plan nothing moved in for <code>gardener.stalled_plan_days</code>: open steps none claimed, starred or waiting on people, or a plan note with no steps. Proposes a <strong>settle_plan</strong>: applying drops the open steps, or marks the empty plan's note abandoned. At most three a run.</td>
+</tr>
+<tr>
+<td>stale-task</td>
+<td>An open, ready step untouched for <code>gardener.stale_task_days</code>. Proposes a <strong>stale_task</strong>: applying drops it, or marks it done when commits recorded on the task or a mapped repository's commit subjects name it. At most five a run.</td>
+</tr>
 </tbody>
 </table>
 </div>
+<p>A <code>stale_task</code> or <code>settle_plan</code> whose task or plan was claimed, touched, starred
+or closed since it was raised is moot: <code>gardener_apply</code> settles it as dismissed
+and says why under <code>settled</code>. Each applied close adds one line to the task's
+body naming the proposal, and Undo on the console reopens it.</p>
 <p>Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.</p>
 <p><code>gardener_request</code> takes a request in natural language (&quot;fold the two console
@@ -531,7 +543,7 @@ writes, and occupied-path protections remain the same as direct tools.</p>
 </table>
 </div>
 <h2 id="gardener_proposals">gardener_proposals</h2>
-<p>List pending gardener proposals (merge/consolidate duplicate memories, archive stale memories, write a monthly session digest, reproject a memory to another project, rekind a memory to a different kind, set up a project split, abandon a never-approved captured plan, fold a stranded captured plan into the composition that carries its steps, write a memory agents keep searching for in vain, or fix an error agents keep hitting). Review, then apply, dismiss or hide each with gardener_apply. Read-only.</p>
+<p>List pending gardener proposals (merge/consolidate duplicate memories, archive stale memories, write a monthly session digest, reproject a memory to another project, rekind a memory to a different kind, set up a project split, abandon a never-approved captured plan, fold a stranded captured plan into the composition that carries its steps, write a memory agents keep searching for in vain, fix an error agents keep hitting, settle a ready task nobody has touched in months, or settle a composed plan that stalled or never got steps). Review, then apply, dismiss or hide each with gardener_apply. Read-only.</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -547,7 +559,7 @@ writes, and occupied-path protections remain the same as direct tools.</p>
 <td><code>kind</code></td>
 <td>string</td>
 <td>no</td>
-<td>filter by proposal kind (default: all pending). One of: <code>merge</code>, <code>archive</code>, <code>digest</code>, <code>consolidate</code>, <code>reproject</code>, <code>split</code>, <code>abandon_plan</code>, <code>memory_wanted</code>, <code>tool_error</code>, <code>rekind</code>, <code>ship_plan</code>, <code>relocate</code>, <code>merge_plans</code>.</td>
+<td>filter by proposal kind (default: all pending). One of: <code>merge</code>, <code>archive</code>, <code>digest</code>, <code>consolidate</code>, <code>reproject</code>, <code>split</code>, <code>abandon_plan</code>, <code>memory_wanted</code>, <code>tool_error</code>, <code>rekind</code>, <code>ship_plan</code>, <code>relocate</code>, <code>merge_plans</code>, <code>stale_task</code>, <code>settle_plan</code>.</td>
 </tr>
 <tr>
 <td><code>session</code></td>
@@ -627,7 +639,7 @@ writes, and occupied-path protections remain the same as direct tools.</p>
 </table>
 </div>
 <h2 id="gardener_apply">gardener_apply</h2>
-<p>Resolve a gardener proposal. action=apply carries out the effect (archive -&gt; retire the memory; merge -&gt; supersede the older by the newer; consolidate -&gt; write a unified memory superseding its sources; digest -&gt; save the summary as a note; reproject -&gt; move the memory to another project; rekind -&gt; reclassify the memory's kind in place; split -&gt; create the child/shared projects, link the family, parent the children, retire the source; memory_wanted -&gt; open a task to write the missing memory; tool_error -&gt; open a task to fix the recurring error; merge_plans -&gt; retag a stranded captured plan's notes onto the plan that holds the steps and settle the capture as merged). A proposal whose memory has gone inactive since it was raised is settled as dismissed instead, with the reason under settled. Rejecting has two strengths: action=dismiss discards this proposal and the evidence behind it, so a pattern that keeps recurring is raised again later; action=hide blocks the pattern permanently, so no recurrence re-raises it. Prefer dismiss unless the suggestion is wrong in principle rather than wrong for now. Both are reversible by the owner from the console. The owner can switch agents' applying off (gardener.agents_may_apply): gardener_proposals then says so, and this tool refuses apply, dismiss and hide alike, leaving every decision to the owner on the console.</p>
+<p>Resolve a gardener proposal. action=apply carries out the effect (archive -&gt; retire the memory; merge -&gt; supersede the older by the newer; consolidate -&gt; write a unified memory superseding its sources; digest -&gt; save the summary as a note; reproject -&gt; move the memory to another project; rekind -&gt; reclassify the memory's kind in place; split -&gt; create the child/shared projects, link the family, parent the children, retire the source; memory_wanted -&gt; open a task to write the missing memory; tool_error -&gt; open a task to fix the recurring error; merge_plans -&gt; retag a stranded captured plan's notes onto the plan that holds the steps and settle the capture as merged; stale_task -&gt; drop the task, or mark it done when commits name it; settle_plan -&gt; drop a stalled plan's open steps, or mark an empty plan's note abandoned). A proposal whose memory has gone inactive, or whose task or plan was claimed, touched or closed, since it was raised is settled as dismissed instead, with the reason under settled. Rejecting has two strengths: action=dismiss discards this proposal and the evidence behind it, so a pattern that keeps recurring is raised again later; action=hide blocks the pattern permanently, so no recurrence re-raises it. Prefer dismiss unless the suggestion is wrong in principle rather than wrong for now. Both are reversible by the owner from the console. The owner can switch agents' applying off (gardener.agents_may_apply): gardener_proposals then says so, and this tool refuses apply, dismiss and hide alike, leaving every decision to the owner on the console.</p>
 <div class="table-wrap">
 <table>
 <thead>

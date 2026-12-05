@@ -154,6 +154,11 @@ type proposalCard struct {
 	// ToolError (open a task to fix an error agents keep hitting).
 	ToolError *toolErrorView `json:"toolError,omitempty"`
 
+	// StaleTask (settle a ready step nobody touched) and SettlePlan (settle a
+	// stalled or an empty composed plan): the work record's kinds.
+	StaleTask  *staleTaskView  `json:"staleTask,omitempty"`
+	SettlePlan *settlePlanView `json:"settlePlan,omitempty"`
+
 	// Inbox projections. These drive the rail row and the reader's action
 	// footer only; every one is json:"-" because ?format=json is the seam CLI's
 	// contract and its shape (groups/cards/counts) must not move.
@@ -271,6 +276,7 @@ var queueTaxonomy = []queueSection{
 	{Key: "errors", Label: "Errors & gaps", Icon: "triangle-alert"},
 	{Key: "cleanup", Label: "Memory cleanup", Icon: "brain"},
 	{Key: "plans", Label: "Plan settlements", Icon: "map"},
+	{Key: "tasks", Label: "Task cleanup", Icon: "list-checks"},
 	{Key: "digests", Label: "Digests", Icon: "file-text"},
 }
 
@@ -287,6 +293,8 @@ var sectionOfKind = map[string]string{
 	store.ProposalAbandonPlan:  "plans",
 	store.ProposalShipPlan:     "plans",
 	store.ProposalMergePlans:   "plans",
+	store.ProposalSettlePlan:   "plans",
+	store.ProposalStaleTask:    "tasks",
 	store.ProposalDigest:       "digests",
 }
 
@@ -452,6 +460,63 @@ type mergePlansView struct {
 	IntoSlug     string `json:"intoSlug"`
 	IntoTitle    string `json:"intoTitle"`
 	SharedTokens int    `json:"sharedTokens"`
+}
+
+// staleTaskView is a stale_task proposal: one open, ready step nobody touched
+// in gardener.stale_task_days, and what applying it does (Settle: drop, or
+// done on the evidence listed).
+type staleTaskView struct {
+	TaskID        string   `json:"taskId"`
+	Title         string   `json:"title"`
+	Project       string   `json:"project,omitempty"`
+	PlanSlug      string   `json:"planSlug,omitempty"`
+	Settle        string   `json:"settle"` // drop | done
+	UpdatedAt     string   `json:"updatedAt"`
+	IdleDays      int      `json:"idleDays"`
+	Recorded      []string `json:"recordedCommits,omitempty"`
+	RecordedCount int      `json:"recordedCount,omitempty"`
+	Repo          string   `json:"repo,omitempty"`
+	Commits       []string `json:"commits,omitempty"`
+	MatchedCount  int      `json:"matchedCount,omitempty"`
+}
+
+// Done reports whether applying marks the task done rather than dropping it.
+func (v *staleTaskView) Done() bool { return v.Settle == "done" }
+
+// TouchedDay is the UTC date the task was last touched, "" when unknown.
+func (v *staleTaskView) TouchedDay() string {
+	at, err := core.ParseTime(v.UpdatedAt)
+	if err != nil || at.IsZero() {
+		return ""
+	}
+	return at.UTC().Format("2006-01-02")
+}
+
+// settlePlanView is a settle_plan proposal: one composed plan nothing moved in
+// for gardener.stalled_plan_days, stalled (its open Steps are dropped) or
+// empty (its narrative note is marked abandoned).
+type settlePlanView struct {
+	Variant      string           `json:"variant"` // stalled | empty
+	Slug         string           `json:"slug"`
+	Title        string           `json:"title"`
+	Project      string           `json:"project,omitempty"`
+	Done         int              `json:"done"`
+	Total        int              `json:"total"`
+	Steps        []settleStepView `json:"steps,omitempty"`
+	NoteID       string           `json:"noteId,omitempty"`
+	Status       string           `json:"status,omitempty"` // the narrative's plan-status before (empty)
+	LastActivity string           `json:"lastActivity"`
+	IdleDays     int              `json:"idleDays"`
+}
+
+// Empty reports whether the plan has a narrative and no steps.
+func (v *settlePlanView) Empty() bool { return v.Variant == "empty" }
+
+// settleStepView is one open step a stalled plan's settlement drops.
+type settleStepView struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	Status string `json:"status"`
 }
 
 // planGroup collects the pending proposals of one plan (a split batch) so the
@@ -935,7 +1000,7 @@ func (s *Service) decider(ctx context.Context, by string) decider {
 	case gardener.ByOwner:
 		return decider{"you", "You, on the console.", ""}
 	case gardener.ByGardener:
-		return decider{"the gardener", "Settled by the gardener's upkeep: what it was about had already gone inactive.", ""}
+		return decider{"the gardener", "Settled by the gardener's upkeep: what it was about had already gone inactive or moved on.", ""}
 	case gardener.ByAuto:
 		return decider{"automatic apply", "Applied automatically.", ""}
 	case gardener.ByAgent:
@@ -1210,6 +1275,25 @@ func rowSummary(kind string, c proposalCard) (title, detail string) {
 			return "Fix recurring error", fmt.Sprintf("%s · %d×", c.ToolError.Key, c.ToolError.ErrorCount)
 		}
 		return "Fix recurring error", ""
+	case store.ProposalStaleTask:
+		if v := c.StaleTask; v != nil {
+			title := "Drop stale task"
+			if v.Done() {
+				title = "Mark stale task done"
+			}
+			return title, shownTitle(v.Title) + " · " + projectLabel(v.Project) + " · untouched " +
+				plural(v.IdleDays, "day", "days")
+		}
+		return "Settle stale task", ""
+	case store.ProposalSettlePlan:
+		if v := c.SettlePlan; v != nil {
+			if v.Empty() {
+				return "Retire empty plan", shownTitle(v.Title) + " · " + projectLabel(v.Project)
+			}
+			return "Drop stalled plan's open steps", fmt.Sprintf("%s · %d of %d done · %s", shownTitle(v.Title),
+				v.Done, v.Total, plural(len(v.Steps), "open step", "open steps"))
+		}
+		return "Settle stalled plan", ""
 	default:
 		return c.Label, ""
 	}
@@ -1378,6 +1462,34 @@ func (s *Service) toProposalCard(ctx context.Context, p store.Proposal) proposal
 			SuggestedTitle: payloadStr(p.Payload, "suggested_title"),
 		}
 		c.Reason = payloadStr(p.Payload, "reason")
+	case store.ProposalStaleTask:
+		c.StaleTask = &staleTaskView{
+			TaskID: payloadStr(p.Payload, "id"), Title: payloadStr(p.Payload, "title"),
+			Project: payloadStr(p.Payload, "project"), PlanSlug: payloadStr(p.Payload, "plan_slug"),
+			Settle: payloadStr(p.Payload, "settle"), UpdatedAt: payloadStr(p.Payload, "updated_at"),
+			IdleDays:      int(payloadFloat(p.Payload, "idle_days")),
+			Recorded:      payloadStrList(p.Payload, "recorded_commits"),
+			RecordedCount: int(payloadFloat(p.Payload, "recorded_count")),
+			Repo:          payloadStr(p.Payload, "repo"), Commits: payloadStrList(p.Payload, "commits"),
+			MatchedCount: int(payloadFloat(p.Payload, "matched_count")),
+		}
+		c.Reason = payloadStr(p.Payload, "reason")
+	case store.ProposalSettlePlan:
+		sp := &settlePlanView{
+			Variant: payloadStr(p.Payload, "variant"), Slug: payloadStr(p.Payload, "slug"),
+			Title: payloadStr(p.Payload, "title"), Project: payloadStr(p.Payload, "project"),
+			Done: int(payloadFloat(p.Payload, "done")), Total: int(payloadFloat(p.Payload, "total")),
+			NoteID: payloadStr(p.Payload, "note"), Status: payloadStr(p.Payload, "plan_status"),
+			LastActivity: payloadStr(p.Payload, "last_activity"),
+			IdleDays:     int(payloadFloat(p.Payload, "idle_days")),
+		}
+		for _, st := range payloadList(p.Payload, "steps") {
+			sp.Steps = append(sp.Steps, settleStepView{
+				ID: payloadStr(st, "id"), Title: payloadStr(st, "title"), Status: payloadStr(st, "status"),
+			})
+		}
+		c.SettlePlan = sp
+		c.Reason = payloadStr(p.Payload, "reason")
 	case store.ProposalToolError:
 		c.ToolError = &toolErrorView{
 			Project:        payloadStr(p.Payload, "project"),
@@ -1489,6 +1601,10 @@ func proposalPresentation(kind string) (label, eyebrow, iconName, tone string) {
 		return "Write a missing memory", "Knowledge gap", "search", "pop"
 	case store.ProposalToolError:
 		return "Fix a recurring error", "Error pattern", "triangle-alert", "danger"
+	case store.ProposalStaleTask:
+		return "Settle a stale task", "Task hygiene", "list-checks", "warn"
+	case store.ProposalSettlePlan:
+		return "Settle a stalled plan", "Planning hygiene", "clock", "warn"
 	default:
 		return "Review a knowledge change", "Proposal", "sprout", "brand"
 	}
@@ -1746,6 +1862,10 @@ func proposalWhy(kind string, p map[string]any, c proposalCard) string {
 				e.Key, plural(e.ErrorCount, "time", "times"), plural(e.SessionCount, "session", "sessions"))
 		}
 		return "Agents keep hitting this error."
+	case store.ProposalStaleTask:
+		return "Nobody has touched this ready task in a long while."
+	case store.ProposalSettlePlan:
+		return "Nothing in this plan has moved in a long while."
 	}
 	return "The gardener raised it for your review."
 }
@@ -1808,6 +1928,26 @@ var reasonShapes = []struct {
 	{regexp.MustCompile(`^written by a session bound to (.+), which is now (\S+) -- this memory stayed in the global scope, outside the fence$`), func(m []string) string {
 		return "A session bound to " + m[1] + " wrote it, and " + m[1] + " is now " + m[2] +
 			", but the memory stayed in the global scope, outside the fence."
+	}},
+	// stale_tasks.go
+	{regexp.MustCompile(`^open and ready, untouched for (\d+)d$`), func(m []string) string {
+		return "It has been ready for anyone to claim, and nobody has touched it in " + reasonCount(m[1], "day", "days") + "."
+	}},
+	{regexp.MustCompile(`^open and ready, untouched for (\d+)d, but (\d+) commit\(s\) name it$`), func(m []string) string {
+		return "Nobody has touched it in " + reasonCount(m[1], "day", "days") + ", but " +
+			reasonCount(m[2], "commit names", "commits name") + " it, so the work looks done."
+	}},
+	// stalled_plans.go
+	{regexp.MustCompile(`^(\d+) of (\d+) steps closed and (\d+) open, none claimed or waiting on people, nothing moved in (\d+)d$`), func(m []string) string {
+		closed := " are closed"
+		if m[1] == "1" {
+			closed = " is closed"
+		}
+		return m[1] + " of its " + m[2] + " steps" + closed + " and " + reasonCount(m[3], "is", "are") +
+			" still open, but none is claimed or waits on people, and nothing in it moved in " + reasonCount(m[4], "day", "days") + "."
+	}},
+	{regexp.MustCompile(`^a plan note and no steps, no note of the plan updated in (\d+)d$`), func(m []string) string {
+		return "It has a plan note but no steps, and none of its notes changed in " + reasonCount(m[1], "day", "days") + "."
 	}},
 }
 
@@ -2144,7 +2284,7 @@ func (s *Service) gardenerGroupApply(w http.ResponseWriter, r *http.Request) {
 	}
 	msg := fmt.Sprintf("Applied %s from %s.", plural(applied, "proposal", "proposals"), sec.Label)
 	if settled > 0 {
-		msg += fmt.Sprintf(" Settled %d whose memory had already gone inactive.", settled)
+		msg += fmt.Sprintf(" Settled %d whose memory had already gone inactive or whose task or plan moved on.", settled)
 	}
 	if decided > 0 {
 		msg += fmt.Sprintf(" Skipped %d already decided.", decided)

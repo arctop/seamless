@@ -623,6 +623,19 @@ type Gardener struct {
 	// applies nothing by itself. Only GardenerAutoApplyKinds may be named:
 	// Validate refuses any other kind.
 	AutoApply []string `yaml:"auto_apply"`
+
+	// The work record's passes. Each only proposes; 0 disables the pass.
+	// StaleTaskDays is the age (days since last touched) beyond which an
+	// open, ready step -- no unfinished blocker, no open gate, not a
+	// favorite -- is proposed for settling: dropped, or done when evidence
+	// says the work landed.
+	StaleTaskDays int `yaml:"stale_task_days"`
+	// StalledPlanDays is the age beyond which a composed plan is proposed for
+	// settling: a stalled one (unfinished steps, none held by a live claim,
+	// none waiting on people, no step touched in this many days) has its
+	// open steps dropped, an empty one (a narrative note, no steps, no plan
+	// note updated in this many days) has its note marked abandoned.
+	StalledPlanDays int `yaml:"stalled_plan_days"`
 }
 
 // Defaults returns the built-in configuration. File and env values are layered
@@ -687,6 +700,10 @@ func Defaults() Config {
 			StalePlanDays:          14,
 			StaleStageDays:         14,
 			SessionIdleMinutes:     45,
+
+			// The work record's passes (stale-task, stalled-plan).
+			StaleTaskDays:   60,
+			StalledPlanDays: 30,
 		},
 		Capture:     Capture{AllowedPorts: defaultAllowedPorts()},
 		PlanCapture: PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
@@ -944,6 +961,18 @@ func (c Config) Validate() error {
 	if int64(c.Gardener.StaleStageDays) > maxDurationDays {
 		return fmt.Errorf("config: gardener.stale_stage_days must be <= %d", maxDurationDays)
 	}
+	if c.Gardener.StaleTaskDays < 0 {
+		return fmt.Errorf("config: gardener.stale_task_days must be >= 0")
+	}
+	if int64(c.Gardener.StaleTaskDays) > maxDurationDays {
+		return fmt.Errorf("config: gardener.stale_task_days must be <= %d", maxDurationDays)
+	}
+	if c.Gardener.StalledPlanDays < 0 {
+		return fmt.Errorf("config: gardener.stalled_plan_days must be >= 0")
+	}
+	if int64(c.Gardener.StalledPlanDays) > maxDurationDays {
+		return fmt.Errorf("config: gardener.stalled_plan_days must be <= %d", maxDurationDays)
+	}
 	if c.Gardener.SessionIdleMinutes <= 0 || int64(c.Gardener.SessionIdleMinutes) > maxDurationMinutes {
 		return fmt.Errorf("config: gardener.session_idle_minutes must be in [1, %d]", maxDurationMinutes)
 	}
@@ -1141,6 +1170,12 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_STALE_STAGE_DAYS", &c.Gardener.StaleStageDays); err != nil {
+		return err
+	}
+	if err := envInt("SEAMLESS_GARDENER_STALE_TASK_DAYS", &c.Gardener.StaleTaskDays); err != nil {
+		return err
+	}
+	if err := envInt("SEAMLESS_GARDENER_STALLED_PLAN_DAYS", &c.Gardener.StalledPlanDays); err != nil {
 		return err
 	}
 	if err := envInt("SEAMLESS_GARDENER_SESSION_IDLE_MINUTES", &c.Gardener.SessionIdleMinutes); err != nil {

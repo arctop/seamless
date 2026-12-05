@@ -529,15 +529,18 @@ func (e planEntry) canApprove() bool {
 	return e.capture() && (st == plans.StatusDraft || st == plans.StatusPresented)
 }
 
-// shipped reports a plan whose every step closed, or a capture the gardener
-// settled with no step of its own.
+// shipped reports a plan whose every step closed, or a plan with no step of
+// its own whose note carries a terminal status: a capture the gardener
+// settled (abandoned, shipped, merged), or a composed narrative the
+// stalled-plan pass marked abandoned (settle_plan's empty plan). Either leaves
+// the active board for the Shipped fold.
 func (e planEntry) shipped() bool {
 	if e.Rollup != nil {
 		return e.Rollup.Total > 0 && e.Rollup.Done >= e.Rollup.Total
 	}
 	switch e.status() {
 	case plans.StatusAbandoned, plans.StatusShipped, plans.StatusMerged:
-		return e.capture()
+		return true
 	}
 	return false
 }
@@ -666,8 +669,8 @@ func (st planStaleSet) has(project, slug string) bool {
 	return st.byKey[planKey(project, slug)] || st.bySlug[slug]
 }
 
-// stalePlans reads the pending ship, abandon and merge settlements once. The
-// badge is decoration, so an error costs it and nothing else.
+// stalePlans reads the pending ship, abandon, merge and settle settlements
+// once. The badge is decoration, so an error costs it and nothing else.
 func (s *Service) stalePlans(ctx context.Context) planStaleSet {
 	out := planStaleSet{byKey: map[string]bool{}, bySlug: map[string]bool{}}
 	proposals, err := store.PendingProposals(ctx, s.db(ctx), "")
@@ -677,7 +680,7 @@ func (s *Service) stalePlans(ctx context.Context) planStaleSet {
 	}
 	for _, p := range proposals {
 		switch p.Kind {
-		case store.ProposalShipPlan, store.ProposalAbandonPlan, store.ProposalMergePlans:
+		case store.ProposalShipPlan, store.ProposalAbandonPlan, store.ProposalMergePlans, store.ProposalSettlePlan:
 		default:
 			continue
 		}

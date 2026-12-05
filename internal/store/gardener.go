@@ -49,6 +49,17 @@ const (
 	// the only one that moves anything: the capture's notes are retagged onto
 	// the surviving slug instead of being settled where they sit.
 	ProposalMergePlans = "merge_plans"
+	// ProposalStaleTask settles one open, ready step nobody has touched in
+	// gardener.stale_task_days (migration 061): dropped by default, done only
+	// when evidence says the work landed (commits recorded on the task, or a
+	// reflog subject in a mapped repo that names its id).
+	ProposalStaleTask = "stale_task"
+	// ProposalSettlePlan settles one composed plan (migration 061): a stalled
+	// one (open steps, none claimed, no open gate, idle past
+	// gardener.stalled_plan_days) has its open steps dropped, and an empty one
+	// (a narrative note and no steps) has its note tagged plan-status:abandoned.
+	// Captured plans stay the stale-plan pass's (abandon_plan, ship_plan).
+	ProposalSettlePlan = "settle_plan"
 )
 
 // ProposalKinds lists every valid proposal kind. This is the canonical set:
@@ -58,7 +69,7 @@ var ProposalKinds = []string{
 	ProposalMerge, ProposalArchive, ProposalDigest, ProposalConsolidate,
 	ProposalReproject, ProposalSplit, ProposalAbandonPlan, ProposalMemoryWanted,
 	ProposalToolError, ProposalRekind, ProposalShipPlan, ProposalRelocate,
-	ProposalMergePlans,
+	ProposalMergePlans, ProposalStaleTask, ProposalSettlePlan,
 }
 
 // Proposal is one gardener suggestion awaiting owner review. Payload carries the

@@ -72,6 +72,12 @@ func TestMigrate_PresentSkipsWhatIsAlreadyThere(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := openPartialDB(t, 55)
+			if tc.present {
+				// Present reports a change that is there: 055's column, which
+				// a later migration (061's copy of the table) builds on.
+				_, err := db.Exec(`ALTER TABLE gardener_proposals ADD COLUMN resolved_by TEXT NOT NULL DEFAULT ''`)
+				require.NoError(t, err)
+			}
 			var ms []Migration
 			for _, m := range migrationList() {
 				if m.Version == 55 {

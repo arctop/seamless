@@ -371,7 +371,8 @@ gardener:
   enabled: true
   # Minutes between gardener passes: the upkeep, then, when enabled, the
   # proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,
-  # digest, stale-plan, memory-wanted, tool-error, copy-relocate).
+  # digest, stale-plan, stalled-plan, stale-task, memory-wanted, tool-error,
+  # copy-relocate).
   # env: SEAMLESS_GARDENER_INTERVAL_MINUTES
   interval_minutes: 60
   # Cosine similarity at/above which two active memories are proposed for a merge.
@@ -421,6 +422,19 @@ gardener:
   # console's choice wins over this until you reset it there.
   # env: SEAMLESS_GARDENER_AUTO_APPLY (comma-separated)
   # auto_apply: [memory_wanted, tool_error]
+  # The work record's passes, shown at their defaults; 0 disables one. Both
+  # keys stay commented out here: a release older than them would refuse them.
+  # Days an open, ready step (no unfinished blocker, no open gate, not starred)
+  # goes untouched before it is proposed for settling: dropped, or done when
+  # commits recorded on the task or a mapped repo's history name it.
+  # env: SEAMLESS_GARDENER_STALE_TASK_DAYS
+  # stale_task_days: 60
+  # Days a composed plan goes with nothing moving before it is proposed for
+  # settling: a stalled plan (open steps, none claimed, none waiting on people)
+  # has its open steps dropped, an empty one (a plan note and no steps) has its
+  # note marked abandoned. Captured plans are stale_plan_days' business.
+  # env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS
+  # stalled_plan_days: 30
 
 capture:
   # Destination ports the capture_url tool may dial, enforced in the dialer on

@@ -82,6 +82,17 @@ func seedScopeNote(t *testing.T, mgr *files.Manager, title, project string) stri
 // falls into the default branch and is caught by the fail-closed test below.
 func TestResolveProposalScope_EveryKind(t *testing.T) {
 	f := newScopeFixture(t)
+	// The work record's anchors: a task in alpha, a task in beta, and a plan
+	// narrative in beta.
+	alphaTask, betaTask := mustID(t), mustID(t)
+	for id, project := range map[string]string{alphaTask: "alpha", betaTask: "beta"} {
+		now := time.Now().UTC()
+		require.NoError(t, store.CreateTask(f.ctx, f.db, core.Task{
+			ID: id, ProjectSlug: project, Title: "a task", Status: core.TaskOpen, CreatedAt: now, UpdatedAt: now,
+		}))
+	}
+	betaNote := seedScopeNote(t, f.mgr, "Beta plan", "beta")
+	covered := map[string]bool{}
 
 	for _, tc := range []struct {
 		name    string
@@ -203,14 +214,83 @@ func TestResolveProposalScope_EveryKind(t *testing.T) {
 			payload: map[string]any{"project": "beta", "surface": "tool", "name": "tasks_claim"},
 			want:    []string{"beta"},
 		},
+
+		// The kinds added with the work record's passes, and merge_plans,
+		// which had no rule and fell to the fail-closed default.
+		{
+			name: "merge_plans: the capture and the composition it folds into",
+			kind: store.ProposalMergePlans,
+			payload: map[string]any{"id": f.planNote, "project": "alpha", "slug": "captured-plan",
+				"merge_into": "search", "merge_into_project": "alpha"},
+			want: []string{"alpha"},
+		},
+		{
+			// Raised before merge_into_project existed: the target's title may
+			// have come from any project holding a composition of that slug
+			// (here none is left; the spanning case has its own test below).
+			name: "merge_plans: an older payload whose target slug is composed nowhere now",
+			kind: store.ProposalMergePlans,
+			payload: map[string]any{"id": f.planNote, "project": "alpha", "slug": "captured-plan",
+				"merge_into": "beta-plan"},
+			want: []string{"alpha"},
+		},
+		{
+			name:    "stale_task: id + project",
+			kind:    store.ProposalStaleTask,
+			payload: map[string]any{"id": alphaTask, "title": "a task", "project": "alpha"},
+			want:    []string{"alpha"},
+		},
+		{
+			name:    "stale_task: a task that moved since spans both readings",
+			kind:    store.ProposalStaleTask,
+			payload: map[string]any{"id": alphaTask, "project": "beta"},
+			want:    []string{"alpha", "beta"},
+		},
+		{
+			name: "settle_plan: the plan's project plus where its steps sit now",
+			kind: store.ProposalSettlePlan,
+			payload: map[string]any{"variant": "stalled", "project": "alpha", "slug": "rollout",
+				"steps": []any{map[string]any{"id": alphaTask}, map[string]any{"id": betaTask}}},
+			want: []string{"alpha", "beta"},
+		},
+		{
+			name:    "settle_plan: an empty plan's narrative note",
+			kind:    store.ProposalSettlePlan,
+			payload: map[string]any{"variant": "empty", "project": "beta", "slug": "beta-plan", "note": betaNote},
+			want:    []string{"beta"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			covered[tc.kind] = true
 			scope, err := ResolveProposalScope(f.ctx, f.db, store.Proposal{Kind: tc.kind, Payload: tc.payload})
 			require.NoError(t, err)
 			require.True(t, scope.Resolved, "the kind must be attributable")
 			require.Equal(t, tc.want, scope.Projects)
 		})
 	}
+	for _, kind := range store.ProposalKinds {
+		require.True(t, covered[kind], "kind %q has no row here", kind)
+	}
+}
+
+// An older merge_plans payload names its target by slug alone, so the scope
+// spans every project in which that slug is composed: the title it carries
+// may have been read from any of them.
+func TestWgResolveProposalScope_OlderMergePlansSpansTheTargetSlug(t *testing.T) {
+	f := newScopeFixture(t)
+	_, err := f.mgr.WriteNote(f.ctx, core.Note{
+		ID: mustID(t), Title: "Search", Slug: "search-narrative", Description: "composed plan",
+		Project: "conf", Body: "body\n", Tags: []string{"plan:search"},
+		Created: time.Now().UTC(), Updated: time.Now().UTC(),
+	})
+	require.NoError(t, err)
+	p := store.Proposal{Kind: store.ProposalMergePlans, Payload: map[string]any{
+		"id": f.planNote, "project": "alpha", "merge_into": "search", "merge_into_title": "Search",
+	}}
+	scope, err := ResolveProposalScope(f.ctx, f.db, p)
+	require.NoError(t, err)
+	require.True(t, scope.Resolved)
+	require.Equal(t, []string{"alpha", "conf"}, scope.Projects)
 }
 
 // TestResolveProposalScope_FailsClosed pins the direction an unattributable
@@ -290,6 +370,28 @@ func TestResolveProposalScope_FailsClosed(t *testing.T) {
 			name:    "abandon_plan whose note is gone and unattributed",
 			kind:    store.ProposalAbandonPlan,
 			payload: map[string]any{"id": gone},
+		},
+		{
+			name:    "merge_plans whose capture is gone and unattributed",
+			kind:    store.ProposalMergePlans,
+			payload: map[string]any{"id": gone, "merge_into": "search", "merge_into_project": "alpha"},
+		},
+		{
+			name:    "merge_plans naming no target",
+			kind:    store.ProposalMergePlans,
+			payload: map[string]any{"id": f.planNote, "project": "alpha"},
+		},
+		{
+			name:    "stale_task whose task is gone and unattributed",
+			kind:    store.ProposalStaleTask,
+			payload: map[string]any{"id": gone},
+		},
+		{
+			// Presence again: the plan's project is its key, and steps alone
+			// do not stand in for it.
+			name:    "settle_plan with no project key",
+			kind:    store.ProposalSettlePlan,
+			payload: map[string]any{"slug": "rollout", "steps": []any{map[string]any{"id": gone}}},
 		},
 		{
 			name:    "an empty payload",
@@ -375,6 +477,49 @@ func TestProposalFence_SpanningProposalNeedsEverySideReadable(t *testing.T) {
 				require.Equal(t, tc.want[label], got, "proposal %q", label)
 			}
 		})
+	}
+}
+
+// The work record's proposals, and merge_plans, stay inside a confidential
+// project's fence: a session bound elsewhere (or to the global scope) is not
+// shown one, the project's own session is.
+func TestWgProposalFence_WorkRecordKindsStayInsideTheFence(t *testing.T) {
+	f := newScopeFixture(t)
+	confNote := seedScopeNote(t, f.mgr, "Conf capture", "conf")
+	confTask := mustID(t)
+	now := time.Now().UTC()
+	require.NoError(t, store.CreateTask(f.ctx, f.db, core.Task{
+		ID: confTask, ProjectSlug: "conf", Title: "inside", Status: core.TaskOpen, CreatedAt: now, UpdatedAt: now,
+	}))
+	isolate(t, f.db, "conf", core.IsolationConfidential)
+
+	proposals := map[string]store.Proposal{
+		"stale_task": {ID: mustID(t), Kind: store.ProposalStaleTask, Payload: map[string]any{
+			"id": confTask, "title": "inside", "project": "conf",
+		}},
+		"settle_plan stalled": {ID: mustID(t), Kind: store.ProposalSettlePlan, Payload: map[string]any{
+			"variant": "stalled", "project": "conf", "slug": "rollout", "steps": []any{map[string]any{"id": confTask}},
+		}},
+		"settle_plan empty": {ID: mustID(t), Kind: store.ProposalSettlePlan, Payload: map[string]any{
+			"variant": "empty", "project": "conf", "slug": "idea", "note": confNote,
+		}},
+		"merge_plans": {ID: mustID(t), Kind: store.ProposalMergePlans, Payload: map[string]any{
+			"id": confNote, "project": "conf", "merge_into": "search", "merge_into_project": "conf",
+		}},
+	}
+	for _, caller := range []string{"alpha", ""} {
+		fence := NewProposalFence(f.db, caller)
+		for label, p := range proposals {
+			readable, err := fence.Readable(f.ctx, p)
+			require.NoError(t, err)
+			require.False(t, readable, "%s is invisible to a session bound to %q", label, caller)
+		}
+	}
+	own := NewProposalFence(f.db, "conf")
+	for label, p := range proposals {
+		readable, err := own.Readable(f.ctx, p)
+		require.NoError(t, err)
+		require.True(t, readable, "%s is the project's own session's to see", label)
 	}
 }
 
