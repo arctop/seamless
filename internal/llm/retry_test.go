@@ -209,9 +209,14 @@ func TestRetryContextCancellationStopsRetries(t *testing.T) {
 	c := newOpenAIChat("k", srv.URL, "m")
 	c.client.policy = retryPolicy{maxAttempts: 3, baseDelay: 10 * time.Second, maxDelay: 10 * time.Second}
 
+	// Cancel once the first attempt has reached the server, so the cancel
+	// lands in the backoff wait. A fixed 50 ms sleep raced the first request
+	// under a loaded -race run: the cancel came first and no attempt was made.
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
-		time.Sleep(50 * time.Millisecond)
+		for deadline := time.Now().Add(4 * time.Second); calls.Load() == 0 && time.Now().Before(deadline); {
+			time.Sleep(time.Millisecond)
+		}
 		cancel()
 	}()
 
