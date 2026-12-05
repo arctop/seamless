@@ -69,7 +69,7 @@ func TestStalePlanProposesMergeOverAbandon(t *testing.T) {
 	stale := e.now.AddDate(0, 0, -20)
 
 	capture := writePlanNote(t, e.mgr, "cc-plan-organic", "organic-search-ai-search-plan",
-		"Organic search and AI-search visibility for thereisnospoon", plans.StatusPresented, stale)
+		"Organic search and AI-search visibility for the example site", plans.StatusPresented, stale)
 	agentNote, err := e.mgr.WriteNote(ctx, core.Note{
 		ID: mustID(t), Slug: "cc-agent-a1", Title: "[Explore] search surfaces", Project: "demo",
 		Description: "cached subagent run", Body: "report",
@@ -78,7 +78,7 @@ func TestStalePlanProposesMergeOverAbandon(t *testing.T) {
 	})
 	require.NoError(t, err)
 	composedPlan(t, e, "search-visibility",
-		"Organic search and AI-search visibility for thereisnospoon")
+		"Organic search and AI-search visibility for the example site")
 
 	seen, err := loadSeen(ctx, e.g.db)
 	require.NoError(t, err)
@@ -174,7 +174,7 @@ func TestApplyMergePlansRefusesApprovedSince(t *testing.T) {
 	stale := e.now.AddDate(0, 0, -20)
 
 	capture := writePlanNote(t, e.mgr, "cc-plan-organic", "organic-search-ai-search-plan",
-		"Organic search and AI-search visibility for thereisnospoon", plans.StatusPresented, stale)
+		"Organic search and AI-search visibility for the example site", plans.StatusPresented, stale)
 	agentNote, err := e.mgr.WriteNote(ctx, core.Note{
 		ID: mustID(t), Slug: "cc-agent-a1", Title: "[Explore] search surfaces", Project: "demo",
 		Description: "cached subagent run", Body: "report",
@@ -183,7 +183,7 @@ func TestApplyMergePlansRefusesApprovedSince(t *testing.T) {
 	})
 	require.NoError(t, err)
 	composedPlan(t, e, "search-visibility",
-		"Organic search and AI-search visibility for thereisnospoon")
+		"Organic search and AI-search visibility for the example site")
 
 	seen, err := loadSeen(ctx, e.g.db)
 	require.NoError(t, err)
@@ -222,4 +222,61 @@ func reload(t *testing.T, e *mergeEnv, slug string) core.Note {
 	require.NoError(t, err)
 	require.True(t, ok)
 	return idx
+}
+
+// A plan is keyed by project and slug: the merge reads only the capture's own
+// project. A composition of the same slug in another project lends no title to
+// match on (it would carry that project's narrative into this one's proposal),
+// and applying a merge retags only the capture's project's notes.
+func TestWgMergePlans_StayInsideTheCapturesProject(t *testing.T) {
+	ctx := context.Background()
+	t.Run("another project's narrative is no merge target", func(t *testing.T) {
+		e := newMergeEnv(t)
+		stale := e.now.AddDate(0, 0, -20)
+		capture := writePlanNote(t, e.mgr, "cc-plan-organic", "organic-search-ai-search-plan",
+			"Organic search and AI-search visibility for the example site", plans.StatusPresented, stale)
+		// The steps are in demo; the only narrative of that slug is elsewhere.
+		require.NoError(t, store.CreateTask(ctx, e.g.db, core.Task{
+			ID: mustID(t), ProjectSlug: "demo", Title: "Step one", Status: core.TaskOpen,
+			PlanSlug: "search-visibility", CreatedAt: e.now, UpdatedAt: e.now,
+		}))
+		_, err := e.mgr.WriteNote(ctx, core.Note{
+			ID: mustID(t), Slug: "plan-search-visibility", Project: "example-legal",
+			Title:       "Organic search and AI-search visibility for the example site",
+			Description: "composed plan", Body: "the other project's narrative",
+			Tags: []string{"plan:search-visibility"}, Created: e.now, Updated: e.now,
+		})
+		require.NoError(t, err)
+		require.False(t, e.g.mergeTarget(ctx, capture, "organic-search-ai-search-plan").found())
+	})
+
+	t.Run("applying retags only the capture's project", func(t *testing.T) {
+		e := newMergeEnv(t)
+		stale := e.now.AddDate(0, 0, -20)
+		writePlanNote(t, e.mgr, "cc-plan-organic", "organic-search-ai-search-plan",
+			"Organic search and AI-search visibility for the example site", plans.StatusPresented, stale)
+		composedPlan(t, e, "search-visibility", "Organic search and AI-search visibility for the example site")
+		elsewhere, err := e.mgr.WriteNote(ctx, core.Note{
+			ID: mustID(t), Slug: "same-slug-elsewhere", Project: "example-legal", Title: "Unrelated",
+			Description: "another project's plan", Body: "body",
+			Tags: []string{"plan:organic-search-ai-search-plan"}, Created: stale, Updated: stale,
+		})
+		require.NoError(t, err)
+
+		seen, err := loadSeen(ctx, e.g.db)
+		require.NoError(t, err)
+		_, err = e.g.proposeStalePlans(ctx, seen)
+		require.NoError(t, err)
+		props := pending(t, e, store.ProposalMergePlans)
+		require.Len(t, props, 1)
+		require.Equal(t, "demo", props[0].Payload["merge_into_project"])
+		result, err := e.g.Apply(ctx, props[0].ID)
+		require.NoError(t, err)
+		require.NotContains(t, payloadStrings(result, "notes"), elsewhere.ID)
+
+		idx, ok, err := store.NoteByID(ctx, e.g.db, elsewhere.ID)
+		require.NoError(t, err)
+		require.True(t, ok)
+		require.Equal(t, "organic-search-ai-search-plan", plans.SlugFromTags(idx.Tags), "another project's note keeps its plan")
+	})
 }

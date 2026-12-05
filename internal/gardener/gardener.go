@@ -70,6 +70,16 @@ type Config struct {
 	// not a live gate (done, missing, or unrecognized) after this many days
 	// without an update. 0 disables the pass -- same contract as StalePlanDays.
 	StaleStageDays int
+	// StaleTaskDays proposes settling an open, ready step nobody has touched
+	// in this many days (the stale-task pass, stale_tasks.go). 0 disables the
+	// pass -- same contract as StalePlanDays.
+	StaleTaskDays int
+	// StalledPlanDays proposes settling a composed plan nothing moved in for
+	// this many days (the stalled-plan pass, stalled_plans.go): a stalled one
+	// (unfinished steps, none held by a live claim, none waiting on people)
+	// or an empty one (a narrative note and no steps). 0 disables the pass --
+	// same contract as StalePlanDays.
+	StalledPlanDays int
 	// SessionIdle is the no-activity age past which the reaper expires an
 	// active session that holds no live claim. Non-positive falls back to
 	// core.SessionIdleTTL, keeping the reaper aligned with the console's
@@ -125,6 +135,8 @@ func FromConfig(g config.Gardener) Config {
 		ToolEventRetentionDays: g.ToolEventRetentionDays,
 		StalePlanDays:          g.StalePlanDays,
 		StaleStageDays:         g.StaleStageDays,
+		StaleTaskDays:          g.StaleTaskDays,
+		StalledPlanDays:        g.StalledPlanDays,
 		SessionIdle:            time.Duration(g.SessionIdleMinutes) * time.Minute,
 		LocalHost:              config.Hostname(),
 		AgentsMayApply:         g.AgentsMayApply,
@@ -218,6 +230,8 @@ const (
 	PassMemoryWanted = "memory-wanted"
 	PassToolError    = "tool-error"
 	PassCopyRelocate = "copy-relocate"
+	PassStalledPlan  = "stalled-plan"
+	PassStaleTask    = "stale-task"
 )
 
 // SkippedPass is a pass that did not run, and why, in the owner's words.
@@ -233,7 +247,7 @@ type SkippedPass struct {
 // has run.
 func (s *Service) Skips() []SkippedPass {
 	var out []SkippedPass
-	for _, name := range []string{PassDedup, PassStaleStage, PassDigest, PassStalePlan} {
+	for _, name := range []string{PassDedup, PassStaleStage, PassDigest, PassStalePlan, PassStalledPlan, PassStaleTask} {
 		if why := s.skipReason(name); why != "" {
 			out = append(out, SkippedPass{Pass: name, Reason: why})
 		}
@@ -262,6 +276,14 @@ func (s *Service) skipReason(name string) string {
 		if s.cfg.StaleStageDays <= 0 {
 			return "off in the config"
 		}
+	case PassStalledPlan:
+		if s.cfg.StalledPlanDays <= 0 {
+			return "off in the config"
+		}
+	case PassStaleTask:
+		if s.cfg.StaleTaskDays <= 0 {
+			return "off in the config"
+		}
 	}
 	return ""
 }
@@ -277,6 +299,11 @@ type PassResult struct {
 	// Relocations counts the copy-relocate pass's relocate proposals (a stale
 	// copy's archive proposal counts under Archives).
 	Relocations int `json:"relocations"`
+	// StalledPlans counts the stalled-plan pass's settle_plan proposals (a
+	// stalled or an empty composed plan), and StaleTasks the stale-task pass's
+	// stale_task proposals.
+	StalledPlans int `json:"stalledPlans"`
+	StaleTasks   int `json:"staleTasks"`
 	// AutoApplied counts the new proposals this pass applied by itself
 	// (gardener.auto_apply, auto.go), and KeptForReview the new ones of an
 	// enabled kind it left pending for the owner instead. Both are among the
@@ -294,7 +321,8 @@ type PassResult struct {
 
 // Total is the number of proposals created across all passes.
 func (r PassResult) Total() int {
-	return r.Merges + r.Archives + r.Digests + r.StalePlans + r.MemoryWanted + r.ToolError + r.Relocations
+	return r.Merges + r.Archives + r.Digests + r.StalePlans + r.MemoryWanted + r.ToolError + r.Relocations +
+		r.StalledPlans + r.StaleTasks
 }
 
 // OK reports whether every pass ran to completion. A zero Total means "nothing
@@ -403,6 +431,11 @@ func (s *Service) propose(ctx context.Context) (PassResult, error) {
 	res.Archives += run(PassStaleCopy, s.proposeStaleCopies)
 	res.Digests = run(PassDigest, s.proposeDigests)
 	res.StalePlans = run(PassStalePlan, s.proposeStalePlans)
+	// The work record's passes: composed plans first, then the steps a
+	// settle_plan proposal does not already cover (a plan's steps are asked
+	// about once, as a plan).
+	res.StalledPlans = run(PassStalledPlan, s.proposeStalledPlans)
+	res.StaleTasks = run(PassStaleTask, s.proposeStaleTasks)
 	res.MemoryWanted = run(PassMemoryWanted, s.proposeMemoryWanted)
 	res.ToolError = run(PassToolError, s.proposeToolError)
 	res.Relocations = run(PassCopyRelocate, s.proposeSourceRelocations)
@@ -416,11 +449,13 @@ func (s *Service) propose(ctx context.Context) (PassResult, error) {
 		// the run's output to trust, which no single pass warning can convey.
 		s.logger.Warn("gardener pass incomplete", "failed", res.Failed, "merges", res.Merges,
 			"archives", res.Archives, "digests", res.Digests, "stale_plans", res.StalePlans,
-			"memory_wanted", res.MemoryWanted, "tool_errors", res.ToolError, "relocations", res.Relocations)
+			"memory_wanted", res.MemoryWanted, "tool_errors", res.ToolError, "relocations", res.Relocations,
+			"stalled_plans", res.StalledPlans, "stale_tasks", res.StaleTasks)
 	case res.Total() > 0:
 		s.logger.Info("gardener pass complete", "merges", res.Merges, "archives", res.Archives,
 			"digests", res.Digests, "stale_plans", res.StalePlans, "memory_wanted", res.MemoryWanted,
 			"tool_errors", res.ToolError, "relocations", res.Relocations,
+			"stalled_plans", res.StalledPlans, "stale_tasks", res.StaleTasks,
 			"auto_applied", res.AutoApplied, "kept_for_review", res.KeptForReview)
 	}
 	return res, nil

@@ -448,7 +448,7 @@ func TestPropose_DegradesWithoutEmbedderOrChat(t *testing.T) {
 	mgr.SetEmbedder(fakeEmbedder{})
 	writeMem(t, mgr, "ancient", "", "2", core.KindGotcha, now.Add(-120*24*time.Hour), "old")
 
-	g := New(db, mgr, nil, nil, nil, Config{StalePlanDays: 14, StaleStageDays: 14}, slog.Default())
+	g := New(db, mgr, nil, nil, nil, Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30}, slog.Default())
 	res, err := g.Propose(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 0, res.Merges)
@@ -468,7 +468,9 @@ func TestSkips_ConfigOffPasses(t *testing.T) {
 	require.Equal(t, []SkippedPass{
 		{Pass: PassStaleStage, Reason: "off in the config"},
 		{Pass: PassStalePlan, Reason: "off in the config"},
+		{Pass: PassStalledPlan, Reason: "off in the config"},
+		{Pass: PassStaleTask, Reason: "off in the config"},
 	}, g.Skips())
-	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, Config{StalePlanDays: 14, StaleStageDays: 14}, slog.Default())
+	g = New(nil, nil, fakeEmbedder{}, fakeChat{}, nil, Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30}, slog.Default())
 	require.Empty(t, g.Skips())
 }

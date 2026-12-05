@@ -983,6 +983,16 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td>-</td>
 </tr>
 <tr>
+<td><code>gardener.stale_task_days</code></td>
+<td>int</td>
+<td><code>60</code></td>
+</tr>
+<tr>
+<td><code>gardener.stalled_plan_days</code></td>
+<td>int</td>
+<td><code>30</code></td>
+</tr>
+<tr>
 <td><code>capture.allowed_ports</code></td>
 <td>[]int</td>
 <td><code>[80, 443]</code></td>
@@ -1500,7 +1510,8 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Minutes between gardener passes: the upkeep, then, when enabled, the</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># proposal passes (dedup, staleness, stale-stage, dead-weight, stale-copy,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># digest, stale-plan, memory-wanted, tool-error, copy-relocate).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># digest, stale-plan, stalled-plan, stale-task, memory-wanted, tool-error,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># copy-relocate).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_INTERVAL_MINUTES</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">interval_minutes</span><span class="p">:</span><span class="w"> </span><span class="m">60</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Cosine similarity at/above which two active memories are proposed for a merge.</span><span class="w">
@@ -1550,6 +1561,19 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># console&#39;s choice wins over this until you reset it there.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_AUTO_APPLY (comma-separated)</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># auto_apply: [memory_wanted, tool_error]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># The work record&#39;s passes, shown at their defaults; 0 disables one. Both</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># keys stay commented out here: a release older than them would refuse them.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Days an open, ready step (no unfinished blocker, no open gate, not starred)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># goes untouched before it is proposed for settling: dropped, or done when</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># commits recorded on the task or a mapped repo&#39;s history name it.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_STALE_TASK_DAYS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># stale_task_days: 60</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Days a composed plan goes with nothing moving before it is proposed for</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># settling: a stalled plan (open steps, none claimed, none waiting on people)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># has its open steps dropped, an empty one (a plan note and no steps) has its</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># note marked abandoned. Captured plans are stale_plan_days&#39; business.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_GARDENER_STALLED_PLAN_DAYS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># stalled_plan_days: 30</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">capture</span><span class="p">:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Destination ports the capture_url tool may dial, enforced in the dialer on</span><span class="w">

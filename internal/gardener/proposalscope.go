@@ -23,8 +23,10 @@ package gardener
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 
+	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -130,6 +132,50 @@ func ResolveProposalScope(ctx context.Context, db *sql.DB, p store.Proposal) (Pr
 	case store.ProposalAbandonPlan, store.ProposalShipPlan:
 		// A captured plan note, named by id with its project alongside.
 		if err := set.addAnchored(ctx, db, p.Payload, "id", "project", noteAnchor); err != nil {
+			return ProposalScope{}, err
+		}
+
+	case store.ProposalMergePlans:
+		// The capture, as for abandon and ship, plus the composition it folds
+		// into: its project rides along as merge_into_project (always the
+		// capture's own since the pass reads one project's compositions). A
+		// payload raised before that names only the target's slug, whose title
+		// may have come from any project holding a composition of that slug,
+		// so it spans every one of them.
+		if err := set.addAnchored(ctx, db, p.Payload, "id", "project", noteAnchor); err != nil {
+			return ProposalScope{}, err
+		}
+		if into, ok := payloadProject(p.Payload, "merge_into_project"); ok {
+			set.add(into)
+		} else if target := payloadString(p.Payload, "merge_into"); target != "" {
+			projects, err := plans.CompositionProjects(ctx, db, target)
+			if err != nil {
+				return ProposalScope{}, err
+			}
+			for _, project := range projects {
+				set.add(project)
+			}
+		} else {
+			set.fail()
+		}
+
+	case store.ProposalStaleTask:
+		// One task, named by id with its project alongside.
+		if err := set.addAnchored(ctx, db, p.Payload, "id", "project", taskAnchor); err != nil {
+			return ProposalScope{}, err
+		}
+
+	case store.ProposalSettlePlan:
+		// One plan, keyed by its project (required: "" is the global scope),
+		// plus wherever its listed steps and its narrative note sit now -- an
+		// apply touches them there.
+		set.addKey(p.Payload, "project")
+		for _, step := range payloadObjects(p.Payload, "steps") {
+			if err := set.addCurrent(ctx, db, payloadString(step, "id"), taskAnchor); err != nil {
+				return ProposalScope{}, err
+			}
+		}
+		if err := set.addCurrent(ctx, db, payloadString(p.Payload, "note"), noteAnchor); err != nil {
 			return ProposalScope{}, err
 		}
 
@@ -291,6 +337,23 @@ func (s *scopeSet) addAnchored(ctx context.Context, db *sql.DB, payload map[stri
 	return nil
 }
 
+// addCurrent records the project the item at id lives in now, when id names
+// one that still exists: an extra side of a proposal whose own project key
+// already anchors it, so a missing item fails nothing.
+func (s *scopeSet) addCurrent(ctx context.Context, db *sql.DB, id string, lookup anchorLookup) error {
+	if id == "" {
+		return nil
+	}
+	project, found, err := lookup(ctx, db, id)
+	if err != nil {
+		return err
+	}
+	if found {
+		s.add(project)
+	}
+	return nil
+}
+
 // result renders the accumulated scope. An empty project set is unresolved
 // however it got there: there is nothing to check a fence against.
 func (s *scopeSet) result() ProposalScope {
@@ -323,6 +386,19 @@ func noteAnchor(ctx context.Context, db *sql.DB, id string) (string, bool, error
 		return "", false, err
 	}
 	return n.Project, ok, nil
+}
+
+// taskAnchor resolves a task id (the work record's kinds). A closed task
+// still resolves: a proposal naming one still names its project.
+func taskAnchor(ctx context.Context, db *sql.DB, id string) (string, bool, error) {
+	t, err := store.TaskByID(ctx, db, id)
+	if errors.Is(err, store.ErrTaskNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return t.ProjectSlug, true, nil
 }
 
 // payloadProject reads a project-slug field, reporting PRESENCE separately from

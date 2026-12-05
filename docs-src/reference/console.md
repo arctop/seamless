@@ -2160,7 +2160,7 @@ Gardener**, and **Ask for a cleanup** is a button that unfolds the ask box
 (with no chat model configured it is one line pointing at Settings); the queue
 follows, as a rail of proposals beside the reader. From the Standard level,
 **Type** (All, Split plans, Errors & gaps, Memory cleanup, Plan settlements,
-Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
+Task cleanup, Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
 narrow the rail. The
 reader says why each proposal was raised in a plain sentence. A merge shows
 both memories side by side - each body, when it last changed, when it was
@@ -2205,7 +2205,8 @@ decision records who made it. The newest ten land in **Recently decided** with
 an Undo; the **decision history** (`/console/gardener/decisions`) pages
 through all of them, newest first, with the outcome, who decided (you; an
 agent, by its session's name when a session made the call; automatic apply;
-the gardener settling a proposal whose memory had gone inactive; or unknown
+the gardener settling a proposal whose memory had gone inactive or whose task
+or plan had moved on; or unknown
 for a decision made before this was recorded), the note or task an apply
 produced, and Undo wherever it can be taken back. A hide is additionally listed under **Hidden forever**, where
 **Unhide** lifts the block without returning the proposal to the queue. The

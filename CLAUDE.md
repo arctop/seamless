@@ -104,7 +104,7 @@ internal/diary/    the Diary's day model: one local day as threads (plans,
 # (the dependency-aware ready-queue + lease-based claiming live in
 #  internal/store/tasks*.go -- there is no internal/tasks package)
 internal/gardener/ the propose-only passes (dedup, staleness, stale-stage,
-                   dead-weight, stale-copy, digest, stale-plan, memory-wanted,
+                   dead-weight, stale-copy, digest, stale-plan, stalled-plan, stale-task, memory-wanted,
                    tool-error, copy-relocate -- the canonical list is
                    Propose), plus the request- and split-driven proposals,
                    and the daemon's upkeep (Housekeep: session reaping, event

@@ -555,6 +555,10 @@ var proposalWork = map[string]string{
 	store.ProposalShipPlan:     "settling a plan as shipped",
 	store.ProposalRelocate:     "relocating a memory",
 	store.ProposalMergePlans:   "merging duplicate plans",
+
+	// The work record's kinds.
+	store.ProposalStaleTask:  "settling a stale task",
+	store.ProposalSettlePlan: "settling a stalled plan",
 }
 
 // proposalDone says what applying a gardener proposal kind did, as a past
@@ -575,6 +579,10 @@ var proposalDone = map[string]string{
 	store.ProposalShipPlan:     "settled a plan as shipped",
 	store.ProposalRelocate:     "relocated a memory",
 	store.ProposalMergePlans:   "merged duplicate plans",
+
+	// The work record's kinds.
+	store.ProposalStaleTask:  "settled a stale task",
+	store.ProposalSettlePlan: "settled a stalled plan",
 }
 
 // gardenerSummary says what the gardener did, in words: the ledger reads

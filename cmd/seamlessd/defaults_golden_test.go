@@ -1414,6 +1414,22 @@ var dgAccepted = []struct {
 	{"tools_list.json", "mishaps: session_end's mishaps names the new types and the attribution",
 		`Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal or other); an entry relayed for a subagent names the subagent in parentheses before the colon, as in \"shell-trap (agent x): ...\".`,
 		`Begin each mishap entry with its type and a colon (shell-trap, wrong-target, live-state, ignored-warning, fabricated or other).`, 1},
+
+	// Open: the gardener's work-record passes (task 01M92KTZ7BN9EVQ6SM1YFYEG4W),
+	// two proposal kinds every install's gardener_proposals and gardener_apply
+	// name: stale_task and settle_plan.
+	{"tools_list.json", "work-record passes: gardener_proposals' description",
+		"write a memory agents keep searching for in vain, fix an error agents keep hitting, settle a ready task nobody " +
+			"has touched in months, or settle a composed plan that stalled or never got steps). Review,",
+		"write a memory agents keep searching for in vain, or fix an error agents keep hitting). Review,", 1},
+	{"tools_list.json", "work-record passes: gardener_apply's description",
+		"settle the capture as merged; stale_task -> drop the task, or mark it done when commits name it; settle_plan -> " +
+			"drop a stalled plan's open steps, or mark an empty plan's note abandoned). A proposal whose memory has gone " +
+			"inactive, or whose task or plan was claimed, touched or closed, since it was raised is settled",
+		"settle the capture as merged). A proposal whose memory has gone inactive since it was raised is settled", 1},
+	{"tools_list.json", "work-record passes: the kind enum",
+		"\"merge_plans\",\n              \"stale_task\",\n              \"settle_plan\"\n",
+		"\"merge_plans\"\n", 1},
 }
 
 // dgAccept maps the accepted differences in file's normalized text back to
