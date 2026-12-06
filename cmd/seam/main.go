@@ -189,9 +189,23 @@ func dialWith(ctx context.Context, cfg config.Config) (*mcpclient.Client, config
 
 // callTool invokes a tool and returns its decoded JSON result.
 func callTool(ctx context.Context, cli *mcpclient.Client, name string, args map[string]any) (map[string]any, error) {
-	text, err := callToolRaw(ctx, cli, name, args)
+	out, _, err := callToolNotices(ctx, cli, name, args)
+	return out, err
+}
+
+// pendingNoticesMetaKey is the _meta key under which the daemon says how many
+// notices wait for the session a call identified (internal/mcp's
+// PendingNoticesMetaKey; call_catalog_test holds the two equal). The seam CLI
+// never takes a notice: only the agent's own prompt or tool call does.
+const pendingNoticesMetaKey = "seamless/pending_notices"
+
+// callToolNotices is callTool that also returns how many notices the daemon
+// says wait for the session it credited the call to: 0 when it says none, and
+// from a daemon that predates the count.
+func callToolNotices(ctx context.Context, cli *mcpclient.Client, name string, args map[string]any) (map[string]any, int, error) {
+	res, text, err := callToolResult(ctx, cli, name, args)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var out map[string]any
 	if text != "" {
@@ -199,10 +213,23 @@ func callTool(ctx context.Context, cli *mcpclient.Client, name string, args map[
 		// something other than seamlessd answered. Propagate rather than returning a
 		// nil map, which callers would render as a confident empty result.
 		if err := json.Unmarshal([]byte(text), &out); err != nil {
-			return nil, fmt.Errorf("unreadable %s response from seamlessd: %w", name, err)
+			return nil, 0, fmt.Errorf("unreadable %s response from seamlessd: %w", name, err)
 		}
 	}
-	return out, nil
+	return out, pendingNotices(res), nil
+}
+
+// pendingNotices reads the count under pendingNoticesMetaKey, 0 when the
+// result carries none or something that is not a whole positive number.
+func pendingNotices(res *mcp.CallToolResult) int {
+	if res == nil || res.Meta == nil {
+		return 0
+	}
+	n, ok := res.Meta.AdditionalFields[pendingNoticesMetaKey].(float64)
+	if !ok || n < 1 || n != float64(int(n)) {
+		return 0
+	}
+	return int(n)
 }
 
 // callToolRaw invokes a tool and returns its result text exactly as the daemon
@@ -213,15 +240,22 @@ func callTool(ctx context.Context, cli *mcpclient.Client, name string, args map[
 // args is passed to the transport as-is: `seam call` hands it any JSON object,
 // the commands hand it their own map.
 func callToolRaw(ctx context.Context, cli *mcpclient.Client, name string, args any) (string, error) {
+	_, text, err := callToolResult(ctx, cli, name, args)
+	return text, err
+}
+
+// callToolResult invokes a tool and returns its result and first text, or the
+// tool's error text as the error.
+func callToolResult(ctx context.Context, cli *mcpclient.Client, name string, args any) (*mcp.CallToolResult, string, error) {
 	res, err := cli.CallTool(ctx, mcp.CallToolRequest{Params: mcp.CallToolParams{Name: name, Arguments: args}})
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
 	text := firstText(res)
 	if res.IsError {
-		return "", fmt.Errorf("%s", text)
+		return nil, "", fmt.Errorf("%s", text)
 	}
-	return text, nil
+	return res, text, nil
 }
 
 func firstText(res *mcp.CallToolResult) string {

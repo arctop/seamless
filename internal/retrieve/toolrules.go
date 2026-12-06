@@ -261,12 +261,26 @@ func sortToolRuleHits(hits []ToolRuleHit) {
 // toolRulesRefusalLine ends a refusal's text: what the agent does next.
 const toolRulesRefusalLine = "Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here."
 
+// toolRulesWarnLine ends a warn's text, for that many blocks: Claude Code hands a PreToolUse
+// hook's context to the agent beside the command's result, so the command
+// has already run by the time the agent reads the rule, and an agent that
+// takes the block for a refusal, or for advice about the next command only,
+// leaves a mistake in place.
+func toolRulesWarnLine(rules int) string {
+	what := "the rule above"
+	if rules > 1 {
+		what = "the rules above"
+	}
+	return "The command has already run: check its result against " + what + " before you go on."
+}
+
 // renderToolRules is the answer's text: one <seam-rule> block per hit -- the
 // memory's name, kind and description, and the call that reads it in full --
-// and, refused, the line that says what to do. The same blocks are a warn's
-// context and a refusal's reason. Names render verbatim (sanitizeName), the
-// description as prose (sanitizeField), and a restricted account's memory
-// carries its label (accountMark) as every other line does.
+// and the line that says what to do: refused, rewrite the command; warned,
+// check the result of the command that already ran. The same blocks are a
+// warn's context and a refusal's reason. Names render verbatim
+// (sanitizeName), the description as prose (sanitizeField), and a restricted
+// account's memory carries its label (accountMark) as every other line does.
 func renderToolRules(tool string, hits []ToolRuleHit, refused bool) string {
 	if len(hits) == 0 {
 		return ""
@@ -287,6 +301,8 @@ func renderToolRules(tool string, hits []ToolRuleHit, refused bool) string {
 	}
 	if refused {
 		b.WriteString("\n" + toolRulesRefusalLine)
+	} else {
+		b.WriteString("\n" + toolRulesWarnLine(len(hits)))
 	}
 	return b.String()
 }

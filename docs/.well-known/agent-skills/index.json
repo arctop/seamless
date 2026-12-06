@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Install Seamless awareness for the current agent client. Use only when the user explicitly asks to onboard Seamless or invokes this skill. Configure the client's hooks and MCP server if needed, ask whether guidance belongs globally or in this project, append a marker-wrapped block to AGENTS.md for Codex or CLAUDE.md for Claude Code, then self-remove.",
       "url": "https://thereisnospoon.org/.well-known/agent-skills/seam-onboard/SKILL.md",
-      "digest": "sha256:ea6ec86ee8d54f09f934ebd64b50396f00979d6a353993c0d68a63e44d87d584"
+      "digest": "sha256:a9787b964c1e92b0b967c69cce4effc55c8973ba89f7b0943287ce80591d3028"
     },
     {
       "name": "seam-research",

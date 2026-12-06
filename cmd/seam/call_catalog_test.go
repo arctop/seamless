@@ -29,6 +29,12 @@ func TestCallTools_MatchTheCatalog(t *testing.T) {
 	require.Equal(t, mcp.LockedOnlyTools(), callTools[mcp.ToolCount:])
 }
 
+// seam task wait reads the pending-notice count under the key the server
+// writes it, transcribed rather than imported; this pins the two equal.
+func TestPendingNoticesMetaKey_MatchesTheServers(t *testing.T) {
+	require.Equal(t, mcp.PendingNoticesMetaKey, pendingNoticesMetaKey)
+}
+
 // seam doctor mirrors the server's tool counts without importing its package
 // at run time; this pins the mirror (the test binary may import it).
 func TestDoctorMirrorsTheServersToolCounts(t *testing.T) {

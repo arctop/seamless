@@ -78,6 +78,12 @@ func TestDeliverClaimNotices_Once(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 	require.True(t, got[0].LostAt.Before(got[1].LostAt), "oldest loss first")
+	count, err := PendingClaimNoticeCount(ctx, db, "sessA")
+	require.NoError(t, err)
+	require.Zero(t, count, "the delivered notices are no longer counted")
+	count, err = PendingClaimNoticeCount(ctx, db, "sessB")
+	require.NoError(t, err)
+	require.Equal(t, 1, count, "the count claims nothing")
 	for _, n := range got {
 		require.Equal(t, "sessA", n.SessionID)
 		require.NotNil(t, n.DeliveredAt)

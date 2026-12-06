@@ -2,8 +2,16 @@ package main
 
 // seam task wait -- wait until a task reaches a state. It is made for an agent
 // harness's background mode, as seam lock acquire --wait is (lock_wait.go):
-// the command exits when the task is done, dropped, gated, released or lapsed
-// (--until picks the states), and the agent is re-invoked then.
+// the command exits when the task is done, dropped, gated, released or lapsed,
+// or when a notice waits for the session the wait acts as (--until picks the
+// states), and the agent is re-invoked then.
+//
+// The notice wake is how an agent that waits is reached at all: a tell, a
+// cleared gate on a step it holds or a lost claim is told only at the agent's
+// next prompt or Seamless tool call, and a waiting agent makes neither. The
+// daemon answers each seam call with how many wait (a count in the result's
+// _meta, callToolNotices) and keeps them: the seam CLI never takes a notice,
+// so the agent's first tool call after the wake carries them.
 //
 // Each poll is one tasks_list id=<id>, under the fence seam task list --id
 // meets: a task this connection may not read is refused on the first ask, and
@@ -37,7 +45,7 @@ import (
 )
 
 var taskWaitCmd = spec("task wait", groupTasks,
-	"wait until a task is done, dropped, gated, released or lapsed (--until picks the states)",
+	"wait until a task is done, dropped, gated, released or lapsed, or a notice waits for you (--until picks the states)",
 	exactly(1, "id"), bindTaskWait, runTaskWait).withLong(`Asks tasks_list for the task every --interval and exits when it reaches one of
 the --until states:
 
@@ -48,6 +56,13 @@ the --until states:
   claimed         a live claim holds it
   lapsed          it is in progress with its lease past
   ready           it is open, with no open blocker and no open gate
+  notice          a notice waits for the session the wait acts as: a tell, a
+                  gate cleared on a step it holds, a claim it lost
+
+The wait never takes a notice: your next Seamless tool call, as that session,
+shows it. Run the wait in your shell's background mode, so you are woken when
+it exits. Where hooks bind your shell's seam calls to your session the wait
+acts as it; elsewhere pass --session, or no notice can wake the wait.
 
 The first read is the baseline: a state already true then returns at once.
 --start-within wakes not-started when the task is still open and no claim was
@@ -69,19 +84,21 @@ const (
 	twClaimed     = "claimed"
 	twLapsed      = "lapsed"
 	twReady       = "ready"
+	twNotice      = "notice"
 
 	twNotStarted = "not-started" // --start-within
 	twTimedOut   = "timeout"     // --timeout
 )
 
 // twStates are the states --until takes, in the order a read that shows more
-// than one of them names them.
-var twStates = []string{twDone, twDropped, twGated, twGateCleared, twReleased, twClaimed, twLapsed, twReady}
+// than one of them names them. notice comes last: the task's own state says
+// more, and the notice still waits for the agent's next tool call.
+var twStates = []string{twDone, twDropped, twGated, twGateCleared, twReleased, twClaimed, twLapsed, twReady, twNotice}
 
 // twDefaultUntil is --until's default: the states that change what the waiter
-// should do next, finished or not. claimed, gate-cleared and ready are asked
-// for by name.
-var twDefaultUntil = []string{twDone, twDropped, twGated, twReleased, twLapsed}
+// should do next, finished or not, and a notice, which is addressed to the
+// waiter itself. claimed, gate-cleared and ready are asked for by name.
+var twDefaultUntil = []string{twDone, twDropped, twGated, twReleased, twLapsed, twNotice}
 
 const (
 	twDefaultTimeout     = 4 * time.Hour
@@ -235,6 +252,7 @@ type twRow struct {
 	gateKind          bool
 	blockers          bool // it names blockers, or withholds some
 	ready             bool // judged only when --until asks for ready
+	notices           int  // notices waiting for the wait's session, as the daemon counted them
 }
 
 // held reports a claim, live or lapsed: in progress with a holder.
@@ -270,6 +288,8 @@ func (r twRow) is(state string, seen bool, now time.Time) bool {
 		return r.held() && !r.live(now)
 	case twReady:
 		return r.ready
+	case twNotice:
+		return r.notices > 0
 	}
 	return false
 }
@@ -350,7 +370,7 @@ func (w *twWaiter) judge(row twRow, seen, late bool, now time.Time) string {
 // becomes ready here when the fenced one closes, and the wait learns nothing
 // else about it.
 func (w *twWaiter) read(ctx context.Context) (twRow, error) {
-	out, err := w.call(ctx, "tasks_list", map[string]any{"id": w.id, "session": *w.o.session})
+	out, notices, err := w.call(ctx, "tasks_list", map[string]any{"id": w.id, "session": *w.o.session})
 	if err != nil {
 		return twRow{}, err
 	}
@@ -358,6 +378,7 @@ func (w *twWaiter) read(ctx context.Context) (twRow, error) {
 	if err != nil {
 		return twRow{}, err
 	}
+	row.notices = notices
 	if !slices.Contains(*w.o.until, twReady) || !row.mayBeReady() {
 		return row, nil
 	}
@@ -372,7 +393,7 @@ func (w *twWaiter) read(ctx context.Context) (twRow, error) {
 	if row.plan != "" {
 		args["plan"] = row.plan
 	}
-	queue, err := w.call(ctx, "tasks_ready", args)
+	queue, _, err := w.call(ctx, "tasks_ready", args)
 	if err != nil {
 		return twRow{}, err
 	}
@@ -416,43 +437,45 @@ func twParseRow(out map[string]any) (twRow, error) {
 	return r, nil
 }
 
-// call asks a tool once. A poll that cannot reach the daemon -- refused while
-// it restarts -- dials it afresh after dialBackoff until twDialBudget is
-// spent; anything the daemon answers, a refusal included, is the answer.
-func (w *twWaiter) call(ctx context.Context, tool string, args map[string]any) (map[string]any, error) {
+// call asks a tool once, and returns its answer and the notices the daemon
+// says wait for the wait's session. A poll that cannot reach the daemon --
+// refused while it restarts -- dials it afresh after dialBackoff until
+// twDialBudget is spent; anything the daemon answers, a refusal included, is
+// the answer.
+func (w *twWaiter) call(ctx context.Context, tool string, args map[string]any) (map[string]any, int, error) {
 	start := w.retry.now()
 	for n := 1; ; n++ {
-		out, err := w.ask(ctx, tool, args)
+		out, notices, err := w.ask(ctx, tool, args)
 		if err == nil || !isDialError(err) {
-			return out, err
+			return out, notices, err
 		}
 		// The connection went with the daemon. It is dropped, not closed:
 		// closing would send its session's DELETE into the refused port.
 		w.cli = nil
 		elapsed := w.retry.now().Sub(start)
 		if ctx.Err() != nil || elapsed >= w.retry.budget {
-			return nil, fmt.Errorf("seamlessd did not answer for %s: %w", elapsed.Round(100*time.Millisecond), err)
+			return nil, 0, fmt.Errorf("seamlessd did not answer for %s: %w", elapsed.Round(100*time.Millisecond), err)
 		}
 		if !w.saidDown {
 			w.saidDown = true
 			fmt.Fprintf(w.e.stderr, "seam task wait: seamlessd is not answering; dialing it again for up to %s\n", w.retry.budget)
 		}
 		if werr := w.retry.wait(ctx, min(w.retry.backoff(n), w.retry.budget-elapsed)); werr != nil {
-			return nil, werr
+			return nil, 0, werr
 		}
 	}
 }
 
 // ask calls tool on the wait's connection, dialing one first when it has none.
-func (w *twWaiter) ask(ctx context.Context, tool string, args map[string]any) (map[string]any, error) {
+func (w *twWaiter) ask(ctx context.Context, tool string, args map[string]any) (map[string]any, int, error) {
 	if w.cli == nil {
 		cli, _, err := w.e.dial(ctx)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		w.cli, w.saidDown = cli, false
 	}
-	return callTool(ctx, w.cli, tool, args)
+	return callToolNotices(ctx, w.cli, tool, args)
 }
 
 // hangUp drops the wait's connection, if it has one.
@@ -476,6 +499,10 @@ type twWake struct {
 // report prints the wake: one line, or one JSON object with --json.
 func (w *twWaiter) report(row twRow, wake string, waited time.Duration, now time.Time) error {
 	secs := int64(max(waited, 0) / time.Second)
+	if wake == twNotice {
+		// The wake names no notice: only the agent's own tool call reads one.
+		fmt.Fprintln(w.e.stderr, "seam task wait: a notice waits for this session; your next Seamless tool call shows it")
+	}
 	if *w.o.asJSON {
 		b, err := json.Marshal(twWake{ID: row.id, Wake: wake, Status: string(row.status), Gate: row.gate,
 			Claimed: row.live(now), WaitedSeconds: secs})

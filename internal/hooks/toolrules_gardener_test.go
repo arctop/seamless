@@ -54,7 +54,8 @@ func TestPreToolUse_AGardenerTriggerWarns(t *testing.T) {
 
 	out := decision(t, e.bash("", "ops-1", "/work/ops", "sudo make install"))
 	require.Equal(t, "<seam-rule>This Bash command matched no-make-install (gotcha): no-make-install applies here"+
-		" -- memory_read name=no-make-install</seam-rule>", out.AdditionalContext)
+		" -- memory_read name=no-make-install</seam-rule>"+
+		"\nThe command has already run: check its result against the rule above before you go on.", out.AdditionalContext)
 	require.Empty(t, out.PermissionDecision, "a gardener trigger warns, never refuses")
 	require.Equal(t, toolRulesAck, e.bash("", "ops-1", "/work/ops", "make test"))
 }

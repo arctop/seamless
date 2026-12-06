@@ -439,10 +439,25 @@ change between two polls.
 | `claimed` | a live claim holds it |
 | `lapsed` | it is in progress with its lease past |
 | `ready` | it is open, with no open blocker and no open gate |
+| `notice` | a notice waits for the session the wait acts as: a [tell](/reference/mcp/sessions-memory-recall/#tells), a gate cleared on a step it holds, a claim it lost |
 
 `--until` takes a comma list of them (default
-`done,dropped,gated,released,lapsed`); an unknown state is a command-line
-error. The first read is the baseline: a state already true then returns at
+`done,dropped,gated,released,lapsed,notice`); an unknown state is a command-line
+error.
+
+A notice reaches a session only at its next prompt or Seamless tool call, and
+an agent that waits makes neither, so `notice` is how one is reached while it
+waits. The daemon answers each poll with how many notices wait for the
+session the call names (`--session`) or is bound to (the agent process whose
+shell runs the wait) - a count in the result's `_meta`, never a notice's
+words, and never for a wait bound to no session - and the wait takes none of
+them: it wakes, says on stderr that a notice waits, and the agent's next
+Seamless tool call carries it. A wait run from a shell no hook binds to the
+agent's session (a client without hooks, or a session the agent started with
+`session_start`) passes `--session`, or no notice can wake it. A holder that
+gated its own step waits with `--until gate-cleared,notice --session <its
+session>`, which is what `tasks_update` suggests when it opens the gate (its
+`next`). The first read is the baseline: a state already true then returns at
 once. `ready` comes from the row when the task has no blockers, and otherwise
 from `tasks_ready`'s agent queue for the task's project and plan, which never
 names a blocker the connection may not read: a task outside a

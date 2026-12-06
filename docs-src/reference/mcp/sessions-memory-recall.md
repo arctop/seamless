@@ -83,7 +83,9 @@ message and, in time, the answer; the tell is only the pointer.
 The session is told once. Its next Seamless tool result carries the notice as
 an extra text item, or, if a prompt comes first, the prompt's context leads with
 it - so an idle session is told at its next prompt or Seamless tool call, and
-not before:
+not before. A session waiting with
+[`seam task wait`](/reference/cli-seam/#seam_task_wait) (whose default states
+include `notice`) is woken by the tell, and its next tool call carries it:
 
 ```text
 Message: session cc/7d0e9b4c left a message for you in note 01M92S421DZ5K51GJ8RXBPZHJ4 (project acme-app) at 14:02. Read it with notes_read id=01M92S421DZ5K51GJ8RXBPZHJ4, act on it, and answer in that note.

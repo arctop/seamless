@@ -70,7 +70,9 @@ message and, in time, the answer; the tell is only the pointer.
 The session is told once. Its next Seamless tool result carries the notice as
 an extra text item, or, if a prompt comes first, the prompt's context leads with
 it - so an idle session is told at its next prompt or Seamless tool call, and
-not before:
+not before. A session waiting with
+[`seam task wait`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_task_wait) (whose default states
+include `notice`) is woken by the tell, and its next tool call carries it:
 
 ```text
 Message: session cc/7d0e9b4c left a message for you in note 01M92S421DZ5K51GJ8RXBPZHJ4 (project acme-app) at 14:02. Read it with notes_read id=01M92S421DZ5K51GJ8RXBPZHJ4, act on it, and answer in that note.
@@ -369,7 +371,7 @@ Search durable knowledge (memories, notes) and the work record (tasks, trials, s
 
 ## session_tell {#session_tell}
 
-Tell another live session about a note you left for it. Write the message in a note first (notes_create, or a note you both can read), then name the session (to) and the note (note). The session is told once, at its next prompt or Seamless tool call -- an idle session at its next prompt -- with the note's id and project and, where it may see it, your session's name; never the note's text, which it reads with notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not found, not active, or another account's; a session whose project you may not write into, or whose project may not read the note's; and a session with 20 tells already waiting.
+Tell another live session about a note you left for it. Use it when the message should stay on record, or the session runs in another client or on another computer; a session your own client can message directly, and that needs the message now, is reached sooner that way. Write the message in a note first (notes_create, or a note you both can read), then name the session (to) and the note (note). The session is told once, at its next prompt or Seamless tool call -- an idle session at its next prompt, and one waiting with `seam task wait` when its wait wakes on the notice -- with the note's id and project and, where it may see it, your session's name; never the note's text, which it reads with notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not found, not active, or another account's; a session whose project you may not write into, or whose project may not read the note's; and a session with 20 tells already waiting.
 
 **Optional** - part of *Tell*, hidden when the `tell` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 

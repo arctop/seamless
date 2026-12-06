@@ -2655,8 +2655,9 @@ answers and does nothing with.
 
 **Tell** owns the `session_tell` MCP tool and `seam tell`: an agent writes a
 message in a note and points another live session at it, and that session is
-told once, at its next prompt or Seamless tool call, with the note's id and
-never its text ([the rules](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/#tells)).
+told once, at its next prompt or Seamless tool call (one waiting with
+`seam task wait` is woken), with the note's id and never its text
+([the rules](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/#tells)).
 Turn it on here, with the Home welcome card's box, with `features.tell: true`
 in the config file, or with `SEAMLESS_FEATURES_TELL=true`. Like write
 screening it changes what agents get rather than what the console shows: it
