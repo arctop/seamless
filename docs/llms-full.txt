@@ -2333,6 +2333,15 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.11.9 {#v0-11-9}
+
+Released 2026-12-06 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.9)
+
+### Features
+
+- feat(agents): teach the gate-and-wait flow, and wake seam task wait on a notice
+- feat(console): a prompt for an agent when the tool-time rules switch flips (#51)
+
 ## v0.11.8 {#v0-11-8}
 
 Released 2026-12-06 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.8)
