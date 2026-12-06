@@ -72,3 +72,28 @@ func TestClaimNotice_GateClearedOnAHeldStepIsToldOnce(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, pending)
 }
+
+// A holder that gates its own step is told how to wait for the clear without
+// losing the step: the answer's next names the wait. A gate set on a step
+// nobody holds, and an update that sets no gate, carry no such hint.
+func TestTasksUpdate_AHolderGatingItsStepIsToldHowToWait(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	seedAgentAmbient(t, ctx, db, "cc/holder", "demo", "/work/demo", "100.1")
+	h := dialAgent(t, ctx, url, "100.1")
+
+	held, _ := callJSON(t, ctx, h, "tasks_add", map[string]any{"title": "held step"})["id"].(string)
+	callJSON(t, ctx, h, "tasks_claim", map[string]any{"id": held})
+	out := callJSON(t, ctx, h, "tasks_update", map[string]any{"id": held, "gate_who": "owner", "gate_what": "pick the ship day"})
+	next, _ := out["next"].(string)
+	require.Contains(t, next, "seam task wait "+held+" --until gate-cleared,notice --session cc/holder", next)
+	require.Contains(t, next, "keep your claim")
+	require.NotContains(t, next, "pick the ship day", "the hint repeats no word of the gate")
+
+	require.NotContains(t, callJSON(t, ctx, h, "tasks_update", map[string]any{"id": held, "body_append": "progress"}), "next",
+		"an update that sets no gate carries no hint")
+
+	loose, _ := callJSON(t, ctx, h, "tasks_add", map[string]any{"title": "unheld step"})["id"].(string)
+	require.NotContains(t, callJSON(t, ctx, h, "tasks_update", map[string]any{"id": loose, "gate_who": "owner", "gate_what": "decide"}), "next",
+		"a step nobody holds waits in the people's queue: there is no claim to keep")
+}

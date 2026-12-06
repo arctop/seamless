@@ -602,12 +602,28 @@ change between two polls.</p>
 <td><code>ready</code></td>
 <td>it is open, with no open blocker and no open gate</td>
 </tr>
+<tr>
+<td><code>notice</code></td>
+<td>a notice waits for the session the wait acts as: a <a href="../../reference/mcp/sessions-memory-recall/#tells">tell</a>, a gate cleared on a step it holds, a claim it lost</td>
+</tr>
 </tbody>
 </table>
 </div>
 <p><code>--until</code> takes a comma list of them (default
-<code>done,dropped,gated,released,lapsed</code>); an unknown state is a command-line
-error. The first read is the baseline: a state already true then returns at
+<code>done,dropped,gated,released,lapsed,notice</code>); an unknown state is a command-line
+error.</p>
+<p>A notice reaches a session only at its next prompt or Seamless tool call, and
+an agent that waits makes neither, so <code>notice</code> is how one is reached while it
+waits. The daemon answers each poll with how many notices wait for the
+session the call names (<code>--session</code>) or is bound to (the agent process whose
+shell runs the wait) - a count in the result's <code>_meta</code>, never a notice's
+words, and never for a wait bound to no session - and the wait takes none of
+them: it wakes, says on stderr that a notice waits, and the agent's next
+Seamless tool call carries it. A wait run from a shell no hook binds to the
+agent's session (a client without hooks, or a session the agent started with
+<code>session_start</code>) passes <code>--session</code>, or no notice can wake it. A holder that
+gated its own step waits with <code>--until gate-cleared,notice --session &lt;its session&gt;</code>, which is what <code>tasks_update</code> suggests when it opens the gate (its
+<code>next</code>). The first read is the baseline: a state already true then returns at
 once. <code>ready</code> comes from the row when the task has no blockers, and otherwise
 from <code>tasks_ready</code>'s agent queue for the task's project and plan, which never
 names a blocker the connection may not read: a task outside a

@@ -9,7 +9,18 @@ package agentguide
 // call an individual tool. Keep the first paragraph self-contained and under
 // 512 characters; current Codex clients prioritize that prefix.
 const MCPInstructions = "Use Seamless as durable context. Recall before guessing: call recall before asking users to re-find knowledge. memory_write stores compact durable knowledge; notes_create stores long artifacts. Do not duplicate code, AGENTS.md/CLAUDE.md, or this conversation. If scope is ambiguous, pass project explicitly; project=global is only for cross-project knowledge. Use sessions/findings for handoff. Compose plans as notes + tasks with plan:<slug>. Trust each tool's inputSchema required fields and enums over prose.\n\n" +
-	"For non-trivial work, read injected briefing/recall context before searching again. Claude Code and Codex hooks start your session and bind your tool calls to it, so you rarely need session_start: call it only from a client without hooks (with cwd or project) or to move this connection to another project. Close with session_end and concise findings when the work needs a handoff. If this session caused any mishaps (an action a warning said not to take, live state touched by mistake), self-report them in session_end's mishaps field -- recurrence review is how they get fixed. " + MishapPrefix + ". Claim shared plan steps with tasks_claim before working them. When writing a memory, " + KindDiscriminator + "; " + StageContract + ". Task vs stage: " + TaskVsStage + ". " + EditVsSupersede
+	"For non-trivial work, read injected briefing/recall context before searching again. Claude Code and Codex hooks start your session and bind your tool calls to it, so you rarely need session_start: call it only from a client without hooks (with cwd or project) or to move this connection to another project. Close with session_end and concise findings when the work needs a handoff. If this session caused any mishaps (an action a warning said not to take, live state touched by mistake), self-report them in session_end's mishaps field -- recurrence review is how they get fixed. " + MishapPrefix + ". Claim shared plan steps with tasks_claim before working them. " + WaitOnTasks + " When writing a memory, " + KindDiscriminator + "; " + StageContract + ". Task vs stage: " + TaskVsStage + ". " + EditVsSupersede
+
+// WaitOnTasks is how an agent waits on a task, and how one that needs a
+// person on a step it holds stops for them without losing the step. Waiting
+// is where agents otherwise improvise: they poll by hand, release the claim
+// and leave the question in the body, or stop with nothing that will wake
+// them, since a gate cleared over the claim and every other notice reaches a
+// session only at its next prompt or tool call. `seam task wait` is the CLI,
+// not a tool, so it holds on every install; its notice wake is what reaches
+// an agent that waits. MCPInstructions and the onboarding skill both render
+// it (RequiredWorkflowTerms).
+const WaitOnTasks = "To wait on a task -- one you handed to another agent, or a gate on your own step -- run `seam task wait <id>` in your shell's background mode instead of polling: it exits when the task moves or a notice waits for you, and your next Seamless tool call shows the notice. When a step you hold needs a person's decision or action, give it a gate (tasks_update gate_who, gate_what), keep your claim, and wait with `seam task wait <id> --until gate-cleared,notice`; clearing the gate passes your claim, and tasks_list id=<id> shows the gate_note they left."
 
 // MishapPrefix asks a session_end mishap entry to name its kind, so a
 // recurrence review can count the reports by kind, and a report relayed for a
@@ -77,6 +88,9 @@ func RequiredWorkflowTerms() []string {
 		"findings",
 		"plan:<slug>",
 		"tasks_claim",
+		"seam task wait <id>",
+		"--until gate-cleared,notice",
+		"keep your claim",
 		"inputSchema",
 		"mishaps",
 		MishapTypeList,

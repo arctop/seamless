@@ -28,11 +28,12 @@ import (
 	"github.com/arctop/seamless/internal/config"
 )
 
-// toolReply is one canned tool result: its text, and whether the daemon marks
-// it as a tool error.
+// toolReply is one canned tool result: its text, whether the daemon marks it
+// as a tool error, and the _meta it carries, if any.
 type toolReply struct {
 	text    string
 	isError bool
+	meta    map[string]any
 }
 
 // toolFunc answers one tool call from its arguments, so a fixture can reply
@@ -86,7 +87,11 @@ func newDaemonFixture(t *testing.T, tools map[string]toolFunc, console map[strin
 			if r.isError {
 				return mcp.NewToolResultError(r.text), nil
 			}
-			return mcp.NewToolResultText(r.text), nil
+			res := mcp.NewToolResultText(r.text)
+			if r.meta != nil {
+				res.Meta = mcp.NewMetaFromMap(r.meta)
+			}
+			return res, nil
 		})
 	}
 	transport := mcpserver.NewStreamableHTTPServer(srv,

@@ -266,7 +266,9 @@ session another session pointed at a note with `session_tell` or
 left a message for you in note <id> (project <project>) at <time>. Read it with
 notes_read id=<id>, act on it, and answer in that note.`, naming the sender only
 when this session may see it. Neither carries a word of the task, its gate or
-the note.
+the note. A session waiting with
+[`seam task wait`](/reference/cli-seam/#seam_task_wait) is woken by any of these
+notices (`notice`), and its next tool call carries them.
 
 ## Transcript copies {#transcripts}
 
@@ -569,8 +571,10 @@ account's fence and isolation hold here as they hold for recall.
   the plain ack, and the command runs as it would have.
 - **A warn**: one `<seam-rule>` block per matched memory, at most two, as
   `additionalContext`. Claude Code hands it to the agent beside the command's
-  result: **the command has already run** when the agent reads the rule. A
-  warn is a reminder for the next command, not a guard on this one.
+  result: **the command has already run** when the agent reads the rule, and
+  the text ends by saying so: `The command has already run: check its result
+  against the rule above before you go on.` A warn is a check on what just
+  happened and a reminder for the next command, not a guard on this one.
 - **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
   shows the agent the blocks and what to do. A refuse takes effect only on a
   memory the owner confirmed as it reads now - [write

@@ -33,12 +33,18 @@ const seamCLIClient = "seam-cli"
 // see (store.ClaimNoticeTexts), the kind of text the grant notices carry, so
 // the tool.call event may keep them. A call from the seam CLI gets none: the
 // CLI shows only a result's first text item, so a notice there would be spent
-// unread, and the agent's next prompt or tool call carries it instead. With
-// none pending it costs one indexed read.
+// unread, and the agent's next prompt or tool call carries it instead. It is
+// told how many wait instead (markPendingNotices), which is how
+// `seam task wait` wakes a session that has something waiting. With none
+// pending it costs one indexed read.
 func (s *Server) claimNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		res, err := next(ctx, req)
-		if err != nil || res == nil || s.cfg.DB == nil || fromSeamCLI(ctx) {
+		if err != nil || res == nil || s.cfg.DB == nil {
+			return res, err
+		}
+		if fromSeamCLI(ctx) {
+			s.markPendingNotices(ctx, res)
 			return res, err
 		}
 		sessionID, _ := s.attribution(ctx)
@@ -56,6 +62,57 @@ func (s *Server) claimNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 		}
 		return res, err
 	}
+}
+
+// PendingNoticesMetaKey is the _meta key under which a seam CLI call's result
+// says how many notices wait for the session the call identified. Only a
+// count travels -- never a notice's words, which only the agent's own prompt
+// or tool call carries, once.
+const PendingNoticesMetaKey = "seamless/pending_notices"
+
+// markPendingNotices puts the count of the notices waiting for the session a
+// seam CLI call identified into the result's _meta, when there are any. The
+// session must be one the call named or is bound to (a session= handle, a
+// session the call started, the connection's or the agent process's
+// binding): never the ambient fallback, which would wake a wait in one
+// terminal for another agent's notices. The count claims nothing.
+func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult) {
+	sessionID := s.identifiedSession(ctx)
+	if sessionID == "" || res.IsError {
+		return
+	}
+	n, err := store.PendingClaimNoticeCount(ctx, s.cfg.DB, sessionID)
+	if err != nil {
+		s.logger.Warn("mcp: pending notice count", "session", sessionID, "error", err)
+		return
+	}
+	if n == 0 {
+		return
+	}
+	if res.Meta == nil {
+		res.Meta = &mcp.Meta{}
+	}
+	if res.Meta.AdditionalFields == nil {
+		res.Meta.AdditionalFields = map[string]any{}
+	}
+	res.Meta.AdditionalFields[PendingNoticesMetaKey] = n
+}
+
+// identifiedSession is the session a call is credited to by identification
+// alone: the one its handler stashed, else its binding (a session= handle,
+// session_start's, the agent process's), else its session's in a locked
+// project. Unlike attribution it never falls back on the sole ambient session.
+func (s *Server) identifiedSession(ctx context.Context) string {
+	if slot, ok := ctx.Value(attributionSlotKey{}).(*attributionSlot); ok && slot.sessionID != "" {
+		return slot.sessionID
+	}
+	if b, ok := s.getBinding(ctx); ok {
+		return b.sessionID
+	}
+	if b, ok := s.lockedBinding(ctx); ok {
+		return b.sessionID
+	}
+	return ""
 }
 
 // fromSeamCLI reports whether the call's connection is the seam CLI's, by the

@@ -427,7 +427,9 @@ So is a gate someone else clears on a step it holds, and, with the
 [tell](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/#tells) feature on, a note another
 session points it at. An agent that waits on a task with
 [`seam task wait`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_task_wait) keeps its session live
-while it waits: each poll is a Seamless tool call.
+while it waits: each poll is a Seamless tool call. Those polls take no notice,
+but they are told how many wait, so the wait wakes (`notice`) and the agent's
+next tool call carries them.
 An agent that was only idle gets its session
 back: the next Seamless tool call from the same live agent process reactivates
 the expired ambient session (recorded as a `session.started` event marked

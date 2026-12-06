@@ -15,6 +15,7 @@ import (
 	"time"
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
+	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/config"
@@ -64,6 +65,9 @@ type twScript struct {
 	rows  []string
 	calls int
 	clock time.Time
+	// noticeFrom is the call from which the daemon says a notice waits for
+	// the wait's session (1: the first); 0, never.
+	noticeFrom int
 }
 
 func newTWScript(rows ...string) *twScript { return &twScript{rows: rows, clock: twT0} }
@@ -79,7 +83,11 @@ func (s *twScript) list(map[string]any) toolReply {
 	if len(s.rows) > 1 {
 		s.rows = s.rows[1:]
 	}
-	return toolReply{text: twAnswer(row)}
+	reply := toolReply{text: twAnswer(row)}
+	if s.noticeFrom > 0 && s.calls >= s.noticeFrom {
+		reply.meta = map[string]any{pendingNoticesMetaKey: 2}
+	}
+	return reply
 }
 
 func (s *twScript) now() time.Time {
@@ -140,6 +148,73 @@ func TestTaskWait_EachStateWakesWithItsWord(t *testing.T) {
 			require.Equal(t, len(tc.rows), s.polls(), "it wakes at the first read that shows the state")
 		})
 	}
+}
+
+// A notice waiting for the wait's session wakes it by default, by its own
+// word, with a line on stderr that says where to read it and never what it
+// says; a state of the task read at the same time wins, and a wait whose
+// --until leaves notice out keeps waiting.
+func TestTaskWait_ANoticeWakesTheWait(t *testing.T) {
+	twFastPolls(t)
+	t.Run("by default", func(t *testing.T) {
+		s := newTWScript(twRowLive)
+		s.noticeFrom = 3
+		fx := newDaemonFixture(t, map[string]toolFunc{"tasks_list": s.list}, nil, "")
+		stdout, stderr, code := twRun(fx, s)
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, fmt.Sprintf("seam task wait: task %s: notice; status in_progress; 20s\n", twID), stdout)
+		require.Equal(t, "seam task wait: a notice waits for this session; your next Seamless tool call shows it\n", stderr)
+		require.Equal(t, 3, s.polls())
+	})
+	t.Run("the task's state wins", func(t *testing.T) {
+		s := newTWScript(twRowLive, twRowDone)
+		s.noticeFrom = 2
+		fx := newDaemonFixture(t, map[string]toolFunc{"tasks_list": s.list}, nil, "")
+		stdout, stderr, code := twRun(fx, s)
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stdout, ": done; status done; ")
+		require.Empty(t, stderr)
+	})
+	t.Run("asked for by name", func(t *testing.T) {
+		s := newTWScript(twRowGateUp, twRowGateUp, twRowGateDown)
+		s.noticeFrom = 2
+		fx := newDaemonFixture(t, map[string]toolFunc{"tasks_list": s.list}, nil, "")
+		stdout, _, code := twRun(fx, s, "--until", "gate-cleared,notice")
+		require.Equal(t, 0, code)
+		require.Contains(t, stdout, ": notice; status open; 10s")
+	})
+	t.Run("left out", func(t *testing.T) {
+		s := newTWScript(twRowGateUp, twRowGateUp, twRowGateDown)
+		s.noticeFrom = 1
+		fx := newDaemonFixture(t, map[string]toolFunc{"tasks_list": s.list}, nil, "")
+		stdout, stderr, code := twRun(fx, s, "--until", "gate-cleared")
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stdout, ": gate-cleared; status open; 20s")
+		require.Empty(t, stderr)
+	})
+}
+
+// A count the daemon did not send as a whole positive number is no notice.
+func TestPendingNotices_ReadsOnlyAWholeCount(t *testing.T) {
+	for _, tc := range []struct {
+		meta map[string]any
+		want int
+	}{
+		{nil, 0},
+		{map[string]any{pendingNoticesMetaKey: float64(3)}, 3},
+		{map[string]any{pendingNoticesMetaKey: float64(0)}, 0},
+		{map[string]any{pendingNoticesMetaKey: float64(-1)}, 0},
+		{map[string]any{pendingNoticesMetaKey: 1.5}, 0},
+		{map[string]any{pendingNoticesMetaKey: "2"}, 0},
+		{map[string]any{"other": float64(2)}, 0},
+	} {
+		res := mcp.NewToolResultText("{}")
+		if tc.meta != nil {
+			res.Meta = mcp.NewMetaFromMap(tc.meta)
+		}
+		require.Equal(t, tc.want, pendingNotices(res), "%v", tc.meta)
+	}
+	require.Zero(t, pendingNotices(nil))
 }
 
 // The first read is the baseline: a state already true returns at once, after
@@ -466,7 +541,7 @@ func TestTaskWait_Defaults(t *testing.T) {
 	p, err := parse(commands(), []string{"task", "wait", twID})
 	require.NoError(t, err)
 	o := p.opts.(*taskWaitOpts)
-	require.Equal(t, []string{"done", "dropped", "gated", "released", "lapsed"}, *o.until)
+	require.Equal(t, []string{"done", "dropped", "gated", "released", "lapsed", "notice"}, *o.until)
 	require.Equal(t, 4*time.Hour, *o.timeout)
 	require.Equal(t, 15*time.Minute, *o.startWithin)
 	require.Equal(t, 30*time.Second, *o.interval)

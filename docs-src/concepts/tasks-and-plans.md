@@ -65,9 +65,19 @@ the claim, the lease and the status stay as they were, and the holder is told
 once, at its next tool call, prompt or session start, that the gate was
 cleared and to read the task (never the note itself). Clearing its own gate
 tells it nothing. The console's **Mark as handled** passes the claim the same
-way. An agent that would rather wait than poll runs
-[`seam task wait <id> --until gate-cleared`](/reference/cli-seam/#seam_task_wait)
-in its background mode and is re-invoked when the gate clears.
+way. So an agent whose held step needs a person gates the step and keeps its
+claim, rather than releasing it and leaving the question in the body; the
+`tasks_update` that opens the gate answers with the wait to run
+(`next`):
+[`seam task wait <id> --until gate-cleared,notice`](/reference/cli-seam/#seam_task_wait)
+in its background mode, which re-invokes it when the gate clears or any other
+notice reaches it. It then reads the `gate_note` with `tasks_list id=<id>` and
+claims the step again.
+
+Work that should wait for a date or an event is parked the same way: a gate
+whose `gate_ready_when` says when, rather than a "later" in the title. An open,
+ready step nobody touches for `gardener.stale_task_days` is one the gardener
+[proposes to settle](/concepts/gardener/#what-it-looks-for); a gated one is not.
 
 `tasks_ready` lists the work that waits on people apart from the ready queue,
 and only when there is some: `gated` holds the steps whose own gate is open or
@@ -152,9 +162,9 @@ Four rules carry the whole model:
 
 An agent that hands a task to another and needs to know when it moves does not
 have to poll by hand: `seam task wait <id>` exits when the task is done,
-dropped, gated, released or its lease lapses (`--until` picks the states), and
-is made for an agent's background mode
-([details](/reference/cli-seam/#seam_task_wait)).
+dropped, gated, released or its lease lapses, or a notice waits for the
+waiting agent itself (`--until` picks the states), and is made for an agent's
+background mode ([details](/reference/cli-seam/#seam_task_wait)).
 
 ([Lease-based task claiming](/concepts/lease-based-task-claiming/) defines the
 primitive on its own; the

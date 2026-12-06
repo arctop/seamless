@@ -3619,8 +3619,9 @@ one <a href="../../reference/hooks/#usage-nudges">usage nudge</a> an hour, which
 answers and does nothing with.</p>
 <p><strong>Tell</strong> owns the <code>session_tell</code> MCP tool and <code>seam tell</code>: an agent writes a
 message in a note and points another live session at it, and that session is
-told once, at its next prompt or Seamless tool call, with the note's id and
-never its text (<a href="../../reference/mcp/sessions-memory-recall/#tells">the rules</a>).
+told once, at its next prompt or Seamless tool call (one waiting with
+<code>seam task wait</code> is woken), with the note's id and never its text
+(<a href="../../reference/mcp/sessions-memory-recall/#tells">the rules</a>).
 Turn it on here, with the Home welcome card's box, with <code>features.tell: true</code>
 in the config file, or with <code>SEAMLESS_FEATURES_TELL=true</code>. Like write
 screening it changes what agents get rather than what the console shows: it

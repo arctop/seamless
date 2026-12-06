@@ -620,7 +620,9 @@ clearing its own gate tells it nothing. With the
 session another session pointed at a note with <code>session_tell</code> or
 <a href="../../reference/cli-seam/#seam_tell"><code>seam tell</code></a> is told <code>Message: session &lt;name&gt; left a message for you in note &lt;id&gt; (project &lt;project&gt;) at &lt;time&gt;. Read it with notes_read id=&lt;id&gt;, act on it, and answer in that note.</code>, naming the sender only
 when this session may see it. Neither carries a word of the task, its gate or
-the note.</p>
+the note. A session waiting with
+<a href="../../reference/cli-seam/#seam_task_wait"><code>seam task wait</code></a> is woken by any of these
+notices (<code>notice</code>), and its next tool call carries them.</p>
 <h2 id="transcripts">Transcript copies</h2>
 <p>Every <code>SessionStart</code> records the <code>transcript_path</code> its payload names on the
 session, for every session: under peer_auth the daemon only records it, never
@@ -919,8 +921,9 @@ account's fence and isolation hold here as they hold for recall.</p>
 the plain ack, and the command runs as it would have.</li>
 <li><strong>A warn</strong>: one <code>&lt;seam-rule&gt;</code> block per matched memory, at most two, as
 <code>additionalContext</code>. Claude Code hands it to the agent beside the command's
-result: <strong>the command has already run</strong> when the agent reads the rule. A
-warn is a reminder for the next command, not a guard on this one.</li>
+result: <strong>the command has already run</strong> when the agent reads the rule, and
+the text ends by saying so: <code>The command has already run: check its result against the rule above before you go on.</code> A warn is a check on what just
+happened and a reminder for the next command, not a guard on this one.</li>
 <li><strong>A refuse</strong>: Claude Code refuses the call (<code>permissionDecision: deny</code>) and
 shows the agent the blocks and what to do. A refuse takes effect only on a
 memory the owner confirmed as it reads now - <a href="../../guides/write-screening/">write

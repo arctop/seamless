@@ -164,7 +164,8 @@ func TestPreToolUse_WarnNamesTheMemory(t *testing.T) {
 
 	out := decision(t, e.bash("", "ops-1", "/work/ops", "git push --force origin main"))
 	require.Equal(t, "<seam-rule>This Bash command matched ops-push-force (gotcha): ops-push-force applies here"+
-		" -- memory_read name=ops-push-force</seam-rule>", out.AdditionalContext)
+		" -- memory_read name=ops-push-force</seam-rule>"+
+		"\nThe command has already run: check its result against the rule above before you go on.", out.AdditionalContext)
 	require.Empty(t, out.PermissionDecision)
 	require.Empty(t, out.PermissionDecisionReason)
 

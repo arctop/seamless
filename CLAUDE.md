@@ -442,7 +442,10 @@ A "plan" is not a primitive -- it is a composition keyed by `plan:<slug>`:
   with gate_note, alone): the gate waits on a person, so it clears over the claim
   and the holder is told once (`Gate cleared:`). `tasks_release` (or closing the task, or `session_end`)
   frees it. `seam task wait <id>` waits in an agent's background mode until a
-  task is done, dropped, gated, released or lapsed. The briefing surfaces each active plan as a `PLAN: <slug> -- ...` line.
+  task is done, dropped, gated, released or lapsed, or a notice (a tell, a
+  cleared gate) waits for the waiting session; a holder that gates its own step
+  keeps its claim and waits `--until gate-cleared,notice` (tasks_update's
+  `next` says so). The briefing surfaces each active plan as a `PLAN: <slug> -- ...` line.
 
 Claude Code plan mode feeds this automatically (`internal/hooks` capture +
 `internal/plans` vocabulary): plan-file saves upsert a `cc-plan-<basename>` note

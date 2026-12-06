@@ -266,6 +266,21 @@ func PendingClaimNotices(ctx context.Context, db *sql.DB, sessionID string) ([]C
 	return notices, nil
 }
 
+// PendingClaimNoticeCount returns how many notices wait for sessionID, without
+// claiming them: the count a seam CLI call is answered with
+// (internal/mcp claim_notice.go), so `seam task wait` can wake a session that
+// has something waiting while only the agent's own tool calls take it. The
+// pending index answers it.
+func PendingClaimNoticeCount(ctx context.Context, db *sql.DB, sessionID string) (int, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM claim_notices
+		WHERE session_id = ? AND delivered_at IS NULL`, sessionID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("store.PendingClaimNoticeCount: %w", err)
+	}
+	return n, nil
+}
+
 // PruneDeliveredClaimNotices deletes the notices delivered before cutoff and
 // returns how many it deleted. Every reader asks only for pending notices, so
 // a delivered row is never read again; the gardener's upkeep prunes them on

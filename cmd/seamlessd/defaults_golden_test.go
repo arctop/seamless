@@ -1473,10 +1473,12 @@ var dgAccepted = []struct {
 			"at its next prompt or Seamless tool call. This changes what your agents can do, unlike the level. Off by default; " +
 			"Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
 			"    </label>\n    ", "", 1},
+	// The sentence after it (a holder gates its step and waits) is in the
+	// golden itself, so the entry ends at the sentence it accepts.
 	{"tools_list.json", "tell: tasks_update says a step's gate clears over its holder's claim",
 		"releases it. The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, " +
-			"not on the holder, so it clears over the claim, and the holder is told once.\",",
-		"releases it.\",", 1},
+			"not on the holder, so it clears over the claim, and the holder is told once.",
+		"releases it.", 1},
 
 	// Open: tool-time rules (task 01M92KX5R0X4NT3V4SFRFMTVP2), an optional
 	// feature, off by default. Off, every install still gains its route, whose
@@ -1495,7 +1497,8 @@ var dgAccepted = []struct {
 			"      <input type=\"checkbox\" name=\"feature_tool_rules\" value=\"1\">\n" +
 			"      <span><strong>Also turn on tool-time rules</strong>\n" +
 			"        <small>A memory can carry triggers, patterns over the Bash commands agents run, and Claude Code shows the agent " +
-			"the memory a command matched. It takes effect once <span class=\"mono\">seamlessd install-hooks</span> adds its hook. " +
+			"the memory a command matched. It takes effect once each computer's Claude Code has its hook: Settings &rarr; Features " +
+			"gives you a prompt that has an agent add it. " +
 			"Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
 			"    </label>\n    \n", "", 1},
 }

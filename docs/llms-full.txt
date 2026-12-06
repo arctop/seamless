@@ -4618,7 +4618,9 @@ So is a gate someone else clears on a step it holds, and, with the
 [tell](/reference/mcp/sessions-memory-recall/#tells) feature on, a note another
 session points it at. An agent that waits on a task with
 [`seam task wait`](/reference/cli-seam/#seam_task_wait) keeps its session live
-while it waits: each poll is a Seamless tool call.
+while it waits: each poll is a Seamless tool call. Those polls take no notice,
+but they are told how many wait, so the wait wakes (`notice`) and the agent's
+next tool call carries them.
 An agent that was only idle gets its session
 back: the next Seamless tool call from the same live agent process reactivates
 the expired ambient session (recorded as a `session.started` event marked
@@ -4923,9 +4925,19 @@ the claim, the lease and the status stay as they were, and the holder is told
 once, at its next tool call, prompt or session start, that the gate was
 cleared and to read the task (never the note itself). Clearing its own gate
 tells it nothing. The console's **Mark as handled** passes the claim the same
-way. An agent that would rather wait than poll runs
-[`seam task wait <id> --until gate-cleared`](/reference/cli-seam/#seam_task_wait)
-in its background mode and is re-invoked when the gate clears.
+way. So an agent whose held step needs a person gates the step and keeps its
+claim, rather than releasing it and leaving the question in the body; the
+`tasks_update` that opens the gate answers with the wait to run
+(`next`):
+[`seam task wait <id> --until gate-cleared,notice`](/reference/cli-seam/#seam_task_wait)
+in its background mode, which re-invokes it when the gate clears or any other
+notice reaches it. It then reads the `gate_note` with `tasks_list id=<id>` and
+claims the step again.
+
+Work that should wait for a date or an event is parked the same way: a gate
+whose `gate_ready_when` says when, rather than a "later" in the title. An open,
+ready step nobody touches for `gardener.stale_task_days` is one the gardener
+[proposes to settle](/concepts/gardener/#what-it-looks-for); a gated one is not.
 
 `tasks_ready` lists the work that waits on people apart from the ready queue,
 and only when there is some: `gated` holds the steps whose own gate is open or
@@ -5005,9 +5017,9 @@ Four rules carry the whole model:
 
 An agent that hands a task to another and needs to know when it moves does not
 have to poll by hand: `seam task wait <id>` exits when the task is done,
-dropped, gated, released or its lease lapses (`--until` picks the states), and
-is made for an agent's background mode
-([details](/reference/cli-seam/#seam_task_wait)).
+dropped, gated, released or its lease lapses, or a notice waits for the
+waiting agent itself (`--until` picks the states), and is made for an agent's
+background mode ([details](/reference/cli-seam/#seam_task_wait)).
 
 ([Lease-based task claiming](/concepts/lease-based-task-claiming/) defines the
 primitive on its own; the
@@ -14273,7 +14285,9 @@ message and, in time, the answer; the tell is only the pointer.
 The session is told once. Its next Seamless tool result carries the notice as
 an extra text item, or, if a prompt comes first, the prompt's context leads with
 it - so an idle session is told at its next prompt or Seamless tool call, and
-not before:
+not before. A session waiting with
+[`seam task wait`](/reference/cli-seam/#seam_task_wait) (whose default states
+include `notice`) is woken by the tell, and its next tool call carries it:
 
 ```text
 Message: session cc/7d0e9b4c left a message for you in note 01M92S421DZ5K51GJ8RXBPZHJ4 (project acme-app) at 14:02. Read it with notes_read id=01M92S421DZ5K51GJ8RXBPZHJ4, act on it, and answer in that note.
@@ -14572,7 +14586,7 @@ Search durable knowledge (memories, notes) and the work record (tasks, trials, s
 
 ## session_tell {#session_tell}
 
-Tell another live session about a note you left for it. Write the message in a note first (notes_create, or a note you both can read), then name the session (to) and the note (note). The session is told once, at its next prompt or Seamless tool call -- an idle session at its next prompt -- with the note's id and project and, where it may see it, your session's name; never the note's text, which it reads with notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not found, not active, or another account's; a session whose project you may not write into, or whose project may not read the note's; and a session with 20 tells already waiting.
+Tell another live session about a note you left for it. Use it when the message should stay on record, or the session runs in another client or on another computer; a session your own client can message directly, and that needs the message now, is reached sooner that way. Write the message in a note first (notes_create, or a note you both can read), then name the session (to) and the note (note). The session is told once, at its next prompt or Seamless tool call -- an idle session at its next prompt, and one waiting with `seam task wait` when its wait wakes on the notice -- with the note's id and project and, where it may see it, your session's name; never the note's text, which it reads with notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not found, not active, or another account's; a session whose project you may not write into, or whose project may not read the note's; and a session with 20 tells already waiting.
 
 **Optional** - part of *Tell*, hidden when the `tell` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
 
@@ -15071,7 +15085,7 @@ sealed sends none. Off, the argument does not exist. See
 
 ## tasks_add {#tasks_add}
 
-Add a task to the dependency-aware ready queue. depends_on lists task ids that must finish first (done or dropped unblocks); each must exist and must not create a cycle. The task is 'ready' once it has no open/in_progress blocker and no open gate. A task that waits on a person or an event outside Seamless carries a gate: gate_who and gate_what on the step itself, or a task of kind gate that the waiting steps depend on, so one gate holds many steps and clearing it frees them all.
+Add a task to the dependency-aware ready queue. depends_on lists task ids that must finish first (done or dropped unblocks); each must exist and must not create a cycle. The task is 'ready' once it has no open/in_progress blocker and no open gate. A task that waits on a person or an event outside Seamless carries a gate: gate_who and gate_what on the step itself, or a task of kind gate that the waiting steps depend on, so one gate holds many steps and clearing it frees them all. Work meant to wait for a date or an event gets a gate as well (gate_ready_when says when), rather than a 'later' in its title: a ready task nobody touches for months is one the gardener proposes to settle.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -15089,7 +15103,7 @@ Add a task to the dependency-aware ready queue. depends_on lists task ids that m
 
 ## tasks_update {#tasks_update}
 
-Update a task: change status (open|in_progress|done|dropped), edit title/body, add or remove dependencies, or set, edit or clear its gate. body replaces the WHOLE body; to add to it -- a finding, a note, progress -- pass body_append instead, which adds a UTC-timestamped line and keeps everything already there. The body a change replaces or appends to is kept, with when and by which session (the newest 20 per task): tasks_list id=&lt;id&gt; body_revisions=true reads them back. Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it. The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, not on the holder, so it clears over the claim, and the holder is told once.
+Update a task: change status (open|in_progress|done|dropped), edit title/body, add or remove dependencies, or set, edit or clear its gate. body replaces the WHOLE body; to add to it -- a finding, a note, progress -- pass body_append instead, which adds a UTC-timestamped line and keeps everything already there. The body a change replaces or appends to is kept, with when and by which session (the newest 20 per task): tasks_list id=&lt;id&gt; body_revisions=true reads them back. Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it. The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, not on the holder, so it clears over the claim, and the holder is told once. So when a step you hold needs a person's decision or action, gate it and keep your claim rather than releasing it: wait for the clear with `seam task wait &lt;id&gt; --until gate-cleared,notice` in your shell's background mode, then read the gate_note with tasks_list id=&lt;id&gt; and claim the step again.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -15967,10 +15981,25 @@ change between two polls.
 | `claimed` | a live claim holds it |
 | `lapsed` | it is in progress with its lease past |
 | `ready` | it is open, with no open blocker and no open gate |
+| `notice` | a notice waits for the session the wait acts as: a [tell](/reference/mcp/sessions-memory-recall/#tells), a gate cleared on a step it holds, a claim it lost |
 
 `--until` takes a comma list of them (default
-`done,dropped,gated,released,lapsed`); an unknown state is a command-line
-error. The first read is the baseline: a state already true then returns at
+`done,dropped,gated,released,lapsed,notice`); an unknown state is a command-line
+error.
+
+A notice reaches a session only at its next prompt or Seamless tool call, and
+an agent that waits makes neither, so `notice` is how one is reached while it
+waits. The daemon answers each poll with how many notices wait for the
+session the call names (`--session`) or is bound to (the agent process whose
+shell runs the wait) - a count in the result's `_meta`, never a notice's
+words, and never for a wait bound to no session - and the wait takes none of
+them: it wakes, says on stderr that a notice waits, and the agent's next
+Seamless tool call carries it. A wait run from a shell no hook binds to the
+agent's session (a client without hooks, or a session the agent started with
+`session_start`) passes `--session`, or no notice can wake it. A holder that
+gated its own step waits with `--until gate-cleared,notice --session <its
+session>`, which is what `tasks_update` suggests when it opens the gate (its
+`next`). The first read is the baseline: a state already true then returns at
 once. `ready` comes from the row when the task has no blockers, and otherwise
 from `tasks_ready`'s agent queue for the task's project and plan, which never
 names a blocker the connection may not read: a task outside a
@@ -20112,7 +20141,9 @@ session another session pointed at a note with `session_tell` or
 left a message for you in note <id> (project <project>) at <time>. Read it with
 notes_read id=<id>, act on it, and answer in that note.`, naming the sender only
 when this session may see it. Neither carries a word of the task, its gate or
-the note.
+the note. A session waiting with
+[`seam task wait`](/reference/cli-seam/#seam_task_wait) is woken by any of these
+notices (`notice`), and its next tool call carries them.
 
 ## Transcript copies {#transcripts}
 
@@ -20415,8 +20446,10 @@ account's fence and isolation hold here as they hold for recall.
   the plain ack, and the command runs as it would have.
 - **A warn**: one `<seam-rule>` block per matched memory, at most two, as
   `additionalContext`. Claude Code hands it to the agent beside the command's
-  result: **the command has already run** when the agent reads the rule. A
-  warn is a reminder for the next command, not a guard on this one.
+  result: **the command has already run** when the agent reads the rule, and
+  the text ends by saying so: `The command has already run: check its result
+  against the rule above before you go on.` A warn is a check on what just
+  happened and a reminder for the next command, not a guard on this one.
 - **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
   shows the agent the blocks and what to do. A refuse takes effect only on a
   memory the owner confirmed as it reads now - [write
@@ -24150,8 +24183,9 @@ answers and does nothing with.
 
 **Tell** owns the `session_tell` MCP tool and `seam tell`: an agent writes a
 message in a note and points another live session at it, and that session is
-told once, at its next prompt or Seamless tool call, with the note's id and
-never its text ([the rules](/reference/mcp/sessions-memory-recall/#tells)).
+told once, at its next prompt or Seamless tool call (one waiting with
+`seam task wait` is woken), with the note's id and never its text
+([the rules](/reference/mcp/sessions-memory-recall/#tells)).
 Turn it on here, with the Home welcome card's box, with `features.tell: true`
 in the config file, or with `SEAMLESS_FEATURES_TELL=true`. Like write
 screening it changes what agents get rather than what the console shows: it

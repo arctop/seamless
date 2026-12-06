@@ -44,9 +44,12 @@ const sessionTellToolName = "session_tell"
 
 func sessionTellTool() mcp.Tool {
 	return mcp.NewTool(sessionTellToolName, hintAdd(),
-		mcp.WithDescription("Tell another live session about a note you left for it. Write the message in a note first "+
+		mcp.WithDescription("Tell another live session about a note you left for it. Use it when the message should stay "+
+			"on record, or the session runs in another client or on another computer; a session your own client can "+
+			"message directly, and that needs the message now, is reached sooner that way. Write the message in a note first "+
 			"(notes_create, or a note you both can read), then name the session (to) and the note (note). The session is "+
-			"told once, at its next prompt or Seamless tool call -- an idle session at its next prompt -- with the note's id "+
+			"told once, at its next prompt or Seamless tool call -- an idle session at its next prompt, and one waiting with "+
+			"`seam task wait` when its wait wakes on the notice -- with the note's id "+
 			"and project and, where it may see it, your session's name; never the note's text, which it reads with "+
 			"notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not "+
 			"found, not active, or another account's; a session whose project you may not write into, or whose project "+

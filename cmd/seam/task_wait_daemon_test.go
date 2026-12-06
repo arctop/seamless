@@ -142,6 +142,35 @@ func TestTaskWait_AFencedTaskIsRefusedOnceAgainstTheDaemon(t *testing.T) {
 	require.Equal(t, 1, twdToolCalls(t, db, "tasks_list"), "asked once")
 }
 
+// A notice waiting for the session a wait acts as wakes it: the daemon counts
+// the notices in each answer's _meta and the wait takes none of them, so the
+// agent's next tool call still carries it. A wait that names no session is
+// woken by no one's notice, never the sole live session's.
+func TestTaskWait_ANoticeWakesItsSessionAgainstTheDaemon(t *testing.T) {
+	twFastPolls(t)
+	ctx := context.Background()
+	db, cfg := twdDaemon(t)
+	now := time.Now().UTC()
+	// An ambient session, the sole live one: the one an unbound call's ambient
+	// fallback would credit, which the count must never read.
+	sess := core.Session{ID: "01KTWD00000000000000SESS02", Name: "cc/example-waiter", ProjectSlug: twdOpen,
+		Status: core.SessionActive, Ambient: true, CreatedAt: now, UpdatedAt: now}
+	require.NoError(t, store.CreateSession(ctx, db, sess))
+	_, err := store.RecordTell(ctx, db, store.Tell{To: sess.ID, NoteID: "01KTWD0000000000000NOTE01", Project: twdOpen, At: now})
+	require.NoError(t, err)
+
+	r := <-twdWait(cfg, twdOuter, "--interval", "5ms", "--timeout", "300ms")
+	require.Equal(t, strconv.Itoa(twExitTimeout), r[0], "an unnamed session is woken by no notice: %s", r[2])
+
+	r = <-twdWait(cfg, twdOuter, "--session", sess.Name, "--interval", "5ms", "--timeout", "1m")
+	require.Equal(t, "0", r[0], r[2])
+	require.Equal(t, "seam task wait: task "+twdOuter+": notice; status open; 0s\n", r[1])
+	require.NotContains(t, r[2], "01KTWD0000000000000NOTE01", "the wake names no note")
+	pending, err := store.PendingClaimNoticeCount(ctx, db, sess.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, pending, "the wait took nothing: the agent's next tool call carries the notice")
+}
+
 // Each state is read from the row the daemon answers: a claim, its lapse, a
 // release and the close, through the store as the agents' own calls make them.
 func TestTaskWait_StatesAgainstTheDaemon(t *testing.T) {

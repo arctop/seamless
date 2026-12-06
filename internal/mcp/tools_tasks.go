@@ -49,7 +49,7 @@ const actorSessionIDArgDesc = "the acting agent's session ULID; takes precedence
 
 func tasksAddTool() mcp.Tool {
 	opts := []mcp.ToolOption{hintAdd(),
-		mcp.WithDescription("Add a task to the dependency-aware ready queue. depends_on lists task ids that must finish first (done or dropped unblocks); each must exist and must not create a cycle. The task is 'ready' once it has no open/in_progress blocker and no open gate. A task that waits on a person or an event outside Seamless carries a gate: gate_who and gate_what on the step itself, or a task of kind gate that the waiting steps depend on, so one gate holds many steps and clearing it frees them all."),
+		mcp.WithDescription("Add a task to the dependency-aware ready queue. depends_on lists task ids that must finish first (done or dropped unblocks); each must exist and must not create a cycle. The task is 'ready' once it has no open/in_progress blocker and no open gate. A task that waits on a person or an event outside Seamless carries a gate: gate_who and gate_what on the step itself, or a task of kind gate that the waiting steps depend on, so one gate holds many steps and clearing it frees them all. Work meant to wait for a date or an event gets a gate as well (gate_ready_when says when), rather than a 'later' in its title: a ready task nobody touches for months is one the gardener proposes to settle."),
 		mcp.WithString("title", mcp.Required(), mcp.Description("short task title")),
 		mcp.WithString("body", mcp.Description("optional details / acceptance criteria (aliases: content, text)")),
 		mcp.WithString("project", mcp.Description(writeProjectArgDesc)),
@@ -125,7 +125,25 @@ func tasksUpdateDescription() string {
 		fmt.Sprintf("The body a change replaces or appends to is kept, with when and by which session (the newest %d per task): ", store.TaskBodyRevisionsKept) +
 		"tasks_list id=<id> " + bodyRevisionsParam + "=true reads them back. " +
 		"Moving to done/dropped closes it and unblocks its dependents; removing its last unfinished blocker makes it ready. Removing an id that is not one of its blockers changes nothing and is named back in not_depends_on; the ids removed are in removed_depends_on. Setting any gate_* field (re)opens the gate as it then reads; gate_clear=true clears an open gate once the person has acted, recording when, by this session, and gate_note: a step keeps its status and becomes ready once nothing else holds it, and a task of kind gate closes as done, which unblocks every task that depends on it. A task another session holds via a live claim is locked to its holder: updating it fails with 'already claimed' until the lease lapses or the holder releases it." +
-		" The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, not on the holder, so it clears over the claim, and the holder is told once."
+		" The one exception is gate_clear (with gate_note) alone on a step: its gate waits on a person, not on the holder, so it clears over the claim, and the holder is told once." +
+		" So when a step you hold needs a person's decision or action, gate it and keep your claim rather than releasing it: wait for the clear with `seam task wait <id> " + holderGateWait + "` in your shell's background mode, then read the gate_note with tasks_list id=<id> and claim the step again."
+}
+
+// holderGateWait is the --until a holder that gated its own step waits with:
+// the clear, or any notice -- the clear's own, or a tell -- that reaches it
+// first. tasks_update's description and its next hint both render it, and
+// agentguide.WaitOnTasks says the same words.
+const holderGateWait = "--until gate-cleared,notice"
+
+// holderGateNext is tasks_update's next hint when the call opened a gate on a
+// step the caller holds: the one moment an agent decides how it will wait.
+// The wait names the holder's session: a shell whose seam calls no hook binds
+// to the agent's session (a client without hooks, or a session_start'ed
+// session) would otherwise wait as no one, and no notice would wake it.
+func holderGateNext(id, session string) string {
+	return "You hold this step and its gate is open. To go on once it is cleared, run `seam task wait " + id + " " + holderGateWait +
+		" --session " + session + "` in your shell's background mode (it exits when the gate is cleared or a notice reaches you), " +
+		"keep your claim, then read the gate_note with tasks_list id=" + id + " and claim the step again. Clearing the gate passes your claim."
 }
 
 func tasksUpdateTool() mcp.Tool {
@@ -319,8 +337,31 @@ func (s *Server) handleTasksUpdate(ctx context.Context, req mcp.CallToolRequest)
 		if len(res.AbsentDependsOn) > 0 {
 			out[notDependsOnKey] = res.AbsentDependsOn
 		}
+		// A holder that has just gated its own step is deciding how to stop:
+		// the hint names the wait that keeps the step and wakes it.
+		if actor != "" && updated.ClaimedBy == actor && updated.Status == core.TaskInProgress &&
+			updated.Gate.Open() && gateTransition(patch, updated) == gateTransitionSet {
+			out[taskNextKey] = holderGateNext(id, s.holderSessionRef(ctx, actor))
+		}
 	}
 	return jsonResult(out)
+}
+
+// taskNextKey is the tasks_update answer's hint at what to do next.
+const taskNextKey = "next"
+
+// holderSessionRef is how the holder names its own session to seam: the
+// session's name (a restricted account's as qualified, which it may name
+// either way), else its ULID, which --session takes too.
+func (s *Server) holderSessionRef(ctx context.Context, sessionID string) string {
+	sess, ok, err := store.SessionByID(ctx, s.cfg.DB, sessionID)
+	if err != nil {
+		s.logger.Warn("mcp: tasks_update next: session name", "session", sessionID, "error", err)
+	}
+	if err != nil || !ok || sess.Name == "" {
+		return sessionID
+	}
+	return sess.Name
 }
 
 // stampTaskUpdate adds the call's stamps to a task: new text (a title, a body,
