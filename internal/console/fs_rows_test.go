@@ -22,7 +22,7 @@ import (
 // fsRow cuts one feature's row out of a rendered Features section.
 func fsRow(t *testing.T, page, key string) string {
 	t.Helper()
-	m := regexp.MustCompile(`(?s)<div class="feature-row[^"]*" data-feature="` + regexp.QuoteMeta(key) + `">.*?</label>\s*</div>`).FindString(page)
+	m := regexp.MustCompile(`(?s)<div class="feature-row[^"]*" data-feature="` + regexp.QuoteMeta(key) + `"[^>]*>.*?</label>\s*</div>`).FindString(page)
 	require.NotEmpty(t, m, "the %s row", key)
 	return m
 }

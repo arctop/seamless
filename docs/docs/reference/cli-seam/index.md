@@ -1107,6 +1107,28 @@ result. Exit 1 means the server had a problem, not that the command line did
 (that is exit 2). `--json` prints `/healthz` and `project_list` as one object
 under the same rule ([JSON output](#json-output)).
 
+### seam features {#seam_features}
+
+```bash
+seam features [--json]
+```
+
+Each [optional feature](https://thereisnospoon.org/docs/reference/console/#optional-features), on or off,
+as the daemon resolves it: the config file and its environment variables,
+then the console's stored override (Settings → Features). That is the state
+every gate reads, whatever this computer's own config file says. One line a
+feature: its key, `on` or `off`, and its name.
+
+`--json` prints the daemon's `featuresConfig` as one line of JSON, an object
+of booleans by key (`{"research":false,...,"tool_rules":true}`), for a
+script: an administrator's install of Claude Code's managed settings, for
+one, can write the [tool-time rules hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules)
+only while `tool_rules` is on. It reads the console's settings, which answer
+the owner alone (under [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/), no restricted
+account and no root process). Exit 1 when the daemon cannot be asked,
+refuses, or answers without the features (a daemon older than optional
+features); exit 2 for a usage error.
+
 ### seam sessions {#seam_sessions}
 
 ```bash

@@ -217,12 +217,29 @@ func runInstallHooks(args []string) error {
 // or on a client computer, which has no database, as its server reports them
 // over dialURL (clientFeatures). Both are failure-soft: an unreadable answer
 // warns and falls back to the file/env base. runInstallHooks reads it once.
+//
+// A client of a socket (a peer_auth daemon) run as root does not ask at all:
+// the daemon answers no root process, so the request would only be refused,
+// and recorded as a refusal. That is an administrator writing Claude Code's
+// managed settings with sudo, who states the features in the environment
+// instead (SEAMLESS_FEATURES_TOOL_RULES for tool-time rules' hook), and the
+// note says so.
 func installFeatures(cfg config.Config, dialURL string) config.Features {
 	if cfg.IsClient() {
+		if sock := cfg.SocketPath(); sock != "" && installEUID() == 0 {
+			fmt.Printf("%s a peer_auth daemon answers no root process, so an install as root does not ask %s for the feature toggles\n%s%s\n",
+				dim("note:"), sock, fieldCont,
+				dim("using the file/env features config: SEAMLESS_FEATURES_TOOL_RULES=true|false says whether tool-time rules' hook is written"))
+			return cfg.Features
+		}
 		return clientFeatures(cfg, dialURL)
 	}
 	return effectiveFeatures(cfg)
 }
+
+// installEUID is the effective uid install-hooks runs as (-1 on Windows); a
+// variable so a test can run as root.
+var installEUID = os.Geteuid
 
 // effectiveFeatures resolves the optional-features config the way every live
 // surface does: the file/env base carried on cfg, with the stored override row

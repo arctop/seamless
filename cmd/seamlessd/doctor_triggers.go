@@ -80,8 +80,16 @@ func clientToolRulesChecks(cfg config.Config) []check {
 // hooksCheck reads: the account's ~/.claude/settings.json, the working
 // directory's .claude/settings.json, and Claude Code's managed settings. No
 // row when the feature is off and no file carries the hook.
+//
+// The managed settings are an administrator's, and the accounts that rely on
+// them (an agent account with no hooks of its own) get only what they carry.
+// So beside the hook's own state the row names a managed file that carries
+// Seamless's other hooks but not this one while the feature is on, and a copy
+// in this account's files that runs beside a managed one (twice for every
+// Bash call).
 func toolRulesHookCheck(cfg config.Config, on bool) (check, bool) {
 	const name = "tool rules hook"
+	const fix = "seamlessd install-hooks --client claude"
 	opts := doctorInstallOptions(hooks.ClientClaudeCode, "", cfg)
 	opts.ToolRules = true
 	var candidates []string
@@ -90,7 +98,7 @@ func toolRulesHookCheck(cfg config.Config, on bool) (check, bool) {
 	}
 	candidates = append(candidates, filepath.Join(".claude", "settings.json"))
 
-	var current, stale, managed []string
+	var current, stale []string
 	for _, path := range candidates {
 		opts.SettingsPath = path
 		status, err := hooks.InstalledStatus(opts)
@@ -104,29 +112,51 @@ func toolRulesHookCheck(cfg config.Config, on bool) (check, bool) {
 			stale = append(stale, path)
 		}
 	}
+	// managed carry the hook; others carry Seamless's other hooks without it.
+	var managed, others []string
 	for _, src := range inspectClaudeManagedHooks(claudeManagedSettingsDir(), opts).sources {
-		if slices.Contains(src.status.Owned, hooks.ToolRulesEvent) {
+		switch {
+		case slices.Contains(src.status.Owned, hooks.ToolRulesEvent):
 			managed = append(managed, src.path)
+		case len(src.status.Owned) > 0:
+			others = append(others, src.path)
 		}
 	}
 	installed := slices.Concat(current, stale)
+	and := func(paths []string) string { return strings.Join(paths, " and ") }
 
 	switch {
+	case on && len(managed) > 0 && len(installed) > 0:
+		return check{statusWarn, name, fmt.Sprintf("the PreToolUse hook runs twice for every Bash call: it is in managed settings %s and in %s (run: %s to remove that copy)",
+			and(managed), and(installed), fix)}, true
 	case on && len(stale) > 0:
-		return check{statusWarn, name, fmt.Sprintf("tool rules are on, but the PreToolUse hook in %s differs from what install-hooks writes (run: seamlessd install-hooks --client claude)",
-			strings.Join(stale, " and "))}, true
+		return check{statusWarn, name, fmt.Sprintf("tool rules are on, but the PreToolUse hook in %s differs from what install-hooks writes (run: %s)",
+			and(stale), fix)}, true
+	case on && len(current) > 0 && len(others) > 0:
+		return check{statusWarn, name, fmt.Sprintf("PreToolUse on Bash, in %s; but the managed settings %s carry Seamless's other hooks and not this one, "+
+			"so an account that relies on them checks no Bash call: an administrator adds it there (then run: %s to remove this copy)",
+			and(current), and(others), fix)}, true
 	case on && len(current)+len(managed) > 0:
-		return check{statusOK, name, "PreToolUse on Bash, in " + strings.Join(slices.Concat(current, managed), " and ")}, true
+		return check{statusOK, name, "PreToolUse on Bash, in " + and(slices.Concat(current, managed))}, true
+	case on && len(others) > 0:
+		// Before Claude Code's detection: the managed settings speak for the
+		// accounts that run it, whether or not this one does.
+		return check{statusWarn, name, fmt.Sprintf("tool rules are on, but Claude Code's PreToolUse hook is not installed, so no Bash call is checked: "+
+			"the managed settings %s carry Seamless's other hooks, so an administrator adds it there for every account (run: %s for this account alone)",
+			and(others), fix)}, true
 	case on && !claudeDetected():
 		return check{statusOK, name, "tool rules are on; Claude Code not detected (no claude CLI or ~/.claude)"}, true
 	case on:
 		return check{statusWarn, name, "tool rules are on, but Claude Code's PreToolUse hook is not installed, so no Bash call is checked (run: seamlessd install-hooks)"}, true
+	case len(installed) > 0 && len(managed) > 0:
+		return check{statusWarn, name, fmt.Sprintf("the PreToolUse hook in %s runs while tool rules are off: every Bash call starts seam for nothing (run: seamlessd install-hooks to remove it); "+
+			"the one in managed settings %s an administrator must remove", and(installed), and(managed))}, true
 	case len(installed) > 0:
 		return check{statusWarn, name, fmt.Sprintf("the PreToolUse hook in %s runs while tool rules are off: every Bash call starts seam for nothing (run: seamlessd install-hooks to remove it)",
-			strings.Join(installed, " and "))}, true
+			and(installed))}, true
 	case len(managed) > 0:
 		return check{statusInfo, name, fmt.Sprintf("the PreToolUse hook in managed settings %s runs while tool rules are off; an administrator must remove it",
-			strings.Join(managed, " and "))}, true
+			and(managed))}, true
 	}
 	return check{}, false
 }
