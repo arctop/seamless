@@ -3635,7 +3635,12 @@ owner confirmed the memory. It owns the <code>triggers</code> argument of <code>
 and <code>memory_edit</code>, a memory's triggers on its <a href="#item-page">own page</a>, and the
 hook itself, which <code>seamlessd install-hooks</code> writes only while the feature is
 on: turning it on takes effect once the next install (or update) adds the
-hook, and <code>seamlessd doctor</code> warns while the two disagree. Its row's chip
+hook, and <code>seamlessd doctor</code> warns while the two disagree. Switching it here
+lands on its row with a prompt for an agent and a Copy button, to paste into
+an agent on each computer whose Claude Code uses Seamless: the one that adds
+the hook when it is on, the one that removes it when it is off (<a href="../../reference/hooks/#tool-time-rules">the
+hook</a> says what it asks). While the
+feature is on, the prompt stays folded under the row. Its row's chip
 counts the triggers kept. Turning it off deletes no trigger: they stay in
 the memories' files. The Home welcome card offers it, unchecked, beside
 write screening and tells, because all three change what agents receive.</p>

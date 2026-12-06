@@ -88,6 +88,7 @@ func commands() []cmd {
 		proposalsDiscardCmd,
 
 		statusCmd,
+		featuresCmd,
 		sessionsCmd,
 		mishapsCmd,
 		favCmd,

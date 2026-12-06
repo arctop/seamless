@@ -9442,6 +9442,28 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .feature-row > .set-switch { margin-left: auto; }
 .feature-rows-save { padding: 12px 18px; border-top: 1px solid var(--border); }
 .js .feature-rows-save { display: none; }
+/* A row's prompt for an agent (toolRulesPrompt): a fold under the row, lined
+   up with its text, holding the prompt and its Copy button. */
+.feature-prompt { margin: -6px 18px 0 66px; padding: 0 0 14px; }
+.feature-prompt + .feature-row { border-top: 1px solid var(--border); }
+.feature-prompt > summary {
+  display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer;
+  color: var(--brand); font-family: inherit; font-size: var(--text-sm); font-weight: 600;
+}
+.feature-prompt > summary::-webkit-details-marker { display: none; }
+.feature-prompt > summary .ico { width: 14px; height: 14px; }
+.feature-prompt > summary:focus-visible { outline: none; border-radius: var(--radius-xs); box-shadow: var(--shadow-focus); }
+.feature-prompt-lead { margin: 8px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
+.feature-prompt-box {
+  display: flex; align-items: flex-start; gap: 8px; min-width: 0; margin-top: 8px; padding: 10px 8px 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--paper);
+}
+.feature-prompt-text {
+  flex: 1; min-width: 0; max-height: 360px; margin: 0; overflow: auto;
+  color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: break-word;
+}
+.feature-prompt-copy { gap: 4px; margin: 0; padding: 3px 8px; font-size: var(--text-xs); font-weight: 600; }
 
 /* Experience (templates/settings_experience.html): three level cards, as
    tall as the tallest (the grid stretches them), each with its chips: the
@@ -9479,6 +9501,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .js .experience-byline-save { display: none; }
 @media (max-width: 720px) {
   .feature-row { gap: 12px; padding: 12px 14px; }
+  .feature-prompt { margin: -4px 14px 0; padding-bottom: 12px; }
   .experience-row { padding: 12px 14px; }
   .experience-row-label { flex-basis: 100%; }
   .experience-row > .btn { margin-left: 0; }

@@ -18,10 +18,14 @@
            toast names the feature (the switch's aria-label), adds
            data-autosave-note, and offers Undo. A row's hint holds what the
            feature is and what turning it off hides; its chip, the data it
-           keeps. Without script the Save button posts the form. */ -}}
+           keeps. Without script the Save button posts the form. A row with a
+           part its switch cannot change (tool-time rules' Claude Code hook)
+           carries its own note and, under it, a prompt for an agent with a
+           Copy button: open just after the switch changed (?switched=,
+           toolRulesPrompt), folded while the feature is on. */ -}}
       <form class="feature-rows" method="post" action="/console/settings/features" data-features-form data-autosave data-autosave-note="Agents see it from their next session.">
         {{range .Features}}
-        <div class="feature-row{{if .Enabled}} is-on{{end}}" data-feature="{{.Key}}">
+        <div class="feature-row{{if .Enabled}} is-on{{end}}" data-feature="{{.Key}}" id="feature-{{.Key}}"{{with .SwitchNote}} data-autosave-note="{{.}}"{{end}}>
           <span class="feature-row-ico" aria-hidden="true">{{icon .Icon}}</span>
           <div class="feature-row-text">
             <div class="feature-row-head"><strong class="feature-row-name">{{.Label}}</strong>{{if $.Level.AtLeast "standard"}}{{hintFor .Label .Hint}}{{else}}{{hintFor .Label .HintPlain}}{{end}}{{with .Kept}}<span class="badge compact quiet feature-row-kept">{{.}}</span>{{end}}</div>
@@ -29,6 +33,16 @@
           </div>
           <label class="set-switch"><input type="checkbox" role="switch" name="{{.Field}}" value="1" aria-label="{{.Label}}" aria-describedby="feature-line-{{.Key}}"{{if .Enabled}} checked{{end}}><span class="brief-switch" aria-hidden="true"></span></label>
         </div>
+        {{with .Prompt}}
+        <details class="feature-prompt"{{if .Open}} open{{end}}>
+          <summary>{{icon "terminal"}}<span>{{.Summary}}</span></summary>
+          <p class="feature-prompt-lead">{{.Lead}}</p>
+          <div class="feature-prompt-box">
+            <pre class="feature-prompt-text">{{.Text}}</pre>
+            <button type="button" class="copy-btn feature-prompt-copy" data-copy="{{.Text}}" aria-label="Copy the prompt" title="Copy the prompt">{{icon "copy"}}{{icon "check"}}<span>Copy</span></button>
+          </div>
+        </details>
+        {{end}}
         {{end}}
         <div class="feature-rows-save"><button class="btn small primary" type="submit">{{icon "check"}} Save features</button></div>
       </form>

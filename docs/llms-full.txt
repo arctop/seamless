@@ -11589,6 +11589,29 @@ sudo /opt/seamless/bin/seamlessd install-hooks --client claude \
   --mcp=false --skills=false
 ```
 
+**Tool-time rules' hook.** While [tool-time
+rules](/reference/hooks/#tool-time-rules) are on, the managed settings need
+one more hook, `PreToolUse` on Bash, and `install-hooks` writes it only
+while the feature is on. Run as root, the install does not ask the daemon,
+which answers no root process: it says so, and goes by the config file and
+the environment. Ask as yourself first, then say it on the command line:
+
+```bash
+/opt/seamless/bin/seam features                # as the owner: tool_rules on or off
+sudo /usr/bin/env SEAMLESS_FEATURES_TOOL_RULES=true \
+  /opt/seamless/bin/seamlessd install-hooks --client claude \
+  --settings "/Library/Application Support/ClaudeCode/managed-settings.json" \
+  --config /opt/seamless/etc/client.yaml --seam /opt/seamless/bin/seam \
+  --mcp=false --skills=false
+```
+
+`SEAMLESS_FEATURES_TOOL_RULES=false` removes the hook. The managed file
+follows the feature only when this runs again: after you switch tool-time
+rules in the console, run it with the new state, and restart the accounts'
+Claude Code sessions, which keep the hooks they started with. An installer of
+your own that writes the managed settings can ask the same question with
+`seam features --json` (the `tool_rules` key), run as the owner's account.
+
 Each account then registers its own MCP bridge and skills, against the same
 file. Its hook events are left to the managed settings (`managed`), and the
 bridge is `seam mcp-proxy --config /opt/seamless/etc/client.yaml`:
@@ -16613,6 +16636,28 @@ result. Exit 1 means the server had a problem, not that the command line did
 (that is exit 2). `--json` prints `/healthz` and `project_list` as one object
 under the same rule ([JSON output](#json-output)).
 
+### seam features {#seam_features}
+
+```bash
+seam features [--json]
+```
+
+Each [optional feature](/reference/console/#optional-features), on or off,
+as the daemon resolves it: the config file and its environment variables,
+then the console's stored override (Settings → Features). That is the state
+every gate reads, whatever this computer's own config file says. One line a
+feature: its key, `on` or `off`, and its name.
+
+`--json` prints the daemon's `featuresConfig` as one line of JSON, an object
+of booleans by key (`{"research":false,...,"tool_rules":true}`), for a
+script: an administrator's install of Claude Code's managed settings, for
+one, can write the [tool-time rules hook](/reference/hooks/#tool-time-rules)
+only while `tool_rules` is on. It reads the console's settings, which answer
+the owner alone (under [peer_auth](/guides/peer-auth/), no restricted
+account and no root process). Exit 1 when the daemon cannot be asked,
+refuses, or answers without the features (a daemon older than optional
+features); exit 2 for a usage error.
+
 ### seam sessions {#seam_sessions}
 
 ```bash
@@ -17166,6 +17211,8 @@ Checks stop early if config or the database cannot be loaded at all.
 | `mcp_tools` | On a server install, fails if the number of registered tools disagrees with the expected count - catches a tool written but never wired in. On a `role: client` install it is the live count instead: `tools/list` against the server, judged against that server's effective feature state. |
 | `claude CLI runtime` / `claude app runtime` | Each discoverable Claude Code runtime's self-reported version, separately: the PATH CLI and, on macOS, every runtime the desktop app has retained - they can differ, and collapsing them would hide exactly that skew. No discoverable runtime means no lines. |
 | `hooks` | Claude Code definitions compared with today's desired profile, in `~/.claude/settings.json`, `./.claude/settings.json`, and [Claude Code's managed settings](#seamlessd_install_hooks_managed). An event the managed settings carry counts as installed there: a stale definition or a missing `seam` executable in them is a **warn** naming the file, which an administrator must update, and a copy of that event in a user or project file is a **warn** because it runs twice. A managed hook whose `--config` names another config file, such as the shared client config of [restricted local accounts](/guides/peer-auth/#restricted-local-accounts), is current when that file loads and reaches the same server (with the same key, unless the server is a socket), and the row names it; one that does not load, names another server or holds another key stays stale, and the row says why. |
+| `tool rules hook` | Only while [tool-time rules](/reference/hooks/#tool-time-rules) are on, or while a file still carries their hook: Claude Code's `PreToolUse` hook against the feature, in the files `hooks` reads. The feature on with no hook, or off with a hook in a user or project file, is a **warn** naming the `install-hooks` that fixes it; a hook left in managed settings while the feature is off is **info**, since an administrator must remove it. With managed settings in play it also warns when they carry Seamless's other hooks and not this one (an account that relies on them checks no Bash call, and an administrator adds it there), and when a user or project copy runs beside a managed one (twice for every Bash call). A client computer judges the hook against its server's feature state; a peer_auth daemon's own account has no row. |
+| `triggers` | While tool-time rules are on, how many triggers apply on how many memories; in either state, the [triggers](/concepts/memory/#triggers) of active memories the index skips (a hand edit, say), each memory still indexed and served: a **warn** while the feature is on, **info** while it is off. |
 | `claude desktop mcp` | The chat surface's `claude_desktop_config.json` entry compared with the desired stdio bridge. Absent is an **info** line naming the opt-in command, never a nag; an exact entry reports OK while stating that the running app's loaded state is unverifiable (the app reads the config at startup). No lines when neither the app nor a desktop config exists. |
 | `codex CLI runtime` / `codex app runtime` | Each discoverable Codex runtime's self-reported version, separately, on the same principle. |
 | `codex hooks` | Codex current, stale, and missing definitions, including command targets. |
@@ -17741,7 +17788,18 @@ registry) are not files Seamless can read, so they are not consulted.
 For Claude Code, seven events are installed together: `SessionStart`,
 `UserPromptSubmit`, `SessionEnd`, `PostToolUse`, `SubagentStart`,
 `SubagentStop`, and
-`PermissionRequest`. All are command hooks that run `seam hook <event>` (exec
+`PermissionRequest`. While [tool-time rules](/reference/hooks/#tool-time-rules)
+are on, an eighth joins them, `PreToolUse` on Bash, and the install removes it
+again once they are off, from a managed file it writes as from any other. So a
+managed file follows the feature only when its install runs again: after the
+owner switches it, an administrator reruns the managed install, and the
+accounts restart their Claude Code sessions, which keep the hooks they started
+with. An install run as root does not ask a [peer_auth](/guides/peer-auth/)
+daemon for the feature state, since it answers no root process: it goes by
+the file and the environment, where the [guide's managed
+install](/guides/peer-auth/#restricted-local-accounts) states it
+(`SEAMLESS_FEATURES_TOOL_RULES`).
+All are command hooks that run `seam hook <event>` (exec
 form, no shell) - Claude Code will not run an http hook for SessionStart at
 all, at SessionEnd a fire-and-forget request races process teardown, so the
 findings harvest would often be lost, and the Claude app may not send an http
@@ -20386,11 +20444,21 @@ weight: a rule shown at a command is exposure, not demand.
 every Bash call, and starting `seam` for one costs tens of milliseconds of
 the agent's time, so it is installed only while the feature is on. Turning
 the feature on or off takes effect for the hook at the next
-`seamlessd install-hooks`, which an update reruns. `seamlessd doctor` warns
-when the two disagree: the feature on with no hook (no Bash call is
-checked), or the hook installed with the feature off (every Bash call starts
-`seam` for nothing). It also names the memories whose triggers the index
-skips (`triggers`).
+`seamlessd install-hooks`, which an update reruns. The switch alone cannot
+reach the hook, which lives in Claude Code's settings on each computer, so
+switching it in the console opens a prompt under its row, with a Copy
+button, to paste into an agent on each computer whose Claude Code uses
+Seamless: it adds the hook while the feature is on and removes it while it is
+off. The agent works from `seamlessd doctor`'s rows, runs `install-hooks`,
+and hands you the command where [Claude Code's managed
+settings](/reference/cli-seamlessd/#seamlessd_install_hooks_managed) carry
+Seamless's hooks: that file is an administrator's, and the accounts that rely
+on it get the hook only from there. `seamlessd doctor` warns when the hook
+and the feature disagree: the feature on with no hook (no Bash call is
+checked), the hook installed with the feature off (every Bash call starts
+`seam` for nothing), managed settings that carry Seamless's other hooks and
+not this one, or a copy beside a managed one (twice for every Bash call). It
+also names the memories whose triggers the index skips (`triggers`).
 
 **Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
 gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,
@@ -24099,7 +24167,12 @@ owner confirmed the memory. It owns the `triggers` argument of `memory_write`
 and `memory_edit`, a memory's triggers on its [own page](#item-page), and the
 hook itself, which `seamlessd install-hooks` writes only while the feature is
 on: turning it on takes effect once the next install (or update) adds the
-hook, and `seamlessd doctor` warns while the two disagree. Its row's chip
+hook, and `seamlessd doctor` warns while the two disagree. Switching it here
+lands on its row with a prompt for an agent and a Copy button, to paste into
+an agent on each computer whose Claude Code uses Seamless: the one that adds
+the hook when it is on, the one that removes it when it is off ([the
+hook](/reference/hooks/#tool-time-rules) says what it asks). While the
+feature is on, the prompt stays folded under the row. Its row's chip
 counts the triggers kept. Turning it off deletes no trigger: they stay in
 the memories' files. The Home welcome card offers it, unchecked, beside
 write screening and tells, because all three change what agents receive.

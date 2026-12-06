@@ -1355,6 +1355,25 @@ its hooks in place:</p>
 </span></span></span><span class="line"><span class="cl">  --config /opt/seamless/etc/client.yaml --seam /opt/seamless/bin/seam <span class="se">\
 </span></span></span><span class="line"><span class="cl">  --mcp<span class="o">=</span><span class="nb">false</span> --skills<span class="o">=</span><span class="nb">false</span>
 </span></span></code></pre></div>
+<p><strong>Tool-time rules' hook.</strong> While <a href="../../reference/hooks/#tool-time-rules">tool-time
+rules</a> are on, the managed settings need
+one more hook, <code>PreToolUse</code> on Bash, and <code>install-hooks</code> writes it only
+while the feature is on. Run as root, the install does not ask the daemon,
+which answers no root process: it says so, and goes by the config file and
+the environment. Ask as yourself first, then say it on the command line:</p>
+<div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">/opt/seamless/bin/seam features                <span class="c1"># as the owner: tool_rules on or off</span>
+</span></span><span class="line"><span class="cl">sudo /usr/bin/env <span class="nv">SEAMLESS_FEATURES_TOOL_RULES</span><span class="o">=</span><span class="nb">true</span> <span class="se">\
+</span></span></span><span class="line"><span class="cl">  /opt/seamless/bin/seamlessd install-hooks --client claude <span class="se">\
+</span></span></span><span class="line"><span class="cl">  --settings <span class="s2">&#34;/Library/Application Support/ClaudeCode/managed-settings.json&#34;</span> <span class="se">\
+</span></span></span><span class="line"><span class="cl">  --config /opt/seamless/etc/client.yaml --seam /opt/seamless/bin/seam <span class="se">\
+</span></span></span><span class="line"><span class="cl">  --mcp<span class="o">=</span><span class="nb">false</span> --skills<span class="o">=</span><span class="nb">false</span>
+</span></span></code></pre></div>
+<p><code>SEAMLESS_FEATURES_TOOL_RULES=false</code> removes the hook. The managed file
+follows the feature only when this runs again: after you switch tool-time
+rules in the console, run it with the new state, and restart the accounts'
+Claude Code sessions, which keep the hooks they started with. An installer of
+your own that writes the managed settings can ask the same question with
+<code>seam features --json</code> (the <code>tool_rules</code> key), run as the owner's account.</p>
 <p>Each account then registers its own MCP bridge and skills, against the same
 file. Its hook events are left to the managed settings (<code>managed</code>), and the
 bridge is <code>seam mcp-proxy --config /opt/seamless/etc/client.yaml</code>:</p>

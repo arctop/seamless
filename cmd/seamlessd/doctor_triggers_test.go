@@ -124,6 +124,89 @@ func TestToolRulesHookCheck_JudgesTheHookAgainstTheFeature(t *testing.T) {
 	require.Equal(t, "hooks", hooksCheck(cfg).name)
 }
 
+// writeManagedToolRules writes an administrator's managed settings that carry
+// the whole profile and the tool rules hook, without the installer's
+// ownership marker, beside a foreign PreToolUse hook (an agent guard's).
+func (w managedHooksWorld) writeManagedToolRules(t *testing.T, name string) string {
+	t.Helper()
+	path := filepath.Join(w.managedDir, name)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	_, err := hooks.Install(hooks.InstallOptions{
+		Client: hooks.ClientClaudeCode, SettingsPath: path, BaseURL: w.cfg.HookBaseURL(),
+		APIKey: w.cfg.MCP.APIKey, SeamBin: w.seamBin, ConfigPath: w.cfg.SourcePath(), ToolRules: true,
+	})
+	require.NoError(t, err)
+	settings := readDoctorHookSettings(t, path)
+	hooksObj := settings["hooks"].(map[string]any)
+	for _, entries := range hooksObj {
+		for _, entry := range entries.([]any) {
+			delete(entry.(map[string]any), "seamless_managed")
+		}
+	}
+	hooksObj["PreToolUse"] = append(hooksObj["PreToolUse"].([]any), map[string]any{"hooks": []any{map[string]any{
+		"type": "command", "command": "/usr/bin/env", "args": []any{"-i", "/opt/guard/bin/guard", "hook"},
+	}}})
+	writeDoctorHookSettings(t, path, settings)
+	return path
+}
+
+// With Claude Code's managed settings in play, the row speaks for the
+// accounts that rely on them: a managed file with Seamless's other hooks but
+// not this one leaves them unchecked, and a copy in this account's files
+// beside a managed hook runs twice.
+func TestToolRulesHookCheck_ManagedSettings(t *testing.T) {
+	w := newManagedHooksWorld(t)
+	managed := w.writeManaged(t, claudeManagedSettingsFile, w.seamBin)
+
+	row, ok := toolRulesHookCheck(w.cfg, true)
+	require.True(t, ok)
+	require.Equal(t, statusWarn, row.status)
+	require.Contains(t, row.detail, "PreToolUse hook is not installed")
+	require.Contains(t, row.detail, "the managed settings "+managed+" carry Seamless's other hooks, so an administrator adds it there for every account")
+
+	// This account's own copy: it is checked, the managed settings' accounts are not.
+	profile, err := hooks.InstalledEvents(hooks.ClientClaudeCode)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Dir(w.userPath), 0o755))
+	_, err = hooks.Install(hooks.InstallOptions{
+		Client: hooks.ClientClaudeCode, SettingsPath: w.userPath, BaseURL: w.cfg.HookBaseURL(),
+		APIKey: w.cfg.MCP.APIKey, SeamBin: w.seamBin, ConfigPath: w.cfg.SourcePath(), ToolRules: true, Covered: profile,
+	})
+	require.NoError(t, err)
+	row, ok = toolRulesHookCheck(w.cfg, true)
+	require.True(t, ok)
+	require.Equal(t, statusWarn, row.status)
+	require.Contains(t, row.detail, "PreToolUse on Bash, in "+w.userPath)
+	require.Contains(t, row.detail, "carry Seamless's other hooks and not this one")
+	require.Contains(t, row.detail, "to remove this copy")
+
+	// The administrator adds it: the account's copy now runs twice.
+	w.writeManagedToolRules(t, claudeManagedSettingsFile)
+	row, ok = toolRulesHookCheck(w.cfg, true)
+	require.True(t, ok)
+	require.Equal(t, statusWarn, row.status)
+	require.Contains(t, row.detail, "runs twice for every Bash call: it is in managed settings "+managed+" and in "+w.userPath)
+
+	// Off, both copies: the account's own to remove, the managed one an administrator's.
+	row, ok = toolRulesHookCheck(w.cfg, false)
+	require.True(t, ok)
+	require.Equal(t, statusWarn, row.status)
+	require.Contains(t, row.detail, "runs while tool rules are off")
+	require.Contains(t, row.detail, "the one in managed settings "+managed+" an administrator must remove")
+
+	// The account's copy gone: on is OK from the managed settings alone, off
+	// is the administrator's to remove.
+	require.NoError(t, os.Remove(w.userPath))
+	row, ok = toolRulesHookCheck(w.cfg, true)
+	require.True(t, ok)
+	require.Equal(t, statusOK, row.status, row.detail)
+	require.Equal(t, "PreToolUse on Bash, in "+managed, row.detail)
+	row, ok = toolRulesHookCheck(w.cfg, false)
+	require.True(t, ok)
+	require.Equal(t, statusInfo, row.status)
+	require.Contains(t, row.detail, "an administrator must remove it")
+}
+
 // The triggers row: the skipped triggers of active memories, each memory
 // still indexed; a warning while the feature is on, information while it is
 // off; with none skipped, a count while on and no row while off.

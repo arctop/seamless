@@ -170,6 +170,12 @@ type featureCard struct {
 	// what stays (DataKept). HintPlain is the same at Basic, with WhenOffPlain.
 	Hint      string `json:"-"`
 	HintPlain string `json:"-"`
+	// Prompt is the row's prompt for an agent, when the feature has a part
+	// its switch cannot change on its own (toolRulesPrompt: Claude Code's
+	// hook); nil on every other row. SwitchNote is such a row's sentence in
+	// the toast its switch's save shows, pointing at the prompt.
+	Prompt     *featurePrompt `json:"-"`
+	SwitchNote string         `json:"-"`
 }
 
 // featureIcons are the rows' glyphs, by feature. A feature missing here gets

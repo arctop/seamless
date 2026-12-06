@@ -883,20 +883,25 @@ func TestClaudeMCPAddArgs_SocketUsesTheBridge(t *testing.T) {
 
 // sharedClientConfig writes a peer_auth client config (no key) outside the
 // home, as the shared /opt/seamless/etc/client.yaml would be, and returns its
-// path. SEAMLESS_CONFIG is registered for restore first: --config exports it.
-// It skips the test on Windows, where no unix:/// server_url is an absolute
-// path: a socket client is a Unix install.
-func sharedClientConfig(t *testing.T) string {
+// path and its server_url. The socket is the test's own, which nothing
+// serves: install-hooks asks the server for the feature state, and the live
+// daemon's socket would answer with the owner's (tool-time rules on writes an
+// eighth hook). SEAMLESS_CONFIG is registered for restore first: --config
+// exports it. It skips the test on Windows, where no unix:/// server_url is
+// an absolute path: a socket client is a Unix install.
+func sharedClientConfig(t *testing.T) (path, serverURL string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("a socket server_url names a Unix path")
 	}
 	t.Setenv("SEAMLESS_CONFIG", "")
 	require.NoError(t, os.Unsetenv("SEAMLESS_CONFIG"))
-	path := filepath.Join(t.TempDir(), "etc", "client.yaml")
+	dir := t.TempDir()
+	path = filepath.Join(dir, "etc", "client.yaml")
+	serverURL = "unix://" + filepath.Join(dir, "run", "seamlessd.sock")
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
-	require.NoError(t, os.WriteFile(path, []byte("role: client\nserver_url: \"unix:///opt/seamless/run/seamlessd.sock\"\n"), 0o644))
-	return path
+	require.NoError(t, os.WriteFile(path, []byte("role: client\nserver_url: \""+serverURL+"\"\n"), 0o644))
+	return path, serverURL
 }
 
 // hookConfigs is every --config value the Claude Code hooks in settings
@@ -922,7 +927,7 @@ func hookConfigs(t *testing.T, settings string) map[string]string {
 func TestRunInstallHooks_ConfigFlagWiresEveryHookToTheNamedFile(t *testing.T) {
 	home := t.TempDir()
 	clientInstallEnv(t, home)
-	shared := sharedClientConfig(t)
+	shared, serverURL := sharedClientConfig(t)
 	// A config of the caller's own that --config must win over.
 	own := filepath.Join(home, ".config", "seamless", "seamless.yaml")
 	require.NoError(t, os.MkdirAll(filepath.Dir(own), 0o700))
@@ -946,7 +951,7 @@ func TestRunInstallHooks_ConfigFlagWiresEveryHookToTheNamedFile(t *testing.T) {
 	raw, err := os.ReadFile(settings)
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "own-key")
-	require.Contains(t, out, "client of unix:///opt/seamless/run/seamlessd.sock")
+	require.Contains(t, out, "client of "+serverURL)
 
 	// A --config naming nothing is an error, never a fall back to the search.
 	err = runInstallHooks([]string{
@@ -956,6 +961,42 @@ func TestRunInstallHooks_ConfigFlagWiresEveryHookToTheNamedFile(t *testing.T) {
 	require.ErrorContains(t, err, "SEAMLESS_CONFIG=")
 }
 
+// An administrator's sudo install against a peer_auth socket does not ask
+// the daemon, which answers no root process: it goes by the file and the
+// environment, where SEAMLESS_FEATURES_TOOL_RULES says whether tool-time
+// rules' hook is written into the managed settings.
+func TestRunInstallHooks_RootStatesToolRulesInTheEnvironment(t *testing.T) {
+	home := t.TempDir()
+	clientInstallEnv(t, home)
+	shared, _ := sharedClientConfig(t)
+	managed := filepath.Join(useManagedSettingsDir(t), claudeManagedSettingsFile)
+	previous := installEUID
+	installEUID = func() int { return 0 }
+	t.Cleanup(func() { installEUID = previous })
+	profile, err := hooks.InstalledEvents(hooks.ClientClaudeCode)
+	require.NoError(t, err)
+
+	install := func(t *testing.T, toolRules string) string {
+		t.Helper()
+		t.Setenv("SEAMLESS_FEATURES_TOOL_RULES", toolRules)
+		return captureStdout(t, func() error {
+			return runInstallHooks([]string{
+				"--client", "claude", "--settings", managed, "--mcp=false", "--skills=false",
+				"--seam", absFixture("/opt/seam"), "--config", shared,
+			})
+		})
+	}
+	out := install(t, "true")
+	require.Contains(t, out, "answers no root process")
+	require.NotContains(t, out, "cannot read the feature toggles", "no request went out to be refused")
+	require.Len(t, hookConfigs(t, managed), len(profile)+1, "the profile and tool-time rules' hook")
+	require.Contains(t, hookConfigs(t, managed), hooks.ToolRulesEvent)
+
+	out = install(t, "false")
+	require.Contains(t, out, "removed: PreToolUse")
+	require.Len(t, hookConfigs(t, managed), len(profile))
+}
+
 // An administrator writes the hooks every account runs straight into Claude
 // Code's managed settings. That file is the install's target, not hooks running
 // beside it: a second run keeps every event there rather than "leaving it to
@@ -963,7 +1004,7 @@ func TestRunInstallHooks_ConfigFlagWiresEveryHookToTheNamedFile(t *testing.T) {
 func TestRunInstallHooks_ManagedSettingsAsTheTargetKeepsItsHooks(t *testing.T) {
 	home := t.TempDir()
 	clientInstallEnv(t, home)
-	shared := sharedClientConfig(t)
+	shared, _ := sharedClientConfig(t)
 	managed := filepath.Join(useManagedSettingsDir(t), claudeManagedSettingsFile)
 	profile, err := hooks.InstalledEvents(hooks.ClientClaudeCode)
 	require.NoError(t, err)

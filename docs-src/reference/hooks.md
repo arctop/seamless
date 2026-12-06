@@ -598,11 +598,21 @@ weight: a rule shown at a command is exposure, not demand.
 every Bash call, and starting `seam` for one costs tens of milliseconds of
 the agent's time, so it is installed only while the feature is on. Turning
 the feature on or off takes effect for the hook at the next
-`seamlessd install-hooks`, which an update reruns. `seamlessd doctor` warns
-when the two disagree: the feature on with no hook (no Bash call is
-checked), or the hook installed with the feature off (every Bash call starts
-`seam` for nothing). It also names the memories whose triggers the index
-skips (`triggers`).
+`seamlessd install-hooks`, which an update reruns. The switch alone cannot
+reach the hook, which lives in Claude Code's settings on each computer, so
+switching it in the console opens a prompt under its row, with a Copy
+button, to paste into an agent on each computer whose Claude Code uses
+Seamless: it adds the hook while the feature is on and removes it while it is
+off. The agent works from `seamlessd doctor`'s rows, runs `install-hooks`,
+and hands you the command where [Claude Code's managed
+settings](/reference/cli-seamlessd/#seamlessd_install_hooks_managed) carry
+Seamless's hooks: that file is an administrator's, and the accounts that rely
+on it get the hook only from there. `seamlessd doctor` warns when the hook
+and the feature disagree: the feature on with no hook (no Bash call is
+checked), the hook installed with the feature off (every Bash call starts
+`seam` for nothing), managed settings that carry Seamless's other hooks and
+not this one, or a copy beside a managed one (twice for every Bash call). It
+also names the memories whose triggers the index skips (`triggers`).
 
 **Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
 gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,

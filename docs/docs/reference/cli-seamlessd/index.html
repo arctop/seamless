@@ -436,6 +436,14 @@ Checks stop early if config or the database cannot be loaded at all.</p>
 <td>Claude Code definitions compared with today's desired profile, in <code>~/.claude/settings.json</code>, <code>./.claude/settings.json</code>, and <a href="#seamlessd_install_hooks_managed">Claude Code's managed settings</a>. An event the managed settings carry counts as installed there: a stale definition or a missing <code>seam</code> executable in them is a <strong>warn</strong> naming the file, which an administrator must update, and a copy of that event in a user or project file is a <strong>warn</strong> because it runs twice. A managed hook whose <code>--config</code> names another config file, such as the shared client config of <a href="../../guides/peer-auth/#restricted-local-accounts">restricted local accounts</a>, is current when that file loads and reaches the same server (with the same key, unless the server is a socket), and the row names it; one that does not load, names another server or holds another key stays stale, and the row says why.</td>
 </tr>
 <tr>
+<td><code>tool rules hook</code></td>
+<td>Only while <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> are on, or while a file still carries their hook: Claude Code's <code>PreToolUse</code> hook against the feature, in the files <code>hooks</code> reads. The feature on with no hook, or off with a hook in a user or project file, is a <strong>warn</strong> naming the <code>install-hooks</code> that fixes it; a hook left in managed settings while the feature is off is <strong>info</strong>, since an administrator must remove it. With managed settings in play it also warns when they carry Seamless's other hooks and not this one (an account that relies on them checks no Bash call, and an administrator adds it there), and when a user or project copy runs beside a managed one (twice for every Bash call). A client computer judges the hook against its server's feature state; a peer_auth daemon's own account has no row.</td>
+</tr>
+<tr>
+<td><code>triggers</code></td>
+<td>While tool-time rules are on, how many triggers apply on how many memories; in either state, the <a href="../../concepts/memory/#triggers">triggers</a> of active memories the index skips (a hand edit, say), each memory still indexed and served: a <strong>warn</strong> while the feature is on, <strong>info</strong> while it is off.</td>
+</tr>
+<tr>
 <td><code>claude desktop mcp</code></td>
 <td>The chat surface's <code>claude_desktop_config.json</code> entry compared with the desired stdio bridge. Absent is an <strong>info</strong> line naming the opt-in command, never a nag; an exact entry reports OK while stating that the running app's loaded state is unverifiable (the app reads the config at startup). No lines when neither the app nor a desktop config exists.</td>
 </tr>
@@ -1203,7 +1211,18 @@ registry) are not files Seamless can read, so they are not consulted.</p>
 <p>For Claude Code, seven events are installed together: <code>SessionStart</code>,
 <code>UserPromptSubmit</code>, <code>SessionEnd</code>, <code>PostToolUse</code>, <code>SubagentStart</code>,
 <code>SubagentStop</code>, and
-<code>PermissionRequest</code>. All are command hooks that run <code>seam hook &lt;event&gt;</code> (exec
+<code>PermissionRequest</code>. While <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a>
+are on, an eighth joins them, <code>PreToolUse</code> on Bash, and the install removes it
+again once they are off, from a managed file it writes as from any other. So a
+managed file follows the feature only when its install runs again: after the
+owner switches it, an administrator reruns the managed install, and the
+accounts restart their Claude Code sessions, which keep the hooks they started
+with. An install run as root does not ask a <a href="../../guides/peer-auth/">peer_auth</a>
+daemon for the feature state, since it answers no root process: it goes by
+the file and the environment, where the <a href="../../guides/peer-auth/#restricted-local-accounts">guide's managed
+install</a> states it
+(<code>SEAMLESS_FEATURES_TOOL_RULES</code>).
+All are command hooks that run <code>seam hook &lt;event&gt;</code> (exec
 form, no shell) - Claude Code will not run an http hook for SessionStart at
 all, at SessionEnd a fire-and-forget request races process teardown, so the
 findings harvest would often be lost, and the Claude app may not send an http

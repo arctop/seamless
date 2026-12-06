@@ -2,7 +2,10 @@ package console
 
 import (
 	"context"
+	"html"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -16,9 +19,9 @@ import (
 )
 
 // Tool-time rules in the console (toolrules.go): the Settings row's icon,
-// data-kept line and chip, the Home welcome card's opt-in, a memory's
-// triggers and match count on its page while the feature is on, and the
-// rule.matched sentence.
+// data-kept line and chip and its prompt for an agent, the Home welcome
+// card's opt-in, a memory's triggers and match count on its page while the
+// feature is on, and the rule.matched sentence.
 
 func writeTriggered(t *testing.T, f heldFixture, name string, triggers ...core.MemoryTrigger) core.Memory {
 	t.Helper()
@@ -71,7 +74,7 @@ func TestToolRules_WelcomeCardOptIn(t *testing.T) {
 	require.Contains(t, page, `data-welcome-optin="tool_rules"`)
 	box := regexpFind(t, page, `<input type="checkbox" name="feature_tool_rules" value="1"[^>]*>`)
 	require.NotContains(t, box, "checked")
-	require.Contains(t, page, "seamlessd install-hooks</span> adds its hook")
+	require.Contains(t, page, "Settings &rarr; Features gives you a prompt that has an agent add it")
 
 	rr := postForm(f.mux, "/console/settings/level", "level=standard&return=/console/&feature_tool_rules=1")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -123,4 +126,122 @@ func TestToolRules_RuleMatchedSentence(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, subjectMemory, kind)
 	require.True(t, strings.Contains(string(interactionsJS), "'rule.matched'"), "the live feed mirrors it")
+}
+
+// featurePromptOf is the tool rules row's prompt as the page draws it: whether
+// it is open, and the text its Copy button copies. ok is false when the page
+// draws none.
+func featurePromptOf(t *testing.T, page string) (open bool, copied string, ok bool) {
+	t.Helper()
+	m := regexp.MustCompile(`(?s)<details class="feature-prompt"( open)?>.*?data-copy="([^"]*)"`).FindStringSubmatch(page)
+	if m == nil {
+		return false, "", false
+	}
+	return m[1] != "", html.UnescapeString(m[2]), true
+}
+
+// Flipping the switch lands on the row with the prompt open: the one that
+// adds Claude Code's hook while the feature is on, the one that removes it
+// while it is off. Another switch's save lands on the section as before.
+func TestToolRules_SwitchOpensThePromptForAnAgent(t *testing.T) {
+	f := newHeldConsole(t, config.Features{}, "advanced")
+	page := getPeek(t, f.mux, "/console/settings?s=features").Body.String()
+	_, _, drawn := featurePromptOf(t, page)
+	require.False(t, drawn, "off and never switched: no prompt")
+	require.Contains(t, page, `id="feature-tool_rules"`)
+	require.Contains(t, page, "does not follow it by itself: copy the prompt below into an agent.",
+		"the row's own toast note")
+
+	land := func(body string) string {
+		t.Helper()
+		rr := postForm(f.mux, "/console/settings/features", body)
+		require.Equal(t, http.StatusSeeOther, rr.Code)
+		return rr.Header().Get("Location")
+	}
+
+	loc := land("feature_tool_rules=1")
+	u, err := url.Parse(loc)
+	require.NoError(t, err)
+	require.Equal(t, "/console/settings", u.Path)
+	require.Equal(t, "features", u.Query().Get("s"))
+	require.Equal(t, "tool_rules", u.Query().Get("switched"))
+	require.Contains(t, u.Query().Get("notice"), "Tool-time rules on")
+	require.Equal(t, "feature-tool_rules", u.Fragment)
+	open, copied, drawn := featurePromptOf(t, getPeek(t, f.mux, loc).Body.String())
+	require.True(t, drawn)
+	require.True(t, open)
+	require.Equal(t, toolRulesAddPrompt, copied)
+
+	// Still on, another switch's save: no switched, so the prompt is folded.
+	loc = land("feature_tool_rules=1&feature_diary=1")
+	require.Equal(t, "/console/settings?s=features&notice="+url.QueryEscape(
+		"Optional features saved: Diary, Tool-time rules on. Agents pick the change up on their next session.")+"#features", loc)
+	open, copied, drawn = featurePromptOf(t, getPeek(t, f.mux, loc).Body.String())
+	require.True(t, drawn, "on: the prompt stays, for a computer set up later")
+	require.False(t, open)
+	require.Equal(t, toolRulesAddPrompt, copied)
+
+	loc = land("feature_diary=1")
+	require.Contains(t, loc, "switched=tool_rules")
+	open, copied, drawn = featurePromptOf(t, getPeek(t, f.mux, loc).Body.String())
+	require.True(t, drawn)
+	require.True(t, open)
+	require.Equal(t, toolRulesRemovePrompt, copied)
+
+	// Off, and not just switched: nothing left to say; doctor tells.
+	_, _, drawn = featurePromptOf(t, getPeek(t, f.mux, "/console/settings?s=features").Body.String())
+	require.False(t, drawn)
+
+	// The prompt is page state: the JSON is the same either way.
+	plain := getPeekJSON(t, f.mux, "/console/settings?s=features")
+	require.Equal(t, plain, getPeekJSON(t, f.mux, "/console/settings?s=features&switched=tool_rules"))
+	require.NotContains(t, plain, "seam hook pre-tool-use")
+}
+
+// A reset that changes the effective state opens the prompt too.
+func TestToolRules_ResetThatSwitchesOpensThePrompt(t *testing.T) {
+	f := newHeldConsole(t, config.Features{ToolRules: true}, "advanced")
+	require.NoError(t, store.SetFeaturesConfig(context.Background(), f.db, config.Features{}))
+	rr := postForm(f.mux, "/console/settings/features/reset", "")
+	require.Equal(t, http.StatusSeeOther, rr.Code)
+	loc := rr.Header().Get("Location")
+	require.Contains(t, loc, "switched=tool_rules")
+	open, copied, drawn := featurePromptOf(t, getPeek(t, f.mux, loc).Body.String())
+	require.True(t, drawn)
+	require.True(t, open)
+	require.Equal(t, toolRulesAddPrompt, copied)
+
+	// No override left: a second reset changes nothing and lands on the section.
+	rr = postForm(f.mux, "/console/settings/features/reset", "")
+	require.NotContains(t, rr.Header().Get("Location"), "switched=")
+}
+
+func TestToolRules_SwitchedParamIsChecked(t *testing.T) {
+	f := newHeldConsole(t, config.Features{}, "advanced")
+	rr := getPeek(t, f.mux, "/console/settings?s=features&switched=nope")
+	require.Equal(t, http.StatusBadRequest, rr.Code)
+	require.Contains(t, rr.Body.String(), "tool_rules")
+	rr = getPeek(t, f.mux, "/console/settings?s=features&switched=tool_rules&switched=tool_rules")
+	require.Equal(t, http.StatusBadRequest, rr.Code)
+	// Any feature's key is a valid value; only a prompted one draws a prompt.
+	rr = getPeek(t, f.mux, "/console/settings?s=features&switched=diary")
+	require.Equal(t, http.StatusOK, rr.Code)
+	_, _, drawn := featurePromptOf(t, rr.Body.String())
+	require.False(t, drawn)
+}
+
+// The prompts stay generic, work from doctor's rows, and never have an agent
+// run sudo: the managed settings are an administrator's.
+func TestToolRules_PromptsAreGenericAndNeverRunSudo(t *testing.T) {
+	for _, p := range []string{toolRulesAddPrompt, toolRulesRemovePrompt} {
+		require.Contains(t, p, "seamlessd doctor")
+		require.Contains(t, p, "seamlessd install-hooks --client claude --mcp=false --skills=false")
+		require.Contains(t, p, "Do not run sudo yourself.")
+		require.Contains(t, p, "PreToolUse on Bash")
+		require.Contains(t, p, "need a restart")
+		require.NotContains(t, p, "/opt/")
+		require.NotContains(t, p, "ops-kit")
+	}
+	require.Contains(t, toolRulesAddPrompt, "Please add it on this computer")
+	require.Contains(t, toolRulesRemovePrompt, "Please remove it on this computer")
 }

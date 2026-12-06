@@ -943,11 +943,21 @@ weight: a rule shown at a command is exposure, not demand.</p>
 every Bash call, and starting <code>seam</code> for one costs tens of milliseconds of
 the agent's time, so it is installed only while the feature is on. Turning
 the feature on or off takes effect for the hook at the next
-<code>seamlessd install-hooks</code>, which an update reruns. <code>seamlessd doctor</code> warns
-when the two disagree: the feature on with no hook (no Bash call is
-checked), or the hook installed with the feature off (every Bash call starts
-<code>seam</code> for nothing). It also names the memories whose triggers the index
-skips (<code>triggers</code>).</p>
+<code>seamlessd install-hooks</code>, which an update reruns. The switch alone cannot
+reach the hook, which lives in Claude Code's settings on each computer, so
+switching it in the console opens a prompt under its row, with a Copy
+button, to paste into an agent on each computer whose Claude Code uses
+Seamless: it adds the hook while the feature is on and removes it while it is
+off. The agent works from <code>seamlessd doctor</code>'s rows, runs <code>install-hooks</code>,
+and hands you the command where <a href="../../reference/cli-seamlessd/#seamlessd_install_hooks_managed">Claude Code's managed
+settings</a> carry
+Seamless's hooks: that file is an administrator's, and the accounts that rely
+on it get the hook only from there. <code>seamlessd doctor</code> warns when the hook
+and the feature disagree: the feature on with no hook (no Bash call is
+checked), the hook installed with the feature off (every Bash call starts
+<code>seam</code> for nothing), managed settings that carry Seamless's other hooks and
+not this one, or a copy beside a managed one (twice for every Bash call). It
+also names the memories whose triggers the index skips (<code>triggers</code>).</p>
 <p><strong>Fail open, fast.</strong> <code>seam hook pre-tool-use</code> dials once, with no retry, and
 gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,
 slow or unreachable lets the command run unchecked, with an exit 0 and

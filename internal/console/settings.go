@@ -106,6 +106,11 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		s.badRequest(w, r, err.Error())
 		return
 	}
+	switched, err := switchedFeatureParam(r.URL.Query())
+	if err != nil {
+		s.badRequest(w, r, err.Error())
+		return
+	}
 
 	projects, err := store.ListProjects(ctx, s.db(ctx))
 	if err != nil {
@@ -216,8 +221,10 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		PreviewProjects:        previewProjects,
 		PreviewProject:         previewProject,
 	}
-	// Tool-time rules' row counts its triggers here (toolrules.go).
+	// Tool-time rules' row counts its triggers here, and carries its prompt
+	// for an agent (toolrules.go).
 	data.Features = s.toolRulesKept(ctx, data.Features)
+	data.Features = toolRulesPrompt(data.Features, switched == features.ToolRules)
 	data.SectionStatus = s.settingsSectionStates(&data, lvl.Level, time.Now())
 	data.Subnav = settingsSubnav(lvl.Level, section.ID, data.SectionStatus)
 	s.render(w, r, "settings", pageData{
