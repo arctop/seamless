@@ -15,6 +15,22 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.11.8 {#v0-11-8}
+
+Released 2026-12-06 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.8)
+
+### Features
+
+- feat(gardener): propose a tool-time rule for a memory mishap reports keep naming
+- feat(hooks): tool-time rules, a memory's triggers that warn or refuse a matching Bash command
+- feat(tasks): seam task wait, a notice when a held step's gate is cleared, and tells between sessions
+- feat(gardener): propose settling stale tasks and stalled or empty composed plans
+- feat(mishaps): a report names who it is for, three new types, and how often a named memory was surfaced
+
+### Fixes
+
+- fix(gardener): the upkeep prunes delivered claim notices
+
 ## v0.11.7 {#v0-11-7}
 
 Released 2026-12-04 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.7)
