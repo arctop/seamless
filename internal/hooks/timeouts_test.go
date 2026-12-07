@@ -19,6 +19,7 @@ func TestCommandHookTimeouts_ByClient(t *testing.T) {
 			"session-start":      10 * s,
 			"user-prompt-submit": 5 * s,
 			"session-end":        10 * s,
+			"stop":               10 * s,
 			"post-tool-use":      10 * s,
 			"subagent-start":     10 * s,
 			"subagent-stop":      10 * s,

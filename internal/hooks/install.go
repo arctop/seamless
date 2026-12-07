@@ -63,10 +63,16 @@ type hookSpec struct {
 // no SessionStart for its subagents (its sources are startup|resume|clear|
 // compact), so without this hook a child runs with zero constraint awareness.
 // No matcher: every agent type is briefed.
+//
+// Stop fires once at the end of each turn, the prompt's own rate. It is a
+// heartbeat, and while the Diary is on it asks for the conversation's usage
+// (usage_live.go): a long turn that ran only tools no other hook sees (Bash,
+// MCP calls) is recorded when it ends, not at the next prompt.
 var seamlessHooks = []hookSpec{
 	{Event: "SessionStart", Matcher: "startup|resume|clear|compact", Endpoint: "/api/hooks/session-start", Timeout: 10, CLIArg: "session-start"},
 	{Event: "UserPromptSubmit", Matcher: "", Endpoint: "/api/hooks/user-prompt-submit", Timeout: 5, CLIArg: "user-prompt-submit"},
 	{Event: "SessionEnd", Matcher: "", Endpoint: "/api/hooks/session-end", Timeout: 10, CLIArg: "session-end"},
+	{Event: "Stop", Matcher: "", Endpoint: "/api/hooks/stop", Timeout: 10, CLIArg: "stop"},
 	{Event: "PostToolUse", Matcher: "Write|Edit|MultiEdit|ExitPlanMode", Endpoint: "/api/hooks/post-tool-use", Timeout: 10, CLIArg: "post-tool-use"},
 	{Event: "SubagentStart", Matcher: "", Endpoint: "/api/hooks/subagent-start", Timeout: 10, CLIArg: "subagent-start"},
 	{Event: "SubagentStop", Matcher: "", Endpoint: "/api/hooks/subagent-stop", Timeout: 10, CLIArg: "subagent-stop"},

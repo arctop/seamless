@@ -5,13 +5,14 @@ package harvest
 // itself. A Claude Code session reports its usage at SessionEnd, and sessions
 // stay open for hours or days, so while the Diary is on the daemon keeps the
 // ledger current from UserPromptSubmit, the hook Claude Code fires on every
-// prompt (internal/hooks usage_live.go).
+// prompt, and Stop, the one it fires at every turn's end (internal/hooks
+// usage_live.go).
 //
 // The daemon decides when: only while the Diary is on, for the caller's own
 // conversation, at most once per the daemon's own throttle. It may ask at a
-// prompt, and at the hooks that fire inside a long turn: a subagent's start
-// or stop, and an edit's usage nudge (`seam hook` sends one at most once per
-// UsageNudgeInterval for a session; see UsageLiveHeader). Where it may read
+// prompt, at a turn's end, and at the hooks that fire inside a long turn: a
+// subagent's start or stop, and an edit's usage nudge (`seam hook` sends one
+// at most once per UsageNudgeInterval for a session; see UsageLiveHeader). Where it may read
 // the transcript it does so itself, after answering. On the peer_auth socket
 // its answer carries UsageWantedHeader instead, and `seam hook` -- the
 // owner's account, beside the agent -- hands the read to a detached
@@ -26,9 +27,10 @@ package harvest
 
 import "time"
 
-// UsageWantedHeader is the response header a daemon sets on a UserPromptSubmit
-// answer that asks for the session's usage (see the file header). Its value
-// is UsageWanted; a client reads any other value as no ask.
+// UsageWantedHeader is the response header a daemon sets on a hook's answer
+// (a prompt's, a turn end's, a subagent's, a nudge's) that asks for the
+// session's usage (see the file header). Its value is UsageWanted; a client
+// reads any other value as no ask.
 const UsageWantedHeader = "X-Seamless-Usage-Wanted"
 
 // UsageWanted is UsageWantedHeader's value.

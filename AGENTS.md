@@ -1184,8 +1184,8 @@ any of it.
   the one hook cost an optional feature adds, and it runs only while
   `features.Diary` is on, read live (`Handler.featureOn`): at most once per
   `usageLiveInterval` for a conversation (the daemon's throttle), a Claude
-  Code prompt, a subagent's start or stop, or an edit's usage nudge
-  (`askLiveUsageDuring`) has its conversation's ledger and run time
+  Code prompt, a turn's end (Stop), a subagent's start or stop, or an edit's
+  usage nudge (`askLiveUsageDuring`) has its conversation's ledger and run time
   refreshed after the answer -- by the daemon's own read where
   `localDiskOK`'s rule holds, never recording a skip once a hook; on the
   socket by an answer carrying `harvest.UsageWantedHeader` and a detached

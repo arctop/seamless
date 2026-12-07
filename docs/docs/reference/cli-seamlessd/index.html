@@ -1208,11 +1208,11 @@ instead of changing it, since the file belongs to whoever deployed it. A
 and reaches the same server, with the same key unless that server is a socket. The
 other managed sources (the claude.ai admin console, MDM profiles, the Windows
 registry) are not files Seamless can read, so they are not consulted.</p>
-<p>For Claude Code, seven events are installed together: <code>SessionStart</code>,
-<code>UserPromptSubmit</code>, <code>SessionEnd</code>, <code>PostToolUse</code>, <code>SubagentStart</code>,
+<p>For Claude Code, eight events are installed together: <code>SessionStart</code>,
+<code>UserPromptSubmit</code>, <code>SessionEnd</code>, <code>Stop</code>, <code>PostToolUse</code>, <code>SubagentStart</code>,
 <code>SubagentStop</code>, and
 <code>PermissionRequest</code>. While <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a>
-are on, an eighth joins them, <code>PreToolUse</code> on Bash, and the install removes it
+are on, a ninth joins them, <code>PreToolUse</code> on Bash, and the install removes it
 again once they are off, from a managed file it writes as from any other. So a
 managed file follows the feature only when its install runs again: after the
 owner switches it, an administrator reruns the managed install, and the

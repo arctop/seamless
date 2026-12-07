@@ -5,20 +5,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hooks - Seamless docs</title>
-<meta name="description" content="The hooks Seamless installs per client - seven for Claude Code (eight with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.">
+<meta name="description" content="The hooks Seamless installs per client - eight for Claude Code (nine with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.">
 <link rel="canonical" href="https://thereisnospoon.org/docs/reference/hooks/">
 <meta name="robots" content="max-image-preview:large, max-snippet:-1">
 <meta property="og:site_name" content="Seamless">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://thereisnospoon.org/docs/reference/hooks/">
 <meta property="og:title" content="Hooks - Seamless docs">
-<meta property="og:description" content="The hooks Seamless installs per client - seven for Claude Code (eight with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.">
+<meta property="og:description" content="The hooks Seamless installs per client - eight for Claude Code (nine with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.">
 <meta property="og:image" content="https://thereisnospoon.org/static/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Seamless - every agent you run should know what the others learned.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://thereisnospoon.org/docs/reference/"},{"@type":"ListItem","position":3,"name":"Hooks","item":"https://thereisnospoon.org/docs/reference/hooks/"}]},{"@type":"TechArticle","headline":"Hooks - Seamless docs","description":"The hooks Seamless installs per client - seven for Claude Code (eight with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.","url":"https://thereisnospoon.org/docs/reference/hooks/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://thereisnospoon.org/docs/reference/"},{"@type":"ListItem","position":3,"name":"Hooks","item":"https://thereisnospoon.org/docs/reference/hooks/"}]},{"@type":"TechArticle","headline":"Hooks - Seamless docs","description":"The hooks Seamless installs per client - eight for Claude Code (nine with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.","url":"https://thereisnospoon.org/docs/reference/hooks/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1f5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070a13">
 <link rel="icon" type="image/svg+xml" href="../../../static/favicon.svg">
@@ -246,15 +246,15 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
 </nav>
 
   <h1>Hooks</h1>
-  <p class="lede">The hooks Seamless installs per client - seven for Claude Code (eight with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.</p>
+  <p class="lede">The hooks Seamless installs per client - eight for Claude Code (nine with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.</p>
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#tool-time-rules">Tool-time rules</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-eight-hooks">Claude Code: eight hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#tool-time-rules">Tool-time rules</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </details>
-  <p>Seamless installs hooks for two clients: seven for Claude Code (including
-plan-mode capture), and an eighth while <a href="#tool-time-rules">tool-time rules</a>
+  <p>Seamless installs hooks for two clients: eight for Claude Code (including
+plan-mode capture), and a ninth while <a href="#tool-time-rules">tool-time rules</a>
 are on, and five for <a href="#codex-local-host-five-hooks">Codex</a>. The
 hooks are what makes sessions ambient - an agent gets a briefing at session
 start, its prompts get matched against stored memories, and its findings get
@@ -286,7 +286,7 @@ hook client.</p>
 <tbody>
 <tr>
 <td>Hooks installed</td>
-<td>seven, eight with <a href="#tool-time-rules">tool-time rules</a> on</td>
+<td>eight, nine with <a href="#tool-time-rules">tool-time rules</a> on</td>
 <td>five</td>
 <td>none - MCP only</td>
 </tr>
@@ -329,7 +329,7 @@ hook client.</p>
 </tbody>
 </table>
 </div>
-<h2 id="claude-code-seven-hooks">Claude Code: seven hooks</h2>
+<h2 id="claude-code-eight-hooks">Claude Code: eight hooks</h2>
 <p>Taken from the <code>seamlessHooks</code> definition in <code>internal/hooks/install.go</code>, in
 install order:</p>
 <div class="table-wrap">
@@ -370,6 +370,14 @@ install order:</p>
 <td>Harvests findings and the session's model token usage, and completes the agent's sessions. The usage counts the transcripts of the subagents it launched too, which Claude Code keeps beside the session's (<code>&lt;session&gt;/subagents/agent-*.jsonl</code>). When the agent already ended its session with <code>session_end</code>, or the idle reaper expired it, the hook records the token usage alone, on that session, which stays as it ended. Bare ack - Claude Code's schema has no <code>hookSpecificOutput</code> for <code>SessionEnd</code>.</td>
 </tr>
 <tr>
+<td><code>Stop</code></td>
+<td>none</td>
+<td>command (<code>seam hook stop</code>)</td>
+<td>10s</td>
+<td><code>/api/hooks/stop</code></td>
+<td>Fires once at the end of each turn. Heartbeats the ambient session and, with the Diary on, keeps its <a href="#mid-session-usage">usage ledger current</a>, so a long turn of shell commands and MCP calls is in the Diary when it ends rather than at the next prompt. Bare ack: it never blocks or extends the turn.</td>
+</tr>
+<tr>
 <td><code>PostToolUse</code></td>
 <td><code>Write|Edit|MultiEdit|ExitPlanMode</code></td>
 <td>command (<code>seam hook post-tool-use</code>)</td>
@@ -407,8 +415,8 @@ install order:</p>
 <p>Timeouts are in seconds, Claude Code's unit. Server-side the briefing and recall
 paths are additionally bounded at 2s and the capture paths at 8s, so a slow store
 cannot spend the whole hook budget.</p>
-<p>While <a href="#tool-time-rules">tool-time rules</a> are on, <code>install-hooks</code> adds an
-eighth, <code>PreToolUse</code> on <code>Bash</code> (3s, <code>seam hook pre-tool-use</code>), from its own
+<p>While <a href="#tool-time-rules">tool-time rules</a> are on, <code>install-hooks</code> adds a
+ninth, <code>PreToolUse</code> on <code>Bash</code> (3s, <code>seam hook pre-tool-use</code>), from its own
 definition beside <code>seamlessHooks</code> (<code>internal/hooks/install_toolrules.go</code>).</p>
 <p>Under <code>peer_auth</code>, a <code>SessionStart</code> in a locked project's repository answers
 with the locked notice instead of the briefing. The notice gives the lock's
@@ -459,7 +467,7 @@ project with two constraints knows how to pull more.</li>
 </span></span></code></pre></div>
 <h2 id="codex-local-host-five-hooks">Codex local host: five hooks</h2>
 <p><code>seamlessd install-hooks --client codex</code> installs five hooks into
-<code>~/.codex/hooks.json</code> (or <code>$CODEX_HOME/hooks.json</code>) instead of the seven above.
+<code>~/.codex/hooks.json</code> (or <code>$CODEX_HOME/hooks.json</code>) instead of the eight above.
 The desktop app, CLI, and IDE extension share this profile for the same Codex
 host. Seamless has no verified Claude-style plan-file/<code>ExitPlanMode</code> surface to
 capture from Codex, and Codex emits no <code>SessionEnd</code> event in 0.144.6. The profile
@@ -714,13 +722,14 @@ in a locked project answers <code>403</code> with the locked notice.</p>
 <p>Claude Code reports a session's model tokens at <code>SessionEnd</code>, and a session
 can stay open for days. While the Diary
 <a href="../../reference/console/#optional-features">optional feature</a> is on,
-<code>UserPromptSubmit</code> keeps a live Claude Code session's usage ledger current
-too: by the time a prompt fires, its transcript holds every turn before it,
-and the session's rows are replaced with what that transcript (the transcripts
-of the subagents it launched included) holds, as a <code>SessionEnd</code> harvest
-replaces them. One turn can run for hours on a single prompt, so the hooks
-that fire inside a turn ask as well: a subagent's start and stop, and an
-ordinary edit's <a href="#usage-nudges">usage nudge</a>. The same read records the
+<code>UserPromptSubmit</code> and <code>Stop</code> keep a live Claude Code session's usage ledger
+current too: by the time a prompt fires, or a turn ends, its transcript holds
+every turn before it, and the session's rows are replaced with what that
+transcript (the transcripts of the subagents it launched included) holds, as a
+<code>SessionEnd</code> harvest replaces them. One turn can run for hours on a single
+prompt, so the hooks that fire inside a turn ask as well: a subagent's start
+and stop, and an ordinary edit's <a href="#usage-nudges">usage nudge</a>. A turn of shell
+commands and MCP calls alone fires none of those, and is read at its <code>Stop</code>. The same read records the
 session's <a href="../../reference/console/#diary-run-time">run time</a> beside its tokens.
 With the Diary off, these hooks ask, read and write nothing they did not
 before.</p>
@@ -752,7 +761,7 @@ off the socket the route answers <code>403</code>, and for a Codex session <code
 so reading twice counts nothing twice, and the <code>SessionEnd</code> after it changes
 only the turns since. A read that counts fewer messages than the ledger holds
 (one a later harvest overtook, the end's included) writes nothing. A session
-whose <code>SessionEnd</code> never comes keeps its usage up to the turn before the last
+whose <code>SessionEnd</code> never comes keeps its usage up to the last turn's end or
 prompt that asked, and the rest is <a href="#owed-usage">owed</a> once it ends.</li>
 <li><strong>A session in a locked project takes no counts</strong> until the owner approves,
 as at its end, and a session another account started is never asked.</li>
@@ -1143,7 +1152,7 @@ build from source (never the header's text), and marks a device whose build
 is behind its own release (<a href="../../reference/console/#devices">Devices</a>).</li>
 </ul>
 <h2 id="why-every-hook-is-a-command">Why every Claude Code hook is a command</h2>
-<p>All Claude Code hooks (seven, eight with tool-time rules on) are <code>command</code> hooks running <code>seam hook &lt;event&gt;</code>,
+<p>All Claude Code hooks (eight, nine with tool-time rules on) are <code>command</code> hooks running <code>seam hook &lt;event&gt;</code>,
 whatever the transport: a plain-http loopback daemon, an <code>https://</code> Server, a
 relay or a peer_auth socket. (Codex, above, uses <code>command</code> for all five - it has
 no http hook type.) Claude Code also supports <code>http</code> hooks, and each hook here
@@ -1169,7 +1178,8 @@ cannot reach the daemon, and the socket, relay and <code>tls.ca_file</code> tran
 the other hooks need are the same.</li>
 <li><strong><code>SubagentStart</code> mirrors the Codex profile.</strong> Both clients run the same
 <code>seam hook subagent-start</code> command, so the subagent lifecycle stays one
-transport and one code path across profiles.</li>
+transport and one code path across profiles. <code>Stop</code> does too: both clients
+run <code>seam hook stop</code>.</li>
 <li><strong><code>UserPromptSubmit</code> runs where the session runs.</strong> It was an <code>http</code> hook
 against a plain-http daemon. The Claude app's code sessions were seen to run
 every command hook, and Claude Code's runtime declines to send an http hook
@@ -1368,7 +1378,7 @@ live/schema evidence and the recapture procedure.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-seven-hooks">Claude Code: seven hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#tool-time-rules">Tool-time rules</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-eight-hooks">Claude Code: eight hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#tool-time-rules">Tool-time rules</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </aside>
   

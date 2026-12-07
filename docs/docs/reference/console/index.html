@@ -2177,8 +2177,8 @@ than whole:</p>
 <li><strong>Unreported</strong> - a session with no token record at all. It is named in a
 note under the tiles, counted as &quot;(N unreported)&quot; on the tokens tile and on
 its thread's card, and never counted as zero. A Claude Code session reports at its end,
-and while the Diary is on its prompts, its subagents and its edits keep it
-current (<a href="../../reference/hooks/#mid-session-usage">mid-session usage</a>); one its client
+and while the Diary is on its prompts, its turns' ends, its subagents and its
+edits keep it current (<a href="../../reference/hooks/#mid-session-usage">mid-session usage</a>); one its client
 never ends reports after the agent's <code>session_end</code> or the idle reaper's
 expiry, when the daemon reads its transcript
 (<a href="../../reference/hooks/#owed-usage">owed usage</a>). A Codex session reports at
@@ -3125,7 +3125,7 @@ page (<code>~483k model tokens · 3 sessions (1 unreported)</code>). Attribution
 whole-session on purpose: tokens are only ever known per session, so a
 session's full burn counts toward each plan it touched, counted once however
 many steps it moved. Claude Code reports tokens at session end (and, while the
-<a href="#diary">Diary</a> is on, as its prompts keep its usage current), so a live
+<a href="#diary">Diary</a> is on, as its prompts and turns keep its usage current), so a live
 session stays <em>unreported</em> until then; a session that touched more than
 one plan is disclosed as <em>shared</em> rather than split by guesswork - which is
 also why plan totals must never be summed across plans.</p>
@@ -3670,7 +3670,7 @@ each row is for - it reports the feature's own rows whether it is on or off.</p>
 </tr>
 <tr>
 <td>A hook</td>
-<td>Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt or subagent, with no restart; a session's edits follow it within an hour.</td>
+<td>Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt, turn's end or subagent, with no restart; a session's edits follow it within an hour.</td>
 </tr>
 <tr>
 <td>The agent briefing</td>

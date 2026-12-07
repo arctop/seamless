@@ -126,8 +126,9 @@ func TestRunHook_StartsTheUsageReadDetached(t *testing.T) {
 	require.Contains(t, errOut, "seam hook: usage not sent: ")
 }
 
-// usageJobs answers only a Claude Code prompt's ask, and only with a session
-// and a transcript to read; and each owed value, at any Claude Code event,
+// usageJobs answers only a Claude Code hook's ask (a prompt, a turn's end, a
+// subagent's start or stop, an edit's nudge), and only with a session and a
+// transcript to read; and each owed value, at any Claude Code event,
 // read only inside the client's own folder (--owed).
 func TestUsageJobs(t *testing.T) {
 	payload := []byte(`{"session_id":"cc-a","transcript_path":"/t/a.jsonl","prompt":"go"}`)
@@ -156,6 +157,9 @@ func TestUsageJobs(t *testing.T) {
 			[][]string{{"hook-usage", "--session-id", "cc-a", "--path", "/t/a.jsonl"}}},
 		{"an edit's nudge", hookOpts{}, "post-tool-use", payload, harvest.UsageWanted, nil,
 			[][]string{{"hook-usage", "--session-id", "cc-a", "--path", "/t/a.jsonl"}}},
+		{"a turn's end", hookOpts{}, "stop", payload, harvest.UsageWanted, nil,
+			[][]string{{"hook-usage", "--session-id", "cc-a", "--path", "/t/a.jsonl"}}},
+		{"a Codex turn's end", hookOpts{client: hookClientCodex}, "stop", payload, harvest.UsageWanted, nil, nil},
 		{"a Codex prompt", hookOpts{client: hookClientCodex}, "user-prompt-submit", payload, harvest.UsageWanted, nil, nil},
 		{"no transcript named", hookOpts{}, "user-prompt-submit", []byte(`{"session_id":"cc-a"}`), harvest.UsageWanted, nil, nil},
 		{"no session named", hookOpts{}, "user-prompt-submit", []byte(`{"transcript_path":"/t/a.jsonl"}`), harvest.UsageWanted, nil, nil},

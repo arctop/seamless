@@ -13,15 +13,22 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// The hooks that fire inside a turn keep a live conversation's usage current
-// too (usage_live.go's askLiveUsageDuring): a subagent's start and stop, and
-// an edit's usage nudge.
+// The hooks that fire inside a turn, and the one at its end, keep a live
+// conversation's usage current too (usage_live.go's askLiveUsageDuring): a
+// subagent's start and stop, an edit's usage nudge, and Stop.
 
 // ledgerTurnSubagent is a subagent hook's body in conversation id, naming its
 // main transcript as Claude Code does.
 func ledgerTurnSubagent(id, transcript string) map[string]any {
 	return map[string]any{"session_id": id, "transcript_path": transcript, "agent_id": "a1", "agent_type": "Explore",
 		"cwd": "/work/demo", "agent_transcript_path": transcript + ".missing"}
+}
+
+// ledgerTurnStop is Claude Code's Stop body in conversation id: the session,
+// its transcript, and stop_hook_active.
+func ledgerTurnStop(id, transcript string) map[string]any {
+	return map[string]any{"session_id": id, "transcript_path": transcript, "cwd": "/work/demo",
+		"hook_event_name": "Stop", "stop_hook_active": false}
 }
 
 // ledgerTurnNudge is an edit's usage nudge, as `seam hook` sends it: the
@@ -80,6 +87,56 @@ func TestTurnUsage_SubagentHooksKeepTheLedgerCurrent(t *testing.T) {
 	require.Zero(t, off.h.live.asked())
 }
 
+// With peer_auth off, a turn's end reads the conversation's usage on the
+// conversation's one throttle: a long turn of Bash and MCP calls -- no edit,
+// no subagent -- is in the ledger once it ends, not at the next prompt. Stop
+// still heartbeats, and with the Diary off it reads nothing.
+func TestTurnUsage_StopKeepsTheLedgerCurrent(t *testing.T) {
+	e := newLedgerLiveEnv(t, true)
+	path := writeTranscript(t, ledgerLiveTurn1)
+	e.start("turn-stop-1", path)
+
+	was := e.backdate("turn-stop-1")
+	resp, body := e.hook("stop", "", ledgerTurnStop("turn-stop-1", path))
+	e.h.Wait()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.JSONEq(t, `{"continue":true,"suppressOutput":true}`, string(body), "a bare ack: Stop never blocks the turn's end")
+	require.Empty(t, resp.Header.Get(harvest.UsageWantedHeader), "the daemon reads it itself")
+	require.Equal(t, ledgerLiveRows(t, path), e.ledger("turn-stop-1"), "the turn's end read it")
+	sess := requireAmbientSession(t, e.db, ClientClaudeCode, "turn-stop-1")
+	require.True(t, sess.UpdatedAt.After(was), "a turn's end is a heartbeat")
+	run, err := store.SessionRun(context.Background(), e.db, sess.ID)
+	require.NoError(t, err)
+	require.NotEmpty(t, run, "the run time came with it")
+
+	ledgerLiveAppend(t, path, ledgerLiveTurn2)
+	e.hook("stop", "", ledgerTurnStop("turn-stop-1", path))
+	e.h.Wait()
+	require.Len(t, e.ledger("turn-stop-1"), 1, "within the interval: not read again")
+
+	e.advance(usageLiveInterval)
+	e.hook("stop", "", ledgerTurnStop("turn-stop-1", path))
+	e.h.Wait()
+	require.Equal(t, ledgerLiveRows(t, path), e.ledger("turn-stop-1"), "the interval passed: the next turn's end read it")
+
+	// A Stop naming no session of this caller's reads nothing, and starts none.
+	e.advance(usageLiveInterval)
+	e.hook("stop", "", ledgerTurnStop("turn-never-started", path))
+	e.h.Wait()
+	_, found, err := store.AmbientSessionByExternalIdentity(context.Background(), e.db,
+		ClientClaudeCode.externalIdentity(), "turn-never-started")
+	require.NoError(t, err)
+	require.False(t, found)
+
+	off := newLedgerLiveEnv(t, false)
+	other := writeTranscript(t, ledgerLiveTurn1)
+	off.start("turn-stop-2", other)
+	off.hook("stop", "", ledgerTurnStop("turn-stop-2", other))
+	off.h.Wait()
+	require.Empty(t, off.ledger("turn-stop-2"), "the Diary off")
+	require.Zero(t, off.h.live.asked())
+}
+
 // An edit's nudge asks for the usage and does nothing else: no heartbeat, no
 // capture. Its answer says off where the daemon keeps none of the
 // conversation's usage current -- the Diary off, no session -- and says
@@ -118,8 +175,8 @@ func TestTurnUsage_TheNudge(t *testing.T) {
 	require.Equal(t, was, requireAmbientSession(t, off.db, ClientClaudeCode, "turn-nudge-2").UpdatedAt)
 }
 
-// On the peer_auth socket a subagent's hooks and an edit's nudge ask, as a
-// prompt's answer does, on the conversation's one throttle; with the Diary
+// On the peer_auth socket a subagent's hooks, an edit's nudge and a turn's
+// end ask, as a prompt's answer does, on the conversation's one throttle; with the Diary
 // off a nudge's answer says off.
 func TestTurnUsage_TheSocketAsks(t *testing.T) {
 	e := newLedgerLiveSocket(t)
@@ -145,6 +202,12 @@ func TestTurnUsage_TheSocketAsks(t *testing.T) {
 	e.set(e.clock().Add(usageLiveInterval))
 	resp, _ = ledgerLiveHook(e, "subagent-stop", "", sub)
 	require.Equal(t, harvest.UsageWanted, resp.Header.Get(harvest.UsageWantedHeader), "a subagent's stop asks")
+
+	e.set(e.clock().Add(usageLiveInterval))
+	resp, _ = ledgerLiveHook(e, "stop", "", ledgerTurnStop("turn-sock-1", path))
+	require.Equal(t, harvest.UsageWanted, resp.Header.Get(harvest.UsageWantedHeader), "a turn's end asks")
+	resp, _ = ledgerLiveHook(e, "stop", "", ledgerTurnStop("turn-sock-1", path))
+	require.Empty(t, resp.Header.Get(harvest.UsageWantedHeader), "the next turn's end, within the interval: no ask")
 
 	require.NoError(t, store.ClearFeaturesConfig(context.Background(), e.db))
 	e.set(e.clock().Add(usageLiveInterval))

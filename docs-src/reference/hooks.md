@@ -1,10 +1,10 @@
 ---
 title: Hooks
-description: The hooks Seamless installs per client - seven for Claude Code (eight with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.
+description: The hooks Seamless installs per client - eight for Claude Code (nine with tool-time rules on), five for Codex - their transports and timeouts, the fail-open contract, and what install-hooks writes.
 ---
 
-Seamless installs hooks for two clients: seven for Claude Code (including
-plan-mode capture), and an eighth while [tool-time rules](#tool-time-rules)
+Seamless installs hooks for two clients: eight for Claude Code (including
+plan-mode capture), and a ninth while [tool-time rules](#tool-time-rules)
 are on, and five for [Codex](#codex-local-host-five-hooks). The
 hooks are what makes sessions ambient - an agent gets a briefing at session
 start, its prompts get matched against stored memories, and its findings get
@@ -29,7 +29,7 @@ hook client.
 
 | | Claude Code | Codex (app, CLI, IDE) | Claude app chat |
 |---|---|---|---|
-| Hooks installed | seven, eight with [tool-time rules](#tool-time-rules) on | five | none - MCP only |
+| Hooks installed | eight, nine with [tool-time rules](#tool-time-rules) on | five | none - MCP only |
 | Command form | exec form (`command` + `args`), identical on every OS | shell string, plus a `command_windows` variant | - |
 | Session close | `SessionEnd` harvests and completes | no `SessionEnd` - [the idle reaper expires it](/codex-cli/#no-sessionend-the-reaper-closes-sessions) | explicit `session_end`, or it never closes |
 | Trust gate | none | [/hooks approval](/codex-cli/#trust-the-hooks-once) before any hook runs | - |
@@ -37,7 +37,7 @@ hook client.
 | Plan capture | `PostToolUse` + `PermissionRequest` | none | - |
 | Tool-time rules | `PreToolUse` on `Bash`, while the feature is on | none | - |
 
-## Claude Code: seven hooks
+## Claude Code: eight hooks
 
 Taken from the `seamlessHooks` definition in `internal/hooks/install.go`, in
 install order:
@@ -47,6 +47,7 @@ install order:
 | `SessionStart` | `startup\|resume\|clear\|compact` | command (`seam hook session-start`) | 10s | `/api/hooks/session-start` | Registers the agent's cwd in the repo→project map, assembles the `<seam-briefing>`, and creates or resumes an opaque `cc/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
 | `UserPromptSubmit` | none | command (`seam hook user-prompt-submit`) | 5s | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one. A miss is logged as a `hook.prompt` event. With the Diary on, it also keeps the session's [usage ledger current](#mid-session-usage), read after the prompt is answered, at most once every three minutes. |
 | `SessionEnd` | none | command (`seam hook session-end`) | 10s | `/api/hooks/session-end` | Harvests findings and the session's model token usage, and completes the agent's sessions. The usage counts the transcripts of the subagents it launched too, which Claude Code keeps beside the session's (`<session>/subagents/agent-*.jsonl`). When the agent already ended its session with `session_end`, or the idle reaper expired it, the hook records the token usage alone, on that session, which stays as it ended. Bare ack - Claude Code's schema has no `hookSpecificOutput` for `SessionEnd`. |
+| `Stop` | none | command (`seam hook stop`) | 10s | `/api/hooks/stop` | Fires once at the end of each turn. Heartbeats the ambient session and, with the Diary on, keeps its [usage ledger current](#mid-session-usage), so a long turn of shell commands and MCP calls is in the Diary when it ends rather than at the next prompt. Bare ack: it never blocks or extends the turn. |
 | `PostToolUse` | `Write\|Edit\|MultiEdit\|ExitPlanMode` | command (`seam hook post-tool-use`) | 10s | `/api/hooks/post-tool-use` | Captures plan-file iterations (`Write`/`Edit`/`MultiEdit` under the plans dir) and plan approvals (`ExitPlanMode`), and heartbeats the ambient session for those calls only: `seam hook` drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing. At most once every three minutes a session, an ordinary edit sends a [usage nudge](#usage-nudges) instead, which names no tool and no file. |
 | `SubagentStart` | none | command (`seam hook subagent-start`) | 10s | `/api/hooks/subagent-start` | Injects the child briefing - pinned constraints, up to three `RELEVANT:` memories matched from the child's spawn prompt, and a recall/memory_read footer - into every Task subagent and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session. With the Diary on, it also keeps the parent's [usage ledger current](#mid-session-usage). |
 | `SubagentStop` | none | command (`seam hook subagent-stop`) | 10s | `/api/hooks/subagent-stop` | Caches a planning subagent's prompt and final report as a `cc-agent-<agent_id>` note in the plan composition. With the Diary on, it also keeps the parent's [usage ledger current](#mid-session-usage). |
@@ -56,8 +57,8 @@ Timeouts are in seconds, Claude Code's unit. Server-side the briefing and recall
 paths are additionally bounded at 2s and the capture paths at 8s, so a slow store
 cannot spend the whole hook budget.
 
-While [tool-time rules](#tool-time-rules) are on, `install-hooks` adds an
-eighth, `PreToolUse` on `Bash` (3s, `seam hook pre-tool-use`), from its own
+While [tool-time rules](#tool-time-rules) are on, `install-hooks` adds a
+ninth, `PreToolUse` on `Bash` (3s, `seam hook pre-tool-use`), from its own
 definition beside `seamlessHooks` (`internal/hooks/install_toolrules.go`).
 
 Under `peer_auth`, a `SessionStart` in a locked project's repository answers
@@ -116,7 +117,7 @@ Recall on demand with recall; read a memory with memory_read.
 ## Codex local host: five hooks
 
 `seamlessd install-hooks --client codex` installs five hooks into
-`~/.codex/hooks.json` (or `$CODEX_HOME/hooks.json`) instead of the seven above.
+`~/.codex/hooks.json` (or `$CODEX_HOME/hooks.json`) instead of the eight above.
 The desktop app, CLI, and IDE extension share this profile for the same Codex
 host. Seamless has no verified Claude-style plan-file/`ExitPlanMode` surface to
 capture from Codex, and Codex emits no `SessionEnd` event in 0.144.6. The profile
@@ -374,13 +375,14 @@ in a locked project answers `403` with the locked notice.
 Claude Code reports a session's model tokens at `SessionEnd`, and a session
 can stay open for days. While the Diary
 [optional feature](/reference/console/#optional-features) is on,
-`UserPromptSubmit` keeps a live Claude Code session's usage ledger current
-too: by the time a prompt fires, its transcript holds every turn before it,
-and the session's rows are replaced with what that transcript (the transcripts
-of the subagents it launched included) holds, as a `SessionEnd` harvest
-replaces them. One turn can run for hours on a single prompt, so the hooks
-that fire inside a turn ask as well: a subagent's start and stop, and an
-ordinary edit's [usage nudge](#usage-nudges). The same read records the
+`UserPromptSubmit` and `Stop` keep a live Claude Code session's usage ledger
+current too: by the time a prompt fires, or a turn ends, its transcript holds
+every turn before it, and the session's rows are replaced with what that
+transcript (the transcripts of the subagents it launched included) holds, as a
+`SessionEnd` harvest replaces them. One turn can run for hours on a single
+prompt, so the hooks that fire inside a turn ask as well: a subagent's start
+and stop, and an ordinary edit's [usage nudge](#usage-nudges). A turn of shell
+commands and MCP calls alone fires none of those, and is read at its `Stop`. The same read records the
 session's [run time](/reference/console/#diary-run-time) beside its tokens.
 With the Diary off, these hooks ask, read and write nothing they did not
 before.
@@ -412,7 +414,7 @@ before.
   so reading twice counts nothing twice, and the `SessionEnd` after it changes
   only the turns since. A read that counts fewer messages than the ledger holds
   (one a later harvest overtook, the end's included) writes nothing. A session
-  whose `SessionEnd` never comes keeps its usage up to the turn before the last
+  whose `SessionEnd` never comes keeps its usage up to the last turn's end or
   prompt that asked, and the rest is [owed](#owed-usage) once it ends.
 - **A session in a locked project takes no counts** until the owner approves,
   as at its end, and a session another account started is never asked.
@@ -756,7 +758,7 @@ What they drive:
 
 ## Why every Claude Code hook is a command {#why-every-hook-is-a-command}
 
-All Claude Code hooks (seven, eight with tool-time rules on) are `command` hooks running `seam hook <event>`,
+All Claude Code hooks (eight, nine with tool-time rules on) are `command` hooks running `seam hook <event>`,
 whatever the transport: a plain-http loopback daemon, an `https://` Server, a
 relay or a peer_auth socket. (Codex, above, uses `command` for all five - it has
 no http hook type.) Claude Code also supports `http` hooks, and each hook here
@@ -782,7 +784,8 @@ has its own reason not to be one:
   the other hooks need are the same.
 - **`SubagentStart` mirrors the Codex profile.** Both clients run the same
   `seam hook subagent-start` command, so the subagent lifecycle stays one
-  transport and one code path across profiles.
+  transport and one code path across profiles. `Stop` does too: both clients
+  run `seam hook stop`.
 - **`UserPromptSubmit` runs where the session runs.** It was an `http` hook
   against a plain-http daemon. The Claude app's code sessions were seen to run
   every command hook, and Claude Code's runtime declines to send an http hook

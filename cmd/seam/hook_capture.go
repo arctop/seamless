@@ -35,11 +35,11 @@ package main
 // returns at once whatever the transcript's size.
 //
 // A live Claude Code session's usage rides one too (usageJobs): while the
-// Diary is on, the daemon's answer to a prompt -- or to a subagent's start or
-// stop, or an edit's usage nudge (hook_nudge.go) -- asks for it in a header
-// (harvest.UsageWantedHeader) at most once per its own throttle, and a
-// detached `seam hook-usage` reads the transcript and sends the rows
-// (hook_usage.go), so the hook waits for none of it. So does the owed usage
+// Diary is on, the daemon's answer to a prompt or a turn's end -- or to a
+// subagent's start or stop, or an edit's usage nudge (hook_nudge.go) -- asks
+// for it in a header (harvest.UsageWantedHeader) at most once per its own
+// throttle, and a detached `seam hook-usage` reads the transcript and sends
+// the rows (hook_usage.go), so the hook waits for none of it. So does the owed usage
 // of this caller's conversations that ended without a SessionEnd harvest
 // (harvest.UsageOwedHeader, carried only while one is owed), read only inside
 // the client's own transcript folder (--owed).
@@ -144,7 +144,9 @@ func buildCapture(ctx context.Context, event, client string, payload []byte, pla
 		return push, true
 	case "stop":
 		if claude {
-			return harvest.Push{}, false // Claude Code installs no Stop hook
+			// Claude Code's turn end pushes nothing: its usage rides the
+			// answer's ask (usageJobs), and its findings its SessionEnd.
+			return harvest.Push{}, false
 		}
 		push.Findings = harvest.CodexStopFindings(in.LastAssistantMessage, in.TranscriptPath)
 		if usage, ok := harvest.CodexTokens(in.TranscriptPath); ok {
@@ -290,10 +292,11 @@ func transcriptJobs(o *hookOpts, event string, payload []byte, wanted string, pe
 }
 
 // usageAskEvents are the hooks whose answer may ask for the session's usage:
-// a prompt, and the hooks that fire inside a turn -- a subagent's start or
-// stop, an edit's usage nudge (hook_nudge.go). Each payload names the
-// session's id and its main transcript's path.
-var usageAskEvents = []string{"user-prompt-submit", "subagent-start", "subagent-stop", "post-tool-use"}
+// a prompt, a turn's end, and the hooks that fire inside a turn -- a
+// subagent's start or stop, an edit's usage nudge (hook_nudge.go). Each
+// payload names the session's id and its main transcript's path. A Codex Stop
+// names both too, but usageJobs asks nothing of a Codex session.
+var usageAskEvents = []string{"user-prompt-submit", "stop", "subagent-start", "subagent-stop", "post-tool-use"}
 
 // usageJobs are the `seam hook-usage` command lines for the usage the
 // daemon's answer asked for, a Claude Code session's only: the session a

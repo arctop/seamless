@@ -708,11 +708,11 @@ and reaches the same server, with the same key unless that server is a socket. T
 other managed sources (the claude.ai admin console, MDM profiles, the Windows
 registry) are not files Seamless can read, so they are not consulted.
 
-For Claude Code, seven events are installed together: `SessionStart`,
-`UserPromptSubmit`, `SessionEnd`, `PostToolUse`, `SubagentStart`,
+For Claude Code, eight events are installed together: `SessionStart`,
+`UserPromptSubmit`, `SessionEnd`, `Stop`, `PostToolUse`, `SubagentStart`,
 `SubagentStop`, and
 `PermissionRequest`. While [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules)
-are on, an eighth joins them, `PreToolUse` on Bash, and the install removes it
+are on, a ninth joins them, `PreToolUse` on Bash, and the install removes it
 again once they are off, from a managed file it writes as from any other. So a
 managed file follows the feature only when its install runs again: after the
 owner switches it, an administrator reruns the managed install, and the

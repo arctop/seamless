@@ -1149,8 +1149,8 @@ than whole:
 - **Unreported** - a session with no token record at all. It is named in a
   note under the tiles, counted as "(N unreported)" on the tokens tile and on
   its thread's card, and never counted as zero. A Claude Code session reports at its end,
-  and while the Diary is on its prompts, its subagents and its edits keep it
-  current ([mid-session usage](/reference/hooks/#mid-session-usage)); one its client
+  and while the Diary is on its prompts, its turns' ends, its subagents and its
+  edits keep it current ([mid-session usage](/reference/hooks/#mid-session-usage)); one its client
   never ends reports after the agent's `session_end` or the idle reaper's
   expiry, when the daemon reads its transcript
   ([owed usage](/reference/hooks/#owed-usage)). A Codex session reports at
@@ -2033,7 +2033,7 @@ page (`~483k model tokens · 3 sessions (1 unreported)`). Attribution is
 whole-session on purpose: tokens are only ever known per session, so a
 session's full burn counts toward each plan it touched, counted once however
 many steps it moved. Claude Code reports tokens at session end (and, while the
-[Diary](#diary) is on, as its prompts keep its usage current), so a live
+[Diary](#diary) is on, as its prompts and turns keep its usage current), so a live
 session stays *unreported* until then; a session that touched more than
 one plan is disclosed as *shared* rather than split by guesswork - which is
 also why plan totals must never be summed across plans.
@@ -2630,7 +2630,7 @@ each row is for - it reports the feature's own rows whether it is on or off.
 |---|---|
 | The console | Immediately - nav entries, screens, the search scope, and the overview tiles appear or disappear on the next render. |
 | A tool call | Immediately - a disabled feature's tool is refused as an unknown tool, whatever list the caller is holding. |
-| A hook | Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt or subagent, with no restart; a session's edits follow it within an hour. |
+| A hook | Immediately - the Diary's mid-session usage read follows the switch from the next Claude Code prompt, turn's end or subagent, with no restart; a session's edits follow it within an hour. |
 | The agent briefing | The next session start - repo locks' LOCK lines and write screening's marks read the same stored override the console gates on. |
 | A client's tool list | The next time it lists tools, in practice its next session. Seamless declares `listChanged: false` and sends no tool-list notification, so a connected client keeps the list it already has. |
 | The client-side skill | The next `seamlessd install-hooks` run. The daemon does not reach into `~/.claude/skills` on a toggle, so `seamlessd doctor` raises an **info** line while a skill for a disabled feature is still sitting in a client's skill home. |

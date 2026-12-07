@@ -124,7 +124,7 @@ way round and the result is the same.
 Seamless treats them alike wherever the client allows it, and the differences
 are written down:
 
-- Claude Code runs seven hooks (eight with tool-time rules on) and Codex five. Claude Code's plan mode is
+- Claude Code runs eight hooks (nine with tool-time rules on) and Codex five. Claude Code's plan mode is
   captured into notes and a tracking task; Codex has no plan-mode capture.
 - Codex caps what a hook may put in front of the model, so Seamless holds each
   of its Codex responses to 2,400 estimated tokens.

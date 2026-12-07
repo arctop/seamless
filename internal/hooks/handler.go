@@ -258,10 +258,11 @@ type endPayload struct {
 	Capture        *harvest.Push `json:"-"` // pushed under peer_auth (pushed.go)
 }
 
-// stopPayload is the Codex Stop request body. Stop fires at every turn end and,
-// for Codex, stands in for the missing SessionEnd: it carries the turn's last
-// agent message directly (LastAssistantMessage), with transcript_path as the
-// rollout-file fallback when it is absent.
+// stopPayload is the Stop request body, both clients'. Stop fires at every turn
+// end and, for Codex, stands in for the missing SessionEnd: it carries the
+// turn's last agent message directly (LastAssistantMessage), with
+// transcript_path as the rollout-file fallback when it is absent. Claude
+// Code's names the session and its transcript, which its usage ask reads.
 type stopPayload struct {
 	SessionID            string        `json:"session_id"`
 	CWD                  string        `json:"cwd"`
@@ -547,9 +548,11 @@ func (h *Handler) sessionEnd(w http.ResponseWriter, r *http.Request) {
 // no SessionEnd event (design D5) -- it is the only end-ish signal, so it both
 // heartbeats the ambient session and provisionally harvests the turn's last agent
 // message into that session's findings; the idle reaper later expires the session
-// with the findings already in place. For any other client it only heartbeats
-// (Claude Code harvests on its own SessionEnd, and installs no Stop hook), so a CC
-// session's end path is untouched.
+// with the findings already in place. For Claude Code it heartbeats and, while
+// the Diary is on, asks for the conversation's usage (usage_live.go): the turn
+// that just ended is on disk, and a turn that ran only tools no other hook sees
+// would otherwise wait for the next prompt. Claude Code still harvests on its
+// own SessionEnd, so a CC session's end path is untouched.
 func (h *Handler) stop(w http.ResponseWriter, r *http.Request) {
 	if !verifyBearer(r, h.apiKey) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -596,10 +599,20 @@ func (h *Handler) stop(w http.ResponseWriter, r *http.Request) {
 		h.keepPending(ctx, w, client, host, p.SessionID)
 	}
 
+	// A Claude Code turn's end: ask for the conversation's usage before the
+	// answer is written, and start a read of the daemon's own once it is.
+	var readUsage func()
+	if client == ClientClaudeCode {
+		readUsage, _ = h.askLiveUsageDuring(ctx, w, client, p.SessionID, p.TranscriptPath)
+	}
+
 	// Stop has no hookSpecificOutput variant in Codex's schema (it can only
 	// continue / decision:block / systemMessage), so the response is a bare ack --
 	// Stop cannot inject.
 	writeHookAck(w)
+	if readUsage != nil {
+		readUsage()
+	}
 }
 
 // harvestCodexStop upserts the turn's last agent message onto the Codex ambient

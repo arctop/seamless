@@ -123,7 +123,7 @@ the next install run takes it back out.
 
 ## The five hooks, and what they inject
 
-Codex installs five hooks against seven for Claude Code (eight while
+Codex installs five hooks against eight for Claude Code (nine while
 [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) are on: Codex gets no
 `PreToolUse`): `SessionStart`
 injects the `<seam-briefing>` and creates or resumes the opaque `cx/...`

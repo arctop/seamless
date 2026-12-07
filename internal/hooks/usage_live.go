@@ -4,12 +4,13 @@ package hooks
 // Claude Code reports a session's usage at SessionEnd, and sessions stay open
 // for hours or days, so without this a live session's ledger is empty, and a
 // killed one's stays empty. While the Diary is on, UserPromptSubmit -- the
-// hook Claude Code fires on every prompt; it installs no Stop hook -- keeps
-// the conversation's ledger current: by then the previous turn is on disk.
-// A turn can run for hours on one prompt, so the hooks that fire inside a
-// turn ask too (askLiveUsageDuring): a subagent's start and stop, and an
-// edit's usage nudge, which `seam hook` sends at most once per
-// harvest.UsageNudgeInterval for a session (harvest.UsageLiveHeader).
+// hook Claude Code fires on every prompt -- and Stop, which it fires at every
+// turn's end, keep the conversation's ledger current: by then the turn before
+// is on disk. A turn can run for hours on one prompt, so the hooks that fire
+// inside a turn ask too (askLiveUsageDuring): a subagent's start and stop, and
+// an edit's usage nudge, which `seam hook` sends at most once per
+// harvest.UsageNudgeInterval for a session (harvest.UsageLiveHeader). A long
+// turn of tools none of those see (Bash, MCP calls) is read at its Stop.
 //
 // It adds nothing to the hook's wait. The daemon decides, then answers first
 // (askLiveUsage). It asks only:
@@ -219,8 +220,8 @@ func (h *Handler) askLiveUsageBare(ctx context.Context, w http.ResponseWriter, c
 }
 
 // askLiveUsageDuring is askLiveUsage at a hook that is not a prompt the
-// handler has read: a subagent's start or stop, an edit's usage nudge, a bare
-// prompt. sessionID is the conversation's namespaced id ("" when the caller
+// handler has read: a turn's end, a subagent's start or stop, an edit's usage
+// nudge, a bare prompt. sessionID is the conversation's namespaced id ("" when the caller
 // may not act on it), transcriptPath the main transcript its payload names.
 // The throttle comes first and the Diary next, so a conversation asked within
 // usageLiveInterval, and every one while the Diary is off, looks nothing up.
