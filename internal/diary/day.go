@@ -312,6 +312,7 @@ func (b *builder) sessionDays() {
 		sd := &SessionDay{
 			Session: b.sessionRef(id), Harness: harnessOf(sess), Model: sess.Model, Account: sess.Account,
 			Minutes: u.minutes, Tokens: u.tokens, Hours: make([]int, n), Run: u.run,
+			Busy: u.busy, BusyFromAgent: u.busyFromAgent, BusyHours: u.busyHours(b.d.lo, n),
 			Unreported: u.unreported, Approximate: u.approximate,
 			Started: u.started, Ended: u.ended, Flag: string(known.Verdict), Minor: u.minor,
 		}
@@ -489,6 +490,7 @@ func (sd *SessionDay) isMinor() bool { return sd != nil && sd.Minor }
 // scores it.
 func (b *builder) fill(t *Thread) {
 	t.Hours = make([]int, len(b.hours))
+	t.BusyHours = make([]int, len(b.hours))
 	var f threadFacts
 	members := map[string]bool{}
 	for id, keys := range b.member {
@@ -506,9 +508,13 @@ func (b *builder) fill(t *Thread) {
 			t.Unreported++
 		}
 		t.Minutes += sd.Minutes
+		t.Busy += sd.Busy
 		t.Tokens = addTokens(t.Tokens, sd.Tokens)
 		for i, m := range sd.Hours {
 			t.Hours[i] += m
+		}
+		for i, s := range sd.BusyHours {
+			t.BusyHours[i] += s
 		}
 		if sd.Ended && explicitFindings(b.s.sessions[id].Findings) {
 			f.findings++
@@ -519,8 +525,8 @@ func (b *builder) fill(t *Thread) {
 		t.Sessions = append(t.Sessions, sd)
 	}
 	slices.SortStableFunc(t.Sessions, func(x, y SessionDay) int {
-		return cmp.Or(cmp.Compare(y.Minutes, x.Minutes), cmp.Compare(y.Tokens.Total, x.Tokens.Total),
-			cmp.Compare(x.Session.ID, y.Session.ID))
+		return cmp.Or(cmp.Compare(y.Busy, x.Busy), cmp.Compare(y.Minutes, x.Minutes),
+			cmp.Compare(y.Tokens.Total, x.Tokens.Total), cmp.Compare(x.Session.ID, y.Session.ID))
 	})
 	kept := map[keptKey]Ref{}
 	for _, e := range b.d.events {
@@ -595,18 +601,19 @@ func derefThreads(ts []*Thread) []Thread {
 	return out
 }
 
-// short is the day's minor session-days, most agent time first.
+// short is the day's minor session-days, most busy time first.
 func (b *builder) short() Short {
 	out := Short{Sessions: []SessionDay{}}
 	for _, id := range b.t.sessions {
 		if sd := b.days[id]; sd.Minor {
 			out.Sessions = append(out.Sessions, *sd)
 			out.Minutes += sd.Minutes
+			out.Busy += sd.Busy
 		}
 	}
 	out.Count = len(out.Sessions)
 	slices.SortStableFunc(out.Sessions, func(x, y SessionDay) int {
-		return cmp.Or(cmp.Compare(y.Minutes, x.Minutes), cmp.Compare(x.Session.ID, y.Session.ID))
+		return cmp.Or(cmp.Compare(y.Busy, x.Busy), cmp.Compare(y.Minutes, x.Minutes), cmp.Compare(x.Session.ID, y.Session.ID))
 	})
 	return out
 }
@@ -615,7 +622,7 @@ func (b *builder) short() Short {
 // and the stored totals of the sessions from before it that ended on the day.
 func (b *builder) usage() Usage {
 	u := Usage{
-		Minutes: b.t.minutes, Tokens: b.t.tokens, Sessions: len(b.t.sessions),
+		Minutes: b.t.minutes, Busy: b.t.busy, Tokens: b.t.tokens, Sessions: len(b.t.sessions),
 		Unreported: []Ref{}, Approximate: b.t.approx, Projects: b.t.places(),
 	}
 	type agent struct {
@@ -637,7 +644,7 @@ func (b *builder) usage() Usage {
 		return a
 	}
 	n := len(b.hours)
-	type hourAgent struct{ minutes, tokens int }
+	type hourAgent struct{ minutes, busy, tokens int }
 	byHour := make([]map[string]*hourAgent, n)
 	u.Hours = make([]HourUsage, n)
 	for i, start := range b.hours {
@@ -669,6 +676,24 @@ func (b *builder) usage() Usage {
 	}
 	for _, id := range b.t.sessions {
 		su := b.t.use[id]
+		if su.busy > 0 {
+			sess := b.sessions[id]
+			a := agentOf(sess, su.busyModel(cmp.Or(sess.Model, b.s.sessions[id].Model)))
+			a.Busy += su.busy
+			a.sessions[id] = true
+			for h, sec := range su.busyHours(b.d.lo, n) {
+				if sec == 0 {
+					continue
+				}
+				u.Hours[h].Busy += sec
+				ha, ok := byHour[h][a.Key]
+				if !ok {
+					ha = &hourAgent{}
+					byHour[h][a.Key] = ha
+				}
+				ha.busy += sec
+			}
+		}
 		switch {
 		case su.unreported:
 			u.Unreported = append(u.Unreported, b.days[id].Session)
@@ -686,16 +711,15 @@ func (b *builder) usage() Usage {
 		a.Sessions = len(a.sessions)
 		u.Agents = append(u.Agents, a.AgentUsage)
 	}
-	slices.SortFunc(u.Agents, func(x, y AgentUsage) int {
-		return cmp.Or(cmp.Compare(y.Minutes, x.Minutes), cmp.Compare(y.Tokens.Total, x.Tokens.Total), cmp.Compare(x.Key, y.Key))
-	})
+	slices.SortFunc(u.Agents, compareAgents)
 	if u.Agents == nil {
 		u.Agents = []AgentUsage{}
 	}
 	for i := range u.Hours {
 		for _, a := range u.Agents {
 			if ha, ok := byHour[i][a.Key]; ok {
-				u.Hours[i].Agents = append(u.Hours[i].Agents, AgentHour{Key: a.Key, Minutes: ha.minutes, Tokens: ha.tokens})
+				u.Hours[i].Agents = append(u.Hours[i].Agents, AgentHour{Key: a.Key, Minutes: ha.minutes, Busy: ha.busy,
+					Tokens: ha.tokens})
 			}
 		}
 	}
@@ -706,6 +730,13 @@ func (b *builder) usage() Usage {
 		u.Projects = []ProjectUsage{}
 	}
 	return u
+}
+
+// compareAgents orders agents most busy time first, then most agent time,
+// most tokens, and key: a day's and its month's alike.
+func compareAgents(x, y AgentUsage) int {
+	return cmp.Or(cmp.Compare(y.Busy, x.Busy), cmp.Compare(y.Minutes, x.Minutes),
+		cmp.Compare(y.Tokens.Total, x.Tokens.Total), cmp.Compare(x.Key, y.Key))
 }
 
 // kept is every distinct item written on the day.

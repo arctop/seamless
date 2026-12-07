@@ -1,6 +1,7 @@
 package diary
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 )
@@ -72,7 +73,7 @@ func quiet(f Facts) bool {
 		f.PlansDrafted == 0 && f.PlansShipped == 0 && f.Minutes == 0 && f.Tokens == 0
 }
 
-// HeadlineMostlyShare is the share of the day's agent time, in percent, at
+// HeadlineMostlyShare is the share of the day's busy time, in percent, at
 // which the headline calls the leading thread "mostly" the day.
 const HeadlineMostlyShare = 50
 
@@ -101,7 +102,7 @@ func Headline(e Entry) string {
 	var b strings.Builder
 	things := 0
 	if lead == nil {
-		fmt.Fprintf(&b, "Only short sessions: %s of agent time.", Duration(f.Minutes))
+		fmt.Fprintf(&b, "Only short sessions: %s of busy time.", cmp.Or(Seconds(f.Busy), "0m"))
 	} else {
 		threads := len(e.Spotlight) + len(e.Also)
 		name := threadName(*lead)
@@ -118,17 +119,17 @@ func Headline(e Entry) string {
 }
 
 // mostlyLead reports whether the leading thread is "mostly" the day: at
-// least HeadlineMostlyShare percent of its agent time, and no other thread
+// least HeadlineMostlyShare percent of its busy time, and no other thread
 // that much too (a session shared by two threads counts in full toward both,
 // so neither is mostly the day).
 func mostlyLead(e Entry, lead Thread) bool {
-	total := e.Facts.Minutes
-	if total == 0 || lead.Minutes*100 < total*HeadlineMostlyShare {
+	total := e.Facts.Busy
+	if total == 0 || lead.Busy*100 < total*HeadlineMostlyShare {
 		return false
 	}
 	for _, ts := range [][]Thread{e.Spotlight, e.Also} {
 		for _, t := range ts {
-			if t.Key != lead.Key && t.Minutes*100 >= total*HeadlineMostlyShare {
+			if t.Key != lead.Key && t.Busy*100 >= total*HeadlineMostlyShare {
 				return false
 			}
 		}
@@ -189,7 +190,7 @@ func threadClause(t Thread) string {
 		parts = append(parts, fmt.Sprintf("%s kept", plural(len(t.Kept), "item")))
 	}
 	if len(parts) == 0 {
-		parts = append(parts, fmt.Sprintf("%s of agent time", Duration(t.Minutes)))
+		parts = append(parts, fmt.Sprintf("%s of busy time", cmp.Or(Seconds(t.Busy), "0m")))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -248,6 +249,19 @@ func plural(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// Seconds renders a time in seconds (busy time, run time) as Duration writes
+// minutes, rounded to the nearest minute: "<1m" under half a minute, "" for
+// none.
+func Seconds(seconds int) string {
+	if seconds <= 0 {
+		return ""
+	}
+	if m := (seconds + 30) / 60; m > 0 {
+		return Duration(m)
+	}
+	return "<1m"
 }
 
 // Duration renders agent minutes as the Diary writes them: 45m, 3h, 6h 40m.

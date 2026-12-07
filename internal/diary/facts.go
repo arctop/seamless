@@ -49,6 +49,11 @@ type sessionUse struct {
 	tokens  core.TokenUsage
 	run     core.RunTotal    // its run time on the day (core.RunBucket)
 	rows    []store.UsageRow // the day's ledger rows of it
+	runRows []store.RunRow   // the day's run rows of it
+	// busy is its busy time on the day, in seconds: its run time, or where it
+	// recorded none, its agent time (busyFromAgent).
+	busy          int
+	busyFromAgent bool
 	// unreported: no token record at all. approximate: from before the
 	// ledger, its stored total counted on endedOn alone (counted: today).
 	unreported, approximate, counted bool
@@ -74,13 +79,17 @@ type tally struct {
 	minutes  int
 	tokens   core.TokenUsage
 	run      core.RunTotal // the session-days' run time, each session's apart
-	closed   []string      // tasks closed as done, by id ascending
-	created  []string
-	kept     []keptKey
-	drafted  []store.PlanRef
-	shipped  []store.PlanRef
-	projects map[string]bool // slugs of the session-days and the tasks that moved
-	working  map[string]bool // slugs of the session-days that are not minor and the tasks that moved
+	// busy is the session-days' busy time in seconds, each session's apart;
+	// busyFromAgent counts those whose busy time is their agent time.
+	busy          int
+	busyFromAgent int
+	closed        []string // tasks closed as done, by id ascending
+	created       []string
+	kept          []keptKey
+	drafted       []store.PlanRef
+	shipped       []store.PlanRef
+	projects      map[string]bool // slugs of the session-days and the tasks that moved
+	working       map[string]bool // slugs of the session-days that are not minor and the tasks that moved
 	// byPlace is the day's usage by place key; places the places.
 	byPlace map[string]*ProjectUsage
 	approx  bool
@@ -124,6 +133,7 @@ func (s *span) count(d dayRows) *tally {
 	// background command that ran past midnight).
 	for _, r := range d.run {
 		u := use(r.SessionID)
+		u.runRows = append(u.runRows, r)
 		u.run.Seconds += r.Seconds
 		u.run.Background += r.Background
 		t.run.Seconds += r.Seconds
@@ -177,7 +187,12 @@ func (s *span) count(d dayRows) *tally {
 		u := t.use[id]
 		t.tokens = addTokens(t.tokens, u.tokens)
 		ss := s.sessions[id]
-		u.minor = minor(u.outcome, ss.Verdict != "", u.minutes, u.tokens.Output)
+		u.busy, u.busyFromAgent = busyOf(u.run, u.minutes)
+		t.busy += u.busy
+		if u.busyFromAgent {
+			t.busyFromAgent++
+		}
+		u.minor = minor(u.outcome, ss.Verdict != "", u.minutes, u.busy, u.tokens.Output)
 		if u.minor {
 			t.short++
 		} else if ss.Project != "" {
@@ -190,11 +205,72 @@ func (s *span) count(d dayRows) *tally {
 			t.byPlace[pl.key] = pu
 		}
 		pu.Minutes += u.minutes
+		pu.Busy += u.busy
 		pu.Tokens = addTokens(pu.Tokens, u.tokens)
 		pu.Sessions++
 	}
 	t.countWork(s, d)
 	return t
+}
+
+// busyOf is a session-day's busy time in seconds: its run time, or where it
+// recorded none -- a Codex session, a Claude Code session harvested before run
+// time was -- its agent time, fromAgent set.
+func busyOf(run core.RunTotal, minutes int) (seconds int, fromAgent bool) {
+	switch {
+	case run.Seconds > 0:
+		return run.Seconds, false
+	case minutes > 0:
+		return minutes * 60, true
+	}
+	return 0, false
+}
+
+// busyHours is a session-day's busy time by local hour of the day starting at
+// lo, n hours long, in seconds: its run rows', or where its busy time is its
+// agent time, its ledger rows' minutes.
+func (u *sessionUse) busyHours(lo time.Time, n int) []int {
+	out := make([]int, n)
+	if u.busyFromAgent {
+		for _, r := range u.rows {
+			out[hourOf(r.Bucket, lo, n)] += minutesOf(r) * 60
+		}
+		return out
+	}
+	for _, r := range u.runRows {
+		out[hourOf(r.Bucket, lo, n)] += r.Seconds
+	}
+	return out
+}
+
+// busyModel is the model a session-day's busy time is drawn under: the one
+// its own conversation spent the most agent time with on the day (a session's
+// subagents may run another), else its subagents', else fallback, the model
+// the session recorded. Ties go to the lesser name, so it never flips between
+// reads.
+func (u *sessionUse) busyModel(fallback string) string {
+	main, all := map[string]int{}, map[string]int{}
+	for _, r := range u.rows {
+		if r.Model == "" {
+			continue
+		}
+		all[r.Model] += minutesOf(r)
+		if r.Thread != core.UsageThreadSubagent {
+			main[r.Model] += minutesOf(r)
+		}
+	}
+	for _, by := range []map[string]int{main, all} {
+		best, most := "", -1
+		for _, m := range slices.Sorted(maps.Keys(by)) {
+			if by[m] > most {
+				best, most = m, by[m]
+			}
+		}
+		if best != "" {
+			return best
+		}
+	}
+	return fallback
 }
 
 // countWork tallies the day's tasks, items and plans.
@@ -265,15 +341,15 @@ func (t *tally) countWork(s *span, d dayRows) {
 	}
 }
 
-// places is the day's usage by place, most agent time first, then most
-// tokens, most sessions, and label.
+// places is the day's usage by place, most busy time first, then most agent
+// time, most tokens, most sessions, and label.
 func (t *tally) places() []ProjectUsage {
 	out := make([]ProjectUsage, 0, len(t.byPlace))
 	for _, pu := range t.byPlace {
 		out = append(out, *pu)
 	}
 	slices.SortFunc(out, func(a, b ProjectUsage) int {
-		return cmp.Or(cmp.Compare(b.Minutes, a.Minutes), cmp.Compare(b.Tokens.Total, a.Tokens.Total),
+		return cmp.Or(cmp.Compare(b.Busy, a.Busy), cmp.Compare(b.Minutes, a.Minutes), cmp.Compare(b.Tokens.Total, a.Tokens.Total),
 			cmp.Compare(b.Sessions, a.Sessions), cmp.Compare(a.Label, b.Label), cmp.Compare(a.Project, b.Project))
 	})
 	return out
@@ -283,6 +359,7 @@ func (t *tally) places() []ProjectUsage {
 func (t *tally) facts() Facts {
 	f := Facts{
 		Minutes: t.minutes, Tokens: t.tokens.Total, Output: t.tokens.Output,
+		Busy: t.busy, BusyFromAgent: t.busyFromAgent,
 		RunSeconds: t.run.Seconds, RunBackground: t.run.Background,
 		Sessions: len(t.sessions), Short: t.short, Projects: len(t.projects), WorkProjects: len(t.working),
 		TasksClosed: len(t.closed), TasksCreated: len(t.created),
@@ -294,8 +371,14 @@ func (t *tally) facts() Facts {
 			f.Unreported++
 		}
 	}
-	if places := t.places(); len(places) > 0 && t.minutes > 0 {
-		f.TopShare = places[0].Minutes * 100 / t.minutes
+	// The leading project by agent time, which the places' order (by busy
+	// time) need not put first.
+	if t.minutes > 0 {
+		top := 0
+		for _, pu := range t.byPlace {
+			top = max(top, pu.Minutes)
+		}
+		f.TopShare = top * 100 / t.minutes
 	}
 	return f
 }
