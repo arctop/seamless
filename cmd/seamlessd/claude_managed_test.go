@@ -14,7 +14,7 @@ import (
 	"github.com/arctop/seamless/internal/hooks"
 )
 
-const allClaudeEvents = "SessionStart, UserPromptSubmit, SessionEnd, PostToolUse, SubagentStart, SubagentStop, PermissionRequest"
+const allClaudeEvents = "SessionStart, UserPromptSubmit, SessionEnd, Stop, PostToolUse, SubagentStart, SubagentStop, PermissionRequest"
 
 func TestClaudeManagedSettingsDirFor(t *testing.T) {
 	require.Equal(t, "/Library/Application Support/ClaudeCode", claudeManagedSettingsDirFor("darwin"))
@@ -175,7 +175,7 @@ func TestHooksCheckManagedHookWithMissingExecutable(t *testing.T) {
 	require.Equal(t, statusWarn, chk.status)
 	// Every hook runs the missing seam, UserPromptSubmit among them.
 	require.Contains(t, chk.detail,
-		"(current: none; stale: SessionStart, UserPromptSubmit, SessionEnd, PostToolUse, SubagentStart, SubagentStop, PermissionRequest)")
+		"(current: none; stale: SessionStart, UserPromptSubmit, SessionEnd, Stop, PostToolUse, SubagentStart, SubagentStop, PermissionRequest)")
 	require.Contains(t, chk.detail, "stale in "+managed)
 	require.Contains(t, chk.detail, "an administrator must update it")
 	require.Contains(t, chk.detail, "not runnable from "+managed)
@@ -194,12 +194,12 @@ func TestHooksCheckSplitsProfileBetweenManagedAndUser(t *testing.T) {
 	require.Equal(t, statusWarn, chk.status)
 	require.Contains(t, chk.detail, "managed settings "+managed+" (current: SessionStart, SessionEnd; stale: none)")
 	require.Contains(t, chk.detail,
-		"outside the managed settings, stale: none; missing: UserPromptSubmit, PostToolUse, SubagentStart, SubagentStop, PermissionRequest")
+		"outside the managed settings, stale: none; missing: UserPromptSubmit, Stop, PostToolUse, SubagentStart, SubagentStop, PermissionRequest")
 
 	w.installUser(t, "SessionStart", "SessionEnd")
 	chk = hooksCheck(w.cfg)
 	require.Equal(t, statusOK, chk.status, chk.detail)
-	require.Contains(t, chk.detail, " and "+w.userPath+" (current: UserPromptSubmit, PostToolUse, SubagentStart, SubagentStop, PermissionRequest)")
+	require.Contains(t, chk.detail, " and "+w.userPath+" (current: UserPromptSubmit, Stop, PostToolUse, SubagentStart, SubagentStop, PermissionRequest)")
 }
 
 // The same event in two managed files runs twice too.
@@ -243,7 +243,7 @@ func TestInstallClaudeHooksLeavesManagedEventsToManagedSettings(t *testing.T) {
 	out := captureStdout(t, func() error {
 		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false, false)
 	})
-	require.Contains(t, out, "7 removed")
+	require.Contains(t, out, "8 removed")
 	require.Contains(t, out, allClaudeEvents+" run from "+tildePath(managed)+"; not written here")
 
 	raw, err := os.ReadFile(w.userPath)
@@ -260,7 +260,7 @@ func TestInstallClaudeHooksLeavesManagedEventsToManagedSettings(t *testing.T) {
 	out = captureStdout(t, func() error {
 		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false, false)
 	})
-	require.Contains(t, out, "7 managed")
+	require.Contains(t, out, "8 managed")
 	require.NotContains(t, out, "removed")
 }
 
@@ -274,11 +274,11 @@ func TestInstallClaudeHooksReportsDriftInManagedSettings(t *testing.T) {
 		return installClaudeHooks(w.cfg, w.userPath, w.cfg.HookBaseURL(), w.seamBin, w.cfg.SourcePath(), false, false)
 	})
 	require.Contains(t, out, "differ from this install: SessionStart")
-	require.Contains(t, out, "6 added")
+	require.Contains(t, out, "7 added")
 	status, err := hooks.InstalledStatus(doctorInstallOptions(hooks.ClientClaudeCode, w.userPath, w.cfg))
 	require.NoError(t, err)
 	require.NotContains(t, status.Owned, "SessionStart")
-	require.Len(t, status.Current, 6)
+	require.Len(t, status.Current, 7)
 }
 
 // Uninstall cannot remove managed hooks, so it names them and who can.
@@ -425,9 +425,9 @@ func TestHooksCheckManagedHooksNamingAClientConfigOfThisServerWithAnotherKey(t *
 	chk := hooksCheck(w.cfg)
 	require.Equal(t, statusWarn, chk.status, chk.detail)
 	// Every hook is a command hook naming that config, so none is current.
-	require.Contains(t, chk.detail, "(current: none; stale: SessionStart, UserPromptSubmit, SessionEnd, PostToolUse, "+
+	require.Contains(t, chk.detail, "(current: none; stale: SessionStart, UserPromptSubmit, SessionEnd, Stop, PostToolUse, "+
 		"SubagentStart, SubagentStop, PermissionRequest)")
-	require.Contains(t, chk.detail, "stale in "+managed+": SessionStart, UserPromptSubmit, SessionEnd, PostToolUse, "+
+	require.Contains(t, chk.detail, "stale in "+managed+": SessionStart, UserPromptSubmit, SessionEnd, Stop, PostToolUse, "+
 		"SubagentStart, SubagentStop, PermissionRequest (hook config "+shared+" reaches the same server with another key; "+
 		"not a file install-hooks writes")
 	require.NotContains(t, chk.detail, otherKey)
@@ -462,7 +462,7 @@ func TestInstallClaudeHooksJudgesManagedHooksNamingASharedConfig(t *testing.T) {
 	}
 
 	out := install()
-	require.Contains(t, out, "7 managed")
+	require.Contains(t, out, "8 managed")
 	require.NotContains(t, out, "differ from this install")
 
 	require.NoError(t, os.WriteFile(shared, []byte("role: client\nserver_url: \""+otherDaemonSocket+"\"\n"), 0o644))

@@ -59,7 +59,7 @@ func TestInstallCoveredEventsRemoveOwnedCopiesAndKeepForeignHooks(t *testing.T) 
 
 	status, err := InstalledStatus(opts)
 	require.NoError(t, err)
-	require.Equal(t, []string{"SessionEnd", "PostToolUse", "SubagentStart", "SubagentStop", "PermissionRequest"}, status.Current)
+	require.Equal(t, []string{"SessionEnd", "Stop", "PostToolUse", "SubagentStart", "SubagentStop", "PermissionRequest"}, status.Current)
 
 	// Idempotent: the covered events now report managed and nothing is written.
 	res, err = Install(opts)

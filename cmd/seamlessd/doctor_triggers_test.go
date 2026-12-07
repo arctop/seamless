@@ -271,12 +271,12 @@ func TestUninstallClientHooks_TakesTheToolRulesHook(t *testing.T) {
 	dry := captureStdout(t, func() error {
 		return uninstallClientHooks(hooks.ClientClaudeCode, w.userPath, statusOpts, true)
 	})
-	require.Contains(t, dry, "would remove 8")
+	require.Contains(t, dry, "would remove 9")
 	require.Contains(t, dry, "PreToolUse")
 	out := captureStdout(t, func() error {
 		return uninstallClientHooks(hooks.ClientClaudeCode, w.userPath, statusOpts, false)
 	})
-	require.Contains(t, out, "removed 8")
+	require.Contains(t, out, "removed 9")
 	require.Contains(t, out, "PreToolUse still run from "+tildePath(managed), out)
 	raw, err := os.ReadFile(w.userPath)
 	require.NoError(t, err)

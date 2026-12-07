@@ -635,7 +635,7 @@ func TestInstalledStatus(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, installedEvents(t, ClientClaudeCode), status.Current)
 	require.Empty(t, status.Stale)
-	require.Len(t, status.Current, 7)
+	require.Len(t, status.Current, 8)
 }
 
 // Claude Code re-serializes settings.json through its own schema when the

@@ -1,12 +1,13 @@
 package main
 
 // seam hook-usage -- a live Claude Code session's usage, under peer_auth, as
-// a process of its own. `seam hook user-prompt-submit` starts it, detached
-// from the agent (spawnDetached), when the daemon's answer to a prompt asks
-// for it (harvest.UsageWantedHeader: the Diary is on, and the daemon's own
-// throttle says the session's ledger is due), and returns at once: reading a
-// long session's transcripts takes a moment the prompt must not wait for. It
-// reads the transcript the prompt's payload named, its subagents' transcripts
+// a process of its own. `seam hook` starts it, detached from the agent
+// (spawnDetached), when the daemon's answer to a prompt, a turn's end, a
+// subagent's start or stop, or an edit's usage nudge asks for it
+// (harvest.UsageWantedHeader: the Diary is on, and the daemon's own throttle
+// says the session's ledger is due), and returns at once: reading a long
+// session's transcripts takes a moment the hook must not wait for. It reads
+// the transcript the hook's payload named, its subagents' transcripts
 // beside it included, with the daemon's own parser (harvest.ClaudeUsage), and
 // sends the rows to harvest.UsageEndpoint within harvest.UsagePushTimeout. No
 // installer wires it, and nobody runs it by hand; its stdio is the null
@@ -72,7 +73,8 @@ var hookUsageCmd = spec("hook-usage", groupHooks,
 	"send a live session's usage, detached (started by seam hook)",
 	noArgs(), bindHookUsage, runHookUsage).
 	withLong(`seam hook starts this, detached from the agent, when the daemon's answer to
-a Claude Code prompt asks for the session's usage (the Diary is on), or with
+a Claude Code hook (a prompt, a turn's end, a subagent's start or stop, an
+edit's usage nudge) asks for the session's usage (the Diary is on), or with
 --owed when an answer asks for the usage of a conversation that ended
 without its SessionEnd harvest; no installer wires it, and it is not run by
 hand. It reads the transcript, the transcripts of the subagents it launched

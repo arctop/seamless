@@ -73,8 +73,9 @@ var hookEvents = []hookEvent{
 	{"subagent-start", "/api/hooks/subagent-start", hookFullDialBudget, hookDeadline},
 	{"subagent-stop", "/api/hooks/subagent-stop", hookFullDialBudget, hookDeadline},
 	{"permission-request", "/api/hooks/permission-request", hookFullDialBudget, hookDeadline},
-	// Codex-only: its per-turn end signal (heartbeat + provisional harvest). Codex
-	// has no SessionEnd, so the codex install profile wires `seam hook stop`.
+	// Both clients' per-turn end signal. Codex has no SessionEnd, so for it this
+	// is a heartbeat and a provisional harvest; for Claude Code a heartbeat and,
+	// while the Diary is on, the turn's usage ask.
 	{"stop", "/api/hooks/stop", hookShortDialBudget, hookDeadline},
 	// The one event no installer wires: an agent guard's own PostToolUse hook
 	// pipes its stdin here after a tool that read outside text, and the daemon
