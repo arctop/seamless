@@ -298,10 +298,12 @@ func TestDay_AParallelAfternoonSplitsByAgent(t *testing.T) {
 	require.Equal(t, 170, sum)
 	require.Equal(t, 60+50+30, e.Usage.Hours[14].Minutes)
 	require.Equal(t, []AgentHour{
-		{Key: "claude-code/claude-x", Minutes: 110, Tokens: 690_000 + 575_000},
-		{Key: "codex/gpt-y", Minutes: 30, Tokens: 172_500},
-	}, e.Usage.Hours[14].Agents, "in Usage.Agents' order")
+		{Key: "claude-code/claude-x", Minutes: 110, Busy: 110 * 60, Tokens: 690_000 + 575_000},
+		{Key: "codex/gpt-y", Minutes: 30, Busy: 30 * 60, Tokens: 172_500},
+	}, e.Usage.Hours[14].Agents, "in Usage.Agents' order; no run record: busy time is agent time")
 	require.Equal(t, 30, e.Usage.Hours[15].Minutes)
+	require.Equal(t, 170*60, e.Facts.Busy)
+	require.Equal(t, 2, e.Facts.BusyFromAgent)
 }
 
 // A restricted local account's agent is an agent of its own beside the
@@ -327,13 +329,13 @@ func TestDay_ARestrictedAccountsAgentIsItsOwn(t *testing.T) {
 	require.Len(t, e.Usage.Agents, 2, "the account's agent is not merged into the owner's")
 	mine, theirs := e.Usage.Agents[1], e.Usage.Agents[0]
 	require.Equal(t, AgentUsage{Key: "claude-code/claude-x", Harness: "claude-code", Model: "claude-x", Minutes: 60,
-		Tokens: core.TokenUsage{Input: 30_000, Cached: 600_000, Output: 60_000, Total: 690_000}, Sessions: 1,
+		Busy: 60 * 60, Tokens: core.TokenUsage{Input: 30_000, Cached: 600_000, Output: 60_000, Total: 690_000}, Sessions: 1,
 		Main: Part{Minutes: 60, Tokens: 690_000}}, mine, "the owner's agent keys as it always has")
 	require.Equal(t, AgentUsage{Key: "claude-code/claude-x@" + account, Harness: "claude-code", Model: "claude-x",
-		Account: account, Minutes: 80,
+		Account: account, Minutes: 80, Busy: 80 * 60,
 		Tokens:   core.TokenUsage{Input: 15_000 + 5_000 + 1_000, Cached: 300_000 + 100_000, Output: 30_000 + 10_000 + 5_000, Total: 466_000},
 		Sessions: 2, Main: Part{Minutes: 60, Tokens: 345_000}, Subagent: Part{Minutes: 20, Tokens: 115_000},
-		Approximate: Part{Tokens: 6_000}}, theirs, "most agent time first")
+		Approximate: Part{Tokens: 6_000}}, theirs, "most busy time first")
 
 	minutes, tokens := 0, core.TokenUsage{}
 	for _, a := range e.Usage.Agents {
@@ -344,18 +346,20 @@ func TestDay_ARestrictedAccountsAgentIsItsOwn(t *testing.T) {
 	require.Equal(t, e.Usage.Tokens, tokens, "and their tokens the day's, each session once")
 	require.Equal(t, e.Facts.Tokens, tokens.Total)
 	for _, h := range e.Usage.Hours {
-		sum := 0
+		sum, busy := 0, 0
 		for i, ah := range h.Agents {
 			sum += ah.Minutes
+			busy += ah.Busy
 			if i > 0 {
 				require.NotEqual(t, h.Agents[i-1].Key, ah.Key, h.Label)
 			}
 		}
 		require.Equal(t, h.Minutes, sum, h.Label)
+		require.Equal(t, h.Busy, busy, h.Label)
 	}
 	require.Equal(t, []AgentHour{
-		{Key: theirs.Key, Minutes: 30 + 20, Tokens: 345_000/2 + 115_000},
-		{Key: mine.Key, Minutes: 60, Tokens: 690_000},
+		{Key: theirs.Key, Minutes: 30 + 20, Busy: (30 + 20) * 60, Tokens: 345_000/2 + 115_000},
+		{Key: mine.Key, Minutes: 60, Busy: 60 * 60, Tokens: 690_000},
 	}, e.Usage.Hours[14].Agents, "in Usage.Agents' order")
 
 	days := map[string]SessionDay{}
@@ -434,4 +438,80 @@ func TestDay_RunTime(t *testing.T) {
 		}
 	}
 	require.True(t, found, e.Day)
+}
+
+// Busy time leads the Diary's time figures: a session-day's run time, or
+// where it recorded none, its agent time, marked. A long turn of commands
+// whose model wrote for a few minutes is busy for the whole turn and is no
+// short session; the day, its hours, its agents, its projects and its threads
+// all count it, and the month's day agrees.
+func TestDay_BusyTime(t *testing.T) {
+	f := dmOpen(t, time.UTC)
+	noon := f.at(2026, 11, 18, 12, 0)
+	// The arctop-ops turn: 13m 43s of work, 5 minutes with a model message.
+	ops := f.session(dmSession{Project: "example-ops", Created: noon, Updated: noon.Add(time.Hour), Model: "claude-x"})
+	f.work(ops, noon, 5, 9_000, "claude-x", core.UsageThreadMain)
+	f.work(ops, noon, 3, 3_000, "claude-small", core.UsageThreadSubagent)
+	f.run(ops, noon, 743, 0)
+	f.run(ops, noon.Add(15*time.Minute), 80, 0)
+	// A session harvested before run time: its agent time stands in.
+	old := f.session(dmSession{Project: "example-web", Created: noon, Updated: noon.Add(time.Hour), Model: "claude-x"})
+	f.work(old, noon.Add(time.Hour), 12, 40_000, "claude-x", core.UsageThreadMain)
+
+	e := f.day(noon)
+	require.Equal(t, 743+80+12*60, e.Facts.Busy)
+	require.Equal(t, 1, e.Facts.BusyFromAgent)
+	require.Equal(t, 5+3+12, e.Facts.Minutes, "agent time is kept beside it")
+	require.Equal(t, e.Facts.Busy, e.Usage.Busy)
+
+	days := map[string]SessionDay{}
+	for _, th := range slices.Concat(e.Spotlight, e.Also) {
+		for _, sd := range th.Sessions {
+			days[sd.Session.ID] = sd
+		}
+	}
+	for _, sd := range e.Short.Sessions {
+		days[sd.Session.ID] = sd
+	}
+	require.Equal(t, 823, days[ops].Busy)
+	require.False(t, days[ops].BusyFromAgent)
+	require.False(t, days[ops].Minor, "busy for over ten minutes: not a short session, however little it wrote")
+	require.Equal(t, 823, days[ops].BusyHours[12])
+	require.Equal(t, 12*60, days[old].Busy)
+	require.True(t, days[old].BusyFromAgent)
+	require.Equal(t, 12*60, days[old].BusyHours[13])
+
+	require.Equal(t, 743+80, e.Usage.Hours[12].Busy)
+	require.Equal(t, 12*60, e.Usage.Hours[13].Busy)
+	busy := 0
+	for _, a := range e.Usage.Agents {
+		busy += a.Busy
+		if a.Model == "claude-small" {
+			require.Zero(t, a.Busy, "a session's busy time is its own conversation's model's")
+		}
+	}
+	require.Equal(t, e.Facts.Busy, busy, "the agents' busy time is the day's")
+	require.Equal(t, "claude-code/claude-x", e.Usage.Agents[0].Key)
+
+	require.Equal(t, "example-ops", e.Usage.Projects[0].Project, "projects rank by busy time, not agent time")
+	require.Equal(t, 823, e.Usage.Projects[0].Busy)
+	require.Equal(t, 12*60, e.Usage.Projects[1].Busy)
+	require.Equal(t, 12*100/20, e.Facts.TopShare, "the top share stays agent time's: example-web leads that")
+
+	th := dmThread(t, e, "project:example-ops")
+	require.Equal(t, 823, th.Busy)
+	require.Equal(t, 823, th.BusyHours[12])
+
+	m, err := monthAt(f.ctx, f.db, noon, noon.AddDate(1, 0, 0), f.loc)
+	require.NoError(t, err)
+	for _, md := range m.Days {
+		if md.Day == e.Day {
+			require.Equal(t, e.Facts, md.Facts, "the month's day counts the same")
+		}
+	}
+	monthBusy := 0
+	for _, a := range m.Agents {
+		monthBusy += a.Busy
+	}
+	require.Equal(t, e.Facts.Busy, monthBusy)
 }

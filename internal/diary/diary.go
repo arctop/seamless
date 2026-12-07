@@ -148,6 +148,13 @@ type Facts struct {
 	// agents -- sessions, and one session's subagents -- add up past
 	// wall-clock time.
 	Minutes int `json:"minutes"`
+	// Busy is the day's busy time, in seconds, the Diary's leading time
+	// figure: each session-day's run time (RunSeconds), or where a session
+	// recorded none, its agent time. Sessions at work at once add up; a
+	// session's subagents add nothing of their own. BusyFromAgent counts the
+	// session-days counted by their agent time.
+	Busy          int `json:"busy"`
+	BusyFromAgent int `json:"busyFromAgent,omitempty"`
 	// Tokens and Output are the model tokens counted on the day (Usage.Tokens'
 	// total and output).
 	Tokens int `json:"tokens"`
@@ -179,8 +186,8 @@ type Facts struct {
 	PlansDrafted int `json:"plansDrafted"`
 	// Kept counts the distinct memories, notes and trials written on the day.
 	Kept int `json:"kept"`
-	// TopShare is the share of the day's agent time in its leading project
-	// (Usage.Projects' first), in whole percent; 0 with no agent time.
+	// TopShare is the share of the day's agent time in its leading project by
+	// agent time, in whole percent; 0 with no agent time.
 	TopShare int `json:"topShare"`
 	// Unreported counts the session-days with no token record; Approximate is
 	// set when a session's stored total from before the ledger is counted.
@@ -197,8 +204,10 @@ type Tag struct {
 
 // Usage is the day's agent and token usage, each session counted once.
 type Usage struct {
-	// Minutes is the agent time (Facts.Minutes).
+	// Minutes is the agent time (Facts.Minutes), Busy the busy time
+	// (Facts.Busy).
 	Minutes int `json:"minutes"`
+	Busy    int `json:"busy"`
 	// Tokens is the token mix: fresh input, cache reads (cached), cache
 	// writes (cacheCreation) and output, and their total.
 	Tokens core.TokenUsage `json:"tokens"`
@@ -215,10 +224,10 @@ type Usage struct {
 	// Approximate is set when a session from before the ledger has its stored
 	// total counted on the day it ended, with no hour, thread or minutes.
 	Approximate bool `json:"approximate"`
-	// Agents splits the day by harness, model and account, most agent time
+	// Agents splits the day by harness, model and account, most busy time
 	// first.
 	Agents []AgentUsage `json:"agents"`
-	// Projects splits it by project, most agent time first.
+	// Projects splits it by project, most busy time first.
 	Projects []ProjectUsage `json:"projects"`
 	// Hours splits it by local hour, one entry per hour of the day (23, 24 or
 	// 25).
@@ -243,8 +252,11 @@ type AgentUsage struct {
 	Model string `json:"model"`
 	// Account is the restricted local account whose sessions these are, ""
 	// for the owner's (sessions.account).
-	Account  string          `json:"account,omitempty"`
-	Minutes  int             `json:"minutes"`
+	Account string `json:"account,omitempty"`
+	Minutes int    `json:"minutes"`
+	// Busy is its sessions' busy time, in seconds: a session's counts toward
+	// the model its own conversation spent the most agent time with on the day.
+	Busy     int             `json:"busy"`
 	Tokens   core.TokenUsage `json:"tokens"`
 	Sessions int             `json:"sessions"`
 	// Main and Subagent split the agent's ledger rows by thread, where the
@@ -265,9 +277,11 @@ type Part struct {
 // sessions in no project, which Label names by their working directory's last
 // path element ("global" when they name none).
 type ProjectUsage struct {
-	Project  string          `json:"project"`
-	Label    string          `json:"label"`
-	Minutes  int             `json:"minutes"`
+	Project string `json:"project"`
+	Label   string `json:"label"`
+	Minutes int    `json:"minutes"`
+	// Busy is its sessions' busy time, in seconds (Facts.Busy).
+	Busy     int             `json:"busy"`
 	Tokens   core.TokenUsage `json:"tokens"`
 	Sessions int             `json:"sessions"`
 }
@@ -279,9 +293,11 @@ type HourUsage struct {
 	Start   time.Time `json:"start"`
 	Label   string    `json:"label"`
 	Minutes int       `json:"minutes"`
-	Tokens  int       `json:"tokens"`
-	// Agents is the hour's agent time and tokens by agent (AgentUsage.Key), in
-	// Usage.Agents' order, agents with none left out.
+	// Busy is the hour's busy time, in seconds (Facts.Busy).
+	Busy   int `json:"busy"`
+	Tokens int `json:"tokens"`
+	// Agents is the hour's agent time, busy time and tokens by agent
+	// (AgentUsage.Key), in Usage.Agents' order, agents with none left out.
 	Agents []AgentHour `json:"agents"`
 }
 
@@ -289,6 +305,7 @@ type HourUsage struct {
 type AgentHour struct {
 	Key     string `json:"key"`
 	Minutes int    `json:"minutes"`
+	Busy    int    `json:"busy"`
 	Tokens  int    `json:"tokens"`
 }
 
@@ -332,12 +349,17 @@ type Thread struct {
 	// counts in full toward every thread it is in, so threads never sum to the
 	// day. Shared counts its sessions that are in another thread too, and
 	// Unreported those with no token record.
-	Minutes    int             `json:"minutes"`
+	Minutes int `json:"minutes"`
+	// Busy is its sessions' busy time, in seconds (Facts.Busy), counted as
+	// Minutes is.
+	Busy       int             `json:"busy"`
 	Tokens     core.TokenUsage `json:"tokens"`
 	Shared     int             `json:"shared"`
 	Unreported int             `json:"unreported"`
-	// Hours is its agent time by local hour, aligned with Usage.Hours.
-	Hours []int `json:"hours"`
+	// Hours is its agent time by local hour, aligned with Usage.Hours;
+	// BusyHours its busy time, in seconds.
+	Hours     []int `json:"hours"`
+	BusyHours []int `json:"busyHours"`
 	// Kept is what its sessions wrote; Commits what its tasks and sessions
 	// recorded.
 	Kept    []Ref `json:"kept"`
@@ -395,6 +417,12 @@ type SessionDay struct {
 	Minutes int             `json:"minutes"`
 	Tokens  core.TokenUsage `json:"tokens"`
 	Hours   []int           `json:"hours"`
+	// Busy is its busy time on the day, in seconds: its run time, or with
+	// BusyFromAgent set, where it recorded none, its agent time. BusyHours
+	// splits it by local hour (aligned with Usage.Hours).
+	Busy          int   `json:"busy"`
+	BusyFromAgent bool  `json:"busyFromAgent,omitempty"`
+	BusyHours     []int `json:"busyHours"`
 	// Run is its run time on the day, in seconds, and the part of it when
 	// only its background commands were running (Facts.RunSeconds); zero
 	// when it recorded none.
@@ -417,7 +445,8 @@ type SessionDay struct {
 	// Shared is set when the session is in more than one thread.
 	Shared bool `json:"shared,omitempty"`
 	// Minor is set when the session-day is short: no outcome, under
-	// MinorMinutes of agent time and under MinorOutput output tokens.
+	// MinorMinutes of agent time and of busy time, and under MinorOutput
+	// output tokens.
 	Minor bool `json:"minor,omitempty"`
 }
 
@@ -436,8 +465,10 @@ const (
 
 // Short is the day's minor session-days, folded into one collapsed row.
 type Short struct {
-	Count    int          `json:"count"`
-	Minutes  int          `json:"minutes"`
+	Count   int `json:"count"`
+	Minutes int `json:"minutes"`
+	// Busy is their busy time, in seconds.
+	Busy     int          `json:"busy"`
 	Sessions []SessionDay `json:"sessions"`
 }
 
@@ -538,7 +569,7 @@ type MonthView struct {
 	Agents []AgentUsage `json:"agents"`
 }
 
-// MonthDay is one day of a month: its Facts, its top projects by agent time
+// MonthDay is one day of a month: its Facts, its top projects by busy time
 // (at most MonthProjects, ranked as Usage.Projects), and its character.
 type MonthDay struct {
 	Day       string         `json:"day"`
@@ -557,6 +588,7 @@ type UsualDay struct {
 	// Series.
 	Days        int        `json:"days"`
 	Minutes     int        `json:"minutes"`
+	Busy        int        `json:"busy"`
 	Tokens      int        `json:"tokens"`
 	TasksClosed int        `json:"tasksClosed"`
 	Kept        int        `json:"kept"`

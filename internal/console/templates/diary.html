@@ -34,7 +34,7 @@
       {{else if .FirstRun}}
       <div class="dy-empty dy-empty-first">
         <span class="dy-empty-ico">{{icon "book-open"}}</span>
-        <div><strong>This is the Diary's first page.</strong><p>As your agents work, each day gets its page here: what was worked on, which agents did it, and what it took in agent time and model tokens.</p></div>
+        <div><strong>This is the Diary's first page.</strong><p>As your agents work, each day gets its page here: what was worked on, which agents did it, and what it took in busy time and model tokens.</p></div>
       </div>
       {{else if .Quiet}}
       <div class="dy-empty">
@@ -51,7 +51,7 @@
       {{- end}}
 
       {{with .Rhythm}}<section class="dy-panel dy-rhythm" id="diary-rhythm" aria-labelledby="dy-rhythm-h">
-        <header class="dy-panel-head"><h2 id="dy-rhythm-h">Day rhythm</h2><span class="dy-panel-note">agent time by hour, by agent</span></header>
+        <header class="dy-panel-head"><h2 id="dy-rhythm-h">Day rhythm</h2><span class="dy-panel-note">busy time by hour, by agent</span></header>
         {{.}}
       </section>{{end}}
 
@@ -70,7 +70,7 @@
           </section>{{end}}
 
           {{if .Short.Count}}<details class="dy-short" id="dy-short">
-            <summary>{{icon "chevron-down"}}<strong>{{.Short.Count}} short {{if eq .Short.Count 1}}session{{else}}sessions{{end}}</strong><span>{{.Short.Minutes}} of agent time</span></summary>
+            <summary>{{icon "chevron-down"}}<strong>{{.Short.Count}} short {{if eq .Short.Count 1}}session{{else}}sessions{{end}}</strong><span>{{.Short.Busy}} of busy time</span></summary>
             <ul class="dy-sessions dy-sessions-short">{{range .Short.Sessions}}{{template "dy-sess" .}}{{end}}</ul>
           </details>{{end}}
         </div>
@@ -89,7 +89,7 @@
           </section>{{end}}
           <section class="dy-panel">
             <header class="dy-panel-head"><h2>Projects</h2><span class="dy-panel-note">by {{.RankedBy}}</span></header>
-            {{if .Ranked}}{{.Ranked}}{{else}}<p class="dy-none">No agent time or tokens recorded yet.</p>{{end}}
+            {{if .Ranked}}{{.Ranked}}{{else}}<p class="dy-none">No busy time or tokens recorded yet.</p>{{end}}
           </section>
           <section class="dy-panel" id="diary-closed" aria-labelledby="dy-closed-h">
             <header class="dy-panel-head"><h2 id="dy-closed-h">Tasks closed</h2></header>
@@ -143,7 +143,7 @@
         <a href="{{.Href}}"{{if .Selected}} aria-current="date"{{end}}{{with .Title}} title="{{.}}"{{end}}>
           <span class="dy-day-date">{{.Label}}</span>
           {{- if .Quiet}}<span class="dy-day-quiet">quiet</span>
-          {{- else}}<span class="dy-day-bar" aria-hidden="true"><i style="width:{{.Bar}}%"></i></span><span class="dy-day-min">{{.Minutes}}</span><span class="dy-day-dots">{{range .Dots}}<i title="{{.}}" aria-hidden="true"></i>{{end}}</span>{{end}}
+          {{- else}}<span class="dy-day-bar" aria-hidden="true"><i style="width:{{.Bar}}%"></i></span><span class="dy-day-min">{{.Busy}}</span><span class="dy-day-dots">{{range .Dots}}<i title="{{.}}" aria-hidden="true"></i>{{end}}</span>{{end}}
         </a>
       </li>
       {{- end}}
@@ -176,7 +176,7 @@
   {{with .Sessions}}<ul class="dy-sessions">{{range .}}{{template "dy-sess" .}}{{end}}</ul>{{end}}
   <footer class="dy-card-foot">
     {{.Presence}}
-    <p class="dy-card-figs"><span>{{.Counted}}</span><span>{{.Minutes}} of agent time</span><span>{{.Tokens}} model tokens{{if .Unreport}} <em class="dy-unrep">({{.Unreport}} unreported)</em>{{end}}</span>{{if .Shared}}<span class="dy-shared" title="A session working on more than one thing counts in full toward each, so these figures do not add up to the day's">{{.Shared}} shared</span>{{end}}</p>
+    <p class="dy-card-figs"><span>{{.Counted}}</span><span>{{.Busy}} of busy time</span><span>{{.Tokens}} model tokens{{if .Unreport}} <em class="dy-unrep">({{.Unreport}} unreported)</em>{{end}}</span>{{if .Shared}}<span class="dy-shared" title="A session working on more than one thing counts in full toward each, so these figures do not add up to the day's">{{.Shared}} shared</span>{{end}}</p>
     {{with .Kept}}<p class="dy-card-kept">{{icon "pencil"}}<span>Kept {{range $i, $k := .}}{{if $i}}, {{end}}{{$k}}{{end}}</span></p>{{end}}
     {{with .Commits}}<p class="dy-card-commits">{{icon "git-commit-horizontal"}}{{range .}}<span class="dy-commit-id">{{.Link}}{{copyBtn .Full}}</span>{{end}}</p>{{end}}
     {{with .Reasons}}<details class="dy-why">
@@ -190,7 +190,7 @@
 {{/* One session's part of the day: who it was, what it was about, what it took. */}}
 {{define "dy-sess"}}<li class="dy-sess">
   <p class="dy-sess-line">{{.Link}}</p>
-  <div class="dy-sess-meta">{{.Pill}}{{with .Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}<span class="dy-sess-fig">{{with .Minutes}}{{.}}{{else}}no agent time recorded{{end}}{{if .Run}} &middot; <span class="dy-sess-run" title="{{.RunTitle}}">ran {{.Run}}</span>{{end}}{{if .Unreported}} &middot; <span class="dy-unrep" title="No token record: a live session reports as it works, or when it ends">no token record</span>{{else if .Approximate}} &middot; &asymp;{{.Tokens}} tok <span class="faint">{{.Approximate}}</span>{{else}} &middot; {{.Tokens}} tok{{end}}</span>{{.Flag}}{{if .Shared}}<span class="kind faint" title="This session is in more than one thread and counts in full in each">shared</span>{{end}}</div>
+  <div class="dy-sess-meta">{{.Pill}}{{with .Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}<span class="dy-sess-fig">{{if .Busy}}<span class="dy-sess-busy" title="{{.BusyTitle}}">{{.Busy}} busy</span>{{if .ByAgent}} <span class="faint" title="{{.BusyTitle}}">by agent time</span>{{end}}{{else}}no busy time recorded{{end}}{{with .Minutes}} &middot; <span class="dy-sess-agent" title="Agent time: the minutes with a model message, each subagent's apart">{{.}} agent time</span>{{end}}{{if .Unreported}} &middot; <span class="dy-unrep" title="No token record: a live session reports as it works, or when it ends">no token record</span>{{else if .Approximate}} &middot; &asymp;{{.Tokens}} tok <span class="faint">{{.Approximate}}</span>{{else}} &middot; {{.Tokens}} tok{{end}}</span>{{.Flag}}{{if .Shared}}<span class="kind faint" title="This session is in more than one thread and counts in full in each">shared</span>{{end}}</div>
 </li>{{end}}
 
 {{define "scripts"}}<script src="{{static "diary.js"}}"></script>

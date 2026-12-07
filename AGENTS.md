@@ -1419,6 +1419,15 @@ URLs and no feature state.
   counts in full in each, so never compute a day's figure, or the month's, by
   summing threads or cards. A session with totals and no rows predates the
   ledger: it counts only on the day it ended, marked approximate.
+- **Busy time leads the time figures; agent time classifies.** A
+  session-day's busy time (`busyOf` in `facts.go`) is its run time, or where
+  it recorded none (Codex, a harvest from before run time), its agent time,
+  marked `BusyFromAgent` -- never a zero. The tiles, the rhythm, the session
+  and thread figures, the projects' order, the headline and the rail read
+  busy time; the character, `TopShare`, the spotlight's score and the agent
+  colors (`agentWeight`) stay on agent time, which their thresholds were
+  calibrated against. The minor test reads both: a long run of commands is
+  never a short session.
 - **Evidence is the agent's own work:** ledger rows, credited events, or a
   start or end on the day. A flag is not evidence (the owner may flag long
   after), and the transport events (tool.call, hook.prompt,

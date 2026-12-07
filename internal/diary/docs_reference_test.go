@@ -41,7 +41,7 @@ func TestConsoleReference_StatesTheDiarysThresholdsAndWeights(t *testing.T) {
 			Duration(DeepWorkMinutes), DeepWorkShare),
 		fmt.Sprintf("| Busy day | %s or more of agent time, %d or more sessions beyond the short ones, or work in %d or more projects |",
 			Duration(BusyDayMinutes), BusyDaySessions, BusyDayProjects),
-		fmt.Sprintf("at least %s the day's agent time", shareWords(HeadlineMostlyShare)),
+		fmt.Sprintf("at least %s the day's busy time", shareWords(HeadlineMostlyShare)),
 	} {
 		require.Contains(t, day, phrase, "#diary-day states the rule as the code applies it")
 	}
@@ -56,7 +56,8 @@ func TestConsoleReference_StatesTheDiarysThresholdsAndWeights(t *testing.T) {
 		fmt.Sprintf("| Agent time | 1 for every %d minutes | %d |", MinutesPerPoint, CapMinutes),
 		fmt.Sprintf("| Output tokens | 1 for every %s | %d |", thousands(OutputPerPoint), CapOutput),
 		fmt.Sprintf("A thread needs %d points to be a card, and at most %s are", SpotlightFloor, countWords(SpotlightCap)),
-		fmt.Sprintf("under %d minutes of agent time and under %s output tokens", MinorMinutes, thousands(MinorOutput)),
+		fmt.Sprintf("under %d minutes of agent time, under %d minutes of busy time and under %s output tokens",
+			MinorMinutes, MinorMinutes, thousands(MinorOutput)),
 	} {
 		require.Contains(t, spotlight, phrase, "#diary-spotlight states the weight as the code applies it")
 	}

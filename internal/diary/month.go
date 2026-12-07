@@ -105,6 +105,12 @@ func (a *agentTotals) add(s *span, d dayRows, t *tally) {
 	}
 	for _, id := range t.sessions {
 		su := t.use[id]
+		if su.busy > 0 {
+			ss := s.sessions[id]
+			u := a.agent(ss, su.busyModel(ss.Model))
+			u.Busy += su.busy
+			a.sessions[u.Key][id] = true
+		}
 		if su.unreported || !su.approximate || !su.counted {
 			continue
 		}
@@ -123,9 +129,7 @@ func (a *agentTotals) list() []AgentUsage {
 		u.Sessions = len(a.sessions[key])
 		out = append(out, *u)
 	}
-	slices.SortFunc(out, func(x, y AgentUsage) int {
-		return cmp.Or(cmp.Compare(y.Minutes, x.Minutes), cmp.Compare(y.Tokens.Total, x.Tokens.Total), cmp.Compare(x.Key, y.Key))
-	})
+	slices.SortFunc(out, compareAgents)
 	return out
 }
 
@@ -195,6 +199,7 @@ func usualAt(ctx context.Context, db *sql.DB, day time.Time, loc *time.Location)
 		return median(vals)
 	}
 	u.Minutes = pick(func(f Facts) int { return f.Minutes })
+	u.Busy = pick(func(f Facts) int { return f.Busy })
 	u.Tokens = pick(func(f Facts) int { return f.Tokens })
 	u.TasksClosed = pick(func(f Facts) int { return f.TasksClosed })
 	u.Kept = pick(func(f Facts) int { return f.Kept })

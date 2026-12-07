@@ -994,8 +994,8 @@ telemetry stream has its own Interactions surface and would flood results.
 Only while the **Diary** [optional feature](#optional-features) is on. Then it
 shows at every [level](#choose-how-much-you-see), as the first row of the
 sidebar's Work group, and `g` then `d` opens it. It is a page for each day of
-work: what was worked on, which agents did it, and what it took in agent time
-and model tokens, with the meaningful work in the spotlight and short
+work: what was worked on, which agents did it, and what it took in
+[busy time](#diary-run-time) and model tokens, with the meaningful work in the spotlight and short
 question-and-answer sessions folded away. A day runs from midnight to midnight
 in the daemon's time zone, so a daylight-saving day has 23 or 25 hours. The
 page is composed from what Seamless already records (the
@@ -1024,14 +1024,14 @@ meets:
 | Light day | Work recorded, under every threshold of a fuller day |
 
 Under it, the headline: "Mostly *X*: ..." when one thing took at least half
-the day's agent time (or was the only thing worked on), "Led by *X*: ..."
+the day's busy time (or was the only thing worked on), "Led by *X*: ..."
 otherwise, saying what it did ("1 step closed and the plan shipped (5 of 5)").
 Its second sentence counts the day's sessions, where they were, and how many
 things they worked on. Then **Sessions started this day (N)**, and under
 `peer_auth` a line naming the locked projects this browser has not unlocked,
 whose work the page leaves out.
 
-**Four tiles.** Agent time, model tokens, tasks closed (closed as done and
+**Four tiles.** Busy time, model tokens, tasks closed (closed as done and
 still done at the day's end) and kept (the distinct memories, notes and trials
 written, new or updated). Each states the usual day and draws a trend line over
 the last active days, then this one; past days also carry the change against
@@ -1039,15 +1039,18 @@ the usual day, in percent and never judged good or bad. The usual day is the
 median of the active days before this one (a day with a session, a task closed
 or an item kept): up to the 14 most recent within 90 days, and no comparison
 at all with fewer than 3. Today's tiles show no change, since part of a day
-against a whole one would read as a fall every morning, and its agent time and
-tokens say "so far". On a day whose sessions recorded
-[run time](#diary-run-time), the agent time tile adds "sessions ran *2h 59m*",
-its split in the tooltip. Each tile jumps to the part of the entry that lists
-what it counts.
+against a whole one would read as a fall every morning, and its busy time and
+tokens say "so far". The busy time tile adds the day's
+[agent time](#diary-usage) ("agent time *9h 12m*"), and its tooltip what each
+counts, how the busy time splits between turns and background commands, and
+how many sessions recorded no busy time; on a day none of whose sessions did,
+it says "agent time: no busy record" instead. Each tile jumps to the part of
+the entry that lists what it counts.
 
-**Day rhythm.** One column per hour, agent time stacked by agent, the busiest
+**Day rhythm.** One column per hour, busy time stacked by agent, the busiest
 hour's figure on its column. A column's full height stands for at least an
-hour of agent time, so a light day looks light. An agent of a
+hour of busy time, so a light day looks light. A session's busy time is drawn
+in the color of the model its own conversation used most that day. An agent of a
 [restricted local account](/guides/peer-auth/#restricted-local-accounts)
 wears the color of its client and model, striped, stacked over your agent on
 the same ones.
@@ -1061,8 +1064,10 @@ working directory's last folder. The spotlight's threads are cards: the plan's
 progress before and after the day ("12 → 14 of 14 steps closed"), each task
 that moved with its status before and after, each session with its agent (and
 "written by account *name*" for a restricted account's session, as on the
-Sessions screen), what it was about, its agent time, how long it
-[ran](#diary-run-time) when it recorded that, and its tokens, then the hours
+Sessions screen), what it was about, its [busy time](#diary-run-time)
+("*13m* busy", its split in the tooltip), its agent time beside it, and its
+tokens; a session that recorded no busy time shows its agent time as its busy
+time, marked "by agent time". Then the hours
 it was worked in, the thread's figures, what its sessions kept and the commits
 it recorded, and a **Why this is here** disclosure listing the facts that
 scored. The other threads are one line each under **Also that day**, and the
@@ -1081,7 +1086,7 @@ its own, striped in the color of its client and model and after your agent on
 the same ones, its name ending with the account
 ("cc · opus-5-5 · _example_agent").
 **Token mix**: output, fresh input, cache write and cache read, as one bar.
-**Projects**: bars by agent time, or by model tokens on a day with none. Then
+**Projects**: bars by busy time, or by model tokens on a day with none. Then
 **Tasks closed**, **Kept** (a superseded or archived memory is marked), and
 **Moments**: plans shipped, commits recorded (with what recorded them), flags
 set, and mishaps the agents reported, each with its type and the session that
@@ -1089,11 +1094,12 @@ reported it, and, for one it relayed for a subagent, who it was for ("reported
 by cc/quiet-otter for agent x"; `attribution` in the JSON). **Show as table**
 lists every figure the charts draw.
 
-**The rail.** The month as a heat grid shaded by agent time, then its days,
-newest first: each with a bar of its agent time against the month's busiest
+**The rail.** The month as a heat grid shaded by busy time, then its days,
+newest first: each with a bar of its busy time against the month's busiest
 day, the figure, a dot for each of its top projects, and its sessions and
-character in the tooltip. A run of quiet days is one thin row, and a day from
-before the usage ledger shows its agent time as "—", not 0m.
+character in the tooltip (which says so when the day's busy time is all agent
+time). A run of quiet days is one thin row, and a day from before the usage
+ledger shows its busy time as "n/a", not 0m.
 
 ### The spotlight {#diary-spotlight}
 
@@ -1117,7 +1123,8 @@ always a card, whatever it scored, and counts toward the six. **Why this is here
 scored.
 
 A session's part of a day is **short** when it has no outcome, under 10
-minutes of agent time and under 30,000 output tokens, and is not flagged. An
+minutes of agent time, under 10 minutes of busy time and under 30,000 output
+tokens, and is not flagged. An
 outcome is something the record keeps: a task moved, a plan captured,
 presented or approved, a memory, note or trial written, a mishap reported, a
 commit recorded, or an end that day with findings its agent wrote (a summary
@@ -1167,11 +1174,16 @@ than whole:
   card's figures say how many of its sessions are shared, and the cards never
   add up to the day.
 
-### Run time {#diary-run-time}
+### Busy time {#diary-run-time}
+
+**Busy time** leads the Diary's time figures: the first tile, the day rhythm,
+each session's line and each thread's, the projects, the headline and the
+rail. It is a session's run time, or, for a session that recorded none, its
+agent time, marked "by agent time" wherever it shows.
 
 **Run time** is how long a session was working, by the
-clock: the agent's turns, its subagents, and the background commands it
-started that ran to their end. It leaves out every wait: on you (a prompt, a
+clock: the agent's turns (its model and its tool calls), its subagents, and
+the background commands it started that ran to their end. It leaves out every wait: on you (a prompt, a
 permission you decided, a question the agent asked you, a plan it showed you)
 and on nothing at all (a session left open). A turn is read from the
 transcript's own timestamps: the time between two lines counts when a turn is
@@ -1181,13 +1193,13 @@ A session's subagents add only the time they worked while the agent itself
 did not, and a background command counts from its launch to the notice that
 it completed or failed; one killed or stopped (a dev server left running) never
 counts. The part of the run time when only background commands were running is
-kept apart, and a session's line says "ran *51m*" with the split in its
-tooltip ("Ran 2h 59m: 35m in turns, 2h 24m background commands"). Run time is
+kept apart, and a session's line says "*51m* busy" with the split in its
+tooltip ("Busy 2h 59m: 35m in turns, 2h 24m background commands"). Run time is
 each session's own: two sessions at work at once make twice the clock, but a
 session's subagents never do, which is where it differs from agent time. Only
 a Claude Code transcript records it, read whenever its usage is; a Codex
 session, and a Claude Code session harvested before run time was recorded,
-have none, and say nothing of it rather than "0m". `seam usage backfill`
+have none, so their agent time stands in for their busy time. `seam usage backfill`
 reads an ended session's transcripts again while they are still on its
 computer.
 
@@ -1281,8 +1293,10 @@ items kept (counts, never an item).
 `?format=json` answers with the day model, the same at every level: the day
 and its bounds (`day`, `start`, `end`, `hours`, `today`), `headline`,
 `character` (`word` and `rule`), `facts` (the tiles' and the character's
-counts, with `runSeconds` and `runBackground` on a day with run time; a
-session-day carries its own as `run`), `usage` (by agent, project and hour, with the token mix,
+counts: `busy` and `busyFromAgent`, the busy time in seconds and the
+session-days counted by their agent time, beside `minutes`, with `runSeconds`
+and `runBackground` on a day with run time; a session-day carries its own as
+`busy`, `busyFromAgent`, `busyHours` and `run`), `usage` (by agent, project and hour, with the token mix,
 `unreported` and `approximate`), `spotlight` and `also` (the threads, each with
 its `score` and `reasons`), `short`, `kept`, `moments`, `sessionsStarted` and
 `projects`; then `month` (the rail's month, its days and its agents) and

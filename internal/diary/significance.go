@@ -55,8 +55,10 @@ const (
 )
 
 // The minor test: a session-day with no outcome, under MinorMinutes of agent
-// time and under MinorOutput output tokens is short -- never a card, one line
-// in the folded row. A flagged session is never minor. MinorOutput is about
+// time, under MinorMinutes of busy time and under MinorOutput output tokens is
+// short -- never a card, one line in the folded row. A flagged session is
+// never minor, and neither is one busy for longer: a long run of commands is
+// not a short session, however little the model wrote. MinorOutput is about
 // seven minutes of a thinking model's output: this repository's 3 to 6 minute
 // question-and-answer sessions wrote 6,700 to 22,000 (the first guess, 4,000,
 // is one minute's and folded only the sessions that did nothing).
@@ -114,9 +116,10 @@ func round1(v float64) float64 {
 }
 
 // minor reports whether a session-day is short: no outcome, under
-// MinorMinutes and under MinorOutput, and not flagged.
-func minor(outcome, flagged bool, minutes, output int) bool {
-	return !outcome && !flagged && minutes < MinorMinutes && output < MinorOutput
+// MinorMinutes of agent time and of busy time (busy, in seconds), under
+// MinorOutput, and not flagged.
+func minor(outcome, flagged bool, minutes, busy, output int) bool {
+	return !outcome && !flagged && minutes < MinorMinutes && busy < MinorMinutes*60 && output < MinorOutput
 }
 
 // compareThreads orders threads most significant first: score, then agent

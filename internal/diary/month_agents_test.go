@@ -58,6 +58,7 @@ func TestMonth_AgentsAgreeWithEveryDay(t *testing.T) {
 			w := want[a.Key]
 			w.Key, w.Harness, w.Model, w.Account = a.Key, a.Harness, a.Model, a.Account
 			w.Minutes += a.Minutes
+			w.Busy += a.Busy
 			w.Tokens = addTokens(w.Tokens, a.Tokens)
 			w.Main = Part{Minutes: w.Main.Minutes + a.Main.Minutes, Tokens: w.Main.Tokens + a.Main.Tokens}
 			w.Subagent = Part{Minutes: w.Subagent.Minutes + a.Subagent.Minutes, Tokens: w.Subagent.Tokens + a.Subagent.Tokens}

@@ -80,10 +80,10 @@ func TestCharacter_Thresholds(t *testing.T) {
 
 // The headline is composed from the facts, deterministically.
 func TestHeadline(t *testing.T) {
-	plan := Thread{Key: "plan:example-ops:rollout", Kind: ThreadPlan, Label: "rollout", Project: "example-ops", Minutes: 300,
+	plan := Thread{Key: "plan:example-ops:rollout", Kind: ThreadPlan, Label: "rollout", Project: "example-ops", Busy: 300 * 60,
 		Moved:    []Move{{Closed: true, From: "open", To: "done"}, {Closed: true, From: "in_progress", To: "done"}, {From: "open", To: "in_progress"}},
 		Progress: &Progress{Start: Count{10, 14}, End: Count{12, 14}}}
-	side := Thread{Key: "project:example-finance", Kind: ThreadProject, Label: "example-finance", Project: "example-finance", Minutes: 100}
+	side := Thread{Key: "project:example-finance", Kind: ThreadProject, Label: "example-finance", Project: "example-finance", Busy: 100 * 60}
 	for _, c := range []struct {
 		name string
 		e    Entry
@@ -91,39 +91,51 @@ func TestHeadline(t *testing.T) {
 	}{
 		{"quiet", Entry{}, "Nothing recorded."},
 		{"quiet today", Entry{Today: true}, "Nothing recorded so far."},
-		{"mostly one plan", Entry{Facts: Facts{Sessions: 14, Projects: 6, Minutes: 400}, Spotlight: []Thread{plan, side}},
+		{"mostly one plan", Entry{Facts: Facts{Sessions: 14, Projects: 6, Busy: 400 * 60}, Spotlight: []Thread{plan, side}},
 			"Mostly rollout in example-ops: 2 steps closed, the plan is now at 12 of 14. 14 sessions across 6 projects."},
-		{"led, not mostly: it counts the things worked on", Entry{Facts: Facts{Sessions: 3, Projects: 2, Minutes: 900},
+		{"led, not mostly: it counts the things worked on", Entry{Facts: Facts{Sessions: 3, Projects: 2, Busy: 900 * 60},
 			Spotlight: []Thread{plan, side}},
 			"Led by rollout in example-ops: 2 steps closed, the plan is now at 12 of 14. 3 sessions across 2 projects worked on 2 things."},
-		{"led today", Entry{Today: true, Facts: Facts{Sessions: 4, Projects: 2, Minutes: 900},
+		{"led today", Entry{Today: true, Facts: Facts{Sessions: 4, Projects: 2, Busy: 900 * 60},
 			Spotlight: []Thread{plan}, Also: []Thread{side, {Kind: ThreadProject, Label: "example-api", Project: "example-api"}}},
 			"Led by rollout in example-ops: 2 steps closed, the plan is now at 12 of 14. 4 sessions across 2 projects worked on 3 things so far."},
-		{"shipped today, its project named once", Entry{Today: true, Facts: Facts{Sessions: 1, Projects: 1, Minutes: 300},
+		{"shipped today, its project named once", Entry{Today: true, Facts: Facts{Sessions: 1, Projects: 1, Busy: 300 * 60},
 			Usage: Usage{Projects: []ProjectUsage{{Project: "example-ops"}}},
-			Spotlight: []Thread{{Kind: ThreadPlan, Label: "rollout", Project: "example-ops", Minutes: 300, Shipped: true,
+			Spotlight: []Thread{{Kind: ThreadPlan, Label: "rollout", Project: "example-ops", Busy: 300 * 60, Shipped: true,
 				Moved: []Move{{Closed: true}}, Progress: &Progress{End: Count{14, 14}}}}},
 			"Mostly rollout in example-ops: 1 step closed and the plan shipped (14 of 14). 1 session so far."},
-		{"a plan at rest", Entry{Facts: Facts{Sessions: 2, Projects: 2, Minutes: 120},
-			Spotlight: []Thread{{Kind: ThreadPlan, Label: "rollout", Project: "example-ops", Minutes: 120,
+		{"a plan at rest", Entry{Facts: Facts{Sessions: 2, Projects: 2, Busy: 120 * 60},
+			Spotlight: []Thread{{Kind: ThreadPlan, Label: "rollout", Project: "example-ops", Busy: 120 * 60,
 				Moved: []Move{{From: "in_progress", To: "in_progress"}}, Progress: &Progress{Start: Count{4, 7}, End: Count{4, 7}}}}},
 			"Mostly rollout in example-ops: the plan is at 4 of 7. 2 sessions across 2 projects."},
-		{"a project thread with items, named once", Entry{Facts: Facts{Sessions: 2, Projects: 1, Minutes: 40},
+		{"a project thread with items, named once", Entry{Facts: Facts{Sessions: 2, Projects: 1, Busy: 40 * 60},
 			Usage: Usage{Projects: []ProjectUsage{{Project: "example-ops"}}},
-			Also:  []Thread{{Kind: ThreadProject, Label: "example-ops", Project: "example-ops", Minutes: 40, Kept: []Ref{{}, {}}}}},
+			Also:  []Thread{{Kind: ThreadProject, Label: "example-ops", Project: "example-ops", Busy: 40 * 60, Kept: []Ref{{}, {}}}}},
 			"Mostly example-ops: 2 items kept. 2 sessions."},
-		{"one project the lead does not name", Entry{Facts: Facts{Sessions: 1, Projects: 1, Minutes: 40},
+		{"one project the lead does not name", Entry{Facts: Facts{Sessions: 1, Projects: 1, Busy: 40 * 60},
 			Usage:     Usage{Projects: []ProjectUsage{{Project: "example-web"}}},
-			Spotlight: []Thread{{Kind: ThreadProject, Label: "scratch", Minutes: 40}}},
-			"Mostly scratch: 40m of agent time. 1 session in example-web."},
-		{"only effort", Entry{Facts: Facts{Sessions: 1, Minutes: 95}, Spotlight: []Thread{{Kind: ThreadProject, Label: "scratch", Minutes: 95}}},
-			"Mostly scratch: 1h 35m of agent time. 1 session."},
-		{"only short sessions", Entry{Facts: Facts{Sessions: 4, Projects: 2, Minutes: 12}},
-			"Only short sessions: 12m of agent time. 4 sessions across 2 projects."},
+			Spotlight: []Thread{{Kind: ThreadProject, Label: "scratch", Busy: 40 * 60}}},
+			"Mostly scratch: 40m of busy time. 1 session in example-web."},
+		{"only effort", Entry{Facts: Facts{Sessions: 1, Busy: 95 * 60}, Spotlight: []Thread{{Kind: ThreadProject, Label: "scratch", Busy: 95 * 60}}},
+			"Mostly scratch: 1h 35m of busy time. 1 session."},
+		{"only short sessions", Entry{Facts: Facts{Sessions: 4, Projects: 2, Busy: 12 * 60}},
+			"Only short sessions: 12m of busy time. 4 sessions across 2 projects."},
+		{"only short sessions, under a minute", Entry{Facts: Facts{Sessions: 1, Busy: 20, Minutes: 1}},
+			"Only short sessions: <1m of busy time. 1 session."},
+		{"mostly is busy time's share, not agent time's", Entry{Facts: Facts{Sessions: 2, Projects: 2, Busy: 100 * 60, Minutes: 100},
+			Spotlight: []Thread{{Kind: ThreadProject, Label: "example-ops", Project: "example-ops", Busy: 80 * 60, Minutes: 10,
+				Kept: []Ref{{}}}}},
+			"Mostly example-ops: 1 item kept. 2 sessions across 2 projects."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			require.Equal(t, c.want, Headline(c.e))
 		})
+	}
+}
+
+func TestSeconds(t *testing.T) {
+	for seconds, want := range map[int]string{-1: "", 0: "", 1: "<1m", 29: "<1m", 30: "1m", 89: "1m", 90: "2m", 3600: "1h", 823: "14m"} {
+		require.Equal(t, want, Seconds(seconds), "%d", seconds)
 	}
 }
 

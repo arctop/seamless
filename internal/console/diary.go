@@ -536,7 +536,7 @@ type dyThread struct {
 	Kept     []template.HTML
 	Commits  []dyCommit
 	Presence template.HTML
-	Minutes  string
+	Busy     string // its sessions' busy time
 	Tokens   string
 	Count    int    // its sessions
 	Counted  string // "2 sessions"
@@ -568,10 +568,11 @@ type dySession struct {
 	Link        template.HTML // the about sentence, a link to the session
 	Flag        template.HTML // the flag badge, a link to the session
 	FromPrompt  bool          // the sentence is the session's first prompt of the day
-	Minutes     string
+	Busy        string        // its busy time (runFigure), "" when it has none
+	BusyTitle   string        // what the busy time counts, and its split (runSplit), for its tooltip
+	ByAgent     bool          // the busy time is its agent time: it recorded no run time
+	Minutes     string        // its agent time, "" beside a busy time that is the same figure
 	Tokens      string
-	Run         string // its run time, "" when it recorded none (runFigure)
-	RunTitle    string // the run time's split, for its tooltip (runSplit)
 	Unreported  bool
 	Approximate string // "counted on Nov 12" for a session from before the ledger, "" otherwise
 	Shared      bool
@@ -579,34 +580,36 @@ type dySession struct {
 	Ended       bool
 }
 
-// runFigure is a run time in whole minutes, rounded, as the Diary prints
-// durations: "2h 59m", "<1m" for under half a minute, "" for none.
-func runFigure(seconds int) string {
-	if seconds <= 0 {
-		return ""
-	}
-	if m := (seconds + 30) / 60; m > 0 {
-		return diary.Duration(m)
-	}
-	return "<1m"
-}
+// runFigure is a run time or busy time in whole minutes, rounded, as the
+// Diary prints durations: "2h 59m", "<1m" for under half a minute, "" for none
+// (diary.Seconds).
+func runFigure(seconds int) string { return diary.Seconds(seconds) }
 
-// runSplit words a run time for its tooltip: what it counts, and with
-// background commands in it, how it splits -- "Ran 2h 59m: 35m in turns,
+// busyMinutes is a busy time in seconds as the charts draw it: whole minutes,
+// rounded to the nearest.
+func busyMinutes(seconds int) int64 { return int64((seconds + 30) / 60) }
+
+// busyFromAgentTitle explains a busy time that is agent time: the tooltip of
+// a session's, a day's and a rail row's mark.
+const busyFromAgentTitle = "No busy time was recorded (a Codex session, or one harvested before busy time was " +
+	"measured), so its agent time stands in"
+
+// runSplit words a run time for its tooltip: what busy time counts, and with
+// background commands in it, how it splits -- "Busy 2h 59m: 35m in turns,
 // 2h 24m background commands". The two parts add up to the whole as printed.
 func runSplit(t core.RunTotal) string {
 	if t.Seconds <= 0 {
 		return ""
 	}
-	const counts = " Run time counts the agent's turns, its subagents and the background commands it waited on; " +
-		"waits on you and idle time are left out."
+	const counts = " Busy time counts the agent's turns (its model, its tool calls and its subagents) and the " +
+		"background commands it waited on; waits on you and idle time are left out."
 	all := runFigure(t.Seconds)
 	if t.Background <= 0 {
-		return "Ran " + all + "." + counts
+		return "Busy " + all + "." + counts
 	}
 	bg := (t.Background + 30) / 60
 	turns := max(0, (t.Seconds+30)/60-bg)
-	return "Ran " + all + ": " + diary.Duration(turns) + " in turns, " + runFigure(t.Background) +
+	return "Busy " + all + ": " + diary.Duration(turns) + " in turns, " + runFigure(t.Background) +
 		" background commands." + counts
 }
 
@@ -619,7 +622,7 @@ type dyReason struct {
 // dyShort is the folded short sessions.
 type dyShort struct {
 	Count    int
-	Minutes  string
+	Busy     string
 	Sessions []dySession
 }
 
@@ -663,8 +666,8 @@ type dyRailRow struct {
 	Href     string
 	Selected bool
 	Today    bool
-	Bar      int // 0..100: its agent time against the month's busiest day
-	Minutes  string
+	Bar      int    // 0..100: its busy time against the month's busiest day
+	Busy     string // its busy time, "n/a" from before the usage ledger
 	Word     string
 	Rule     string
 	Dots     []string // its top projects, as their labels
@@ -723,7 +726,7 @@ func buildDiaryView(d diaryData, slotMonth diary.MonthView, c dyViewContext) *di
 	for _, t := range e.Also {
 		v.Also = append(v.Also, buildThread(t, hours, projects))
 	}
-	v.Short = dyShort{Count: e.Short.Count, Minutes: diary.Duration(e.Short.Minutes)}
+	v.Short = dyShort{Count: e.Short.Count, Busy: cmp.Or(runFigure(e.Short.Busy), "0m")}
 	for _, sd := range e.Short.Sessions {
 		v.Short.Sessions = append(v.Short.Sessions, buildSession(sd))
 	}
@@ -760,7 +763,8 @@ func characterTone(word string) string {
 }
 
 // agentWeight orders agents for their colors: agent time first, then model
-// tokens, as the day model ranks them.
+// tokens. Busy time, which orders the day's lists, does not pick colors, so
+// an agent kept the color it had before busy time led.
 func agentWeight(a diary.AgentUsage) int64 {
 	const tokenRoom int64 = 1_000_000_000_000 // above any month's tokens
 	return int64(a.Minutes)*tokenRoom + min(int64(a.Tokens.Total), tokenRoom-1)
@@ -853,23 +857,28 @@ func diaryTiles(e diary.Entry, u diary.UsualDay) []template.HTML {
 		pts = append(pts, store.TrendBucket{Label: e.Day, Count: now})
 		return spark{Points: pts, Label: fmt.Sprintf("The last %d active days, then this one", len(u.Series))}
 	}
-	// The day's run time rides on the agent time tile, worded apart: it is
-	// the sessions' wall clock, where agent time counts each agent apart.
-	// Its phrase never breaks: a wrap inside "4h 40m" strands the minutes.
-	ran := ""
-	if fig := runFigure(f.RunSeconds); fig != "" {
-		ran = strings.ReplaceAll("sessions ran "+fig, " ", "\u00a0")
+	// Busy time leads; agent time rides on its tile, worded apart: busy time
+	// is each session's wall clock at work, agent time each agent's minutes
+	// apart. A day whose busy time is all agent time (none of its sessions
+	// recorded run time) says so instead. Its phrases never break: a wrap
+	// inside "4h 40m" strands the minutes.
+	agent := ""
+	switch {
+	case f.Busy > 0 && f.RunSeconds == 0:
+		agent = "agent\u00a0time: no\u00a0busy\u00a0record"
+	case f.Minutes > 0:
+		agent = strings.ReplaceAll("agent time "+chartMinutes(int64(f.Minutes)), " ", "\u00a0")
 	}
-	minutes := tileSpec{Label: "Agent time", Icon: "clock", Value: chartMinutes(int64(f.Minutes)),
-		Sub:   joinSub(soFar, usual(chartMinutes(int64(u.Minutes))), ran),
-		Title: runTileTitle(f),
-		Delta: volumeDelta(f.Minutes, u.Minutes, judged, noJudgment),
-		Spark: series(func(x diary.Facts) int { return x.Minutes }, f.Minutes)}
-	if f.Minutes > 0 {
-		minutes.Anchor = "#diary-rhythm" // the rhythm draws only agent time
+	busy := tileSpec{Label: "Busy time", Icon: "clock", Value: busyFigure(f.Busy),
+		Sub:   joinSub(soFar, usual(busyFigure(u.Busy)), agent),
+		Title: busyTileTitle(f),
+		Delta: volumeDelta(f.Busy, u.Busy, judged, noJudgment),
+		Spark: series(func(x diary.Facts) int { return x.Busy }, f.Busy)}
+	if f.Busy > 0 {
+		busy.Anchor = "#diary-rhythm" // the rhythm draws busy time
 	}
-	if f.Minutes == 0 && f.Approximate {
-		minutes.Value, minutes.Sub, minutes.Delta = "", "not recorded before the usage ledger", delta{}
+	if f.Busy == 0 && f.Approximate {
+		busy.Value, busy.Sub, busy.Delta = "", "not recorded before the usage ledger", delta{}
 	}
 	tokens := tileSpec{Label: "Model tokens", Icon: "zap", Value: compactNum(f.Tokens),
 		Sub:    joinSub(soFar, usual(compactNum(u.Tokens))),
@@ -896,17 +905,35 @@ func diaryTiles(e diary.Entry, u diary.UsualDay) []template.HTML {
 		Delta:  volumeDelta(f.Kept, u.Kept, judged, noJudgment),
 		Spark:  series(func(x diary.Facts) int { return x.Kept }, f.Kept),
 		Anchor: "#diary-kept"}
-	return []template.HTML{statTile(minutes), statTile(tokens), statTile(closed), statTile(kept)}
+	return []template.HTML{statTile(busy), statTile(tokens), statTile(closed), statTile(kept)}
 }
 
-// runTileTitle is the agent time tile's tooltip on a day with run time: what
-// each figure counts, and how the run time splits. "" without run time.
-func runTileTitle(f diary.Facts) string {
-	if f.RunSeconds <= 0 {
+// busyFigure is a busy time as a tile prints it: rounded to the minute, "0m"
+// for none.
+func busyFigure(seconds int) string { return cmp.Or(runFigure(seconds), "0m") }
+
+// busyTileTitle is the busy time tile's tooltip: what busy time counts, how
+// the day's run time splits, what agent time counts, and which sessions'
+// agent time stands in for a busy time they never recorded. "" for a day with
+// neither.
+func busyTileTitle(f diary.Facts) string {
+	if f.Busy <= 0 && f.Minutes <= 0 {
 		return ""
 	}
-	return "Agent time counts each agent's active minutes apart, its subagents included. " +
-		strings.Replace(runSplit(core.RunTotal{Seconds: f.RunSeconds, Background: f.RunBackground}), "Ran ", "The day's sessions ran ", 1)
+	var parts []string
+	if f.RunSeconds > 0 {
+		parts = append(parts, strings.Replace(runSplit(core.RunTotal{Seconds: f.RunSeconds, Background: f.RunBackground}),
+			"Busy ", "The day's sessions were busy ", 1))
+	} else {
+		parts = append(parts, "Busy time counts the agent's turns (its model, its tool calls and its subagents) and "+
+			"the background commands it waited on; waits on you and idle time are left out.")
+	}
+	if f.BusyFromAgent > 0 {
+		parts = append(parts, plural(f.BusyFromAgent, "session", "sessions")+" recorded no busy time (a Codex "+
+			"session, or one harvested before busy time was measured): their agent time stands in.")
+	}
+	parts = append(parts, "Agent time counts each agent's active minutes apart, its subagents included.")
+	return strings.Join(parts, " ")
 }
 
 // joinSub joins a tile's sub-line phrases with a middle dot, skipping the
@@ -925,7 +952,7 @@ func joinSub(parts ...string) string {
 func buildThread(t diary.Thread, hours []time.Time, projects map[string]diary.Ref) dyThread {
 	out := dyThread{
 		Key: t.Key, ID: dyElementID(t.Key), Kind: string(t.Kind), Shipped: t.Shipped, Pinned: t.Pinned,
-		Minutes: diary.Duration(t.Minutes), Tokens: compactNum(t.Tokens.Total),
+		Busy: cmp.Or(runFigure(t.Busy), "0m"), Tokens: compactNum(t.Tokens.Total),
 		Count: len(t.Sessions), Counted: plural(len(t.Sessions), "session", "sessions"),
 		Shared: t.Shared, Unreport: t.Unreported,
 	}
@@ -980,9 +1007,12 @@ func buildThread(t diary.Thread, hours []time.Time, projects map[string]diary.Re
 	for _, c := range t.Commits {
 		out.Commits = append(out.Commits, buildCommit(c, nil))
 	}
+	// An hour it was worked in is one with busy time or agent time: a long
+	// tool run lights its hours, as a model message does.
 	spans := make([]presenceSpan, 0, len(t.Hours))
-	for i, m := range t.Hours {
-		if m > 0 && i < len(hours) {
+	for i := range hours {
+		busy := i < len(t.BusyHours) && t.BusyHours[i] > 0
+		if busy || (i < len(t.Hours) && t.Hours[i] > 0) {
 			spans = append(spans, presenceSpan{From: hours[i], To: hours[i].Add(time.Hour)})
 		}
 	}
@@ -1063,8 +1093,8 @@ func threadClause(t diary.Thread) string {
 	if len(t.Kept) > 0 {
 		parts = append(parts, plural(len(t.Kept), "item kept", "items kept"))
 	}
-	if t.Minutes > 0 {
-		parts = append(parts, diary.Duration(t.Minutes))
+	if t.Busy > 0 {
+		parts = append(parts, runFigure(t.Busy)+" busy")
 	}
 	if len(parts) == 0 {
 		parts = append(parts, plural(len(t.Sessions), "session", "sessions"))
@@ -1117,12 +1147,18 @@ func buildSession(sd diary.SessionDay) dySession {
 	out := dySession{
 		Pill: agentPill(sd.Harness, sd.Model), Account: sd.Account, Link: refLinkAs(sd.Session, cls, about, title),
 		FromPrompt: sd.AboutFrom == diary.AboutPrompt,
-		Minutes:    diary.Duration(sd.Minutes), Tokens: compactNum(sd.Tokens.Total),
-		Run: runFigure(sd.Run.Seconds), RunTitle: runSplit(sd.Run),
+		Busy:       runFigure(sd.Busy), BusyTitle: runSplit(sd.Run), ByAgent: sd.BusyFromAgent,
+		Minutes: diary.Duration(sd.Minutes), Tokens: compactNum(sd.Tokens.Total),
 		Unreported: sd.Unreported, Shared: sd.Shared, Started: sd.Started, Ended: sd.Ended,
 	}
-	if sd.Minutes == 0 && sd.Approximate {
-		out.Minutes = "" // from before the ledger: no agent time was recorded
+	switch {
+	case sd.BusyFromAgent:
+		// Its busy time is its agent time: one figure, marked.
+		out.Minutes, out.BusyTitle = "", busyFromAgentTitle+"."
+	case sd.Minutes == 0:
+		// No minute with a model message: no agent time to show beside the
+		// busy time; from before the ledger, none was recorded.
+		out.Minutes = ""
 	}
 	if sd.Approximate {
 		out.Approximate = "approximate"
@@ -1208,15 +1244,15 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 		{Name: "Cache write", Value: int64(tk.CacheCreation)}, {Name: "Cache read", Value: int64(tk.Cached)},
 	}}
 	v.Mix = mixBar(mix)
-	rank := rankSpec{Label: "Agent time by project", Unit: unitMinutes}
-	v.RankedBy = "agent time"
-	byTokens := e.Facts.Minutes == 0
+	rank := rankSpec{Label: "Busy time by project", Unit: unitMinutes}
+	v.RankedBy = "busy time"
+	byTokens := e.Facts.Busy == 0
 	if byTokens {
 		rank = rankSpec{Label: "Model tokens by project", Unit: unitTokens}
 		v.RankedBy = "model tokens"
 	}
 	for _, p := range e.Usage.Projects {
-		row := rankRow{Name: p.Label, Value: int64(p.Minutes)}
+		row := rankRow{Name: p.Label, Value: busyMinutes(p.Busy)}
 		if byTokens {
 			row.Value = int64(p.Tokens.Total)
 		}
@@ -1286,18 +1322,18 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 	v.Moments = len(v.Shipped)+len(v.Commits)+len(v.Flags)+len(v.Mishaps) > 0
 }
 
-// rhythmSpecOf is the day's agent time by hour, one column per local hour of
+// rhythmSpecOf is the day's busy time by hour, one column per local hour of
 // it, stacked by agent in the agents' colors (a restricted account's agent in
-// its model's, striped). Its full height stands for at least an hour of agent
+// its model's, striped). Its full height stands for at least an hour of busy
 // time, so a light day reads as light.
 func rhythmSpecOf(e diary.Entry, hours []time.Time, slots map[string]int) rhythmSpec {
-	spec := rhythmSpec{Label: "Agent time by hour", Unit: unitMinutes, Hours: hours, MinScale: 60}
+	spec := rhythmSpec{Label: "Busy time by hour", Unit: unitMinutes, Hours: hours, MinScale: 60}
 	for _, a := range e.Usage.Agents {
 		vals := make([]int64, len(e.Usage.Hours))
 		for i, h := range e.Usage.Hours {
 			for _, ah := range h.Agents {
 				if ah.Key == a.Key {
-					vals[i] = int64(ah.Minutes)
+					vals[i] = busyMinutes(ah.Busy)
 				}
 			}
 		}
@@ -1350,24 +1386,24 @@ func buildRail(m diary.MonthView, c dyViewContext) dyRail {
 		return rail
 	}
 	byDay := map[string]diary.MonthDay{}
-	maxMin := 0
+	maxBusy := 0
 	for _, md := range m.Days {
 		byDay[md.Day] = md
-		maxMin = max(maxMin, md.Facts.Minutes)
+		maxBusy = max(maxBusy, md.Facts.Busy)
 	}
 	end := start.AddDate(0, 1, 0)
 	todayKey, dayKey := c.today.Format("2006-01-02"), c.day.Format("2006-01-02")
 	var cells []monthDay
 	for d := start; d.Before(end); d = d.AddDate(0, 0, 1) {
 		md, ok := byDay[d.Format("2006-01-02")]
-		cell := monthDay{Value: int64(md.Facts.Minutes)}
+		cell := monthDay{Value: busyMinutes(md.Facts.Busy)}
 		if ok {
 			cell.Href = diaryHref(d, d)
 			cell.Note = railNote(md)
 		}
 		cells = append(cells, cell)
 	}
-	rail.Grid = monthGrid(monthSpec{Label: "Agent time per day", Unit: unitMinutes, Start: start, Days: cells,
+	rail.Grid = monthGrid(monthSpec{Label: "Busy time per day", Unit: unitMinutes, Start: start, Days: cells,
 		Today: todayKey, Selected: dayKey})
 
 	rail.Empty = true
@@ -1399,19 +1435,22 @@ func buildRail(m diary.MonthView, c dyViewContext) dyRail {
 		}
 		rail.Empty = false
 		row.Title = railNote(md)
-		row.Minutes = diary.Duration(md.Facts.Minutes)
-		if md.Facts.Minutes == 0 && md.Facts.Approximate {
-			// From before the usage ledger: its agent time was never recorded,
+		row.Busy = busyFigure(md.Facts.Busy)
+		switch {
+		case md.Facts.Busy == 0 && md.Facts.Approximate:
+			// From before the usage ledger: its time was never recorded,
 			// which is not the same as none.
-			row.Minutes = "n/a"
-			row.Title += " · agent time not recorded before the usage ledger"
+			row.Busy = "n/a"
+			row.Title += " · busy time not recorded before the usage ledger"
+		case md.Facts.Busy > 0 && md.Facts.RunSeconds == 0:
+			row.Title += " · busy time is agent time: no busy record"
 		}
 		row.Word, row.Rule = md.Character.Word, md.Character.Rule
 		row.Sessions = md.Facts.Sessions
-		if maxMin > 0 {
-			row.Bar = max(4, md.Facts.Minutes*100/maxMin)
+		if maxBusy > 0 {
+			row.Bar = max(4, md.Facts.Busy*100/maxBusy)
 		}
-		if md.Facts.Minutes == 0 {
+		if md.Facts.Busy == 0 {
 			row.Bar = 0
 		}
 		for _, p := range md.Projects {

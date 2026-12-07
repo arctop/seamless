@@ -924,7 +924,7 @@ func TestDiaryJS_StaysOnTheSharedPaths(t *testing.T) {
 }
 
 // The rail names a run of quiet days by its oldest and its newest day, however
-// long the run, and a day from before the usage ledger shows its agent time
+// long the run, and a day from before the usage ledger shows its busy time
 // as not recorded, never as 0m.
 func TestDiaryRail_QuietRunsAndDaysBeforeTheLedger(t *testing.T) {
 	start := time.Date(2026, 10, 1, 0, 0, 0, 0, time.Local)
@@ -949,8 +949,8 @@ func TestDiaryRail_QuietRunsAndDaysBeforeTheLedger(t *testing.T) {
 	require.Equal(t, []string{"Sat 31", "Fri 30", "Thu 1 to Thu 29"}, labels,
 		"a quiet run of 29 days reads as its oldest and its newest day")
 	require.True(t, rail.Rows[2].Quiet)
-	require.Equal(t, "n/a", rail.Rows[1].Minutes, "agent time before the ledger is not recorded, which is not 0m")
-	require.Contains(t, rail.Rows[1].Title, "agent time not recorded before the usage ledger")
+	require.Equal(t, "n/a", rail.Rows[1].Busy, "busy time before the ledger is not recorded, which is not 0m")
+	require.Contains(t, rail.Rows[1].Title, "busy time not recorded before the usage ledger")
 	require.True(t, rail.Rows[1].Selected)
 }
 
