@@ -196,6 +196,18 @@ func TestRwWordMarks(t *testing.T) {
 	require.Equal(t, `<span class="badge ok" data-word="done">done</span>`, string(taskBadge(statusWord("done"))))
 	odd := waitingWord([]string{`a"<b>`})
 	require.Contains(t, string(taskBadge(odd)), `>waiting on a&#34;&lt;b&gt;</span>`)
+	require.Contains(t, string(taskBadge(odd)), `title="Waiting on a&#34;&lt;b&gt; (a person`)
+}
+
+// TestRwWaitingWordHintCarriesTheList: the stylesheet clamps a waiting chip to
+// one line, so the hint carries every name in the list; a gate that names
+// nobody keeps the plain hint.
+func TestRwWaitingWordHintCarriesTheList(t *testing.T) {
+	long := []string{"finance-os's own attended session, owner present (sealed)", "ip-os's own attended session", "hardware"}
+	w := waitingWord(long)
+	require.Equal(t, "waiting on finance-os's own attended session, owner present (sealed), ip-os's own attended session and hardware", w.Text)
+	require.Equal(t, "Waiting on finance-os's own attended session, owner present (sealed), ip-os's own attended session and hardware (a person, or an event outside Seamless).", w.Hint)
+	require.Equal(t, "Waits on a person, or an event outside Seamless.", waitingWord(nil).Hint)
 }
 
 // TestRwTemplatesPrintNoRawTaskStatus is the "one vocabulary" guard over the
