@@ -109,14 +109,18 @@ func wordFor(f taskFacts) taskWord {
 }
 
 // waitingWord names who a task waits on, verbatim ("waiting on owner and
-// hardware"); a gate that names nobody waits on people.
+// hardware"); a gate that names nobody waits on people. A named list goes
+// into the hint too: the chip clamps a long one to a line (console.css), and
+// the hint is where the rest of it reads.
 func waitingWord(who []string) taskWord {
-	text := "waiting on people"
-	if len(who) > 0 {
-		text = "waiting on " + approval.JoinAnd(who)
-	}
-	return taskWord{Key: wordWaiting, Text: text, Tone: "warn",
+	w := taskWord{Key: wordWaiting, Text: "waiting on people", Tone: "warn",
 		Hint: "Waits on a person, or an event outside Seamless."}
+	if len(who) > 0 {
+		list := approval.JoinAnd(who)
+		w.Text = "waiting on " + list
+		w.Hint = "Waiting on " + list + " (a person, or an event outside Seamless)."
+	}
+	return w
 }
 
 // statusWord words a bare status, a row that carries nothing else.

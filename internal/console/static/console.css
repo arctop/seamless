@@ -832,6 +832,21 @@ code, .mono { font-family: var(--font-mono); font-size: 0.92em; }
 .kind.ok    { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
 .kind.pop   { background: var(--pop-soft); color: var(--pop-strong); border-color: transparent; }
 .kind.warn  { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+/* The waiting word names who a task waits on verbatim (waitingWord), and a
+   gate's who can be a sentence: the one task word with no bound. It stays one
+   line and ellipsizes, its title carrying the whole list, so it never takes a
+   row's width from the title beside it (a grid's auto column, a flex row's
+   unshrinking chip). clip, not hidden, keeps the inline-block's baseline where
+   a chip in running text expects it; the badge leaves inline-flex because
+   text-overflow never reaches a flex box's own text. */
+.kind[data-word="waiting"], .badge[data-word="waiting"] {
+  max-width: min(30ch, 40vw);
+  overflow: hidden;
+  overflow: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.badge[data-word="waiting"] { display: inline-block; }
 
 /* ===========================================================================
    SECTIONS & EMPTY
