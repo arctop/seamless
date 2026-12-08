@@ -133,7 +133,7 @@ func TestBoardPage_ListsAndFilters(t *testing.T) {
 	require.Contains(t, html, `<option value="_example_agent">account _example_agent (2)</option>`)
 	require.Contains(t, html, `id="board-`+f.control.ID+`"`, "id-keyed rows for the morph")
 	require.NotContains(t, html, `id="board-`+f.direct.ID+`"`)
-	require.Contains(t, html, `href="/console/board" data-seam-query>Clear</a>`)
+	require.Regexp(t, `href="/console/board" data-seam-query>(<svg[^>]*>.*?</svg>)?Clear</a>`, html)
 
 	req := authedReq(httptest.NewRequest(http.MethodGet, "/console/board?type=chat", nil))
 	req.Header.Set("Accept", "application/json")
@@ -173,7 +173,7 @@ func TestBoardPage_IsReadOnly(t *testing.T) {
 	html := lkGet(t, mux, "/console/board")
 	page := html[strings.Index(html, "data-board>"):]
 	posts := regexp.MustCompile(`<form[^>]*method="post"[^>]*>`).FindAllString(page, -1)
-	require.Equal(t, []string{`<form method="post" action="/console/board/inbox/read">`}, posts)
+	require.Equal(t, []string{`<form class="kit-head-end" method="post" action="/console/board/inbox/read">`}, posts)
 	for _, word := range []string{"board_post</code> as", "name=\"text\"", "Open a channel", "Add member", "Close channel"} {
 		require.NotContains(t, html, word)
 	}

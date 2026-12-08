@@ -265,13 +265,16 @@ func TestWfNavSurfacesDeriveFromTheRegistry(t *testing.T) {
 		require.Equal(t, m[3], m[4], "the tip and the label are one name")
 		got = append(got, m[1]+" "+m[2]+" "+m[4])
 	}
-	for _, sc := range visibleScreens(featuresAll(true), levelAdvanced) {
+	// Family fences are on, so the Families screen is placed beside the
+	// registry's, after the Server group (withFamiliesScreen).
+	for _, sc := range withFamiliesScreen(visibleScreens(featuresAll(true), levelAdvanced), true) {
 		if sc.NavRow {
 			want = append(want, sc.Href+" "+sc.Key+" "+sc.Label)
 		}
 	}
 	require.Equal(t, want, got)
 	require.Contains(t, got, "/console/mishaps f Mishaps")
+	require.Contains(t, got, "/console/families z Families")
 
 	var rows, labels []string
 	for _, r := range LevelMatrix() {

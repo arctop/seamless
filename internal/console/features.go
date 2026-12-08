@@ -180,6 +180,34 @@ type featureCard struct {
 	// needs peer_auth, on a daemon without it (features.PeerAuthNote). Empty on
 	// every other row.
 	Needs string `json:"needs,omitempty"`
+	// Screens are the feature's own screens this request's sidebar offers
+	// (withFeatureScreens): the row's way to them, so a feature just turned
+	// on is one click from where it lives. Empty for a feature with no screen
+	// (tool-time rules) and for one whose screens are hidden.
+	Screens []featureScreen `json:"-"`
+}
+
+// featureScreen is one link from a feature's Settings row to a screen it owns.
+type featureScreen struct {
+	Label string
+	Href  string
+}
+
+// withFeatureScreens gives each row the screens of its feature that offered
+// holds, in sidebar order. offered is the request's own list (offeredScreens),
+// so a row never links a screen the sidebar hides: one of a feature that is
+// off, or of a level that does not show it. A screen that outlives its switch
+// (Held for restricted accounts' proposals, Families while a fence still
+// holds) stays linked from its row, as it stays in the sidebar.
+func withFeatureScreens(cards []featureCard, offered []screen) []featureCard {
+	for i, c := range cards {
+		for _, sc := range offered {
+			if sc.NavRow && sc.Feature != "" && string(sc.Feature) == c.Key {
+				cards[i].Screens = append(cards[i].Screens, featureScreen{Label: sc.Label, Href: sc.Href})
+			}
+		}
+	}
+	return cards
 }
 
 // featureIcons are the rows' glyphs, by feature. A feature missing here gets

@@ -49,8 +49,13 @@ type settingsData struct {
 	FamilyEditors      []familyEditor        `json:"familyEditors"`
 	FamilyOptions      []familyProjectOption `json:"familyOptions"`
 	// FamiliesPage says the family page shows (families.go: family fences
-	// on, or a fenced family that still holds): the family manager links it.
-	FamiliesPage bool `json:"familiesPage,omitempty"`
+	// on, or a fenced family that still holds): Workspaces draws its Fenced
+	// families panel, which opens it. Fenced are that panel's families
+	// (filled for the Workspaces section's page only), and FamiliesOn says a
+	// fence can be changed there, so the panel's button says Manage.
+	FamiliesPage bool         `json:"familiesPage,omitempty"`
+	Fenced       []familyView `json:"-"`
+	FamiliesOn   bool         `json:"-"`
 	// BylineHidden reports that the owner hid the "by Arctop" line under the
 	// sidebar's Seamless name: Experience's Sidebar byline switch, stored for
 	// every browser (settings_byline.go).
@@ -137,6 +142,13 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	var fenced []familyView
+	if familiesPage && section.ID == "workspaces" && !wantsJSON(r) {
+		if fenced, err = s.fencedFamilyViews(ctx); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	briefing, overridden, err := store.BriefingConfig(ctx, s.db(ctx), s.cfg.BriefingCfg)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -215,6 +227,8 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		FamilyEditors:      familyEditors,
 		FamilyOptions:      familyOptions,
 		FamiliesPage:       familiesPage,
+		Fenced:             fenced,
+		FamiliesOn:         s.familiesOn(ctx),
 		BylineHidden:       s.bylineHidden(ctx),
 
 		ConsoleLevel:           lvl.Level.String(),
@@ -235,6 +249,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 	// for an agent (toolrules.go).
 	data.Features = s.toolRulesKept(ctx, data.Features)
 	data.Features = toolRulesPrompt(data.Features, switched == features.ToolRules)
+	data.Features = withFeatureScreens(data.Features, s.offeredScreens(ctx, featuresCfg, lvl.Level))
 	data.SectionStatus = s.settingsSectionStates(&data, lvl.Level, time.Now())
 	data.Subnav = settingsSubnav(lvl.Level, section.ID, data.SectionStatus)
 	s.render(w, r, "settings", pageData{

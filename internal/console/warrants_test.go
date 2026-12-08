@@ -398,10 +398,19 @@ func TestWr_QueueAndBadge(t *testing.T) {
 	require.Contains(t, body, `data-max="2"`)
 	require.Contains(t, body, `data-wr-flag>large_diff<`)
 	require.Contains(t, body, `href="/console/warrants/`+m.ID+`"`)
+	// A row names its target, which tells two requests for one action apart.
+	require.Contains(t, body, `<span class="wr-where-key">change</span> <code>42</code>`)
+	require.Contains(t, body, `<span class="wr-where-key">repo</span> <code>example/app</code>`)
+	require.Contains(t, body, `aria-label="Review `+wrtCatalog+`/merge_change `, "a row's Review names the warrant it opens")
 
 	var d wrQueueData
 	r.data(warrantsPath, &d)
 	require.Len(t, d.Awaiting, 2)
+	for _, row := range d.Awaiting {
+		if row.ID == m.ID {
+			require.Equal(t, []wrField{{Name: "change", Value: "42", String: true}, {Name: "repo", Value: "example/app", String: true}}, row.Target)
+		}
+	}
 	require.Equal(t, 2, d.MaxBatch)
 	require.Equal(t, 1, d.Batchable)
 	require.Empty(t, d.History)

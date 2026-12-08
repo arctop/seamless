@@ -47,6 +47,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/passkey"
@@ -56,6 +57,48 @@ import (
 
 // familiesPath is the family page.
 const familiesPath = "/console/families"
+
+// familiesScreen is the Families screen's registry entry. Like Warrants it is
+// not in screens: it shows while family fences are on, and also while they
+// are off with a fence that still holds (the page is read-only then), which
+// the registry's feature gate cannot say. withFamiliesScreen places it, in
+// the Server group (what agents can reach), while the family pages show. Its
+// chord is z.
+var familiesScreen = screen{ID: "families", Label: "Families", Icon: "folder-tree", Href: familiesPath, Group: groupServer, Key: "z",
+	Min: levelBasic, Feature: features.FamilyFences, NavRow: true}
+
+// withFamiliesScreen returns visible with the Families screen after the
+// Server group's last entry (ahead of Settings when the level shows no Server
+// screen) when shown, or visible itself.
+func withFamiliesScreen(visible []screen, shown bool) []screen {
+	if !shown {
+		return visible
+	}
+	at := -1
+	for i, sc := range visible {
+		if sc.Group == groupServer {
+			at = i
+		}
+	}
+	if at < 0 {
+		return beforeTail(visible, []screen{familiesScreen})
+	}
+	return slices.Concat(visible[:at+1:at+1], []screen{familiesScreen}, visible[at+1:])
+}
+
+// familiesOffered is familiesVisible for the sidebar, failure-soft like the
+// badges: a read that fails costs the nav row, not the page.
+func (s *Service) familiesOffered(ctx context.Context, feats config.Features) bool {
+	if features.Enabled(feats, features.FamilyFences) {
+		return true
+	}
+	fenced, err := store.FencedFamilies(ctx, s.writeDB())
+	if err != nil {
+		s.logger.Warn("console: fenced families for the sidebar", "error", err)
+		return false
+	}
+	return len(fenced) > 0
+}
 
 // familyDecidedByAgent is decided_by for a pure tightening one of the owner's
 // agents confirmed through the console (its process on the peer_auth socket):
@@ -155,8 +198,8 @@ func (s *Service) familiesShown(next http.HandlerFunc) http.HandlerFunc {
 }
 
 // familiesVisible reports whether the family surfaces show: the feature on,
-// or a fenced family that still holds. Settings > Workspaces links the family
-// page by it.
+// or a fenced family that still holds. Settings > Workspaces draws its
+// Fenced families panel by it.
 func (s *Service) familiesVisible(ctx context.Context) (bool, error) {
 	if s.familiesOn(ctx) {
 		return true, nil
@@ -278,6 +321,31 @@ type familyView struct {
 // LevelPill is the family's level as the isolation pill draws it.
 func (f familyView) LevelPill() any { return isolationPill(f.Level) }
 
+// Compartments counts the members that keep a fence of their own.
+func (f familyView) Compartments() int {
+	n := 0
+	for _, m := range f.Members {
+		if m.Role == "compartment" {
+			n++
+		}
+	}
+	return n
+}
+
+// levelChoice is a level field drawn as segments (the family-level-seg
+// template): the levels offered, the one chosen ("" chooses the first) and
+// the group's accessible name.
+type levelChoice struct {
+	Levels   []core.Isolation
+	Selected string
+	Label    string
+}
+
+// levelPick builds a level field's segments.
+func levelPick(levels []core.Isolation, selected, label string) levelChoice {
+	return levelChoice{Levels: levels, Selected: selected, Label: label}
+}
+
 // familyMemberView is one member and its role.
 type familyMemberView struct {
 	Project string `json:"project"`
@@ -369,6 +437,24 @@ func (s *Service) familyViewOf(ctx context.Context, f store.FencedFamily, withCh
 	return v, nil
 }
 
+// fencedFamilyViews is every fenced family as a row shows it (no change
+// record): Settings > Workspaces' Fenced families panel.
+func (s *Service) fencedFamilyViews(ctx context.Context) ([]familyView, error) {
+	fenced, err := store.FencedFamilies(ctx, s.writeDB())
+	if err != nil {
+		return nil, err
+	}
+	views := make([]familyView, 0, len(fenced))
+	for _, f := range fenced {
+		v, err := s.familyViewOf(ctx, f, false)
+		if err != nil {
+			return nil, err
+		}
+		views = append(views, v)
+	}
+	return views, nil
+}
+
 // familiesModel reads the page's model: every fenced family (with its change
 // record when one is named), the open families, and the forms' choices.
 func (s *Service) familiesModel(ctx context.Context, name string) (familiesData, error) {
@@ -458,7 +544,7 @@ func (s *Service) familiesPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, "families", pageData{Title: "Families", Active: "projects", Data: d})
+	s.render(w, r, "families", pageData{Title: "Families", Active: "families", Data: d})
 }
 
 // familyPage is one family's page: GET /console/families/{name}.
@@ -477,7 +563,7 @@ func (s *Service) familyPage(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, "No family named "+name+".")
 		return
 	}
-	s.render(w, r, "families", pageData{Title: "Family " + name, Active: "projects", Data: d})
+	s.render(w, r, "families", pageData{Title: "Family " + name, Active: "families", Data: d})
 }
 
 // --- Words --------------------------------------------------------------------
@@ -856,7 +942,7 @@ func (s *Service) renderFamilyPreview(w http.ResponseWriter, r *http.Request, ch
 		return
 	}
 	d.Preview = pd
-	s.render(w, r, "families", pageData{Title: "Preview: " + pd.Summary, Active: "projects", Data: d})
+	s.render(w, r, "families", pageData{Title: "Preview: " + pd.Summary, Active: "families", Data: d})
 }
 
 // familyMoved answers a decision whose preview no longer holds: the world

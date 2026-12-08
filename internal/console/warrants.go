@@ -191,6 +191,10 @@ type wrRow struct {
 	NoReceipt bool `json:"no_receipt,omitempty"`
 	// Flags are the executor's latest prechecks.
 	Flags []string `json:"flags,omitempty"`
+	// Target is the warrant's target, the field that says where it acts:
+	// what tells two requests for one action apart in a list. Empty when
+	// the stored bytes do not parse.
+	Target []wrField `json:"target"`
 }
 
 // ShortHash is the hash's first twelve hex digits.
@@ -297,6 +301,10 @@ func (s *Service) wrRowOf(ctx context.Context, cats *wrCatalogs, w store.Warrant
 	a := cats.action(w)
 	if a != nil {
 		row.Title = a.Title
+	}
+	row.Target = []wrField{}
+	if parsed, err := warrant.ParseWarrant(w.Canonical); err == nil {
+		row.Target = wrStringFields(parsed.Target)
 	}
 	row.Batchable = w.AwaitsSignature(now) && w.Renews == "" && a != nil && a.Batchable
 	if w.State == store.WarrantRequested {
@@ -799,12 +807,11 @@ func (s *Service) wrApproverNames(ctx context.Context) map[string]string {
 	return out
 }
 
-// wrBatchMember is one warrant of a batch, as its page lists it.
+// wrBatchMember is one warrant of a batch, as its page lists it: its row
+// (with its target) and its hash in groups.
 type wrBatchMember struct {
 	wrRow
 	Groups []string `json:"-"`
-	// Target is the warrant's target, the field that says where it acts.
-	Target []wrField `json:"target"`
 }
 
 // wrBatchData is a batch's page.
@@ -839,11 +846,7 @@ func (s *Service) wrBatchData(r *http.Request, ref wrRef) (wrBatchData, error) {
 		if err != nil {
 			return wrBatchData{}, err
 		}
-		member := wrBatchMember{wrRow: row, Groups: wrGroups(m.Hash, 8), Target: []wrField{}}
-		if parsed, err := warrant.ParseWarrant(m.Canonical); err == nil {
-			member.Target = wrStringFields(parsed.Target)
-		}
-		d.Members = append(d.Members, member)
+		d.Members = append(d.Members, wrBatchMember{wrRow: row, Groups: wrGroups(m.Hash, 8)})
 		if m.Batch == ref.batch.ID {
 			d.Signed = true
 		}

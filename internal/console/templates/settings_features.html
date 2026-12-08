@@ -22,7 +22,9 @@
            part its switch cannot change (tool-time rules' Claude Code hook)
            carries its own note and, under it, a prompt for an agent with a
            Copy button: open just after the switch changed (?switched=,
-           toolRulesPrompt), folded while the feature is on. */ -}}
+           toolRulesPrompt), folded while the feature is on. A row whose
+           feature has screens the sidebar offers links them (Open Board),
+           ahead of its switch. */ -}}
       <form class="feature-rows" method="post" action="/console/settings/features" data-features-form data-autosave data-autosave-note="Agents see it from their next session.">
         {{range .Features}}
         <div class="feature-row{{if .Enabled}} is-on{{end}}" data-feature="{{.Key}}" id="feature-{{.Key}}"{{with .SwitchNote}} data-autosave-note="{{.}}"{{end}}>
@@ -32,6 +34,7 @@
             <p class="feature-row-line" id="feature-line-{{.Key}}">{{.Line}}</p>
             {{with .Needs}}<p class="feature-row-needs">{{.}}</p>{{end}}
           </div>
+          {{with .Screens}}<span class="feature-row-screens">{{range .}}<a class="btn small" href="{{.Href}}" data-feature-screen="{{.Href}}">Open {{.Label}} {{icon "arrow-right"}}</a>{{end}}</span>{{end}}
           <label class="set-switch"><input type="checkbox" role="switch" name="{{.Field}}" value="1" aria-label="{{.Label}}" aria-describedby="feature-line-{{.Key}}"{{if .Enabled}} checked{{end}}><span class="brief-switch" aria-hidden="true"></span></label>
         </div>
         {{with .Prompt}}
