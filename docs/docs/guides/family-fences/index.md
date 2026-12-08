@@ -199,10 +199,16 @@ into one project outside it, for the item kinds you list:
   would enter every briefing there.
 - **`board`**: opens the [message board](https://thereisnospoon.org/docs/reference/mcp/board/#what-may-go-where)'s
   edge between the family's plain members and the destination, both ways.
-- **`warrant`**: kept for warrants. What an executor may read of a warrant
-  filed from inside the family before you sign follows its `cleared_for`
-  entry in the config file's warrants block, which may name the family's
-  label, `family:example-co`
+- **`warrant`**: kept for warrants. A flow of this kind on the family page
+  goes into a project, and an executor is no project, so it decides nothing
+  for one. Whether a warrant filed from inside the family reaches an
+  executor before you sign (and runs unsigned when its action is automatic)
+  is the clearance rule, with the executor's `cleared_for` entry in the
+  config file's warrants block read as the standing flows of kind `warrant`
+  into it: the family's label, `family:example-co`, as the family's flow, a
+  project's slug as a flow out of that project. A plain member's content is
+  cleared only through the family's label, and a compartment's needs its own
+  slug and the family's label together
   ([configuration](https://thereisnospoon.org/docs/reference/configuration/)).
 
 Opening a flow is a release; ending one is a tightening, and an ended flow

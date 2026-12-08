@@ -1488,10 +1488,10 @@ var dgAccepted = []struct {
 
 	// Open: tool-time rules (task 01M92KX5R0X4NT3V4SFRFMTVP2), an optional
 	// feature, off by default. Off, every install still gains its route, whose
-	// answer is the plain ack (the script's last step); the feature registry's
-	// sixth row, which Settings counts (the tell entry above counts both); and
-	// the Home welcome card's unchecked opt-in after write screening's and
-	// tells', shown to every install that has not picked a level yet.
+	// answer is the plain ack (the script's last step); a feature registry row,
+	// which Settings counts (the entry above counts every row); and the Home
+	// welcome card's unchecked opt-in after write screening's and the message
+	// board's, shown to every install that has not picked a level yet.
 	{"transcript.json", "tool rules: the pre-tool-use route's off answer, the plain ack",
 		",\n  {\n    \"request\": {\n      \"body\": {\n        \"cwd\": \"/work/example-open-alpha\",\n" +
 			"        \"hook_event_name\": \"PreToolUse\",\n        \"session_id\": \"dg-claude-0001\",\n" +

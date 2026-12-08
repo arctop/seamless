@@ -543,10 +543,16 @@ in the destination. Memories and trials never go through a flow: a memory
 would enter every briefing there.</li>
 <li><strong><code>board</code></strong>: opens the <a href="../../reference/mcp/board/#what-may-go-where">message board</a>'s
 edge between the family's plain members and the destination, both ways.</li>
-<li><strong><code>warrant</code></strong>: kept for warrants. What an executor may read of a warrant
-filed from inside the family before you sign follows its <code>cleared_for</code>
-entry in the config file's warrants block, which may name the family's
-label, <code>family:example-co</code>
+<li><strong><code>warrant</code></strong>: kept for warrants. A flow of this kind on the family page
+goes into a project, and an executor is no project, so it decides nothing
+for one. Whether a warrant filed from inside the family reaches an
+executor before you sign (and runs unsigned when its action is automatic)
+is the clearance rule, with the executor's <code>cleared_for</code> entry in the
+config file's warrants block read as the standing flows of kind <code>warrant</code>
+into it: the family's label, <code>family:example-co</code>, as the family's flow, a
+project's slug as a flow out of that project. A plain member's content is
+cleared only through the family's label, and a compartment's needs its own
+slug and the family's label together
 (<a href="../../reference/configuration/">configuration</a>).</li>
 </ul>
 <p>Opening a flow is a release; ending one is a tightening, and an ended flow
