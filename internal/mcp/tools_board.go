@@ -79,8 +79,8 @@ func boardPostTool() mcp.Tool {
 			"typed control or status message whose fields carry no free text: where two sessions work on two sides of "+
 			"a fence, only control messages go into a compartment and only status messages come out of one, and "+
 			"nothing goes between two compartments or across a fenced family's edge. Point at tasks and notes by id in "+
-			"refs; a message never creates or changes a task. The recipient reads it with board_read. Refused, each in "+
-			"its own words: a session that is not found or not active; a channel you are not a member of; a recipient "+
+			"refs; a message never creates or changes a task. Seamless shows it to each recipient once, at its next "+
+			"prompt or Seamless tool call; board_read takes it sooner. Refused, each in its own words: a session that is not found or not active; a channel you are not a member of; a recipient "+
 			"across a fence, or one that takes only typed messages from this session; fields their schema does not "+
 			fmt.Sprintf("take; a ref that names no task or note you can read; and text over %d bytes.", boardMaxTextBytes)),
 		mcp.WithString("to", mcp.Description("the recipient: a session of your own account -- its name (the cc/<id> "+
@@ -291,12 +291,13 @@ func (s *Server) handleBoardPost(ctx context.Context, req mcp.CallToolRequest) (
 	case err != nil:
 		return errResult(tool, err)
 	}
-	// MB4 delivers it from here (the notice path), and MB5 records
-	// board.posted; until then the recipient reads it with board_read.
+	// It waits for its recipients from here: the notice path hands it to each
+	// at its next prompt or Seamless tool call (board_deliver.go). MB5
+	// records board.posted here.
 	return jsonResult(map[string]any{
 		"status": "posted", "id": posted.ID, "to": toName, "to_kind": string(posted.ToKind), "recipients": recipients,
 		"sent_at": posted.CreatedAt, "from": boardSessionRef(actor.session),
-		"delivery": "the recipient reads it with board_read",
+		"delivery": boardPostDelivery,
 	})
 }
 

@@ -721,6 +721,10 @@ func runServe(args []string) error {
 		PlanCapture: cfg.PlanCapture, LocalHost: config.Hostname(), Logger: logger,
 		Features: cfg.Features, Screening: screen, RevokeSessionLeases: revokeLeases, Approvals: hookApprovals,
 		ReadGrants: cfg.Isolation.Requests, Transcripts: transcriptCopies,
+		// The message board's delivery is the MCP server's: a prompt, a
+		// session start and a tool call take from the same cursor, and each
+		// message's edge is judged again in one place.
+		BoardMessages: mcpSrv.BoardHookDelivery,
 		// The daemon's own build: a release's is named on every session-start
 		// answer, and a main session is told when its seam or relay is behind.
 		Build: update.BuildToken(distribution, version),

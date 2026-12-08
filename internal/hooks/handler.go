@@ -112,6 +112,15 @@ type Config struct {
 	// (build_notice.go). Any other token -- a source build, or "" in tests --
 	// sets no header and compares nothing.
 	Build string
+	// BoardMessages delivers the message board's waiting messages
+	// (features.message_board) to a conversation's sessions, in the order
+	// given, taking each once: blocks are the <seam-message> blocks and the
+	// line saying what still waits, notice -- at a prompt -- the line naming
+	// the messages a tool result carried since the last prompt; "" for none.
+	// The daemon wires it to the MCP server's (mcp.Server.BoardHookDelivery),
+	// which judges each message's edge again as it delivers it, so both edges
+	// share one delivery. nil delivers nothing (board.go).
+	BoardMessages func(ctx context.Context, sessionIDs []string, prompt bool) (notice, blocks string)
 	// Now is the clock the lease expiry warnings read; nil means time.Now.
 	Now func() time.Time
 	// Timeout bounds each hook's work (hookTimeout, 2 seconds, when zero).
@@ -147,6 +156,7 @@ type Handler struct {
 	features      config.Features
 	screening     *screening.Service
 	revokeLeases  func(ctx context.Context, sessionID string) (int64, error)
+	boardDeliver  func(ctx context.Context, sessionIDs []string, prompt bool) (notice, blocks string)
 	approvals     Approvals
 	readGrants    bool
 	transcripts   *transcripts.Service
@@ -190,7 +200,8 @@ func NewHandler(cfg Config) *Handler {
 		planCapture: cfg.PlanCapture, plansDir: cfg.PlansDir,
 		localHost: strings.ToLower(strings.TrimSpace(cfg.LocalHost)),
 		features:  cfg.Features, screening: cfg.Screening, revokeLeases: cfg.RevokeSessionLeases, approvals: cfg.Approvals, readGrants: cfg.ReadGrants, transcripts: cfg.Transcripts, now: cfg.Now, timeout: cfg.Timeout, logger: cfg.Logger,
-		live: newLiveUsage(),
+		boardDeliver: cfg.BoardMessages,
+		live:         newLiveUsage(),
 	}
 }
 
@@ -489,6 +500,11 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	// a subagent's would spend it on the child.
 	if p.AgentType == "" {
 		briefing = injectNotice(briefing, h.claimNotice(ctx, client, p.SessionID, reach))
+		// The message board's messages waiting for the conversation
+		// (board.go) go in front of the briefing, after every notice is in
+		// it: a client that truncates keeps the head.
+		_, messages := h.boardMessages(ctx, client, p.SessionID, reach, false)
+		briefing = leadWith(messages, briefing)
 		// A flagged session of this caller's whose end signal never came: a
 		// crashed agent's next start is the likeliest next contact
 		// (transcript.go). Under peer_auth, so is a conversation's owed usage
@@ -1090,7 +1106,8 @@ func (h *Handler) completeClaudeSessions(ctx context.Context, client Client, p e
 }
 
 // endedSession closes out one session a SessionEnd completed: its task claims
-// and repo locks are released, its leases on locked projects end, and its
+// and repo locks are released, it leaves the message board's channels with
+// what waited for it there expired, its leases on locked projects end, and its
 // session.ended event is recorded under its own project. took is whether it
 // took the conversation's harvest; the event carries the findings it ended
 // with, so a row the harvest skipped never carries the harvest's text.
@@ -1102,6 +1119,9 @@ func (h *Handler) endedSession(ctx context.Context, client Client, sess core.Ses
 	locksReleased, kerr := store.ReleaseRepoLocksForSession(ctx, h.db, sess.ID, now)
 	if kerr != nil {
 		h.recordHookError(ctx, "session-end-release-locks", client, kerr, "session", sess.ID)
+	}
+	if _, _, berr := store.EndBoardSession(ctx, h.db, sess.ID, now); berr != nil {
+		h.recordHookError(ctx, "session-end-board", client, berr, "session", sess.ID)
 	}
 	if h.revokeLeases != nil {
 		if _, lerr := h.revokeLeases(ctx, sess.ID); lerr != nil {
@@ -1517,15 +1537,16 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 	// once per change), and a lease of this session's ending within
 	// access.ExpiryWarning: the injection leads with them -- what was lost,
 	// who holds the lock now, or when access ends and how to ask again.
+	// The message board's messages waiting for the conversation (board.go)
+	// follow the notices, ahead of the recall; a recap of the messages tool
+	// results carried since the last prompt joins the notices.
+	recap, messages := h.boardMessages(ctx, client, p.SessionID, reach, true)
 	notice := joinNotices(h.claimNotice(ctx, client, p.SessionID, reach),
 		h.repoLockNotice(ctx, client, p.SessionID, amb, ambFound, reach),
-		h.expiryNotice(ctx, h.ambientSessionID(ctx, client, p.SessionID)))
+		h.expiryNotice(ctx, h.ambientSessionID(ctx, client, p.SessionID)), recap)
+	out = leadWith(messages, out)
 	if notice != "" {
-		block := injectNotice("", notice)
-		if out != "" {
-			block += "\n" + out
-		}
-		out = block
+		out = leadWith(injectNotice("", notice), out)
 	}
 	// The Diary's mid-session harvest (usage_live.go): while the feature is
 	// on, at most once per usageLiveInterval, the conversation's usage is kept

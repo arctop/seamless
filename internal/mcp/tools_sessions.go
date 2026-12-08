@@ -765,6 +765,10 @@ func (s *Server) handleSessionEnd(ctx context.Context, req mcp.CallToolRequest) 
 	if err != nil {
 		return errResult("session_end", err)
 	}
+	// It leaves the board's channels, and what waited for it there expires.
+	if _, _, err := store.EndBoardSession(ctx, s.cfg.DB, sess.ID, now); err != nil {
+		return errResult("session_end", err)
+	}
 	// The session's leases on locked projects end with it, and its read
 	// grants.
 	s.revokeSessionLeases(ctx, sess.ID)

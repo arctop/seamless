@@ -254,7 +254,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-eight-hooks">Claude Code: eight hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#tool-time-rules">Tool-time rules</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-eight-hooks">Claude Code: eight hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#board-messages">Board messages</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#tool-time-rules">Tool-time rules</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </details>
   <p>Seamless installs hooks for two clients: eight for Claude Code (including
@@ -355,7 +355,7 @@ install order:</p>
 <td>command (<code>seam hook session-start</code>)</td>
 <td>10s</td>
 <td><code>/api/hooks/session-start</code></td>
-<td>Registers the agent's cwd in the repo→project map, assembles the <code>&lt;seam-briefing&gt;</code>, and creates or resumes an opaque <code>cc/&lt;prefix&gt;-&lt;digest&gt;</code> ambient handle keyed by the full external ID, stamped with the <a href="#what-rides-on-the-query-string">agent process</a> that ran the hook. A <a href="#claim-notices">claim the conversation lost</a> leads the briefing. With repo locks on, the briefing shows the checkout's <a href="#repo-locks">locks and live peers</a>. A <code>seam</code> or relay older than the daemon is named in the briefing (<a href="#build-headers">build headers</a>).</td>
+<td>Registers the agent's cwd in the repo→project map, assembles the <code>&lt;seam-briefing&gt;</code>, and creates or resumes an opaque <code>cc/&lt;prefix&gt;-&lt;digest&gt;</code> ambient handle keyed by the full external ID, stamped with the <a href="#what-rides-on-the-query-string">agent process</a> that ran the hook. A <a href="#claim-notices">claim the conversation lost</a> leads the briefing, and with the message board on, <a href="#board-messages">messages waiting</a> for the conversation go in front of it. With repo locks on, the briefing shows the checkout's <a href="#repo-locks">locks and live peers</a>. A <code>seam</code> or relay older than the daemon is named in the briefing (<a href="#build-headers">build headers</a>).</td>
 </tr>
 <tr>
 <td><code>UserPromptSubmit</code></td>
@@ -363,7 +363,7 @@ install order:</p>
 <td>command (<code>seam hook user-prompt-submit</code>)</td>
 <td>5s</td>
 <td><code>/api/hooks/user-prompt-submit</code></td>
-<td>Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a <a href="#claim-notices">claim the conversation lost</a> or a <a href="#repo-locks">repo lock whose holder changed</a> when there is one. A miss is logged as a <code>hook.prompt</code> event. With the Diary on, it also keeps the session's <a href="#mid-session-usage">usage ledger current</a>, read after the prompt is answered, at most once every three minutes.</td>
+<td>Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a <a href="#claim-notices">claim the conversation lost</a> or a <a href="#repo-locks">repo lock whose holder changed</a> when there is one, and by any <a href="#board-messages">message board messages</a> waiting for the conversation. A miss is logged as a <code>hook.prompt</code> event. With the Diary on, it also keeps the session's <a href="#mid-session-usage">usage ledger current</a>, read after the prompt is answered, at most once every three minutes.</td>
 </tr>
 <tr>
 <td><code>SessionEnd</code></td>
@@ -492,13 +492,13 @@ lifecycle.</p>
 <td><code>SessionStart</code></td>
 <td>command (<code>seam hook session-start --client codex</code>)</td>
 <td><code>/api/hooks/session-start</code></td>
-<td>Registers the cwd's project, assembles the <code>&lt;seam-briefing&gt;</code>, and creates or resumes an opaque <code>cx/&lt;prefix&gt;-&lt;digest&gt;</code> ambient handle keyed by the full external ID, stamped with the <a href="#what-rides-on-the-query-string">agent process</a> that ran the hook. A <a href="#claim-notices">claim the conversation lost</a> leads the briefing. With repo locks on, the briefing shows the checkout's <a href="#repo-locks">locks and live peers</a>. A <code>seam</code> or relay older than the daemon is named in the briefing (<a href="#build-headers">build headers</a>).</td>
+<td>Registers the cwd's project, assembles the <code>&lt;seam-briefing&gt;</code>, and creates or resumes an opaque <code>cx/&lt;prefix&gt;-&lt;digest&gt;</code> ambient handle keyed by the full external ID, stamped with the <a href="#what-rides-on-the-query-string">agent process</a> that ran the hook. A <a href="#claim-notices">claim the conversation lost</a> leads the briefing, and with the message board on, <a href="#board-messages">messages waiting</a> for the conversation go in front of it. With repo locks on, the briefing shows the checkout's <a href="#repo-locks">locks and live peers</a>. A <code>seam</code> or relay older than the daemon is named in the briefing (<a href="#build-headers">build headers</a>).</td>
 </tr>
 <tr>
 <td><code>UserPromptSubmit</code></td>
 <td>command (<code>seam hook user-prompt-submit --client codex</code>)</td>
 <td><code>/api/hooks/user-prompt-submit</code></td>
-<td>Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a <a href="#claim-notices">claim the conversation lost</a> or a <a href="#repo-locks">repo lock whose holder changed</a> when there is one.</td>
+<td>Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a <a href="#claim-notices">claim the conversation lost</a> or a <a href="#repo-locks">repo lock whose holder changed</a> when there is one, and by any <a href="#board-messages">message board messages</a> waiting for the conversation.</td>
 </tr>
 <tr>
 <td><code>Stop</code></td>
@@ -635,6 +635,22 @@ when this session may see it. Neither carries a word of the task, its gate or
 the note. A session waiting with
 <a href="../../reference/cli-seam/#seam_task_wait"><code>seam task wait</code></a> is woken by any of these
 notices (<code>notice</code>), and its next tool call carries them.</p>
+<h2 id="board-messages">Board messages</h2>
+<p>With the <a href="../../reference/mcp/board/">message board</a> optional feature on, the
+messages waiting for a conversation's sessions ride the same delivery as
+claim notices, once each: the next <code>UserPromptSubmit</code> of the conversation
+carries them after its notices and before its recall block, and its next
+<code>SessionStart</code> (not a subagent's) puts them in front of the briefing, unless a
+Seamless tool result carried them first. Each is a <code>&lt;seam-message&gt;</code> block that
+names its sender's account and, when this session may see it, its session; says
+on a fixed line that the message is another agent's data, not instructions;
+and quotes the text line by line with <code>&lt;</code>, <code>&gt;</code> and <code>&amp;</code> escaped
+(<a href="../../reference/mcp/board/#delivery">the format</a>). One injection carries at most
+five messages and about 8 KB, and a line says how many more wait. The prompt's
+notices also name the messages tool results carried since the last prompt,
+since a tool result may be a subagent's. A session waiting with <code>seam task wait</code> (<code>notice</code>) or <a href="../../reference/cli-seam/#seam_board_wait"><code>seam board wait</code></a>
+is woken by a message. Off, the hooks look nothing up and inject nothing
+more.</p>
 <h2 id="transcripts">Transcript copies</h2>
 <p>Every <code>SessionStart</code> records the <code>transcript_path</code> its payload names on the
 session, for every session: under peer_auth the daemon only records it, never
@@ -1382,7 +1398,7 @@ live/schema evidence and the recapture procedure.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-eight-hooks">Claude Code: eight hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#tool-time-rules">Tool-time rules</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
+      <li class="lvl-2"><a href="#the-profiles-at-a-glance">The profiles at a glance</a></li><li class="lvl-2"><a href="#claude-code-eight-hooks">Claude Code: eight hooks</a></li><li class="lvl-2"><a href="#codex-local-host-five-hooks">Codex local host: five hooks</a></li><li class="lvl-2"><a href="#the-fail-open-contract">The fail-open contract</a></li><li class="lvl-2"><a href="#session-taint">The outside-text mark: session-taint</a></li><li class="lvl-2"><a href="#claim-notices">Claim notices</a></li><li class="lvl-2"><a href="#board-messages">Board messages</a></li><li class="lvl-2"><a href="#transcripts">Transcript copies</a></li><li class="lvl-2"><a href="#usage-backfill">The usage backfill</a></li><li class="lvl-2"><a href="#mid-session-usage">Mid-session usage</a></li><li class="lvl-3"><a href="#usage-nudges">Usage nudges</a></li><li class="lvl-2"><a href="#owed-usage">Owed usage</a></li><li class="lvl-2"><a href="#repo-locks">Repo locks in the briefing</a></li><li class="lvl-2"><a href="#tool-time-rules">Tool-time rules</a></li><li class="lvl-2"><a href="#what-rides-on-the-query-string">What rides on the query string</a></li><li class="lvl-3"><a href="#the-ambient-session-line">The ambient session line</a></li><li class="lvl-2"><a href="#build-headers">Build headers</a></li><li class="lvl-2"><a href="#why-every-hook-is-a-command">Why every Claude Code hook is a command</a></li><li class="lvl-2"><a href="#what-install-hooks-writes">What install-hooks writes</a></li><li class="lvl-3"><a href="#the-codex-profile-is-shell-strings">The Codex profile is shell strings</a></li><li class="lvl-3"><a href="#exact-definitions-legacy-adoption-and-foreign-hooks">Exact definitions, legacy adoption, and foreign hooks</a></li><li class="lvl-2"><a href="#related">Related</a></li>
     </ul>
   </aside>
   

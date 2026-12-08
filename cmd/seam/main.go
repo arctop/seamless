@@ -199,13 +199,25 @@ func callTool(ctx context.Context, cli *mcpclient.Client, name string, args map[
 // never takes a notice: only the agent's own prompt or tool call does.
 const pendingNoticesMetaKey = "seamless/pending_notices"
 
-// callToolNotices is callTool that also returns how many notices the daemon
-// says wait for the session it credited the call to: 0 when it says none, and
-// from a daemon that predates the count.
-func callToolNotices(ctx context.Context, cli *mcpclient.Client, name string, args map[string]any) (map[string]any, int, error) {
+// pendingMessagesMetaKey is the _meta key under which the daemon says how
+// many message board messages wait for that session (internal/mcp's
+// PendingMessagesMetaKey). They are among the notices counted under
+// pendingNoticesMetaKey too.
+const pendingMessagesMetaKey = "seamless/pending_messages"
+
+// pendingCounts is what a result's _meta says waits for the session the call
+// identified: notices (board messages among them) and board messages.
+type pendingCounts struct {
+	notices, messages int
+}
+
+// callToolNotices is callTool that also returns what the daemon says waits
+// for the session it credited the call to: zeros when it says nothing, and
+// from a daemon that predates the counts.
+func callToolNotices(ctx context.Context, cli *mcpclient.Client, name string, args map[string]any) (map[string]any, pendingCounts, error) {
 	res, text, err := callToolResult(ctx, cli, name, args)
 	if err != nil {
-		return nil, 0, err
+		return nil, pendingCounts{}, err
 	}
 	var out map[string]any
 	if text != "" {
@@ -213,19 +225,27 @@ func callToolNotices(ctx context.Context, cli *mcpclient.Client, name string, ar
 		// something other than seamlessd answered. Propagate rather than returning a
 		// nil map, which callers would render as a confident empty result.
 		if err := json.Unmarshal([]byte(text), &out); err != nil {
-			return nil, 0, fmt.Errorf("unreadable %s response from seamlessd: %w", name, err)
+			return nil, pendingCounts{}, fmt.Errorf("unreadable %s response from seamlessd: %w", name, err)
 		}
 	}
-	return out, pendingNotices(res), nil
+	return out, pendingCounts{notices: pendingNotices(res), messages: pendingMessages(res)}, nil
 }
 
 // pendingNotices reads the count under pendingNoticesMetaKey, 0 when the
 // result carries none or something that is not a whole positive number.
-func pendingNotices(res *mcp.CallToolResult) int {
+func pendingNotices(res *mcp.CallToolResult) int { return metaCount(res, pendingNoticesMetaKey) }
+
+// pendingMessages reads the count under pendingMessagesMetaKey, as
+// pendingNotices reads its own.
+func pendingMessages(res *mcp.CallToolResult) int { return metaCount(res, pendingMessagesMetaKey) }
+
+// metaCount reads a whole positive count under key in res's _meta, 0 for
+// anything else.
+func metaCount(res *mcp.CallToolResult, key string) int {
 	if res == nil || res.Meta == nil {
 		return 0
 	}
-	n, ok := res.Meta.AdditionalFields[pendingNoticesMetaKey].(float64)
+	n, ok := res.Meta.AdditionalFields[key].(float64)
 	if !ok || n < 1 || n != float64(int(n)) {
 		return 0
 	}

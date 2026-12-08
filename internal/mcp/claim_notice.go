@@ -8,7 +8,8 @@ package mcp
 // (internal/hooks/claim_notice.go); whichever reaches the session first carries
 // each one. The same rows carry two notices that are not losses, delivered
 // the same way: a gate someone else cleared on a step the session holds, and
-// a tell (session_tell, tools_tell.go) pointing it at a note.
+// a tell (session_tell, tools_tell.go) pointing it at a note. The message
+// board's messages (board_deliver.go) follow them in the same result.
 
 import (
 	"context"
@@ -47,17 +48,20 @@ func (s *Server) claimNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 			s.markPendingNotices(ctx, res)
 			return res, err
 		}
-		sessionID, _ := s.attribution(ctx)
-		if sessionID == "" {
-			return res, err
+		if sessionID, _ := s.attribution(ctx); sessionID != "" {
+			notices, derr := store.DeliverClaimNotices(ctx, s.cfg.DB, []string{sessionID}, s.now())
+			if derr != nil {
+				// Nothing was claimed, so the next result carries them.
+				s.logger.Warn("mcp: claim notices", "session", sessionID, "error", derr)
+			} else {
+				for _, text := range store.ClaimNoticeTexts(ctx, s.cfg.DB, notices) {
+					res.Content = append(res.Content, mcp.NewTextContent(text))
+				}
+			}
 		}
-		notices, derr := store.DeliverClaimNotices(ctx, s.cfg.DB, []string{sessionID}, s.now())
-		if derr != nil {
-			// Nothing was claimed, so the next result carries them.
-			s.logger.Warn("mcp: claim notices", "session", sessionID, "error", derr)
-			return res, err
-		}
-		for _, text := range store.ClaimNoticeTexts(ctx, s.cfg.DB, notices) {
+		// The board's messages (the message_board feature) follow the
+		// notices, one <seam-message> block each (board_deliver.go).
+		for _, text := range s.deliverBoardToCall(ctx, req.Params.Name) {
 			res.Content = append(res.Content, mcp.NewTextContent(text))
 		}
 		return res, err
@@ -75,7 +79,9 @@ const PendingNoticesMetaKey = "seamless/pending_notices"
 // session must be one the call named or is bound to (a session= handle, a
 // session the call started, the connection's or the agent process's
 // binding): never the ambient fallback, which would wake a wait in one
-// terminal for another agent's notices. The count claims nothing.
+// terminal for another agent's notices. With the message board on, the
+// messages waiting for it count as notices, and are counted again on their
+// own under PendingMessagesMetaKey. The count claims nothing.
 func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult) {
 	sessionID := s.identifiedSession(ctx)
 	if sessionID == "" || res.IsError {
@@ -86,7 +92,16 @@ func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult
 		s.logger.Warn("mcp: pending notice count", "session", sessionID, "error", err)
 		return
 	}
-	if n == 0 {
+	// The board's waiting messages count as notices too, so a notice wait
+	// wakes on one, and on their own for seam board wait.
+	messages := 0
+	if s.boardOn(ctx) {
+		if messages, err = store.PendingBoardCount(ctx, s.cfg.DB, sessionID); err != nil {
+			s.logger.Warn("mcp: pending board count", "session", sessionID, "error", err)
+			messages = 0
+		}
+	}
+	if n+messages == 0 {
 		return
 	}
 	if res.Meta == nil {
@@ -95,7 +110,10 @@ func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult
 	if res.Meta.AdditionalFields == nil {
 		res.Meta.AdditionalFields = map[string]any{}
 	}
-	res.Meta.AdditionalFields[PendingNoticesMetaKey] = n
+	res.Meta.AdditionalFields[PendingNoticesMetaKey] = n + messages
+	if messages > 0 {
+		res.Meta.AdditionalFields[PendingMessagesMetaKey] = messages
+	}
 }
 
 // identifiedSession is the session a call is credited to by identification

@@ -7,8 +7,9 @@ package main
 // states), and the agent is re-invoked then.
 //
 // The notice wake is how an agent that waits is reached at all: a tell, a
-// cleared gate on a step it holds or a lost claim is told only at the agent's
-// next prompt or Seamless tool call, and a waiting agent makes neither. The
+// cleared gate on a step it holds, a lost claim or a message board message is
+// told only at the agent's next prompt or Seamless tool call, and a waiting
+// agent makes neither. The
 // daemon answers each seam call with how many wait (a count in the result's
 // _meta, callToolNotices) and keeps them: the seam CLI never takes a notice,
 // so the agent's first tool call after the wake carries them.
@@ -38,8 +39,6 @@ import (
 	"syscall"
 	"time"
 
-	mcpclient "github.com/mark3labs/mcp-go/client"
-
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/validate"
 )
@@ -57,7 +56,8 @@ the --until states:
   lapsed          it is in progress with its lease past
   ready           it is open, with no open blocker and no open gate
   notice          a notice waits for the session the wait acts as: a tell, a
-                  gate cleared on a step it holds, a claim it lost
+                  gate cleared on a step it holds, a claim it lost, a message
+                  board message
 
 The wait never takes a notice: your next Seamless tool call, as that session,
 shows it. Run the wait in your shell's background mode, so you are woken when
@@ -223,22 +223,17 @@ func (d *twDurationValue) Set(s string) error {
 }
 
 func runTaskWait(ctx context.Context, e *env, o *taskWaitOpts, pos []string) error {
-	w := &twWaiter{e: e, o: o, id: pos[0], retry: twNewRetry(twDialBudget)}
+	w := &twWaiter{waitConn: newWaitConn(e, "seam task wait"), o: o, id: pos[0]}
 	defer w.hangUp()
 	return w.wait(ctx)
 }
 
 // twWaiter is one wait: its connection, dialed afresh after the daemon went
-// away, and what it has seen so far.
+// away (waitConn), and what it has seen so far.
 type twWaiter struct {
-	e     *env
-	o     *taskWaitOpts
-	id    string
-	retry *dialRetry
-	cli   *mcpclient.Client
-	// saidDown is set once the wait has said the daemon is not answering, so
-	// an outage is said once.
-	saidDown bool
+	waitConn
+	o  *taskWaitOpts
+	id string
 }
 
 // twRow is what a wait reads of a task: ids, states and times, never its
@@ -370,7 +365,7 @@ func (w *twWaiter) judge(row twRow, seen, late bool, now time.Time) string {
 // becomes ready here when the fenced one closes, and the wait learns nothing
 // else about it.
 func (w *twWaiter) read(ctx context.Context) (twRow, error) {
-	out, notices, err := w.call(ctx, "tasks_list", map[string]any{"id": w.id, "session": *w.o.session})
+	out, counts, err := w.call(ctx, "tasks_list", map[string]any{"id": w.id, "session": *w.o.session})
 	if err != nil {
 		return twRow{}, err
 	}
@@ -378,7 +373,7 @@ func (w *twWaiter) read(ctx context.Context) (twRow, error) {
 	if err != nil {
 		return twRow{}, err
 	}
-	row.notices = notices
+	row.notices = counts.notices
 	if !slices.Contains(*w.o.until, twReady) || !row.mayBeReady() {
 		return row, nil
 	}
@@ -435,55 +430,6 @@ func twParseRow(out map[string]any) (twRow, error) {
 		}
 	}
 	return r, nil
-}
-
-// call asks a tool once, and returns its answer and the notices the daemon
-// says wait for the wait's session. A poll that cannot reach the daemon --
-// refused while it restarts -- dials it afresh after dialBackoff until
-// twDialBudget is spent; anything the daemon answers, a refusal included, is
-// the answer.
-func (w *twWaiter) call(ctx context.Context, tool string, args map[string]any) (map[string]any, int, error) {
-	start := w.retry.now()
-	for n := 1; ; n++ {
-		out, notices, err := w.ask(ctx, tool, args)
-		if err == nil || !isDialError(err) {
-			return out, notices, err
-		}
-		// The connection went with the daemon. It is dropped, not closed:
-		// closing would send its session's DELETE into the refused port.
-		w.cli = nil
-		elapsed := w.retry.now().Sub(start)
-		if ctx.Err() != nil || elapsed >= w.retry.budget {
-			return nil, 0, fmt.Errorf("seamlessd did not answer for %s: %w", elapsed.Round(100*time.Millisecond), err)
-		}
-		if !w.saidDown {
-			w.saidDown = true
-			fmt.Fprintf(w.e.stderr, "seam task wait: seamlessd is not answering; dialing it again for up to %s\n", w.retry.budget)
-		}
-		if werr := w.retry.wait(ctx, min(w.retry.backoff(n), w.retry.budget-elapsed)); werr != nil {
-			return nil, 0, werr
-		}
-	}
-}
-
-// ask calls tool on the wait's connection, dialing one first when it has none.
-func (w *twWaiter) ask(ctx context.Context, tool string, args map[string]any) (map[string]any, int, error) {
-	if w.cli == nil {
-		cli, _, err := w.e.dial(ctx)
-		if err != nil {
-			return nil, 0, err
-		}
-		w.cli, w.saidDown = cli, false
-	}
-	return callToolNotices(ctx, w.cli, tool, args)
-}
-
-// hangUp drops the wait's connection, if it has one.
-func (w *twWaiter) hangUp() {
-	if w.cli != nil {
-		_ = w.cli.Close()
-		w.cli = nil
-	}
 }
 
 // twWake is --json's answer.
