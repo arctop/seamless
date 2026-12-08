@@ -16676,7 +16676,11 @@ once. `ready` comes from the row when the task has no blockers, and otherwise
 from `tasks_ready`'s agent queue for the task's project and plan, which never
 names a blocker the connection may not read: a task outside a
 [fence](/concepts/project-isolation/) that waits on a fenced one wakes when the
-fenced one closes, and the wait learns nothing else about it. `--start-within`
+fenced one closes, and the wait learns nothing else about it. A connection
+that reads the task through a restricted account's control view sees its
+metadata only: no claim shows, so `claimed`, `lapsed` and `released` never wake
+that wait (asked for alone, they are refused), and `ready` asks the control
+view's queue by the task's `plan_ref`. `--start-within`
 (default `15m`, `0` for never) wakes `not-started` when the task is still open
 and no claim was seen by then.
 
