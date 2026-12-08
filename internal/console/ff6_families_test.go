@@ -229,6 +229,19 @@ func TestFF6Families_EveryChangePreviewsThenApplies(t *testing.T) {
 		require.Contains(t, page, "data-family-preview", kind)
 		require.Contains(t, page, p.Hash, "%s: the page shows the hash it approves", kind)
 		require.Contains(t, page, `name="confirm" value="1"`, kind)
+		const opensWords = "This change lets content reach a place it could not reach before."
+		switch kind {
+		case "flow_add":
+			// A flow is its own edge, outside the fences' reach: the preview
+			// words it from the change (R2, 2026-12-08: it showed no line).
+			require.Contains(t, page, "plain members may now send note and task items into "+ffOutTo+" through this flow")
+			require.Contains(t, page, opensWords, "a flow opens an edge")
+		case "unfence":
+			// A release by its kind whose lines all close says so (R2: the
+			// banner claimed reach opens over lines that all closed).
+			require.Contains(t, page, "An unfence is always a release, so it takes your approval even though")
+			require.NotContains(t, page, opensWords)
+		}
 
 		rr := ffPost(t, mux, ffChangePath, ffApplyForm(change, p.Hash), nil)
 		require.Equal(t, http.StatusOK, rr.Code, "%s: %s", kind, rr.Body.String())

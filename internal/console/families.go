@@ -592,6 +592,21 @@ func reachLine(rc store.ReachChange) familyEffectLine {
 	return familyEffectLine{Text: "Sessions of " + from + " " + strings.Join(parts, ", and "), Tone: tone}
 }
 
+// releaseByKindWords is the banner of a release that opens no reach the
+// preview lists: the store counts some changes releases by their kind
+// (store.PreviewFamilyChange), whatever their reach does.
+func releaseByKindWords(kind string) string {
+	what := map[string]string{
+		store.FamilyChangeAttach:  "An attach",
+		store.FamilyChangeDetach:  "A detach",
+		store.FamilyChangeUnfence: "An unfence",
+	}[kind]
+	if what == "" {
+		return "This change is a release by its kind, so it takes your approval even though, as listed below, no reach opens."
+	}
+	return what + " is always a release, so it takes your approval even though, as listed below, no reach opens."
+}
+
 // --- The preview --------------------------------------------------------------
 
 // familyEffectLine is one line of what a change does, with its tone: warn for
@@ -616,7 +631,11 @@ type familyPreviewData struct {
 	Preview store.FamilyChangePreview `json:"preview"`
 	Hash    string                    `json:"hash"`
 	Release bool                      `json:"release"`
-	Blocked bool                      `json:"blocked"`
+	// ReleaseWhy words a release that opens no reach the page lists: one the
+	// store counts a release by its kind (an attach, a detach, an unfence), so
+	// the banner never claims reach opens when every line says it closes.
+	ReleaseWhy string `json:"release_why,omitempty"`
+	Blocked    bool   `json:"blocked"`
 	// Proof is the proof the change takes here: passkey or confirm.
 	Proof  string            `json:"proof"`
 	Fences []familyFenceLine `json:"fences"`
@@ -682,6 +701,16 @@ func (s *Service) newFamilyPreviewData(ctx context.Context, p store.FamilyChange
 	}
 	for _, id := range e.EndsFlows {
 		d.Lines = append(d.Lines, familyEffectLine{Text: "Ends the standing flow " + shortID(id) + ".", Tone: "ok"})
+	}
+	// A standing flow opens no reach the fences compute: it is its own edge,
+	// so the preview words it from the change.
+	if c.Kind == store.FamilyChangeFlowAdd {
+		d.Lines = append(d.Lines, familyEffectLine{Text: "Sessions of family " + c.Family + "'s plain members may now send " +
+			approval.JoinAnd(c.Kinds) + " items into " + c.Project + " through this flow. A compartment's content never rides it.",
+			Tone: "warn"})
+	}
+	if d.Release && !slices.ContainsFunc(d.Lines, func(l familyEffectLine) bool { return l.Tone == "warn" }) {
+		d.ReleaseWhy = releaseByKindWords(c.Kind)
 	}
 	if n := len(p.Info.EndsGrants); n > 0 {
 		d.Info = append(d.Info, "Ends "+plural(n, "live grant", "live grants")+" whose project changes unit.")

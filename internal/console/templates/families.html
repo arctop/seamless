@@ -216,7 +216,7 @@
 <section class="door fam-preview" aria-labelledby="fam-preview-title" data-family-preview data-proof="{{.Proof}}"{{if .Release}} data-release{{end}}{{if .Blocked}} data-blocked{{end}}>
   <h1 class="door-title" id="fam-preview-title">{{.Summary}}?</h1>
   {{if .Release}}
-  <p class="door-sub"><span class="badge warn">release</span> This change lets content reach a place it could not reach before.</p>
+  <p class="door-sub"><span class="badge warn">release</span> {{with .ReleaseWhy}}{{.}}{{else}}This change lets content reach a place it could not reach before.{{end}}</p>
   {{else}}
   <p class="door-sub"><span class="badge ok">tightening</span> This change only tightens: nothing reaches a place it could not reach before.</p>
   {{end}}
