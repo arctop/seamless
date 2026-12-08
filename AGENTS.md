@@ -1335,7 +1335,11 @@ briefings. Plan family-fences-board-warrants; design note FF1.
 - **The console is the owner's surface for both** (FF6: `console/families.go`,
   `console/proposals.go`, `approval/hash_approval.go`). A family change
   previews first and applies with the preview's hash; a hash that moved
-  answers a fresh preview (409). A release takes, under peer_auth, a passkey
+  answers a fresh preview (409). The topology and the hash are read on the
+  main handle, but the preview's info (live conversations, a detach's
+  copies, ended grants) is shown through `shownFamilyInfo`, which leaves out
+  a locked project the request does not read (`lockedHere`) and says so with
+  no number. A release takes, under peer_auth, a passkey
   whose challenge is the change's canonical hash
   (`approval.BeginHashApproval`/`FinishHashApproval`: single-use, bound to a
   purpose and a hash, a cookie browser only, `ownerHands` on both routes),

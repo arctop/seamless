@@ -601,6 +601,10 @@ type familyPreviewData struct {
 	// on as it stands at the apply, which the hash does not cover.
 	Lines []familyEffectLine `json:"lines"`
 	Info  []string           `json:"info"`
+	// Withheld says the preview leaves out what the change touches in a
+	// locked project this request does not read (shownFamilyInfo); Info then
+	// ends with familyWithheldWords.
+	Withheld bool `json:"withheld,omitempty"`
 	// Fields are the change as hidden fields, for the page's forms; Action
 	// is where they post; Back the family page.
 	Fields []needField `json:"-"`
@@ -615,9 +619,16 @@ type familyPreviewData struct {
 // ShortHash is the hash's first twelve hex digits.
 func (p *familyPreviewData) ShortHash() string { return shortHash(p.Hash) }
 
-// newFamilyPreviewData words a preview.
-func (s *Service) newFamilyPreviewData(p store.FamilyChangePreview) *familyPreviewData {
+// newFamilyPreviewData words a preview for the request in ctx: what it
+// touches in a locked project the request does not read is left out
+// (shownFamilyInfo), and the hash stays the one over the whole world.
+func (s *Service) newFamilyPreviewData(ctx context.Context, p store.FamilyChangePreview) (*familyPreviewData, error) {
 	c := p.Effects.Change
+	info, withheld, err := s.shownFamilyInfo(ctx, p.Effects, p.Info)
+	if err != nil {
+		return nil, err
+	}
+	p.Info = info
 	d := &familyPreviewData{
 		Change: c, Summary: familyChangeSummary(c), Preview: p, Hash: p.Hash, Release: p.Effects.Release,
 		Blocked: p.Effects.Blocked(), Proof: p.Proof(s.passkeyRequired()), Fences: []familyFenceLine{},
@@ -660,6 +671,10 @@ func (s *Service) newFamilyPreviewData(p store.FamilyChangePreview) *familyPrevi
 		d.Info = append(d.Info, plural(n, "item", "items")+" in "+c.Project+" "+pluralVerb(n, "was", "were")+
 			" written by sessions homed elsewhere in the family: the detach releases them with it.")
 	}
+	if withheld {
+		d.Withheld = true
+		d.Info = append(d.Info, familyWithheldWords)
+	}
 	for k, vals := range familyChangeValues(c) {
 		for _, v := range vals {
 			d.Fields = append(d.Fields, needField{k, v})
@@ -671,7 +686,58 @@ func (s *Service) newFamilyPreviewData(p store.FamilyChangePreview) *familyPrevi
 		}
 		return strings.Compare(a.Value, b.Value)
 	})
-	return d
+	return d, nil
+}
+
+// familyWithheldWords stand in a preview for what it leaves out: a locked
+// project's work, with no number.
+const familyWithheldWords = "Some projects in this change are locked: unlock them to see what the change touches there."
+
+// shownFamilyInfo is info as the request in ctx may see it. The change's
+// effects are metadata the owner's surface names (projects, fences, reach),
+// but its info counts work: a locked project's live conversations, the items
+// a detach releases from it, and the grants into or out of it stay absent
+// until the browser unlocks it, as the request's handle keeps them
+// (console-reads-through-the-request-handle; lockedHere is the reach that
+// chose the handle). withheld reports a project the change moves, or a grant
+// it ends, that is locked here, whether or not it held anything: the line
+// that says so tells nothing more. The grants are read by id on the main
+// handle, for their two projects alone, only while something is locked.
+func (s *Service) shownFamilyInfo(ctx context.Context, e store.FamilyChangeEffects, info store.FamilyChangeInfo) (store.FamilyChangeInfo, bool, error) {
+	if len(lockedProjects(ctx)) == 0 {
+		return info, false, nil
+	}
+	withheld := false
+	for _, f := range e.Fences {
+		if lockedHere(ctx, f.Project) {
+			withheld = true
+		}
+	}
+	shown := store.FamilyChangeInfo{}
+	for _, h := range info.Conversations {
+		if lockedHere(ctx, h.Project) {
+			withheld = true
+			continue
+		}
+		shown.Conversations = append(shown.Conversations, h)
+	}
+	if e.Change.Kind == store.FamilyChangeDetach && lockedHere(ctx, e.Change.Project) {
+		withheld = true
+	} else {
+		shown.Copies = info.Copies
+	}
+	for _, id := range info.EndsGrants {
+		g, err := store.AccessGrantByID(ctx, s.writeDB(), id)
+		if err != nil {
+			return store.FamilyChangeInfo{}, false, fmt.Errorf("console: a grant the change ends: %w", err)
+		}
+		if lockedHere(ctx, g.Project) || lockedHere(ctx, g.FromProject) {
+			withheld = true
+			continue
+		}
+		shown.EndsGrants = append(shown.EndsGrants, id)
+	}
+	return shown, withheld, nil
 }
 
 // pluralVerb is one for n == 1, many otherwise.
@@ -740,11 +806,13 @@ type familyPreviewJSON struct {
 	Release bool                      `json:"release"`
 	Blocked bool                      `json:"blocked"`
 	Proof   string                    `json:"proof"`
+	// Withheld says the preview's info leaves out a locked project's work.
+	Withheld bool `json:"withheld,omitempty"`
 }
 
 func previewJSON(d *familyPreviewData) familyPreviewJSON {
 	return familyPreviewJSON{Summary: d.Summary, Preview: d.Preview, Hash: d.Hash, Release: d.Release, Blocked: d.Blocked,
-		Proof: d.Proof}
+		Proof: d.Proof, Withheld: d.Withheld}
 }
 
 // familyChangePreview is the preview page: GET /console/families/{name}/change.
@@ -768,13 +836,16 @@ func (s *Service) renderFamilyPreview(w http.ResponseWriter, r *http.Request, ch
 	if !ok {
 		return
 	}
-	pd := s.newFamilyPreviewData(p)
+	pd, err := s.newFamilyPreviewData(r.Context(), p)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if wantsJSON(r) {
 		writeJSON(w, http.StatusOK, previewJSON(pd))
 		return
 	}
 	pd.On = s.familiesOn(r.Context())
-	var err error
 	if pd.Passkey, err = s.passkeyReadyFor(r); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -798,7 +869,12 @@ func (s *Service) familyMoved(w http.ResponseWriter, r *http.Request, change sto
 		return
 	}
 	if wantsJSON(r) {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": msg, "moved": true, "preview": previewJSON(s.newFamilyPreviewData(p))})
+		pd, err := s.newFamilyPreviewData(r.Context(), p)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusConflict, map[string]any{"error": msg, "moved": true, "preview": previewJSON(pd)})
 		return
 	}
 	http.Redirect(w, r, familyChangeHref(p.Effects.Change)+"&error="+url.QueryEscape(msg), http.StatusSeeOther)
@@ -808,8 +884,10 @@ func (s *Service) familyMoved(w http.ResponseWriter, r *http.Request, change sto
 type familyApplyAnswer struct {
 	Applied bool                     `json:"applied"`
 	Change  store.FamilyChangeRecord `json:"change"`
-	Message string                   `json:"message"`
-	Next    string                   `json:"next"`
+	// Withheld says Change.Info leaves out a locked project's work.
+	Withheld bool   `json:"withheld,omitempty"`
+	Message  string `json:"message"`
+	Next     string `json:"next"`
 }
 
 // familyApplied answers a change that landed.
@@ -820,7 +898,15 @@ func (s *Service) familyApplied(w http.ResponseWriter, r *http.Request, rec stor
 		next = familiesPath
 	}
 	if wantsJSON(r) {
-		writeJSON(w, http.StatusOK, familyApplyAnswer{Applied: true, Change: rec, Message: msg, Next: next})
+		// What the apply acted on is the preview's info at the apply: a
+		// locked project's part stays out of the answer as it does there.
+		info, withheld, err := s.shownFamilyInfo(r.Context(), rec.Effects, rec.Info)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		rec.Info = info
+		writeJSON(w, http.StatusOK, familyApplyAnswer{Applied: true, Change: rec, Withheld: withheld, Message: msg, Next: next})
 		return
 	}
 	target, frag, _ := strings.Cut(next, "#")

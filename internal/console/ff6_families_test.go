@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -533,4 +534,100 @@ func TestFF6Families_OpenFamiliesOfferFenceIt(t *testing.T) {
 	open, err := store.ProjectFamilies(context.Background(), db)
 	require.NoError(t, err)
 	require.NotContains(t, open, ffFamily, "the open family moved out of the setting")
+}
+
+// A family preview leaves out a locked project's work: under peer_auth, a
+// browser that has not unlocked the locked member sees neither its live
+// conversations nor the items a detach would release from it, and one line
+// says so, with no number; the unlocked members' counts still show, and the
+// hash is still the one over the whole world. Unlocked, the browser sees it.
+func TestFF6Families_APreviewWithholdsALockedProjectsWork(t *testing.T) {
+	lc := signinNewLockedConsole(t, func(c *Config) { c.Features = config.Features{FamilyFences: true} })
+	ffProjects(t, lc.db)
+	ctx := context.Background()
+	storetest.FamilyChange(t, lc.db, store.FamilyChange{Kind: store.FamilyChangeFence, Family: ffFamily,
+		Level: core.IsolationConfidential, Members: []string{ffAlpha, ffBeta, lockedSlug}})
+	now := time.Now().UTC()
+	session := func(project, name string) string {
+		id := mustID(t)
+		require.NoError(t, store.CreateSession(ctx, lc.db, core.Session{ID: id, Name: name, ProjectSlug: project,
+			Status: core.SessionActive, Ambient: true, CreatedAt: now, UpdatedAt: now}))
+		return id
+	}
+	fromAlpha := session(ffAlpha, "cc/alpha-live")
+	session(lockedSlug, "cc/locked-live")
+	for _, project := range []string{lockedSlug, ffBeta} {
+		require.NoError(t, store.CreateTask(ctx, lc.db, core.Task{ID: mustID(t), ProjectSlug: project, Title: "written from alpha",
+			Status: core.TaskOpen, CreatedBy: fromAlpha, CreatedAt: now, UpdatedAt: now}))
+	}
+
+	type previewInfo struct {
+		Hash     string `json:"hash"`
+		Withheld bool   `json:"withheld"`
+		Preview  struct {
+			Info store.FamilyChangeInfo `json:"info"`
+		} `json:"preview"`
+	}
+	read := func(change url.Values, unlock string) (previewInfo, string) {
+		t.Helper()
+		path := ffPreviewPath(change)
+		req := lc.browser(http.MethodGet, path, unlock, nil)
+		req.Header.Set("Accept", "application/json")
+		rr := lc.do(req)
+		require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+		var p previewInfo
+		require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &p))
+		code, page := lc.get(t, path, unlock)
+		require.Equal(t, http.StatusOK, code)
+		return p, page
+	}
+	full := func(change store.FamilyChange) store.FamilyChangePreview {
+		t.Helper()
+		p, err := store.PreviewFamilyChange(ctx, lc.db, change, time.Now().UTC())
+		require.NoError(t, err)
+		return p
+	}
+
+	// A level change moves every member's fence: the locked member's live
+	// conversation stays out, the plain member's shows.
+	level := url.Values{"kind": {"level"}, "level": {"sealed"}}
+	world := full(store.FamilyChange{Kind: store.FamilyChangeLevel, Family: ffFamily, Level: core.IsolationSealed})
+	require.Len(t, world.Info.Conversations, 2, "the world holds both homes' conversations")
+	p, page := read(level, "")
+	require.Equal(t, world.Hash, p.Hash, "the hash is over the whole world")
+	require.True(t, p.Withheld)
+	require.Equal(t, []store.HomeCount{{Project: ffAlpha, Count: 1}}, p.Preview.Info.Conversations)
+	require.Contains(t, page, "homed in "+ffAlpha)
+	require.NotContains(t, page, "homed in "+lockedSlug)
+	require.Contains(t, page, familyWithheldWords)
+
+	// A detach of the locked member: the copies it would release stay out.
+	detachLocked := url.Values{"kind": {"detach"}, "project": {lockedSlug}}
+	world = full(store.FamilyChange{Kind: store.FamilyChangeDetach, Family: ffFamily, Project: lockedSlug})
+	require.Equal(t, 1, world.Info.Copies)
+	p, page = read(detachLocked, "")
+	require.Equal(t, world.Hash, p.Hash)
+	require.True(t, p.Withheld)
+	require.Zero(t, p.Preview.Info.Copies)
+	require.Empty(t, p.Preview.Info.Conversations)
+	require.NotContains(t, page, "written by sessions homed elsewhere")
+	require.Contains(t, page, familyWithheldWords)
+
+	// A detach of an unlocked member keeps its count, and says nothing more.
+	p, page = read(url.Values{"kind": {"detach"}, "project": {ffBeta}}, "")
+	require.False(t, p.Withheld)
+	require.Equal(t, 1, p.Preview.Info.Copies)
+	require.Contains(t, page, "1 item in "+ffBeta+" was written by sessions homed elsewhere")
+	require.NotContains(t, page, familyWithheldWords)
+
+	// A browser that unlocked the project sees what the change touches there.
+	begun, cookie := lc.beginTerminal(t, lockedSlug, "")
+	lc.approveCode(t, lockedSlug, begun.Code)
+	p, page = read(level, cookie)
+	require.False(t, p.Withheld)
+	require.Len(t, p.Preview.Info.Conversations, 2)
+	require.Contains(t, page, "homed in "+lockedSlug)
+	require.NotContains(t, page, familyWithheldWords)
+	p, _ = read(detachLocked, cookie)
+	require.Equal(t, 1, p.Preview.Info.Copies)
 }
