@@ -59,6 +59,10 @@ the --until states:
                   gate cleared on a step it holds, a claim it lost, a message
                   board message
 
+A connection that reads the task through a restricted account's control view
+sees its metadata only, no claim among it: claimed, lapsed and released never
+wake that wait, and asked for alone they are refused.
+
 The wait never takes a notice: your next Seamless tool call, as that session,
 shows it. Run the wait in your shell's background mode, so you are woken when
 it exits. Where hooks bind your shell's seam calls to your session the wait
@@ -238,6 +242,11 @@ type twWaiter struct {
 
 // twRow is what a wait reads of a task: ids, states and times, never its
 // title, its body or its gate's words.
+//
+// meta marks a row a restricted account's control view answered (FF5): the
+// task's metadata only. Its claim is withheld, so it never shows claimed,
+// lapsed or released, and its plan is the opaque plan_ref, which the control
+// view's tasks_ready takes in the slug's place.
 type twRow struct {
 	id, project, plan string
 	status            core.TaskStatus
@@ -245,6 +254,8 @@ type twRow struct {
 	lease             time.Time // zero: none
 	gate              string    // twGateNone, twGateOpen or twGateClosed
 	gateKind          bool
+	proposed          bool // held for the owner's approval: never ready
+	meta              bool
 	blockers          bool // it names blockers, or withholds some
 	ready             bool // judged only when --until asks for ready
 	notices           int  // notices waiting for the wait's session, as the daemon counted them
@@ -256,11 +267,16 @@ func (r twRow) held() bool { return r.status == core.TaskInProgress && r.claimed
 // live reports a claim whose lease runs past now (core.Task.ClaimLive).
 func (r twRow) live(now time.Time) bool { return r.held() && r.lease.After(now) }
 
-// mayBeReady reports what the row alone says of ready: open, a step, and no
-// open gate of its own. Its blockers are the rest.
+// mayBeReady reports what the row alone says of ready: open, a step, not
+// held for the owner's approval, and no open gate of its own. Its blockers
+// are the rest.
 func (r twRow) mayBeReady() bool {
-	return r.status == core.TaskOpen && !r.gateKind && r.gate != twGateOpen
+	return r.status == core.TaskOpen && !r.gateKind && !r.proposed && r.gate != twGateOpen
 }
+
+// twClaimStates are the states only a claim shows, which a control view's
+// row (twRow.meta) never does.
+var twClaimStates = []string{twReleased, twClaimed, twLapsed}
 
 // is reports whether the row shows state. seen is whether an earlier read
 // showed a claim, which released needs: the row alone cannot tell a released
@@ -314,6 +330,11 @@ func (w *twWaiter) wait(ctx context.Context) error {
 		case err != nil && ctx.Err() == nil:
 			return err // a refusal or an error: never the deadline or an interrupt
 		case err == nil:
+			if r.meta && !read && !slices.ContainsFunc(*w.o.until, func(st string) bool { return !slices.Contains(twClaimStates, st) }) {
+				return fmt.Errorf("task %s reads as metadata only from this connection (a control view), which shows no "+
+					"claim: it never wakes %s; wait for done, dropped, gated, gate-cleared, ready or notice",
+					w.id, strings.Join(*w.o.until, ", "))
+			}
 			row, read = r, true
 			now := w.e.clock()
 			if wake := w.judge(row, seen, late, now); wake != "" {
@@ -373,6 +394,9 @@ func (w *twWaiter) read(ctx context.Context) (twRow, error) {
 	if err != nil {
 		return twRow{}, err
 	}
+	if row.meta && row.project == "" {
+		row.project = str(out["project"]) // the row carries none: the answer names it
+	}
 	row.notices = counts.notices
 	if !slices.Contains(*w.o.until, twReady) || !row.mayBeReady() {
 		return row, nil
@@ -407,11 +431,18 @@ func twParseRow(out map[string]any) (twRow, error) {
 		return twRow{}, fmt.Errorf("unreadable tasks_list response from seamlessd: %d tasks for one id", len(tasks))
 	}
 	m, _ := tasks[0].(map[string]any)
+	_, meta := m["plan_ref"]
 	r := twRow{
 		id: str(m["id"]), project: str(m["project"]), plan: str(m["plan"]),
 		status: core.TaskStatus(str(m["status"])), claimedBy: str(m["claimed_by"]),
-		gate: twGateNone, gateKind: str(m["kind"]) == string(core.TaskKindGate),
+		gate: twGateNone, gateKind: str(m["kind"]) == string(core.TaskKindGate), meta: meta,
 		blockers: len(strs(m["depends_on"])) > 0 || num(m["depends_on_withheld"]) > 0,
+	}
+	if meta {
+		r.plan = str(m["plan_ref"])
+	}
+	if a, ok := m["approval"].(map[string]any); ok {
+		r.proposed = str(a["state"]) == string(core.TaskApprovalProposed)
 	}
 	if r.id == "" || !r.status.Valid() {
 		return twRow{}, errors.New("unreadable tasks_list response from seamlessd: no task id or status")
@@ -423,7 +454,8 @@ func twParseRow(out map[string]any) (twRow, error) {
 		}
 		r.lease = lease
 	}
-	if g, ok := m["gate"].(map[string]any); ok {
+	// A control view's row always carries its gate, empty words for none.
+	if g, ok := m["gate"].(map[string]any); ok && (!meta || str(g["who"]) != "") {
 		r.gate = twGateClosed
 		if g["open"] == true {
 			r.gate = twGateOpen
