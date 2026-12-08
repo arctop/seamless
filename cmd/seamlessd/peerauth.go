@@ -634,9 +634,12 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 		}
 		if view.Principal().Kind == access.KindExecutor && !executorRoute(r.URL.Path) {
 			// A warrant executor reaches the MCP endpoint alone, where only
-			// the warrant tools answer it: no console, hook, A2A or feed.
+			// the warrant tools answer it -- with a control list, also the
+			// task reads of those projects' metadata: no console, hook, A2A
+			// or feed.
 			access.NoteRefusal(r.Context(), screening.RefusedPeerUnreach)
-			http.Error(w, "forbidden: a warrant executor reaches /api/mcp only (the warrant tools)", http.StatusForbidden)
+			http.Error(w, "forbidden: a warrant executor reaches /api/mcp only (the warrant tools, and with a control "+
+				"list the task reads of those projects)", http.StatusForbidden)
 			return
 		}
 		if view.Principal().Kind == access.KindOwner && (policy.HasLocked() || leases.chains) {

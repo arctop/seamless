@@ -38,7 +38,7 @@ func wdConfig() config.Config {
 	cfg.PeerAuth = config.PeerAuth{Enabled: true, Owner: "owner", Restricted: config.BareRestricted("_example_dispatcher")}
 	cfg.Warrants.Requesters = []config.WarrantRequester{{Account: "_example_dispatcher", Catalogs: []string{"example-code-host"}}}
 	cfg.Warrants.Executors = []config.WarrantExecutor{{Account: "_example_executor", Name: "example-code-host",
-		Catalogs: []string{"example-code-host"}, ClearedFor: []string{"example-app"}}}
+		Catalogs: []string{"example-code-host"}, ClearedFor: []string{"example-app"}, Control: []string{"example-app", "example-ledger"}}}
 	cfg.Warrants.Tiers = map[string]string{
 		"example-code-host/create_change": config.WarrantTierAutomatic,
 		"example-code-host/merge_change":  config.WarrantTierAutomatic,
@@ -46,7 +46,8 @@ func wdConfig() config.Config {
 	return cfg
 }
 
-// The socket's door admits a warrant executor to the MCP endpoint alone.
+// The socket's door admits a warrant executor to the MCP endpoint alone, a
+// control list included: its task reads are MCP tools (FF5b).
 func TestPeerHandler_ExecutorReachesMCPOnly(t *testing.T) {
 	cfg := wdConfig()
 	policy, err := access.New(cfg.PeerAuth, wdResolve)
@@ -66,6 +67,9 @@ func TestPeerHandler_ExecutorReachesMCPOnly(t *testing.T) {
 		req = req.WithContext(context.WithValue(req.Context(), peerCredKey{}, peerCred{uid: 503}))
 		h.ServeHTTP(rec, req)
 		require.Equal(t, want, rec.Code, path)
+		if want == http.StatusForbidden {
+			require.Contains(t, rec.Body.String(), "reaches /api/mcp only", path)
+		}
 	}
 	require.Equal(t, []string{"/api/mcp executor"}, reached)
 }
@@ -90,6 +94,15 @@ func TestWarrantChecks(t *testing.T) {
 	require.Contains(t, text, "warrants: configured, but the feature is off")
 	require.Contains(t, text, "warrants.requesters: _example_dispatcher may request from [example-code-host]")
 	require.Contains(t, text, "example-code-host, account _example_executor (uid 503)")
+	require.Contains(t, text, "[warn] warrants.executors: example-code-host, account _example_executor (uid 503)")
+	require.Contains(t, text, "; control [example-app, example-ledger] (task metadata only), no project yet: example-app, "+
+		"example-ledger; cleared for [example-app]")
+	for _, slug := range []string{"example-app", "example-ledger"} {
+		_, err := store.EnsureProject(ctx, db, slug, slug)
+		require.NoError(t, err)
+	}
+	require.Contains(t, checksText(warrantChecks(ctx, cfg, db, policy)),
+		"; control [example-app, example-ledger] (task metadata only); cleared for [example-app]")
 	require.Contains(t, text, "not declared yet")
 
 	_, err = store.DeclareWarrantCatalog(ctx, db, store.WarrantCatalog{Hash: strings.Repeat("ab", 32), Name: "example-code-host",

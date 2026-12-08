@@ -59,7 +59,7 @@ func newWarrants(ctx context.Context, cfg config.Config, db *sql.DB, rec *events
 // of the peer_auth policy.
 func logWarrantExecutors(logger *slog.Logger, policy *access.Policy) {
 	for _, e := range policy.Executors() {
-		logger.Info("warrant executor", "name", e.Name, "user", e.Account.Name, "uid", e.Account.UID)
+		logger.Info("warrant executor", "name", e.Name, "user", e.Account.Name, "uid", e.Account.UID, "control", e.Control)
 	}
 }
 
@@ -125,8 +125,9 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 		if len(e.ClearedFor) > 0 {
 			cleared = "[" + strings.Join(e.ClearedFor, ", ") + "]"
 		}
-		out = append(out, check{statusOK, warrantExecutorsCheck, fmt.Sprintf("%s, account %s; catalogs %s; cleared for %s",
-			e.Name, acct, strings.Join(cats, "; "), cleared)})
+		control, status := executorControlState(ctx, db, e.Control)
+		out = append(out, check{status, warrantExecutorsCheck, fmt.Sprintf("%s, account %s; catalogs %s; control %s; cleared for %s",
+			e.Name, acct, strings.Join(cats, "; "), control, cleared)})
 	}
 	for _, key := range sortedKeys(w.Tiers) {
 		out = append(out, tierCheck(ctx, db, key, w.Tiers[key]))
@@ -147,6 +148,29 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 		}
 	}
 	return out
+}
+
+// executorControlState is an executor's control list for its doctor row
+// (FF5b), and the row's status: a warning names a slug that is no project
+// yet, which the executor reads as an empty project until one is created.
+func executorControlState(ctx context.Context, db *sql.DB, control []string) (string, checkStatus) {
+	if len(control) == 0 {
+		return "none (it reads no project's tasks)", statusOK
+	}
+	text := "[" + strings.Join(control, ", ") + "] (task metadata only)"
+	if db == nil {
+		return text, statusOK
+	}
+	var missing []string
+	for _, slug := range control {
+		if _, found, err := store.ProjectBySlug(ctx, db, slug); err == nil && !found {
+			missing = append(missing, slug)
+		}
+	}
+	if len(missing) > 0 {
+		return text + ", no project yet: " + strings.Join(missing, ", "), statusWarn
+	}
+	return text, statusOK
 }
 
 // catalogState says whether catalog is declared, and its version.
