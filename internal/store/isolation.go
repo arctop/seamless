@@ -174,9 +174,11 @@ func readsFence(caller, target Fence, granted bool) bool {
 // target: a family's members see the state of each other's items, its
 // compartments' included, plus a restricted account's control view
 // (access.Controls: a project its entry's control list names, which it never
-// reads or writes otherwise). The View still has the first word.
+// reads or writes otherwise), and a warrant executor's (its entry's control
+// list, FF5b: it acts in no scope at all, so its caller scope is not asked).
+// The View still has the first word.
 func CanReadMeta(ctx context.Context, db *sql.DB, callerProject, targetProject string) (bool, error) {
-	if access.Controls(ctx, targetProject) && access.Visible(ctx, callerProject) {
+	if access.Controls(ctx, targetProject) && (access.Visible(ctx, callerProject) || access.ExecutorOf(ctx) != "") {
 		return true, nil
 	}
 	ok, err := CanRead(ctx, db, callerProject, targetProject)

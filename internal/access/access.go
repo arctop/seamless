@@ -303,7 +303,7 @@ func (v View) SessionScope(project string) (string, error) {
 // built gets, failing closed.
 func (v View) Refusal(project string) error {
 	if v.who.Kind == KindExecutor {
-		return executorRefusal(v.executor)
+		return executorRefusal(v.executor, v.ExecutorControl())
 	}
 	if v.who.Kind == KindRestricted {
 		return restrictedRefusal(v.who.User, project, v.ReachShaped())

@@ -16,7 +16,9 @@ import (
 // catalogs, in an OS account of its own on the socket. It is a principal kind
 // of its own because it is neither the owner nor an agent: its View reaches
 // no project at all, not even the global scope, and the transport serves it
-// the MCP endpoint alone, where only the warrant tools answer it.
+// the MCP endpoint alone, where only the warrant tools answer it -- and, for
+// an executor whose entry lists control projects (FF5b), the task reads of
+// those projects' metadata (Controls).
 const KindExecutor Kind = KindRestricted + 1
 
 // Executor is one configured executor as the policy resolved it.
@@ -24,6 +26,9 @@ type Executor struct {
 	Account Account
 	// Name is the executor's name, the audience its warrants carry.
 	Name string
+	// Control are the projects whose tasks it reads as metadata only, sorted
+	// (warrants.executors control; View.Controls).
+	Control []string
 }
 
 // WithExecutors returns a copy of p that also knows the warrant executors
@@ -58,7 +63,7 @@ func (p *Policy) WithExecutors(entries []config.WarrantExecutor, resolve Resolve
 			return nil, fmt.Errorf("%w: warrants.executors lists uid %d twice (%s and %s): one executor per account",
 				ErrInvalidPolicy, acct.UID, prev.Name, e.Name)
 		}
-		out.executors[acct.UID] = Executor{Account: acct, Name: e.Name}
+		out.executors[acct.UID] = Executor{Account: acct, Name: e.Name, Control: sortedSlugs(e.Control)}
 	}
 	return &out, nil
 }
@@ -75,13 +80,41 @@ func (p *Policy) Executors() []Executor {
 }
 
 // executorView is the view of a socket connection whose peer is a configured
-// executor: no project, no lease, no reach.
+// executor: no project, no lease, no reach -- only the control list its entry
+// names, read as task metadata (Controls).
 func (p *Policy) executorView(uid uint32) (View, bool) {
 	e, ok := p.executors[uid]
 	if !ok {
 		return View{}, false
 	}
-	return View{policy: p, executor: e.Name, who: Principal{Kind: KindExecutor, UID: uid, HasUID: true, User: e.Account.Name, Socket: true}}, true
+	var controls map[string]bool
+	for _, slug := range e.Control {
+		controls = setAdd(controls, slug)
+	}
+	return View{policy: p, executor: e.Name, controls: controls,
+		who: Principal{Kind: KindExecutor, UID: uid, HasUID: true, User: e.Account.Name, Socket: true}}, true
+}
+
+// executorControls reports whether v, an executor's view, reads project's
+// task metadata: its entry's control list names it and the owner has not
+// locked it. A locked project is never an agent's without a lease, and an
+// executor holds none, so it reads as any project outside the list does.
+func (v View) executorControls(project string) bool {
+	return project != "" && v.controls[project] && (v.policy == nil || !v.policy.ownerLocked[project])
+}
+
+// ExecutorControl reports whether v is an executor whose entry lists control
+// projects: the MCP surface then offers it the task reads beside the warrant
+// tools. It judges no lock (Controls does, per project), so the tools a
+// connection is offered never change with one.
+func (v View) ExecutorControl() bool {
+	return v.who.Kind == KindExecutor && len(v.controls) > 0
+}
+
+// ExecutorControl is View.ExecutorControl for the View in ctx.
+func ExecutorControl(ctx context.Context) bool {
+	v, _ := FromContext(ctx)
+	return v.ExecutorControl()
 }
 
 // Executor returns the executor this view speaks for -- its configured name,
@@ -101,7 +134,14 @@ func ExecutorOf(ctx context.Context) string {
 }
 
 // executorRefusal is an executor's refusal at any project: it reaches none.
-func executorRefusal(name string) error {
+// It never names the project asked for, so a project outside an executor's
+// control list and one that does not exist are refused in the same words.
+func executorRefusal(name string, control bool) error {
+	if control {
+		return &RefusalError{msg: fmt.Sprintf("this connection is warrant executor %s, which reaches no project: besides "+
+			"the warrant tools it reads only the task metadata of the projects its control list names, one task by id "+
+			"(tasks_list id=) or one listed project's tasks (tasks_list or tasks_ready with project=)", name)}
+	}
 	return &RefusalError{msg: fmt.Sprintf("this connection is warrant executor %s, which reaches no project: an executor "+
 		"lists, claims and receipts the warrants addressed to it and declares its catalogs, with the warrant tools only", name)}
 }
