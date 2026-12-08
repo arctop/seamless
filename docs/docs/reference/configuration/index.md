@@ -44,7 +44,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](https://thereisnospoon.org/docs/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](https://thereisnospoon.org/docs/reference/console/#optional-features), or the Home welcome card's write-screening, tell and tool-time-rules boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](https://thereisnospoon.org/docs/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
+| `features:` | Settings → [Features](https://thereisnospoon.org/docs/reference/console/#optional-features), or the Home welcome card's write-screening, message-board and tool-time-rules boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](https://thereisnospoon.org/docs/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
 | `console.level` | Settings → [Experience](https://thereisnospoon.org/docs/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](https://thereisnospoon.org/docs/reference/console/#backups) | From the next scheduled backup. |
 
@@ -401,7 +401,6 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.screening` | bool | - |
 | `features.repo_locks` | bool | - |
 | `features.diary` | bool | - |
-| `features.tell` | bool | - |
 | `features.tool_rules` | bool | - |
 | `features.message_board` | bool | - |
 | `features.family_fences` | bool | - |
@@ -722,14 +721,6 @@ features:
   # minutes a conversation. The console's toggle applies without a restart.
   # env: SEAMLESS_FEATURES_DIARY
   diary: false
-  # Tell: the session_tell MCP tool and seam tell, with which an agent points
-  # another live session at a note it left for it. The recipient is told once,
-  # at its next prompt or Seamless tool call, with the note's id and never its
-  # text; the sender must be able to read the note, and so must the
-  # recipient's project. The Home welcome card offers it too. Off, the tool
-  # is hidden and seam tell says so; a tell already sent is still delivered.
-  # env: SEAMLESS_FEATURES_TELL
-  tell: false
   # Tool-time rules: a memory may carry triggers, patterns over the Bash
   # commands agents run (frontmatter triggers, or memory_write's and
   # memory_edit's triggers argument, which exists only while this is on).
@@ -746,8 +737,10 @@ features:
   # seam board, with which agents' sessions send each other short messages,
   # directly or in channels they join. A message names its sender as the
   # transport and the session the call acts as established it, and is never
-  # edited: a correction is a new message that replies to it. Off, the tools
-  # are hidden and seam board says so; no message is deleted.
+  # edited: a correction is a new message that replies to it. The Home welcome
+  # card offers it too. Off, the tools are hidden and seam board says so; no
+  # message is deleted. It replaced tells: a file that still sets
+  # features.tell loads, the key switches nothing, and doctor warns.
   # env: SEAMLESS_FEATURES_MESSAGE_BOARD
   message_board: false
   # Family fences: a family of projects isolated as one unit, with

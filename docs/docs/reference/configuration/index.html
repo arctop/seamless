@@ -174,6 +174,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/security-monitor/">Feeding a security monitor</a></li>
         
+        <li><a href="../../guides/message-board/">Let agents in other accounts talk</a></li>
+        
         <li><a href="../../guides/verify-a-warrant/">Verify a warrant (for executors)</a></li>
         
         <li><a href="../../guides/troubleshooting/">Troubleshooting</a></li>
@@ -307,7 +309,7 @@ restart, and stay until reset.</li>
 </tr>
 <tr>
 <td><code>features:</code></td>
-<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening, tell and tool-time-rules boxes</td>
+<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening, message-board and tool-time-rules boxes</td>
 <td>Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's <a href="../../reference/hooks/#mid-session-usage">mid-session usage</a> from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' <a href="../../reference/hooks/#tool-time-rules">hook</a> answers follow it from the next Bash call, but the hook itself is added or removed by the next <code>seamlessd install-hooks</code>.</td>
 </tr>
 <tr>
@@ -798,11 +800,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </tr>
 <tr>
 <td><code>features.diary</code></td>
-<td>bool</td>
-<td>-</td>
-</tr>
-<tr>
-<td><code>features.tell</code></td>
 <td>bool</td>
 <td>-</td>
 </tr>
@@ -1489,14 +1486,6 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># minutes a conversation. The console&#39;s toggle applies without a restart.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_DIARY</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">diary</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Tell: the session_tell MCP tool and seam tell, with which an agent points</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># another live session at a note it left for it. The recipient is told once,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># at its next prompt or Seamless tool call, with the note&#39;s id and never its</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># text; the sender must be able to read the note, and so must the</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># recipient&#39;s project. The Home welcome card offers it too. Off, the tool</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># is hidden and seam tell says so; a tell already sent is still delivered.</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_TELL</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">tell</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Tool-time rules: a memory may carry triggers, patterns over the Bash</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># commands agents run (frontmatter triggers, or memory_write&#39;s and</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># memory_edit&#39;s triggers argument, which exists only while this is on).</span><span class="w">
@@ -1513,8 +1502,10 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># seam board, with which agents&#39; sessions send each other short messages,</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># directly or in channels they join. A message names its sender as the</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># transport and the session the call acts as established it, and is never</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># edited: a correction is a new message that replies to it. Off, the tools</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># are hidden and seam board says so; no message is deleted.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># edited: a correction is a new message that replies to it. The Home welcome</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># card offers it too. Off, the tools are hidden and seam board says so; no</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># message is deleted. It replaced tells: a file that still sets</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># features.tell loads, the key switches nothing, and doctor warns.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_MESSAGE_BOARD</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">message_board</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Family fences: a family of projects isolated as one unit, with</span><span class="w">

@@ -197,7 +197,8 @@ func TestSessionFlag_NoNewTool(t *testing.T) {
 	}
 	require.False(t, names["session_flag"])
 	require.Len(t, mcpserver.Catalog(), mcpserver.LockedToolCount, "the catalog lists the locked-only tool too")
-	require.Equal(t, 41, mcpserver.ToolCount, "ToolCount is unchanged by the flag (the message board added three)")
+	require.Equal(t, 40, mcpserver.ToolCount,
+		"ToolCount is unchanged by the flag (the message board added three, the tell's retirement took one)")
 }
 
 func toAny(v any) []any {

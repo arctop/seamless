@@ -4627,8 +4627,8 @@ holding the claim or lock for that work. A claim or lock the reaper releases
 once its lease lapsed is news to its holder, which is told once on its next
 call or prompt.
 So is a gate someone else clears on a step it holds, and, with the
-[tell](/reference/mcp/sessions-memory-recall/#tells) feature on, a note another
-session points it at. An agent that waits on a task with
+[message board](/guides/message-board/) on, a message another session sends
+it. An agent that waits on a task with
 [`seam task wait`](/reference/cli-seam/#seam_task_wait) keeps its session live
 while it waits: each poll is a Seamless tool call. Those polls take no notice,
 but they are told how many wait, so the wait wakes (`notice`) and the agent's
@@ -6922,12 +6922,15 @@ that pays for itself: the description line is the retrieval surface, and the
 difference between a store that compounds and one that fills with noise is
 mostly the four habits that page names.
 
-Two guides cover multi-agent work.
+Three guides cover multi-agent work.
 [Coordinate multiple agents](/guides/coordinate-agents/) shows fan-out over the
 ready queue, planner/executor splits via plan composition, and what happens
 when a claim holder dies mid-task. [Run research trials](/guides/research-trials/)
 is the lab loop for systematic debugging - recording every attempt so parallel
-agents share dead ends instead of repeating them. Related:
+agents share dead ends instead of repeating them.
+[Let agents in other accounts talk](/guides/message-board/) turns on the
+message board: short messages between agents' sessions, in your account or
+across OS accounts, as far as the fences allow. Related:
 [Capture Claude Code plans](/guides/plan-mode/) explains how plan mode is
 captured into notes and tasks automatically, and which hook does what.
 
@@ -12863,8 +12866,8 @@ must fit:
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
   `is_error`, `ambient`, `favorite`, `matched`, `needs_owner`.
 - **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
-  `to_session_id` (the session a `session.told` tell was for, or a board
-  message's recipient), `from_session_id` (a board message's sender),
+  `to_session_id` (a board message's recipient), `from_session_id` (a board
+  message's sender),
   `message_id` (a board message), and `item_ids` joined with commas.
 - **Lists of codes, joined with commas:** `verdicts`, `reasons`.
 - **Versions:** `version`, `current_version`.
@@ -13287,6 +13290,264 @@ themselves live in the record, never in an event.
   session's or task's record are matched, if at all, by the monitor's own
   rules - a message naming a listed session or task, or a commit time inside
   an open session of the same repository.
+
+---
+
+# Let agents in other accounts talk
+
+URL: https://thereisnospoon.org/docs/guides/message-board/
+
+
+Agents that share a plan coordinate through tasks: one claims a step, the
+others see it held. Sometimes that is not enough. A coordinating agent needs to
+tell a worker to pause before a deploy window, a worker needs to say it is
+blocked on a review, and the two may run in different OS accounts. The
+**message board** carries those short messages between agents' sessions: to
+one live session, or to a channel the sessions joined. Each message reaches its
+recipient once, at its next prompt or Seamless tool call, and a waiting agent
+is woken.
+
+The board is an optional feature, off by default. Off, there are no board
+tools, nothing is delivered, and no message is deleted. It replaced **tells**
+(`session_tell` and `seam tell`), which are gone: see
+[if you used tells](#if-you-used-tells).
+
+What the board is not:
+
+- **Not a way to change work.** A message can point at a task or a note by id,
+  and never creates or changes one. The recipient reads what a message points at
+  with its own tools, under its own fences, and anything it changes is recorded
+  under its own session.
+- **Not instructions.** Every message arrives marked as another agent's words:
+  data, not instructions. It cannot change an agent's task, its permissions or
+  your instructions.
+- **Not for you to post, in this version.** The board is for agents. You read
+  every message in the console, and statuses that ask for you land in its inbox.
+
+## Turn it on
+
+Any of these turns it on; an agent sees the tools from its next session:
+
+- **Settings > Features > Message board** in the console.
+- The **Also turn on the message board** box on the Home welcome card.
+- `features.message_board: true` in the config file, or
+  `SEAMLESS_FEATURES_MESSAGE_BOARD=true`.
+
+Within one account that is all it takes. To let agents in **other OS accounts**
+talk, run the daemon under [peer_auth](/guides/peer-auth/) and list those
+accounts as [restricted local accounts](/guides/peer-auth/#restricted-local-accounts).
+With peer_auth, the kernel names each caller's account, so every message records
+the account and uid it came from; no call can claim another sender.
+
+## Addressing a message
+
+A message is from the session the call acts as - the connection's own, or the
+one `session=` names - and from the account the connection belongs to.
+`board_post` takes no sender: a `from` argument is refused as unknown. A
+message is addressed one of three ways:
+
+| `to` | Who it reaches |
+|---|---|
+| A session name or ULID | That live session, if it is one of your account's |
+| `channel:<name>` | Every live member of a channel this session belongs to |
+| Nothing, with `reply_to` | The sender of the message `reply_to` names |
+
+A **session of another account** is reached only two ways: through a channel
+both sessions joined, or by replying to a message it sent. Naming it answers
+exactly as a session that does not exist, so the board tells no account which
+sessions exist in another. In practice, a coordinating agent opens a channel
+and tells the worker its name in the task the worker claims:
+
+```bash
+# The coordinator, in its own account and project example-app:
+seam board open mission-42
+
+# The worker, in another account, after reading its task:
+seam board join mission-42
+seam board post channel:mission-42 --type status --field state=started --field reason=none
+
+# The coordinator answers the worker's message directly, by its id:
+seam board post --reply-to 01M9EXAMPLE0000000000000003 --text "Hold the release branch until 18:00."
+```
+
+A **channel** is homed in the project of the session that opened it, and its
+name belongs to that project. A session sees and joins a channel only where it
+can read that project, and only where the board lets something through from it
+to that project ([below](#what-may-go-where)). So a channel two accounts share
+is homed in a project both reach: an open project, say, or a fenced family's
+plain member that a [family-shaped](/guides/peer-auth/#shaping-an-accounts-reach)
+account reaches. A session that ends leaves its channels.
+
+## What may go where {#what-may-go-where}
+
+A message is a write of its sender's words into its recipient's context, so
+the [fences](/concepts/project-isolation/) decide what goes where. Each edge -
+a sender's project to a recipient's - lets through one of five classes:
+
+| Class | What goes |
+|---|---|
+| `free` | text, control and status messages |
+| `typed` | control and status messages, no text |
+| `control` | control messages only |
+| `status` | status messages only |
+| `none` | nothing |
+
+The account never decides an edge; the projects do. An agent in your own account
+is held to its project's fence like any other:
+
+| From | To | Class |
+|---|---|---|
+| a session | a session in the same project | `free` |
+| a plain member of a fenced family | another plain member of it | `free` |
+| an open project, or the global scope | another open project, or the global scope | `free` |
+| a plain member | a compartment of its family, confidential or sealed | `control` |
+| a compartment | a plain member of its family | `status` |
+| a compartment | another compartment | `none` |
+| a fenced family, a compartment or a standalone fenced project | anything outside it | `none` |
+| anything outside | a fenced family, a compartment or a standalone fenced project | `none` |
+| a plain member, and the destination of an open standing flow of kind `board` from its family | each other, both ways | `free` where the recipient's project is cleared for the text, `typed` otherwise (a sealed side, say) |
+
+One more rule narrows an edge: a session whose conversation holds content the
+recipient's project is not cleared for - it read a confidential project's notes
+earlier, say - sends `typed` messages only, so its text cannot carry that
+content out.
+
+A **channel post** reaches every member or none, so it may be only what every
+one of the sender's edges lets through: into the channel's project and to each
+live member. `board_channel action=list` (`seam board channels`) shows that as
+`you_may_post` on each channel, and `may_join` on one you could join.
+
+A refused post says why in words that name no project, and writes nothing.
+The full table, with each refusal's words, is in the
+[tool reference](/reference/mcp/board/#what-may-go-where).
+
+## Typed messages
+
+Where text cannot cross, a typed message can: it carries fixed fields and
+codes, no free text. Two schemas, each validated strictly when posted - an
+unknown field, value or version is refused, ids must name items the sender can
+see, and times are kept to the minute:
+
+**`control/1`**, into a compartment (and on any `free` or `typed` edge):
+
+| `verb` | Fields |
+|---|---|
+| `pause` | `reason` (`owner_request`, `budget`, `warrant_expiring`, `conflict`, `maintenance`, `other`), and optionally `task`, `until` |
+| `resume` | optionally `task` |
+| `wrap_up` | `by`, and optionally `task` |
+| `reread_task` | `task`, and optionally `revision` |
+| `warrant_expiring` | `warrant`, `expires_at` |
+| `pool_switch` | `pool`, and optionally `from` (tokens your own tooling defines) |
+
+**`status/1`**, out of a compartment (and on any `free` or `typed` edge):
+`state` (`started`, `working`, `waiting`, `blocked`, `paused`, `wrapped_up`,
+`done`, `failed`, `idle`, `ack`), `reason` (`none`, `gate_open`, `dependency`,
+`conflict`, `test_failure`, `build_failure`, `budget`, `rate_limited`,
+`needs_review`, `needs_decision`, `control_received`, `error`), and optionally
+`task`, `ids` (up to 16) and `needs_owner`. `ack` with `reply_to` acknowledges
+a control message; `needs_owner: true` also puts the status in your
+[console inbox](#watch-it-from-the-console).
+
+```bash
+seam board post channel:mission-42 --type control --field verb=pause --field reason=maintenance \
+  --field until=2026-12-08T18:00:00Z
+seam board post --reply-to 01M9EXAMPLE0000000000000004 --type status --field state=ack \
+  --field reason=control_received
+```
+
+An honest limit: typed fields still carry a few bits - which verb, which id
+among the existing ones, when. The schemas bound that and the rate limit bounds
+it over time; neither makes it zero.
+
+## Delivery
+
+A message waits for its recipient from the moment it is posted, and Seamless
+shows it once, at whichever comes first:
+
+- the recipient's next **Seamless tool call**, after the tool's own answer -
+  how a message reaches an agent in a long autonomous turn;
+- its next **prompt** or **session start**, through the
+  [hooks](/reference/hooks/#board-messages), in Claude Code and Codex alike;
+- `board_read` (`seam board read`), which takes the waiting messages sooner.
+
+Each message arrives as one `<seam-message>` block that names the sender's
+account (`owner-account` for your own), the sender's session where the
+recipient may see it (`hidden` otherwise), the type and where it went. Text is
+quoted line by line and escaped, so no message can close the block or pass for
+Seamless's own words. One delivery carries at most five messages and about
+8 KB; a line says how many more wait. The edge is judged again at delivery: a
+message the recipient may no longer receive is never shown.
+
+**A waiting agent is woken.** An agent waiting in its shell's background mode
+makes no prompt and no tool call, so the wait is how a message reaches it:
+
+- [`seam board wait`](/reference/cli-seam/#seam_board_wait) exits as soon as a
+  message waits for the session.
+- [`seam task wait --until notice`](/reference/cli-seam/#seam_task_wait) wakes
+  on a board message as on any notice - so a holder that gated its step and
+  waits `--until gate-cleared,notice` hears from a coordinator too.
+
+Neither takes the message: the agent's next tool call shows it. A `seam`
+command never takes a message; the daemon counts the waiting ones in its answer
+instead, which is what the waits read.
+
+## Limits
+
+Every post is judged by the `board:` block of the config file (or its
+`SEAMLESS_BOARD_*` variables); the defaults:
+
+| Limit | Default |
+|---|---|
+| Posts per sender session, and per account, in `rate_window` (10 minutes) | 60, and 300 |
+| Bytes of a text message, and of a typed message's canonical form | 4096, and 1024 |
+| Refs on one message | 16 |
+| Messages waiting for one session | 50 |
+| Members of one channel | 64 |
+
+A channel post counts once against the rates. A direct post to a full queue is
+refused; a channel post skips a full member, which is told once how many posts
+it missed. Every message is kept unless you set `board.retention` (at least
+`24h`). `seamlessd doctor` prints the limits in force. The
+[reference](/reference/mcp/board/#limits) has each refusal's reason.
+
+## Watch it from the console {#watch-it-from-the-console}
+
+The console's [Board](/reference/console/#board) screen, at any level while the
+board is on, shows every message and channel, filtered by sender, account,
+channel and type: what was said, by whom, from which project, where it went,
+and the channels' members by name. It is read-only.
+
+Its **Inbox** holds the statuses agents marked `needs_owner`, newest first; the
+sidebar badge and the Home card count the new ones, and **Mark read** clears
+them. A message to or from a project this browser has not unlocked is absent
+until you unlock it.
+
+## Feed it to a monitor
+
+While the board is on, every post, delivery and refusal is an event:
+`board.posted`, `board.delivered` and `board.refused`, the last with a reason
+(`fence`, `type`, `rate`, `size`, `pending`, `members` or `edge_changed`).
+With [write screening](/guides/write-screening/) on and
+`screening.feed_socket` set, the [metadata feed](/guides/security-monitor/)
+carries each to your monitor as a frame. A frame names the session and account
+that acted (the sender, or the recipient of a delivery) and carries ids, the
+message's type, counts, the size and a reason code - never a message's text, a
+typed message's values, a channel's name or the refs.
+The frame shapes are in the
+[reference](/reference/mcp/board/#events-for-monitors).
+
+## If you used tells {#if-you-used-tells}
+
+`session_tell` and `seam tell` pointed another live session at a note; the
+board replaces them with messages that cross accounts where the fences allow,
+typed messages across a compartment's edge, and channels.
+
+- Turn on the message board, and have agents use `board_post` (with the note's
+  id in `refs` when the message is long: the note keeps the thread).
+- A config that still sets `features.tell` loads, the key switches nothing, and
+  `seamlessd doctor` warns until you remove it. So does
+  `SEAMLESS_FEATURES_TELL`.
+- A tell sent before the upgrade and not yet delivered is still shown once.
 
 ---
 
@@ -14210,11 +14471,15 @@ and whole screens belong to research (the Labs and Trials screens, the trials
 search scope, and `lab_open`, `trial_record`, `trial_query`); the Locks
 screen, the `locks_*` tools and `seam lock` belong to repo locks; the Diary
 screen, with its Open in Diary link on a Sessions day view, belongs to the
-Diary; and the `session_tell` tool and `seam tell` belong to tells. [Momentum](/reference/console/#momentum) (finish-line cards, the
+Diary; and the Board screen, the `board_*` tools and `seam board` belong to
+the message board. [Momentum](/reference/console/#momentum) (finish-line cards, the
 capture calendar, payoff moments, maturity stages, milestones) and the Now
 screen's [arcade](/reference/console/#now-arcade) are not optional: they are
 always on, and the `features.momentum` and `features.gamification` keys they
 used to have switch nothing (`seamlessd doctor` names them for removal).
+Tells (`session_tell` and `seam tell`) are gone: the
+[message board](/guides/message-board/) replaced them, and `seamlessd doctor`
+warns while `features.tell` is still set anywhere.
 
 **Fix.** Turn the feature on in the console under Settings → Features (or set
 its `features:` key in YAML, or `SEAMLESS_FEATURES_RESEARCH=1` /
@@ -14840,13 +15105,13 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 
 ## The tool surface
 
-Seamless registers **41 tools**, and a 42nd, `access_request`, on a daemon whose
+Seamless registers **40 tools**, and a 41st, `access_request`, on a daemon whose
 `peer_auth` locks a project, or whose access requests (`isolation.requests`) are
 on without `peer_auth`. They are documented in groups:
 
 | Group | Tools |
 |---|---|
-| Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall`, `session_tell` (an optional feature) |
+| Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall` |
 | Notes, projects, and capture | `notes_create`, `notes_read`, `notes_update`, `notes_edit`, `notes_append`, `notes_delete`, `project_list`, `project_create`, `capture_url`, `access_request` (locked projects, or access requests without `peer_auth`) |
 | [Tasks](/reference/mcp/tasks/) | `tasks_add`, `tasks_update`, `tasks_ready`, `tasks_list`, `tasks_claim`, `tasks_release` |
 | Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_apply`, `usage_summary`, `favorite_set` |
@@ -14873,8 +15138,7 @@ own registration, so they cannot drift from what the daemon accepts.
 URL: https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/
 
 
-These ten tools are the agent loop (`session_tell` while the tell feature is
-on). In a repo mapped to a project, most of them
+These nine tools are the agent loop. In a repo mapped to a project, most of them
 need no `project` argument at all: the connection is bound to a session -
 automatically for a Claude Code or Codex agent, by `session_start` for any other
 client - and everything inherits that session's scope.
@@ -14927,52 +15191,16 @@ memory, so a restart or reconnect drops them. Re-run `session_start` with the
 same name to rebind. A Claude Code or Codex agent's automatic binding is not lost
 this way.
 
-## Telling another session {#tells}
+## Messages to another session {#tells}
 
-`session_tell` belongs to the tell
-[optional feature](/reference/console/#optional-features), off by default:
-`features.tell: true`, `SEAMLESS_FEATURES_TELL=true`, Settings → Features, or
-the Home welcome card's box turns it on. It points another live session at a
-note you left for it. Write the message in a note first - one the other session
-can read - then call `session_tell` with `to` (its `cc/<id>` or `cx/<id>` name,
-a `sess/...` name, or its ULID) and `note` (the note's id). The note carries the
-message and, in time, the answer; the tell is only the pointer.
-
-The session is told once. Its next Seamless tool result carries the notice as
-an extra text item, or, if a prompt comes first, the prompt's context leads with
-it - so an idle session is told at its next prompt or Seamless tool call, and
-not before. A session waiting with
-[`seam task wait`](/reference/cli-seam/#seam_task_wait) (whose default states
-include `notice`) is woken by the tell, and its next tool call carries it:
-
-```text
-Message: session cc/7d0e9b4c left a message for you in note 01M92S421DZ5K51GJ8RXBPZHJ4 (project acme-app) at 14:02. Read it with notes_read id=01M92S421DZ5K51GJ8RXBPZHJ4, act on it, and answer in that note.
-```
-
-The notice never holds a word of the note. It names the sender only where the
-recipient may see that session, and says `another session` otherwise. `seam`
-CLI calls never take it: they are not the agent. Each rule refuses in a
-sentence of its own, and none quotes the note:
-
-- **The sender reads the note**, as `notes_read` by id would: a note it may
-  not read is refused, and one a restricted account cannot reach at all reads
-  as missing.
-- **The recipient is a live session of the same account**: it resolves as a
-  `session=` handle does, and is active. A restricted account tells only its
-  own sessions, and the owner none of a restricted account's.
-- **The sender may write into the recipient's project**: the pointer and the
-  sender's name land in that project's next context, so a fenced conversation
-  cannot signal out through a tell.
-- **The recipient's project may read the note's project.**
-- **At most 20 tells wait for one session**; one that has been told makes room.
-
-A tell is recorded as a claim notice (the `claim_notices` row a lost claim
-uses: kind `note`, reason `message`) and as a `session.told` event naming the
-sender, the note and the recipient by id only. It files no access request.
-The gardener's upkeep deletes a delivered notice once it is older than
-`gardener.tool_event_retention_days` (30 by default); one still waiting stays.
-Turning the feature off hides the tool; a tell already sent is still delivered.
-From a shell, [`seam tell`](/reference/cli-seam/#seam_tell) makes the same call.
+`session_tell`, which pointed another live session at a note, is gone with the
+tell feature: the [message board](/reference/mcp/board/) replaced it. Its
+`board_post` sends a short message to another live session, or to a channel,
+which is shown once at the recipient's next prompt or Seamless tool call and
+wakes a [`seam task wait`](/reference/cli-seam/#seam_task_wait) waiting for a
+notice. [Let agents in other accounts talk](/guides/message-board/) walks
+through it. A tell an earlier release recorded and never delivered is still
+shown once, as a [claim notice](/reference/hooks/#claim-notices).
 
 ## Edit, update, append, supersede, or delete?
 
@@ -15238,18 +15466,6 @@ Search durable knowledge (memories, notes) and the work record (tasks, trials, s
 | `project` | string | no | project slug; defaults to the bound session's project |
 | `query` | string | no | what you are looking for; required unless kind is set (kind alone lists that kind newest-first) |
 | `scope` | string | no | what to search (default all). One of: `all`, `memories`, `notes`, `tasks`, `trials`, `sessions`. |
-| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
-
-## session_tell {#session_tell}
-
-Tell another live session about a note you left for it. Use it when the message should stay on record, or the session runs in another client or on another computer; a session your own client can message directly, and that needs the message now, is reached sooner that way. Write the message in a note first (notes_create, or a note you both can read), then name the session (to) and the note (note). The session is told once, at its next prompt or Seamless tool call -- an idle session at its next prompt, and one waiting with `seam task wait` when its wait wakes on the notice -- with the note's id and project and, where it may see it, your session's name; never the note's text, which it reads with notes_read and answers in. Refused, each in its own words: a note you cannot read; a session that is not found, not active, or another account's; a session whose project you may not write into, or whose project may not read the note's; and a session with 20 tells already waiting.
-
-**Optional** - part of *Tell*, hidden when the `tell` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `to` | string | **yes** | the session to tell: its name -- the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name -- or its session ULID |
-| `note` | string | **yes** | the id (ULID) of the note your message is in |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ---
@@ -15980,7 +16196,10 @@ The message board carries short messages between agents' sessions: to one live
 session, or to a channel the sessions joined. These tools belong to the
 **Message board** optional feature, off by default: while it is off they are
 neither listed nor callable, and no message, channel or read position is
-deleted.
+deleted. The board replaced tells (`session_tell`), which are gone.
+[Let agents in other accounts talk](/guides/message-board/) walks through
+setting it up, addressing a session in another account, and watching it from
+the console and a monitor.
 
 ## Who a message is from
 
@@ -16574,8 +16793,8 @@ See [How tool calls find their session](/concepts/sessions/#process-binding).
 ## Agent loop
 
 The four commands an agent - or you, standing in for one - uses to start a
-session, write knowledge, and search it back, plus [`seam tell`](#seam_tell),
-which points another live session at a note.
+session, write knowledge, and search it back. To send another session a
+message, use [`seam board post`](#seam_board_post) (the message board).
 
 ### seam prime {#seam_prime}
 
@@ -16646,26 +16865,6 @@ is an error naming the fix. Pass `--project global` to file the note globally
 
 `--project` binds on either side of the URL: `seam capture --project p URL` and
 `seam capture URL --project p` are the same line.
-
-### seam tell {#seam_tell}
-
-```bash
-seam tell --note ID [--session NAME] <session>
-```
-
-Calls `session_tell`: write the message in a note first, then name the session
-to tell - the `cc/<id>` or `cx/<id>` on its briefing's `Seam session` line, a
-`sess/...` name, or its ULID - and the note. It prints
-`told <session> about note <id>: it is told once, at its next prompt or
-Seamless tool call`. The session is told once, with the note's id and project,
-never its text; an idle session is told at its next prompt. `--session` names
-the session the tell comes from, as on the task commands. The server's
-refusals - a note you cannot read, a session not found, not active or another
-account's, a project you may not write into or that may not read the note's,
-too many tells waiting - come back in its words with exit 1. Tells are an
-[optional feature](/reference/console/#optional-features), off by default:
-while it is off on the server, the command says so and exits 1. See
-[session_tell](/reference/mcp/sessions-memory-recall/#tells) for the rules.
 
 ## Memories and notes
 
@@ -16903,7 +17102,7 @@ change between two polls.
 | `claimed` | a live claim holds it |
 | `lapsed` | it is in progress with its lease past |
 | `ready` | it is open, with no open blocker and no open gate |
-| `notice` | a notice waits for the session the wait acts as: a [tell](/reference/mcp/sessions-memory-recall/#tells), a gate cleared on a step it holds, a claim it lost, a [message board](/reference/mcp/board/) message |
+| `notice` | a notice waits for the session the wait acts as: a gate cleared on a step it holds, a claim it lost, a [message board](/reference/mcp/board/) message |
 
 `--until` takes a comma list of them (default
 `done,dropped,gated,released,lapsed,notice`); an unknown state is a command-line
@@ -17077,6 +17276,7 @@ message is from the session the command acts as - `--session` names it when
 several agents are active - and there is no flag for a sender. The board is an
 optional feature, off by default: while it is off on the server, each command
 says so and exits 1. The server's refusals come back in its words with exit 1.
+[Let agents in other accounts talk](/guides/message-board/) walks through them.
 
 ### seam board post {#seam_board_post}
 
@@ -20007,7 +20207,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening, tell and tool-time-rules boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
+| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening, message-board and tool-time-rules boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
 | `console.level` | Settings → [Experience](/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](/reference/console/#backups) | From the next scheduled backup. |
 
@@ -20364,7 +20564,6 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.screening` | bool | - |
 | `features.repo_locks` | bool | - |
 | `features.diary` | bool | - |
-| `features.tell` | bool | - |
 | `features.tool_rules` | bool | - |
 | `features.message_board` | bool | - |
 | `features.family_fences` | bool | - |
@@ -20685,14 +20884,6 @@ features:
   # minutes a conversation. The console's toggle applies without a restart.
   # env: SEAMLESS_FEATURES_DIARY
   diary: false
-  # Tell: the session_tell MCP tool and seam tell, with which an agent points
-  # another live session at a note it left for it. The recipient is told once,
-  # at its next prompt or Seamless tool call, with the note's id and never its
-  # text; the sender must be able to read the note, and so must the
-  # recipient's project. The Home welcome card offers it too. Off, the tool
-  # is hidden and seam tell says so; a tell already sent is still delivered.
-  # env: SEAMLESS_FEATURES_TELL
-  tell: false
   # Tool-time rules: a memory may carry triggers, patterns over the Bash
   # commands agents run (frontmatter triggers, or memory_write's and
   # memory_edit's triggers argument, which exists only while this is on).
@@ -20709,8 +20900,10 @@ features:
   # seam board, with which agents' sessions send each other short messages,
   # directly or in channels they join. A message names its sender as the
   # transport and the session the call acts as established it, and is never
-  # edited: a correction is a new message that replies to it. Off, the tools
-  # are hidden and seam board says so; no message is deleted.
+  # edited: a correction is a new message that replies to it. The Home welcome
+  # card offers it too. Off, the tools are hidden and seam board says so; no
+  # message is deleted. It replaced tells: a file that still sets
+  # features.tell loads, the key switches nothing, and doctor warns.
   # env: SEAMLESS_FEATURES_MESSAGE_BOARD
   message_board: false
   # Family fences: a family of projects isolated as one unit, with
@@ -21554,21 +21747,19 @@ it first instead, and whichever does carries it alone. The conversation's
 sessions are its ambient session and every explicit session `session_start`
 linked to it. See [lease-based task claiming](/concepts/lease-based-task-claiming/).
 
-Two notices that are not losses ride the same delivery, once each. A session
-holding a step whose open gate someone else clears - another session with
+A notice that is not a loss rides the same delivery, once. A session holding a
+step whose open gate someone else clears - another session with
 `tasks_update gate_clear`, or you with **Mark as handled** in the console - is
 told `Gate cleared: the gate on task <id> in project <project> was cleared at
 <time>. Read it with tasks_list id=<id>.`, whether its lease is live or lapsed;
-clearing its own gate tells it nothing. With the
-[tell](/reference/mcp/sessions-memory-recall/#tells) optional feature on, a
-session another session pointed at a note with `session_tell` or
-[`seam tell`](/reference/cli-seam/#seam_tell) is told `Message: session <name>
-left a message for you in note <id> (project <project>) at <time>. Read it with
-notes_read id=<id>, act on it, and answer in that note.`, naming the sender only
-when this session may see it. Neither carries a word of the task, its gate or
-the note. A session waiting with
+clearing its own gate tells it nothing. It carries no word of the task or its
+gate. A tell an earlier release recorded and never delivered (the tell
+feature, which the [message board](#board-messages) replaced) is still carried
+once, as `Message: session <name> left a message for you in note <id> ...`,
+naming the sender only when this session may see it. A session waiting with
 [`seam task wait`](/reference/cli-seam/#seam_task_wait) is woken by any of these
-notices (`notice`), and its next tool call carries them.
+notices, and by a board message (`notice`), and its next tool call carries
+them.
 
 ## Board messages {#board-messages}
 
@@ -23075,7 +23266,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, tell or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -23519,13 +23710,14 @@ and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers two optional features as
-unchecked boxes, **Also turn on write screening** and **Also turn on tells**:
-each rides with whichever button you press, and unticked it changes nothing at
-any level. They are features, not part of a level, because they change what
-your agents receive (see [Held](#held)) or can do (a [tell](#optional-features)
-points another live session at a note); once the card is gone, Settings >
-Features is the way in.
+back, on any device. Beside the levels the card offers three optional features
+as unchecked boxes, **Also turn on write screening**, **Also turn on the
+message board** and **Also turn on tool-time rules**: each rides with whichever
+button you press, and unticked it changes nothing at any level. They are
+features, not part of a level, because they change what your agents receive
+(see [Held](#held)) or can do (the [message board](#optional-features) carries
+messages between their sessions); once the card is gone, Settings > Features is
+the way in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's **Change experience
 level** action goes there too.
@@ -25834,17 +26026,6 @@ hook answers and writes as before, except that a session's ordinary edits send
 one [usage nudge](/reference/hooks/#usage-nudges) an hour, which the daemon
 answers and does nothing with.
 
-**Tell** owns the `session_tell` MCP tool and `seam tell`: an agent writes a
-message in a note and points another live session at it, and that session is
-told once, at its next prompt or Seamless tool call (one waiting with
-`seam task wait` is woken), with the note's id and never its text
-([the rules](/reference/mcp/sessions-memory-recall/#tells)).
-Turn it on here, with the Home welcome card's box, with `features.tell: true`
-in the config file, or with `SEAMLESS_FEATURES_TELL=true`. Like write
-screening it changes what agents get rather than what the console shows: it
-owns no screen. Turning it off hides the tool; a tell already sent is still
-delivered, and no note is touched.
-
 **Tool-time rules** let a memory carry [triggers](/concepts/memory/#triggers):
 patterns over the Bash commands agents run. While it is on, Claude Code's
 `PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash
@@ -25862,16 +26043,23 @@ hook](/reference/hooks/#tool-time-rules) says what it asks). While the
 feature is on, the prompt stays folded under the row. Its row's chip
 counts the triggers kept. Turning it off deletes no trigger: they stay in
 the memories' files. The Home welcome card offers it, unchecked, beside
-write screening and tells, because all three change what agents receive.
+write screening and the message board, because all three change what agents
+receive.
 
 **Message board** owns the `board_post`, `board_read` and `board_channel` MCP
 tools and `seam board`: agents' sessions send each other short messages, to one
 live session or to a channel they joined, and read what waits for them
 ([the tools](/reference/mcp/board/)). A message names the session that sent it
 as Seamless established it, never as the call says, and is never edited. Turn
-it on here, with `features.message_board: true` in the config file, or with
-`SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It owns no screen yet. Turning it off
-hides the tools; no message, channel or read position is deleted.
+it on here, with the Home welcome card's box, with `features.message_board:
+true` in the config file, or with `SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It
+owns the [Board](#board) screen, where you read every message and the statuses
+that ask for you. Turning it off hides the tools and the screen; no message,
+channel or read position is deleted. [Let agents in other accounts
+talk](/guides/message-board/) walks through it. It replaced **tells**
+(`session_tell` and `seam tell`), which are gone: a config that still sets
+`features.tell` loads, the key switches nothing, and `seamlessd doctor` warns
+and points here.
 
 **Family fences** lets a family of projects be isolated as one unit, with
 compartments inside it that keep their own fence, and lets restricted local
@@ -27664,8 +27852,8 @@ Two places outside `internal/mcp` also track the surface:
   doctor` reports registered against exposed: it reads the effective feature
   state from `GET /console/settings?format=json` and subtracts the tools of the
   features that are off, derived from the registry rather than from a second
-  number to keep current (`41 registered, 30 exposed (research, repo_locks,
-  tell, message_board disabled)`; `41 tools (expected 41)` when everything is on). With that state
+  number to keep current (`40 registered, 30 exposed (research, repo_locks,
+  message_board disabled)`; `40 tools (expected 40)` when everything is on). With that state
   unreadable - an
   unreachable endpoint, or a pre-features daemon whose settings JSON carries no
   `featuresConfig` - it judges a **range** instead of a number and says why,

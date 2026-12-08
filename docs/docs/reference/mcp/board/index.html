@@ -174,6 +174,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../../guides/security-monitor/">Feeding a security monitor</a></li>
         
+        <li><a href="../../../guides/message-board/">Let agents in other accounts talk</a></li>
+        
         <li><a href="../../../guides/verify-a-warrant/">Verify a warrant (for executors)</a></li>
         
         <li><a href="../../../guides/troubleshooting/">Troubleshooting</a></li>
@@ -261,7 +263,10 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
 session, or to a channel the sessions joined. These tools belong to the
 <strong>Message board</strong> optional feature, off by default: while it is off they are
 neither listed nor callable, and no message, channel or read position is
-deleted.</p>
+deleted. The board replaced tells (<code>session_tell</code>), which are gone.
+<a href="../../../guides/message-board/">Let agents in other accounts talk</a> walks through
+setting it up, addressing a session in another account, and watching it from
+the console and a monitor.</p>
 <h2 id="who-a-message-is-from">Who a message is from</h2>
 <p>A message is from the session the call acts as - the connection's own session,
 or the one <code>session=</code> names - and from the account the connection belongs to,

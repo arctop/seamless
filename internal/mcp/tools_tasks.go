@@ -142,8 +142,8 @@ func tasksUpdateDescription() string {
 }
 
 // holderGateWait is the --until a holder that gated its own step waits with:
-// the clear, or any notice -- the clear's own, or a tell -- that reaches it
-// first. tasks_update's description and its next hint both render it, and
+// the clear, or any notice -- the clear's own, a lost claim, or a message
+// board message -- that reaches it first. tasks_update's description and its next hint both render it, and
 // agentguide.WaitOnTasks says the same words.
 const holderGateWait = "--until gate-cleared,notice"
 

@@ -25,7 +25,7 @@ import (
 )
 
 // bddAllOn is every optional feature the board's delivery tests run under.
-var bddAllOn = config.Features{Research: true, RepoLocks: true, Tell: true, MessageBoard: true}
+var bddAllOn = config.Features{Research: true, RepoLocks: true, MessageBoard: true}
 
 // bddServer is a full MCP server with the board on, and the server itself
 // for the hooks' entry point (BoardHookDelivery).

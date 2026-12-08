@@ -75,16 +75,15 @@ func TestRegistry_DiaryEntry(t *testing.T) {
 
 func TestRegistry_OrderIsResearchThenScreeningThenRepoLocksThenDiary(t *testing.T) {
 	reg := Registry()
-	require.Len(t, reg, 9)
+	require.Len(t, reg, 8)
 	require.Equal(t, Research, reg[0].Key, "registry order is the Settings card order")
 	require.Equal(t, Screening, reg[1].Key)
 	require.Equal(t, RepoLocks, reg[2].Key)
 	require.Equal(t, Diary, reg[3].Key)
-	require.Equal(t, Tell, reg[4].Key)
-	require.Equal(t, ToolRules, reg[5].Key)
-	require.Equal(t, MessageBoard, reg[6].Key)
-	require.Equal(t, FamilyFences, reg[7].Key)
-	require.Equal(t, Warrants, reg[8].Key)
+	require.Equal(t, ToolRules, reg[4].Key)
+	require.Equal(t, MessageBoard, reg[5].Key)
+	require.Equal(t, FamilyFences, reg[6].Key)
+	require.Equal(t, Warrants, reg[7].Key)
 }
 
 // Warrants need peer_auth: off, the feature is unavailable whatever its
@@ -157,28 +156,26 @@ func TestHiddenTools(t *testing.T) {
 	hidden := HiddenTools(config.Features{Research: false})
 	require.Equal(t, map[string]bool{"lab_open": true, "trial_record": true, "trial_query": true,
 		"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true,
-		"session_tell": true, "board_post": true, "board_read": true, "board_channel": true}, hidden)
+		"board_post": true, "board_read": true, "board_channel": true}, hidden)
 	require.Equal(t, map[string]bool{"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true,
-		"session_tell": true, "board_post": true, "board_read": true, "board_channel": true},
+		"board_post": true, "board_read": true, "board_channel": true},
 		HiddenTools(config.Features{Research: true}), "repo locks stay hidden until they are on")
 
-	require.Empty(t, HiddenTools(config.Features{Research: true, RepoLocks: true, Tell: true, MessageBoard: true}),
+	require.Empty(t, HiddenTools(config.Features{Research: true, RepoLocks: true, MessageBoard: true}),
 		"with every feature on, nothing is hidden")
 	require.Equal(t, HiddenTools(config.Features{}), HiddenTools(config.Features{Diary: true}),
 		"the Diary hides and shows no agent tool")
-	require.Equal(t, map[string]bool{"session_tell": true}, HiddenTools(config.Features{Research: true, RepoLocks: true,
-		MessageBoard: true}), "tells stay hidden until they are on")
 	require.Equal(t, map[string]bool{"board_post": true, "board_read": true, "board_channel": true},
-		HiddenTools(config.Features{Research: true, RepoLocks: true, Tell: true}), "the board stays hidden until it is on")
+		HiddenTools(config.Features{Research: true, RepoLocks: true}), "the board stays hidden until it is on")
 }
 
 func TestToolOwners(t *testing.T) {
 	owners := ToolOwners()
 	require.Equal(t, Research, owners["trial_record"])
 	require.Equal(t, RepoLocks, owners["locks_acquire"])
-	require.Equal(t, Tell, owners["session_tell"])
 	require.Equal(t, MessageBoard, owners["board_post"])
-	require.Len(t, owners, 11)
+	require.NotContains(t, owners, "session_tell", "retired with the tell feature")
+	require.Len(t, owners, 10)
 }
 
 func TestRegistry_MessageBoardEntry(t *testing.T) {
@@ -201,20 +198,10 @@ func TestRegistry_MessageBoardEntry(t *testing.T) {
 	require.Equal(t, config.Features{MessageBoard: true}, c, "the board's switch is features.message_board and nothing else")
 }
 
-func TestRegistry_TellEntry(t *testing.T) {
-	f, ok := Get(Tell)
-	require.True(t, ok)
-	require.Equal(t, Key("tell"), f.Key)
-	require.Equal(t, "Tell", f.Label)
-	require.NotEmpty(t, f.Blurb)
-	require.Equal(t, []string{"session_tell"}, f.Tools)
-	require.Empty(t, f.NavIDs, "tells own no console screen")
-	require.Empty(t, f.RoutePrefixes)
-	require.Empty(t, f.Surfaces)
-	require.Empty(t, f.Skill)
-	require.False(t, f.Default, "optional features ship off")
-
-	var c config.Features
-	f.Set(&c, true)
-	require.Equal(t, config.Features{Tell: true}, c, "the tell switch is features.tell and nothing else")
+// Tells were retired when the message board replaced them: the registry has
+// no tell key, and asking for one is asking for a feature that does not exist.
+func TestRegistry_TellIsRetired(t *testing.T) {
+	_, ok := Get(Key("tell"))
+	require.False(t, ok)
+	require.False(t, Enabled(config.Features{}, Key("tell")))
 }

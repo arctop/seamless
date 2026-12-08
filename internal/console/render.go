@@ -517,9 +517,6 @@ var eventLabels = map[string]string{
 	"backup.restored":            "Backup restored",
 	"backup.restore_failed":      "Restore failed",
 
-	// The tell feature.
-	"session.told": "Session told",
-
 	// Tool-time rules (the tool_rules feature).
 	"rule.matched": "Rule matched",
 }

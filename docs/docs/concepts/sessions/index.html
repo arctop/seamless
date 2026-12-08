@@ -174,6 +174,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/security-monitor/">Feeding a security monitor</a></li>
         
+        <li><a href="../../guides/message-board/">Let agents in other accounts talk</a></li>
+        
         <li><a href="../../guides/verify-a-warrant/">Verify a warrant (for executors)</a></li>
         
         <li><a href="../../guides/troubleshooting/">Troubleshooting</a></li>
@@ -670,8 +672,8 @@ holding the claim or lock for that work. A claim or lock the reaper releases
 once its lease lapsed is news to its holder, which is told once on its next
 call or prompt.
 So is a gate someone else clears on a step it holds, and, with the
-<a href="../../reference/mcp/sessions-memory-recall/#tells">tell</a> feature on, a note another
-session points it at. An agent that waits on a task with
+<a href="../../guides/message-board/">message board</a> on, a message another session sends
+it. An agent that waits on a task with
 <a href="../../reference/cli-seam/#seam_task_wait"><code>seam task wait</code></a> keeps its session live
 while it waits: each poll is a Seamless tool call. Those polls take no notice,
 but they are told how many wait, so the wait wakes (<code>notice</code>) and the agent's

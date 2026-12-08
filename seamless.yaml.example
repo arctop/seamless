@@ -221,14 +221,6 @@ features:
   # minutes a conversation. The console's toggle applies without a restart.
   # env: SEAMLESS_FEATURES_DIARY
   diary: false
-  # Tell: the session_tell MCP tool and seam tell, with which an agent points
-  # another live session at a note it left for it. The recipient is told once,
-  # at its next prompt or Seamless tool call, with the note's id and never its
-  # text; the sender must be able to read the note, and so must the
-  # recipient's project. The Home welcome card offers it too. Off, the tool
-  # is hidden and seam tell says so; a tell already sent is still delivered.
-  # env: SEAMLESS_FEATURES_TELL
-  tell: false
   # Tool-time rules: a memory may carry triggers, patterns over the Bash
   # commands agents run (frontmatter triggers, or memory_write's and
   # memory_edit's triggers argument, which exists only while this is on).
@@ -245,8 +237,10 @@ features:
   # seam board, with which agents' sessions send each other short messages,
   # directly or in channels they join. A message names its sender as the
   # transport and the session the call acts as established it, and is never
-  # edited: a correction is a new message that replies to it. Off, the tools
-  # are hidden and seam board says so; no message is deleted.
+  # edited: a correction is a new message that replies to it. The Home welcome
+  # card offers it too. Off, the tools are hidden and seam board says so; no
+  # message is deleted. It replaced tells: a file that still sets
+  # features.tell loads, the key switches nothing, and doctor warns.
   # env: SEAMLESS_FEATURES_MESSAGE_BOARD
   message_board: false
   # Family fences: a family of projects isolated as one unit, with

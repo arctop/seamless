@@ -176,9 +176,6 @@ func eventSummary(e core.Event) string {
 		return "session flag cleared"
 	case core.EventSessionTranscript:
 		return "transcript " + core.TranscriptCopy(payloadStr(p, "copy")).Explain()
-	case core.EventSessionTold:
-		// Ids only, as the event holds: the note and the session told.
-		return "told session " + shortID(payloadStr(p, "to_session")) + " about note " + shortID(e.ItemID)
 	case core.EventAccessRefused:
 		line := "access refused (" + payloadStr(p, "reason") + ")"
 		if tool := payloadStr(p, "tool"); tool != "" {

@@ -86,7 +86,7 @@ func TestFeatureGate_DefaultConfigHidesResearchTools(t *testing.T) {
 func TestFeatureGate_EnabledExposesFullSurface(t *testing.T) {
 	ctx := context.Background()
 	url, _ := newServerCfg(t, func(c *mcpserver.Config) {
-		c.Features = config.Features{Research: true, RepoLocks: true, Tell: true, MessageBoard: true}
+		c.Features = config.Features{Research: true, RepoLocks: true, MessageBoard: true}
 	})
 	cli := dialClient(t, ctx, url, testKey)
 
@@ -117,7 +117,7 @@ func TestFeatureGate_StoreOverrideAppliesLiveInBothDirections(t *testing.T) {
 		cli := dialClient(t, ctx, url, testKey)
 		requireGated(t, ctx, cli, gated)
 
-		require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{Research: true, RepoLocks: true, Tell: true, MessageBoard: true}))
+		require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{Research: true, RepoLocks: true, MessageBoard: true}))
 		require.Len(t, listedTools(t, ctx, cli), mcpserver.ToolCount)
 		requireExposed(t, ctx, cli, gated)
 		callJSON(t, ctx, cli, "lab_open", map[string]any{"lab": "live-lab"})
@@ -133,7 +133,7 @@ func TestFeatureGate_StoreOverrideAppliesLiveInBothDirections(t *testing.T) {
 
 	t.Run("base on, override off", func(t *testing.T) {
 		url, db := newServerCfg(t, func(c *mcpserver.Config) {
-			c.Features = config.Features{Research: true, RepoLocks: true, Tell: true, MessageBoard: true}
+			c.Features = config.Features{Research: true, RepoLocks: true, MessageBoard: true}
 		})
 		cli := dialClient(t, ctx, url, testKey)
 		requireExposed(t, ctx, cli, gated)
@@ -153,7 +153,7 @@ func TestFeatureGate_StoreOverrideAppliesLiveInBothDirections(t *testing.T) {
 func TestFeatureGate_CorruptOverrideFallsBackToBase(t *testing.T) {
 	ctx := context.Background()
 	url, db := newServerCfg(t, func(c *mcpserver.Config) {
-		c.Features = config.Features{Research: true, RepoLocks: true, Tell: true, MessageBoard: true}
+		c.Features = config.Features{Research: true, RepoLocks: true, MessageBoard: true}
 	})
 	cli := dialClient(t, ctx, url, testKey)
 

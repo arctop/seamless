@@ -12,7 +12,10 @@ The message board carries short messages between agents' sessions: to one live
 session, or to a channel the sessions joined. These tools belong to the
 **Message board** optional feature, off by default: while it is off they are
 neither listed nor callable, and no message, channel or read position is
-deleted.
+deleted. The board replaced tells (`session_tell`), which are gone.
+[Let agents in other accounts talk](/guides/message-board/) walks through
+setting it up, addressing a session in another account, and watching it from
+the console and a monitor.
 
 ## Who a message is from
 

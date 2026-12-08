@@ -369,12 +369,15 @@ type Features struct {
 	// ledger current (internal/hooks usage_live.go).
 	Diary bool `yaml:"diary" json:"diary"`
 
-	// Tell enables tells: the session_tell MCP tool and `seam tell`, with
-	// which a session points another live session at a note it left there.
-	// The recipient is told once, at its next prompt or Seamless tool call,
-	// with the note's id and never its text. A tell already sent is delivered
-	// whether it is on or off.
-	Tell bool `yaml:"tell" json:"tell"`
+	// RetiredTell is the key of the tell feature (session_tell and `seam
+	// tell`), retired when the message board replaced it. A file written
+	// before still names it, and KnownFields would refuse it, so it still
+	// parses; nothing reads it but doctor, which warns and points at
+	// message_board. Unset (nil) unless the file says it; never in the
+	// console's override row (json "-") or the configuration reference (doc
+	// "retired"), so a stored override that still says "tell" decodes with
+	// the key ignored.
+	RetiredTell *bool `yaml:"tell,omitempty" json:"-" doc:"retired"`
 
 	// ToolRules enables tool-time rules: memories carry triggers (patterns
 	// over the Bash commands agents run), memory_write and memory_edit take a
@@ -411,9 +414,14 @@ type Features struct {
 // names any that are still set.
 var RetiredFeatureEnv = []string{"SEAMLESS_FEATURES_MOMENTUM", "SEAMLESS_FEATURES_GAMIFICATION"}
 
-// RetiredKeys names the retired feature keys this file set, as dotted config
-// paths ("features.momentum"), in declaration order: what doctor asks the
-// owner to remove.
+// RetiredTellEnv is the environment override of the retired tell key
+// (Features.RetiredTell). Nothing reads it; doctor warns when it is set.
+const RetiredTellEnv = "SEAMLESS_FEATURES_TELL"
+
+// RetiredKeys names the retired feature keys this file set whose features are
+// always on now, as dotted config paths ("features.momentum"), in declaration
+// order: what doctor asks the owner to remove. The tell key, whose feature is
+// gone rather than always on, is RetiredTell's, and doctor words it apart.
 func (f Features) RetiredKeys() []string {
 	var keys []string
 	if f.RetiredMomentum != nil {
@@ -1191,9 +1199,6 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envBool("SEAMLESS_FEATURES_DIARY", &c.Features.Diary); err != nil {
-		return err
-	}
-	if err := envBool("SEAMLESS_FEATURES_TELL", &c.Features.Tell); err != nil {
 		return err
 	}
 	if err := envBool("SEAMLESS_FEATURES_TOOL_RULES", &c.Features.ToolRules); err != nil {

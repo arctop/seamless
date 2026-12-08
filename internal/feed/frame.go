@@ -202,8 +202,8 @@ var frameFields = []struct {
 	{"version", "version", tVersion},
 	{"current", "current_version", tVersion},
 
-	// The tell feature: the session a tell was for (session.told); the
-	// message board's recipient session (board.delivered, board.refused).
+	// The message board's recipient session (board.delivered,
+	// board.refused).
 	{"to_session", "to_session_id", tULID},
 
 	// The message board (board.*): the message's id, its type and schema

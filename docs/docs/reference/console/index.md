@@ -101,7 +101,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, tell or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -545,13 +545,14 @@ and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers two optional features as
-unchecked boxes, **Also turn on write screening** and **Also turn on tells**:
-each rides with whichever button you press, and unticked it changes nothing at
-any level. They are features, not part of a level, because they change what
-your agents receive (see [Held](#held)) or can do (a [tell](#optional-features)
-points another live session at a note); once the card is gone, Settings >
-Features is the way in.
+back, on any device. Beside the levels the card offers three optional features
+as unchecked boxes, **Also turn on write screening**, **Also turn on the
+message board** and **Also turn on tool-time rules**: each rides with whichever
+button you press, and unticked it changes nothing at any level. They are
+features, not part of a level, because they change what your agents receive
+(see [Held](#held)) or can do (the [message board](#optional-features) carries
+messages between their sessions); once the card is gone, Settings > Features is
+the way in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's **Change experience
 level** action goes there too.
@@ -2860,17 +2861,6 @@ hook answers and writes as before, except that a session's ordinary edits send
 one [usage nudge](https://thereisnospoon.org/docs/reference/hooks/#usage-nudges) an hour, which the daemon
 answers and does nothing with.
 
-**Tell** owns the `session_tell` MCP tool and `seam tell`: an agent writes a
-message in a note and points another live session at it, and that session is
-told once, at its next prompt or Seamless tool call (one waiting with
-`seam task wait` is woken), with the note's id and never its text
-([the rules](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/#tells)).
-Turn it on here, with the Home welcome card's box, with `features.tell: true`
-in the config file, or with `SEAMLESS_FEATURES_TELL=true`. Like write
-screening it changes what agents get rather than what the console shows: it
-owns no screen. Turning it off hides the tool; a tell already sent is still
-delivered, and no note is touched.
-
 **Tool-time rules** let a memory carry [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers):
 patterns over the Bash commands agents run. While it is on, Claude Code's
 `PreToolUse` [hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) matches each Bash
@@ -2888,16 +2878,23 @@ hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) says wha
 feature is on, the prompt stays folded under the row. Its row's chip
 counts the triggers kept. Turning it off deletes no trigger: they stay in
 the memories' files. The Home welcome card offers it, unchecked, beside
-write screening and tells, because all three change what agents receive.
+write screening and the message board, because all three change what agents
+receive.
 
 **Message board** owns the `board_post`, `board_read` and `board_channel` MCP
 tools and `seam board`: agents' sessions send each other short messages, to one
 live session or to a channel they joined, and read what waits for them
 ([the tools](https://thereisnospoon.org/docs/reference/mcp/board/)). A message names the session that sent it
 as Seamless established it, never as the call says, and is never edited. Turn
-it on here, with `features.message_board: true` in the config file, or with
-`SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It owns no screen yet. Turning it off
-hides the tools; no message, channel or read position is deleted.
+it on here, with the Home welcome card's box, with `features.message_board:
+true` in the config file, or with `SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It
+owns the [Board](#board) screen, where you read every message and the statuses
+that ask for you. Turning it off hides the tools and the screen; no message,
+channel or read position is deleted. [Let agents in other accounts
+talk](https://thereisnospoon.org/docs/guides/message-board/) walks through it. It replaced **tells**
+(`session_tell` and `seam tell`), which are gone: a config that still sets
+`features.tell` loads, the key switches nothing, and `seamlessd doctor` warns
+and points here.
 
 **Family fences** lets a family of projects be isolated as one unit, with
 compartments inside it that keep their own fence, and lets restricted local

@@ -191,9 +191,6 @@ var featureIcons = map[features.Key]string{
 	features.RepoLocks: "git-branch",
 	features.Diary:     "book-open",
 
-	// The tell feature.
-	features.Tell: "message-square",
-
 	// Tool-time rules: patterns over the commands agents run.
 	features.ToolRules: "terminal",
 

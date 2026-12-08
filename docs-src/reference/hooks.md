@@ -255,21 +255,19 @@ it first instead, and whichever does carries it alone. The conversation's
 sessions are its ambient session and every explicit session `session_start`
 linked to it. See [lease-based task claiming](/concepts/lease-based-task-claiming/).
 
-Two notices that are not losses ride the same delivery, once each. A session
-holding a step whose open gate someone else clears - another session with
+A notice that is not a loss rides the same delivery, once. A session holding a
+step whose open gate someone else clears - another session with
 `tasks_update gate_clear`, or you with **Mark as handled** in the console - is
 told `Gate cleared: the gate on task <id> in project <project> was cleared at
 <time>. Read it with tasks_list id=<id>.`, whether its lease is live or lapsed;
-clearing its own gate tells it nothing. With the
-[tell](/reference/mcp/sessions-memory-recall/#tells) optional feature on, a
-session another session pointed at a note with `session_tell` or
-[`seam tell`](/reference/cli-seam/#seam_tell) is told `Message: session <name>
-left a message for you in note <id> (project <project>) at <time>. Read it with
-notes_read id=<id>, act on it, and answer in that note.`, naming the sender only
-when this session may see it. Neither carries a word of the task, its gate or
-the note. A session waiting with
+clearing its own gate tells it nothing. It carries no word of the task or its
+gate. A tell an earlier release recorded and never delivered (the tell
+feature, which the [message board](#board-messages) replaced) is still carried
+once, as `Message: session <name> left a message for you in note <id> ...`,
+naming the sender only when this session may see it. A session waiting with
 [`seam task wait`](/reference/cli-seam/#seam_task_wait) is woken by any of these
-notices (`notice`), and its next tool call carries them.
+notices, and by a board message (`notice`), and its next tool call carries
+them.
 
 ## Board messages {#board-messages}
 

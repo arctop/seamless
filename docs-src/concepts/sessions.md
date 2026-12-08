@@ -397,8 +397,8 @@ holding the claim or lock for that work. A claim or lock the reaper releases
 once its lease lapsed is news to its holder, which is told once on its next
 call or prompt.
 So is a gate someone else clears on a step it holds, and, with the
-[tell](/reference/mcp/sessions-memory-recall/#tells) feature on, a note another
-session points it at. An agent that waits on a task with
+[message board](/guides/message-board/) on, a message another session sends
+it. An agent that waits on a task with
 [`seam task wait`](/reference/cli-seam/#seam_task_wait) keeps its session live
 while it waits: each poll is a Seamless tool call. Those polls take no notice,
 but they are told how many wait, so the wait wakes (`notice`) and the agent's

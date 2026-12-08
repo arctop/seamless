@@ -18,9 +18,9 @@ package store
 // briefing (ClaimMoveBriefing), so "once" holds across a daemon restart and two
 // concurrent deliveries cannot both carry a notice.
 //
-// Two notices that are not losses ride the same table and the same delivery,
-// with no migration of their own; each column keeps its type and only its
-// reading changes:
+// Notices that are not losses ride the same table and the same delivery, with
+// no migration of their own; each column keeps its type and only its reading
+// changes:
 //
 //	reason        resource_kind  resource_id  new_holder       lease_expires_at  lost_at
 //	gate_cleared  task           the step's   ""               NULL              when the gate was cleared
@@ -28,10 +28,15 @@ package store
 //
 // A gate cleared on a step a session holds (ClaimGateCleared) is told to the
 // holder unless the holder cleared it (recordGateCleared, in UpdateTask's
-// transaction). A tell (the tell optional feature, ClaimTellMessage) is a
-// session's pointer to a note another session left for it (RecordTell):
-// new_holder is the sender, named in the text only where the reader may see
-// it, as a new holder is. Neither carries text from the task or the note.
+// transaction). It carries no text from the task.
+//
+// A message row is a tell: a session's pointer to a note another session left
+// for it, from the tell feature, which the message board replaced. Nothing
+// records one any more (RecordClaimNotice refuses its kind and reason), but a
+// tell an earlier release recorded and never delivered is still carried once,
+// in its own words (legacyTellText), so an upgrade loses no message and a
+// notice wait it woke is answered by the next tool call. Warrants' notices
+// (claim_notices_warrant.go) ride the table too.
 
 import (
 	"context"
@@ -67,25 +72,24 @@ const (
 	ClaimLostReaped = "reaped"
 )
 
-// ClaimResourceNote is the kind of a tell's notice: its resource id is the
-// note the message is in (ClaimTellMessage, the only reason it takes).
-const ClaimResourceNote = "note"
+// ClaimGateCleared is the notice that is not a loss (the file comment's
+// table): someone other than the holder cleared the gate on a step the
+// session holds (kind task only).
+const ClaimGateCleared = "gate_cleared"
 
-// The two notices that are not losses (the file comment's table).
+// legacyTellKind and legacyTellReason are a tell's row (the file comment's
+// table): kind note, reason message. Only an earlier release recorded them;
+// RecordClaimNotice accepts neither, and Text still reads them.
 const (
-	// ClaimGateCleared: someone other than the holder cleared the gate on a
-	// step the session holds (kind task only).
-	ClaimGateCleared = "gate_cleared"
-	// ClaimTellMessage: a session left a message for this one in a note (kind
-	// note only).
-	ClaimTellMessage = "message"
+	legacyTellKind   = "note"
+	legacyTellReason = "message"
 )
 
 // claimResourceKinds and claimLostReasons are the kinds and reasons
 // RecordClaimNotice accepts.
 var (
-	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceNote, ClaimResourceWarrant}
-	claimLostReasons   = append([]string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped, ClaimGateCleared, ClaimTellMessage},
+	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceWarrant}
+	claimLostReasons   = append([]string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped, ClaimGateCleared},
 		warrantNoticeStates...)
 )
 
@@ -133,8 +137,7 @@ type claimNoticeExecutor interface {
 // the loss does. It mints the id when n.ID is empty. A notice without a
 // session, a known kind, a resource id, a known reason or the time of the loss
 // is refused (ErrInvalidClaimNotice), as is a reason on a kind it does not
-// fit: a message is on a note and only a message is, and a cleared gate is on
-// a task.
+// fit: a cleared gate is on a task, and a warrant's states on a warrant.
 func RecordClaimNotice(ctx context.Context, ex claimNoticeExecutor, n ClaimNotice) error {
 	const op = "store.RecordClaimNotice"
 	if err := n.prepare(); err != nil {
@@ -166,8 +169,7 @@ func (n *ClaimNotice) prepare() error {
 	case !slices.Contains(claimLostReasons, n.Reason):
 		return fmt.Errorf("%w: reason %q: valid values are %s", ErrInvalidClaimNotice,
 			n.Reason, strings.Join(claimLostReasons, ", "))
-	case (n.Kind == ClaimResourceNote) != (n.Reason == ClaimTellMessage),
-		n.Reason == ClaimGateCleared && n.Kind != ClaimResourceTask,
+	case n.Reason == ClaimGateCleared && n.Kind != ClaimResourceTask,
 		(n.Kind == ClaimResourceWarrant) != warrantNoticeReason(n.Reason):
 		return fmt.Errorf("%w: reason %q does not fit resource kind %q", ErrInvalidClaimNotice, n.Reason, n.Kind)
 	case n.LostAt.IsZero():
@@ -286,8 +288,8 @@ func PendingClaimNoticeCount(ctx context.Context, db *sql.DB, sessionID string) 
 // PruneDeliveredClaimNotices deletes the notices delivered before cutoff and
 // returns how many it deleted. Every reader asks only for pending notices, so
 // a delivered row is never read again; the gardener's upkeep prunes them on
-// the tool-event retention window, keeping the table bounded now that tells
-// and gate notices add to it. A pending notice is kept however old: its
+// the tool-event retention window, keeping the table bounded now that gate
+// and warrant notices add to it. A pending notice is kept however old: its
 // conversation may still come back for it.
 func PruneDeliveredClaimNotices(ctx context.Context, db *sql.DB, cutoff time.Time) (int64, error) {
 	res, err := db.ExecContext(ctx, `DELETE FROM claim_notices WHERE delivered_at IS NOT NULL AND delivered_at < ?`,
@@ -382,17 +384,16 @@ func claimNoticeHolderName(ctx context.Context, db *sql.DB, id string) string {
 // give the session that holds the resource now; "" says "another session"
 // (ClaimNoticeTexts decides which this reader may see). It carries identifiers
 // and times only: no text from the resource itself. A cleared gate and a tell
-// read as what they are (gateClearedText, tellText), newHolder naming a tell's
-// sender.
+// an earlier release recorded read as what they are (gateClearedText,
+// legacyTellText), newHolder naming a tell's sender.
 func (n ClaimNotice) Text(newHolder string) string {
-	if n.Kind == ClaimResourceWarrant {
+	switch {
+	case n.Kind == ClaimResourceWarrant:
 		return n.warrantText()
-	}
-	switch n.Reason {
-	case ClaimGateCleared:
+	case n.Reason == ClaimGateCleared:
 		return n.gateClearedText()
-	case ClaimTellMessage:
-		return n.tellText(newHolder)
+	case n.Kind == legacyTellKind && n.Reason == legacyTellReason:
+		return n.legacyTellText(newHolder)
 	}
 	w := n.words()
 	what := n.Kind + " " + n.ResourceID
@@ -450,10 +451,11 @@ func (n ClaimNotice) gateClearedText() string {
 		access.Clock(n.LostAt) + ". Read it with tasks_list id=" + n.ResourceID + "."
 }
 
-// tellText is a tell's notice: who left a message (sender, "" for another
-// session, or for none when the tell came from no session), in which note,
-// and what to do. Never the note's text: the recipient reads that itself.
-func (n ClaimNotice) tellText(sender string) string {
+// legacyTellText is the notice of a tell an earlier release recorded: who
+// left a message (sender, "" for another session, or for none when the tell
+// came from no session), in which note, and what to do. Never the note's
+// text: the recipient reads that itself.
+func (n ClaimNotice) legacyTellText(sender string) string {
 	who := "another session left a message for you"
 	switch {
 	case sender != "":

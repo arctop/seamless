@@ -4,10 +4,11 @@ package hooks
 // another session took it once its lease lapsed, the owner released it, or the
 // reaper released it after the lease lapsed (store.RecordClaimNotice) -- leads
 // the next prompt's injection or the next session start's briefing, once
-// (store.DeliverClaimNotices). Two notices that are not losses ride the same
+// (store.DeliverClaimNotices). Notices that are not losses ride the same
 // delivery: a gate someone else cleared on a step the session holds
-// (store.ClaimGateCleared) and a tell pointing it at a note
-// (store.ClaimTellMessage, the tell feature). The MCP edge delivers the same
+// (store.ClaimGateCleared), a warrant's state, and a tell an earlier release
+// recorded (the tell feature, retired for the message board). The MCP edge
+// delivers the same
 // notices in a tool result (internal/mcp/claim_notice.go); whichever reaches
 // the session first carries each one.
 
