@@ -2336,6 +2336,69 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.12.0 {#v0-12-0}
+
+Released 2026-12-08 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.0)
+
+### Features
+
+- feat(retrieve): the owner's briefing says how many warrants wait for a signature
+- feat(docs): Approve actions with warrants, the owner's guide
+- feat(seamlessd): doctor names each warrant requester's kind and uid, and each catalog with its actions and requesters
+- feat(console): the Home welcome card offers warrants under peer_auth
+- feat(console): the Overview's Needs you counts the warrants waiting for your signature, as their badge does
+- feat(families): family_fences turns access requests on, live
+- feat(families): family fences, an optional feature: compartments, standing flows, the control view, proposed tasks and the family page
+- feat(board): retire session_tell for the message board, with its guide and a place on the welcome card
+- feat(console): the family page and the approval of proposed tasks
+- feat(board): limits, feed events, retention and the console's Board view
+- feat(warrants): the console's Warrants screen, where the owner signs
+- feat(warrants): scope warrant renewal, the validity read and the renewal pages
+- feat(warrant): renewal_grace_s bounds a scope warrant's life
+- feat(seam): seam task meta, and seam task wait reads an executor's row
+- feat(seamlessd): doctor and the startup log show an executor's control list
+- feat(mcp): an executor's control list reads one fixed row through the task tools
+- feat(warrants): the clearance rule decides what reaches an executor unsigned
+- feat(access): an executor's view controls its listed projects
+- feat(config): an executor's control list
+- feat(seam): seam task wait reads a control view's row
+- feat(mcp): the control view answers the task tools in one fixed row
+- feat(store): proposed tasks, held for the owner's approval
+- feat(warrants): the warrant record, its lifecycle and the warrant tools
+- feat(board): deliver board messages through the notice path
+- feat(board): the edge policy, typed control and status messages, refusal records
+- feat(store): a restore keeps today's family fences, never loosening one
+- feat(mcp): family fences at the tool surface
+- feat(gardener): dedup, split and relocations stay inside the family's units
+- feat(retrieve): sibling briefings are pull-only inside a fenced family
+- feat(approval): a request's kind follows the fence each side presents
+- feat(store): family fences at the record, the stamps and the relocations
+- feat(seamlessd): family-shaped restricted accounts on the socket, relays and doctor
+- feat(mcp): a family-shaped account's clearance at the edge, and family_change
+- feat(access): a family-shaped restricted account's reach, control view and clearance
+- feat(config): family-shaped restricted entries and the family_fences feature
+- feat(warrant): seam warrant verify, the pinned-key export and the executor spec
+- feat(warrant): verify a warrant offline, for executors
+- feat(board): the message board's store and tools behind features.message_board
+- feat(seamlessd): family lists fenced families and previews a change
+- feat(mcp): the write funnel passes its tool's item kind
+- feat(store): fenced families, the family fence matrix and family changes
+- feat(jcs): an RFC 8785 JSON canonicalization package
+- feat(diary): busy time leads the Diary's time figures
+- feat(hooks): a Claude Code Stop hook keeps a long turn's usage current
+
+### Fixes
+
+- fix(console): a long waiting word no longer squeezes a plan step's title
+- fix(mcp): a trimmed task answer keeps its approval only for the family
+- fix(console): the renewal pages are the owner's alone, as every Warrants route is
+- fix(console): a family preview leaves out a locked project's work
+- fix(console): the warrant page draws a scope warrant's renewal chain
+- fix(store): only the console's owner path approves a task or keeps its approval
+- fix(hooks): a family-shaped restricted account's record follows its clearance
+- fix(archive): a merge returns a merged task's approval to proposed
+- fix(warrants): a restore or rollback never undoes the warrant record
+
 ## v0.11.9 {#v0-11-9}
 
 Released 2026-12-06 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.11.9)
