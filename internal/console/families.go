@@ -174,6 +174,29 @@ func familyChangeOf(family string, v url.Values) (store.FamilyChange, error) {
 	return c, nil
 }
 
+// atOwnLevel fills an attach that names no own level (the Attach form's
+// default, "at its own level") with the project's own isolation: an open
+// project joins as a plain member, a confidential or sealed one as a
+// compartment at that level. So the default never loosens a project; joining
+// at a looser level is a choice the form makes by name. The preview carries
+// the level it resolved into its forms, so the apply names it. Any other
+// change, and a project this request does not show, comes back as it is: the
+// store then names what the change lacks.
+func (s *Service) atOwnLevel(ctx context.Context, c store.FamilyChange) (store.FamilyChange, error) {
+	if c.Kind != store.FamilyChangeAttach || c.Own != "" || c.Project == "" {
+		return c, nil
+	}
+	p, found, err := store.ProjectBySlug(ctx, s.db(ctx), c.Project)
+	if err != nil || !found {
+		return c, err
+	}
+	c.Own = p.Isolation
+	if c.Own == "" {
+		c.Own = core.IsolationOpen
+	}
+	return c, nil
+}
+
 // familiesOn reports the family_fences feature on for this request.
 func (s *Service) familiesOn(ctx context.Context) bool {
 	return features.Enabled(s.effectiveFeatures(ctx), features.FamilyFences)
@@ -655,6 +678,21 @@ func reachLine(rc store.ReachChange) familyEffectLine {
 	return familyEffectLine{Text: "Sessions of " + from + " " + strings.Join(parts, ", and "), Tone: tone}
 }
 
+// releaseByKindWords is the banner of a release that opens no reach the
+// preview lists: the store counts some changes releases by their kind
+// (store.PreviewFamilyChange), whatever their reach does.
+func releaseByKindWords(kind string) string {
+	what := map[string]string{
+		store.FamilyChangeAttach:  "An attach",
+		store.FamilyChangeDetach:  "A detach",
+		store.FamilyChangeUnfence: "An unfence",
+	}[kind]
+	if what == "" {
+		return "This change is a release by its kind, so it takes your approval even though, as listed below, no reach opens."
+	}
+	return what + " is always a release, so it takes your approval even though, as listed below, no reach opens."
+}
+
 // --- The preview --------------------------------------------------------------
 
 // familyEffectLine is one line of what a change does, with its tone: warn for
@@ -679,7 +717,11 @@ type familyPreviewData struct {
 	Preview store.FamilyChangePreview `json:"preview"`
 	Hash    string                    `json:"hash"`
 	Release bool                      `json:"release"`
-	Blocked bool                      `json:"blocked"`
+	// ReleaseWhy words a release that opens no reach the page lists: one the
+	// store counts a release by its kind (an attach, a detach, an unfence), so
+	// the banner never claims reach opens when every line says it closes.
+	ReleaseWhy string `json:"release_why,omitempty"`
+	Blocked    bool   `json:"blocked"`
 	// Proof is the proof the change takes here: passkey or confirm.
 	Proof  string            `json:"proof"`
 	Fences []familyFenceLine `json:"fences"`
@@ -745,6 +787,16 @@ func (s *Service) newFamilyPreviewData(ctx context.Context, p store.FamilyChange
 	}
 	for _, id := range e.EndsFlows {
 		d.Lines = append(d.Lines, familyEffectLine{Text: "Ends the standing flow " + shortID(id) + ".", Tone: "ok"})
+	}
+	// A standing flow opens no reach the fences compute: it is its own edge,
+	// so the preview words it from the change.
+	if c.Kind == store.FamilyChangeFlowAdd {
+		d.Lines = append(d.Lines, familyEffectLine{Text: "Sessions of family " + c.Family + "'s plain members may now send " +
+			approval.JoinAnd(c.Kinds) + " items into " + c.Project + " through this flow. A compartment's content never rides it.",
+			Tone: "warn"})
+	}
+	if d.Release && !slices.ContainsFunc(d.Lines, func(l familyEffectLine) bool { return l.Tone == "warn" }) {
+		d.ReleaseWhy = releaseByKindWords(c.Kind)
 	}
 	if n := len(p.Info.EndsGrants); n > 0 {
 		d.Info = append(d.Info, "Ends "+plural(n, "live grant", "live grants")+" whose project changes unit.")
@@ -918,6 +970,11 @@ func (s *Service) familyChangePreview(w http.ResponseWriter, r *http.Request) {
 
 // renderFamilyPreview answers change's preview: the page, or its JSON.
 func (s *Service) renderFamilyPreview(w http.ResponseWriter, r *http.Request, change store.FamilyChange) {
+	change, err := s.atOwnLevel(r.Context(), change)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	p, ok := s.previewFamilyChange(w, r, change)
 	if !ok {
 		return

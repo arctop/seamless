@@ -151,7 +151,12 @@ and a role or a level can move either way:
 | Unfence the family | a **release** |
 
 A release is any change that lets content reach a place it could not reach
-before; everything else is a pure tightening.
+before; everything else is a pure tightening. An attach, a detach and an
+unfence are releases by their kind, even when no reach opens: their preview
+says so rather than claiming that reach opens. A standing flow opens an edge
+of its own, so its preview names what it carries and where: the kinds the
+plain members' sessions may send into the destination, which a compartment's
+content never rides.
 
 **The preview and its hash.** A change form opens its preview: the fences
 that move, what becomes readable or writable where, in the danger tone for a
@@ -251,7 +256,10 @@ or `isolation.requests`), and each agent tree of a family-shaped
 | the same | `example-vault`, `family:example-co` | a task into `example-tracker` | refused: no flow carries a compartment's content |
 | the same | `example-vault`, `family:example-co` | a memory into `example-vault` | written |
 
-A refusal names what the conversation holds and where it may still write:
+A refusal names what the conversation holds and where it may still write: the
+projects cleared for all of it that its own fences also let it write into. A
+sealed compartment it does not work in is never offered, though the family's
+content is cleared for it, since the compartment would refuse the write:
 
 ```text
 memory_write: this session holds content from example-vault, family:example-co, so it writes only into example-vault: a write into project example-app is refused

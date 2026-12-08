@@ -181,7 +181,7 @@
   <form class="kit-add fam-form" method="get" action="{{$base}}" data-seam-query data-family-attach>
     <input type="hidden" name="kind" value="attach">
     <label class="kit-filter"><span>Attach a project</span><select class="kit-select" name="project">{{range .Attachable}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
-    <label class="kit-filter"><span>as</span><select class="kit-select" name="own"><option value="open">a plain member</option><option value="confidential">a confidential compartment</option><option value="sealed">a sealed compartment</option></select></label>
+    <label class="kit-filter"><span>as</span><select class="kit-select" name="own"><option value="" selected>at its own level</option><option value="open">a plain member</option><option value="confidential">a confidential compartment</option><option value="sealed">a sealed compartment</option></select></label>
     <button class="btn" type="submit">Preview</button>
   </form>
   {{end}}
@@ -283,7 +283,7 @@
   <div class="door-medallion" aria-hidden="true">{{if .Release}}{{icon "lock-open"}}{{else}}{{icon "lock"}}{{end}}</div>
   <h1 class="door-title" id="fam-preview-title">{{.Summary}}?</h1>
   {{if .Release}}
-  <p class="door-sub"><span class="badge warn">release</span> This change lets content reach a place it could not reach before.</p>
+  <p class="door-sub"><span class="badge warn">release</span> {{with .ReleaseWhy}}{{.}}{{else}}This change lets content reach a place it could not reach before.{{end}}</p>
   {{else}}
   <p class="door-sub"><span class="badge ok">tightening</span> This change only tightens: nothing reaches a place it could not reach before.</p>
   {{end}}

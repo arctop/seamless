@@ -39,10 +39,12 @@ func TestPeerAuthChecks_FamilyShapeRows(t *testing.T) {
       tighten: true
     - account: _example_lost
       family: example-nowhere
+    - account: _example_mixed
+      only: [example-co-app, example-tracker]
 `)
 	env := paTestEnv(l, uint32(os.Geteuid())+1000)
 	base := env.resolve
-	uids := map[string]uint32{"_example_agent": 4802, "_example_dispatch": 4803, "_example_lost": 4804}
+	uids := map[string]uint32{"_example_agent": 4802, "_example_dispatch": 4803, "_example_lost": 4804, "_example_mixed": 4805}
 	env.resolve = func(name string) (access.Account, error) {
 		if uid, ok := uids[name]; ok {
 			return access.Account{UID: uid, Name: name}, nil
@@ -109,6 +111,13 @@ func TestPeerAuthChecks_FamilyShapeRows(t *testing.T) {
 	} {
 		require.Contains(t, out, row(statusWarn, warn))
 	}
+	// A fenced family's plain member presents the family's level, so an only
+	// list of several projects does not reach it, whatever its own isolation.
+	require.Contains(t, out, row(statusWarn, `peer_auth.restricted _example_mixed names project "example-co-app" under only `+
+		`beside other projects, and it is a member of fenced family example-co, presenting confidential`))
+	require.NotContains(t, out, `"example-tracker" under only`, "an open project outside the family is reached")
+	require.Contains(t, out, row(statusOK, "_example_mixed (uid 4805): restricted, only [example-co-app, example-tracker]"))
+	require.Contains(t, out, "(now example-tracker (open))")
 	require.NotContains(t, out, `"example-co-safe" under control`, "a compartment of the family is controlled")
 	require.NotContains(t, out, `"example-ledger" under control`, "a standalone confidential project is controlled")
 	require.Contains(t, out, "preflight passes: serve will start with the boundary up")

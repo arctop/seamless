@@ -2207,9 +2207,12 @@ projects to pick, with a filter once there are many.
 `/console/families/{name}` is one fenced family: its members with their roles,
 its level, its standing flows and its change record. Each member's **Change**
 menu makes it a plain member or a confidential or sealed compartment, or
-detaches it; **Attach a project** is under the members; the level, **Open a
-flow into** a project outside the family (for tasks, notes, board messages or
-warrants), a flow's **End** and **Unfence** are beside them.
+detaches it; **Attach a project** is under the members (by default at the
+project's own level: an open project as a plain member, a confidential or
+sealed one as a compartment at that level; joining at a looser level is chosen
+by name and is a release); the level, **Open a flow into** a project outside
+the family (for tasks, notes, board messages or warrants), a flow's **End** and
+**Unfence** are beside them.
 
 **Every change shows its preview first.** Each of those opens
 `/console/families/{name}/change` (a change that fences a new family,

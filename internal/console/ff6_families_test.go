@@ -233,6 +233,19 @@ func TestFF6Families_EveryChangePreviewsThenApplies(t *testing.T) {
 		require.Contains(t, page, "data-family-preview", kind)
 		require.Contains(t, page, p.Hash, "%s: the page shows the hash it approves", kind)
 		require.Contains(t, page, `name="confirm" value="1"`, kind)
+		const opensWords = "This change lets content reach a place it could not reach before."
+		switch kind {
+		case "flow_add":
+			// A flow is its own edge, outside the fences' reach: the preview
+			// words it from the change (R2, 2026-12-08: it showed no line).
+			require.Contains(t, page, "plain members may now send note and task items into "+ffOutTo+" through this flow")
+			require.Contains(t, page, opensWords, "a flow opens an edge")
+		case "unfence":
+			// A release by its kind whose lines all close says so (R2: the
+			// banner claimed reach opens over lines that all closed).
+			require.Contains(t, page, "An unfence is always a release, so it takes your approval even though")
+			require.NotContains(t, page, opensWords)
+		}
 
 		rr := ffPost(t, mux, ffChangePath, ffApplyForm(change, p.Hash), nil)
 		require.Equal(t, http.StatusOK, rr.Code, "%s: %s", kind, rr.Body.String())
@@ -704,4 +717,55 @@ func TestFF6Families_MemberMenuOpensPreviews(t *testing.T) {
 	} {
 		require.Contains(t, getHTMLBody(t, mux, ffPreviewPath(link)), "data-family-preview", link.Encode())
 	}
+}
+
+// The Attach form's default is "at its own level": an attach that names no
+// level joins the project at its own isolation, so a confidential project
+// comes in as a confidential compartment and an open one as a plain member.
+// Joining at a looser level takes the form's choice by name. The preview
+// carries the level it resolved into its apply form.
+func TestFF6Families_AttachDefaultsToTheProjectsOwnLevel(t *testing.T) {
+	db, mux := newConsoleFeatures(t, config.Features{FamilyFences: true})
+	ffProjects(t, db)
+	ctx := context.Background()
+	require.NoError(t, store.SetProjectIsolation(ctx, db, ffGamma, core.IsolationConfidential))
+
+	fence := url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha, ffBeta}}
+	rr := ffPost(t, mux, ffChangePath, ffApplyForm(fence, ffPreview(t, mux, fence).Hash), nil)
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+
+	page := getHTMLBody(t, mux, "/console/families/"+ffFamily)
+	require.Contains(t, page, `<select class="kit-select" name="own"><option value="" selected>at its own level</option>`,
+		"the attach form's default names no level")
+
+	for _, tc := range []struct {
+		slug    string
+		summary string
+		own     core.Isolation
+		role    string
+	}{
+		{ffGamma, "Attach " + ffGamma + " to family " + ffFamily + " as a confidential compartment", core.IsolationConfidential, "compartment"},
+		{ffOutTo, "Attach " + ffOutTo + " to family " + ffFamily + " as a plain member", core.IsolationOpen, "plain"},
+	} {
+		attach := url.Values{"kind": {"attach"}, "project": {tc.slug}, "own": {""}}
+		p := ffPreview(t, mux, attach)
+		require.Equal(t, tc.summary, p.Summary, tc.slug)
+		preview := getHTMLBody(t, mux, ffPreviewPath(attach))
+		require.Contains(t, preview, `name="own" value="`+string(tc.own)+`"`, "%s: the apply form names the level", tc.slug)
+
+		resolved := url.Values{"kind": {"attach"}, "project": {tc.slug}, "own": {string(tc.own)}}
+		rr := ffPost(t, mux, ffChangePath, ffApplyForm(resolved, p.Hash), nil)
+		require.Equal(t, http.StatusOK, rr.Code, "%s: %s", tc.slug, rr.Body.String())
+		page := getHTMLBody(t, mux, "/console/families/"+ffFamily)
+		require.Contains(t, page, `data-member="`+tc.slug+`" data-role="`+tc.role+`"`, tc.slug)
+	}
+
+	// Named, a looser level is still the form's choice: a release.
+	const loose = "example-loose"
+	_, err := store.EnsureProject(ctx, db, loose, loose)
+	require.NoError(t, err)
+	require.NoError(t, store.SetProjectIsolation(ctx, db, loose, core.IsolationConfidential))
+	p := ffPreview(t, mux, url.Values{"kind": {"attach"}, "project": {loose}, "own": {"open"}})
+	require.Equal(t, "Attach "+loose+" to family "+ffFamily+" as a plain member", p.Summary)
+	require.True(t, p.Release)
 }
