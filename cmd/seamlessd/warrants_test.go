@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -17,8 +18,10 @@ import (
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/mcp"
+	"github.com/arctop/seamless/internal/passkey/passkeytest"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/store/storetest"
+	"github.com/arctop/seamless/internal/warrants"
 )
 
 func wdResolve(name string) (access.Account, error) {
@@ -119,6 +122,51 @@ func TestWarrantChecks(t *testing.T) {
 	require.Contains(t, text, "example-code-host/create_change: automatic, within its catalog's [automatic, passkey]")
 	require.Contains(t, text, "[warn] warrants.tiers: example-code-host/merge_change: automatic is beyond what its catalog allows")
 	require.Contains(t, text, "declared, version abababababab")
+}
+
+// doctor's pinned-keys row: never exported, current after an export (which
+// `approvers export --warrants` records, as the console's export does), and a
+// warning once the passkeys under the relying party change since.
+func TestWarrantChecks_KeysExport(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	cfg := wdConfig()
+	cfg.Addr = "127.0.0.1:9123"
+	rpID, _ := cfg.RelyingParty()
+	policy, err := access.New(cfg.PeerAuth, wdResolve)
+	require.NoError(t, err)
+	policy, err = policy.WithExecutors(cfg.Warrants.Executors, wdResolve)
+	require.NoError(t, err)
+	now := time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)
+	text := func() string { return checksText(warrantChecks(ctx, cfg, db, policy)) }
+	require.Contains(t, text(), "[info] warrants.keys_export: never exported, and no passkey is enrolled under localhost")
+
+	enroll := func(label string) {
+		k, err := passkeytest.ES256Key(exportSeed(label))
+		require.NoError(t, err)
+		cose, err := k.COSEKey()
+		require.NoError(t, err)
+		enrollTestApprover(t, db, store.ApproverCredential{Kind: store.ApproverPasskey, CredentialID: exportSeed("credential " + label)[:16],
+			PublicKey: cose, Alg: k.Alg, Name: label, UserHandle: exportSeed("owner")[:16], RPID: rpID}, now)
+	}
+	enroll("example-laptop")
+	require.Contains(t, text(), "[info] warrants.keys_export: never exported: 1 passkey(s) are enrolled under localhost")
+
+	var doc, notes bytes.Buffer
+	require.NoError(t, approversExport(ctx, db, cfg, &doc, &notes, now))
+	last, ok, err := warrants.LastExport(ctx, db)
+	require.NoError(t, err)
+	require.True(t, ok, "the export is recorded")
+	require.Equal(t, 1, last.Passkeys)
+	require.Contains(t, text(), "[ok] warrants.keys_export: the last export (2026-12-07 23:00 UTC) pins the 1 passkey(s) enrolled under localhost")
+
+	enroll("example-desk")
+	require.Contains(t, text(), "[warn] warrants.keys_export: the passkeys under localhost changed since the last export")
+	doc.Reset()
+	require.NoError(t, approversExport(ctx, db, cfg, &doc, &notes, now.Add(time.Hour)))
+	require.Contains(t, text(), "[ok] warrants.keys_export: the last export (2026-12-08 00:00 UTC) pins the 2 passkey(s)")
 }
 
 // A peer_auth daemon registers the warrant tools; doctor counts them.

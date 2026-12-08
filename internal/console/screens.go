@@ -220,8 +220,8 @@ func beforeTail(visible, extra []screen) []screen {
 // read grants are on. The sidebar is drawn from it (withChrome), and the
 // Overview offers a link only into a screen on it (linkOffer).
 func (s *Service) offeredScreens(feats config.Features, lvl level) []screen {
-	return withAccessScreens(withDevicesScreen(s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl),
-		s.cfg.Devices != nil), s.cfg.Approvals != nil, s.cfg.Grants != nil)
+	return withAccessScreens(withDevicesScreen(withWarrantsScreen(s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl),
+		s.warrantsOn(feats)), s.cfg.Devices != nil), s.cfg.Approvals != nil, s.cfg.Grants != nil)
 }
 
 // linkOffer answers, for one request, whether a console link is offered: a
@@ -242,8 +242,10 @@ func (s *Service) linkOfferFor(ctx context.Context) linkOffer {
 }
 
 // knownScreens is every screen a console path can belong to: the registry,
-// the lock-only screens and the Devices screen.
-func knownScreens() []screen { return slices.Concat(screens, lockScreens, []screen{devicesScreen}) }
+// the lock-only screens, the Devices screen and the Warrants screen.
+func knownScreens() []screen {
+	return slices.Concat(screens, lockScreens, []screen{devicesScreen, warrantsScreen})
+}
 
 // offers reports whether href is a link this request offers. Anything but a
 // console path is not.
@@ -402,6 +404,8 @@ func (n navCounts) count(badge string) (int, bool) {
 		return n.Held, true
 	case "access":
 		return n.Access, true
+	case "warrants":
+		return n.Warrants, true
 	case "locks":
 		return n.Locks, true
 	case "mishaps":

@@ -71,6 +71,7 @@ const (
 	warrantExecutorsCheck     = "warrants.executors"
 	warrantTiersCheck         = "warrants.tiers"
 	warrantSSHSignersCheck    = "warrants.ssh_signers"
+	warrantKeysExportCheck    = "warrants.keys_export"
 	warrantCatalogMissingNote = "not declared yet (the executor declares it with warrant_catalog)"
 )
 
@@ -147,6 +148,9 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 				"proof is checked against them before it is stored", path, n, warrant.Namespace)})
 		}
 	}
+	if db != nil {
+		out = append(out, keysExportCheck(ctx, cfg, db))
+	}
 	return out
 }
 
@@ -171,6 +175,36 @@ func executorControlState(ctx context.Context, db *sql.DB, control []string) (st
 		return text + ", no project yet: " + strings.Join(missing, ", "), statusWarn
 	}
 	return text, statusOK
+}
+
+// keysExportCheck says whether the executors' pinned keys are current: the
+// passkeys enrolled under the relying party (and its origins) against what
+// the last export pinned (warrants.KeysExportState). An executor never
+// fetches keys, so a passkey added or removed since reaches it only when the
+// owner exports again and re-pins.
+func keysExportCheck(ctx context.Context, cfg config.Config, db *sql.DB) check {
+	rpID, origins := cfg.RelyingParty()
+	st, err := warrants.KeysExportState(ctx, db, rpID, origins)
+	if err != nil {
+		return check{statusWarn, warrantKeysExportCheck, "could not compare the pinned keys with the enrolled passkeys: " + err.Error()}
+	}
+	n := len(st.Current.Keys.Passkeys)
+	how := "export them from the console's Approvers page (Export for executors) or with seamlessd approvers export --warrants, " +
+		"as the daemon's account"
+	switch {
+	case st.Changed:
+		return check{statusWarn, warrantKeysExportCheck, fmt.Sprintf("the passkeys under %s changed since the last export (%s): "+
+			"an executor that pinned it still trusts what it lists and knows nothing newer; %s, and re-pin every executor",
+			rpID, st.Last.At.UTC().Format("2006-01-02 15:04 UTC"), how)}
+	case st.Exported:
+		return check{statusOK, warrantKeysExportCheck, fmt.Sprintf("the last export (%s) pins the %d passkey(s) enrolled under %s",
+			st.Last.At.UTC().Format("2006-01-02 15:04 UTC"), n, rpID)}
+	case n == 0:
+		return check{statusInfo, warrantKeysExportCheck, fmt.Sprintf("never exported, and no passkey is enrolled under %s: "+
+			"an executor can only verify SSHSIG proofs", rpID)}
+	}
+	return check{statusInfo, warrantKeysExportCheck, fmt.Sprintf("never exported: %d passkey(s) are enrolled under %s, and no "+
+		"executor can verify their signatures until it pins them; %s", n, rpID, how)}
 }
 
 // catalogState says whether catalog is declared, and its version.

@@ -19,6 +19,7 @@ package console
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -85,6 +86,14 @@ type ApprovalsView interface {
 	// restore mode. It approves and stages nothing itself.
 	BeginRestore(ctx context.Context, digest string, mode approval.RestoreMode) (approval.Begun, error)
 	FinishRestore(ctx context.Context, id, digest string, mode approval.RestoreMode, response []byte) (store.ApproverCredential, error)
+
+	// Warrant signatures (warrants.go): an assertion whose challenge is a
+	// warrant's or a batch's hash, by a passkey enrolled under the relying
+	// party, which the console keeps as the proof an executor verifies; and
+	// the relying party and origins the pinned-keys export names.
+	WarrantOptions(ctx context.Context, challenge [32]byte) (json.RawMessage, error)
+	VerifyWarrantAssertion(ctx context.Context, challenge [32]byte, response []byte) (store.ApproverCredential, error)
+	RelyingParty() (rpID string, origins []string)
 }
 
 // approverRow is one enrolled credential. Its JSON is what `seam touchid
@@ -123,6 +132,9 @@ type approversData struct {
 	// AddCommand is the server's half of that: approving the code the page
 	// shows, with a placeholder for it.
 	AddCommand string `json:"-"`
+	// WarrantKeys is the Export for executors section (warrants_export.go),
+	// nil unless the Warrants screen is offered.
+	WarrantKeys *wrKeysExport `json:"warrant_keys,omitempty"`
 }
 
 // The sentence each lock-only page answers with while peer_auth is off
@@ -176,6 +188,7 @@ func (s *Service) approversPage(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.SignIn != nil {
 		d.AddPage, d.AddCommand = passkeyAddPath, s.approveEnrollmentCommand(enrollmentCodeSlot)
 	}
+	d.WarrantKeys = s.warrantKeysFor(r)
 	now := time.Now()
 	for _, c := range creds {
 		d.Credentials = append(d.Credentials, approverRow{

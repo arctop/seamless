@@ -128,9 +128,9 @@ const MessageBoard Key = "message_board"
 const FamilyFences Key = "family_fences"
 
 // Warrants covers warrants: structured requests an agent files, the owner
-// signs (a passkey, or an external SSH signature), and an executor outside
-// Seamless verifies offline, claims once and carries out, then reports a
-// receipt. Seamless records and renders; it never executes an action and never
+// signs (a passkey, or an external SSH signature) on the console's Warrants
+// screen, and an executor outside Seamless verifies offline, claims once and
+// carries out, then reports a receipt. Seamless records and renders; it never executes an action and never
 // holds an executor's credentials. An action the owner's config names
 // automatic skips the signature and keeps every record. It needs peer_auth --
 // every requester and executor is a uid-verified principal -- so with
@@ -342,7 +342,13 @@ var registry = []Feature{
 		Surfaces: []string{
 			"the warrant tools requesters and executors call (warrant_request, warrant_withdraw, warrant_list, " +
 				"warrant_claim, warrant_receipt and warrant_catalog)",
+			"the Warrants screen, where you sign, decline and revoke warrants, with its sidebar count",
+			"the Approvers page's Export for executors",
 		},
+		// The Warrants screen is a peer_auth screen, placed beside the
+		// registry's like Devices (console warrants.go), so it is named in
+		// Surfaces rather than NavIDs; its routes are gated here.
+		RoutePrefixes: []string{"/console/warrants"},
 		Default:       false,
 		NeedsPeerAuth: true,
 		get:           func(c config.Features) bool { return c.Warrants },

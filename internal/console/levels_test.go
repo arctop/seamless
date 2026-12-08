@@ -123,7 +123,7 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 // it (the Diary took d, and Devices moved to c).
 func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 	owner := map[string]string{}
-	for _, sc := range slices.Concat(screenRegistry(), lockScreens, []screen{devicesScreen}) {
+	for _, sc := range slices.Concat(screenRegistry(), lockScreens, []screen{devicesScreen, warrantsScreen}) {
 		if !sc.NavRow {
 			continue
 		}

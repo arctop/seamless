@@ -1818,7 +1818,9 @@ be redirected to a file; stderr lists the fingerprints to check against
 (enrolled under another relying party, or before relying parties were
 recorded). Touch ID keys are never exported: they cannot sign a warrant. An
 executor never fetches keys, so export again and re-pin after adding or
-removing a passkey.</li>
+removing a passkey. The export is recorded, as the console's <strong>Export for
+executors</strong> records it, so <code>doctor</code> (<code>warrants.keys_export</code>) and the Approvers
+page say when the passkeys changed since.</li>
 <li><code>remove</code> deletes one credential. Leases it already approved are untouched; the
 browsers it had signed in are signed out.</li>
 <li><code>reset --yes</code> deletes every credential and every unused code, revokes every

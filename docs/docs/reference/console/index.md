@@ -71,6 +71,13 @@ nothing, and their rows say so.
 | Create the passkey | `POST /console/approvers/passkey/finish` | Verifies the browser's new passkey and returns its key's fingerprint with the `seamlessd approvers enroll-code` command that mints its code. Still stores nothing: the passkey waits for that code. Past 16 waiting for their code, it displaces the oldest of them. Refused from a paired device. |
 | Enroll the passkey | `POST /console/approvers/passkey/confirm` | `code=` the one-time code that command minted for this key. Stores the passkey and uses up the code in one transaction. A code that is mistyped, expired, used or minted for another key leaves the passkey waiting, so it can be typed again. Refused from a paired device. |
 | Enroll a Touch ID key | `POST /console/approvers/touchid/enroll` | Seamless Approve's call, from the app `seam touchid enroll` opens, accepted on the peer_auth socket only - never with the TCP key or the console cookie. Stores the Mac's new Touch ID key, proven by an enrollment code minted for that key and the key's signature over it. An earlier Touch ID key of the same Mac that signs its own retirement is retired in the same step. No console route removes any other credential: that is `seamlessd approvers remove`. |
+| Choose warrants to sign together | `POST /console/warrants/batch` | [Warrants](#warrants): `id=` once for each warrant chosen on the queue. Makes a batch of them, to be signed with one signature over its hash, and returns its page. Refused (409), with nothing made, past `warrants.max_batch` (20 by default), for an action its catalog does not mark batchable, for a renewal, and for a warrant that no longer waits for a signature; a warrant this console does not show (a locked project's) is refused as not found. A batch signs nothing until it is signed. |
+| Begin signing with a passkey | `POST /console/warrants/{id}/passkey/begin` | Only from a signed-in browser, for a warrant or a batch that waits for a signature and accepts a passkey proof. Returns the WebAuthn request options whose challenge is the warrant's (or the batch's) hash, with user verification required, offering only the passkeys enrolled under this daemon's relying party: the ones an executor pins. Holds nothing: finish computes the hash again. |
+| Sign with a passkey | `POST /console/warrants/{id}/passkey/finish` | Verifies the assertion over that hash against the passkeys enrolled under the relying party (signature, origin, relying party, user verification and counter), records the passkey's use, and keeps the assertion as the warrant's proof, which signs it (or every warrant of the batch, all or nothing) and tells its requester. The executor verifies that record offline against the keys it pinned. A warrant signed once is never signed again. |
+| Attach an SSH signature | `POST /console/warrants/{id}/sshsig` | `signature=` the armored SSHSIG `ssh-keygen -Y sign -n seamless-warrant` wrote over the warrant's (or the batch's) canonical bytes, pasted or read from a file by the page; `seam warrant sign` sends the same. Checked before it is stored: it must parse, name the namespace, verify over those bytes, carry user verification from a security key, and, with `warrants.ssh_signers` set, come from a key that file allows. Then it signs what it covers, as a passkey proof does. |
+| Decline a warrant | `POST /console/warrants/{id}/decline` | A warrant that waits for a signature is never signed: it is declined, and its requester is told. Needs no proof. Refused (409) for any other state. |
+| Revoke a signed warrant | `POST /console/warrants/{id}/revoke` | A signed warrant no executor has claimed can no longer be claimed, and its requester is told. Needs no proof. Refused (409) once claimed, and for a warrant that is not signed. |
+| Export the keys for executors | `POST /console/warrants/keys` | **Export for executors** on [Approvers](#approvers): downloads the pinned-keys document `seamlessd approvers export --warrants` prints (the passkeys enrolled under the relying party, with their fingerprints, and the origins), and records the export, so this page and doctor say when the passkeys change since. Public keys only; a POST because it records. |
 | Begin a passkey sign-in | `POST /console/signin/begin` | Only with `console.sign_in: passkey`, and only from a browser that proves its key (the login page sets it up). Returns the WebAuthn challenge, bound to that key and to a ticket that works once. Writes nothing. A 404 while the key signs browsers in. |
 | Sign in with a passkey | `POST /console/signin/finish` | Verifies the assertion for that challenge, from the browser that began it, records the passkey's use, and sets a fresh random sign-in cookie that counts only with this browser's key, for 7 days. A cookie the browser held before ends with it. |
 | Begin adding a passkey | `POST /console/passkeys/add/begin` | Only with `console.sign_in: passkey`: the public Add a passkey page asks for the new passkey's `name=`. Returns the WebAuthn creation options. Writes nothing. |
@@ -297,6 +304,15 @@ hold it, so the passkey tile links the Add a passkey page and the command that
 approves its code instead. With passkeys off, or on an address that is not the
 passkey origin, the tile says so. The Add a passkey page walks the same way in
 three steps: create it there, approve its code on the server, sign in with it.
+
+With [warrants](#warrants) on, **Export for executors** lists the passkeys an
+executor would pin, with their fingerprints, and downloads the pinned-keys
+document (`seamless-warrant-keys.json`), the same `seamlessd approvers export
+--warrants` prints. Only passkeys enrolled under this daemon's relying party are
+listed: no other one can sign a warrant here. An executor never fetches keys, so
+the section says when the passkeys changed since the last export, and
+`seamlessd doctor` warns about it (`warrants.keys_export`): export again, and
+re-pin every executor.
 
 ### `make console`
 
@@ -2478,6 +2494,56 @@ compromised, and where each project's knowledge may go.
 It reads; it changes nothing. It is a Standard screen: Basic installs reach it
 by URL.
 
+## Warrants {#warrants}
+
+`/console/warrants`
+
+Only under peer_auth, with the [warrants feature](#optional-features) on;
+elsewhere the screen and its routes do not exist (with the feature off they
+answer the switched-off page). A warrant asks to run one action of an executor's
+catalog: a program outside Seamless that verifies your signature offline, claims
+the warrant once, acts and sends a receipt. Seamless records warrants and never
+runs an action. The sidebar's count is the warrants waiting for your signature.
+
+- **Waiting for your signature** - each warrant with its action, executor,
+  requester, time left, the start of its hash and the executor's precheck flags.
+  A warrant whose action its catalog marks batchable has a box: choose up to
+  `warrants.max_batch` and **Sign the chosen together** opens a batch page.
+- **Automatic, waiting for the executor**, **Signed, not yet claimed** and
+  **Claimed, waiting for a receipt**, then the **History** of settled warrants,
+  50 at a time.
+
+A warrant's page (`/console/warrants/<id>`) is drawn from the canonical bytes
+you sign, field by field, never from text an executor or a requester laid out:
+the catalog's title and description of the action, the parameters and the
+target, each object's hash with its algorithm, the preconditions with the
+catalog's description of each, the expiry (time left and the date), the
+requester as Seamless identified it with its self-reported mission, the
+justification as a quote headed "The requester's words", the executor's
+precheck flags, and the hash in groups of eight. Strings are shown with their
+invisible and reordering characters as marked escapes. The bytes themselves are
+under **The bytes you sign**, with a download.
+
+**Sign** offers what the warrant's catalog and your tier accept:
+
+- **With a passkey** - in the signed-in browser on the passkey origin, once a
+  passkey is enrolled under this daemon's relying party
+  ([Approvers](#approvers)). The passkey signs the warrant's hash and asks for
+  your PIN, fingerprint or face.
+- **With an SSH key** - `seam warrant sign <id> --key <file>` in your own
+  terminal, which prints every field again from the very bytes it signs, or
+  `ssh-keygen -Y sign -n seamless-warrant -f <file>` over the downloaded bytes,
+  pasting the `.sig` here. A security key must have been made with `ssh-keygen
+  -O verify-required`.
+
+**Decline** a warrant that waits, or **Revoke** a signed one no executor has
+claimed: neither needs a proof. A batch's page lists every warrant it holds,
+each with its hash and flags, and one signature over the batch's hash signs
+exactly those. Neither the Touch ID dialog nor `seam approve` signs a warrant:
+they prove you to Seamless and leave nothing an executor can check. Every
+Warrants route refuses a process an agent started, and a warrant filed from a
+locked project is absent until you unlock it in this browser.
+
 ## Devices {#devices}
 
 `/console/devices`
@@ -2758,9 +2824,11 @@ tools and the [`seam warrant`](https://thereisnospoon.org/docs/reference/cli-sea
 commands. It needs peer_auth: every requester and executor is an OS account the
 socket names, so with peer_auth off nothing registers and its row says so. With
 peer_auth on, the tools are registered and answer only while it is on; an
-executor's connection is offered those tools and no other. Seamless records each
-warrant, its proof and its receipt, append-only, and never executes an action.
-Turning it off hides the tools and deletes no warrant.
+executor's connection is offered those tools and no other. You sign, decline and
+revoke warrants on the [Warrants](#warrants) screen, and Approvers offers
+**Export for executors**. Seamless records each warrant, its proof and its
+receipt, append-only, and never executes an action. Turning it off hides the
+tools and the screen and deletes no warrant.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched

@@ -1190,7 +1190,9 @@ Touch ID key, which signs for it.
   (enrolled under another relying party, or before relying parties were
   recorded). Touch ID keys are never exported: they cannot sign a warrant. An
   executor never fetches keys, so export again and re-pin after adding or
-  removing a passkey.
+  removing a passkey. The export is recorded, as the console's **Export for
+  executors** records it, so `doctor` (`warrants.keys_export`) and the Approvers
+  page say when the passkeys changed since.
 - `remove` deletes one credential. Leases it already approved are untouched; the
   browsers it had signed in are signed out.
 - `reset --yes` deletes every credential and every unused code, revokes every

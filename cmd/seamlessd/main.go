@@ -777,6 +777,12 @@ func runServe(args []string) error {
 		approvals = approvalSvc
 		terminal = terminalApprover(cfg)
 	}
+	// The Warrants screen likewise (warrants under peer_auth): off, the
+	// console has no such screen and the Approvers page no export.
+	var consoleWarrants console.WarrantsView
+	if warrantSvc != nil {
+		consoleWarrants = warrantSvc
+	}
 	// Console sign-in with a passkey (console.sign_in: passkey). Off -- the
 	// default -- it is nil and the console signs browsers in with the key
 	// exactly as before.
@@ -815,6 +821,7 @@ func runServe(args []string) error {
 		// console on the default loopback install.
 		SecureCookies: cfg.TLSEnabled(),
 		Approvals:     approvals,
+		Warrants:      consoleWarrants,
 		ForceLocked:   cfg.PeerAuth.ForceLocked,
 		// A change to the locked projects applies at startup: the console asks
 		// for a clean shutdown, and main re-executes this binary once it is done.

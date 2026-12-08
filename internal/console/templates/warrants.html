@@ -1,0 +1,429 @@
+{{define "content"}}
+{{with .Data}}
+{{if eq .View "queue"}}{{template "wr-queue" .}}{{else if eq .View "batch"}}{{template "wr-batch" .}}{{else}}{{template "wr-warrant" .}}{{end}}
+{{end}}
+{{end}}
+
+{{/* The queue (warrants.go, wrQueueData): what waits for your signature,
+     with the batchable ones chosen into one batch; then what waits for its
+     executor, what is signed and not yet claimed, what is claimed, and the
+     history. Every row links to the warrant's own page, where it is read in
+     full and signed. */}}
+{{define "wr-queue"}}
+<div class="wr-page" data-warrants>
+<header class="mv2-bar">
+  <h1>{{icon "shield-check"}}Warrants</h1>{{about "A warrant asks to run one action of an executor's catalog: a program outside Seamless that verifies your signature offline against the keys it pinned, claims the warrant once, acts, and reports a receipt. Seamless records and shows warrants; it never runs an action. Read each one on its own page before you sign it."}}
+  <span class="mv2-count" aria-label="{{len .Awaiting}} waiting for your signature"><strong>{{len .Awaiting}}</strong>waiting</span>
+</header>
+<p class="ap-lede">Agents ask; you sign with a passkey or an SSH key; the executor checks your signature and runs the action once.</p>
+
+<section class="wr-sec" id="awaiting" aria-labelledby="wr-awaiting-title">
+  <h2 id="wr-awaiting-title">Waiting for your signature</h2>
+  {{if .Awaiting}}
+  <form method="post" action="/console/warrants/batch" id="wr-batch-form" data-wr-batch data-max="{{.MaxBatch}}">
+  <ul class="access-list wr-list">
+    {{range .Awaiting}}{{template "wr-row" .}}{{end}}
+  </ul>
+  {{if .Batchable}}
+  <div class="wr-batch-bar">
+    <button class="btn" type="submit" id="wr-batch-go">{{icon "list-checks"}}Sign the chosen together</button>
+    <span class="held-sub" id="wr-batch-count">Choose up to {{.MaxBatch}} to review on one page and sign with one signature.{{hintFor "a batch" "Only actions their catalog marks batchable can join a batch, and never a renewal. The batch page lists every warrant with its hash and the executor's flags; one signature over the batch's hash signs exactly the warrants it lists."}}</span>
+  </div>
+  {{end}}
+  </form>
+  {{else}}
+  <p class="held-sub">Nothing waits for your signature.</p>
+  {{end}}
+</section>
+
+{{if .Automatic}}
+<section class="wr-sec" id="automatic" aria-labelledby="wr-auto-title">
+  <h2 id="wr-auto-title">Automatic, waiting for the executor</h2>
+  <p class="held-sub">Your config lets these actions run without a signature. Every record is kept as for a signed one.</p>
+  <ul class="access-list wr-list">{{range .Automatic}}{{template "wr-row" .}}{{end}}</ul>
+</section>
+{{end}}
+
+{{if .Signed}}
+<section class="wr-sec" id="signed" aria-labelledby="wr-signed-title">
+  <h2 id="wr-signed-title">Signed, not yet claimed</h2>
+  <p class="held-sub">You can still revoke these on their pages: once an executor claims one, it may already be acting.</p>
+  <ul class="access-list wr-list">{{range .Signed}}{{template "wr-row" .}}{{end}}</ul>
+</section>
+{{end}}
+
+{{if .Claimed}}
+<section class="wr-sec" id="claimed" aria-labelledby="wr-claimed-title">
+  <h2 id="wr-claimed-title">Claimed, waiting for a receipt</h2>
+  <ul class="access-list wr-list">{{range .Claimed}}{{template "wr-row" .}}{{end}}</ul>
+</section>
+{{end}}
+
+<section class="wr-sec" id="history" aria-labelledby="wr-history-title">
+  <h2 id="wr-history-title">History</h2>
+  {{if .History}}
+  <ul class="access-list wr-list">{{range .History}}{{template "wr-row" .}}{{end}}</ul>
+  {{if .More}}<p class="held-sub"><a href="/console/warrants?history=all#history" data-seam-query>Show the whole history</a></p>{{end}}
+  {{else}}
+  <p class="held-sub">No warrant has been settled yet.</p>
+  {{end}}
+</section>
+</div>
+{{end}}
+
+{{define "wr-row"}}
+<li class="access-item wr-item" id="w-{{.ID}}" data-warrant="{{.ID}}" data-state="{{.State}}">
+  {{if .Batchable}}<label class="wr-pick"><input type="checkbox" name="id" value="{{.ID}}" data-wr-pick><span class="steps-sr">Add {{.Catalog}}/{{.Action}} {{.ShortHash}} to a batch</span></label>{{end}}
+  {{template "wr-state" .State}}
+  <a class="wr-row-title" href="/console/warrants/{{.ID}}">{{if .Title}}<strong>{{.TitleHTML}}</strong>{{else}}<strong><code>{{.Catalog}}/{{.Action}}</code></strong>{{end}}</a>
+  <small><code>{{.Catalog}}/{{.Action}}</code> for <code>{{.Executor}}</code> &middot; requested by <code>{{.Requester}}</code>{{if .Mission}} &middot; mission (self-reported): {{.MissionHTML}}{{end}} &middot; {{if eq .State "requested" "signed"}}{{timeLeft .ExpiresAt}}{{else}}{{clockDate .UpdatedAt}}{{end}} &middot; <code class="wr-hash-short" title="{{.Hash}}">{{.ShortHash}}</code></small>
+  {{if eq .Tier "automatic"}}<span class="badge quiet compact">automatic</span>{{end}}
+  {{if .NoReceipt}}<span class="badge warn compact">no receipt</span>{{end}}
+  {{range .Flags}}<span class="badge warn compact" data-wr-flag>{{.}}</span>{{end}}
+</li>
+{{end}}
+
+{{define "wr-state"}}<span class="badge{{if eq . "requested"}} accent{{else if eq . "signed" "executed"}} ok{{else if eq . "claimed"}}{{else if eq . "refused" "declined" "revoked"}} warn{{else}} quiet{{end}} compact" data-wr-state="{{.}}">{{.}}</span>{{end}}
+
+{{/* A warrant's page (wrWarrantData): every field read from the canonical
+     bytes you sign, or from the catalog version they name by hash. Nothing
+     here is text an executor or a requester laid out: the requester's words
+     are a quote, labeled; strings show their invisible and reordering
+     characters as marked escapes; the hash is in groups. */}}
+{{define "wr-warrant"}}
+<div class="wr-page wr-one" data-warrant-page="{{.ID}}" data-state="{{.State}}">
+<div class="crumb"><a href="/console/warrants">Warrants</a> <span class="faint">/</span> <b>{{.ID}}</b></div>
+<header class="wr-head">
+  <h1>{{if .ActionTitle}}{{.ActionTitleHTML}}{{else}}<code>{{.Catalog}}/{{.Action}}</code>{{end}}</h1>
+  <div class="wr-chips">{{template "wr-state" .State}}<span class="badge quiet compact">{{.Tier}} tier</span><span class="badge quiet compact">{{.Kind}}</span>{{if .NoReceipt}}<span class="badge warn compact">no receipt</span>{{end}}{{if .Batch}}<a class="badge quiet compact" href="/console/warrants/{{.Batch}}">signed in a batch</a>{{end}}</div>
+</header>
+{{if .Problem}}<p class="ap-notice wr-problem">{{icon "triangle-alert"}}<span>{{.Problem}}</span></p>{{end}}
+
+<section class="wr-sec" aria-labelledby="wr-what-title">
+  <h2 id="wr-what-title">What it runs</h2>
+  <dl class="wr-facts">
+    <dt>Action</dt><dd><code>{{.Action}}</code> in catalog <code>{{.Catalog}}</code></dd>
+    <dt>Executor</dt><dd><code>{{.Executor}}</code>{{hintFor "the audience" "The executor named in the warrant. Every other executor refuses it."}}</dd>
+    <dt>Catalog version</dt><dd><code class="wr-hash-inline">{{.CatalogHash}}</code></dd>
+  </dl>
+  {{if .CatalogKnown}}
+  <div class="wr-quote wr-executor" data-wr-executor>
+    <p class="wr-label">The executor's description</p>
+    {{if .ActionTitle}}<p><strong>{{.ActionTitleHTML}}</strong></p>{{end}}
+    {{if .ActionDescription}}<p>{{.ActionDescriptionHTML}}</p>{{end}}
+    {{if .CatalogDescription}}<p class="faint">Catalog: {{.CatalogDescriptionHTML}}</p>{{end}}
+  </div>
+  {{else}}
+  <p class="held-sub">The catalog version it names is not recorded here, so the executor's description is not shown. Its fields below are the warrant's own.</p>
+  {{end}}
+</section>
+
+<section class="wr-sec" aria-labelledby="wr-params-title">
+  <h2 id="wr-params-title">Parameters</h2>
+  {{if .Params}}
+  <table class="wr-table" data-wr-params><tbody>
+    {{range .Params}}<tr><th scope="row"><code>{{.NameHTML}}</code></th><td><code class="wr-value{{if .String}} is-string{{end}}">{{.ValueHTML}}</code></td></tr>{{end}}
+  </tbody></table>
+  {{else}}<p class="held-sub">None.</p>{{end}}
+</section>
+
+<section class="wr-sec" aria-labelledby="wr-target-title">
+  <h2 id="wr-target-title">Target</h2>
+  {{if .Target}}
+  <table class="wr-table" data-wr-target><tbody>
+    {{range .Target}}<tr><th scope="row"><code>{{.NameHTML}}</code></th><td><code class="wr-value is-string">{{.ValueHTML}}</code></td></tr>{{end}}
+  </tbody></table>
+  {{else}}<p class="held-sub">None.</p>{{end}}
+</section>
+
+<section class="wr-sec" aria-labelledby="wr-objects-title">
+  <h2 id="wr-objects-title">Objects</h2>{{hintFor "objects" "Exact hashes of what the action works on. The executor checks them again against the live target immediately before it acts, and refuses if anything moved."}}
+  {{if .Objects}}
+  <table class="wr-table" data-wr-objects><tbody>
+    {{range .Objects}}<tr><th scope="row"><code>{{.NameHTML}}</code></th><td><span class="badge quiet compact">{{.Alg}}</span> <code class="wr-hash">{{range .Groups}}<span>{{.}}</span>{{end}}</code></td></tr>{{end}}
+  </tbody></table>
+  {{else}}<p class="held-sub">None.</p>{{end}}
+</section>
+
+<section class="wr-sec" aria-labelledby="wr-pre-title">
+  <h2 id="wr-pre-title">Preconditions</h2>
+  {{if .Preconditions}}
+  <ul class="wr-pre" data-wr-preconditions>
+    {{range .Preconditions}}<li><code>{{.IDHTML}}</code>{{if .Description}} <span>{{.DescriptionHTML}}</span>{{end}}</li>{{end}}
+  </ul>
+  <p class="held-sub">The executor checks each one immediately before acting.</p>
+  {{else}}<p class="held-sub">None.</p>{{end}}
+</section>
+
+{{with .Scope}}
+<section class="wr-sec" aria-labelledby="wr-scope-title">
+  <h2 id="wr-scope-title">Scope</h2>
+  <dl class="wr-facts" data-wr-scope>
+    <dt>Accounts</dt><dd>{{range $i, $a := .Accounts}}{{if $i}}, {{end}}<code>{{$a}}</code>{{else}}none{{end}}</dd>
+    <dt>Projects</dt><dd>{{range $i, $p := .Projects}}{{if $i}}, {{end}}<code>{{$p}}</code>{{else}}none{{end}}</dd>
+    <dt>Plans</dt><dd>{{range $i, $p := .Plans}}{{if $i}}, {{end}}<code>{{$p}}</code>{{else}}none{{end}}</dd>
+    <dt>Session budget</dt><dd>{{.SessionBudget}}</dd>
+    <dt>Urgent</dt><dd>{{if .Urgent}}yes{{else}}no{{end}}</dd>
+    <dt>Renewal period</dt><dd>{{.RenewalPeriodS}} seconds</dd>
+  </dl>
+</section>
+{{end}}
+
+<section class="wr-sec" aria-labelledby="wr-when-title">
+  <h2 id="wr-when-title">Expiry</h2>
+  <dl class="wr-facts" data-wr-expiry>
+    <dt>Expires</dt><dd>{{if .Expired}}<span class="badge warn compact">expired</span> {{else}}{{timeLeft .ExpiresAt}} {{end}}{{clockDate .ExpiresAt}}</dd>
+    <dt>Issued</dt><dd>{{clockDate .IssuedAt}}</dd>
+  </dl>
+</section>
+
+<section class="wr-sec" aria-labelledby="wr-who-title">
+  <h2 id="wr-who-title">Requester</h2>
+  <dl class="wr-facts" data-wr-requester>
+    <dt>Account</dt><dd><code>{{.PrincipalHTML}}</code>{{hintFor "the requester" "The account and session Seamless identified from the connection the request came on, never from the request itself."}}</dd>
+    <dt>Session</dt><dd><code>{{.SessionHTML}}</code>{{with .Project}} in <a href="/console/projects/{{.}}">{{.}}</a>{{end}}</dd>
+    {{if .Mission}}<dt>Mission</dt><dd>{{.MissionHTML}} <span class="faint">(self-reported)</span></dd>{{end}}
+  </dl>
+  <figure class="wr-quote wr-words" data-wr-justification>
+    <figcaption class="wr-label">The requester's words</figcaption>
+    <blockquote>{{if .Justification}}{{.JustificationHTML}}{{else}}<span class="faint">(no justification given)</span>{{end}}</blockquote>
+  </figure>
+</section>
+
+{{if .Prechecks}}
+<section class="wr-sec" aria-labelledby="wr-flags-title">
+  <h2 id="wr-flags-title">The executor's prechecks</h2>
+  <ul class="wr-pre" data-wr-prechecks>
+    {{range .Prechecks}}<li>{{range .Flags}}<span class="badge warn compact" data-wr-flag>{{.}}</span> {{else}}<span class="badge ok compact">no flags</span> {{end}}<span class="faint">from <code>{{.Executor}}</code>, {{agoTime .At}}</span></li>{{end}}
+  </ul>
+</section>
+{{end}}
+
+<section class="wr-sec" aria-labelledby="wr-hash-title">
+  <h2 id="wr-hash-title">Hash</h2>{{hintFor "the hash" "SHA-256 of the canonical bytes below. A passkey signs exactly these 32 bytes; an SSH signature signs the bytes themselves. Compare it with what seam warrant sign prints in your terminal."}}
+  <div class="ap-cmd wr-hash-row"><code class="wr-hash" data-wr-hash>{{range .Groups}}<span>{{.}}</span>{{end}}</code>{{copyBtn .Hash}}</div>
+</section>
+
+{{template "wr-sign" .Signing}}
+{{if .Live}}
+<section class="wr-sec wr-tighten" aria-labelledby="wr-tighten-title">
+  <h2 id="wr-tighten-title" class="steps-sr">Decline or revoke</h2>
+  {{if .CanDecline}}
+  <form method="post" action="/console/warrants/{{.ID}}/decline">
+    <button class="btn" type="submit" data-confirm="Decline this warrant? Its requester is told, and it can never be signed." data-confirm-label="Decline it">{{icon "x"}}Decline</button>
+  </form>
+  {{end}}
+  {{if .CanRevoke}}
+  <form method="post" action="/console/warrants/{{.ID}}/revoke">
+    <button class="btn danger" type="submit" data-confirm="Revoke this signed warrant? Its executor can no longer claim it." data-confirm-label="Revoke it">{{icon "undo-2"}}Revoke</button>
+  </form>
+  <p class="held-sub">Revoking stops a signed warrant before any executor claims it. Neither needs a passkey: it only takes something back.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* WR5's spot: a scope warrant's renewal and its chain go here. */}}
+{{template "warrant-renewal" .}}
+
+{{if .Proofs}}
+<section class="wr-sec" aria-labelledby="wr-proofs-title">
+  <h2 id="wr-proofs-title">Signature</h2>
+  <ul class="wr-pre" data-wr-proofs>
+    {{range .Proofs}}<li><span class="badge ok compact">{{.Kind}}</span> {{if eq .Kind "passkey"}}passkey {{if .CredentialName}}<strong>{{.CredentialName}}</strong>{{else}}<code>{{.Credential}}</code>{{end}}{{else}}SSH key <code>{{.Credential}}</code>{{end}}{{if eq .Covers "batch"}}, over a batch{{end}} &middot; {{if eq .Checked "verified"}}verified against a key Seamless holds{{else}}checked for form: executors verify the key{{end}} &middot; {{agoTime .AddedAt}}</li>{{end}}
+  </ul>
+</section>
+{{end}}
+
+{{with .Receipt}}
+<section class="wr-sec" aria-labelledby="wr-receipt-title">
+  <h2 id="wr-receipt-title">Receipt</h2>
+  <dl class="wr-facts" data-wr-receipt>
+    <dt>Outcome</dt><dd>{{template "wr-state" .Outcome}}{{with .Reason}} <code>{{.}}</code>{{end}}</dd>
+    {{with .Detail}}<dt>Detail</dt><dd>{{.}}</dd>{{end}}
+    <dt>From</dt><dd><code>{{.Executor}}</code>, {{agoTime .At}}</dd>
+  </dl>
+</section>
+{{end}}
+
+<section class="wr-sec" aria-labelledby="wr-history-title">
+  <h2 id="wr-history-title">History</h2>
+  <ol class="wr-pre" data-wr-transitions>
+    {{range .Transitions}}<li>{{if .From}}{{.From}} &rarr; {{end}}<strong>{{.To}}</strong> <span class="faint">by {{.By.Kind}}{{with .By.ID}} <code>{{.}}</code>{{end}}{{with .Reason}} ({{.}}){{end}}, {{agoTime .At}}</span></li>{{end}}
+  </ol>
+</section>
+
+<details class="wr-sec wr-bytes">
+  <summary>The bytes you sign</summary>
+  <pre class="wr-canonical" data-wr-canonical>{{.CanonicalHTML}}</pre>
+  <p class="held-sub"><a href="/console/warrants/{{.ID}}/bytes" download>{{icon "arrow-down-to-line"}}Download them</a> (<code>{{.Signing.File}}</code>)</p>
+</details>
+</div>
+{{end}}
+
+{{/* WR5 fills this: the renewal page's link and the scope warrant's chain. */}}
+{{define "warrant-renewal"}}{{end}}
+
+{{/* The signing controls, a warrant's or a batch's (wrSigning). */}}
+{{define "wr-sign"}}
+<section class="wr-sec wr-sign" id="sign" aria-labelledby="wr-sign-title">
+  <h2 id="wr-sign-title">Sign</h2>
+  {{if not .Open}}
+  {{with .Why}}<p class="held-sub" data-wr-closed>{{.}}</p>{{end}}
+  {{else}}
+  {{if .Passkey.Accepted}}
+  <div class="wr-way" data-wr-way="passkey">
+    <h3>With a passkey</h3>
+    {{if not .Passkey.Browser}}
+    <p class="ap-notice">{{icon "triangle-alert"}}<span>A passkey signs in a browser: open this page in the browser you sign in to the console with.</span></p>
+    {{else if not .Passkey.On}}
+    <p class="ap-notice">{{icon "info"}}<span>Passkeys are not configured on this daemon.</span></p>
+    {{else if not .Passkey.Has}}
+    <p class="ap-notice" data-needs-passkey>{{icon "key-round"}}<span>No passkey is added under this daemon's relying party yet. <a href="/console/approvers">Add one on Approvers</a>, then come back.</span></p>
+    {{else if not .Passkey.OnOrigin}}
+    <p class="ap-notice">{{icon "triangle-alert"}}<span>A passkey works only on <a href="{{.Passkey.Origin}}">{{.Passkey.Origin}}</a>. Open this page there to sign.</span></p>
+    {{else}}
+    <form id="wr-passkey-form" data-wr-passkey>
+      <button class="btn primary" id="wr-passkey-go" type="submit">{{icon "key-round"}}Sign with a passkey</button>
+    </form>
+    <p class="held-sub">Your passkey signs the hash above, and asks for your PIN, fingerprint or face. The signature is kept for executors to verify.</p>
+    {{end}}
+  </div>
+  {{end}}
+  {{if .SSHSig}}
+  <div class="wr-way" data-wr-way="sshsig">
+    <h3>With an SSH key{{hintFor "an external signature" "For a hardware key you hold yourself. seam warrant sign shows the fields again in your terminal, read from the very bytes it signs, so a page that lied could not change what you approve."}}</h3>
+    <p class="held-sub">In your own terminal, on a computer that holds the key:</p>
+    <div class="ap-cmd"><code>{{.SignCommand}}</code>{{copyBtn .SignCommand}}</div>
+    <p class="held-sub">Or download <code>{{.File}}</code>, sign it with</p>
+    <div class="ap-cmd"><code>{{.KeygenCommand}}</code>{{copyBtn .KeygenCommand}}</div>
+    <p class="held-sub">and paste the <code>.sig</code> file here, or choose it. A security key must have been made with <code>ssh-keygen -O verify-required</code>, so that its signature records your PIN.{{if .ChecksSigners}} Its key must be one <code>warrants.ssh_signers</code> allows.{{end}}</p>
+    <form method="post" action="{{.Base}}/sshsig" class="wr-sig-form" data-wr-sig>
+      <textarea name="signature" rows="6" spellcheck="false" autocomplete="off" placeholder="-----BEGIN SSH SIGNATURE-----" aria-label="SSH signature"></textarea>
+      <div class="wr-sig-actions">
+        <label class="btn small wr-file">{{icon "folder-open"}}Choose the .sig file<input type="file" accept=".sig,text/plain" data-wr-sig-file></label>
+        <button class="btn primary" type="submit">{{icon "pencil"}}Attach the signature</button>
+      </div>
+    </form>
+  </div>
+  {{end}}
+  <!-- data-live-skip: the script owns this line. -->
+  <p class="ap-status" id="wr-status" data-live-skip role="status" aria-live="polite"></p>
+  {{end}}
+</section>
+{{end}}
+
+{{/* A batch's page (wrBatchData): every warrant it lists, with its hash and
+     the executor's flags, and one signature over the batch's hash. */}}
+{{define "wr-batch"}}
+<div class="wr-page wr-one" data-batch-page="{{.ID}}">
+<div class="crumb"><a href="/console/warrants">Warrants</a> <span class="faint">/</span> <b>Batch {{.ID}}</b></div>
+<header class="wr-head">
+  <h1>Sign {{len .Members}} warrants together</h1>
+  <div class="wr-chips">{{if .Signed}}<span class="badge ok compact">signed</span>{{end}}</div>
+</header>
+<p class="ap-lede">One signature over this batch's hash signs exactly the warrants it lists, in this order. Open each to read it in full before you sign.</p>
+{{if .Hidden}}<p class="ap-notice">{{icon "lock"}}<span>{{.Hidden}} of its warrants belong to a locked project: unlock it in this browser to review them.</span></p>{{end}}
+<section class="wr-sec" aria-labelledby="wr-members-title">
+  <h2 id="wr-members-title">The warrants</h2>
+  <ol class="access-list wr-list wr-members" data-wr-members>
+    {{range .Members}}
+    <li class="access-item wr-item" data-warrant="{{.ID}}">
+      {{template "wr-state" .State}}
+      <a class="wr-row-title" href="/console/warrants/{{.ID}}">{{if .Title}}<strong>{{.TitleHTML}}</strong>{{else}}<strong><code>{{.Catalog}}/{{.Action}}</code></strong>{{end}}</a>
+      <small><code>{{.Catalog}}/{{.Action}}</code> for <code>{{.Executor}}</code>{{range .Target}} &middot; {{.NameHTML}} <code>{{.ValueHTML}}</code>{{end}} &middot; requested by <code>{{.Requester}}</code> &middot; {{timeLeft .ExpiresAt}}</small>
+      {{range .Flags}}<span class="badge warn compact" data-wr-flag>{{.}}</span>{{end}}
+      <code class="wr-hash wr-member-hash">{{range .Groups}}<span>{{.}}</span>{{end}}</code>
+    </li>
+    {{end}}
+  </ol>
+</section>
+<section class="wr-sec" aria-labelledby="wr-bhash-title">
+  <h2 id="wr-bhash-title">The batch's hash</h2>
+  <div class="ap-cmd wr-hash-row"><code class="wr-hash" data-wr-hash>{{range .Groups}}<span>{{.}}</span>{{end}}</code>{{copyBtn .Hash}}</div>
+</section>
+{{template "wr-sign" .Signing}}
+<details class="wr-sec wr-bytes">
+  <summary>The bytes you sign</summary>
+  <pre class="wr-canonical" data-wr-canonical>{{.CanonicalHTML}}</pre>
+  <p class="held-sub"><a href="/console/warrants/{{.ID}}/bytes" download>{{icon "arrow-down-to-line"}}Download them</a> (<code>{{.Signing.File}}</code>)</p>
+</details>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script src="{{static "passkey.js"}}"></script>
+<script>
+{{if ne .Data.View "queue"}}window.SEAM_NO_LIVE_REFRESH = true; // a ceremony or a pasted signature must not be clobbered by a refresh
+{{end}}(function () {
+  var pk = window.SeamPasskey;
+  function refresh() {
+    if (window.SeamConsole && window.SeamConsole.load) {
+      return window.SeamConsole.load(location.href, { history: 'replace', source: 'query' });
+    }
+    return Promise.resolve(false);
+  }
+  function enhance() {
+    // A batch takes at most its cap: past it, the other boxes wait.
+    var batch = document.querySelector('[data-wr-batch]');
+    if (batch && !batch._seamWired) {
+      batch._seamWired = true;
+      var max = parseInt(batch.getAttribute('data-max'), 10) || 0;
+      var picks = batch.querySelectorAll('[data-wr-pick]');
+      var go = document.getElementById('wr-batch-go');
+      var sync = function () {
+        var n = 0, i;
+        for (i = 0; i < picks.length; i++) if (picks[i].checked) n++;
+        for (i = 0; i < picks.length; i++) picks[i].disabled = !picks[i].checked && max > 0 && n >= max;
+        if (go) go.disabled = n === 0;
+      };
+      for (var i = 0; i < picks.length; i++) picks[i].addEventListener('change', sync);
+      sync();
+    }
+    var status = document.getElementById('wr-status');
+    function say(msg) { if (status) status.textContent = msg; }
+    // An SSH signature from a file: its text goes into the field, and the
+    // form posts it as if pasted.
+    var file = document.querySelector('[data-wr-sig-file]');
+    if (file && !file._seamWired) {
+      file._seamWired = true;
+      file.addEventListener('change', function () {
+        var f = file.files && file.files[0];
+        if (!f) return;
+        if (f.size > 16384) { say('That file is too large to be an SSH signature.'); return; }
+        f.text().then(function (text) {
+          var area = file.form && file.form.querySelector('textarea[name="signature"]');
+          if (area) area.value = text;
+          file.value = '';
+          say('Read ' + f.name + '. Attach it to sign.');
+        });
+      });
+    }
+    var form = document.getElementById('wr-passkey-form');
+    if (!form || form._seamWired || !pk) return;
+    form._seamWired = true;
+    var btn = document.getElementById('wr-passkey-go');
+    var base = location.pathname.replace(/\/+$/, '');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!pk.supported()) { say('This browser cannot use a passkey here.'); return; }
+      btn.disabled = true;
+      say('Follow your browser\'s prompt.');
+      pk.post(base + '/passkey/begin', {}).then(function (begun) {
+        return pk.assert(begun);
+      }).then(function (cred) {
+        say('Checking the signature...');
+        return pk.post(base + '/passkey/finish', { response: JSON.stringify(pk.toJSON(cred)) });
+      }).then(function (done) {
+        var n = (done.signed || []).length;
+        say(n > 1 ? 'Signed ' + n + ' warrants. Their executors may claim them now.' : 'Signed. Its executor may claim it now.');
+        return refresh();
+      }).catch(function (err) {
+        say(pk.refusal(err));
+      }).finally(function () { btn.disabled = false; });
+    });
+  }
+  enhance();
+  document.addEventListener('seam:content-updated', enhance);
+})();
+</script>
+{{end}}

@@ -9220,6 +9220,62 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .ap-panel .approver-form input { width: 14rem; }
 .ap-status { margin: 10px 0 2px; color: var(--muted); font-size: var(--text-sm); }
 .ap-status:empty { display: none; }
+/* Approvers' Export for executors (warrants_export.go). */
+.ap-export { margin-top: 28px; }
+.ap-export .ap-panel { display: grid; gap: 10px; }
+.ap-export-keys { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.ap-export-keys code { margin-left: 6px; color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs); }
+
+/* Warrants (warrants.html): the queue, a warrant's page and a batch's. Every
+   field is structured; strings are monospace, and an escaped character
+   (.wr-esc) is boxed so it never reads as the text around it. */
+.wr-sec { margin: 0 0 22px; min-width: 0; }
+.wr-sec > h2 { display: inline-block; margin: 0 0 8px; font-size: var(--text-md); }
+.wr-sec h3 { margin: 0 0 6px; font-size: var(--text-sm); }
+.wr-item .wr-row-title { color: var(--ink); text-decoration: none; }
+.wr-item .wr-row-title:hover { text-decoration: underline; }
+.wr-pick { display: inline-flex; align-items: center; }
+.wr-batch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
+.wr-batch-bar .held-sub { margin: 0; }
+.wr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin: 0 0 16px; }
+.wr-head h1 { margin: 0; font-size: var(--text-2xl); overflow-wrap: anywhere; }
+.wr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wr-problem { margin-bottom: 16px; }
+.wr-facts { display: grid; grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: var(--text-sm); }
+.wr-facts dt { color: var(--muted); }
+.wr-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.wr-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.wr-table th, .wr-table td { padding: 6px 10px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
+.wr-table th { width: 30%; color: var(--muted); font-weight: 500; }
+.wr-table code, .wr-facts code, .wr-pre code { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; white-space: pre-wrap; }
+.wr-esc {
+  display: inline-block; margin: 0 1px; padding: 0 3px; border: 1px solid var(--warn); border-radius: var(--radius-xs);
+  color: var(--warn); font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.3;
+}
+.wr-hash { display: inline-flex; flex-wrap: wrap; gap: 0 0.55em; font-family: var(--font-mono); font-size: var(--text-xs); }
+.wr-hash-row .wr-hash { flex: 1; font-size: var(--text-sm); }
+.wr-hash-inline { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.wr-member-hash { flex-basis: 100%; color: var(--muted); }
+.wr-quote { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--border-strong); background: var(--surface); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.wr-quote p { margin: 4px 0 0; font-size: var(--text-sm); }
+.wr-quote blockquote { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); }
+.wr-label { margin: 0; color: var(--faint); font-size: var(--text-2xs); font-weight: 700; letter-spacing: var(--tracking-wider); text-transform: uppercase; }
+.wr-pre { display: grid; gap: 6px; margin: 0; padding-left: 1.2em; font-size: var(--text-sm); }
+.wr-sign .wr-way { padding: 12px 16px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-solid); }
+.wr-sig-form { display: grid; gap: 8px; margin-top: 8px; }
+.wr-sig-form textarea { width: 100%; font-family: var(--font-mono); font-size: var(--text-xs); }
+.wr-sig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wr-file { position: relative; overflow: hidden; }
+.wr-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.wr-tighten { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.wr-tighten form { margin: 0; }
+.wr-tighten .held-sub { flex-basis: 100%; margin: 0; }
+.wr-bytes summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); }
+.wr-canonical {
+  max-height: 22rem; overflow: auto; margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--paper); font-family: var(--font-mono); font-size: var(--text-xs);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
 
 /* Sign-in and Add a passkey (login.html, signin_add.html): the hero bare on
    the sky, and one card. */
