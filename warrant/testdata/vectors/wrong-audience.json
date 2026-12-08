@@ -174,6 +174,7 @@
           "type": "object"
         },
         "preconditions": [],
+        "renewal_grace_s": 86400,
         "target": [],
         "tiers": [
           "passkey"
@@ -186,15 +187,15 @@
     "name": "code-host",
     "type": "seamless.warrant-catalog/1"
   },
-  "canonical": "eyJhY3Rpb24iOiJjcmVhdGVfY2hhbmdlIiwiYXVkaWVuY2UiOiJvdGhlci1leGVjdXRvciIsImNhdGFsb2ciOiJjb2RlLWhvc3QiLCJjYXRhbG9nX2hhc2giOiI5YjhkZTg3NTA0MTkzNWE0MWQ0YmI1MzIwYmNhOGNkZTJmZTNmNDIwMzg4MjI0NmRkODA5NzVjYmMzY2JlMTE2IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMDhUMjM6MTU6MDBaIiwiaWQiOiIwMU05QVdSNFYwMDAwMDAwMDAwMDAwMDAxNiIsImlzc3VlZF9hdCI6IjIwMjYtMTItMDdUMjM6MTU6MDBaIiwianVzdGlmaWNhdGlvbiI6IlRoZSByZXRyeSB0ZXN0IGZhaWxzIG9uZSBydW4gaW4gdGVuLlxuVGhpcyBjaGFuZ2UgZml4ZXMgaXRzIGNsb2NrOyBpdCB0b3VjaGVzIHRlc3RzIG9ubHkuIiwia2luZCI6ImFjdGlvbiIsIm5vbmNlIjoiNzVqaVprNV9YNXNwUTVfY2xtcEtWWFc2dU5UVEtqM2FRYzhHeTF2ei00dyIsIm9iamVjdHMiOnsiYmFzZSI6InNoYTE6NmY3MmJlNDc2N2MyOTE4ZWJkMzYwN2ZjMmQ2MTM5ZmVlZmQ0Y2JkOCIsImhlYWQiOiJzaGExOjFiY2QzZjA4ZGZiOGNhYmU5NTRmZjYyNDkzZjE0YThhOGEwNDE3ZGYifSwicGFyYW1zIjp7ImRyYWZ0IjpmYWxzZSwidGl0bGUiOiJGaXggdGhlIGZsYWt5IHJldHJ5IHRlc3QifSwicHJlY29uZGl0aW9ucyI6WyJoZWFkX3VuY2hhbmdlZCJdLCJyZXF1ZXN0ZXIiOnsibWlzc2lvbiI6ImV4YW1wbGUtbWlzc2lvbiIsInByaW5jaXBhbCI6Il9leGFtcGxlX2Rpc3BhdGNoZXIiLCJzZXNzaW9uIjoiY2MvZXhhbXBsZS1zZXNzaW9uIn0sInRhcmdldCI6eyJyZXBvIjoiZXhhbXBsZS1vcmcvZXhhbXBsZS1yZXBvIn0sInRpZXIiOiJzaWduZWQiLCJ0eXBlIjoic2VhbWxlc3Mud2FycmFudC8xIn0",
-  "canonical_text": "{\"action\":\"create_change\",\"audience\":\"other-executor\",\"catalog\":\"code-host\",\"catalog_hash\":\"9b8de875041935a41d4bb5320bca8cde2fe3f4203882246dd80975cbc3cbe116\",\"expires_at\":\"2026-12-08T23:15:00Z\",\"id\":\"01M9AWR4V00000000000000016\",\"issued_at\":\"2026-12-07T23:15:00Z\",\"justification\":\"The retry test fails one run in ten.\\nThis change fixes its clock; it touches tests only.\",\"kind\":\"action\",\"nonce\":\"75jiZk5_X5spQ5_clmpKVXW6uNTTKj3aQc8Gy1vz-4w\",\"objects\":{\"base\":\"sha1:6f72be4767c2918ebd3607fc2d6139feefd4cbd8\",\"head\":\"sha1:1bcd3f08dfb8cabe954ff62493f14a8a8a0417df\"},\"params\":{\"draft\":false,\"title\":\"Fix the flaky retry test\"},\"preconditions\":[\"head_unchanged\"],\"requester\":{\"mission\":\"example-mission\",\"principal\":\"_example_dispatcher\",\"session\":\"cc/example-session\"},\"target\":{\"repo\":\"example-org/example-repo\"},\"tier\":\"signed\",\"type\":\"seamless.warrant/1\"}",
+  "canonical": "eyJhY3Rpb24iOiJjcmVhdGVfY2hhbmdlIiwiYXVkaWVuY2UiOiJvdGhlci1leGVjdXRvciIsImNhdGFsb2ciOiJjb2RlLWhvc3QiLCJjYXRhbG9nX2hhc2giOiJhMmNhNDc2NGJkZjVlZjdhMGNhYzZmMWE2YWRjMmIwMzU4ODJhZjNmYzZmZmMzNjBmNTE1ZGRhMzg3ZjJhZDFjIiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMDhUMjM6MTU6MDBaIiwiaWQiOiIwMU05QVdSNFYwMDAwMDAwMDAwMDAwMDAxOCIsImlzc3VlZF9hdCI6IjIwMjYtMTItMDdUMjM6MTU6MDBaIiwianVzdGlmaWNhdGlvbiI6IlRoZSByZXRyeSB0ZXN0IGZhaWxzIG9uZSBydW4gaW4gdGVuLlxuVGhpcyBjaGFuZ2UgZml4ZXMgaXRzIGNsb2NrOyBpdCB0b3VjaGVzIHRlc3RzIG9ubHkuIiwia2luZCI6ImFjdGlvbiIsIm5vbmNlIjoiNzVqaVprNV9YNXNwUTVfY2xtcEtWWFc2dU5UVEtqM2FRYzhHeTF2ei00dyIsIm9iamVjdHMiOnsiYmFzZSI6InNoYTE6NmY3MmJlNDc2N2MyOTE4ZWJkMzYwN2ZjMmQ2MTM5ZmVlZmQ0Y2JkOCIsImhlYWQiOiJzaGExOjFiY2QzZjA4ZGZiOGNhYmU5NTRmZjYyNDkzZjE0YThhOGEwNDE3ZGYifSwicGFyYW1zIjp7ImRyYWZ0IjpmYWxzZSwidGl0bGUiOiJGaXggdGhlIGZsYWt5IHJldHJ5IHRlc3QifSwicHJlY29uZGl0aW9ucyI6WyJoZWFkX3VuY2hhbmdlZCJdLCJyZXF1ZXN0ZXIiOnsibWlzc2lvbiI6ImV4YW1wbGUtbWlzc2lvbiIsInByaW5jaXBhbCI6Il9leGFtcGxlX2Rpc3BhdGNoZXIiLCJzZXNzaW9uIjoiY2MvZXhhbXBsZS1zZXNzaW9uIn0sInRhcmdldCI6eyJyZXBvIjoiZXhhbXBsZS1vcmcvZXhhbXBsZS1yZXBvIn0sInRpZXIiOiJzaWduZWQiLCJ0eXBlIjoic2VhbWxlc3Mud2FycmFudC8xIn0",
+  "canonical_text": "{\"action\":\"create_change\",\"audience\":\"other-executor\",\"catalog\":\"code-host\",\"catalog_hash\":\"a2ca4764bdf5ef7a0cac6f1a6adc2b035882af3fc6ffc360f515dda387f2ad1c\",\"expires_at\":\"2026-12-08T23:15:00Z\",\"id\":\"01M9AWR4V00000000000000018\",\"issued_at\":\"2026-12-07T23:15:00Z\",\"justification\":\"The retry test fails one run in ten.\\nThis change fixes its clock; it touches tests only.\",\"kind\":\"action\",\"nonce\":\"75jiZk5_X5spQ5_clmpKVXW6uNTTKj3aQc8Gy1vz-4w\",\"objects\":{\"base\":\"sha1:6f72be4767c2918ebd3607fc2d6139feefd4cbd8\",\"head\":\"sha1:1bcd3f08dfb8cabe954ff62493f14a8a8a0417df\"},\"params\":{\"draft\":false,\"title\":\"Fix the flaky retry test\"},\"preconditions\":[\"head_unchanged\"],\"requester\":{\"mission\":\"example-mission\",\"principal\":\"_example_dispatcher\",\"session\":\"cc/example-session\"},\"target\":{\"repo\":\"example-org/example-repo\"},\"tier\":\"signed\",\"type\":\"seamless.warrant/1\"}",
   "proof": {
     "authenticator_data": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAA",
-    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiS1Jna2VHTEY2VjlrS3VlczdxRHhPdkhYbUVFRVlqLTB1Y3cyQWoxNFVRSSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiYy1Lck90SXgxRGFiS2FvT0JTYmxhSXkwNDhSZy1zZWwtZ1ZtWHJZZDdDUSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
     "covers": "warrant",
     "credential_id": "9a0yIfO-Yqi6IDIoPyWhhA",
     "kind": "passkey",
-    "signature": "MEYCIQCJZG5-RizfwNU4Bx0CIkbWkCXcTAvSUtDcWUYGeFO3mAIhAMcPI6ZFf9YoyATcgHzLB0oJd33svI0L2TwWn8e1JiM7",
+    "signature": "MEUCIF2NRNlcDQBKFoaVLA5F2P7mLgPKChuylOPUVJmxBxneAiEAuzhkBRTGyN4kHMEhJtT3NIxsuPx2csKueRP-rw3pPkg",
     "type": "seamless.warrant-proof/1"
   },
   "expect": "wrong_audience"

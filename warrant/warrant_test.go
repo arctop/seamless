@@ -207,6 +207,10 @@ func TestParseCatalog_Refuses(t *testing.T) {
 		{"required not declared", func(_, a map[string]any) { a["params"].(map[string]any)["required"] = []any{"missing"} }},
 		{"bad property name", func(_, a map[string]any) { props(a)["Title"] = map[string]any{"type": "boolean"} }},
 		{"a float", func(_, a map[string]any) { a["max_ttl_s"] = 1.5 }},
+		{"renewal grace on an action", func(_, a map[string]any) { a["renewal_grace_s"] = 3600 }},
+		{"negative renewal grace", func(c, _ map[string]any) { scopeAction(c)["renewal_grace_s"] = -1 }},
+		{"renewal grace over seven days", func(c, _ map[string]any) { scopeAction(c)["renewal_grace_s"] = 7*24*3600 + 1 }},
+		{"renewal grace not an integer", func(c, _ map[string]any) { scopeAction(c)["renewal_grace_s"] = "1h" }},
 		{"control in a title", func(_, a map[string]any) { a["title"] = "Open\na change" }},
 		{"nested too deep", func(_, a map[string]any) {
 			s := map[string]any{"type": "boolean"}
@@ -235,6 +239,35 @@ func props(a map[string]any) map[string]any {
 }
 
 // The catalog hash is over the canonical form, whatever the file's layout.
+// scopeAction is the vectors' catalog's scope action (work_scope).
+func scopeAction(c map[string]any) map[string]any {
+	for _, a := range c["actions"].([]any) {
+		if m := a.(map[string]any); m["kind"] == KindScope {
+			return m
+		}
+	}
+	panic("the vectors' catalog has no scope action")
+}
+
+// A scope action's renewal_grace_s is optional: absent it is 0, and a
+// scope warrant then lives its renewal period and no more.
+func TestParseCatalog_RenewalGrace(t *testing.T) {
+	c := vecCatalog("x")
+	cat, err := ParseCatalog(mustJSON(t, c))
+	require.NoError(t, err)
+	a, ok := cat.Action("work_scope")
+	require.True(t, ok)
+	require.Equal(t, int64(86400), a.RenewalGraceSeconds)
+	create, _ := cat.Action("create_change")
+	require.Zero(t, create.RenewalGraceSeconds)
+
+	delete(scopeAction(c), "renewal_grace_s")
+	cat, err = ParseCatalog(mustJSON(t, c))
+	require.NoError(t, err)
+	a, _ = cat.Action("work_scope")
+	require.Zero(t, a.RenewalGraceSeconds)
+}
+
 func TestParseCatalog_HashIsOverTheCanonicalForm(t *testing.T) {
 	c := vecCatalog("x")
 	indented, err := ParseCatalog(mustJSON(t, c))

@@ -174,6 +174,7 @@
           "type": "object"
         },
         "preconditions": [],
+        "renewal_grace_s": 86400,
         "target": [],
         "tiers": [
           "passkey"
@@ -186,16 +187,16 @@
     "name": "code-host",
     "type": "seamless.warrant-catalog/1"
   },
-  "canonical": "eyJhY3Rpb24iOiJtZXJnZV9jaGFuZ2UiLCJhdWRpZW5jZSI6ImNvZGUtaG9zdCIsImNhdGFsb2ciOiJjb2RlLWhvc3QiLCJjYXRhbG9nX2hhc2giOiI5YjhkZTg3NTA0MTkzNWE0MWQ0YmI1MzIwYmNhOGNkZTJmZTNmNDIwMzg4MjI0NmRkODA5NzVjYmMzY2JlMTE2IiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMDhUMjM6MTU6MDBaIiwiaWQiOiIwMU05QVdSNFYwMDAwMDAwMDAwMDAwMDAyNiIsImlzc3VlZF9hdCI6IjIwMjYtMTItMDdUMjM6MTU6MDBaIiwianVzdGlmaWNhdGlvbiI6IkNoYW5nZSA0MiBpcyByZXZpZXdlZCBhbmQgZ3JlZW4uIiwia2luZCI6ImFjdGlvbiIsIm5vbmNlIjoiVHNJd05oeXRyVGtaQzBSMlNOaERFaldaY01aOUV5YW56UklhamM2SXNsbyIsIm9iamVjdHMiOnsiaGVhZCI6InNoYTE6MTBmMWQxMDUwMjI3Mzc1MTFlYTI4MTMwZTgxZGZhZjk4MjkzNzgzOSJ9LCJwYXJhbXMiOnsibWV0aG9kIjoic3F1YXNoIn0sInByZWNvbmRpdGlvbnMiOlsiY2hlY2tzX2dyZWVuIiwiaGVhZF91bmNoYW5nZWQiXSwicmVxdWVzdGVyIjp7Im1pc3Npb24iOiJleGFtcGxlLW1pc3Npb24iLCJwcmluY2lwYWwiOiJfZXhhbXBsZV9kaXNwYXRjaGVyIiwic2Vzc2lvbiI6ImNjL2V4YW1wbGUtc2Vzc2lvbiJ9LCJ0YXJnZXQiOnsiY2hhbmdlIjoiNDIiLCJyZXBvIjoiZXhhbXBsZS1vcmcvZXhhbXBsZS1yZXBvIn0sInRpZXIiOiJzaWduZWQiLCJ0eXBlIjoic2VhbWxlc3Mud2FycmFudC8xIn0",
-  "canonical_text": "{\"action\":\"merge_change\",\"audience\":\"code-host\",\"catalog\":\"code-host\",\"catalog_hash\":\"9b8de875041935a41d4bb5320bca8cde2fe3f4203882246dd80975cbc3cbe116\",\"expires_at\":\"2026-12-08T23:15:00Z\",\"id\":\"01M9AWR4V00000000000000026\",\"issued_at\":\"2026-12-07T23:15:00Z\",\"justification\":\"Change 42 is reviewed and green.\",\"kind\":\"action\",\"nonce\":\"TsIwNhytrTkZC0R2SNhDEjWZcMZ9EyanzRIajc6Islo\",\"objects\":{\"head\":\"sha1:10f1d105022737511ea28130e81dfaf982937839\"},\"params\":{\"method\":\"squash\"},\"preconditions\":[\"checks_green\",\"head_unchanged\"],\"requester\":{\"mission\":\"example-mission\",\"principal\":\"_example_dispatcher\",\"session\":\"cc/example-session\"},\"target\":{\"change\":\"42\",\"repo\":\"example-org/example-repo\"},\"tier\":\"signed\",\"type\":\"seamless.warrant/1\"}",
+  "canonical": "eyJhY3Rpb24iOiJtZXJnZV9jaGFuZ2UiLCJhdWRpZW5jZSI6ImNvZGUtaG9zdCIsImNhdGFsb2ciOiJjb2RlLWhvc3QiLCJjYXRhbG9nX2hhc2giOiJhMmNhNDc2NGJkZjVlZjdhMGNhYzZmMWE2YWRjMmIwMzU4ODJhZjNmYzZmZmMzNjBmNTE1ZGRhMzg3ZjJhZDFjIiwiZXhwaXJlc19hdCI6IjIwMjYtMTItMDhUMjM6MTU6MDBaIiwiaWQiOiIwMU05QVdSNFYwMDAwMDAwMDAwMDAwMDAyOSIsImlzc3VlZF9hdCI6IjIwMjYtMTItMDdUMjM6MTU6MDBaIiwianVzdGlmaWNhdGlvbiI6IkNoYW5nZSA0MiBpcyByZXZpZXdlZCBhbmQgZ3JlZW4uIiwia2luZCI6ImFjdGlvbiIsIm5vbmNlIjoiVHNJd05oeXRyVGtaQzBSMlNOaERFaldaY01aOUV5YW56UklhamM2SXNsbyIsIm9iamVjdHMiOnsiaGVhZCI6InNoYTE6MTBmMWQxMDUwMjI3Mzc1MTFlYTI4MTMwZTgxZGZhZjk4MjkzNzgzOSJ9LCJwYXJhbXMiOnsibWV0aG9kIjoic3F1YXNoIn0sInByZWNvbmRpdGlvbnMiOlsiY2hlY2tzX2dyZWVuIiwiaGVhZF91bmNoYW5nZWQiXSwicmVxdWVzdGVyIjp7Im1pc3Npb24iOiJleGFtcGxlLW1pc3Npb24iLCJwcmluY2lwYWwiOiJfZXhhbXBsZV9kaXNwYXRjaGVyIiwic2Vzc2lvbiI6ImNjL2V4YW1wbGUtc2Vzc2lvbiJ9LCJ0YXJnZXQiOnsiY2hhbmdlIjoiNDIiLCJyZXBvIjoiZXhhbXBsZS1vcmcvZXhhbXBsZS1yZXBvIn0sInRpZXIiOiJzaWduZWQiLCJ0eXBlIjoic2VhbWxlc3Mud2FycmFudC8xIn0",
+  "canonical_text": "{\"action\":\"merge_change\",\"audience\":\"code-host\",\"catalog\":\"code-host\",\"catalog_hash\":\"a2ca4764bdf5ef7a0cac6f1a6adc2b035882af3fc6ffc360f515dda387f2ad1c\",\"expires_at\":\"2026-12-08T23:15:00Z\",\"id\":\"01M9AWR4V00000000000000029\",\"issued_at\":\"2026-12-07T23:15:00Z\",\"justification\":\"Change 42 is reviewed and green.\",\"kind\":\"action\",\"nonce\":\"TsIwNhytrTkZC0R2SNhDEjWZcMZ9EyanzRIajc6Islo\",\"objects\":{\"head\":\"sha1:10f1d105022737511ea28130e81dfaf982937839\"},\"params\":{\"method\":\"squash\"},\"preconditions\":[\"checks_green\",\"head_unchanged\"],\"requester\":{\"mission\":\"example-mission\",\"principal\":\"_example_dispatcher\",\"session\":\"cc/example-session\"},\"target\":{\"change\":\"42\",\"repo\":\"example-org/example-repo\"},\"tier\":\"signed\",\"type\":\"seamless.warrant/1\"}",
   "proof": {
     "authenticator_data": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAA",
-    "batch": "eyJpZCI6IjAxTTlBV1I0VjAwMDAwMDAwMDAwMDAwMDI4IiwiaXNzdWVkX2F0IjoiMjAyNi0xMi0wN1QyMzoxNjowMFoiLCJ0eXBlIjoic2VhbWxlc3Mud2FycmFudC1iYXRjaC8xIiwid2FycmFudHMiOlsiZmNmZTRiNzI3MjhlNjE4ZjJlNmM5NWFkMWE5YWJmMWFlN2NlODI5NmMxNGU5YWJhZTkzZjA0MWZkMWUxYWU4OCIsImZjNDVkYjc1MGI3NzU3ZWQ4NTExODM3MDVlNTJkYTQ3MDg4YjcwZTVjMmU1MGJkZGIyZmVhNzc5YmIyNThjOTAiXX0",
-    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiRTJ2RjE5dERianRpOVJkMUhQTk9ORTdLd0J6RC05Tko4cEl4WlZYOEFRVSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+    "batch": "eyJpZCI6IjAxTTlBV1I0VjAwMDAwMDAwMDAwMDAwMDMxIiwiaXNzdWVkX2F0IjoiMjAyNi0xMi0wN1QyMzoxNjowMFoiLCJ0eXBlIjoic2VhbWxlc3Mud2FycmFudC1iYXRjaC8xIiwid2FycmFudHMiOlsiNzQzMGQ3M2MyNzBiYjdkMDJiMWRjODFhNzhjYTgyNDIzM2E5NjYzNmFhZWFiMTZlMmUxZTRlYzZlMjhiYjZiOCIsImYyMTg1NzE5ZTU4MDgzYjhiZjVlNzk4MTE2YTFkZWI5MGYzODBjYTU4OTgyZTQ0YWM5NmY3MTBhNTk0OTViOTYiXX0",
+    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiQUw3OFhGWm9mdnRiYVVBcTYzMFdQVDJRSF82bEpVcUVSZ0Y4TzU5ZmhjWSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
     "covers": "batch",
     "credential_id": "9a0yIfO-Yqi6IDIoPyWhhA",
     "kind": "passkey",
-    "signature": "MEQCIAcW0QD4FP7hJJqdNzpjEzitAZ8g-ISzTyBq2fCKNqjsAiB6gHuJAmrUZFw8xaBEJuDEGy1StFXEZz8DbQsZ-Tuy_w",
+    "signature": "MEQCIEvFLhJzj8mLihaXQzt_Ay_dkibikh7xvpjfSctvGwwwAiBf3Ra35i6qohU4FeVgk1ImtUmH18_v-d0Z7Nm3kq_bNw",
     "type": "seamless.warrant-proof/1"
   },
   "expect": "tier_not_accepted"

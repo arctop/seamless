@@ -110,7 +110,8 @@ func TestVectors_Coverage(t *testing.T) {
 	require.True(t, replayPair, "a stateful replay pair")
 	require.True(t, automatic, "an automatic warrant that passes")
 	for _, name := range []string{"ok-passkey-es256", "ok-passkey-eddsa", "ok-passkey-rs256", "ok-batch-passkey", "ok-batch-sshsig",
-		"ok-sshsig-sk-ed25519", "ok-sshsig-ed25519", "ok-automatic", "replayed"} {
+		"ok-sshsig-sk-ed25519", "ok-sshsig-ed25519", "ok-automatic", "ok-scope-passkey", "ok-scope-renewal", "expired-scope-grace",
+		"replayed"} {
 		require.True(t, slicesContainsVector(loadVectors(t), name), name)
 	}
 }
