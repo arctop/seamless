@@ -124,6 +124,13 @@ case $SIGNER_KEY in
 esac
 git cat-file -e "HEAD:scripts/release/tag_signers" 2>/dev/null ||
 	die "HEAD holds no scripts/release/tag_signers, the keys a release tag must verify against"
+# The release's version is server.json's: the prep commit bumps it, and the
+# agent and server cards and the MCP registry entry follow it. A tag on a
+# commit that still carries another version would ship binaries that disagree
+# with them (v0.12.1's first macos.sh ran on main before its prep landed).
+json_version=$(git show HEAD:server.json | sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' | head -1)
+[ "$json_version" = "$VERSION" ] ||
+	check "HEAD's server.json is version ${json_version:-none}, not $VERSION: land the prep commit (docs: prepare $TAG), pull main and run again"
 
 # verify_tag: the tag's SSH signature, by /usr/bin/ssh-keygen, against
 # tag_signers as HEAD holds it (the tree is clean, so it is also the file on
