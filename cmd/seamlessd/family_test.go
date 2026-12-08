@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,4 +69,115 @@ func TestFamilyAdd_RejectsIsolatedProjects(t *testing.T) {
 	families, err := store.ProjectFamilies(ctx, db)
 	require.NoError(t, err)
 	require.Equal(t, []string{"app", "future-repo"}, families["acme"])
+}
+
+// familyFence fences family over members as the owner confirms it.
+func familyFence(t *testing.T, ctx context.Context, db *sql.DB, family string, level core.Isolation, members ...string) {
+	t.Helper()
+	change := store.FamilyChange{Kind: store.FamilyChangeFence, Family: family, Level: level, Members: members}
+	now := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+	p, err := store.PreviewFamilyChange(ctx, db, change, now)
+	require.NoError(t, err)
+	_, err = store.ApplyFamilyChange(ctx, db, change, store.FamilyDecision{Hash: p.Hash, Proof: store.FamilyProofConfirm,
+		DecidedBy: store.FamilyDecidedByOwner}, now)
+	require.NoError(t, err)
+}
+
+// list shows fenced families beside the open ones, with their level and each
+// member's role.
+func TestFamilyList_ShowsFencedFamilies(t *testing.T) {
+	ctx, db := familyTestDB(t)
+	require.NoError(t, store.CreateProject(ctx, db, core.Project{ID: "01web", Slug: "web", Name: "web",
+		CreatedAt: time.Now(), UpdatedAt: time.Now()}))
+	familyFence(t, ctx, db, "example-co", core.IsolationConfidential, "app", "web", "secret")
+	out := captureStdout(t, func() error { return familyList(ctx, db) })
+	require.Contains(t, out, "example-co [fenced, confidential]: app (plain), secret (confidential compartment), web (plain)")
+}
+
+// add and remove refuse a fenced family: its membership is a fence decision.
+func TestFamilyAddRemove_RefuseAFencedFamily(t *testing.T) {
+	ctx, db := familyTestDB(t)
+	familyFence(t, ctx, db, "example-co", core.IsolationConfidential, "app")
+	for _, run := range []func() error{
+		func() error { return familyAdd(ctx, db, []string{"example-co", "future-repo"}) },
+		func() error { return familyRemove(ctx, db, []string{"example-co"}) },
+		func() error { return familyRemove(ctx, db, []string{"example-co", "app"}) },
+	} {
+		err := run()
+		require.ErrorContains(t, err, `"example-co" is a fenced family`)
+		require.ErrorContains(t, err, "seamlessd family preview")
+	}
+	// A fenced member joins no open family either.
+	err := familyAdd(ctx, db, []string{"acme", "app"})
+	require.ErrorContains(t, err, "app is confidential")
+	f, ok, err := store.FencedFamilyByName(ctx, db, "example-co")
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Len(t, f.Members, 1)
+}
+
+// preview prints what a change would do, and changes nothing.
+func TestFamilyPreview_PrintsEffectsAndChangesNothing(t *testing.T) {
+	ctx, db := familyTestDB(t)
+	familyFence(t, ctx, db, "example-co", core.IsolationConfidential, "app")
+	before, err := store.FencedFamilies(ctx, db)
+	require.NoError(t, err)
+
+	change, asJSON, err := parseFamilyChange([]string{"attach", "example-co", "secret", "plain"})
+	require.NoError(t, err)
+	require.False(t, asJSON)
+	var out strings.Builder
+	require.NoError(t, familyPreview(ctx, db, &out, change, false, time.Now()))
+	for _, want := range []string{
+		"change: attach secret to example-co as plain",
+		"proof: a release, the owner's alone",
+		"hash: sha256:",
+		"secret: confidential (standalone) -> plain member of example-co (presents confidential)",
+		"secret -> app: read opens, write opens",
+		"nothing changed: this is a preview",
+	} {
+		require.Contains(t, out.String(), want)
+	}
+	after, err := store.FencedFamilies(ctx, db)
+	require.NoError(t, err)
+	require.Equal(t, before, after)
+
+	change, asJSON, err = parseFamilyChange([]string{"--json", "level", "example-co", "sealed"})
+	require.NoError(t, err)
+	require.True(t, asJSON)
+	out.Reset()
+	require.NoError(t, familyPreview(ctx, db, &out, change, true, time.Now()))
+	var p store.FamilyChangePreview
+	require.NoError(t, json.Unmarshal([]byte(out.String()), &p))
+	require.False(t, p.Effects.Release)
+	require.Equal(t, store.FamilyChangeLevel, p.Effects.Change.Kind)
+
+	// A refusal names the reason.
+	change, _, err = parseFamilyChange([]string{"attach", "example-co", "app", "plain"})
+	require.NoError(t, err)
+	require.ErrorIs(t, familyPreview(ctx, db, &out, change, false, time.Now()), store.ErrFamilyMember)
+}
+
+func TestParseFamilyChange_RefusesWhatItCannotRead(t *testing.T) {
+	for _, args := range [][]string{
+		nil,
+		{"attach"},
+		{"merge", "example-co"},
+		{"attach", "example-co", "app"},
+		{"attach", "example-co", "app", "open"},
+		{"level", "example-co", "open"},
+		{"fence", "example-co"},
+		{"unfence", "example-co", "extra"},
+	} {
+		_, _, err := parseFamilyChange(args)
+		require.Error(t, err, "%v", args)
+	}
+	c, _, err := parseFamilyChange([]string{"flow-add", "example-co", "example-tracker", "task,note"})
+	require.NoError(t, err)
+	require.Equal(t, store.FamilyChange{Kind: store.FamilyChangeFlowAdd, Family: "example-co", Project: "example-tracker",
+		Kinds: []string{"task", "note"}}, c)
+	c, _, err = parseFamilyChange([]string{"fence", "example-co", "sealed", "app", "web"})
+	require.NoError(t, err)
+	require.Equal(t, store.FamilyChange{Kind: store.FamilyChangeFence, Family: "example-co", Level: core.IsolationSealed,
+		Members: []string{"app", "web"}}, c)
 }

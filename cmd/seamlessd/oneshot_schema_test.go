@@ -221,6 +221,7 @@ var oneShotWriters = []struct {
 	{"family list", func() error { return runFamily([]string{"list"}) }},
 	{"family add", func() error { return runFamily([]string{"add", "acme", "app"}) }},
 	{"family remove", func() error { return runFamily([]string{"remove", "acme"}) }},
+	{"family preview", func() error { return runFamily([]string{"preview", "unfence", "acme"}) }},
 	{"map-repo", func() error { return runMapRepo([]string{"--path", "/some/repo", "--project", "app"}) }},
 	{"unmap-repo --path", func() error { return runUnmapRepo([]string{"--path", "/some/repo"}) }},
 	{"unmap-repo --stale", func() error { return runUnmapRepo([]string{"--stale"}) }},

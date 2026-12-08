@@ -1697,6 +1697,7 @@ the requested state is reported and left alone.</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd family list
 </span></span><span class="line"><span class="cl">seamlessd family add &lt;name&gt; &lt;slug&gt; <span class="o">[</span>&lt;slug&gt;...<span class="o">]</span>
 </span></span><span class="line"><span class="cl">seamlessd family remove &lt;name&gt; <span class="o">[</span>&lt;slug&gt;...<span class="o">]</span>
+</span></span><span class="line"><span class="cl">seamlessd family preview <span class="o">[</span>--json<span class="o">]</span> &lt;change&gt; &lt;name&gt; <span class="o">[</span>args<span class="o">]</span>
 </span></span></code></pre></div>
 <p>Manages the <code>project_families</code> setting: named groupings whose members surface
 each other's recent findings in briefings. Use it when two projects are really
@@ -1707,6 +1708,60 @@ removes just those members. <code>rm</code> is accepted as an alias for <code>re
 <p>Adding a slug that is not yet a registered project prints a warning but
 succeeds: the membership starts taking effect once an agent opens that repo and
 registers it.</p>
+<p><code>list</code> also shows fenced families: families isolated as one unit, with their
+level and each member's role (plain, or a compartment at its own level). A
+fenced family's membership is a fence decision the owner approves, so <code>add</code>
+and <code>remove</code> refuse one, and no fenced family's member joins an open family.
+<code>preview</code> prints what a change to a fenced family would do, and changes
+nothing:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Arguments</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fence</code></td>
+<td><code>&lt;name&gt; &lt;confidential|sealed&gt; [&lt;slug&gt;...]</code></td>
+</tr>
+<tr>
+<td><code>attach</code></td>
+<td><code>&lt;name&gt; &lt;slug&gt; &lt;plain|confidential|sealed&gt;</code></td>
+</tr>
+<tr>
+<td><code>detach</code></td>
+<td><code>&lt;name&gt; &lt;slug&gt;</code></td>
+</tr>
+<tr>
+<td><code>role</code></td>
+<td><code>&lt;name&gt; &lt;slug&gt; &lt;plain|confidential|sealed&gt;</code></td>
+</tr>
+<tr>
+<td><code>level</code></td>
+<td><code>&lt;name&gt; &lt;confidential|sealed&gt;</code></td>
+</tr>
+<tr>
+<td><code>flow-add</code></td>
+<td><code>&lt;name&gt; &lt;slug&gt; &lt;kind&gt;[,&lt;kind&gt;...]</code> (task, note, board, warrant)</td>
+</tr>
+<tr>
+<td><code>flow-end</code></td>
+<td><code>&lt;name&gt; &lt;flow id&gt;</code></td>
+</tr>
+<tr>
+<td><code>unfence</code></td>
+<td><code>&lt;name&gt;</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The preview names the fences that move, the reach that opens or closes, the
+memberships and parent links it drops, the children that block it, the grants
+and standing flows it ends, and the hash a decision must carry. <code>--json</code>
+prints it as JSON.</p>
 <h2 id="seamlessd_approvers">seamlessd approvers</h2>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd approvers enroll-code &lt;passkey<span class="p">|</span>touchid&gt; --key &lt;fingerprint&gt;
 </span></span><span class="line"><span class="cl">seamlessd approvers add
