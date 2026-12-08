@@ -97,6 +97,11 @@ internal/agentproc/ names the agent process (claude/codex) that launched a seam
                    MCP bridge sends, which binds a connection to its session
 internal/files/    markdown layer: frontmatter, atomic writes, watcher     [P1]
 internal/markdown/ agent markdown -> sanitized console HTML (goldmark + bluemonday)
+internal/board/    the message board's typed messages: the versioned control/1
+                   and status/1 schemas, their strict validation and canonical
+                   form (RFC 8785, the public jcs package); a leaf the MCP
+                   tools and seam import. The board's edge policy is
+                   store.BoardEdge (store/board_edge.go), beside the matrix
 internal/llm/      OpenAI (default), Ollama, Anthropic chat + embeddings   [P1]
 internal/retrieve/ briefing assembler, prompt-context matcher, recall (RRF),
                    console search                                          [P2/P4]

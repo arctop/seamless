@@ -1,0 +1,251 @@
+package store
+
+// The message board's edge policy (plan family-fences-board-warrants, MB3;
+// design note MB1 section 2, as G1 and R2 settled it): what a session working
+// in one project may send to a session working in another. It is the one
+// function beside the matrix every board surface asks (internal/mcp
+// tools_board_edge.go): none of them judges a project or a fence itself.
+//
+// A message is a write of the sender's words into the recipient's context, so
+// two tests decide it, and the stricter wins:
+//
+//   - instruction integrity, from the relation of the two homes
+//     (FenceRelation): free text crosses no compartment's edge and enters no
+//     fence from outside, even where the matrix would allow the write;
+//   - confidentiality, from the sender's clearance: free text needs the
+//     recipient's home to be cleared for everything the sender's conversation
+//     holds (access.Grants.ClearedKind, kind board), the clearance rule
+//     store.CanWrite applies to every other write.
+//
+// Typed messages (package internal/board) are the metadata class (R3): they
+// carry no content, so the clearance never narrows them, and they cross a
+// compartment's edge in one direction each, control in and status out.
+//
+// There is no owner edge (G1, M2 and M5): an agent in the owner's account is
+// judged by its home's fence like any other, and the account never decides an
+// edge.
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/core"
+)
+
+// BoardClass is what one board edge lets through.
+type BoardClass string
+
+// Board classes, from the widest to nothing.
+const (
+	// BoardClassFree lets text through, and both typed kinds.
+	BoardClassFree BoardClass = "free"
+	// BoardClassTyped lets both typed kinds through, and no text.
+	BoardClassTyped BoardClass = "typed"
+	// BoardClassControl lets control messages through, nothing else.
+	BoardClassControl BoardClass = "control"
+	// BoardClassStatus lets status messages through, nothing else.
+	BoardClassStatus BoardClass = "status"
+	// BoardClassNone lets nothing through.
+	BoardClassNone BoardClass = "none"
+)
+
+// Allows reports whether c lets a message of type t through.
+func (c BoardClass) Allows(t BoardMessageType) bool {
+	switch c {
+	case BoardClassFree:
+		return t == BoardText || t == BoardControl || t == BoardStatus
+	case BoardClassTyped:
+		return t == BoardControl || t == BoardStatus
+	case BoardClassControl:
+		return t == BoardControl
+	case BoardClassStatus:
+		return t == BoardStatus
+	}
+	return false
+}
+
+// Meet is what both c and d let through: a channel post's class is the meet
+// of its sender's edges to every member.
+func (c BoardClass) Meet(d BoardClass) BoardClass {
+	var out []BoardMessageType
+	for _, t := range []BoardMessageType{BoardText, BoardControl, BoardStatus} {
+		if c.Allows(t) && d.Allows(t) {
+			out = append(out, t)
+		}
+	}
+	switch {
+	case len(out) == 3:
+		return BoardClassFree
+	case len(out) == 2 && out[0] == BoardControl:
+		return BoardClassTyped
+	case len(out) == 1 && out[0] == BoardControl:
+		return BoardClassControl
+	case len(out) == 1 && out[0] == BoardStatus:
+		return BoardClassStatus
+	}
+	// Text alone, or text with one typed kind, is no class: no edge gives it,
+	// and a meet of two classes cannot make it.
+	return BoardClassNone
+}
+
+// BoardWhy says why an edge lets through less than free text.
+type BoardWhy string
+
+// Reasons.
+const (
+	// BoardWhyFree: nothing narrowed the edge.
+	BoardWhyFree BoardWhy = ""
+	// BoardWhyFence: the two work on opposite sides of a fence, and nothing
+	// goes between them.
+	BoardWhyFence BoardWhy = "fence"
+	// BoardWhyCompartment: the edge is a compartment's, which takes control
+	// messages in and lets status messages out.
+	BoardWhyCompartment BoardWhy = "compartment"
+	// BoardWhySealed: a side is sealed against the other, so text does not
+	// cross.
+	BoardWhySealed BoardWhy = "sealed"
+	// BoardWhyHeld: the sender's conversation holds content the recipient's
+	// home is not cleared for, so its text stays home.
+	BoardWhyHeld BoardWhy = "held"
+)
+
+// BoardEdgeResult is one edge's judgment.
+type BoardEdgeResult struct {
+	Class BoardClass
+	// Why says why Class is narrower than free (BoardWhyFree when it is not).
+	Why BoardWhy
+	// Relation is how the two homes stand to each other (FenceRelation).
+	Relation Relation
+}
+
+// BoardEdge judges what a session working in from may send to a session
+// working in to (or into a channel homed in to), the sender's conversation
+// holding what held says (store.SessionClearance; the request's own clearance
+// too, when the post acts for another conversation's session). It reads the
+// two homes' relation (FenceRelation's: it reads the same two fences, and
+// their levels only to tell an open standalone project and a sealed side)
+// and the open standing flows of kind board (StandingFlowCovers); never the
+// request's View, which decided long before whether the recipient may be
+// named at all.
+//
+//   - One unit (the same project, or plain members of one fenced family):
+//     free text when the recipient's home is cleared for everything held,
+//     else typed (a sender that holds a compartment's content, or any other
+//     content the recipient's home is not cleared for, falls back to typed
+//     messages).
+//   - Into a compartment of the sender's family: control only. Out of one:
+//     status only. Between two compartments: nothing.
+//   - Two standalone open projects (the global scope among them): as one
+//     unit.
+//   - Anything else (a fenced family and anything outside it, two families,
+//     a standalone fenced project and anything but itself): nothing, unless
+//     an open standing flow of kind board covers the pair -- the family side
+//     a plain member, the other side the flow's destination. Such a flow
+//     opens the edge both ways: control into a compartment, status out of
+//     one, both typed kinds otherwise, and free text only when neither side
+//     is a compartment or sealed and the recipient's home is cleared for
+//     everything held.
+func BoardEdge(ctx context.Context, db *sql.DB, from, to string, held ...access.Grants) (BoardEdgeResult, error) {
+	f, t, err := fencePair(ctx, db, from, to)
+	if err != nil {
+		return BoardEdgeResult{}, fmt.Errorf("store.BoardEdge: %w", err)
+	}
+	rel := relationOf(f, t)
+	out := BoardEdgeResult{Relation: rel}
+	switch rel {
+	case RelationIntoCompartment:
+		out.Class, out.Why = BoardClassControl, BoardWhyCompartment
+		return out, nil
+	case RelationOutOfCompartment:
+		out.Class, out.Why = BoardClassStatus, BoardWhyCompartment
+		return out, nil
+	case RelationCompartmentToCompartment:
+		out.Class, out.Why = BoardClassNone, BoardWhyFence
+		return out, nil
+	case RelationOutside:
+		if f.Outer == core.IsolationOpen && t.Outer == core.IsolationOpen {
+			break // two open standalone projects: as one unit
+		}
+		covered, err := boardFlowCovers(ctx, db, f, t)
+		if err != nil {
+			return BoardEdgeResult{}, fmt.Errorf("store.BoardEdge: %w", err)
+		}
+		if !covered {
+			out.Class, out.Why = BoardClassNone, BoardWhyFence
+			return out, nil
+		}
+		switch {
+		case t.Compartment:
+			out.Class, out.Why = BoardClassControl, BoardWhyCompartment
+			return out, nil
+		case f.Compartment:
+			out.Class, out.Why = BoardClassStatus, BoardWhyCompartment
+			return out, nil
+		case f.Facing(t) == core.IsolationSealed || t.Facing(f) == core.IsolationSealed:
+			out.Class, out.Why = BoardClassTyped, BoardWhySealed
+			return out, nil
+		}
+	}
+	for _, g := range held {
+		if !g.ClearedKind(to, access.FlowKindBoard) {
+			out.Class, out.Why = BoardClassTyped, BoardWhyHeld
+			return out, nil
+		}
+	}
+	out.Class = BoardClassFree
+	return out, nil
+}
+
+// boardFlowCovers reports whether an open standing flow of kind board covers
+// the pair f, t: one side a plain member of a fenced family, the other the
+// destination of that family's flow.
+func boardFlowCovers(ctx context.Context, q rowQuerier, f, t Fence) (bool, error) {
+	if f.Plain() {
+		ok, err := standingFlowCovers(ctx, q, f.Family, t.Project, access.FlowKindBoard)
+		if err != nil || ok {
+			return ok, err
+		}
+	}
+	if t.Plain() {
+		return standingFlowCovers(ctx, q, t.Family, f.Project, access.FlowKindBoard)
+	}
+	return false, nil
+}
+
+// Board positions, as a message's record keeps its sender's (BoardPosition).
+const (
+	BoardPositionOpen        = "open"
+	BoardPositionPlain       = "plain:"       // + the family
+	BoardPositionCompartment = "compartment:" // + the project
+	BoardPositionStandalone  = "standalone:"  // + the project
+	BoardPositionMixed       = "mixed"
+)
+
+// BoardPosition is where a session working in home sits in the fences, its
+// conversation holding what held says, for a message's record
+// (BoardSender.Position): "open", "plain:<family>", "compartment:<project>",
+// "standalone:<project>", or "mixed" when it holds content its own home is
+// not cleared for (it then sends no text anywhere). It decides nothing:
+// BoardEdge does.
+func BoardPosition(ctx context.Context, db *sql.DB, home string, held ...access.Grants) (string, error) {
+	f, err := fenceOfTx(ctx, db, home)
+	if err != nil {
+		return "", fmt.Errorf("store.BoardPosition: %w", err)
+	}
+	for _, g := range held {
+		if !g.ClearedKind(home, access.FlowKindBoard) {
+			return BoardPositionMixed, nil
+		}
+	}
+	switch {
+	case f.Plain():
+		return BoardPositionPlain + f.Family, nil
+	case f.Compartment:
+		return BoardPositionCompartment + f.Project, nil
+	case f.Outer.FencesOutbound():
+		return BoardPositionStandalone + f.Project, nil
+	}
+	return BoardPositionOpen, nil
+}

@@ -340,6 +340,7 @@ on, with a reason code:
 | `peer.unknown` | A socket caller whose OS account peer_auth does not know, or with no peer credential. |
 | `peer.owner_only` | A restricted account reaching the owner's console. |
 | `auth.failed` | A request with no valid bearer key, on any surface. |
+| `board.fence`, `board.type` | A [message board](/reference/mcp/board/) post refused at its edge: one across a fence the board carries nothing over, or one of a type the edge does not take (text into a compartment, say). The target is the recipient's project. |
 
 The event names the surface (`mcp`, `hooks`, `a2a`, `console`), the tool and
 the target project when there is one - never the call's arguments. It is

@@ -242,68 +242,29 @@ func TestBoardPost_RecipientRules(t *testing.T) {
 	require.Zero(t, bdCount(t, db, `SELECT COUNT(*) FROM board_messages`))
 }
 
-// The placeholder edge fails closed: text goes only between sessions working
-// in the same project. Another project, the global scope on either side, and
-// a channel homed elsewhere are refused, in words that name neither the other
-// side's project nor its fence.
-func TestBoardEdge_PlaceholderAllowsOnlyTheSameProject(t *testing.T) {
+// A channel's name is its home's content: a channel homed in a fenced project
+// is listed to no session outside it, and joining it answers exactly as a
+// channel that does not exist. A session in the global scope opens none. (What
+// may go where is the edge policy's: tools_board_edge_test.go.)
+func TestBoardChannel_FencedHomeIsInvisible(t *testing.T) {
 	ctx := context.Background()
 	url, db := newServer(t)
-	for _, slug := range []string{"example-other", "example-conf"} {
-		_, err := store.EnsureProject(ctx, db, slug, slug)
-		require.NoError(t, err)
-	}
+	_, err := store.EnsureProject(ctx, db, "example-conf", "example-conf")
+	require.NoError(t, err)
 	require.NoError(t, store.SetProjectIsolation(ctx, db, "example-conf", core.IsolationConfidential))
 	seedAgentAmbient(t, ctx, db, "cc/demo-a", "demo", "/work/demo", "100.1")
-	seedAgentAmbient(t, ctx, db, "cc/demo-b", "demo", "/work/demo", "200.2")
-	seedAgentAmbient(t, ctx, db, "cc/other", "example-other", "/work/other", "300.3")
 	seedAgentAmbient(t, ctx, db, "cc/conf", "example-conf", "/work/conf", "400.4")
 	seedAgentAmbient(t, ctx, db, "cc/global", "", "/tmp", "500.5")
 	demo := dialAgent(t, ctx, url, "100.1")
-	other := dialAgent(t, ctx, url, "300.3")
 	global := dialAgent(t, ctx, url, "500.5")
-
-	const refusal = "in this version the board carries messages only between sessions working in the same project"
-	for _, tc := range []struct {
-		name string
-		cli  *mcpclient.Client
-		to   string
-	}{
-		{"another project", demo, "cc/other"},
-		{"a confidential project", demo, "cc/conf"},
-		{"a session in the global scope", demo, "cc/global"},
-		{"from the global scope", global, "cc/demo-a"},
-		{"into this one from another", other, "cc/demo-b"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got := bdRefused(t, tc.cli, "board_post", map[string]any{"to": tc.to, "text": "x"})
-			require.Contains(t, got, refusal)
-			require.NotContains(t, got, "confidential", "the refusal says nothing of the other side's fence")
-			require.NotContains(t, got, "open")
-		})
-	}
-	require.Zero(t, bdCount(t, db, `SELECT COUNT(*) FROM board_messages`))
-	callJSON(t, ctx, demo, "board_post", map[string]any{"to": "cc/demo-b", "text": "same project"})
-
-	// A channel homed elsewhere: the other project's session sees it (its
-	// home is open) and may not join it.
-	callJSON(t, ctx, demo, "board_channel", map[string]any{"action": "open", "name": "mission-42"})
-	list := callJSON(t, ctx, other, "board_channel", map[string]any{"action": "list"})
-	chans, _ := list["channels"].([]any)
-	require.Len(t, chans, 1)
-	row, _ := chans[0].(map[string]any)
-	require.Equal(t, false, row["member"])
-	require.Equal(t, false, row["may_join"])
-	require.Contains(t, bdRefused(t, other, "board_channel", map[string]any{"action": "join", "name": "mission-42"}), refusal)
 	require.Contains(t, bdRefused(t, global, "board_channel", map[string]any{"action": "open", "name": "x"}),
 		"this session works in the global scope, and a channel is homed in a project")
 
-	// A channel homed in a confidential project is invisible from outside it.
 	conf := dialAgent(t, ctx, url, "400.4")
 	callJSON(t, ctx, conf, "board_channel", map[string]any{"action": "open", "name": "vault"})
-	list = callJSON(t, ctx, demo, "board_channel", map[string]any{"action": "list"})
-	chans, _ = list["channels"].([]any)
-	require.Len(t, chans, 1, "the confidential project's channel is not listed")
+	list := callJSON(t, ctx, demo, "board_channel", map[string]any{"action": "list"})
+	chans, _ := list["channels"].([]any)
+	require.Empty(t, chans, "the confidential project's channel is not listed")
 	hidden := bdRefused(t, demo, "board_channel", map[string]any{"action": "join", "name": "vault"})
 	missing := bdRefused(t, demo, "board_channel", map[string]any{"action": "join", "name": "nothing-here"})
 	require.Equal(t, strings.ReplaceAll(missing, "nothing-here", "vault"), hidden, "no oracle for a fenced channel's name")
