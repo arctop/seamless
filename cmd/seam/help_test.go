@@ -211,7 +211,7 @@ func TestCommandHelp_CallListsEveryTool(t *testing.T) {
 func TestReadCommands_TakeJSON(t *testing.T) {
 	read := []string{
 		"recall", "memory read", "memory list", "note read", "note list",
-		"ready", "task list", "task wait", "plan list", "plan show",
+		"ready", "task list", "task meta", "task wait", "plan list", "plan show",
 		"status", "sessions", "project isolation", "usage", "version",
 	}
 	seen := 0
