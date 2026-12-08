@@ -833,7 +833,7 @@ func (s *Service) approvalsPart(ctx context.Context, now time.Time) systemPart {
 			Code: "peer_auth:\n  force_locked: [example-finance]"},
 		Href: "/console/privacy", HrefLabel: "Open Privacy",
 	}
-	if s.cfg.Approvals == nil && s.cfg.Grants == nil {
+	if s.cfg.Approvals == nil && !s.grantsOn(ctx) {
 		return p
 	}
 	p.State, p.TurnOn, p.Facts = partIdle, nil, nil

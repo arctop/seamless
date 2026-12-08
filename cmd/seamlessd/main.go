@@ -630,16 +630,16 @@ func runServe(args []string) error {
 		// A scope warrant renewal's digest note is read from its file (WR5).
 		warrantSvc.SetNotes(warrants.FilesNotes(db, mgr.Store()))
 	}
-	// Read grants (isolation.requests): a read refused at a confidential
+	// Read grants (access requests): a read refused at a confidential
 	// project's fence files a request the owner may approve. Under peer_auth
 	// they ride the approval service (the agent's process tree, the same
 	// proofs); without it they are the advisory tier (the session, the bearer
-	// key). Off -- the default -- none of this exists.
-	var grantSvc *approval.Grants
-	if cfg.Isolation.Requests {
-		grantSvc = approval.NewGrants(approval.GrantsConfig{DB: db, Approvals: approvalSvc, Events: rec,
-			Host: config.Hostname(), LeaseCap: cfg.PeerAuth.LeaseCap(), Logger: logger})
-	}
+	// key). Access requests are on while isolation.requests is, or while the
+	// family_fences feature is (features.RequestsOn), and the feature is a
+	// console toggle: so the service is always built, and every surface asks
+	// the switch live and leaves it unused while it is off -- the default.
+	grantSvc := approval.NewGrants(approval.GrantsConfig{DB: db, Approvals: approvalSvc, Events: rec,
+		Host: config.Hostname(), LeaseCap: cfg.PeerAuth.LeaseCap(), Logger: logger})
 	var mcpApprovals mcp.Approvals
 	var hookApprovals hooks.Approvals
 	var revokeLeases func(context.Context, string) (int64, error)
@@ -663,7 +663,9 @@ func runServe(args []string) error {
 	if grantSvc != nil {
 		mcpGrants, consoleGrants = grantSvc, grantSvc
 		// A session's end revokes its leases and its read grants: the hooks'
-		// SessionEnd says so through the one callback they take.
+		// SessionEnd says so through the one callback they take. It runs
+		// whatever the switch says now, so a grant given while access
+		// requests were on still ends with its session.
 		leaseRevoke := revokeLeases
 		revokeLeases = func(ctx context.Context, sessionID string) (int64, error) {
 			var n int64
@@ -712,9 +714,13 @@ func runServe(args []string) error {
 		Features:  cfg.Features,
 		Approvals: mcpApprovals,
 		Grants:    mcpGrants,
-		// access_request exists only while a project is locked, or while read
-		// grants are on without peer_auth (the advisory tier's explicit ask):
-		// every other install's tool surface is unchanged.
+		// The file's isolation.requests; the server adds family_fences live.
+		IsolationRequests: cfg.Isolation.Requests,
+		// access_request exists while a project is locked, or while access
+		// requests are on without peer_auth (the advisory tier's explicit
+		// ask): the server registers it on every daemon without peer_auth and
+		// lists it only while they are on, so every other install's tool list
+		// is unchanged.
 		OfferAccessRequest: mcp.OffersAccessRequest(peer != nil && peer.policy.HasLocked(), peer != nil, cfg.Isolation.Requests),
 		// family_change exists only while a family-shaped restricted entry may
 		// tighten its family (tighten: true); it is offered to that account
@@ -839,6 +845,8 @@ func runServe(args []string) error {
 		Views:    consoleViews,
 		SignIn:   signIn,
 		Devices:  consoleDevices,
+		// The file's isolation.requests; the console adds family_fences live.
+		IsolationRequests: cfg.Isolation.Requests,
 		// Restricted local accounts file proposals into the held queue, so the
 		// queue's list and Promote/Discard are served even with write screening
 		// off whenever peer_auth lists one.
@@ -989,9 +997,10 @@ func runServe(args []string) error {
 			return fmt.Errorf("seamlessd.serve: %w", err)
 		}
 		// The owner's process chain is walked while a project is locked, and for
-		// read grants (isolation.requests), which are keyed on it under peer_auth.
+		// read grants (access requests), which are keyed on it under peer_auth:
+		// asked per request, so family_fences turns the walk on and off live.
 		sockLeases := storeLeasesWith(db, cfg.Features)
-		sockLeases.chains = cfg.Isolation.Requests
+		sockLeases.chains = requestsChains(cfg, db)
 		sockSrv = newHTTPServer(ctx, peer.cfg.Socket.Path, refusalWatch(screen, peerHandler(peer.policy, sockLeases, logger, activity.wrap(mux))))
 		sockSrv.ConnContext = peerConnContext
 	}

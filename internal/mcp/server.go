@@ -58,13 +58,15 @@ const (
 	// board_channel (tools_board.go) = 41; session_tell retired with the tell
 	// feature, which the message board replaced = 40.
 	//
-	// It is the count of every install that does not lock a project, which is
-	// every default one. A server that does (Config.OfferAccessRequest) also
-	// registers the tools in LockedOnlyTools: LockedToolCount.
+	// It is the count of every server that registers no access_request: one
+	// under peer_auth that locks no project. A server that registers it
+	// (RegistersAccessRequest: a project locked, or no peer_auth, where it is
+	// listed only while access requests are on) also registers the tools in
+	// LockedOnlyTools: LockedToolCount.
 	ToolCount = 40
 
-	// LockedToolCount is the number of MCP tools a server registers while
-	// peer_auth locks a project (Config.OfferAccessRequest): ToolCount plus
+	// LockedToolCount is the number of MCP tools a server registers while it
+	// registers access_request (RegistersAccessRequest): ToolCount plus
 	// access_request. ToolCountWith picks between the two.
 	LockedToolCount = ToolCount + 1
 
@@ -293,16 +295,25 @@ type Config struct {
 	// leased connection carry the project's briefing once and the expiry
 	// warnings. Nil -- nothing locked -- changes nothing.
 	Approvals Approvals
-	// Grants is the daemon's read grants while isolation.requests is on: a
-	// read refused at a confidential project's fence files an access request,
-	// every tool call carries its holder's grants, and recall searches a
-	// granted project (grants.go). Nil -- the default -- changes nothing.
+	// Grants is the daemon's read grants, which serve wires always: while
+	// access requests are on (IsolationRequests, or the family_fences feature,
+	// read live per call; requests.go) a read refused at a confidential
+	// project's fence files an access request, every tool call carries its
+	// holder's grants, and recall searches a granted project (grants.go).
+	// While they are off, and with Grants nil, nothing changes.
 	Grants Grants
-	// OfferAccessRequest registers the access_request tool (access_request.go):
-	// set while peer_auth locks a project, and while read grants are on
-	// without peer_auth (OffersAccessRequest). Off -- the zero value, and
-	// every install that does neither -- the tool does not exist: tools/list,
-	// NumTools (ToolCount) and every refusal are exactly as before.
+	// IsolationRequests is the config's isolation.requests (file and env):
+	// with Grants set, access requests are on while it is, and while the
+	// family_fences feature is on (features.RequestsOn).
+	IsolationRequests bool
+	// OfferAccessRequest registers and offers the access_request tool
+	// (access_request.go): set while peer_auth locks a project, and while the
+	// config's isolation.requests is on without peer_auth
+	// (OffersAccessRequest). A server without peer_auth whose read grants are
+	// wired registers it too, and lists it only while access requests are on
+	// (offerRequests). Off with neither -- the zero value -- the tool does not
+	// exist: tools/list, NumTools (ToolCount) and every refusal are exactly as
+	// before.
 	OfferAccessRequest bool
 	// OfferFamilyChange registers the family_change tool (tools_family.go):
 	// set while a family-shaped peer_auth.restricted entry may tighten its
@@ -470,6 +481,8 @@ func New(cfg Config) *Server {
 		//
 		//   - auth outermost: an unauthorized caller reaches neither the logger nor
 		//     the validator, so a bad key never earns schema feedback.
+		//   - the access requests switch (requests.go) just inside auth: read
+		//     once per call, so every check below agrees on it.
 		//   - validate inside log: a rejected call IS recorded. A silent rejection
 		//     is the same observability hole as a silent coercion -- the operator
 		//     would see "the agent stopped calling tasks_add" rather than "the agent
@@ -503,6 +516,7 @@ func New(cfg Config) *Server {
 		//     do, so the tool.call event may keep them. None pending, nothing
 		//     added.
 		mcpserver.WithToolHandlerMiddleware(s.authMiddleware),
+		mcpserver.WithToolHandlerMiddleware(s.requestsMiddleware),
 		mcpserver.WithToolHandlerMiddleware(s.leaseNoticeMiddleware),
 		mcpserver.WithToolHandlerMiddleware(s.moveNoticeMiddleware),
 		mcpserver.WithToolHandlerMiddleware(s.logMiddleware),
@@ -651,11 +665,12 @@ func (s *Server) registerTools() {
 	s.addTool(boardChannelTool(), s.handleBoardChannel)
 
 	// Registered last, and only while a project is locked or the advisory
-	// tier's read grants are on (OffersAccessRequest), so a default server's
-	// registration is Catalog minus LockedOnlyTools, in order. The advisory
-	// tier registers it in words of its own (accessRequestToolFor).
-	if s.cfg.OfferAccessRequest {
-		s.addTool(s.accessRequestToolFor(), s.handleAccessRequest)
+	// tier's read grants are wired (registersAccessRequest), so a server
+	// without either registers Catalog minus LockedOnlyTools, in order. The
+	// live list words it, or leaves it out, as access requests stand for the
+	// request (offerRequests).
+	if s.registersAccessRequest() {
+		s.addTool(accessRequestTool(), s.handleAccessRequest)
 	}
 
 	// Outside the catalog: registered only while an account may tighten its

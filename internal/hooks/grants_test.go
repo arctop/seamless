@@ -132,3 +132,34 @@ func TestFenceNotePush_ReadGrantConfinesTheProcessTree(t *testing.T) {
 	_, verdict = h.fenceNotePush(view(stranger), ClientClaudeCode, reachOK, "", "", captureRoute{project: "other"}, "this subagent's report")
 	require.True(t, verdict.ok, "another process tree holds no grant")
 }
+
+// Access requests follow the family_fences switch live (owner decision F10;
+// readGrantsOn): with isolation.requests off in the file, a capture by a
+// conversation a read grant confined lands while the switch is off, is
+// dropped with the notice once the console turns it on, and lands again once
+// it is off, each at the next hook, with no restart.
+func TestPlanCapture_FamilyFencesTurnOnRequestsLive(t *testing.T) {
+	ctx := context.Background()
+	e := newCaptureEnvWith(t, config.PlanCapture{Enabled: true}, func(c *Config) { c.Timeout = time.Minute })
+	require.NoError(t, store.SetSetting(ctx, e.db, store.SettingRepoProjectMap, `{"/work/demo":"demo"}`))
+	_, err := store.EnsureProject(ctx, e.db, "example-finance", "example-finance")
+	require.NoError(t, err)
+	require.NoError(t, store.SetProjectIsolation(ctx, e.db, "example-finance", core.IsolationConfidential))
+	e.startSession(t)
+	sess, ok, err := store.AmbientSessionByExternalIdentity(ctx, e.db, ClientClaudeCode.externalIdentity(), testSID)
+	require.NoError(t, err)
+	require.True(t, ok)
+	approveGrant(t, e, "demo", "example-finance", sess.ID, "")
+	capture := func(name string) bool {
+		t.Helper()
+		e.planWrite(t, "Write", e.writePlanFile(t, name, "# "+name+"\n\nStep one.\n"))
+		_, found := e.loadNote(t, "cc-plan-"+name)
+		return found
+	}
+
+	require.True(t, capture("off-plan"), "off: no capture looks at a grant")
+	require.NoError(t, store.SetFeaturesConfig(ctx, e.db, config.Features{FamilyFences: true}))
+	require.False(t, capture("on-plan"), "family_fences on: the grant confines the capture, as with isolation.requests on")
+	require.NoError(t, store.SetFeaturesConfig(ctx, e.db, config.Features{}))
+	require.True(t, capture("off-again-plan"), "off again, at the next hook")
+}

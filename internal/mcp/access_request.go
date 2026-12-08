@@ -7,11 +7,14 @@ package mcp
 // service's one path, as the console's POST /console/access/request does, so
 // the anchor and process checks, and the errors, are the same.
 //
-// It is registered only while the daemon locks a project
-// (Config.OfferAccessRequest): every other install's tools/list and ToolCount
-// are unchanged. Catalog lists it, and the docs say when it is present.
+// It is registered while the daemon locks a project
+// (Config.OfferAccessRequest), and on a daemon without peer_auth, where it is
+// listed only while access requests are on (offerRequests): every other
+// install's tools/list is unchanged. Catalog lists it, and the docs say when
+// it is present.
 //
-// With read grants on as well (isolation.requests), a confidential project
+// With read grants on as well (access requests: isolation.requests, or the
+// family_fences feature, read live; requests.go), a confidential project
 // no lock covers is asked for as a read grant, as `seam access request` asks
 // (console grantRequest): the same request a read refused at its fence files.
 // With them off, such a project is "not locked", word for word as before.
@@ -29,10 +32,11 @@ package mcp
 // read grants it changes nothing: a lock's lease reads and writes already.
 //
 // In the advisory tier (read grants on without peer_auth; plan fenced-sessions
-// P9) it is the explicit ask the in-session dialog answers there, registered
+// P9) it is the explicit ask the in-session dialog answers there, listed
 // with words of its own (accessRequestToolFor): nothing is locked, so every
 // ask is a grant or a move, and the dialog's Approve decides it
-// (advisory_dialog.go). Whether a daemon registers it is OffersAccessRequest.
+// (advisory_dialog.go). Whether a daemon registers it is
+// RegistersAccessRequest, and whether it is offered OffersAccessRequest.
 
 import (
 	"context"
@@ -79,12 +83,12 @@ func accessRequestTool() mcp.Tool {
 			"otherwise it returns at once with the request's short id and how the owner approves it. An approval opens the "+
 			"project to this agent's process tree until the time the result names: retry the work then. An agent that "+
 			"already holds the access it asks for is answered with it, and nothing is filed, until 30 minutes before it "+
-			"ends. With read grants on (isolation.requests), it also asks for a read of a confidential project no lock "+
-			"covers, and write asks to change the project too."),
+			"ends. With read grants on (isolation.requests, or the family_fences feature), it also asks for a read of a "+
+			"confidential project no lock covers, and write asks to change the project too."),
 		mcp.WithString("project", mcp.Required(), mcp.Description("the locked project's slug")),
 		mcp.WithString(accessReasonParam, mcp.Description(fmt.Sprintf("optional: why the work needs the project, in at "+
 			"most %d characters. The owner sees it labeled as this agent's own words.", store.MaxAccessReasonRunes))),
-		mcp.WithBoolean(accessWriteParam, mcp.Description("optional, with read grants on (isolation.requests): ask to "+
+		mcp.WithBoolean(accessWriteParam, mcp.Description("optional, with read grants on (isolation.requests, or the family_fences feature): ask to "+
 			"change the project as well as read it. From a confidential project it asks for a read-and-write grant, which "+
 			"the owner may still approve read-only; from an open project, or for a sealed one, it asks to move this "+
 			"conversation into the project for good, after which it can no longer write where it works now, so record "+
@@ -92,26 +96,40 @@ func accessRequestTool() mcp.Tool {
 	)
 }
 
-// OffersAccessRequest reports whether a daemon registers access_request
-// (Config.OfferAccessRequest): while peer_auth locks a project, and -- the
-// advisory tier's explicit ask, which its in-session dialog answers (plan
-// fenced-sessions P9) -- while read grants (isolation.requests) are on without
-// peer_auth. Every other install registers none: its tools/list, ToolCount
-// and doctor line are unchanged.
+// OffersAccessRequest reports whether a daemon offers access_request -- lists
+// and accepts it: while peer_auth locks a project, and -- the advisory tier's
+// explicit ask, which its in-session dialog answers (plan fenced-sessions P9)
+// -- while access requests are on without peer_auth. readGrants is the
+// effective switch, isolation.requests or the family_fences feature
+// (features.RequestsOn). Serve passes the config's isolation.requests as
+// Config.OfferAccessRequest, and the server adds the feature live
+// (offersAccessRequest). Every other install offers none: its tools/list is
+// unchanged.
 func OffersAccessRequest(locksProjects, peerAuth, readGrants bool) bool {
 	return locksProjects || (!peerAuth && readGrants)
 }
 
-// accessRequestToolFor is access_request as this server registers it: in the
-// advisory tier, where nothing is locked and no proof is asked, in words of
-// its own (advisoryAccessRequestTool); under peer_auth with read grants on,
-// in words that say what the switch asks for (grantsAccessRequestTool); on
-// every other server accessRequestTool, the Catalog's, word for word.
-func (s *Server) accessRequestToolFor() mcp.Tool {
+// RegistersAccessRequest reports whether serve registers access_request:
+// while peer_auth locks a project, and on every daemon without peer_auth,
+// whose access requests the family_fences feature can turn on without a
+// restart. tools/list carries it only while OffersAccessRequest holds for the
+// switch as it stands; doctor counts what this says (ToolCountWith).
+func RegistersAccessRequest(locksProjects, peerAuth bool) bool {
+	return locksProjects || !peerAuth
+}
+
+// accessRequestToolFor is access_request as tools/list shows it while access
+// requests are on (requests) or off: in the advisory tier, where nothing is
+// locked and no proof is asked, in words of its own
+// (advisoryAccessRequestTool), and offered only while they are on
+// (offerRequests); under peer_auth while they are on, in words that say what
+// the switch asks for (grantsAccessRequestTool); otherwise accessRequestTool,
+// the Catalog's, word for word, which is also what the server registers.
+func (s *Server) accessRequestToolFor(requests bool) mcp.Tool {
 	switch {
 	case s.advisoryTier():
 		return advisoryAccessRequestTool()
-	case s.cfg.Grants != nil:
+	case requests:
 		return grantsAccessRequestTool()
 	}
 	return accessRequestTool()
@@ -129,8 +147,8 @@ func (s *Server) accessRequestToolFor() mcp.Tool {
 func grantsAccessRequestTool() mcp.Tool {
 	return mcp.NewTool(AccessRequestTool, hintSet(),
 		mcp.WithDescription("Ask the owner for a locked, confidential or sealed project. Present only on a server that "+
-			"locks projects (peer_auth), and answered only on its peer_auth socket; this server also has isolation.requests "+
-			"on. A locked project is closed even to the owner's own agents until the owner approves this agent's request with "+
+			"locks projects (peer_auth), and answered only on its peer_auth socket; this server also has access requests on "+
+			"(isolation.requests, or the family_fences feature). A locked project is closed even to the owner's own agents until the owner approves this agent's request with "+
 			"a proof (Touch ID, a passkey, or seam approve in a terminal of their own, never `!` in an agent's session, which "+
 			"has no terminal), and without write the ask is for its lease. "+
 			"For a confidential or sealed project no lock covers, what is asked follows from the project this conversation "+
@@ -168,7 +186,7 @@ func grantsAccessRequestTool() mcp.Tool {
 func advisoryAccessRequestTool() mcp.Tool {
 	return mcp.NewTool(AccessRequestTool, hintSet(),
 		mcp.WithDescription("Ask the owner for a confidential or sealed project. Present with read grants on "+
-			"(isolation.requests) on a server without peer_auth. A call refused at such a project's fence already files a "+
+			"(isolation.requests, or the family_fences feature) on a server without peer_auth. A call refused at such a project's fence already files a "+
 			"request, so use this to ask ahead of the work, or to say why. What is asked follows from the project this "+
 			"conversation works in and the one it names: from a confidential project, a grant of another confidential one "+
 			"(read-only unless write is set, and the owner still chooses); from an open project, or for a sealed one, a move "+
@@ -266,16 +284,16 @@ func (s *Server) handleAccessRequest(ctx context.Context, req mcp.CallToolReques
 		return errResult(AccessRequestTool, fmt.Errorf("the reason is limited to %d characters", store.MaxAccessReasonRunes))
 	}
 	if s.cfg.Approvals == nil {
-		if s.advisoryTier() {
+		if s.advisoryTier() && s.requestsOn(ctx) {
 			return s.advisoryAccessRequest(ctx, start, project, reason, argBool(req, accessWriteParam, false))
 		}
 		return errResult(AccessRequestTool, errors.New("this server locks no project: nothing to request"))
 	}
-	if s.cfg.Grants != nil && argBool(req, accessWriteParam, false) {
+	if requests := s.requestsOn(ctx); requests && argBool(req, accessWriteParam, false) {
 		if res, ok, err := s.accessRequestAsk(ctx, start, project, reason); ok {
 			return res, err
 		}
-	} else if s.cfg.Grants != nil && !lockCovers(ctx, project) {
+	} else if requests && !lockCovers(ctx, project) {
 		return s.accessRequestGrant(ctx, start, project, reason)
 	}
 	var asked approval.Asked

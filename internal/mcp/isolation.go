@@ -69,7 +69,7 @@ func (s *Server) callerScope(ctx context.Context) string {
 // sealed project, a read grant between confidential projects.
 func (s *Server) fenceRead(ctx context.Context, target string) error {
 	err := s.fenceReadNoAsk(ctx, target)
-	if s.cfg.Grants != nil {
+	if s.requestsOn(ctx) {
 		err = s.grantRequestRefusal(ctx, err, target)
 	}
 	return err

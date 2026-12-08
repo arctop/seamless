@@ -68,6 +68,11 @@ func TestApproverAccountCheck_ReadGrants(t *testing.T) {
 	advisory := cfg
 	advisory.PeerAuth.Enabled = false
 	require.ErrorContains(t, approverAccountCheck(advisory, env), "approved over the console with the bearer key")
+	// family_fences turns access requests on with the file's off: seamlessd
+	// approve words its refusal as requestsOn found them.
+	advisory.Isolation.Requests = false
+	require.ErrorContains(t, approverAccountCheck(advisory, env), "nothing to approve")
+	require.ErrorContains(t, approverAccountCheckFor(advisory, env, true), "approved over the console with the bearer key")
 }
 
 // seamlessd approve's core decides a read grant request with the daemon

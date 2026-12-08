@@ -3930,7 +3930,9 @@ tightenings, never a release. Turn it on here, with
 <code>features.family_fences: true</code> in the config file, or with
 <code>SEAMLESS_FEATURES_FAMILY_FENCES=true</code>; the Home welcome card offers it,
 unchecked, after tool-time rules, since it changes what agents can reach. It
-owns <a href="#family-fences">the family page</a> and the approval of proposed tasks. Off,
+owns <a href="#family-fences">the family page</a> and the approval of proposed tasks, and
+while it is on, access requests are on too, whatever <code>isolation.requests</code> says
+(<a href="../../concepts/project-isolation/#asking-for-access">Asking for access</a>). Off,
 a family-shaped entry reaches nothing, <code>family_change</code> is not offered, and
 nothing on the family page or a proposals panel can be pressed; a fence that
 exists keeps holding and still shows there, read-only, and nothing is deleted.

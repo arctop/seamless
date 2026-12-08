@@ -16,9 +16,10 @@ import "github.com/mark3labs/mcp-go/mcp"
 // the build rather than silently vanishing from the docs.
 //
 // It lists every tool any server can register, the ones only a server that
-// locks a project registers (LockedOnlyTools) included, last: a default
-// server registers Catalog minus those, in this order, and ToolCount counts
-// exactly that. The docs say when each of them is present.
+// locks a project, or runs without peer_auth, registers (LockedOnlyTools)
+// included, last: any other server registers Catalog minus those, in this
+// order, and ToolCount counts exactly that. The docs say when each of them is
+// present.
 func Catalog() []mcp.Tool {
 	tools := []mcp.Tool{
 		sessionStartTool(),
@@ -68,7 +69,8 @@ func Catalog() []mcp.Tool {
 	tools = append(tools, lkCatalog()...)
 	// The message board feature (tools_board.go).
 	tools = append(tools, boardPostTool(), boardReadTool(), boardChannelTool())
-	// LockedOnlyTools, registered only while peer_auth locks a project.
+	// LockedOnlyTools, registered only while peer_auth locks a project, or
+	// without peer_auth (RegistersAccessRequest).
 	tools = append(tools, accessRequestTool())
 	// addTool declares the session= handle on every tool it registers; the docs
 	// must show the same schema.
@@ -79,12 +81,13 @@ func Catalog() []mcp.Tool {
 }
 
 // LockedOnlyTools names the tools a server registers only while peer_auth locks
-// a project (Config.OfferAccessRequest), in Catalog order. Catalog documents
-// them; ToolCount does not count them.
+// a project, or without peer_auth (RegistersAccessRequest), in Catalog order.
+// Catalog documents them; ToolCount does not count them.
 func LockedOnlyTools() []string { return []string{AccessRequestTool} }
 
-// ToolCountWith is the number of tools a server registers whose
-// Config.OfferAccessRequest is offerAccessRequest: what doctor asserts.
+// ToolCountWith is the number of tools a server registers when it registers
+// access_request (offerAccessRequest; RegistersAccessRequest) or not: what
+// doctor asserts.
 func ToolCountWith(offerAccessRequest bool) int {
 	if offerAccessRequest {
 		return LockedToolCount

@@ -2910,7 +2910,9 @@ tightenings, never a release. Turn it on here, with
 `features.family_fences: true` in the config file, or with
 `SEAMLESS_FEATURES_FAMILY_FENCES=true`; the Home welcome card offers it,
 unchecked, after tool-time rules, since it changes what agents can reach. It
-owns [the family page](#family-fences) and the approval of proposed tasks. Off,
+owns [the family page](#family-fences) and the approval of proposed tasks, and
+while it is on, access requests are on too, whatever `isolation.requests` says
+([Asking for access](https://thereisnospoon.org/docs/concepts/project-isolation/#asking-for-access)). Off,
 a family-shaped entry reaches nothing, `family_change` is not offered, and
 nothing on the family page or a proposals panel can be pressed; a fence that
 exists keeps holding and still shows there, read-only, and nothing is deleted.

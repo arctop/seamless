@@ -39,8 +39,8 @@ const approveUsage = `usage: seamlessd approve <request> --for <session|1h|4h> -
        seamlessd approve <request> --deny
 
 Approves (or denies) an access request for a locked project, or -- with
-isolation.requests on -- a grant request for a confidential project or a move
-request into a fenced one. --access approves a grant between confidential
+access requests on (isolation.requests, or the family_fences feature) -- a
+grant request for a confidential project or a move request into a fenced one. --access approves a grant between confidential
 projects read and write (read-only is the default). Run it as the daemon's
 own account: seam approve, in the owner's terminal, runs it through sudo -k
 with the digest of the facts it showed.
@@ -51,7 +51,13 @@ func runApprove(args []string) error {
 	if err != nil {
 		return fmt.Errorf("seamlessd.approve: %w", err)
 	}
-	if err := approverAccountCheck(cfg, defaultPeerAuthEnv()); err != nil {
+	// Without peer_auth the database is this account's to read: whether
+	// family_fences turned access requests on picks the words below.
+	requests := cfg.Isolation.Requests
+	if !cfg.PeerAuth.Enabled {
+		requests = requestsOnServed(context.Background(), cfg)
+	}
+	if err := approverAccountCheckFor(cfg, defaultPeerAuthEnv(), requests); err != nil {
 		// Said to the owner's terminal as one line, like every other outcome
 		// here (ownerError), not as a log record.
 		return &ownerError{msg: err.Error(), cause: err}
@@ -67,9 +73,10 @@ func runApprove(args []string) error {
 	if err != nil {
 		return fmt.Errorf("seamlessd.approve: %w", err)
 	}
-	// Read grants (isolation.requests): the same approve core and proof.
+	// Read grants (access requests: isolation.requests, or the family_fences
+	// feature as the console set it): the same approve core and proof.
 	var grants *approval.Grants
-	if cfg.Isolation.Requests {
+	if requestsOn(context.Background(), cfg, db) {
 		grants = approval.NewGrants(approval.GrantsConfig{DB: db, Approvals: svc, Events: rec})
 	}
 	if err := approveWith(context.Background(), svc, grants, os.Stdout, args); err != nil {
@@ -80,10 +87,18 @@ func runApprove(args []string) error {
 
 // approverAccountCheck refuses unless this process runs as the daemon's own
 // account under peer_auth: the data directory must be this account's and 0700,
-// and this account must not be the owner's.
+// and this account must not be the owner's. Without peer_auth its refusal is
+// worded by the config's isolation.requests.
 func approverAccountCheck(cfg config.Config, env peerAuthEnv) error {
+	return approverAccountCheckFor(cfg, env, cfg.Isolation.Requests)
+}
+
+// approverAccountCheckFor is approverAccountCheck with access requests as
+// requestsOn found them (requests), which words the refusal without peer_auth:
+// seamlessd approve's, where family_fences may have turned them on.
+func approverAccountCheckFor(cfg config.Config, env peerAuthEnv, requests bool) error {
 	pa := cfg.PeerAuth
-	if !pa.Enabled && cfg.Isolation.Requests {
+	if !pa.Enabled && requests {
 		return errors.New("peer_auth is off, so a read grant is approved over the console with the bearer key: run seam approve, which does that")
 	}
 	if !pa.Enabled {
@@ -147,8 +162,9 @@ func approve(ctx context.Context, svc *approval.Service, out io.Writer, args []s
 	return approveWith(ctx, svc, nil, out, args)
 }
 
-// approveWith is approve with the read grants (nil while isolation.requests
-// is off): a read grant request is decided by them, with the same proof.
+// approveWith is approve with the read grants (nil while access requests are
+// off, requestsOn): a read grant request is decided by them, with the same
+// proof.
 func approveWith(ctx context.Context, svc *approval.Service, grants *approval.Grants, out io.Writer, args []string) error {
 	fs := flag.NewFlagSet("approve", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -223,7 +239,7 @@ func approveGrant(ctx context.Context, svc *approval.Service, grants *approval.G
 	who string, d approval.Decision) error {
 	short := approval.ShortID(a.ID)
 	if grants == nil {
-		return fmt.Errorf("%s is a read grant request, and read grants are off here (isolation.requests): nothing to approve", short)
+		return fmt.Errorf("%s is a read grant request, and read grants are off here (isolation.requests and the family_fences feature are both off): nothing to approve", short)
 	}
 	line := approval.CopyIntoLine(a.Project, a.FromProject)
 	if f, err := svc.Facts(ctx, a.ID); err == nil {
@@ -264,7 +280,7 @@ func approveMove(ctx context.Context, svc *approval.Service, grants *approval.Gr
 	who string, d approval.Decision) error {
 	short := approval.ShortID(a.ID)
 	if grants == nil {
-		return fmt.Errorf("%s is a move request, and moves are off here (isolation.requests): nothing to approve", short)
+		return fmt.Errorf("%s is a move request, and moves are off here (isolation.requests and the family_fences feature are both off): nothing to approve", short)
 	}
 	done, err := grants.ApproveMove(ctx, d)
 	if err != nil {

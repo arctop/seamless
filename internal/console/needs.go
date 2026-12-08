@@ -188,7 +188,7 @@ func overviewNext(r *http.Request) string {
 // locked (peer_auth) or read grants are on. Approving one is a passkey
 // ceremony on its own page, so the item links there and acts on nothing.
 func (s *Service) needAccessRequests(ctx context.Context, now time.Time) []attnCard {
-	if s.cfg.Approvals == nil && s.cfg.Grants == nil {
+	if s.cfg.Approvals == nil && !s.grantsOn(ctx) {
 		return nil
 	}
 	pending, err := store.PendingAccessApprovals(ctx, s.db(ctx), now)

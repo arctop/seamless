@@ -253,7 +253,7 @@ func (cmd approversCmd) runWith(ctx context.Context, db *sql.DB, cfg config.Conf
 		}
 		if locked, lerr := lockedProjects(ctx, cfg, db); lerr != nil {
 			return lerr
-		} else if len(locked) == 0 && !cfg.Isolation.Requests {
+		} else if len(locked) == 0 && !requestsOn(ctx, cfg, db) {
 			fmt.Fprintln(out, "Note: no project is locked yet, so nothing asks for an approval.")
 		}
 		return nil

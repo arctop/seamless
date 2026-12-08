@@ -124,8 +124,9 @@ const MessageBoard Key = "message_board"
 // family_change tool is registered only for a config that lets an account
 // tighten) and no sidebar screen: the console's family page and the approval
 // of proposed tasks (FF6) take their changes only while it is on, and a fence
-// that exists still shows there, read-only, with it off. Turning it off
-// deletes nothing.
+// that exists still shows there, read-only, with it off. While it is on,
+// access requests are on too, whatever isolation.requests says (RequestsOn).
+// Turning it off deletes nothing.
 const FamilyFences Key = "family_fences"
 
 // Warrants covers warrants: structured requests an agent files, the owner
@@ -317,7 +318,8 @@ var registry = []Feature{
 		Label: "Family fences",
 		Blurb: "Lets a family of projects be isolated as one unit, with compartments inside it that keep their own fence, " +
 			"and lets restricted accounts reach a fenced family: its plain members, the compartments their entry lists, " +
-			"and the task metadata of the projects it controls. A fence that exists keeps holding while this is off.",
+			"and the task metadata of the projects it controls. While it is on, access requests (isolation.requests) are on " +
+			"too. A fence that exists keeps holding while this is off.",
 		Line: "Fences a family of projects as one unit, with compartments inside.",
 		Surfaces: []string{
 			"the family page's changes and the approval of proposed tasks (a fenced family still shows, read-only)",
@@ -375,6 +377,18 @@ func Enabled(c config.Features, key Key) bool {
 		return false
 	}
 	return f.Enabled(c)
+}
+
+// RequestsOn is the effective isolation.requests: the config's own switch
+// (requests, file and env), or the family_fences feature on in c (owner
+// decision F10: development projects are plain members of one family, the
+// confidential ones stand outside it, and requests come up only at that
+// edge). Every surface that asks whether access requests are on asks this,
+// over the features it resolves live, so the console's toggle turns them on
+// and off without a restart; turning the feature off leaves the config's
+// value.
+func RequestsOn(requests bool, c config.Features) bool {
+	return requests || Enabled(c, FamilyFences)
 }
 
 // ToolOwners maps every registered optional tool name to the feature that owns

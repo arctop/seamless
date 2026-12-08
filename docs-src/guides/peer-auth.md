@@ -933,12 +933,13 @@ process from its tree.
 ## Read grants and the advisory tier
 
 [Access requests](/concepts/project-isolation/#asking-for-access)
-(`isolation.requests: true`) turn a call refused at a confidential or sealed
-project's fence into a request. What is asked follows from where the agent's
-conversation works, never from the agent's choice: from an open project, a
-**move** into the project for good; between confidential projects, a **grant**,
-read-only unless you choose read and write; into a sealed project, a move, from
-anywhere. Nothing ever grants a sealed project.
+(`isolation.requests: true`, or the family fences feature while it is on) turn
+a call refused at a confidential or sealed project's fence into a request.
+What is asked follows from where the agent's conversation works, never from
+the agent's choice: from an open project, a **move** into the project for good;
+between confidential projects, a **grant**, read-only unless you choose read
+and write; into a sealed project, a move, from anywhere. Nothing ever grants a
+sealed project.
 
 ### Under peer_auth
 

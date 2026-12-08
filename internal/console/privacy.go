@@ -150,7 +150,7 @@ func (s *Service) privacyData(ctx context.Context) privacyData {
 	d := privacyData{
 		Mode: "shared", Owner: dep.Owner, DaemonUser: dep.DaemonUser, DataDir: s.cfg.DataDir,
 		ConfigPath: s.cfg.ConfigPath, Addr: dep.Addr, Loopback: loopbackAddr(dep.Addr), TLS: s.cfg.SecureCookies,
-		Screening: features.Enabled(feats, features.Screening), Requests: s.cfg.Grants != nil,
+		Screening: features.Enabled(feats, features.Screening), Requests: s.grantsOnWith(feats),
 		Restricted: slices.Clone(dep.Restricted),
 	}
 	if dep.PeerAuth {

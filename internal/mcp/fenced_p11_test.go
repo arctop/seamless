@@ -163,9 +163,9 @@ func TestFenced_P11ASealedHomeIsKeptInByItsOwnFence(t *testing.T) {
 		"back to your own session "+done.Child.Name+" in project "+gVault, items[0])
 }
 
-// session_start is registered in the Catalog's words on a server without
-// isolation.requests, and with them on adds what the switch changes -- which
-// is what session_start then does for an identified conversation.
+// session_start is listed in the Catalog's words on a server without access
+// requests, and with them on adds what the switch changes -- which is what
+// session_start then does for an identified conversation.
 func TestFenced_P11SessionStartWordsFollowTheSwitch(t *testing.T) {
 	catalog := p11CatalogTool(t, "session_start")
 
@@ -175,8 +175,8 @@ func TestFenced_P11SessionStartWordsFollowTheSwitch(t *testing.T) {
 
 	r := newFSRig(t, fsOrigins[0])
 	on := p11Tool(t, r.cli, "session_start")
-	require.Equal(t, catalog.Description+" With isolation.requests on, as on this server, a Claude Code or Codex agent's "+
-		"conversation keeps one home, the project its own session is in: session_start into a confidential or sealed "+
+	require.Equal(t, catalog.Description+" With access requests on (isolation.requests, or the family_fences feature), "+
+		"as on this server, a Claude Code or Codex agent's conversation keeps one home, the project its own session is in: session_start into a confidential or sealed "+
 		"project binds nothing and asks the owner instead -- to move this conversation into it for good (from an open "+
 		"project, or into a sealed one), or for a grant of it (from a confidential project) -- and the refusal names the "+
 		"request; into an open project or the global scope it is refused once the conversation holds a fenced project's "+
@@ -192,8 +192,8 @@ func TestFenced_P11SessionStartWordsFollowTheSwitch(t *testing.T) {
 	require.Contains(t, text, "\nRemedy: read-and-write request R-", "from a confidential home, a grant")
 }
 
-// access_request under peer_auth with isolation.requests on is registered in
-// words that say what the switch asks for; and what they say a lock's lease
+// access_request under peer_auth with access requests on is listed in words
+// that say what the switch asks for; and what they say a lock's lease
 // alone does not do -- open a locked project to a conversation working
 // elsewhere -- it does not.
 func TestFenced_P11AccessRequestWordsUnderPeerAuth(t *testing.T) {
@@ -203,7 +203,7 @@ func TestFenced_P11AccessRequestWordsUnderPeerAuth(t *testing.T) {
 	require.NotEqual(t, catalog.Description, listed.Description)
 	require.True(t, strings.HasPrefix(listed.Description, "Ask the owner for a locked, confidential or sealed project. "+
 		"Present only on a server that locks projects (peer_auth), and answered only on its peer_auth socket; this server "+
-		"also has isolation.requests on."), listed.Description)
+		"also has access requests on (isolation.requests, or the family_fences feature)."), listed.Description)
 	require.Contains(t, listed.Description, "a lease alone opens a locked project only to the conversation that works in it")
 	require.Equal(t, catalog.Annotations, listed.Annotations)
 	require.Equal(t, advPropNames(catalog.InputSchema.Properties), advPropNames(listed.InputSchema.Properties))

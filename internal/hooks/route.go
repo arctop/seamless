@@ -66,7 +66,7 @@ func (h *Handler) captureTarget(ctx context.Context, client Client, externalSess
 	case store.RecordDestWithheld:
 		return captureRoute{}, withheldNotice(what, dest.Fenced)
 	}
-	if h.readGrants {
+	if h.readGrantsOn(ctx) {
 		if home, ok := dest.Home(); ok {
 			return captureRoute{project: home, home: true}, ""
 		}

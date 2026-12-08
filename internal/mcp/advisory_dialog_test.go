@@ -843,10 +843,12 @@ func TestAdvisoryDialog_PeerAuthOffersNoAdvisoryApprove(t *testing.T) {
 	})
 }
 
-// access_request in the advisory tier is registered in words of its own: the
+// access_request in the advisory tier is listed in words of its own: the
 // same name, arguments and hints, worded for a daemon without peer_auth;
 // under peer_auth it is the Catalog's, word for word. OffersAccessRequest is
-// when serve registers it.
+// when serve offers it, RegistersAccessRequest when it registers it: on every
+// daemon without peer_auth, since family_fences may turn access requests on
+// without a restart.
 func TestAccessRequest_AdvisoryRegistration(t *testing.T) {
 	for _, c := range []struct {
 		locks, peer, grants, want bool
@@ -859,6 +861,7 @@ func TestAccessRequest_AdvisoryRegistration(t *testing.T) {
 		{true, true, true, true},
 	} {
 		require.Equal(t, c.want, mcpserver.OffersAccessRequest(c.locks, c.peer, c.grants), "%+v", c)
+		require.Equal(t, c.locks || !c.peer, mcpserver.RegistersAccessRequest(c.locks, c.peer), "%+v", c)
 	}
 
 	var catalog mcp.Tool
@@ -885,7 +888,7 @@ func TestAccessRequest_AdvisoryRegistration(t *testing.T) {
 	advisory := listed(t, advDial(t, r.url, nil, nil))
 	require.NotEqual(t, catalog.Description, advisory.Description)
 	require.True(t, strings.HasPrefix(advisory.Description, "Ask the owner for a confidential or sealed project. Present with "+
-		"read grants on (isolation.requests) on a server without peer_auth."), advisory.Description)
+		"read grants on (isolation.requests, or the family_fences feature) on a server without peer_auth."), advisory.Description)
 	for _, never := range []string{"locked", "Touch ID", "passkey", "peer_auth socket"} {
 		require.NotContains(t, advisory.Description, never, "no word of a lock or a proof this tier lacks")
 	}

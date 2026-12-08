@@ -607,6 +607,11 @@ may close a task it claimed before the move.</li>
 <li><strong>The console</strong> shows a conversation's moves, grants and writes on its
 sessions' pages, and a <strong>Came from</strong> filter on a project's page.</li>
 </ul>
+<p>The <a href="../../guides/family-fences/">family fences</a> feature (<code>features.family_fences</code>,
+or its console switch) turns <code>requests</code> on as well while it is on, whatever
+this key says; turning the feature off returns access requests to this key's
+value at the next call, with no restart, and a grant already given keeps its
+own end.</p>
 <p>A grant lasts until the conversation's session ends, 1 hour or 4 hours,
 capped by <code>peer_auth.max_lease</code> (<code>10h</code> when unset); a move lasts for good.</p>
 </li>

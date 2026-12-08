@@ -25,6 +25,7 @@ import (
 	mcptransport "github.com/mark3labs/mcp-go/client/transport"
 	mcpgo "github.com/mark3labs/mcp-go/mcp"
 
+	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
@@ -1499,22 +1500,30 @@ func missingEmbedCredential(cfg config.Config) (bool, string) {
 // useful check on a SERVER install whose daemon may well be stopped.
 //
 // The one registration that depends on the config is access_request, which a
-// daemon that locks a project registers, and one whose read grants are on
-// without peer_auth (mcp.OffersAccessRequest): the throwaway server is built
-// the way serve builds it, and the count it must match is mcp.ToolCountWith
-// that. A peer_auth daemon also registers the warrant tools (mcp.WarrantTools;
-// mcp.ToolCountFor). Every other install reads exactly as before.
+// daemon that locks a project registers, and every daemon without peer_auth,
+// whose access requests family_fences can turn on without a restart, so it
+// lists the tool only while they are on (mcp.RegistersAccessRequest): the
+// throwaway server is built the way serve builds it, and the count it must
+// match is mcp.ToolCountWith that. A peer_auth daemon also registers the
+// warrant tools (mcp.WarrantTools; mcp.ToolCountFor). Every other install
+// reads exactly as before.
 func mcpToolsCheck(ctx context.Context, cfg config.Config, db *sql.DB) check {
-	offer := mcp.OffersAccessRequest(locksProjects(ctx, cfg, db), cfg.PeerAuth.Enabled, cfg.Isolation.Requests)
-	mc := mcp.Config{OfferAccessRequest: offer}
+	locks := locksProjects(ctx, cfg, db)
+	mc := mcp.Config{OfferAccessRequest: mcp.OffersAccessRequest(locks, cfg.PeerAuth.Enabled, cfg.Isolation.Requests),
+		IsolationRequests: cfg.Isolation.Requests}
 	if cfg.PeerAuth.Enabled {
 		// Under peer_auth serve registers the warrant tools too (they answer
 		// only while the feature is on). Registration calls no handler, so
 		// an unwired service stands in for serve's.
 		mc.Warrants = new(warrants.Service)
+	} else {
+		// Without peer_auth serve wires the advisory tier's read grants,
+		// whatever the switch says (they answer only while access requests
+		// are on). Registration calls none of them.
+		mc.Grants = approval.NewGrants(approval.GrantsConfig{})
 	}
 	srv := mcp.New(mc)
-	n, want := srv.NumTools(), mcp.ToolCountFor(offer, cfg.PeerAuth.Enabled)
+	n, want := srv.NumTools(), mcp.ToolCountFor(mcp.RegistersAccessRequest(locks, cfg.PeerAuth.Enabled), cfg.PeerAuth.Enabled)
 	if n != want {
 		return check{statusFail, "mcp_tools",
 			fmt.Sprintf("registered %d tools but ToolCount is %d", n, want)}

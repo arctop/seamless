@@ -83,7 +83,7 @@ func newStampRig(t *testing.T, on bool, view func() access.View) *stampRig {
 	if on {
 		r.grants = approval.NewGrants(approval.GrantsConfig{DB: db, Events: rec, LeaseCap: 8 * time.Hour,
 			Now: func() time.Time { return r.now }})
-		cfg.Grants = r.grants
+		cfg.Grants, cfg.IsolationRequests = r.grants, true
 	}
 	h := mcpserver.New(cfg).Handler()
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

@@ -558,9 +558,13 @@ func peerConnContext(ctx context.Context, c net.Conn) context.Context {
 type peerLeases struct {
 	load func(ctx context.Context, processKeys []string, now time.Time) ([]access.Lease, error)
 	now  func() time.Time
-	// chains walks the owner's process chain even while nothing is locked:
-	// read grants (isolation.requests) under peer_auth are keyed on it.
-	chains bool
+	// chains reports, for one request, whether to walk the owner's process
+	// chain even while nothing is locked: read grants (access requests:
+	// isolation.requests, or the family_fences feature, requestsOn) under
+	// peer_auth are keyed on it. Asked per request, so the walk follows the
+	// console's toggle and costs nothing while access requests are off. Nil
+	// walks none.
+	chains func(ctx context.Context) bool
 	// reach loads the projects a restricted account's reach is drawn from for
 	// one request (store.ReachProjects), on this socket or through a relay:
 	// the open ones, and the confidential or sealed ones a single-project
@@ -642,7 +646,7 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 				"list the task reads of those projects)", http.StatusForbidden)
 			return
 		}
-		if view.Principal().Kind == access.KindOwner && (policy.HasLocked() || leases.chains) {
+		if view.Principal().Kind == access.KindOwner && (policy.HasLocked() || (leases.chains != nil && leases.chains(r.Context()))) {
 			view = leasedView(r.Context(), policy, cred, leases, logger, view)
 		}
 		if view.Principal().Kind == access.KindRestricted {

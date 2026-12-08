@@ -69,15 +69,18 @@ const (
 )
 
 // advisoryTier reports read grants without peer_auth: the bearer key decides
-// every request, and the in-session dialog's Approve with it (D7).
+// every request, and the in-session dialog's Approve with it (D7). It says
+// what the read grants would be; whether access requests are on now is
+// requestsOn's.
 func (s *Server) advisoryTier() bool {
 	return s.cfg.Approvals == nil && s.cfg.Grants != nil && s.cfg.Grants.Advisory()
 }
 
-// advisoryCall reports a call of the advisory tier: one that carries no View,
-// since with peer_auth on every request carries one.
+// advisoryCall reports a call of the advisory tier while access requests are
+// on: one that carries no View, since with peer_auth on every request carries
+// one.
 func (s *Server) advisoryCall(ctx context.Context) bool {
-	if !s.advisoryTier() {
+	if !s.advisoryTier() || !s.requestsOn(ctx) {
 		return false
 	}
 	_, hasView := access.FromContext(ctx)

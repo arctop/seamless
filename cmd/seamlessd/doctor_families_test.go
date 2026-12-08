@@ -41,8 +41,9 @@ func ff7DoctorDB(t *testing.T) (*sql.DB, doctorDB) {
 // while the switch is off and no family is fenced; with it on and none, a
 // pointer to the family page; then a row per fenced family -- level, plain
 // members, compartments with their levels, open standing flows -- a warning
-// while fences hold with the switch off, a warning while isolation.requests
-// is off, and the proof a release takes.
+// while fences hold with the switch off, a warning while access requests are
+// off (isolation.requests off and the switch off), an INFO while the switch
+// turns them on (FF7b, owner decision F10), and the proof a release takes.
 func TestFamilyDoctorChecks_Rows(t *testing.T) {
 	ctx := context.Background()
 	db, d := ff7DoctorDB(t)
@@ -58,7 +59,10 @@ func TestFamilyDoctorChecks_Rows(t *testing.T) {
 	out := ff7Report(t, cfg, d)
 	require.Contains(t, out, line(statusInfo, "family_fences is on and no family is fenced yet: fence one on the console's "+
 		"family page (/console/families)"))
-	require.Contains(t, out, line(statusWarn, "isolation.requests is off: the fences judge the session each call is bound to"))
+	require.Contains(t, out, line(statusInfo, "isolation.requests is off in the config and turned on by family_fences: while "+
+		"the switch is on, each conversation is judged by everything it read, and a refusal at a fence asks you instead; "+
+		"turning it off returns access requests to the config's value\n"))
+	require.NotContains(t, out, fmt.Sprintf("%v %s isolation.requests is off:", statusWarn, familiesCheckName))
 	require.Contains(t, out, line(statusInfo, "without peer_auth a release (a change that lets content reach a place it "+
 		"could not before) and the approval of proposed tasks take your confirm on the console"))
 	require.Equal(t, []check{{statusInfo, familiesCheckName, "skipped: the database is at schema v1, behind this binary's v2"}},
@@ -94,16 +98,27 @@ func TestFamilyDoctorChecks_Rows(t *testing.T) {
 		"Settings > Features)"))
 	require.Contains(t, out, "example-co (confidential)", "the families still show")
 	require.NotContains(t, out, fmt.Sprintf("%v %s", statusFail, familiesCheckName))
+	// And with it off, access requests are the config's: off, so the
+	// binding warning is back, naming both ways to turn them on.
+	require.Contains(t, out, line(statusWarn, "isolation.requests is off: the fences judge the session each call is bound to"))
+	require.Contains(t, out, "turn family_fences or isolation.requests on so each conversation is judged by everything it read")
+	require.NotContains(t, out, "turned on by family_fences")
 
-	// The console's stored override is what serve reads: on there, on here.
+	// The console's stored override is what serve reads: on there, on here,
+	// and access requests with it.
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{FamilyFences: true}))
-	require.NotContains(t, ff7Report(t, cfg, d), "family_fences is off")
+	out = ff7Report(t, cfg, d)
+	require.NotContains(t, out, "family_fences is off")
+	require.Contains(t, out, "turned on by family_fences")
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{}))
 
-	// isolation.requests on: no warning about the binding.
+	// isolation.requests on: no row about the binding, in either state.
 	cfg.Features.FamilyFences = true
 	cfg.Isolation.Requests = true
 	require.NotContains(t, ff7Report(t, cfg, d), "isolation.requests is off")
+	cfg.Features.FamilyFences = false
+	require.NotContains(t, ff7Report(t, cfg, d), "isolation.requests is off")
+	cfg.Features.FamilyFences = true
 
 	// Under peer_auth a release takes the owner's passkey: none enrolled warns.
 	cfg.PeerAuth.Enabled = true

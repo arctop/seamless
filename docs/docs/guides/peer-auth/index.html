@@ -1201,12 +1201,13 @@ socket, the rule stops an agent's ordinary tool calls, not one that detaches a
 process from its tree.</p>
 <h2 id="read-grants-and-the-advisory-tier">Read grants and the advisory tier</h2>
 <p><a href="../../concepts/project-isolation/#asking-for-access">Access requests</a>
-(<code>isolation.requests: true</code>) turn a call refused at a confidential or sealed
-project's fence into a request. What is asked follows from where the agent's
-conversation works, never from the agent's choice: from an open project, a
-<strong>move</strong> into the project for good; between confidential projects, a <strong>grant</strong>,
-read-only unless you choose read and write; into a sealed project, a move, from
-anywhere. Nothing ever grants a sealed project.</p>
+(<code>isolation.requests: true</code>, or the family fences feature while it is on) turn
+a call refused at a confidential or sealed project's fence into a request.
+What is asked follows from where the agent's conversation works, never from
+the agent's choice: from an open project, a <strong>move</strong> into the project for good;
+between confidential projects, a <strong>grant</strong>, read-only unless you choose read
+and write; into a sealed project, a move, from anywhere. Nothing ever grants a
+sealed project.</p>
 <h3 id="under-peer-auth">Under peer_auth</h3>
 <ul>
 <li><strong>The conversation is the agent's process tree.</strong> A grant or a move is bound

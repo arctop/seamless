@@ -205,3 +205,23 @@ func TestRegistry_TellIsRetired(t *testing.T) {
 	require.False(t, ok)
 	require.False(t, Enabled(config.Features{}, Key("tell")))
 }
+
+// Access requests are on while the config's isolation.requests is, or while
+// family_fences is (owner decision F10); turning the feature off leaves the
+// config's value, and no other feature turns them on.
+func TestRequestsOn_ConfigOrFamilyFences(t *testing.T) {
+	for _, c := range []struct {
+		requests bool
+		feats    config.Features
+		want     bool
+	}{
+		{false, config.Features{}, false},
+		{true, config.Features{}, true},
+		{false, config.Features{FamilyFences: true}, true},
+		{true, config.Features{FamilyFences: true}, true},
+		{false, config.Features{Research: true, Screening: true, RepoLocks: true, Diary: true,
+			ToolRules: true, MessageBoard: true, Warrants: true}, false},
+	} {
+		require.Equal(t, c.want, RequestsOn(c.requests, c.feats), "%+v", c)
+	}
+}

@@ -100,6 +100,7 @@ func p11PrivacyMux(t *testing.T, requests bool) *http.ServeMux {
 		Deployment: Deployment{PeerAuth: true, Owner: "alice", DaemonUser: "_seamless"}}
 	if requests {
 		cfg.Grants = approval.NewGrants(approval.GrantsConfig{DB: db, Events: rec, LeaseCap: 8 * time.Hour})
+		cfg.IsolationRequests = true
 	}
 	cs, err := New(cfg)
 	require.NoError(t, err)

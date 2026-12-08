@@ -227,7 +227,7 @@ func beforeTail(visible, extra []screen) []screen {
 // Overview offers a link only into a screen on it (linkOffer).
 func (s *Service) offeredScreens(feats config.Features, lvl level) []screen {
 	return withAccessScreens(withDevicesScreen(withWarrantsScreen(s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl),
-		s.warrantsOn(feats)), s.cfg.Devices != nil), s.cfg.Approvals != nil, s.cfg.Grants != nil)
+		s.warrantsOn(feats)), s.cfg.Devices != nil), s.cfg.Approvals != nil, s.grantsOnWith(feats))
 }
 
 // linkOffer answers, for one request, whether a console link is offered: a
