@@ -63,6 +63,11 @@ type Grants interface {
 // notices about them are grantNoticeMiddleware's, once the call has ended.
 func (s *Server) grantsMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		// A family-shaped restricted account is held to the clearance rule
+		// whether or not isolation.requests is on (restricted_family.go).
+		if access.FamilyShaped(ctx) {
+			return s.familyClearance(ctx, req, next)
+		}
 		if s.cfg.Grants == nil {
 			return next(ctx, req)
 		}
@@ -415,6 +420,9 @@ func (s *Server) grantNews(ctx context.Context, g access.Grants, l access.Grant)
 // write. It names projects only, never anything they hold.
 func (s *Server) clearanceRefusal(ctx context.Context, target string) error {
 	g, _ := access.GrantsFrom(ctx)
+	if account := access.AccountOf(ctx); account != "" {
+		return restrictedClearanceRefusal(ctx, account, target, g)
+	}
 	where := "project " + target
 	if target == "" {
 		where = "the global scope"

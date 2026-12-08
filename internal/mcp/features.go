@@ -73,6 +73,8 @@ func (s *Server) exposedTools(ctx context.Context, tools []mcp.Tool) []mcp.Tool 
 	}
 	// Tool-time rules' arguments exist only while the feature is on (triggers.go).
 	tools = s.offerTriggers(ctx, tools)
+	// family_change is the tightening account's alone (tools_family.go).
+	tools = s.offerFamilyChange(ctx, tools)
 	hidden := features.HiddenTools(s.effectiveFeatures(ctx))
 	if len(hidden) == 0 {
 		return tools
