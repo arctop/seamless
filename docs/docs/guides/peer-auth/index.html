@@ -170,6 +170,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/peer-auth/" class="current" aria-current="page">Lock projects behind your approval</a></li>
         
+        <li><a href="../../guides/family-fences/">Fence a family of projects</a></li>
+        
         <li><a href="../../guides/write-screening/">Screen writes and hold the suspicious ones</a></li>
         
         <li><a href="../../guides/security-monitor/">Feeding a security monitor</a></li>
@@ -1495,6 +1497,17 @@ global scope to the sessions there, the account's included.</li>
 <li>One entry never sets both, and a key an entry does not have, or one it gives
 twice, is refused when the file loads, with its name and line, so a typo can
 never widen an account.</li>
+<li><strong><code>family</code></strong>, with <a href="../../guides/family-fences/">family fences</a> on, draws the
+reach from a fenced family instead: its plain members, plus the compartments
+<code>compartments</code> lists, the open projects <code>open</code> lists, and, under <code>control</code>,
+the task metadata of compartments and standalone fenced projects (the
+<a href="../../guides/family-fences/#the-control-view">control view</a>). Such an
+account may hold a compartment's content beside the rest, because each of its
+agent trees is held to the clearance rule: one that read a compartment writes
+only where that compartment is cleared. <code>tighten: true</code> lets it confirm its
+family's pure tightenings. <a href="../../guides/family-fences/#restricted-accounts-family-shapes">Family shapes</a>
+has the keys, the rules and an example. With the feature off such an entry
+reaches nothing.</li>
 <li>The reach is judged on every request, from the projects' isolation and locks
 at that moment. A lock closes even an <code>only</code> project to the account, since a
 restricted account holds no leases.</li>
@@ -2076,7 +2089,7 @@ wherever step 10 put it, is the fallback if anything in the move went wrong.</p>
     
     <nav class="page-nav" aria-label="Pagination">
       <a class="prev" href="../../guides/network-install/"><span class="dir">Previous</span><span class="t">Share one daemon across your computers</span></a>
-      <a class="next" href="../../guides/write-screening/"><span class="dir">Next</span><span class="t">Screen writes and hold the suspicious ones</span></a>
+      <a class="next" href="../../guides/family-fences/"><span class="dir">Next</span><span class="t">Fence a family of projects</span></a>
     </nav>
     
   </main>

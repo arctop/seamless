@@ -60,6 +60,7 @@ sections:
       - data.md
       - network-install.md
       - peer-auth.md
+      - family-fences.md
       - write-screening.md
       - security-monitor.md
       - message-board.md

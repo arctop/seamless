@@ -89,6 +89,13 @@ through every topology path, the rule guarantees there is no topology to thread.
 The briefing-side exclusions remain anyway, as defense in depth against stale
 data.
 
+The one exception is a **fenced family**, with the optional
+[family fences](/guides/family-fences/) on: several projects isolated as one
+unit, sharing freely inside it, with compartments that keep their own fence.
+A member's isolation is then its role in the family, changed on the console's
+family page, and its membership is a fence decision you preview and approve
+there.
+
 ## Tightening and loosening
 
 **Tightening is the ceremonious direction**, because it changes what other agents

@@ -165,6 +165,8 @@ func doctorOn(args []string, m doctorMachine) error {
 
 	checks = append(checks, schemaVersionCheck(d.handle))
 	checks = append(checks, doctorPeerAuthChecks(ctx, cfg, d, m.peerAuth)...)
+	// Fenced families: no rows while family_fences is off and no family is fenced.
+	checks = append(checks, familyDoctorChecks(ctx, cfg, d)...)
 	// Console sign-in with a passkey: no rows while the key signs browsers in.
 	checks = append(checks, consoleSignInChecks(ctx, cfg, d.current, systemNet)...)
 	// Device pairing: no rows on a server that serves no other computers.

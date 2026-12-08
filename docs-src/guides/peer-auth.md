@@ -1276,6 +1276,17 @@ peer_auth:
 - One entry never sets both, and a key an entry does not have, or one it gives
   twice, is refused when the file loads, with its name and line, so a typo can
   never widen an account.
+- **`family`**, with [family fences](/guides/family-fences/) on, draws the
+  reach from a fenced family instead: its plain members, plus the compartments
+  `compartments` lists, the open projects `open` lists, and, under `control`,
+  the task metadata of compartments and standalone fenced projects (the
+  [control view](/guides/family-fences/#the-control-view)). Such an
+  account may hold a compartment's content beside the rest, because each of its
+  agent trees is held to the clearance rule: one that read a compartment writes
+  only where that compartment is cleared. `tighten: true` lets it confirm its
+  family's pure tightenings. [Family shapes](/guides/family-fences/#restricted-accounts-family-shapes)
+  has the keys, the rules and an example. With the feature off such an entry
+  reaches nothing.
 - The reach is judged on every request, from the projects' isolation and locks
   at that moment. A lock closes even an `only` project to the account, since a
   restricted account holds no leases.
