@@ -683,7 +683,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Dismiss the welcome card</td>
 <td><code>POST /console/settings/level/welcome</code></td>
-<td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules or family-fences box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
+<td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules, family-fences or warrants box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
 </tr>
 <tr>
 <td>Show or hide the sidebar byline</td>
@@ -1270,15 +1270,17 @@ transport), Retrieval (the analytics), Context, the Knowledge engine settings,
 and raw event payloads.</p>
 <p>A fresh installation starts at <strong>Basic</strong>, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers four optional features
-as unchecked boxes, <strong>Also turn on write screening</strong>, <strong>Also turn on the
-message board</strong>, <strong>Also turn on tool-time rules</strong> and <strong>Also turn on family
-fences</strong>: each rides with whichever button you press, and unticked it changes
-nothing at any level. They are features, not part of a level, because they
-change what your agents receive (see <a href="#held">Held</a>), can do (the
-<a href="#optional-features">message board</a> carries messages between their sessions)
-or can reach (<a href="#family-fences">family fences</a>); once the card is gone,
-Settings &gt; Features is the way in.
+back, on any device. Beside the levels the card offers optional features as
+unchecked boxes, <strong>Also turn on write screening</strong>, <strong>Also turn on the message
+board</strong>, <strong>Also turn on tool-time rules</strong>, <strong>Also turn on family fences</strong> and,
+under peer_auth, <strong>Also turn on warrants</strong>, each while its feature is off: each
+rides with whichever button you press, and unticked it changes nothing at any
+level. They are features, not part of a level, because they change what your
+agents receive (see <a href="#held">Held</a>), can do (the <a href="#optional-features">message
+board</a> carries messages between their sessions; a
+<a href="#warrants">warrant</a> asks for an action you sign) or can reach (<a href="#family-fences">family
+fences</a>); once the card is gone, Settings &gt; Features is the way
+in.
 <strong>Settings &gt; Experience</strong> shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's <strong>Change experience
 level</strong> action goes there too.</p>
@@ -3951,7 +3953,8 @@ peer_auth on, the tools are registered and answer only while it is on; an
 executor's connection is offered those tools and no other. You sign, decline and
 revoke warrants on the <a href="#warrants">Warrants</a> screen, and Approvers offers
 <strong>Export for executors</strong>. Seamless records each warrant, its proof and its
-receipt, append-only, and never executes an action. Turning it off hides the
+receipt, append-only, and never executes an action. Under peer_auth the Home
+welcome card offers it, unchecked, while it is off. Turning it off hides the
 tools and the screen and deletes no warrant.</p>
 <p><strong>Nothing is ever deleted.</strong> Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short &quot;switched
