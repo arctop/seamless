@@ -95,7 +95,9 @@ func TestWarrantChecks(t *testing.T) {
 	rows := warrantChecks(ctx, cfg, db, policy)
 	text := checksText(rows)
 	require.Contains(t, text, "warrants: configured, but the feature is off")
-	require.Contains(t, text, "warrants.requesters: _example_dispatcher may request from [example-code-host]")
+	require.Contains(t, text, "warrants.requesters: _example_dispatcher (restricted account, uid 502) may request from [example-code-host]")
+	require.Contains(t, text, "[info] warrants.catalogs: example-code-host (executor example-code-host): not declared yet "+
+		"(the executor declares it with warrant_catalog), and no warrant can be filed for it until it is; requested by [_example_dispatcher]")
 	require.Contains(t, text, "example-code-host, account _example_executor (uid 503)")
 	require.Contains(t, text, "[warn] warrants.executors: example-code-host, account _example_executor (uid 503)")
 	require.Contains(t, text, "; control [example-app, example-ledger] (task metadata only), no project yet: example-app, "+
@@ -122,6 +124,9 @@ func TestWarrantChecks(t *testing.T) {
 	require.Contains(t, text, "example-code-host/create_change: automatic, within its catalog's [automatic, passkey]")
 	require.Contains(t, text, "[warn] warrants.tiers: example-code-host/merge_change: automatic is beyond what its catalog allows")
 	require.Contains(t, text, "declared, version abababababab")
+	require.Contains(t, text, "[ok] warrants.catalogs: example-code-host (executor example-code-host): version abababababab, "+
+		"declared 2026-12-07 12:00 UTC; actions create_change (automatic, passkey; batchable), merge_change (passkey); "+
+		"requested by [_example_dispatcher]")
 }
 
 // doctor's pinned-keys row: never exported, current after an export (which

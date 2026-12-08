@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -72,13 +73,17 @@ const (
 	warrantTiersCheck         = "warrants.tiers"
 	warrantSSHSignersCheck    = "warrants.ssh_signers"
 	warrantKeysExportCheck    = "warrants.keys_export"
+	warrantCatalogsCheck      = "warrants.catalogs"
 	warrantCatalogMissingNote = "not declared yet (the executor declares it with warrant_catalog)"
 )
 
 // warrantChecks are doctor's warrants rows, under peer_auth: whether the
-// feature is on, the requesters, each executor (its account resolved, its
-// catalogs and whether each is declared), each tier against the declared
-// catalog's bound, and the ssh_signers file. None without a warrants block.
+// feature is on, each requester (its kind and uid), each executor (its
+// account resolved, its catalogs and whether each is declared), each catalog
+// (its version, its actions with the tiers they accept, and who may request
+// from it), each tier against the declared catalog's bound, the ssh_signers
+// file, and whether the executors' pinned keys are current. None without a
+// warrants block.
 func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *access.Policy) []check {
 	w := cfg.Warrants
 	if !w.Configured() && strings.TrimSpace(w.SSHSigners) == "" {
@@ -101,7 +106,7 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 		out = append(out, check{statusInfo, warrantRequestersCheck, "none: no one may request a warrant"})
 	}
 	for _, r := range w.Requesters {
-		text := fmt.Sprintf("%s may request from [%s]", r.Account, strings.Join(r.Catalogs, ", "))
+		text := fmt.Sprintf("%s (%s) may request from [%s]", r.Account, requesterKind(policy, r.Account), strings.Join(r.Catalogs, ", "))
 		if len(r.Actions) > 0 {
 			text += fmt.Sprintf(", actions [%s] only", strings.Join(r.Actions, ", "))
 		}
@@ -130,6 +135,11 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 		out = append(out, check{status, warrantExecutorsCheck, fmt.Sprintf("%s, account %s; catalogs %s; control %s; cleared for %s",
 			e.Name, acct, strings.Join(cats, "; "), control, cleared)})
 	}
+	for _, e := range w.Executors {
+		for _, c := range e.Catalogs {
+			out = append(out, catalogCheck(ctx, db, w, e.Name, c))
+		}
+	}
 	for _, key := range sortedKeys(w.Tiers) {
 		out = append(out, tierCheck(ctx, db, key, w.Tiers[key]))
 	}
@@ -152,6 +162,84 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 		out = append(out, keysExportCheck(ctx, cfg, db))
 	}
 	return out
+}
+
+// requesterKind is a requester's kind for its doctor row, with its uid as
+// the policy resolved it: the owner's own agents, a restricted account, or a
+// relay's restricted account (its uid on that relay's computer).
+func requesterKind(policy *access.Policy, account string) string {
+	switch {
+	case account == config.WarrantOwnerRequester:
+		if policy == nil {
+			return "the owner's own agents"
+		}
+		return fmt.Sprintf("the owner's own agents, uid %d", policy.Owner().UID)
+	case strings.Contains(account, "@"):
+		_, relay, _ := strings.Cut(account, "@")
+		if policy != nil {
+			for _, a := range policy.RelayRestrictedAccounts(relay) {
+				if a.Name == account {
+					return fmt.Sprintf("restricted account on relay %s, uid %d there", relay, a.UID)
+				}
+			}
+		}
+		return "restricted account on relay " + relay
+	}
+	if policy != nil {
+		for _, a := range policy.RestrictedAccounts() {
+			if a.Name == account || strconv.FormatUint(uint64(a.UID), 10) == account {
+				return fmt.Sprintf("restricted account, uid %d", a.UID)
+			}
+		}
+	}
+	return "restricted account"
+}
+
+// catalogCheck is one catalog's doctor row: declared or not, its version and
+// when, each action with its kind and the tiers its executor accepts, and the
+// requesters that may file warrants against it. A catalog no requester lists
+// is information, not a fault: nothing can be filed for it.
+func catalogCheck(ctx context.Context, db *sql.DB, w config.Warrants, executor, name string) check {
+	head := fmt.Sprintf("%s (executor %s)", name, executor)
+	if db == nil {
+		return check{statusInfo, warrantCatalogsCheck, head + ": not checked"}
+	}
+	var requesters []string
+	for _, r := range w.Requesters {
+		if slices.Contains(r.Catalogs, name) {
+			requesters = append(requesters, r.Account)
+		}
+	}
+	who := "requested by [" + strings.Join(requesters, ", ") + "]"
+	status := statusOK
+	if len(requesters) == 0 {
+		who, status = "no requester lists it, so no warrant can be filed for it", statusInfo
+	}
+	row, ok, err := store.CurrentWarrantCatalog(ctx, db, name)
+	switch {
+	case err != nil:
+		return check{statusFail, warrantCatalogsCheck, fmt.Sprintf("%s: unreadable: %v", head, err)}
+	case !ok:
+		return check{statusInfo, warrantCatalogsCheck, fmt.Sprintf("%s: %s, and no warrant can be filed for it until it is; %s",
+			head, warrantCatalogMissingNote, who)}
+	}
+	cat, err := warrant.ParseCatalog(row.Canonical)
+	if err != nil {
+		return check{statusFail, warrantCatalogsCheck, fmt.Sprintf("%s: the stored version %s does not parse: %v", head, row.Hash[:12], err)}
+	}
+	actions := make([]string, 0, len(cat.Actions))
+	for _, a := range cat.Actions {
+		facts := []string{strings.Join(a.Tiers, ", ")}
+		if a.Kind == warrant.KindScope {
+			facts = append([]string{"scope"}, facts...)
+		}
+		if a.Batchable {
+			facts = append(facts, "batchable")
+		}
+		actions = append(actions, fmt.Sprintf("%s (%s)", a.Name, strings.Join(facts, "; ")))
+	}
+	return check{status, warrantCatalogsCheck, fmt.Sprintf("%s: version %s, declared %s; actions %s; %s", head, row.Hash[:12],
+		row.DeclaredAt.UTC().Format("2006-01-02 15:04 UTC"), strings.Join(actions, ", "), who)}
 }
 
 // executorControlState is an executor's control list for its doctor row
