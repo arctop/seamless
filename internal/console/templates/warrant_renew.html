@@ -1,0 +1,32 @@
+{{define "content"}}
+{{with .Data}}
+<nav class="ax-crumb" aria-label="Where this is"><a href="/console/warrants">Warrants</a><span aria-hidden="true"> &rsaquo; </span><a class="mono" href="/console/warrants/{{.ID}}">{{.Short}}</a><span aria-hidden="true"> &rsaquo; </span><span>Renew</span></nav>
+<article class="wr-renewal" data-warrant-renew="{{.ID}}" aria-labelledby="wr-renew-title">
+<header class="wr-head">
+  <h1 id="wr-renew-title">Renew <span class="mono">{{.Catalog}}/{{.Action}}</span></h1>
+  <p class="wr-sub">Scope warrant <span class="mono">{{.Short}}</span> for executor <span class="mono">{{.Executor}}</span>:
+    <span class="badge {{if eq .State "signed"}}ok{{else}}quiet{{end}}">{{.State}}</span>, expires {{clockDate .Expires}}.
+    A renewal keeps its catalog, action and audience; narrow the scope here, or keep it. Anything wider is flagged on the renewal page.</p>
+</header>
+{{if .Chain}}{{if .Chain.RenewHref}}
+<form class="wr-renew-form" method="post" action="/console/warrants/{{.ID}}/renew" data-renew-form>
+  <div class="wr-scopes">
+    <label class="wr-field">Accounts <span class="faint">one a line</span><textarea name="accounts" rows="3">{{.Accounts}}</textarea></label>
+    <label class="wr-field">Projects <span class="faint">one a line</span><textarea name="projects" rows="3">{{.Projects}}</textarea></label>
+    <label class="wr-field">Plans <span class="faint">one a line</span><textarea name="plans" rows="3">{{.Plans}}</textarea></label>
+    <label class="wr-field">Session budget<input type="number" name="session_budget" min="0" value="{{.Budget}}"></label>
+    <label class="wr-field">Renewal period, seconds<input type="number" name="renewal_period_s" min="1" value="{{.Period}}"></label>
+    <label class="wr-field wr-check"><input type="checkbox" name="urgent" value="1"{{if .Urgent}} checked{{end}}> Urgent</label>
+  </div>
+  <label class="wr-field">Attach a note <span class="faint">optional: its id, a digest you read with the renewal</span><input type="text" name="attach" autocomplete="off" spellcheck="false"></label>
+  <label class="wr-field">Your words <span class="faint">optional</span><textarea name="justification" rows="2"></textarea></label>
+  <button class="btn primary" type="submit">{{icon "refresh-cw"}} File the renewal</button>
+  <span class="faint">Filing asks for no signature: you read the renewal next, then sign it.</span>
+</form>
+{{else}}
+<p class="wr-note-missing" data-renew-closed>{{icon "triangle-alert"}} This chain cannot be renewed: {{if eq .Chain.Status "revoked"}}you revoked its newest signed warrant, and a revoked chain stays revoked{{else if .Chain.PendingHref}}a renewal already waits for you{{else}}it has no signed warrant to renew yet{{end}}.</p>
+{{end}}{{end}}
+{{template "warrant-chain" .Chain}}
+</article>
+{{end}}
+{{end}}

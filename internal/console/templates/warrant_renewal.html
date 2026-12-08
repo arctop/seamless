@@ -1,0 +1,94 @@
+{{define "content"}}
+{{with .Data}}{{$d := .}}
+<nav class="ax-crumb" aria-label="Where this is"><a href="/console/warrants">Warrants</a><span aria-hidden="true"> &rsaquo; </span><a class="mono" href="{{.PageURL}}">{{.Short}}</a><span aria-hidden="true"> &rsaquo; </span><span>Renewal</span></nav>
+<article class="wr-renewal is-{{.State}}" data-warrant-renewal="{{.ID}}" aria-labelledby="wr-renewal-title">
+<header class="wr-head">
+  <h1 id="wr-renewal-title">Renewal of <span class="mono">{{.Catalog}}/{{.Action}}</span></h1>
+  <p class="wr-sub"><span class="badge {{if eq .State "requested"}}brand{{else if eq .State "signed"}}ok{{else}}quiet{{end}}">{{.State}}</span>
+    for executor <span class="mono">{{.Executor}}</span>; renews <a class="mono" href="/console/warrants/{{.PreviousID}}">{{shortID .PreviousID}}</a>
+    <span class="faint">({{.PreviousState}}, expires {{clockDate .PreviousExpires}})</span></p>
+  <p class="wr-sub">Filed by {{if .ByConsole}}you, the owner, from the console{{else}}<span class="mono">{{.Requester}}</span>{{with .Session}}, session <span class="mono">{{.}}</span>{{end}}{{end}}{{with .Mission}}; its mission, self-reported: <q>{{.}}</q>{{end}}.
+    If signed it is valid from {{clockDate .IssuedAt}} to {{clockDate .ExpiresAt}}{{if .Stale}}, and readying it makes its bytes again so that its expiry runs from your signature{{end}}.</p>
+  <p class="wr-hash">Hash <code class="mono">{{.Hash}}</code>{{copyBtn .Hash}}</p>
+</header>
+
+{{if .Widening}}
+<div class="ax-warnings wr-widening" role="note" aria-label="This renewal widens the scope" data-widening>{{icon "triangle-alert"}}<ul>
+  {{- range .Changes}}{{if .Widens}}<li>It widens <strong>{{.Field}}</strong>{{if .Added}}: adds {{joinAnd .Added}}{{else if .To}}: {{.From}} to {{.To}}{{end}}.</li>{{end}}{{end}}
+</ul></div>
+{{end}}
+
+<div class="wr-scopes">
+  <section class="wr-scope" aria-labelledby="wr-prev-title" data-scope="previous">
+    <h2 id="wr-prev-title" class="ax-kicker">The scope it renews</h2>
+    <dl class="ax-facts">
+    {{- range .PreviousScope}}
+      <dt>{{.Label}}</dt><dd>{{if .List}}{{if .Items}}{{range $i, $v := .Items}}{{if $i}}, {{end}}<code>{{$v}}</code>{{end}}{{else}}<span class="faint">none</span>{{end}}{{else}}{{.Value}}{{end}}</dd>
+    {{- end}}
+    </dl>
+  </section>
+  <section class="wr-scope" aria-labelledby="wr-next-title" data-scope="renewal">
+    <h2 id="wr-next-title" class="ax-kicker">The renewal's scope</h2>
+    <dl class="ax-facts">
+    {{- range .Scope}}
+      <dt>{{.Label}}</dt><dd{{if .Widens}} class="wr-widens" data-widens="{{.Field}}"{{end}}>{{if .List}}{{if .Items}}{{range $i, $v := .Items}}{{if $i}}, {{end}}<code>{{$v}}</code>{{end}}{{else}}<span class="faint">none</span>{{end}}{{else}}{{.Value}}{{end}}{{if .Widens}} <span class="badge warn">wider</span>{{end}}</dd>
+    {{- end}}
+    </dl>
+  </section>
+</div>
+
+<section class="wr-diff" aria-labelledby="wr-diff-title" data-diff>
+  <h2 id="wr-diff-title" class="ax-kicker">What changed</h2>
+  {{if .Changes}}
+  <ul class="wr-diff-list">
+  {{- range .Changes}}
+    <li data-change="{{.Field}}" class="{{if .Widens}}wr-widens{{else}}wr-narrows{{end}}"><strong>{{.Field}}</strong>:
+      {{- if or .Added .Removed}}{{with .Added}} adds {{joinAnd .}}{{end}}{{if and .Added .Removed}};{{end}}{{with .Removed}} drops {{joinAnd .}}{{end}}
+      {{- else}} <code>{{.From}}</code> to <code>{{.To}}</code>{{end}}
+      <span class="badge {{if .Widens}}warn{{else}}quiet{{end}}">{{if .Widens}}wider{{else}}narrower{{end}}</span></li>
+  {{- end}}
+  </ul>
+  {{else}}
+  <p class="faint" data-diff-none>The same scope, params, target and objects: only the expiry and the nonce are new.</p>
+  {{end}}
+</section>
+
+{{if .Justification}}
+<figure class="ax-reason">
+  <figcaption class="ax-kicker">The requester's words <span class="ax-kicker-note">&middot; not checked</span></figcaption>
+  <p class="ax-reason-text"><q>{{.Justification}}</q></p>
+</figure>
+{{end}}
+
+{{range .Notes}}
+<section class="wr-note" aria-label="The attached note" data-attached-note="{{.ID}}">
+  <h2 class="ax-kicker">{{icon "file-text"}}Attached by {{if $d.ByConsole}}you, the owner{{else}}<span class="mono" data-attached-by>{{$d.Requester}}</span>, who filed this renewal{{end}}{{hintFor "the attached note" "The renewal binds this note by the SHA-256 of its body, so your signature records which digest you read. Its text is the attacher's, not Seamless's."}}</h2>
+  {{if .Missing}}
+  <p class="wr-note-missing" data-note-missing>{{icon "triangle-alert"}} Note <span class="mono">{{.ID}}</span> no longer exists. This renewal cannot be signed as it stands: its requester may change it, or you may decline it.</p>
+  {{else if .Hidden}}
+  <p class="wr-note-missing" data-note-hidden>{{icon "triangle-alert"}} Note <span class="mono">{{.ID}}</span> is in a project this console does not show (a locked one). Unlock it to read the note before you sign.</p>
+  {{else}}
+  <p class="wr-note-head"><a href="/console/notes/{{.ID}}">{{.Title}}</a>{{with .Project}} <span class="faint">in {{.}}</span>{{end}}
+    {{- if not .Matches}} <span class="badge warn" data-note-changed>changed since it was attached</span>{{end}}</p>
+  <div class="prose doc wr-note-body">{{.Body}}</div>
+  <p class="wr-note-hash faint">Body SHA-256 <code class="mono">{{.BodyHash}}</code></p>
+  {{end}}
+</section>
+{{end}}
+
+{{if .CanSign}}
+<footer class="wr-decide">
+  <form method="post" action="/console/warrants/{{.ID}}/renewal/sign" data-renewal-sign>
+    {{- range .Notes}}<input type="hidden" name="note.{{.ID}}" value="{{.BodyHash}}">{{end}}
+    <button class="btn primary" type="submit">{{icon "key-round"}} Go to sign this renewal</button>
+    <span class="faint">The warrant page asks for your passkey or SSH signature over exactly these terms{{if .Stale}}, made again now{{end}}.</span>
+  </form>
+</footer>
+{{else if eq .State "requested"}}
+<p class="wr-decide faint">This renewal cannot be signed until every attached note can be read here.</p>
+{{end}}
+
+{{template "warrant-chain" .Chain}}
+</article>
+{{end}}
+{{end}}

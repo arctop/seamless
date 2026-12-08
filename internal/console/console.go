@@ -48,6 +48,7 @@ import (
 	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/transcripts"
+	"github.com/arctop/seamless/internal/warrants"
 )
 
 // cookieName holds the console session token: a hash of the static key, never
@@ -195,7 +196,11 @@ type Config struct {
 	// says whether one is kept, and the owner reads it at
 	// /console/sessions/{id}/transcript. Nil keeps none.
 	Transcripts *transcripts.Service
-	Logger      *slog.Logger
+	// WarrantRenewals is the warrants service, for the scope warrant renewal
+	// pages and the chain beside a warrant (warrant_renewal.go, WR5). Nil --
+	// no peer_auth -- makes those routes 404s.
+	WarrantRenewals *warrants.Service
+	Logger          *slog.Logger
 }
 
 // Service renders the console and serves its routes.
@@ -267,6 +272,10 @@ func New(cfg Config) (*Service, error) {
 		return nil, fmt.Errorf("console: parse locks: %w", err)
 	}
 	pages["locks"] = locksPage
+	// The scope warrant renewal pages likewise (warrant_renewal.go, WR5).
+	if err := addWarrantRenewalPages(pages); err != nil {
+		return nil, err
+	}
 	// host is the machine's own name as the OS gives it ("" when it gives
 	// none): the sidebar's account row and Settings > Your setup show it.
 	host, hostName := "", ""
@@ -376,6 +385,13 @@ func (s *Service) Register(mux *http.ServeMux) {
 	post("POST /console/locks/{id}/release", formBodySmall, ownerHands(gated(features.RepoLocks, s.lockRelease)))
 	post("POST /console/locks/{id}/approve", formBodySmall, ownerHands(gated(features.RepoLocks, s.lockApprove)))
 	post("POST /console/locks/{id}/discard", formBodySmall, ownerHands(gated(features.RepoLocks, s.lockDiscard)))
+	// Scope warrant renewals (warrant_renewal.go, WR5), behind the warrants
+	// feature (wrGated): starting one and readying one for the signature are
+	// the owner's; the warrant page's ceremony signs it.
+	handle("GET /console/warrants/{id}/renewal", s.auth(s.wrGated(s.warrantRenewalPage)))
+	post("POST /console/warrants/{id}/renewal/sign", formBodyStandard, ownerHands(s.wrGated(s.warrantRenewalSign)))
+	handle("GET /console/warrants/{id}/renew", s.auth(s.wrGated(s.warrantRenewForm)))
+	post("POST /console/warrants/{id}/renew", formBodyStandard, ownerHands(s.wrGated(s.warrantRenew)))
 	handle("GET /console/labs", s.auth(gated(features.Research, s.labsList)))
 	handle("GET /console/labs/{name...}", s.auth(gated(features.Research, s.labDetail)))
 	handle("GET /console/trials", s.auth(gated(features.Research, s.trialsList)))

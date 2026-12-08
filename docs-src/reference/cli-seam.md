@@ -1237,6 +1237,7 @@ to an account `warrants.requesters` does not list, an executor's to one
 seam warrant request --catalog NAME --action NAME [--params JSON] [--target KEY=VALUE ...]
                      [--object KEY=sha1:HEX ...] [--justification TEXT] [--mission TEXT]
                      [--expires DURATION] [--scope JSON] [--replaces ID] [--session NAME] [--json]
+seam warrant request --renews ID [--attach NOTE] [--scope JSON] [--justification TEXT] [--json]
 ```
 
 Calls `warrant_request`. `--params` is the action's parameters as a JSON object;
@@ -1246,16 +1247,34 @@ warrant's id, tier (`automatic` or `signed`), expiry, hash and the owner's
 console page. `--replaces` changes a warrant still waiting for the owner: the new
 one supersedes it.
 
+`--renews` renews a scope warrant: the newest signed (or expired) warrant of
+its chain. The catalog, action, scope, params, target and objects default to
+the renewed warrant's; a `--scope` wider than it is filed and flagged to the
+owner, and the answer names the widened fields and the renewal's console page.
+`--attach` binds a digest note, by the SHA-256 of its body, that the owner reads
+before signing. A scope warrant is always signed, never claimed, and lives its
+`renewal_period_s` plus the catalog's grace, so `--expires` is refused for one.
+A revoked chain is not renewed, and while one renewal waits for the owner a
+second is refused: change the waiting one with `--replaces`.
+
 ### seam warrant list {#seam_warrant_list}
 
 ```bash
 seam warrant list [--state STATE] [--limit N] [--json]
+seam warrant list --chain ID [--json]
 ```
 
 Calls `warrant_list`: a requester's own warrants, or an executor's, the ones
 addressed to it that it may claim or claimed plus the requested ones its
 `cleared_for` covers. Each carries its canonical bytes (base64url) and, once
-signed, its proof record.
+signed, its proof record. A requester also sees the scope warrants of the
+actions it is listed for, in projects its session may read.
+
+`--chain` is the validity read of a scope warrant's renewal chain instead, open
+to the chain's executor and the requesters listed for its catalog: `valid` (until
+`valid_until`), `expired`, `revoked` or `none`, and the chain's newest signed
+warrant, whose canonical bytes and proof `--json` prints for verifying
+([how](/guides/verify-a-warrant/#scope-warrants)).
 
 ### seam warrant show {#seam_warrant_show}
 

@@ -65,6 +65,8 @@ type Service struct {
 	cleared ClearedFunc
 	signers []sshsig.Signer
 	refused refusals
+	// notes reads a renewal's digest notes (renewal.go SetNotes, WR5).
+	notes NoteReader
 }
 
 // New builds a Service. A warrants.ssh_signers file that cannot be read or
@@ -182,8 +184,9 @@ type Request struct {
 	// Replaces names a requested warrant this one changes (a new record
 	// superseding it).
 	Replaces string
-	// Renews and Attach are WR5's: a scope warrant's renewal and the digest
-	// note shown with it. Refused until WR5 lands.
+	// Renews names the scope warrant this one renews (WR5, renewal.go), and
+	// Attach a note the owner reads with the renewal (a digest), bound into
+	// the warrant by its body's SHA-256.
 	Renews string
 	Attach string
 }
@@ -197,8 +200,16 @@ type Result struct {
 	Executor  string    `json:"executor"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Replaces  string    `json:"replaces,omitempty"`
-	// URL is the owner's page for it (WR3's console).
-	URL string `json:"url"`
+	// Chain and Renews are a scope warrant's chain and the warrant a renewal
+	// renews; Widens names the fields in which a renewal grants more than
+	// the warrant it renews, which the owner's page flags.
+	Chain  string   `json:"chain,omitempty"`
+	Renews string   `json:"renews,omitempty"`
+	Widens []string `json:"widens,omitempty"`
+	// URL is the owner's page for it (WR3's console); RenewalURL a
+	// renewal's own page, where the owner reads its digest and the diff.
+	URL        string `json:"url"`
+	RenewalURL string `json:"renewal_url,omitempty"`
 	// Wait is the command that waits for it to move.
 	Wait string `json:"wait"`
 }
@@ -210,8 +221,11 @@ type Result struct {
 // the request fits the action (kind, params, target and object keys, scope);
 // the requester is under its caps; and the tier is the owner's -- automatic
 // only where the config names it, the catalog accepts it, and the executor is
-// cleared for the conversation, signed otherwise. With Replaces, the new
-// warrant supersedes a requested one (a change), in one transaction.
+// cleared for the conversation, signed otherwise (a scope warrant always
+// signed). With Replaces, the new warrant supersedes a requested one (a
+// change), in one transaction. With Renews, it renews a signed or expired
+// scope warrant (renewal.go): catalog and action default to the renewed
+// warrant's, and so do the scope, params, target and objects left out.
 func (s *Service) Request(ctx context.Context, r Request) (Result, error) {
 	entry, name, ok := s.requester(ctx)
 	if !ok {
@@ -219,13 +233,15 @@ func (s *Service) Request(ctx context.Context, r Request) (Result, error) {
 		return Result{}, fmt.Errorf("%w: this connection is %s, which warrants.requesters does not list: only a configured "+
 			"requester may file warrants", ErrNotRequester, principalWords(name))
 	}
+	if r.Renews != "" {
+		if err := s.fillFromRenewed(ctx, &r); err != nil {
+			return Result{}, err
+		}
+	}
 	if !entry.Allows(r.Catalog, r.Action) {
 		s.recordRefused(ctx, RefusedRequester, SurfaceRequest, "warrant_request", r.SessionID)
 		return Result{}, fmt.Errorf("%w: requester %s may not request %s/%s (its catalogs are [%s]%s)", ErrNotRequester, name,
 			r.Catalog, r.Action, strings.Join(entry.Catalogs, ", "), actionsWords(entry.Actions))
-	}
-	if r.Renews != "" || r.Attach != "" {
-		return Result{}, fmt.Errorf("%w: renews and attach (scope renewals) are not served yet", ErrInvalid)
 	}
 	if r.SessionID == "" {
 		return Result{}, fmt.Errorf("%w: a warrant is filed from a session: bind this connection to one first", ErrInvalid)
@@ -242,11 +258,22 @@ func (s *Service) Request(ctx context.Context, r Request) (Result, error) {
 		// filed from the caller's own session, never another's.
 		return Result{}, fmt.Errorf("%w: session %s is another principal's", ErrNotRequester, r.SessionID)
 	}
+	return s.file(ctx, r, requestActor{name: name, session: sess, label: sessionLabel(sess), project: sess.ProjectSlug})
+}
+
+// file files r for a, a requester Request checked or the owner on the
+// console (RenewByOwner).
+func (s *Service) file(ctx context.Context, r Request, a requestActor) (Result, error) {
 	var old store.Warrant
+	var err error
 	if r.Replaces != "" {
-		if old, err = s.replaceable(ctx, r, name); err != nil {
+		if old, err = s.replaceable(ctx, r, a); err != nil {
 			return Result{}, err
 		}
+	}
+	ren, err := s.renewalFor(ctx, &r, old, a)
+	if err != nil {
+		return Result{}, err
 	}
 	exec, ok := s.cfg.Warrants.ExecutorFor(r.Catalog)
 	if !ok {
@@ -259,28 +286,41 @@ func (s *Service) Request(ctx context.Context, r Request) (Result, error) {
 	if cat.Executor != exec.Name {
 		return Result{}, fmt.Errorf("%w: catalog %s was declared by executor %s, not %s", ErrInvalid, r.Catalog, cat.Executor, exec.Name)
 	}
-	if err := s.underCaps(ctx, name, r.Replaces != ""); err != nil {
-		return Result{}, err
+	if ren != nil && exec.Name != ren.prev.Executor {
+		return Result{}, fmt.Errorf("%w: a renewal keeps the audience of the warrant it renews (%s), and catalog %s is now %s's",
+			ErrInvalid, ren.prev.Executor, r.Catalog, exec.Name)
+	}
+	if !a.console {
+		if err := s.underCaps(ctx, a.name, r.Replaces != ""); err != nil {
+			return Result{}, err
+		}
 	}
 	ownerTier, err := s.configTier(ctx, r.Catalog, r.Action)
 	if err != nil {
 		return Result{}, err
 	}
-	cleared, err := s.cleared(ctx, exec, sess.ProjectSlug)
+	cleared, err := s.cleared(ctx, exec, a.project)
 	if err != nil {
 		return Result{}, err
 	}
 	tier := warrant.TierSigned
-	if ownerTier == config.WarrantTierAutomatic && action.Accepts(warrant.TierAutomatic) && cleared {
+	// A scope warrant is always signed: renewing it is how the owner keeps it
+	// in force, and the validity read counts signed warrants only.
+	if ownerTier == config.WarrantTierAutomatic && action.Accepts(warrant.TierAutomatic) && cleared && action.Kind != warrant.KindScope {
 		tier = warrant.TierAutomatic
 	}
 	if tier == warrant.TierSigned && len(proofKinds(action, ownerTier)) == 0 {
 		return Result{}, fmt.Errorf("%w: %s/%s accepts no proof the owner's tier (%s) allows: nothing could sign it", ErrInvalid,
 			r.Catalog, r.Action, ownerTier)
 	}
-	w, err := s.build(r, name, sessionLabel(sess), cat.HashHex(), exec.Name, action, tier)
+	w, err := s.build(r, a.name, a.label, cat.HashHex(), exec.Name, action, tier)
 	if err != nil {
 		return Result{}, err
+	}
+	var changes []ScopeChange
+	if ren != nil {
+		ren.apply(w)
+		changes = ScopeChanges(ren.prevW, w)
 	}
 	canonical, err := w.Canonical()
 	if err != nil {
@@ -289,37 +329,67 @@ func (s *Service) Request(ctx context.Context, r Request) (Result, error) {
 	rec := store.Warrant{
 		ID: w.ID, Hash: warrant.HashHex(canonical), Canonical: canonical, Kind: w.Kind, Catalog: w.Catalog,
 		Action: w.Action, Executor: w.Audience, CatalogHash: w.CatalogHash, Tier: w.Tier, State: store.WarrantRequested,
-		Project: sess.ProjectSlug, RequesterAccount: name, RequesterSession: sess.ID, Mission: w.Requester.Mission,
+		Project: a.project, RequesterAccount: a.name, RequesterSession: a.session.ID, Mission: w.Requester.Mission,
 		Chain: w.Chain, Renews: w.Renews, Cleared: cleared, CreatedAt: w.IssuedAt, ExpiresAt: w.ExpiresAt,
 	}
-	by := store.WarrantActor{Kind: store.WarrantByRequester, ID: name}
+	by := a.by()
 	reason := store.WarrantReasonRequested
-	if r.Replaces != "" {
+	switch {
+	case r.Replaces != "" && ren != nil:
+		reason = store.WarrantReasonChanged
+		if _, err := store.ReplaceRenewal(ctx, s.cfg.DB, old.ID, rec, by, reason); err != nil {
+			return Result{}, fmt.Errorf("warrant %s can no longer be changed: %w", old.ID, s.renewalWords(err))
+		}
+		s.record(ctx, core.EventWarrantSuperseded, old, chainPayload(old, map[string]any{"warrant_reason": reason, "superseded_by": rec.ID}))
+	case r.Replaces != "":
 		reason = store.WarrantReasonChanged
 		if _, err := store.ReplaceWarrant(ctx, s.cfg.DB, old.ID, []string{store.WarrantRequested}, rec, by, reason); err != nil {
 			return Result{}, fmt.Errorf("warrant %s can no longer be changed: %w", old.ID, err)
 		}
-		s.record(ctx, core.EventWarrantSuperseded, old, map[string]any{"warrant_reason": reason, "superseded_by": rec.ID})
-	} else if err := store.InsertWarrant(ctx, s.cfg.DB, rec, by); err != nil {
-		return Result{}, err
+		s.record(ctx, core.EventWarrantSuperseded, old, chainPayload(old, map[string]any{"warrant_reason": reason, "superseded_by": rec.ID}))
+	case ren != nil:
+		reason = store.WarrantReasonRenewal
+		if err := store.InsertRenewal(ctx, s.cfg.DB, rec, by); err != nil {
+			return Result{}, s.renewalWords(err)
+		}
+	default:
+		if err := store.InsertWarrant(ctx, s.cfg.DB, rec, by); err != nil {
+			return Result{}, err
+		}
 	}
-	s.record(ctx, core.EventWarrantRequested, rec, map[string]any{"tier": rec.Tier, "executor": rec.Executor,
-		"state": rec.State, "warrant_reason": reason})
-	return s.result(rec, old.ID), nil
+	payload := map[string]any{"tier": rec.Tier, "executor": rec.Executor, "state": rec.State, "warrant_reason": reason}
+	if rec.Renews != "" {
+		payload["renews"] = rec.Renews
+	}
+	s.record(ctx, core.EventWarrantRequested, rec, chainPayload(rec, payload))
+	res := s.result(rec, old.ID)
+	res.Chain, res.Renews, res.Widens = rec.Chain, rec.Renews, widenedFields(changes)
+	if rec.Renews != "" {
+		res.RenewalURL = s.RenewalURL(rec.ID)
+	}
+	return res, nil
 }
 
 // replaceable checks that the caller may change old: it is requested
 // (neither signed nor declined yet), of the same catalog and action, and the
 // caller filed it -- or, for a scope warrant, the caller is any requester
-// configured for that action (the dispatcher and the owner's own agents
-// share a scope warrant until the owner signs or declines it).
-func (s *Service) replaceable(ctx context.Context, r Request, name string) (store.Warrant, error) {
+// configured for that action whose session may read it (the dispatcher and
+// the owner's own agents share a scope warrant until the owner signs or
+// declines it). The console's owner may change none: the owner decides.
+func (s *Service) replaceable(ctx context.Context, r Request, a requestActor) (store.Warrant, error) {
 	old, ok, err := store.WarrantByID(ctx, s.cfg.DB, r.Replaces)
 	if err != nil {
 		return store.Warrant{}, err
 	}
-	shared := ok && old.Kind == warrant.KindScope
-	if !ok || (old.RequesterAccount != name && !shared) {
+	shared := ok && old.Kind == warrant.KindScope && !a.console
+	if shared && old.RequesterAccount != a.name {
+		readable, err := s.mayRead(ctx, a, old.Project)
+		if err != nil {
+			return store.Warrant{}, err
+		}
+		shared = readable
+	}
+	if !ok || (old.RequesterAccount != a.name && !shared) || a.console {
 		return store.Warrant{}, fmt.Errorf("%w: no warrant %s of yours to change", ErrNotFound, r.Replaces)
 	}
 	switch {
@@ -453,9 +523,17 @@ func (s *Service) build(r Request, principal, session, catalogHash, audience str
 	case a.Kind == warrant.KindScope && r.Scope == nil:
 		return nil, fmt.Errorf("%w: %s is a scope action: give its scope (accounts, projects, plans, session_budget, urgent, "+
 			"renewal_period_s)", ErrInvalid, a.Name)
+	case a.Kind == warrant.KindScope && r.ExpiresIn > 0:
+		return nil, fmt.Errorf("%w: a scope warrant lives its renewal_period_s plus the catalog's renewal_grace_s: it takes no "+
+			"expires_in", ErrInvalid)
 	case a.Kind == warrant.KindScope:
-		w.Scope = r.Scope
-		// The first warrant of a renewal chain is its own chain (WR5 renews).
+		life, err := scopeLife(r.Scope, a)
+		if err != nil {
+			return nil, err
+		}
+		w.Scope, w.ExpiresAt = r.Scope, issued.Add(life)
+		// The first warrant of a renewal chain is its own chain; a renewal
+		// takes its chain from the warrant it renews (renewal.apply).
 		w.Chain = id
 	case r.Scope != nil:
 		return nil, fmt.Errorf("%w: %s is an action, not a scope action: it takes no scope", ErrInvalid, a.Name)
@@ -492,6 +570,9 @@ func (s *Service) result(w store.Warrant, replaces string) Result {
 func (s *Service) PageURL(id string) string {
 	return strings.TrimRight(s.cfg.ConsoleURL, "/") + "/console/warrants/" + id
 }
+
+// RenewalURL is the owner's console page for renewal id (WR5).
+func (s *Service) RenewalURL(id string) string { return s.PageURL(id) + "/renewal" }
 
 // Withdraw withdraws a requested warrant the caller filed.
 func (s *Service) Withdraw(ctx context.Context, sessionID, id string) (store.Warrant, error) {
@@ -542,23 +623,27 @@ type ListRequest struct {
 }
 
 // List answers the warrants the caller may see (WR1 section 10): a requester
-// its own; an executor those addressed to it that are claimable or later, and
-// the requested ones its cleared_for covered, for prechecks. Anyone else is
+// its own, and the scope warrants of the actions it is listed for whose
+// project its session may read (a scope warrant's requesters share it, WR5);
+// an executor those addressed to it that are claimable or later, and the
+// requested ones its cleared_for covered, for prechecks. Anyone else is
 // refused. Expired warrants are settled first.
 func (s *Service) List(ctx context.Context, r ListRequest) ([]View, error) {
 	s.Sweep(ctx)
 	f := store.WarrantFilter{Limit: max(r.Limit, 0)}
 	exec, isExec := s.executor(ctx)
+	var shared func(store.Warrant) (bool, error)
 	if isExec {
 		f.Executor, f.ClearedOnly = exec.Name, true
 	} else {
-		_, name, ok := s.requester(ctx)
+		entry, name, ok := s.requester(ctx)
 		if !ok {
 			s.recordRefused(ctx, RefusedRequester, SurfaceRequest, "warrant_list", r.SessionID)
 			return nil, fmt.Errorf("%w: this connection is %s, which is neither a configured requester nor an executor",
 				ErrNotRequester, principalWords(name))
 		}
-		f.RequesterAccount = name
+		f.RequesterAccount, f.ScopeCatalogs = name, entry.Catalogs
+		shared = s.sharedScope(ctx, entry, name, r.SessionID)
 	}
 	if r.State != "" {
 		if !slices.Contains(store.WarrantStates, r.State) {
@@ -571,16 +656,24 @@ func (s *Service) List(ctx context.Context, r ListRequest) ([]View, error) {
 	if err != nil {
 		return nil, err
 	}
-	if r.ID != "" && len(rows) == 0 {
-		return nil, fmt.Errorf("%w: no warrant %s you may see", ErrNotFound, r.ID)
-	}
+
 	out := make([]View, 0, len(rows))
 	for _, w := range rows {
+		if shared != nil {
+			if ok, err := shared(w); err != nil {
+				return nil, err
+			} else if !ok {
+				continue
+			}
+		}
 		v, err := s.view(ctx, w, r.ID != "", isExec)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, v)
+	}
+	if r.ID != "" && len(out) == 0 {
+		return nil, fmt.Errorf("%w: no warrant %s you may see", ErrNotFound, r.ID)
 	}
 	return out, nil
 }
@@ -654,6 +747,9 @@ func (s *Service) Claim(ctx context.Context, id, hash string) (store.Warrant, er
 		return store.Warrant{}, fmt.Errorf("refused: warrant %s was already claimed, and a claim is final -- do not act on it: %w", id, err)
 	case errors.Is(err, store.ErrWarrantExpired):
 		return store.Warrant{}, fmt.Errorf("refused: warrant %s has expired -- do not act on it: %w", id, err)
+	case errors.Is(err, store.ErrWarrantState) && w.Kind == warrant.KindScope:
+		return store.Warrant{}, fmt.Errorf("refused: warrant %s is a scope warrant, in force while valid and never claimed -- "+
+			"read its chain with warrant_list chain=%s: %w", id, w.Chain, err)
 	case errors.Is(err, store.ErrWarrantState):
 		return store.Warrant{}, fmt.Errorf("refused: warrant %s is not claimable (%s at the %s tier) -- do not act on it: %w",
 			id, w.State, w.Tier, err)
@@ -846,12 +942,12 @@ func (s *Service) recordEvent(ctx context.Context, e core.Event) {
 // the queue runs it first, and serve runs it on a schedule (Run).
 func (s *Service) Sweep(ctx context.Context) {
 	now := s.now()
-	expired, err := store.ExpireWarrants(ctx, s.cfg.DB, now)
+	expired, err := store.ExpireWarrantsFrom(ctx, s.cfg.DB, now)
 	if err != nil {
 		s.logger.Warn("warrants: expire", "error", err)
 	}
-	for _, w := range expired {
-		s.record(ctx, core.EventWarrantExpired, w, nil)
+	for _, e := range expired {
+		s.record(ctx, core.EventWarrantExpired, e.Warrant, chainPayload(e.Warrant, map[string]any{"from": e.From}))
 	}
 	lead := time.Duration(s.cfg.Warrants.ExpiringLead)
 	if lead <= 0 || s.cfg.Events == nil {
@@ -867,7 +963,8 @@ func (s *Service) Sweep(ctx context.Context) {
 			continue
 		}
 		if _, _, err := s.cfg.Events.RecordOnce(context.WithoutCancel(ctx), core.Event{Kind: core.EventWarrantExpiring,
-			ProjectSlug: w.Project, ItemID: w.ID, Payload: map[string]any{"catalog": w.Catalog, "warrant_action": w.Action}}); err != nil {
+			ProjectSlug: w.Project, ItemID: w.ID, Payload: chainPayload(w, map[string]any{"catalog": w.Catalog,
+				"warrant_action": w.Action, "executor": w.Executor})}); err != nil {
 			s.logger.Warn("warrants: record warrant.expiring", "error", err)
 		}
 	}

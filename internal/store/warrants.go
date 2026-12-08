@@ -150,7 +150,9 @@ type Warrant struct {
 // requested at the automatic tier from a conversation its executor is cleared
 // for; unclaimed; not expired.
 func (w Warrant) Claimable(now time.Time) bool {
-	if w.ClaimedBy != "" || !now.Before(w.ExpiresAt) {
+	// A scope warrant is in force while valid and never claimed (WR5): its
+	// executor reads it with the chain's validity read.
+	if w.ClaimedBy != "" || !now.Before(w.ExpiresAt) || w.Kind == WarrantKindScope {
 		return false
 	}
 	return w.State == WarrantSigned || (w.State == WarrantRequested && w.Tier == WarrantTierAutomatic && w.Cleared)
@@ -251,7 +253,11 @@ type WarrantFilter struct {
 	Executor         string
 	Catalog          string
 	Chain            string
-	States           []string
+	// ScopeCatalogs widens RequesterAccount (WR5): besides its own, every
+	// scope warrant of these catalogs, which every requester configured for
+	// its action may read (and change until the owner signs or declines it).
+	ScopeCatalogs []string
+	States        []string
 	// ClearedOnly keeps what an executor may see: the warrants its
 	// cleared_for covered when they were filed, and every warrant the owner
 	// signed (signed, claimed, executed, refused, revoked, or expired after
@@ -275,7 +281,11 @@ func ListWarrants(ctx context.Context, db *sql.DB, f WarrantFilter) ([]Warrant, 
 	if f.ID != "" {
 		add("id = ?", f.ID)
 	}
-	if f.RequesterAccount != "" {
+	switch {
+	case f.RequesterAccount != "" && len(f.ScopeCatalogs) > 0:
+		add("(requester_account = ? OR (kind = ? AND catalog IN ("+strings.TrimSuffix(strings.Repeat("?,", len(f.ScopeCatalogs)), ",")+")))",
+			append([]any{f.RequesterAccount, WarrantKindScope}, stringsToAny(f.ScopeCatalogs)...)...)
+	case f.RequesterAccount != "":
 		add("requester_account = ?", f.RequesterAccount)
 	}
 	if f.Executor != "" {
@@ -728,24 +738,12 @@ func WarrantTransitionsOf(ctx context.Context, db *sql.DB, id string) ([]Warrant
 // claimed warrant never expires: it keeps its claim and, past its expiry,
 // reads as "no receipt" (Warrant.NoReceipt).
 func ExpireWarrants(ctx context.Context, db *sql.DB, now time.Time) ([]Warrant, error) {
-	ids, err := warrantIDs(ctx, db, `SELECT id FROM warrants WHERE state IN (?, ?) AND claimed_by = '' AND expires_at <= ?`,
-		WarrantRequested, WarrantSigned, core.FormatTime(now))
-	if err != nil {
-		return nil, fmt.Errorf("store.ExpireWarrants: %w", err)
+	expired, err := ExpireWarrantsFrom(ctx, db, now)
+	out := make([]Warrant, 0, len(expired))
+	for _, e := range expired {
+		out = append(out, e.Warrant)
 	}
-	var out []Warrant
-	for _, id := range ids {
-		w, err := TransitionWarrant(ctx, db, id, []string{WarrantRequested, WarrantSigned}, WarrantExpired,
-			WarrantActor{Kind: WarrantBySeamless}, WarrantReasonExpired, now)
-		if errors.Is(err, ErrWarrantState) {
-			continue // moved meanwhile: signed, claimed or settled by someone else
-		}
-		if err != nil {
-			return out, err
-		}
-		out = append(out, w)
-	}
-	return out, nil
+	return out, err
 }
 
 // warrantIDs runs a query whose one column is an id and answers the ids,

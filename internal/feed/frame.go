@@ -214,6 +214,10 @@ var frameFields = []struct {
 	{"executor", "executor", tToken},
 	{"warrant_reason", "warrant_reason", tCode},
 	{"batch", "batch_id", tULID},
+	// A scope warrant's renewal chain (WR5): the chain's first warrant, and
+	// the warrant a renewal renews.
+	{"chain", "chain_id", tULID},
+	{"renews", "renews_id", tULID},
 }
 
 // codeRe is a tCode value: a snake_case word, or two joined by ":" (a
