@@ -38,6 +38,7 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 
 (`access` imports only `config`; `store` and `events` import `access`.
 `passkey` imports nothing internal; `approval` imports `store` and `passkey`.
+`board` imports only the public `jcs` package; `mcp` and `cmd/seam` import it.
 `devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
   `approval` and the API surfaces import it. `relay` imports `devices`,
   `access`, `config`, `files`, `shellcmd` and `update`; only `cmd/seamlessd`
@@ -1263,6 +1264,14 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   alone, refused to an agent's `gardener_apply`. A write a standing flow
   carries out of the family is stamped with the family's label and the flow
   (`core.StampViaFlow`); a write inside one family carries no stamp.
+- **The message board's edge is `store.BoardEdge`** (`board_edge.go`): the
+  two homes' relation (`FenceRelation`'s fences) plus the sender's clearance
+  (`SessionClearance`), nothing else, and no owner edge. Every board surface
+  asks it through `internal/mcp/tools_board_edge.go`; none writes `if
+  relation == ...`. Typed messages (`internal/board`, control in and status
+  out) are the metadata class, which the clearance never narrows; a channel
+  post is the meet of the sender's edges to its home and every live member,
+  refused whole, never delivered in part.
 
 ### The session flag (`internal/transcripts`)
 

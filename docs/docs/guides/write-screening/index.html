@@ -695,6 +695,10 @@ on, with a reason code:</p>
 <td><code>auth.failed</code></td>
 <td>A request with no valid bearer key, on any surface.</td>
 </tr>
+<tr>
+<td><code>board.fence</code>, <code>board.type</code></td>
+<td>A <a href="../../reference/mcp/board/">message board</a> post refused at its edge: one across a fence the board carries nothing over, or one of a type the edge does not take (text into a compartment, say). The target is the recipient's project.</td>
+</tr>
 </tbody>
 </table>
 </div>

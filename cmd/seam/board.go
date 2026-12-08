@@ -20,20 +20,29 @@ import (
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
+
+	"github.com/arctop/seamless/internal/board"
 )
 
 const groupBoard = "message board (the message_board feature)"
 
 var (
 	boardPostCmd = spec("board post", groupBoard, "send a short message to a live session, or channel:<name>",
-		exactly(1, "to").withHint(`name the text with --text: seam board post <session|channel:name> --text "..."`),
-		bindBoardPost, runBoardPost).withLong(`Calls board_post. <to> is a live session -- the cc/<id> or cx/<id> on its
-briefing's 'Seam session' line, a sess/... name, or its ULID -- or
-channel:<name> for a channel this session is a member of. The message is from
-the session this command acts as (--session names it when several agents are
-active); it is never edited, so a correction is a new message with --reply-to.
---ref points at a task or note by id, and may repeat. --text - reads the text
-from stdin.
+		between(0, 1, "to").withHint(`name the text with --text: seam board post <session|channel:name> --text "..."`),
+		bindBoardPost, runBoardPost).withLong(`Calls board_post. <to> is a live session of this account -- the cc/<id> or
+cx/<id> on its briefing's 'Seam session' line, a sess/... name, or its ULID --
+or channel:<name> for a channel this session is a member of. Leave it out with
+--reply-to to answer that message's sender, the way to reach a session of
+another account outside a shared channel. The message is from the session this
+command acts as (--session names it when several agents are active); it is
+never edited, so a correction is a new message with --reply-to. --ref points at
+a task or note by id, and may repeat. --text - reads the text from stdin.
+
+--type control or --type status sends a typed message instead, its fields as
+repeated --field key=value (--field verb=pause --field reason=budget; ids takes
+a comma-separated list): where two sessions work on two sides of a fence, only
+control messages go into a compartment and only status messages come out of
+one. The server validates the fields and says what a schema takes.
 
 The board is an optional feature, off by default: while it is off on the
 server, this command says so and exits 1.`)
@@ -76,39 +85,79 @@ func (r *bdRefs) Set(s string) error {
 	return nil
 }
 
+// bdFields is --field: a typed message's key=value, repeatable.
+type bdFields []string
+
+func (f *bdFields) String() string { return strings.Join(*f, ",") }
+
+func (f *bdFields) Set(s string) error {
+	if k, _, ok := strings.Cut(s, "="); !ok || strings.TrimSpace(k) == "" {
+		return fmt.Errorf("takes key=value: %q", s)
+	}
+	*f = append(*f, s)
+	return nil
+}
+
 type boardPostOpts struct {
-	text, replyTo, session *string
-	refs                   bdRefs
-	asJSON                 *bool
+	text, typ, replyTo, session *string
+	refs                        bdRefs
+	fields                      bdFields
+	asJSON                      *bool
 }
 
 func bindBoardPost(fs *flag.FlagSet) *boardPostOpts {
 	o := &boardPostOpts{
-		text:    fs.String("text", "", "the message `TEXT` (required; - reads it from stdin)"),
+		text:    fs.String("text", "", "the message `TEXT` (required for a text message; - reads it from stdin)"),
+		typ:     fs.String("type", "text", "the message's `TYPE`: text, or a typed control or status message"),
 		replyTo: fs.String("reply-to", "", "the `ID` of an earlier message this one answers or corrects"),
 		session: actorSessionFlag(fs),
 		asJSON:  jsonFlag(fs, jsonUsage),
 	}
 	fs.Var(&o.refs, "ref", "a task or note `ID` the message points at (repeatable)")
+	fs.Var(&o.fields, "field", "a typed message's field, `KEY=VALUE` (repeatable)")
 	return o
 }
 
 func runBoardPost(ctx context.Context, e *env, o *boardPostOpts, pos []string) error {
-	text := *o.text
-	if text == "-" {
-		raw, err := io.ReadAll(io.LimitReader(e.stdin, bdMaxStdin+1))
+	args := map[string]any{"session": *o.session}
+	switch {
+	case len(pos) == 1:
+		args["to"] = pos[0]
+	case *o.replyTo == "":
+		return errors.New("<to> is required: a session, or channel:<name> -- or leave it out with --reply-to, to " +
+			"answer that message's sender")
+	}
+	switch typ := *o.typ; typ {
+	case "text":
+		if len(o.fields) > 0 {
+			return errors.New("--field is a typed message's: pass --type control or --type status with it")
+		}
+		text, err := bdText(e, *o.text)
 		if err != nil {
-			return fmt.Errorf("read the text from stdin: %w", err)
+			return err
 		}
-		if len(raw) > bdMaxStdin {
-			return fmt.Errorf("the text on stdin is over %d bytes: put it in a note and point at it with --ref", bdMaxStdin)
+		args["text"] = text
+	case "control", "status":
+		if *o.text != "" {
+			return fmt.Errorf("a %s message carries no --text: its --field values say everything", typ)
 		}
-		text = strings.TrimRight(string(raw), "\n")
+		if len(o.fields) == 0 {
+			return fmt.Errorf("--type %s takes --field key=value, repeated (--field verb=pause --field reason=budget)", typ)
+		}
+		fields := map[string]any{}
+		for _, kv := range o.fields {
+			k, v, _ := strings.Cut(kv, "=")
+			k = strings.TrimSpace(k)
+			val, err := board.FieldValue(board.Kind(typ), k, v)
+			if err != nil {
+				return fmt.Errorf("--field %w", err)
+			}
+			fields[k] = val
+		}
+		args["type"], args["fields"] = typ, fields
+	default:
+		return fmt.Errorf("--type is text, control or status: %q", typ)
 	}
-	if strings.TrimSpace(text) == "" {
-		return errors.New(`--text is required: the message, or - to read it from stdin`)
-	}
-	args := map[string]any{"to": pos[0], "text": text, "session": *o.session}
 	if len(o.refs) > 0 {
 		args["refs"] = []string(o.refs)
 	}
@@ -125,6 +174,24 @@ func runBoardPost(ctx context.Context, e *env, o *boardPostOpts, pos []string) e
 	fmt.Fprintf(e.stdout, "posted %s to %s (%d recipient%s): it reads it with board_read\n", str(out["id"]), str(out["to"]),
 		int(num(out["recipients"])), bdPlural(int(num(out["recipients"]))))
 	return nil
+}
+
+// bdText is --text: the text itself, or with - the text on stdin.
+func bdText(e *env, text string) (string, error) {
+	if text == "-" {
+		raw, err := io.ReadAll(io.LimitReader(e.stdin, bdMaxStdin+1))
+		if err != nil {
+			return "", fmt.Errorf("read the text from stdin: %w", err)
+		}
+		if len(raw) > bdMaxStdin {
+			return "", fmt.Errorf("the text on stdin is over %d bytes: put it in a note and point at it with --ref", bdMaxStdin)
+		}
+		text = strings.TrimRight(string(raw), "\n")
+	}
+	if strings.TrimSpace(text) == "" {
+		return "", errors.New(`--text is required: the message, or - to read it from stdin`)
+	}
+	return text, nil
 }
 
 type boardReadOpts struct {
@@ -178,8 +245,12 @@ func runBoardRead(ctx context.Context, e *env, o *boardReadOpts, _ []string) err
 		if r := str(msg["reply_to"]); r != "" {
 			fmt.Fprintf(e.stdout, "  in reply to %s\n", r)
 		}
-		for line := range strings.SplitSeq(str(msg["text"]), "\n") {
-			fmt.Fprintf(e.stdout, "  | %s\n", line)
+		if schema := str(msg["schema"]); schema != "" {
+			bdTyped(e.stdout, schema, str(msg["body"]))
+		} else {
+			for line := range strings.SplitSeq(str(msg["text"]), "\n") {
+				fmt.Fprintf(e.stdout, "  | %s\n", line)
+			}
 		}
 		if refs := strs(msg["refs"]); len(refs) > 0 {
 			fmt.Fprintf(e.stdout, "  refs: %s\n", strings.Join(refs, ", "))
@@ -296,6 +367,33 @@ func boardServed(ctx context.Context, cli *mcpclient.Client, tool string) error 
 		}
 	}
 	return errBoardNotServed
+}
+
+// bdTyped renders a typed message: its schema, then its fields one per line
+// in schema order. A body that does not parse is shown as sent.
+func bdTyped(w io.Writer, schema, body string) {
+	fmt.Fprintf(w, "  %s\n", schema)
+	var fields map[string]any
+	if err := json.Unmarshal([]byte(body), &fields); err != nil {
+		fmt.Fprintf(w, "  %s\n", body)
+		return
+	}
+	kind, _, _ := strings.Cut(schema, "/")
+	verb, _ := fields["verb"].(string)
+	for _, k := range board.FieldOrder(board.Kind(kind), verb) {
+		v, ok := fields[k]
+		if !ok {
+			continue
+		}
+		if list, isList := v.([]any); isList {
+			parts := make([]string, 0, len(list))
+			for _, item := range list {
+				parts = append(parts, fmt.Sprint(item))
+			}
+			v = strings.Join(parts, ", ")
+		}
+		fmt.Fprintf(w, "  %s: %v\n", k, v)
+	}
 }
 
 // bdWhen renders a message time as the local minute, or the text as sent when

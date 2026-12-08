@@ -1,38 +1,26 @@
 package mcp
 
 // The board's edge: what may go from one session to another, or into a
-// channel. Every board surface asks boardEdge and shows its refusal; none of
-// them judges a project or a fence itself, so the policy has one place to
-// change.
-//
-// PLACEHOLDER, fail closed. The edge policy (plan
-// family-fences-board-warrants, MB3) replaces boardEdge's body with the
-// fence-derived table: store.FenceRelation plus the sender's clearance,
-// judged against the recipient's home and label (a session's loaded by
-// session), with the typed classes (control into a compartment, status out of
-// one). Until then free text goes only between sessions whose home is the
-// same project, the sender passing the write fence into it, and everything
-// else is refused: the global scope, another project, any other account's
-// project.
+// channel (plan family-fences-board-warrants, MB3). Every board surface asks
+// boardEdge or boardChannelEdge and shows its refusal; none of them judges a
+// project or a fence itself. The policy is store.BoardEdge, beside the
+// matrix: the relation of the two homes (store.FenceRelation's) plus what the
+// sender's conversation holds (store.SessionClearance), and nothing else.
+// There is no owner edge: an agent in the owner's account is judged by its
+// home's fence like any other.
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
+	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/board"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
-)
-
-// boardClass is what an edge lets through. The edge policy adds the typed
-// classes (control, status) beside these two.
-type boardClass string
-
-const (
-	// boardNone lets nothing through.
-	boardNone boardClass = "none"
-	// boardFree lets text through (and, once they exist, both typed kinds).
-	boardFree boardClass = "free"
 )
 
 // boardParty is the receiving end of an edge: a session (its home is its
@@ -42,57 +30,255 @@ type boardParty struct {
 	home    string
 }
 
-// errBoardOtherProject is the placeholder's refusal. It never says what the
-// other side's project is or whether it is fenced, only that the board does
-// not cross projects yet.
-var errBoardOtherProject = errors.New("in this version the board carries messages only between sessions working in " +
-	"the same project: leave the message in a note or a task the other side can read")
+// boardSender is a sender as the edge judges it: its session, what its
+// conversation holds, and the position its message's record keeps.
+type boardSender struct {
+	session core.Session
+	// held are the clearances whose holdings the recipient's home must be
+	// cleared for before text goes there: the sender session's conversation
+	// (store.SessionClearance), and on a post the request's own conversation
+	// as well, for a call that acts for another conversation's session -- the
+	// words come from the caller's context whichever session sends them.
+	held     []access.Grants
+	position string
+}
 
-// boardEdge decides what may go from sender into to. When nothing may, the
-// class is boardNone and refusal says why, in words the sender may read (it
-// names no project the sender cannot see). The sender is the session the call
-// acts as, so the write fence it is held to is this call's conversation's. It
-// records nothing: a surface that refuses a call on it passes the refusal to
-// noteRefusal, and a listing that only asks does not.
-func (s *Server) boardEdge(ctx context.Context, sender core.Session, to boardParty) (class boardClass, refusal error) {
-	if sender.ProjectSlug == "" || sender.ProjectSlug != to.home {
-		return boardNone, errBoardOtherProject
+// boardSenderOf loads sess's clearance as a sender's. request adds the
+// request's own conversation (a post: the caller wrote the words); a read
+// that judges another session's message leaves it out, since the request is
+// then the reader's.
+func (s *Server) boardSenderOf(ctx context.Context, sess core.Session, request bool) (boardSender, error) {
+	g, err := store.SessionClearance(ctx, s.cfg.DB, sess.ID, s.now())
+	if err != nil {
+		return boardSender{}, err
 	}
-	// A message is a write of the sender's words into the recipient's
-	// context: the conversation must be cleared to write there.
-	if err := s.fenceWriteQuiet(ctx, to.home); err != nil {
-		return boardNone, fmt.Errorf("this session may not write into %s: %w", projectWords(to.home), err)
+	out := boardSender{session: sess, held: []access.Grants{g}}
+	if rg, ok := access.GrantsFrom(ctx); ok && request {
+		out.held = append(out.held, rg)
 	}
-	return boardFree, nil
+	if out.position, err = store.BoardPosition(ctx, s.cfg.DB, sess.ProjectSlug, out.held...); err != nil {
+		return boardSender{}, err
+	}
+	return out, nil
+}
+
+// boardEdge decides what sender may send to to: store.BoardEdge from the
+// sender's home to the recipient's.
+func (s *Server) boardEdge(ctx context.Context, sender boardSender, to boardParty) (store.BoardEdgeResult, error) {
+	return store.BoardEdge(ctx, s.cfg.DB, sender.session.ProjectSlug, to.home, sender.held...)
 }
 
 // boardChannelEdge is what sender may post to channel ch with members: the
 // meet of its edges into the channel's home and to every other member who is
-// a live session. A post goes to all of them or to none, so one refused edge
-// refuses the channel whole (never a partial delivery, which would tell the
-// sender which members sit behind a fence): the class is then boardNone and
-// refusal the first edge's reason. It answers how many members would be
-// handed the post; err is a failure to judge at all.
-func (s *Server) boardChannelEdge(ctx context.Context, sender core.Session, ch store.BoardChannel,
-	members []store.BoardMember) (class boardClass, recipients int, refusal, err error) {
-	if _, refusal := s.boardEdge(ctx, sender, boardParty{home: ch.HomeProject}); refusal != nil {
-		return boardNone, 0, refusal, nil
+// a live session (E21). A post goes to all of them or to none (M4): a type the
+// meet excludes is refused whole, never delivered to the members whose edges
+// would take it, which would tell the sender which members sit behind a
+// fence. The result's Why is the reason of the last edge that narrowed the
+// meet. It answers how many members would be handed the post.
+func (s *Server) boardChannelEdge(ctx context.Context, sender boardSender, ch store.BoardChannel,
+	members []store.BoardMember) (edge store.BoardEdgeResult, recipients int, err error) {
+	byHome := map[string]store.BoardEdgeResult{}
+	judge := func(home string) (store.BoardEdgeResult, error) {
+		if e, ok := byHome[home]; ok {
+			return e, nil
+		}
+		e, err := s.boardEdge(ctx, sender, boardParty{home: home})
+		byHome[home] = e
+		return e, err
+	}
+	edge, err = judge(ch.HomeProject)
+	if err != nil {
+		return store.BoardEdgeResult{}, 0, err
 	}
 	for _, m := range members {
-		if m.SessionID == sender.ID {
+		if m.SessionID == sender.session.ID {
 			continue
 		}
 		sess, found, err := store.SessionByID(ctx, s.cfg.DB, m.SessionID)
 		if err != nil {
-			return boardNone, 0, nil, err
+			return store.BoardEdgeResult{}, 0, err
 		}
 		if !found || sess.Status != core.SessionActive {
 			continue
 		}
-		if _, refusal := s.boardEdge(ctx, sender, boardParty{session: sess, home: sess.ProjectSlug}); refusal != nil {
-			return boardNone, 0, refusal, nil
+		e, err := judge(sess.ProjectSlug)
+		if err != nil {
+			return store.BoardEdgeResult{}, 0, err
+		}
+		if meet := edge.Class.Meet(e.Class); meet != edge.Class {
+			edge.Class, edge.Why = meet, e.Why
 		}
 		recipients++
 	}
-	return boardFree, recipients, nil, nil
+	return edge, recipients, nil
+}
+
+// The board's refusal reasons, as a refusal record names them.
+const (
+	// boardRefusedFence: the edge lets nothing through.
+	boardRefusedFence = "fence"
+	// boardRefusedType: the edge lets other types through, not this one.
+	boardRefusedType = "type"
+)
+
+// boardRefusal is a refused post: the reason a record and a monitor read, and
+// the words the sender reads. The words name the recipient only as the
+// sender may see it named, never its project, and never call a side "open".
+type boardRefusal struct {
+	// reason is boardRefusedFence or boardRefusedType.
+	reason string
+	// msgType is the refused message's type.
+	msgType store.BoardMessageType
+	// toKind is what it was addressed to (session or channel), and target
+	// the recipient's home (a channel's home for a channel post): for the
+	// record only.
+	toKind store.BoardRecipientKind
+	target string
+	msg    string
+}
+
+func (r *boardRefusal) Error() string { return r.msg }
+
+// boardControlWords and boardStatusWords say what each typed kind takes.
+var (
+	boardControlWords = "type=control; " + board.SchemaControl + ": " + strings.Join(board.ControlVerbs, ", ")
+	boardStatusWords  = "type=status; " + board.SchemaStatus + ": state, reason, task, ids, needs_owner"
+)
+
+// boardRefusalFor is the refusal of a message of type typ along edge, nil
+// when the edge lets it through. to is the recipient as the sender may see
+// it named (a session's name or "channel:<name>"); kind and target are for
+// the record.
+func boardRefusalFor(edge store.BoardEdgeResult, typ store.BoardMessageType, to string, kind store.BoardRecipientKind,
+	target string) *boardRefusal {
+	if edge.Class.Allows(typ) {
+		return nil
+	}
+	r := &boardRefusal{reason: boardRefusedType, msgType: typ, toKind: kind, target: target}
+	channel := kind == store.BoardToChannel
+	because := ""
+	if channel {
+		because = ", because a post reaches every member or none"
+	}
+	switch edge.Class {
+	case store.BoardClassNone:
+		r.reason = boardRefusedFence
+		if channel {
+			r.msg = fmt.Sprintf("no message can go from this session to %s: it would reach a member across a fence from "+
+				"this session, and a post reaches every member or none (board_channel action=list shows what you may "+
+				"post where)", to)
+		} else {
+			r.msg = fmt.Sprintf("no message can go from this session to %s: the two work on opposite sides of a fence, "+
+				"and the board carries nothing across it (project_list shows where this session may write)", to)
+		}
+	case store.BoardClassControl:
+		r.msg = fmt.Sprintf("%s takes only typed control messages from this session%s (%s). Send one of those; to say "+
+			"more, put it in a task it can read and send reread_task naming that task", to, because, boardControlWords)
+	case store.BoardClassStatus:
+		r.msg = fmt.Sprintf("%s takes only typed status messages from this session%s (%s). Send one of those, naming "+
+			"the tasks and notes it concerns in ids", to, because, boardStatusWords)
+	default: // store.BoardClassTyped
+		why := "text does not cross the fence between them"
+		if edge.Why == store.BoardWhyHeld {
+			why = "this conversation holds content that may not be written where it goes, so text from it stays here"
+		}
+		r.msg = fmt.Sprintf("%s takes only typed messages from this session%s (type=control or type=status): %s", to,
+			because, why)
+	}
+	return r
+}
+
+// recordBoardRefusal records a refused post with its reason, for the owner
+// and the monitors: an access.refused event with reason board.fence or
+// board.type (surface mcp, the tool, the recipient's home as the target, the
+// sender session and its project), rate-limited, while write screening is on,
+// as every other fence refusal is recorded.
+func (s *Server) recordBoardRefusal(ctx context.Context, sender boardSender, r *boardRefusal) {
+	// MB5 (plan family-fences-board-warrants) records board.refused here as
+	// well, whether or not screening is on: payload reason (r.reason), to
+	// (r.toKind), msg_type (r.msgType) and size, filed in the sender's home,
+	// coalesced per (sender session, reason) per 10 s, and fed to the
+	// monitors through internal/feed's frameFields.
+	if s.cfg.Screening == nil {
+		return
+	}
+	reason := screening.RefusedBoardType
+	if r.reason == boardRefusedFence {
+		reason = screening.RefusedBoardFence
+	}
+	tool, _ := ctx.Value(toolNameKey{}).(string)
+	s.cfg.Screening.RecordRefused(ctx, screening.Refusal{
+		Reason: reason, Surface: "mcp", Tool: tool, Target: r.target,
+		SessionID: sender.session.ID, Project: sender.session.ProjectSlug,
+	})
+}
+
+// boardShown keeps the messages of msgs reader may be shown: its own; the
+// ones sent to it, and the channel posts made while it was a member, all of
+// which the edge judged with reader as a recipient when they were posted;
+// and of a channel's earlier posts, the ones whose sender's edge to reader,
+// judged now from the project the sender posted in, lets the message's type
+// through. A member that joined a channel later reads its record only as far
+// as its own edges allow: a compartment's session that joins a channel homed
+// on the plain side is never shown the text posted there before it came.
+// (Judging again what was posted to reader after its position changed is the
+// delivery's, MB4.)
+func (s *Server) boardShown(ctx context.Context, reader core.Session, msgs []store.BoardMessage) ([]store.BoardMessage, error) {
+	joined := map[string]time.Time{}         // channel -> when reader last joined it
+	classes := map[string]store.BoardClass{} // sender + project -> its edge to reader
+	senders := map[string]boardSender{}
+	out := make([]store.BoardMessage, 0, len(msgs))
+	for _, m := range msgs {
+		if m.Sender.Session == reader.ID || m.ToKind != store.BoardToChannel {
+			out = append(out, m)
+			continue
+		}
+		since, ok := joined[m.ToChannel]
+		if !ok {
+			members, err := store.BoardChannelMembers(ctx, s.cfg.DB, m.ToChannel)
+			if err != nil {
+				return nil, err
+			}
+			since = time.Unix(1<<40, 0) // not a member now: every post is earlier
+			for _, mb := range members {
+				if mb.SessionID == reader.ID {
+					since = mb.JoinedAt
+				}
+			}
+			joined[m.ToChannel] = since
+		}
+		if !m.CreatedAt.Before(since) {
+			out = append(out, m)
+			continue
+		}
+		key := m.Sender.Session + "\x00" + m.Sender.Project
+		class, ok := classes[key]
+		if !ok {
+			snd, found := senders[m.Sender.Session]
+			if !found {
+				var err error
+				snd, err = s.boardSenderOf(ctx, core.Session{ID: m.Sender.Session, ProjectSlug: m.Sender.Project}, false)
+				switch {
+				case errors.Is(err, store.ErrSessionNotFound):
+					snd = boardSender{} // no row left to tell what it held: nothing is shown
+				case err != nil:
+					return nil, err
+				}
+				senders[m.Sender.Session] = snd
+			}
+			class = store.BoardClassNone
+			if snd.session.ID != "" {
+				edge, err := store.BoardEdge(ctx, s.cfg.DB, m.Sender.Project, reader.ProjectSlug, snd.held...)
+				if err != nil {
+					return nil, err
+				}
+				class = edge.Class
+			}
+			classes[key] = class
+		}
+		if class.Allows(m.Type) {
+			out = append(out, m)
+		}
+	}
+	return out, nil
 }

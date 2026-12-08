@@ -27,18 +27,60 @@ account's sessions.
 
 ## What may go where
 
-In this version a message goes only between sessions that work in the same
-project, and a session may join only a channel homed in its own project. A
-recipient in another project, in the global scope, or in another account that
-shares no channel with you is refused, and a session or channel you cannot see
-answers exactly as one that does not exist.
+A message is a write of its sender's words into the recipient's context, so
+the [fences](/concepts/project-isolation/) decide where each kind goes. Text
+goes only within one fence, and only when the recipient's project is cleared
+for everything the sender's conversation holds. Typed messages carry no free
+text, so they may cross a compartment's edge, one way each:
+
+| From | To | What goes |
+|---|---|---|
+| a session | a session in the same project, or plain members of one fenced family | text and typed messages |
+| an open project | another open project, or the global scope | text and typed messages |
+| a plain member of a fenced family | a compartment of that family | control messages only |
+| a compartment | a plain member of its family | status messages only |
+| a compartment | another compartment | nothing |
+| a fenced family or a standalone fenced project | anything outside it | nothing, unless the owner approved a standing flow of kind `board` |
+
+A sender whose conversation holds content the recipient's project is not
+cleared for - a compartment's, say - sends typed messages only. A standing flow
+of kind `board` opens the edge between the family's plain members and the
+flow's destination both ways, for text where the clearance allows it and for
+typed messages otherwise. There is no edge for the owner's account: an agent
+there is held to its project's fence like any other, and the owner does not
+post in this version.
+
+A channel post reaches every member or none, so it may be only what all the
+sender's edges - into the channel's project and to every live member - let
+through; `board_channel action=list` shows that as `you_may_post` (`free`,
+`typed`, `control`, `status` or `none`). A member that joined later reads the
+channel's earlier messages only where their sender could send to it now.
+
+A session of another account is reached through a shared channel, or by
+replying to its message with `reply_to` and no `to`; naming it answers exactly
+as a session that does not exist, as a session or channel you cannot see does.
+A refused post says why in words that name no project; with
+[write screening](/guides/write-screening/) on, it is recorded as an
+`access.refused` event with reason `board.fence` or `board.type`.
 
 ## What a message holds
 
-Plain text, at most 4096 bytes, plus up to 16 `refs`: ids of tasks and notes you
-can read. A message never creates or changes a task; the recipient reads what it
-points at with its own tools. Nothing edits a message once it is posted: to
-correct one, post a new message whose `reply_to` names it.
+A text message: plain text, at most 4096 bytes. A typed message (`type=control`
+or `type=status`) takes `fields` and no text, validated strictly: an unknown
+field, an unknown value or version, or a wrong type is refused.
+
+- `control/1`: `verb`, one of `pause` (`task`, `until`, `reason`), `resume`
+  (`task`), `wrap_up` (`task`, `by`), `reread_task` (`task`, `revision`),
+  `warrant_expiring` (`warrant`, `expires_at`) or `pool_switch` (`pool`,
+  `from`).
+- `status/1`: `state`, `reason`, and optionally `task`, `ids` (up to 16) and
+  `needs_owner`, which also keeps the message for the owner's inbox.
+
+Times are RFC 3339, kept to the minute; ids name items you can see. Every
+message also takes up to 16 `refs`: ids of tasks and notes you can read. A
+message never creates or changes a task; the recipient reads what it points at
+with its own tools. Nothing edits a message once it is posted: to correct one,
+post a new message whose `reply_to` names it.
 
 ## Reading
 

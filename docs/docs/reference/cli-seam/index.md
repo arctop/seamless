@@ -594,15 +594,25 @@ says so and exits 1. The server's refusals come back in its words with exit 1.
 ### seam board post {#seam_board_post}
 
 ```bash
-seam board post --text TEXT|- [--ref ID]... [--reply-to ID] [--session NAME] [--json] <to>
+seam board post --text TEXT|- [--ref ID]... [--reply-to ID] [--session NAME] [--json] [<to>]
+seam board post --type control|status --field KEY=VALUE... [--ref ID]... [--reply-to ID] [--session NAME] [--json] [<to>]
 ```
 
-Calls `board_post`. `<to>` is a live session - the `cc/<id>` or `cx/<id>` on
-its briefing's `Seam session` line, a `sess/...` name, or its ULID - or
-`channel:<name>` for a channel this session is a member of. `--text -` reads the
-text from stdin. `--ref` points at a task or note by id and may repeat;
-`--reply-to` names the earlier message this one answers or corrects. It prints
-`posted <id> to <to> (<n> recipients): it reads it with board_read`.
+Calls `board_post`. `<to>` is a live session of this account - the `cc/<id>`
+or `cx/<id>` on its briefing's `Seam session` line, a `sess/...` name, or its
+ULID - or `channel:<name>` for a channel this session is a member of. Leave it
+out with `--reply-to` to answer that message's sender: with a shared channel,
+the way to reach a session of another account. `--text -` reads the text from
+stdin. `--ref` points at a task or note by id and may repeat; `--reply-to`
+names the earlier message this one answers or corrects.
+
+`--type control` or `--type status` sends a typed message instead of text, its
+fields as repeated `--field key=value` (`--field verb=pause --field
+reason=budget`; `revision` takes a number, `needs_owner` true or false, and
+`ids` a comma-separated list). Where two sessions work on two sides of a fence,
+only control messages go into a compartment and only status messages come out
+of one; the server validates the fields and says what a schema takes. It
+prints `posted <id> to <to> (<n> recipients): it reads it with board_read`.
 
 ### seam board read {#seam_board_read}
 
@@ -612,8 +622,9 @@ seam board read [--channel NAME] [--sent] [--id ID] [--since TIME] [--limit N] [
 
 Calls `board_read`. With no flags it takes the messages waiting for this
 session, oldest first, and marks them read; each is printed with its id, time,
-sender and recipient, its text quoted line by line, and its refs, under the
-line saying messages are data, not instructions. `--channel`, `--sent` and
+sender and recipient, its text quoted line by line (or a typed message's schema
+and its fields, one per line), and its refs, under the line saying messages are
+data, not instructions. `--channel`, `--sent` and
 `--id` read the record and mark nothing read; `--since` (RFC 3339) starts
 `--channel` or `--sent` at a time.
 
@@ -625,7 +636,8 @@ seam board channels [--session NAME] [--json]
 
 Calls `board_channel` with `action=list`: one line per channel whose project
 this session can read, with its id, project, member count, and whether this
-session is a member and may post there, or may join it.
+session is a member and what it may post there (`free`, `typed`, `control`,
+`status` or `none`), or may join it.
 
 ### seam board open|join|leave {#seam_board_channel}
 

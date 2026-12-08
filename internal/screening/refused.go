@@ -28,6 +28,8 @@ const (
 	RefusedPeerUnknown    = "peer.unknown"     // a socket caller whose OS account peer_auth does not know, or no peer credential
 	RefusedOwnerOnly      = "peer.owner_only"  // a peer_auth account reaching the owner's console
 	RefusedAuthFailed     = "auth.failed"      // a request with no valid bearer key
+	RefusedBoardFence     = "board.fence"      // a board message across a fence the board carries nothing over
+	RefusedBoardType      = "board.type"       // a board message of a type its edge does not take (text into a compartment)
 	refusalWindow         = 10 * time.Second   // one event per key per window; the rest are counted
 	refusalLimiterMaxKeys = 4096               // past this many live keys the limiter starts over
 )
