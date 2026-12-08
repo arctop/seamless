@@ -443,6 +443,15 @@ signed ones not yet claimed, the claimed ones waiting for a receipt, and the
 history. The sidebar's Warrants count and the Overview's <strong>Needs you</strong> card
 count the same warrants. A warrant filed from a project you locked is absent
 until you unlock that project in the browser.</p>
+<p>Your own agents hear of them too. While any warrant waits for your signature,
+a briefing for a session of yours (never a restricted account's or an
+executor's) carries one line after its plans:</p>
+<div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">WARRANTS: 2 awaiting your signature -- /console/warrants
+</span></span></code></pre></div>
+<p>It counts what the badge counts, with your agent's own reach: a locked
+project's warrants count only while the agent holds a
+<a href="../../guides/peer-auth/#leases-and-the-process-tree">lease</a> on that project.
+Nothing waiting, or the feature off, and the line is absent.</p>
 <p>A warrant's page shows every field of the bytes you sign: the catalog's title
 and description of the action, the parameters and target, each object's hash,
 the preconditions, the expiry (time left and the date), the requester as

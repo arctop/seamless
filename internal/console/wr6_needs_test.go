@@ -28,9 +28,10 @@ func wr6Overview(t *testing.T, r *wrtRig) ndOverview {
 }
 
 // The Warrants badge counts what the Overview's warrant-signature item
-// counts, through one predicate (awaitsSignature) and one read: the signed
-// tier's requested warrants, not the automatic ones, not one signed, declined
-// or withdrawn, and not a locked project's. Nothing waiting is neither.
+// counts, through one predicate (store.Warrant.AwaitsSignature) and one read:
+// the signed tier's requested warrants, not the automatic ones, not one
+// signed, declined or withdrawn, and not a locked project's. Nothing waiting
+// is neither.
 func TestWr6Needs_TheBadgeEqualsTheItem(t *testing.T) {
 	r := newWRT(t, func(s *wrtSetup) {
 		s.lock = true

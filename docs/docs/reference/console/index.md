@@ -2607,7 +2607,8 @@ answer the switched-off page). A warrant asks to run one action of an executor's
 catalog: a program outside Seamless that verifies your signature offline, claims
 the warrant once, acts and sends a receipt. Seamless records warrants and never
 runs an action. The sidebar's count is the warrants waiting for your signature,
-as is the Overview's **Needs you** card for them (`warrant-signature`).
+as is the Overview's **Needs you** card for them (`warrant-signature`) and the
+`WARRANTS:` line of your own agents' briefings.
 [Approve actions with warrants](https://thereisnospoon.org/docs/guides/warrants/) is the guide: the config,
 the automatic tier, signing, renewal and what Seamless cannot promise.
 

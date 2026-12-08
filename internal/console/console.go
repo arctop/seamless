@@ -1752,8 +1752,8 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 		})
 	}
 	// The Warrants badge counts the warrants waiting for the owner's
-	// signature (awaitsSignature, the queue's own predicate), only while the
-	// screen is offered.
+	// signature (store.Warrant.AwaitsSignature, the queue's own predicate),
+	// only while the screen is offered.
 	if s.warrantsOn(feats) {
 		read("warrants awaiting a signature", &counts.Warrants, func() (int, error) { return warrantsAwaiting(ctx, db, now) })
 	}

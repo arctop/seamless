@@ -577,6 +577,15 @@ it can pick up right now, and the closing hint names the premade filters:
 body: captured but unapproved plans are a hint, not a commitment, so unlike
 the rollups they compete for budget and expire after
 <code>briefing.pending_plan_max_days</code>.</li>
+<li><strong><code>WARRANTS: 2 awaiting your signature -- /console/warrants</code></strong> follows the
+Plans section in the owner's own sessions while
+<a href="../../guides/warrants/">warrants</a> are on (under <code>peer_auth</code>) and at least one
+waits for the owner's signature. It counts what the console's Warrants badge
+counts, through the session's reach, so a locked project's warrants count
+only while the agent holds a
+<a href="../../guides/peer-auth/#leases-and-the-process-tree">lease</a> on it. It competes
+for budget right after the <code>awaiting approval</code> rows. A restricted account's
+or an executor's session never gets it.</li>
 <li><strong>The Conventions section</strong> follows: project-local choices and layout facts
 (<code>kind: convention</code>) - binding, but topically triggered, so unlike
 constraints they compete for budget. The top <code>briefing.convention_max_full</code>

@@ -269,10 +269,15 @@ func (s *Service) briefingFor(ctx context.Context, project string, in BriefingIn
 	if in.RepoLocks != nil && repoLocksOn(feats) {
 		locks = s.briefingRepoLocks(ctx, project, in.RepoLocks, time.Now())
 	}
+	// Warrants (features.Warrants, under peer_auth): the owner's own sessions
+	// are told how many warrants wait for a signature. Like a pending plan, it
+	// is the owner's decision outstanding, so it makes an otherwise empty
+	// briefing non-empty.
+	warrants := s.warrantsLine(ctx, feats)
 	if len(constraints) == 0 && len(favorites) == 0 && len(conventions) == 0 &&
 		len(index) == 0 && omitted == 0 &&
 		len(findings) == 0 && len(ready) == 0 && len(siblings) == 0 && len(siblingMems) == 0 &&
-		len(stages) == 0 && len(rollups) == 0 && len(pending) == 0 && locks.empty() {
+		len(stages) == 0 && len(rollups) == 0 && len(pending) == 0 && locks.empty() && warrants == "" {
 		return "", nil, nil
 	}
 	// Provenance marks (screening on) for every memory a line may name. A
@@ -286,7 +291,7 @@ func (s *Service) briefingFor(ctx context.Context, project string, in BriefingIn
 		index: index, indexOmitted: omitted,
 		findings: findings, ready: ready, siblings: siblings,
 		siblingMems: siblingMems, stages: stages, plans: rollups,
-		pendingPlans: pending, isolation: iso,
+		pendingPlans: pending, warrants: warrants, isolation: iso,
 		// Asked for only past the nothing-to-inject return above: the notice
 		// rides on a briefing, it never makes an empty one non-empty.
 		notice:    s.updateNoticeLine(ctx, in.Host) + hold.line(),
@@ -757,6 +762,7 @@ type briefingSections struct {
 	stages       []stageLine        // non-done stage memories, pinned after constraints
 	plans        []store.PlanRollup // active plans (a plan-tagged task set), pinned after stages
 	pendingPlans []core.Note        // captured, not-yet-approved CC plans (budget-participating)
+	warrants     string             // the owner's WARRANTS line ("" = none), packing after the pending plan lines
 	isolation    store.Fence        // the project's fence; an open standalone project renders no line
 	notice       string             // sanitized update-notice line ("" = none), pinned under the isolation line
 	provenance   map[string]string  // memory id -> provenance mark (screening on); nil renders no marks
@@ -774,8 +780,8 @@ func (sec briefingSections) mark(id string) string { return sec.provenance[id] }
 // section, the active-plan rollups with their trailer, and the footer -- is
 // counted first and never dropped.
 // Budget-competing rows then pack in render order -- situation before library:
-// the repo-lock presence line > pending plan lines > conventions > recent
-// findings > ready tasks > memory
+// the repo-lock presence line > pending plan lines > the WARRANTS line >
+// conventions > recent findings > ready tasks > memory
 // index > sibling findings > sibling memories -- so budget priority and render
 // priority agree: a fat memory index can no longer evict the findings that
 // render above it, and the sibling sections, last, are dropped first. Starred
@@ -953,6 +959,15 @@ func (s *Service) assembleBriefing(project, source string, sec briefingSections,
 			body.WriteString(line)
 			used += cost
 		}
+	}
+
+	// The owner's WARRANTS line (warrants on, an owner session, at least one
+	// waiting for a signature) packs right after the plans' awaiting-approval
+	// lines: the same kind of news, a decision only the owner can make, and
+	// like them it budget-competes, ahead of everything below.
+	if line := sec.warrants; line != "" && used+estTokens(line) <= budget {
+		body.WriteString(line)
+		used += estTokens(line)
 	}
 
 	// Conventions -- project-local choices/facts, the constraint head's demoted

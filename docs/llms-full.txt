@@ -4520,6 +4520,15 @@ Line by line:
   body: captured but unapproved plans are a hint, not a commitment, so unlike
   the rollups they compete for budget and expire after
   `briefing.pending_plan_max_days`.
+- **`WARRANTS: 2 awaiting your signature -- /console/warrants`** follows the
+  Plans section in the owner's own sessions while
+  [warrants](/guides/warrants/) are on (under `peer_auth`) and at least one
+  waits for the owner's signature. It counts what the console's Warrants badge
+  counts, through the session's reach, so a locked project's warrants count
+  only while the agent holds a
+  [lease](/guides/peer-auth/#leases-and-the-process-tree) on it. It competes
+  for budget right after the `awaiting approval` rows. A restricted account's
+  or an executor's session never gets it.
 - **The Conventions section** follows: project-local choices and layout facts
   (`kind: convention`) - binding, but topically triggered, so unlike
   constraints they compete for budget. The top `briefing.convention_max_full`
@@ -8634,7 +8643,8 @@ The statuses are stored as a `plan-status:<value>` tag on the note:
 A captured-but-unapproved plan appears in briefings as:
 
 ```text
-PLAN (awaiting approval): seamless-documentation-site -- (presented, 2m)
+Plans:
+- seamless-documentation-site -- awaiting approval: Seamless documentation site (presented, 2m)
 ```
 
 This is deliberate. A plan that was designed, presented, and then forgotten is
@@ -14241,6 +14251,19 @@ signed ones not yet claimed, the claimed ones waiting for a receipt, and the
 history. The sidebar's Warrants count and the Overview's **Needs you** card
 count the same warrants. A warrant filed from a project you locked is absent
 until you unlock that project in the browser.
+
+Your own agents hear of them too. While any warrant waits for your signature,
+a briefing for a session of yours (never a restricted account's or an
+executor's) carries one line after its plans:
+
+```text
+WARRANTS: 2 awaiting your signature -- /console/warrants
+```
+
+It counts what the badge counts, with your agent's own reach: a locked
+project's warrants count only while the agent holds a
+[lease](/guides/peer-auth/#leases-and-the-process-tree) on that project.
+Nothing waiting, or the feature off, and the line is absent.
 
 A warrant's page shows every field of the bytes you sign: the catalog's title
 and description of the action, the parameters and target, each object's hash,
@@ -26684,7 +26707,8 @@ answer the switched-off page). A warrant asks to run one action of an executor's
 catalog: a program outside Seamless that verifies your signature offline, claims
 the warrant once, acts and sends a receipt. Seamless records warrants and never
 runs an action. The sidebar's count is the warrants waiting for your signature,
-as is the Overview's **Needs you** card for them (`warrant-signature`).
+as is the Overview's **Needs you** card for them (`warrant-signature`) and the
+`WARRANTS:` line of your own agents' briefings.
 [Approve actions with warrants](/guides/warrants/) is the guide: the config,
 the automatic tier, signing, renewal and what Seamless cannot promise.
 
