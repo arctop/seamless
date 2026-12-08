@@ -6,162 +6,217 @@
      by a confirm or, for a release under peer_auth, a passkey over the hash.
      Switched off with fences still holding, everything shows and nothing is
      offered. */}}
-<div class="access-page fam-page" data-families{{if .ReadOnly}} data-families-readonly{{end}}>
+<div class="kit-page fam-page" data-families{{if .ReadOnly}} data-families-readonly{{end}}>
 {{if .Preview}}{{template "family-preview" .}}{{else if .Family}}{{template "family-detail" .}}{{else if .OpenFamily}}{{template "family-open" .}}{{else}}{{template "family-index" .}}{{end}}
 </div>
 {{end}}
 {{end}}
 
 {{define "family-off-note"}}{{if .ReadOnly}}
-<p class="door-notice" data-family-readonly>{{icon "triangle-alert"}}<span>Family fences are switched off. The fences below still hold, exactly as shown; to change one, <a href="/console/settings?s=features">turn family fences on in Settings</a>.</span></p>
+<p class="door-notice fam-off" data-family-readonly>{{icon "triangle-alert"}}<span>Family fences are switched off. The fences below still hold, exactly as shown; to change one, <a href="/console/settings?s=features#feature-family_fences">turn family fences on in Settings</a>.</span></p>
 {{end}}{{end}}
+
+{{/* A level as two segments (real radios, the kit's .set-seg): the form's
+     level field. Its dot is the dict levelPick builds: the levels, the one
+     chosen ("" chooses the first) and the group's label. */}}
+{{define "family-level-seg"}}<span class="set-seg" role="radiogroup" aria-label="{{.Label}}">{{$sel := .Selected}}{{range $i, $l := .Levels}}<label><input type="radio" name="level" value="{{$l}}"{{if or (eq (printf "%s" $l) $sel) (and (eq $sel "") (eq $i 0))}} checked{{end}}><span>{{$l}}</span></label>{{end}}</span>{{end}}
+
+{{/* A member as a chip: plain, or a compartment in its level's tone. */}}
+{{define "family-member-chip"}}<a class="kit-chip{{if eq .Role "compartment"}} is-{{.Own}}{{end}}" href="/console/projects/{{.Project}}" title="{{.Project}}: {{.RoleText}}">{{if eq .Role "compartment"}}{{icon "lock"}}{{end}}{{.Project}}</a>{{end}}
 
 {{define "family-index"}}
 <header class="mv2-bar">
   <h1>{{icon "folder-tree"}}Families</h1>{{about "A fenced family isolates several projects as one unit. Its plain members share freely; a compartment keeps its own fence against its siblings. Nothing outside the family reads in, and nothing leaves it except through a standing flow you approved. Every change is previewed first. A change that lets content reach a place it could not reach before is a release: it takes your passkey under peer_auth, and your confirm otherwise. A change that only tightens takes a confirm."}}
   <span class="mv2-count" aria-label="{{len .Families}} fenced families"><strong>{{len .Families}}</strong>fenced</span>
 </header>
+<p class="kit-lede">A fenced family isolates several projects as one unit: nothing outside reads in, and nothing leaves but through a standing flow you approved. Every change is previewed before it applies.</p>
 {{template "family-off-note" .}}
 
-<section aria-labelledby="fam-fenced-title">
-  <h2 id="fam-fenced-title">Fenced families</h2>
+<section class="kit-sec" aria-labelledby="fam-fenced-title">
+  <header class="kit-head">
+    <h2 id="fam-fenced-title">{{icon "lock"}}Fenced families</h2>
+    {{if .Families}}<span class="fam-legend" aria-hidden="true"><span class="kit-chip">plain member</span><span class="kit-chip is-confidential">{{icon "lock"}}confidential compartment</span><span class="kit-chip is-sealed">{{icon "lock"}}sealed compartment</span></span>{{end}}
+  </header>
   {{if .Families}}
-  <ul class="access-list">
+  <ul class="kit-rows">
     {{range .Families}}
-    <li class="access-item" id="family-{{.Name}}" data-family="{{.Name}}">
-      {{.LevelPill}}
-      <strong><a href="{{.Href}}">{{.Name}}</a></strong>
-      <small>{{len .Members}} member{{if ne (len .Members) 1}}s{{end}}: {{range $i, $m := .Members}}{{if $i}}, {{end}}{{$m.Project}} ({{$m.RoleText}}){{end}}{{with .Flows}} &middot; {{len .}} standing flow{{if ne (len .) 1}}s{{end}}{{end}}</small>
+    <li class="kit-row fam-family" id="family-{{.Name}}" data-family="{{.Name}}">
+      <span class="kit-ico" aria-hidden="true">{{icon "folder-tree"}}</span>
+      <div class="kit-main">
+        <p class="kit-title"><a href="{{.Href}}">{{.Name}}</a> {{.LevelPill}}</p>
+        <p class="kit-sub">{{len .Members}} member{{if ne (len .Members) 1}}s{{end}}{{with .Compartments}} &middot; {{.}} compartment{{if ne . 1}}s{{end}}{{end}} &middot; {{if .Flows}}{{len .Flows}} standing flow{{if ne (len .Flows) 1}}s{{end}}{{else}}no standing flow{{end}}</p>
+        <p class="kit-chips">{{range .Members}}{{template "family-member-chip" .}}{{end}}</p>
+      </div>
+      <div class="kit-end"><a class="btn small" href="{{.Href}}">{{if $.On}}Manage{{else}}View{{end}} {{icon "arrow-right"}}</a></div>
     </li>
     {{end}}
   </ul>
   {{else}}
-  <p class="held-sub">No family is fenced yet.{{if .On}} Fence an open family below, or make a new one.{{end}}</p>
+  <p class="kit-empty">{{icon "folder-tree"}}<span>No family is fenced yet.{{if .On}} Fence an open family below, or make a new one.{{end}}</span></p>
   {{end}}
 </section>
 
-<section aria-labelledby="fam-open-title">
-  <h2 id="fam-open-title">Open families</h2>
-  <p class="held-sub">An open family only adds its members' findings to each other's briefings. You edit them in <a href="/console/settings?s=workspaces#workspace-registry">Settings › Workspaces</a>.{{if .On}} Fencing one moves it here, after a preview.{{end}}</p>
+<section class="kit-sec" aria-labelledby="fam-open-title">
+  <header class="kit-head">
+    <h2 id="fam-open-title">{{icon "git-fork"}}Open families</h2>
+    <p class="kit-gloss">An open family only adds its members' findings to each other's briefings. You edit them in <a href="/console/settings?s=workspaces#workspace-registry">Settings › Workspaces</a>.{{if .On}} Fencing one moves it up here, after a preview.{{end}}</p>
+  </header>
   {{if .Open}}
-  <ul class="access-list">
+  <ul class="kit-rows">
     {{range .Open}}
-    <li class="access-item" data-open-family="{{.Name}}">
-      <span class="badge">open</span>
-      <strong>{{.Name}}</strong>
-      <small>{{range $i, $m := .Members}}{{if $i}}, {{end}}{{$m}}{{end}}</small>
+    <li class="kit-row" data-open-family="{{.Name}}">
+      <span class="kit-ico is-quiet" aria-hidden="true">{{icon "git-fork"}}</span>
+      <div class="kit-main">
+        <p class="kit-title">{{.Name}} <span class="badge quiet compact">open</span></p>
+        <p class="kit-chips">{{range .Members}}<a class="kit-chip" href="/console/projects/{{.}}">{{.}}</a>{{end}}</p>
+      </div>
       {{if $.On}}
-      <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
+      <form class="kit-end fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
         <input type="hidden" name="kind" value="fence">
-        <label>Fence it at <select name="level">{{range $.Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
-        <button class="btn" type="submit">Preview</button>
+        <span class="fam-form-word">Fence it at</span>
+        {{template "family-level-seg" (levelPick $.Levels "" (printf "Fence %s at" .Name))}}
+        <button class="btn small" type="submit">Preview</button>
       </form>
       {{end}}
     </li>
     {{end}}
   </ul>
   {{else}}
-  <p class="held-sub">No open family.</p>
+  <p class="kit-empty">{{icon "git-fork"}}<span>No open family.</span></p>
   {{end}}
 </section>
 
 {{if and .On .Choices}}
-<section aria-labelledby="fam-new-title">
-  <h2 id="fam-new-title">Fence a new family</h2>
-  <form class="fam-form fam-new" method="get" action="/console/families" data-seam-query data-family-new>
+<section class="kit-sec" aria-labelledby="fam-new-title">
+  <header class="kit-head">
+    <h2 id="fam-new-title">{{icon "plus"}}Fence a new family</h2>
+    <p class="kit-gloss">An open project joins as a plain member; a confidential or sealed one joins as a compartment at its own level.</p>
+  </header>
+  <form class="fam-new" method="get" action="/console/families" data-seam-query data-family-new>
     <input type="hidden" name="kind" value="fence">
-    <label>Name <input name="family" required pattern="[^/]+" autocomplete="off"></label>
-    <label>Level <select name="level">{{range .Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
-    <fieldset class="fam-choices"><legend>Members</legend>
-      {{range .Choices}}<label class="fam-choice"><input type="checkbox" name="members" value="{{.}}"> {{.}}</label>{{end}}
+    <div class="fam-new-fields">
+      <label class="kit-filter fam-new-name"><span>Name</span><input class="kit-input" name="family" required pattern="[^/]+" autocomplete="off" spellcheck="false" placeholder="for example platform"></label>
+      <div class="kit-filter"><span>Level</span>{{template "family-level-seg" (levelPick .Levels "" "Level")}}</div>
+    </div>
+    <fieldset class="fam-choices">
+      <legend class="kit-label">Members <span class="fam-picked" data-family-picked aria-live="polite"></span></legend>
+      <label class="workspace-find fam-find" data-family-find hidden>{{icon "search"}}<input type="search" placeholder="Find a project" aria-label="Find a project by its slug" autocomplete="off" spellcheck="false" data-family-filter></label>
+      <div class="kit-checks" data-family-choices>
+        {{range .Choices}}<label class="kit-check fam-choice" data-family-choice="{{.}}"><input type="checkbox" name="members" value="{{.}}"><span>{{.}}</span></label>{{end}}
+      </div>
+      <p class="fam-none" data-family-none hidden>No project matches.</p>
     </fieldset>
-    <button class="btn primary" type="submit">Preview</button>
+    <div class="fam-new-foot">
+      <button class="btn primary" type="submit">Preview</button>
+      <span>Nothing changes until you confirm the preview.</span>
+    </div>
   </form>
-  <p class="held-sub">An open project joins as a plain member; a confidential or sealed one joins as a compartment at its own level.</p>
 </section>
 {{end}}
 {{end}}
 
 {{define "family-open"}}{{with .OpenFamily}}
-<div class="crumb"><a href="/console/families">Families</a> <span class="faint">/</span> <b>{{.Name}}</b></div>
-<header class="mv2-bar"><h1>{{icon "folder-tree"}}{{.Name}}</h1><span class="badge">open</span></header>
-<p class="held-sub">An open family: its members' findings reach each other's briefings, and nothing more. Members: {{range $i, $m := .Members}}{{if $i}}, {{end}}{{$m}}{{end}}.</p>
-{{if $.On}}
-<form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
-  <input type="hidden" name="kind" value="fence">
-  <label>Fence it at <select name="level">{{range $.Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
-  <button class="btn primary" type="submit">Preview</button>
-</form>
-{{end}}
+<nav class="wr-crumb" aria-label="Where this is"><a href="/console/families">Families</a><span aria-hidden="true"> &rsaquo; </span><span>{{.Name}}</span></nav>
+<header class="mv2-bar"><h1>{{icon "git-fork"}}{{.Name}}</h1><span class="badge quiet">open</span></header>
+<p class="kit-lede">An open family: its members' findings reach each other's briefings, and nothing more.</p>
+<section class="kit-sec" aria-labelledby="fam-open-members-title">
+  <header class="kit-head">
+    <h2 id="fam-open-members-title">{{icon "box"}}Members</h2>
+    <p class="kit-gloss">You add and remove them in <a href="/console/settings?s=workspaces#workspace-registry">Settings › Workspaces</a>.</p>
+    <span class="kit-count">{{len .Members}}</span>
+  </header>
+  <p class="kit-chips fam-open-members">{{range .Members}}<a class="kit-chip" href="/console/projects/{{.}}">{{.}}</a>{{end}}</p>
+  {{if $.On}}
+  <form class="kit-add fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
+    <input type="hidden" name="kind" value="fence">
+    <span class="kit-label">Fence this family</span>
+    {{template "family-level-seg" (levelPick $.Levels "" "Fence it at")}}
+    <button class="btn primary" type="submit">Preview</button>
+  </form>
+  {{end}}
+</section>
 {{end}}{{end}}
 
-{{define "family-detail"}}{{$on := .On}}{{$d := .}}{{with .Family}}
-<div class="crumb"><a href="/console/families">Families</a> <span class="faint">/</span> <b>{{.Name}}</b></div>
+{{define "family-detail"}}{{$on := .On}}{{$d := .}}{{with .Family}}{{$base := printf "/console/families/%s/change" .Name}}
+<nav class="wr-crumb" aria-label="Where this is"><a href="/console/families">Families</a><span aria-hidden="true"> &rsaquo; </span><span>{{.Name}}</span></nav>
 <header class="mv2-bar">
   <h1>{{icon "folder-tree"}}{{.Name}}</h1>{{.LevelPill}}
   <span class="mv2-count"><strong>{{len .Members}}</strong>member{{if ne (len .Members) 1}}s{{end}}</span>
 </header>
 {{template "family-off-note" $d}}
 
-<section aria-labelledby="fam-members-title" id="family-members">
-  <h2 id="fam-members-title">Members</h2>
-  <ul class="access-list">
+<div class="fam-grid">
+<section class="kit-sec fam-members" aria-labelledby="fam-members-title" id="family-members">
+  <header class="kit-head">
+    <h2 id="fam-members-title">{{icon "box"}}Members</h2>
+    <p class="kit-gloss">Plain members share freely. A compartment keeps its own fence against its siblings.</p>
+    <span class="kit-count">{{len .Members}}</span>
+  </header>
+  <ul class="kit-rows">
     {{range .Members}}
-    <li class="access-item" data-member="{{.Project}}" data-role="{{.Role}}">
-      <span class="badge{{if eq .Role "compartment"}} warn{{end}}">{{.RoleText}}</span>
-      <strong><a href="/console/projects/{{.Project}}">{{.Project}}</a></strong>
-      <small>presents {{.Presents}} outside the family</small>
-      {{if $on}}
-      <form class="fam-form" method="get" action="/console/families/{{$.Family.Name}}/change" data-seam-query>
-        <input type="hidden" name="kind" value="role"><input type="hidden" name="project" value="{{.Project}}">
-        <label>Role <select name="own">
-          <option value="open"{{if eq .Role "plain"}} selected{{end}}>plain member</option>
-          <option value="confidential"{{if and (eq .Role "compartment") (eq (printf "%s" .Own) "confidential")}} selected{{end}}>confidential compartment</option>
-          <option value="sealed"{{if and (eq .Role "compartment") (eq (printf "%s" .Own) "sealed")}} selected{{end}}>sealed compartment</option>
-        </select></label>
-        <button class="btn small" type="submit">Preview</button>
-      </form>
-      <form class="fam-form" method="get" action="/console/families/{{$.Family.Name}}/change" data-seam-query>
-        <input type="hidden" name="kind" value="detach"><input type="hidden" name="project" value="{{.Project}}">
-        <button class="btn small" type="submit">Detach…</button>
-      </form>
-      {{end}}
+    <li class="kit-row fam-member" data-member="{{.Project}}" data-role="{{.Role}}"{{if eq .Role "compartment"}} data-own="{{.Own}}"{{end}}>
+      <span class="kit-ico" aria-hidden="true">{{if eq .Role "compartment"}}{{icon "lock"}}{{else}}{{icon "box"}}{{end}}</span>
+      <div class="kit-main">
+        <p class="kit-title"><a href="/console/projects/{{.Project}}">{{.Project}}</a></p>
+        <p class="kit-sub">presents {{.Presents}} outside the family</p>
+      </div>
+      <div class="kit-end">
+        <span class="badge compact{{if eq .Role "compartment"}}{{if eq (printf "%s" .Own) "sealed"}} danger{{else}} warn{{end}}{{else}} quiet{{end}}">{{.RoleText}}</span>
+        {{if $on}}
+        <details class="menu fam-menu">
+          <summary class="menu-btn" aria-label="Change {{.Project}}">Change {{icon "chevron-down"}}</summary>
+          <div class="menu-list">
+            {{if ne .Role "plain"}}<a href="{{$base}}?kind=role&amp;own=open&amp;project={{.Project}}" data-seam-query data-role-to="open">Make it a plain member</a>{{end}}
+            {{if not (and (eq .Role "compartment") (eq (printf "%s" .Own) "confidential"))}}<a href="{{$base}}?kind=role&amp;own=confidential&amp;project={{.Project}}" data-seam-query data-role-to="confidential">Make it a confidential compartment</a>{{end}}
+            {{if not (and (eq .Role "compartment") (eq (printf "%s" .Own) "sealed"))}}<a href="{{$base}}?kind=role&amp;own=sealed&amp;project={{.Project}}" data-seam-query data-role-to="sealed">Make it a sealed compartment</a>{{end}}
+            <a class="fam-menu-detach" href="{{$base}}?kind=detach&amp;project={{.Project}}" data-seam-query data-detach>Detach it from the family…</a>
+          </div>
+        </details>
+        {{end}}
+      </div>
     </li>
     {{end}}
   </ul>
   {{if and $on .Attachable}}
-  <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query data-family-attach>
+  <form class="kit-add fam-form" method="get" action="{{$base}}" data-seam-query data-family-attach>
     <input type="hidden" name="kind" value="attach">
-    <label>Attach <select name="project">{{range .Attachable}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
-    <label>as <select name="own"><option value="" selected>at its own level</option><option value="open">a plain member</option><option value="confidential">a confidential compartment</option><option value="sealed">a sealed compartment</option></select></label>
+    <label class="kit-filter"><span>Attach a project</span><select class="kit-select" name="project">{{range .Attachable}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+    <label class="kit-filter"><span>as</span><select class="kit-select" name="own"><option value="" selected>at its own level</option><option value="open">a plain member</option><option value="confidential">a confidential compartment</option><option value="sealed">a sealed compartment</option></select></label>
     <button class="btn" type="submit">Preview</button>
   </form>
   {{end}}
 </section>
 
-<section aria-labelledby="fam-level-title" id="family-level">
-  <h2 id="fam-level-title">Level</h2>
-  <p class="held-sub">{{if eq (printf "%s" .Level) "sealed"}}Sealed: nothing reads in from outside, nothing is written in from outside, and nothing leaves but through a standing flow.{{else}}Confidential: nothing outside reads in, and nothing leaves but through a standing flow; projects outside may still write in.{{end}}</p>
+<div class="fam-side">
+<section class="kit-sec" aria-labelledby="fam-level-title" id="family-level">
+  <header class="kit-head"><h2 id="fam-level-title">{{icon "shield"}}Level</h2>{{.LevelPill}}</header>
+  <p class="kit-note">{{if eq (printf "%s" .Level) "sealed"}}Sealed: nothing reads in from outside, nothing is written in from outside, and nothing leaves but through a standing flow.{{else}}Confidential: nothing outside reads in, and nothing leaves but through a standing flow; projects outside may still write in.{{end}}</p>
   {{if $on}}
-  <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
+  <form class="kit-add fam-form fam-flat" method="get" action="{{$base}}" data-seam-query>
     <input type="hidden" name="kind" value="level">
-    <label>Set the level to <select name="level">{{range $d.Levels}}<option value="{{.}}"{{if eq . $.Family.Level}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+    <span class="kit-label">Set the level to</span>
+    {{template "family-level-seg" (levelPick $d.Levels (printf "%s" .Level) "Set the level to")}}
     <button class="btn small" type="submit">Preview</button>
   </form>
   {{end}}
 </section>
 
-<section aria-labelledby="fam-flows-title" id="family-flows">
-  <h2 id="fam-flows-title">Standing flows</h2>
+<section class="kit-sec" aria-labelledby="fam-flows-title" id="family-flows">
+  <header class="kit-head">
+    <h2 id="fam-flows-title">{{icon "share-2"}}Standing flows{{hintFor "standing flows" "A standing flow is the one way out of a fenced family: it lets the kinds you choose (tasks, notes, board messages, warrants) reach one project outside it. Opening one is a release; ending one only tightens."}}</h2>
+    {{if .Flows}}<span class="kit-count">{{len .Flows}}</span>{{end}}
+  </header>
   {{if .Flows}}
-  <ul class="access-list">
+  <ul class="kit-rows">
     {{range .Flows}}
-    <li class="access-item" data-flow="{{.ID}}">
-      <span class="badge accent">flow</span>
-      <strong>into <a href="/console/projects/{{.To}}">{{.To}}</a></strong>
-      <small>{{.KindsText}} &middot; since {{clockDate .Since}}</small>
+    <li class="kit-row" data-flow="{{.ID}}">
+      <div class="kit-main">
+        <p class="kit-title">into <a href="/console/projects/{{.To}}">{{.To}}</a></p>
+        <p class="kit-chips">{{range .Kinds}}<span class="kit-chip">{{.}}</span>{{end}}</p>
+        <p class="kit-sub">since {{clockDate .Since}}</p>
+      </div>
       {{if $on}}
-      <form class="fam-form" method="get" action="/console/families/{{$.Family.Name}}/change" data-seam-query>
+      <form class="kit-end fam-form" method="get" action="{{$base}}" data-seam-query>
         <input type="hidden" name="kind" value="flow_end"><input type="hidden" name="flow" value="{{.ID}}">
         <button class="btn small" type="submit">End…</button>
       </form>
@@ -170,50 +225,62 @@
     {{end}}
   </ul>
   {{else}}
-  <p class="held-sub">No standing flow: nothing of the family's leaves it.</p>
+  <p class="kit-empty">{{icon "share-2"}}<span>No standing flow: nothing of the family's leaves it.</span></p>
   {{end}}
   {{if and $on .FlowTargets}}
-  <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query data-family-flow>
+  <form class="kit-add fam-form" method="get" action="{{$base}}" data-seam-query data-family-flow>
     <input type="hidden" name="kind" value="flow_add">
-    <label>Open a flow into <select name="project">{{range .FlowTargets}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
-    <fieldset class="fam-choices"><legend>for</legend>{{range $d.FlowKinds}}<label class="fam-choice"><input type="checkbox" name="kinds" value="{{.}}"> {{.}}</label>{{end}}</fieldset>
+    <label class="kit-filter fam-flow-into"><span>Open a flow into</span><select class="kit-select" name="project">{{range .FlowTargets}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+    <fieldset class="kit-checks fam-flow-kinds"><legend class="kit-label">for</legend>{{range $d.FlowKinds}}<label class="kit-check"><input type="checkbox" name="kinds" value="{{.}}"><span>{{.}}</span></label>{{end}}</fieldset>
     <button class="btn" type="submit">Preview</button>
   </form>
   {{end}}
 </section>
 
 {{if $on}}
-<section aria-labelledby="fam-unfence-title">
-  <h2 id="fam-unfence-title">Unfence</h2>
-  <p class="held-sub">Dissolves the family: every member leaves at the level it presents now, never open, and every standing flow ends.</p>
-  <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
+<section class="kit-sec fam-unfence" aria-labelledby="fam-unfence-title">
+  <header class="kit-head"><h2 id="fam-unfence-title">{{icon "lock-open"}}Unfence</h2></header>
+  <p class="kit-note">Dissolves the family: every member leaves at the level it presents now, never open, and every standing flow ends.</p>
+  <form class="kit-add fam-form fam-flat" method="get" action="{{$base}}" data-seam-query>
     <input type="hidden" name="kind" value="unfence">
-    <button class="btn small" type="submit">Unfence…</button>
+    <button class="btn small danger" type="submit">Unfence…</button>
   </form>
 </section>
 {{end}}
+</div>
+</div>
 
-<section aria-labelledby="fam-changes-title" id="family-changes">
-  <h2 id="fam-changes-title">Change record</h2>
+<section class="kit-sec" aria-labelledby="fam-changes-title" id="family-changes">
+  <header class="kit-head">
+    <h2 id="fam-changes-title">{{icon "history"}}Change record</h2>
+    <p class="kit-gloss">Every change applied to this family, newest first.</p>
+    {{if .Changes}}<span class="kit-count">{{len .Changes}}</span>{{end}}
+  </header>
   {{if .Changes}}
-  <ul class="access-list">
+  <ul class="kit-rows fam-record">
     {{range .Changes}}
-    <li class="access-item" data-change="{{.ID}}" data-change-kind="{{.Kind}}">
-      <span class="badge{{if .Release}} warn{{end}}">{{if .Release}}release{{else}}tightening{{end}}</span>
-      <strong>{{.Summary}}</strong>
-      <small>{{clockDate .At}} &middot; {{if eq .Proof "passkey"}}approved with a passkey{{else}}confirmed{{end}} by {{.DecidedBy}} &middot; <code title="{{.Hash}}">{{.ShortHash}}</code></small>
+    <li class="kit-row" data-change="{{.ID}}" data-change-kind="{{.Kind}}">
+      <div class="kit-main">
+        <p class="kit-title">{{.Summary}}</p>
+        <p class="kit-sub">{{if eq .Proof "passkey"}}approved with a passkey{{else}}confirmed{{end}} by {{.DecidedBy}} &middot; <code title="{{.Hash}}">{{.ShortHash}}</code></p>
+      </div>
+      <div class="kit-end">
+        <span class="badge compact{{if .Release}} warn{{else}} quiet{{end}}">{{if .Release}}release{{else}}tightening{{end}}</span>
+        <span class="kit-when">{{clockDate .At}}</span>
+      </div>
     </li>
     {{end}}
   </ul>
   {{else}}
-  <p class="held-sub">No change recorded.</p>
+  <p class="kit-empty">{{icon "history"}}<span>No change recorded.</span></p>
   {{end}}
 </section>
 {{end}}{{end}}
 
 {{define "family-preview"}}{{with .Preview}}
-<div class="crumb"><a href="/console/families">Families</a> <span class="faint">/</span> <a href="{{.Back}}">{{.Change.Family}}</a> <span class="faint">/</span> <b>Preview</b></div>
+<nav class="wr-crumb fam-crumb" aria-label="Where this is"><a href="/console/families">Families</a><span aria-hidden="true"> &rsaquo; </span><a href="{{.Back}}">{{.Change.Family}}</a><span aria-hidden="true"> &rsaquo; </span><span>Preview</span></nav>
 <section class="door fam-preview" aria-labelledby="fam-preview-title" data-family-preview data-proof="{{.Proof}}"{{if .Release}} data-release{{end}}{{if .Blocked}} data-blocked{{end}}>
+  <div class="door-medallion" aria-hidden="true">{{if .Release}}{{icon "lock-open"}}{{else}}{{icon "lock"}}{{end}}</div>
   <h1 class="door-title" id="fam-preview-title">{{.Summary}}?</h1>
   {{if .Release}}
   <p class="door-sub"><span class="badge warn">release</span> {{with .ReleaseWhy}}{{.}}{{else}}This change lets content reach a place it could not reach before.{{end}}</p>
@@ -222,20 +289,20 @@
   {{end}}
   {{if .Fences}}
   <h2 class="fam-hd">Fences that move</h2>
-  <ul class="fam-lines">{{range .Fences}}<li data-fence="{{.Project}}"><strong>{{.Project}}</strong>: {{.Before}} {{icon "arrow-right"}} {{.After}}</li>{{end}}</ul>
+  <ul class="door-what fam-lines">{{range .Fences}}<li data-fence="{{.Project}}">{{icon "folder-tree"}}<span><strong>{{.Project}}</strong><span class="fam-move"><span class="fam-before">{{.Before}}</span> {{icon "arrow-right"}} <span class="fam-after">{{.After}}</span></span></span></li>{{end}}</ul>
   {{end}}
   {{if .Lines}}
   <h2 class="fam-hd">What changes</h2>
-  <ul class="fam-lines">{{range .Lines}}<li{{with .Tone}} class="tone-{{.}}"{{end}}>{{.Text}}</li>{{end}}</ul>
+  <ul class="door-what fam-lines">{{range .Lines}}<li{{with .Tone}} class="tone-{{.}}"{{end}}>{{if eq .Tone "warn"}}{{icon "lock-open"}}{{else if eq .Tone "ok"}}{{icon "lock"}}{{else if eq .Tone "danger"}}{{icon "triangle-alert"}}{{else}}{{icon "arrow-right"}}{{end}}<span>{{.Text}}</span></li>{{end}}</ul>
   {{end}}
   {{if .Info}}
   <h2 class="fam-hd">As things stand now</h2>
-  <ul class="fam-lines" data-family-info>{{range .Info}}<li>{{.}}</li>{{end}}</ul>
+  <ul class="door-what fam-lines" data-family-info>{{range .Info}}<li>{{icon "info"}}<span>{{.}}</span></li>{{end}}</ul>
   {{end}}
-  <p class="door-note">Preview hash <code data-preview-hash="{{.Hash}}" title="{{.Hash}}">{{.ShortHash}}</code>{{copyBtn .Hash}}{{hintFor "the preview hash" "The SHA-256 of exactly what this page shows. The change applies only while the family still hashes to it: if anything moved since, nothing is applied and you are shown the new preview."}}</p>
+  <p class="door-note fam-hash">Preview hash <code data-preview-hash="{{.Hash}}" title="{{.Hash}}">{{.ShortHash}}</code>{{copyBtn .Hash}}{{hintFor "the preview hash" "The SHA-256 of exactly what this page shows. The change applies only while the family still hashes to it: if anything moved since, nothing is applied and you are shown the new preview."}}</p>
   <div class="door-actions">
   {{if not .On}}
-    <p class="door-notice">{{icon "triangle-alert"}}<span>Family fences are switched off: <a href="/console/settings?s=features">turn them on in Settings</a> to make this change.</span></p>
+    <p class="door-notice">{{icon "triangle-alert"}}<span>Family fences are switched off: <a href="/console/settings?s=features#feature-family_fences">turn them on in Settings</a> to make this change.</span></p>
   {{else if .Blocked}}
     <p class="door-notice">{{icon "triangle-alert"}}<span>Blocked: re-parent the projects named above, then preview it again.</span></p>
   {{else if eq .Proof "passkey"}}
@@ -263,7 +330,7 @@
       <button class="btn {{if .Release}}danger{{else}}primary{{end}}" type="submit" data-confirm="{{.Summary}}: apply it now?" data-confirm-label="Apply">{{if .Release}}Release it{{else}}Apply{{end}}</button>
     </form>
   {{end}}
-    <a class="btn small" href="{{.Back}}">Cancel</a>
+    <a class="btn small door-way" href="{{.Back}}">Cancel</a>
   </div>
   <p class="door-status" id="fam-status" data-live-skip role="status" aria-live="polite"></p>
 </section>
@@ -318,8 +385,40 @@
       }).finally(function () { go.disabled = false; });
     });
   }
+  // Fence a new family: the members are pills; a long list gets a filter,
+  // and the legend says how many are picked.
+  function pickers() {
+    var form = document.querySelector('[data-family-new]');
+    if (!form || form._seamPick) return;
+    form._seamPick = true;
+    var picks = [].slice.call(form.querySelectorAll('[data-family-choice]'));
+    var picked = form.querySelector('[data-family-picked]');
+    var find = form.querySelector('[data-family-find]');
+    var filter = form.querySelector('[data-family-filter]');
+    var none = form.querySelector('[data-family-none]');
+    function count() {
+      var n = picks.filter(function (l) { return l.querySelector('input').checked; }).length;
+      if (picked) picked.textContent = n ? n + ' picked' : '';
+    }
+    form.addEventListener('change', count);
+    count();
+    if (!find || !filter || picks.length < 9) return;
+    find.hidden = false;
+    filter.addEventListener('input', function () {
+      var q = filter.value.trim().toLowerCase(), shown = 0;
+      picks.forEach(function (l) {
+        var hit = !q || l.getAttribute('data-family-choice').toLowerCase().indexOf(q) !== -1;
+        l.hidden = !hit;
+        if (hit) shown++;
+      });
+      if (none) none.hidden = shown > 0;
+    });
+    // Enter in the filter must not submit the form half picked.
+    filter.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+  }
   enhance();
-  document.addEventListener('seam:content-updated', enhance);
+  pickers();
+  document.addEventListener('seam:content-updated', function () { enhance(); pickers(); });
 })();
 </script>
 {{end}}

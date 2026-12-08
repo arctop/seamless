@@ -265,7 +265,7 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.Features = s.effectiveFeatures(ctx)
 	lvl := s.consoleLevel(ctx)
 	pd.Level, pd.LevelOverridden = lvl.Level, lvl.Overridden
-	pd.Screens = s.offeredScreens(pd.Features, pd.Level)
+	pd.Screens = s.offeredScreens(ctx, pd.Features, pd.Level)
 	pd.Nav = s.navCounts(ctx, pd.Features)
 	pd.NavGroups = navGroups(pd.Screens, pd.Active, pd.Nav)
 	pd.VisibleScopes = strings.Join(slices.DeleteFunc(searchScopesFor(pd.Features, pd.Level),
@@ -366,6 +366,7 @@ var funcs = template.FuncMap{
 	// hint, a named one, a lease's time left, and the source chip's model.
 	"hint":       hint,
 	"hintFor":    hintFor,
+	"levelPick":  levelPick,
 	"timeLeft":   timeLeft,
 	"sourceChip": sourceChip,
 	// static is a static file's link, its version included, and build this

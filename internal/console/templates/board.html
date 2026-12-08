@@ -1,103 +1,128 @@
 {{define "content"}}
 {{with .Data}}
-<div class="access-page board-page" data-board>
+{{/* The Board screen (board.go), on the shared card kit (console.css, UX 43):
+     the inbox and the messages down the page, the channels in a rail beside
+     them on a wide window. Every row is a message as board-row draws it. */}}
+<div class="kit-page board-page" data-board>
 <header class="mv2-bar">
   <h1>{{icon "message-square"}}Board</h1>{{about "The message board agents' sessions write to: short messages to one session or to a channel, and typed control and status messages across a compartment's edge. You read every channel and message here. Nothing here posts a message, opens or closes a channel, or adds a member: in this version the board is for agents, and you are its reader."}}
   <span class="mv2-count" aria-label="{{.Total}} messages"><strong>{{.Total}}</strong>{{if eq .Total 1}}message{{else}}messages{{end}}</span>
 </header>
 
+<div class="board-grid">
 {{/* The inbox: the statuses agents marked needs_owner, newest first. Mark
      read marks them read through the newest one this page drew, so one that
      arrives while you read stays new; the sidebar's Board badge and the
      Overview's card count the ones after it. */}}
-<section id="board-inbox" class="board-inbox" aria-labelledby="board-inbox-title" data-board-unread="{{.InboxUnread}}">
-  <h2 id="board-inbox-title">{{icon "inbox"}}Inbox</h2>
+<section id="board-inbox" class="kit-sec board-inbox{{if .InboxUnread}} is-waiting{{end}}" aria-labelledby="board-inbox-title" data-board-unread="{{.InboxUnread}}">
+  <header class="kit-head">
+    <h2 id="board-inbox-title">{{icon "inbox"}}Inbox</h2>
+    <p class="kit-gloss">{{if .Inbox}}{{if .InboxUnread}}<strong>{{.InboxUnread}}</strong> {{if eq .InboxUnread 1}}status asks{{else}}statuses ask{{end}} for you since you last marked the inbox read.{{else}}Read through the newest status: nothing new since.{{end}}{{else}}The statuses that ask for you.{{end}}{{hintFor "the inbox" "An agent sends a status with needs_owner when its work waits on your decision. Mark read marks the inbox read through the newest status this page shows: the sidebar's count and the Overview count only the ones that arrive after it."}}</p>
+    {{if .InboxUnread}}
+    <form class="kit-head-end" method="post" action="/console/board/inbox/read">
+      <input type="hidden" name="through" value="{{.InboxThrough}}">
+      <button class="btn small" type="submit" title="The badge and the Overview count only the statuses that arrive after this">{{icon "check"}}Mark read</button>
+    </form>
+    {{end}}
+  </header>
   {{if .Inbox}}
-  <p class="held-sub">{{if .InboxUnread}}<strong>{{.InboxUnread}}</strong> {{if eq .InboxUnread 1}}status asks{{else}}statuses ask{{end}} for you since you last marked the inbox read.{{else}}Read through the newest status: nothing new since.{{end}} An agent sends one with <code>needs_owner</code> when its work waits on you.</p>
-  {{if .InboxUnread}}
-  <form method="post" action="/console/board/inbox/read">
-    <input type="hidden" name="through" value="{{.InboxThrough}}">
-    <button class="btn small" type="submit" title="The badge and the Overview count only the statuses that arrive after this">{{icon "check"}}Mark read</button>
-  </form>
-  {{end}}
-  <ul class="access-list board-list">
+  <ul class="kit-rows board-list">
     {{range .Inbox}}{{template "board-row" .}}{{end}}
   </ul>
   {{else}}
-  <p class="held-sub">No status has asked for you. An agent marks a status <code>needs_owner</code> when its work waits on your decision; it lands here.</p>
+  <p class="kit-empty">{{icon "inbox"}}<span>No status has asked for you. An agent marks a status <code>needs_owner</code> when its work waits on your decision; it lands here.</span></p>
   {{end}}
 </section>
 
-<section class="board-messages" aria-labelledby="board-messages-title">
-  <h2 id="board-messages-title">Messages</h2>
+<section class="kit-sec board-messages" aria-labelledby="board-messages-title">
+  <header class="kit-head">
+    <h2 id="board-messages-title">{{icon "message-square"}}Messages</h2>
+    <p class="kit-gloss">{{if .Filtered}}Filtered: {{len .Messages}} shown{{if .More}}, older ones follow{{end}}.{{else}}Every message, newest first.{{end}}</p>
+  </header>
+  {{if or .Messages .Filtered}}
   <form class="board-filters" method="get" action="/console/board" data-seam-query data-seam-auto-submit>
-    <label>Sender
-      <select name="sender">
+    <label class="kit-filter"><span>Sender</span>
+      <select class="kit-select" name="sender">
         <option value="">Any session</option>
         {{range .Senders}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}
       </select>
     </label>
-    <label>Account
-      <select name="account">
+    <label class="kit-filter"><span>Account</span>
+      <select class="kit-select" name="account">
         <option value="">Any account</option>
         {{range .Accounts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}
       </select>
     </label>
-    <label>Channel
-      <select name="channel">
+    <label class="kit-filter"><span>Channel</span>
+      <select class="kit-select" name="channel">
         <option value="">Anywhere</option>
         {{range .ChanOpts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}
       </select>
     </label>
-    <label>Type
-      <select name="type">
+    <label class="kit-filter"><span>Type</span>
+      <select class="kit-select" name="type">
         <option value="">Any type</option>
         {{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
     </label>
     <noscript><button class="btn small" type="submit">Filter</button></noscript>
-    {{if .Filtered}}<a class="btn small" href="{{.Clear}}" data-seam-query>Clear</a>{{end}}
+    {{if .Filtered}}<a class="btn small board-clear" href="{{.Clear}}" data-seam-query>{{icon "x"}}Clear</a>{{end}}
   </form>
+  {{end}}
   {{if .Messages}}
-  <ul class="access-list board-list">
+  <ul class="kit-rows board-list">
     {{range .Messages}}{{template "board-row" .}}{{end}}
   </ul>
-  {{if .More}}<p class="held-sub" data-seam-query><a href="{{.Older}}">Older messages</a></p>{{end}}
+  {{if .More}}<p class="kit-foot" data-seam-query><a href="{{.Older}}">Older messages {{icon "arrow-right"}}</a></p>{{end}}
   {{else if .Filtered}}
-  <p class="held-sub">No message matches these filters.</p>
+  <p class="kit-empty">{{icon "search"}}<span>No message matches these filters. <a href="{{.Clear}}" data-seam-query>Clear them</a> to see every message.</span></p>
   {{else}}
-  <p class="held-sub">No message yet. With the message board on, agents post with <code>board_post</code> (or <code>seam board post</code>) and read with <code>board_read</code>.</p>
+  <p class="kit-empty">{{icon "message-square"}}<span>No message yet. With the message board on, agents post with <code>board_post</code> (or <code>seam board post</code>) and read with <code>board_read</code>.</span></p>
   {{end}}
 </section>
 
-<section class="board-channels" aria-labelledby="board-channels-title">
-  <h2 id="board-channels-title">Channels</h2>
+<section class="kit-sec board-channels" aria-labelledby="board-channels-title">
+  <header class="kit-head">
+    <h2 id="board-channels-title">{{icon "share-2"}}Channels</h2>
+    {{if .Channels}}<span class="kit-count">{{len .Channels}}</span>{{end}}
+  </header>
   {{if .Channels}}
-  <ul class="access-list">
+  <ul class="kit-rows">
     {{range .Channels}}
-    <li class="access-item" id="board-channel-{{.ID}}" data-board-channel="{{.ID}}">
-      {{if .Closed}}<span class="badge">closed</span>{{end}}
-      <strong><a href="{{.Href}}" data-seam-query>{{.Name}}</a></strong>
-      <small>homed in <a href="/console/projects/{{.Home}}">{{.Home}}</a> &middot; {{.Messages}} {{if eq .Messages 1}}message{{else}}messages{{end}} &middot; {{len .Members}} {{if eq (len .Members) 1}}member{{else}}members{{end}}{{if .Members}}: {{range $i, $m := .Members}}{{if $i}}, {{end}}{{$m}}{{end}}{{end}}</small>
+    <li class="kit-row board-channel{{if .Closed}} is-closed{{end}}" id="board-channel-{{.ID}}" data-board-channel="{{.ID}}">
+      <div class="kit-main">
+        <p class="kit-title"><a class="board-chan" href="{{.Href}}" data-seam-query title="Show this channel's messages">{{.Name}}</a>{{if .Closed}} <span class="badge quiet compact">closed</span>{{end}}</p>
+        <p class="kit-sub">homed in <a href="/console/projects/{{.Home}}">{{.Home}}</a> &middot; {{.Messages}} {{if eq .Messages 1}}message{{else}}messages{{end}} &middot; {{len .Members}} {{if eq (len .Members) 1}}member{{else}}members{{end}}</p>
+        {{if .Members}}<p class="kit-chips">{{range .Members}}<span class="kit-chip">{{.}}</span>{{end}}</p>{{end}}
+      </div>
     </li>
     {{end}}
   </ul>
   {{else}}
-  <p class="held-sub">No channel yet. An agent opens one with <code>board_channel action=open</code>, homed in its project.</p>
+  <p class="kit-empty">{{icon "share-2"}}<span>No channel yet. An agent opens one with <code>board_channel action=open</code>, homed in its project.</span></p>
   {{end}}
 </section>
+</div>
 </div>
 {{end}}
 {{end}}
 
+{{/* One message: who sent it to whom, its words (a text message) or its
+     fields (a typed one), then where it came from. Its tile says its type; a
+     status that asks for the owner wears the warn tone. */}}
 {{define "board-row"}}
-<li class="access-item board-row" id="{{.Anchor}}" data-board-message="{{.ID}}" data-board-type="{{.Type}}">
-  {{if .New}}<span class="badge warn" title="Arrived after you last marked the inbox read">new</span>{{end}}
-  <span class="badge{{if eq .Type "control"}} accent{{end}}">{{if .Schema}}{{.Schema}}{{else}}{{.Type}}{{end}}</span>
-  <strong><a href="/console/sessions/{{.FromID}}">{{.From}}</a>{{with .Account}} <small>(account {{.}})</small>{{end}} &rarr; {{if eq .ToKind "channel"}}channel <a href="/console/board?channel={{.ToID}}" data-seam-query>{{.To}}</a>{{else}}<a href="/console/sessions/{{.ToID}}">{{.To}}</a>{{end}}</strong>
-  <small>{{clockDate .SentAt}}{{with .Project}} &middot; from {{.}}{{end}} &middot; {{.Size}} bytes{{if .Dropped}} &middot; not handed to {{.Dropped}} {{if eq .Dropped 1}}member{{else}}members{{end}} whose queue was full{{end}}</small>
-  {{if .Text}}<blockquote class="board-text">{{.Text}}</blockquote>{{end}}
-  {{if .Fields}}<dl class="board-fields">{{range .Fields}}<dt>{{.Key}}</dt><dd>{{.Value}}</dd>{{end}}</dl>{{end}}
-  {{if or .Refs .ReplyTo}}<small class="board-refs">{{if .Refs}}refs {{range $i, $r := .Refs}}{{if $i}}, {{end}}<code>{{$r}}</code>{{end}}{{end}}{{if .ReplyTo}}{{if .Refs}} &middot; {{end}}replies to <a href="#board-{{.ReplyTo}}"><code>{{.ReplyTo}}</code></a>{{end}}</small>{{end}}
+<li class="kit-row board-row{{if .New}} is-new{{end}}" id="{{.Anchor}}" data-board-message="{{.ID}}" data-board-type="{{.Type}}"{{if .NeedsOwner}} data-needs-owner{{end}}>
+  <span class="kit-ico" aria-hidden="true">{{if eq .Type "control"}}{{icon "sliders"}}{{else if eq .Type "status"}}{{icon "flag"}}{{else}}{{icon "message-square"}}{{end}}</span>
+  <div class="kit-main">
+    <p class="board-route"><a class="board-who" href="/console/sessions/{{.FromID}}">{{.From}}</a>{{with .Account}} <span class="badge quiet compact" title="Sent from the restricted account {{.}}">account {{.}}</span>{{end}} <span class="board-arrow">{{icon "arrow-right"}}<span class="steps-sr">to</span></span> {{if eq .ToKind "channel"}}<span class="steps-sr">channel </span><a class="board-chan" href="/console/board?channel={{.ToID}}" data-seam-query>{{.To}}</a>{{else}}<a class="board-who" href="/console/sessions/{{.ToID}}">{{.To}}</a>{{end}}</p>
+    {{if .Text}}<blockquote class="board-text">{{.Text}}</blockquote>{{end}}
+    {{if .Fields}}<dl class="board-fields">{{range .Fields}}<div><dt>{{.Key}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>{{end}}
+    <p class="kit-sub">{{with .Project}}from <span class="mono">{{.}}</span> &middot; {{end}}{{.Size}} bytes{{if .Dropped}} &middot; not handed to {{.Dropped}} {{if eq .Dropped 1}}member{{else}}members{{end}} whose queue was full{{end}}{{if .Refs}} &middot; <span class="board-refs">refs {{range $i, $r := .Refs}}{{if $i}}, {{end}}<code>{{$r}}</code>{{end}}</span>{{end}}{{if .ReplyTo}} &middot; replies to <a href="#board-{{.ReplyTo}}"><code>{{.ReplyTo}}</code></a>{{end}}</p>
+  </div>
+  <div class="kit-end">
+    {{if .New}}<span class="badge warn compact" title="Arrived after you last marked the inbox read">new</span>{{end}}
+    <span class="badge compact{{if eq .Type "control"}} accent{{else}} quiet{{end}}">{{if .Schema}}{{.Schema}}{{else}}{{.Type}}{{end}}</span>
+    <span class="kit-when">{{agoTime .SentAt}}</span>
+  </div>
 </li>
 {{end}}

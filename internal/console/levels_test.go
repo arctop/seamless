@@ -117,13 +117,13 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 		"d": true, "f": true, "j": true}, keys)
 }
 
-// Every screen the console can show -- the registry's, the lock-only ones and
-// Devices -- has a g-chord of its own: shell.js follows the first link that
+// Every screen the console can show -- the registry's, the lock-only ones,
+// Devices, Warrants and Families -- has a g-chord of its own: shell.js follows the first link that
 // carries the key, so two screens sharing one would leave the second without
 // it (the Diary took d, and Devices moved to c).
 func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 	owner := map[string]string{}
-	for _, sc := range slices.Concat(screenRegistry(), lockScreens, []screen{devicesScreen, warrantsScreen}) {
+	for _, sc := range slices.Concat(screenRegistry(), lockScreens, []screen{devicesScreen, warrantsScreen, familiesScreen}) {
 		if !sc.NavRow {
 			continue
 		}
@@ -133,6 +133,7 @@ func TestScreenChords_AreUniqueAcrossEveryScreen(t *testing.T) {
 	}
 	require.Equal(t, "diary", owner["d"])
 	require.Equal(t, "devices", owner["c"])
+	require.Equal(t, "families", owner["z"])
 }
 
 // Monotonic: each level shows everything the previous one does, with every

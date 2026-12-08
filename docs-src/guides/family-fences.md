@@ -42,7 +42,7 @@ worth a request each time an agent needs it.
   ([configuration](/reference/configuration/)).
 
 The switch gates the surfaces that make and change fences: the
-[family page](/reference/console/#family-fences)'s changes, the restricted
+[Families screen](/reference/console/#family-fences)'s changes, the restricted
 accounts' family-shaped reach, the `family_change` tool and the approval of
 proposed tasks. It never gates enforcement: a fence you made keeps holding
 with the switch off ([below](#when-the-switch-is-off)).
@@ -107,14 +107,16 @@ Isolation: confidential compartment of family example-co -- writes outside this 
 ```
 
 A project belongs to at most one fenced family, and a member of one belongs
-to no open family. Its isolation changes only on the family page (the role
+to no open family. Its isolation changes only on the Families screen (the role
 change below): the isolation control on its project page refuses a member.
 Parent links stay inside one unit, never across the family's edge and never
 to or from a compartment, and a member is not split by `gardener_split`.
 
 ## Fence a family
 
-On `/console/families`, every open family of Settings > Workspaces has
+The **Families** screen (`/console/families`) is in the sidebar's Server
+group once the switch is on, and Settings > Features and Settings > Workspaces
+both link it. On it, every open family of Settings > Workspaces has
 **Fence it at** a level, and **Fence a new family** makes one of the
 projects you pick. An open project joins as a plain member, a confidential or
 sealed one as a compartment at its own level; to make a plain member a
@@ -400,8 +402,9 @@ badge count them.
 Turning family fences off deletes nothing and loosens nothing:
 
 - **Every fence keeps holding.** The matrix never reads the switch.
-- **The family page still shows each fenced family, read-only.** Nothing on
-  it can be pressed, and every change route answers that the feature is off.
+- **The Families screen still shows each fenced family, read-only.** It stays
+  in the sidebar while a fence holds; nothing on it can be pressed, and every
+  change route answers that the feature is off.
 - **A family-shaped restricted entry reaches nothing**, and `family_change` is
   not offered.
 - **Proposed tasks still show, marked proposed,** with nothing to press, and
