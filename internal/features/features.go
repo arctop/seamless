@@ -122,9 +122,11 @@ const MessageBoard Key = "message_board"
 // tool a configured account confirms the family's pure tightenings with is
 // offered only while it is on. It owns no tool of the catalog's (the
 // family_change tool is registered only for a config that lets an account
-// tighten) and no sidebar screen: the console's family page and the approval
-// of proposed tasks (FF6) take their changes only while it is on, and a fence
-// that exists still shows there, read-only, with it off. While it is on,
+// tighten). Its Families screen is placed beside the console's registry
+// (console families.go), since it outlives the switch, so it is named in
+// Surfaces rather than NavIDs: the screen and the approval of proposed tasks
+// (FF6) take their changes only while it is on, and a fence that exists
+// still shows there, read-only, with it off. While it is on,
 // access requests are on too, whatever isolation.requests says (RequestsOn).
 // Turning it off deletes nothing.
 const FamilyFences Key = "family_fences"
@@ -322,7 +324,7 @@ var registry = []Feature{
 			"too. A fence that exists keeps holding while this is off.",
 		Line: "Fences a family of projects as one unit, with compartments inside.",
 		Surfaces: []string{
-			"the family page's changes and the approval of proposed tasks (a fenced family still shows, read-only)",
+			"the Families screen's changes and the approval of proposed tasks (a fenced family still shows, read-only)",
 		},
 		Default: false,
 		get:     func(c config.Features) bool { return c.FamilyFences },

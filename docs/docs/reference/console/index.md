@@ -462,7 +462,7 @@ a superseded or archived memory finds it here too, with its status.
 |---|---|
 | `Cmd/Ctrl+K` | Search or jump to a section |
 | `/` | Focus this screen's filter; open the palette where there is none |
-| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `y` System, `v` Privacy, `c` Devices, `,` Settings |
+| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings |
 | `j` / `k` | Next / previous item in a library rail (Gardener, Labs, Trials), the Memories list, the Notes list or the Tasks list, or, on [an item's own page](#item-page), in the list it is in |
 | `Enter` | On the Memories, Notes or Tasks list, open the focused row's own page |
 | `p` | Open the project switcher on Memories, Notes, Tasks and Plans |
@@ -2092,7 +2092,7 @@ member.
   account (a restricted account, or your own), channel (or the direct
   messages) and type (`text`, `control`, `status`). Each row names the sender
   and its account, where it went, when, the project it was posted from and
-  its size; a text message's words, a typed message's fields one per line,
+  its size; a text message's words, a typed message's fields, each labeled,
   its refs and the message it replies to. A channel post a member's full queue
   skipped says how many members were not handed it. **Older messages** pages
   back.
@@ -2192,20 +2192,26 @@ also why plan totals must never be summed across plans.
 
 [Fence a family of projects](https://thereisnospoon.org/docs/guides/family-fences/) is the guide: the
 layout, releases and tightenings, standing flows, restricted accounts and the
-clearance rule. `/console/families` is the family page, shown only while
+clearance rule. `/console/families` is the Families screen, shown only while
 [family fences](#optional-features) are on or a fenced family exists: switched
-off with none, it answers as a switched-off screen, and Settings > Workspaces
-does not link it. It lists each fenced family - its level, its members with
-their roles, its standing flows and its change record - and the open families
-of Settings > Workspaces, each with **Fence it**, under a form that fences a new
-family from registered projects. `/console/families/{name}` is one fenced
-family, with a form for each change: attach a project, detach one, change a
-member's role (a plain member, or a confidential or sealed compartment),
-change the family's level, open a standing flow out of the family into a
-project outside it (for tasks, notes, board messages or warrants), end one, or
-unfence the family.
+off with none, it answers as a switched-off screen, and nothing links it.
+While it shows it is in the sidebar's Server group at every
+[level](#choose-how-much-you-see), and `g` then `z` opens it; the Family
+fences row of [Settings > Features](#optional-features) and the **Fenced
+families** panel of [Settings > Workspaces](#workspaces) open it too. It lists
+each fenced family - its level, how many members, compartments and standing
+flows it has, and its members as chips, a compartment in its level's color -
+and the open families of Settings > Workspaces, each with **Fence it at** a
+level, over **Fence a new family**: a name, a level and the registered
+projects to pick, with a filter once there are many.
+`/console/families/{name}` is one fenced family: its members with their roles,
+its level, its standing flows and its change record. Each member's **Change**
+menu makes it a plain member or a confidential or sealed compartment, or
+detaches it; **Attach a project** is under the members; the level, **Open a
+flow into** a project outside the family (for tasks, notes, board messages or
+warrants), a flow's **End** and **Unfence** are beside them.
 
-**Every change shows its preview first.** A change form opens
+**Every change shows its preview first.** Each of those opens
 `/console/families/{name}/change` (a change that fences a new family,
 `/console/families?kind=fence`): the fences that move, what changes, in the
 danger tone when it is a release, and, as things stand now, the live grants it
@@ -2612,8 +2618,10 @@ as is the Overview's **Needs you** card for them (`warrant-signature`) and the
 [Approve actions with warrants](https://thereisnospoon.org/docs/guides/warrants/) is the guide: the config,
 the automatic tier, signing, renewal and what Seamless cannot promise.
 
-- **Waiting for your signature** - each warrant with its action, executor,
-  requester, time left, the start of its hash and the executor's precheck flags.
+- **Waiting for your signature** - each warrant with its action, its target
+  (what tells two requests for one action apart), executor, requester, time
+  left, the start of its hash and the executor's precheck flags, and
+  **Review**, which opens its page.
   A warrant whose action its catalog marks batchable has a box: choose up to
   `warrants.max_batch` and **Sign the chosen together** opens a batch page.
 - **Automatic, waiting for the executor**, **Signed, not yet claimed** and
@@ -2632,7 +2640,9 @@ invisible and reordering characters as marked escapes. The bytes themselves are
 under **The bytes you sign**, with a download. A scope warrant's page also shows
 its [renewal chain](#warrant-renewals) and the way to renew it.
 
-**Sign** offers what the warrant's catalog and your tier accept:
+**Sign** offers what the warrant's catalog and your tier accept. Where a
+passkey can sign in this browser it comes first, and the SSH way is folded
+under it:
 
 - **With a passkey** - in the signed-in browser on the passkey origin, once a
   passkey is enrolled under this daemon's relying party
@@ -2818,7 +2828,8 @@ Optional features are the parts of Seamless you can switch on and off, and they
 ship **off**: a fresh install exposes none of them until you turn one on. The
 section is one row per feature: its icon, its name, a one-line description, a
 chip for the data it keeps when it holds any ("8 trials kept", "1 write held"),
-and its switch. The name's [hint](#shared-parts) holds the rest: what the
+a link to each screen the feature owns that your sidebar shows (**Open
+Board**, **Open Families**), and its switch. The name's [hint](#shared-parts) holds the rest: what the
 feature is, a generated sentence naming exactly what turning it off takes away
 ("Turning this off hides the Labs & Trials screens, ..."), and, while it holds
 data, what is kept ("Data kept: 12 trials across 3 labs"). A switch saves as
@@ -2919,11 +2930,11 @@ tightenings, never a release. Turn it on here, with
 `features.family_fences: true` in the config file, or with
 `SEAMLESS_FEATURES_FAMILY_FENCES=true`; the Home welcome card offers it,
 unchecked, after tool-time rules, since it changes what agents can reach. It
-owns [the family page](#family-fences) and the approval of proposed tasks, and
+owns [the Families screen](#family-fences) and the approval of proposed tasks, and
 while it is on, access requests are on too, whatever `isolation.requests` says
 ([Asking for access](https://thereisnospoon.org/docs/concepts/project-isolation/#asking-for-access)). Off,
 a family-shaped entry reaches nothing, `family_change` is not offered, and
-nothing on the family page or a proposals panel can be pressed; a fence that
+nothing on the Families screen or a proposals panel can be pressed; a fence that
 exists keeps holding and still shows there, read-only, and nothing is deleted.
 [Fence a family of projects](https://thereisnospoon.org/docs/guides/family-fences/) walks through it.
 
@@ -3297,7 +3308,11 @@ groupings that [`seamlessd family`](https://thereisnospoon.org/docs/reference/cl
 manages from the CLI - the same `project_families` setting, so a change on either
 surface shows up on the other. Members are chosen from a closed picker of
 registered projects; the CLI is the route for pre-registering a slug that does
-not exist yet. Below it, one bounded directory lists every project with its repo
+not exist yet. While the [Families](#family-fences) screen shows, a **Fenced
+families** panel follows: each fenced family with its level, its members and a
+way into its page, and **Manage fences**, which opens the screen (**View
+fences** while family fences are off and a fence still holds). Below it, one
+bounded directory lists every project with its repo
 routes, plus a Family column when any project has a family or a parent. A repo
 route ties a repository folder to a project: an agent that starts in that folder,
 or anywhere under it, works in that project. **Find a project** narrows the rows

@@ -1083,3 +1083,43 @@ func TestFeatureCards_NeedsPeerAuthNote(t *testing.T) {
 	cards = withPeerAuth([]featureCard{{Key: string(features.Warrants)}}, true)
 	require.Empty(t, cards[0].Needs)
 }
+
+// A feature's Settings row links the screens it owns that the sidebar offers
+// (withFeatureScreens), so a feature just turned on is one click from where
+// it lives: never a screen of a feature that is off, one this level hides, or
+// one that does not exist on this install (Warrants without peer_auth).
+func TestSettingsFeatures_RowsLinkTheirScreens(t *testing.T) {
+	link := func(href, label string) string {
+		return `href="` + href + `" data-feature-screen="` + href + `">Open ` + label + ` `
+	}
+	_, mux := newConsoleFeatures(t, featuresAll(true))
+	page := getHTMLBody(t, mux, "/console/settings?s=features")
+	for href, label := range map[string]string{"/console/labs": "Labs", "/console/trials": "Trials",
+		"/console/held": "Held", "/console/locks": "Locks", "/console/diary": "Diary", "/console/board": "Board",
+		"/console/families": "Families"} {
+		require.Contains(t, page, link(href, label))
+	}
+	require.NotContains(t, page, `data-feature-screen="/console/warrants"`, "no Warrants screen without peer_auth")
+	require.Equal(t, 7, strings.Count(page, "data-feature-screen="), "tool-time rules owns no screen")
+
+	_, basic := newConsoleLevel(t, featuresAll(true), "basic")
+	page = getHTMLBody(t, basic, "/console/settings?s=features")
+	require.Contains(t, page, link("/console/board", "Board"))
+	require.Contains(t, page, link("/console/families", "Families"))
+	require.NotContains(t, page, `data-feature-screen="/console/labs"`, "Basic hides Labs, so its row does not send the owner there")
+
+	_, off := newConsoleFeatures(t, featuresAll(false))
+	require.NotContains(t, getHTMLBody(t, off, "/console/settings?s=features"), "data-feature-screen=")
+}
+
+// The rows' links come from the offered screens, in their order, by the
+// feature each screen names; a screen with no feature links from no row.
+func TestWithFeatureScreens(t *testing.T) {
+	cards := []featureCard{{Key: string(features.Research)}, {Key: string(features.ToolRules)}, {Key: string(features.FamilyFences)}}
+	offered := withFamiliesScreen(visibleScreens(featuresAll(true), levelAdvanced), true)
+	got := withFeatureScreens(cards, offered)
+	require.Equal(t, []featureScreen{{Label: "Labs", Href: "/console/labs"}, {Label: "Trials", Href: "/console/trials"}}, got[0].Screens)
+	require.Empty(t, got[1].Screens)
+	require.Equal(t, []featureScreen{{Label: "Families", Href: "/console/families"}}, got[2].Screens)
+	require.Empty(t, withFeatureScreens([]featureCard{{Key: string(features.Research)}}, nil)[0].Screens)
+}

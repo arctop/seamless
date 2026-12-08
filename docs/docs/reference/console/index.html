@@ -1175,7 +1175,7 @@ a superseded or archived memory finds it here too, with its status.</p>
 </tr>
 <tr>
 <td><code>g</code> then a key</td>
-<td>Go to a section (pressing <code>g</code> shows every key it can take, until your next key, <code>Esc</code> or a click): <code>a</code> Access requests, <code>k</code> Approvers, <code>o</code> Overview, <code>n</code> Now, <code>i</code> Interactions, <code>f</code> Mishaps, <code>d</code> Diary, <code>w</code> Projects, <code>p</code> Plans, <code>t</code> Tasks, <code>s</code> Sessions, <code>b</code> Locks, <code>j</code> Board, <code>m</code> Memories, <code>e</code> Notes, <code>r</code> Retrieval, <code>g</code> Gardener, <code>h</code> Held, <code>l</code> Labs, <code>x</code> Trials, <code>y</code> System, <code>v</code> Privacy, <code>c</code> Devices, <code>,</code> Settings</td>
+<td>Go to a section (pressing <code>g</code> shows every key it can take, until your next key, <code>Esc</code> or a click): <code>a</code> Access requests, <code>k</code> Approvers, <code>o</code> Overview, <code>n</code> Now, <code>i</code> Interactions, <code>f</code> Mishaps, <code>d</code> Diary, <code>w</code> Projects, <code>p</code> Plans, <code>t</code> Tasks, <code>s</code> Sessions, <code>b</code> Locks, <code>j</code> Board, <code>m</code> Memories, <code>e</code> Notes, <code>r</code> Retrieval, <code>g</code> Gardener, <code>h</code> Held, <code>l</code> Labs, <code>x</code> Trials, <code>u</code> Warrants, <code>y</code> System, <code>v</code> Privacy, <code>z</code> Families, <code>c</code> Devices, <code>,</code> Settings</td>
 </tr>
 <tr>
 <td><code>j</code> / <code>k</code></td>
@@ -3176,7 +3176,7 @@ the new ones.</li>
 account (a restricted account, or your own), channel (or the direct
 messages) and type (<code>text</code>, <code>control</code>, <code>status</code>). Each row names the sender
 and its account, where it went, when, the project it was posted from and
-its size; a text message's words, a typed message's fields one per line,
+its size; a text message's words, a typed message's fields, each labeled,
 its refs and the message it replies to. A channel post a member's full queue
 skipped says how many members were not handed it. <strong>Older messages</strong> pages
 back.</li>
@@ -3290,19 +3290,25 @@ also why plan totals must never be summed across plans.</p>
 <h2 id="family-fences">Families</h2>
 <p><a href="../../guides/family-fences/">Fence a family of projects</a> is the guide: the
 layout, releases and tightenings, standing flows, restricted accounts and the
-clearance rule. <code>/console/families</code> is the family page, shown only while
+clearance rule. <code>/console/families</code> is the Families screen, shown only while
 <a href="#optional-features">family fences</a> are on or a fenced family exists: switched
-off with none, it answers as a switched-off screen, and Settings &gt; Workspaces
-does not link it. It lists each fenced family - its level, its members with
-their roles, its standing flows and its change record - and the open families
-of Settings &gt; Workspaces, each with <strong>Fence it</strong>, under a form that fences a new
-family from registered projects. <code>/console/families/{name}</code> is one fenced
-family, with a form for each change: attach a project, detach one, change a
-member's role (a plain member, or a confidential or sealed compartment),
-change the family's level, open a standing flow out of the family into a
-project outside it (for tasks, notes, board messages or warrants), end one, or
-unfence the family.</p>
-<p><strong>Every change shows its preview first.</strong> A change form opens
+off with none, it answers as a switched-off screen, and nothing links it.
+While it shows it is in the sidebar's Server group at every
+<a href="#choose-how-much-you-see">level</a>, and <code>g</code> then <code>z</code> opens it; the Family
+fences row of <a href="#optional-features">Settings &gt; Features</a> and the <strong>Fenced
+families</strong> panel of <a href="#workspaces">Settings &gt; Workspaces</a> open it too. It lists
+each fenced family - its level, how many members, compartments and standing
+flows it has, and its members as chips, a compartment in its level's color -
+and the open families of Settings &gt; Workspaces, each with <strong>Fence it at</strong> a
+level, over <strong>Fence a new family</strong>: a name, a level and the registered
+projects to pick, with a filter once there are many.
+<code>/console/families/{name}</code> is one fenced family: its members with their roles,
+its level, its standing flows and its change record. Each member's <strong>Change</strong>
+menu makes it a plain member or a confidential or sealed compartment, or
+detaches it; <strong>Attach a project</strong> is under the members; the level, <strong>Open a
+flow into</strong> a project outside the family (for tasks, notes, board messages or
+warrants), a flow's <strong>End</strong> and <strong>Unfence</strong> are beside them.</p>
+<p><strong>Every change shows its preview first.</strong> Each of those opens
 <code>/console/families/{name}/change</code> (a change that fences a new family,
 <code>/console/families?kind=fence</code>): the fences that move, what changes, in the
 danger tone when it is a release, and, as things stand now, the live grants it
@@ -3662,8 +3668,10 @@ as is the Overview's <strong>Needs you</strong> card for them (<code>warrant-sig
 <a href="../../guides/warrants/">Approve actions with warrants</a> is the guide: the config,
 the automatic tier, signing, renewal and what Seamless cannot promise.</p>
 <ul>
-<li><strong>Waiting for your signature</strong> - each warrant with its action, executor,
-requester, time left, the start of its hash and the executor's precheck flags.
+<li><strong>Waiting for your signature</strong> - each warrant with its action, its target
+(what tells two requests for one action apart), executor, requester, time
+left, the start of its hash and the executor's precheck flags, and
+<strong>Review</strong>, which opens its page.
 A warrant whose action its catalog marks batchable has a box: choose up to
 <code>warrants.max_batch</code> and <strong>Sign the chosen together</strong> opens a batch page.</li>
 <li><strong>Automatic, waiting for the executor</strong>, <strong>Signed, not yet claimed</strong> and
@@ -3681,7 +3689,9 @@ precheck flags, and the hash in groups of eight. Strings are shown with their
 invisible and reordering characters as marked escapes. The bytes themselves are
 under <strong>The bytes you sign</strong>, with a download. A scope warrant's page also shows
 its <a href="#warrant-renewals">renewal chain</a> and the way to renew it.</p>
-<p><strong>Sign</strong> offers what the warrant's catalog and your tier accept:</p>
+<p><strong>Sign</strong> offers what the warrant's catalog and your tier accept. Where a
+passkey can sign in this browser it comes first, and the SSH way is folded
+under it:</p>
 <ul>
 <li><strong>With a passkey</strong> - in the signed-in browser on the passkey origin, once a
 passkey is enrolled under this daemon's relying party
@@ -3850,7 +3860,8 @@ else: no other part of the console, and nothing an agent receives.</p>
 ship <strong>off</strong>: a fresh install exposes none of them until you turn one on. The
 section is one row per feature: its icon, its name, a one-line description, a
 chip for the data it keeps when it holds any (&quot;8 trials kept&quot;, &quot;1 write held&quot;),
-and its switch. The name's <a href="#shared-parts">hint</a> holds the rest: what the
+a link to each screen the feature owns that your sidebar shows (<strong>Open
+Board</strong>, <strong>Open Families</strong>), and its switch. The name's <a href="#shared-parts">hint</a> holds the rest: what the
 feature is, a generated sentence naming exactly what turning it off takes away
 (&quot;Turning this off hides the Labs &amp; Trials screens, ...&quot;), and, while it holds
 data, what is kept (&quot;Data kept: 12 trials across 3 labs&quot;). A switch saves as
@@ -3941,11 +3952,11 @@ tightenings, never a release. Turn it on here, with
 <code>features.family_fences: true</code> in the config file, or with
 <code>SEAMLESS_FEATURES_FAMILY_FENCES=true</code>; the Home welcome card offers it,
 unchecked, after tool-time rules, since it changes what agents can reach. It
-owns <a href="#family-fences">the family page</a> and the approval of proposed tasks, and
+owns <a href="#family-fences">the Families screen</a> and the approval of proposed tasks, and
 while it is on, access requests are on too, whatever <code>isolation.requests</code> says
 (<a href="../../concepts/project-isolation/#asking-for-access">Asking for access</a>). Off,
 a family-shaped entry reaches nothing, <code>family_change</code> is not offered, and
-nothing on the family page or a proposals panel can be pressed; a fence that
+nothing on the Families screen or a proposals panel can be pressed; a fence that
 exists keeps holding and still shows there, read-only, and nothing is deleted.
 <a href="../../guides/family-fences/">Fence a family of projects</a> walks through it.</p>
 <p><strong>Warrants</strong> let an agent request an action an executor outside Seamless
@@ -4311,7 +4322,11 @@ groupings that <a href="../../reference/cli-seamlessd/#seamlessd_family"><code>s
 manages from the CLI - the same <code>project_families</code> setting, so a change on either
 surface shows up on the other. Members are chosen from a closed picker of
 registered projects; the CLI is the route for pre-registering a slug that does
-not exist yet. Below it, one bounded directory lists every project with its repo
+not exist yet. While the <a href="#family-fences">Families</a> screen shows, a <strong>Fenced
+families</strong> panel follows: each fenced family with its level, its members and a
+way into its page, and <strong>Manage fences</strong>, which opens the screen (<strong>View
+fences</strong> while family fences are off and a fence still holds). Below it, one
+bounded directory lists every project with its repo
 routes, plus a Family column when any project has a family or a parent. A repo
 route ties a repository folder to a project: an agent that starts in that folder,
 or anywhere under it, works in that project. <strong>Find a project</strong> narrows the rows

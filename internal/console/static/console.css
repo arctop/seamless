@@ -9241,57 +9241,6 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .ap-export-keys { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .ap-export-keys code { margin-left: 6px; color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs); }
 
-/* Warrants (warrants.html): the queue, a warrant's page and a batch's. Every
-   field is structured; strings are monospace, and an escaped character
-   (.wr-esc) is boxed so it never reads as the text around it. */
-.wr-sec { margin: 0 0 22px; min-width: 0; }
-.wr-sec > h2 { display: inline-block; margin: 0 0 8px; font-size: var(--text-md); }
-.wr-sec h3 { margin: 0 0 6px; font-size: var(--text-sm); }
-.wr-item .wr-row-title { color: var(--ink); text-decoration: none; }
-.wr-item .wr-row-title:hover { text-decoration: underline; }
-.wr-pick { display: inline-flex; align-items: center; }
-.wr-batch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
-.wr-batch-bar .held-sub { margin: 0; }
-.wr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; margin: 0 0 16px; }
-.wr-head h1 { margin: 0; font-size: var(--text-2xl); overflow-wrap: anywhere; }
-.wr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.wr-problem { margin-bottom: 16px; }
-.wr-facts { display: grid; grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: var(--text-sm); }
-.wr-facts dt { color: var(--muted); }
-.wr-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.wr-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
-.wr-table th, .wr-table td { padding: 6px 10px; border-top: 1px solid var(--border); text-align: left; vertical-align: top; }
-.wr-table th { width: 30%; color: var(--muted); font-weight: 500; }
-.wr-table code, .wr-facts code, .wr-pre code { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; white-space: pre-wrap; }
-.wr-esc {
-  display: inline-block; margin: 0 1px; padding: 0 3px; border: 1px solid var(--warn); border-radius: var(--radius-xs);
-  color: var(--warn); font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.3;
-}
-.wr-hash { display: inline-flex; flex-wrap: wrap; gap: 0 0.55em; font-family: var(--font-mono); font-size: var(--text-xs); }
-.wr-hash-row .wr-hash { flex: 1; font-size: var(--text-sm); }
-.wr-hash-inline { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
-.wr-member-hash { flex-basis: 100%; color: var(--muted); }
-.wr-quote { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--border-strong); background: var(--surface); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
-.wr-quote p { margin: 4px 0 0; font-size: var(--text-sm); }
-.wr-quote blockquote { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); }
-.wr-label { margin: 0; color: var(--faint); font-size: var(--text-2xs); font-weight: 700; letter-spacing: var(--tracking-wider); text-transform: uppercase; }
-.wr-pre { display: grid; gap: 6px; margin: 0; padding-left: 1.2em; font-size: var(--text-sm); }
-.wr-sign .wr-way { padding: 12px 16px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-solid); }
-.wr-sig-form { display: grid; gap: 8px; margin-top: 8px; }
-.wr-sig-form textarea { width: 100%; font-family: var(--font-mono); font-size: var(--text-xs); }
-.wr-sig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.wr-file { position: relative; overflow: hidden; }
-.wr-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.wr-tighten { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.wr-tighten form { margin: 0; }
-.wr-tighten .held-sub { flex-basis: 100%; margin: 0; }
-.wr-bytes summary { cursor: pointer; color: var(--muted); font-size: var(--text-sm); }
-.wr-canonical {
-  max-height: 22rem; overflow: auto; margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border);
-  border-radius: var(--radius-sm); background: var(--paper); font-family: var(--font-mono); font-size: var(--text-xs);
-  white-space: pre-wrap; overflow-wrap: anywhere;
-}
-
 /* Sign-in and Add a passkey (login.html, signin_add.html): the hero bare on
    the sky, and one card. */
 .login-shell { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); align-items: center; gap: clamp(28px, 6vw, 72px); width: min(1040px, 100%); }
@@ -9973,29 +9922,535 @@ html:not(.js) .brief-preview { display: none; }
   .now-zone-note { order: 3; flex-basis: 100%; }
 }
 
-/* FF6: the family page (families.go) and the proposed tasks' approval
-   (proposals.go). A family's change forms are inline GET forms that open the
-   change's preview; the preview lists the fences that move, what changes
-   (a release in the danger tone) and the counts as things stand. */
-.fam-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
-.access-item .fam-form { margin: 0 0 0 auto; }
-.fam-form select, .fam-form input[type="text"] { min-width: 0; max-width: 100%; }
-.fam-new { flex-direction: column; align-items: flex-start; }
-.fam-choices { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.fam-choices legend { padding: 0 4px; color: var(--muted); font-size: var(--text-xs); }
-.fam-choice { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: var(--text-sm); }
-.fam-hd { margin: 16px 0 4px; font-size: var(--text-sm); font-weight: 650; color: var(--ink); }
-.fam-lines { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-.fam-lines li { font-size: var(--text-sm); }
-.fam-lines li .ico { width: 12px; height: 12px; vertical-align: -1px; }
-.fam-lines li.tone-danger { color: var(--danger); font-weight: 600; }
-.fam-lines li.tone-warn { color: var(--warn); }
-.fam-lines li.tone-ok { color: var(--ok); }
-.fam-preview code { overflow-wrap: anywhere; }
-.fam-proposals .access-item { flex-wrap: wrap; align-items: flex-start; }
-.fam-proposal > input[type="checkbox"] { margin-top: 3px; }
-.fam-proposal-body { flex: 1 1 100%; max-height: 18em; overflow: auto; padding: 8px 10px; border-left: 2px solid var(--border); font-size: var(--text-sm); }
-.fam-deps { flex: 1 1 100%; margin: 0; color: var(--muted); font-size: var(--text-xs); }
-.fam-approve > .btn.primary { margin-top: 10px; }
+/* FF6: a proposed step in a plan's timeline (proposals.go) wears a dotted
+   mark; the family page and the approval panel are drawn below, on the kit
+   (UX 43). */
 .tl-row[data-mark="proposed"] .tl-mark { border-color: var(--warn); border-style: dotted; }
 .step.proposed .dot { border-color: var(--warn); border-style: dotted; }
+
+/* UX 43: Board, Warrants and Families on one kit. The three screens the
+   message board, warrants and family fences added are built from the same
+   few parts, so they read as the Tasks list and Settings do: a section is
+   one card (.kit-sec) with a head (.kit-head: its name, a gloss, and its
+   count or its control at the end) over ruled rows (.kit-row: a tile, the
+   words, and the chips, time and actions at the end); an empty section says
+   so in the card (.kit-empty); a select, a text field and a checkbox pill
+   wear the console's own controls. A card never clips, so a hint or a menu
+   opens past its edge. Tokens only. */
+.kit-page { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.kit-page > .mv2-bar { margin-bottom: 0; }
+.kit-lede { max-width: 96ch; margin: -6px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; }
+.kit-sec {
+  min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 2%, var(--surface)); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
+}
+.kit-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 46px; padding: 8px 16px;
+  border-bottom: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: color-mix(in oklab, var(--ink) 3%, transparent);
+}
+.kit-sec > .kit-head:last-child { border-bottom: 0; border-radius: var(--radius-lg); }
+.kit-head h2 {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-family: var(--font-sans);
+  font-size: var(--text-xs); font-weight: 700; letter-spacing: var(--tracking-wide); line-height: 1.4; text-transform: uppercase;
+}
+.kit-head h2 > .ico { flex: none; width: 14px; height: 14px; color: var(--brand); }
+.kit-gloss { flex: 1 1 260px; min-width: 0; margin: 0; color: var(--faint); font-size: var(--text-xs); line-height: 1.5; }
+.kit-gloss strong { color: var(--ink-2); font-weight: 650; }
+.kit-gloss .hint, .kit-head h2 .hint, .kit-title .hint, .kit-sub .hint { vertical-align: -6px; }
+.kit-head h2 .hint { letter-spacing: 0; text-transform: none; }
+.kit-head-end { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 0 auto; }
+.kit-count { margin-left: auto; color: var(--faint); font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.kit-rows { margin: 0; padding: 0; list-style: none; }
+.kit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; padding: 12px 16px; }
+.kit-row + .kit-row, .kit-rows + .kit-foot, .kit-rows + .kit-add, .kit-empty + .kit-add { border-top: 1px solid color-mix(in oklab, var(--border) 80%, transparent); }
+.kit-ico {
+  display: grid; flex: none; place-items: center; align-self: flex-start; width: 34px; height: 34px;
+  border-radius: var(--radius-sm); background: var(--surface-2); color: var(--brand);
+}
+.kit-ico .ico { width: 16px; height: 16px; }
+.kit-main { flex: 1 1 300px; min-width: 0; }
+.kit-title { margin: 0; color: var(--ink); font-size: var(--text-base); font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.kit-title a { color: inherit; }
+.kit-title a:hover { color: var(--brand); text-decoration: none; }
+.kit-title code, .kit-sub code { font-family: var(--font-mono); font-size: 0.92em; }
+.kit-sub { margin: 2px 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.55; overflow-wrap: anywhere; }
+.kit-sub .mono { color: var(--ink-2); }
+.kit-end { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; margin: 0 0 0 auto; }
+.kit-end form { display: inline-flex; margin: 0; }
+.kit-when { color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kit-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 0; }
+.kit-chip {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 8px; border: 1px solid var(--border);
+  border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, transparent); color: var(--ink-2);
+  font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.6; overflow-wrap: anywhere;
+}
+a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); color: var(--brand); text-decoration: none; }
+.kit-chip .ico { flex: none; width: 10px; height: 10px; }
+.kit-chip.is-confidential { border-color: color-mix(in oklab, var(--warn) 34%, transparent); background: var(--warn-soft); color: var(--warn); }
+.kit-chip.is-sealed { border-color: color-mix(in oklab, var(--danger) 34%, transparent); background: var(--danger-soft); color: var(--danger); }
+.kit-empty { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 16px; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; }
+.kit-empty > .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--faint); }
+.kit-empty code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); }
+.kit-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; padding: 10px 16px;
+  color: var(--muted); font-size: var(--text-xs); line-height: 1.5;
+}
+.kit-foot a { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.kit-foot a .ico { width: 12px; height: 12px; }
+.kit-note { margin: 0; padding: 10px 16px 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; }
+
+/* The kit's controls: a select and a text field as the console draws them,
+   a labeled filter (the label over its select), and a checkbox as a pill
+   that lights when it is chosen. */
+.kit-select, .kit-input {
+  box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 32px; padding: 5px 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--ink) 4%, var(--surface-solid)); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+  color: var(--ink); font-family: var(--font-sans); font-size: var(--text-sm); line-height: 1.3;
+}
+.kit-select { padding-right: 28px; cursor: pointer; }
+.kit-input::placeholder { color: var(--faint); }
+.kit-select:hover, .kit-input:hover { border-color: color-mix(in oklab, var(--brand) 45%, var(--border-strong)); }
+.kit-select:focus-visible, .kit-input:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
+.kit-filter { display: inline-flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kit-filter > span, .kit-label {
+  color: var(--faint); font-family: var(--font-sans); font-size: var(--text-2xs); font-weight: 700;
+  letter-spacing: var(--tracking-wide); line-height: 1.3; text-transform: uppercase;
+}
+.kit-checks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.kit-checks > legend { padding: 0; margin: 0 0 6px; }
+.kit-check { position: relative; display: inline-flex; max-width: 100%; }
+.kit-check > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.kit-check > span {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 9px; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 3%, transparent); color: var(--ink-2);
+  font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.kit-check > span::before {
+  content: ""; flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 1.5px solid var(--border-strong);
+  border-radius: 4px; background: var(--surface-solid);
+}
+.kit-check:hover > span { border-color: color-mix(in oklab, var(--brand) 45%, var(--border-strong)); }
+.kit-check > input:checked + span { border-color: color-mix(in oklab, var(--brand) 55%, transparent); background: var(--brand-soft); color: var(--ink); }
+.kit-check > input:checked + span::before {
+  border-color: var(--brand);
+  background: var(--brand) linear-gradient(135deg, transparent 0 100%);
+  box-shadow: inset 0 0 0 2px var(--surface-solid);
+}
+.kit-check > input:focus-visible + span { box-shadow: var(--shadow-focus); }
+.kit-check[hidden] { display: none; }
+/* An "add one" strip at a card's foot: a GET form whose fields sit in a line
+   and whose button opens the change's preview. */
+.kit-add {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 0; padding: 12px 16px 14px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: color-mix(in oklab, var(--paper) 45%, transparent);
+}
+.kit-add > .kit-label { flex-basis: 100%; }
+.kit-add .kit-checks { align-self: center; }
+@media (max-width: 720px) {
+  .kit-row { padding: 12px 14px; }
+  .kit-ico ~ .kit-end { flex: 1 1 100%; justify-content: flex-start; margin-left: 48px; }
+  .kit-head, .kit-foot, .kit-add { padding-right: 14px; padding-left: 14px; }
+  .kit-end, .kit-head-end { margin-left: 0; }
+  .kit-count { margin-left: auto; }
+}
+
+/* The Board (templates/board.html): the inbox and the messages down the
+   page, the channels in a rail beside them on a wide window. A message's
+   tile says its type; a status that asks for the owner wears the warn tone,
+   and a new one a warn edge. */
+.board-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }
+@media (min-width: 1240px) {
+  .board-grid { grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); }
+  .board-inbox, .board-messages { grid-column: 1; }
+  .board-channels { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 14px; }
+}
+.board-inbox.is-waiting { border-color: color-mix(in oklab, var(--warn) 34%, var(--border)); }
+.board-inbox.is-waiting > .kit-head h2 > .ico { color: var(--warn); }
+.board-filters {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 0; padding: 12px 16px;
+  border-bottom: 1px solid var(--border); background: color-mix(in oklab, var(--paper) 45%, transparent);
+}
+.board-filters .kit-filter { flex: 1 1 140px; max-width: 220px; }
+.board-filters .kit-select { width: 100%; }
+.board-filters .board-clear { min-height: 32px; margin-left: auto; }
+.board-row[data-board-type="control"] > .kit-ico { background: var(--brand-soft); }
+.board-row[data-needs-owner] > .kit-ico { background: var(--warn-soft); color: var(--warn); }
+.board-row.is-new { box-shadow: inset 3px 0 0 var(--warn); }
+.board-row:target { background: var(--brand-soft); }
+.board-route { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; margin: 0; color: var(--ink); font-size: var(--text-sm); line-height: 1.45; }
+.board-who { color: var(--ink); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600; overflow-wrap: anywhere; }
+.board-who:hover, .board-chan:hover { color: var(--brand); text-decoration: none; }
+.board-arrow { display: inline-flex; color: var(--faint); }
+.board-arrow .ico { width: 13px; height: 13px; }
+.board-chan { color: var(--brand); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 650; overflow-wrap: anywhere; }
+.board-chan::before { content: "#"; margin-right: 1px; color: var(--faint); font-weight: 500; }
+.board-text {
+  max-width: 96ch; margin: 6px 0 0; padding: 8px 12px; border-left: 2px solid var(--border-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: color-mix(in oklab, var(--ink) 3%, transparent);
+  color: var(--ink); font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.board-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+.board-fields > div {
+  display: inline-flex; align-items: baseline; gap: 7px; max-width: 100%; padding: 3px 10px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: color-mix(in oklab, var(--ink) 3%, transparent);
+}
+.board-fields dt { color: var(--faint); font-family: var(--font-mono); font-size: var(--text-2xs); }
+.board-fields dd { min-width: 0; margin: 0; color: var(--ink); font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.board-row .kit-sub { margin-top: 6px; }
+.board-row > .kit-end { align-self: flex-start; }
+.board-channel.is-closed .board-chan { color: var(--muted); }
+
+/* Warrants (templates/warrants.html, warrant_renew.html, warrant_renewal.html
+   and warrant_chain_shared.html): the queue, a warrant's page, a batch's and
+   a scope warrant's renewal. The queue is the kit's cards; a warrant is one
+   reading column of cards in the order it is read, ending in the signature.
+   Every field is structured; strings are monospace, and an escaped character
+   (.wr-esc) is boxed so it never reads as the text around it. */
+.wr-sec.is-waiting { border-color: color-mix(in oklab, var(--brand) 34%, var(--border)); }
+.wr-list:has(.wr-pick) > .wr-item { position: relative; padding-left: 48px; }
+.wr-pick { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; width: 48px; cursor: pointer; }
+.wr-pick input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+.wr-item .wr-row-title { color: var(--ink); text-decoration: none; }
+.wr-item .wr-row-title:hover { color: var(--brand); }
+.wr-item .wr-row-title strong { font-weight: 650; }
+.wr-where {
+  display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; margin-left: 6px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, transparent);
+  color: var(--ink-2); font-size: var(--text-xs); font-weight: 500; line-height: 1.7; vertical-align: 1px;
+}
+.wr-where-key { color: var(--faint); font-family: var(--font-mono); font-size: var(--text-2xs); }
+.wr-where code { min-width: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.wr-history .wr-item .wr-row-title { color: var(--ink-2); }
+.wr-batch-bar > span { flex: 1 1 260px; min-width: 0; }
+.wr-batch-bar .hint { vertical-align: -6px; }
+.wr-batch-bar .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+/* A warrant's page, a batch's and a renewal's: one reading column. */
+.wr-one, .wr-renewal { box-sizing: border-box; max-width: 980px; margin: 0 auto; }
+.wr-crumb { margin: 4px 0 14px; color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.wr-crumb .mono { font-size: var(--text-xs); }
+.wr-head { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 16px; }
+.wr-medallion {
+  display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md);
+  background: var(--brand-soft); color: var(--brand); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 30%, transparent);
+}
+.wr-medallion .ico { width: 21px; height: 21px; }
+.wr-head-main { flex: 1; min-width: 0; }
+.wr-head h1 {
+  margin: 0 0 6px; color: var(--ink); font-family: var(--font-serif); font-size: var(--text-2xl); font-weight: 600;
+  letter-spacing: -0.01em; line-height: 1.15; overflow-wrap: anywhere;
+}
+.wr-head h1 code, .wr-head h1 .mono { font-family: var(--font-mono); font-size: 0.72em; font-weight: 600; letter-spacing: 0; }
+.wr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.wr-sub { max-width: 92ch; margin: 6px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; overflow-wrap: anywhere; }
+.wr-sub .mono { color: var(--ink-2); font-size: var(--text-xs); }
+.wr-problem {
+  margin: 0 0 16px; padding: 10px 14px; border: 1px solid color-mix(in oklab, var(--warn) 32%, var(--border));
+  border-radius: var(--radius-md); background: var(--warn-soft);
+}
+.wr-one > .kit-lede { margin: -4px 0 16px; }
+.wr-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (min-width: 900px) {
+  .wr-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wr-cards > .wr-wide, .wr-cards > .wr-chain { grid-column: 1 / -1; }
+}
+.wr-body { padding: 14px 16px; }
+.wr-none { margin: 0; padding: 14px 16px; color: var(--faint); font-size: var(--text-sm); line-height: 1.5; }
+.wr-body > .wr-none { padding: 10px 0 0; }
+.wr-facts { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 8px 18px; margin: 0; font-size: var(--text-sm); line-height: 1.5; }
+.wr-facts dt { color: var(--muted); }
+.wr-facts dd { min-width: 0; margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.wr-facts .hint { vertical-align: -6px; }
+.wr-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.wr-table th, .wr-table td { padding: 10px 16px; border-top: 1px solid color-mix(in oklab, var(--border) 80%, transparent); text-align: left; vertical-align: top; }
+.wr-table tr:first-child th, .wr-table tr:first-child td { border-top: 0; }
+.wr-table th { width: 32%; border-bottom: 0; background: none; color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.wr-table code, .wr-facts code, .wr-pre code { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; white-space: pre-wrap; }
+.wr-table td code.wr-value { color: var(--ink); }
+.wr-esc {
+  display: inline-block; margin: 0 1px; padding: 0 3px; border: 1px solid var(--warn); border-radius: var(--radius-xs);
+  color: var(--warn); font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.3;
+}
+.wr-hash { display: inline-flex; flex-wrap: wrap; gap: 0 0.55em; font-family: var(--font-mono); font-size: var(--text-xs); }
+.wr-hash-row { margin-top: 0; }
+.wr-hash-row .wr-hash { flex: 1; color: var(--ink); font-size: var(--text-sm); }
+.wr-hash-inline, .wr-hash-short { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.wr-member-hash { margin-top: 6px; color: var(--faint); }
+.wr-quote {
+  margin: 14px 0 0; padding: 12px 16px; border: 1px solid var(--border); border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-md); background: color-mix(in oklab, var(--ink) 3%, transparent);
+}
+.wr-cards > .wr-quote { margin: 0; }
+.wr-quote p { margin: 4px 0 0; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.5; }
+.wr-quote blockquote { margin: 6px 0 0; color: var(--ink); font-family: var(--font-serif); font-size: var(--text-lg); font-style: italic; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wr-quote blockquote .faint { font-family: var(--font-sans); font-size: var(--text-sm); font-style: normal; }
+.wr-quote .wr-label { margin: 0; font-size: var(--text-2xs); }
+.wr-label { margin: 0; color: var(--faint); font-family: var(--font-sans); font-size: var(--text-2xs); font-weight: 700; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.wr-pre { display: grid; gap: 8px; margin: 0; padding: 14px 16px 14px 36px; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.5; }
+.wr-pre li::marker { color: var(--faint); }
+.wr-steps { font-variant-numeric: tabular-nums; }
+
+/* Sign: the card the page leads to. The passkey first; the SSH key's way
+   folds under it where the passkey can be used here. */
+.wr-sign.is-open { border-color: color-mix(in oklab, var(--brand) 45%, var(--border)); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm), 0 0 0 4px color-mix(in oklab, var(--brand) 7%, transparent); }
+.wr-sign.is-open > .kit-head { background: color-mix(in oklab, var(--brand) 9%, transparent); }
+.wr-ways { display: grid; gap: 12px; }
+.wr-way { min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); }
+.wr-way h3 { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink); font-size: var(--text-sm); font-weight: 650; }
+.wr-way > h3 { margin-bottom: 10px; }
+.wr-way-note { margin: 10px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
+.wr-way-note code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); }
+.wr-way .ap-cmd { margin-top: 8px; }
+.wr-way-fold > summary { display: flex; align-items: center; gap: 2px; list-style: none; cursor: pointer; }
+.wr-way-fold > summary::-webkit-details-marker { display: none; }
+.wr-way-fold > summary:focus-visible { outline: none; border-radius: var(--radius-xs); box-shadow: var(--shadow-focus); }
+.wr-way-fold > summary h3 > .ico { width: 14px; height: 14px; color: var(--faint); transition: transform var(--dur-fast) var(--ease-out); }
+.wr-way-fold[open] > summary h3 > .ico { transform: rotate(90deg); }
+.wr-sig-form { display: grid; gap: 8px; margin-top: 10px; }
+.wr-sig-form textarea { width: 100%; min-height: 7.5em; padding: 10px 12px; font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.5; resize: vertical; }
+.wr-sig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wr-file { position: relative; overflow: hidden; }
+.wr-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.wr-ways > .ap-status { margin: 0; }
+.wr-tighten { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 2px; }
+.wr-tighten form { margin: 0; }
+.wr-tighten-note { flex: 1 1 280px; min-width: 0; margin: 0; color: var(--faint); font-size: var(--text-xs); line-height: 1.5; }
+.wr-bytes > summary {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 2px; list-style: none; cursor: pointer;
+  color: var(--muted); font-size: var(--text-sm); font-weight: 600;
+}
+.wr-bytes > summary::-webkit-details-marker { display: none; }
+.wr-bytes > summary:hover { color: var(--ink); }
+.wr-bytes > summary:focus-visible { outline: none; border-radius: var(--radius-xs); box-shadow: var(--shadow-focus); }
+.wr-bytes > summary > .ico { width: 14px; height: 14px; transition: transform var(--dur-fast) var(--ease-out); }
+.wr-bytes[open] > summary > .ico { transform: rotate(90deg); }
+.wr-canonical {
+  max-height: 22rem; overflow: auto; margin: 8px 0; padding: 12px 14px; border: 1px solid var(--border);
+  border-radius: var(--radius-md); background: var(--paper); color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs);
+  line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.wr-bytes-get { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.wr-bytes-get a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.wr-bytes-get a .ico { width: 14px; height: 14px; }
+.wr-bytes-get code { font-family: var(--font-mono); font-size: var(--text-xs); }
+
+/* A scope warrant's renewal chain (warrant_chain_shared.html): what a
+   broker reads, the chain's warrants newest first, and the way to renew. */
+.wr-chain {
+  min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 2%, var(--surface)); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
+}
+.wr-renewal > .wr-chain { margin-top: 14px; }
+.wr-chain > .ax-kicker { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; }
+.wr-chain > .ax-kicker > .ico { flex: none; width: 14px; height: 14px; color: var(--brand); }
+.wr-chain > .ax-kicker .mono { letter-spacing: 0; text-transform: none; }
+.wr-chain-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 10px; color: var(--ink-2); font-size: var(--text-sm); }
+.wr-chain-status .hint { vertical-align: 0; }
+.wr-chain-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); }
+.wr-chain-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 12px; font-size: var(--text-sm); }
+.wr-chain-link + .wr-chain-link { border-top: 1px solid color-mix(in oklab, var(--border) 80%, transparent); }
+.wr-chain-link.is-current { box-shadow: inset 3px 0 0 var(--brand); background: color-mix(in oklab, var(--brand) 6%, transparent); }
+.wr-chain-link:first-child { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.wr-chain-link:last-child { border-radius: 0 0 var(--radius-md) var(--radius-md); }
+.wr-chain-link:only-child { border-radius: var(--radius-md); }
+.wr-chain-link > a.mono { font-size: var(--text-xs); font-weight: 600; }
+.wr-chain-link .faint { font-size: var(--text-xs); }
+.wr-chain-link > a:last-child:not(.mono) { margin-left: auto; font-size: var(--text-xs); font-weight: 600; }
+.wr-chain-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+
+/* A renewal's page (warrant_renewal.html) and the Renew form
+   (warrant_renew.html): the scope it renews beside the renewal's, what
+   changed, the requester's words, the attached note and the way on. */
+.wr-renewal > .ax-warnings { margin: 0 0 14px; }
+.wr-renewal .wr-head { display: block; }
+.wr-renewal .wr-head > .wr-hash { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--muted); font-family: var(--font-sans); font-size: var(--text-sm); }
+.wr-renewal .wr-head > .wr-hash code { color: var(--ink-2); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.wr-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; margin: 0 0 14px; }
+.wr-scope, .wr-diff, .wr-note {
+  min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 2%, var(--surface)); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
+}
+.wr-scope[data-scope="renewal"] { border-color: color-mix(in oklab, var(--brand) 34%, var(--border)); }
+.wr-scope > .ax-kicker, .wr-diff > .ax-kicker, .wr-note > .ax-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.wr-note > .ax-kicker > .ico { flex: none; width: 14px; height: 14px; color: var(--brand); }
+.wr-note > .ax-kicker .mono, .wr-note > .ax-kicker .hint { letter-spacing: 0; text-transform: none; }
+.wr-scope .ax-facts code { font-family: var(--font-mono); font-size: var(--text-xs); }
+.wr-scope dd.wr-widens { color: var(--warn); }
+.wr-diff, .wr-note { margin: 0 0 14px; }
+.wr-diff-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.wr-diff-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-solid); color: var(--ink-2); }
+.wr-diff-list li.wr-widens { border-color: color-mix(in oklab, var(--warn) 34%, var(--border)); }
+.wr-diff-list li strong { color: var(--ink); font-family: var(--font-mono); font-size: var(--text-xs); }
+.wr-diff-list li code { font-family: var(--font-mono); font-size: var(--text-xs); }
+.wr-diff-list li .badge { margin-left: auto; }
+.wr-diff > p { margin: 0; font-size: var(--text-sm); }
+.wr-renewal > .ax-reason { margin: 0 0 14px; }
+.wr-note-head { margin: 0 0 8px; font-size: var(--text-sm); }
+.wr-note-head a { font-weight: 650; }
+.wr-note-body { max-height: 28rem; overflow: auto; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); }
+.wr-note-hash { margin: 8px 0 0; font-size: var(--text-xs); overflow-wrap: anywhere; }
+.wr-note-hash code { font-size: var(--text-2xs); }
+.wr-note-missing {
+  display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 10px 14px; border: 1px solid color-mix(in oklab, var(--warn) 32%, var(--border));
+  border-radius: var(--radius-md); background: var(--warn-soft); color: var(--ink); font-size: var(--text-sm); line-height: 1.5;
+}
+.wr-note-missing > .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--warn); }
+.wr-decide {
+  margin: 0 0 14px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--brand) 40%, var(--border)); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--brand) 7%, var(--surface-solid)); font-size: var(--text-sm);
+}
+p.wr-decide { border-color: var(--border); background: none; }
+.wr-decide form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; }
+.wr-decide form > .faint { flex: 1 1 260px; min-width: 0; font-size: var(--text-xs); line-height: 1.5; }
+.wr-renew-form {
+  display: grid; gap: 14px; margin: 0 0 14px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 2%, var(--surface)); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
+}
+.wr-renew-form .wr-scopes { margin: 0; }
+.wr-renew-form > .btn { justify-self: start; }
+.wr-renew-form > .faint { font-size: var(--text-xs); }
+.wr-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; color: var(--ink-2); font-size: var(--text-xs); font-weight: 650; }
+.wr-field .faint { font-weight: 400; }
+.wr-field textarea, .wr-field input[type="text"], .wr-field input[type="number"] {
+  box-sizing: border-box; width: 100%; min-width: 0; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--ink) 4%, var(--surface-solid)); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
+  color: var(--ink); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; line-height: 1.5; resize: vertical;
+}
+.wr-field textarea:focus-visible, .wr-field input:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
+.wr-field.wr-check { flex-direction: row; align-items: center; gap: 8px; font-size: var(--text-sm); }
+.wr-field.wr-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); }
+@media (max-width: 720px) {
+  .wr-head h1 { font-size: var(--text-xl); }
+  .wr-table th, .wr-table td { padding: 9px 14px; }
+  .wr-body, .wr-none, .wr-way { padding-right: 14px; padding-left: 14px; }
+  .wr-chain-link > a:last-child:not(.mono) { margin-left: 0; }
+}
+
+/* UX 43, Families (families.html): the index lists each fenced family as a
+   row whose members are chips (a compartment in its level's tone); a family's
+   own page sets its members beside its level, its standing flows and Unfence,
+   over its change record. Every change is a GET form or link that opens the
+   change's preview (.fam-preview, on the door), which says what moves before
+   it offers the one button that applies it. */
+.fam-off { max-width: none; margin: 0; }
+.fam-legend { display: inline-flex; flex-wrap: wrap; gap: 5px; margin-left: auto; }
+.fam-legend .kit-chip { font-family: var(--font-sans); }
+.fam-form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.kit-add.fam-form { display: flex; align-items: flex-end; gap: 10px 12px; }
+.fam-form-word { color: var(--muted); font-size: var(--text-xs); }
+.fam-form .set-seg input + span { text-transform: capitalize; }
+.fam-new { display: grid; gap: 16px; margin: 0; padding: 16px; }
+.fam-new-fields { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 20px; }
+.fam-new-name { flex: 0 1 300px; }
+.fam-new-name .kit-input { width: 100%; font-family: var(--font-mono); }
+.fam-new .set-seg { align-self: flex-start; }
+.fam-new .set-seg input + span { text-transform: capitalize; }
+.fam-choices { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.fam-choices > legend { display: flex; align-items: baseline; gap: 10px; padding: 0; margin: 0 0 8px; }
+.fam-picked { color: var(--brand); font-size: var(--text-2xs); font-weight: 650; letter-spacing: 0; text-transform: none; }
+.fam-find { flex: none; max-width: 320px; }
+.fam-find[hidden] { display: none; }
+.fam-choices .kit-checks { max-height: 232px; overflow: auto; padding: 2px; }
+.fam-none { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.fam-new-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; color: var(--faint); font-size: var(--text-xs); }
+.fam-open-members { margin: 0; padding: 14px 16px; }
+
+.fam-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+.fam-side { display: grid; gap: 18px; min-width: 0; }
+@media (min-width: 1120px) {
+  .fam-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+}
+.fam-member[data-own="confidential"] > .kit-ico { background: var(--warn-soft); color: var(--warn); }
+.fam-member[data-own="sealed"] > .kit-ico { background: var(--danger-soft); color: var(--danger); }
+.fam-member .kit-title { font-family: var(--font-mono); font-size: var(--text-sm); }
+.fam-menu .menu-btn { min-height: 28px; padding: 3px 8px 3px 10px; }
+.fam-menu .menu-list { min-width: 250px; }
+.fam-menu .menu-list a { padding-left: 10px; white-space: nowrap; }
+.fam-menu .menu-list a.fam-menu-detach { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-sm) var(--radius-sm); color: var(--danger); }
+.fam-menu .menu-list a.fam-menu-detach:hover { background: var(--danger-soft); color: var(--danger); }
+.kit-add.fam-flat { align-items: center; background: none; }
+.fam-flat > .kit-label { flex-basis: auto; }
+.fam-flow-into { flex: 1 1 100%; }
+.fam-flow-into .kit-select { width: 100%; max-width: 320px; }
+.fam-flow-kinds { flex: 1 1 240px; align-items: center; }
+.fam-flow-kinds > legend { float: left; margin: 0 4px 0 0; }
+.fam-unfence > .kit-head h2 > .ico { color: var(--danger); }
+.fam-record .kit-title { font-size: var(--text-sm); font-weight: 600; }
+
+/* The change's preview: the door, wider, its lists read left to right. */
+.fam-crumb { max-width: 640px; margin: 0 auto; }
+.fam-preview { max-width: 640px; margin-top: 0; }
+.fam-preview[data-release] .door-medallion { background: var(--warn-soft); color: var(--warn); box-shadow: 0 0 0 8px color-mix(in oklab, var(--warn) 8%, transparent); }
+.fam-preview[data-blocked] .door-medallion { background: var(--danger-soft); color: var(--danger); box-shadow: 0 0 0 8px color-mix(in oklab, var(--danger) 8%, transparent); }
+.fam-preview .door-sub { margin-bottom: 4px; }
+.fam-hd {
+  margin: 20px 0 8px; color: var(--faint); font-family: var(--font-sans); font-size: var(--text-2xs); font-weight: 700;
+  letter-spacing: var(--tracking-wide); line-height: 1.3; text-align: left; text-transform: uppercase;
+}
+.fam-lines > li > span { min-width: 0; overflow-wrap: anywhere; }
+.fam-lines > li strong { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 650; }
+.fam-lines > li.tone-danger { border-color: color-mix(in oklab, var(--danger) 34%, var(--border)); background: var(--danger-soft); font-weight: 600; }
+.fam-lines > li.tone-danger > .ico { color: var(--danger); }
+.fam-lines > li.tone-warn { border-color: color-mix(in oklab, var(--warn) 30%, var(--border)); }
+.fam-lines > li.tone-warn > .ico { color: var(--warn); }
+.fam-lines > li.tone-ok > .ico { color: var(--ok); }
+.fam-lines[data-family-info] > li { color: var(--muted); }
+.fam-lines[data-family-info] > li > .ico { color: var(--faint); }
+.fam-move { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; color: var(--muted); font-size: var(--text-xs); }
+.fam-move .ico { flex: none; width: 12px; height: 12px; color: var(--faint); }
+.fam-after { color: var(--ink); font-weight: 600; }
+.fam-hash { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 20px 0 0; }
+.fam-hash code { font-family: var(--font-mono); color: var(--ink-2); overflow-wrap: anywhere; }
+.fam-preview .door-actions { margin-top: 18px; }
+.fam-preview .door-notice { margin-top: 0; }
+
+/* The proposed steps' approval panel (proposals_shared.html), on a plan's
+   page and a proposed task's: each step is a block with its pick, its title
+   and its own Approve on one line, then its whole body and what it waits on. */
+.fam-proposals { border-color: color-mix(in oklab, var(--warn) 30%, var(--border)); }
+.fam-proposals > .item-card-hd { color: var(--warn); }
+.fam-proposals > .item-card-hd .ico { width: 13px; height: 13px; }
+.fam-proposals-sub { max-width: 92ch; margin: 0 0 12px; color: var(--muted); font-size: var(--text-xs); line-height: 1.55; }
+.fam-proposals .door-notice { max-width: none; margin: 0 0 12px; }
+.fam-approve { margin: 0; }
+.fam-proposal-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fam-proposal {
+  min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--paper) 45%, var(--surface-solid));
+}
+.fam-proposal-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
+.fam-proposal-pick { display: grid; flex: none; place-items: center; width: 22px; height: 22px; cursor: pointer; }
+.fam-proposal-pick input { width: 15px; height: 15px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+.fam-proposal-main { flex: 1 1 260px; min-width: 0; }
+.fam-proposal-main .copy-btn { vertical-align: -3px; }
+.fam-proposal-body {
+  max-height: 18em; margin: 10px 0 0; padding: 8px 12px; overflow: auto; border-left: 2px solid var(--border-strong);
+  font-size: var(--text-sm);
+}
+.fam-proposal-body > :first-child { margin-top: 0; }
+.fam-proposal-body > :last-child { margin-bottom: 0; }
+.fam-deps { margin: 8px 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.6; }
+.fam-approve-all {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 0 0; color: var(--faint); font-size: var(--text-xs);
+}
+.fam-proposals .door-status { text-align: left; }
+@media (max-width: 720px) {
+  .fam-legend { display: none; }
+  .fam-new { padding: 14px; }
+}
+
+/* UX 43, Settings: a feature's row links the screens it owns, ahead of its
+   switch; the row's switch keeps the far edge. */
+.feature-row-screens { display: inline-flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.feature-row-screens + .set-switch { margin-left: 0; }
+.feature-row-screens .btn .ico { width: 12px; height: 12px; }
+.fenced-panel .family-summary-icon { background: var(--brand-soft); color: var(--brand); }
+.fenced-panel .family-summary-title small { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+@media (max-width: 720px) {
+  .feature-row { flex-wrap: wrap; }
+  .feature-row-text { flex: 1 1 0; }
+  .feature-row-screens { order: 3; flex: 1 1 100%; justify-content: flex-start; margin-left: 50px; }
+}

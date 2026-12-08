@@ -221,13 +221,15 @@ func beforeTail(visible, extra []screen) []screen {
 
 // offeredScreens is the sidebar's screen list for one request: the screens
 // the feature state and level make visible, with the Held screen while
-// restricted accounts' proposals wait there, the Devices screen on a server
+// restricted accounts' proposals wait there, the Warrants screen, the
+// Families screen while the family pages show, the Devices screen on a server
 // that pairs devices, and the access screens while a project is locked or
 // read grants are on. The sidebar is drawn from it (withChrome), and the
 // Overview offers a link only into a screen on it (linkOffer).
-func (s *Service) offeredScreens(feats config.Features, lvl level) []screen {
-	return withAccessScreens(withDevicesScreen(withWarrantsScreen(s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl),
-		s.warrantsOn(feats)), s.cfg.Devices != nil), s.cfg.Approvals != nil, s.grantsOnWith(feats))
+func (s *Service) offeredScreens(ctx context.Context, feats config.Features, lvl level) []screen {
+	work := withWarrantsScreen(s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl), s.warrantsOn(feats))
+	server := withDevicesScreen(withFamiliesScreen(work, s.familiesOffered(ctx, feats)), s.cfg.Devices != nil)
+	return withAccessScreens(server, s.cfg.Approvals != nil, s.grantsOnWith(feats))
 }
 
 // linkOffer answers, for one request, whether a console link is offered: a
@@ -244,13 +246,13 @@ type linkOffer struct {
 // linkOfferFor is the request's linkOffer.
 func (s *Service) linkOfferFor(ctx context.Context) linkOffer {
 	lvl := s.consoleLevel(ctx).Level
-	return linkOffer{visible: s.offeredScreens(s.effectiveFeatures(ctx), lvl), lvl: lvl}
+	return linkOffer{visible: s.offeredScreens(ctx, s.effectiveFeatures(ctx), lvl), lvl: lvl}
 }
 
 // knownScreens is every screen a console path can belong to: the registry,
-// the lock-only screens, the Devices screen and the Warrants screen.
+// the lock-only screens, and the Devices, Warrants and Families screens.
 func knownScreens() []screen {
-	return slices.Concat(screens, lockScreens, []screen{devicesScreen, warrantsScreen})
+	return slices.Concat(screens, lockScreens, []screen{devicesScreen, warrantsScreen, familiesScreen})
 }
 
 // offers reports whether href is a link this request offers. Anything but a

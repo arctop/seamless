@@ -2450,3 +2450,23 @@ its sentence after the toast's words (Features: "Agents see it from their next
 session."). Its action must be a route registered through `post()`
 (`TestKtAutosave_FormsPostToRegisteredRoutes`); a form with a typed value keeps
 its Save bar.
+
+A list screen is built from the list kit (UX 43, `console.css`'s "Board,
+Warrants and Families on one kit" section) rather than from classes of its
+own: `.kit-page` holds the `.mv2-bar` head and one `.kit-sec` card per
+section; a card is a `.kit-head` (an `h2` with its icon, a `.kit-gloss`, and a
+`.kit-count` or a control at the end) over `.kit-rows` of `.kit-row` (a
+`.kit-ico` tile, `.kit-main` with `.kit-title`, `.kit-sub` and `.kit-chips`,
+and `.kit-end` for badges, the time and the row's action), with `.kit-empty`
+for an empty section and `.kit-add` for an "add one" form at the card's foot.
+Its controls are `.kit-select`, `.kit-input`, a labeled `.kit-filter` and the
+`.kit-check` pill; a choice of two or three is a `.set-seg`, never a select.
+Board, Warrants and Families are the examples.
+
+A screen with a sidebar row names its feature in `screen.Feature`, and
+Settings > Features links it from that feature's row (`withFeatureScreens`)
+whenever the sidebar offers it, so a new optional screen needs no link of its
+own there. A screen whose visibility the registry's feature gate cannot say
+(Warrants needs peer_auth; Families outlives its switch while a fence holds)
+is placed beside the registry by a `with...Screen` in `offeredScreens` and
+added to `knownScreens`.
