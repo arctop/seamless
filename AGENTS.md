@@ -1246,6 +1246,23 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   with the passkey under peer_auth; a pure tightening takes a confirm from
   whoever the surface allows. The store verifies no assertion and records no
   event: the surface does both.
+- **The surfaces judge each side by `Fence.Facing` too** (FF4; FF1's leak
+  inventory, one `TestFamilyFence_*` test per channel). The approval kind
+  (`approval.KindFor`), `session_start`'s reach and every refusal's copy
+  (mcp `fenceSubject`/`fenceBound`) read it, so a plain sibling is no request
+  and no refusal; `IsolationOf` (Outer) stays the word for what a project
+  presents outside its family. Sibling briefings are pull-only inside a
+  fenced family (`familyPeers`), and `RecordDestinationOf` counts isolated
+  projects by unit.
+- **Metadata crosses only inside a family** (`CanReadMeta`): a dependency
+  edge into a compartment shows its id and status (`taskMetaReader`), and a
+  family member reads a compartment's plan steps as `{id, status}`
+  (`familyPlanSteps`), with fixed fields whatever a step sets.
+- **A relocation out of a compartment or out of a family is a release**
+  (`store.RelocationReleases`, `gardener.ReleasesFromFence`): the owner's
+  alone, refused to an agent's `gardener_apply`. A write a standing flow
+  carries out of the family is stamped with the family's label and the flow
+  (`core.StampViaFlow`); a write inside one family carries no stamp.
 
 ### The session flag (`internal/transcripts`)
 
