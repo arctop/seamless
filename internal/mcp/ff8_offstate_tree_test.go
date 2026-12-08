@@ -29,7 +29,7 @@ func ff8OffVariants() []struct {
 	name     string
 	features config.Features
 } {
-	base := config.Features{Research: true, RepoLocks: true, Tell: true}
+	base := config.Features{Research: true, RepoLocks: true}
 	on := base
 	on.FamilyFences = true
 	return []struct {
