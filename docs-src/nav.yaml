@@ -62,6 +62,7 @@ sections:
       - peer-auth.md
       - write-screening.md
       - security-monitor.md
+      - message-board.md
       - verify-a-warrant.md
       - troubleshooting.md
 

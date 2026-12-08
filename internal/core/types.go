@@ -906,10 +906,6 @@ const (
 	EventBackupRestored      EventKind = "backup.restored"       // a restore was applied (item_id: the backup's file name; payload: mode, sha256, proof)
 	EventBackupRestoreFailed EventKind = "backup.restore_failed" // a restore did not finish, or expired (item_id: the backup's file name; payload: mode, stage, reason -- a fixed word)
 
-	// Tells (the tell optional feature, session_tell). Ids only: never the
-	// note's text.
-	EventSessionTold EventKind = "session.told" // a session pointed another at a note it left there (session_id: the sender, "" for none; item_id: the note; project: the note's; payload: to_session, the recipient's id)
-
 	// The message board (the message_board optional feature; plan
 	// family-fences-board-warrants, MB5). Fixed, trimmed payloads for the
 	// metadata feed's monitors: ids, kinds, counts, sizes and reason codes,

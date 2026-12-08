@@ -442,9 +442,12 @@ held with a lease as a claim is), gardener (`gardener_proposals`, `gardener_appl
 natural-language `gardener_request` and the project-split planner
 `gardener_split` -- both LLM-backed, and both only ever propose), utility
 (`capture_url`, `usage_summary`, `favorite_set` -- star/unstar any entity;
-starred memories pin into briefings and boost recall), tell (`session_tell` --
-an optional feature, off by default: points another live session at a note,
-which it is told about once as a claim notice, `seam tell` from a shell). Project and session are inherited from the
+starred memories pin into briefings and boost recall), message board
+(`board_post/read/channel` -- an optional feature, off by default: short
+append-only messages between agents' sessions, to one session or a channel,
+across accounts where `store.BoardEdge` allows, each delivered once as a
+`<seam-message>` block at the recipient's next prompt or tool call, `seam board`
+from a shell; it replaced the retired `session_tell`). Project and session are inherited from the
 session binding; agents in mapped repos rarely pass `project` explicitly. A
 Claude Code or Codex agent's connection is bound to its own ambient session
 automatically (the agent-process identity, `internal/mcp/agent_binding.go`), so
@@ -469,8 +472,9 @@ A "plan" is not a primitive -- it is a composition keyed by `plan:<slug>`:
   with gate_note, alone): the gate waits on a person, so it clears over the claim
   and the holder is told once (`Gate cleared:`). `tasks_release` (or closing the task, or `session_end`)
   frees it. `seam task wait <id>` waits in an agent's background mode until a
-  task is done, dropped, gated, released or lapsed, or a notice (a tell, a
-  cleared gate) waits for the waiting session; a holder that gates its own step
+  task is done, dropped, gated, released or lapsed, or a notice (a cleared
+  gate, a lost claim, a message board message) waits for the waiting session
+  (`seam board wait` waits for a board message alone); a holder that gates its own step
   keeps its claim and waits `--until gate-cleared,notice` (tasks_update's
   `next` says so). The briefing surfaces each active plan as a `PLAN: <slug> -- ...` line.
 

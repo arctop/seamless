@@ -294,38 +294,6 @@ func TestFamilyFence_ProposalListingFenced(t *testing.T) {
 		"one unit resolves its own")
 }
 
-// TestFamilyFence_TellRefusesCompartmentNoteToSibling is row 8a: a tell
-// points at a note only where the told session's project may read it, and
-// the sender may write into that project. A compartment's note never reaches
-// a plain sibling's session; a plain member's note reaches its sibling and
-// its compartment; nothing is recorded for a refused tell, and notices carry
-// ids, never the note.
-func TestFamilyFence_TellRefusesCompartmentNoteToSibling(t *testing.T) {
-	ctx := context.Background()
-	url, db := newServer(t)
-	ffFence(t, ctx, db)
-	seedAgentAmbient(t, ctx, db, "cc/vault", ffVault, "/work/vault", "100.1")
-	seedAgentAmbient(t, ctx, db, "cc/app", ffApp, "/work/app", "200.2")
-	seedAgentAmbient(t, ctx, db, "cc/web", ffWeb, "/work/web", "300.3")
-	vault, app := dialAgent(t, ctx, url, "100.1"), dialAgent(t, ctx, url, "200.2")
-	vaultNote := callJSON(t, ctx, vault, "notes_create", map[string]any{"title": "vault", "body": tlSecret})["id"].(string)
-	appNote := callJSON(t, ctx, app, "notes_create", map[string]any{"title": "app", "body": tlSecret})["id"].(string)
-
-	got := tlRefused(t, vault, map[string]any{"to": "cc/app", "note": vaultNote})
-	require.Contains(t, got, "session_tell:")
-	require.Zero(t, tlCount(t, db, `SELECT COUNT(*) FROM events WHERE kind = ?`, string(core.EventSessionTold)))
-
-	for _, to := range []string{"cc/web", "cc/vault"} {
-		out := callJSON(t, ctx, app, "session_tell", map[string]any{"to": to, "note": appNote})
-		require.Equal(t, "told", out["status"], to)
-		require.NotContains(t, ffJSON(t, out), tlSecret)
-	}
-	notices := clNoticeTexts(clNoticeCall(t, ctx, vault, "tasks_ready", map[string]any{}))
-	require.Len(t, notices, 1)
-	require.Contains(t, notices[0], appNote)
-	require.NotContains(t, notices[0], tlSecret)
-}
-
 // TestFamilyFence_DependencyEdgeIDAndStatusOnly is row 9: a blocker the
 // caller may not read shows its id and status to a caller in the same
 // family -- the metadata class, never its title -- and today's sentence,

@@ -274,8 +274,7 @@ func newLMDaemon(t *testing.T) *lmDaemon {
 	// their own matrix rows, and a restricted account's binding rules are
 	// held whether or not screening is on.
 	feats := config.Features{Research: true, RepoLocks: true}
-	feats.Tell = true         // the tell feature: session_tell is registered and probed
-	feats.MessageBoard = true // and the board's three tools
+	feats.MessageBoard = true // the board's three tools are registered and probed
 	ret.SetFeaturesConfig(feats)
 	screen := screening.New(screening.Config{DB: db, Files: mgr, Events: rec, Gardener: garden,
 		Enabled: func(context.Context) bool { return false }})
@@ -640,10 +639,6 @@ func lmToolProbes(it lmItems) map[string][]map[string]any {
 			{"kind": "session", "id": it.sessID, "favorite": true}, {"kind": "project", "id": it.project, "favorite": true},
 			{"kind": "plan", "id": it.plan, "favorite": true},
 		},
-
-		// The tell feature: the target's session told about its own notes,
-		// by name and by id.
-		"session_tell": {{"to": it.sessName, "note": it.noteID}, {"to": it.sessID, "note": it.planNoteID}},
 
 		// The board: a message to the target's session by name and by id and
 		// into its channel (named after its plan), joining that channel, and

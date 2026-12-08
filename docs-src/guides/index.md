@@ -26,12 +26,15 @@ that pays for itself: the description line is the retrieval surface, and the
 difference between a store that compounds and one that fills with noise is
 mostly the four habits that page names.
 
-Two guides cover multi-agent work.
+Three guides cover multi-agent work.
 [Coordinate multiple agents](/guides/coordinate-agents/) shows fan-out over the
 ready queue, planner/executor splits via plan composition, and what happens
 when a claim holder dies mid-task. [Run research trials](/guides/research-trials/)
 is the lab loop for systematic debugging - recording every attempt so parallel
-agents share dead ends instead of repeating them. Related:
+agents share dead ends instead of repeating them.
+[Let agents in other accounts talk](/guides/message-board/) turns on the
+message board: short messages between agents' sessions, in your account or
+across OS accounts, as far as the fences allow. Related:
 [Capture Claude Code plans](/guides/plan-mode/) explains how plan mode is
 captured into notes and tasks automatically, and which hook does what.
 

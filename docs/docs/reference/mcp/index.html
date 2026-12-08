@@ -174,6 +174,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/security-monitor/">Feeding a security monitor</a></li>
         
+        <li><a href="../../guides/message-board/">Let agents in other accounts talk</a></li>
+        
         <li><a href="../../guides/verify-a-warrant/">Verify a warrant (for executors)</a></li>
         
         <li><a href="../../guides/troubleshooting/">Troubleshooting</a></li>
@@ -320,7 +322,7 @@ session ULID.</li>
 transport failures.</li>
 </ul>
 <h2 id="the-tool-surface">The tool surface</h2>
-<p>Seamless registers <strong>41 tools</strong>, and a 42nd, <code>access_request</code>, on a daemon whose
+<p>Seamless registers <strong>40 tools</strong>, and a 41st, <code>access_request</code>, on a daemon whose
 <code>peer_auth</code> locks a project, or whose access requests (<code>isolation.requests</code>) are
 on without <code>peer_auth</code>. They are documented in groups:</p>
 <div class="table-wrap">
@@ -334,7 +336,7 @@ on without <code>peer_auth</code>. They are documented in groups:</p>
 <tbody>
 <tr>
 <td>Sessions, memory, and recall</td>
-<td><code>session_start</code>, <code>session_update</code>, <code>session_end</code>, <code>memory_write</code>, <code>memory_append</code>, <code>memory_edit</code>, <code>memory_read</code>, <code>memory_delete</code>, <code>recall</code>, <code>session_tell</code> (an optional feature)</td>
+<td><code>session_start</code>, <code>session_update</code>, <code>session_end</code>, <code>memory_write</code>, <code>memory_append</code>, <code>memory_edit</code>, <code>memory_read</code>, <code>memory_delete</code>, <code>recall</code></td>
 </tr>
 <tr>
 <td>Notes, projects, and capture</td>

@@ -45,7 +45,6 @@ func commands() []cmd {
 		rememberCmd,
 		recallCmd,
 		captureCmd,
-		tellCmd,
 
 		memoryReadCmd,
 		memoryListCmd,

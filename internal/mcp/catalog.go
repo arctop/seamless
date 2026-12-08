@@ -66,8 +66,6 @@ func Catalog() []mcp.Tool {
 	}
 	// The repo locks, from their one table (tools_locks.go).
 	tools = append(tools, lkCatalog()...)
-	// The tell feature (tools_tell.go).
-	tools = append(tools, sessionTellTool())
 	// The message board feature (tools_board.go).
 	tools = append(tools, boardPostTool(), boardReadTool(), boardChannelTool())
 	// LockedOnlyTools, registered only while peer_auth locks a project.

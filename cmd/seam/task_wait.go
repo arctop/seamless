@@ -6,10 +6,10 @@ package main
 // or when a notice waits for the session the wait acts as (--until picks the
 // states), and the agent is re-invoked then.
 //
-// The notice wake is how an agent that waits is reached at all: a tell, a
-// cleared gate on a step it holds, a lost claim or a message board message is
-// told only at the agent's next prompt or Seamless tool call, and a waiting
-// agent makes neither. The
+// The notice wake is how an agent that waits is reached at all: a cleared gate
+// on a step it holds, a lost claim, a warrant's notice or a message board
+// message is told only at the agent's next prompt or Seamless tool call, and a
+// waiting agent makes neither. The
 // daemon answers each seam call with how many wait (a count in the result's
 // _meta, callToolNotices) and keeps them: the seam CLI never takes a notice,
 // so the agent's first tool call after the wake carries them.
@@ -55,8 +55,8 @@ the --until states:
   claimed         a live claim holds it
   lapsed          it is in progress with its lease past
   ready           it is open, with no open blocker and no open gate
-  notice          a notice waits for the session the wait acts as: a tell, a
-                  gate cleared on a step it holds, a claim it lost, a message
+  notice          a notice waits for the session the wait acts as: a gate
+                  cleared on a step it holds, a claim it lost, a message
                   board message
 
 A connection that reads the task through a restricted account's control view

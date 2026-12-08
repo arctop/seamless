@@ -298,11 +298,15 @@ and whole screens belong to research (the Labs and Trials screens, the trials
 search scope, and `lab_open`, `trial_record`, `trial_query`); the Locks
 screen, the `locks_*` tools and `seam lock` belong to repo locks; the Diary
 screen, with its Open in Diary link on a Sessions day view, belongs to the
-Diary; and the `session_tell` tool and `seam tell` belong to tells. [Momentum](https://thereisnospoon.org/docs/reference/console/#momentum) (finish-line cards, the
+Diary; and the Board screen, the `board_*` tools and `seam board` belong to
+the message board. [Momentum](https://thereisnospoon.org/docs/reference/console/#momentum) (finish-line cards, the
 capture calendar, payoff moments, maturity stages, milestones) and the Now
 screen's [arcade](https://thereisnospoon.org/docs/reference/console/#now-arcade) are not optional: they are
 always on, and the `features.momentum` and `features.gamification` keys they
 used to have switch nothing (`seamlessd doctor` names them for removal).
+Tells (`session_tell` and `seam tell`) are gone: the
+[message board](https://thereisnospoon.org/docs/guides/message-board/) replaced them, and `seamlessd doctor`
+warns while `features.tell` is still set anywhere.
 
 **Fix.** Turn the feature on in the console under Settings → Features (or set
 its `features:` key in YAML, or `SEAMLESS_FEATURES_RESEARCH=1` /

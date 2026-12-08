@@ -1458,26 +1458,26 @@ var dgAccepted = []struct {
 		"\"merge_plans\",\n              \"stale_task\",\n              \"settle_plan\"\n",
 		"\"merge_plans\"\n", 1},
 
-	// Open: wait, wake and tell (task 01M92KX5JVVBBRWZRJD4RX7HFJ). The tell
-	// optional feature joins the registry (off, so session_tell stays out of
-	// tools/list), which moves the Settings subnav's count and adds its
-	// unchecked box to the Home welcome card. Clearing a step's gate now
-	// passes its holder's live claim, which tasks_update's description says.
-	// The message board (plan:family-fences-board-warrants, MB2), off by
-	// default too, is the registry's seventh row, family fences (FF3), off too
-	// and owning no tool of the catalog's, its eighth, and warrants (WR2), an
-	// optional feature that needs peer_auth, off by default, its ninth: the
-	// count below counts all three, and they add nothing else to a default
-	// install (warrants register nothing on one).
-	{"console.txt", "tell, tool rules, the message board, family fences and warrants: the Settings subnav counts nine features",
-		"1 of 9 on", "1 of 4 on", 2},
-	{"console.txt", "tell: the Home welcome card offers tells, unchecked",
-		"\n    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"tell\">\n" +
-			"      <input type=\"checkbox\" name=\"feature_tell\" value=\"1\">\n" +
-			"      <span><strong>Also turn on tells</strong>\n" +
-			"        <small>An agent can leave a message for another live session in a note, and that session is told once, " +
-			"at its next prompt or Seamless tool call. This changes what your agents can do, unlike the level. Off by default; " +
-			"Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
+	// Open: wait, wake and tell (task 01M92KX5JVVBBRWZRJD4RX7HFJ). Clearing a
+	// step's gate now passes its holder's live claim, which tasks_update's
+	// description says. The tell optional feature it added is retired again
+	// (plan:family-fences-board-warrants, MB6), replaced by the message board
+	// (MB2), off by default, whose unchecked box takes tells' place on the
+	// Home welcome card. With tool rules, family fences (FF3, off, owning no
+	// tool of the catalog's) and warrants (WR2, an optional feature that needs
+	// peer_auth, off by default), the registry has eight rows, which the
+	// Settings subnav counts; they add nothing else to a default install
+	// (warrants register nothing on one).
+	{"console.txt", "tool rules, the message board, family fences and warrants: the Settings subnav counts eight features",
+		"1 of 8 on", "1 of 4 on", 2},
+	{"console.txt", "message board: the Home welcome card offers the board, unchecked",
+		"\n    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"message_board\">\n" +
+			"      <input type=\"checkbox\" name=\"feature_message_board\" value=\"1\">\n" +
+			"      <span><strong>Also turn on the message board</strong>\n" +
+			"        <small>Agents' sessions can send each other short messages, to one session or to a channel they join, " +
+			"in your account or across accounts where the fences allow it; each arrives once, at the recipient's next " +
+			"prompt or Seamless tool call. This changes what your agents receive and can do, unlike the level. Off by " +
+			"default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
 			"    </label>\n    ", "", 1},
 	// The sentence after it (a holder gates its step and waits) is in the
 	// golden itself, so the entry ends at the sentence it accepts.

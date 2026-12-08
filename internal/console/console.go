@@ -1105,11 +1105,12 @@ type welcomeCard struct {
 	// ScreeningField is the checkbox's form field (feature_screening).
 	ScreeningField string
 
-	// OfferTell offers tells (session_tell, seam tell) the same way, while
-	// the feature is off: it too changes what agents can do, not what the
-	// owner sees. TellField is its checkbox's form field (feature_tell).
-	OfferTell bool
-	TellField string
+	// OfferMessageBoard offers the message board (board_post, board_read,
+	// board_channel, seam board) the same way, while the feature is off: it
+	// too changes what agents receive and can do, not what the owner sees.
+	// MessageBoardField is its checkbox's form field (feature_message_board).
+	OfferMessageBoard bool
+	MessageBoardField string
 
 	// OfferToolRules offers tool-time rules the same way, while they are
 	// off: they too change what agents receive (a Bash command's rule), and
@@ -1401,9 +1402,10 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
 				OfferScreening: !features.Enabled(feats, features.Screening) && s.cfg.Screening != nil,
 				ScreeningField: featureField(features.Screening),
 
-				// The tell feature: nothing to wire, so offered whenever it is off.
-				OfferTell: !features.Enabled(feats, features.Tell),
-				TellField: featureField(features.Tell),
+				// The message board: nothing to wire, so offered whenever it
+				// is off.
+				OfferMessageBoard: !features.Enabled(feats, features.MessageBoard),
+				MessageBoardField: featureField(features.MessageBoard),
 
 				OfferToolRules: !features.Enabled(feats, features.ToolRules),
 				ToolRulesField: featureField(features.ToolRules),

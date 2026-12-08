@@ -156,8 +156,9 @@ func TestTaskWait_ANoticeWakesItsSessionAgainstTheDaemon(t *testing.T) {
 	sess := core.Session{ID: "01KTWD00000000000000SESS02", Name: "cc/example-waiter", ProjectSlug: twdOpen,
 		Status: core.SessionActive, Ambient: true, CreatedAt: now, UpdatedAt: now}
 	require.NoError(t, store.CreateSession(ctx, db, sess))
-	_, err := store.RecordTell(ctx, db, store.Tell{To: sess.ID, NoteID: "01KTWD0000000000000NOTE01", Project: twdOpen, At: now})
-	require.NoError(t, err)
+	// A gate someone else cleared on a step the session holds.
+	require.NoError(t, store.RecordClaimNotice(ctx, db, store.ClaimNotice{SessionID: sess.ID, Kind: store.ClaimResourceTask,
+		ResourceID: "01KTWD0000000000000GATE01", Project: twdOpen, Reason: store.ClaimGateCleared, LostAt: now}))
 
 	r := <-twdWait(cfg, twdOuter, "--interval", "5ms", "--timeout", "300ms")
 	require.Equal(t, strconv.Itoa(twExitTimeout), r[0], "an unnamed session is woken by no notice: %s", r[2])
@@ -165,7 +166,7 @@ func TestTaskWait_ANoticeWakesItsSessionAgainstTheDaemon(t *testing.T) {
 	r = <-twdWait(cfg, twdOuter, "--session", sess.Name, "--interval", "5ms", "--timeout", "1m")
 	require.Equal(t, "0", r[0], r[2])
 	require.Equal(t, "seam task wait: task "+twdOuter+": notice; status open; 0s\n", r[1])
-	require.NotContains(t, r[2], "01KTWD0000000000000NOTE01", "the wake names no note")
+	require.NotContains(t, r[1]+r[2], "01KTWD0000000000000GATE01", "the wake names no notice")
 	pending, err := store.PendingClaimNoticeCount(ctx, db, sess.ID)
 	require.NoError(t, err)
 	require.Equal(t, 1, pending, "the wait took nothing: the agent's next tool call carries the notice")

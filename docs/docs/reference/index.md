@@ -36,7 +36,7 @@ pins the vocabulary - including the distinctions that actually matter, like
 memory versus note versus finding, and archive versus supersede versus delete.
 
 - [MCP API overview](https://thereisnospoon.org/docs/reference/mcp/): The endpoint, the auth model, the scope rules, and an index of every tool Seamless serves.
-- [Sessions, memory & recall](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/): The ten tools an agent uses most - open a session, write, edit and read memory, search the store, and tell another session about a note.
+- [Sessions, memory & recall](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/): The nine tools an agent uses most - open a session, write, edit and read memory, and search the store.
 - [Notes, projects & capture](https://thereisnospoon.org/docs/reference/mcp/notes-projects-capture/): Work artifacts, project scope, SSRF-safe URL capture, and asking for a locked project - the tools around the edges of memory.
 - [Tasks](https://thereisnospoon.org/docs/reference/mcp/tasks/): The six task tools - the dependency-aware ready queue and lease-based claiming that lets parallel agents divide work safely.
 - [Repo locks](https://thereisnospoon.org/docs/reference/mcp/locks/): The four repo lock tools - declare a lock on a repository's refs once, then hold it with a lease while landing changes, so landings happen one at a time.

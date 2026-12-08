@@ -347,8 +347,8 @@ Two places outside `internal/mcp` also track the surface:
   doctor` reports registered against exposed: it reads the effective feature
   state from `GET /console/settings?format=json` and subtracts the tools of the
   features that are off, derived from the registry rather than from a second
-  number to keep current (`41 registered, 30 exposed (research, repo_locks,
-  tell, message_board disabled)`; `41 tools (expected 41)` when everything is on). With that state
+  number to keep current (`40 registered, 30 exposed (research, repo_locks,
+  message_board disabled)`; `40 tools (expected 40)` when everything is on). With that state
   unreadable - an
   unreachable endpoint, or a pre-features daemon whose settings JSON carries no
   `featuresConfig` - it judges a **range** instead of a number and says why,

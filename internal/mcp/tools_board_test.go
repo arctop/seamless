@@ -84,19 +84,21 @@ func bdToolDefs(t *testing.T, ctx context.Context, cli *mcpclient.Client) map[st
 }
 
 // Off -- the default -- the board's tools are not on the list and a call is an
-// unknown tool, and every other tool (session_tell included) is listed exactly
-// as it is with the board on, less the board's three: the feature adds tools
-// and changes no other word.
+// unknown tool, and every other tool (the repo locks' included) is listed
+// exactly as it is with the board on, less the board's three: the feature adds
+// tools and changes no other word. No server lists session_tell, the retired
+// tell feature's tool.
 func TestBoard_FeatureOffNothingChanges(t *testing.T) {
 	ctx := context.Background()
 	url, db := newServerCfg(t, defaultFeatures)
 	cli := dialClient(t, ctx, url, testKey)
 	requireGated(t, ctx, cli, bdTools)
 
-	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{Tell: true}))
+	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{RepoLocks: true}))
 	off := bdToolDefs(t, ctx, cli)
-	require.Contains(t, off, "session_tell")
-	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{Tell: true, MessageBoard: true}))
+	require.Contains(t, off, "locks_acquire")
+	require.NotContains(t, off, "session_tell")
+	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{RepoLocks: true, MessageBoard: true}))
 	on := bdToolDefs(t, ctx, cli)
 	for _, name := range bdTools {
 		require.Contains(t, on, name, "the console's switch applies at once")

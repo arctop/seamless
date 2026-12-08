@@ -50,11 +50,11 @@
         <small>Agent writes to memories and notes are screened, and suspicious ones are held until you release them on the Held screen. This changes what your agents receive, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
     </label>
     {{end}}
-    {{if .OfferTell}}
-    <label class="level-welcome-optin" data-welcome-optin="tell">
-      <input type="checkbox" name="{{.TellField}}" value="1">
-      <span><strong>Also turn on tells</strong>
-        <small>An agent can leave a message for another live session in a note, and that session is told once, at its next prompt or Seamless tool call. This changes what your agents can do, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
+    {{if .OfferMessageBoard}}
+    <label class="level-welcome-optin" data-welcome-optin="message_board">
+      <input type="checkbox" name="{{.MessageBoardField}}" value="1">
+      <span><strong>Also turn on the message board</strong>
+        <small>Agents' sessions can send each other short messages, to one session or to a channel they join, in your account or across accounts where the fences allow it; each arrives once, at the recipient's next prompt or Seamless tool call. This changes what your agents receive and can do, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
     </label>
     {{end}}
     {{if .OfferToolRules}}

@@ -511,35 +511,37 @@ features:
 	require.Error(t, err, "present but uninterpretable is an error, never a silent default")
 }
 
-// Tell is an optional feature like the others: off by default, on from the
-// file, and the environment wins over the file in both directions.
-func TestLoadFrom_FeaturesTellFileAndEnv(t *testing.T) {
+// A file written while tells were a feature still loads: features.tell
+// parses (KnownFields would refuse it otherwise) and switches nothing, its env
+// override is no longer read, it is not among the always-on RetiredKeys, and
+// it never reaches the console's override row -- nor does a stored row that
+// still says it.
+func TestLoadFrom_RetiredTellKeyStillLoads(t *testing.T) {
 	cfg, err := LoadFrom("")
 	require.NoError(t, err)
-	require.False(t, cfg.Features.Tell, "tells ship off")
+	require.Nil(t, cfg.Features.RetiredTell, "unset unless the file says it")
 
 	path := writeConfig(t, `
 features:
   tell: true
+  repo_locks: true
 `)
+	t.Setenv(RetiredTellEnv, "sometimes")
 	cfg, err = LoadFrom(path)
-	require.NoError(t, err)
-	require.True(t, cfg.Features.Tell)
-	require.False(t, cfg.Features.Research, "the tell key turns on nothing else")
+	require.NoError(t, err, "the retired key never stops the daemon, nor does its env override")
+	require.NotNil(t, cfg.Features.RetiredTell)
+	require.True(t, *cfg.Features.RetiredTell)
+	require.True(t, cfg.Features.RepoLocks, "the block's live keys still apply")
+	require.False(t, cfg.Features.MessageBoard, "the tell key turns on nothing else")
+	require.Empty(t, cfg.Features.RetiredKeys(), "tells are gone, not always on")
+	require.Equal(t, "SEAMLESS_FEATURES_TELL", RetiredTellEnv)
 
-	t.Setenv("SEAMLESS_FEATURES_TELL", "false")
-	cfg, err = LoadFrom(path)
+	raw, err := json.Marshal(cfg.Features)
 	require.NoError(t, err)
-	require.False(t, cfg.Features.Tell, "env wins over file")
-
-	t.Setenv("SEAMLESS_FEATURES_TELL", "1")
-	cfg, err = LoadFrom("")
-	require.NoError(t, err)
-	require.True(t, cfg.Features.Tell, "env alone enables the feature")
-
-	t.Setenv("SEAMLESS_FEATURES_TELL", "sometimes")
-	_, err = LoadFrom("")
-	require.Error(t, err, "present but uninterpretable is an error, never a silent default")
+	require.NotContains(t, string(raw), "tell")
+	var stored Features
+	require.NoError(t, json.Unmarshal([]byte(`{"research":true,"tell":true}`), &stored))
+	require.Equal(t, Features{Research: true}, stored, "a stored row's tell is ignored")
 }
 
 // The message board is an optional feature like the others: off by default,
@@ -556,7 +558,7 @@ features:
 	cfg, err = LoadFrom(path)
 	require.NoError(t, err)
 	require.True(t, cfg.Features.MessageBoard)
-	require.False(t, cfg.Features.Tell, "the board key turns on nothing else")
+	require.False(t, cfg.Features.ToolRules, "the board key turns on nothing else")
 
 	t.Setenv("SEAMLESS_FEATURES_MESSAGE_BOARD", "false")
 	cfg, err = LoadFrom(path)
@@ -915,7 +917,7 @@ features:
 
 	raw, err := json.Marshal(cfg.Features)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tell":false,"tool_rules":false,"message_board":false,"family_fences":false,"warrants":false}`, string(raw))
+	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tool_rules":false,"message_board":false,"family_fences":false,"warrants":false}`, string(raw))
 	require.Equal(t, []string{"SEAMLESS_FEATURES_MOMENTUM", "SEAMLESS_FEATURES_GAMIFICATION"}, RetiredFeatureEnv)
 }
 

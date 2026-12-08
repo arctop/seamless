@@ -11,8 +11,9 @@ import (
 	"github.com/arctop/seamless/internal/config"
 )
 
-// fxSettings is the console's settings JSON as the daemon indents it, with a
-// feature this CLI does not know (a newer daemon's), which --json must keep.
+// fxSettings is the console's settings JSON as the daemon indents it, with
+// features this CLI does not know (an older daemon's tell, a newer daemon's
+// feature), which --json must keep.
 const fxSettings = `{
   "features": [],
   "featuresConfig": {
@@ -41,7 +42,7 @@ func featuresConsole(t *testing.T, status int, body string) *accessConsole {
 }
 
 // The text rendering: the registry's features in its order, with their names,
-// then a key this CLI does not know.
+// then the keys this CLI does not know, by key.
 func TestFeatures_TextListsEachFeature(t *testing.T) {
 	ac := featuresConsole(t, http.StatusOK, fxSettings)
 	e, out, errb := ac.env()
@@ -51,8 +52,8 @@ func TestFeatures_TextListsEachFeature(t *testing.T) {
 		"screening   off  Write screening",
 		"repo_locks  on   Repo locks",
 		"diary       off  Diary",
-		"tell        on   Tell",
 		"tool_rules  on   Tool-time rules",
+		"tell        on",
 		"zz_future   off",
 	}, "\n")+"\n", out.String())
 	reqs := ac.requests()
@@ -117,6 +118,6 @@ func TestFeatures_RealConsoleAnswersTheEffectiveState(t *testing.T) {
 	rig := newHeldRig(t, config.Features{RepoLocks: true, ToolRules: true}, false)
 	e, out, errb := rig.env()
 	require.Equal(t, 0, dispatch(context.Background(), e, []string{"features", "--json"}), errb.String())
-	require.Equal(t, `{"research":false,"screening":false,"repo_locks":true,"diary":false,"tell":false,"tool_rules":true,"message_board":false,"family_fences":false,"warrants":false}`+"\n",
+	require.Equal(t, `{"research":false,"screening":false,"repo_locks":true,"diary":false,"tool_rules":true,"message_board":false,"family_fences":false,"warrants":false}`+"\n",
 		out.String())
 }
