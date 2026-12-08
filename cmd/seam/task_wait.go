@@ -246,7 +246,9 @@ type twWaiter struct {
 // meta marks a row a restricted account's control view answered (FF5): the
 // task's metadata only. Its claim is withheld, so it never shows claimed,
 // lapsed or released, and its plan is the opaque plan_ref, which the control
-// view's tasks_ready takes in the slug's place.
+// view's tasks_ready takes in the slug's place. A warrant executor's row
+// (FF5b) is meta too: no claim, its plan the slug, and its gate only open or
+// not, so a cleared gate reads as none.
 type twRow struct {
 	id, project, plan string
 	status            core.TaskStatus
@@ -431,14 +433,21 @@ func twParseRow(out map[string]any) (twRow, error) {
 		return twRow{}, fmt.Errorf("unreadable tasks_list response from seamlessd: %d tasks for one id", len(tasks))
 	}
 	m, _ := tasks[0].(map[string]any)
-	_, meta := m["plan_ref"]
+	_, planRef := m["plan_ref"]
+	// A warrant executor's row (FF5b) reads whether a gate is open, never
+	// its words, and carries no claim; its dependencies are {id, status}.
+	g, _ := m["gate"].(map[string]any)
+	_, gateWords := g["who"]
+	_, withheld := m["withheld"]
+	executorRow := withheld && !planRef && g != nil && !gateWords
+	deps, _ := m["depends_on"].([]any)
 	r := twRow{
 		id: str(m["id"]), project: str(m["project"]), plan: str(m["plan"]),
 		status: core.TaskStatus(str(m["status"])), claimedBy: str(m["claimed_by"]),
-		gate: twGateNone, gateKind: str(m["kind"]) == string(core.TaskKindGate), meta: meta,
-		blockers: len(strs(m["depends_on"])) > 0 || num(m["depends_on_withheld"]) > 0,
+		gate: twGateNone, gateKind: str(m["kind"]) == string(core.TaskKindGate), meta: planRef || executorRow,
+		blockers: len(deps) > 0 || num(m["depends_on_withheld"]) > 0,
 	}
-	if meta {
+	if planRef {
 		r.plan = str(m["plan_ref"])
 	}
 	if a, ok := m["approval"].(map[string]any); ok {
@@ -454,12 +463,15 @@ func twParseRow(out map[string]any) (twRow, error) {
 		}
 		r.lease = lease
 	}
-	// A control view's row always carries its gate, empty words for none.
-	if g, ok := m["gate"].(map[string]any); ok && (!meta || str(g["who"]) != "") {
+	// A control view's row always carries its gate, empty words for none; an
+	// executor's says only whether one is open, so a closed one reads as none.
+	switch {
+	case g == nil:
+	case g["open"] == true:
+		r.gate = twGateOpen
+	case executorRow:
+	case !planRef || str(g["who"]) != "":
 		r.gate = twGateClosed
-		if g["open"] == true {
-			r.gate = twGateOpen
-		}
 	}
 	return r, nil
 }

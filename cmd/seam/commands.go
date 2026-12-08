@@ -66,6 +66,7 @@ func commands() []cmd {
 		taskHeartbeatCmd,
 		taskReleaseCmd,
 		taskWaitCmd,
+		taskMetaCmd,
 
 		planListCmd,
 		planShowCmd,
