@@ -1800,7 +1800,13 @@ docs-src/guides/data.md; owner decisions: memory
   `RestoreKeptSettings` and the `keptTables` (approvers, enrollment codes,
   repo_map) become exactly today's, console locks are the backup's plus
   today's (today's verbatim), and each project keeps the stricter of its two
-  isolations. A new settings key goes into `RestoreKeptSettings` or
+  isolations. Fenced families follow the same rule (`applyKeptFences`):
+  today's families, members and open standing flows stay (no other flow
+  comes back open), a family in both keeps its stricter level and each member
+  its stricter role, a family dissolved or a member detached since does not
+  come back sharing, and a family only the backup holds comes back only for
+  the members it tightens (open and standalone today, or absent today).
+  A new settings key goes into `RestoreKeptSettings` or
   `restoredSettings`, or `TestSettingsKeys_EveryKeyIsClassifiedForRestore`
   fails.
 - **No route stages a restore under a peer_auth lock without

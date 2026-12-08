@@ -132,8 +132,10 @@ func TestSessionClearance_JudgesTheSessionsConversation(t *testing.T) {
 }
 
 // A restore keeps today's stricter fence on a project the restored data has in
-// a fenced family: it becomes a compartment at that level, never a looser
-// member.
+// a fenced family only the backup holds: joining would share what today's
+// sealed project keeps to itself, so it stays standalone and sealed, while the
+// open project the family only tightens comes back into it
+// (restore_kept_fences.go).
 func TestApplyKeptState_FamilyMemberKeepsTodaysStricterFence(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
@@ -149,9 +151,12 @@ func TestApplyKeptState_FamilyMemberKeepsTodaysStricterFence(t *testing.T) {
 
 	rep, err := ApplyKeptState(ctx, restored, kept, ApplyKeptOptions{Now: now})
 	require.NoError(t, err)
-	require.Equal(t, []string{"example-app: confidential -> sealed"}, rep.Tightened)
+	require.Equal(t, []string{"example-app: confidential (plain member of family example-co) -> sealed"}, rep.Tightened)
 	f, err := FenceOf(ctx, restored, "example-app")
 	require.NoError(t, err)
-	require.Equal(t, Fence{Project: "example-app", Family: "example-co", Compartment: true, Inner: core.IsolationSealed,
-		Outer: core.IsolationSealed}, f)
+	require.Equal(t, Fence{Project: "example-app", Inner: core.IsolationSealed, Outer: core.IsolationSealed}, f)
+	f, err = FenceOf(ctx, restored, "example-web")
+	require.NoError(t, err)
+	require.Equal(t, Fence{Project: "example-web", Family: "example-co", Inner: core.IsolationOpen,
+		Outer: core.IsolationConfidential}, f)
 }
