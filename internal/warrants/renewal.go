@@ -16,9 +16,10 @@ package warrants
 //
 // Who starts one: a requester configured for the action (warrant_request
 // renews=<id>, optionally attaching a digest note), or the owner from the
-// console (RenewByOwner). A renewal is a requested warrant like any other, so
-// the requesters of its action may change it until the owner signs or
-// declines it.
+// console (RenewByOwner). A requester's renewal is a requested warrant like
+// any other, so the requesters of its action may change it until the owner
+// signs or declines it; the owner's renewal from the console no requester
+// changes.
 //
 // The validity read (Validity, warrant_list chain=<id>) answers the chain's
 // newest signed warrant with its bytes and proof, its valid_until and a
@@ -765,7 +766,7 @@ func (s *Service) Renewal(ctx context.Context, id string) (RenewalInfo, error) {
 		return RenewalInfo{}, err
 	}
 	return RenewalInfo{View: v, Warrant: next, Previous: prevW, PreviousRecord: prev, Changes: ScopeChanges(prevW, next),
-		AttachedBy: v.Warrant.RequesterAccount, ByConsole: next.Requester.Session == ConsoleSession && v.Warrant.RequesterSession == "",
+		AttachedBy: v.Warrant.RequesterAccount, ByConsole: next.Requester.Session == ConsoleSession && v.Warrant.FiledByConsole(),
 		Stale: s.now().Sub(v.Warrant.CreatedAt) > RenewalFresh, Chain: chain}, nil
 }
 

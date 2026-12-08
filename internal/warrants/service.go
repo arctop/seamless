@@ -375,7 +375,8 @@ func (s *Service) file(ctx context.Context, r Request, a requestActor) (Result, 
 // caller filed it -- or, for a scope warrant, the caller is any requester
 // configured for that action whose session may read it (the dispatcher and
 // the owner's own agents share a scope warrant until the owner signs or
-// declines it). The console's owner may change none: the owner decides.
+// declines it). The console's owner may change none: the owner decides. And
+// no requester changes a renewal the owner filed from the console.
 func (s *Service) replaceable(ctx context.Context, r Request, a requestActor) (store.Warrant, error) {
 	old, ok, err := store.WarrantByID(ctx, s.cfg.DB, r.Replaces)
 	if err != nil {
@@ -391,6 +392,14 @@ func (s *Service) replaceable(ctx context.Context, r Request, a requestActor) (s
 	}
 	if !ok || (old.RequesterAccount != a.name && !shared) || a.console {
 		return store.Warrant{}, fmt.Errorf("%w: no warrant %s of yours to change", ErrNotFound, r.Replaces)
+	}
+	if old.FiledByConsole() {
+		// The owner's renewal from the console is the owner's alone: no
+		// requester changes it, the owner's own agents included (they share
+		// the requester name "owner"), so no agent picks what the owner then
+		// signs. Its requesters wait for the owner's decision.
+		return store.Warrant{}, fmt.Errorf("%w: warrant %s is the owner's renewal from the console, and no requester changes "+
+			"it: it waits for the owner to sign or decline it", ErrInvalid, old.ID)
 	}
 	switch {
 	case old.State != store.WarrantRequested:

@@ -304,6 +304,14 @@ signature records which digest you read. **Go to sign this renewal** readies it
 runs from your signature) and takes you to its signing page. Once signed, it
 supersedes the warrant it renews. A revoked chain is never renewed.
 
+While a scope warrant or a renewal waits for you, any requester listed for its
+action whose session may read it may change it (`replaces=<id>`), so a
+dispatcher and your own agents can refine one scope together. A renewal you
+filed from the console is the exception: no requester changes it, your own
+agents included, and a requester's renewal of the same chain waits until you
+sign or decline yours. So no agent picks what you sign when you renew it
+yourself.
+
 **The validity read** is what the outside program checks:
 `warrant_list chain=<id>`, or
 [`seam warrant list --chain <id>`](/reference/cli-seam/#seam_warrant_list), open
