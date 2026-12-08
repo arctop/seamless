@@ -1507,6 +1507,21 @@ var dgAccepted = []struct {
 			"gives you a prompt that has an agent add it. " +
 			"Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>\n" +
 			"    </label>\n    \n", "", 1},
+
+	// Open: family fences (plan:family-fences-board-warrants, FF7), an
+	// optional feature, off by default, whose registry row the subnav count
+	// above already counts: the Home welcome card offers it, unchecked, after
+	// tool-time rules', to every install that has not picked a level yet. The
+	// tool rules entry above takes the blank line between the two boxes.
+	{"console.txt", "family fences: the Home welcome card offers the feature, unchecked",
+		"    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"family_fences\">\n" +
+			"      <input type=\"checkbox\" name=\"feature_family_fences\" value=\"1\">\n" +
+			"      <span><strong>Also turn on family fences</strong>\n" +
+			"        <small>A family of projects can be fenced as one unit on the console's family page, with compartments " +
+			"inside it that keep their own fence, and restricted accounts can reach a fenced family. This changes what your " +
+			"agents can reach, unlike the level. Off by default; Settings &rarr; Features turns it off again, a family you " +
+			"fenced stays fenced, and nothing is deleted either way.</small></span>\n" +
+			"    </label>\n    \n", "", 1},
 }
 
 // dgAccept maps the accepted differences in file's normalized text back to

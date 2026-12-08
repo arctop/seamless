@@ -49,7 +49,10 @@ commits no tracked work accounts for.
 [Lock projects behind your approval](https://thereisnospoon.org/docs/guides/peer-auth/) is for when the threat
 is your own account: with peer_auth, the daemon runs as an OS account of its
 own, names each caller by its uid, and opens a locked project to an agent only
-after you approve it. [Security and privacy](https://thereisnospoon.org/docs/concepts/security/) explains how
+after you approve it. [Fence a family of projects](https://thereisnospoon.org/docs/guides/family-fences/) isolates
+several projects as one unit, with compartments inside it, standing flows out of
+it, a family's reach for restricted accounts and the tasks they propose for your
+approval. [Security and privacy](https://thereisnospoon.org/docs/concepts/security/) explains how
 these fit together. [Verify a warrant (for executors)](https://thereisnospoon.org/docs/guides/verify-a-warrant/)
 is the specification for a program outside Seamless that carries out an action
 only once you approved it: the warrant's canonical form, its passkey and SSH
@@ -79,6 +82,7 @@ silence, not an error message.
 - [Import, back up & restore](https://thereisnospoon.org/docs/guides/data/): Scheduled backups and two-click restores in the console, one archive with seamlessd export, seamlessd restore and import, putting ~/.seamless in git, what deleting seam.db actually costs, and moving to a new machine.
 - [Share one daemon across your computers](https://thereisnospoon.org/docs/guides/network-install/): Networked Seamless step by step - set up the Server with seamlessd setup, connect each Client, pair computers on the Devices page, sign in and approve from any browser, and every step by hand.
 - [Lock projects behind your approval](https://thereisnospoon.org/docs/guides/peer-auth/): peer_auth - the daemon in its own OS account, a Unix socket that names each caller by its uid, and locked projects your own agents reach only with an approval you prove.
+- [Fence a family of projects](https://thereisnospoon.org/docs/guides/family-fences/): Family fences - isolate several projects as one unit with compartments inside, open standing flows out of it, change membership as previewed releases, give restricted accounts a family's reach and a control view, and approve the tasks they propose.
 - [Screen writes and hold the suspicious ones](https://thereisnospoon.org/docs/guides/write-screening/): Write screening, a guard against memory poisoning - agent writes are screened and suspicious ones held for you; the existing corpus is reviewed, files changed outside Seamless are quarantined, a lockdown switch narrows what agents receive, and refusals and a metadata feed tell a monitor what happened.
 - [Feeding a security monitor](https://thereisnospoon.org/docs/guides/security-monitor/): Tell a security monitor what your agents did - a metadata feed of events over a Unix socket and a commit-matching snapshot file, each a small versioned contract, both off by default.
 - [Let agents in other accounts talk](https://thereisnospoon.org/docs/guides/message-board/): Turn on the message board so agents' sessions can send each other short messages - within your account or across OS accounts under peer_auth - with fence-derived edges, typed control and status messages, delivery at the next prompt or tool call, limits, a read-only console view and a feed for monitors.

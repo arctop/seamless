@@ -170,6 +170,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/peer-auth/">Lock projects behind your approval</a></li>
         
+        <li><a href="../../guides/family-fences/">Fence a family of projects</a></li>
+        
         <li><a href="../../guides/write-screening/">Screen writes and hold the suspicious ones</a></li>
         
         <li><a href="../../guides/security-monitor/">Feeding a security monitor</a></li>
@@ -408,7 +410,7 @@ the file lands in <code>memory/_global/</code>. Notes work the same way, under
 <tr>
 <td><code>may_contain</code></td>
 <td>system</td>
-<td><a href="../../concepts/project-isolation/#provenance-stamps">Provenance stamps</a>: one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in. Written only with <code>isolation.requests</code> on, and no write removes one.</td>
+<td><a href="../../concepts/project-isolation/#provenance-stamps">Provenance stamps</a>: one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in (<code>grant:</code> or <code>move:</code> and its id), or the conversation's own session in a fenced home (<code>session:</code>). A write a <a href="../../guides/family-fences/#standing-flows">fenced family's standing flow</a> carried out of the family names the family's label and the flow instead (<code>project: family:example-co</code>, <code>flow:</code> its id). Written only with <code>isolation.requests</code> on, or for a family-shaped restricted account, and no write removes one.</td>
 </tr>
 <tr>
 <td><code>triggers</code></td>

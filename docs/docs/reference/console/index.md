@@ -101,7 +101,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules or family-fences box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -2184,7 +2184,9 @@ also why plan totals must never be summed across plans.
 
 ## Families {#family-fences}
 
-`/console/families` is the family page, shown only while
+[Fence a family of projects](https://thereisnospoon.org/docs/guides/family-fences/) is the guide: the
+layout, releases and tightenings, standing flows, restricted accounts and the
+clearance rule. `/console/families` is the family page, shown only while
 [family fences](#optional-features) are on or a fenced family exists: switched
 off with none, it answers as a switched-off screen, and Settings > Workspaces
 does not link it. It lists each fenced family - its level, its members with
@@ -2905,11 +2907,13 @@ projects it controls. An account whose entry sets `tighten` gets the
 `family_change` MCP tool, with which it confirms its family's pure
 tightenings, never a release. Turn it on here, with
 `features.family_fences: true` in the config file, or with
-`SEAMLESS_FEATURES_FAMILY_FENCES=true`. It owns
-[the family page](#family-fences) and the approval of proposed tasks. Off, a
-family-shaped entry reaches nothing, `family_change` is not offered, and
+`SEAMLESS_FEATURES_FAMILY_FENCES=true`; the Home welcome card offers it,
+unchecked, after tool-time rules, since it changes what agents can reach. It
+owns [the family page](#family-fences) and the approval of proposed tasks. Off,
+a family-shaped entry reaches nothing, `family_change` is not offered, and
 nothing on the family page or a proposals panel can be pressed; a fence that
 exists keeps holding and still shows there, read-only, and nothing is deleted.
+[Fence a family of projects](https://thereisnospoon.org/docs/guides/family-fences/) walks through it.
 
 **Warrants** let an agent request an action an executor outside Seamless
 carries out once you approve it: the `warrant_request`, `warrant_withdraw`,

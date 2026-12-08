@@ -5391,6 +5391,13 @@ through every topology path, the rule guarantees there is no topology to thread.
 The briefing-side exclusions remain anyway, as defense in depth against stale
 data.
 
+The one exception is a **fenced family**, with the optional
+[family fences](/guides/family-fences/) on: several projects isolated as one
+unit, sharing freely inside it, with compartments that keep their own fence.
+A member's isolation is then its role in the family, changed on the console's
+family page, and its membership is a fence decision you preview and approve
+there.
+
 ## Tightening and loosening
 
 **Tightening is the ceremonious direction**, because it changes what other agents
@@ -6946,7 +6953,10 @@ commits no tracked work accounts for.
 [Lock projects behind your approval](/guides/peer-auth/) is for when the threat
 is your own account: with peer_auth, the daemon runs as an OS account of its
 own, names each caller by its uid, and opens a locked project to an agent only
-after you approve it. [Security and privacy](/concepts/security/) explains how
+after you approve it. [Fence a family of projects](/guides/family-fences/) isolates
+several projects as one unit, with compartments inside it, standing flows out of
+it, a family's reach for restricted accounts and the tasks they propose for your
+approval. [Security and privacy](/concepts/security/) explains how
 these fit together. [Verify a warrant (for executors)](/guides/verify-a-warrant/)
 is the specification for a program outside Seamless that carries out an action
 only once you approved it: the warrant's canonical form, its passkey and SSH
@@ -11780,6 +11790,17 @@ peer_auth:
 - One entry never sets both, and a key an entry does not have, or one it gives
   twice, is refused when the file loads, with its name and line, so a typo can
   never widen an account.
+- **`family`**, with [family fences](/guides/family-fences/) on, draws the
+  reach from a fenced family instead: its plain members, plus the compartments
+  `compartments` lists, the open projects `open` lists, and, under `control`,
+  the task metadata of compartments and standalone fenced projects (the
+  [control view](/guides/family-fences/#the-control-view)). Such an
+  account may hold a compartment's content beside the rest, because each of its
+  agent trees is held to the clearance rule: one that read a compartment writes
+  only where that compartment is cleared. `tighten: true` lets it confirm its
+  family's pure tightenings. [Family shapes](/guides/family-fences/#restricted-accounts-family-shapes)
+  has the keys, the rules and an example. With the feature off such an entry
+  reaches nothing.
 - The reach is judged on every request, from the projects' isolation and locks
   at that moment. A lock closes even an `only` project to the account, since a
   restricted account holds no leases.
@@ -12363,6 +12384,466 @@ installer). A TLS key you deleted from your home in step 4 comes back the same
 way, root reading its own copy and your shell writing yours (`(umask 077 && sudo cat /opt/seamless/etc/tls/<key> > <the old path>)`),
 or the per-user daemon cannot load its certificate. The export from step 2,
 wherever step 10 put it, is the fallback if anything in the move went wrong.
+
+---
+
+# Fence a family of projects
+
+URL: https://thereisnospoon.org/docs/guides/family-fences/
+
+
+[Project isolation](/concepts/project-isolation/) fences one project at a
+time. That suits a client project or a private notebook, but not a body of
+work spread over several repositories: fence each of them and every move
+between them becomes a request you approve, so you approve everything or
+fence nothing.
+
+**Family fences** isolate a family of projects as one unit. Inside the
+family, agents read and write across the members freely. Outside it, the
+family presents one fence, confidential or sealed. A member that holds
+something more sensitive than the rest can be a **compartment**, which keeps
+its own fence against its siblings. The feature is off by default; off, an
+install that never fenced a family behaves exactly as it always has.
+
+## A layout that rarely asks you anything
+
+Fences prompt you where content crosses them, so put the edge where crossings
+are rare:
+
+| Project | Where it sits | Why |
+|---|---|---|
+| `example-app`, `example-web`, `example-docs` | plain members of the confidential family `example-co` | The day-to-day work. Agents move and write between them all day, and no move or write between them asks you anything. |
+| `example-vault` | a confidential compartment of `example-co` | Secrets the family's work sometimes needs. The family can write into it; nothing comes back out. |
+| `example-client` | outside the family, a standalone confidential project | Confidential information that has nothing to do with the family's daily work. Requests come up only at this edge. |
+| `example-tracker` | outside the family, an open project, with a standing flow for tasks and notes | Where the family files work for others to see. |
+
+Keep the projects your agents work across every day as plain members. Put a
+project in a compartment, or leave it outside the family as a standalone
+confidential project, only when keeping its content apart from the family is
+worth a request each time an agent needs it.
+
+## Turn it on
+
+- **Settings > Features**, the **Family fences** row, or the box the Home
+  welcome card offers beside the level choice.
+- Or the config file, `features.family_fences: true`, or the environment,
+  `SEAMLESS_FEATURES_FAMILY_FENCES=true`
+  ([configuration](/reference/configuration/)).
+
+The switch gates the surfaces that make and change fences: the
+[family page](/reference/console/#family-fences)'s changes, the restricted
+accounts' family-shaped reach, the `family_change` tool and the approval of
+proposed tasks. It never gates enforcement: a fence you made keeps holding
+with the switch off ([below](#when-the-switch-is-off)).
+
+Two settings go with it:
+
+- **`isolation.requests: true`.** Without it, the fences judge the session
+  each call is bound to, and an agent can change its binding: one that read a
+  compartment could bind to a plain member and write there. With it, the
+  fences judge each conversation by everything it read
+  ([the one rule](/concepts/project-isolation/#the-one-rule)), and a crossing
+  becomes a request you approve. `seamlessd doctor` warns while fences are in
+  use and it is off.
+- **Under peer_auth, an approver passkey.** Every release of a fenced family
+  and every approval of proposed tasks takes your passkey there, so
+  [enroll one](/guides/peer-auth/#enroll-an-approver) before you need it.
+
+## Plain members and compartments
+
+A fenced family has one level for the outside, with the meanings a single
+project's isolation has:
+
+- **Confidential.** No project outside the family reads into it, and its
+  sessions write nothing out - no global memory, nothing into a project
+  outside it - except through the [standing flows](#standing-flows) you open.
+  Writes into the family from outside stay allowed, as they are for a
+  confidential project: that is how knowledge gets in.
+- **Sealed.** Confidential, and nothing enters from outside either. Its
+  members' briefings drop your global memories.
+
+Its members are plain or compartments, and the role is the member's own
+isolation: an open project is a plain member, a confidential or sealed one a
+compartment at that level.
+
+| From | Into | Read | Write |
+|---|---|---|---|
+| a plain member | another plain member | yes | yes |
+| a plain member | a compartment | only through a read grant you approve (a move, for a sealed one) | yes into a confidential one, and the answer leaves out its content; no into a sealed one |
+| a confidential compartment | a plain member | yes | only through a write grant you approve |
+| a sealed compartment | a plain member | no | no |
+| a compartment | another compartment | only through a read grant you approve, never when either is sealed | only through a write grant you approve, never when either is sealed |
+| outside the family | a member | no (a grant or a move, as for any fenced project) | yes, unless the family or the compartment is sealed |
+| a member | outside the family | as the outside project's own fence allows, unless the family or the compartment is sealed | only through a [standing flow](#standing-flows) from a plain member, or a write grant you approve |
+
+The grants and moves are the [access requests](/concepts/project-isolation/#asking-for-access)
+`isolation.requests` turns on; without it there are none, and a cell that
+names only them reads no.
+
+Plain members share as one project would: sibling findings in each other's
+briefings, and reads with an explicit `project=` across them. A compartment's
+briefing takes its plain siblings' findings (a sealed compartment's takes
+none), and no sibling's briefing ever carries a compartment's. Every briefing
+says where it stands, for example:
+
+```text
+Isolation: confidential family example-co -- writes outside the family are disabled
+Isolation: confidential compartment of family example-co -- writes outside this project are disabled
+```
+
+A project belongs to at most one fenced family, and a member of one belongs
+to no open family. Its isolation changes only on the family page (the role
+change below): the isolation control on its project page refuses a member.
+Parent links stay inside one unit, never across the family's edge and never
+to or from a compartment, and a member is not split by `gardener_split`.
+
+## Fence a family
+
+On `/console/families`, every open family of Settings > Workspaces has
+**Fence it at** a level, and **Fence a new family** makes one of the
+projects you pick. An open project joins as a plain member, a confidential or
+sealed one as a compartment at its own level; to make a plain member a
+compartment later, change its role.
+
+Fencing shows its preview first, like every change below. From a shell,
+`seamlessd family preview` prints the same preview and changes nothing, and
+`seamlessd family list` shows each fenced family with its level and its
+members' roles ([the CLI](/reference/cli-seamlessd/#seamlessd_family)):
+
+```bash
+seamlessd family preview fence example-co confidential example-app example-web example-docs
+seamlessd family list
+```
+
+## Changing a family: releases and tightenings
+
+There are eight kinds of change. Fencing starts on `/console/families`; every
+other change is made from the family's own page, `/console/families/<name>`,
+and a role or a level can move either way:
+
+| Change | What it is |
+|---|---|
+| Fence a family | a tightening |
+| Attach a project, as a plain member or a compartment | a **release**: the project's content enters the family |
+| Detach a member | a **release**: what it holds of the family leaves with it |
+| A member's role: plain to compartment, or a compartment tighter | a tightening |
+| A member's role: compartment to plain, or a compartment looser | a **release** |
+| The family's level: tighter | a tightening |
+| The family's level: looser | a **release** |
+| Open a standing flow | a **release** |
+| End a standing flow | a tightening |
+| Unfence the family | a **release** |
+
+A release is any change that lets content reach a place it could not reach
+before; everything else is a pure tightening.
+
+**The preview and its hash.** A change form opens its preview: the fences
+that move, what becomes readable or writable where, in the danger tone for a
+release, and, as things stand now, the live grants it ends, the live
+conversations the new fences judge at their next request, and for a detach
+how many of the project's items were written from elsewhere in the family.
+What it touches in a locked project your browser has not unlocked stays out of
+the page, which says so in one line. The preview's hash covers all of it, and
+the hash is what you approve: applying sends it back, and a change whose
+effects moved since - another change landed, a member's isolation changed -
+is refused with a fresh preview to look at instead.
+
+**What a release takes:**
+
+- **Under peer_auth, your passkey.** Its challenge is the change's hash, so
+  the signature covers exactly the preview you saw. Use the browser you
+  sign in to the console with, on [the passkey
+  origin](/guides/peer-auth/#the-passkey-origin), and
+  [enroll an approver passkey](/guides/peer-auth/#enroll-an-approver) first:
+  without one, no release can be applied there. Pure tightenings still can.
+- **Without peer_auth, your confirm**, the proof that loosening a single
+  project's fence takes. A paired device is refused, but without peer_auth
+  Seamless cannot tell your browser from an agent that holds the bearer key,
+  so the confirm keeps an honest agent's mistake out, not a determined one
+  ([limits](#honest-limits)).
+
+**What a tightening takes:** a confirm carrying the preview's hash. Your
+agents may confirm one too (under peer_auth the change record then says an
+agent decided), and so may a restricted account whose entry sets
+[`tighten`](#tighten-and-family-change).
+
+**What happens to live work.** Every conversation is judged by the new fences
+at its next request, as after loosening a project today. A live grant from
+or to a project the change moves - into or out of the family, or between
+plain member and compartment - ends. A detached project, and every member
+of an unfenced family, leaves at the level it presented - standalone
+confidential or sealed, never open - and opening it afterwards is a
+project's ordinary loosen.
+
+Each applied change is kept in the family's change record on its page, and
+records a `family.changed` event.
+
+## Standing flows
+
+A confidential family writes nothing out except through a **standing flow**:
+your approval, made once on the family page, for the family's content to go
+into one project outside it, for the item kinds you list:
+
+- **`task`** and **`note`**: an agent in a plain member files tasks and notes
+  in the destination. Memories and trials never go through a flow: a memory
+  would enter every briefing there.
+- **`board`**: opens the [message board](/reference/mcp/board/#what-may-go-where)'s
+  edge between the family's plain members and the destination, both ways.
+- **`warrant`**: kept for warrants. What an executor may read of a warrant
+  filed from inside the family before you sign follows its `cleared_for`
+  entry in the config file's warrants block, which may name the family's
+  label, `family:example-co`
+  ([configuration](/reference/configuration/)).
+
+Opening a flow is a release; ending one is a tightening, and an ended flow
+carries nothing more. A flow carries the family's content only: a
+conversation that read a compartment holds the compartment's content too, and
+no flow carries that out. A [proposed task](#proposed-tasks-and-approval)
+into a standalone fenced project outside the family also needs a flow of kind
+`task` into it.
+
+## The clearance rule, worked through
+
+Underneath, family fences are the one rule
+[project isolation](/concepts/project-isolation/#the-one-rule) already has:
+**every write must be cleared for everything the conversation holds.** A
+family adds one label: a conversation that holds a plain member's content
+holds `family:example-co`, and one that holds a compartment's holds the
+compartment and `family:example-co`. A family label is cleared into every
+member of its family, a compartment only into itself, and nothing into a
+project outside the family except through a standing flow that covers the
+write's kind.
+
+The rule follows each conversation when `isolation.requests` is on, and each
+agent tree of a family-shaped [restricted account](#restricted-accounts-family-shapes)
+always. With the layout above:
+
+| The conversation | Its label | The write | Outcome |
+|---|---|---|---|
+| homed in `example-app`, read `example-web` | `family:example-co` | a memory into `example-web` | written: a member of the family |
+| the same | `family:example-co` | a note into `example-vault` | written (a confidential compartment); the answer leaves out the compartment's content |
+| the same | `family:example-co` | a task into `example-tracker` | written through the standing flow, and stamped |
+| the same | `family:example-co` | a memory into `example-tracker` | refused: the flow carries tasks and notes only |
+| the same | `family:example-co` | a memory into the global scope | refused: nothing leaves a confidential family but its flows |
+| one that bound a session in `example-vault` | `example-vault`, `family:example-co` | a memory into `example-app` | refused: the compartment is cleared only into itself |
+| the same | `example-vault`, `family:example-co` | a task into `example-tracker` | refused: no flow carries a compartment's content |
+| the same | `example-vault`, `family:example-co` | a memory into `example-vault` | written |
+
+A refusal names what the conversation holds and where it may still write:
+
+```text
+memory_write: this session holds content from example-vault, family:example-co, so it writes only into example-vault: a write into project example-app is refused
+```
+
+**The stamp's `flow`.** Wherever the rule follows the conversation, a write a
+standing flow carries out of the family records where its content may have
+come from, as every write across a fence does
+([provenance stamps](/concepts/project-isolation/#provenance-stamps)):
+the stamp names the family's label and the flow, read as
+`family:example-co (flow 7Q2M9XKD)`, and a memory or note keeps it in its
+frontmatter:
+
+```yaml
+may_contain:
+  - project: family:example-co
+    flow: 01M9...7Q2M9XKD
+```
+
+A write inside one family carries no stamp: the whole family is one unit.
+
+## Restricted accounts: family shapes {#restricted-accounts-family-shapes}
+
+Under [peer_auth](/guides/peer-auth/#restricted-local-accounts), an entry
+under `peer_auth.restricted` may draw its reach from a fenced family instead
+of naming projects ([shapes](/guides/peer-auth/#shaping-an-accounts-reach)):
+
+```yaml
+peer_auth:
+  restricted:
+    - account: _example_agent
+      family: example-co                # the family's plain members
+      compartments: [example-vault]     # and content work in this compartment
+      exclude: [example-docs]           # taken out of every list
+      open: [example-tracker]           # open projects outside the family
+    - account: _example_dispatch
+      family: example-co
+      control: [example-vault, example-client]   # task metadata only
+      tighten: true                     # may confirm the family's pure tightenings
+```
+
+- **`family`** reaches the family's plain members that are not locked.
+- **`compartments`** adds content work in the compartments listed, while each
+  is a compartment of that family.
+- **`open`** adds open projects outside the family. The rule still keeps the
+  family's content out of them except through a standing flow.
+- **`exclude`** still works: a project it names is reached in no list,
+  whatever it becomes.
+- **`control`** and **`tighten`** are below.
+
+`compartments`, `control`, `open` and `tighten` need `family`; `only` never
+goes with `family`; a project is never under both `compartments` and
+`control`; and an account listed as a warrant executor cannot also be
+restricted. The file is refused at load otherwise. The reach is judged on
+every request, from the topology and the locks as they stand then. Each
+agent tree of the account is held to the rule: one that read a compartment
+writes only where that compartment is cleared, while a tree that read only
+plain members writes across them. The label is taken over the whole process
+chain, so an agent a tree starts inherits what its ancestors read; a request
+without a kernel-reported chain reaches the plain members alone. With the
+feature off, a family-shaped entry reaches nothing.
+
+Its refusals point the account at the projects `project_list` shows, as every
+shaped entry's do. `seamlessd doctor` prints a `peer_auth.restricted` row per
+entry with the family, its level and what each list reaches now, and fails
+the row while the feature is off. The startup log adds `family=`,
+`compartments=`, `control=`, `open=` and `tighten=`.
+
+### The control view: `control` {#the-control-view}
+
+A project under `control` - a compartment of the family, or a standalone
+confidential or sealed project - is never readable or writable to the
+account. Its tasks read through the **control view**: `tasks_list project=`,
+`tasks_list id=` and `tasks_ready project=` answer one fixed row per task,
+whatever the task sets:
+
+- `id`, `status`, `updated_at`;
+- `gate`: whether it is open, and its who, what, decision and ready-when;
+- `depends_on`: the ids the account may see;
+- `approval`: `state` and the approved content `hash`;
+- `plan_ref`: an opaque id for the task's plan, stable for grouping, useless
+  for guessing the plan's name (`plan=` takes it);
+- `withheld`: the fixed list of what is left out - title, body, plan,
+  claimed_by, created_by and commits.
+
+Reading the view **adds no label**: its fields are ids, states, times, hashes
+and the gate's words, never what an agent wrote, so the account's later writes
+are judged as before. The gate's words are the one deliberate window out of a
+controlled project, and an agent that sets a gate there is told the control
+view can read it. `seam task wait <id>` waits on a controlled task the same
+way ([seam task wait](/reference/cli-seam/#seam_task_wait)). Everything else
+in the project - memories, notes, trials, recall - is refused as for any
+project outside the reach.
+
+The control view also files **proposed tasks**: `tasks_add project=` into a
+controlled project files a task held for your approval, and the account may
+adjust or drop its own proposal until you approve it.
+
+### `tighten` and `family_change` {#tighten-and-family-change}
+
+An entry that sets `tighten: true` is offered the `family_change` tool while
+the feature is on (no other caller sees it, and it is not part of the
+[default tool list](/reference/mcp/)). It previews, then confirms, a pure
+tightening of the account's own family: fencing it, a tighter level, a plain
+member made a compartment or a compartment made tighter, or the end of a
+standing flow. Call it with `action=preview` for the change's hash and what it
+moves, in counts, then with `action=confirm`, the same change and that hash.
+A release is refused there: releases are yours, on the console.
+
+## Proposed tasks and approval
+
+A proposed task is a real task in its plan, held: not ready, not claimable,
+and in no ready queue until you approve it. Your agents see it in the plan's
+own group (`tasks_ready plan=`), and an agent that can write the project may
+adjust it; it stays proposed.
+
+You approve on the console. A plan's page lists its proposed steps under
+**Waiting for your approval**, each with its project, title, whole body,
+dependencies and content hash, and so does a proposed task's own page. Press
+**Approve** on one, or check several and press **Approve selected**. Under
+peer_auth one passkey approves the whole selection, over the batch's hash;
+without it, a confirm. If any task in the selection changed since the page
+showed it, nothing is approved and you get a fresh view.
+
+Approving records each task's content hash - its project, title, body and
+dependencies - and that is what an outside program reads through the control
+view as "approved at hash H". A later change to its title, body, dependencies
+or project, or a line appended by anyone but you on the console or a session
+in its own project, sends it back to **Waiting for your approval**. Status,
+gate and claim changes never do, so the progress lines of the agent working it
+leave it approved.
+
+The Tasks list holds proposed tasks in their own group, right after Needs
+you, and while the feature is on the Overview's **Needs you** and the Tasks
+badge count them.
+
+## When the switch is off
+
+Turning family fences off deletes nothing and loosens nothing:
+
+- **Every fence keeps holding.** The matrix never reads the switch.
+- **The family page still shows each fenced family, read-only.** Nothing on
+  it can be pressed, and every change route answers that the feature is off.
+- **A family-shaped restricted entry reaches nothing**, and `family_change` is
+  not offered.
+- **Proposed tasks still show, marked proposed,** with nothing to press, and
+  stay unclaimable.
+- `seamlessd doctor` warns that the feature is off while fences still hold.
+
+Turning it back on gives every surface back as it was. With no fenced family,
+off is exactly the behavior of an install that never turned it on.
+
+## Restores and downgrades
+
+**A restore never loosens a fence.** Restoring a backup keeps today's fenced
+families, their members and their open standing flows; a family in both keeps
+the stricter of its two levels, and each project the stricter of its two
+roles. A family dissolved since the backup, or a member detached since, does
+not come back sharing. A flow ended since stays ended. A family only the
+backup has comes back only where that tightens. The change record only grows
+([backups and restore](/guides/data/)).
+
+**A downgrade does not know fences.** A release from before family fences
+ignores them: a plain member's own isolation is open, so it reads as an open
+project there, while a compartment keeps its own fence as a standalone
+project. A proposed task reads as an ordinary task, claimable, and a config
+with a family-shaped restricted entry does not load. Before you run such a
+release against this data, unfence each family - its members then stand
+alone at the level they presented, which every release honors - approve or
+drop the proposed tasks, and take the family keys out of the config.
+
+## What a monitor sees
+
+Each applied change records `family.changed`, and each approved task
+`task.approved`. Both carry ids, fixed words and hashes - the change's kind,
+whether it was a release, the proof, the hash you approved - never a
+family's name, a member's project or a task's text. Their fields, and where
+they land in a [metadata feed](/guides/security-monitor/#what-a-frame-carries),
+are in the security monitor guide; a release reads high severity.
+
+## Doctor
+
+`seamlessd doctor` has a `families` row per fenced family - its level, its
+plain members, its compartments with their levels, and its open standing
+flows - plus a warning while the switch is off and fences hold, a warning
+while `isolation.requests` is off, and what a release takes here: under
+peer_auth the passkeys enrolled (a warning with none), without it your
+confirm. A family-shaped restricted entry has its own row in the peer_auth
+section. With the switch off and no family fenced there is no row.
+
+## Honest limits
+
+- **A policy at Seamless's surfaces, not a filesystem boundary.** The fences
+  guard briefings, recall, tool reads and writes, the gardener, the board and
+  the feed. They do not stop a local process reading
+  `~/.seamless/memory/<project>/` directly, and what an agent puts in files,
+  commits, pull requests or another tool is outside Seamless.
+- **Without peer_auth, the key is the owner.** Every caller with the bearer
+  key speaks for you, so an agent holding it could apply a release through
+  the console's API. Under peer_auth the daemon runs as its own account,
+  restricted accounts meet the fence at the socket, and a release takes your
+  passkey.
+- **Without `isolation.requests`, your own agents are judged by their
+  binding**, which they can change. Restricted accounts' family-shaped entries
+  are judged by what they read either way.
+- **Metadata is a narrow channel.** The control view, typed board messages and
+  the id and status of a dependency across a fence carry states and their
+  timing, and the gate's words carry text on purpose. That stops accidental
+  leakage, not agents that collude.
+- **A new conversation starts empty.** An agent started outside a process
+  tree, a fork, or `/clear` without peer_auth is a new conversation, and what
+  it prints back is invisible to Seamless.
+- **The console is exempt.** You see everything, as you do for any isolated
+  project.
 
 ---
 
@@ -12975,7 +13456,7 @@ project's always is. What its frames carry:
 | `access.console_lock_changed` | `action` (`lock` or `remove`), `proof` (`passkey`, or `import` for an archive import), `by` `console` for a passkey's change, whose actor is then the owner, the approving passkey's id as `item_id`, and the `leases`, `grants` and `unlocks` a new lock ended |
 | `access.console_lock_failed` | `action` and `reason`: `mismatch` (the finish named another project or direction than its ceremony's), `assertion`, `credential` (a passkey that is not enrolled), `counter`, `race` (another use of the passkey came first), `state` (the project changed since the ceremony began) or `error`. Only a ceremony that began records one |
 
-A change to a [fenced family](/reference/console/#family-fences) records
+A change to a [fenced family](/guides/family-fences/) records
 `family.changed`, and approving a proposed task records `task.approved`, one
 per task. Their frames carry fixed words, ids and hashes, never a family's
 name, a member's project or a task's text:
@@ -20207,7 +20688,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening, message-board and tool-time-rules boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
+| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening, message-board, tool-time-rules and family-fences boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
 | `console.level` | Settings → [Experience](/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](/reference/console/#backups) | From the next scheduled backup. |
 
@@ -23266,7 +23747,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules or family-fences box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -25349,7 +25830,9 @@ also why plan totals must never be summed across plans.
 
 ## Families {#family-fences}
 
-`/console/families` is the family page, shown only while
+[Fence a family of projects](/guides/family-fences/) is the guide: the
+layout, releases and tightenings, standing flows, restricted accounts and the
+clearance rule. `/console/families` is the family page, shown only while
 [family fences](#optional-features) are on or a fenced family exists: switched
 off with none, it answers as a switched-off screen, and Settings > Workspaces
 does not link it. It lists each fenced family - its level, its members with
@@ -26070,11 +26553,13 @@ projects it controls. An account whose entry sets `tighten` gets the
 `family_change` MCP tool, with which it confirms its family's pure
 tightenings, never a release. Turn it on here, with
 `features.family_fences: true` in the config file, or with
-`SEAMLESS_FEATURES_FAMILY_FENCES=true`. It owns
-[the family page](#family-fences) and the approval of proposed tasks. Off, a
-family-shaped entry reaches nothing, `family_change` is not offered, and
+`SEAMLESS_FEATURES_FAMILY_FENCES=true`; the Home welcome card offers it,
+unchecked, after tool-time rules, since it changes what agents can reach. It
+owns [the family page](#family-fences) and the approval of proposed tasks. Off,
+a family-shaped entry reaches nothing, `family_change` is not offered, and
 nothing on the family page or a proposals panel can be pressed; a fence that
 exists keeps holding and still shows there, read-only, and nothing is deleted.
+[Fence a family of projects](/guides/family-fences/) walks through it.
 
 **Warrants** let an agent request an action an executor outside Seamless
 carries out once you approve it: the `warrant_request`, `warrant_withdraw`,
@@ -26628,7 +27113,7 @@ Field by field:
 | `account` | system | The [restricted local account](/guides/peer-auth/#restricted-local-accounts) that wrote the current content, as the kernel named it. Omitted for the owner and on every install without restricted accounts. |
 | `favorite` | author | `true` when starred (console, `seam fav`, or `favorite_set`). A starred memory is pinned within its section of its project's briefings and boosted in recall. Omitted when false; hand-editing it works - the watcher reindexes. Starring never bumps `updated`. |
 | `tags` | author | Flow-style list. Omitted when empty. Also the `plan:<slug>` composition key. |
-| `may_contain` | system | [Provenance stamps](/concepts/project-isolation/#provenance-stamps): one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in. Written only with `isolation.requests` on, and no write removes one. |
+| `may_contain` | system | [Provenance stamps](/concepts/project-isolation/#provenance-stamps): one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in (`grant:` or `move:` and its id), or the conversation's own session in a fenced home (`session:`). A write a [fenced family's standing flow](/guides/family-fences/#standing-flows) carried out of the family names the family's label and the flow instead (`project: family:example-co`, `flow:` its id). Written only with `isolation.requests` on, or for a family-shaped restricted account, and no write removes one. |
 | `triggers` | author | [Tool-time rules](/reference/hooks/#tool-time-rules): a block list of entries, each `tool: Bash`, `command:` an RE2 pattern over the command (at most 512 bytes), and `mode: warn` or `refuse` (warn when omitted); at most 8. Omitted when empty. `memory_write` and `memory_edit` set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and `seamlessd doctor` names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See [triggers](/concepts/memory/#triggers). |
 
 Timestamps are RFC3339 strings on disk. Any key not in that set is preserved

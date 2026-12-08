@@ -170,6 +170,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/peer-auth/">Lock projects behind your approval</a></li>
         
+        <li><a href="../../guides/family-fences/">Fence a family of projects</a></li>
+        
         <li><a href="../../guides/write-screening/">Screen writes and hold the suspicious ones</a></li>
         
         <li><a href="../../guides/security-monitor/">Feeding a security monitor</a></li>
@@ -309,7 +311,7 @@ restart, and stay until reset.</li>
 </tr>
 <tr>
 <td><code>features:</code></td>
-<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening, message-board and tool-time-rules boxes</td>
+<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening, message-board, tool-time-rules and family-fences boxes</td>
 <td>Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's <a href="../../reference/hooks/#mid-session-usage">mid-session usage</a> from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' <a href="../../reference/hooks/#tool-time-rules">hook</a> answers follow it from the next Bash call, but the hook itself is added or removed by the next <code>seamlessd install-hooks</code>.</td>
 </tr>
 <tr>

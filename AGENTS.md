@@ -1359,6 +1359,12 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   clearance at the hooks** (`Handler.judgesClearance`), whatever
   `isolation.requests` says: a conversation homed in a plain member that also
   held a compartment session never harvests or captures into its home.
+- **Doctor's `families` rows** (`cmd/seamlessd/doctor_families.go`, FF7): one
+  per fenced family (level, plain members, compartments, open flows), then the
+  switch, `isolation.requests` and the release proof. No row while the switch
+  is off and nothing is fenced; a fence with the switch off WARNs, never FAILs,
+  since it holds either way. A family-shaped entry's row stays in the
+  peer_auth section (`familyReachRow`). Guide: docs-src/guides/family-fences.md.
 
 ### The session flag (`internal/transcripts`)
 

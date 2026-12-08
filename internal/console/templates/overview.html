@@ -64,6 +64,13 @@
         <small>A memory can carry triggers, patterns over the Bash commands agents run, and Claude Code shows the agent the memory a command matched. It takes effect once each computer's Claude Code has its hook: Settings &rarr; Features gives you a prompt that has an agent add it. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
     </label>
     {{end}}
+    {{if .OfferFamilyFences}}
+    <label class="level-welcome-optin" data-welcome-optin="family_fences">
+      <input type="checkbox" name="{{.FamilyFencesField}}" value="1">
+      <span><strong>Also turn on family fences</strong>
+        <small>A family of projects can be fenced as one unit on the console's family page, with compartments inside it that keep their own fence, and restricted accounts can reach a fenced family. This changes what your agents can reach, unlike the level. Off by default; Settings &rarr; Features turns it off again, a family you fenced stays fenced, and nothing is deleted either way.</small></span>
+    </label>
+    {{end}}
     <p class="level-welcome-foot">You can change this any time in <a href="/console/settings?s=experience">Settings</a>.</p>
     </form>
   </section>

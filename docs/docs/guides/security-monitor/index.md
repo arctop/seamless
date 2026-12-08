@@ -194,7 +194,7 @@ project's always is. What its frames carry:
 | `access.console_lock_changed` | `action` (`lock` or `remove`), `proof` (`passkey`, or `import` for an archive import), `by` `console` for a passkey's change, whose actor is then the owner, the approving passkey's id as `item_id`, and the `leases`, `grants` and `unlocks` a new lock ended |
 | `access.console_lock_failed` | `action` and `reason`: `mismatch` (the finish named another project or direction than its ceremony's), `assertion`, `credential` (a passkey that is not enrolled), `counter`, `race` (another use of the passkey came first), `state` (the project changed since the ceremony began) or `error`. Only a ceremony that began records one |
 
-A change to a [fenced family](https://thereisnospoon.org/docs/reference/console/#family-fences) records
+A change to a [fenced family](https://thereisnospoon.org/docs/guides/family-fences/) records
 `family.changed`, and approving a proposed task records `task.approved`, one
 per task. Their frames carry fixed words, ids and hashes, never a family's
 name, a member's project or a task's text:

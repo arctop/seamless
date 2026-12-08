@@ -170,6 +170,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/peer-auth/">Lock projects behind your approval</a></li>
         
+        <li><a href="../../guides/family-fences/">Fence a family of projects</a></li>
+        
         <li><a href="../../guides/write-screening/">Screen writes and hold the suspicious ones</a></li>
         
         <li><a href="../../guides/security-monitor/">Feeding a security monitor</a></li>
@@ -681,7 +683,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Dismiss the welcome card</td>
 <td><code>POST /console/settings/level/welcome</code></td>
-<td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board or tool-time-rules box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
+<td>Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules or family-fences box ticked, it also turns that feature on, as a level choice with the box ticked does.</td>
 </tr>
 <tr>
 <td>Show or hide the sidebar byline</td>
@@ -3278,7 +3280,9 @@ session stays <em>unreported</em> until then; a session that touched more than
 one plan is disclosed as <em>shared</em> rather than split by guesswork - which is
 also why plan totals must never be summed across plans.</p>
 <h2 id="family-fences">Families</h2>
-<p><code>/console/families</code> is the family page, shown only while
+<p><a href="../../guides/family-fences/">Fence a family of projects</a> is the guide: the
+layout, releases and tightenings, standing flows, restricted accounts and the
+clearance rule. <code>/console/families</code> is the family page, shown only while
 <a href="#optional-features">family fences</a> are on or a fenced family exists: switched
 off with none, it answers as a switched-off screen, and Settings &gt; Workspaces
 does not link it. It lists each fenced family - its level, its members with
@@ -3923,11 +3927,13 @@ projects it controls. An account whose entry sets <code>tighten</code> gets the
 <code>family_change</code> MCP tool, with which it confirms its family's pure
 tightenings, never a release. Turn it on here, with
 <code>features.family_fences: true</code> in the config file, or with
-<code>SEAMLESS_FEATURES_FAMILY_FENCES=true</code>. It owns
-<a href="#family-fences">the family page</a> and the approval of proposed tasks. Off, a
-family-shaped entry reaches nothing, <code>family_change</code> is not offered, and
+<code>SEAMLESS_FEATURES_FAMILY_FENCES=true</code>; the Home welcome card offers it,
+unchecked, after tool-time rules, since it changes what agents can reach. It
+owns <a href="#family-fences">the family page</a> and the approval of proposed tasks. Off,
+a family-shaped entry reaches nothing, <code>family_change</code> is not offered, and
 nothing on the family page or a proposals panel can be pressed; a fence that
-exists keeps holding and still shows there, read-only, and nothing is deleted.</p>
+exists keeps holding and still shows there, read-only, and nothing is deleted.
+<a href="../../guides/family-fences/">Fence a family of projects</a> walks through it.</p>
 <p><strong>Warrants</strong> let an agent request an action an executor outside Seamless
 carries out once you approve it: the <code>warrant_request</code>, <code>warrant_withdraw</code>,
 <code>warrant_list</code>, <code>warrant_claim</code>, <code>warrant_receipt</code> and <code>warrant_catalog</code> MCP

@@ -50,7 +50,10 @@ commits no tracked work accounts for.
 [Lock projects behind your approval](/guides/peer-auth/) is for when the threat
 is your own account: with peer_auth, the daemon runs as an OS account of its
 own, names each caller by its uid, and opens a locked project to an agent only
-after you approve it. [Security and privacy](/concepts/security/) explains how
+after you approve it. [Fence a family of projects](/guides/family-fences/) isolates
+several projects as one unit, with compartments inside it, standing flows out of
+it, a family's reach for restricted accounts and the tasks they propose for your
+approval. [Security and privacy](/concepts/security/) explains how
 these fit together. [Verify a warrant (for executors)](/guides/verify-a-warrant/)
 is the specification for a program outside Seamless that carries out an action
 only once you approved it: the warrant's canonical form, its passkey and SSH

@@ -1118,6 +1118,13 @@ type welcomeCard struct {
 	OfferToolRules bool
 	// ToolRulesField is that checkbox's form field (feature_tool_rules).
 	ToolRulesField string
+
+	// OfferFamilyFences offers family fences the same way, while they are
+	// off: they change what agents can reach (a fenced family, and the
+	// restricted accounts' family-shaped reach), never what the owner sees.
+	// FamilyFencesField is its checkbox's form field (feature_family_fences).
+	OfferFamilyFences bool
+	FamilyFencesField string
 }
 
 // spotlightData is the memory-of-the-month panel payload: the winner (when
@@ -1409,6 +1416,12 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
 
 				OfferToolRules: !features.Enabled(feats, features.ToolRules),
 				ToolRulesField: featureField(features.ToolRules),
+
+				// Family fences: nothing to wire either. A fence that exists
+				// holds whether or not they are on, so the box offers only the
+				// surfaces that make and change one.
+				OfferFamilyFences: !features.Enabled(feats, features.FamilyFences),
+				FamilyFencesField: featureField(features.FamilyFences),
 			}
 		}
 	}
