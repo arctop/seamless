@@ -39,23 +39,40 @@ import (
 // store.AccessKindGrant. ErrSealed is a confidential target asked from a
 // sealed home; ErrNotConfidential a target that is neither confidential nor
 // sealed (or no project at all); ErrIsHome the home itself.
+//
+// Each side is judged by the level it presents to the other (store.Fence.
+// Facing): inside one fenced family a plain member presents open and a
+// compartment its own level, so a plain sibling needs no request at all, a
+// confidential compartment asks for a grant and a sealed one for a move.
+// Whether the home may take a grant at all is its own fence as the outside
+// sees it (Outer): a plain member of a fenced family is a fenced home, whose
+// label a grant's flow clears into, never an open one, which only a move
+// takes out of the open.
 func (g *Grants) KindFor(ctx context.Context, home, target string) (string, error) {
 	return kindFor(ctx, g.svc, home, target)
+}
+
+// facingPair is how home and target stand to each other across the fences:
+// the level target presents to home, the level home presents to target, and
+// home's own fence (store.FenceOf). The global scope is standalone and open.
+func facingPair(ctx context.Context, db *sql.DB, home, target string) (ti, hi core.Isolation, hf store.Fence, err error) {
+	tf, err := store.FenceOf(ctx, db, target)
+	if err != nil {
+		return "", "", store.Fence{}, err
+	}
+	if hf, err = store.FenceOf(ctx, db, home); err != nil {
+		return "", "", store.Fence{}, err
+	}
+	return tf.Facing(hf), hf.Facing(tf), hf, nil
 }
 
 func kindFor(ctx context.Context, s *Service, home, target string) (string, error) {
 	if home == target {
 		return "", fmt.Errorf("%w: %s", ErrIsHome, target)
 	}
-	ti, err := store.IsolationOf(ctx, s.cfg.DB, target)
+	ti, hi, hf, err := facingPair(ctx, s.cfg.DB, home, target)
 	if err != nil {
 		return "", err
-	}
-	hi := core.IsolationOpen
-	if home != "" {
-		if hi, err = store.IsolationOf(ctx, s.cfg.DB, home); err != nil {
-			return "", err
-		}
 	}
 	switch {
 	case ti == core.IsolationSealed:
@@ -64,7 +81,7 @@ func kindFor(ctx context.Context, s *Service, home, target string) (string, erro
 		return "", fmt.Errorf("%w: %s", ErrNotConfidential, target)
 	case hi == core.IsolationSealed:
 		return "", ErrSealed
-	case hi == core.IsolationConfidential:
+	case hf.Outer.FencesOutbound():
 		return store.AccessKindGrant, nil
 	}
 	return store.AccessKindMove, nil

@@ -155,12 +155,12 @@ type GrantInput struct {
 
 // eligible is who may ask, judged now: a confidential target, asked from a
 // project that is not sealed. Anything involving a sealed project is final.
+//
+// Each side is judged by the level it presents to the other
+// (store.Fence.Facing), so a plain member of a sealed family may still ask
+// for its confidential compartment, and a plain sibling is no request at all.
 func (g *Grants) eligible(ctx context.Context, target, from string) error {
-	ti, err := store.IsolationOf(ctx, g.svc.cfg.DB, target)
-	if err != nil {
-		return err
-	}
-	fi, err := store.IsolationOf(ctx, g.svc.cfg.DB, from)
+	ti, fi, _, err := facingPair(ctx, g.svc.cfg.DB, from, target)
 	if err != nil {
 		return err
 	}
