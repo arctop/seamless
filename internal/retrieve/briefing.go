@@ -120,7 +120,7 @@ func (s *Service) briefingFor(ctx context.Context, project string, in BriefingIn
 	// agent which world it is in. The narrowing itself is not decided here: the
 	// scope query (scopedActiveMemories) and every family surface (familyPeers)
 	// each ask store.CanRead for themselves.
-	iso, err := store.IsolationOf(ctx, s.db, project)
+	iso, err := store.FenceOf(ctx, s.db, project)
 	if err != nil {
 		return "", nil, err
 	}
@@ -757,7 +757,7 @@ type briefingSections struct {
 	stages       []stageLine        // non-done stage memories, pinned after constraints
 	plans        []store.PlanRollup // active plans (a plan-tagged task set), pinned after stages
 	pendingPlans []core.Note        // captured, not-yet-approved CC plans (budget-participating)
-	isolation    core.Isolation     // the project's fence state; open renders no line
+	isolation    store.Fence        // the project's fence; an open standalone project renders no line
 	notice       string             // sanitized update-notice line ("" = none), pinned under the isolation line
 	provenance   map[string]string  // memory id -> provenance mark (screening on); nil renders no marks
 	repoLocks    repoLockView       // repo locks on: the lock lines (pinned) and the presence line (first to pack)
@@ -887,7 +887,7 @@ func (s *Service) assembleBriefing(project, source string, sec briefingSections,
 	// The isolation line is pinned directly under the header: an agent that
 	// cannot see WHY its briefing carries no global memories or no family would
 	// go looking for both. Open projects render nothing and pay nothing.
-	isoLine := isolationLine(sec.isolation)
+	isoLine := fenceLine(sec.isolation)
 	// The update notice follows it, pinned the same way: its cost is reserved
 	// before any budget-competing row packs, so none can squeeze it out, and
 	// sitting at the head keeps it inside the prefix both hardTruncate and the
@@ -1230,7 +1230,7 @@ func (s *Service) briefingHardCap(cfg config.Briefing) int {
 // The second return value is the ids of the rendered memories (both constraint
 // tiers plus the relevant hits) for retrieval instrumentation; like
 // assembleBriefing's, it is a superset when the hard cap truncates lines.
-func (s *Service) assembleSubagent(project string, iso core.Isolation, constraints []core.Memory, relevant []promptHit, marks map[string]string, cfg config.Briefing) (string, []string) {
+func (s *Service) assembleSubagent(project string, iso store.Fence, constraints []core.Memory, relevant []promptHit, marks map[string]string, cfg config.Briefing) (string, []string) {
 	if len(constraints) == 0 {
 		return "", nil
 	}
@@ -1240,7 +1240,7 @@ func (s *Service) assembleSubagent(project string, iso core.Isolation, constrain
 	b.WriteString("<seam-briefing>\n")
 	fmt.Fprintf(&b, "Seam project: %s -- %s (subagent scope).\n", sanitizeName(label, 80),
 		countNoun(len(constraints), "constraint", "constraints"))
-	b.WriteString(isolationLine(iso))
+	b.WriteString(fenceLine(iso))
 	b.WriteString("\nConstraints (binding for every session):\n")
 	full, compact := constraintTiers(constraints, cfg.ConstraintMaxFull)
 	for _, c := range full {
