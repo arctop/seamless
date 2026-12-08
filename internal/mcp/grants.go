@@ -456,8 +456,30 @@ func (s *Server) clearanceRefusal(ctx context.Context, target string) error {
 		return fmt.Errorf("this %s holds content from %s, and no project is cleared for all of it: a write into %s is refused",
 			s.holderWord(), strings.Join(g.Label(), ", "), where)
 	}
+	writable := s.writableOf(ctx, cleared)
+	if len(writable) == 0 {
+		return fmt.Errorf("this %s holds content from %s, and no project it may write into is cleared for all of it: "+
+			"a write into %s is refused", s.holderWord(), strings.Join(g.Label(), ", "), where)
+	}
 	return fmt.Errorf("this %s holds content from %s, so it writes only into %s: a write into %s is refused",
-		s.holderWord(), strings.Join(g.Label(), ", "), strings.Join(cleared, ", "), where)
+		s.holderWord(), strings.Join(g.Label(), ", "), strings.Join(writable, ", "), where)
+}
+
+// writableOf keeps the projects of cleared that the caller's own fences let it
+// write into (store.CanWrite). The clearance rule clears content for a project,
+// but a sealed compartment still takes writes only from a conversation working
+// in it, so a refusal never offers a project that would refuse the write too.
+// A fence that cannot be read keeps its project: the refusal stays the
+// clearance rule's own, and the write itself is judged again when it is made.
+func (s *Server) writableOf(ctx context.Context, cleared []string) []string {
+	caller := s.callerScope(ctx)
+	out := make([]string, 0, len(cleared))
+	for _, p := range cleared {
+		if ok, err := store.CanWrite(ctx, s.cfg.DB, caller, p); err != nil || ok {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // claimGrant records a grant as announced and reports whether this call is
