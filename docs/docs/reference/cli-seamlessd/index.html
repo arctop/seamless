@@ -174,6 +174,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/security-monitor/">Feeding a security monitor</a></li>
         
+        <li><a href="../../guides/verify-a-warrant/">Verify a warrant (for executors)</a></li>
+        
         <li><a href="../../guides/troubleshooting/">Troubleshooting</a></li>
         
       </ul>
@@ -1712,6 +1714,7 @@ registers it.</p>
 </span></span><span class="line"><span class="cl">seamlessd approvers add
 </span></span><span class="line"><span class="cl">seamlessd approvers approve <span class="o">[</span>--code CODE<span class="o">]</span>
 </span></span><span class="line"><span class="cl">seamlessd approvers list <span class="o">[</span>--json<span class="o">]</span>
+</span></span><span class="line"><span class="cl">seamlessd approvers <span class="nb">export</span> --warrants
 </span></span><span class="line"><span class="cl">seamlessd approvers remove &lt;id&gt;
 </span></span><span class="line"><span class="cl">seamlessd approvers reset --yes
 </span></span></code></pre></div>
@@ -1743,9 +1746,22 @@ Because it asks, it runs only at a terminal (over ssh, <code>ssh -t</code>): any
 else, a script or a pipe, it refuses before it opens anything, with or
 without <code>--code</code>, and no flag skips the question. A code works once, for 10
 minutes. Run it as the daemon's account under peer_auth, else as yourself.</li>
-<li><code>list</code> prints the enrolled credentials: id, kind, name, how each was enrolled
-and when it was last used. <code>--json</code> prints them as JSON. It also names waiting
-passkeys (<code>pending</code> in JSON, only while one waits).</li>
+<li><code>list</code> prints the enrolled credentials: id, kind, name, the key's
+fingerprint, how each was enrolled and when it was last used. <code>--json</code> prints
+them as JSON (<code>fingerprint</code> among the fields). It also names waiting passkeys
+(<code>pending</code> in JSON, only while one waits).</li>
+<li><code>export --warrants</code> prints the pinned-keys document warrant executors pin
+(<code>seamless.warrant-keys/1</code>, see
+<a href="../../guides/verify-a-warrant/#the-pinned-keys-document">Verify a warrant</a>): the
+relying party and origins this daemon serves, and every passkey enrolled under
+that relying party, with its credential id, COSE key, the same key as a PEM
+public key, and its fingerprint. Only the document goes to stdout, so it can
+be redirected to a file; stderr lists the fingerprints to check against
+<code>list</code> before an executor pins it, and how many passkeys were left out
+(enrolled under another relying party, or before relying parties were
+recorded). Touch ID keys are never exported: they cannot sign a warrant. An
+executor never fetches keys, so export again and re-pin after adding or
+removing a passkey.</li>
 <li><code>remove</code> deletes one credential. Leases it already approved are untouched; the
 browsers it had signed in are signed out.</li>
 <li><code>reset --yes</code> deletes every credential and every unused code, revokes every

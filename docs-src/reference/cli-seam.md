@@ -1,6 +1,6 @@
 ---
 title: seam CLI
-description: Every seam subcommand - agent loop, memories and notes, tasks, plans, locked-project access requests, observability, seam call, hooks - plus --json output, the flag-order rules and what each one rejects.
+description: Every seam subcommand - agent loop, memories and notes, tasks, plans, locked-project access requests, offline warrant verification, observability, seam call, hooks - plus --json output, the flag-order rules and what each one rejects.
 ---
 
 `seam` is the headless CLI. It does no work itself: it reads its configuration
@@ -12,7 +12,9 @@ talks to a running `seamlessd` - over MCP at
 owner-only actions that do not exist as MCP tools (force-releasing a task claim,
 approving a plan, deciding a locked project's access request). Both paths authenticate with the static bearer key from
 [Configuration](/reference/configuration/), so if the key is wrong or the daemon
-is down, every subcommand below fails at the connection.
+is down, every subcommand below fails at the connection - all but
+[`seam warrant verify`](#seam_warrant_verify), which reads files and nothing
+else.
 
 The target address is derived from the configured bind address, with a bind-all
 host (`0.0.0.0`, `::`, or empty) mapped to loopback.
@@ -1099,6 +1101,61 @@ seam proposals discard <proposal>
 Confirms, then discards the proposal: nothing lands and its text is erased; the
 row stays as the record. The same refusals and the same terminal requirement as
 `seam promote`.
+
+## Warrants, for executors
+
+An executor is a program outside Seamless that carries out an action once the
+owner approved it, as a warrant. It verifies each warrant offline, against keys
+it pinned; [Verify a warrant (for executors)](/guides/verify-a-warrant/) is the
+specification. This command is for an executor that cannot link the Go package.
+
+### seam warrant verify {#seam_warrant_verify}
+
+```bash
+seam warrant verify --audience NAME --catalog FILE [--catalog FILE ...] --canonical FILE
+                    [--keys FILE] [--signers FILE] [--proof FILE] [--spent FILE]
+                    [--now TIME] [--json]
+```
+
+Runs the specification's checks 1 to 10 over one warrant, in order, from files
+alone. It loads no config and never contacts a daemon, so it runs on the
+executor's host whether or not Seamless is installed there.
+
+- `--audience`: the executor's own name; a warrant for any other is refused.
+- `--catalog`: the executor's catalog document. Repeat it for each older version
+  the executor still accepts.
+- `--keys`: the pinned-keys document
+  [`seamlessd approvers export --warrants`](/reference/cli-seamlessd/#seamlessd_approvers)
+  printed. Without it, no passkey proof verifies.
+- `--signers`: an OpenSSH `allowed_signers` file whose keys may sign in
+  namespace `seamless-warrant`. Without it, no SSHSIG proof verifies.
+- `--canonical`: the warrant's canonical bytes, raw; `-` reads them from stdin.
+- `--proof`: the proof record. Leave it out for an automatic warrant.
+- `--spent`: the executor's spent nonces, one per line. Without it the nonce is
+  checked against nothing, and the output says so.
+- `--now`: the time to judge expiry against, RFC 3339; the clock by default.
+
+On success it prints the warrant's id, catalog, action and hash, who signed it
+and what the signature covered, and the nonce with the time to keep it until:
+
+```
+ok: warrant 01M9AWR4V00000000000000001 (code-host/create_change for code-host), hash 73bbc8ab...
+proof: passkey by WV2S-930V-77KC-HMF4 (example-laptop), over the warrant
+nonce: Kq0b..., not spent; record it before acting and keep it until 2026-12-08T23:17:00Z
+```
+
+`--json` prints one object instead: `result` (`ok`), `id`, `hash`, `audience`,
+`catalog`, `action`, `kind`, `tier`, `nonce`, `keep_nonce_until`,
+`nonce_checked`, `expires_at`, and for a signed warrant `proof`, `covers`,
+`signer`, `signer_name` and `sign_count` (with `batch` and `batch_hash` for a
+batch proof). A refusal prints `{"result": "refused", "code": ..., "detail":
+...}`.
+
+It exits 0 when every check passed, 3 when the warrant was refused (the code is
+on stderr as `warrant refused: <code>: ...`), 1 when it could not judge the
+warrant (a file missing or invalid: a catalog, keys or allowed_signers file it
+will not use), and 2 for a bad command line. Act only on 0: then claim the
+warrant with the printed hash, record the nonce, and act.
 
 ## Observability
 

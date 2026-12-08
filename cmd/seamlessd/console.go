@@ -573,14 +573,18 @@ var errUnlockBrowser = errors.New("--browser does not combine with --unlock: an 
 // missing code is asked for and the outcome is said. interactive is whether
 // in is a terminal the owner types at.
 type unlockTerminal struct {
-	in          io.Reader
-	out         io.Writer
+	in  io.Reader
+	out io.Writer
+	// errOut takes the notes a verb prints beside a document on out (the
+	// approvers export), so a pipe receives the document alone. Nil
+	// discards them.
+	errOut      io.Writer
 	interactive bool
 }
 
 // stdioUnlockTerminal is the process's own terminal.
 func stdioUnlockTerminal() unlockTerminal {
-	return unlockTerminal{in: os.Stdin, out: os.Stdout, interactive: term.IsTerminal(int(os.Stdin.Fd()))}
+	return unlockTerminal{in: os.Stdin, out: os.Stdout, errOut: os.Stderr, interactive: term.IsTerminal(int(os.Stdin.Fd()))}
 }
 
 // unlockPage is where an unlock of project begins: the console's unlock page,

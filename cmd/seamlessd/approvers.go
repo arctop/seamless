@@ -42,7 +42,9 @@ Run these as the daemon's own account.
 
   enroll-code <passkey|touchid> --key <fingerprint>
                                   mint a one-time enrollment code for one key, valid for 10 minutes
-  list [--json]                   list the enrolled credentials
+  list [--json]                   list the enrolled credentials, each with its key's fingerprint
+  export --warrants               print the passkeys enrolled under the current relying party
+                                  as a seamless.warrant-keys/1 document, for warrant executors to pin
   remove <id>                     remove one credential
   reset --yes                     remove every credential and revoke every live lease
 
@@ -174,6 +176,10 @@ func parseApprovers(args []string) (approversCmd, error) {
 			return cmd, fmt.Errorf("list takes no arguments, got %q", fs.Arg(0))
 		}
 		cmd.asJSON = *asJSON
+	case "export":
+		if !slices.Equal(rest, []string{"--warrants"}) {
+			return cmd, errors.New("export takes --warrants: it prints the passkeys warrant executors pin (seamless.warrant-keys/1), the one export there is")
+		}
 	case "remove":
 		if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
 			return cmd, errors.New("remove takes one credential id (see `seamlessd approvers list`)")
@@ -225,6 +231,12 @@ func (cmd approversCmd) runWith(ctx context.Context, db *sql.DB, cfg config.Conf
 		return approversAdd(ctx, db, cfg, tty, now)
 	case "approve":
 		return approveEnrollment(ctx, db, cfg, tty, cmd.code, now)
+	case "export":
+		notes := tty.errOut
+		if notes == nil {
+			notes = io.Discard
+		}
+		return approversExport(ctx, db, cfg, out, notes, now)
 	case "enroll-code":
 		code, expires, err := store.MintEnrollCode(ctx, db, cmd.kind, cmd.fingerprint, now)
 		if err != nil {
@@ -277,8 +289,8 @@ func (cmd approversCmd) runWith(ctx context.Context, db *sql.DB, cfg config.Conf
 			if c.AddedBy != store.AddedByCode {
 				by = "credential " + c.AddedBy
 			}
-			fmt.Fprintf(out, "%s  %-7s  %q  added %s by %s, %s\n", c.ID, c.Kind, c.Name,
-				c.AddedAt.Local().Format("2006-01-02 15:04"), by, used)
+			fmt.Fprintf(out, "%s  %-7s  %q  key %s  added %s by %s, %s\n", c.ID, c.Kind, c.Name,
+				store.ApproverKeyFingerprint(c.PublicKey), c.AddedAt.Local().Format("2006-01-02 15:04"), by, used)
 		}
 		return nil
 	case "remove":
@@ -315,6 +327,7 @@ type approverJSON struct {
 	ID           string   `json:"id"`
 	Kind         string   `json:"kind"`
 	Name         string   `json:"name"`
+	Fingerprint  string   `json:"fingerprint"`
 	CredentialID string   `json:"credential_id"`
 	Alg          int64    `json:"alg"`
 	SignCount    uint32   `json:"sign_count"`
@@ -338,7 +351,8 @@ func writeApproversJSON(out io.Writer, creds []store.ApproverCredential, pending
 	rows := make([]approverJSON, 0, len(creds))
 	for _, c := range creds {
 		r := approverJSON{
-			ID: c.ID, Kind: c.Kind, Name: c.Name, CredentialID: hex.EncodeToString(c.CredentialID), Alg: c.Alg,
+			ID: c.ID, Kind: c.Kind, Name: c.Name, Fingerprint: store.ApproverKeyFingerprint(c.PublicKey),
+			CredentialID: hex.EncodeToString(c.CredentialID), Alg: c.Alg,
 			SignCount: c.SignCount, Synced: c.BackupState, Transports: c.Transports,
 			AddedAt: core.FormatTime(c.AddedAt), AddedBy: c.AddedBy,
 		}
