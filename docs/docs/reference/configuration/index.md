@@ -405,6 +405,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.tool_rules` | bool | - |
 | `features.message_board` | bool | - |
 | `features.family_fences` | bool | - |
+| `features.warrants` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -474,6 +475,15 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `peer_auth.restricted` | []config.RestrictedAccount | - |
 | `peer_auth.relays` | map of string to {owner_uid uint32, restricted map of string to {}} | - |
 | `isolation.requests` | bool | - |
+| `warrants.requesters` | []config.WarrantRequester | - |
+| `warrants.executors` | []config.WarrantExecutor | - |
+| `warrants.tiers` | map of string to string | - |
+| `warrants.ssh_signers` | string | - |
+| `warrants.max_batch` | int | `20` |
+| `warrants.pending_per_requester` | int | `20` |
+| `warrants.requests_per_hour` | int | `60` |
+| `warrants.default_ttl` | duration | `24h` |
+| `warrants.expiring_lead` | duration | `6h` |
 
 ## Annotated example
 
@@ -741,6 +751,15 @@ features:
   # nothing.
   # env: SEAMLESS_FEATURES_FAMILY_FENCES
   family_fences: false
+  # Warrants: structured requests an agent files (warrant_request), you sign
+  # with a passkey or an external SSH signature, and an executor outside
+  # Seamless verifies offline, claims once and carries out (warrant_claim,
+  # warrant_receipt). Seamless never executes an action. It needs peer_auth --
+  # every requester and executor is an OS account the socket names -- and the
+  # warrants block below; with peer_auth off nothing registers. Off, no
+  # warrant is deleted.
+  # env: SEAMLESS_FEATURES_WARRANTS
+  warrants: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -1218,4 +1237,45 @@ update:
 # isolation:
 #   # env: SEAMLESS_ISOLATION_REQUESTS
 #   requests: false
+
+# Warrants (features.warrants, under peer_auth): who may file warrants, the
+# executors that carry them out, and which actions run unsigned. Every
+# principal is an OS account the peer_auth socket names, so requesters,
+# executors and tiers are refused while peer_auth is disabled. Seamless
+# records warrants, renders them for your signature and stores the proofs;
+# an executor verifies each one offline against keys it pinned (seam warrant
+# verify, and the "Verify a warrant" guide). File only (no env). The block is
+# new in this release and older releases refuse config keys they do not know,
+# so it is left commented out here.
+# warrants:
+#   # Each requester: restricted account (peer_auth.restricted), owner, or
+#   # <account>@<relay> of a relay's restricted account; the catalogs it may
+#   # use, and optionally the only actions (catalog/action) it may ask for.
+#   requesters:
+#     - account: _example_dispatcher
+#       catalogs: [example-code-host]
+#       actions: [example-code-host/create_change]
+#   # Each executor: its own OS account, listed nowhere else (never the owner,
+#   # a restricted account or a requester); its name, the audience its
+#   # warrants carry; the catalogs it declares; and the projects (or family
+#   # labels) whose conversations' requests it may see before a signature,
+#   # and run unsigned when automatic.
+#   executors:
+#     - account: _example_executor
+#       name: example-code-host
+#       catalogs: [example-code-host]
+#       cleared_for: []
+#   # Per catalog/action: automatic (no proof; only where the executor's
+#   # catalog lists automatic), signed (any proof the catalog accepts),
+#   # passkey or sshsig (only that proof). Absent, an action is signed.
+#   tiers:
+#     example-code-host/create_change: automatic
+#   # An allowed_signers file: with it, an SSHSIG proof is checked against it
+#   # (namespace seamless-warrant, flags 0x05) before it is stored.
+#   ssh_signers: ""
+#   max_batch: 20
+#   pending_per_requester: 20
+#   requests_per_hour: 60
+#   default_ttl: 24h
+#   expiring_lead: 6h
 ```

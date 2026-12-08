@@ -134,6 +134,13 @@ internal/gardener/ the propose-only passes (dedup, staleness, stale-stage,
                    pruning, retrieval stats) on the same schedule, which runs
                    whatever gardener.enabled says                          [P4]
 internal/plans/    captured CC plan vocabulary: tags, statuses, tracking task
+internal/warrants/ the warrants optional feature (needs peer_auth): requesters,
+                   executors and the R5 cleared_for hook (principal.go), the
+                   request/claim/receipt/catalog lifecycle over store's
+                   append-only warrant tables (migration 066), the owner's
+                   decline, revoke, batches, SSHSIG and passkey proofs and the
+                   switch back to signed (owner.go). The warrant object itself
+                   is the public warrant package
 internal/mcp/      MCP tools (streamable HTTP, static bearer key or the peer_auth
                    socket); see ToolCount [P2+]
 internal/mcp/mcpversion/ the MCP protocol versions: the one Seamless's clients

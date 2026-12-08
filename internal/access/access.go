@@ -87,6 +87,8 @@ func (k Kind) String() string {
 		return "owner"
 	case KindRestricted:
 		return "restricted"
+	case KindExecutor:
+		return "executor"
 	default:
 		return "none"
 	}
@@ -176,6 +178,8 @@ type View struct {
 	// which its uid there finds its reach rule (View.rule). "" for every
 	// other view. who.Relay is the relay's device id, which names no entry.
 	relayName string
+	// executor is a warrant executor's configured name (KindExecutor only).
+	executor string
 }
 
 // Principal returns who the view speaks for.
@@ -185,7 +189,7 @@ func (v View) Principal() Principal { return v.who }
 // restricted account always can, the owner only while some project is locked.
 func (v View) Restricted() bool {
 	switch v.who.Kind {
-	case KindRestricted:
+	case KindRestricted, KindExecutor:
 		return true
 	case KindOwner:
 		return len(v.Hidden()) > 0
@@ -197,6 +201,10 @@ func (v View) Restricted() bool {
 // Visible reports whether this view may read project's content. "" is the
 // global scope, which every view reads.
 func (v View) Visible(project string) bool {
+	if v.who.Kind == KindExecutor {
+		// An executor reaches no project, and not the global scope either.
+		return false
+	}
 	if project == "" {
 		return true
 	}
@@ -234,6 +242,9 @@ func (v View) SessionVisible(project string) bool {
 // wherever it reads; a restricted account writes only the projects it reaches,
 // never the global scope (see the package comment, rule 2).
 func (v View) Writable(project string) bool {
+	if v.who.Kind == KindExecutor {
+		return false
+	}
 	if v.who.Kind == KindRestricted {
 		return project != "" && v.reach[project]
 	}
@@ -291,6 +302,9 @@ func (v View) SessionScope(project string) (string, error) {
 // refused only at a lock; the plain last line is what a view the policy never
 // built gets, failing closed.
 func (v View) Refusal(project string) error {
+	if v.who.Kind == KindExecutor {
+		return executorRefusal(v.executor)
+	}
 	if v.who.Kind == KindRestricted {
 		return restrictedRefusal(v.who.User, project, v.ReachShaped())
 	}

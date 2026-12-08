@@ -69,6 +69,7 @@ import (
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/transcripts"
 	"github.com/arctop/seamless/internal/update"
+	"github.com/arctop/seamless/internal/warrants"
 )
 
 // version is the seamlessd build version, injected from the git tag at build
@@ -614,6 +615,17 @@ func runServe(args []string) error {
 		// the listeners are bound, warnPasskeyOrigins below).
 		warnPasskeyOrigin(ctx, cfg, db, logger)
 	}
+	// Warrants (the warrants optional feature): every requester and executor
+	// is an account the peer_auth socket names, so the service exists only
+	// under peer_auth. Its tools are registered with it and answer only while
+	// the feature is on (a console switch, live). Off -- no peer_auth --
+	// none of it exists.
+	var warrantSvc *warrants.Service
+	if peer != nil {
+		if warrantSvc, err = newWarrants(ctx, cfg, db, rec, logger); err != nil {
+			return fmt.Errorf("seamlessd.serve: %w", err)
+		}
+	}
 	// Read grants (isolation.requests): a read refused at a confidential
 	// project's fence files a request the owner may approve. Under peer_auth
 	// they ride the approval service (the agent's process tree, the same
@@ -701,6 +713,7 @@ func runServe(args []string) error {
 		// tighten its family (tighten: true); it is offered to that account
 		// alone, while family_fences is on.
 		OfferFamilyChange: peer != nil && peer.policy.HasTighten(),
+		Warrants:          warrantSvc,
 	})
 	// A2A: the agent-to-agent surface, one recall skill over the same retrieve
 	// service and bearer key as MCP. The endpoint URL in the card is the URL
@@ -816,9 +829,12 @@ func runServe(args []string) error {
 		// queue's list and Promote/Discard are served even with write screening
 		// off whenever peer_auth lists one.
 		RestrictedAccounts: peer != nil && peer.policy.HasRestricted(),
-		Transcripts:        transcriptCopies,
-		Deployment:         consoleDeployment(cfg, bind, mcpSrv.NumTools(), garden.CanRequest()),
-		Logger:             logger,
+		// Features that need peer_auth say so on Settings -> Features while
+		// it is off.
+		PeerAuth:    peer != nil,
+		Transcripts: transcriptCopies,
+		Deployment:  consoleDeployment(cfg, bind, mcpSrv.NumTools(), garden.CanRequest()),
+		Logger:      logger,
 	})
 	if err != nil {
 		return fmt.Errorf("seamlessd.serve: console: %w", err)

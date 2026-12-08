@@ -822,6 +822,11 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td>-</td>
 </tr>
 <tr>
+<td><code>features.warrants</code></td>
+<td>bool</td>
+<td>-</td>
+</tr>
+<tr>
 <td><code>screening.url_allowlist</code></td>
 <td>[]string</td>
 <td>-</td>
@@ -1166,6 +1171,51 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td>bool</td>
 <td>-</td>
 </tr>
+<tr>
+<td><code>warrants.requesters</code></td>
+<td>[]config.WarrantRequester</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>warrants.executors</code></td>
+<td>[]config.WarrantExecutor</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>warrants.tiers</code></td>
+<td>map of string to string</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>warrants.ssh_signers</code></td>
+<td>string</td>
+<td>-</td>
+</tr>
+<tr>
+<td><code>warrants.max_batch</code></td>
+<td>int</td>
+<td><code>20</code></td>
+</tr>
+<tr>
+<td><code>warrants.pending_per_requester</code></td>
+<td>int</td>
+<td><code>20</code></td>
+</tr>
+<tr>
+<td><code>warrants.requests_per_hour</code></td>
+<td>int</td>
+<td><code>60</code></td>
+</tr>
+<tr>
+<td><code>warrants.default_ttl</code></td>
+<td>duration</td>
+<td><code>24h</code></td>
+</tr>
+<tr>
+<td><code>warrants.expiring_lead</code></td>
+<td>duration</td>
+<td><code>6h</code></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -1432,6 +1482,15 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># nothing.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_FAMILY_FENCES</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">family_fences</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Warrants: structured requests an agent files (warrant_request), you sign</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># with a passkey or an external SSH signature, and an executor outside</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Seamless verifies offline, claims once and carries out (warrant_claim,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># warrant_receipt). Seamless never executes an action. It needs peer_auth --</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># every requester and executor is an OS account the socket names -- and the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># warrants block below; with peer_auth off nothing registers. Off, no</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># warrant is deleted.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_WARRANTS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">warrants</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># The write screens behind features.screening (inert while it is off).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">screening</span><span class="p">:</span><span class="w">
@@ -1909,6 +1968,47 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c"># isolation:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_ISOLATION_REQUESTS</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   requests: false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># Warrants (features.warrants, under peer_auth): who may file warrants, the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># executors that carry them out, and which actions run unsigned. Every</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># principal is an OS account the peer_auth socket names, so requesters,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># executors and tiers are refused while peer_auth is disabled. Seamless</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># records warrants, renders them for your signature and stores the proofs;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># an executor verifies each one offline against keys it pinned (seam warrant</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># verify, and the &#34;Verify a warrant&#34; guide). File only (no env). The block is</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># new in this release and older releases refuse config keys they do not know,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># so it is left commented out here.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># warrants:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Each requester: restricted account (peer_auth.restricted), owner, or</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # &lt;account&gt;@&lt;relay&gt; of a relay&#39;s restricted account; the catalogs it may</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # use, and optionally the only actions (catalog/action) it may ask for.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   requesters:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     - account: _example_dispatcher</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       catalogs: [example-code-host]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       actions: [example-code-host/create_change]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Each executor: its own OS account, listed nowhere else (never the owner,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # a restricted account or a requester); its name, the audience its</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # warrants carry; the catalogs it declares; and the projects (or family</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # labels) whose conversations&#39; requests it may see before a signature,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # and run unsigned when automatic.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   executors:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     - account: _example_executor</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       name: example-code-host</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       catalogs: [example-code-host]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       cleared_for: []</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Per catalog/action: automatic (no proof; only where the executor&#39;s</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # catalog lists automatic), signed (any proof the catalog accepts),</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # passkey or sshsig (only that proof). Absent, an action is signed.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   tiers:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     example-code-host/create_change: automatic</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # An allowed_signers file: with it, an SSHSIG proof is checked against it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # (namespace seamless-warrant, flags 0x05) before it is stored.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   ssh_signers: &#34;&#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   max_batch: 20</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   pending_per_requester: 20</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   requests_per_hour: 60</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   default_ttl: 24h</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   expiring_lead: 6h</span><span class="w">
 </span></span></span></code></pre></div>
 
 </article>

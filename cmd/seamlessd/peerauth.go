@@ -162,6 +162,12 @@ func preparePeerAuth(cfg config.Config, env peerAuthEnv) (*peerAuthRuntime, erro
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errPeerAuthPreflight, err)
 	}
+	// Warrant executors (warrants.executors) are principals of their own on
+	// the socket, whether or not the warrants feature is on right now: the
+	// door knows them, and the MCP surface answers them only while it is.
+	if policy, err = policy.WithExecutors(cfg.Warrants.Executors, env.resolve); err != nil {
+		return nil, fmt.Errorf("%w: %w", errPeerAuthPreflight, err)
+	}
 	rt := &peerAuthRuntime{policy: policy, cfg: cfg.PeerAuth, env: env}
 	if problems := rt.filesystemProblems(cfg, true); len(problems) > 0 {
 		return nil, fmt.Errorf("%w: %s", errPeerAuthPreflight, strings.Join(problems, "; "))
@@ -626,6 +632,13 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 			http.Error(w, fmt.Sprintf("forbidden: uid %d is not configured under peer_auth", cred.uid), http.StatusForbidden)
 			return
 		}
+		if view.Principal().Kind == access.KindExecutor && !executorRoute(r.URL.Path) {
+			// A warrant executor reaches the MCP endpoint alone, where only
+			// the warrant tools answer it: no console, hook, A2A or feed.
+			access.NoteRefusal(r.Context(), screening.RefusedPeerUnreach)
+			http.Error(w, "forbidden: a warrant executor reaches /api/mcp only (the warrant tools)", http.StatusForbidden)
+			return
+		}
 		if view.Principal().Kind == access.KindOwner && (policy.HasLocked() || leases.chains) {
 			view = leasedView(r.Context(), policy, cred, leases, logger, view)
 		}
@@ -658,6 +671,12 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// executorRoute reports whether path is one a warrant executor may reach:
+// the MCP endpoint.
+func executorRoute(path string) bool {
+	return path == "/api/mcp" || strings.HasPrefix(path, "/api/mcp/")
 }
 
 // chainHasAgent reports whether an agent program is in the connection's process
@@ -782,6 +801,7 @@ func (rt *peerAuthRuntime) logPolicy(logger *slog.Logger) {
 		}
 		logger.Info("peer_auth restricted account", attrs...)
 	}
+	logWarrantExecutors(logger, rt.policy)
 	for _, name := range slices.Sorted(maps.Keys(rt.cfg.Relays)) {
 		logger.Info("peer_auth relay mapped", "relay", name, "owner_uid", rt.cfg.Relays[name].OwnerUID)
 		for _, e := range rt.policy.RelayRestrictedEntries(name) {

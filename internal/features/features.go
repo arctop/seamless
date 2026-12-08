@@ -127,6 +127,19 @@ const MessageBoard Key = "message_board"
 // tighten), no console screen yet, and turning it off deletes nothing.
 const FamilyFences Key = "family_fences"
 
+// Warrants covers warrants: structured requests an agent files, the owner
+// signs (a passkey, or an external SSH signature), and an executor outside
+// Seamless verifies offline, claims once and carries out, then reports a
+// receipt. Seamless records and renders; it never executes an action and never
+// holds an executor's credentials. An action the owner's config names
+// automatic skips the signature and keeps every record. It needs peer_auth --
+// every requester and executor is a uid-verified principal -- so with
+// peer_auth off nothing registers (NeedsPeerAuth). Its tools are registered
+// beside the default catalog rather than in it (mcp.WarrantTools), so a
+// default install's tool count is unchanged; they are named in Surfaces, not
+// Tools, for that reason. Turning it off deletes no warrant.
+const Warrants Key = "warrants"
+
 // Feature describes one optional feature and every surface it owns.
 type Feature struct {
 	// Key is the stable identifier (also the settings anchor and form field).
@@ -161,6 +174,10 @@ type Feature struct {
 	// Default is the built-in value, mirroring config.Defaults(). Optional
 	// features ship off.
 	Default bool
+	// NeedsPeerAuth says the feature does nothing without peer_auth: its
+	// surfaces register only on a daemon whose peer_auth is on, and its
+	// Settings row says so while it is off (Available).
+	NeedsPeerAuth bool
 
 	// get and set are the accessors for this feature's config.Features field.
 	// They keep the registry entry the only place a new feature is wired up:
@@ -178,6 +195,16 @@ func (f Feature) Enabled(c config.Features) bool {
 	}
 	return f.get(c)
 }
+
+// Available reports whether the feature can do anything on a daemon whose
+// peer_auth is peerAuth: every feature but one that NeedsPeerAuth, which
+// needs it on.
+func (f Feature) Available(peerAuth bool) bool { return !f.NeedsPeerAuth || peerAuth }
+
+// PeerAuthNote is what a feature that NeedsPeerAuth says while peer_auth is
+// off: why its switch changes nothing yet.
+const PeerAuthNote = "Needs peer_auth: every requester and executor is an OS account the peer_auth socket names, " +
+	"so nothing registers until peer_auth is on (see the peer_auth guide)."
 
 // Set writes this feature's state into c. The console settings form rebuilds the
 // whole config.Features from checkbox presence through it.
@@ -302,6 +329,24 @@ var registry = []Feature{
 		Default: false,
 		get:     func(c config.Features) bool { return c.FamilyFences },
 		set:     func(c *config.Features, on bool) { c.FamilyFences = on },
+	},
+	{
+		Key:   Warrants,
+		Label: "Warrants",
+		Blurb: "Agents file structured requests to run an action of an executor's catalog; you sign them with a passkey " +
+			"or an SSH key, and the executor, a program outside Seamless, verifies each one offline against keys it " +
+			"pinned, claims it once and reports a receipt. Seamless never runs an action. An action your config names " +
+			"automatic runs without a signature and keeps every record. Who may request and execute is the warrants " +
+			"block of the config file.",
+		Line: "Agents request actions you sign; an outside executor verifies and runs them.",
+		Surfaces: []string{
+			"the warrant tools requesters and executors call (warrant_request, warrant_withdraw, warrant_list, " +
+				"warrant_claim, warrant_receipt and warrant_catalog)",
+		},
+		Default:       false,
+		NeedsPeerAuth: true,
+		get:           func(c config.Features) bool { return c.Warrants },
+		set:           func(c *config.Features, on bool) { c.Warrants = on },
 	},
 }
 

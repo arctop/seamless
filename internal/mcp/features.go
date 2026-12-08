@@ -68,6 +68,9 @@ func (s *Server) researchEnabled(ctx context.Context) bool {
 // Registration is untouched by all of this. ToolCount stays the registered count
 // and Catalog() stays full; only the live list shrinks.
 func (s *Server) exposedTools(ctx context.Context, tools []mcp.Tool) []mcp.Tool {
+	// The warrant tools answer only while their feature is on, and an
+	// executor's connection is offered nothing else (tools_warrants.go).
+	tools = s.warrantFilter(ctx, tools)
 	if access.AccountOf(ctx) != "" {
 		tools = restrictedToolText(tools, access.ReachShaped(ctx))
 	}

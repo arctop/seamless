@@ -37,6 +37,7 @@ import (
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/transcripts"
 	"github.com/arctop/seamless/internal/validate"
+	"github.com/arctop/seamless/internal/warrants"
 )
 
 const (
@@ -308,6 +309,14 @@ type Config struct {
 	// family_fences is on. Off -- the zero value, every other install -- the
 	// tool does not exist, and it is never part of Catalog or ToolCount.
 	OfferFamilyChange bool
+	// Warrants is the warrants feature's service (internal/warrants), set
+	// while peer_auth is on: every requester and executor is an account the
+	// socket names. With it the six warrant tools are registered
+	// (tools_warrants.go), listed and callable only while the feature is on;
+	// an executor's connection is offered those and no other tool. Nil --
+	// every install without peer_auth, and the zero value -- they do not
+	// exist: tools/list, NumTools and the catalog are exactly as before.
+	Warrants *warrants.Service
 	// DialogWait bounds an in-session approval dialog (elicit.go), counted
 	// from the start of the tool call; 0 means 110 seconds. DialogPoll is how
 	// often the waiting dialog reads its request; 0 means half a second. Both
@@ -648,6 +657,12 @@ func (s *Server) registerTools() {
 	// family (OfferFamilyChange), and offered to it alone (offerFamilyChange).
 	if s.cfg.OfferFamilyChange {
 		s.addTool(familyChangeTool(), s.handleFamilyChange)
+	}
+
+	// The warrant tools, only with a warrants service (peer_auth on); the
+	// feature switch decides live whether they answer (warrantFilter).
+	if s.cfg.Warrants != nil {
+		s.registerWarrantTools()
 	}
 }
 

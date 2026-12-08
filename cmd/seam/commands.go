@@ -21,7 +21,7 @@ const (
 	groupLocks         = "repo locks"
 	groupAccess        = "locked projects (peer_auth)"
 	groupRestricted    = "restricted accounts (peer_auth)"
-	groupWarrants      = "warrants (for executors, offline)"
+	groupWarrants      = "warrants (requesters and executors; verify is offline)"
 	groupObservability = "observability"
 	groupCall          = "any MCP tool"
 	groupHooks         = "hooks (invoked by your agent client, not by hand)"
@@ -96,6 +96,14 @@ func commands() []cmd {
 		promoteCmd,
 		proposalsDiscardCmd,
 
+		warrantRequestCmd,
+		warrantListCmd,
+		warrantShowCmd,
+		warrantWithdrawCmd,
+		warrantWaitCmd,
+		warrantClaimCmd,
+		warrantReceiptCmd,
+		warrantCatalogCmd,
 		warrantVerifyCmd,
 
 		statusCmd,

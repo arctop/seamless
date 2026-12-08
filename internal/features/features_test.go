@@ -75,7 +75,7 @@ func TestRegistry_DiaryEntry(t *testing.T) {
 
 func TestRegistry_OrderIsResearchThenScreeningThenRepoLocksThenDiary(t *testing.T) {
 	reg := Registry()
-	require.Len(t, reg, 8)
+	require.Len(t, reg, 9)
 	require.Equal(t, Research, reg[0].Key, "registry order is the Settings card order")
 	require.Equal(t, Screening, reg[1].Key)
 	require.Equal(t, RepoLocks, reg[2].Key)
@@ -84,6 +84,31 @@ func TestRegistry_OrderIsResearchThenScreeningThenRepoLocksThenDiary(t *testing.
 	require.Equal(t, ToolRules, reg[5].Key)
 	require.Equal(t, MessageBoard, reg[6].Key)
 	require.Equal(t, FamilyFences, reg[7].Key)
+	require.Equal(t, Warrants, reg[8].Key)
+}
+
+// Warrants need peer_auth: off, the feature is unavailable whatever its
+// switch says, and it owns no Tools entry (its tools sit beside the default
+// catalog, so ToolOwners and the doctor's arithmetic are unchanged).
+func TestRegistry_WarrantsNeedPeerAuth(t *testing.T) {
+	f, ok := Get(Warrants)
+	require.True(t, ok)
+	require.True(t, f.NeedsPeerAuth)
+	require.False(t, f.Default, "optional features ship off")
+	require.False(t, f.Available(false))
+	require.True(t, f.Available(true))
+	require.Empty(t, f.Tools, "warrant tools are not in the default catalog, so the registry does not count them")
+	require.NotEmpty(t, f.Surfaces)
+	for _, other := range Registry() {
+		if other.Key != Warrants {
+			require.False(t, other.NeedsPeerAuth, "%s needs nothing", other.Key)
+			require.True(t, other.Available(false))
+		}
+	}
+	var c config.Features
+	f.Set(&c, true)
+	require.True(t, c.Warrants)
+	require.True(t, Enabled(c, Warrants))
 }
 
 func TestRegistry_WellFormed(t *testing.T) {

@@ -133,6 +133,7 @@ const (
 	tULID                     // one id
 	tULIDs                    // a list of ids, joined with ","
 	tVersion                  // an X.Y.Z version
+	tCode                     // a snake_case code, optionally one ":"-qualified: a warrant's action or reason
 )
 
 // frameFields is the allowlist: the payload keys a frame may carry, the field
@@ -202,7 +203,22 @@ var frameFields = []struct {
 
 	// The tell feature: the session a tell was for (session.told).
 	{"to_session", "to_session_id", tULID},
+
+	// Warrants (warrant.*): names, tiers, states and codes. Never params,
+	// target values, the justification or a receipt's detail, which no
+	// listed key carries.
+	{"catalog", "catalog", tToken},
+	{"warrant_action", "warrant_action", tCode},
+	{"tier", "tier", tToken},
+	{"state", "state", tToken},
+	{"executor", "executor", tToken},
+	{"warrant_reason", "warrant_reason", tCode},
+	{"batch", "batch_id", tULID},
 }
+
+// codeRe is a tCode value: a snake_case word, or two joined by ":" (a
+// warrant's "precondition:head_unchanged").
+var codeRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}(?::[a-z][a-z0-9_]{0,63})?$`)
 
 var versionRe = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
 
@@ -248,6 +264,22 @@ var shapes = map[core.EventKind]eventShape{
 	// Tool-time rules: a memory's trigger matched an agent's Bash command
 	// (a refusal is blocked, medium: see frame).
 	core.EventRuleMatched: {"agent", "low", "success"},
+
+	// Warrants: a signature or a revocation is the owner's decision; a
+	// receipt's refusal is a failure of the action.
+	core.EventWarrantRequested:  {"agent", "low", "success"},
+	core.EventWarrantSigned:     {"auth", "medium", "success"},
+	core.EventWarrantDeclined:   {"auth", "low", "success"},
+	core.EventWarrantWithdrawn:  {"agent", "info", "success"},
+	core.EventWarrantRevoked:    {"auth", "medium", "success"},
+	core.EventWarrantClaimed:    {"agent", "medium", "success"},
+	core.EventWarrantExecuted:   {"agent", "medium", "success"},
+	core.EventWarrantRefused:    {"agent", "medium", "failure"},
+	core.EventWarrantExpired:    {"agent", "low", "unknown"},
+	core.EventWarrantSuperseded: {"agent", "low", "success"},
+	core.EventWarrantRenewed:    {"auth", "medium", "success"},
+	core.EventWarrantExpiring:   {"agent", "low", "success"},
+	core.EventWarrantCatalog:    {"config", "medium", "success"},
 }
 
 // session is what the feed knows of an event's session.
@@ -441,6 +473,9 @@ func fieldValue(v any, t valueType) (any, bool) {
 	case tULID:
 		s, ok := v.(string)
 		return s, ok && ulidRe.MatchString(s)
+	case tCode:
+		s, ok := v.(string)
+		return s, ok && codeRe.MatchString(s)
 	case tCodes, tULIDs:
 		list := stringList(v)
 		if list == nil {

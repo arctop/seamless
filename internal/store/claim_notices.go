@@ -84,8 +84,9 @@ const (
 // claimResourceKinds and claimLostReasons are the kinds and reasons
 // RecordClaimNotice accepts.
 var (
-	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceNote}
-	claimLostReasons   = []string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped, ClaimGateCleared, ClaimTellMessage}
+	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceNote, ClaimResourceWarrant}
+	claimLostReasons   = append([]string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped, ClaimGateCleared, ClaimTellMessage},
+		warrantNoticeStates...)
 )
 
 // ErrInvalidClaimNotice is a notice RecordClaimNotice refuses: one nobody could
@@ -166,7 +167,8 @@ func (n *ClaimNotice) prepare() error {
 		return fmt.Errorf("%w: reason %q: valid values are %s", ErrInvalidClaimNotice,
 			n.Reason, strings.Join(claimLostReasons, ", "))
 	case (n.Kind == ClaimResourceNote) != (n.Reason == ClaimTellMessage),
-		n.Reason == ClaimGateCleared && n.Kind != ClaimResourceTask:
+		n.Reason == ClaimGateCleared && n.Kind != ClaimResourceTask,
+		(n.Kind == ClaimResourceWarrant) != warrantNoticeReason(n.Reason):
 		return fmt.Errorf("%w: reason %q does not fit resource kind %q", ErrInvalidClaimNotice, n.Reason, n.Kind)
 	case n.LostAt.IsZero():
 		return fmt.Errorf("%w: no time of loss", ErrInvalidClaimNotice)
@@ -346,6 +348,11 @@ func scanClaimNotices(rows *sql.Rows) ([]ClaimNotice, error) {
 func ClaimNoticeTexts(ctx context.Context, db *sql.DB, notices []ClaimNotice) []string {
 	out := make([]string, 0, len(notices))
 	for _, n := range notices {
+		if n.Kind == ClaimResourceWarrant {
+			// A warrant's new_holder is the warrant that replaced it, no session.
+			out = append(out, n.Text(""))
+			continue
+		}
 		out = append(out, n.Text(claimNoticeHolderName(ctx, db, n.NewHolder)))
 	}
 	return out
@@ -378,6 +385,9 @@ func claimNoticeHolderName(ctx context.Context, db *sql.DB, id string) string {
 // read as what they are (gateClearedText, tellText), newHolder naming a tell's
 // sender.
 func (n ClaimNotice) Text(newHolder string) string {
+	if n.Kind == ClaimResourceWarrant {
+		return n.warrantText()
+	}
 	switch n.Reason {
 	case ClaimGateCleared:
 		return n.gateClearedText()

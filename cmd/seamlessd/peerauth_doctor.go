@@ -73,6 +73,14 @@ func peerAuthChecks(ctx context.Context, cfg config.Config, db *sql.DB, env peer
 	if rerr != nil {
 		out = append(out, check{statusFail, relayRestrictedCheckName, "projects: " + rerr.Error()})
 	}
+	// Warrant executors resolve to accounts of their own, as serve's door
+	// knows them; then the warrants block's rows (none without one).
+	if withExec, xerr := policy.WithExecutors(cfg.Warrants.Executors, env.resolve); xerr != nil {
+		out = append(out, check{statusFail, warrantExecutorsCheck, xerr.Error()})
+	} else {
+		policy = withExec
+	}
+	out = append(out, warrantChecks(ctx, cfg, db, policy)...)
 	if db != nil {
 		findings, ferr := restrictedReachFindings(ctx, db, policy)
 		if ferr != nil {

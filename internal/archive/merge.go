@@ -104,6 +104,13 @@ import (
 //     numbering; and a channel or membership would hand a session a channel
 //     nobody here opened or joined. A backup's restore carries them with the
 //     database.
+//   - warrant_catalogs, warrants, warrant_batches, warrant_proofs,
+//     warrant_transitions, warrant_receipts, warrant_prechecks: the warrants
+//     filed, signed and carried out on the exporting server (migration 066).
+//     A proof is that server's owner's signature, a claim its executor's, and
+//     a catalog its executor's declaration; merged, a warrant would read as
+//     signed or claimed here by no one who did either here. They go into
+//     backups, and a restore of one brings them back.
 //   - schema_migrations: the destination's own migration history.
 //
 // A host-local table (one keyed by which machine a row came from) does not

@@ -87,6 +87,9 @@ type Policy struct {
 	// relays is peer_auth.relays: each mapped relay's computer, by the relay's
 	// enrolled name (RelayChainView).
 	relays map[string]relayPolicy
+	// executors are the warrant executors (warrants.executors), by uid on
+	// this machine (WithExecutors; executor.go).
+	executors map[uint32]Executor
 }
 
 // relayPolicy is one mapped relay's computer: the owner's uid there, and the
@@ -420,6 +423,9 @@ func (p *Policy) PeerView(uid uint32) (View, bool) {
 	if acct, ok := p.restricted[uid]; ok && !p.disabled[uid] {
 		// No reach yet: the transport fills it per request (WithReach).
 		return View{policy: p, acct: acct, who: Principal{Kind: KindRestricted, UID: uid, HasUID: true, User: acct.Name, Socket: true}}, true
+	}
+	if v, ok := p.executorView(uid); ok {
+		return v, true
 	}
 	return View{}, false
 }

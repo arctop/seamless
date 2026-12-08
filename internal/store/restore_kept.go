@@ -45,6 +45,9 @@ var RestoreKeptSettings = []string{
 	SettingGardenerConfig,
 	SettingUtilityActivation,
 	SettingLockdown,
+	// The actions the owner moved back to the signed tier (warrants): a
+	// restore must never loosen one back to automatic.
+	SettingWarrantSignedActions,
 	// The repo map's JSON mirror follows the repo_map table, which a restore
 	// keeps too (keptTables).
 	SettingRepoProjectMap,

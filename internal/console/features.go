@@ -176,6 +176,10 @@ type featureCard struct {
 	// the toast its switch's save shows, pointing at the prompt.
 	Prompt     *featurePrompt `json:"-"`
 	SwitchNote string         `json:"-"`
+	// Needs is why the feature does nothing on this daemon yet: a feature that
+	// needs peer_auth, on a daemon without it (features.PeerAuthNote). Empty on
+	// every other row.
+	Needs string `json:"needs,omitempty"`
 }
 
 // featureIcons are the rows' glyphs, by feature. A feature missing here gets
@@ -198,6 +202,9 @@ var featureIcons = map[features.Key]string{
 
 	// Family fences: a family of projects isolated as one unit.
 	features.FamilyFences: "folder-tree",
+
+	// Warrants: requests the owner signs.
+	features.Warrants: "shield-check",
 }
 
 // featureIconDefault is the Features section's own glyph.
@@ -395,6 +402,18 @@ func featureCardsFor(cfg config.Features, counts navCounts, restricted bool) []f
 		c.Hint = featureHint(c.Blurb, c.WhenOff, c.Kept, c.DataKept)
 		c.HintPlain = featureHint(c.Blurb, c.WhenOffPlain, c.Kept, c.DataKept)
 		cards = append(cards, c)
+	}
+	return cards
+}
+
+// withPeerAuth marks the rows of features that need peer_auth, on a daemon
+// whose peer_auth is off, with why their switch changes nothing yet. With
+// peer_auth on, or for any other feature, a row is unchanged.
+func withPeerAuth(cards []featureCard, peerAuth bool) []featureCard {
+	for i, c := range cards {
+		if f, ok := features.Get(features.Key(c.Key)); ok && !f.Available(peerAuth) {
+			cards[i].Needs = features.PeerAuthNote
+		}
 	}
 	return cards
 }

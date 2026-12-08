@@ -90,6 +90,11 @@ type Config struct {
 	// (lockdown, the review, corpus marks, session marks) stay behind the
 	// feature. False is exactly the previous behavior.
 	RestrictedAccounts bool
+	// PeerAuth says peer_auth is on. A feature that needs it (the warrants
+	// feature, features.Feature.NeedsPeerAuth) says on its Settings row, while
+	// it is off, that nothing registers. False is every install without
+	// peer_auth, whose rows are otherwise unchanged.
+	PeerAuth bool
 	// Retrieve backs the search page and command palette: the same fused
 	// FTS+semantic engine recall uses, through its human-facing Search entry
 	// point. A nil Retrieve degrades search to the structured entities only.

@@ -30,6 +30,7 @@
           <div class="feature-row-text">
             <div class="feature-row-head"><strong class="feature-row-name">{{.Label}}</strong>{{if $.Level.AtLeast "standard"}}{{hintFor .Label .Hint}}{{else}}{{hintFor .Label .HintPlain}}{{end}}{{with .Kept}}<span class="badge compact quiet feature-row-kept">{{.}}</span>{{end}}</div>
             <p class="feature-row-line" id="feature-line-{{.Key}}">{{.Line}}</p>
+            {{with .Needs}}<p class="feature-row-needs">{{.}}</p>{{end}}
           </div>
           <label class="set-switch"><input type="checkbox" role="switch" name="{{.Field}}" value="1" aria-label="{{.Label}}" aria-describedby="feature-line-{{.Key}}"{{if .Enabled}} checked{{end}}><span class="brief-switch" aria-hidden="true"></span></label>
         </div>

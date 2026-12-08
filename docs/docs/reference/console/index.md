@@ -2620,7 +2620,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are eight today. [Momentum](#momentum) and the Now screen's
+There are nine today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -2718,6 +2718,17 @@ tightenings, never a release. Turn it on here, with
 `SEAMLESS_FEATURES_FAMILY_FENCES=true`. It owns no screen yet. Off, a
 family-shaped entry reaches nothing and `family_change` is not offered; a
 fence that exists keeps holding, and nothing is deleted.
+
+**Warrants** let an agent request an action an executor outside Seamless
+carries out once you approve it: the `warrant_request`, `warrant_withdraw`,
+`warrant_list`, `warrant_claim`, `warrant_receipt` and `warrant_catalog` MCP
+tools and the [`seam warrant`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_warrant_request)
+commands. It needs peer_auth: every requester and executor is an OS account the
+socket names, so with peer_auth off nothing registers and its row says so. With
+peer_auth on, the tools are registered and answer only while it is on; an
+executor's connection is offered those tools and no other. Seamless records each
+warrant, its proof and its receipt, append-only, and never executes an action.
+Turning it off hides the tools and deletes no warrant.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched
