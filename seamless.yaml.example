@@ -765,14 +765,17 @@ update:
 #       actions: [example-code-host/create_change]
 #   # Each executor: its own OS account, listed nowhere else (never the owner,
 #   # a restricted account or a requester); its name, the audience its
-#   # warrants carry; the catalogs it declares; and the projects (or family
+#   # warrants carry; the catalogs it declares; the projects (or family
 #   # labels) whose conversations' requests it may see before a signature,
-#   # and run unsigned when automatic.
+#   # and run unsigned when automatic; and, optionally, the projects whose
+#   # tasks it reads as metadata only (status, kind, open gate, dependencies,
+#   # approval; never a title or body), for a broker that checks readiness.
 #   executors:
 #     - account: _example_executor
 #       name: example-code-host
 #       catalogs: [example-code-host]
 #       cleared_for: []
+#       control: []
 #   # Per catalog/action: automatic (no proof; only where the executor's
 #   # catalog lists automatic), signed (any proof the catalog accepts),
 #   # passkey or sshsig (only that proof). Absent, an action is signed.

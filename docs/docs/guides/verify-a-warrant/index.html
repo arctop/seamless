@@ -254,7 +254,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
+      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
     </ul>
   </details>
   <p>A <strong>warrant</strong> is a structured request that an agent files in Seamless: &quot;run
@@ -1152,6 +1152,96 @@ same checks over files, without a config or a daemon:</p>
 <p>It exits 0 when every check passed, 3 when the warrant was refused (with
 <code>--json</code>, the code is <code>&quot;code&quot;</code> on stdout), and 1 when it could not judge the
 warrant. Act only on 0.</p>
+<h2 id="control">Reading task readiness</h2>
+<p>A broker that starts agents on Seamless tasks needs to know whether a task is
+ready before it starts one: its status, whether it waits on a gate, whether
+its dependencies are done, and whether the owner approved it. An executor
+reaches no project, so its configuration names the projects whose tasks it
+may read this way, under <code>control</code>:</p>
+<div class="code-block" data-lang="yaml"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nt">warrants</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">executors</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span>- <span class="nt">account</span><span class="p">:</span><span class="w"> </span><span class="l">_example_broker</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l">example-dispatch</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">catalogs</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-dispatch]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">cleared_for</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">control</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-app, example-ledger]</span><span class="w">
+</span></span></span></code></pre></div>
+<p><code>control</code> takes project slugs, each once: plain members of a fenced family,
+standalone fenced projects and open projects alike, never the global scope or
+a family label. Only an executor has it. A restricted account's own control
+list is a separate key under <code>peer_auth.restricted</code>, and a requester has none.
+<code>seamlessd doctor</code> shows the list beside the executor's catalogs.</p>
+<p>For those projects, and only while the owner has not locked one, the executor
+reads one fixed row a task, through <code>tasks_list</code> and <code>tasks_ready</code>, and is
+offered no other tool besides the warrant tools:</p>
+<div class="code-block" data-lang="json"><pre class="chroma"><code><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;01K7ABCDEFGHJKMNPQRSTVWXYZ&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;project&#34;</span><span class="p">:</span> <span class="s2">&#34;example-app&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;plan&#34;</span><span class="p">:</span> <span class="s2">&#34;example-launch&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="s2">&#34;open&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;kind&#34;</span><span class="p">:</span> <span class="s2">&#34;step&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;gate&#34;</span><span class="p">:</span> <span class="p">{</span><span class="nt">&#34;open&#34;</span><span class="p">:</span> <span class="kc">false</span><span class="p">},</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;depends_on&#34;</span><span class="p">:</span> <span class="p">[{</span><span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;01K7BCDEFGHJKMNPQRSTVWXYZA&#34;</span><span class="p">,</span> <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="s2">&#34;done&#34;</span><span class="p">}],</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;approval&#34;</span><span class="p">:</span> <span class="p">{</span><span class="nt">&#34;state&#34;</span><span class="p">:</span> <span class="s2">&#34;approved&#34;</span><span class="p">,</span> <span class="nt">&#34;hash&#34;</span><span class="p">:</span> <span class="s2">&#34;5d41402abc4b2a76...&#34;</span><span class="p">},</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;updated_at&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-08T10:00:00.000000000Z&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;withheld&#34;</span><span class="p">:</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;fields&#34;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&#34;title&#34;</span><span class="p">,</span> <span class="s2">&#34;body&#34;</span><span class="p">,</span> <span class="s2">&#34;gate.who&#34;</span><span class="p">,</span> <span class="s2">&#34;gate.what&#34;</span><span class="p">,</span> <span class="s2">&#34;gate.decision&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">               <span class="s2">&#34;gate.ready_when&#34;</span><span class="p">,</span> <span class="s2">&#34;claimed_by&#34;</span><span class="p">,</span> <span class="s2">&#34;created_by&#34;</span><span class="p">,</span> <span class="s2">&#34;commits&#34;</span><span class="p">],</span>
+</span></span><span class="line"><span class="cl">    <span class="nt">&#34;reason&#34;</span><span class="p">:</span> <span class="s2">&#34;...&#34;</span>
+</span></span><span class="line"><span class="cl">  <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div>
+<ul>
+<li><code>plan</code> is the task's plan slug, <code>&quot;&quot;</code> for a task outside a plan. <code>kind</code> is
+<code>step</code> or <code>gate</code>. <code>status</code> is <code>open</code>, <code>in_progress</code>, <code>done</code> or <code>dropped</code>.</li>
+<li><code>gate.open</code> says whether the task waits on a person. The gate's words are
+never shown.</li>
+<li><code>approval.state</code> is <code>native</code> (written where it lives, which needs no
+approval), <code>proposed</code> (held for the owner) or <code>approved</code>, and <code>hash</code> is the
+content hash it was approved at (<code>&quot;&quot;</code> unless approved).</li>
+<li><code>depends_on</code> lists the dependencies in projects the control list names, each
+with its status. A dependency elsewhere is left out, as if it did not exist.
+<code>tasks_ready</code> still judges every dependency, so a task such a dependency
+blocks is never in its <code>ready</code> list.</li>
+<li>The row never holds a title, a body, a note, a memory, an account label or a
+message, and reading it changes nothing. The executor writes nothing.</li>
+</ul>
+<p>The answers:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tasks_list id=&lt;id&gt;</code></td>
+<td><code>{&quot;project&quot;: P, &quot;tasks&quot;: [row]}</code></td>
+</tr>
+<tr>
+<td><code>tasks_list project=&lt;P&gt; [plan=&lt;slug&gt;] [status=&lt;s&gt;]</code></td>
+<td><code>{&quot;project&quot;: P, &quot;tasks&quot;: [row, ...]}</code>: the tasks outside a plan, or the plan's steps</td>
+</tr>
+<tr>
+<td><code>tasks_ready project=&lt;P&gt; [plan=&lt;slug&gt;]</code></td>
+<td><code>{&quot;project&quot;: P, &quot;plan&quot;: slug, &quot;ready&quot;: [...], &quot;blocked&quot;: [...], &quot;gated&quot;: [...], &quot;gates&quot;: [...], &quot;proposed&quot;: [...]}</code>, each a list of rows; <code>agent=true</code> answers <code>ready</code> with the other groups' sizes under <code>omitted</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A project the list does not name, a project that does not exist, a task in
+either and a call that names no project are refused in one text, which names
+no project. <code>who=</code> is refused too: the executor reads whether a gate is open,
+never who it waits on.</p>
+<p>From a shell, run as the executor's account:</p>
+<div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam task meta 01K7ABCDEFGHJKMNPQRSTVWXYZ --json
+</span></span><span class="line"><span class="cl">seam task meta --project example-app --plan example-launch --json
+</span></span><span class="line"><span class="cl">seam ready --project example-app --plan example-launch --json
+</span></span></code></pre></div>
+<p><code>seam task meta</code> prints <code>tasks_list</code>'s answer as-is with <code>--json</code>
+(<a href="../../reference/cli-seam/#seam_task_meta">reference</a>).</p>
 <h2 id="clocks-and-keys">Clocks and keys</h2>
 <ul>
 <li><strong>Skew</strong> is 120 seconds each way. Run NTP on the executor's host.</li>
@@ -1182,7 +1272,7 @@ catalog bounds every action's tiers.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
+      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
     </ul>
   </aside>
   

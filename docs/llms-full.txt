@@ -13738,6 +13738,91 @@ It exits 0 when every check passed, 3 when the warrant was refused (with
 `--json`, the code is `"code"` on stdout), and 1 when it could not judge the
 warrant. Act only on 0.
 
+## Reading task readiness {#control}
+
+A broker that starts agents on Seamless tasks needs to know whether a task is
+ready before it starts one: its status, whether it waits on a gate, whether
+its dependencies are done, and whether the owner approved it. An executor
+reaches no project, so its configuration names the projects whose tasks it
+may read this way, under `control`:
+
+```yaml
+warrants:
+  executors:
+    - account: _example_broker
+      name: example-dispatch
+      catalogs: [example-dispatch]
+      cleared_for: []
+      control: [example-app, example-ledger]
+```
+
+`control` takes project slugs, each once: plain members of a fenced family,
+standalone fenced projects and open projects alike, never the global scope or
+a family label. Only an executor has it. A restricted account's own control
+list is a separate key under `peer_auth.restricted`, and a requester has none.
+`seamlessd doctor` shows the list beside the executor's catalogs.
+
+For those projects, and only while the owner has not locked one, the executor
+reads one fixed row a task, through `tasks_list` and `tasks_ready`, and is
+offered no other tool besides the warrant tools:
+
+```json
+{
+  "id": "01K7ABCDEFGHJKMNPQRSTVWXYZ",
+  "project": "example-app",
+  "plan": "example-launch",
+  "status": "open",
+  "kind": "step",
+  "gate": {"open": false},
+  "depends_on": [{"id": "01K7BCDEFGHJKMNPQRSTVWXYZA", "status": "done"}],
+  "approval": {"state": "approved", "hash": "5d41402abc4b2a76..."},
+  "updated_at": "2026-12-08T10:00:00.000000000Z",
+  "withheld": {
+    "fields": ["title", "body", "gate.who", "gate.what", "gate.decision",
+               "gate.ready_when", "claimed_by", "created_by", "commits"],
+    "reason": "..."
+  }
+}
+```
+
+- `plan` is the task's plan slug, `""` for a task outside a plan. `kind` is
+  `step` or `gate`. `status` is `open`, `in_progress`, `done` or `dropped`.
+- `gate.open` says whether the task waits on a person. The gate's words are
+  never shown.
+- `approval.state` is `native` (written where it lives, which needs no
+  approval), `proposed` (held for the owner) or `approved`, and `hash` is the
+  content hash it was approved at (`""` unless approved).
+- `depends_on` lists the dependencies in projects the control list names, each
+  with its status. A dependency elsewhere is left out, as if it did not exist.
+  `tasks_ready` still judges every dependency, so a task such a dependency
+  blocks is never in its `ready` list.
+- The row never holds a title, a body, a note, a memory, an account label or a
+  message, and reading it changes nothing. The executor writes nothing.
+
+The answers:
+
+| Call | Answer |
+|---|---|
+| `tasks_list id=<id>` | `{"project": P, "tasks": [row]}` |
+| `tasks_list project=<P> [plan=<slug>] [status=<s>]` | `{"project": P, "tasks": [row, ...]}`: the tasks outside a plan, or the plan's steps |
+| `tasks_ready project=<P> [plan=<slug>]` | `{"project": P, "plan": slug, "ready": [...], "blocked": [...], "gated": [...], "gates": [...], "proposed": [...]}`, each a list of rows; `agent=true` answers `ready` with the other groups' sizes under `omitted` |
+
+A project the list does not name, a project that does not exist, a task in
+either and a call that names no project are refused in one text, which names
+no project. `who=` is refused too: the executor reads whether a gate is open,
+never who it waits on.
+
+From a shell, run as the executor's account:
+
+```bash
+seam task meta 01K7ABCDEFGHJKMNPQRSTVWXYZ --json
+seam task meta --project example-app --plan example-launch --json
+seam ready --project example-app --plan example-launch --json
+```
+
+`seam task meta` prints `tasks_list`'s answer as-is with `--json`
+([reference](/reference/cli-seam/#seam_task_meta)).
+
 ## Clocks and keys
 
 - **Skew** is 120 seconds each way. Run NTP on the executor's host.
@@ -16263,7 +16348,7 @@ positionals (`ready`, `task list`, `task add`, `plan list`, `status`, `usage`,
 ## JSON output {#json-output}
 
 Every read command takes `--json`: `recall`, `memory read`, `memory list`,
-`note read`, `note list`, `ready`, `task list`, `task wait`, `plan list`, `plan show`,
+`note read`, `note list`, `ready`, `task list`, `task meta`, `task wait`, `plan list`, `plan show`,
 `status`, `sessions`, `mishaps`, `project isolation`, `usage`, and `version`. With it, the
 command prints the daemon's own answer - the tool's result, or the console
 route's JSON - byte for byte, followed by a newline. It is not re-encoded from
@@ -16680,7 +16765,10 @@ fenced one closes, and the wait learns nothing else about it. A connection
 that reads the task through a restricted account's control view sees its
 metadata only: no claim shows, so `claimed`, `lapsed` and `released` never wake
 that wait (asked for alone, they are refused), and `ready` asks the control
-view's queue by the task's `plan_ref`. `--start-within`
+view's queue by the task's `plan_ref`. A warrant executor's
+[control](/guides/verify-a-warrant/#control) row reads the same way, by plan
+slug, and shows only whether a gate is open, so `gate-cleared` never wakes its
+wait. `--start-within`
 (default `15m`, `0` for never) wakes `not-started` when the task is still open
 and no claim was seen by then.
 
@@ -16708,6 +16796,23 @@ while it waits. One waiting hour at the default interval is 120 such events,
 about 61 KB, or 520 KB for the larger task; a 10-second interval would make it
 360 events and up to 1.6 MB. Tool events are pruned after
 `gardener.tool_event_retention_days` (30 by default).
+
+### seam task meta {#seam_task_meta}
+
+```bash
+seam task meta <id> [--json]
+seam task meta --project P [--plan S] [--status S] [--json]
+```
+
+A task's metadata row, for a warrant executor whose `control` list names its
+project: calls `tasks_list id=<id>`, or with `--project` `tasks_list
+project=<P>` with `--plan` and `--status` passed on. The answer is the
+executor's fixed row a task: id, project, plan, status, kind, `gate.open`, its
+dependencies with their statuses and its approval state and hash, never a
+title, a body or a gate's words ([Reading task readiness](/guides/verify-a-warrant/#control)).
+A project the list does not name is refused exactly as one that does not
+exist. The text form prints one line a task; `--json` prints the daemon's
+answer as-is. Name one task or one project, not both.
 
 ## Repo locks
 
@@ -20907,14 +21012,17 @@ update:
 #       actions: [example-code-host/create_change]
 #   # Each executor: its own OS account, listed nowhere else (never the owner,
 #   # a restricted account or a requester); its name, the audience its
-#   # warrants carry; the catalogs it declares; and the projects (or family
+#   # warrants carry; the catalogs it declares; the projects (or family
 #   # labels) whose conversations' requests it may see before a signature,
-#   # and run unsigned when automatic.
+#   # and run unsigned when automatic; and, optionally, the projects whose
+#   # tasks it reads as metadata only (status, kind, open gate, dependencies,
+#   # approval; never a title or body), for a broker that checks readiness.
 #   executors:
 #     - account: _example_executor
 #       name: example-code-host
 #       catalogs: [example-code-host]
 #       cleared_for: []
+#       control: []
 #   # Per catalog/action: automatic (no proof; only where the executor's
 #   # catalog lists automatic), signed (any proof the catalog accepts),
 #   # passkey or sshsig (only that proof). Absent, an action is signed.
