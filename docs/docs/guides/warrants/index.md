@@ -86,7 +86,9 @@ warrants:
   expiring_lead: 6h
 ```
 
-`seamless.yaml.example` carries the block, commented out, with every key.
+`seamless.yaml.example` carries the block, commented out, with every key, and
+[the configuration reference](https://thereisnospoon.org/docs/reference/configuration/#warrants) gives each
+key's rules and limits.
 
 ### Requesters {#requesters}
 
