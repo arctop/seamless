@@ -1,0 +1,81 @@
+# the matrix: caller -> target  read write session
+example-app -> example-app  true true true
+example-app -> example-web  true true true
+example-app -> example-child  true true true
+example-app -> example-docs  true true true
+example-app -> example-conf  false true false
+example-app -> example-seal  false false false
+example-app -> global  true true false
+example-web -> example-app  true true true
+example-web -> example-web  true true true
+example-web -> example-child  true true true
+example-web -> example-docs  true true true
+example-web -> example-conf  false true false
+example-web -> example-seal  false false false
+example-web -> global  true true false
+example-child -> example-app  true true true
+example-child -> example-web  true true true
+example-child -> example-child  true true true
+example-child -> example-docs  true true true
+example-child -> example-conf  false true false
+example-child -> example-seal  false false false
+example-child -> global  true true false
+example-docs -> example-app  true true true
+example-docs -> example-web  true true true
+example-docs -> example-child  true true true
+example-docs -> example-docs  true true true
+example-docs -> example-conf  false true false
+example-docs -> example-seal  false false false
+example-docs -> global  true true false
+example-conf -> example-app  true false true
+example-conf -> example-web  true false true
+example-conf -> example-child  true false true
+example-conf -> example-docs  true false true
+example-conf -> example-conf  true true true
+example-conf -> example-seal  false false false
+example-conf -> global  true false false
+example-seal -> example-app  false false false
+example-seal -> example-web  false false false
+example-seal -> example-child  false false false
+example-seal -> example-docs  false false false
+example-seal -> example-conf  false false false
+example-seal -> example-seal  true true true
+example-seal -> global  false false false
+global -> example-app  true true true
+global -> example-web  true true true
+global -> example-child  true true true
+global -> example-docs  true true true
+global -> example-conf  false true false
+global -> example-seal  false false false
+global -> global  true true true
+# isolation
+example-app open
+example-web open
+example-child open
+example-docs open
+example-conf confidential
+example-seal sealed
+isolated example-conf confidential
+isolated example-seal sealed
+# open families
+example-team [example-app example-web]
+siblings of example-app [example-web]
+siblings of example-web [example-app]
+siblings of example-child []
+siblings of example-docs []
+siblings of example-conf []
+siblings of example-seal []
+# queues
+example-app ready [app ready] blocked [app blocked <- conf ready] listed [app held app gated app blocked app ready] plan [app step]
+example-web ready [] blocked [] listed [web done] plan []
+example-child ready [] blocked [] listed [] plan []
+example-docs ready [] blocked [] listed [] plan []
+example-conf ready [conf ready] blocked [] listed [conf ready] plan []
+example-seal ready [seal ready] blocked [] listed [seal ready] plan []
+claim ready: true
+claim blocked: blocked=true
+claim gated: gated=true
+# record destinations
+conv-1 kind=1 fenced=[example-conf] home="",false
+conv-2 kind=0 fenced=[] home="example-web",true
+conv-3 kind=0 fenced=[example-seal] home="example-seal",true
