@@ -312,6 +312,7 @@ func (s *Server) blockedTasksJSON(ctx context.Context, readable func(string) (bo
 	if err != nil {
 		return nil, err
 	}
+	meta := s.taskMetaReader(ctx)
 	for i, b := range list {
 		blockers := make([]map[string]any, 0, len(b.Blockers))
 		for _, bl := range b.Blockers {
@@ -319,11 +320,19 @@ func (s *Server) blockedTasksJSON(ctx context.Context, readable func(string) (bo
 			// its title is that project's content, and its id the handle to it
 			// -- while the entry itself stays, so the count is true. Only the
 			// owner, kept out by a lock alone, is told which locked project.
+			// Inside one fenced family the edge shows its id and status
+			// (taskMetaReader): the metadata class, never the title or gate.
 			ok, err := readable(bl.ProjectSlug)
 			if err != nil {
 				return nil, err
 			}
 			if !ok {
+				if m, err := meta(bl.ProjectSlug); err != nil {
+					return nil, err
+				} else if m {
+					blockers = append(blockers, map[string]any{"id": bl.ID, "status": string(bl.Status), withheldKey: metaBlocker})
+					continue
+				}
 				blockers = append(blockers, map[string]any{withheldKey: withheldBlocker(ctx, lockedBlockerProject(ctx, bl.ProjectSlug))})
 				continue
 			}

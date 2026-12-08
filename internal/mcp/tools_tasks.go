@@ -400,6 +400,15 @@ func tasksReadyTool() mcp.Tool {
 }
 
 func (s *Server) handleTasksReady(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	if plan := argString(req, "plan"); plan != "" {
+		out, ok, err := s.familyPlanSteps(ctx, argString(req, "project"), plan)
+		if err != nil {
+			return errResult("tasks_ready", err)
+		}
+		if ok {
+			return jsonResult(out)
+		}
+	}
 	project, err := s.resolveReadScope(ctx, argString(req, "project"))
 	if err != nil {
 		return errResult("tasks_ready", err)
@@ -417,6 +426,65 @@ func (s *Server) handleTasksReady(ctx context.Context, req mcp.CallToolRequest) 
 		return errResult("tasks_ready", err)
 	}
 	return jsonResult(out)
+}
+
+// planMetaWithheld is what a plan's steps leave out when a family member
+// reads them as metadata (familyPlanSteps): every field an agent wrote or
+// chose, fixed whatever a step sets, so the list is never a probe for which
+// fields are.
+var planMetaWithheld = []string{"title", "body", "depends_on", "blockers", "kind", "gate", "claimed_by", "created_by"}
+
+// familyPlanSteps answers tasks_ready plan= for an explicit project whose
+// tasks the caller may not read but whose metadata it may: a compartment of
+// the caller's own fenced family (store.CanReadMeta; FF1 section 6, row 10).
+// Each step is its id and status alone, in the groups tasks_ready always
+// answers, every group present; the plan's narrative notes stay behind the
+// fence (notes_read refuses them), and nothing is added to the caller's
+// label. ok is false for every other call, which tasks_ready answers as it
+// always has -- outside the family a compartment's plan is refused, and the
+// only trace of its steps anywhere is a count.
+func (s *Server) familyPlanSteps(ctx context.Context, project, plan string) (map[string]any, bool, error) {
+	if project == "" || !access.Visible(ctx, project) {
+		return nil, false, nil
+	}
+	caller := s.callerScope(ctx)
+	if readable, err := store.CanRead(ctx, s.cfg.DB, caller, project); err != nil || readable {
+		return nil, false, err
+	}
+	if meta, err := store.CanReadMeta(ctx, s.cfg.DB, caller, project); err != nil || !meta {
+		return nil, false, err
+	}
+	q, err := s.loadReadyQueue(ctx, project, plan)
+	if err != nil {
+		return nil, false, err
+	}
+	rows := func(tasks []core.Task) []map[string]any {
+		out := make([]map[string]any, len(tasks))
+		for i, t := range tasks {
+			out[i] = map[string]any{"id": t.ID, "status": string(t.Status)}
+		}
+		return out
+	}
+	held := func(list []store.BlockedTask) []map[string]any {
+		tasks := make([]core.Task, len(list))
+		for i, b := range list {
+			tasks[i] = b.Task
+		}
+		return rows(tasks)
+	}
+	cf, tf, err := s.fencesFor(ctx, caller, project)
+	if err != nil {
+		return nil, false, err
+	}
+	return map[string]any{
+		"project": project, "plan": plan,
+		"ready": rows(q.ready), "blocked": held(q.blocked), gatedKey: held(q.gated), gatesKey: held(q.gates),
+		withheldKey: map[string]any{
+			"fields": planMetaWithheld,
+			"reason": fenceSubject(tf, tf.Facing(cf), cf) + ": a member of its family reads a plan's steps there as their " +
+				"ids and statuses only, and its plan notes not at all. The listed fields are omitted whether or not they are set.",
+		},
+	}, true, nil
 }
 
 func tasksListTool() mcp.Tool {
@@ -823,6 +891,38 @@ func (s *Server) taskReader(ctx context.Context) func(project string) (bool, err
 	}
 }
 
+// taskMetaReader answers, for one call, whether its caller may read the
+// metadata of a project's tasks -- their ids and statuses, never a byte an
+// agent wrote -- where it may not read the tasks themselves:
+// store.CanReadMeta from callerScope, asked once per project. Inside one
+// fenced family a member sees the state of its family's tasks, its
+// compartments' included (FF1 section 6, row 9); anyone else reads exactly
+// what taskReader lets it.
+func (s *Server) taskMetaReader(ctx context.Context) func(project string) (bool, error) {
+	var caller string
+	scoped := false
+	memo := map[string]bool{}
+	return func(project string) (bool, error) {
+		if ok, seen := memo[project]; seen {
+			return ok, nil
+		}
+		if !scoped {
+			caller, scoped = s.callerScope(ctx), true
+		}
+		ok, err := store.CanReadMeta(ctx, s.cfg.DB, caller, project)
+		if err != nil {
+			return false, err
+		}
+		memo[project] = ok
+		return ok, nil
+	}
+}
+
+// metaBlocker is what a blocker entry carries beside its id and status when
+// the caller reads only its metadata (taskMetaReader): the entry is always
+// exactly id, status and this, whatever the blocker sets.
+const metaBlocker = "a task across this family's fence blocks this one: only its id and status are shown"
+
 // tasksJSON renders tasks for a read answer, each listing only the
 // dependencies its caller may read (fenceTaskDeps).
 func (s *Server) tasksJSON(ctx context.Context, readable func(string) (bool, error), tasks []core.Task) ([]map[string]any, error) {
@@ -852,8 +952,12 @@ func (s *Server) tasksJSON(ctx context.Context, readable func(string) (bool, err
 // under depsWithheldKey. A dependency id is the handle to a task in its own
 // project -- by id alone an agent asks for it, or hangs work on it -- so a
 // project's fence covers the ids of its tasks as much as their titles. An id
-// that names no task row anymore has no project to judge and stays.
+// that names no task row anymore has no project to judge and stays. Inside
+// one fenced family an id is metadata (taskMetaReader): a member keeps the
+// ids of its family's tasks, its compartments' included, and nothing else
+// of them.
 func (s *Server) fenceTaskDeps(ctx context.Context, readable func(string) (bool, error), tasks []core.Task, out []map[string]any) error {
+	meta := s.taskMetaReader(ctx)
 	var ids []string
 	for _, t := range tasks {
 		ids = append(ids, t.DependsOn...)
@@ -872,6 +976,11 @@ func (s *Server) fenceTaskDeps(ctx context.Context, readable func(string) (bool,
 				ok, err := readable(project)
 				if err != nil {
 					return err
+				}
+				if !ok {
+					if ok, err = meta(project); err != nil {
+						return err
+					}
 				}
 				if !ok {
 					continue
@@ -917,12 +1026,17 @@ func (s *Server) fenceBlockedClaim(ctx context.Context, err error) error {
 	if !errors.As(err, &blocked) {
 		return err
 	}
-	readable := s.taskReader(ctx)
+	readable, meta := s.taskReader(ctx), s.taskMetaReader(ctx)
 	kept := make([]core.Task, 0, len(blocked.Blockers))
 	byLocked := map[string]int{}
 	generic := 0
 	for _, b := range blocked.Blockers {
+		// The refusal names a blocker by its id and status alone, so a blocker
+		// whose metadata the caller reads (its own family's) is named too.
 		ok, rerr := readable(b.ProjectSlug)
+		if rerr == nil && !ok {
+			ok, rerr = meta(b.ProjectSlug)
+		}
 		if rerr != nil {
 			s.logger.Warn("mcp: claim refusal fence", "task", blocked.TaskID, "error", rerr)
 			kept, byLocked, generic = kept[:0], map[string]int{}, len(blocked.Blockers)
