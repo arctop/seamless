@@ -545,14 +545,15 @@ and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers three optional features
+back, on any device. Beside the levels the card offers four optional features
 as unchecked boxes, **Also turn on write screening**, **Also turn on the
-message board** and **Also turn on tool-time rules**: each rides with whichever
-button you press, and unticked it changes nothing at any level. They are
-features, not part of a level, because they change what your agents receive
-(see [Held](#held)) or can do (the [message board](#optional-features) carries
-messages between their sessions); once the card is gone, Settings > Features is
-the way in.
+message board**, **Also turn on tool-time rules** and **Also turn on family
+fences**: each rides with whichever button you press, and unticked it changes
+nothing at any level. They are features, not part of a level, because they
+change what your agents receive (see [Held](#held)), can do (the
+[message board](#optional-features) carries messages between their sessions)
+or can reach ([family fences](#family-fences)); once the card is gone,
+Settings > Features is the way in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's **Change experience
 level** action goes there too.
@@ -2816,7 +2817,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are nine today. [Momentum](#momentum) and the Now screen's
+There are eight today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
