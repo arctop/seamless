@@ -168,13 +168,12 @@ func New(cfg config.PeerAuth, resolve Resolver) (*Policy, error) {
 			case dup:
 				return nil, fmt.Errorf("%w: peer_auth.relays %q restricted lists uid %d twice (%s and %s): name each account once",
 					ErrInvalidPolicy, name, uid, prev.Name, RelayAccountLabel(acct, name))
-			case wideningShape(e.Exclude, e.Only):
-				return nil, fmt.Errorf("%w: peer_auth.relays %q restricted %s: an entry sets exclude or only, never both, and an "+
-					"only list names a project", ErrInvalidPolicy, name, acct)
+			case wideningShape(relayShape(e)):
+				return nil, fmt.Errorf("%w: peer_auth.relays %q restricted %s: %s", ErrInvalidPolicy, name, acct, wideningShapeRule)
 			}
 			rp.restricted[uid] = Account{UID: uid, Name: RelayAccountLabel(acct, name)}
 			if e.Shaped() {
-				rp.rules[uid] = newReachRule(e.Exclude, e.Only)
+				rp.rules[uid] = newReachRule(relayShape(e))
 			}
 		}
 		p.relays[name] = rp
@@ -216,9 +215,8 @@ func New(cfg config.PeerAuth, resolve Resolver) (*Policy, error) {
 func (p *Policy) resolveRestricted(cfg config.PeerAuth, resolve Resolver) error {
 	for _, e := range cfg.Restricted {
 		name := e.Account
-		if wideningShape(e.Exclude, e.Only) {
-			return fmt.Errorf("%w: peer_auth.restricted %s: an entry sets exclude or only, never both, and an only list names a project",
-				ErrInvalidPolicy, name)
+		if wideningShape(restrictedShape(e)) {
+			return fmt.Errorf("%w: peer_auth.restricted %s: %s", ErrInvalidPolicy, name, wideningShapeRule)
 		}
 		acct, err := resolve(strings.TrimSpace(name))
 		if err != nil {
@@ -232,17 +230,29 @@ func (p *Policy) resolveRestricted(cfg config.PeerAuth, resolve Resolver) error 
 		}
 		p.restricted[acct.UID] = acct
 		if e.Shaped() {
-			p.rules[acct.UID] = newReachRule(e.Exclude, e.Only)
+			p.rules[acct.UID] = newReachRule(restrictedShape(e))
 		}
 	}
 	return nil
 }
 
-// wideningShape reports the two shapes a config load refuses and whose breach
-// would widen an account: exclude and only together, and an only list that is
-// set and names nothing (which would read as the plain reach).
-func wideningShape(exclude, only []string) bool {
-	return len(exclude) > 0 && len(only) > 0 || only != nil && len(only) == 0
+// wideningShapeRule is the refusal's rule for a shape wideningShape names.
+const wideningShapeRule = "an entry sets exclude or only, never both, an only list names a project, only never " +
+	"combines with family, and compartments, control, open and tighten need a family"
+
+// wideningShape reports the shapes a config load refuses and whose breach
+// would widen an account: exclude and only together, an only list that is set
+// and names nothing (which would read as the plain reach), only beside a
+// family, and a family's lists or tighten without one (which would read as the
+// plain reach, or as a single-project only).
+func wideningShape(f shapeFields) bool {
+	if len(f.exclude) > 0 && len(f.only) > 0 || f.only != nil && len(f.only) == 0 {
+		return true
+	}
+	if strings.TrimSpace(f.family) != "" {
+		return len(f.only) > 0
+	}
+	return len(f.compartments) > 0 || len(f.control) > 0 || len(f.open) > 0 || f.tighten
 }
 
 // Owner returns the owner account.
@@ -342,30 +352,45 @@ func (p *Policy) RelayChainViewNamed(relay, name string, uid uint32, chain []Pro
 		if r.disabled[uid] {
 			return View{}, false
 		}
-		return View{policy: p, acct: acct, relayName: name, who: Principal{Kind: KindRestricted, UID: uid, HasUID: true,
-			User: acct.Name, Socket: true, Relay: relay}}, true
+		v := View{policy: p, acct: acct, relayName: name, who: Principal{Kind: KindRestricted, UID: uid, HasUID: true,
+			User: acct.Name, Socket: true, Relay: relay}}
+		// A family-shaped entry's conversations are held by their process
+		// chain (the clearance, JudgeConversation), so its view carries the
+		// chain the relay reported; every other restricted view carries none.
+		if r.rules[uid].familyShaped() {
+			return withRelayChain(v, relay, chain, programs), true
+		}
+		return v, true
 	}
 	if uid != r.owner {
 		return View{}, false
 	}
 	v := View{policy: p, who: Principal{Kind: KindOwner, UID: uid, HasUID: true, User: p.owner.Name, Socket: true, Relay: relay}}
+	return withRelayChain(v, relay, chain, programs), true
+}
+
+// withRelayChain attaches chain, as relay reported it, to v: every token is
+// the relay's (ProcessToken.Relay set here), and a chain that would not pass
+// PeerChainView, or names another relay, is not attached. programs ride the
+// chain only when there is one per process.
+func withRelayChain(v View, relay string, chain []ProcessToken, programs []string) View {
 	tokens := make([]ProcessToken, len(chain))
 	for i, t := range chain {
 		if t.Relay != "" && t.Relay != relay {
-			return v, true
+			return v
 		}
 		t.Relay = relay
 		tokens[i] = t
 	}
 	if !chainAttachable(tokens, relay) {
-		return v, true
+		return v
 	}
 	v.who.Process, v.who.HasProcess = tokens[0], true
 	v.who.Chain = tokens
 	if len(programs) == len(tokens) {
 		v.who.Programs = slices.Clone(programs)
 	}
-	return v, true
+	return v
 }
 
 // RelayRestrictedAccounts returns the restricted accounts peer_auth.relays

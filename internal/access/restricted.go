@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/arctop/seamless/internal/config"
 )
 
 // Restricted local accounts (peer_auth.restricted, 2026-11-07).
@@ -55,31 +57,72 @@ import (
 // as a proposal).
 
 // reachRule is a shaped restricted entry: the projects it excludes, or the
-// projects it names (only, sorted). The zero rule is the plain reach.
+// projects it names (only, sorted), or the fenced family it draws its reach
+// from with the lists that go with one (family-shaped, FF1 section 4.2). The
+// zero rule is the plain reach.
 type reachRule struct {
 	exclude map[string]bool
 	only    []string
+	// family is the fenced family a family-shaped entry reaches; "" for every
+	// other rule. compartments, control and open are its lists, sorted, and
+	// tighten whether it may confirm the family's pure tightenings.
+	family       string
+	compartments []string
+	control      []string
+	open         []string
+	tighten      bool
 }
 
-func newReachRule(exclude, only []string) reachRule {
-	r := reachRule{}
-	if len(exclude) > 0 {
-		r.exclude = make(map[string]bool, len(exclude))
-		for _, slug := range exclude {
+// shapeFields is an entry's shape as the config holds it, for newReachRule.
+type shapeFields struct {
+	exclude, only               []string
+	family                      string
+	compartments, control, open []string
+	tighten                     bool
+}
+
+func restrictedShape(e config.RestrictedAccount) shapeFields {
+	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
+		control: e.Control, open: e.Open, tighten: e.Tighten}
+}
+
+func relayShape(e config.RelayRestricted) shapeFields {
+	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
+		control: e.Control, open: e.Open, tighten: e.Tighten}
+}
+
+func newReachRule(f shapeFields) reachRule {
+	r := reachRule{family: strings.TrimSpace(f.family), tighten: f.tighten}
+	if len(f.exclude) > 0 {
+		r.exclude = make(map[string]bool, len(f.exclude))
+		for _, slug := range f.exclude {
 			r.exclude[strings.TrimSpace(slug)] = true
 		}
 	}
-	for _, slug := range only {
-		if s := strings.TrimSpace(slug); !slices.Contains(r.only, s) {
-			r.only = append(r.only, s)
-		}
+	r.only = sortedSlugs(f.only)
+	if r.family != "" {
+		r.compartments, r.control, r.open = sortedSlugs(f.compartments), sortedSlugs(f.control), sortedSlugs(f.open)
 	}
-	slices.Sort(r.only)
 	return r
 }
 
-// shaped reports whether the rule is an exclude or only rule.
-func (r reachRule) shaped() bool { return len(r.exclude) > 0 || len(r.only) > 0 }
+// sortedSlugs returns slugs trimmed, distinct and sorted; nil for none.
+func sortedSlugs(slugs []string) []string {
+	var out []string
+	for _, slug := range slugs {
+		if s := strings.TrimSpace(slug); s != "" && !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// familyShaped reports a family-shaped rule.
+func (r reachRule) familyShaped() bool { return r.family != "" }
+
+// shaped reports whether the rule is an exclude, only or family-shaped rule.
+func (r reachRule) shaped() bool { return len(r.exclude) > 0 || len(r.only) > 0 || r.familyShaped() }
 
 // rule is the reach rule of the restricted account v speaks for, and whether
 // the policy holds that account at all. An account on this machine is found by
@@ -106,49 +149,204 @@ func (v View) rule() (rule reachRule, known bool) {
 // whose transport loaded only the open projects.
 func (v View) WithOpenProjects(open []string) View { return v.WithReach(open, nil) }
 
-// WithReach returns a restricted account's view with its reach for this
-// request, drawn from the registered projects whose isolation is open (open)
-// or confidential or sealed (fenced), as the transport loaded them; a project
-// in neither list -- unregistered, or in a state this build does not know --
-// is never reached. The policy, not the caller, decides what of them the
+// ReachStates is what a restricted account's reach is drawn from for one
+// request, as the transport loaded it (store.ReachProjects): the registered
+// projects that present open to the outside (Open) and those that present
+// confidential or sealed (Fenced), each sorted -- a fenced family's member
+// presents its family's level, so a plain member is in Fenced -- the fence
+// topology at the request, and whether the family_fences feature is on. A
+// project in neither list is never reached.
+type ReachStates struct {
+	Open     []string
+	Fenced   []string
+	Topology Topology
+	// FamilyFences reports the family_fences feature on: a family-shaped entry
+	// reaches nothing while it is off (fail closed).
+	FamilyFences bool
+}
+
+// WithReach is WithReachStates with no fence topology and family_fences off:
+// the reach of a view whose transport loaded only the projects' states. A
+// family-shaped entry reaches nothing through it.
+func (v View) WithReach(open, fenced []string) View {
+	return v.WithReachStates(ReachStates{Open: open, Fenced: fenced})
+}
+
+// WithReachStates returns a restricted account's view with its reach for this
+// request, drawn from s. The policy, not the caller, decides what of them the
 // account may reach (the rules in this file's comment); a locked project is
 // never reached. Every other view comes back unchanged. A restricted view
 // never given its projects reaches none of them.
-func (v View) WithReach(open, fenced []string) View {
+//
+// A family-shaped entry (FF1 section 4.2, decision B-D6 extended to family
+// membership) reaches, while family_fences is on: the family's plain members;
+// the compartments its entry lists that are compartments of that family now;
+// and the open projects its open list names -- each registered, not locked
+// and not excluded. Its control list's slugs that are compartments of the
+// family or standalone fenced projects now, and not locked or excluded, are
+// controlled (Controls): never Visible, never Writable. The compartments and
+// the open list need the view's kernel-verified process chain, the holder of
+// the clearance that keeps their content apart (clearance.go): without one
+// the account reaches the family's plain members alone, one unit that needs
+// no clearance.
+func (v View) WithReachStates(s ReachStates) View {
 	if v.who.Kind != KindRestricted {
 		return v
 	}
-	reach := map[string]bool{}
 	keep := func(slug string) bool { return slug != "" && v.policy != nil && !v.policy.ownerLocked[slug] }
 	rule, known := v.rule()
-	switch {
-	case !known:
+	if !known {
 		// No entry to read a rule from: nothing is reached.
-	case len(rule.only) == 1:
-		if d := rule.only[0]; keep(d) && (slices.Contains(open, d) || slices.Contains(fenced, d)) {
+		v.reach, v.controls = map[string]bool{}, nil
+		return v
+	}
+	v.reach, v.controls = rule.reachIn(s, keep, v.who.HasProcess)
+	return v
+}
+
+// reachIn is the reach and the controlled projects rule draws from s, keep
+// deciding which slugs a restricted account may hold at all (not locked), and
+// chained whether the request carries a verified process chain.
+func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool) (reach, controls map[string]bool) {
+	reach = map[string]bool{}
+	switch {
+	case r.familyShaped():
+		if !s.FamilyFences {
+			return reach, nil
+		}
+		ok := func(slug string) bool { return keep(slug) && !r.exclude[slug] }
+		registered := map[string]bool{}
+		for _, slug := range s.Open {
+			registered[slug] = true
+		}
+		fenced := map[string]bool{}
+		for _, slug := range s.Fenced {
+			registered[slug], fenced[slug] = true, true
+		}
+		for slug, p := range s.Topology.Members {
+			if p.Family != r.family || !registered[slug] || !ok(slug) {
+				continue
+			}
+			switch {
+			case !p.Compartment:
+				reach[slug] = true
+			case chained && slices.Contains(r.compartments, slug):
+				reach[slug] = true
+			case slices.Contains(r.control, slug):
+				controls = setAdd(controls, slug)
+			}
+		}
+		if chained {
+			for _, slug := range r.open {
+				if ok(slug) && slices.Contains(s.Open, slug) {
+					reach[slug] = true
+				}
+			}
+		}
+		for _, slug := range r.control {
+			if _, member := s.Topology.Members[slug]; !member && fenced[slug] && ok(slug) {
+				controls = setAdd(controls, slug)
+			}
+		}
+	case len(r.only) == 1:
+		if d := r.only[0]; keep(d) && (slices.Contains(s.Open, d) || slices.Contains(s.Fenced, d)) {
 			reach[d] = true
 		}
-	case len(rule.only) > 1:
-		for _, slug := range open {
-			if keep(slug) && slices.Contains(rule.only, slug) {
+	case len(r.only) > 1:
+		for _, slug := range s.Open {
+			if keep(slug) && slices.Contains(r.only, slug) {
 				reach[slug] = true
 			}
 		}
 	default:
-		for _, slug := range open {
-			if keep(slug) && !rule.exclude[slug] {
+		for _, slug := range s.Open {
+			if keep(slug) && !r.exclude[slug] {
 				reach[slug] = true
 			}
 		}
 	}
-	v.reach = reach
-	return v
+	return reach, controls
+}
+
+func setAdd(m map[string]bool, k string) map[string]bool {
+	if m == nil {
+		m = map[string]bool{}
+	}
+	m[k] = true
+	return m
+}
+
+// Controls reports whether v is a restricted account whose entry's control
+// list holds project and its reach this request (WithReachStates) kept it:
+// the control view's reach, task metadata only (store.CanReadMeta). A
+// controlled project is never Visible and never Writable, so every content
+// read and write of it is refused as for any project outside the reach.
+func (v View) Controls(project string) bool {
+	return v.who.Kind == KindRestricted && project != "" && v.controls[project] && !v.reach[project]
+}
+
+// Controls is View.Controls for the View in ctx; no View controls nothing.
+func Controls(ctx context.Context, project string) bool {
+	v, _ := FromContext(ctx)
+	return v.Controls(project)
+}
+
+// Controlled returns the projects v controls this request (Controls), sorted;
+// nil for every other view.
+func (v View) Controlled() []string {
+	if v.who.Kind != KindRestricted || len(v.controls) == 0 {
+		return nil
+	}
+	var out []string
+	for p := range v.controls {
+		if v.Controls(p) {
+			out = append(out, p)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// FamilyShaped returns the fenced family v's entry draws its reach from, for
+// a restricted account whose entry is family-shaped, and whether it is: such
+// an account's conversations are held to the clearance rule
+// (JudgeConversation), whatever isolation.requests says.
+func (v View) FamilyShaped() (string, bool) {
+	rule, known := v.rule()
+	if !known || !rule.familyShaped() {
+		return "", false
+	}
+	return rule.family, true
+}
+
+// FamilyShaped is View.FamilyShaped for the View in ctx.
+func FamilyShaped(ctx context.Context) bool {
+	v, _ := FromContext(ctx)
+	_, ok := v.FamilyShaped()
+	return ok
+}
+
+// TightenFamily returns the fenced family v may confirm pure tightenings of
+// -- a family-shaped entry with tighten: true -- and whether it may (owner
+// answer F7). A release is never its to confirm.
+func (v View) TightenFamily() (string, bool) {
+	rule, known := v.rule()
+	if !known || !rule.familyShaped() || !rule.tighten {
+		return "", false
+	}
+	return rule.family, true
+}
+
+// TightenFamily is View.TightenFamily for the View in ctx.
+func TightenFamily(ctx context.Context) (string, bool) {
+	v, _ := FromContext(ctx)
+	return v.TightenFamily()
 }
 
 // ReachShaped reports whether v is a restricted account whose entry shapes its
-// reach (exclude or only): its texts then name the projects project_list
-// shows, never "open projects" (decision B-D9). A plain entry's texts are
-// today's, word for word.
+// reach (exclude, only or family): its texts then name the projects
+// project_list shows, never "open projects" (decision B-D9). A plain entry's
+// texts are today's, word for word.
 func (v View) ReachShaped() bool {
 	rule, _ := v.rule()
 	return rule.shaped()
@@ -325,6 +523,28 @@ func restrictedRefusal(account, project string, shaped bool) error {
 		"owner creates and maps them", project, account)}
 }
 
+// RestrictedClearanceRefusal is a family-shaped restricted account's refusal
+// of a write the clearance rule refuses (WriteClearedKind): its conversation
+// holds content the destination is not cleared for. It names the projects the
+// account may still write to (writable: the conversation's cleared projects it
+// reaches, sorted) and nothing it holds, points at project_list, never says
+// "open", and suggests no request -- a restricted account files none
+// (decision B-D9, FF1 section 4.2).
+func RestrictedClearanceRefusal(account, target string, writable []string) error {
+	where := "project " + target
+	if target == "" {
+		where = "the global scope"
+	}
+	if len(writable) == 0 {
+		return &RefusalError{msg: fmt.Sprintf("account %s: this agent read content that no project it reaches is cleared "+
+			"for, so a write into %s is refused -- keep that work where it was read, and start a fresh agent for the "+
+			"projects project_list shows", account, where)}
+	}
+	return &RefusalError{msg: fmt.Sprintf("account %s: this agent read content that %s is not cleared for, so it writes "+
+		"only into %s: a write into %s is refused -- keep to those, or start a fresh agent for the other projects "+
+		"project_list shows", account, where, strings.Join(writable, ", "), where)}
+}
+
 // HasRestricted reports whether the policy lists any restricted account, on
 // this machine or on a relay's computer (peer_auth.relays' restricted): only
 // then does a socket request need the open projects looked up, and only then
@@ -341,6 +561,25 @@ func (p *Policy) HasRestricted() bool {
 	return false
 }
 
+// HasTighten reports whether any restricted entry, on this machine or on a
+// relay's computer, is family-shaped with tighten: true: only then does the
+// MCP server register family_change.
+func (p *Policy) HasTighten() bool {
+	for _, r := range p.rules {
+		if r.familyShaped() && r.tighten {
+			return true
+		}
+	}
+	for _, rp := range p.relays {
+		for _, r := range rp.rules {
+			if r.familyShaped() && r.tighten {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // RestrictedEntry is one restricted account as the policy holds it, for doctor
 // and the startup log: the account, its entry's shape, and whether serve
 // refuses it (WithDisabled, WithRelayDisabled). Relay is "" for an account on
@@ -348,11 +587,19 @@ func (p *Policy) HasRestricted() bool {
 // (peer_auth.relays' restricted), the relay's enrolled name; Account.Name is
 // then its label (RelayAccountLabel) and Account.UID its uid there.
 type RestrictedEntry struct {
-	Account  Account
-	Relay    string
-	Exclude  []string // sorted
-	Only     []string // sorted
-	Disabled bool
+	Account Account
+	Relay   string
+	Exclude []string // sorted
+	Only    []string // sorted
+	// Family is a family-shaped entry's fenced family ("" for every other
+	// entry); Compartments, Control and Open its lists, sorted, and Tighten
+	// whether it may confirm the family's pure tightenings.
+	Family       string
+	Compartments []string
+	Control      []string
+	Open         []string
+	Tighten      bool
+	Disabled     bool
 }
 
 // NameThere is the account's name on its own computer: Account.Name for an
@@ -364,8 +611,10 @@ func (e RestrictedEntry) NameThere() string {
 	return strings.TrimSuffix(e.Account.Name, "@"+e.Relay)
 }
 
-// Shaped reports whether the entry narrows or names its reach.
-func (e RestrictedEntry) Shaped() bool { return len(e.Exclude) > 0 || len(e.Only) > 0 }
+// Shaped reports whether the entry narrows, names or draws its reach.
+func (e RestrictedEntry) Shaped() bool {
+	return len(e.Exclude) > 0 || len(e.Only) > 0 || e.Family != ""
+}
 
 // RestrictedEntries returns peer_auth.restricted's accounts, by uid, each with
 // its shape.
@@ -379,7 +628,9 @@ func (p *Policy) RestrictedEntries() []RestrictedEntry {
 }
 
 func restrictedEntry(a Account, relay string, rule reachRule, disabled bool) RestrictedEntry {
-	e := RestrictedEntry{Account: a, Relay: relay, Only: slices.Clone(rule.only), Disabled: disabled}
+	e := RestrictedEntry{Account: a, Relay: relay, Only: slices.Clone(rule.only), Family: rule.family,
+		Compartments: slices.Clone(rule.compartments), Control: slices.Clone(rule.control), Open: slices.Clone(rule.open),
+		Tighten: rule.tighten, Disabled: disabled}
 	if len(rule.exclude) > 0 {
 		e.Exclude = slices.Sorted(maps.Keys(rule.exclude))
 	}
@@ -429,6 +680,30 @@ func (p *Policy) RelayReachOf(name string, uid uint32, open, fenced []string) []
 		User: acct.Name, Socket: true, Relay: name}}
 	reach, _ := v.WithReach(open, fenced).Allowed()
 	return reach
+}
+
+// EntryReach is the reach and the controlled projects entry would have under
+// s, as WithReachStates draws them for a request that carries a verified
+// process chain, each sorted: doctor's statement of what a family-shaped
+// entry reaches now. nil for an entry the policy does not hold.
+func (p *Policy) EntryReach(e RestrictedEntry, s ReachStates) (reach, controls []string) {
+	var (
+		rule  reachRule
+		known bool
+	)
+	if e.Relay == "" {
+		_, known = p.restricted[e.Account.UID]
+		rule = p.rules[e.Account.UID]
+	} else {
+		r, mapped := p.relays[e.Relay]
+		_, listed := r.restricted[e.Account.UID]
+		known, rule = mapped && listed, r.rules[e.Account.UID]
+	}
+	if !known {
+		return nil, nil
+	}
+	r, c := rule.reachIn(s, func(slug string) bool { return slug != "" && !p.ownerLocked[slug] }, true)
+	return slices.Sorted(maps.Keys(r)), slices.Sorted(maps.Keys(c))
 }
 
 // WithDisabled returns a copy of p that refuses the restricted accounts uids

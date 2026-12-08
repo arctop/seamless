@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
 )
 
@@ -35,37 +36,71 @@ func OpenProjectSlugs(ctx context.Context, db *sql.DB) ([]string, error) {
 }
 
 // RestrictedReachStates is the registered projects a restricted account's
-// reach is drawn from for one request (access.View.WithReach): the slugs whose
-// isolation is open, and those confidential or sealed (Fenced), each sorted. A
-// project in a state this build does not know is in neither, so it fails
-// closed.
+// reach is drawn from for one request (access.View.WithReachStates): the
+// slugs that present open to the outside, and those that present confidential
+// or sealed (Fenced), each sorted, and the fence topology at the request. A
+// project presents its fence's Outer level (FenceOf): a fenced family's plain
+// member presents its family's level, so it is in Fenced, where no bare,
+// exclude or multi-project only entry reaches it. With no fenced family that
+// is every project's own isolation, as before. A project in a state this
+// build does not know is in neither list, so it fails closed.
 type RestrictedReachStates struct {
-	Open   []string
-	Fenced []string
+	Open     []string
+	Fenced   []string
+	Topology access.Topology
 }
 
-// ReachProjects loads RestrictedReachStates in one query.
+// States is s as the access layer draws a reach from it, with the
+// family_fences feature's state (familyFences).
+func (s RestrictedReachStates) States(familyFences bool) access.ReachStates {
+	return access.ReachStates{Open: s.Open, Fenced: s.Fenced, Topology: s.Topology, FamilyFences: familyFences}
+}
+
+// ReachProjects loads RestrictedReachStates: the projects' states in one
+// query, then the fence topology (FenceTopology).
 func ReachProjects(ctx context.Context, db *sql.DB) (RestrictedReachStates, error) {
-	rows, err := db.QueryContext(ctx, `SELECT slug, isolation FROM projects WHERE isolation IN (?, ?, ?) ORDER BY slug`,
+	const op = "store.ReachProjects"
+	out, err := reachStates(ctx, db)
+	if err != nil {
+		return RestrictedReachStates{}, fmt.Errorf("%s: %w", op, err)
+	}
+	if out.Topology, err = fenceTopologyTx(ctx, db); err != nil {
+		return RestrictedReachStates{}, fmt.Errorf("%s: %w", op, err)
+	}
+	return out, nil
+}
+
+// reachStates reads the registered projects' Outer levels. Its rows close
+// before the caller's next query: the pool has one connection.
+func reachStates(ctx context.Context, db *sql.DB) (RestrictedReachStates, error) {
+	rows, err := db.QueryContext(ctx, `SELECT p.slug, p.isolation, COALESCE(m.family, ''), COALESCE(f.isolation, '')
+		FROM projects p
+		LEFT JOIN fenced_family_members m ON m.project_slug = p.slug
+		LEFT JOIN fenced_families f ON f.name = m.family
+		WHERE p.isolation IN (?, ?, ?) ORDER BY p.slug`,
 		string(core.IsolationOpen), string(core.IsolationConfidential), string(core.IsolationSealed))
 	if err != nil {
-		return RestrictedReachStates{}, fmt.Errorf("store.ReachProjects: %w", err)
+		return RestrictedReachStates{}, err
 	}
 	defer func() { _ = rows.Close() }()
 	var out RestrictedReachStates
 	for rows.Next() {
-		var slug, iso string
-		if err := rows.Scan(&slug, &iso); err != nil {
-			return RestrictedReachStates{}, fmt.Errorf("store.ReachProjects: %w", err)
+		var slug, own, family, level string
+		if err := rows.Scan(&slug, &own, &family, &level); err != nil {
+			return RestrictedReachStates{}, err
 		}
-		if core.Isolation(iso) == core.IsolationOpen {
+		if family != "" && !core.Isolation(level).FencesOutbound() {
+			// A member whose family row is gone: never read as open (fenceOfTx).
+			return RestrictedReachStates{}, fmt.Errorf("project %q is a member of fenced family %q, which has no level", slug, family)
+		}
+		if deriveFence(slug, core.Isolation(own), family, core.Isolation(level)).Outer == core.IsolationOpen {
 			out.Open = append(out.Open, slug)
 		} else {
 			out.Fenced = append(out.Fenced, slug)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return RestrictedReachStates{}, fmt.Errorf("store.ReachProjects: %w", err)
+		return RestrictedReachStates{}, err
 	}
 	return out, nil
 }
