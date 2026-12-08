@@ -392,12 +392,12 @@ func (s *Service) Register(mux *http.ServeMux) {
 	post("POST /console/locks/{id}/approve", formBodySmall, ownerHands(gated(features.RepoLocks, s.lockApprove)))
 	post("POST /console/locks/{id}/discard", formBodySmall, ownerHands(gated(features.RepoLocks, s.lockDiscard)))
 	// Scope warrant renewals (warrant_renewal.go, WR5), behind the warrants
-	// feature (wrGated): starting one and readying one for the signature are
-	// the owner's; the warrant page's ceremony signs it.
-	handle("GET /console/warrants/{id}/renewal", s.auth(s.wrGated(s.warrantRenewalPage)))
-	post("POST /console/warrants/{id}/renewal/sign", formBodyStandard, ownerHands(s.wrGated(s.warrantRenewalSign)))
-	handle("GET /console/warrants/{id}/renew", s.auth(s.wrGated(s.warrantRenewForm)))
-	post("POST /console/warrants/{id}/renew", formBodyStandard, ownerHands(s.wrGated(s.warrantRenew)))
+	// feature: starting one and readying one for the signature are the
+	// owner's; the warrant page's ceremony signs it.
+	handle("GET /console/warrants/{id}/renewal", s.auth(gated(features.Warrants, s.warrantRenewalPage)))
+	post("POST /console/warrants/{id}/renewal/sign", formBodyStandard, ownerHands(gated(features.Warrants, s.warrantRenewalSign)))
+	handle("GET /console/warrants/{id}/renew", s.auth(gated(features.Warrants, s.warrantRenewForm)))
+	post("POST /console/warrants/{id}/renew", formBodyStandard, ownerHands(gated(features.Warrants, s.warrantRenew)))
 	handle("GET /console/labs", s.auth(gated(features.Research, s.labsList)))
 	handle("GET /console/labs/{name...}", s.auth(gated(features.Research, s.labDetail)))
 	handle("GET /console/trials", s.auth(gated(features.Research, s.trialsList)))

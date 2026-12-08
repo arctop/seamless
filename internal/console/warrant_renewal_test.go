@@ -184,8 +184,12 @@ func (f *wrcFixture) console(feats config.Features, svc *warrants.Service, hidde
 		f.t.Cleanup(func() { _ = view.Close() })
 		read = view
 	}
-	c, err := New(Config{DB: read, WriteDB: f.db, Events: events.NewRecorder(f.db).ReadingFrom(read), Files: f.mgr,
-		APIKey: testKey, DataDir: f.dir, Features: feats, Level: "advanced", WarrantRenewals: svc})
+	cfg := Config{DB: read, WriteDB: f.db, Events: events.NewRecorder(f.db).ReadingFrom(read), Files: f.mgr,
+		APIKey: testKey, DataDir: f.dir, Features: feats, Level: "advanced", WarrantRenewals: svc}
+	if svc != nil {
+		cfg.Warrants = svc // the Warrants screen too, as serve wires both (never a nil pointer in the interface)
+	}
+	c, err := New(cfg)
 	require.NoError(f.t, err)
 	mux := http.NewServeMux()
 	c.Register(mux)
@@ -579,4 +583,34 @@ func TestWarrantChainBox(t *testing.T) {
 	box, err = c.warrantChainBox(f.ctx, ping.ID)
 	require.NoError(t, err)
 	require.Nil(t, box, "a plain warrant has no chain")
+}
+
+// The warrant page draws a scope warrant's renewal chain and its Renew link
+// in its "warrant-renewal" block, beside the ?notice= flash a renewal's
+// readying sends back to it; a renewal waiting for the owner links its
+// renewal page instead, and a plain warrant's page draws no chain.
+func TestWarrantPage_DrawsTheChainBox(t *testing.T) {
+	f := newWRCFixture(t)
+	_, mux := f.on()
+	first := f.signed(wrcDispatcher, f.session)
+
+	const flash = "Renewal 01ABCDEF is ready: sign it here."
+	rr := wrcGet(mux, "/console/warrants/"+first.ID+"?notice="+url.QueryEscape(flash))
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	page := rr.Body.String()
+	for _, want := range []string{`data-warrant-chain="` + first.ID + `"`, `data-chain-link="` + first.ID + `"`,
+		`href="/console/warrants/` + first.ID + `/renew" data-renew`, flash} {
+		require.Contains(t, page, want)
+	}
+
+	ren := f.request(wrcDispatcher, f.session, warrants.Request{Renews: first.ID})
+	page = wrcGet(mux, "/console/warrants/"+ren.ID).Body.String()
+	require.Contains(t, page, `data-warrant-chain="`+first.ID+`"`)
+	require.Contains(t, page, `href="/console/warrants/`+ren.ID+`/renewal" data-renewal-pending`)
+	require.NotContains(t, page, `data-renew>`, "a renewal waits: no second one")
+
+	ping := f.request(wrcDispatcher, f.session, warrants.Request{Catalog: wrcExecutor, Action: "ping", Params: map[string]any{}})
+	rr = wrcGet(mux, "/console/warrants/"+ping.ID)
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	require.NotContains(t, rr.Body.String(), "data-warrant-chain", "a plain warrant has no chain")
 }
