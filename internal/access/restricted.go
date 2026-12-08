@@ -326,6 +326,50 @@ func FamilyShaped(ctx context.Context) bool {
 	return ok
 }
 
+// ShapedFamily is View.FamilyShaped for the View in ctx: the fenced family a
+// family-shaped restricted account draws its reach from, and whether it is
+// one. A proposal through the control view leaves that family
+// (store.CanPropose).
+func ShapedFamily(ctx context.Context) (string, bool) {
+	v, _ := FromContext(ctx)
+	return v.FamilyShaped()
+}
+
+// ControlListed reports whether any family-shaped restricted entry the
+// policy behind v holds -- on this machine or on a relay's computer -- names
+// project in its control list: some account's control view may read its
+// tasks' metadata, their gates' words included (owner answer F6). It judges
+// no topology and no lock, so it may name a project no control view reaches
+// right now; a view with no policy (peer_auth off) names none.
+func (v View) ControlListed(project string) bool {
+	if v.policy == nil || project == "" {
+		return false
+	}
+	listed := func(rules map[uint32]reachRule) bool {
+		for _, r := range rules {
+			if r.familyShaped() && slices.Contains(r.control, project) {
+				return true
+			}
+		}
+		return false
+	}
+	if listed(v.policy.rules) {
+		return true
+	}
+	for _, rp := range v.policy.relays {
+		if listed(rp.rules) {
+			return true
+		}
+	}
+	return false
+}
+
+// ControlListed is View.ControlListed for the View in ctx.
+func ControlListed(ctx context.Context, project string) bool {
+	v, _ := FromContext(ctx)
+	return v.ControlListed(project)
+}
+
 // TightenFamily returns the fenced family v may confirm pure tightenings of
 // -- a family-shaped entry with tighten: true -- and whether it may (owner
 // answer F7). A release is never its to confirm.

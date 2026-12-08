@@ -32,6 +32,9 @@ import (
 var RestoreKeptSettings = []string{
 	SettingLocalHost,
 	SettingInstallID,
+	// The control view's plan_ref secret (FF5): this install's, so a
+	// dispatcher's plan ids keep grouping across a restore.
+	SettingPlanRefSecret,
 	approverUserHandleKey,
 	SettingBriefingConfig,
 	SettingFeaturesConfig,

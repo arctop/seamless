@@ -69,7 +69,7 @@ func removeDeps(ctx context.Context, tx *sql.Tx, taskID string, deps []string) (
 		}
 	}
 	for _, dep := range deps {
-		if project, known := projects[dep]; known && !access.Visible(ctx, project) {
+		if project, known := projects[dep]; known && !access.Visible(ctx, project) && !access.Controls(ctx, project) {
 			absent = append(absent, dep)
 			continue
 		}

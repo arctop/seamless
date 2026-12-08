@@ -20,7 +20,8 @@ import (
 const taskCols = `id, project_slug, title, body, status, created_by,
 	plan_slug, claimed_by, lease_expires_at, favorite, created_at, updated_at, closed_at,
 	account, updated_account,
-	kind, gate_who, gate_what, gate_decision, gate_ready_when, gate_cleared_at, gate_cleared_by, gate_note`
+	kind, gate_who, gate_what, gate_decision, gate_ready_when, gate_cleared_at, gate_cleared_by, gate_note,
+	approval_state, approved_hash, approved_at, approved_by`
 
 // ErrTaskNotFound is returned when a task id does not exist (e.g. a dangling
 // depends_on reference).
@@ -112,6 +113,10 @@ type TaskUpdateResult struct {
 	// Unchanged is true when the patch carried only removals and none named a
 	// blocker: nothing was written, updated_at included.
 	Unchanged bool
+	// Demoted is true when the patch changed the content an approved task was
+	// approved at, which returned it to proposed (FF5, approvalTextDemotes
+	// and demoteIfChanged).
+	Demoted bool
 }
 
 // CreateTask inserts a task and its dependency edges in one transaction. Every
@@ -125,6 +130,10 @@ type TaskUpdateResult struct {
 //
 // Kind "" is a step. A gate is checked against the gate rules (ErrTaskGate),
 // and a gate already cleared is refused: a task starts with its gate open.
+//
+// Approval is stored as given: the zero value, native, for every task written
+// where it lives; proposed for one a restricted account's control view files
+// (FF5, task_approval.go).
 func CreateTask(ctx context.Context, db *sql.DB, t core.Task) error {
 	if t.Account == "" {
 		t.Account = access.AccountOf(ctx)
@@ -137,6 +146,9 @@ func CreateTask(ctx context.Context, db *sql.DB, t core.Task) error {
 		return fmt.Errorf("store.CreateTask: %w: a new task's gate starts open", ErrTaskGate)
 	}
 	if err := checkTaskGate(t); err != nil {
+		return fmt.Errorf("store.CreateTask: %w", err)
+	}
+	if err := checkApprovalState(t.Approval.State); err != nil {
 		return fmt.Errorf("store.CreateTask: %w", err)
 	}
 	tx, err := db.BeginTx(ctx, nil)
@@ -153,16 +165,22 @@ func CreateTask(ctx context.Context, db *sql.DB, t core.Task) error {
 	if t.LeaseExpiresAt != nil {
 		leaseAt = core.FormatTime(*t.LeaseExpiresAt)
 	}
+	var approvedAt any
+	if t.Approval.At != nil {
+		approvedAt = core.FormatTime(*t.Approval.At)
+	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO tasks (id, project_slug, title, body, status, created_by,
 		                   plan_slug, claimed_by, lease_expires_at,
 		                   created_at, updated_at, closed_at, account,
-		                   kind, gate_who, gate_what, gate_decision, gate_ready_when)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                   kind, gate_who, gate_what, gate_decision, gate_ready_when,
+		                   approval_state, approved_hash, approved_at, approved_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		t.ID, t.ProjectSlug, t.Title, t.Body, string(t.Status), t.CreatedBy,
 		t.PlanSlug, t.ClaimedBy, leaseAt,
 		core.FormatTime(t.CreatedAt), core.FormatTime(t.UpdatedAt), closedAt, t.Account,
-		string(t.Kind), t.Gate.Who, t.Gate.What, t.Gate.Decision, t.Gate.ReadyWhen); err != nil {
+		string(t.Kind), t.Gate.Who, t.Gate.What, t.Gate.Decision, t.Gate.ReadyWhen,
+		string(t.Approval.State), t.Approval.Hash, approvedAt, t.Approval.By); err != nil {
 		return fmt.Errorf("store.CreateTask: insert: %w", err)
 	}
 	if err := addDeps(ctx, tx, t.ID, t.DependsOn); err != nil {
@@ -204,6 +222,13 @@ func CreateTask(ctx context.Context, db *sql.DB, t core.Task) error {
 // revision (TaskBodyRevisions), in the same transaction, with now and actor as
 // its when and by whom; a status, title, gate, dependency, commit or project
 // change keeps none, and the revisions follow the task through a move.
+//
+// An approved task whose content the patch changes returns to proposed
+// (task_approval.go: approvalTextDemotes, demoteIfChanged): its title or body
+// replaced, its dependencies or project changed, or a line appended by anyone
+// but the owner or a session homed in its project. Status, gate, claim and
+// commit changes never demote. A proposed task is never moved to in progress
+// (ErrTaskProposed).
 //
 // A task moved to another project takes its provenance stamps along
 // (item_provenance, ProvenanceRelocate) once the move commits, whichever
@@ -263,6 +288,14 @@ func UpdateTaskDetailed(ctx context.Context, db *sql.DB, id string, patch TaskPa
 	res := TaskUpdateResult{From: t.Status}
 	before := t // recordGateCleared judges the holder the update began with
 	fromProject := t.ProjectSlug
+	// An approved task's dependencies are part of the content it was approved
+	// at: read them before the patch changes them, to tell (approvalAfter).
+	var depsBefore []string
+	if t.Approval.State == core.TaskApprovalApproved {
+		if depsBefore, err = dependsOnOf(ctx, tx, t.ID); err != nil {
+			return TaskUpdateResult{}, err
+		}
+	}
 	res.RemovedDependsOn, res.AbsentDependsOn, err = removeDeps(ctx, tx, t.ID, remove)
 	if err != nil {
 		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", err)
@@ -302,6 +335,16 @@ func UpdateTaskDetailed(ctx context.Context, db *sql.DB, id string, patch TaskPa
 	}
 	writer := access.AccountOf(ctx)
 	bodyChanged := t.Body != prevBody
+	// The approval (FF5): a change of the content an approved task was
+	// approved at returns it to proposed (textDemotes here, its dependencies
+	// below), and a proposed task is not started.
+	textDemotes, err := approvalTextDemotes(ctx, tx, before, t, patch, actor)
+	if err != nil {
+		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", err)
+	}
+	if (t.Approval.Proposed() || textDemotes) && status != nil && *status == core.TaskInProgress && t.Status != core.TaskInProgress {
+		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", proposedRefusal(id))
+	}
 	// An append keeps every word the body had. A restricted account's append
 	// puts its words in the body like any change, so it stamps the label; the
 	// owner's leaves words it did not write, so it never clears one (a note's
@@ -369,6 +412,9 @@ func UpdateTaskDetailed(ctx context.Context, db *sql.DB, id string, patch TaskPa
 	}
 	if err := addDeps(ctx, tx, t.ID, patch.AddDependsOn); err != nil {
 		return TaskUpdateResult{}, err
+	}
+	if res.Demoted, err = demoteIfChanged(ctx, tx, t, depsBefore, textDemotes); err != nil {
+		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", err)
 	}
 	if _, err := recordCommitsTx(ctx, tx, CommitOwnerTask, t.ID, actor, patch.AddCommits, now); err != nil {
 		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", err)
