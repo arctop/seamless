@@ -1,0 +1,175 @@
+{
+  "description": "RFC 8785 (JCS) cases a warrant verifier's canonicalization must meet: each canonical input's output, each IEEE 754 double's ECMAScript form, and inputs a strict parser refuses.",
+  "canonical": [
+    {
+      "name": "rfc8785-3.2.2-values",
+      "input": "{\n  \"numbers\": [333333333.33333329, 1E30, 4.50,\n              2e-3, 0.000000000000000000000000001],\n  \"string\": \"\\u20ac$\\u000F\\u000aA'\\u0042\\u0022\\u005c\\\\\\\"\\/\",\n  \"literals\": [null, true, false]\n}",
+      "output": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}"
+    },
+    {
+      "name": "rfc8785-3.2.3-sorting",
+      "input": "{\n  \"\\u20ac\": \"Euro Sign\",\n  \"\\r\": \"Carriage Return\",\n  \"\\ufb33\": \"Hebrew Letter Dalet With Dagesh\",\n  \"1\": \"One\",\n  \"\\ud83d\\ude00\": \"Emoji: Grinning Face\",\n  \"\\u0080\": \"Control\",\n  \"\\u00f6\": \"Latin Small Letter O With Diaeresis\"\n}",
+      "output": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\":\"Control\",\"ö\":\"Latin Small Letter O With Diaeresis\",\"€\":\"Euro Sign\",\"😀\":\"Emoji: Grinning Face\",\"דּ\":\"Hebrew Letter Dalet With Dagesh\"}"
+    },
+    {
+      "name": "nested-and-empty",
+      "input": "[56, {\"d\": true, \"10\": null, \"1\": [ ]}]",
+      "output": "[56,{\"1\":[],\"10\":null,\"d\":true}]"
+    },
+    {
+      "name": "no-escape-for-html-or-separators",
+      "input": "{\"t\": \"<b> & \\u2028 \\u2029 \\u007f\"}",
+      "output": "{\"t\":\"<b> & \u2028 \u2029 \"}"
+    },
+    {
+      "name": "controls",
+      "input": "\"\\u0000\\u0008\\u0009\\u000a\\u000c\\u000d\\u001f\"",
+      "output": "\"\\u0000\\b\\t\\n\\f\\r\\u001f\""
+    },
+    {
+      "name": "minus-zero-and-exponent",
+      "input": "[-0, 1E2, 1e-7, 0.000001, 1e21, 100000000000000000000]",
+      "output": "[0,100,1e-7,0.000001,1e+21,100000000000000000000]"
+    }
+  ],
+  "numbers": [
+    {
+      "ieee754": "0000000000000000",
+      "output": "0"
+    },
+    {
+      "ieee754": "8000000000000000",
+      "output": "0"
+    },
+    {
+      "ieee754": "0000000000000001",
+      "output": "5e-324"
+    },
+    {
+      "ieee754": "8000000000000001",
+      "output": "-5e-324"
+    },
+    {
+      "ieee754": "7fefffffffffffff",
+      "output": "1.7976931348623157e+308"
+    },
+    {
+      "ieee754": "ffefffffffffffff",
+      "output": "-1.7976931348623157e+308"
+    },
+    {
+      "ieee754": "4340000000000000",
+      "output": "9007199254740992"
+    },
+    {
+      "ieee754": "c340000000000000",
+      "output": "-9007199254740992"
+    },
+    {
+      "ieee754": "4430000000000000",
+      "output": "295147905179352830000"
+    },
+    {
+      "ieee754": "44b52d02c7e14af5",
+      "output": "9.999999999999997e+22"
+    },
+    {
+      "ieee754": "44b52d02c7e14af6",
+      "output": "1e+23"
+    },
+    {
+      "ieee754": "44b52d02c7e14af7",
+      "output": "1.0000000000000001e+23"
+    },
+    {
+      "ieee754": "444b1ae4d6e2ef4e",
+      "output": "999999999999999700000"
+    },
+    {
+      "ieee754": "444b1ae4d6e2ef4f",
+      "output": "999999999999999900000"
+    },
+    {
+      "ieee754": "444b1ae4d6e2ef50",
+      "output": "1e+21"
+    },
+    {
+      "ieee754": "3eb0c6f7a0b5ed8c",
+      "output": "9.999999999999997e-7"
+    },
+    {
+      "ieee754": "3eb0c6f7a0b5ed8d",
+      "output": "0.000001"
+    },
+    {
+      "ieee754": "41b3de4355555553",
+      "output": "333333333.3333332"
+    },
+    {
+      "ieee754": "41b3de4355555554",
+      "output": "333333333.33333325"
+    },
+    {
+      "ieee754": "41b3de4355555555",
+      "output": "333333333.3333333"
+    },
+    {
+      "ieee754": "41b3de4355555556",
+      "output": "333333333.3333334"
+    },
+    {
+      "ieee754": "41b3de4355555557",
+      "output": "333333333.33333343"
+    },
+    {
+      "ieee754": "becbf647612f3696",
+      "output": "-0.0000033333333333333333"
+    },
+    {
+      "ieee754": "43143ff3c1cb0959",
+      "output": "1424953923781206.2"
+    }
+  ],
+  "refused": [
+    {
+      "name": "duplicate-name",
+      "input": "{\"a\":1,\"a\":2}"
+    },
+    {
+      "name": "duplicate-name-after-unescaping",
+      "input": "{\"a\":1,\"\\u0061\":2}"
+    },
+    {
+      "name": "lone-high-surrogate",
+      "input": "\"\\ud800\""
+    },
+    {
+      "name": "lone-low-surrogate",
+      "input": "\"\\udc00\""
+    },
+    {
+      "name": "invalid-utf8",
+      "input_b64": "Iv8i"
+    },
+    {
+      "name": "surrogate-encoded-in-utf8",
+      "input_b64": "Iu2ggCI"
+    },
+    {
+      "name": "number-out-of-range",
+      "input": "1e400"
+    },
+    {
+      "name": "raw-control-character",
+      "input": "\"a\tb\""
+    },
+    {
+      "name": "trailing-bytes",
+      "input": "{} x"
+    },
+    {
+      "name": "leading-zero",
+      "input": "01"
+    }
+  ]
+}
