@@ -101,8 +101,8 @@ func TestBoardPost_TypedMessagesAreValidatedAndStoredCanonical(t *testing.T) {
 		{"a sealed project's task", map[string]any{"type": "control", "fields": map[string]any{"verb": "resume",
 			"task": sealedTask}}, "board_post: control/1 resume's task (" + sealedTask + ") names no task this session can see"},
 		// warrant_expiring's warrant must be one the sender may see: with
-		// peer_auth off no warrant exists (TestBoardPost_WarrantExpiringNamesAVisibleWarrant
-		// has the visible case).
+		// peer_auth off none is (board_warrants_test.go has the cases under
+		// peer_auth).
 		{"no such warrant", map[string]any{"type": "control", "fields": map[string]any{"verb": "warrant_expiring",
 			"warrant": "01M99AF2BB4H0TMFZ68F842DXV", "expires_at": "2026-12-09T00:00:00Z"}},
 			"board_post: control/1 warrant_expiring's warrant (01M99AF2BB4H0TMFZ68F842DXV) names no warrant this session can see"},
