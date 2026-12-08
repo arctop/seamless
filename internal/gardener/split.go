@@ -54,12 +54,21 @@ func (s *Service) Split(ctx context.Context, source, instruction string) (Reques
 
 	// An isolated source is excluded from the scan entirely: every assignment
 	// this pass could produce moves one of its memories out of the fence, and the
-	// setup proposal would hand it a family and children.
-	iso, err := store.IsolationOf(ctx, s.db, source)
+	// setup proposal would hand it a family and children. A fenced family's
+	// member, plain or compartment, is one too: the children a split creates
+	// stand outside the family until the owner attaches them, so every move
+	// into one would be a release (store.RelocationReleases). Its children
+	// stay in the family by being attached first, as members.
+	fence, err := store.FenceOf(ctx, s.db, source)
 	if err != nil {
 		return RequestResult{}, fmt.Errorf("gardener.Split: %w", err)
 	}
-	if iso.FencesOutbound() {
+	if fence.Family != "" {
+		return RequestResult{}, fmt.Errorf("gardener.Split: %w: %s is a member of fenced family %s -- the projects a split "+
+			"creates would stand outside the family: the owner attaches new projects to the family first, then memories "+
+			"move between its members", ErrIsolatedProject, source, fence.Family)
+	}
+	if iso := fence.Outer; iso.FencesOutbound() {
 		return RequestResult{}, fmt.Errorf("gardener.Split: %w: %s is %s -- set it back to open to split it",
 			ErrIsolatedProject, source, iso)
 	}
