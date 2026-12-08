@@ -8,7 +8,8 @@ package console
 // The order says what is most urgent. First what an agent is blocked on right
 // now: a pending access request, a held write, a lock declaration, an open
 // gate waiting on the owner (gates waiting on someone else follow, named), a
-// plan awaiting approval, a lapsed claim and a claimless one. Then the
+// warrant waiting for the owner's signature, a plan awaiting approval, a
+// lapsed claim and a claimless one. Then the
 // owner's own queues: mishaps not yet reviewed, an update that failed or
 // paused itself, backups failing, missing or older than a week. Then the
 // knowledge queue: gardener proposals, what automatic apply applied, memories
@@ -132,6 +133,7 @@ func (s *Service) needsFor(ctx context.Context, in needsInput) []attnCard {
 	}
 	out = append(out, s.needOpenGates(ctx, in.next)...)
 	out = append(out, s.needProposedSteps(ctx)...)
+	out = append(out, s.needWarrantSignatures(ctx, in.now)...)
 	out = append(out, s.needPlanApprovals(ctx, in.next)...)
 	out = append(out, needClaims(in.work.Loose, in.next)...)
 	out = append(out, s.needMishapReview(ctx)...)
