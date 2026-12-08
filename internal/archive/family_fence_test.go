@@ -20,8 +20,8 @@ import (
 // family change -- since a merged fence or flow would be a decision nobody
 // made here. A merged item keeps its stamps, a family's label included, as
 // the warning they are: the flow that cleared it is not here to name, so its
-// Via reads as unknown. (The approval state FF1 also resets on a merge is
-// FF5's column; it does not exist yet.)
+// Via reads as unknown. (The approval a merge resets is
+// TestFamilyFence_ArchiveMergeResetsApprovals.)
 func TestFamilyFence_ArchiveMergeSkipsFences(t *testing.T) {
 	ctx := context.Background()
 	src := seedIndexed(t, specA)
@@ -76,4 +76,69 @@ func TestFamilyFence_ArchiveMergeSkipsFences(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []core.Stamp{{Project: access.FamilyLabel("example-fenced"), Ref: flows[0].ID}}, got[taskID],
 		"the stamp is kept as a warning; the flow it names is not here")
+}
+
+// TestFamilyFence_ArchiveMergeResetsApprovals is row 13's other half (FF5): a
+// task the exporting machine's owner approved arrives proposed, with no record
+// of that approval, since a merged approval would be a decision nobody made
+// here; a proposed task stays proposed, and a task this instance already had
+// keeps its own approval.
+func TestFamilyFence_ArchiveMergeResetsApprovals(t *testing.T) {
+	ctx := context.Background()
+	src := seedIndexed(t, specA)
+	srcDB, err := store.Open(filepath.Join(src, DBName))
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	ids := map[string]string{}
+	for _, name := range []string{"approved", "proposed", "native"} {
+		id, err := core.NewID()
+		require.NoError(t, err)
+		ids[name] = id
+		state := core.TaskApprovalProposed
+		if name == "native" {
+			state = core.TaskApprovalNative
+		}
+		require.NoError(t, store.CreateTask(ctx, srcDB, core.Task{ID: id, ProjectSlug: "example-merge", Title: name,
+			Status: core.TaskOpen, Approval: core.TaskApproval{State: state}, CreatedAt: now, UpdatedAt: now}))
+	}
+	previews, err := store.PreviewTaskApprovals(ctx, srcDB, []string{ids["approved"]})
+	require.NoError(t, err)
+	_, err = store.ApproveTasks(ctx, srcDB, []string{ids["approved"]},
+		store.TaskApprovalDecision{Hashes: map[string]string{ids["approved"]: previews[0].Hash}}, now)
+	require.NoError(t, err)
+	require.NoError(t, srcDB.Close())
+
+	data := exportOf(t, src)
+	dst := seedIndexed(t, specB)
+	// This instance approved its own copy of the native task already.
+	pre, err := store.Open(filepath.Join(dst, DBName))
+	require.NoError(t, err)
+	require.NoError(t, store.CreateTask(ctx, pre, core.Task{ID: ids["native"], ProjectSlug: "example-merge", Title: "native",
+		Status: core.TaskOpen, Approval: core.TaskApproval{State: core.TaskApprovalProposed}, CreatedAt: now, UpdatedAt: now}))
+	previews, err = store.PreviewTaskApprovals(ctx, pre, []string{ids["native"]})
+	require.NoError(t, err)
+	_, err = store.ApproveTasks(ctx, pre, []string{ids["native"]},
+		store.TaskApprovalDecision{Hashes: map[string]string{ids["native"]: previews[0].Hash}}, now)
+	require.NoError(t, err)
+	require.NoError(t, pre.Close())
+
+	_, err = Import(ctx, ImportOptions{DataDir: dst, Src: bytes.NewReader(data)})
+	require.NoError(t, err)
+	dstDB, err := store.Open(filepath.Join(dst, DBName))
+	require.NoError(t, err)
+	defer func() { _ = dstDB.Close() }()
+	for name, want := range map[string]core.TaskApprovalState{
+		"approved": core.TaskApprovalProposed,
+		"proposed": core.TaskApprovalProposed,
+		"native":   core.TaskApprovalApproved,
+	} {
+		got, err := store.TaskByID(ctx, dstDB, ids[name])
+		require.NoError(t, err)
+		require.Equal(t, want, got.Approval.State, name)
+		if name != "native" {
+			require.Equal(t, core.TaskApproval{State: want}, got.Approval, "%s: no record of an approval made elsewhere", name)
+		} else {
+			require.Equal(t, previews[0].Hash, got.Approval.Hash, "this instance's own approval stays")
+		}
+	}
 }
