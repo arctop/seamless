@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/arctop/seamless/internal/validate"
 )
 
 // Warrants configures warrants (the warrants optional feature, plan
@@ -89,6 +91,17 @@ type WarrantExecutor struct {
 	// conversation holding anything else waits for a signature, which is
 	// the release.
 	ClearedFor []string `yaml:"cleared_for"`
+	// Control are the projects whose tasks the executor reads as metadata
+	// only (plan family-fences-board-warrants, FF5b): for each task its id,
+	// project, plan, status, kind, whether a gate is open, its dependencies'
+	// statuses, its approval state and hash, and when it changed -- never a
+	// title, body, note, memory, label or message, and no write at all. An
+	// executor reaches no other project, so a broker that checks a task's
+	// readiness before starting work reads it here. Project slugs only:
+	// never the global scope, a family label or one slug twice. Only an
+	// executor has it; a restricted account's control list is its own key
+	// (peer_auth.restricted), and a requester has none.
+	Control []string `yaml:"control"`
 }
 
 // The warrant tiers warrants.tiers takes.
@@ -267,6 +280,9 @@ func (c Config) validateWarrants() error {
 				return fmt.Errorf("config: warrants.executors %q cleared_for: %w", e.Name, err)
 			}
 		}
+		if err := validExecutorControl(e); err != nil {
+			return err
+		}
 	}
 	for _, r := range w.Requesters {
 		for _, cat := range r.Catalogs {
@@ -337,6 +353,30 @@ func validClearedFor(s string) error {
 	if name == "" || strings.TrimSpace(name) != name || len(name) > 128 || strings.ContainsAny(name, " \t\r\n/\\:") ||
 		name == "." || name == ".." || strings.HasPrefix(name, "_") || (!family && name == "global") {
 		return fmt.Errorf("%q is not a project slug or a family label (family:<name>)", s)
+	}
+	return nil
+}
+
+// validExecutorControl checks an executor's control list: project slugs,
+// written as they are, none twice; never the global scope or a family label
+// (a slug never holds ':').
+func validExecutorControl(e WarrantExecutor) error {
+	seen := make(map[string]bool, len(e.Control))
+	for _, raw := range e.Control {
+		slug, err := validate.Project(raw)
+		switch {
+		case err != nil:
+			return fmt.Errorf("config: warrants.executors %q control: %q is not a project slug (control names projects, "+
+				"never a family label): %w", e.Name, raw, err)
+		case slug == "":
+			return fmt.Errorf("config: warrants.executors %q control names the global scope: control reads the tasks "+
+				"of the projects it names, and global is no project", e.Name)
+		case slug != raw:
+			return fmt.Errorf("config: warrants.executors %q control lists %q: write the slug without surrounding space", e.Name, raw)
+		case seen[slug]:
+			return fmt.Errorf("config: warrants.executors %q control lists project %q twice: name it once", e.Name, slug)
+		}
+		seen[slug] = true
 	}
 	return nil
 }
