@@ -157,6 +157,10 @@ import (
 // the row pass inserts itself, as the ledger does and for the same reason: a
 // session this instance already had keeps its own.
 //
+// tasks carry their approval (migration 067) as written, except that a merged
+// approval is reset: an approved task the pass inserts arrives proposed, with
+// no record of who approved it where (resetMergedApprovals).
+//
 // task_body_revisions, a task's earlier bodies (migration 054), rides the same
 // way with the tasks the row pass inserts itself: the bodies, ids, times and a
 // session id. A task this instance already had keeps its own body (first
@@ -762,6 +766,11 @@ func mergeRows(ctx context.Context, db *sql.DB, srcPath string, dry bool, rep *I
 			return pass, fmt.Errorf("archive.Import: merge %s: rows affected: %w", table, err)
 		}
 		rep.Rows[table] = int(n)
+		if table == "tasks" {
+			if err := resetMergedApprovals(ctx, tx); err != nil {
+				return pass, err
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return pass, fmt.Errorf("archive.Import: commit merge: %w", err)
@@ -788,6 +797,24 @@ func mergeRows(ctx context.Context, db *sql.DB, srcPath string, dry bool, rep *I
 		*spec.dst = ids
 	}
 	return pass, nil
+}
+
+// resetMergedApprovals returns every task the pass inserted that the owner of
+// the exporting machine approved to proposed, and drops the record of any
+// approval a merged task carries (migration 067, FF5): an approval is the
+// owner's decision about content, and a merged one would be a decision nobody
+// made here. The owner approves it again on this machine. It reads the rider
+// table of the tasks the pass inserts (riders), filled just before the tasks'
+// copy, so a task this instance already had keeps its own approval.
+func resetMergedApprovals(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE main.tasks
+		   SET approval_state = CASE WHEN approval_state = 'approved' THEN 'proposed' ELSE approval_state END,
+		       approved_hash = '', approved_at = NULL, approved_by = ''
+		 WHERE (approval_state <> '' OR approved_hash <> '' OR approved_at IS NOT NULL)
+		   AND id IN (SELECT id FROM temp.`+riders[revisionsTable].newIDs+`)`); err != nil {
+		return fmt.Errorf("archive.Import: reset merged approvals: %w", err)
+	}
+	return nil
 }
 
 // collectNameCollisions reports src rows whose UNIQUE name is already held by a
