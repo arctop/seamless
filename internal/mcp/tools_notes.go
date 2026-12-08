@@ -42,7 +42,7 @@ func (s *Server) handleNotesCreate(ctx context.Context, req mcp.CallToolRequest)
 	if err := validate.Title(title); err != nil {
 		return errResult("notes_create", err)
 	}
-	project, err := s.resolveWriteScope(ctx, argString(req, "project"))
+	project, err := s.resolveWriteScope(ctx, argString(req, "project"), core.ItemKindNote)
 	if err != nil {
 		return errResult("notes_create", err)
 	}

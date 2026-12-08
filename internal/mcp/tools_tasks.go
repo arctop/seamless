@@ -64,7 +64,7 @@ func (s *Server) handleTasksAdd(ctx context.Context, req mcp.CallToolRequest) (*
 	if title == "" {
 		return errResult("tasks_add", errors.New("title is required"))
 	}
-	project, err := s.resolveWriteScope(ctx, argString(req, "project"))
+	project, err := s.resolveWriteScope(ctx, argString(req, "project"), core.ItemKindTask)
 	if err != nil {
 		return errResult("tasks_add", err)
 	}

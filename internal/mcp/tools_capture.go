@@ -33,7 +33,7 @@ func (s *Server) handleCaptureURL(ctx context.Context, req mcp.CallToolRequest) 
 	// Resolve the destination scope before fetching: a captured page is a durable
 	// note, so an ambiguous scope must fail fast rather than do an SSRF fetch for a
 	// write we are only going to reject.
-	project, err := s.resolveWriteScope(ctx, argString(req, "project"))
+	project, err := s.resolveWriteScope(ctx, argString(req, "project"), core.ItemKindNote)
 	if err != nil {
 		return errResult("capture_url", err)
 	}

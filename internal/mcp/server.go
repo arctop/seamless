@@ -1017,17 +1017,21 @@ func (s *Server) knownProjects(ctx context.Context) string {
 // no-op for the global scope.
 //
 // The clearance rule (isolation.requests) holds whichever way the scope was
-// found: an explicit project meets it in fenceWrite (store.CanWrite), and a
+// found: an explicit project meets it in fenceWrite (store.CanWriteKind), and a
 // scope inherited from the binding, an ambient session or the peer's home
 // meets it here -- otherwise a conversation holding fenced content could
 // rebind (session_start, or session= naming another session) and write
 // wherever it landed, global included.
-func (s *Server) resolveWriteScope(ctx context.Context, explicit string) (string, error) {
-	project, err := s.resolveWriteScopeUnconfined(ctx, explicit)
+//
+// kind is the item kind the tool writes (core.ItemKind*): a fenced family's
+// standing flow carries only the kinds it names (access.FlowKinds), so the
+// fence and the clearance judge the write by it.
+func (s *Server) resolveWriteScope(ctx context.Context, explicit, kind string) (string, error) {
+	project, err := s.resolveWriteScopeUnconfined(ctx, explicit, kind)
 	if err != nil || explicit != "" {
 		return project, err
 	}
-	if !access.WriteCleared(ctx, project) {
+	if !access.WriteClearedKind(ctx, project, kind) {
 		ferr := &fenceRefusal{reason: screening.RefusedFenceWrite, err: s.clearanceRefusal(ctx, project)}
 		s.noteRefusal(ctx, ferr, project)
 		return "", ferr
@@ -1037,7 +1041,7 @@ func (s *Server) resolveWriteScope(ctx context.Context, explicit string) (string
 
 // resolveWriteScopeUnconfined is resolveWriteScope before the clearance rule
 // is applied to an inherited scope.
-func (s *Server) resolveWriteScopeUnconfined(ctx context.Context, explicit string) (string, error) {
+func (s *Server) resolveWriteScopeUnconfined(ctx context.Context, explicit, kind string) (string, error) {
 	if explicit != "" {
 		project, err := validateProjectArg(explicit)
 		if err != nil {
@@ -1047,7 +1051,7 @@ func (s *Server) resolveWriteScopeUnconfined(ctx context.Context, explicit strin
 		// effect, so a fenced caller naming a new slug must be refused without
 		// leaving the project it was not allowed to create behind. This one funnel
 		// carries the fence for all five durable creates.
-		if err := s.fenceWrite(ctx, project); err != nil {
+		if err := s.fenceWriteKind(ctx, project, kind); err != nil {
 			return "", err
 		}
 		if _, err := store.EnsureProject(ctx, s.cfg.DB, project, project); err != nil {
