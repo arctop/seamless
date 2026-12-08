@@ -57,6 +57,15 @@ jcs/               public, standard library only: RFC 8785 JSON canonicalization
                    form), cross-tested against the RFC author's implementation;
                    for the hashes signed or compared over JSON (warrants, task
                    content hashes, family-change challenges)
+warrant/           public: offline verification of warrants, for executors
+                   (docs-src/guides/verify-a-warrant.md is its spec): the v1
+                   types (warrant, batch, proof record, catalog and its schema
+                   subset, the seamless.warrant-keys/1 export), the strict
+                   parser, Verify (the spec's checks 1-10, each refusal a
+                   Code), the NonceStore interface, and testdata/vectors
+                   (WARRANT_VECTORS=write go test ./warrant -run
+                   TestVectorsGenerate rebuilds them). Imports the standard
+                   library, jcs and internal/sshsig only, pinned by a test
 internal/core/     domain types: Project, Memory, Session, Task, Trial, Event
 internal/config/   single YAML + env config (static key, budgets, briefing tunables, llm,
                    peer_auth)
