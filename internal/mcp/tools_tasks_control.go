@@ -21,6 +21,15 @@ package mcp
 // label -- its fields are ids, enums, times, hashes and the gate's words,
 // which the owner made a deliberate window out (F6) -- and the agent that
 // sets a gate in a controlled project is told so (gateNotice).
+//
+// A warrant executor whose entry lists control projects (warrants.executors
+// control, FF5b) reads them through the same view, in a row of its own
+// (executorRows): the task's project and plan slugs, its kind, whether its
+// gate is open (never the gate's words) and each readable dependency's
+// status, beside the id, status, approval and time. It is offered tasks_list
+// and tasks_ready alone, and writes nothing; any task read its control list
+// does not answer is refused alike, so a project outside the list reads as one
+// that does not exist (executorReadRefusal).
 
 import (
 	"context"
@@ -34,6 +43,7 @@ import (
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
+	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -66,7 +76,94 @@ func (s *Server) controlView(ctx context.Context, project string) (bool, error) 
 	if project == "" || !access.Controls(ctx, project) {
 		return false, nil
 	}
-	return store.CanReadMeta(ctx, s.cfg.DB, s.callerScope(ctx), project)
+	caller := ""
+	if access.ExecutorOf(ctx) == "" {
+		// An executor acts in no scope: there is none to ask for.
+		caller = s.callerScope(ctx)
+	}
+	return store.CanReadMeta(ctx, s.cfg.DB, caller, project)
+}
+
+// executorTaskReads are the task tools a warrant executor with a control
+// list is offered beside the warrant tools (warrantFilter): reads, and only
+// of what its control list names.
+var executorTaskReads = []string{"tasks_list", "tasks_ready"}
+
+// executorReadRefusal refuses a warrant executor's task read that its
+// control list does not answer: a project the list does not name, one that
+// does not exist and the implicit scope alike, in the View's one text, which
+// names no project, recorded as any peer_auth refusal is.
+func (s *Server) executorReadRefusal(ctx context.Context, project string) error {
+	err := &fenceRefusal{reason: screening.RefusedPeerUnreach, err: access.Refusal(ctx, project)}
+	s.noteRefusal(ctx, err, project)
+	return err
+}
+
+// executorWithheld is every executor row's withheld list (executorRows):
+// what an agent wrote or chose, and who worked the task. Fixed, whether or
+// not a task sets them.
+var executorWithheld = []string{"title", "body", "gate.who", "gate.what", "gate.decision", "gate.ready_when", "claimed_by",
+	"created_by", "commits"}
+
+// executorWithheldReason is every executor row's withheld reason.
+const executorWithheldReason = "this connection is a warrant executor reading this project's tasks through its control " +
+	"list: ids, slugs, statuses, kinds, whether a gate is open, dependencies, approval and times, never what an agent " +
+	"wrote. The listed fields are omitted whether or not they are set."
+
+// executorRows renders tasks as a warrant executor's control rows (FF5b).
+// Every row has exactly these keys, fixed whatever a task sets
+// (TestExecutorControl_ExactRow pins them): id, project, plan ("" for none),
+// status, kind (step or gate), gate {open}, depends_on [{id, status}],
+// approval {state, hash}, updated_at and the withheld marker. depends_on
+// keeps the dependencies whose project the executor reads too
+// (store.CanReadMeta); one elsewhere, or one that names no task anymore,
+// drops out as if it did not exist -- tasks_ready's groups still judge every
+// dependency, so a task such a dependency blocks is never in its ready list.
+func (s *Server) executorRows(ctx context.Context, tasks []core.Task) ([]map[string]any, error) {
+	var ids []string
+	for _, t := range tasks {
+		ids = append(ids, t.DependsOn...)
+	}
+	deps, err := store.TasksByIDs(ctx, s.cfg.DB, ids)
+	if err != nil {
+		return nil, err
+	}
+	meta := s.taskMetaReader(ctx)
+	out := make([]map[string]any, len(tasks))
+	for i, t := range tasks {
+		list := make([]map[string]any, 0, len(t.DependsOn))
+		for _, id := range t.DependsOn {
+			d, known := deps[id]
+			if !known {
+				continue
+			}
+			ok, err := meta(d.ProjectSlug)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				list = append(list, map[string]any{"id": id, "status": string(d.Status)})
+			}
+		}
+		kind := t.Kind
+		if kind == "" {
+			kind = core.TaskKindStep
+		}
+		read := store.ApprovalReadOf(t)
+		out[i] = map[string]any{
+			"id":           t.ID,
+			"project":      t.ProjectSlug,
+			"plan":         t.PlanSlug,
+			"status":       string(t.Status),
+			"kind":         string(kind),
+			gateKeyControl: map[string]any{"open": t.Gate.Open()},
+			"depends_on":   list,
+			"approval":     map[string]any{"state": read.State.Word(), "hash": read.Hash},
+			"updated_at":   core.FormatTime(t.UpdatedAt),
+			withheldKey:    map[string]any{"fields": executorWithheld, "reason": executorWithheldReason},
+		}
+	}
+	return out, nil
 }
 
 // controlledTask loads the task id names when the call reads its project
@@ -98,6 +195,9 @@ func (s *Server) controlledTask(ctx context.Context, id string) (core.Task, bool
 // (store.CanReadMeta), and an id that names no task anymore; any other drops
 // out, as an edge out of the caller's sight does everywhere.
 func (s *Server) controlRows(ctx context.Context, project string, tasks []core.Task) ([]map[string]any, error) {
+	if access.ExecutorOf(ctx) != "" {
+		return s.executorRows(ctx, tasks)
+	}
 	secret, err := store.PlanRefSecret(ctx, s.cfg.DB)
 	if err != nil {
 		return nil, err
@@ -156,10 +256,14 @@ func (s *Server) controlRow(ctx context.Context, t core.Task) (map[string]any, e
 // filed a task under there (its own proposals' plan). Any other slug
 // resolves to none, answered as an empty plan, exactly as a plan that does
 // not exist: a plan's slug is that project's words, and the view must not be
-// a way to guess them one by one. ok is false for no plan= at all.
+// a way to guess them one by one. ok is false for no plan= at all. A warrant
+// executor's rows carry plan slugs (FF5b), so its plan= is the slug itself.
 func (s *Server) controlPlan(ctx context.Context, project, plan string) (slug string, ok bool, err error) {
 	if plan == "" {
 		return "", false, nil
+	}
+	if access.ExecutorOf(ctx) != "" {
+		return plan, true, nil
 	}
 	slugs, err := store.DistinctPlanSlugsForProject(ctx, s.cfg.DB, project)
 	if err != nil {
@@ -281,6 +385,10 @@ func (s *Server) controlQueue(ctx context.Context, req mcp.CallToolRequest, proj
 	out := map[string]any{"project": project}
 	if plan != "" {
 		out["plan"] = plan
+	}
+	if filter.who != "" && access.ExecutorOf(ctx) != "" {
+		return nil, fmt.Errorf("%s=%s: a warrant executor reads whether a task's gate is open, never who it waits on, so "+
+			"it does not filter by them", readyWhoParam, filter.who)
 	}
 	if filter.who != "" {
 		// A gate's who is the view's to read, in this project and in any it

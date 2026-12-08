@@ -442,6 +442,10 @@ func (s *Server) handleTasksReady(ctx context.Context, req mcp.CallToolRequest) 
 	} else if ok {
 		return jsonResult(out)
 	}
+	if access.ExecutorOf(ctx) != "" {
+		// A warrant executor reads its control rows and nothing else (FF5b).
+		return errResult("tasks_ready", s.executorReadRefusal(ctx, argString(req, "project")))
+	}
 	project, err := s.resolveReadScope(ctx, argString(req, "project"))
 	if err != nil {
 		return errResult("tasks_ready", err)
@@ -593,6 +597,10 @@ func (s *Server) handleTasksList(ctx context.Context, req mcp.CallToolRequest) (
 		} else if controlled {
 			return s.controlList(ctx, p, status, argString(req, "plan"))
 		}
+	}
+	if access.ExecutorOf(ctx) != "" {
+		// A warrant executor reads its control rows and nothing else (FF5b).
+		return errResult("tasks_list", s.executorReadRefusal(ctx, argString(req, "project")))
 	}
 	project, err := s.resolveReadScope(ctx, argString(req, "project"))
 	if err != nil {
@@ -1122,7 +1130,7 @@ func (s *Server) fenceBlockedClaim(ctx context.Context, err error) error {
 // the fence after it, as before.
 func (s *Server) taskByIDFor(ctx context.Context, id string) (core.Task, error) {
 	t, err := store.TaskByID(ctx, s.cfg.DB, id)
-	if err == nil && access.AccountOf(ctx) != "" && !access.Visible(ctx, t.ProjectSlug) {
+	if err == nil && (access.AccountOf(ctx) != "" || access.ExecutorOf(ctx) != "") && !access.Visible(ctx, t.ProjectSlug) {
 		return core.Task{}, fmt.Errorf("store.TaskByID: %w: %q", store.ErrTaskNotFound, id)
 	}
 	return t, err

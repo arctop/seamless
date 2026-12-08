@@ -86,18 +86,23 @@ func (s *Server) warrantsOn(ctx context.Context) bool {
 }
 
 // warrantFilter is exposedTools' part for the warrant tools: an executor
-// sees the warrant tools alone, and those only while the feature is on;
-// everyone else sees them only while it is on.
+// sees the warrant tools alone -- with a control list, also the task reads
+// that answer it (executorTaskReads, FF5b) -- and those only while the
+// feature is on; everyone else sees the warrant tools only while it is on.
 func (s *Server) warrantFilter(ctx context.Context, tools []mcp.Tool) []mcp.Tool {
 	executor := access.ExecutorOf(ctx) != ""
 	if !executor && s.cfg.Warrants == nil {
 		return tools
 	}
 	on := s.warrantsOn(ctx)
+	control := executor && on && access.ExecutorControl(ctx)
 	out := make([]mcp.Tool, 0, len(tools))
 	for _, t := range tools {
 		w := isWarrantTool(t.Name)
-		if (executor && !w) || (w && !on) {
+		switch {
+		case w && !on:
+			continue
+		case executor && !w && !(control && slices.Contains(executorTaskReads, t.Name)):
 			continue
 		}
 		out = append(out, t)
