@@ -90,6 +90,12 @@ import (
 //     that lapses within minutes unless its session keeps asking. A merge
 //     carries neither the locks nor the sessions, so a place would be a
 //     wait for a lock that is not here.
+//   - fenced_families, fenced_family_members, family_flows, family_changes:
+//     the exporting machine's family fences, the standing flows out of them
+//     and the record of who approved each change (migration 064). A merged
+//     fence or flow would be a decision nobody made here, and a merged member
+//     row could put a project in two fenced families. The owner fences again
+//     here, on the family page.
 //   - schema_migrations: the destination's own migration history.
 //
 // A host-local table (one keyed by which machine a row came from) does not

@@ -1022,6 +1022,23 @@ func TestImport_MergeLeavesTablesOutsideTheContractAlone(t *testing.T) {
 	pairImportDevice(t, srcDB, "example-laptop", signedAt)
 	_, _, err = store.MintPairingCode(ctx, srcDB, store.DeviceByConsole, signedAt)
 	require.NoError(t, err)
+	// A fenced family with a standing flow, and the record of who approved
+	// them: a merged fence or flow would be a decision nobody made here.
+	for _, slug := range []string{"example-fenced-app", "example-fenced-tracker"} {
+		_, err = store.EnsureProject(ctx, srcDB, slug, slug)
+		require.NoError(t, err)
+	}
+	for _, change := range []store.FamilyChange{
+		{Kind: store.FamilyChangeFence, Family: "example-fenced", Level: core.IsolationConfidential,
+			Members: []string{"example-fenced-app"}},
+		{Kind: store.FamilyChangeFlowAdd, Family: "example-fenced", Project: "example-fenced-tracker", Kinds: []string{"task"}},
+	} {
+		p, err := store.PreviewFamilyChange(ctx, srcDB, change, signedAt)
+		require.NoError(t, err)
+		_, err = store.ApplyFamilyChange(ctx, srcDB, change, store.FamilyDecision{Hash: p.Hash,
+			Proof: store.FamilyProofConfirm, DecidedBy: store.FamilyDecidedByOwner}, signedAt)
+		require.NoError(t, err)
+	}
 	require.NoError(t, srcDB.Close())
 
 	data := exportOf(t, src)
@@ -1053,6 +1070,9 @@ func TestImport_MergeLeavesTablesOutsideTheContractAlone(t *testing.T) {
 	require.Zero(t, after["passkey_enrollments"], "nor are the passkeys waiting for its owner")
 	require.Zero(t, after["devices"], "nor the computers paired with it")
 	require.Zero(t, after["device_pairing_codes"], "nor the codes that would pair one")
+	for _, table := range []string{"fenced_families", "fenced_family_members", "family_flows", "family_changes"} {
+		require.Zero(t, after[table], "nor its family fences: %s", table)
+	}
 }
 
 // pairImportDevice pairs a key device named name in db at now, with no

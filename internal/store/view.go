@@ -143,6 +143,14 @@ var viewExempt = map[string]string{
 	// flows between projects its approvals cleared, listed beside the grants.
 	"access_moves": "approved moves of a conversation into a fenced project: slugs, holder keys, session ids, the deciding proof and times; no corpus content",
 	"access_flows": "the flows between projects an approval cleared for one holder: slugs, holder keys, approval ids and times; no corpus content",
+	// Family fences (migration 064): the fence topology every request's
+	// matrix reads, and the owner's record of its changes. The family page
+	// shows every member, a locked one included, as the isolation page shows
+	// its state.
+	"fenced_families":       "fenced families: names, levels and times; no corpus content",
+	"fenced_family_members": "the members of fenced families: slugs, family names and times; no corpus content",
+	"family_flows":          "standing flows out of fenced families: family names, slugs, item kinds, change ids and times; no corpus content",
+	"family_changes":        "changes applied to fenced families: names, kinds, slugs, the effects' slugs and counts, hashes, a credential id and times; no corpus content",
 	// The owner's approver credentials and enrollment codes: key material and
 	// hashes about no project at all.
 	"approver_credentials":  "approver credentials (passkeys, Touch ID keys): public keys and labels, about no project; no corpus content",

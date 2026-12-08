@@ -314,7 +314,9 @@ func ApplyKeptState(ctx context.Context, db *sql.DB, kept KeptState, opts ApplyK
 			return rep, fmt.Errorf("%s: %w", op, err)
 		}
 		rep.Detached = append(rep.Detached, detached...)
-		if _, err := TightenProjectIsolation(ctx, db, slug, target, opts.Now); err != nil {
+		// A project the restored data has in a fenced family keeps today's
+		// stricter fence as a compartment at that level: never a loosening.
+		if _, err := tightenProjectIsolation(ctx, db, slug, target, opts.Now, true); err != nil {
 			return rep, fmt.Errorf("%s: fence %q: %w", op, slug, err)
 		}
 		rep.Tightened = append(rep.Tightened, fmt.Sprintf("%s: %s -> %s", slug, current, target))

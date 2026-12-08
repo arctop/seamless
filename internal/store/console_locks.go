@@ -200,7 +200,9 @@ func RemoveConsoleLock(ctx context.Context, db *sql.DB, project string) error {
 // down: it refuses to open a project the file force-locks or the console locks,
 // since a lock without its fence reaches the family, parent and cross-project
 // surfaces the fence kept it out of. The check and the write share a transaction,
-// so a lock taken between them cannot slip past.
+// so a lock taken between them cannot slip past. A fenced family's member is
+// refused (ErrFamilyMember): loosening a compartment is a family change that
+// releases content, decided on the family page.
 func LoosenProjectIsolation(ctx context.Context, db *sql.DB, slug string, state core.Isolation, forceLocked []string) error {
 	const op = "store.LoosenProjectIsolation"
 	if !state.Valid() {
@@ -211,6 +213,13 @@ func LoosenProjectIsolation(ctx context.Context, db *sql.DB, slug string, state 
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	f, err := fenceOfTx(ctx, tx, slug)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if f.Family != "" {
+		return fmt.Errorf("%s: %q %w %s: change its role on the family page", op, slug, ErrFamilyMember, f.Family)
+	}
 	if !state.FencesOutbound() {
 		var n int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM console_locks WHERE project_slug = ?`, slug).Scan(&n); err != nil {

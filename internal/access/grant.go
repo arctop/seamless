@@ -79,6 +79,9 @@ type Grants struct {
 	homeKnown bool
 	label     []string
 	flows     []Flow
+	// topo is the fence topology the label was normalized through, which
+	// the rule reads for family and standing-flow clearance.
+	topo Topology
 }
 
 // JudgeGrants keeps the grants in rows that name the holder ctx speaks for

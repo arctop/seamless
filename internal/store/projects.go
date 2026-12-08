@@ -155,12 +155,17 @@ func scanProject(rows *sql.Rows) (core.Project, error) {
 // same parent is a harmless no-op write -- so a split apply is retry-safe. An
 // unknown slug affects no rows and returns nil (the caller ensures the row first).
 //
-// ATTACHING refuses when EITHER side is isolated (ErrIsolationStandalone).
-// Isolation requires a standalone project, and a parent link is a briefing
-// cross-over surface, so a fenced project may neither take a parent nor be one.
-// This is the link-side half of the rule TightenProjectIsolation enforces from
-// the tighten side (it detaches the parent, and refuses outright while children
-// remain, ErrIsolationHasChildren).
+// ATTACHING refuses a link across units when EITHER side is isolated
+// (ErrIsolationStandalone). Isolation requires a standalone project, and a
+// parent link is a briefing cross-over surface, so a fenced project may
+// neither take a parent nor be one. This is the link-side half of the rule
+// TightenProjectIsolation enforces from the tighten side (it detaches the
+// parent, and refuses outright while children remain, ErrIsolationHasChildren).
+// A family fence makes one unit of its plain members (FF1 section 2.6): a link
+// between two plain members of one fenced family stays inside the unit and is
+// allowed; every other link a member is on crosses a fence (a compartment is
+// a unit of its own) and is refused, judged on the level each side presents
+// to the outside (IsolationOf).
 //
 // The guard lives at the store call rather than at each caller -- unlike the
 // family writers, which are guarded in the console and the CLI so a split apply
@@ -187,13 +192,8 @@ func SetProjectParent(ctx context.Context, db *sql.DB, slug, parent string, now 
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
 	if strings.TrimSpace(parent) != "" {
-		blocked, err := isolatedSlugsTx(ctx, tx, []string{slug, parent})
-		if err != nil {
+		if err := parentLinkAllowedTx(ctx, tx, slug, parent); err != nil {
 			return fmt.Errorf("store.SetProjectParent: %w", err)
-		}
-		if len(blocked) > 0 {
-			return fmt.Errorf("store.SetProjectParent: %w: %s -- an isolated project may neither take a parent nor be one; set isolation back to open first",
-				ErrIsolationStandalone, isolatedLabels(blocked))
 		}
 	}
 
@@ -206,6 +206,34 @@ func SetProjectParent(ctx context.Context, db *sql.DB, slug, parent string, now 
 		return fmt.Errorf("store.SetProjectParent: commit: %w", err)
 	}
 	return nil
+}
+
+// parentLinkAllowedTx refuses a parent link from child to parent that crosses
+// a fence (ErrIsolationStandalone): either side isolated, unless both are
+// plain members of one fenced family, which are one unit.
+func parentLinkAllowedTx(ctx context.Context, q rowQuerier, child, parent string) error {
+	cf, pf, err := fencePair(ctx, q, strings.TrimSpace(child), strings.TrimSpace(parent))
+	if err != nil {
+		return err
+	}
+	if cf.Plain() && pf.Plain() && cf.Family == pf.Family {
+		return nil
+	}
+	var blocked []ProjectIsolation
+	for _, f := range []Fence{cf, pf} {
+		if f.Outer.FencesOutbound() {
+			blocked = append(blocked, ProjectIsolation{Slug: f.Project, State: f.Outer})
+		}
+	}
+	if len(blocked) == 0 {
+		return nil
+	}
+	if cf.Family != "" || pf.Family != "" {
+		return fmt.Errorf("%w: %s -- a parent link stays inside one unit: plain members of one fenced family may link to each other, and no link crosses a family's fence or reaches a compartment",
+			ErrIsolationStandalone, isolatedLabels(blocked))
+	}
+	return fmt.Errorf("%w: %s -- an isolated project may neither take a parent nor be one; set isolation back to open first",
+		ErrIsolationStandalone, isolatedLabels(blocked))
 }
 
 // RetireProject stamps a project's retired_at (marking it emptied by a split) and

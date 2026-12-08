@@ -292,6 +292,10 @@ func (s *Service) projectIsolationSet(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(perr, store.ErrProjectNotFound):
 		s.notFound(w, r, "No project with slug "+slug+".")
 		return
+	case errors.Is(perr, store.ErrFamilyMember):
+		s.isolationRefused(w, r, store.IsolationTightenEffects{Project: slug, From: isolationOf(p), To: state},
+			familyMemberIsolationMessage(slug))
+		return
 	case perr != nil:
 		s.serverError(w, r, perr)
 		return
@@ -316,6 +320,10 @@ func (s *Service) projectIsolationSet(w http.ResponseWriter, r *http.Request) {
 		// The world moved between the preview and the confirm; the apply wrote
 		// nothing, so report the new blocker rather than a partial success.
 		s.isolationRefused(w, r, applied, isolationBlockedMessage(applied))
+		return
+	case errors.Is(aerr, store.ErrFamilyMember):
+		s.isolationRefused(w, r, store.IsolationTightenEffects{Project: slug, From: eff.From, To: state},
+			familyMemberIsolationMessage(slug))
 		return
 	case errors.Is(aerr, store.ErrNotATighten):
 		s.isolationRefused(w, r, store.IsolationTightenEffects{Project: slug, From: eff.From, To: state},
@@ -359,6 +367,11 @@ func (s *Service) isolationLoosen(w http.ResponseWriter, r *http.Request, slug s
 			s.notFound(w, r, "No project with slug "+slug+".")
 			return
 		}
+		if errors.Is(err, store.ErrFamilyMember) {
+			s.isolationRefused(w, r, store.IsolationTightenEffects{Project: slug, From: from, To: to},
+				familyMemberIsolationMessage(slug))
+			return
+		}
 		s.serverError(w, r, err)
 		return
 	}
@@ -369,6 +382,12 @@ func (s *Service) isolationLoosen(w http.ResponseWriter, r *http.Request, slug s
 	// A loosen files nothing: the fence coming down leaks nothing that was not
 	// already shared, so there is no provenance to repair.
 	s.isolationApplied(w, r, eff, "Isolation set to "+string(to)+".", 0)
+}
+
+// familyMemberIsolationMessage refuses an isolation change of a fenced
+// family's member: its isolation is its role in the family.
+func familyMemberIsolationMessage(slug string) string {
+	return slug + " is a member of a fenced family: its isolation is its role there, changed with the family's changes."
 }
 
 // recordIsolationEvent appends the state change to the log so it shows up in the
