@@ -13,6 +13,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 
+	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/board"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
@@ -32,7 +33,8 @@ type boardContent struct {
 }
 
 // boardContentOf reads board_post's type, text and fields: text for a text
-// message (the default), fields for a typed one, never both.
+// message (the default), fields for a typed one, never both. Its size is the
+// board's limits' to judge (boardSizeRefusal), once the sender is known.
 func boardContentOf(req mcp.CallToolRequest) (boardContent, error) {
 	typ, text, fields := argString(req, "type"), argRaw(req, "text"), argObject(req, "fields")
 	hasFields := argPresent(req, "fields")
@@ -44,9 +46,6 @@ func boardContentOf(req mcp.CallToolRequest) (boardContent, error) {
 				"them, or send text alone")
 		case strings.TrimSpace(text) == "":
 			return boardContent{}, errors.New("text is required: the message (or type=control or type=status with fields)")
-		case len(text) > boardMaxTextBytes:
-			return boardContent{}, fmt.Errorf("text is %d bytes, more than the %d a message holds: put the rest in a "+
-				"note and add its id to refs", len(text), boardMaxTextBytes)
 		}
 		return boardContent{typ: store.BoardText, body: text}, nil
 	case string(store.BoardControl), string(store.BoardStatus):
@@ -96,9 +95,15 @@ func (s *Server) boardTypedIDs(ctx context.Context, sender core.Session, c board
 			return fmt.Errorf("%s's task (%s) names no task this session can see", boardSchemaName(m), m.Task)
 		}
 	}
-	// The warrant a warrant_expiring names is checked for its form only: the
-	// warrant store (plan family-fences-board-warrants, WR2) adds the lookup
-	// here, as boardMetaVisible's warrant case.
+	if m.Warrant != "" {
+		ok, err := s.boardWarrantVisible(ctx, sender, m.Warrant)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return fmt.Errorf("%s's warrant (%s) names no warrant this session can see", boardSchemaName(m), m.Warrant)
+		}
+	}
 	for i, id := range m.IDs {
 		ok, err := s.boardMetaVisible(ctx, sender, id, false)
 		if err != nil {
@@ -138,6 +143,27 @@ func (s *Server) boardMetaVisible(ctx context.Context, sender core.Session, id s
 		return false, nil
 	}
 	return store.CanReadMeta(ctx, s.cfg.DB, sender.ProjectSlug, project)
+}
+
+// boardWarrantVisible reports whether id names a warrant sender may see, as
+// warrant_list shows one to a requester: filed by this call's own principal
+// (access.RequesterName: a restricted account, or the owner's account for
+// the owner's agents), from a project whose metadata sender may read and
+// this connection is not kept from. Any other warrant, and one that does not
+// exist, answer alike. Warrants exist only under peer_auth with the warrants
+// feature on; without them no id names one.
+func (s *Server) boardWarrantVisible(ctx context.Context, sender core.Session, id string) (bool, error) {
+	w, found, err := store.WarrantByID(ctx, s.cfg.DB, id)
+	if err != nil || !found {
+		return false, err
+	}
+	if who := access.RequesterName(ctx); who == "" || w.RequesterAccount != who {
+		return false, nil
+	}
+	if hiddenByID(ctx, w.Project) || access.Locked(ctx, w.Project) {
+		return false, nil
+	}
+	return store.CanReadMeta(ctx, s.cfg.DB, sender.ProjectSlug, w.Project)
 }
 
 // boardItemProject is the project of the task (or, unless taskOnly, the note

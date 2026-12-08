@@ -332,6 +332,10 @@ type Config struct {
 	DialogBound func(ctx context.Context, stopAt time.Time) (context.Context, context.CancelFunc)
 	// Now is the clock the lease notices read; nil means time.Now.
 	Now func() time.Time
+	// Board is the message board's limits (config board:, MB5): each post is
+	// judged by them while the board is on. A zero field is its default
+	// (config.Board.Resolved), so the zero value is the shipped limits.
+	Board config.Board
 	// Features is the file/env optional-features config (config.Config.Features).
 	// It is only the BASE: the stored override row layers over it per request in
 	// effectiveFeatures, so a console toggle needs no restart. The zero value is
@@ -394,6 +398,9 @@ type Server struct {
 	// boardRecap holds the board messages each session was handed in tool
 	// results since its last prompt (board_deliver.go).
 	boardRecap boardRecapLog
+	// boardRefusals coalesces board.refused per sender session and reason
+	// (board_events.go).
+	boardRefusals boardRefusalLimiter
 }
 
 // NumTools returns the number of registered MCP tools. doctor asserts it equals

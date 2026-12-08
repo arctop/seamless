@@ -789,3 +789,43 @@ update:
 #   requests_per_hour: 60
 #   default_ttl: 24h
 #   expiring_lead: 6h
+
+# The message board's limits and retention (features.message_board). The
+# limits apply to every post while the board is on; each refused post is
+# recorded as a board.refused event with its reason. Every key is shown at its
+# default. The block is new in this release and older releases refuse config
+# keys they do not know, so it is left commented out here.
+# board:
+#   # Posts one sender session may make within rate_window (a channel post
+#   # counts once, whatever its members).
+#   # env: SEAMLESS_BOARD_RATE_PER_SESSION
+#   rate_per_session: 60
+#   # Posts one principal may make within rate_window: a restricted account's
+#   # sessions together, or every session of your own account together.
+#   # env: SEAMLESS_BOARD_RATE_PER_ACCOUNT
+#   rate_per_account: 300
+#   # The window both rates count in, from 1m to 24h.
+#   # env: SEAMLESS_BOARD_RATE_WINDOW
+#   rate_window: 10m
+#   # The most bytes a text message holds (at most 16384).
+#   # env: SEAMLESS_BOARD_MAX_TEXT_BYTES
+#   max_text_bytes: 4096
+#   # The most bytes a typed message's canonical form holds (at most 1024).
+#   # env: SEAMLESS_BOARD_MAX_TYPED_BYTES
+#   max_typed_bytes: 1024
+#   # The most task and note ids one message points at (at most 16).
+#   # env: SEAMLESS_BOARD_MAX_REFS
+#   max_refs: 16
+#   # The most messages that may wait for one session: a direct post past it
+#   # is refused, and a channel post skips that member, which is told once
+#   # how many posts it missed.
+#   # env: SEAMLESS_BOARD_MAX_PENDING
+#   max_pending: 50
+#   # The most members a channel holds: a join past it is refused.
+#   # env: SEAMLESS_BOARD_MAX_CHANNEL_MEMBERS
+#   max_channel_members: 64
+#   # How long a message is kept: the gardener's upkeep deletes older ones
+#   # that wait for nobody, whether or not the board is on. 0 keeps every
+#   # message; otherwise at least 24h.
+#   # env: SEAMLESS_BOARD_RETENTION
+#   retention: 0

@@ -125,7 +125,8 @@ const (
 // the words the sender reads. The words name the recipient only as the
 // sender may see it named, never its project, and never call a side "open".
 type boardRefusal struct {
-	// reason is boardRefusedFence or boardRefusedType.
+	// reason is boardRefusedFence or boardRefusedType at the edge, or one of
+	// the limits' reasons (board_events.go).
 	reason string
 	// msgType is the refused message's type.
 	msgType store.BoardMessageType
@@ -134,7 +135,12 @@ type boardRefusal struct {
 	// record only.
 	toKind store.BoardRecipientKind
 	target string
-	msg    string
+	// size is the refused body's length in bytes, for the record.
+	size int
+	// message and toSession are, for a message refused at delivery
+	// (edge_changed), the message and the recipient it was not shown to.
+	message, toSession string
+	msg                string
 }
 
 func (r *boardRefusal) Error() string { return r.msg }
@@ -189,17 +195,16 @@ func boardRefusalFor(edge store.BoardEdgeResult, typ store.BoardMessageType, to 
 }
 
 // recordBoardRefusal records a refused post with its reason, for the owner
-// and the monitors: an access.refused event with reason board.fence or
-// board.type (surface mcp, the tool, the recipient's home as the target, the
-// sender session and its project), rate-limited, while write screening is on,
-// as every other fence refusal is recorded.
+// and the monitors: always a board.refused event (recordBoardRefused: the
+// reason, the recipient's kind, the type and the size, filed in the sender's
+// home, coalesced per sender session and reason); and for a fence or type
+// refusal, an access.refused event with reason board.fence or board.type
+// (surface mcp, the tool, the recipient's home as the target, the sender
+// session and its project), rate-limited, while write screening is on, as
+// every other fence refusal is recorded.
 func (s *Server) recordBoardRefusal(ctx context.Context, sender boardSender, r *boardRefusal) {
-	// MB5 (plan family-fences-board-warrants) records board.refused here as
-	// well, whether or not screening is on: payload reason (r.reason), to
-	// (r.toKind), msg_type (r.msgType) and size, filed in the sender's home,
-	// coalesced per (sender session, reason) per 10 s, and fed to the
-	// monitors through internal/feed's frameFields.
-	if s.cfg.Screening == nil {
+	s.recordBoardRefused(ctx, sender.session, r)
+	if s.cfg.Screening == nil || (r.reason != boardRefusedFence && r.reason != boardRefusedType) {
 		return
 	}
 	reason := screening.RefusedBoardType

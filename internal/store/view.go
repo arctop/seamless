@@ -128,6 +128,9 @@ var viewTables = []struct {
 	{"board_messages", "sender_project NOT IN %[1]s AND sender_session NOT IN %[2]s AND to_session NOT IN %[2]s" +
 		" AND to_channel NOT IN " + hiddenBoardChannelsSQL},
 	{"board_cursors", "session_id NOT IN %[2]s AND channel_id NOT IN " + hiddenBoardChannelsSQL},
+	// A drop record (migration 068) is about one member and one channel's
+	// post: hidden with the session or the channel's home.
+	{"board_drops", "session_id NOT IN %[2]s AND channel_id NOT IN " + hiddenBoardChannelsSQL},
 	// Warrants (migration 066): a warrant is filed from its requesting
 	// session's home project, and is hidden with it; its proofs, transitions,
 	// receipt and prechecks are hidden with the warrant.
@@ -218,6 +221,9 @@ var viewExempt = map[string]string{
 	// a batch's proof rides warrant_proofs with its warrant column empty.
 	"warrant_catalogs": "executors' catalog documents: actions, schemas and descriptions an executor declared, about no project",
 	"warrant_batches":  "batch objects: an id, a time and the hashes of the warrants one signature approves; no warrant's fields, about no project",
+	// The message board's retention pass (migration 068) writes its one row
+	// and removes it inside its own transaction: no reader ever sees one.
+	"board_retention": "the board retention pass's cutoff, present only inside that pass's own transaction; no corpus content",
 }
 
 const (

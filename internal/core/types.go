@@ -904,6 +904,17 @@ const (
 	// note's text.
 	EventSessionTold EventKind = "session.told" // a session pointed another at a note it left there (session_id: the sender, "" for none; item_id: the note; project: the note's; payload: to_session, the recipient's id)
 
+	// The message board (the message_board optional feature; plan
+	// family-fences-board-warrants, MB5). Fixed, trimmed payloads for the
+	// metadata feed's monitors: ids, kinds, counts, sizes and reason codes,
+	// never a message's text, a typed message's field values, a channel's
+	// name or the refs. session_id is who acted: the sender for board.posted
+	// and board.refused, the recipient for board.delivered; the feed names
+	// its principal on the frame's actor.
+	EventBoardPosted    EventKind = "board.posted"    // a message was posted (session_id: the sender; project: the sender's; item_id: the message; payload: message, msg_type -- text, control or status -- schema for a typed one, to -- session or channel -- recipients, dropped -- the channel members a full queue skipped -- size in bytes, and needs_owner when a status asks for the owner)
+	EventBoardDelivered EventKind = "board.delivered" // a message was handed to a recipient (session_id: the recipient; project: the recipient's; item_id: the message; payload: message, msg_type, to, to_session -- the recipient -- from_session -- the sender -- and via: hook, tool or read)
+	EventBoardRefused   EventKind = "board.refused"   // a post, a join or a delivery was refused (session_id: the sender; project: the sender's; payload: reason -- fence, type, rate, size, pending, members or edge_changed -- to, msg_type, size, and for edge_changed the message and to_session); coalesced per sender session and reason per 10 s, with suppressed
+
 	// Tool-time rules (the tool_rules optional feature, internal/hooks
 	// toolrules.go). The payload carries ids, the tool and fixed words, never
 	// the command: a command can hold a secret.

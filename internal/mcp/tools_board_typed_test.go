@@ -48,8 +48,6 @@ func TestBoardPost_TypedMessagesAreValidatedAndStoredCanonical(t *testing.T) {
 			`{"by":"2026-12-08T07:00:00Z","schema":"control/1","verb":"wrap_up"}`},
 		{"control", map[string]any{"verb": "reread_task", "task": task, "revision": 2},
 			`{"revision":2,"schema":"control/1","task":"` + task + `","verb":"reread_task"}`},
-		{"control", map[string]any{"verb": "warrant_expiring", "warrant": "01M99AF2BB4H0TMFZ68F842DXV", "expires_at": "2026-12-09T00:00:00Z"},
-			`{"expires_at":"2026-12-09T00:00:00Z","schema":"control/1","verb":"warrant_expiring","warrant":"01M99AF2BB4H0TMFZ68F842DXV"}`},
 		{"control", map[string]any{"schema": "control/1", "verb": "pool_switch", "pool": "pool-b"},
 			`{"pool":"pool-b","schema":"control/1","verb":"pool_switch"}`},
 		{"status", map[string]any{"state": "blocked", "reason": "needs_decision", "task": task, "ids": []any{note, mem},
@@ -68,11 +66,11 @@ func TestBoardPost_TypedMessagesAreValidatedAndStoredCanonical(t *testing.T) {
 	}
 	require.Equal(t, before, bdCount(t, db, `SELECT COUNT(*) FROM tasks`), "a typed message changes no task")
 	got := bdMessages(t, callJSON(t, ctx, to, "board_read", map[string]any{"limit": 20}))
-	require.Len(t, got, 7)
+	require.Len(t, got, 6)
 	require.Equal(t, "control", got[0]["type"])
 	require.Equal(t, "control/1", got[0]["schema"])
 	require.NotContains(t, got[0], "text")
-	require.Equal(t, "status/1", got[6]["schema"])
+	require.Equal(t, "status/1", got[5]["schema"])
 
 	// A status may name a message the sender sent or received.
 	posted := callJSON(t, ctx, from, "board_post", map[string]any{"to": "cc/recipient", "text": "see this"})
@@ -102,6 +100,12 @@ func TestBoardPost_TypedMessagesAreValidatedAndStoredCanonical(t *testing.T) {
 			"board_post: control/1 resume's task (01M99AG6PM65CCDRG746CKTJGZ) names no task this session can see"},
 		{"a sealed project's task", map[string]any{"type": "control", "fields": map[string]any{"verb": "resume",
 			"task": sealedTask}}, "board_post: control/1 resume's task (" + sealedTask + ") names no task this session can see"},
+		// warrant_expiring's warrant must be one the sender may see: with
+		// peer_auth off no warrant exists (TestBoardPost_WarrantExpiringNamesAVisibleWarrant
+		// has the visible case).
+		{"no such warrant", map[string]any{"type": "control", "fields": map[string]any{"verb": "warrant_expiring",
+			"warrant": "01M99AF2BB4H0TMFZ68F842DXV", "expires_at": "2026-12-09T00:00:00Z"}},
+			"board_post: control/1 warrant_expiring's warrant (01M99AF2BB4H0TMFZ68F842DXV) names no warrant this session can see"},
 		{"an id it cannot see", map[string]any{"type": "status", "fields": map[string]any{"state": "done", "reason": "none",
 			"ids": []any{note, sealedTask}}},
 			"board_post: status/1's ids[1] (" + sealedTask + ") names no task, note, memory or message this session can see"},

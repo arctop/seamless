@@ -114,7 +114,7 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 	// reorder: a key belongs to its screen, not to a position (Mishaps took f).
 	require.Equal(t, map[string]bool{"o": true, "n": true, "i": true, "m": true, "e": true, "r": true, "g": true,
 		"w": true, "p": true, "t": true, "s": true, "b": true, "l": true, "x": true, ",": true, "h": true, "y": true, "v": true,
-		"d": true, "f": true}, keys)
+		"d": true, "f": true, "j": true}, keys)
 }
 
 // Every screen the console can show -- the registry's, the lock-only ones and
@@ -154,10 +154,10 @@ func TestScreenRegistry_VisibleSetsNest(t *testing.T) {
 	for _, sc := range visibleScreens(featuresAll(true), levelBasic) {
 		basic = append(basic, sc.ID)
 	}
-	require.Equal(t, []string{"overview", "mishaps", "diary", "projects", "plans", "tasks", "sessions",
+	require.Equal(t, []string{"overview", "mishaps", "diary", "projects", "plans", "tasks", "sessions", "board",
 		"memories", "notes", "gardener", "held", "settings", "search"}, basic,
 		"held is a basic screen while write screening is on: whoever turns it on must reach what it holds; "+
-			"the Diary is a basic screen while its feature is on")
+			"the Diary is a basic screen while its feature is on, and so is the Board, whose inbox asks for the owner")
 	require.Len(t, visibleScreens(featuresAll(true), levelAdvanced), len(screenRegistry()))
 }
 

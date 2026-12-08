@@ -181,6 +181,9 @@ func doctorOn(args []string, m doctorMachine) error {
 	checks = append(checks, agentClientChecks(cfg, d)...)
 	// Tool-time rules: no rows while the feature is off and nothing of it is anywhere.
 	checks = append(checks, toolRulesDoctorChecks(ctx, cfg, d)...)
+	// The message board's limits and retention: no row while it is off and
+	// its block is the default.
+	checks = append(checks, boardDoctorChecks(ctx, cfg, d)...)
 	checks = append(checks, gardenerCheck(cfg))
 	// The settings row it reads dates from migration 001, so any schema
 	// answers it; with no database it reads the file's switches alone.

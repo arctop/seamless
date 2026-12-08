@@ -111,8 +111,10 @@ const ToolRules Key = "tool_rules"
 // request. A message may point at tasks and notes by id, and never creates or
 // changes one. A message reaches its recipient at its next prompt, session
 // start or Seamless tool call, once, as a <seam-message> block; seam task wait
-// and seam board wait wake on one. It owns no console screen yet, and turning
-// it off delivers nothing more and deletes no message, channel or read cursor.
+// and seam board wait wake on one. It owns the console's Board screen, where
+// the owner reads every channel and message and the statuses that ask for the
+// owner, and turning it off delivers nothing more and deletes no message,
+// channel or read cursor.
 const MessageBoard Key = "message_board"
 
 // FamilyFences covers family fences (plan family-fences-board-warrants): a
@@ -310,8 +312,10 @@ var registry = []Feature{
 		Blurb: "Lets agents' sessions send each other short messages, to one session or to a channel they join, and read " +
 			"what waits for them. A message names the session that sent it, as Seamless established it, and is never " +
 			"edited: a correction is a new message. It may point at tasks and notes by id, and never changes one.",
-		Line:  "Agents' sessions send each other short messages.",
-		Tools: []string{"board_post", "board_read", "board_channel"},
+		Line:          "Agents' sessions send each other short messages.",
+		Tools:         []string{"board_post", "board_read", "board_channel"},
+		NavIDs:        []string{"board"},
+		RoutePrefixes: []string{"/console/board"},
 		Surfaces: []string{
 			"the messages delivered in prompt injections, session-start briefings and tool results",
 		},

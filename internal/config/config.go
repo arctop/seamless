@@ -87,6 +87,11 @@ type Config struct {
 	// executors that carry them out, and which actions run unsigned. It means
 	// something only under peer_auth with features.warrants on.
 	Warrants Warrants `yaml:"warrants"`
+	// Board is the message board's limits and retention (board.go): posts per
+	// sender and principal in a window, message sizes, waiting messages per
+	// recipient, channel members, and how long messages are kept (forever by
+	// default).
+	Board Board `yaml:"board"`
 
 	// sourcePath records which config file was loaded (empty = defaults only).
 	sourcePath string `yaml:"-"`
@@ -782,6 +787,9 @@ func Defaults() Config {
 			DefaultTTL:          Duration(DefaultWarrantTTL),
 			ExpiringLead:        Duration(DefaultWarrantExpiringLead),
 		},
+		// The message board's limits (the owner's G1 answer M7); retention 0
+		// keeps every message.
+		Board: DefaultBoard(),
 	}
 }
 
@@ -1096,6 +1104,9 @@ func (c Config) Validate() error {
 	if err := c.validateWarrants(); err != nil {
 		return err
 	}
+	if err := c.Board.Validate(); err != nil {
+		return err
+	}
 	if c.Briefing.HardCapMultiplier > 0 && c.Budgets.MaxBriefingTokens > math.MaxInt/c.Briefing.HardCapMultiplier {
 		return fmt.Errorf("config: briefing.hard_cap_multiplier times budgets.max_briefing_tokens overflows int")
 	}
@@ -1215,6 +1226,28 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envDuration("SEAMLESS_COMMITS_SNAPSHOT_WINDOW", &c.Commits.SnapshotWindow); err != nil {
+		return err
+	}
+	for _, e := range []struct {
+		name string
+		dest *int
+	}{
+		{"SEAMLESS_BOARD_RATE_PER_SESSION", &c.Board.RatePerSession},
+		{"SEAMLESS_BOARD_RATE_PER_ACCOUNT", &c.Board.RatePerAccount},
+		{"SEAMLESS_BOARD_MAX_TEXT_BYTES", &c.Board.MaxTextBytes},
+		{"SEAMLESS_BOARD_MAX_TYPED_BYTES", &c.Board.MaxTypedBytes},
+		{"SEAMLESS_BOARD_MAX_REFS", &c.Board.MaxRefs},
+		{"SEAMLESS_BOARD_MAX_PENDING", &c.Board.MaxPending},
+		{"SEAMLESS_BOARD_MAX_CHANNEL_MEMBERS", &c.Board.MaxChannelMembers},
+	} {
+		if err := envInt(e.name, e.dest); err != nil {
+			return err
+		}
+	}
+	if err := envDuration("SEAMLESS_BOARD_RATE_WINDOW", &c.Board.RateWindow); err != nil {
+		return err
+	}
+	if err := envDuration("SEAMLESS_BOARD_RETENTION", &c.Board.Retention); err != nil {
 		return err
 	}
 	envStr("SEAMLESS_CONSOLE_LEVEL", &c.Console.Level)
