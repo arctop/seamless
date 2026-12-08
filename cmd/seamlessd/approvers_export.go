@@ -9,8 +9,7 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/config"
-	"github.com/arctop/seamless/internal/store"
-	"github.com/arctop/seamless/warrant"
+	"github.com/arctop/seamless/internal/warrants"
 )
 
 // approversExport prints the pinned-keys document warrant executors pin
@@ -20,33 +19,22 @@ import (
 // assertion may come from. Only out receives the document; what was left
 // out, and the fingerprint check the owner makes before pinning, go to
 // notes. Touch ID keys are never exported: they sign an access request's
-// facts, never a warrant.
+// facts, never a warrant. The export is recorded (warrants.RecordExport),
+// so doctor and the console's Approvers page can say when the passkeys have
+// changed since: the console's "Export for executors" builds the same
+// document and records it the same way.
 func approversExport(ctx context.Context, db *sql.DB, cfg config.Config, out, notes io.Writer, now time.Time) error {
 	rpID, origins := cfg.RelyingParty()
-	creds, err := store.ApproverCredentials(ctx, db, store.ApproverPasskey)
+	exp, err := warrants.ExportKeys(ctx, db, rpID, origins, now)
 	if err != nil {
 		return err
 	}
-	keys := warrant.NewKeys(rpID, origins, now)
-	var elsewhere, unrecorded int
-	for _, c := range creds {
-		switch c.RPID {
-		case rpID:
-			if err := keys.AddPasskey(c.Name, c.CredentialID, c.PublicKey); err != nil {
-				return fmt.Errorf("passkey %s: %w", c.ID, err)
-			}
-		case "":
-			unrecorded++
-		default:
-			elsewhere++
-		}
-	}
-	doc, err := keys.Marshal()
-	if err != nil {
+	keys := exp.Keys
+	if _, err := out.Write(exp.Doc); err != nil {
 		return err
 	}
-	if _, err := out.Write(doc); err != nil {
-		return err
+	if err := warrants.RecordExport(ctx, db, exp, now); err != nil {
+		return fmt.Errorf("record the export: %w", err)
 	}
 	if len(keys.Passkeys) == 0 {
 		fmt.Fprintf(notes, "No passkey is enrolled under %s: the document lists none, so an executor that pins it accepts no passkey proof.\n", rpID)
@@ -57,11 +45,11 @@ func approversExport(ctx context.Context, db *sql.DB, cfg config.Config, out, no
 			fmt.Fprintf(notes, "  %s  %q\n", p.Fingerprint, p.Name)
 		}
 	}
-	if elsewhere > 0 {
-		fmt.Fprintf(notes, "Left out %d passkey(s) enrolled under another relying party: they cannot sign for %s.\n", elsewhere, rpID)
+	if exp.Elsewhere > 0 {
+		fmt.Fprintf(notes, "Left out %d passkey(s) enrolled under another relying party: they cannot sign for %s.\n", exp.Elsewhere, rpID)
 	}
-	if unrecorded > 0 {
-		fmt.Fprintf(notes, "Left out %d passkey(s) enrolled before Seamless recorded relying parties: enroll them again to export them.\n", unrecorded)
+	if exp.Unrecorded > 0 {
+		fmt.Fprintf(notes, "Left out %d passkey(s) enrolled before Seamless recorded relying parties: enroll them again to export them.\n", exp.Unrecorded)
 	}
 	fmt.Fprintln(notes, "An executor never fetches keys: export again, and re-pin, after adding or removing a passkey.")
 	return nil

@@ -105,6 +105,7 @@ func commands() []cmd {
 		warrantClaimCmd,
 		warrantReceiptCmd,
 		warrantCatalogCmd,
+		warrantSignCmd,
 		warrantVerifyCmd,
 
 		statusCmd,

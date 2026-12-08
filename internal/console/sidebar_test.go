@@ -76,7 +76,7 @@ func sbPage(t *testing.T, mux *http.ServeMux, path string) string {
 // which sections wait on the owner, which one is a pulse, and that every
 // other section carries no number at all.
 var (
-	sbQueues = []string{"gardener", "held", "plans", "tasks", "locks", "access", "mishaps"}
+	sbQueues = []string{"gardener", "held", "plans", "tasks", "locks", "access", "mishaps", "warrants"}
 	sbPulses = []string{"now"}
 )
 

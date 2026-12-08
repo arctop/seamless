@@ -154,6 +154,12 @@ type Config struct {
 	// keys for locked projects) and the lock page. Nil -- peer_auth is off --
 	// makes every such route a 404, and nothing else shows it.
 	Approvals ApprovalsView
+	// Warrants is the warrants service (*warrants.Service) under peer_auth:
+	// the Warrants screen, where the owner signs, declines and revokes
+	// warrants (warrants.go), and the Approvers page's Export for executors.
+	// Nil -- peer_auth is off -- makes every such route a 404, and nothing
+	// shows it.
+	Warrants WarrantsView
 	// ForceLocked is peer_auth.force_locked: the locks only the config file
 	// can remove.
 	ForceLocked []string
@@ -463,6 +469,19 @@ func (s *Service) Register(mux *http.ServeMux) {
 	post("POST /console/approvers/passkey/finish", formBodyPasskey, notThroughDevice(s.approversFinish))
 	post("POST /console/approvers/passkey/confirm", formBodySmall, notThroughDevice(s.approversConfirm))
 	post("POST /console/approvers/touchid/enroll", formBodySmall, s.approversTouchIDEnroll)
+	// Warrants (warrants.go), under peer_auth and behind their optional
+	// feature: every route is the owner's alone (warrantRoute refuses an
+	// agent's process and a paired device); a passkey signs in a browser.
+	handle("GET /console/warrants", s.auth(gated(features.Warrants, s.warrantRoute(s.warrantsQueue))))
+	handle("GET /console/warrants/{id}", s.auth(gated(features.Warrants, s.warrantRoute(s.warrantPage))))
+	handle("GET /console/warrants/{id}/bytes", s.auth(gated(features.Warrants, s.warrantRoute(s.warrantBytes))))
+	post("POST /console/warrants/batch", formBodyStandard, gated(features.Warrants, s.warrantRoute(s.warrantBatchCreate)))
+	post("POST /console/warrants/keys", formBodySmall, gated(features.Warrants, s.warrantRoute(s.warrantKeysExport)))
+	post("POST /console/warrants/{id}/passkey/begin", formBodySmall, gated(features.Warrants, s.warrantRoute(s.warrantPasskeyBegin)))
+	post("POST /console/warrants/{id}/passkey/finish", formBodyPasskey, gated(features.Warrants, s.warrantRoute(s.warrantPasskeyFinish)))
+	post("POST /console/warrants/{id}/sshsig", formBodyStandard, gated(features.Warrants, s.warrantRoute(s.warrantSSHSig)))
+	post("POST /console/warrants/{id}/decline", formBodySmall, gated(features.Warrants, s.warrantRoute(s.warrantDecline)))
+	post("POST /console/warrants/{id}/revoke", formBodySmall, gated(features.Warrants, s.warrantRoute(s.warrantRevoke)))
 	// The queue itself is also the restricted accounts' proposals queue, so
 	// heldGate serves it while either reason holds; the rest is screening's.
 	handle("GET /console/held", s.auth(s.heldGate(s.heldPage)))
@@ -1658,6 +1677,12 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 			return len(pending), err
 		})
 	}
+	// The Warrants badge counts the warrants waiting for the owner's
+	// signature (awaitsSignature, the queue's own predicate), only while the
+	// screen is offered.
+	if s.warrantsOn(feats) {
+		read("warrants awaiting a signature", &counts.Warrants, func() (int, error) { return warrantsAwaiting(ctx, db, now) })
+	}
 	// The Mishaps badge counts the reports since the owner last marked them
 	// reviewed, through the Overview's mishap item's own read.
 	if s.cfg.Events != nil {
@@ -1733,6 +1758,7 @@ type navCounts struct {
 	Plans     int // queue: captured plans awaiting the owner's approval
 	Held      int // queue: writes held for the owner (write screening, or restricted accounts' proposals)
 	Access    int // queue: access requests waiting (only while a project is locked or read grants are on)
+	Warrants  int // queue: warrants waiting for the owner's signature (only under peer_auth, with the feature on)
 	Locks     int // queue: repo lock declarations waiting for the owner
 	Mishaps   int // queue: agent-reported mishaps since the owner last marked them reviewed
 	Labs      int // the Settings feature card's data line only

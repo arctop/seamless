@@ -302,7 +302,7 @@ page covers what an executor does with what it receives.</p>
 </tr>
 <tr>
 <td>The owner's passkeys</td>
-<td>The <a href="#the-pinned-keys-document">pinned-keys document</a>, printed by <code>seamlessd approvers export --warrants</code></td>
+<td>The <a href="#the-pinned-keys-document">pinned-keys document</a>, from <strong>Export for executors</strong> on the console's <a href="../../reference/console/#approvers">Approvers</a> page, or printed by <code>seamlessd approvers export --warrants</code></td>
 </tr>
 <tr>
 <td>The owner's SSH keys</td>
@@ -319,7 +319,9 @@ page covers what an executor does with what it receives.</p>
 <a href="../../reference/cli-seamlessd/#seamlessd_approvers"><code>seamlessd approvers list</code></a>, run
 as the daemon's account: each line there shows its key's fingerprint. When a
 passkey is added or removed in Seamless, export again and re-pin: removing a
-credential in Seamless does not reach an executor that still pins it.</p>
+credential in Seamless does not reach an executor that still pins it. Seamless
+records each export, so the Approvers page and <code>seamlessd doctor</code>
+(<code>warrants.keys_export</code>) say when the passkeys changed since the last one.</p>
 <h2 id="the-objects">The objects</h2>
 <p>Every object is JSON. A warrant and a batch are hashed and signed over their
 <strong>canonical bytes</strong>: <a href="https://www.rfc-editor.org/rfc/rfc8785">RFC 8785</a> (the
@@ -625,8 +627,11 @@ base64url without padding (RFC 4648 section 5).</p>
 the WebAuthn ceremony with the warrant's hash (or the batch's) as the challenge
 and user verification required. An SSHSIG proof signs the canonical bytes
 themselves (or the batch's), never the hex hash:</p>
-<div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">ssh-keygen -Y sign -n seamless-warrant -O verify-required -f ~/.ssh/id_ed25519_sk warrant.json
+<div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">ssh-keygen -Y sign -n seamless-warrant -f ~/.ssh/id_ed25519_sk warrant.json
 </span></span></code></pre></div>
+<p>A security key signs with user verification only when it was made with
+<code>ssh-keygen -t ed25519-sk -O verify-required</code>: <code>-Y sign</code> takes no such
+option, and a signature without the flag is refused (check 9).</p>
 <h3 id="the-pinned-keys-document">The pinned-keys document (<code>seamless.warrant-keys/1</code>)</h3>
 <div class="code-block" data-lang="json"><pre class="chroma"><code><span class="line"><span class="cl"><span class="p">{</span><span class="nt">&#34;type&#34;</span><span class="p">:</span><span class="s2">&#34;seamless.warrant-keys/1&#34;</span><span class="p">,</span><span class="nt">&#34;generated_at&#34;</span><span class="p">:</span><span class="s2">&#34;2026-12-07T23:30:00Z&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl"> <span class="nt">&#34;rp_id&#34;</span><span class="p">:</span><span class="s2">&#34;localhost&#34;</span><span class="p">,</span><span class="nt">&#34;origins&#34;</span><span class="p">:[</span><span class="s2">&#34;http://localhost:8081&#34;</span><span class="p">],</span>

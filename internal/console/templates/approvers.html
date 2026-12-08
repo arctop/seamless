@@ -95,6 +95,41 @@
     <div class="ap-cmd"><code>seam touchid enroll</code>{{copyBtn "seam touchid enroll"}}</div>
   </div>
 </section>
+
+{{/* Export for executors (warrants_export.go): the passkeys under the
+     relying party as the document warrant executors pin. Only while the
+     Warrants screen is offered. */}}
+{{with .WarrantKeys}}
+<section class="ap-add ap-export" id="warrant-keys" aria-labelledby="ap-export-title" data-warrant-keys>
+  <h2 class="ap-kicker" id="ap-export-title">Export for executors</h2>
+  <div class="ap-panel">
+    <p class="ap-panel-head"><strong>The passkeys warrant executors pin</strong>{{hintFor "the pinned keys" "An executor verifies each warrant's passkey signature offline, against the keys it pinned from this document, and never fetches keys while it verifies. Touch ID keys are never exported: they sign an agent's access request, never a warrant."}}</p>
+    {{if .Changed}}<p class="ap-notice" data-keys-changed>{{icon "triangle-alert"}}<span>The passkeys changed since the last export, {{clockDate .ExportedAt}}: export again and re-pin every executor. An executor that pinned the old document still trusts what it lists, and knows nothing newer.</span></p>
+    {{else if .Exported}}<p class="ap-notice" data-keys-current>{{icon "check"}}<span>The last export, {{clockDate .ExportedAt}}, lists these passkeys.</span></p>
+    {{else}}<p class="ap-notice">{{icon "info"}}<span>Not exported yet.</span></p>{{end}}
+    {{if .Keys}}
+    <ul class="ap-export-keys" aria-label="Passkeys the export lists">
+      {{range .Keys}}<li><strong>{{.Name}}</strong> <code>{{.Fingerprint}}</code></li>{{end}}
+    </ul>
+    <p class="held-sub">Before an executor pins the document, check each fingerprint against <code>seamlessd approvers list</code>, run as the daemon's account. Relying party <code>{{.RPID}}</code>{{range .Origins}}, origin <code>{{.}}</code>{{end}}.</p>
+    {{else}}
+    <p class="held-sub">No passkey is added under <code>{{.RPID}}</code> yet: the document would list none, so an executor that pins it accepts SSH signatures only.</p>
+    {{end}}
+    {{if .Elsewhere}}<p class="held-sub">{{.Elsewhere}} passkey(s) enrolled under another relying party are left out: they cannot sign for this one.</p>{{end}}
+    {{if .Unrecorded}}<p class="held-sub">{{.Unrecorded}} passkey(s) enrolled before Seamless recorded relying parties are left out: enroll them again to export them.</p>{{end}}
+    {{if .Problem}}
+    <p class="ap-notice">{{icon "triangle-alert"}}<span>The document cannot be built: {{.Problem}}</span></p>
+    {{else}}
+    <form method="post" action="/console/warrants/keys" id="warrant-keys-form" class="approver-form">
+      <button class="btn primary" type="submit" id="warrant-keys-go">{{icon "arrow-down-to-line"}}Export for executors</button>
+    </form>
+    <p class="held-sub">Or in your own terminal, as the daemon's account:</p>
+    <div class="ap-cmd"><code>{{.Command}}</code>{{copyBtn .Command}}</div>
+    <p class="ap-status" id="warrant-keys-status" data-live-skip role="status" aria-live="polite"></p>
+    {{end}}
+  </div>
+</section>
+{{end}}
 </div>
 {{end}}
 {{end}}
@@ -191,6 +226,38 @@ window.SEAM_NO_BUILD_RELOAD = true; // nor by the reload a new build asks for (l
   }
   enhance();
   document.addEventListener('seam:content-updated', enhance);
+  // Export for executors: the document arrives as a download, and the page
+  // then says it is current.
+  function enhanceExport() {
+    var form = document.getElementById('warrant-keys-form');
+    if (!form || form._seamWired) return;
+    form._seamWired = true;
+    var status = document.getElementById('warrant-keys-status');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var go = document.getElementById('warrant-keys-go');
+      if (go) go.disabled = true;
+      fetch(form.action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('the export failed (' + res.status + ')');
+          return res.blob();
+        }).then(function (blob) {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'seamless-warrant-keys.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+          if (status) status.textContent = 'Exported seamless-warrant-keys.json. Check the fingerprints before an executor pins it.';
+          return refresh();
+        }).catch(function (err) {
+          if (status) status.textContent = err && err.message ? err.message : 'The export failed.';
+        }).finally(function () { if (go) go.disabled = false; });
+    });
+  }
+  enhanceExport();
+  document.addEventListener('seam:content-updated', enhanceExport);
 })();
 </script>
 {{end}}

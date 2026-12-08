@@ -1341,6 +1341,28 @@ document. It must name the executor and be one of the catalogs
 under an older one that the owner has not signed; the same document again
 changes nothing.
 
+### seam warrant sign {#seam_warrant_sign}
+
+```bash
+seam warrant sign <id> --key FILE [--yes] [--json]
+```
+
+The owner's: signs a warrant, or a batch made on the console's
+[Warrants](https://thereisnospoon.org/docs/reference/console/#warrants) screen, with an SSH key of your own.
+It fetches the canonical bytes from the console (a batch's, and those of every
+warrant it lists, each checked against the hash the batch lists), prints every
+field read from those very bytes, asks, then runs `ssh-keygen -Y sign -n
+seamless-warrant -f FILE` over exactly them and attaches the signature, which
+Seamless checks before the warrant is signed. A console page that lied could
+not change what you approve here: the fields come from the bytes you sign.
+
+A security key (`sk-ssh-ed25519`, `sk-ecdsa`) must have been made with
+`ssh-keygen -O verify-required`, so its signature records your PIN; one without
+user verification is refused. With `warrants.ssh_signers` set the key must be one
+that file allows; the executor verifies the signature in every case. `--yes`
+signs without asking, once the fields are printed. Run it in your own terminal:
+the console refuses a process an agent started.
+
 ### For executors that cannot link the Go package
 
 An executor verifies each warrant offline, against keys it pinned;

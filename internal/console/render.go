@@ -103,6 +103,9 @@ var pageNames = []string{
 	"memories", "notes", "retrieval", "tasks", "plans", "labs", "trials", "gardener", "settings", "event", "error",
 	"feature_off", "held", "approvers", "access", "access_one", "unlock", "lock", "system", "privacy", "diary",
 	"mishaps",
+	// The Warrants screen: its queue, a warrant's page and a batch's
+	// (warrants.go), one template.
+	"warrants",
 }
 
 // peekNames are the entity detail templates. Each templates/peek_<name>.html

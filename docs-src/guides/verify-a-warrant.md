@@ -38,7 +38,7 @@ Set up once, never fetched while verifying:
 |---|---|
 | Its own name | The executor's configuration. Every warrant names one `audience`; a warrant for any other is refused |
 | Its catalog | The catalog document the executor declared: its actions, each with a parameter schema and the ways it may be approved. A warrant carries the catalog's hash |
-| The owner's passkeys | The [pinned-keys document](#the-pinned-keys-document), printed by `seamlessd approvers export --warrants` |
+| The owner's passkeys | The [pinned-keys document](#the-pinned-keys-document), from **Export for executors** on the console's [Approvers](/reference/console/#approvers) page, or printed by `seamlessd approvers export --warrants` |
 | The owner's SSH keys | An OpenSSH `allowed_signers` file, for example `owner namespaces="seamless-warrant" sk-ssh-ed25519@openssh.com AAAA...` |
 | A spent-nonce store | The executor's own record of the warrants it has claimed, kept across restarts |
 
@@ -46,7 +46,9 @@ Before pinning the passkeys, check each `fingerprint` in the document against
 [`seamlessd approvers list`](/reference/cli-seamlessd/#seamlessd_approvers), run
 as the daemon's account: each line there shows its key's fingerprint. When a
 passkey is added or removed in Seamless, export again and re-pin: removing a
-credential in Seamless does not reach an executor that still pins it.
+credential in Seamless does not reach an executor that still pins it. Seamless
+records each export, so the Approvers page and `seamlessd doctor`
+(`warrants.keys_export`) say when the passkeys changed since the last one.
 
 ## The objects
 
@@ -185,8 +187,12 @@ and user verification required. An SSHSIG proof signs the canonical bytes
 themselves (or the batch's), never the hex hash:
 
 ```bash
-ssh-keygen -Y sign -n seamless-warrant -O verify-required -f ~/.ssh/id_ed25519_sk warrant.json
+ssh-keygen -Y sign -n seamless-warrant -f ~/.ssh/id_ed25519_sk warrant.json
 ```
+
+A security key signs with user verification only when it was made with
+`ssh-keygen -t ed25519-sk -O verify-required`: `-Y sign` takes no such
+option, and a signature without the flag is refused (check 9).
 
 ### The pinned-keys document (`seamless.warrant-keys/1`) {#the-pinned-keys-document}
 
