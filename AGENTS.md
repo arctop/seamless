@@ -2396,7 +2396,8 @@ browser's local time); a task claim is a claim, never a lock.
 
 A sidebar number asks for something or is live, never a total (`screens.go`'s
 `badgeKind`): a queue (Access requests, Mishaps, Plans, Tasks, Locks,
-Gardener, Held) is drawn only while something waits on the owner, and lights
+Board, Warrants, Gardener, Held) is drawn only while something waits on the
+owner, and lights
 the collapsed
 rail's dot and the phone bar's menu button; the one pulse (Now) is drawn at
 every value. Each queue counts what the Overview's matching needs item counts
@@ -2405,7 +2406,10 @@ every value. Each queue counts what the Overview's matching needs item counts
 request's handle, one badge at a time: a read that fails costs its badge,
 never the page. A new badge names its kind
 (`TestSbBadges_EveryBadgeHasAKindAndAField`), and
-`TestSbQueues_EqualTheNeedsModel` holds the two surfaces equal.
+`TestSbQueues_EqualTheNeedsModel` holds the two surfaces equal. The Warrants
+badge, a peer_auth screen outside the registry, counts the Overview's
+`warrant-signature` item through `warrantsAwaiting` (over `awaitsSignature`),
+held equal by `TestWr6Needs_TheBadgeEqualsTheItem`.
 
 A confirmation asks in the page, never through a native `confirm()`: give the
 submit button `data-confirm="<what happens>"` (and `data-confirm-label`, the

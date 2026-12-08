@@ -369,7 +369,7 @@ A number beside a section is one of two kinds:
 
 | Kind | Sections | Shows |
 |---|---|---|
-| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Board (agent statuses that ask for you, since you last marked the inbox read), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
+| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Board (agent statuses that ask for you, since you last marked the inbox read), Warrants (warrants waiting for your signature, under peer_auth with [warrants](#warrants) on), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
 | **Live** | Now | The agents live right now, dimmed at zero. |
 
 The other sections carry no number: their totals are on the
@@ -717,7 +717,8 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   you (while a project is locked or access requests are on), writes held for
   your review (with write screening on, or restricted accounts' proposals),
   lock declarations waiting for you (with repo locks on), open gates waiting
-  on you (then gates waiting on someone else, named), captured plans
+  on you (then gates waiting on someone else, named), warrants waiting for
+  your signature (under peer_auth with [warrants](#warrants) on), captured plans
   presented and awaiting your approval, claims that lapsed, and tasks marked in
   progress with no claim. Then your own queues: mishaps to review, agent
   statuses on the [message board](#board) that ask for you (with the board on),
@@ -732,8 +733,9 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   for one plan or one lock declaration, **Release claim** for one lapsed or
   claimless claim - posting to the same route the task, plan or lock page
   posts to, and coming back here: the strip redraws in place, without a
-  reload. Access requests and held writes are decided on their own pages
-  (an approval is a passkey ceremony; a held write is read first). A card
+  reload. Access requests, held writes and warrants are decided on their own
+  pages (an approval or a signature is a passkey ceremony; a held write is read
+  first). A card
   whose optional feature is off does not exist.
 - **Agent-reported mishaps** - the mishap card counts every report since you
   last marked them reviewed on the [Mishaps](#mishaps) screen (every report
@@ -819,8 +821,9 @@ the reaper runs.
 
 `?format=json` answers the page's model at every level: `Attention` is the
 needs-you list, each item with its `Kind` (a stable key: `access`, `held`,
-`lock-declarations`, `gates`, `gates-others`, `step-approval`, `plan-approval`,
-`claims-lapsed`, `claims-unclaimed`, `mishaps`, `updates`, `backups`,
+`lock-declarations`, `gates`, `gates-others`, `step-approval`,
+`warrant-signature`, `plan-approval`, `claims-lapsed`, `claims-unclaimed`,
+`mishaps`, `board-inbox`, `updates`, `backups`,
 `proposals`, `auto-applied`, `stale`, `finish-line`), `Count`, `Title`,
 `Sub`, `Href`, `Blocking` when an agent is blocked on it, and its `Action`
 (the route it posts and its fields) when one step settles it; `Motion` is
@@ -2535,7 +2538,8 @@ elsewhere the screen and its routes do not exist (with the feature off they
 answer the switched-off page). A warrant asks to run one action of an executor's
 catalog: a program outside Seamless that verifies your signature offline, claims
 the warrant once, acts and sends a receipt. Seamless records warrants and never
-runs an action. The sidebar's count is the warrants waiting for your signature.
+runs an action. The sidebar's count is the warrants waiting for your signature,
+as is the Overview's **Needs you** card for them (`warrant-signature`).
 
 - **Waiting for your signature** - each warrant with its action, executor,
   requester, time left, the start of its hash and the executor's precheck flags.
