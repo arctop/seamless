@@ -539,6 +539,9 @@ type wrWarrantData struct {
 	// has claimed.
 	CanDecline bool `json:"can_decline"`
 	CanRevoke  bool `json:"can_revoke"`
+	// ChainBox is a scope warrant's renewal chain and its Renew link
+	// (warrantChainBox, warrant_renewal.go); nil for any other warrant.
+	ChainBox *wrChainBox `json:"chain_box,omitempty"`
 }
 
 // wrPrecheckRow is one precheck.
@@ -753,6 +756,9 @@ func (s *Service) wrWarrantDataFor(r *http.Request, w store.Warrant) (wrWarrantD
 	}
 	d.CanDecline = w.State == store.WarrantRequested
 	d.CanRevoke = w.State == store.WarrantSigned && w.ClaimedBy == ""
+	if d.ChainBox, err = s.warrantChainBox(ctx, w.ID); err != nil {
+		return wrWarrantData{}, err
+	}
 	return d, nil
 }
 

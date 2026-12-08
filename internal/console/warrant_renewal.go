@@ -17,7 +17,7 @@ package console
 // the batch page are WR3's (/console/warrants, /console/warrants/{id}). This
 // file gives that page one hook, warrantChainBox and the "warrant-chain"
 // block of templates/warrant_chain_shared.html: the chain list and its Renew
-// link (see WR5 HOOK below).
+// link, which the page draws in its "warrant-renewal" block (ChainBox).
 //
 // Every route is behind the warrants feature and the warrants service
 // (Config.WarrantRenewals; nil -- no peer_auth -- is a 404). A warrant of a
@@ -39,20 +39,10 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
-	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/warrants"
 	"github.com/arctop/seamless/warrant"
 )
-
-// wrGated is gated(features.Warrants, h). INTEGRATION NOTE: it stands in
-// for the gate in Register until the warrants feature's registry entry lists
-// its route prefix, /console/warrants, with the warrant queue (WR3); the
-// guard TestGatedRoutes_AreCoveredByARegistryRoutePrefix holds every
-// gated(...) route in console.go to a listed prefix, and that prefix needs
-// the queue's route. Once both land, Register gates these routes with
-// gated(features.Warrants, ...) like every other.
-func (s *Service) wrGated(h http.HandlerFunc) http.HandlerFunc { return s.gate(features.Warrants, h) }
 
 // renewalSvc is the warrants service the renewal routes use (one place to
 // repoint should the console's Config carry it under another name).
@@ -136,8 +126,8 @@ type wrChainBox struct {
 	PendingHref string `json:"pending_href,omitempty"`
 }
 
-// WR5 HOOK (for WR3's warrant page, /console/warrants/{id}): call
-// s.warrantChainBox(ctx, id) and, when it answers a box, draw it with
+// warrantChainBox is the chain box beside warrant id on its page
+// (/console/warrants/{id}, wrWarrantData.ChainBox), drawn by
 // {{template "warrant-chain" .}} from templates/warrant_chain_shared.html,
 // which that page's template set parses (as warrant_renewal.html's does). A
 // warrant that is not a scope warrant answers nil, and the page draws
@@ -461,7 +451,7 @@ func (s *Service) warrantRenewForm(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r, "Warrant "+v.Warrant.ID+" is not a scope warrant: only a scope warrant is renewed.")
 		return
 	}
-	// The same chain box the warrant page draws (the WR5 HOOK).
+	// The same chain box the warrant page draws (warrantChainBox).
 	box, err := s.warrantChainBox(r.Context(), v.Warrant.ID)
 	if err != nil || box == nil {
 		s.serverError(w, r, fmt.Errorf("console: scope warrant %s has no chain: %w", v.Warrant.ID, err))

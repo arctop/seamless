@@ -643,6 +643,11 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		if name == "tasks" {
 			files = append(files, "templates/task_shared.html")
 		}
+		// A scope warrant's renewal chain, beside the warrant's page
+		// (warrant_renewal.go).
+		if name == "warrants" {
+			files = append(files, "templates/warrant_chain_shared.html")
+		}
 		// An item's own page (item_shared.html) and the project switcher
 		// (scope_shared.html), beside the screens that draw them.
 		if name == "memories" || name == "notes" || name == "tasks" || name == "plans" {

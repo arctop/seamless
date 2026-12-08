@@ -222,7 +222,7 @@
 </section>
 {{end}}
 
-{{/* WR5's spot: a scope warrant's renewal and its chain go here. */}}
+{{/* A scope warrant's renewal chain and its Renew link (warrant_renewal.go). */}}
 {{template "warrant-renewal" .}}
 
 {{if .Proofs}}
@@ -260,8 +260,10 @@
 </div>
 {{end}}
 
-{{/* WR5 fills this: the renewal page's link and the scope warrant's chain. */}}
-{{define "warrant-renewal"}}{{end}}
+{{/* The renewal page's link (a renewal waiting for the owner) and the scope
+     warrant's chain: the "warrant-chain" block of warrant_chain_shared.html,
+     over wrWarrantData.ChainBox (nil draws nothing). */}}
+{{define "warrant-renewal"}}{{template "warrant-chain" .ChainBox}}{{end}}
 
 {{/* The signing controls, a warrant's or a batch's (wrSigning). */}}
 {{define "wr-sign"}}
