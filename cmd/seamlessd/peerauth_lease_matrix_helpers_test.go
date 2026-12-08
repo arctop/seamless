@@ -274,7 +274,8 @@ func newLMDaemon(t *testing.T) *lmDaemon {
 	// their own matrix rows, and a restricted account's binding rules are
 	// held whether or not screening is on.
 	feats := config.Features{Research: true, RepoLocks: true}
-	feats.Tell = true // the tell feature: session_tell is registered and probed
+	feats.Tell = true         // the tell feature: session_tell is registered and probed
+	feats.MessageBoard = true // and the board's three tools
 	ret.SetFeaturesConfig(feats)
 	screen := screening.New(screening.Config{DB: db, Files: mgr, Events: rec, Gardener: garden,
 		Enabled: func(context.Context) bool { return false }})
@@ -497,6 +498,10 @@ func (d *lmDaemon) plantItems(t *testing.T, cli *mcpclient.Client, project, secr
 	})
 	it.trialID = trial["id"].(string)
 	lmCallOK(t, cli, "session_update", map[string]any{"findings": lmSearch + " " + secret + " findings"})
+	// A board channel homed here, named after the plan, with the secret in a
+	// message: its name and its messages are this project's content.
+	lmCallOK(t, cli, "board_channel", map[string]any{"action": "open", "name": it.plan})
+	lmCallOK(t, cli, "board_post", map[string]any{"to": "channel:" + it.plan, "text": secret + " board message"})
 	// A call carrying content in its arguments: its tool.call event is this
 	// project's content too.
 	_, _ = paCall(t, cli, "recall", map[string]any{"query": lmSearch + " " + secret})
@@ -639,6 +644,15 @@ func lmToolProbes(it lmItems) map[string][]map[string]any {
 		// The tell feature: the target's session told about its own notes,
 		// by name and by id.
 		"session_tell": {{"to": it.sessName, "note": it.noteID}, {"to": it.sessID, "note": it.planNoteID}},
+
+		// The board: a message to the target's session by name and by id and
+		// into its channel (named after its plan), joining that channel, and
+		// reading: the caller's own messages, and a message id that names
+		// none (a note's).
+		"board_post": {{"to": it.sessName, "text": "outsider message"}, {"to": it.sessID, "text": "outsider message"},
+			{"to": "channel:" + it.plan, "text": "outsider message"}},
+		"board_read":    {{}, {"id": it.noteID}, {"channel": it.plan}},
+		"board_channel": {{"action": "list"}, {"action": "join", "name": it.plan}},
 	}
 }
 

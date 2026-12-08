@@ -194,6 +194,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../reference/mcp/locks/">Repo locks</a></li>
         
+        <li><a href="../../reference/mcp/board/">Message board</a></li>
+        
         <li><a href="../../reference/mcp/lab-gardener-usage/">Lab, gardener &amp; usage</a></li>
         
         <li><a href="../../reference/cli-seam/">seam CLI</a></li>
@@ -316,7 +318,7 @@ session ULID.</li>
 transport failures.</li>
 </ul>
 <h2 id="the-tool-surface">The tool surface</h2>
-<p>Seamless registers <strong>38 tools</strong>, and a 39th, <code>access_request</code>, on a daemon whose
+<p>Seamless registers <strong>41 tools</strong>, and a 42nd, <code>access_request</code>, on a daemon whose
 <code>peer_auth</code> locks a project, or whose access requests (<code>isolation.requests</code>) are
 on without <code>peer_auth</code>. They are documented in groups:</p>
 <div class="table-wrap">
@@ -348,6 +350,10 @@ on without <code>peer_auth</code>. They are documented in groups:</p>
 <td><a href="../../reference/mcp/locks/">Repo locks</a></td>
 <td><code>locks_list</code>, <code>locks_declare</code>, <code>locks_acquire</code>, <code>locks_release</code> (an optional feature)</td>
 </tr>
+<tr>
+<td><a href="../../reference/mcp/board/">Message board</a></td>
+<td><code>board_post</code>, <code>board_read</code>, <code>board_channel</code> (an optional feature)</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -356,7 +362,7 @@ smaller. Tools belonging to an
 <a href="../../reference/console/#optional-features">optional feature</a> are hidden from
 <code>tools/list</code> while that feature is off, and a call to one is refused as an
 unknown tool. Optional features ship off, so a fresh install advertises fewer
-than 38 until you turn one on - each affected tool says so on its own reference
+than 41 until you turn one on - each affected tool says so on its own reference
 page. Nothing about registration changes: the catalog these pages are generated
 from, and the registered-tool count <code>seamlessd doctor</code> asserts, stay the full
 set either way.</p>

@@ -285,9 +285,10 @@ func TestUsageSummaryDescriptionRecordsTotalsDecision(t *testing.T) {
 // TestToolCountMatchesRegistered mirrors the doctor assertion: the server must
 // register exactly ToolCount tools (26 at P4; 28 with tasks_claim + tasks_release;
 // 29 with gardener_request; 30 with gardener_split; 31 with favorite_set;
-// 33 with memory_edit + notes_edit).
+// 33 with memory_edit + notes_edit; 41 with the repo locks, session_tell and
+// the message board's three).
 func TestToolCountMatchesRegistered(t *testing.T) {
 	srv := mcpserver.New(mcpserver.Config{})
 	require.Equal(t, mcpserver.ToolCount, srv.NumTools())
-	require.Equal(t, 38, mcpserver.ToolCount)
+	require.Equal(t, 41, mcpserver.ToolCount)
 }

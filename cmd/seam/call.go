@@ -45,6 +45,7 @@ var callTools = []string{
 	"favorite_set",
 	"locks_list", "locks_declare", "locks_acquire", "locks_release",
 	"session_tell",
+	"board_post", "board_read", "board_channel",
 	"access_request",
 }
 

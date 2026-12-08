@@ -170,15 +170,18 @@ func (r *gmRig) reads(cli *mcpclient.Client, who string, target gmItems, granted
 		}
 	}
 	// lab_open answers with the lab's recent trials: the granted target's
-	// show only to a holder, and it leaves the target unchanged.
+	// show only to a holder, and it leaves the target unchanged. board_read
+	// shows the caller's own messages, which never hold the target's.
 	for tool, probes := range gmStateProbes(target) {
-		for i, args := range probes {
-			items, isErr := gmCall(t, cli, tool, args)
+		for i, p := range probes {
+			items, isErr := gmCall(t, cli, tool, p.args)
 			text := gmText(items)
-			what := who + ": " + tool + " probe " + string(rune('0'+i)) + " " + mustJSON(t, args)
+			what := who + ": " + tool + " probe " + string(rune('0'+i)) + " " + mustJSON(t, p.args)
 			if granted {
 				require.False(t, isErr, "%s: %s", what, text)
-				require.Contains(t, text, target.secret, "%s: the granted project's trials show", what)
+				if p.want {
+					require.Contains(t, text, target.secret, "%s: the granted project's content shows", what)
+				}
 				gmNoSecretsBut(t, text, what, target.project)
 			} else {
 				gmNoSecretsBut(t, text, what)

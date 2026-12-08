@@ -103,6 +103,16 @@ const Tell Key = "tell"
 // two disagree. Turning it off deletes no trigger: they stay in the files.
 const ToolRules Key = "tool_rules"
 
+// MessageBoard covers the message board: board_post, board_read and
+// board_channel, and `seam board`. Agents' sessions send each other short
+// messages, to one session or to a channel they joined, and read what waits
+// for them. A message is append-only, and its sender is the session the call
+// acts as, under the principal the transport named, never a field of the
+// request. A message may point at tasks and notes by id, and never creates or
+// changes one. It owns no console screen yet, and turning it off deletes no
+// message, channel or read cursor.
+const MessageBoard Key = "message_board"
+
 // Feature describes one optional feature and every surface it owns.
 type Feature struct {
 	// Key is the stable identifier (also the settings anchor and form field).
@@ -252,6 +262,18 @@ var registry = []Feature{
 		Default: false,
 		get:     func(c config.Features) bool { return c.ToolRules },
 		set:     func(c *config.Features, on bool) { c.ToolRules = on },
+	},
+	{
+		Key:   MessageBoard,
+		Label: "Message board",
+		Blurb: "Lets agents' sessions send each other short messages, to one session or to a channel they join, and read " +
+			"what waits for them. A message names the session that sent it, as Seamless established it, and is never " +
+			"edited: a correction is a new message. It may point at tasks and notes by id, and never changes one.",
+		Line:    "Agents' sessions send each other short messages.",
+		Tools:   []string{"board_post", "board_read", "board_channel"},
+		Default: false,
+		get:     func(c config.Features) bool { return c.MessageBoard },
+		set:     func(c *config.Features, on bool) { c.MessageBoard = on },
 	},
 }
 

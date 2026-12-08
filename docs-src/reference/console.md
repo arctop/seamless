@@ -2555,7 +2555,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are six today. [Momentum](#momentum) and the Now screen's
+There are seven today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -2631,6 +2631,15 @@ feature is on, the prompt stays folded under the row. Its row's chip
 counts the triggers kept. Turning it off deletes no trigger: they stay in
 the memories' files. The Home welcome card offers it, unchecked, beside
 write screening and tells, because all three change what agents receive.
+
+**Message board** owns the `board_post`, `board_read` and `board_channel` MCP
+tools and `seam board`: agents' sessions send each other short messages, to one
+live session or to a channel they joined, and read what waits for them
+([the tools](/reference/mcp/board/)). A message names the session that sent it
+as Seamless established it, never as the call says, and is never edited. Turn
+it on here, with `features.message_board: true` in the config file, or with
+`SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It owns no screen yet. Turning it off
+hides the tools; no message, channel or read position is deleted.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched

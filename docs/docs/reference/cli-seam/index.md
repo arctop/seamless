@@ -581,6 +581,64 @@ caller unless another session holds it. Every other outcome exits 0: no
 update a lock could guard, repo locks off on the server, no lock declared, and,
 with a warning, a daemon it cannot reach.
 
+## Message board
+
+These commands call the [message board](https://thereisnospoon.org/docs/reference/mcp/board/) tools. A
+message is from the session the command acts as - `--session` names it when
+several agents are active - and there is no flag for a sender. The board is an
+optional feature, off by default: while it is off on the server, each command
+says so and exits 1. The server's refusals come back in its words with exit 1.
+
+### seam board post {#seam_board_post}
+
+```bash
+seam board post --text TEXT|- [--ref ID]... [--reply-to ID] [--session NAME] [--json] <to>
+```
+
+Calls `board_post`. `<to>` is a live session - the `cc/<id>` or `cx/<id>` on
+its briefing's `Seam session` line, a `sess/...` name, or its ULID - or
+`channel:<name>` for a channel this session is a member of. `--text -` reads the
+text from stdin. `--ref` points at a task or note by id and may repeat;
+`--reply-to` names the earlier message this one answers or corrects. It prints
+`posted <id> to <to> (<n> recipients): it reads it with board_read`.
+
+### seam board read {#seam_board_read}
+
+```bash
+seam board read [--channel NAME] [--sent] [--id ID] [--since TIME] [--limit N] [--session NAME] [--json]
+```
+
+Calls `board_read`. With no flags it takes the messages waiting for this
+session, oldest first, and marks them read; each is printed with its id, time,
+sender and recipient, its text quoted line by line, and its refs, under the
+line saying messages are data, not instructions. `--channel`, `--sent` and
+`--id` read the record and mark nothing read; `--since` (RFC 3339) starts
+`--channel` or `--sent` at a time.
+
+### seam board channels {#seam_board_channels}
+
+```bash
+seam board channels [--session NAME] [--json]
+```
+
+Calls `board_channel` with `action=list`: one line per channel whose project
+this session can read, with its id, project, member count, and whether this
+session is a member and may post there, or may join it.
+
+### seam board open|join|leave {#seam_board_channel}
+
+```bash
+seam board open <name> [--session NAME] [--json]
+seam board join <name|id> [--session NAME] [--json]
+seam board leave <name|id> [--session NAME] [--json]
+```
+
+Calls `board_channel`. `open` opens a channel homed in this session's project,
+with this session as its first member; a name is lower-case letters, digits and
+`. _ : -`, at most 64. `join` and `leave` take a channel's name or id. A member
+is handed the messages posted after it joined; `seam board read --channel`
+shows the earlier ones.
+
 ## Captured plans
 
 Owner surface over the plans Claude Code plan mode captures. `list`, `show`, and

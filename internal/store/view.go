@@ -117,7 +117,22 @@ var viewTables = []struct {
 	// A memory's triggers (migration 062) are its content: hidden with the
 	// memory, by the project it is in.
 	{"memory_triggers", "memory_id NOT IN %[3]s"},
+	// The message board (migration 065). A channel is its home's content
+	// (its name included); a membership and a cursor are about one session
+	// and one channel; a message is its sender's and its recipient's (a
+	// session, or a channel and so its home), and is hidden with either. The
+	// channels in a hidden home are a subquery over the main table, so every
+	// view hides what the channels view does.
+	{"board_channels", "home_project NOT IN %[1]s"},
+	{"board_members", "session_id NOT IN %[2]s AND channel_id NOT IN " + hiddenBoardChannelsSQL},
+	{"board_messages", "sender_project NOT IN %[1]s AND sender_session NOT IN %[2]s AND to_session NOT IN %[2]s" +
+		" AND to_channel NOT IN " + hiddenBoardChannelsSQL},
+	{"board_cursors", "session_id NOT IN %[2]s AND channel_id NOT IN " + hiddenBoardChannelsSQL},
 }
+
+// hiddenBoardChannelsSQL is the channels homed in a hidden project, for the
+// board's views (a fmt verb, filled with the hidden-slug set).
+const hiddenBoardChannelsSQL = `(SELECT id FROM main.board_channels WHERE home_project IN %[1]s AND id IS NOT NULL)`
 
 // payloadVisible keeps a row whose JSON payload mentions no hidden slug and no
 // hidden item id. A payload that is not valid JSON is hidden rather than

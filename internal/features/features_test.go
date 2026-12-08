@@ -75,13 +75,14 @@ func TestRegistry_DiaryEntry(t *testing.T) {
 
 func TestRegistry_OrderIsResearchThenScreeningThenRepoLocksThenDiary(t *testing.T) {
 	reg := Registry()
-	require.Len(t, reg, 6)
+	require.Len(t, reg, 7)
 	require.Equal(t, Research, reg[0].Key, "registry order is the Settings card order")
 	require.Equal(t, Screening, reg[1].Key)
 	require.Equal(t, RepoLocks, reg[2].Key)
 	require.Equal(t, Diary, reg[3].Key)
 	require.Equal(t, Tell, reg[4].Key)
 	require.Equal(t, ToolRules, reg[5].Key)
+	require.Equal(t, MessageBoard, reg[6].Key)
 }
 
 func TestRegistry_WellFormed(t *testing.T) {
@@ -130,17 +131,19 @@ func TestHiddenTools(t *testing.T) {
 	hidden := HiddenTools(config.Features{Research: false})
 	require.Equal(t, map[string]bool{"lab_open": true, "trial_record": true, "trial_query": true,
 		"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true,
-		"session_tell": true}, hidden)
+		"session_tell": true, "board_post": true, "board_read": true, "board_channel": true}, hidden)
 	require.Equal(t, map[string]bool{"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true,
-		"session_tell": true},
+		"session_tell": true, "board_post": true, "board_read": true, "board_channel": true},
 		HiddenTools(config.Features{Research: true}), "repo locks stay hidden until they are on")
 
-	require.Empty(t, HiddenTools(config.Features{Research: true, RepoLocks: true, Tell: true}),
+	require.Empty(t, HiddenTools(config.Features{Research: true, RepoLocks: true, Tell: true, MessageBoard: true}),
 		"with every feature on, nothing is hidden")
 	require.Equal(t, HiddenTools(config.Features{}), HiddenTools(config.Features{Diary: true}),
 		"the Diary hides and shows no agent tool")
-	require.Equal(t, map[string]bool{"session_tell": true}, HiddenTools(config.Features{Research: true, RepoLocks: true}),
-		"tells stay hidden until they are on")
+	require.Equal(t, map[string]bool{"session_tell": true}, HiddenTools(config.Features{Research: true, RepoLocks: true,
+		MessageBoard: true}), "tells stay hidden until they are on")
+	require.Equal(t, map[string]bool{"board_post": true, "board_read": true, "board_channel": true},
+		HiddenTools(config.Features{Research: true, RepoLocks: true, Tell: true}), "the board stays hidden until it is on")
 }
 
 func TestToolOwners(t *testing.T) {
@@ -148,7 +151,27 @@ func TestToolOwners(t *testing.T) {
 	require.Equal(t, Research, owners["trial_record"])
 	require.Equal(t, RepoLocks, owners["locks_acquire"])
 	require.Equal(t, Tell, owners["session_tell"])
-	require.Len(t, owners, 8)
+	require.Equal(t, MessageBoard, owners["board_post"])
+	require.Len(t, owners, 11)
+}
+
+func TestRegistry_MessageBoardEntry(t *testing.T) {
+	f, ok := Get(MessageBoard)
+	require.True(t, ok)
+	require.Equal(t, Key("message_board"), f.Key)
+	require.Equal(t, "Message board", f.Label)
+	require.NotEmpty(t, f.Blurb)
+	require.LessOrEqual(t, len([]rune(f.Line)), lineMax)
+	require.Equal(t, []string{"board_post", "board_read", "board_channel"}, f.Tools)
+	require.Empty(t, f.NavIDs, "the board owns no console screen yet")
+	require.Empty(t, f.RoutePrefixes)
+	require.Empty(t, f.Surfaces)
+	require.Empty(t, f.Skill)
+	require.False(t, f.Default, "optional features ship off")
+
+	var c config.Features
+	f.Set(&c, true)
+	require.Equal(t, config.Features{MessageBoard: true}, c, "the board's switch is features.message_board and nothing else")
 }
 
 func TestRegistry_TellEntry(t *testing.T) {

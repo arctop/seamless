@@ -74,6 +74,7 @@ sections:
       - mcp/notes-projects-capture.md
       - mcp/tasks.md
       - mcp/locks.md
+      - mcp/board.md
       - mcp/lab-gardener-usage.md
       - cli-seam.md
       - cli-seamlessd.md

@@ -68,6 +68,8 @@ func Catalog() []mcp.Tool {
 	tools = append(tools, lkCatalog()...)
 	// The tell feature (tools_tell.go).
 	tools = append(tools, sessionTellTool())
+	// The message board feature (tools_board.go).
+	tools = append(tools, boardPostTool(), boardReadTool(), boardChannelTool())
 	// LockedOnlyTools, registered only while peer_auth locks a project.
 	tools = append(tools, accessRequestTool())
 	// addTool declares the session= handle on every tool it registers; the docs

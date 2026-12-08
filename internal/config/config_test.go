@@ -542,6 +542,37 @@ features:
 	require.Error(t, err, "present but uninterpretable is an error, never a silent default")
 }
 
+// The message board is an optional feature like the others: off by default,
+// on from the file, and the environment wins over the file in both directions.
+func TestLoadFrom_FeaturesMessageBoardFileAndEnv(t *testing.T) {
+	cfg, err := LoadFrom("")
+	require.NoError(t, err)
+	require.False(t, cfg.Features.MessageBoard, "the board ships off")
+
+	path := writeConfig(t, `
+features:
+  message_board: true
+`)
+	cfg, err = LoadFrom(path)
+	require.NoError(t, err)
+	require.True(t, cfg.Features.MessageBoard)
+	require.False(t, cfg.Features.Tell, "the board key turns on nothing else")
+
+	t.Setenv("SEAMLESS_FEATURES_MESSAGE_BOARD", "false")
+	cfg, err = LoadFrom(path)
+	require.NoError(t, err)
+	require.False(t, cfg.Features.MessageBoard, "env wins over file")
+
+	t.Setenv("SEAMLESS_FEATURES_MESSAGE_BOARD", "1")
+	cfg, err = LoadFrom("")
+	require.NoError(t, err)
+	require.True(t, cfg.Features.MessageBoard, "env alone enables the feature")
+
+	t.Setenv("SEAMLESS_FEATURES_MESSAGE_BOARD", "sometimes")
+	_, err = LoadFrom("")
+	require.Error(t, err, "present but uninterpretable is an error, never a silent default")
+}
+
 func TestLoadFrom_FeaturesStrictYAML(t *testing.T) {
 	path := writeConfig(t, `
 features:
@@ -884,7 +915,7 @@ features:
 
 	raw, err := json.Marshal(cfg.Features)
 	require.NoError(t, err)
-	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tell":false,"tool_rules":false}`, string(raw))
+	require.JSONEq(t, `{"research":true,"screening":false,"repo_locks":false,"diary":false,"tell":false,"tool_rules":false,"message_board":false}`, string(raw))
 	require.Equal(t, []string{"SEAMLESS_FEATURES_MOMENTUM", "SEAMLESS_FEATURES_GAMIFICATION"}, RetiredFeatureEnv)
 }
 
