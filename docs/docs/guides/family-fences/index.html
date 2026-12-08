@@ -325,15 +325,19 @@ welcome card offers beside the level choice.</li>
 accounts' family-shaped reach, the <code>family_change</code> tool and the approval of
 proposed tasks. It never gates enforcement: a fence you made keeps holding
 with the switch off (<a href="#when-the-switch-is-off">below</a>).</p>
-<p>Two settings go with it:</p>
+<p>Two things go with it:</p>
 <ul>
-<li><strong><code>isolation.requests: true</code>.</strong> Without it, the fences judge the session
-each call is bound to, and an agent can change its binding: one that read a
-compartment could bind to a plain member and write there. With it, the
-fences judge each conversation by everything it read
+<li><strong>Access requests come with the switch.</strong> While it is on, access requests
+are on too, as if <code>isolation.requests</code> were true, and turning it off returns
+them to <code>isolation.requests</code>'s own value, both without a restart. With them,
+the fences judge each conversation by everything it read
 (<a href="../../concepts/project-isolation/#the-one-rule">the one rule</a>), and a crossing
-becomes a request you approve. <code>seamlessd doctor</code> warns while fences are in
-use and it is off.</li>
+becomes a request you approve; without them, the fences judge the session
+each call is bound to, and an agent can change its binding: one that read a
+compartment could bind to a plain member and write there. A grant you
+already gave keeps its own end when the switch goes off, and counts again
+only if requests come back on before then. <code>seamlessd doctor</code> says when the
+switch is what turned them on.</li>
 <li><strong>Under peer_auth, an approver passkey.</strong> Every release of a fenced family
 and every approval of proposed tasks takes your passkey there, so
 <a href="../../guides/peer-auth/#enroll-an-approver">enroll one</a> before you need it.</li>
@@ -410,8 +414,8 @@ compartment at that level.</p>
 </table>
 </div>
 <p>The grants and moves are the <a href="../../concepts/project-isolation/#asking-for-access">access requests</a>
-<code>isolation.requests</code> turns on; without it there are none, and a cell that
-names only them reads no.</p>
+the switch turns on, as <code>isolation.requests</code> does; without them there are
+none, and a cell that names only them reads no.</p>
 <p>Plain members share as one project would: sibling findings in each other's
 briefings, and reads with an explicit <code>project=</code> across them. A compartment's
 briefing takes its plain siblings' findings (a sealed compartment's takes
@@ -571,9 +575,9 @@ compartment and <code>family:example-co</code>. A family label is cleared into e
 member of its family, a compartment only into itself, and nothing into a
 project outside the family except through a standing flow that covers the
 write's kind.</p>
-<p>The rule follows each conversation when <code>isolation.requests</code> is on, and each
-agent tree of a family-shaped <a href="#restricted-accounts-family-shapes">restricted account</a>
-always. With the layout above:</p>
+<p>The rule follows each conversation while access requests are on (the switch,
+or <code>isolation.requests</code>), and each agent tree of a family-shaped
+<a href="#restricted-accounts-family-shapes">restricted account</a> always. With the layout above:</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -792,10 +796,11 @@ are in the security monitor guide; a release reads high severity.</p>
 <p><code>seamlessd doctor</code> has a <code>families</code> row per fenced family - its level, its
 plain members, its compartments with their levels, and its open standing
 flows - plus a warning while the switch is off and fences hold, a warning
-while <code>isolation.requests</code> is off, and what a release takes here: under
-peer_auth the passkeys enrolled (a warning with none), without it your
-confirm. A family-shaped restricted entry has its own row in the peer_auth
-section. With the switch off and no family fenced there is no row.</p>
+while access requests are off (the switch and <code>isolation.requests</code> both off),
+a note while the switch is what turns them on, and what a release takes
+here: under peer_auth the passkeys enrolled (a warning with none), without it
+your confirm. A family-shaped restricted entry has its own row in the
+peer_auth section. With the switch off and no family fenced there is no row.</p>
 <h2 id="honest-limits">Honest limits</h2>
 <ul>
 <li><strong>A policy at Seamless's surfaces, not a filesystem boundary.</strong> The fences
@@ -808,9 +813,9 @@ key speaks for you, so an agent holding it could apply a release through
 the console's API. Under peer_auth the daemon runs as its own account,
 restricted accounts meet the fence at the socket, and a release takes your
 passkey.</li>
-<li><strong>Without <code>isolation.requests</code>, your own agents are judged by their
-binding</strong>, which they can change. Restricted accounts' family-shaped entries
-are judged by what they read either way.</li>
+<li><strong>With the switch and <code>isolation.requests</code> both off, your own agents are
+judged by their binding</strong>, which they can change. Restricted accounts'
+family-shaped entries are judged by what they read either way.</li>
 <li><strong>Metadata is a narrow channel.</strong> The control view, typed board messages and
 the id and status of a dependency across a fence carry states and their
 timing, and the gate's words carry text on purpose. That stops accidental

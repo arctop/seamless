@@ -102,7 +102,7 @@ func newDialogRig(t *testing.T, o dialogOpts) *dialogRig {
 		require.NoError(t, err)
 		require.NoError(t, store.SetProjectIsolation(ctx, r.db, dlgLegal, core.IsolationConfidential))
 		d.grants = approval.NewGrants(approval.GrantsConfig{Approvals: d.svc})
-		cfg.Grants = d.grants
+		cfg.Grants, cfg.IsolationRequests = d.grants, true
 	}
 	d.cfg = cfg
 	d.srv = mcpserver.New(cfg)

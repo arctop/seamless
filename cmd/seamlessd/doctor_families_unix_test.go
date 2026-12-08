@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/mcp"
 	"github.com/arctop/seamless/internal/relay"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/store/storetest"
@@ -43,7 +44,10 @@ func TestDoctor_ShowsFencedFamilies(t *testing.T) {
 	out, _ = drDoctorOutput(t, path, machine)
 	require.Contains(t, out, "[ok  ] families: example-co (confidential): plain members [example-app]; compartments "+
 		"[example-vault (confidential)]; no standing flows\n")
-	require.Contains(t, out, "[warn] families: isolation.requests is off")
+	require.Contains(t, out, "[info] families: isolation.requests is off in the config and turned on by family_fences")
+	require.NotContains(t, out, "[warn] families: isolation.requests is off")
+	require.Contains(t, out, fmt.Sprintf("[ok  ] mcp_tools: %d tools registered", mcp.LockedToolCount),
+		"without peer_auth access_request is registered, listed only while access requests are on")
 	require.Contains(t, out, "[info] families: without peer_auth a release")
 }
 

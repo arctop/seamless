@@ -102,7 +102,7 @@ func newGrantRig(t *testing.T, on bool) *grantRig {
 		Features: config.Features{Research: true, RepoLocks: true, MessageBoard: true}, Now: r.clock}
 	if on {
 		r.grants = approval.NewGrants(approval.GrantsConfig{DB: db, Events: r.rec, LeaseCap: 8 * time.Hour, Now: r.clock})
-		cfg.Grants = r.grants
+		cfg.Grants, cfg.IsolationRequests = r.grants, true
 	}
 	r.cfg = cfg
 	ts := httptest.NewServer(mcpserver.New(cfg).Handler())
@@ -434,7 +434,7 @@ func TestGrants_PeerTierDaemonProof(t *testing.T) {
 	grants := approval.NewGrants(approval.GrantsConfig{Approvals: svc})
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	srv := mcpserver.New(mcpserver.Config{DB: db, Files: mgr, Retrieve: ret, Events: rec, APIKey: testKey, LocalHost: lkHost,
-		Features: config.Features{Research: true}, Now: clock, Approvals: svc, Grants: grants})
+		Features: config.Features{Research: true}, Now: clock, Approvals: svc, Grants: grants, IsolationRequests: true})
 	serve := func(view func() access.View) string {
 		h := srv.Handler()
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

@@ -5500,9 +5500,11 @@ never names its repository. Both are off by default.
 
 A refusal at a confidential or sealed project's fence can become a request you
 approve, when the daemon's config turns it on (`isolation.requests: true`; see
-[the configuration](/reference/configuration/#isolation-requests)). It is off
-by default, and off every refusal reads exactly as above and nothing is
-recorded.
+[the configuration](/reference/configuration/#isolation-requests)). The
+[family fences](/guides/family-fences/) feature turns it on too, while that
+feature is on, and turning the feature off returns it to the config's value,
+without a restart. It is off by default, and off every refusal reads exactly
+as above and nothing is recorded.
 
 Isolation itself is unchanged by it: a confidential project's own sessions
 still read open projects and global, and nothing leaves a fenced project
@@ -11447,12 +11449,13 @@ process from its tree.
 ## Read grants and the advisory tier
 
 [Access requests](/concepts/project-isolation/#asking-for-access)
-(`isolation.requests: true`) turn a call refused at a confidential or sealed
-project's fence into a request. What is asked follows from where the agent's
-conversation works, never from the agent's choice: from an open project, a
-**move** into the project for good; between confidential projects, a **grant**,
-read-only unless you choose read and write; into a sealed project, a move, from
-anywhere. Nothing ever grants a sealed project.
+(`isolation.requests: true`, or the family fences feature while it is on) turn
+a call refused at a confidential or sealed project's fence into a request.
+What is asked follows from where the agent's conversation works, never from
+the agent's choice: from an open project, a **move** into the project for good;
+between confidential projects, a **grant**, read-only unless you choose read
+and write; into a sealed project, a move, from anywhere. Nothing ever grants a
+sealed project.
 
 ### Under peer_auth
 
@@ -12436,15 +12439,19 @@ accounts' family-shaped reach, the `family_change` tool and the approval of
 proposed tasks. It never gates enforcement: a fence you made keeps holding
 with the switch off ([below](#when-the-switch-is-off)).
 
-Two settings go with it:
+Two things go with it:
 
-- **`isolation.requests: true`.** Without it, the fences judge the session
-  each call is bound to, and an agent can change its binding: one that read a
-  compartment could bind to a plain member and write there. With it, the
-  fences judge each conversation by everything it read
+- **Access requests come with the switch.** While it is on, access requests
+  are on too, as if `isolation.requests` were true, and turning it off returns
+  them to `isolation.requests`'s own value, both without a restart. With them,
+  the fences judge each conversation by everything it read
   ([the one rule](/concepts/project-isolation/#the-one-rule)), and a crossing
-  becomes a request you approve. `seamlessd doctor` warns while fences are in
-  use and it is off.
+  becomes a request you approve; without them, the fences judge the session
+  each call is bound to, and an agent can change its binding: one that read a
+  compartment could bind to a plain member and write there. A grant you
+  already gave keeps its own end when the switch goes off, and counts again
+  only if requests come back on before then. `seamlessd doctor` says when the
+  switch is what turned them on.
 - **Under peer_auth, an approver passkey.** Every release of a fenced family
   and every approval of proposed tasks takes your passkey there, so
   [enroll one](/guides/peer-auth/#enroll-an-approver) before you need it.
@@ -12477,8 +12484,8 @@ compartment at that level.
 | a member | outside the family | as the outside project's own fence allows, unless the family or the compartment is sealed | only through a [standing flow](#standing-flows) from a plain member, or a write grant you approve |
 
 The grants and moves are the [access requests](/concepts/project-isolation/#asking-for-access)
-`isolation.requests` turns on; without it there are none, and a cell that
-names only them reads no.
+the switch turns on, as `isolation.requests` does; without them there are
+none, and a cell that names only them reads no.
 
 Plain members share as one project would: sibling findings in each other's
 briefings, and reads with an explicit `project=` across them. A compartment's
@@ -12620,9 +12627,9 @@ member of its family, a compartment only into itself, and nothing into a
 project outside the family except through a standing flow that covers the
 write's kind.
 
-The rule follows each conversation when `isolation.requests` is on, and each
-agent tree of a family-shaped [restricted account](#restricted-accounts-family-shapes)
-always. With the layout above:
+The rule follows each conversation while access requests are on (the switch,
+or `isolation.requests`), and each agent tree of a family-shaped
+[restricted account](#restricted-accounts-family-shapes) always. With the layout above:
 
 | The conversation | Its label | The write | Outcome |
 |---|---|---|---|
@@ -12821,10 +12828,11 @@ are in the security monitor guide; a release reads high severity.
 `seamlessd doctor` has a `families` row per fenced family - its level, its
 plain members, its compartments with their levels, and its open standing
 flows - plus a warning while the switch is off and fences hold, a warning
-while `isolation.requests` is off, and what a release takes here: under
-peer_auth the passkeys enrolled (a warning with none), without it your
-confirm. A family-shaped restricted entry has its own row in the peer_auth
-section. With the switch off and no family fenced there is no row.
+while access requests are off (the switch and `isolation.requests` both off),
+a note while the switch is what turns them on, and what a release takes
+here: under peer_auth the passkeys enrolled (a warning with none), without it
+your confirm. A family-shaped restricted entry has its own row in the
+peer_auth section. With the switch off and no family fenced there is no row.
 
 ## Honest limits
 
@@ -12838,9 +12846,9 @@ section. With the switch off and no family fenced there is no row.
   the console's API. Under peer_auth the daemon runs as its own account,
   restricted accounts meet the fence at the socket, and a release takes your
   passkey.
-- **Without `isolation.requests`, your own agents are judged by their
-  binding**, which they can change. Restricted accounts' family-shaped entries
-  are judged by what they read either way.
+- **With the switch and `isolation.requests` both off, your own agents are
+  judged by their binding**, which they can change. Restricted accounts'
+  family-shaped entries are judged by what they read either way.
 - **Metadata is a narrow channel.** The control view, typed board messages and
   the id and status of a dependency across a fence carry states and their
   timing, and the gate's words carry text on purpose. That stops accidental
@@ -15593,8 +15601,9 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 ## The tool surface
 
 Seamless registers **40 tools**, and a 41st, `access_request`, on a daemon whose
-`peer_auth` locks a project, or whose access requests (`isolation.requests`) are
-on without `peer_auth`. They are documented in groups:
+`peer_auth` locks a project, or on any daemon without `peer_auth`, which lists
+it only while access requests are on (`isolation.requests`, or the
+`family_fences` feature). They are documented in groups:
 
 | Group | Tools |
 |---|---|
@@ -16056,7 +16065,8 @@ the [MCP API overview](/reference/mcp/).
 ## access_request asks the owner for a locked project
 
 `access_request` exists only on a daemon whose `peer_auth` locks a project, or
-whose access requests (`isolation.requests`) are on without `peer_auth`; every
+whose access requests are on without `peer_auth` (`isolation.requests`, or the
+`family_fences` feature, which turns them on and off without a restart); every
 other install neither lists nor accepts it. It files the same request a call
 refused at the lock files by itself, with an optional reason of up to 200
 characters that the owner sees quoted and labeled as the agent's own words.
@@ -16244,14 +16254,14 @@ Fetch a web page (SSRF-guarded: private/loopback addresses are rejected) and sav
 
 ## access_request {#access_request}
 
-Ask the owner for access to a locked project. Present only on a server that locks projects (peer_auth), and answered only on its peer_auth socket. A locked project is closed even to the owner's own agents until the owner approves this agent's request with a proof (Touch ID, a passkey, or seam approve in a terminal of their own, never `!` in an agent's session, which has no terminal); a call refused at the lock already files one, so use this to ask ahead of the work, or to say why. Asking again finds the request already waiting rather than filing another, and a reason given then fills in one the waiting request lacks. The answer says which: filed is true when this call filed a new request, false when it found one already waiting or the access is already held (nothing filed); reason is added when this call's reason was stored on the request, kept when the waiting request already had one, so this one was not used, and none when this call gave no reason or nothing was filed. Once the owner denies a request, refused calls file nothing more and say so: ask again here, with a reason, when the owner tells you to. When this agent's client can show an approval dialog, the call shows the owner the request and waits up to 110 seconds for the decision; otherwise it returns at once with the request's short id and how the owner approves it. An approval opens the project to this agent's process tree until the time the result names: retry the work then. An agent that already holds the access it asks for is answered with it, and nothing is filed, until 30 minutes before it ends. With read grants on (isolation.requests), it also asks for a read of a confidential project no lock covers, and write asks to change the project too.
+Ask the owner for access to a locked project. Present only on a server that locks projects (peer_auth), and answered only on its peer_auth socket. A locked project is closed even to the owner's own agents until the owner approves this agent's request with a proof (Touch ID, a passkey, or seam approve in a terminal of their own, never `!` in an agent's session, which has no terminal); a call refused at the lock already files one, so use this to ask ahead of the work, or to say why. Asking again finds the request already waiting rather than filing another, and a reason given then fills in one the waiting request lacks. The answer says which: filed is true when this call filed a new request, false when it found one already waiting or the access is already held (nothing filed); reason is added when this call's reason was stored on the request, kept when the waiting request already had one, so this one was not used, and none when this call gave no reason or nothing was filed. Once the owner denies a request, refused calls file nothing more and say so: ask again here, with a reason, when the owner tells you to. When this agent's client can show an approval dialog, the call shows the owner the request and waits up to 110 seconds for the decision; otherwise it returns at once with the request's short id and how the owner approves it. An approval opens the project to this agent's process tree until the time the result names: retry the work then. An agent that already holds the access it asks for is answered with it, and nothing is filed, until 30 minutes before it ends. With read grants on (isolation.requests, or the family_fences feature), it also asks for a read of a confidential project no lock covers, and write asks to change the project too.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `project` | string | **yes** | the locked project's slug |
 | `reason` | string | no | optional: why the work needs the project, in at most 200 characters. The owner sees it labeled as this agent's own words. |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
-| `write` | boolean | no | optional, with read grants on (isolation.requests): ask to change the project as well as read it. From a confidential project it asks for a read-and-write grant, which the owner may still approve read-only; from an open project, or for a sealed one, it asks to move this conversation into the project for good, after which it can no longer write where it works now, so record what belongs there first. Without read grants a locked project's approval reads and writes already. |
+| `write` | boolean | no | optional, with read grants on (isolation.requests, or the family_fences feature): ask to change the project as well as read it. From a confidential project it asks for a read-and-write grant, which the owner may still approve read-only; from an open project, or for a sealed one, it asks to move this conversation into the project for good, after which it can no longer write where it works now, so record what belongs there first. Without read grants a locked project's approval reads and writes already. |
 
 ---
 
@@ -16479,7 +16489,7 @@ Update a task: change status (open|in_progress|done|dropped), edit title/body, a
 | `gate_who` | string | no | who must act before this task can go ahead: owner, reviewer:&lt;name&gt;, sitting:&lt;name&gt;, hardware, sealed:&lt;project&gt;, or free text (one line). With gate_what it gives the task a gate: a step whose gate is open is not ready, and tasks_ready lists it under gated |
 | `kind` | string | no | step (the default: work an agent claims and finishes) or gate (a person's action, or an event outside Seamless, that the tasks depending on it wait for: never ready and never claimed; gate_who and gate_what describe it, and clearing it closes it and unblocks its dependents). One of: `step`, `gate`. |
 | `project` | string | no | reassign the task to another project slug (used when a split moves a project's open work to a child) |
-| `reference` | string | no | A receipt's one reference, to an item in this conversation's home, written &lt;project&gt;:&lt;id&gt; -- the home's slug and the id of a memory, note, task, trial or session there. Once the owner has moved this conversation into another project, it closes a task it claimed before the move with a receipt: tasks_update with status done or dropped and nothing else, plus, optionally, this reference, which the task's history records. A receipt carries no title, body, project, dependencies or commits, and a conversation whose home is sealed sends none. Offered only while isolation.requests is on |
+| `reference` | string | no | A receipt's one reference, to an item in this conversation's home, written &lt;project&gt;:&lt;id&gt; -- the home's slug and the id of a memory, note, task, trial or session there. Once the owner has moved this conversation into another project, it closes a task it claimed before the move with a receipt: tasks_update with status done or dropped and nothing else, plus, optionally, this reference, which the task's history records. A receipt carries no title, body, project, dependencies or commits, and a conversation whose home is sealed sends none. Offered only while access requests are on (isolation.requests, or the family_fences feature) |
 | `remove_depends_on` | array | no | task ids to remove as blockers (a comma-separated string is also accepted); an id that is not a blocker of this task is a no-op, named back in not_depends_on |
 | `session` | string | no | the acting agent's session (the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session name); needed only to mutate a task you hold a live claim on when several agents are active |
 | `session_id` | string | no | the acting agent's session ULID; takes precedence over session and the bound session |
@@ -20975,6 +20985,12 @@ default; off is exactly the behavior of every earlier release.
     may close a task it claimed before the move.
   - **The console** shows a conversation's moves, grants and writes on its
     sessions' pages, and a **Came from** filter on a project's page.
+
+  The [family fences](/guides/family-fences/) feature (`features.family_fences`,
+  or its console switch) turns `requests` on as well while it is on, whatever
+  this key says; turning the feature off returns access requests to this key's
+  value at the next call, with no restart, and a grant already given keeps its
+  own end.
 
   A grant lasts until the conversation's session ends, 1 hour or 4 hours,
   capped by `peer_auth.max_lease` (`10h` when unset); a move lasts for good.
@@ -26562,7 +26578,9 @@ tightenings, never a release. Turn it on here, with
 `features.family_fences: true` in the config file, or with
 `SEAMLESS_FEATURES_FAMILY_FENCES=true`; the Home welcome card offers it,
 unchecked, after tool-time rules, since it changes what agents can reach. It
-owns [the family page](#family-fences) and the approval of proposed tasks. Off,
+owns [the family page](#family-fences) and the approval of proposed tasks, and
+while it is on, access requests are on too, whatever `isolation.requests` says
+([Asking for access](/concepts/project-isolation/#asking-for-access)). Off,
 a family-shaped entry reaches nothing, `family_change` is not offered, and
 nothing on the family page or a proposals panel can be pressed; a fence that
 exists keeps holding and still shows there, read-only, and nothing is deleted.

@@ -257,7 +257,7 @@ func (s *Server) askRefusal(ctx context.Context, c conversation, f *fenceRefusal
 	a, err := s.askFenced(ctx, c, target, write, approval.ViaRefusal)
 	if err != nil {
 		s.logger.Debug("fenced request not filed", "project", target, "error", err)
-		if remedy, ok := s.unfiledRemedy(err, target); ok {
+		if remedy, ok := s.unfiledRemedy(ctx, err, target); ok {
 			return &fenceRefusal{reason: f.reason, err: fmt.Errorf("%w%s", f.err, remedy)}
 		}
 		return f
@@ -271,7 +271,7 @@ func (s *Server) askRefusal(ctx context.Context, c conversation, f *fenceRefusal
 // what to do instead), or the owner's denial of its last request (when, and
 // how to ask again). ok is false for every other reason, which leaves the
 // refusal as it was.
-func (s *Server) unfiledRemedy(err error, target string) (string, bool) {
+func (s *Server) unfiledRemedy(ctx context.Context, err error, target string) (string, bool) {
 	var anchor *approval.AnchorError
 	if errors.As(err, &anchor) {
 		return "; " + strings.Replace(anchor.Rule(), "no access request", "no request", 1) + ".\nRemedy: " + anchor.Remedy(), true
@@ -279,7 +279,7 @@ func (s *Server) unfiledRemedy(err error, target string) (string, bool) {
 	var denied *approval.DeniedError
 	if errors.As(err, &denied) {
 		return "\nRemedy: " + access.DeniedRemedy(denied.What()+" "+approval.ShortID(denied.Request.ID), denied.At(), target,
-			s.cfg.OfferAccessRequest), true
+			s.offersAccessRequest(ctx)), true
 	}
 	return "", false
 }
@@ -478,7 +478,7 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 	case err != nil:
 		rule := fmt.Errorf("nothing was bound: %s, and this conversation works in %s", fenceSubject(df, state, hf),
 			projectWords(c.home))
-		if remedy, ok := s.unfiledRemedy(err, dest); ok {
+		if remedy, ok := s.unfiledRemedy(ctx, err, dest); ok {
 			return fmt.Errorf("%w%s", rule, remedy)
 		}
 		return err
@@ -507,7 +507,7 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 // own, or one any other fence refuses, is refused as before.
 func (s *Server) unrecordedEnd(ctx context.Context, sess core.Session, err error) (string, bool) {
 	var f *fenceRefusal
-	if s.cfg.Grants == nil || !errors.As(err, &f) || !access.Writable(ctx, sess.ProjectSlug) ||
+	if !s.requestsOn(ctx) || !errors.As(err, &f) || !access.Writable(ctx, sess.ProjectSlug) ||
 		access.WriteCleared(ctx, sess.ProjectSlug) {
 		return "", false
 	}
@@ -577,10 +577,11 @@ func (s *Server) noteMove(ctx context.Context, c conversation) {
 // moveNoticeMiddleware appends the move notice to the first result after an
 // approved move (moveNews). It runs outside logMiddleware, as the lease
 // notices do: the briefing is the new home's content, and must not be copied
-// into the call's tool.call event. Off (no read grants) it is a pass-through.
+// into the call's tool.call event. Off (access requests off) it is a
+// pass-through.
 func (s *Server) moveNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		if s.cfg.Grants == nil {
+		if !s.requestsOn(ctx) {
 			return next(ctx, req)
 		}
 		slot := &moveNoticeSlot{}

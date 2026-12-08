@@ -109,7 +109,8 @@ the [MCP API overview](/reference/mcp/).
 ## access_request asks the owner for a locked project
 
 `access_request` exists only on a daemon whose `peer_auth` locks a project, or
-whose access requests (`isolation.requests`) are on without `peer_auth`; every
+whose access requests are on without `peer_auth` (`isolation.requests`, or the
+`family_fences` feature, which turns them on and off without a restart); every
 other install neither lists nor accepts it. It files the same request a call
 refused at the lock files by itself, with an optional reason of up to 200
 characters that the owner sees quoted and labeled as the agent's own words.

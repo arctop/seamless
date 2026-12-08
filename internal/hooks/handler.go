@@ -97,9 +97,12 @@ type Config struct {
 	// (the locked notice and its automatic request, the lease expiry
 	// warnings); nil changes nothing.
 	Approvals Approvals
-	// ReadGrants is isolation.requests: a capture by a holder a read grant
-	// confined elsewhere is refused (captureConfined). Off, no capture looks
-	// at a grant.
+	// ReadGrants is the config's isolation.requests (file and env). Access
+	// requests are on while it is, and while the family_fences feature is on,
+	// read live per hook (readGrantsOn, features.RequestsOn): then a capture
+	// by a holder a read grant confined elsewhere is refused
+	// (captureConfined), and the record follows the conversation's home
+	// (home.go). Off, no capture looks at a grant.
 	ReadGrants bool
 	// Transcripts keeps flagged sessions' transcript copies (the session
 	// flag): the end signals make them, and under peer_auth the upload route
@@ -421,7 +424,7 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	// project, after a move the child's -- is locked to the caller, its lease
 	// ended, resumes there, metadata only, and is answered with the locked
 	// notice and a request filed for it, wherever its cwd is (lockedStart).
-	if h.readGrants && reach == reachLocked && reachProject != "" {
+	if reach == reachLocked && reachProject != "" && h.readGrantsOn(ctx) {
 		h.lockedStart(ctx, w, client, host, r.Header, p, reachProject)
 		return
 	}
@@ -1300,7 +1303,7 @@ func (h *Handler) treeOwns(ctx context.Context, v access.View, sess core.Session
 	if h.sessionInChain(ctx, v, sess.ID) {
 		return true
 	}
-	return h.readGrants && !sess.Ambient && ambientID != "" && h.sessionInChain(ctx, v, ambientID)
+	return !sess.Ambient && ambientID != "" && h.readGrantsOn(ctx) && h.sessionInChain(ctx, v, ambientID)
 }
 
 // holdsAccess reports whether session id holds a live lease or read grant. A
@@ -1787,12 +1790,29 @@ func (h *Handler) hostOf(id hookIdentity) string {
 // file/env base with the console's stored override over it, so a toggle needs
 // no restart. Failure-soft to the base.
 func (h *Handler) featureOn(ctx context.Context, key features.Key) bool {
+	return features.Enabled(h.effectiveFeatures(ctx), key)
+}
+
+// effectiveFeatures is the optional features featureOn reads: the file/env
+// base with the console's stored override over it, failure-soft to the base.
+func (h *Handler) effectiveFeatures(ctx context.Context) config.Features {
 	cfg, _, err := store.FeaturesConfig(ctx, h.db, h.features)
 	if err != nil {
 		h.logger.Warn("hooks: features override unreadable; using the file/env config", "error", err)
 		cfg = h.features
 	}
-	return features.Enabled(cfg, key)
+	return cfg
+}
+
+// readGrantsOn reports whether access requests are on for this hook: the
+// config's isolation.requests (Config.ReadGrants), or the family_fences
+// feature, read live like featureOn (features.RequestsOn), so the console's
+// toggle applies from the next hook without a restart.
+func (h *Handler) readGrantsOn(ctx context.Context) bool {
+	if h.readGrants || h.db == nil {
+		return h.readGrants
+	}
+	return features.RequestsOn(h.readGrants, h.effectiveFeatures(ctx))
 }
 
 // identity builds the store's placement input from a SessionStart payload. The

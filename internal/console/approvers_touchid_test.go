@@ -374,7 +374,7 @@ func TestTouchID_ApproveAReadGrant(t *testing.T) {
 	_, err = store.EnsureProject(ctx, f.db, "example-ops", "example-ops")
 	require.NoError(t, err)
 	grants := approval.NewGrants(approval.GrantsConfig{Approvals: f.svc})
-	cs, err := New(Config{DB: f.db, Events: events.NewRecorder(f.db), APIKey: testKey, Level: "advanced", Approvals: f.svc, Grants: grants})
+	cs, err := New(Config{DB: f.db, Events: events.NewRecorder(f.db), APIKey: testKey, Level: "advanced", Approvals: f.svc, Grants: grants, IsolationRequests: true})
 	require.NoError(t, err)
 	f.mux = http.NewServeMux()
 	cs.Register(f.mux)

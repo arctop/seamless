@@ -148,7 +148,7 @@ func TestWfAccessGroupFirst(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	rec := events.NewRecorder(db)
 	cs, err := New(Config{DB: db, Events: rec, APIKey: testKey, Level: "basic",
-		Grants: approval.NewGrants(approval.GrantsConfig{DB: db, Events: rec, LeaseCap: 8 * time.Hour})})
+		Grants: approval.NewGrants(approval.GrantsConfig{DB: db, Events: rec, LeaseCap: 8 * time.Hour}), IsolationRequests: true})
 	require.NoError(t, err)
 	mux := http.NewServeMux()
 	cs.Register(mux)

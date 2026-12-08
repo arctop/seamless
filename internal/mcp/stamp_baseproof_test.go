@@ -64,7 +64,7 @@ func newP6ProofRig(t *testing.T) *p6ProofRig {
 	grants := approval.NewGrants(approval.GrantsConfig{DB: db, Events: rec, LeaseCap: 8 * time.Hour,
 		Now: func() time.Time { return r.now }})
 	ts := httptest.NewServer(mcpserver.New(mcpserver.Config{DB: db, Files: mgr, Retrieve: ret, Events: rec,
-		APIKey: testKey, Grants: grants, Now: func() time.Time { return r.now }}).Handler())
+		APIKey: testKey, Grants: grants, IsolationRequests: true, Now: func() time.Time { return r.now }}).Handler())
 	t.Cleanup(ts.Close)
 	r.url = ts.URL
 	return r

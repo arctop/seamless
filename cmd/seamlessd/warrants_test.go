@@ -169,10 +169,13 @@ func TestWarrantChecks_KeysExport(t *testing.T) {
 	require.Contains(t, text(), "[ok] warrants.keys_export: the last export (2026-12-08 00:00 UTC) pins the 2 passkey(s)")
 }
 
-// A peer_auth daemon registers the warrant tools; doctor counts them.
+// A peer_auth daemon registers the warrant tools; doctor counts them. A
+// daemon without peer_auth registers access_request, which it lists only
+// while access requests are on (family_fences can turn them on live).
 func TestMCPToolsCheck_CountsWarrantToolsUnderPeerAuth(t *testing.T) {
 	c := mcpToolsCheck(context.Background(), config.Defaults(), nil)
-	require.Equal(t, fmt.Sprintf("%d tools registered", mcp.ToolCount), c.detail)
+	require.Equal(t, statusOK, c.status)
+	require.Equal(t, fmt.Sprintf("%d tools registered", mcp.LockedToolCount), c.detail)
 	cfg := config.Defaults()
 	cfg.PeerAuth.Enabled = true
 	c = mcpToolsCheck(context.Background(), cfg, nil)

@@ -12,8 +12,9 @@ import (
 // Doctor's fenced families (plan family-fences-board-warrants, FF7): one row
 // per fenced family -- its level, its plain members, its compartments with
 // their own levels, and its open standing flows -- then what the fences rely
-// on: the family_fences switch while a fence holds, isolation.requests beside
-// them, and the proof a release takes. Fences hold whatever the switch says,
+// on: the family_fences switch while a fence holds, access requests beside
+// them (isolation.requests, which the switch turns on while it is on), and
+// the proof a release takes. Fences hold whatever the switch says,
 // so a fence with the switch off is a warning, never a failure. No row while
 // the switch is off and no family is fenced: an install that never fenced
 // one reads as before. A restricted account's family-shaped reach has its
@@ -52,11 +53,18 @@ func familyDoctorChecks(ctx context.Context, cfg config.Config, d doctorDB) []ch
 			"again (the console's Settings > Features)", countOf(len(families), "fenced family", "fenced families"),
 			triggerPlural(len(families), "holds", "hold"))})
 	}
-	if !cfg.Isolation.Requests {
+	switch {
+	case cfg.Isolation.Requests:
+	case on:
+		out = append(out, check{statusInfo, familiesCheckName, "isolation.requests is off in the config and turned on by " +
+			"family_fences: while the switch is on, each conversation is judged by everything it read, and a refusal at a " +
+			"fence asks you instead; turning it off returns access requests to the config's value"})
+	default:
 		out = append(out, check{statusWarn, familiesCheckName, "isolation.requests is off: the fences judge the session each " +
 			"call is bound to, and an agent can change its binding, so one that read a compartment can bind to a plain member, " +
-			"or one that read the family to a project outside it, and write there; turn isolation.requests on so each " +
-			"conversation is judged by everything it read (a family-shaped restricted account is judged so either way)"})
+			"or one that read the family to a project outside it, and write there; turn family_fences or isolation.requests " +
+			"on so each conversation is judged by everything it read (a family-shaped restricted account is judged so " +
+			"either way)"})
 	}
 	out = append(out, familyProofRow(ctx, cfg, d))
 	return out

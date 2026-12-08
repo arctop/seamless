@@ -207,7 +207,7 @@ func (s *Server) dialogMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.Tool
 		}
 		out := *res
 		out.Content = slices.Clone(res.Content)
-		out.Content[0] = mcp.NewTextContent(refusalAfterDialog(req.Params.Name, first.Text, t, end, ways, s.cfg.OfferAccessRequest))
+		out.Content[0] = mcp.NewTextContent(refusalAfterDialog(req.Params.Name, first.Text, t, end, ways, s.offersAccessRequest(ctx)))
 		return &out, err
 	}
 }

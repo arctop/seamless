@@ -158,7 +158,7 @@ func TestPeerHandler_InstallsOnlyMatchingLeases(t *testing.T) {
 		// Read grants under peer_auth key on the chain: with chains on it is
 		// walked and attached although nothing is locked.
 		withChains := loader
-		withChains.chains = true
+		withChains.chains = func(context.Context) bool { return true }
 		v = serve(t, open, cred, withChains)
 		require.True(t, walked)
 		require.True(t, v.Principal().HasProcess)

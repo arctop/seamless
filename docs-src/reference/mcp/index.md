@@ -79,8 +79,9 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 ## The tool surface
 
 Seamless registers **40 tools**, and a 41st, `access_request`, on a daemon whose
-`peer_auth` locks a project, or whose access requests (`isolation.requests`) are
-on without `peer_auth`. They are documented in groups:
+`peer_auth` locks a project, or on any daemon without `peer_auth`, which lists
+it only while access requests are on (`isolation.requests`, or the
+`family_fences` feature). They are documented in groups:
 
 | Group | Tools |
 |---|---|

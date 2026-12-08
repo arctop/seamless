@@ -1,8 +1,9 @@
 package mcp
 
-// Read grants at the tool surface (isolation.requests, off by default; Config
-// .Grants set). Off, nothing here runs: no tool call carries grants, the fence
-// refuses word for word as before, and recall's scope is the old one.
+// Read grants at the tool surface (access requests: isolation.requests, or the
+// family_fences feature, read live per call; Config.Grants set; requests.go).
+// Off, nothing here runs: no tool call carries grants, the fence refuses word
+// for word as before, and recall's scope is the old one.
 //
 // On:
 //
@@ -68,7 +69,7 @@ func (s *Server) grantsMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.Tool
 		if access.FamilyShaped(ctx) {
 			return s.familyClearance(ctx, req, next)
 		}
-		if s.cfg.Grants == nil {
+		if !s.requestsOn(ctx) {
 			return next(ctx, req)
 		}
 		g, c, err := s.loadGrants(ctx)
@@ -148,7 +149,7 @@ func (s *grantNoticeSlot) get() (start access.Grants, approved, ran bool) {
 // project's content.
 func (s *Server) grantNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		if s.cfg.Grants == nil {
+		if !s.requestsOn(ctx) {
 			return next(ctx, req)
 		}
 		slot := &grantNoticeSlot{}
@@ -284,7 +285,7 @@ func (s *Server) conversationRef(ctx context.Context) (ref store.ConversationRef
 // conversation's own ambient row, whatever the call is bound to.
 func (s *Server) grantRequestRefusal(ctx context.Context, err error, target string) error {
 	var f *fenceRefusal
-	if s.cfg.Grants == nil || !errors.As(err, &f) || f.reason != screening.RefusedFenceRead {
+	if !s.requestsOn(ctx) || !errors.As(err, &f) || f.reason != screening.RefusedFenceRead {
 		return err
 	}
 	if c, ok := identifiedConversation(ctx); ok {
@@ -313,7 +314,7 @@ func (s *Server) grantRequestRefusal(ctx context.Context, err error, target stri
 		var denied *approval.DeniedError
 		if errors.As(rerr, &denied) {
 			return &fenceRefusal{reason: f.reason, err: fmt.Errorf("%w\nRemedy: %s", f.err,
-				access.DeniedRemedy(denied.What()+" "+approval.ShortID(denied.Request.ID), denied.At(), target, s.cfg.OfferAccessRequest))}
+				access.DeniedRemedy(denied.What()+" "+approval.ShortID(denied.Request.ID), denied.At(), target, s.offersAccessRequest(ctx)))}
 		}
 		return err
 	}
@@ -481,7 +482,7 @@ func (s *Server) claimGrant(l access.Grant, now time.Time) bool {
 // targets of the live grants approved from it, each still readable from the
 // caller's own scope. A recall naming another project gets none.
 func (s *Server) grantedScope(ctx context.Context, project string) ([]string, error) {
-	if s.cfg.Grants == nil || project == "" || project != s.callerScope(ctx) {
+	if !s.requestsOn(ctx) || project == "" || project != s.callerScope(ctx) {
 		return nil, nil
 	}
 	var out []string
@@ -498,7 +499,9 @@ func (s *Server) grantedScope(ctx context.Context, project string) ([]string, er
 }
 
 // revokeSessionGrants ends a finished session's read grants. A failure is
-// logged, never the session_end's.
+// logged, never the session_end's. It runs whenever the read grants are
+// wired, whatever the switch says now: a grant given while access requests
+// were on ends at its session's end, as it always did.
 func (s *Server) revokeSessionGrants(ctx context.Context, sessionID string) {
 	if s.cfg.Grants == nil || sessionID == "" {
 		return

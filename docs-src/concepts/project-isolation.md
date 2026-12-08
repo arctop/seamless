@@ -198,9 +198,11 @@ never names its repository. Both are off by default.
 
 A refusal at a confidential or sealed project's fence can become a request you
 approve, when the daemon's config turns it on (`isolation.requests: true`; see
-[the configuration](/reference/configuration/#isolation-requests)). It is off
-by default, and off every refusal reads exactly as above and nothing is
-recorded.
+[the configuration](/reference/configuration/#isolation-requests)). The
+[family fences](/guides/family-fences/) feature turns it on too, while that
+feature is on, and turning the feature off returns it to the config's value,
+without a restart. It is off by default, and off every refusal reads exactly
+as above and nothing is recorded.
 
 Isolation itself is unchanged by it: a confidential project's own sessions
 still read open projects and global, and nothing leaves a fenced project

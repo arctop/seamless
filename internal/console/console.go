@@ -167,12 +167,17 @@ type Config struct {
 	// is stored: the locked projects are read at startup. Nil restarts
 	// nothing, and the lock page says the change is waiting.
 	RequestRestart func()
-	// Grants backs the read grants while isolation.requests is on: the
-	// Access requests page lists a confidential project's requests and the
-	// live grants with Revoke, and -- without peer_auth, where Approvals is
-	// nil -- approves one with the bearer key or the console cookie (the
-	// advisory tier). Nil changes nothing.
+	// Grants backs the read grants, which serve wires always: while access
+	// requests are on (IsolationRequests, or the family_fences feature, read
+	// live; grantsOn) the Access requests page lists a confidential project's
+	// requests and the live grants with Revoke, and -- without peer_auth,
+	// where Approvals is nil -- approves one with the bearer key or the
+	// console cookie (the advisory tier). Off, and nil, change nothing.
 	Grants GrantsView
+	// IsolationRequests is the config's isolation.requests (file and env):
+	// with Grants set, access requests are on while it is, and while the
+	// family_fences feature is on (features.RequestsOn).
+	IsolationRequests bool
 	// Terminal tells seam approve how to run the terminal path's commit
 	// (the daemon's account, its seamlessd, its config); nil omits it.
 	Terminal *TerminalApprover
@@ -1725,7 +1730,7 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 	// The Access requests badge counts what waits for the owner while a
 	// project is locked or read grants are on (isolation.requests); with
 	// neither, the query does not run.
-	if s.cfg.Approvals != nil || s.cfg.Grants != nil {
+	if s.cfg.Approvals != nil || s.grantsOnWith(feats) {
 		read("access requests", &counts.Access, func() (int, error) {
 			pending, err := store.PendingAccessApprovals(ctx, db, now)
 			return len(pending), err

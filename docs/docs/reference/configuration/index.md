@@ -326,6 +326,12 @@ default; off is exactly the behavior of every earlier release.
   - **The console** shows a conversation's moves, grants and writes on its
     sessions' pages, and a **Came from** filter on a project's page.
 
+  The [family fences](https://thereisnospoon.org/docs/guides/family-fences/) feature (`features.family_fences`,
+  or its console switch) turns `requests` on as well while it is on, whatever
+  this key says; turning the feature off returns access requests to this key's
+  value at the next call, with no restart, and a grant already given keeps its
+  own end.
+
   A grant lasts until the conversation's session ends, 1 hour or 4 hours,
   capped by `peer_auth.max_lease` (`10h` when unset); a move lasts for good.
 

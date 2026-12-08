@@ -44,7 +44,7 @@ func kindConsole(t *testing.T, home string) (*grantConsole, string) {
 	}
 	rec := events.NewRecorder(db)
 	grants := approval.NewGrants(approval.GrantsConfig{DB: db, Events: rec, LeaseCap: 8 * time.Hour})
-	cs, err := New(Config{DB: db, Events: rec, APIKey: testKey, Level: "advanced", Grants: grants})
+	cs, err := New(Config{DB: db, Events: rec, APIKey: testKey, Level: "advanced", Grants: grants, IsolationRequests: true})
 	require.NoError(t, err)
 	mux := http.NewServeMux()
 	cs.Register(mux)

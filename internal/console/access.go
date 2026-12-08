@@ -209,9 +209,9 @@ func (s *Service) core() accessCore {
 }
 
 // accessOff answers a 404 for the access routes when neither a lock nor
-// read grants are on.
+// read grants are on (grantsOn).
 func (s *Service) accessOff(w http.ResponseWriter, r *http.Request) bool {
-	if s.cfg.Approvals == nil && s.cfg.Grants == nil {
+	if s.cfg.Approvals == nil && !s.grantsOn(r.Context()) {
 		return s.lockRoutesOff(w, r, accessOffWords)
 	}
 	return false
@@ -561,7 +561,7 @@ func (s *Service) accessList(w http.ResponseWriter, r *http.Request) {
 		pending = []approval.Facts{}
 	}
 	d := accessListData{Requests: pending, Terminal: s.cfg.Terminal, Durations: approval.Durations, MaxLease: s.maxLease(),
-		LockOn: s.cfg.Approvals != nil, GrantsOn: s.cfg.Grants != nil, Advisory: s.advisory()}
+		LockOn: s.cfg.Approvals != nil, GrantsOn: s.grantsOn(r.Context()), Advisory: s.advisory()}
 	creds, err := s.approverCreds(r.Context())
 	if err != nil {
 		s.serverError(w, r, err)
@@ -1044,7 +1044,8 @@ func (s *Service) accessRequest(w http.ResponseWriter, r *http.Request) {
 	// write is read only with read grants on: off, the route reads the form
 	// it always read.
 	var write bool
-	if s.cfg.Grants != nil {
+	grants := s.grantsOn(r.Context())
+	if grants {
 		var err error
 		if write, err = formFlag(r, "write"); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
@@ -1060,11 +1061,11 @@ func (s *Service) accessRequest(w http.ResponseWriter, r *http.Request) {
 	// read-and-write grant between confidential projects, else a move (with
 	// read grants on; without them a lock's lease reads and writes already).
 	switch {
-	case s.cfg.Grants != nil && write:
+	case grants && write:
 		if s.askRequest(w, r, project, proc, host, lockCovers) {
 			return
 		}
-	case s.cfg.Grants != nil && !lockCovers:
+	case grants && !lockCovers:
 		s.grantRequest(w, r, project, proc, host)
 		return
 	}
@@ -1211,7 +1212,7 @@ func touchIDProof(r *http.Request) (approval.Proof, bool, error) {
 // under peer_auth: the read grants' approve, with the answer grantApprove
 // gives.
 func (s *Service) grantApproveTouchID(w http.ResponseWriter, r *http.Request, a store.AccessApproval, proof approval.Proof) {
-	if s.cfg.Grants == nil {
+	if !s.grantsOn(r.Context()) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "read grants are off (isolation.requests)"})
 		return
 	}
@@ -1250,7 +1251,7 @@ func grantNotice(a store.AccessApproval, g store.AccessGrant) string {
 // Moves exist only with read grants on (isolation.requests). A Touch ID proof
 // reaches the approve core, which refuses it for a move (ErrTouchIDMove).
 func (s *Service) moveApprove(w http.ResponseWriter, r *http.Request, a store.AccessApproval, touch approval.Proof, isTouch bool) {
-	if s.cfg.Grants == nil {
+	if !s.grantsOn(r.Context()) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "moves are off (isolation.requests)"})
 		return
 	}

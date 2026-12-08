@@ -442,9 +442,11 @@ never names its repository. Both are off by default.</p>
 <h2 id="asking-for-access">Asking for access: one home per conversation</h2>
 <p>A refusal at a confidential or sealed project's fence can become a request you
 approve, when the daemon's config turns it on (<code>isolation.requests: true</code>; see
-<a href="../../reference/configuration/#isolation-requests">the configuration</a>). It is off
-by default, and off every refusal reads exactly as above and nothing is
-recorded.</p>
+<a href="../../reference/configuration/#isolation-requests">the configuration</a>). The
+<a href="../../guides/family-fences/">family fences</a> feature turns it on too, while that
+feature is on, and turning the feature off returns it to the config's value,
+without a restart. It is off by default, and off every refusal reads exactly
+as above and nothing is recorded.</p>
 <p>Isolation itself is unchanged by it: a confidential project's own sessions
 still read open projects and global, and nothing leaves a fenced project
 without your approval. What changes is who the fence judges. Without the

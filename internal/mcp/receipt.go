@@ -11,9 +11,9 @@ package mcp
 //
 // The class is the store's (store.JudgeReceipt decides, store.SendReceipt
 // writes); this file names it for a call (receiptOf) and records what was
-// sent. Off (Config.Grants nil) nothing here runs: tasks_update is registered
-// without the reference (tasksUpdateToolFor) and every call is judged as it
-// always was.
+// sent. Off (access requests off, requestsOn) nothing here runs: tasks_update
+// is listed without the reference (offerRequests) and every call is judged as
+// it always was.
 
 import (
 	"context"
@@ -37,19 +37,22 @@ const receiptRefParam = "reference"
 const receiptKey = "receipt"
 
 // receiptRefArgDesc documents the reference. The catalog keeps it, so the
-// docs site's tool reference lists it; a server registers it only while
-// isolation.requests is on (tasksUpdateToolFor).
+// docs site's tool reference lists it; a server registers it only with read
+// grants wired (tasksUpdateToolFor) and lists it only while access requests
+// are on (offerRequests).
 const receiptRefArgDesc = "A receipt's one reference, to an item in this conversation's home, written <project>:<id> " +
 	"-- the home's slug and the id of a memory, note, task, trial or session there. Once the owner has moved this " +
 	"conversation into another project, it closes a task it claimed before the move with a receipt: tasks_update with " +
 	"status done or dropped and nothing else, plus, optionally, this reference, which the task's history records. A " +
 	"receipt carries no title, body, project, dependencies or commits, and a conversation whose home is sealed sends " +
-	"none. Offered only while isolation.requests is on"
+	"none. Offered only while access requests are on (isolation.requests, or the family_fences feature)"
 
 // tasksUpdateToolFor is tasks_update as this server registers it: the
 // catalog's tool without the commits argument while commit records are off
-// (offerCommits), and without the receipt reference while isolation.requests
-// is off, so a default server's schema is the one it always had.
+// (offerCommits), and without the receipt reference on a server without read
+// grants. With them, tools/list and the validator drop the reference while
+// access requests are off (offerRequests, liveReceiptSchema), so a default
+// server's schema is the one it always had.
 func (s *Server) tasksUpdateToolFor() mcp.Tool {
 	t := s.offerCommits(tasksUpdateTool())
 	if s.cfg.Grants == nil {
@@ -61,12 +64,12 @@ func (s *Server) tasksUpdateToolFor() mcp.Tool {
 // receiptRefArg reads the reference: the zero ReceiptRef when absent, else
 // the parsed one, or the refusal of a value of any other shape. It runs
 // before the call changes anything.
-func (s *Server) receiptRefArg(req mcp.CallToolRequest) (store.ReceiptRef, error) {
+func (s *Server) receiptRefArg(ctx context.Context, req mcp.CallToolRequest) (store.ReceiptRef, error) {
 	if !argPresent(req, receiptRefParam) {
 		return store.ReceiptRef{}, nil
 	}
-	if s.cfg.Grants == nil {
-		// Unreachable: off, the registered schema has no reference, so the
+	if !s.requestsOn(ctx) {
+		// Unreachable: off, the live schema has no reference, so the
 		// validator refused the call. Kept so no handler ever sends one.
 		return store.ReceiptRef{}, errors.New(`unknown parameter "reference": this server keeps no receipts`)
 	}
@@ -80,7 +83,7 @@ func (s *Server) receiptRefArg(req mcp.CallToolRequest) (store.ReceiptRef, error
 // other call is judged as it always was. c is the conversation the call
 // speaks for, as grantsMiddleware judged it.
 func (s *Server) receiptOf(ctx context.Context, current core.Task, status *core.TaskStatus, ref store.ReceiptRef) (conversation, bool, error) {
-	if s.cfg.Grants == nil {
+	if !s.requestsOn(ctx) {
 		return conversation{}, false, nil
 	}
 	c, ok := conversationOf(ctx)

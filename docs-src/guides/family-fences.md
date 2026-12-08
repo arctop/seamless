@@ -47,15 +47,19 @@ accounts' family-shaped reach, the `family_change` tool and the approval of
 proposed tasks. It never gates enforcement: a fence you made keeps holding
 with the switch off ([below](#when-the-switch-is-off)).
 
-Two settings go with it:
+Two things go with it:
 
-- **`isolation.requests: true`.** Without it, the fences judge the session
-  each call is bound to, and an agent can change its binding: one that read a
-  compartment could bind to a plain member and write there. With it, the
-  fences judge each conversation by everything it read
+- **Access requests come with the switch.** While it is on, access requests
+  are on too, as if `isolation.requests` were true, and turning it off returns
+  them to `isolation.requests`'s own value, both without a restart. With them,
+  the fences judge each conversation by everything it read
   ([the one rule](/concepts/project-isolation/#the-one-rule)), and a crossing
-  becomes a request you approve. `seamlessd doctor` warns while fences are in
-  use and it is off.
+  becomes a request you approve; without them, the fences judge the session
+  each call is bound to, and an agent can change its binding: one that read a
+  compartment could bind to a plain member and write there. A grant you
+  already gave keeps its own end when the switch goes off, and counts again
+  only if requests come back on before then. `seamlessd doctor` says when the
+  switch is what turned them on.
 - **Under peer_auth, an approver passkey.** Every release of a fenced family
   and every approval of proposed tasks takes your passkey there, so
   [enroll one](/guides/peer-auth/#enroll-an-approver) before you need it.
@@ -88,8 +92,8 @@ compartment at that level.
 | a member | outside the family | as the outside project's own fence allows, unless the family or the compartment is sealed | only through a [standing flow](#standing-flows) from a plain member, or a write grant you approve |
 
 The grants and moves are the [access requests](/concepts/project-isolation/#asking-for-access)
-`isolation.requests` turns on; without it there are none, and a cell that
-names only them reads no.
+the switch turns on, as `isolation.requests` does; without them there are
+none, and a cell that names only them reads no.
 
 Plain members share as one project would: sibling findings in each other's
 briefings, and reads with an explicit `project=` across them. A compartment's
@@ -231,9 +235,9 @@ member of its family, a compartment only into itself, and nothing into a
 project outside the family except through a standing flow that covers the
 write's kind.
 
-The rule follows each conversation when `isolation.requests` is on, and each
-agent tree of a family-shaped [restricted account](#restricted-accounts-family-shapes)
-always. With the layout above:
+The rule follows each conversation while access requests are on (the switch,
+or `isolation.requests`), and each agent tree of a family-shaped
+[restricted account](#restricted-accounts-family-shapes) always. With the layout above:
 
 | The conversation | Its label | The write | Outcome |
 |---|---|---|---|
@@ -432,10 +436,11 @@ are in the security monitor guide; a release reads high severity.
 `seamlessd doctor` has a `families` row per fenced family - its level, its
 plain members, its compartments with their levels, and its open standing
 flows - plus a warning while the switch is off and fences hold, a warning
-while `isolation.requests` is off, and what a release takes here: under
-peer_auth the passkeys enrolled (a warning with none), without it your
-confirm. A family-shaped restricted entry has its own row in the peer_auth
-section. With the switch off and no family fenced there is no row.
+while access requests are off (the switch and `isolation.requests` both off),
+a note while the switch is what turns them on, and what a release takes
+here: under peer_auth the passkeys enrolled (a warning with none), without it
+your confirm. A family-shaped restricted entry has its own row in the
+peer_auth section. With the switch off and no family fenced there is no row.
 
 ## Honest limits
 
@@ -449,9 +454,9 @@ section. With the switch off and no family fenced there is no row.
   the console's API. Under peer_auth the daemon runs as its own account,
   restricted accounts meet the fence at the socket, and a release takes your
   passkey.
-- **Without `isolation.requests`, your own agents are judged by their
-  binding**, which they can change. Restricted accounts' family-shaped entries
-  are judged by what they read either way.
+- **With the switch and `isolation.requests` both off, your own agents are
+  judged by their binding**, which they can change. Restricted accounts'
+  family-shaped entries are judged by what they read either way.
 - **Metadata is a narrow channel.** The control view, typed board messages and
   the id and status of a dependency across a fence carry states and their
   timing, and the gate's words carry text on purpose. That stops accidental

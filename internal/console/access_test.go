@@ -71,7 +71,7 @@ func newAccessFixtureWith(t *testing.T, grants bool) *accessFixture {
 		Terminal: &TerminalApprover{Account: "_seamless", Seamlessd: "/opt/seamless/bin/seamlessd", Config: "/opt/seamless/etc/seamless.yaml"},
 	}
 	if grants {
-		cfg.Grants = approval.NewGrants(approval.GrantsConfig{Approvals: svc})
+		cfg.Grants, cfg.IsolationRequests = approval.NewGrants(approval.GrantsConfig{Approvals: svc}), true
 	}
 	cs, err := New(cfg)
 	require.NoError(t, err)

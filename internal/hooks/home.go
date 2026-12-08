@@ -52,7 +52,7 @@ import (
 // (store.RecordDestinationOf keeps a fenced home's record at home; the
 // clearance is what refuses it, FF5).
 func (h *Handler) judgesClearance(ctx context.Context) bool {
-	return h.readGrants || access.FamilyShaped(ctx)
+	return access.FamilyShaped(ctx) || h.readGrantsOn(ctx)
 }
 
 // clearanceOf judges the clearance of the conversation a hook names
@@ -110,7 +110,7 @@ func unrecordedFindings(current, line string) string {
 // ambient row of the caller's own: those read by cwd, as always. A clearance
 // that cannot be read leaves the home alone.
 func (h *Handler) conversationScope(ctx context.Context, client Client, externalSessionID string) (home string, also []string, ok bool) {
-	if !h.readGrants || h.db == nil || externalSessionID == "" {
+	if h.db == nil || externalSessionID == "" || !h.readGrantsOn(ctx) {
 		return "", nil, false
 	}
 	amb, found, err := store.AmbientSessionByExternalIdentity(ctx, h.db, client.externalIdentity(), externalSessionID)
@@ -151,7 +151,7 @@ func (h *Handler) conversationScope(ctx context.Context, client Client, external
 // are filed under the ambient row, bare.
 func (h *Handler) eventRef(ctx context.Context, client Client, externalSessionID string) (sessionID, project string, bare bool) {
 	sessionID, project = h.ambientRef(ctx, client, externalSessionID)
-	if !h.readGrants || h.db == nil || externalSessionID == "" {
+	if h.db == nil || externalSessionID == "" || !h.readGrantsOn(ctx) {
 		return sessionID, project, false
 	}
 	dest, err := store.RecordDestinationOf(ctx, h.db, client.externalIdentity(), externalSessionID)
@@ -194,7 +194,7 @@ func (h *Handler) cleared(ctx context.Context, client Client, externalSessionID,
 // conversation from an open home reaches a sealed project only by moving in. A
 // lookup that fails keeps the home.
 func (h *Handler) resumeScope(ctx context.Context, client Client, externalSessionID, project string) string {
-	if !h.readGrants || h.db == nil || project == "" || externalSessionID == "" {
+	if h.db == nil || project == "" || externalSessionID == "" || !h.readGrantsOn(ctx) {
 		return project
 	}
 	amb, found, err := store.AmbientSessionByExternalIdentity(ctx, h.db, client.externalIdentity(), externalSessionID)
@@ -230,7 +230,7 @@ func (h *Handler) resumeScope(ctx context.Context, client Client, externalSessio
 // for a new conversation, and for a resume into the cwd's project, whose
 // briefing is the cwd's as always.
 func (h *Handler) startHome(ctx context.Context, client Client, host string, p hookPayload) (string, bool) {
-	if !h.readGrants || h.db == nil || p.SessionID == "" {
+	if h.db == nil || p.SessionID == "" || !h.readGrantsOn(ctx) {
 		return "", false
 	}
 	amb, found, err := store.AmbientSessionByExternalIdentity(ctx, h.db, client.externalIdentity(), p.SessionID)

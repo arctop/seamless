@@ -245,7 +245,7 @@ func (s *Server) handleTasksUpdate(ctx context.Context, req mcp.CallToolRequest)
 	}
 	// A receipt's reference (isolation.requests): a call that names one is a
 	// receipt, judged as one below even if it sets nothing else.
-	ref, err := s.receiptRefArg(req)
+	ref, err := s.receiptRefArg(ctx, req)
 	if err != nil {
 		return errResult("tasks_update", err)
 	}

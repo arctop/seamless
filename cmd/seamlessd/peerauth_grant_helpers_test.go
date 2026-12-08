@@ -160,6 +160,7 @@ type gmItems struct {
 // gmRig is one daemon as serve would wire it for the two switches.
 type gmRig struct {
 	t        *testing.T
+	cfg      config.Config
 	ctx      context.Context
 	db       *sql.DB
 	dir      string
@@ -179,11 +180,14 @@ type gmRig struct {
 // newGMRig builds the daemon. peer is peer_auth (the owner, and gmFin
 // locked); requests is isolation.requests. Everything else follows main.go's
 // own decisions: the approval service exists whenever peer_auth is on, the
-// grants only with requests, the access_request tool while a project is
-// locked or -- the advisory tier's explicit ask -- while requests are on
-// without peer_auth (mcp.OffersAccessRequest), the socket edge walks the
-// owner's chain for grants only with requests, and plan capture is on (the
-// config's default) with the plans directory inside the rig.
+// grants always, answering only while access requests are on (requests, or
+// family_fences in the console's stored override: features.RequestsOn), the
+// access_request tool while a project is locked or -- the advisory tier's
+// explicit ask -- while access requests are on without peer_auth
+// (mcp.OffersAccessRequest, and the server's live list), the socket edge
+// walks the owner's chain for grants only while they are on (requestsOn),
+// and plan capture is on (the config's default) with the plans directory
+// inside the rig.
 func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 	t.Helper()
 	ctx := context.Background()
@@ -230,16 +234,16 @@ func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 	feats := config.Features{Research: true, RepoLocks: true}
 	feats.MessageBoard = true // the board's three tools are registered and probed
 	ret.SetFeaturesConfig(feats)
+	cfg.Features = feats
+	r.cfg = cfg
 	screen := screening.New(screening.Config{DB: db, Files: mgr, Events: r.rec, Gardener: garden,
 		Enabled: func(context.Context) bool { return false }})
 
 	if peer {
 		r.svc = gmApprovals(t, db, r.rec, r.clock, cfg.PeerAuth.ForceLocked)
 	}
-	if requests {
-		r.grants = approval.NewGrants(approval.GrantsConfig{DB: db, Approvals: r.svc, Events: r.rec,
-			Host: gmHost, LeaseCap: cfg.PeerAuth.LeaseCap(), Now: r.clock.Now, Logger: logger})
-	}
+	r.grants = approval.NewGrants(approval.GrantsConfig{DB: db, Approvals: r.svc, Events: r.rec,
+		Host: gmHost, LeaseCap: cfg.PeerAuth.LeaseCap(), Now: r.clock.Now, Logger: logger})
 	var mcpApprovals mcp.Approvals
 	var hookApprovals hooks.Approvals
 	var consoleApprovals console.ApprovalsView
@@ -268,7 +272,7 @@ func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 	mcpSrv := mcp.New(mcp.Config{
 		DB: db, Files: mgr, Retrieve: ret, Events: r.rec, Gardener: garden, Screening: screen,
 		APIKey: gmKey, LocalHost: gmHost, Features: feats, Now: r.clock.Now,
-		Approvals: mcpApprovals, Grants: mcpGrants,
+		Approvals: mcpApprovals, Grants: mcpGrants, IsolationRequests: requests,
 		OfferAccessRequest: mcp.OffersAccessRequest(peer && r.policy.HasLocked(), peer, requests),
 	})
 	a2aSrv, err := a2a.New(a2a.Config{Retrieve: ret, Events: r.rec, APIKey: gmKey, Version: "test", Endpoint: "http://127.0.0.1:8081/api/a2a"})
@@ -294,7 +298,7 @@ func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 	consoleSrv, err := console.New(console.Config{
 		DB: consoleDB, WriteDB: consoleWriteDB, Files: mgr, Gardener: garden, Events: consoleEvents, Retrieve: ret,
 		Screening: screen, APIKey: gmKey, DataDir: dir, Features: feats,
-		Approvals: consoleApprovals, Grants: consoleGrants, Views: views, Logger: logger,
+		Approvals: consoleApprovals, Grants: consoleGrants, IsolationRequests: requests, Views: views, Logger: logger,
 	})
 	require.NoError(t, err)
 	r.mux = daemonRoutes{
@@ -341,7 +345,7 @@ func (r *gmRig) socket(chain ...access.ProcessToken) *httptest.Server {
 	}
 	cred := peerCred{uid: gmUID, chain: func() ([]access.ChainHop, error) { return hops, nil }}
 	leases := storeLeases(r.db)
-	leases.chains = r.requests
+	leases.chains = requestsChains(r.cfg, r.db)
 	leases.now = r.clock.Now
 	h := peerHandler(r.policy, leases, r.logger, r.mux)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

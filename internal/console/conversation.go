@@ -364,7 +364,7 @@ func (s *Service) convHops(ctx context.Context, current core.Session, sessions [
 			continue // a parent not here, and no move says where it was
 		}
 		if m, ok := into[id]; ok {
-			hop.Move = s.convMoveDecision(m, decide)
+			hop.Move = s.convMoveDecision(ctx, m, decide)
 		}
 		if lockedHere(ctx, hop.Project) {
 			hop.Locked, hop.Unlock = true, convUnlock(hop.Project, back)
@@ -381,17 +381,17 @@ func (s *Service) convHops(ctx context.Context, current core.Session, sessions [
 
 // convDecision words an approval: its short form, its page, who decided and
 // when.
-func (s *Service) convDecision(approvalID, decidedBy string, at time.Time, decide func(string) string) *convDecision {
+func (s *Service) convDecision(ctx context.Context, approvalID, decidedBy string, at time.Time, decide func(string) string) *convDecision {
 	d := &convDecision{ApprovalID: approvalID, Short: approval.ShortID(approvalID), DecidedBy: decide(decidedBy), At: at}
-	if s.cfg.Approvals != nil || s.cfg.Grants != nil {
+	if s.cfg.Approvals != nil || s.grantsOn(ctx) {
 		d.Link = "/console/access/" + url.PathEscape(approvalID)
 	}
 	return d
 }
 
 // convMoveDecision is a move's approval.
-func (s *Service) convMoveDecision(m store.Move, decide func(string) string) *convDecision {
-	return s.convDecision(m.ApprovalID, m.DecidedBy, m.MovedAt, decide)
+func (s *Service) convMoveDecision(ctx context.Context, m store.Move, decide func(string) string) *convDecision {
+	return s.convDecision(ctx, m.ApprovalID, m.DecidedBy, m.MovedAt, decide)
 }
 
 // convDecider returns how a decided_by value reads: the approval surfaces'
@@ -510,7 +510,7 @@ func (s *Service) convReach(ctx context.Context, sessions []core.Session, hops [
 	}
 	for _, g := range rec.Grants {
 		shown[g.ApprovalID] = true
-		w := convWay{Kind: convWayRead, Words: "read-only grant", Decision: s.convDecision(g.ApprovalID, g.DecidedBy, g.GrantedAt, decide)}
+		w := convWay{Kind: convWayRead, Words: "read-only grant", Decision: s.convDecision(ctx, g.ApprovalID, g.DecidedBy, g.GrantedAt, decide)}
 		if g.Access == store.GrantAccessWrite {
 			w.Kind, w.Words = convWayWrite, "read and write grant"
 		}
@@ -550,7 +550,7 @@ func (s *Service) convReach(ctx context.Context, sessions []core.Session, hops [
 		if a.DecidedAt != nil {
 			at = *a.DecidedAt
 		}
-		w.Decision = s.convDecision(a.ID, a.DecidedBy, at, decide)
+		w.Decision = s.convDecision(ctx, a.ID, a.DecidedBy, at, decide)
 		later = append(later, timed{at: at, project: a.Project, way: w})
 	}
 	slices.SortStableFunc(later, func(a, b timed) int { return a.at.Compare(b.at) })

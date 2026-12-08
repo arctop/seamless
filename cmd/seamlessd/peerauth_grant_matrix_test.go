@@ -911,7 +911,7 @@ func TestPeerAuthMatrix_Advisory(t *testing.T) {
 			}
 		}
 		require.True(t, strings.HasPrefix(desc, "Ask the owner for a confidential or sealed project. Present with read grants "+
-			"on (isolation.requests) on a server without peer_auth."), desc)
+			"on (isolation.requests, or the family_fences feature) on a server without peer_auth."), desc)
 		grants, moves := r.grantRows(""), r.moveRows("")
 		for _, c := range []struct{ project, kind, short string }{
 			{gmConf, store.AccessKindGrant, short}, {gmSealed, store.AccessKindMove, ""},

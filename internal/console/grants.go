@@ -1,6 +1,7 @@
 package console
 
-// Read grants on the access pages (isolation.requests; Config.Grants set):
+// Read grants on the access pages (access requests on: isolation.requests, or
+// the family_fences feature, read live; grantsOn):
 // `seam access request` for a confidential project, the approval of a grant
 // request, and Revoke for a live grant. Every route answers 404 with read
 // grants off (accessOff, or the revoke's own check), so nothing here changes a
@@ -72,7 +73,7 @@ func (s *Service) grantRequest(w http.ResponseWriter, r *http.Request, project, 
 // decision. JSON for seam approve and the page's script, a redirect with a
 // notice for the advisory page's plain form.
 func (s *Service) grantApprove(w http.ResponseWriter, r *http.Request, a store.AccessApproval) {
-	if s.cfg.Grants == nil {
+	if !s.grantsOn(r.Context()) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "read grants are off (isolation.requests)"})
 		return
 	}
@@ -96,7 +97,7 @@ func (s *Service) grantApprove(w http.ResponseWriter, r *http.Request, a store.A
 // connection may not revoke: the owner's browser or the TCP key only, or the
 // owner's own hands through a relay (ownerDecision).
 func (s *Service) grantRevoke(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Grants == nil {
+	if !s.grantsOn(r.Context()) {
 		s.notFound(w, r, "read grants are off (isolation.requests), so there are none to revoke")
 		return
 	}
