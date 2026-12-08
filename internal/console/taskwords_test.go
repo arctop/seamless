@@ -203,10 +203,10 @@ func TestRwWordMarks(t *testing.T) {
 // one line, so the hint carries every name in the list; a gate that names
 // nobody keeps the plain hint.
 func TestRwWaitingWordHintCarriesTheList(t *testing.T) {
-	long := []string{"finance-os's own attended session, owner present (sealed)", "ip-os's own attended session", "hardware"}
+	long := []string{"example-app's own attended session, owner present (sealed)", "example-web's own attended session", "hardware"}
 	w := waitingWord(long)
-	require.Equal(t, "waiting on finance-os's own attended session, owner present (sealed), ip-os's own attended session and hardware", w.Text)
-	require.Equal(t, "Waiting on finance-os's own attended session, owner present (sealed), ip-os's own attended session and hardware (a person, or an event outside Seamless).", w.Hint)
+	require.Equal(t, "waiting on example-app's own attended session, owner present (sealed), example-web's own attended session and hardware", w.Text)
+	require.Equal(t, "Waiting on example-app's own attended session, owner present (sealed), example-web's own attended session and hardware (a person, or an event outside Seamless).", w.Hint)
 	require.Equal(t, "Waits on a person, or an event outside Seamless.", waitingWord(nil).Hint)
 }
 
