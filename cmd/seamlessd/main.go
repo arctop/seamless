@@ -629,6 +629,8 @@ func runServe(args []string) error {
 		}
 		// A scope warrant renewal's digest note is read from its file (WR5).
 		warrantSvc.SetNotes(warrants.FilesNotes(db, mgr.Store()))
+		// The owner's briefings carry the WARRANTS line while the feature is on.
+		ret.SetWarrants(true)
 	}
 	// Read grants (access requests): a read refused at a confidential
 	// project's fence files a request the owner may approve. Under peer_auth

@@ -290,6 +290,15 @@ Line by line:
   body: captured but unapproved plans are a hint, not a commitment, so unlike
   the rollups they compete for budget and expire after
   `briefing.pending_plan_max_days`.
+- **`WARRANTS: 2 awaiting your signature -- /console/warrants`** follows the
+  Plans section in the owner's own sessions while
+  [warrants](/guides/warrants/) are on (under `peer_auth`) and at least one
+  waits for the owner's signature. It counts what the console's Warrants badge
+  counts, through the session's reach, so a locked project's warrants count
+  only while the agent holds a
+  [lease](/guides/peer-auth/#leases-and-the-process-tree) on it. It competes
+  for budget right after the `awaiting approval` rows. A restricted account's
+  or an executor's session never gets it.
 - **The Conventions section** follows: project-local choices and layout facts
   (`kind: convention`) - binding, but topically triggered, so unlike
   constraints they compete for budget. The top `briefing.convention_max_full`

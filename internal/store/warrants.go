@@ -164,6 +164,32 @@ func (w Warrant) NoReceipt(now time.Time) bool {
 	return w.State == WarrantClaimed && !now.Before(w.ExpiresAt)
 }
 
+// AwaitsSignature reports whether the warrant waits for the owner's signature
+// now: requested at the signed tier, not expired. It is the one predicate
+// behind the console's Warrants queue, its sidebar badge, the Overview's
+// warrant-signature item and the WARRANTS line of the owner's briefing.
+func (w Warrant) AwaitsSignature(now time.Time) bool {
+	return w.State == WarrantRequested && w.Tier == WarrantTierSigned && now.Before(w.ExpiresAt)
+}
+
+// WarrantsAwaitingSignature lists the warrants waiting for the owner's
+// signature now (AwaitsSignature), newest first, through db. On the console's
+// filtered handle a locked project's are already absent; a caller on the main
+// handle (the briefing) judges each one's project against its own view.
+func WarrantsAwaitingSignature(ctx context.Context, db *sql.DB, now time.Time) ([]Warrant, error) {
+	rows, err := ListWarrants(ctx, db, WarrantFilter{States: []string{WarrantRequested}, Limit: -1})
+	if err != nil {
+		return nil, err
+	}
+	out := rows[:0]
+	for _, w := range rows {
+		if w.AwaitsSignature(now) {
+			out = append(out, w)
+		}
+	}
+	return out, nil
+}
+
 // WarrantActor is who made a transition: by_kind (WarrantBy*) and by_id (an
 // account, a session, an executor's name, a credential).
 type WarrantActor struct {

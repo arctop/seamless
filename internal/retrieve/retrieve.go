@@ -44,6 +44,10 @@ type Service struct {
 	// counts a session live by (SetSessionIdle); <= 0 is core.SessionIdleTTL.
 	sessionIdle time.Duration
 
+	// warrants says warrants exist on this daemon (SetWarrants: serve, under
+	// peer_auth); false, the default, renders no WARRANTS line.
+	warrants bool
+
 	// toolRules caches the tool-time rules' compiled triggers per scope
 	// (toolrules.go); nil, as in a Service built without New, builds them on
 	// every call.

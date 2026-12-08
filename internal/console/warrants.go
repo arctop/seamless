@@ -118,24 +118,15 @@ func (s *Service) warrantRoute(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// awaitsSignature is the queue's predicate, which the sidebar's badge counts
-// too: requested at the signed tier, and not expired.
-func awaitsSignature(w store.Warrant, now time.Time) bool {
-	return w.State == store.WarrantRequested && w.Tier == store.WarrantTierSigned && now.Before(w.ExpiresAt)
-}
-
 // warrantsAwaiting counts the warrants waiting for the owner's signature
 // through db (the request's handle): the sidebar's Warrants badge and the
-// Overview's warrant-signature item both read it.
+// Overview's warrant-signature item both read it. Its predicate
+// (store.Warrant.AwaitsSignature, the queue's own) and its read
+// (store.WarrantsAwaitingSignature) are the owner briefing's WARRANTS line's
+// too.
 func warrantsAwaiting(ctx context.Context, db *sql.DB, now time.Time) (int, error) {
-	rows, err := store.ListWarrants(ctx, db, store.WarrantFilter{States: []string{store.WarrantRequested}, Limit: -1})
-	n := 0
-	for _, w := range rows {
-		if awaitsSignature(w, now) {
-			n++
-		}
-	}
-	return n, err
+	rows, err := store.WarrantsAwaitingSignature(ctx, db, now)
+	return len(rows), err
 }
 
 // needWarrantSignature is the Overview's item kind for the warrants waiting
@@ -145,7 +136,7 @@ const needWarrantSignature = "warrant-signature"
 // needWarrantSignatures is the Overview's item for the warrants waiting for
 // the owner's signature, while the Warrants screen is offered: the sidebar's
 // Warrants badge counts the same read (warrantsAwaiting, over
-// awaitsSignature) through the same handle, so a locked project's warrants
+// store.Warrant.AwaitsSignature) through the same handle, so a locked project's warrants
 // are absent from both. Signing is a ceremony on a warrant's (or a batch's)
 // own page, so the item links to the queue's waiting group and acts on
 // nothing: its requester waits until then.
@@ -307,7 +298,7 @@ func (s *Service) wrRowOf(ctx context.Context, cats *wrCatalogs, w store.Warrant
 	if a != nil {
 		row.Title = a.Title
 	}
-	row.Batchable = awaitsSignature(w, now) && w.Renews == "" && a != nil && a.Batchable
+	row.Batchable = w.AwaitsSignature(now) && w.Renews == "" && a != nil && a.Batchable
 	if w.State == store.WarrantRequested {
 		checks, err := store.WarrantPrechecksOf(ctx, cats.db, w.ID)
 		if err != nil {
@@ -344,7 +335,7 @@ func (s *Service) warrantsQueue(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch {
-		case awaitsSignature(wr, now):
+		case wr.AwaitsSignature(now):
 			d.Awaiting = append(d.Awaiting, row)
 			if row.Batchable {
 				d.Batchable++
@@ -637,7 +628,7 @@ func (s *Service) wrSigningFor(r *http.Request, file, target string, members []s
 	sg.Open = len(members) > 0 && hidden == 0
 	var kinds []string
 	for i, m := range members {
-		if !awaitsSignature(m, now) {
+		if !m.AwaitsSignature(now) {
 			sg.Open = false
 			switch {
 			case m.Tier != store.WarrantTierSigned:

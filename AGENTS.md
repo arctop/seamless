@@ -2408,8 +2408,12 @@ never the page. A new badge names its kind
 (`TestSbBadges_EveryBadgeHasAKindAndAField`), and
 `TestSbQueues_EqualTheNeedsModel` holds the two surfaces equal. The Warrants
 badge, a peer_auth screen outside the registry, counts the Overview's
-`warrant-signature` item through `warrantsAwaiting` (over `awaitsSignature`),
-held equal by `TestWr6Needs_TheBadgeEqualsTheItem`.
+`warrant-signature` item through `warrantsAwaiting` (over
+`store.WarrantsAwaitingSignature` and its predicate
+`store.Warrant.AwaitsSignature`), held equal by
+`TestWr6Needs_TheBadgeEqualsTheItem`; the owner briefing's `WARRANTS` line
+(`internal/retrieve/warrants.go`) counts the same read through the caller's
+view.
 
 A confirmation asks in the page, never through a native `confirm()`: give the
 submit button `data-confirm="<what happens>"` (and `data-confirm-label`, the

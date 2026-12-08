@@ -55,7 +55,8 @@ The statuses are stored as a `plan-status:<value>` tag on the note:
 A captured-but-unapproved plan appears in briefings as:
 
 ```text
-PLAN (awaiting approval): seamless-documentation-site -- (presented, 2m)
+Plans:
+- seamless-documentation-site -- awaiting approval: Seamless documentation site (presented, 2m)
 ```
 
 This is deliberate. A plan that was designed, presented, and then forgotten is
