@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -64,57 +63,52 @@ func (s *Service) executor(ctx context.Context) (config.WarrantExecutor, bool) {
 // run it unsigned when its action is automatic (WR1 Q3). It is decided when
 // the warrant is filed and recorded with it (store.Warrant.Cleared).
 //
-// This is plan R5's hook. The default (DefaultCleared) judges the
-// conversation's label against the executor's cleared_for entries; once
-// family fences land, a cleared_for entry is a standing flow from a family
-// label (or a project) to executor:<name>, kind warrant, and the hook becomes
-// Grants.Cleared over that flow.
+// This is plan R5's hook. The default (DefaultCleared) is the clearance rule
+// itself (access.Grants.ClearsExecutor); a Config may pass another for tests.
 type ClearedFunc func(ctx context.Context, exec config.WarrantExecutor, project string) (bool, error)
 
-// DefaultCleared is the R5 hook before family fences: the conversation's
-// label -- every fenced project it holds, as isolation.requests judged it
-// (access.Grants.Label), else its home when the home is confidential or
-// sealed -- must be covered by cleared_for, entry by entry. An empty label
-// (an open home) is covered by anything, an empty cleared_for covers only
-// that.
+// DefaultCleared is plan R5's rule: the conversation's Grants must clear the
+// destination executor:<name> for a write of kind warrant, the executor's
+// cleared_for read as standing flows into it -- a family label as that
+// family's, a project slug as a flow out of that project
+// (access.Grants.ClearsExecutor) -- through the same clearance every write
+// meets, normalized through the fence topology. The conversation is the one
+// the request carries judged (access.GrantsFrom: isolation.requests, or a
+// family-shaped account's chain), plus its session's project when that is
+// fenced; a request that carries none is judged by that project alone
+// (access.HeldGrants). An open project's conversation that holds nothing
+// fenced is cleared for any executor, an empty cleared_for clears only that.
 func DefaultCleared(db *sql.DB) ClearedFunc {
 	return func(ctx context.Context, exec config.WarrantExecutor, project string) (bool, error) {
-		label, err := conversationLabel(ctx, db, project)
+		g, err := conversationGrants(ctx, db, project)
 		if err != nil {
 			return false, err
 		}
-		for _, l := range label {
-			if !slices.Contains(exec.ClearedFor, l) {
-				return false, nil
-			}
-		}
-		return true, nil
+		return g.ClearsExecutor(exec.Name, exec.ClearedFor), nil
 	}
 }
 
-// conversationLabel is the fenced content the conversation in ctx holds.
-func conversationLabel(ctx context.Context, db *sql.DB, project string) ([]string, error) {
-	if g, ok := access.GrantsFrom(ctx); ok && g.Judged() {
-		label := g.Label()
-		if project != "" && !slices.Contains(label, project) {
-			fenced, err := projectFenced(ctx, db, project)
-			if err != nil {
-				return nil, err
-			}
-			if fenced {
-				label = append(label, project)
-			}
+// conversationGrants is the judged conversation in ctx, also holding project
+// when it is fenced; with none judged, the conversation project alone holds.
+func conversationGrants(ctx context.Context, db *sql.DB, project string) (access.Grants, error) {
+	var held []string
+	if project != "" {
+		fenced, err := projectFenced(ctx, db, project)
+		if err != nil {
+			return access.Grants{}, err
 		}
-		return label, nil
+		if fenced {
+			held = []string{project}
+		}
 	}
-	if project == "" {
-		return nil, nil
+	if g, ok := access.GrantsFrom(ctx); ok && g.Judged() {
+		return g.WithHeld(held...), nil
 	}
-	fenced, err := projectFenced(ctx, db, project)
-	if err != nil || !fenced {
-		return nil, err
+	topo, err := store.FenceTopology(ctx, db)
+	if err != nil {
+		return access.Grants{}, fmt.Errorf("warrants: %w", err)
 	}
-	return []string{project}, nil
+	return access.HeldGrants(held, topo), nil
 }
 
 func projectFenced(ctx context.Context, db *sql.DB, project string) (bool, error) {
