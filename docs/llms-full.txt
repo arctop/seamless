@@ -25590,7 +25590,8 @@ requester as Seamless identified it with its self-reported mission, the
 justification as a quote headed "The requester's words", the executor's
 precheck flags, and the hash in groups of eight. Strings are shown with their
 invisible and reordering characters as marked escapes. The bytes themselves are
-under **The bytes you sign**, with a download.
+under **The bytes you sign**, with a download. A scope warrant's page also shows
+its [renewal chain](#warrant-renewals) and the way to renew it.
 
 **Sign** offers what the warrant's catalog and your tier accept:
 
