@@ -43,16 +43,28 @@ var ErrNotATighten = errors.New("not a tighten")
 // name for two refusals would make errors.Is agree where the two do not.
 var ErrIsolationStandalone = errors.New("isolation requires a standalone project")
 
+// ErrFamilyMember is returned when a change that is a family change is asked
+// of a fenced family's member by another route: its own isolation is its role
+// in the family (open for a plain member, confidential or sealed for a
+// compartment), so SetProjectIsolation, TightenProjectIsolation and
+// LoosenProjectIsolation refuse it, and the open-family writers refuse to add
+// it (a fenced member belongs to no other family). Change its role on the
+// family page (ApplyFamilyChange).
+var ErrFamilyMember = errors.New("project is a member of a fenced family")
+
 // SetProjectIsolation sets a project's isolation state without bumping
 // updated_at. Unlike the favorite setters it does NOT treat an unknown slug as
 // a no-op: a fence the owner believes is up but never applied fails open, so
-// not-found is an error here.
+// not-found is an error here. A fenced family's member is refused
+// (ErrFamilyMember): its isolation is its role in the family. The check and
+// the write are one statement, so a member attached in between is still
+// refused.
 func SetProjectIsolation(ctx context.Context, db *sql.DB, slug string, state core.Isolation) error {
 	if !state.Valid() {
 		return fmt.Errorf("store.SetProjectIsolation: invalid isolation %q", state)
 	}
-	res, err := db.ExecContext(ctx,
-		`UPDATE projects SET isolation = ? WHERE slug = ?`, string(state), slug)
+	res, err := db.ExecContext(ctx, `UPDATE projects SET isolation = ? WHERE slug = ?
+		AND slug NOT IN (SELECT project_slug FROM fenced_family_members)`, string(state), slug)
 	if err != nil {
 		return fmt.Errorf("store.SetProjectIsolation: %w", err)
 	}
@@ -61,14 +73,22 @@ func SetProjectIsolation(ctx context.Context, db *sql.DB, slug string, state cor
 		return fmt.Errorf("store.SetProjectIsolation: %w", err)
 	}
 	if n == 0 {
+		if f, err := fenceOfTx(ctx, db, slug); err == nil && f.Family != "" {
+			return fmt.Errorf("store.SetProjectIsolation: %q %w %s: change its role on the family page", slug, ErrFamilyMember, f.Family)
+		}
 		return fmt.Errorf("store.SetProjectIsolation: %w: %q", ErrProjectNotFound, slug)
 	}
 	return nil
 }
 
-// IsolationOf returns a project's isolation state. The global scope ("") is
-// never isolated, and an unregistered slug is open by construction -- a
-// project must have a projects-table row before it can be fenced.
+// IsolationOf returns the isolation a project presents to the outside: its
+// fence's Outer level (FenceOf). For a standalone project that is its own
+// state; a fenced family's member presents its family's level, a compartment
+// the tighter of its own and its family's. Every caller -- the label, record
+// routing, receipts, the approval kinds, the gardener -- judges a member by
+// what it presents to the outside. The global scope ("") is never isolated,
+// and an unregistered slug is open by construction -- a project must have a
+// projects-table row before it can be fenced.
 func IsolationOf(ctx context.Context, db *sql.DB, slug string) (core.Isolation, error) {
 	state, err := isolationOfTx(ctx, db, slug)
 	if err != nil {
@@ -80,28 +100,12 @@ func IsolationOf(ctx context.Context, db *sql.DB, slug string) (core.Isolation, 
 // isolationOfTx is IsolationOf over any read executor, so a topology mutator can
 // judge the fence inside the transaction it is about to write under rather than
 // on the pool, where a tighten could land between the check and the UPDATE.
-// rowQuerier carries no QueryRowContext, hence the rows dance for one column.
 func isolationOfTx(ctx context.Context, q rowQuerier, slug string) (core.Isolation, error) {
-	if slug == "" {
-		return core.IsolationOpen, nil
-	}
-	rows, err := q.QueryContext(ctx,
-		`SELECT isolation FROM projects WHERE slug = ? LIMIT 1`, slug)
+	f, err := fenceOfTx(ctx, q, slug)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = rows.Close() }()
-	if !rows.Next() {
-		if err := rows.Err(); err != nil {
-			return "", err
-		}
-		return core.IsolationOpen, nil
-	}
-	var state string
-	if err := rows.Scan(&state); err != nil {
-		return "", err
-	}
-	return core.Isolation(state), nil
+	return f.Outer, nil
 }
 
 // CanRead reports whether a session bound to callerProject may read
@@ -115,6 +119,15 @@ func isolationOfTx(ctx context.Context, q rowQuerier, slug string) (core.Isolati
 // project, so a binding to a sealed project that slipped past every other gate
 // still reads nothing. With peer_auth off no View is set and this check is a
 // no-op.
+//
+// Family fences (FF1 section 2.2): each side is judged by the level it
+// presents to the other (Fence.Facing). One unit -- plain members of one
+// fenced family -- reads itself freely. Inside one family a compartment is
+// judged as today's confidential or sealed target, and a plain target is
+// readable unless the caller is a sealed compartment. Across families, or
+// for standalone projects, today's steps run on the Outer levels. With no
+// fenced family every fence is the project's own state, and this is exactly
+// today's matrix.
 //
 // After the View, and only for a CONFIDENTIAL target, a live grant
 // (isolation.requests) opens the target to the one caller project it was
@@ -130,19 +143,50 @@ func CanRead(ctx context.Context, db *sql.DB, callerProject, targetProject strin
 	if callerProject == targetProject {
 		return true, nil
 	}
-	target, err := IsolationOf(ctx, db, targetProject)
+	caller, target, err := fencePair(ctx, db, callerProject, targetProject)
 	if err != nil {
 		return false, fmt.Errorf("store.CanRead: %w", err)
 	}
-	if target.FencesOutbound() &&
-		(target != core.IsolationConfidential || !access.ReadGranted(ctx, callerProject, targetProject)) {
+	return readsFence(caller, target, access.ReadGranted(ctx, callerProject, targetProject)), nil
+}
+
+// readsFence is the read matrix over two fences: may caller read target,
+// granted reporting a live grant of target to caller (access.ReadGranted). It
+// reads nothing else, so the matrix, the family-change preview and the tests
+// share one implementation.
+func readsFence(caller, target Fence, granted bool) bool {
+	if caller.SameUnit(target) {
+		return true
+	}
+	t := target.Facing(caller)
+	if t.FencesOutbound() && (t != core.IsolationConfidential || !granted) {
+		return false
+	}
+	return !caller.Facing(target).FencesInbound()
+}
+
+// CanReadMeta reports whether a session bound to callerProject may read
+// targetProject's metadata: ids, enums, times and hashes -- the fixed fields
+// of a control view's row, a dependency edge's {id, status}, a board's typed
+// message -- never a byte an agent wrote (R3, the one "metadata" read class).
+// Reading metadata adds nothing to the caller's label, as an aggregate count
+// does not. It is CanRead, plus a caller in the same fenced family as the
+// target: a family's members see the state of each other's items, its
+// compartments' included. The View still has the first word. (FF3 adds the
+// control view's reach: View.Controls.)
+func CanReadMeta(ctx context.Context, db *sql.DB, callerProject, targetProject string) (bool, error) {
+	ok, err := CanRead(ctx, db, callerProject, targetProject)
+	if err != nil || ok {
+		return ok, err
+	}
+	if !access.Visible(ctx, targetProject) || !access.Visible(ctx, callerProject) {
 		return false, nil
 	}
-	caller, err := IsolationOf(ctx, db, callerProject)
+	caller, target, err := fencePair(ctx, db, callerProject, targetProject)
 	if err != nil {
-		return false, fmt.Errorf("store.CanRead: %w", err)
+		return false, fmt.Errorf("store.CanReadMeta: %w", err)
 	}
-	return !caller.FencesInbound(), nil
+	return caller.SameFamily(target), nil
 }
 
 // CanReadSession is CanRead for a session row: may a session bound to
@@ -267,7 +311,7 @@ func (e IsolationTightenEffects) DetachesTopology() bool {
 // Requesting the state the project is already in is a legal no-op tighten: it
 // re-asserts the standalone rule instead of erroring on a double submit.
 func PreviewIsolationTighten(ctx context.Context, db *sql.DB, slug string, state core.Isolation) (IsolationTightenEffects, error) {
-	return isolationTightenEffects(ctx, db, slug, state)
+	return isolationTightenEffects(ctx, db, slug, state, false)
 }
 
 // TightenProjectIsolation applies exactly what PreviewIsolationTighten
@@ -280,14 +324,26 @@ func PreviewIsolationTighten(ctx context.Context, db *sql.DB, slug string, state
 // The isolation UPDATE never bumps updated_at (isolation is owner curation, not
 // authorship, and must not churn recency sorts); the parent detach does, because
 // that is a real topology change and SetProjectParent's contract.
+//
+// A fenced family's member is refused (ErrFamilyMember): its isolation is its
+// role in the family, changed on the family page (ApplyFamilyChange).
 func TightenProjectIsolation(ctx context.Context, db *sql.DB, slug string, state core.Isolation, now time.Time) (IsolationTightenEffects, error) {
+	return tightenProjectIsolation(ctx, db, slug, state, now, false)
+}
+
+// tightenProjectIsolation is TightenProjectIsolation, which with member set
+// also tightens a fenced family's member: a restore keeping today's stricter
+// fence on a project the restored data has in a fenced family
+// (ApplyKeptState) raises the member's own level, which makes it a
+// compartment at that level and never loosens what it presents.
+func tightenProjectIsolation(ctx context.Context, db *sql.DB, slug string, state core.Isolation, now time.Time, member bool) (IsolationTightenEffects, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return IsolationTightenEffects{}, fmt.Errorf("store.TightenProjectIsolation: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	eff, err := isolationTightenEffects(ctx, tx, slug, state)
+	eff, err := isolationTightenEffects(ctx, tx, slug, state, member)
 	if err != nil {
 		return IsolationTightenEffects{}, err
 	}
@@ -348,8 +404,9 @@ type isolationExecutor interface {
 
 // isolationTightenEffects computes the tighten report via any executor. It is
 // the single implementation behind both the preview and the apply, so what the
-// owner confirms is what the transaction performs.
-func isolationTightenEffects(ctx context.Context, q isolationExecutor, slug string, state core.Isolation) (IsolationTightenEffects, error) {
+// owner confirms is what the transaction performs. A fenced family's member is
+// ErrFamilyMember unless member is set (tightenProjectIsolation).
+func isolationTightenEffects(ctx context.Context, q isolationExecutor, slug string, state core.Isolation, member bool) (IsolationTightenEffects, error) {
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
 		// The global scope has no row and is never isolated; guarding here also
@@ -366,6 +423,16 @@ func isolationTightenEffects(ctx context.Context, q isolationExecutor, slug stri
 	}
 	if !ok {
 		return IsolationTightenEffects{}, fmt.Errorf("store: tighten isolation: %w: %q", ErrProjectNotFound, slug)
+	}
+	if !member {
+		f, err := fenceOfTx(ctx, q, slug)
+		if err != nil {
+			return IsolationTightenEffects{}, fmt.Errorf("store: tighten isolation: %w", err)
+		}
+		if f.Family != "" {
+			return IsolationTightenEffects{}, fmt.Errorf("store: tighten isolation: %q %w %s: change its role on the family page",
+				slug, ErrFamilyMember, f.Family)
+		}
 	}
 	from := p.Isolation
 	if from == "" {
@@ -456,54 +523,146 @@ func GlobalMemoriesFromProjectSessions(ctx context.Context, db *sql.DB, project 
 }
 
 // CanWrite reports whether a session bound to callerProject may write into
+// targetProject ("" is the global scope), for a write that names no item kind:
+// CanWriteKind with kind "", which no standing flow carries.
+func CanWrite(ctx context.Context, db *sql.DB, callerProject, targetProject string) (bool, error) {
+	return CanWriteKind(ctx, db, callerProject, targetProject, "")
+}
+
+// CanWriteKind reports whether a session bound to callerProject may write an
+// item of kind (core.ItemKind*, access.FlowKinds; "" for none) into
 // targetProject ("" is the global scope). It asks, in this order:
 //
 //  1. The request's peer_auth View: a restricted account writes only into the
 //     open projects it reaches (never the global scope), and the owner never
 //     writes into a locked project without a lease. With peer_auth off no
 //     View is set and this is a no-op.
-//  2. Clearance (isolation.requests, access.WriteCleared), which only
+//  2. Clearance (isolation.requests, access.WriteClearedKind), which only
 //     refuses: the destination must be cleared for everything the
-//     conversation the request speaks for holds -- every fenced project in
-//     its label is the destination or has an approved flow into it, and an
-//     open project or the global scope only while the label is empty. It
-//     holds for the caller's own project too: a conversation holding fenced
-//     content does not write it into an open project by binding there. With
-//     isolation.requests off no request carries a conversation, and nothing
-//     is refused here.
-//  3. The caller's outbound fence: a fenced caller writes nowhere else -- an
+//     conversation the request speaks for holds -- every entry of its label
+//     is the destination, or is cleared into it by its family, an approved
+//     flow or a standing flow carrying kind, and an open project or the
+//     global scope only while the label is empty (or through a standing
+//     flow). It holds for the caller's own project too: a conversation
+//     holding fenced content does not write it into an open project by
+//     binding there. With isolation.requests off no request carries a
+//     conversation, and nothing is refused here.
+//  3. The caller's outbound fence, judged by the level it presents to the
+//     target (Fence.Facing): a fenced caller writes nowhere else -- an
 //     agent-initiated outside write, global included, is an outbound leak.
-//     A scope always writes itself. The one thing that opens it is a live
+//     One unit (the same project, or plain members of one fenced family)
+//     writes itself; a plain member writes into its family's compartments,
+//     since the family's content may enter them. Two things open it: a live
 //     read-and-write grant of the target approved from the conversation's
-//     home, when the caller is that home and confidential (access.WriteGranted,
-//     the mirror of ReadGranted in CanRead); a sealed caller is never opened.
-//  4. The target's inbound fence: a sealed target admits nothing from
-//     outside, and no grant ever opens one, while a confidential target stays
-//     writable from outside (relocating knowledge INTO the fence is how it
-//     gets there).
-func CanWrite(ctx context.Context, db *sql.DB, callerProject, targetProject string) (bool, error) {
+//     home, when the caller is that home and presents confidential
+//     (access.WriteGranted, the mirror of ReadGranted in CanRead; a sealed
+//     caller is never opened); and, for a plain member writing outside its
+//     family, an open standing flow of the family into the target carrying
+//     kind.
+//  4. The target's inbound fence, judged by the level it presents to the
+//     caller: a sealed target admits nothing from outside, and no grant ever
+//     opens one, while a confidential target stays writable from outside
+//     (relocating knowledge INTO the fence is how it gets there).
+//
+// With no fenced family every fence is the project's own state, and this is
+// exactly today's matrix.
+func CanWriteKind(ctx context.Context, db *sql.DB, callerProject, targetProject, kind string) (bool, error) {
 	if !access.Writable(ctx, targetProject) || !access.Visible(ctx, callerProject) {
 		return false, nil
 	}
-	if !access.WriteCleared(ctx, targetProject) {
+	if !access.WriteClearedKind(ctx, targetProject, kind) {
 		return false, nil
 	}
 	if callerProject == targetProject {
 		return true, nil
 	}
-	caller, err := IsolationOf(ctx, db, callerProject)
+	caller, target, err := fencePair(ctx, db, callerProject, targetProject)
 	if err != nil {
-		return false, fmt.Errorf("store.CanWrite: %w", err)
+		return false, fmt.Errorf("store.CanWriteKind: %w", err)
 	}
-	if caller.FencesOutbound() &&
-		(caller != core.IsolationConfidential || !access.WriteGranted(ctx, callerProject, targetProject)) {
-		return false, nil
+	flowed := false
+	if caller.Plain() && !caller.SameFamily(target) && caller.Facing(target).FencesOutbound() {
+		if flowed, err = standingFlowCovers(ctx, db, caller.Family, targetProject, kind); err != nil {
+			return false, fmt.Errorf("store.CanWriteKind: %w", err)
+		}
 	}
-	target, err := IsolationOf(ctx, db, targetProject)
+	return writesFence(caller, target, access.WriteGranted(ctx, callerProject, targetProject), flowed), nil
+}
+
+// writesFence is the write matrix's fence steps over two fences: may caller
+// write into target, granted reporting a live read-and-write grant of target
+// from the conversation's home (access.WriteGranted) and flowed an open
+// standing flow of caller's family into target carrying the write's kind. It
+// reads nothing else (the View and the clearance are CanWriteKind's), so the
+// matrix, the family-change preview and the tests share one implementation.
+func writesFence(caller, target Fence, granted, flowed bool) bool {
+	if caller.SameUnit(target) {
+		return true
+	}
+	if c := caller.Facing(target); c.FencesOutbound() {
+		opened := c == core.IsolationConfidential && granted
+		if caller.Plain() && !caller.SameFamily(target) && flowed {
+			opened = true
+		}
+		if !opened {
+			return false
+		}
+	}
+	return !target.Facing(caller).FencesInbound()
+}
+
+// Relation is how one project stands to another across the family fences
+// (FenceRelation): the one relation the board's edge policy reads beside the
+// sender's clearance.
+type Relation string
+
+// Relations.
+const (
+	// RelationSameUnit: the same project, or plain members of one fenced
+	// family.
+	RelationSameUnit Relation = "same_unit"
+	// RelationIntoCompartment: a plain member of a fenced family to one of
+	// its compartments.
+	RelationIntoCompartment Relation = "into_compartment"
+	// RelationOutOfCompartment: a compartment to a plain member of its
+	// family.
+	RelationOutOfCompartment Relation = "out_of_compartment"
+	// RelationCompartmentToCompartment: one compartment to another of the
+	// same family.
+	RelationCompartmentToCompartment Relation = "compartment_to_compartment"
+	// RelationOutside: anything else -- two families, a family and a
+	// standalone project, two standalone projects, the global scope.
+	RelationOutside Relation = "outside"
+)
+
+// Relations is the canonical relation set.
+var Relations = []Relation{RelationSameUnit, RelationIntoCompartment, RelationOutOfCompartment,
+	RelationCompartmentToCompartment, RelationOutside}
+
+// FenceRelation returns how from stands to to across the family fences, as
+// the topology stands now. It reads no View and no clearance: the board reads
+// it beside the sender's clearance (store.SessionClearance for a recipient's).
+func FenceRelation(ctx context.Context, db *sql.DB, from, to string) (Relation, error) {
+	f, t, err := fencePair(ctx, db, from, to)
 	if err != nil {
-		return false, fmt.Errorf("store.CanWrite: %w", err)
+		return "", fmt.Errorf("store.FenceRelation: %w", err)
 	}
-	return !target.FencesInbound(), nil
+	return relationOf(f, t), nil
+}
+
+// relationOf is FenceRelation over two fences.
+func relationOf(from, to Fence) Relation {
+	switch {
+	case from.SameUnit(to):
+		return RelationSameUnit
+	case !from.SameFamily(to):
+		return RelationOutside
+	case from.Plain():
+		return RelationIntoCompartment
+	case to.Plain():
+		return RelationOutOfCompartment
+	}
+	return RelationCompartmentToCompartment
 }
 
 // RecordDestKind names where a conversation's own record goes

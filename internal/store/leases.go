@@ -69,11 +69,15 @@ const (
 	// LeaseRevokedDevice is the owner revoking the relay whose process held it
 	// (RevokeDeviceEndingAccess): a relay's leases end with its pairing.
 	LeaseRevokedDevice = "device_revoked"
+	// LeaseRevokedFamily is a family change moving the grant's target or the
+	// project it was asked from into another unit (ApplyFamilyChange): a grant
+	// approved across one fence does not carry over to another.
+	LeaseRevokedFamily = "family_changed"
 )
 
 // LeaseRevokeReasons is the canonical revoke-reason set.
 var LeaseRevokeReasons = []string{LeaseRevokedRefreshed, LeaseRevokedSessionEnded, LeaseRevokedOwner, LeaseRevokedReset, LeaseRevokedLocked,
-	LeaseRevokedDevice}
+	LeaseRevokedDevice, LeaseRevokedFamily}
 
 const (
 	// AccessChallengeBytes is the size of an approval's one-time challenge.

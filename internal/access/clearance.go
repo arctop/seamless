@@ -28,11 +28,13 @@ import (
 //     written into another (an approval's carry, a grant's own, a move's own).
 //
 // The one rule: a write's destination must be cleared for everything the
-// conversation holds. dest is cleared when every project in the label is dest
+// conversation holds. dest is cleared when every entry of the label is dest
 // or has an approved flow into dest. Open projects and the global scope are
 // cleared only while the label is empty: no approval ever clears a flow into
-// either (the store drops any such row before the rule sees it). The rule
-// lives in store.CanWrite (through WriteCleared) and nowhere else.
+// either (the store drops any such row before the rule sees it), and only an
+// open standing flow out of a fenced family reaches an open project, for the
+// item kinds it names (fences.go). The rule lives in store.CanWrite (through
+// WriteCleared and WriteClearedKind) and nowhere else.
 //
 // Like a lease or a grant, every input is data this layer judges, never data
 // it trusts: JudgeConversation keeps a grant only when it names the holder ctx
@@ -75,7 +77,9 @@ type Conversation struct {
 	// the project of the session it is bound to.
 	HomeKnown bool
 	// Label is every fenced project the conversation holds, as the store found
-	// them fenced at the request.
+	// them fenced at the request. JudgeConversation normalizes it through
+	// Topology (fences.go): a fenced family's member becomes its family's
+	// label entry.
 	Label []string
 	// Flows are the approved flows into fenced projects. A flow into an open
 	// project or the global scope clears nothing while the label holds
@@ -83,6 +87,15 @@ type Conversation struct {
 	Flows []Flow
 	// Grants are the grant rows of the conversation's holders, live or ended.
 	Grants []Grant
+	// Topology is the fence topology at the request (store.FenceTopology):
+	// fenced families' members and the open standing flows. The zero value
+	// has no fenced family, and the rule reads exactly as it did before.
+	Topology Topology
+	// Processes are the process keys whose grants are the conversation's
+	// own, for a judgment no request's View vouches for (JudgeRecorded,
+	// store.SessionClearance). JudgeConversation ignores them: under
+	// peer_auth the View's chain is the holder.
+	Processes []string
 }
 
 // JudgeConversation judges the conversation c describes for the holder ctx
@@ -100,7 +113,8 @@ type Conversation struct {
 //     nothing.
 //
 // A kept grant is live when it was not ended and expires after now. The
-// label and flows are taken as the store found them, sorted and deduplicated.
+// label is normalized through c's topology (fences.go), and the label and
+// flows are sorted and deduplicated.
 func JudgeConversation(ctx context.Context, now time.Time, c Conversation) Grants {
 	v, hasView := FromContext(ctx)
 	var chain map[string]bool
@@ -117,25 +131,52 @@ func JudgeConversation(ctx context.Context, now time.Time, c Conversation) Grant
 	} else if c.Key == "" && len(c.Sessions) == 0 {
 		return Grants{}
 	}
-	g := Grants{judged: true, home: c.Home, homeKnown: c.HomeKnown}
-	for _, r := range c.Grants {
-		if r.Project == "" || r.From == "" || r.Project == r.From {
-			continue
-		}
-		switch {
-		case hasView:
+	return judge(now, c, func(r Grant) bool {
+		if hasView {
 			// "" is never a chain key: a session's or a conversation's grant
 			// holds nothing under peer_auth.
-			if !chain[r.Process] {
-				continue
-			}
-		case r.Process != "":
-			continue
-		case r.Conversation != "":
-			if c.Key == "" || r.Conversation != c.Key {
-				continue
-			}
-		case r.Session == "" || !slices.Contains(c.Sessions, r.Session):
+			return chain[r.Process]
+		}
+		return r.Process == "" && c.holdsUnkeyed(r)
+	})
+}
+
+// JudgeRecorded judges the conversation c describes from its recorded rows
+// alone, at now: a grant is kept when it names one of c's Processes, its
+// conversation (Key), or -- naming neither a process nor a conversation --
+// one of its Sessions. It reads no View: it is for judging a conversation
+// that is not the request's own (store.SessionClearance, the board's
+// recipient), whose holders the store resolved from its rows. A conversation
+// no key, session or process identifies holds nothing.
+func JudgeRecorded(now time.Time, c Conversation) Grants {
+	if c.Key == "" && len(c.Sessions) == 0 && len(c.Processes) == 0 {
+		return Grants{}
+	}
+	return judge(now, c, func(r Grant) bool {
+		if r.Process != "" {
+			return slices.Contains(c.Processes, r.Process)
+		}
+		return c.holdsUnkeyed(r)
+	})
+}
+
+// holdsUnkeyed reports whether a grant that names no process is c's: it names
+// c's conversation (Key), or -- naming no conversation either -- one of its
+// Sessions.
+func (c Conversation) holdsUnkeyed(r Grant) bool {
+	if r.Conversation != "" {
+		return c.Key != "" && r.Conversation == c.Key
+	}
+	return r.Session != "" && slices.Contains(c.Sessions, r.Session)
+}
+
+// judge builds the judged state of c at now from the grants keep accepts: a
+// kept grant is live when it was not ended and expires after now, and every
+// kept grant's From is in the confinement.
+func judge(now time.Time, c Conversation, keep func(Grant) bool) Grants {
+	g := Grants{judged: true, home: c.Home, homeKnown: c.HomeKnown}
+	for _, r := range c.Grants {
+		if r.Project == "" || r.From == "" || r.Project == r.From || !keep(r) {
 			continue
 		}
 		if !slices.Contains(g.confined, r.From) {
@@ -147,13 +188,14 @@ func JudgeConversation(ctx context.Context, now time.Time, c Conversation) Grant
 	}
 	slices.Sort(g.confined)
 	sortLive(g.live)
-	for _, p := range c.Label {
-		if p != "" {
-			g.label = append(g.label, p)
-		}
-	}
-	slices.Sort(g.label)
-	g.label = slices.Compact(g.label)
+	return g.withConversation(c)
+}
+
+// withConversation completes a judged state with c's label, normalized
+// through its topology, its flows and the topology itself.
+func (g Grants) withConversation(c Conversation) Grants {
+	g.topo = c.Topology.clone()
+	g.label = g.topo.Normalize(c.Label)
 	for _, f := range c.Flows {
 		if f.From != "" && f.To != "" && f.From != f.To {
 			g.flows = append(g.flows, f)
@@ -195,20 +237,32 @@ func (g Grants) Home() string { return g.home }
 // legacy judged state, and a client with no external identity.
 func (g Grants) HomeKnown() bool { return g.judged && g.homeKnown }
 
-// Label returns the fenced projects the conversation holds, sorted.
+// Label returns the label entries the conversation holds, sorted: fenced
+// projects, and family labels (FamilyLabel) for what it holds of a fenced
+// family.
 func (g Grants) Label() []string { return slices.Clone(g.label) }
+
+// Topology returns the fence topology the conversation was judged by.
+func (g Grants) Topology() Topology { return g.topo.clone() }
 
 // Flows returns the approved flows into fenced projects, sorted.
 func (g Grants) Flows() []Flow { return slices.Clone(g.flows) }
 
 // Cleared reports whether dest ("" is the global scope) is cleared for
-// everything g holds. For a conversation: every project in the label is dest
+// everything g holds, for a write that names no item kind: ClearedKind with
+// kind "", which no standing flow carries.
+func (g Grants) Cleared(dest string) bool { return g.ClearedKind(dest, "") }
+
+// ClearedKind reports whether dest ("" is the global scope) is cleared for
+// everything g holds, for a write of kind (an item kind, FlowKinds; "" for
+// none). For a conversation: every label entry is dest, or is cleared into
+// dest by the family rule or an open standing flow carrying kind (fences.go),
 // or has an approved flow into dest; with an empty label everything is
-// cleared, and with a non-empty one never the global scope (and never an open
-// project: no flow into one reaches the rule). For a legacy judged state
+// cleared, and with a non-empty one never the global scope, and an open
+// project only through a standing flow. For a legacy judged state
 // (JudgeGrants): the confinement its grants leave, dest one of the projects
 // they were approved from. The zero value clears everything.
-func (g Grants) Cleared(dest string) bool {
+func (g Grants) ClearedKind(dest, kind string) bool {
 	if !g.judged {
 		return len(g.confined) == 0 || (dest != "" && slices.Contains(g.confined, dest))
 	}
@@ -218,12 +272,22 @@ func (g Grants) Cleared(dest string) bool {
 	if dest == "" {
 		return false
 	}
-	for _, p := range g.label {
-		if p != dest && !g.flowsInto(p, dest) {
+	for _, entry := range g.label {
+		if !g.entryClearedInto(entry, dest, kind) {
 			return false
 		}
 	}
 	return true
+}
+
+// entryClearedInto reports whether one label entry is cleared into dest for
+// a write of kind.
+func (g Grants) entryClearedInto(entry, dest, kind string) bool {
+	if entry == dest || g.topo.familyClears(entry, dest) || g.flowsInto(entry, dest) {
+		return true
+	}
+	family, ok := FamilyOfLabel(entry)
+	return ok && g.topo.standingFlowCovers(family, dest, kind)
 }
 
 func (g Grants) flowsInto(from, to string) bool {
@@ -237,10 +301,11 @@ func (g Grants) flowIndex(from, to string) (int, bool) {
 }
 
 // ClearedProjects returns the fenced projects g's writes are cleared for,
-// sorted: the label's projects and the destinations of its flows that pass
-// Cleared. A refusal names them as where the conversation may still write.
-// For a legacy judged state it is the confinement's projects; it is nil while
-// nothing is held (then every destination is cleared).
+// sorted: the label's projects, the members of the families it holds and the
+// destinations of its flows that pass Cleared. A refusal names them as where
+// the conversation may still write. For a legacy judged state it is the
+// confinement's projects; it is nil while nothing is held (then every
+// destination is cleared).
 func (g Grants) ClearedProjects() []string {
 	if !g.judged {
 		return slices.Clone(g.confined)
@@ -248,7 +313,14 @@ func (g Grants) ClearedProjects() []string {
 	if len(g.label) == 0 {
 		return nil
 	}
-	candidates := slices.Clone(g.label)
+	var candidates []string
+	for _, entry := range g.label {
+		if family, ok := FamilyOfLabel(entry); ok {
+			candidates = append(candidates, g.topo.FamilyMembers(family)...)
+			continue
+		}
+		candidates = append(candidates, entry)
+	}
 	for _, f := range g.flows {
 		candidates = append(candidates, f.To)
 	}
@@ -263,7 +335,8 @@ func (g Grants) ClearedProjects() []string {
 }
 
 // WithRead returns g as it would stand once a read grant of target, asked
-// from from, is approved: target joins the label, and its own flow into from
+// from from, is approved: target's label entries join the label (a fenced
+// family's member joins as its family, fences.go), and their flow into from
 // is cleared when from is fenced. It is for what a request's text promises; it
 // judges nothing. A state that is not a judged conversation comes back
 // unchanged.
@@ -272,15 +345,20 @@ func (g Grants) WithRead(target, from string, fromFenced bool) Grants {
 		return g
 	}
 	out := g
-	out.label = append(slices.Clone(g.label), target)
+	adds := []string{target}
 	if fromFenced && from != "" {
-		out.label = append(out.label, from)
+		adds = append(adds, from)
 	}
+	out.label = append(slices.Clone(g.label), g.topo.Normalize(adds)...)
 	slices.Sort(out.label)
 	out.label = slices.Compact(out.label)
 	out.flows = slices.Clone(g.flows)
 	if fromFenced && from != "" && from != target {
-		out.flows = append(out.flows, Flow{From: target, To: from})
+		for _, entry := range g.topo.LabelEntries(target) {
+			if entry != from {
+				out.flows = append(out.flows, Flow{From: entry, To: from})
+			}
+		}
 		slices.SortStableFunc(out.flows, compareFlows)
 		out.flows = slices.CompactFunc(out.flows, func(a, b Flow) bool { return compareFlows(a, b) == 0 })
 	}
@@ -288,16 +366,22 @@ func (g Grants) WithRead(target, from string, fromFenced bool) Grants {
 }
 
 // WriteCleared reports whether a write into dest ("" is the global scope) is
-// cleared for everything the conversation ctx carries holds (Grants.Cleared).
-// It is store.CanWrite's clearance step, which only refuses: with nothing in
-// ctx -- isolation.requests off, or a request no conversation identifies --
-// everything is cleared, and the fence is exactly what it was.
-func WriteCleared(ctx context.Context, dest string) bool {
+// cleared for everything the conversation ctx carries holds (Grants.Cleared):
+// WriteClearedKind for a write that names no item kind.
+func WriteCleared(ctx context.Context, dest string) bool { return WriteClearedKind(ctx, dest, "") }
+
+// WriteClearedKind reports whether a write of kind (an item kind, FlowKinds;
+// "" for none) into dest is cleared for everything the conversation ctx
+// carries holds (Grants.ClearedKind). It is store.CanWriteKind's clearance
+// step, which only refuses: with nothing in ctx -- isolation.requests off, or
+// a request no conversation identifies -- everything is cleared, and the
+// fence is exactly what it was.
+func WriteClearedKind(ctx context.Context, dest, kind string) bool {
 	g, ok := GrantsFrom(ctx)
 	if !ok {
 		return true
 	}
-	return g.Cleared(dest)
+	return g.ClearedKind(dest, kind)
 }
 
 // WriteGranted reports whether ctx holds a live read-and-write grant of dest

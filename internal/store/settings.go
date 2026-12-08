@@ -68,11 +68,20 @@ func projectFamiliesTx(ctx context.Context, q settingsExecutor) (map[string][]st
 
 // SiblingProjects returns the other project slugs sharing a family with project,
 // deduped and excluding project itself. A project may appear in more than one
-// family; all such siblings are unioned. Returns nil for the global scope or a
-// project with no family.
+// open family; all such siblings are unioned. A fenced family's member
+// belongs to no open family, and its siblings are its family's plain members:
+// a compartment is nobody's sibling (FF1 section 1.6). Returns nil for the
+// global scope or a project with no family.
 func SiblingProjects(ctx context.Context, db *sql.DB, project string) ([]string, error) {
 	if project == "" {
 		return nil, nil
+	}
+	f, err := fenceOfTx(ctx, db, project)
+	if err != nil {
+		return nil, fmt.Errorf("store.SiblingProjects: %w", err)
+	}
+	if f.Family != "" {
+		return fencedSiblings(ctx, db, f)
 	}
 	families, err := ProjectFamilies(ctx, db)
 	if err != nil {
@@ -95,6 +104,51 @@ func SiblingProjects(ctx context.Context, db *sql.DB, project string) ([]string,
 	return out, nil
 }
 
+// fencedSiblings returns the plain members of f's fenced family other than f's
+// project, sorted.
+func fencedSiblings(ctx context.Context, db *sql.DB, f Fence) ([]string, error) {
+	members, err := familyMembersTx(ctx, db, f.Family)
+	if err != nil {
+		return nil, fmt.Errorf("store.SiblingProjects: %w", err)
+	}
+	var out []string
+	for _, m := range members {
+		if m == f.Project {
+			continue
+		}
+		mf, err := fenceOfTx(ctx, db, m)
+		if err != nil {
+			return nil, fmt.Errorf("store.SiblingProjects: %w", err)
+		}
+		if mf.Plain() {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+// openFamilyGuardTx refuses an open-family write that would break the family
+// fences: a name a fenced family holds (family names are unique across both
+// stores; ErrFamilyFenced) and a fenced family's member (it belongs to no
+// other family; ErrFamilyMember).
+func openFamilyGuardTx(ctx context.Context, q rowQuerier, name string, members []string) error {
+	taken, err := fencedFamilyNameTaken(ctx, q, name)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return fmt.Errorf("%q: %w: its membership changes on the family page", name, ErrFamilyFenced)
+	}
+	fenced, err := fencedMembersAmong(ctx, q, members)
+	if err != nil {
+		return err
+	}
+	if len(fenced) > 0 {
+		return fmt.Errorf("%s: %w, and a fenced family's member belongs to no other family", strings.Join(fenced, ", "), ErrFamilyMember)
+	}
+	return nil
+}
+
 // SetProjectFamilies persists the full families map as the project_families
 // setting. Empty families (no members) are dropped and members are trimmed and
 // deduped so the stored value stays canonical; passing an empty map clears the
@@ -112,6 +166,8 @@ func SetProjectFamilies(ctx context.Context, db *sql.DB, families map[string][]s
 // create or rename never merges into an existing family because silently
 // combining their context boundaries would be surprising. The submitted
 // member set replaces the old set in full and must contain at least one slug.
+// A name a fenced family holds is ErrFamilyExists (and ErrFamilyFenced), and a
+// fenced family's member is ErrFamilyMember.
 func SaveProjectFamily(ctx context.Context, db *sql.DB, previousName, name string, members []string) ([]string, error) {
 	previousName = strings.TrimSpace(previousName)
 	name = strings.TrimSpace(name)
@@ -129,6 +185,12 @@ func SaveProjectFamily(ctx context.Context, db *sql.DB, previousName, name strin
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
+	if err := openFamilyGuardTx(ctx, tx, name, members); err != nil {
+		if errors.Is(err, ErrFamilyFenced) {
+			return nil, fmt.Errorf("store.SaveProjectFamily: %w (%w)", err, ErrFamilyExists)
+		}
+		return nil, fmt.Errorf("store.SaveProjectFamily: %w", err)
+	}
 	families, err := projectFamiliesTx(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -181,7 +243,9 @@ func setProjectFamiliesTx(ctx context.Context, q settingsExecutor, families map[
 // AddFamilyMembers adds slugs to the named family, creating the family when it is
 // new, and persists the result. Existing members keep their order and duplicates
 // are ignored, so callers may re-add the same slugs idempotently. Returns the
-// family's resulting members.
+// family's resulting members. A fenced family's name is ErrFamilyFenced and a
+// fenced family's member ErrFamilyMember: a fenced family changes only on the
+// family page (ApplyFamilyChange).
 //
 // The read-decode-mutate-write runs inside one transaction (the AddRepoMapping
 // recipe): the pool is capped at a single connection (see Open), so the whole
@@ -200,6 +264,9 @@ func AddFamilyMembers(ctx context.Context, db *sql.DB, family string, slugs []st
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
+	if err := openFamilyGuardTx(ctx, tx, family, slugs); err != nil {
+		return nil, fmt.Errorf("store.AddFamilyMembers: %w", err)
+	}
 	families, err := projectFamiliesTx(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -219,7 +286,8 @@ func AddFamilyMembers(ctx context.Context, db *sql.DB, family string, slugs []st
 // result. Passing no slugs removes the whole family; a family left with no
 // members after the removal is dropped as well. Returns the family's resulting
 // members, empty when the family was removed. It errors with ErrFamilyNotFound
-// when the named family does not exist.
+// when the named family does not exist, and ErrFamilyFenced when it is a fenced
+// family (changed only on the family page).
 //
 // Like AddFamilyMembers the read-decode-mutate-write runs inside one transaction,
 // serialized by the single-connection pool (see Open), so a concurrent removal
@@ -236,6 +304,13 @@ func RemoveFamilyMembers(ctx context.Context, db *sql.DB, family string, slugs [
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
+	taken, err := fencedFamilyNameTaken(ctx, tx, family)
+	if err != nil {
+		return nil, fmt.Errorf("store.RemoveFamilyMembers: %w", err)
+	}
+	if taken {
+		return nil, fmt.Errorf("store.RemoveFamilyMembers: %q: %w: its membership changes on the family page", family, ErrFamilyFenced)
+	}
 	families, err := projectFamiliesTx(ctx, tx)
 	if err != nil {
 		return nil, err

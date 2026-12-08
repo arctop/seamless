@@ -240,9 +240,17 @@ func treeSessionProjects(ctx context.Context, db *sql.DB, host, stamp string) ([
 // read loads the conversation's rows for c's holders, in lookups of at most
 // holderMaxLookup holders each (a conversation may have linked more sessions
 // than a process chain has hops), and builds what access.JudgeConversation
-// judges.
+// judges, with the fence topology at the request (FenceTopology): the judge
+// normalizes the label through it, and the rule reads it for family and
+// standing-flow clearance. A recorded flow's From may be a family label
+// (access.FamilyLabel), as an approval of a family's content records it.
 func (c clearanceHolders) read(ctx context.Context, db *sql.DB) (access.Conversation, error) {
 	conv := access.Conversation{Key: c.key, Sessions: c.sessions, Home: c.home, HomeKnown: c.homeKnown}
+	topo, err := fenceTopologyTx(ctx, db)
+	if err != nil {
+		return access.Conversation{}, err
+	}
+	conv.Topology = topo
 	label := map[string]bool{}
 	flows := map[FlowPair]flowRecord{}
 	seen := map[string]bool{}
@@ -284,12 +292,21 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB) (access.Conversa
 	}
 	// The native home (RecordDestinationOf): a fenced home keeps its record
 	// whatever the conversation's own sessions reach. No approval cleared such
-	// a flow, so a stamp names the conversation's own session there.
+	// a flow, so a stamp names the conversation's own session there. A flow
+	// runs from each label entry the session's project contributes that the
+	// home's own entries do not already hold (a fenced family's member
+	// contributes its family's label, access.Topology.LabelEntries).
 	if c.home != "" && label[c.home] {
+		homeEntries := topo.LabelEntries(c.home)
 		for _, s := range c.own {
-			if s.ProjectSlug != c.home && label[s.ProjectSlug] {
-				keepFlowRecord(flows, FlowPair{From: s.ProjectSlug, To: c.home},
-					flowRecord{via: core.StampViaSession, ref: s.ID, at: s.CreatedAt, native: true})
+			if s.ProjectSlug == c.home || !label[s.ProjectSlug] {
+				continue
+			}
+			for _, entry := range topo.LabelEntries(s.ProjectSlug) {
+				if !slices.Contains(homeEntries, entry) {
+					keepFlowRecord(flows, FlowPair{From: entry, To: c.home},
+						flowRecord{via: core.StampViaSession, ref: s.ID, at: s.CreatedAt, native: true})
+				}
 			}
 		}
 	}
