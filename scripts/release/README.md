@@ -92,6 +92,7 @@ the repository root, an OpenSSH allowed_signers file in the namespace
    vX.Y.Z`. It checks that:
    - the tree is clean;
    - HEAD is on origin/main, and CI is green on it;
+   - HEAD's `server.json` carries the tag's version, so the prep commit is in;
    - the tag is on neither origin nor this clone;
    - the certificate and both profiles are present.
 
