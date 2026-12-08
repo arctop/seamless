@@ -1,0 +1,201 @@
+{
+  "name": "noncanonical-float-param",
+  "description": "params carries 1.5: canonical JCS, but a warrant's numbers are integers within +-(2^53-1).",
+  "audience": "code-host",
+  "now": "2026-12-07T23:20:00Z",
+  "keys": {
+    "type": "seamless.warrant-keys/1",
+    "generated_at": "2026-12-07T23:00:00Z",
+    "rp_id": "localhost",
+    "origins": [
+      "http://localhost:8081"
+    ],
+    "passkeys": [
+      {
+        "name": "example-laptop",
+        "fingerprint": "WV2S-930V-77KC-HMF4",
+        "credential_id": "9a0yIfO-Yqi6IDIoPyWhhA",
+        "alg": -7,
+        "cose_key": "pQECAyYgASFYIPYocV3RCApsKSLjakEXOmn8IGIIG05ZKXtPyzPLkhwcIlggmyCCt32MLRuW9Tu4emYeynzXVXcJKTAE-x86UkXkkak",
+        "spki": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE9ihxXdEICmwpIuNqQRc6afwgYggb\nTlkpe0/LM8uSHBybIIK3fYwtG5b1O7h6Zh7KfNdVdwkpMAT7HzpSReSRqQ==\n-----END PUBLIC KEY-----\n"
+      },
+      {
+        "name": "example-security-key",
+        "fingerprint": "RYRC-321F-BNNB-GB96",
+        "credential_id": "nRagu8SHcHr5rmoH8_IOCw",
+        "alg": -8,
+        "cose_key": "pAEBAycgBiFYIHdXO2htM8OqhfaaI9WevrB7qArgAN2CYrbBmfF-j6r5",
+        "spki": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAd1c7aG0zw6qF9poj1Z6+sHuoCuAA3YJitsGZ8X6Pqvk=\n-----END PUBLIC KEY-----\n"
+      },
+      {
+        "name": "example-platform",
+        "fingerprint": "G2FQ-B418-STQ2-6634",
+        "credential_id": "UO1DekH-vbgEyxrkqPcbaw",
+        "alg": -257,
+        "cose_key": "pAEDAzkBACBZAQCTp5x9Mc296hNe1JHZXka3ClmYjgKlKt2eU9k3eiPYPCU42RNLIX5qnECgEw3bQZyww5LJjuJkY5Jg3ZlAUX_UMnbNNujLBHFpjjKJQ40oW5g3UMAm0QHH5G-_Sf7mj5i01mAQkoFcy9IL6EiTo64E6DnwLa7Jn0cPRvoq87LZ69YPJ_gFp6vG10srfz7ZprqN96ZV_os9VJYRU7qd_r66BZfvSyEqRPLwiFOaeklKuC_PMQbYmFgeb7UPY7xY-gjgTIvIckbBWQVrMZPIisS5W-A1klKecer1IqqO4Nys_10khKlr5QARXZIoXZHdyfpKuzsvhHvNNGf8LNsgzaHZIUMBAAE",
+        "spki": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAk6ecfTHNveoTXtSR2V5G\ntwpZmI4CpSrdnlPZN3oj2DwlONkTSyF+apxAoBMN20GcsMOSyY7iZGOSYN2ZQFF/\n1DJ2zTboywRxaY4yiUONKFuYN1DAJtEBx+Rvv0n+5o+YtNZgEJKBXMvSC+hIk6Ou\nBOg58C2uyZ9HD0b6KvOy2evWDyf4BaerxtdLK38+2aa6jfemVf6LPVSWEVO6nf6+\nugWX70shKkTy8IhTmnpJSrgvzzEG2JhYHm+1D2O8WPoI4EyLyHJGwVkFazGTyIrE\nuVvgNZJSnnHq9SKqjuDcrP9dJISpa+UAEV2SKF2R3cn6Srs7L4R7zTRn/CzbIM2h\n2QIDAQAB\n-----END PUBLIC KEY-----\n"
+      }
+    ]
+  },
+  "allowed_signers": "owner namespaces=\"seamless-warrant\" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIGYZYuCuqFmmHvJh0f114IK3/QNXHGB0PDunyQ2ZBhybAAAABHNzaDo=\nowner-backup namespaces=\"seamless-warrant\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINyZEsHh1B6d2fd052fQqTonfx6KJ4MQfdMaXdLFkwHk\n",
+  "catalog": {
+    "actions": [
+      {
+        "batchable": true,
+        "description": "Opens a change request from head onto base.",
+        "kind": "action",
+        "max_ttl_s": 86400,
+        "name": "create_change",
+        "objects": [
+          "head",
+          "base"
+        ],
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "draft": {
+              "type": "boolean"
+            },
+            "title": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "type": "object"
+        },
+        "preconditions": [
+          {
+            "description": "head is still at the signed commit",
+            "id": "head_unchanged"
+          }
+        ],
+        "target": [
+          "repo"
+        ],
+        "tiers": [
+          "automatic",
+          "passkey",
+          "sshsig"
+        ],
+        "title": "Open a change request"
+      },
+      {
+        "batchable": false,
+        "description": "Merges a change request whose head is still the signed commit.",
+        "kind": "action",
+        "max_ttl_s": 86400,
+        "name": "merge_change",
+        "objects": [
+          "head"
+        ],
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "enum": [
+                "merge",
+                "rebase",
+                "squash"
+              ],
+              "maxLength": 8,
+              "type": "string"
+            }
+          },
+          "required": [
+            "method"
+          ],
+          "type": "object"
+        },
+        "preconditions": [
+          {
+            "description": "every required check passed",
+            "id": "checks_green"
+          },
+          {
+            "description": "head is still at the signed commit",
+            "id": "head_unchanged"
+          }
+        ],
+        "target": [
+          "repo",
+          "change"
+        ],
+        "tiers": [
+          "passkey",
+          "sshsig"
+        ],
+        "title": "Merge a change request"
+      },
+      {
+        "batchable": false,
+        "description": "Tags a commit and publishes its release.",
+        "kind": "action",
+        "max_ttl_s": 86400,
+        "name": "publish_release",
+        "objects": [
+          "commit"
+        ],
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "maxLength": 32,
+              "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "type": "object"
+        },
+        "preconditions": [],
+        "target": [
+          "repo"
+        ],
+        "tiers": [
+          "sshsig"
+        ],
+        "title": "Publish a release"
+      },
+      {
+        "batchable": false,
+        "description": "Lets the listed accounts start sessions in the listed projects and plans.",
+        "kind": "scope",
+        "max_ttl_s": 172800,
+        "name": "work_scope",
+        "objects": [],
+        "params": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "preconditions": [],
+        "target": [],
+        "tiers": [
+          "passkey"
+        ],
+        "title": "Work in a scope"
+      }
+    ],
+    "description": "Opens, merges and publishes on the code host.",
+    "executor": "code-host",
+    "name": "code-host",
+    "type": "seamless.warrant-catalog/1"
+  },
+  "canonical": "eyJhY3Rpb24iOiJjcmVhdGVfY2hhbmdlIiwiYXVkaWVuY2UiOiJjb2RlLWhvc3QiLCJjYXRhbG9nIjoiY29kZS1ob3N0IiwiY2F0YWxvZ19oYXNoIjoiOWI4ZGU4NzUwNDE5MzVhNDFkNGJiNTMyMGJjYThjZGUyZmUzZjQyMDM4ODIyNDZkZDgwOTc1Y2JjM2NiZTExNiIsImV4cGlyZXNfYXQiOiIyMDI2LTEyLTA4VDIzOjE1OjAwWiIsImlkIjoiMDFNOUFXUjRWMDAwMDAwMDAwMDAwMDAwMTMiLCJpc3N1ZWRfYXQiOiIyMDI2LTEyLTA3VDIzOjE1OjAwWiIsImp1c3RpZmljYXRpb24iOiJUaGUgcmV0cnkgdGVzdCBmYWlscyBvbmUgcnVuIGluIHRlbi5cblRoaXMgY2hhbmdlIGZpeGVzIGl0cyBjbG9jazsgaXQgdG91Y2hlcyB0ZXN0cyBvbmx5LiIsImtpbmQiOiJhY3Rpb24iLCJub25jZSI6IlpjWHh5Mm9VQzcwMWJnVGpqZk9LaDV1Q0hnajlKVkZWbG1VQTBUQWU0X1kiLCJvYmplY3RzIjp7ImJhc2UiOiJzaGExOjZmNzJiZTQ3NjdjMjkxOGViZDM2MDdmYzJkNjEzOWZlZWZkNGNiZDgiLCJoZWFkIjoic2hhMTphMzAxNTkzMmUxNGVmZmRlMDdhY2JiY2EwNjVhZjgzYmUwYjVmZGViIn0sInBhcmFtcyI6eyJkcmFmdCI6ZmFsc2UsInByaW9yaXR5IjoxLjUsInRpdGxlIjoiRml4IHRoZSBmbGFreSByZXRyeSB0ZXN0In0sInByZWNvbmRpdGlvbnMiOlsiaGVhZF91bmNoYW5nZWQiXSwicmVxdWVzdGVyIjp7Im1pc3Npb24iOiJleGFtcGxlLW1pc3Npb24iLCJwcmluY2lwYWwiOiJfZXhhbXBsZV9kaXNwYXRjaGVyIiwic2Vzc2lvbiI6ImNjL2V4YW1wbGUtc2Vzc2lvbiJ9LCJ0YXJnZXQiOnsicmVwbyI6ImV4YW1wbGUtb3JnL2V4YW1wbGUtcmVwbyJ9LCJ0aWVyIjoic2lnbmVkIiwidHlwZSI6InNlYW1sZXNzLndhcnJhbnQvMSJ9",
+  "canonical_text": "{\"action\":\"create_change\",\"audience\":\"code-host\",\"catalog\":\"code-host\",\"catalog_hash\":\"9b8de875041935a41d4bb5320bca8cde2fe3f4203882246dd80975cbc3cbe116\",\"expires_at\":\"2026-12-08T23:15:00Z\",\"id\":\"01M9AWR4V00000000000000013\",\"issued_at\":\"2026-12-07T23:15:00Z\",\"justification\":\"The retry test fails one run in ten.\\nThis change fixes its clock; it touches tests only.\",\"kind\":\"action\",\"nonce\":\"ZcXxy2oUC701bgTjjfOKh5uCHgj9JVFVlmUA0TAe4_Y\",\"objects\":{\"base\":\"sha1:6f72be4767c2918ebd3607fc2d6139feefd4cbd8\",\"head\":\"sha1:a3015932e14effde07acbbca065af83be0b5fdeb\"},\"params\":{\"draft\":false,\"priority\":1.5,\"title\":\"Fix the flaky retry test\"},\"preconditions\":[\"head_unchanged\"],\"requester\":{\"mission\":\"example-mission\",\"principal\":\"_example_dispatcher\",\"session\":\"cc/example-session\"},\"target\":{\"repo\":\"example-org/example-repo\"},\"tier\":\"signed\",\"type\":\"seamless.warrant/1\"}",
+  "proof": {
+    "authenticator_data": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAA",
+    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiQXdXVFF6RmRZNV8tdTBfczRub19EZWtPR0MyQkdLRGZFWjkwRnM5LVRSRSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+    "covers": "warrant",
+    "credential_id": "9a0yIfO-Yqi6IDIoPyWhhA",
+    "kind": "passkey",
+    "signature": "MEQCIDd7JXtwH_rBp5_-fQ_Su7_Dc0KHDTRctwRBthBRuRHXAiBRfO0I2QbD6-fgHlCYo0CWzkrbeojo8JSHoayOE9u4tw",
+    "type": "seamless.warrant-proof/1"
+  },
+  "expect": "noncanonical"
+}

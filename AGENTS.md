@@ -41,7 +41,10 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 `devices` imports `store`, `events`, `config`, `access`, `core` and `update`;
   `approval` and the API surfaces import it. `relay` imports `devices`,
   `access`, `config`, `files`, `shellcmd` and `update`; only `cmd/seamlessd`
-  imports it. `update` imports `config`, `core` and `shellcmd` alone.)
+  imports it. `update` imports `config`, `core` and `shellcmd` alone.
+  The two public packages at the root import nothing that pulls in a
+  third-party module: `jcs` imports the standard library alone, and
+  `warrant` adds only `jcs` and `internal/sshsig`; a test in each pins it.)
 
 (The dependency-aware ready-queue and lease-based claiming live in
 `internal/store/tasks*.go`; there is no `internal/tasks` package.)
