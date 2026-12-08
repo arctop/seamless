@@ -107,6 +107,8 @@ type KeptState struct {
 	// the access_approvals rows it names.
 	history   map[string]tableRows
 	approvals tableRows
+	// warrants are today's warrant tables (keptWarrantTables), kept whole.
+	warrants map[string]tableRows
 	// projects are today's projects: name, isolation and nothing else.
 	projects map[string]keptProject
 	// lockSlugs are today's console locks, sorted.
@@ -181,6 +183,11 @@ func ReadKeptState(ctx context.Context, db *sql.DB) (KeptState, error) {
 		}
 		k.history[table] = t
 	}
+	warrants, err := readKeptWarrants(ctx, db)
+	if err != nil {
+		return KeptState{}, fmt.Errorf("%s: %w", op, err)
+	}
+	k.warrants = warrants
 	approvals, err := readRows(ctx, db, `SELECT * FROM access_approvals WHERE id IN (
 		SELECT approval_id FROM access_grants UNION SELECT approval_id FROM access_moves
 		UNION SELECT approval_id FROM access_flows)`)
@@ -259,7 +266,10 @@ type ApplyKeptOptions struct {
 //     never loosens one; a locked project is registered if the backup lacks it
 //     and fenced at least confidential;
 //   - today's fenced families, members and open standing flows stay, under the
-//     same rule (applyKeptFences); a member the backup lacks is registered.
+//     same rule (applyKeptFences); a member the backup lacks is registered;
+//   - the warrant tables become exactly today's (keptWarrantTables): they are
+//     append-only, so today's record holds the backup's, and the backup's
+//     would bring back a warrant the owner revoked or an executor claimed.
 //
 // db must be the restored database, never a live one: the steps run as
 // separate transactions, so a failure part way leaves db half written, and
@@ -366,6 +376,10 @@ func applyKeptRows(ctx context.Context, db *sql.DB, kept KeptState) error {
 	}
 	if err := insertTableRows(ctx, tx, "console_locks", kept.locks, "INSERT OR REPLACE"); err != nil {
 		return fmt.Errorf("console_locks: %w", err)
+	}
+	// The warrant record: today's, whole (restore_kept_warrants.go).
+	if err := applyKeptWarrantsTx(ctx, tx, kept.warrants); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
