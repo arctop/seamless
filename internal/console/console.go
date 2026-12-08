@@ -1130,6 +1130,15 @@ type welcomeCard struct {
 	// FamilyFencesField is its checkbox's form field (feature_family_fences).
 	OfferFamilyFences bool
 	FamilyFencesField string
+
+	// OfferWarrants offers warrants the same way, while they are off on a
+	// daemon whose peer_auth is on: they change what agents can ask for (an
+	// action an executor outside Seamless runs once you sign it). Without
+	// peer_auth the box would turn on nothing, so it is not offered; Settings
+	// -> Features still lists the feature and says why. WarrantsField is its
+	// checkbox's form field (feature_warrants).
+	OfferWarrants bool
+	WarrantsField string
 }
 
 // spotlightData is the memory-of-the-month panel payload: the winner (when
@@ -1427,6 +1436,12 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
 				// surfaces that make and change one.
 				OfferFamilyFences: !features.Enabled(feats, features.FamilyFences),
 				FamilyFencesField: featureField(features.FamilyFences),
+
+				// Warrants: only where the warrants service is wired (peer_auth
+				// on), like screening's box -- one that could turn on nothing
+				// would be a fake control.
+				OfferWarrants: !features.Enabled(feats, features.Warrants) && s.cfg.Warrants != nil,
+				WarrantsField: featureField(features.Warrants),
 			}
 		}
 	}

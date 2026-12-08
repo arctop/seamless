@@ -103,7 +103,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules or family-fences box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that the Overview welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules, family-fences or warrants box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -547,15 +547,17 @@ and raw event payloads.
 
 A fresh installation starts at **Basic**, and Home carries a one-time welcome
 card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers four optional features
-as unchecked boxes, **Also turn on write screening**, **Also turn on the
-message board**, **Also turn on tool-time rules** and **Also turn on family
-fences**: each rides with whichever button you press, and unticked it changes
-nothing at any level. They are features, not part of a level, because they
-change what your agents receive (see [Held](#held)), can do (the
-[message board](#optional-features) carries messages between their sessions)
-or can reach ([family fences](#family-fences)); once the card is gone,
-Settings > Features is the way in.
+back, on any device. Beside the levels the card offers optional features as
+unchecked boxes, **Also turn on write screening**, **Also turn on the message
+board**, **Also turn on tool-time rules**, **Also turn on family fences** and,
+under peer_auth, **Also turn on warrants**, each while its feature is off: each
+rides with whichever button you press, and unticked it changes nothing at any
+level. They are features, not part of a level, because they change what your
+agents receive (see [Held](#held)), can do (the [message
+board](#optional-features) carries messages between their sessions; a
+[warrant](#warrants) asks for an action you sign) or can reach ([family
+fences](#family-fences)); once the card is gone, Settings > Features is the way
+in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side and the list of what each one shows. The palette's **Change experience
 level** action goes there too.
@@ -2866,7 +2868,8 @@ peer_auth on, the tools are registered and answer only while it is on; an
 executor's connection is offered those tools and no other. You sign, decline and
 revoke warrants on the [Warrants](#warrants) screen, and Approvers offers
 **Export for executors**. Seamless records each warrant, its proof and its
-receipt, append-only, and never executes an action. Turning it off hides the
+receipt, append-only, and never executes an action. Under peer_auth the Home
+welcome card offers it, unchecked, while it is off. Turning it off hides the
 tools and the screen and deletes no warrant.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing

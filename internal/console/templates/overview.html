@@ -71,6 +71,14 @@
         <small>A family of projects can be fenced as one unit on the console's family page, with compartments inside it that keep their own fence, and restricted accounts can reach a fenced family. This changes what your agents can reach, unlike the level. Off by default; Settings &rarr; Features turns it off again, a family you fenced stays fenced, and nothing is deleted either way.</small></span>
     </label>
     {{end}}
+    {{- /* trimmed: absent (no peer_auth), the card is byte for byte as before */}}
+    {{- if .OfferWarrants}}
+    <label class="level-welcome-optin" data-welcome-optin="warrants">
+      <input type="checkbox" name="{{.WarrantsField}}" value="1">
+      <span><strong>Also turn on warrants</strong>
+        <small>An agent your config lists can ask for an action a program outside Seamless carries out, such as merging a change, and the program acts only once you sign the request on the Warrants screen. Who may ask, and which programs act, is the warrants block of your config file. This changes what your agents can ask for, unlike the level. Off by default; Settings &rarr; Features turns it off again, and no warrant is deleted either way.</small></span>
+    </label>
+    {{end}}
     <p class="level-welcome-foot">You can change this any time in <a href="/console/settings?s=experience">Settings</a>.</p>
     </form>
   </section>
