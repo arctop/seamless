@@ -2199,8 +2199,11 @@ does not link it. It lists each fenced family - its level, its members with
 their roles, its standing flows and its change record - and the open families
 of Settings > Workspaces, each with **Fence it**, under a form that fences a new
 family from registered projects. `/console/families/{name}` is one fenced
-family, with a form for each change: attach a project, detach one, change a
-member's role (a plain member, or a confidential or sealed compartment),
+family, with a form for each change: attach a project (by default at its own
+level: an open project as a plain member, a confidential or sealed one as a
+compartment at that level; joining at a looser level is chosen by name and is
+a release), detach one, change a member's role (a plain member, or a
+confidential or sealed compartment),
 change the family's level, open a standing flow out of the family into a
 project outside it (for tasks, notes, board messages or warrants), end one, or
 unfence the family.

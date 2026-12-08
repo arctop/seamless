@@ -133,7 +133,7 @@
   <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query data-family-attach>
     <input type="hidden" name="kind" value="attach">
     <label>Attach <select name="project">{{range .Attachable}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
-    <label>as <select name="own"><option value="open">a plain member</option><option value="confidential">a confidential compartment</option><option value="sealed">a sealed compartment</option></select></label>
+    <label>as <select name="own"><option value="" selected>at its own level</option><option value="open">a plain member</option><option value="confidential">a confidential compartment</option><option value="sealed">a sealed compartment</option></select></label>
     <button class="btn" type="submit">Preview</button>
   </form>
   {{end}}

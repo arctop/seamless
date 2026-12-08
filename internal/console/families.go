@@ -131,6 +131,29 @@ func familyChangeOf(family string, v url.Values) (store.FamilyChange, error) {
 	return c, nil
 }
 
+// atOwnLevel fills an attach that names no own level (the Attach form's
+// default, "at its own level") with the project's own isolation: an open
+// project joins as a plain member, a confidential or sealed one as a
+// compartment at that level. So the default never loosens a project; joining
+// at a looser level is a choice the form makes by name. The preview carries
+// the level it resolved into its forms, so the apply names it. Any other
+// change, and a project this request does not show, comes back as it is: the
+// store then names what the change lacks.
+func (s *Service) atOwnLevel(ctx context.Context, c store.FamilyChange) (store.FamilyChange, error) {
+	if c.Kind != store.FamilyChangeAttach || c.Own != "" || c.Project == "" {
+		return c, nil
+	}
+	p, found, err := store.ProjectBySlug(ctx, s.db(ctx), c.Project)
+	if err != nil || !found {
+		return c, err
+	}
+	c.Own = p.Isolation
+	if c.Own == "" {
+		c.Own = core.IsolationOpen
+	}
+	return c, nil
+}
+
 // familiesOn reports the family_fences feature on for this request.
 func (s *Service) familiesOn(ctx context.Context) bool {
 	return features.Enabled(s.effectiveFeatures(ctx), features.FamilyFences)
@@ -832,6 +855,11 @@ func (s *Service) familyChangePreview(w http.ResponseWriter, r *http.Request) {
 
 // renderFamilyPreview answers change's preview: the page, or its JSON.
 func (s *Service) renderFamilyPreview(w http.ResponseWriter, r *http.Request, change store.FamilyChange) {
+	change, err := s.atOwnLevel(r.Context(), change)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	p, ok := s.previewFamilyChange(w, r, change)
 	if !ok {
 		return
