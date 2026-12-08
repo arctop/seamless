@@ -192,7 +192,7 @@ func (h *Handler) planCaptureRuns(ctx context.Context, w http.ResponseWriter, wh
 			return false
 		}
 		p.Route = route
-		if !h.readGrants {
+		if !h.judgesClearance(ctx) {
 			return true
 		}
 		refusal = h.captureConfined(ctx, ClientClaudeCode, p.SessionID, route.project, "this plan")

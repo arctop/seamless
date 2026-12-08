@@ -690,7 +690,7 @@ func (h *Handler) applyCodexStop(ctx context.Context, externalSessionID string, 
 	// isolation.requests: the turn's findings go to the conversation's home,
 	// its ambient row, only where the clearance clears it (homeRefused);
 	// refused, the row says why instead, once.
-	if home, ok := dest.Home(); ok && h.readGrants {
+	if home, ok := dest.Home(); ok && h.judgesClearance(ctx) {
 		if refusal, line := h.homeRefused(ctx, ClientCodex, externalSessionID, home, "this turn's findings"); refusal != "" {
 			if next := unrecordedFindings(dest.Ambient.Findings, line); line != "" && next != dest.Ambient.Findings {
 				h.setCodexAmbientFindings(ctx, externalSessionID, next)
@@ -1035,9 +1035,11 @@ func (h *Handler) completeClaudeSessions(ctx context.Context, client Client, p e
 	// isolation.requests: the harvest goes to the conversation's home, its
 	// ambient row -- after a move, the child -- only where the clearance clears
 	// it (homeRefused). Refused, the row takes the not-recorded line instead,
-	// and the hook answers with the notice.
+	// and the hook answers with the notice. A family-shaped restricted
+	// account's conversation is judged so whatever the switch says
+	// (judgesClearance).
 	unrecorded, homeShut := "", false
-	if harvesting && h.readGrants {
+	if harvesting && h.judgesClearance(ctx) {
 		if home, ok := dest.Home(); ok {
 			if refusal, line := h.homeRefused(ctx, client, p.SessionID, home, "this conversation's findings"); refusal != "" {
 				notice, unrecorded, homeShut = refusal, line, true

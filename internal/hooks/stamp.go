@@ -30,7 +30,7 @@ import (
 // conversation a hook names (store.StampsOfGrants over clearanceOf): nil with
 // isolation.requests off and for a hook that names no session.
 func (h *Handler) conversationStamps(ctx context.Context, client Client, externalSessionID, project string) ([]core.Stamp, error) {
-	if !h.readGrants || h.db == nil || externalSessionID == "" {
+	if !h.judgesClearance(ctx) || h.db == nil || externalSessionID == "" {
 		return nil, nil
 	}
 	g, err := h.clearanceOf(ctx, client, externalSessionID)
