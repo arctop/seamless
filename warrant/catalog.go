@@ -61,6 +61,13 @@ type Action struct {
 	Batchable bool
 	// MaxTTLSeconds is the longest life a warrant for it may have.
 	MaxTTLSeconds int64
+	// RenewalGraceSeconds is a scope action's grace (renewal_grace_s,
+	// optional, scope actions only; 0 when absent): a scope warrant lives its
+	// scope's renewal_period_s plus this, from the moment its bytes are made
+	// for the owner to sign, so a renewal that comes a little late still
+	// overlaps the warrant it renews. Verify refuses a scope warrant that
+	// claims a longer life (CodeExpired).
+	RenewalGraceSeconds int64
 }
 
 // Precondition is a check the executor makes against the live target
@@ -96,6 +103,7 @@ var (
 	actionFields  = map[string]bool{
 		"name": true, "kind": true, "title": true, "description": true, "params": true, "target": true,
 		"objects": true, "preconditions": true, "tiers": true, "batchable": true, "max_ttl_s": true,
+		"renewal_grace_s": false,
 	}
 	preconditionFields = map[string]bool{"id": true, "description": true}
 	keyNameRE          = actionNameRE
@@ -256,6 +264,12 @@ func actionFrom(v any, path string) (*Action, error) {
 		Tiers:         o.strings("tiers"),
 		Batchable:     o.boolean("batchable"),
 		MaxTTLSeconds: o.integer("max_ttl_s", 1, int64(MaxTTL.Seconds())),
+	}
+	if o.has("renewal_grace_s") {
+		a.RenewalGraceSeconds = o.integer("renewal_grace_s", 0, int64(MaxTTL.Seconds()))
+		if o.err == nil && a.Kind != KindScope {
+			return nil, fmt.Errorf("%s.renewal_grace_s is only for a scope action, and this one's kind is %s", path, a.Kind)
+		}
 	}
 	if o.err != nil {
 		return nil, errors.New(o.err.Detail)

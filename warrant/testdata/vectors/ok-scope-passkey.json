@@ -1,6 +1,6 @@
 {
   "name": "ok-scope-passkey",
-  "description": "A scope warrant (the first of its chain) signed by an EdDSA passkey.",
+  "description": "A scope warrant (the first of its chain) signed by an EdDSA passkey: it lives its renewal_period_s (86400) plus the action's renewal_grace_s (86400).",
   "audience": "code-host",
   "now": "2026-12-07T23:20:00Z",
   "keys": {
@@ -174,6 +174,7 @@
           "type": "object"
         },
         "preconditions": [],
+        "renewal_grace_s": 86400,
         "target": [],
         "tiers": [
           "passkey"
@@ -186,15 +187,15 @@
     "name": "code-host",
     "type": "seamless.warrant-catalog/1"
   },
-  "canonical": "eyJhY3Rpb24iOiJ3b3JrX3Njb3BlIiwiYXVkaWVuY2UiOiJjb2RlLWhvc3QiLCJjYXRhbG9nIjoiY29kZS1ob3N0IiwiY2F0YWxvZ19oYXNoIjoiOWI4ZGU4NzUwNDE5MzVhNDFkNGJiNTMyMGJjYThjZGUyZmUzZjQyMDM4ODIyNDZkZDgwOTc1Y2JjM2NiZTExNiIsImNoYWluIjoiMDFNOUFXUjRWMDAwMDAwMDAwMDAwMDAwMTEiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0wOVQyMzoxNTowMFoiLCJpZCI6IjAxTTlBV1I0VjAwMDAwMDAwMDAwMDAwMDExIiwiaXNzdWVkX2F0IjoiMjAyNi0xMi0wN1QyMzoxNTowMFoiLCJqdXN0aWZpY2F0aW9uIjoiRGFpbHkgcmVuZXdhbCBvZiB0aGUgd29ya2VyJ3Mgc2NvcGUuIiwia2luZCI6InNjb3BlIiwibm9uY2UiOiItRy1VX3cyZFJjN284ejV1VlcwLUxoVThzUVhXbkdtTFRVN21URUE4S01JIiwib2JqZWN0cyI6e30sInBhcmFtcyI6e30sInByZWNvbmRpdGlvbnMiOltdLCJyZXF1ZXN0ZXIiOnsibWlzc2lvbiI6ImV4YW1wbGUtbWlzc2lvbiIsInByaW5jaXBhbCI6Il9leGFtcGxlX2Rpc3BhdGNoZXIiLCJzZXNzaW9uIjoiY2MvZXhhbXBsZS1zZXNzaW9uIn0sInNjb3BlIjp7ImFjY291bnRzIjpbIl9leGFtcGxlX3dvcmtlciJdLCJwbGFucyI6WyJleGFtcGxlLXBsYW4iXSwicHJvamVjdHMiOlsiZXhhbXBsZS1wcm9qZWN0Il0sInJlbmV3YWxfcGVyaW9kX3MiOjg2NDAwLCJzZXNzaW9uX2J1ZGdldCI6MTIsInVyZ2VudCI6ZmFsc2V9LCJ0YXJnZXQiOnt9LCJ0aWVyIjoic2lnbmVkIiwidHlwZSI6InNlYW1sZXNzLndhcnJhbnQvMSJ9",
-  "canonical_text": "{\"action\":\"work_scope\",\"audience\":\"code-host\",\"catalog\":\"code-host\",\"catalog_hash\":\"9b8de875041935a41d4bb5320bca8cde2fe3f4203882246dd80975cbc3cbe116\",\"chain\":\"01M9AWR4V00000000000000011\",\"expires_at\":\"2026-12-09T23:15:00Z\",\"id\":\"01M9AWR4V00000000000000011\",\"issued_at\":\"2026-12-07T23:15:00Z\",\"justification\":\"Daily renewal of the worker's scope.\",\"kind\":\"scope\",\"nonce\":\"-G-U_w2dRc7o8z5uVW0-LhU8sQXWnGmLTU7mTEA8KMI\",\"objects\":{},\"params\":{},\"preconditions\":[],\"requester\":{\"mission\":\"example-mission\",\"principal\":\"_example_dispatcher\",\"session\":\"cc/example-session\"},\"scope\":{\"accounts\":[\"_example_worker\"],\"plans\":[\"example-plan\"],\"projects\":[\"example-project\"],\"renewal_period_s\":86400,\"session_budget\":12,\"urgent\":false},\"target\":{},\"tier\":\"signed\",\"type\":\"seamless.warrant/1\"}",
+  "canonical": "eyJhY3Rpb24iOiJ3b3JrX3Njb3BlIiwiYXVkaWVuY2UiOiJjb2RlLWhvc3QiLCJjYXRhbG9nIjoiY29kZS1ob3N0IiwiY2F0YWxvZ19oYXNoIjoiYTJjYTQ3NjRiZGY1ZWY3YTBjYWM2ZjFhNmFkYzJiMDM1ODgyYWYzZmM2ZmZjMzYwZjUxNWRkYTM4N2YyYWQxYyIsImNoYWluIjoiMDFNOUFXUjRWMDAwMDAwMDAwMDAwMDAwMTEiLCJleHBpcmVzX2F0IjoiMjAyNi0xMi0wOVQyMzoxNTowMFoiLCJpZCI6IjAxTTlBV1I0VjAwMDAwMDAwMDAwMDAwMDExIiwiaXNzdWVkX2F0IjoiMjAyNi0xMi0wN1QyMzoxNTowMFoiLCJqdXN0aWZpY2F0aW9uIjoiRGFpbHkgcmVuZXdhbCBvZiB0aGUgd29ya2VyJ3Mgc2NvcGUuIiwia2luZCI6InNjb3BlIiwibm9uY2UiOiItRy1VX3cyZFJjN284ejV1VlcwLUxoVThzUVhXbkdtTFRVN21URUE4S01JIiwib2JqZWN0cyI6e30sInBhcmFtcyI6e30sInByZWNvbmRpdGlvbnMiOltdLCJyZXF1ZXN0ZXIiOnsibWlzc2lvbiI6ImV4YW1wbGUtbWlzc2lvbiIsInByaW5jaXBhbCI6Il9leGFtcGxlX2Rpc3BhdGNoZXIiLCJzZXNzaW9uIjoiY2MvZXhhbXBsZS1zZXNzaW9uIn0sInNjb3BlIjp7ImFjY291bnRzIjpbIl9leGFtcGxlX3dvcmtlciJdLCJwbGFucyI6WyJleGFtcGxlLXBsYW4iXSwicHJvamVjdHMiOlsiZXhhbXBsZS1wcm9qZWN0Il0sInJlbmV3YWxfcGVyaW9kX3MiOjg2NDAwLCJzZXNzaW9uX2J1ZGdldCI6MTIsInVyZ2VudCI6ZmFsc2V9LCJ0YXJnZXQiOnt9LCJ0aWVyIjoic2lnbmVkIiwidHlwZSI6InNlYW1sZXNzLndhcnJhbnQvMSJ9",
+  "canonical_text": "{\"action\":\"work_scope\",\"audience\":\"code-host\",\"catalog\":\"code-host\",\"catalog_hash\":\"a2ca4764bdf5ef7a0cac6f1a6adc2b035882af3fc6ffc360f515dda387f2ad1c\",\"chain\":\"01M9AWR4V00000000000000011\",\"expires_at\":\"2026-12-09T23:15:00Z\",\"id\":\"01M9AWR4V00000000000000011\",\"issued_at\":\"2026-12-07T23:15:00Z\",\"justification\":\"Daily renewal of the worker's scope.\",\"kind\":\"scope\",\"nonce\":\"-G-U_w2dRc7o8z5uVW0-LhU8sQXWnGmLTU7mTEA8KMI\",\"objects\":{},\"params\":{},\"preconditions\":[],\"requester\":{\"mission\":\"example-mission\",\"principal\":\"_example_dispatcher\",\"session\":\"cc/example-session\"},\"scope\":{\"accounts\":[\"_example_worker\"],\"plans\":[\"example-plan\"],\"projects\":[\"example-project\"],\"renewal_period_s\":86400,\"session_budget\":12,\"urgent\":false},\"target\":{},\"tier\":\"signed\",\"type\":\"seamless.warrant/1\"}",
   "proof": {
     "authenticator_data": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAA",
-    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiNFJYNE9pVGJHUG5YdzZ3ejFhalp5cG5jSktsTUdhU2l2ZE9vUGJtb19UUSIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+    "client_data_json": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoidU50eEk3MUVHcDBkblZTRktJUkpGbnJNeWhNX2RhODlTQmgxZVBBM29TOCIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
     "covers": "warrant",
     "credential_id": "nRagu8SHcHr5rmoH8_IOCw",
     "kind": "passkey",
-    "signature": "Bv30-vrvSmDTv3LuRWI7RylRufAbVRCzD98vdC_BcWq9s48uqvOPfgjbHAhpooMotgvMCgG-INjBuyYqPyL7Bg",
+    "signature": "6m6RG6Ho6In2pErEjUU4XvoaoIQfAB1zwzfYA5xTjIQxzEI5JZsZZ7KRoaW8VGAMyi2zkF0L7mqdpn7qAdB4AQ",
     "type": "seamless.warrant-proof/1"
   },
   "expect": "ok"

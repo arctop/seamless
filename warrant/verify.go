@@ -106,7 +106,8 @@ const (
 //  3. type: a seamless.warrant/1 with no unknown field (bad_type)
 //  4. audience and catalog (wrong_audience, unknown_action, catalog_mismatch)
 //  5. shape against the action (params_invalid)
-//  6. time, with the skew (not_yet_valid, expired)
+//  6. time, with the skew, and a scope warrant's life against its renewal
+//     period plus the action's grace (not_yet_valid, expired)
 //  7. tier and proof kind (tier_not_accepted, bad_proof)
 //  8. the challenge target: the warrant, or a batch listing it (not_in_batch)
 //  9. the proof: a passkey assertion (unknown_credential, client_data,
@@ -259,8 +260,20 @@ func (v *Verifier) inTime(w *Warrant, a *Action, now time.Time) error {
 	if !now.Add(-skew).Before(w.ExpiresAt) {
 		return refuse(CodeExpired, "expired at %s; now is %s, past it by more than %s", FormatTime(w.ExpiresAt), FormatTime(now), skew)
 	}
-	if life := w.ExpiresAt.Sub(w.IssuedAt); life > time.Duration(a.MaxTTLSeconds)*time.Second {
+	life := w.ExpiresAt.Sub(w.IssuedAt)
+	if life > time.Duration(a.MaxTTLSeconds)*time.Second {
 		return refuse(CodeExpired, "the warrant lives %s, longer than %s's max_ttl_s %d", life, a.Name, a.MaxTTLSeconds)
+	}
+	// A scope warrant lives its renewal period plus the action's grace, and
+	// no longer: the owner signed a period, so bytes that claim more are
+	// refused here even within max_ttl_s.
+	if w.Kind == KindScope && w.Scope != nil {
+		// In seconds: renewal_period_s may be as large as 2^53-1, which no
+		// time.Duration holds.
+		if most := w.Scope.RenewalPeriodS + a.RenewalGraceSeconds; int64(life/time.Second) > most {
+			return refuse(CodeExpired, "the scope warrant lives %s, longer than its renewal_period_s %d plus %s's renewal_grace_s %d",
+				life, w.Scope.RenewalPeriodS, a.Name, a.RenewalGraceSeconds)
+		}
 	}
 	return nil
 }

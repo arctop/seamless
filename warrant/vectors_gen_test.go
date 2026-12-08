@@ -227,7 +227,7 @@ func vecCatalog(description string) map[string]any {
 				"description": "Lets the listed accounts start sessions in the listed projects and plans.",
 				"params":      map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
 				"target":      []any{}, "objects": []any{}, "preconditions": []any{},
-				"tiers": []any{ProofPasskey}, "batchable": false, "max_ttl_s": 172800,
+				"tiers": []any{ProofPasskey}, "batchable": false, "max_ttl_s": 172800, "renewal_grace_s": 86400,
 			},
 		},
 	}
@@ -434,15 +434,29 @@ func generateVectors(t *testing.T) []vectorFile {
 		b, g.sshProof(g.ed, Namespace, b, nil, sshsigtest.Options{HashAlgorithm: "sha256"}), "ok"))
 	b = g.canonical(g.create("automatic", func(w *Warrant) { w.Tier = TierAutomatic }))
 	add(g.file("ok-automatic", "An automatic-tier warrant for an action whose tiers list automatic: no proof is checked.", b, nil, "ok"))
-	b = g.canonical(g.create("scope", func(w *Warrant) {
-		w.Kind, w.Action = KindScope, "work_scope"
-		w.Params, w.Target, w.Objects, w.Preconditions = map[string]any{}, map[string]string{}, map[string]string{}, []string{}
-		w.Scope = &Scope{Accounts: []string{"_example_worker"}, Projects: []string{"example-project"}, Plans: []string{"example-plan"}, SessionBudget: 12, RenewalPeriodS: 86400}
-		w.Chain = w.ID
-		w.ExpiresAt = vecIssued.Add(48 * time.Hour)
-		w.Justification = "Daily renewal of the worker's scope."
+	scope := func(label string, mut func(*Warrant)) *Warrant {
+		return g.create(label, func(w *Warrant) {
+			w.Kind, w.Action = KindScope, "work_scope"
+			w.Params, w.Target, w.Objects, w.Preconditions = map[string]any{}, map[string]string{}, map[string]string{}, []string{}
+			w.Scope = &Scope{Accounts: []string{"_example_worker"}, Projects: []string{"example-project"}, Plans: []string{"example-plan"}, SessionBudget: 12, RenewalPeriodS: 86400}
+			w.Chain = w.ID
+			w.ExpiresAt = vecIssued.Add(48 * time.Hour) // renewal_period_s plus the action's renewal_grace_s
+			w.Justification = "Daily renewal of the worker's scope."
+			if mut != nil {
+				mut(w)
+			}
+		})
+	}
+	first := scope("scope", nil)
+	b = g.canonical(first)
+	signed("ok-scope-passkey", "A scope warrant (the first of its chain) signed by an EdDSA passkey: it lives its renewal_period_s (86400) plus the action's renewal_grace_s (86400).", b, eddsa, passkeyOpts{}, "ok")
+	b = g.canonical(scope("scope renewal", func(w *Warrant) {
+		w.Chain, w.Renews = first.ID, first.ID
+		w.Scope.SessionBudget = 8
+		w.Attachments = []Attachment{{Note: g.id(), SHA256: HashHex([]byte("## Yesterday\n\nTwo sessions, both within budget.\n"))}}
+		w.Justification = ""
 	}))
-	signed("ok-scope-passkey", "A scope warrant (the first of its chain) signed by an EdDSA passkey.", b, eddsa, passkeyOpts{}, "ok")
+	signed("ok-scope-renewal", "The scope warrant's renewal: the same chain, renews naming the first, a narrower session budget, and the digest note the owner was shown bound by its body's SHA-256.", b, es, passkeyOpts{}, "ok")
 
 	// noncanonical
 	base := g.canonical(g.create("noncanonical", func(w *Warrant) { w.Params["title"] = "Fix <b> in the page title" }))
@@ -484,6 +498,8 @@ func generateVectors(t *testing.T) []vectorFile {
 	signed("not-yet-valid", "issued_at is 3 minutes after now: beyond the 120-second skew.", b, es, passkeyOpts{}, CodeNotYetValid.str())
 	b = g.canonical(g.create("ttl", func(w *Warrant) { w.ExpiresAt = vecIssued.Add(48 * time.Hour) }))
 	signed("expired-ttl", "The warrant claims a 48-hour life, and the action's max_ttl_s is 86400.", b, es, passkeyOpts{}, CodeExpired.str())
+	b = g.canonical(scope("scope grace", func(w *Warrant) { w.Scope.RenewalPeriodS = 3600 }))
+	signed("expired-scope-grace", "A scope warrant whose renewal_period_s is 3600 claims a 48-hour life: within max_ttl_s (172800), but longer than the period plus the action's renewal_grace_s (86400).", b, eddsa, passkeyOpts{}, CodeExpired.str())
 
 	// check 7
 	b = g.canonical(g.merge("automatic merge", func(w *Warrant) { w.Tier = TierAutomatic }))
