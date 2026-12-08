@@ -53,10 +53,12 @@ after you approve it. [Fence a family of projects](https://thereisnospoon.org/do
 several projects as one unit, with compartments inside it, standing flows out of
 it, a family's reach for restricted accounts and the tasks they propose for your
 approval. [Security and privacy](https://thereisnospoon.org/docs/concepts/security/) explains how
-these fit together. [Verify a warrant (for executors)](https://thereisnospoon.org/docs/guides/verify-a-warrant/)
-is the specification for a program outside Seamless that carries out an action
-only once you approved it: the warrant's canonical form, its passkey and SSH
-proofs, every check in order, and test vectors for any language.
+these fit together. [Approve actions with warrants](https://thereisnospoon.org/docs/guides/warrants/) builds on
+peer_auth: an agent asks for an action that a program outside Seamless carries
+out only once you sign the request, with a passkey or a hardware key.
+[Verify a warrant (for executors)](https://thereisnospoon.org/docs/guides/verify-a-warrant/) is the
+specification for that program: the warrant's canonical form, its passkey and
+SSH proofs, every check in order, and test vectors for any language.
 
 The last three are operational. [Import, back up & restore](https://thereisnospoon.org/docs/guides/data/) covers
 the daily backups a release install takes on its own and restoring one from the
@@ -86,5 +88,6 @@ silence, not an error message.
 - [Screen writes and hold the suspicious ones](https://thereisnospoon.org/docs/guides/write-screening/): Write screening, a guard against memory poisoning - agent writes are screened and suspicious ones held for you; the existing corpus is reviewed, files changed outside Seamless are quarantined, a lockdown switch narrows what agents receive, and refusals and a metadata feed tell a monitor what happened.
 - [Feeding a security monitor](https://thereisnospoon.org/docs/guides/security-monitor/): Tell a security monitor what your agents did - a metadata feed of events over a Unix socket and a commit-matching snapshot file, each a small versioned contract, both off by default.
 - [Let agents in other accounts talk](https://thereisnospoon.org/docs/guides/message-board/): Turn on the message board so agents' sessions can send each other short messages - within your account or across OS accounts under peer_auth - with fence-derived edges, typed control and status messages, delivery at the next prompt or tool call, limits, a read-only console view and a feed for monitors.
+- [Approve actions with warrants](https://thereisnospoon.org/docs/guides/warrants/): Let agents ask for actions that a program outside Seamless carries out only once you sign - requesters, executors and catalogs, the automatic tier, signing with a passkey or a hardware key, decline and revoke, scope warrants and renewal, and what Seamless can and cannot promise.
 - [Verify a warrant (for executors)](https://thereisnospoon.org/docs/guides/verify-a-warrant/): The offline verification spec for programs that carry out owner-approved warrants - the objects, their RFC 8785 form, passkey and SSHSIG proofs, the pinned keys, every check in order with its refusal code, and the test vectors.
 - [Troubleshooting](https://thereisnospoon.org/docs/guides/troubleshooting/): Symptom-first fixes for a system whose hooks fail open - where silence, not an error, is what a broken install looks like.

@@ -28,7 +28,9 @@ language. Seamless ships three ways to use it:
 
 Filing, approving and claiming warrants is Seamless's `warrants` feature, which
 is optional, off by default, and needs [peer_auth](/guides/peer-auth/). This
-page covers what an executor does with what it receives.
+page covers what an executor does with what it receives; the owner's side -
+the config, signing, the automatic tier, decline, revoke and renewal - is
+[Approve actions with warrants](/guides/warrants/).
 
 ## What an executor pins {#what-an-executor-pins}
 

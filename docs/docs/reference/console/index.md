@@ -2608,6 +2608,8 @@ catalog: a program outside Seamless that verifies your signature offline, claims
 the warrant once, acts and sends a receipt. Seamless records warrants and never
 runs an action. The sidebar's count is the warrants waiting for your signature,
 as is the Overview's **Needs you** card for them (`warrant-signature`).
+[Approve actions with warrants](https://thereisnospoon.org/docs/guides/warrants/) is the guide: the config,
+the automatic tier, signing, renewal and what Seamless cannot promise.
 
 - **Waiting for your signature** - each warrant with its action, executor,
   requester, time left, the start of its hash and the executor's precheck flags.
@@ -2936,7 +2938,8 @@ revoke warrants on the [Warrants](#warrants) screen, and Approvers offers
 **Export for executors**. Seamless records each warrant, its proof and its
 receipt, append-only, and never executes an action. Under peer_auth the Home
 welcome card offers it, unchecked, while it is off. Turning it off hides the
-tools and the screen and deletes no warrant.
+tools and the screen and deletes no warrant. The guide is
+[Approve actions with warrants](https://thereisnospoon.org/docs/guides/warrants/).
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched

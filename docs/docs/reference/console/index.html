@@ -178,6 +178,8 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
         
         <li><a href="../../guides/message-board/">Let agents in other accounts talk</a></li>
         
+        <li><a href="../../guides/warrants/">Approve actions with warrants</a></li>
+        
         <li><a href="../../guides/verify-a-warrant/">Verify a warrant (for executors)</a></li>
         
         <li><a href="../../guides/troubleshooting/">Troubleshooting</a></li>
@@ -3655,7 +3657,9 @@ answer the switched-off page). A warrant asks to run one action of an executor's
 catalog: a program outside Seamless that verifies your signature offline, claims
 the warrant once, acts and sends a receipt. Seamless records warrants and never
 runs an action. The sidebar's count is the warrants waiting for your signature,
-as is the Overview's <strong>Needs you</strong> card for them (<code>warrant-signature</code>).</p>
+as is the Overview's <strong>Needs you</strong> card for them (<code>warrant-signature</code>).
+<a href="../../guides/warrants/">Approve actions with warrants</a> is the guide: the config,
+the automatic tier, signing, renewal and what Seamless cannot promise.</p>
 <ul>
 <li><strong>Waiting for your signature</strong> - each warrant with its action, executor,
 requester, time left, the start of its hash and the executor's precheck flags.
@@ -3955,7 +3959,8 @@ revoke warrants on the <a href="#warrants">Warrants</a> screen, and Approvers of
 <strong>Export for executors</strong>. Seamless records each warrant, its proof and its
 receipt, append-only, and never executes an action. Under peer_auth the Home
 welcome card offers it, unchecked, while it is off. Turning it off hides the
-tools and the screen and deletes no warrant.</p>
+tools and the screen and deletes no warrant. The guide is
+<a href="../../guides/warrants/">Approve actions with warrants</a>.</p>
 <p><strong>Nothing is ever deleted.</strong> Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short &quot;switched
 off&quot; page that links back here (a JSON caller gets a 403), and switching it back
