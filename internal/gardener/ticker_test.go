@@ -174,14 +174,23 @@ func TestRunNow_RefusesWhileAPassRuns(t *testing.T) {
 	require.Equal(t, 1, st.Last.Result.Archives, "the pass did run: the stale memory is proposed")
 	require.Len(t, d.pending(t), 1)
 
-	evs, err := d.g.events.ByKinds(d.ctx, []core.EventKind{core.EventGardenerAction}, "", "", 50)
-	require.NoError(t, err)
+	// runPass publishes Last before it records the run's event (the event
+	// refreshes the console page that asked, which must then read the pass as
+	// finished), so the event can trail Last by a moment.
 	var runs []map[string]any
-	for _, e := range evs {
-		if e.Payload["action"] == "run_now" {
-			runs = append(runs, e.Payload)
+	require.Eventually(t, func() bool {
+		evs, err := d.g.events.ByKinds(d.ctx, []core.EventKind{core.EventGardenerAction}, "", "", 50)
+		if err != nil {
+			return false
 		}
-	}
+		runs = runs[:0]
+		for _, e := range evs {
+			if e.Payload["action"] == "run_now" {
+				runs = append(runs, e.Payload)
+			}
+		}
+		return len(runs) > 0
+	}, 10*time.Second, 10*time.Millisecond)
 	require.Len(t, runs, 1, "one event for the one run")
 	require.Equal(t, "console", runs[0]["by"], "the owner's run is recorded as a console write")
 	require.NotContains(t, runs[0], "archives", "no counts: they span every project")
