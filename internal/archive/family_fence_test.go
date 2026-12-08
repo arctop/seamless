@@ -103,7 +103,7 @@ func TestFamilyFence_ArchiveMergeResetsApprovals(t *testing.T) {
 	}
 	previews, err := store.PreviewTaskApprovals(ctx, srcDB, []string{ids["approved"]})
 	require.NoError(t, err)
-	_, err = store.ApproveTasks(ctx, srcDB, []string{ids["approved"]},
+	_, err = store.ApproveTasks(store.AsOwnerConsole(ctx), srcDB, []string{ids["approved"]},
 		store.TaskApprovalDecision{Hashes: map[string]string{ids["approved"]: previews[0].Hash}}, now)
 	require.NoError(t, err)
 	require.NoError(t, srcDB.Close())
@@ -117,7 +117,7 @@ func TestFamilyFence_ArchiveMergeResetsApprovals(t *testing.T) {
 		Status: core.TaskOpen, Approval: core.TaskApproval{State: core.TaskApprovalProposed}, CreatedAt: now, UpdatedAt: now}))
 	previews, err = store.PreviewTaskApprovals(ctx, pre, []string{ids["native"]})
 	require.NoError(t, err)
-	_, err = store.ApproveTasks(ctx, pre, []string{ids["native"]},
+	_, err = store.ApproveTasks(store.AsOwnerConsole(ctx), pre, []string{ids["native"]},
 		store.TaskApprovalDecision{Hashes: map[string]string{ids["native"]: previews[0].Hash}}, now)
 	require.NoError(t, err)
 	require.NoError(t, pre.Close())
