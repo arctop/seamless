@@ -282,7 +282,9 @@ had already migrated the database, the backup's database is put back. The
 migrated one, with its `-wal` and `-shm`, stays beside it as
 `seam.db.pre-rollback-<attempt>` until you delete it. A backup's database that
 lacks a console lock the migrated one holds is not put back: the migrated
-database stays in place, so a rollback never unlocks a project. Memories, notes and
+database stays in place, so a rollback never unlocks a project; so does one whose
+warrant record differs from the migrated one's, so a rollback never undoes a
+revocation or a claim. Memories, notes and
 transcript copies are never rolled back. Creating `update/test-fail-confirm` rehearses a rollback on
 a real install: while it exists, every update fails its confirmation on purpose
 and rolls back, and `seamlessd doctor` warns. Delete it afterwards.

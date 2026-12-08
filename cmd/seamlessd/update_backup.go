@@ -470,6 +470,49 @@ func dbConsoleLocks(ctx context.Context, dbPath string) ([]string, error) {
 	return slugs, err
 }
 
+// dbWarrantDigest is store.WarrantRecordDigest of the database at dbPath,
+// opened without migrating it.
+func dbWarrantDigest(ctx context.Context, dbPath string) (string, bool, error) {
+	db, err := store.OpenExisting(dbPath)
+	if err != nil {
+		return "", false, err
+	}
+	digest, empty, err := store.WarrantRecordDigest(ctx, db)
+	if cerr := db.Close(); cerr != nil && err == nil {
+		err = cerr
+	}
+	return digest, empty, err
+}
+
+// errWarrantRecordChanged is a backup whose warrant record differs from the
+// migrated database's: a warrant was filed, signed, revoked, claimed or
+// receipted (or a catalog declared) after the backup, and putting the backup
+// in place would undo it -- a revoked warrant signed again, a spent one
+// claimable again.
+var errWarrantRecordChanged = errors.New("the warrant record changed after the backup")
+
+// keepWarrantRecord is restoreDatabase's vet for the warrant record (the
+// warrants feature): the snapshot's record must be the migrated database's
+// (digest), or empty must say the migrated one holds none. A restore never
+// undoes a revocation or a claim; when the records differ the migrated
+// database stays, as for a console lock added after the backup. A snapshot
+// whose record cannot be read fails too.
+func keepWarrantRecord(ctx context.Context, digest string, empty bool) func(snapshot string) error {
+	return func(snapshot string) error {
+		if empty {
+			return nil
+		}
+		got, _, err := dbWarrantDigest(ctx, snapshot)
+		if err != nil {
+			return fmt.Errorf("read the backup's warrant record: %w", err)
+		}
+		if got != digest {
+			return errWarrantRecordChanged
+		}
+		return nil
+	}
+}
+
 // missingLocksError is a backup whose database does not hold every console
 // lock the migrated one does, naming the projects it lacks.
 type missingLocksError struct{ projects []string }

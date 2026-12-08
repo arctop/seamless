@@ -646,6 +646,11 @@ restored database before it is put in place: the kept settings rows, the
 approver tables and the repo routes become exactly today's, so a passkey
 removed after the backup stays removed; console locks are the backup's plus
 today's, today's verbatim; every project keeps the stricter of its two fences.
+The warrant tables are append-only, so today's record holds the backup's: they
+become exactly today's (<code>restore_kept_warrants.go</code>), the triggers dropped,
+the rows replaced and migration 066's triggers created again in the one
+transaction, so a warrant the owner revoked or an executor claimed never comes
+back runnable.
 A restored database also ends every live lease, console unlock and read grant
 it held. A settings key added to the store must be classified as kept or
 restored-with-data, or a test that walks every <code>GetSetting</code> and <code>SetSetting</code>
@@ -706,6 +711,8 @@ rollback puts the database back only when the new release had migrated it, and
 it never touches memories, notes or the config. It also never reduces the set of
 locked projects: the backup's database goes in place only if it holds every
 console lock the migrated one does, and otherwise the migrated database stays.
+Nor does it undo the warrant record: a backup whose record differs from the
+migrated database's (<code>store.WarrantRecordDigest</code>) is not put back either.
 So every release must leave an
 install that the previous release can still run. These rules keep a rollback
 working, and the last one keeps an update from breaking Codex's hooks unnoticed.</p>

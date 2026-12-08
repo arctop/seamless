@@ -1717,8 +1717,9 @@ counts the update only once the new release answers `/healthz` as a freshly
 started daemon that is still the same one ten seconds later, and otherwise
 rolls back: the service stops, the database is put back from the backup if the
 new release had already migrated it (the migrated file stays beside it as
-`seam.db.pre-rollback-<id>`) and the backup holds every console lock the
-migrated one does, and the release you had is reinstalled and confirmed.
+`seam.db.pre-rollback-<id>`), the backup holds every console lock the
+migrated one does and its warrant record is the migrated one's, and the release
+you had is reinstalled and confirmed.
 Memories and notes are never rolled back. Each run is recorded in
 `~/.seamless/update/` (`attempt.json`, `attempts.jsonl`, `logs/`). A run whose
 installer failed after the new release came up reports "applied with warnings":
@@ -1978,7 +1979,9 @@ it, and that updater:
    the new release ran, the backup's database does not hold that lock, so the
    migrated database stays, the release you had runs on its newer schema, and
    the attempt's record names the project. A lock you removed in that time
-   comes back with the backup's database.
+   comes back with the backup's database. Nor does a rollback undo a warrant:
+   if one was filed, signed, revoked, claimed or carried out while the new
+   release ran, the migrated database stays the same way.
 
 A [peer_auth system daemon](/guides/peer-auth/#updates) skips the installer:
 in step 3 it downloads `checksums.txt`, its bundle and this platform's archive,
@@ -8920,6 +8923,9 @@ console settings stay as they are now:
   the grants, moves and flows a conversation was given since the backup are
   kept (ended, like every grant), so a restore never shrinks what a
   conversation holds.
+- with [warrants](/reference/console/#optional-features), the warrant record
+  stays today's, whole: a warrant you revoked after the backup stays revoked,
+  one an executor claimed or carried out stays so, and one filed since is kept.
 
 Under [peer_auth](/guides/peer-auth/#restore) with a project locked, a console
 restore needs a passkey, and without one the card shows the terminal command
@@ -26061,7 +26067,9 @@ had already migrated the database, the backup's database is put back. The
 migrated one, with its `-wal` and `-shm`, stays beside it as
 `seam.db.pre-rollback-<attempt>` until you delete it. A backup's database that
 lacks a console lock the migrated one holds is not put back: the migrated
-database stays in place, so a rollback never unlocks a project. Memories, notes and
+database stays in place, so a rollback never unlocks a project; so does one whose
+warrant record differs from the migrated one's, so a rollback never undoes a
+revocation or a claim. Memories, notes and
 transcript copies are never rolled back. Creating `update/test-fail-confirm` rehearses a rollback on
 a real install: while it exists, every update fails its confirmation on purpose
 and rolls back, and `seamlessd doctor` warns. Delete it afterwards.
@@ -27584,6 +27592,11 @@ restored database before it is put in place: the kept settings rows, the
 approver tables and the repo routes become exactly today's, so a passkey
 removed after the backup stays removed; console locks are the backup's plus
 today's, today's verbatim; every project keeps the stricter of its two fences.
+The warrant tables are append-only, so today's record holds the backup's: they
+become exactly today's (`restore_kept_warrants.go`), the triggers dropped,
+the rows replaced and migration 066's triggers created again in the one
+transaction, so a warrant the owner revoked or an executor claimed never comes
+back runnable.
 A restored database also ends every live lease, console unlock and read grant
 it held. A settings key added to the store must be classified as kept or
 restored-with-data, or a test that walks every `GetSetting` and `SetSetting`
@@ -27662,6 +27675,8 @@ rollback puts the database back only when the new release had migrated it, and
 it never touches memories, notes or the config. It also never reduces the set of
 locked projects: the backup's database goes in place only if it holds every
 console lock the migrated one does, and otherwise the migrated database stays.
+Nor does it undo the warrant record: a backup whose record differs from the
+migrated database's (`store.WarrantRecordDigest`) is not put back either.
 So every release must leave an
 install that the previous release can still run. These rules keep a rollback
 working, and the last one keeps an update from breaking Codex's hooks unnoticed.

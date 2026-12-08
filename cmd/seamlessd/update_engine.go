@@ -1070,6 +1070,10 @@ func (u *updater) waitDaemonGone(ctx context.Context) bool {
 // missing a lock as seam.db. A lock only the backup holds -- removed after it
 // -- comes back with it, which fails closed.
 //
+// The warrant record (the warrants feature) is append-only, and a restore
+// never undoes a revocation or a claim: when the migrated database's record
+// differs from the backup's (keepWarrantRecord), the migrated database stays.
+//
 // The backup also holds the access leases, console unlocks and read grants
 // live when it was taken, including ones revoked since, so every live one in
 // it is ended before anything serves it; when that cannot be done, the
@@ -1090,12 +1094,27 @@ func (u *updater) restoreDBIfMigrated(ctx context.Context) string {
 		return fmt.Sprintf("could not read the console locks of the database (schema v%d), so it was left as it is "+
 			"and the rollback target runs on a newer schema: %v", s1, err)
 	}
+	digest, noWarrants, err := dbWarrantDigest(ctx, dbPath)
+	if err != nil {
+		return fmt.Sprintf("could not read the warrant record of the database (schema v%d), so it was left as it is "+
+			"and the rollback target runs on a newer schema: %v", s1, err)
+	}
 	attempt := u.job.req.AttemptID
 	var relocked []string
-	suffix, err := restoreDatabase(u.dataDir(), u.backup.path, attempt, u.backup.schema, keepConsoleLocks(ctx, locked, &relocked))
+	keepLocks, keepWarrants := keepConsoleLocks(ctx, locked, &relocked), keepWarrantRecord(ctx, digest, noWarrants)
+	vet := func(snapshot string) error {
+		if err := keepLocks(snapshot); err != nil {
+			return err
+		}
+		return keepWarrants(snapshot)
+	}
+	suffix, err := restoreDatabase(u.dataDir(), u.backup.path, attempt, u.backup.schema, vet)
 	var missing *missingLocksError
 	if errors.As(err, &missing) {
 		return fmt.Sprintf("%v (added after the backup), so the migrated database (v%d) stays and the rollback target runs on a newer schema", missing, s1)
+	}
+	if errors.Is(err, errWarrantRecordChanged) {
+		return fmt.Sprintf("%v, so the migrated database (v%d) stays and the rollback target runs on a newer schema", err, s1)
 	}
 	if err != nil {
 		return fmt.Sprintf("the database (schema v%d) could not be restored to v%d, so the rollback target runs on a newer schema: %v", s1, u.backup.schema, err)

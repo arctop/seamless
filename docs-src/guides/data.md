@@ -134,6 +134,9 @@ console settings stay as they are now:
   the grants, moves and flows a conversation was given since the backup are
   kept (ended, like every grant), so a restore never shrinks what a
   conversation holds.
+- with [warrants](/reference/console/#optional-features), the warrant record
+  stays today's, whole: a warrant you revoked after the backup stays revoked,
+  one an executor claimed or carried out stays so, and one filed since is kept.
 
 Under [peer_auth](/guides/peer-auth/#restore) with a project locked, a console
 restore needs a passkey, and without one the card shows the terminal command

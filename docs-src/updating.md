@@ -63,8 +63,9 @@ counts the update only once the new release answers `/healthz` as a freshly
 started daemon that is still the same one ten seconds later, and otherwise
 rolls back: the service stops, the database is put back from the backup if the
 new release had already migrated it (the migrated file stays beside it as
-`seam.db.pre-rollback-<id>`) and the backup holds every console lock the
-migrated one does, and the release you had is reinstalled and confirmed.
+`seam.db.pre-rollback-<id>`), the backup holds every console lock the
+migrated one does and its warrant record is the migrated one's, and the release
+you had is reinstalled and confirmed.
 Memories and notes are never rolled back. Each run is recorded in
 `~/.seamless/update/` (`attempt.json`, `attempts.jsonl`, `logs/`). A run whose
 installer failed after the new release came up reports "applied with warnings":
@@ -326,7 +327,9 @@ it, and that updater:
    the new release ran, the backup's database does not hold that lock, so the
    migrated database stays, the release you had runs on its newer schema, and
    the attempt's record names the project. A lock you removed in that time
-   comes back with the backup's database.
+   comes back with the backup's database. Nor does a rollback undo a warrant:
+   if one was filed, signed, revoked, claimed or carried out while the new
+   release ran, the migrated database stays the same way.
 
 A [peer_auth system daemon](/guides/peer-auth/#updates) skips the installer:
 in step 3 it downloads `checksums.txt`, its bundle and this platform's archive,
