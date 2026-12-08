@@ -104,9 +104,15 @@ type Conversation struct {
 //   - under peer_auth (a View in ctx), only the owner's socket view with a
 //     kernel-verified process chain holds anything, and a grant is kept only
 //     when its process is a hop of that chain (a session's or a
-//     conversation's grant never is). A TCP request or a restricted account's
-//     holds nothing, and nothing is refused it here. A mapped relay's socket
-//     view counts, its hops' keys naming the relay;
+//     conversation's grant never is). A TCP request holds nothing, and
+//     nothing is refused it here. A mapped relay's socket view counts, its
+//     hops' keys naming the relay;
+//   - a restricted account whose entry is family-shaped (View.FamilyShaped,
+//     FF1 section 4.1) is held by its socket view's chain as the owner is,
+//     its label read from its tree's sessions (store.ConversationClearance);
+//     it takes no grants, so none is ever kept. Every other restricted
+//     account -- a bare, exclude or only entry -- holds nothing, as before:
+//     B-D3's invariant keeps such a reach to one unit;
 //   - without peer_auth, a grant is kept only when it names the conversation
 //     (Key), or -- naming neither a process nor a conversation -- one of its
 //     Sessions. A request no conversation and no session identifies holds
@@ -119,7 +125,7 @@ func JudgeConversation(ctx context.Context, now time.Time, c Conversation) Grant
 	v, hasView := FromContext(ctx)
 	var chain map[string]bool
 	if hasView {
-		if v.who.Kind != KindOwner || !v.who.Socket || !v.who.HasProcess {
+		if !v.ChainHolds() {
 			return Grants{}
 		}
 		chain = make(map[string]bool, len(v.who.Chain))
@@ -131,7 +137,13 @@ func JudgeConversation(ctx context.Context, now time.Time, c Conversation) Grant
 	} else if c.Key == "" && len(c.Sessions) == 0 {
 		return Grants{}
 	}
+	restricted := hasView && v.who.Kind == KindRestricted
 	return judge(now, c, func(r Grant) bool {
+		if restricted {
+			// A restricted account takes no grants: a row that names one of
+			// its processes is never its approval.
+			return false
+		}
 		if hasView {
 			// "" is never a chain key: a session's or a conversation's grant
 			// holds nothing under peer_auth.
@@ -139,6 +151,24 @@ func JudgeConversation(ctx context.Context, now time.Time, c Conversation) Grant
 		}
 		return r.Process == "" && c.holdsUnkeyed(r)
 	})
+}
+
+// ChainHolds reports whether v's conversation is held by its kernel-verified
+// process chain under the clearance rule: the owner's socket view with a
+// chain, and a family-shaped restricted account's (FamilyShaped) socket view
+// with one. Every other view holds nothing.
+func (v View) ChainHolds() bool {
+	if !v.who.Socket || !v.who.HasProcess {
+		return false
+	}
+	switch v.who.Kind {
+	case KindOwner:
+		return true
+	case KindRestricted:
+		_, ok := v.FamilyShaped()
+		return ok
+	}
+	return false
 }
 
 // JudgeRecorded judges the conversation c describes from its recorded rows

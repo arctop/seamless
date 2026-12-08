@@ -10,10 +10,17 @@ package store
 //
 //   - under peer_auth (a View in ctx): the owner's socket connection's
 //     kernel-verified process chain, as read grants and leases key today. A
-//     TCP request or a restricted account's holds nothing. The conversation
-//     the surface names supplies only the home and the projects of the tree's
-//     own sessions, and only when its ambient row is stamped with a process of
-//     that chain (the stamp is the hook's claim; the chain is the kernel's);
+//     TCP request holds nothing. The conversation the surface names supplies
+//     only the home and the projects of the tree's own sessions, and only
+//     when its ambient row is stamped with a process of that chain (the stamp
+//     is the hook's claim; the chain is the kernel's);
+//   - a restricted account whose entry is family-shaped (FF1 section 4.1):
+//     its socket connection's chain too, its label the projects of every
+//     session of the conversations whose ambient rows the account's agents
+//     on that chain stamped -- every hop of it, so an agent the tree starts
+//     inherits what its ancestors hold (restrictedTreeProjects). It takes no
+//     grants and no moves, so its sessions are the label's one source, and it
+//     has no home here. Every other restricted account holds nothing;
 //   - without peer_auth: the conversation the surface names (the agent client
 //     and the session id it issued, ConversationRef), plus every session of
 //     that conversation as a session holder, since a grant filed before
@@ -111,8 +118,11 @@ func clearanceHoldersOf(ctx context.Context, db *sql.DB, ref ConversationRef) (c
 	var c clearanceHolders
 	if v, hasView := access.FromContext(ctx); hasView {
 		p := v.Principal()
-		if p.Kind != access.KindOwner || !p.Socket || !p.HasProcess {
+		if !v.ChainHolds() {
 			return clearanceHolders{}, false, nil
+		}
+		if p.Kind == access.KindRestricted {
+			return restrictedClearanceHolders(ctx, db, p)
 		}
 		for _, k := range p.ChainKeys() {
 			h, err := HolderOfProcess(k)
@@ -196,6 +206,71 @@ func clearanceHoldersOf(ctx context.Context, db *sql.DB, ref ConversationRef) (c
 		c.home, c.own = sess.ProjectSlug, []core.Session{sess}
 	}
 	return c, true, nil
+}
+
+// restrictedClearanceHolders is clearanceHoldersOf for a family-shaped
+// restricted account (access.View.ChainHolds): its chain's processes are its
+// holders, and its tree's sessions its label (restrictedTreeProjects). It
+// names no home and no own sessions: the account's record is not the
+// clearance's to place, and no approval ever cleared a flow for it.
+func restrictedClearanceHolders(ctx context.Context, db *sql.DB, p access.Principal) (clearanceHolders, bool, error) {
+	var c clearanceHolders
+	stamps := make([]string, 0, len(p.Chain))
+	for _, t := range p.Chain {
+		h, err := HolderOfProcess(t.Key())
+		if err != nil {
+			return clearanceHolders{}, false, err
+		}
+		c.holders = append(c.holders, h)
+		stamps = append(stamps, t.AgentID())
+	}
+	if len(c.holders) == 0 {
+		return clearanceHolders{}, false, nil
+	}
+	tree, err := restrictedTreeProjects(ctx, db, p.User, stamps)
+	if err != nil {
+		return clearanceHolders{}, false, err
+	}
+	c.tree = tree
+	return c, true, nil
+}
+
+// restrictedTreeProjects returns the projects of every session of the
+// conversations whose ambient rows the restricted account labeled account
+// (core.Session.Account) stamped with one of stamps: the agent processes of
+// its kernel-verified chain, every hop. A hop that is no agent stamped no
+// row, so asking for every hop asks for every agent hop. The account, not
+// the host, scopes the rows: a restricted account's label names one
+// computer's account (a relay's carries the relay), so its rows are that
+// computer's, and no other principal's row is read.
+func restrictedTreeProjects(ctx context.Context, db *sql.DB, account string, stamps []string) ([]string, error) {
+	if account == "" || len(stamps) == 0 {
+		return nil, nil
+	}
+	stamps = slices.Compact(slices.Sorted(slices.Values(stamps)))
+	args := make([]any, 0, len(stamps)+1)
+	args = append(args, account)
+	for _, st := range stamps {
+		args = append(args, st)
+	}
+	var out []string
+	err := eachRow(ctx, db, `SELECT DISTINCT s.project_slug FROM sessions s
+		WHERE (s.external_client, s.claude_session_id) IN (
+			SELECT a.external_client, a.claude_session_id FROM sessions a
+			WHERE a.ambient = 1 AND a.account = ? AND a.agent_process IN (`+placeholders(len(stamps))+`)
+			AND a.claude_session_id <> '')
+		ORDER BY s.project_slug`, args, func(rows *sql.Rows) error {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return err
+		}
+		out = append(out, slug)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("sessions of the restricted agent's tree: %w", err)
+	}
+	return out, nil
 }
 
 // conversationSessions returns the conversation's own sessions: its ambient

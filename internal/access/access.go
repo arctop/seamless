@@ -167,6 +167,10 @@ type View struct {
 	// scope, read-only.
 	acct  Account
 	reach map[string]bool
+	// controls are the projects a family-shaped restricted entry's control
+	// list kept this request (WithReachStates): task metadata only, never in
+	// reach (Controls). Nil for every other view.
+	controls map[string]bool
 	// relayName is, for a restricted account on a relay's computer, the
 	// relay's enrolled name: the key of its entry in peer_auth.relays, under
 	// which its uid there finds its reach rule (View.rule). "" for every

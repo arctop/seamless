@@ -172,9 +172,13 @@ func readsFence(caller, target Fence, granted bool) bool {
 // Reading metadata adds nothing to the caller's label, as an aggregate count
 // does not. It is CanRead, plus a caller in the same fenced family as the
 // target: a family's members see the state of each other's items, its
-// compartments' included. The View still has the first word. (FF3 adds the
-// control view's reach: View.Controls.)
+// compartments' included, plus a restricted account's control view
+// (access.Controls: a project its entry's control list names, which it never
+// reads or writes otherwise). The View still has the first word.
 func CanReadMeta(ctx context.Context, db *sql.DB, callerProject, targetProject string) (bool, error) {
+	if access.Controls(ctx, targetProject) && access.Visible(ctx, callerProject) {
+		return true, nil
+	}
 	ok, err := CanRead(ctx, db, callerProject, targetProject)
 	if err != nil || ok {
 		return ok, err
