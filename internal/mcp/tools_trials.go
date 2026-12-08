@@ -80,7 +80,7 @@ func (s *Server) handleTrialRecord(ctx context.Context, req mcp.CallToolRequest)
 	if err != nil {
 		return errResult("trial_record", err)
 	}
-	project, err := s.resolveWriteScope(ctx, argString(req, "project"))
+	project, err := s.resolveWriteScope(ctx, argString(req, "project"), core.ItemKindTrial)
 	if err != nil {
 		return errResult("trial_record", err)
 	}

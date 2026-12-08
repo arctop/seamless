@@ -61,7 +61,7 @@ func (s *Server) handleMemoryWrite(ctx context.Context, req mcp.CallToolRequest)
 	if !kind.Valid() {
 		return errResult("memory_write", fmt.Errorf("invalid kind %q", kindStr))
 	}
-	project, err := s.resolveWriteScope(ctx, argString(req, "project"))
+	project, err := s.resolveWriteScope(ctx, argString(req, "project"), core.ItemKindMemory)
 	if err != nil {
 		return errResult("memory_write", err)
 	}

@@ -155,7 +155,14 @@ func (s *Server) fenceReadQuiet(ctx context.Context, target string) error {
 // Into an open project or the global scope nothing is filed: a conversation
 // holding fenced content has no way back.
 func (s *Server) fenceWrite(ctx context.Context, target string) error {
-	err := s.fenceWriteQuiet(ctx, target)
+	return s.fenceWriteKind(ctx, target, "")
+}
+
+// fenceWriteKind is fenceWrite for a write of one item kind (core.ItemKind*):
+// a fenced family's standing flow opens the fence only for the kinds it
+// names (store.CanWriteKind). The write funnel passes its tool's kind.
+func (s *Server) fenceWriteKind(ctx context.Context, target, kind string) error {
+	err := s.fenceWriteQuietKind(ctx, target, kind)
 	s.noteRefusal(ctx, err, target)
 	var f *fenceRefusal
 	if c, ok := identifiedConversation(ctx); ok && errors.As(err, &f) && f.reason == screening.RefusedFenceWrite {
@@ -166,11 +173,16 @@ func (s *Server) fenceWrite(ctx context.Context, target string) error {
 
 // fenceWriteQuiet is fenceWrite without the access.refused event.
 func (s *Server) fenceWriteQuiet(ctx context.Context, target string) error {
+	return s.fenceWriteQuietKind(ctx, target, "")
+}
+
+// fenceWriteQuietKind is fenceWriteKind without the access.refused event.
+func (s *Server) fenceWriteQuietKind(ctx context.Context, target, kind string) error {
 	if !access.Writable(ctx, target) {
 		return &fenceRefusal{reason: screening.RefusedPeerUnreach, err: access.Refusal(ctx, target)}
 	}
 	caller := s.callerScope(ctx)
-	allowed, err := store.CanWrite(ctx, s.cfg.DB, caller, target)
+	allowed, err := store.CanWriteKind(ctx, s.cfg.DB, caller, target, kind)
 	if err != nil {
 		return err
 	}
@@ -180,7 +192,7 @@ func (s *Server) fenceWriteQuiet(ctx context.Context, target string) error {
 	// The clearance rule (isolation.requests) refuses before either fence:
 	// its copy names the rule it is -- what the conversation holds, where it
 	// may still write -- not a state the target is not in.
-	if !access.WriteCleared(ctx, target) {
+	if !access.WriteClearedKind(ctx, target, kind) {
 		return &fenceRefusal{reason: screening.RefusedFenceWrite, err: s.clearanceRefusal(ctx, target)}
 	}
 	// CanWrite judges the caller's outbound fence first (the mirror of fenceRead),
