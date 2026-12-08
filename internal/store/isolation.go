@@ -680,14 +680,15 @@ const (
 	// itself to: its home keeps its record.
 	RecordDestAmbient RecordDestKind = iota
 	// RecordDestLink: the explicit session the conversation bound itself to,
-	// with session_start, in the one isolated project its links reach from an
-	// ambient row outside every isolated project. The record goes there for the
+	// with session_start, in the one isolated unit its links reach from an
+	// ambient row outside every isolated project (one isolated project, or
+	// the plain members of one fenced family). The record goes there for the
 	// rest of the conversation, whatever it binds to afterwards.
 	RecordDestLink
 	// RecordDestWithheld: nowhere. From an ambient row outside every isolated
-	// project, the conversation's links reach more than one, so a record
-	// written in any one of them could carry another's content into it, and
-	// the ambient row's would carry them out.
+	// project, the conversation's links reach more than one isolated unit, so
+	// a record written in any one of them could carry another's content into
+	// it, and the ambient row's would carry them out.
 	RecordDestWithheld
 )
 
@@ -738,12 +739,16 @@ func (d RecordDestination) Home() (string, bool) {
 // ended, or the idle reaper expired, still says where the conversation went.
 //
 // The isolated projects among them decide, judged by the matrix's own
-// predicate (FencesOutbound: a session bound to the project may not write
-// outside it). None: the ambient row, as always. The ambient row's own among
-// them: the ambient row, whatever else the links reach, so a conversation
-// native to an isolated project keeps its record at home. Otherwise one: the
-// newest link in it, since a record kept anywhere else would carry that
-// project's content out of it. Two or more: nowhere (RecordDestWithheld).
+// predicate on the level each presents to the outside (Outer, FencesOutbound:
+// a session bound to the project may not write outside it). None: the ambient
+// row, as always. The ambient row's own among them: the ambient row, whatever
+// else the links reach, so a conversation native to an isolated project keeps
+// its record at home. Otherwise they count by unit (Fence.Unit): the plain
+// members of one fenced family are one unit, which shares its content freely,
+// and every other isolated project, a compartment included, is a unit of its
+// own. One unit: the newest link in it, since a record kept anywhere else
+// would carry that unit's content out of it. Two or more: nowhere
+// (RecordDestWithheld).
 //
 // It reads no View and no grant: where a conversation's record goes is a fact
 // about the conversation, and the caller still judges whether it may write
@@ -775,7 +780,7 @@ func RecordDestinationOf(ctx context.Context, db *sql.DB, externalClient, extern
 }
 
 // recordDestinationFrom decides d's Kind, Session and Fenced from its ambient
-// row and links (RecordDestinationOf), reading isolation over any executor.
+// row and links (RecordDestinationOf), reading the fences over any executor.
 func recordDestinationFrom(ctx context.Context, q rowQuerier, d RecordDestination) (RecordDestination, error) {
 	slugs := make([]string, 0, len(d.Links)+1)
 	if d.HasAmbient {
@@ -785,26 +790,42 @@ func recordDestinationFrom(ctx context.Context, q rowQuerier, d RecordDestinatio
 		slugs = append(slugs, l.ProjectSlug)
 	}
 	slices.Sort(slugs)
-	fenced, err := isolatedSlugsTx(ctx, q, slices.Compact(slugs))
-	if err != nil {
-		return RecordDestination{}, err
-	}
 	d.Fenced = nil
-	for _, f := range fenced {
-		d.Fenced = append(d.Fenced, f.Slug)
+	unitOf := map[string]string{}
+	for _, slug := range slices.Compact(slugs) {
+		slug = strings.TrimSpace(slug)
+		if slug == "" {
+			continue
+		}
+		f, err := fenceOfTx(ctx, q, slug)
+		if err != nil {
+			return RecordDestination{}, err
+		}
+		if f.Outer.FencesOutbound() {
+			d.Fenced = append(d.Fenced, slug)
+			unitOf[slug] = f.Unit()
+		}
+	}
+	units := map[string]bool{}
+	for _, u := range unitOf {
+		units[u] = true
 	}
 	d.Kind, d.Session = RecordDestAmbient, core.Session{}
 	switch {
 	case len(d.Fenced) == 0:
 	case d.HasAmbient && d.Holds(d.Ambient.ProjectSlug):
 		// Native to an isolated project: its home keeps its record.
-	case len(d.Fenced) > 1:
+	case len(units) > 1:
 		d.Kind = RecordDestWithheld
 	default:
-		// Links are newest first, so this is the newest link into the project.
-		// A slug that names none (isolatedSlugsTx trims, a stored slug never
-		// needs it) is not a place to guess: nowhere.
-		if i := slices.IndexFunc(d.Links, func(l core.Session) bool { return l.ProjectSlug == d.Fenced[0] }); i >= 0 {
+		// Links are newest first, so this is the newest link into the unit.
+		// A slug that names none (the lookup trims, a stored slug never needs
+		// it) is not a place to guess: nowhere.
+		unit := unitOf[d.Fenced[0]]
+		if i := slices.IndexFunc(d.Links, func(l core.Session) bool {
+			u, ok := unitOf[l.ProjectSlug]
+			return ok && u == unit
+		}); i >= 0 {
 			d.Kind, d.Session = RecordDestLink, d.Links[i]
 		} else {
 			d.Kind = RecordDestWithheld

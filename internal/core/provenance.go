@@ -31,11 +31,16 @@ const (
 	// fenced home keeps its record whatever its own sessions reached, and no
 	// approval was asked for (store.RecordDestinationOf's native-home rule).
 	StampViaSession = "session"
+	// StampViaFlow is a fenced family's standing flow (family_flows), the one
+	// way the family's content reaches a project outside it without an
+	// approval of its own: the stamp's project is the family's label
+	// ("family:<name>") and its reference the flow's id.
+	StampViaFlow = "flow"
 )
 
 // StampVias is the canonical Via set: also the frontmatter keys an entry names
 // its reference under.
-var StampVias = []string{StampViaGrant, StampViaMove, StampViaSession}
+var StampVias = []string{StampViaGrant, StampViaMove, StampViaSession, StampViaFlow}
 
 // Stamp is one provenance stamp: the item may contain content from Project,
 // cleared by Via Ref -- the approval's id for a grant or a move, the session's
@@ -87,7 +92,7 @@ func (s Stamp) ShortRef() string {
 	switch {
 	case s.Ref == "":
 		return ""
-	case s.Via == StampViaSession:
+	case s.Via == StampViaSession || s.Via == StampViaFlow:
 		if len(s.Ref) <= 8 {
 			return s.Ref
 		}

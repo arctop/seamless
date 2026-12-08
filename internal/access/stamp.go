@@ -12,13 +12,20 @@ type Stamp struct {
 	Project, Via, Ref string
 }
 
-// Stamps returns the stamps a write into dest carries: one for every project
-// in the conversation's label other than dest, named by the flow that clears
-// it into dest. A write into dest is cleared only when each of them has one
-// (Cleared), so for a write that lands the list is complete; a label project
-// with no flow into dest gets none, and its write is refused before it lands.
-// Nil for an empty label, the global scope, a legacy judged state and the zero
-// value: with isolation.requests off nothing is stamped.
+// ViaStandingFlow is the Via of a stamp a fenced family's standing flow
+// clears (core.StampViaFlow, the same word): its Ref is the flow's id.
+const ViaStandingFlow = "flow"
+
+// Stamps returns the stamps a write into dest carries: one for every label
+// entry other than dest, named by the flow that clears it into dest. A write
+// into dest is cleared only when each of them is cleared (Cleared), so for a
+// write that lands the list is complete. An entry the family rule clears
+// (dest is a member of that family, fences.go) gets none: a write inside one
+// family carries no stamp. A family's entry with no approved flow into dest
+// was cleared by the family's open standing flow into it, which names it
+// (ViaStandingFlow): the one way family content leaves without an approval.
+// Nil for an empty label, the global scope, a legacy judged state and the
+// zero value: with isolation.requests off nothing is stamped.
 func (g Grants) Stamps(dest string) []Stamp {
 	if !g.judged || dest == "" || len(g.label) == 0 {
 		return nil
@@ -28,12 +35,19 @@ func (g Grants) Stamps(dest string) []Stamp {
 		if p == dest {
 			continue
 		}
-		i, found := g.flowIndex(p, dest)
-		if !found {
+		if i, found := g.flowIndex(p, dest); found {
+			f := g.flows[i]
+			out = append(out, Stamp{Project: p, Via: f.Via, Ref: f.Ref})
 			continue
 		}
-		f := g.flows[i]
-		out = append(out, Stamp{Project: p, Via: f.Via, Ref: f.Ref})
+		if g.topo.familyClears(p, dest) {
+			continue
+		}
+		if family, ok := FamilyOfLabel(p); ok {
+			if id, found := g.topo.standingFlowInto(family, dest); found {
+				out = append(out, Stamp{Project: p, Via: ViaStandingFlow, Ref: id})
+			}
+		}
 	}
 	return out
 }
