@@ -21,7 +21,7 @@ import (
 // cleared. State that cannot be read refuses the capture, as it refuses a tool
 // call.
 func (h *Handler) captureConfined(ctx context.Context, client Client, externalSessionID, target, what string) string {
-	if !h.readGrants {
+	if !h.judgesClearance(ctx) {
 		return ""
 	}
 	g, err := h.clearanceOf(ctx, client, externalSessionID)

@@ -41,6 +41,20 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
+// judgesClearance reports whether the hooks judge the clearance of the
+// conversation a hook names before they place its record -- the harvest,
+// Codex's Stop findings, the captures -- and stamp it: with
+// isolation.requests on, as always, and for a family-shaped restricted
+// account's request whatever the switch says (FF1 section 4.1: that account's
+// clearance runs either way, as it does at the MCP edge). Without it a
+// conversation homed in a plain member that also holds a session in one of
+// the family's compartments would harvest what it read there into its home
+// (store.RecordDestinationOf keeps a fenced home's record at home; the
+// clearance is what refuses it, FF5).
+func (h *Handler) judgesClearance(ctx context.Context) bool {
+	return h.readGrants || access.FamilyShaped(ctx)
+}
+
 // clearanceOf judges the clearance of the conversation a hook names
 // (store.ConversationClearance): its client and session id -- under peer_auth
 // the caller's kernel chain, which the conversation only gives a home.
