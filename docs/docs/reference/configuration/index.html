@@ -817,6 +817,11 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td>-</td>
 </tr>
 <tr>
+<td><code>features.family_fences</code></td>
+<td>bool</td>
+<td>-</td>
+</tr>
+<tr>
 <td><code>screening.url_allowlist</code></td>
 <td>[]string</td>
 <td>-</td>
@@ -1417,6 +1422,16 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># are hidden and seam board says so; no message is deleted.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_MESSAGE_BOARD</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">message_board</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Family fences: a family of projects isolated as one unit, with</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># compartments inside it that keep their own fence, and the family-shaped</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># entries of peer_auth.restricted (family, compartments, control, open,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># tighten), which reach nothing while this is off. An account whose entry</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># sets tighten gets the family_change MCP tool, with which it confirms its</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># family&#39;s pure tightenings, never a release, only while this is on. A fence</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># that exists keeps holding with this off, and turning it off deletes</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># nothing.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># env: SEAMLESS_FEATURES_FAMILY_FENCES</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">family_fences</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c"># The write screens behind features.screening (inert while it is off).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="nt">screening</span><span class="p">:</span><span class="w">
@@ -1840,6 +1855,19 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #                                # confidential or sealed project alone</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # exclude and only never appear together. An exclude naming a project that</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # does not exist disables that entry (serve still starts; doctor names it).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # With features.family_fences on, an entry may name a fenced family:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #   - account: _example_worker</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     family: example-co              # its plain members that are not locked</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     compartments: [example-co-vault] # and these compartments of it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     open: [example-tracker]          # and these open projects outside it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     exclude: [example-co-docs]       # but never these</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #   - account: _example_dispatch</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     family: example-co</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     control: [example-co-vault]      # task metadata only, never content</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     tighten: true                    # confirms the family&#39;s pure tightenings</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control, open and tighten need family; family never appears</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # with only; no project is under both compartments and control. Each agent</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # tree writes only where everything it read is cleared to go.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   restricted: []</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Paired relays whose requests are judged as this socket&#39;s: each relay&#39;s</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # name (as the Devices page shows it) to your uid on that computer</span><span class="w">

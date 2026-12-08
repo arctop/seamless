@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -30,8 +32,26 @@ import (
 // `exclude` and `only` never appear together. The reach itself is judged per
 // request against the projects table; the config only names it.
 //
-// The mapping form was added after v0.8.5: a release before it refuses the
-// entry at load.
+// A family-shaped entry (plan family-fences-board-warrants, FF1 section 4.2)
+// reaches a fenced family instead, and its conversations are held to the
+// clearance rule (internal/access, clearance.go):
+//
+//	restricted:
+//	  - account: _example_agent
+//	    family: example-co                # the family's plain members
+//	    compartments: [example-vault]     # content work in these compartments
+//	    exclude: [example-web]            # taken out of every list
+//	    open: [example-tracker]           # open projects outside the family
+//	  - account: _example_dispatch
+//	    family: example-co
+//	    control: [example-ledger]         # metadata only (the control view)
+//	    tighten: true                     # may confirm the family's pure tightenings
+//
+// compartments, control, open and tighten need family; only never combines
+// with family; no slug is in both compartments and control.
+//
+// The mapping form was added after v0.8.5, and the family keys after v0.11.9:
+// a release before either refuses the entry at load.
 type RestrictedAccount struct {
 	// Account is the OS user name or numeric uid.
 	Account string
@@ -39,6 +59,22 @@ type RestrictedAccount struct {
 	Exclude []string
 	// Only names the projects the account reaches, and nothing else.
 	Only []string
+	// Family is the fenced family whose plain members the account reaches
+	// ("" for an entry that names none).
+	Family string
+	// Compartments are compartments of Family the account works in, content
+	// and all.
+	Compartments []string
+	// Control are compartments of Family, or standalone fenced projects,
+	// whose task metadata the account reads (the control view): never their
+	// content.
+	Control []string
+	// Open are open projects outside Family the account reaches.
+	Open []string
+	// Tighten lets the account preview and confirm pure tightenings of
+	// Family (a fence, a tighter level, plain to compartment, the end of a
+	// standing flow); releases stay the owner's.
+	Tighten bool
 }
 
 // BareRestricted returns plain entries for accounts: the form with no shape,
@@ -60,9 +96,16 @@ func RestrictedNames(entries []RestrictedAccount) []string {
 	return out
 }
 
-// Shaped reports whether the entry narrows its reach (exclude) or names it
-// (only). A plain entry is not shaped.
-func (r RestrictedAccount) Shaped() bool { return len(r.Exclude) > 0 || len(r.Only) > 0 }
+// Shaped reports whether the entry narrows its reach (exclude), names it
+// (only) or draws it from a fenced family (family). A plain entry is not
+// shaped.
+func (r RestrictedAccount) Shaped() bool { return r.reachShape().shaped() }
+
+// reachShape is the entry's shape, as validateReachShape checks it.
+func (r RestrictedAccount) reachShape() reachShape {
+	return reachShape{exclude: r.Exclude, only: r.Only, family: r.Family, compartments: r.Compartments,
+		control: r.Control, open: r.Open, tighten: r.Tighten}
+}
 
 // UnmarshalYAML reads a plain name or uid, or a mapping. The mapping's keys
 // are checked here, one by one (readShapedEntry): a value decoded through
@@ -90,7 +133,8 @@ func (r *RestrictedAccount) UnmarshalYAML(node *yaml.Node) error {
 	if err != nil {
 		return err
 	}
-	out := RestrictedAccount{Exclude: e.exclude, Only: e.only}
+	out := RestrictedAccount{Exclude: e.exclude, Only: e.only, Family: e.family, Compartments: e.compartments,
+		Control: e.control, Open: e.open, Tighten: e.tighten}
 	switch {
 	case e.id == nil:
 		return fmt.Errorf("config: %s (line %d) has no account: name the OS user or uid", what, n.Line)
@@ -109,12 +153,18 @@ func (r *RestrictedAccount) UnmarshalYAML(node *yaml.Node) error {
 }
 
 // shapedEntry is one mapping entry as readShapedEntry read it: the value of
-// its identifying key (nil when the entry has none), and its exclude and only
-// lists (nil when the entry has no such key, never empty).
+// its identifying key (nil when the entry has none), its exclude and only
+// lists, and its family keys (each list nil when the entry has no such key,
+// never empty).
 type shapedEntry struct {
-	id      *yaml.Node
-	exclude []string
-	only    []string
+	id           *yaml.Node
+	exclude      []string
+	only         []string
+	family       string
+	compartments []string
+	control      []string
+	open         []string
+	tighten      bool
 }
 
 // readShapedEntry reads a mapping entry that shapes a restricted account's
@@ -132,18 +182,40 @@ func readShapedEntry(n *yaml.Node, what, idKey string) (shapedEntry, error) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		key, val := n.Content[i], resolveAlias(n.Content[i+1])
 		switch key.Value {
-		case idKey, "exclude", "only":
+		case idKey, "exclude", "only", "family", "compartments", "control", "open", "tighten":
 		default:
 			return shapedEntry{}, fmt.Errorf("config: %s (line %d) has unknown key %q: an entry maps %s, and at "+
-				"most one of exclude and only", what, key.Line, key.Value, idKey)
+				"most one of exclude and only, or family with compartments, control, open, exclude and tighten",
+				what, key.Line, key.Value, idKey)
 		}
 		if first, twice := seen[key.Value]; twice {
 			return shapedEntry{}, fmt.Errorf("config: %s (line %d) sets %s twice (first on line %d): an entry holds "+
 				"each key once", what, key.Line, key.Value, first)
 		}
 		seen[key.Value] = key.Line
-		if key.Value == idKey {
+		switch key.Value {
+		case idKey:
 			out.id = val
+			continue
+		case "family":
+			if val.Kind != yaml.ScalarNode || val.Tag == "!!null" {
+				return shapedEntry{}, fmt.Errorf("config: %s (line %d): family is a fenced family's name", what, val.Line)
+			}
+			if err := val.Decode(&out.family); err != nil {
+				return shapedEntry{}, fmt.Errorf("config: %s (line %d): family is a fenced family's name: %w", what, val.Line, err)
+			}
+			if out.family == "" {
+				return shapedEntry{}, fmt.Errorf("config: %s (line %d): family is empty -- name the fenced family, or "+
+					"remove the key", what, val.Line)
+			}
+			continue
+		case "tighten":
+			if val.Kind != yaml.ScalarNode || val.Tag != "!!bool" {
+				return shapedEntry{}, fmt.Errorf("config: %s (line %d): tighten is true or false", what, val.Line)
+			}
+			if err := val.Decode(&out.tighten); err != nil {
+				return shapedEntry{}, fmt.Errorf("config: %s (line %d): tighten is true or false: %w", what, val.Line, err)
+			}
 			continue
 		}
 		if val.Kind != yaml.SequenceNode {
@@ -157,33 +229,82 @@ func readShapedEntry(n *yaml.Node, what, idKey string) (shapedEntry, error) {
 			return shapedEntry{}, fmt.Errorf("config: %s (line %d): %s is empty -- name its projects, or remove the key",
 				what, val.Line, key.Value)
 		}
-		if key.Value == "exclude" {
+		switch key.Value {
+		case "exclude":
 			out.exclude = slugs
-		} else {
+		case "only":
 			out.only = slugs
+		case "compartments":
+			out.compartments = slugs
+		case "control":
+			out.control = slugs
+		case "open":
+			out.open = slugs
 		}
 	}
 	return out, nil
 }
 
-// validateRestrictedShape is one entry's exclude or only list
-// (validateReachShape), named as peer_auth.restricted names the entry.
+// validateRestrictedShape is one entry's shape (validateReachShape), named as
+// peer_auth.restricted names the entry.
 func validateRestrictedShape(e RestrictedAccount) error {
-	return validateReachShape("peer_auth.restricted "+e.Account, e.Exclude, e.Only)
+	return validateReachShape("peer_auth.restricted "+e.Account, e.reachShape())
 }
 
-// validateReachShape is one restricted entry's exclude or only list: real
-// project slugs, never the global scope, none twice, and never both lists. It
-// is the shape alone; whether each project exists is serve's and doctor's to
-// check. where names the entry in the refusals.
-func validateReachShape(where string, exclude, only []string) error {
-	if len(exclude) > 0 && len(only) > 0 {
+// reachShape is one restricted entry's shape, whichever block it is in: its
+// exclude or only list, or its family and the lists that go with one.
+type reachShape struct {
+	exclude, only               []string
+	family                      string
+	compartments, control, open []string
+	tighten                     bool
+}
+
+// shaped reports whether the shape narrows, names or draws the reach.
+func (s reachShape) shaped() bool {
+	return len(s.exclude) > 0 || len(s.only) > 0 || s.family != ""
+}
+
+// validateReachShape is one restricted entry's shape: real project slugs,
+// never the global scope, none twice in one list, and the combinations FF1
+// section 4.2 allows -- never exclude and only together, never only with
+// family, compartments, control, open and tighten only with a family, and no
+// slug in both compartments and control. The family is a fenced family's
+// name. It is the shape alone; whether each project and the family exist, and
+// what they are, is serve's and doctor's to check. where names the entry in
+// the refusals.
+func validateReachShape(where string, s reachShape) error {
+	if len(s.exclude) > 0 && len(s.only) > 0 {
 		return fmt.Errorf("config: %s sets both exclude and only: use one", where)
 	}
-	for _, list := range []struct {
+	if s.family != "" {
+		if len(s.only) > 0 {
+			return fmt.Errorf("config: %s sets both family and only: only names everything the account reaches, "+
+				"family draws the reach from a fenced family -- use one", where)
+		}
+		if err := validate.Name(s.family); err != nil {
+			return fmt.Errorf("config: %s family %q is not a family's name: %w", where, s.family, err)
+		}
+		if s.family != strings.TrimSpace(s.family) {
+			return fmt.Errorf("config: %s family %q: write the name without surrounding space", where, s.family)
+		}
+	} else {
+		for _, key := range []struct {
+			name string
+			set  bool
+		}{{"compartments", len(s.compartments) > 0}, {"control", len(s.control) > 0}, {"open", len(s.open) > 0},
+			{"tighten", s.tighten}} {
+			if key.set {
+				return fmt.Errorf("config: %s sets %s without family: %s belongs to a family-shaped entry -- name its "+
+					"fenced family with family", where, key.name, key.name)
+			}
+		}
+	}
+	lists := []struct {
 		key   string
 		slugs []string
-	}{{"exclude", exclude}, {"only", only}} {
+	}{{"exclude", s.exclude}, {"only", s.only}, {"compartments", s.compartments}, {"control", s.control}, {"open", s.open}}
+	for _, list := range lists {
 		seen := map[string]bool{}
 		for _, raw := range list.slugs {
 			slug, err := validate.Project(raw)
@@ -201,6 +322,12 @@ func validateReachShape(where string, exclude, only []string) error {
 				return fmt.Errorf("config: %s %s lists project %q twice: name it once", where, list.key, slug)
 			}
 			seen[slug] = true
+		}
+	}
+	for _, slug := range s.compartments {
+		if slices.Contains(s.control, slug) {
+			return fmt.Errorf("config: %s lists project %q under both compartments and control: compartments works "+
+				"in a compartment's content, control reads only its task metadata -- name it under one", where, slug)
 		}
 	}
 	return nil
@@ -231,10 +358,11 @@ func validateReachShape(where string, exclude, only []string) error {
 // exclude and only mean what they mean under peer_auth.restricted, with the
 // same rule (internal/access, WithReach): only names any number of open
 // projects, or exactly one confidential or sealed project on its own, and the
-// two never appear together.
+// two never appear together. So do family, compartments, control, open and
+// tighten (a family-shaped entry, RestrictedAccount).
 //
-// The mapping form was added after v0.10.2: a release before it refuses the
-// entry at load.
+// The mapping form was added after v0.10.2, and the family keys after
+// v0.11.9: a release before either refuses the entry at load.
 type RelayRestricted struct {
 	// UID is the account's numeric uid on the relay's computer.
 	UID uint32
@@ -242,6 +370,13 @@ type RelayRestricted struct {
 	Exclude []string
 	// Only names the projects the account reaches, and nothing else.
 	Only []string
+	// Family, Compartments, Control, Open and Tighten are a family-shaped
+	// entry's, as RestrictedAccount's.
+	Family       string
+	Compartments []string
+	Control      []string
+	Open         []string
+	Tighten      bool
 }
 
 // BareRelayRestricted returns plain entries for a relay's accounts, by name:
@@ -254,9 +389,16 @@ func BareRelayRestricted(uids map[string]uint32) map[string]RelayRestricted {
 	return out
 }
 
-// Shaped reports whether the entry narrows its reach (exclude) or names it
-// (only). A plain entry is not shaped.
-func (r RelayRestricted) Shaped() bool { return len(r.Exclude) > 0 || len(r.Only) > 0 }
+// Shaped reports whether the entry narrows its reach (exclude), names it
+// (only) or draws it from a fenced family (family). A plain entry is not
+// shaped.
+func (r RelayRestricted) Shaped() bool { return r.reachShape().shaped() }
+
+// reachShape is the entry's shape, as validateReachShape checks it.
+func (r RelayRestricted) reachShape() reachShape {
+	return reachShape{exclude: r.Exclude, only: r.Only, family: r.Family, compartments: r.Compartments,
+		control: r.Control, open: r.Open, tighten: r.Tighten}
+}
 
 // UnmarshalYAML reads a uid, or a mapping with uid and at most one of exclude
 // and only. A scalar is decoded exactly as the map's uint32 value was before
@@ -282,7 +424,8 @@ func (r *RelayRestricted) UnmarshalYAML(node *yaml.Node) error {
 	if err != nil {
 		return err
 	}
-	out := RelayRestricted{Exclude: e.exclude, Only: e.only}
+	out := RelayRestricted{Exclude: e.exclude, Only: e.only, Family: e.family, Compartments: e.compartments,
+		Control: e.control, Open: e.open, Tighten: e.tighten}
 	switch {
 	case e.id == nil:
 		return fmt.Errorf("config: %s (line %d) has no uid: name the account's uid on that computer (id -u <name> there)", what, n.Line)

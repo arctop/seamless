@@ -195,6 +195,9 @@ var featureIcons = map[features.Key]string{
 
 	// The message board: sessions linked by their messages.
 	features.MessageBoard: "share-2",
+
+	// Family fences: a family of projects isolated as one unit.
+	features.FamilyFences: "folder-tree",
 }
 
 // featureIconDefault is the Features section's own glyph.

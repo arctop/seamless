@@ -249,6 +249,16 @@ features:
   # are hidden and seam board says so; no message is deleted.
   # env: SEAMLESS_FEATURES_MESSAGE_BOARD
   message_board: false
+  # Family fences: a family of projects isolated as one unit, with
+  # compartments inside it that keep their own fence, and the family-shaped
+  # entries of peer_auth.restricted (family, compartments, control, open,
+  # tighten), which reach nothing while this is off. An account whose entry
+  # sets tighten gets the family_change MCP tool, with which it confirms its
+  # family's pure tightenings, never a release, only while this is on. A fence
+  # that exists keeps holding with this off, and turning it off deletes
+  # nothing.
+  # env: SEAMLESS_FEATURES_FAMILY_FENCES
+  family_fences: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -672,6 +682,19 @@ update:
 #   #                                # confidential or sealed project alone
 #   # exclude and only never appear together. An exclude naming a project that
 #   # does not exist disables that entry (serve still starts; doctor names it).
+#   # With features.family_fences on, an entry may name a fenced family:
+#   #   - account: _example_worker
+#   #     family: example-co              # its plain members that are not locked
+#   #     compartments: [example-co-vault] # and these compartments of it
+#   #     open: [example-tracker]          # and these open projects outside it
+#   #     exclude: [example-co-docs]       # but never these
+#   #   - account: _example_dispatch
+#   #     family: example-co
+#   #     control: [example-co-vault]      # task metadata only, never content
+#   #     tighten: true                    # confirms the family's pure tightenings
+#   # compartments, control, open and tighten need family; family never appears
+#   # with only; no project is under both compartments and control. Each agent
+#   # tree writes only where everything it read is cleared to go.
 #   restricted: []
 #   # Paired relays whose requests are judged as this socket's: each relay's
 #   # name (as the Devices page shows it) to your uid on that computer

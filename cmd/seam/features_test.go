@@ -117,6 +117,6 @@ func TestFeatures_RealConsoleAnswersTheEffectiveState(t *testing.T) {
 	rig := newHeldRig(t, config.Features{RepoLocks: true, ToolRules: true}, false)
 	e, out, errb := rig.env()
 	require.Equal(t, 0, dispatch(context.Background(), e, []string{"features", "--json"}), errb.String())
-	require.Equal(t, `{"research":false,"screening":false,"repo_locks":true,"diary":false,"tell":false,"tool_rules":true,"message_board":false}`+"\n",
+	require.Equal(t, `{"research":false,"screening":false,"repo_locks":true,"diary":false,"tell":false,"tool_rules":true,"message_board":false,"family_fences":false}`+"\n",
 		out.String())
 }
