@@ -2620,7 +2620,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are seven today. [Momentum](#momentum) and the Now screen's
+There are eight today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -2705,6 +2705,19 @@ as Seamless established it, never as the call says, and is never edited. Turn
 it on here, with `features.message_board: true` in the config file, or with
 `SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It owns no screen yet. Turning it off
 hides the tools; no message, channel or read position is deleted.
+
+**Family fences** lets a family of projects be isolated as one unit, with
+compartments inside it that keep their own fence, and lets restricted local
+accounts reach a fenced family: a family-shaped `peer_auth.restricted` entry
+(`family`, `compartments`, `control`, `open`, `tighten`) reaches the family's
+plain members, the compartments it lists, and the task metadata of the
+projects it controls. An account whose entry sets `tighten` gets the
+`family_change` MCP tool, with which it confirms its family's pure
+tightenings, never a release. Turn it on here, with
+`features.family_fences: true` in the config file, or with
+`SEAMLESS_FEATURES_FAMILY_FENCES=true`. It owns no screen yet. Off, a
+family-shaped entry reaches nothing and `family_change` is not offered; a
+fence that exists keeps holding, and nothing is deleted.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched

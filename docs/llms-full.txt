@@ -19821,6 +19821,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.tell` | bool | - |
 | `features.tool_rules` | bool | - |
 | `features.message_board` | bool | - |
+| `features.family_fences` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -20147,6 +20148,16 @@ features:
   # are hidden and seam board says so; no message is deleted.
   # env: SEAMLESS_FEATURES_MESSAGE_BOARD
   message_board: false
+  # Family fences: a family of projects isolated as one unit, with
+  # compartments inside it that keep their own fence, and the family-shaped
+  # entries of peer_auth.restricted (family, compartments, control, open,
+  # tighten), which reach nothing while this is off. An account whose entry
+  # sets tighten gets the family_change MCP tool, with which it confirms its
+  # family's pure tightenings, never a release, only while this is on. A fence
+  # that exists keeps holding with this off, and turning it off deletes
+  # nothing.
+  # env: SEAMLESS_FEATURES_FAMILY_FENCES
+  family_fences: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -20570,6 +20581,19 @@ update:
 #   #                                # confidential or sealed project alone
 #   # exclude and only never appear together. An exclude naming a project that
 #   # does not exist disables that entry (serve still starts; doctor names it).
+#   # With features.family_fences on, an entry may name a fenced family:
+#   #   - account: _example_worker
+#   #     family: example-co              # its plain members that are not locked
+#   #     compartments: [example-co-vault] # and these compartments of it
+#   #     open: [example-tracker]          # and these open projects outside it
+#   #     exclude: [example-co-docs]       # but never these
+#   #   - account: _example_dispatch
+#   #     family: example-co
+#   #     control: [example-co-vault]      # task metadata only, never content
+#   #     tighten: true                    # confirms the family's pure tightenings
+#   # compartments, control, open and tighten need family; family never appears
+#   # with only; no project is under both compartments and control. Each agent
+#   # tree writes only where everything it read is cleared to go.
 #   restricted: []
 #   # Paired relays whose requests are judged as this socket's: each relay's
 #   # name (as the Devices page shows it) to your uid on that computer
@@ -24893,7 +24917,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are seven today. [Momentum](#momentum) and the Now screen's
+There are eight today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -24978,6 +25002,19 @@ as Seamless established it, never as the call says, and is never edited. Turn
 it on here, with `features.message_board: true` in the config file, or with
 `SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It owns no screen yet. Turning it off
 hides the tools; no message, channel or read position is deleted.
+
+**Family fences** lets a family of projects be isolated as one unit, with
+compartments inside it that keep their own fence, and lets restricted local
+accounts reach a fenced family: a family-shaped `peer_auth.restricted` entry
+(`family`, `compartments`, `control`, `open`, `tighten`) reaches the family's
+plain members, the compartments it lists, and the task metadata of the
+projects it controls. An account whose entry sets `tighten` gets the
+`family_change` MCP tool, with which it confirms its family's pure
+tightenings, never a release. Turn it on here, with
+`features.family_fences: true` in the config file, or with
+`SEAMLESS_FEATURES_FAMILY_FENCES=true`. It owns no screen yet. Off, a
+family-shaped entry reaches nothing and `family_change` is not offered; a
+fence that exists keeps holding, and nothing is deleted.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched

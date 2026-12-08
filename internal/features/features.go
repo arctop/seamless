@@ -113,6 +113,18 @@ const ToolRules Key = "tool_rules"
 // message, channel or read cursor.
 const MessageBoard Key = "message_board"
 
+// FamilyFences covers family fences (plan family-fences-board-warrants): a
+// family of projects isolated as one unit, with compartments inside it, and
+// the restricted accounts' family-shaped reach. Enforcement never reads the
+// switch -- a fence that exists keeps holding with it off, as a held write
+// stays held -- so the switch gates the surfaces: a family-shaped restricted
+// entry reaches nothing while it is off (fail closed), and the family_change
+// tool a configured account confirms the family's pure tightenings with is
+// offered only while it is on. It owns no tool of the catalog's (the
+// family_change tool is registered only for a config that lets an account
+// tighten), no console screen yet, and turning it off deletes nothing.
+const FamilyFences Key = "family_fences"
+
 // Feature describes one optional feature and every surface it owns.
 type Feature struct {
 	// Key is the stable identifier (also the settings anchor and form field).
@@ -274,6 +286,17 @@ var registry = []Feature{
 		Default: false,
 		get:     func(c config.Features) bool { return c.MessageBoard },
 		set:     func(c *config.Features, on bool) { c.MessageBoard = on },
+	},
+	{
+		Key:   FamilyFences,
+		Label: "Family fences",
+		Blurb: "Lets a family of projects be isolated as one unit, with compartments inside it that keep their own fence, " +
+			"and lets restricted accounts reach a fenced family: its plain members, the compartments their entry lists, " +
+			"and the task metadata of the projects it controls. A fence that exists keeps holding while this is off.",
+		Line:    "Fences a family of projects as one unit, with compartments inside.",
+		Default: false,
+		get:     func(c config.Features) bool { return c.FamilyFences },
+		set:     func(c *config.Features, on bool) { c.FamilyFences = on },
 	},
 }
 

@@ -381,6 +381,12 @@ type Features struct {
 	// call acts as established it, never as the request says. Turning it off
 	// deletes no message.
 	MessageBoard bool `yaml:"message_board" json:"message_board"`
+
+	// FamilyFences enables family fences' surfaces: a family-shaped
+	// peer_auth.restricted entry (family, compartments, control, open,
+	// tighten) reaches nothing while it is off, and the family_change tool is
+	// offered only while it is on. A fence that exists holds either way.
+	FamilyFences bool `yaml:"family_fences" json:"family_fences"`
 }
 
 // RetiredFeatureEnv are the environment overrides of the retired feature keys
@@ -1159,6 +1165,9 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envBool("SEAMLESS_FEATURES_MESSAGE_BOARD", &c.Features.MessageBoard); err != nil {
+		return err
+	}
+	if err := envBool("SEAMLESS_FEATURES_FAMILY_FENCES", &c.Features.FamilyFences); err != nil {
 		return err
 	}
 	envStrSlice("SEAMLESS_SCREENING_URL_ALLOWLIST", &c.Screening.URLAllowlist)

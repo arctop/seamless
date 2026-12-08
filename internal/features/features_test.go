@@ -75,7 +75,7 @@ func TestRegistry_DiaryEntry(t *testing.T) {
 
 func TestRegistry_OrderIsResearchThenScreeningThenRepoLocksThenDiary(t *testing.T) {
 	reg := Registry()
-	require.Len(t, reg, 7)
+	require.Len(t, reg, 8)
 	require.Equal(t, Research, reg[0].Key, "registry order is the Settings card order")
 	require.Equal(t, Screening, reg[1].Key)
 	require.Equal(t, RepoLocks, reg[2].Key)
@@ -83,6 +83,7 @@ func TestRegistry_OrderIsResearchThenScreeningThenRepoLocksThenDiary(t *testing.
 	require.Equal(t, Tell, reg[4].Key)
 	require.Equal(t, ToolRules, reg[5].Key)
 	require.Equal(t, MessageBoard, reg[6].Key)
+	require.Equal(t, FamilyFences, reg[7].Key)
 }
 
 func TestRegistry_WellFormed(t *testing.T) {

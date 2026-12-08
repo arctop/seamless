@@ -212,8 +212,9 @@ func (s PeerSocket) SocketFileMode() (uint32, error) {
 }
 
 // ReferencedProjects returns every project slug the block names -- the
-// force-locked projects and every restricted entry's exclude and only, a
-// relay's restricted accounts' included -- sorted and de-duplicated.
+// force-locked projects and every restricted entry's exclude, only,
+// compartments, control and open, a relay's restricted accounts' included --
+// sorted and de-duplicated. A family's name is not a project's.
 func (p PeerAuth) ReferencedProjects() []string {
 	var out []string
 	add := func(slugs []string) {
@@ -227,11 +228,17 @@ func (p PeerAuth) ReferencedProjects() []string {
 	for _, e := range p.Restricted {
 		add(e.Exclude)
 		add(e.Only)
+		add(e.Compartments)
+		add(e.Control)
+		add(e.Open)
 	}
 	for _, r := range p.Relays {
 		for _, e := range r.Restricted {
 			add(e.Exclude)
 			add(e.Only)
+			add(e.Compartments)
+			add(e.Control)
+			add(e.Open)
 		}
 	}
 	slices.Sort(out)
@@ -624,7 +631,7 @@ func validateRelayRestricted(relay string, r PeerRelay) error {
 				relay, uid, prev, name)
 		}
 		seen[uid] = name
-		if err := validateReachShape(fmt.Sprintf("peer_auth.relays %q restricted %q", relay, name), e.Exclude, e.Only); err != nil {
+		if err := validateReachShape(fmt.Sprintf("peer_auth.relays %q restricted %q", relay, name), e.reachShape()); err != nil {
 			return err
 		}
 	}

@@ -243,7 +243,7 @@ func TestWelcomeCard_TickedOptInTurnsScreeningOn(t *testing.T) {
 	require.Len(t, evs, 1)
 	require.Equal(t, "console", evs[0].Payload["by"])
 	require.Equal(t, map[string]any{"research": true, "screening": true, "repo_locks": false, "diary": false, "tell": false, "tool_rules": false,
-		"message_board": false},
+		"message_board": false, "family_fences": false},
 		evs[0].Payload["features"])
 	level, _, _, _, err := store.ConsoleLevel(context.Background(), f.db, "basic")
 	require.NoError(t, err)
