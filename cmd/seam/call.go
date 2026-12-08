@@ -30,8 +30,8 @@ import (
 // a newer daemon may serve tools this CLI predates, and the daemon is the one
 // that refuses a name it does not know. So it lists tools a given daemon may
 // not serve: an optional feature's while it is off, and access_request, which
-// only a daemon that locks a project registers. The help
-// says both.
+// a daemon serves only while it locks a project or, without peer_auth, while
+// access requests are on. The help says both.
 var callTools = []string{
 	"session_start", "session_update", "session_end",
 	"memory_write", "memory_append", "memory_edit", "memory_read", "memory_delete",
@@ -71,8 +71,9 @@ Run by an agent through its shell, a call is bound to that agent's session, as
 its MCP calls are; run from a terminal it is unbound, so pass "project" (or
 "session") in the arguments.
 
-Tools (an optional feature that is off serves none of its tools, and only a
-daemon that locks a project serves access_request):
+Tools (an optional feature that is off serves none of its tools, and a daemon
+serves access_request only while it locks a project or its access requests are
+on):
 `)
 	line := " "
 	for _, t := range callTools {

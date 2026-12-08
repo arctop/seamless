@@ -39,10 +39,10 @@ import (
 // measure different things on purpose.
 const expectedTools = 40
 
-// lockedOnlyTool is the one tool a daemon registers only while peer_auth locks
-// a project (mcp.LockedOnlyTools): a live tools/list that carries it is judged
-// against one more registered tool, as seamlessd's doctor does with
-// mcp.ToolCountWith.
+// lockedOnlyTool is the one tool a daemon lists only while it locks a project
+// or, without peer_auth, while its access requests are on (mcp.LockedOnlyTools):
+// a live tools/list that carries it is judged against one more registered tool,
+// as seamlessd's doctor does with mcp.ToolCountWith.
 const lockedOnlyTool = "access_request"
 
 // warrantTools mirror mcp.WarrantTools: the tools a peer_auth daemon
