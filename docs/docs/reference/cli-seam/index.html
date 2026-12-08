@@ -1535,8 +1535,9 @@ read, with the <code>SEAMLESS_CONFIG=</code> that would use it.</li>
 <li><strong>mcp_tools</strong> - <code>tools/list</code> returns the tool count this CLI was built to
 expect, minus the tools of any <a href="../../reference/console/#optional-features">optional
 feature</a> that is switched off (the
-line reads <code>31 registered, 28 exposed (research disabled)</code>). A mismatch that
-feature state does not explain means the running daemon is a different build.
+line reads <code>40 registered, 30 exposed (research, repo_locks, message_board disabled)</code>), and judged against one more registered tool when the list
+carries <code>access_request</code>. A mismatch that feature state does not explain
+means the running daemon is a different build.
 When the feature state cannot be read - the daemon is older than optional
 features, or its settings endpoint did not answer - the check judges the
 plausible range instead and names the reason rather than failing a healthy
