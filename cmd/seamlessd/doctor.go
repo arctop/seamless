@@ -35,6 +35,7 @@ import (
 	"github.com/arctop/seamless/internal/mcp/mcpversion"
 	agentskills "github.com/arctop/seamless/internal/skills"
 	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/warrants"
 )
 
 // checkStatus is the outcome of a single doctor check.
@@ -1496,11 +1497,19 @@ func missingEmbedCredential(cfg config.Config) (bool, string) {
 // daemon that locks a project registers, and one whose read grants are on
 // without peer_auth (mcp.OffersAccessRequest): the throwaway server is built
 // the way serve builds it, and the count it must match is mcp.ToolCountWith
-// that. Every other install reads exactly as before.
+// that. A peer_auth daemon also registers the warrant tools (mcp.WarrantTools;
+// mcp.ToolCountFor). Every other install reads exactly as before.
 func mcpToolsCheck(ctx context.Context, cfg config.Config, db *sql.DB) check {
 	offer := mcp.OffersAccessRequest(locksProjects(ctx, cfg, db), cfg.PeerAuth.Enabled, cfg.Isolation.Requests)
-	srv := mcp.New(mcp.Config{OfferAccessRequest: offer})
-	n, want := srv.NumTools(), mcp.ToolCountWith(offer)
+	mc := mcp.Config{OfferAccessRequest: offer}
+	if cfg.PeerAuth.Enabled {
+		// Under peer_auth serve registers the warrant tools too (they answer
+		// only while the feature is on). Registration calls no handler, so
+		// an unwired service stands in for serve's.
+		mc.Warrants = new(warrants.Service)
+	}
+	srv := mcp.New(mc)
+	n, want := srv.NumTools(), mcp.ToolCountFor(offer, cfg.PeerAuth.Enabled)
 	if n != want {
 		return check{statusFail, "mcp_tools",
 			fmt.Sprintf("registered %d tools but ToolCount is %d", n, want)}
@@ -1578,8 +1587,9 @@ func clientMCPToolsCheck(cfg config.Config) check {
 }
 
 // remoteToolCount performs the MCP handshake against the configured server and
-// returns how many tools its tools/list advertises, and whether one of them is
-// access_request (a server that locks a project).
+// returns how many tools its tools/list advertises, leaving out the warrant
+// tools, and whether one of them is access_request (a server that locks a
+// project).
 //
 // The HTTP client is config.Config.HTTPClient -- the ONE TLS trust decision,
 // shared with the seam CLI and with install-hooks. That sharing is a
@@ -1622,7 +1632,15 @@ func remoteToolCount(ctx context.Context, cfg config.Config) (int, bool, error) 
 		return 0, false, err
 	}
 	locked := slices.ContainsFunc(tools.Tools, func(t mcpgo.Tool) bool { return t.Name == mcp.AccessRequestTool })
-	return len(tools.Tools), locked, nil
+	// The warrant tools (a peer_auth daemon's, listed while the warrants
+	// feature is on) are outside the arithmetic the verdict does.
+	n := 0
+	for _, t := range tools.Tools {
+		if !slices.Contains(mcp.WarrantTools(), t.Name) {
+			n++
+		}
+	}
+	return n, locked, nil
 }
 
 // apiKeyCheck warns when the static bearer key is unset. On a true first run

@@ -1,6 +1,6 @@
 # seam CLI
 
-> Every seam subcommand - agent loop, memories and notes, tasks, plans, locked-project access requests, offline warrant verification, observability, seam call, hooks - plus --json output, the flag-order rules and what each one rejects.
+> Every seam subcommand - agent loop, memories and notes, tasks, plans, locked-project access requests, warrants and their offline verification, observability, seam call, hooks - plus --json output, the flag-order rules and what each one rejects.
 
 `seam` is the headless CLI. It does no work itself: it reads its configuration
 from `$SEAMLESS_CONFIG`, else `~/.config/seamless/seamless.yaml` - the daemon's
@@ -1193,12 +1193,117 @@ Confirms, then discards the proposal: nothing lands and its text is erased; the
 row stays as the record. The same refusals and the same terminal requirement as
 `seam promote`.
 
-## Warrants, for executors
+## Warrants
 
-An executor is a program outside Seamless that carries out an action once the
-owner approved it, as a warrant. It verifies each warrant offline, against keys
-it pinned; [Verify a warrant (for executors)](https://thereisnospoon.org/docs/guides/verify-a-warrant/) is the
-specification. This command is for an executor that cannot link the Go package.
+A warrant is a structured request to run one action of an executor's catalog:
+an agent requests it, the owner signs it (or the owner's configuration lets the
+action run unsigned), and an executor, a program outside Seamless, verifies it
+offline, claims it once and carries it out. It is an optional feature that needs
+peer_auth (`features.warrants` and the `warrants:` block in
+[Configuration](https://thereisnospoon.org/docs/reference/configuration/)); while it is off these commands say
+so and exit 1. The daemon tells who may run which from the account the command
+runs as and its session, never from a flag: a requester's commands are refused
+to an account `warrants.requesters` does not list, an executor's to one
+`warrants.executors` does not.
+
+### seam warrant request {#seam_warrant_request}
+
+```bash
+seam warrant request --catalog NAME --action NAME [--params JSON] [--target KEY=VALUE ...]
+                     [--object KEY=sha1:HEX ...] [--justification TEXT] [--mission TEXT]
+                     [--expires DURATION] [--scope JSON] [--replaces ID] [--session NAME] [--json]
+```
+
+Calls `warrant_request`. `--params` is the action's parameters as a JSON object;
+`--target` and `--object` give exactly the keys the action declares. `--mission`
+is the only self-reported part, and the owner sees it labeled so. It prints the
+warrant's id, tier (`automatic` or `signed`), expiry, hash and the owner's
+console page. `--replaces` changes a warrant still waiting for the owner: the new
+one supersedes it.
+
+### seam warrant list {#seam_warrant_list}
+
+```bash
+seam warrant list [--state STATE] [--limit N] [--json]
+```
+
+Calls `warrant_list`: a requester's own warrants, or an executor's, the ones
+addressed to it that it may claim or claimed plus the requested ones its
+`cleared_for` covers. Each carries its canonical bytes (base64url) and, once
+signed, its proof record.
+
+### seam warrant show {#seam_warrant_show}
+
+```bash
+seam warrant show <id> [--canonical FILE] [--proof FILE] [--json]
+```
+
+One warrant with its receipt and transitions. `--canonical` and `--proof` write
+its canonical bytes and its proof record to files, the inputs
+[`seam warrant verify`](#seam_warrant_verify) takes.
+
+### seam warrant withdraw {#seam_warrant_withdraw}
+
+```bash
+seam warrant withdraw <id> [--session NAME]
+```
+
+Withdraws a warrant you requested while it still waits for the owner. Once the
+owner signs or declines it, it no longer changes.
+
+### seam warrant wait {#seam_warrant_wait}
+
+```bash
+seam warrant wait <id> [--timeout DURATION] [--interval DURATION]
+```
+
+Asks for the warrant every `--interval` (10 seconds by default, at least 2) and
+exits 0 when its state changes, printing the new one; exits 1 at `--timeout`
+(an hour by default). The requester's session is also told once, at its next
+prompt or Seamless tool call, when the warrant is signed, declined, executed,
+refused, expired or superseded.
+
+### seam warrant claim {#seam_warrant_claim}
+
+```bash
+seam warrant claim <id> --hash HASH [--json]
+```
+
+An executor's single, final claim, after `seam warrant verify` passed: `--hash`
+is the hash it printed. A claim of other bytes, a second claim, an expired
+warrant or one that is neither signed nor automatic is refused, and exits 1: do
+not act. There is no lease and no reclaim.
+
+### seam warrant receipt {#seam_warrant_receipt}
+
+```bash
+seam warrant receipt <id> --outcome executed|refused [--reason CODE] [--detail TEXT] [--ref KEY=VALUE ...]
+seam warrant receipt <id> --precheck --flag CODE [--flag CODE ...]
+```
+
+An executor's receipt, once, after its claim: `executed`, or `refused` with a
+reason code (a verification code, `precondition:<id>`, `object_mismatch`).
+`--precheck` posts flags on a requested warrant the executor may see instead,
+for the owner to read before signing.
+
+### seam warrant catalog {#seam_warrant_catalog}
+
+```bash
+seam warrant catalog <file>
+```
+
+Declares or replaces the executor's catalog from a `seamless.warrant-catalog/1`
+document. It must name the executor and be one of the catalogs
+`warrants.executors` lists for it. A new version supersedes the warrants made
+under an older one that the owner has not signed; the same document again
+changes nothing.
+
+### For executors that cannot link the Go package
+
+An executor verifies each warrant offline, against keys it pinned;
+[Verify a warrant (for executors)](https://thereisnospoon.org/docs/guides/verify-a-warrant/) is the
+specification. `seam warrant verify` is for an executor that cannot link the Go
+package.
 
 ### seam warrant verify {#seam_warrant_verify}
 

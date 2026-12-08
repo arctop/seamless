@@ -858,6 +858,27 @@ const (
 	// toolrules.go). The payload carries ids, the tool and fixed words, never
 	// the command: a command can hold a secret.
 	EventRuleMatched EventKind = "rule.matched" // a memory's trigger matched an agent's tool call at PreToolUse, one event per memory the answer named (item_id: the memory; session_id when known; payload: item_ids, tool -- lowercase, bash -- mode -- the trigger's, warn or refuse -- and outcome -- warned or refused)
+
+	// Warrants (the warrants optional feature, internal/warrants). item_id is
+	// the warrant (the batch for warrant.signed by a batch's proof names it
+	// in batch); project is the project it was filed from. Payloads carry
+	// ids, names and codes only: catalog, warrant_action, tier, state,
+	// executor, proof (passkey or sshsig), warrant_reason (a code), batch and
+	// by -- never params, target values, the justification or a receipt's
+	// detail.
+	EventWarrantRequested  EventKind = "warrant.requested"  // a requester filed a warrant (payload: catalog, warrant_action, tier, executor, state, warrant_reason -- changed or tier_switched for a replacement)
+	EventWarrantSigned     EventKind = "warrant.signed"     // a proof moved a warrant to signed (payload: catalog, warrant_action, proof, batch when a batch's proof signed it)
+	EventWarrantDeclined   EventKind = "warrant.declined"   // the owner declined to sign (payload: catalog, warrant_action, by)
+	EventWarrantWithdrawn  EventKind = "warrant.withdrawn"  // its requester withdrew it (payload: catalog, warrant_action)
+	EventWarrantRevoked    EventKind = "warrant.revoked"    // the owner revoked a signed warrant before any claim (payload: catalog, warrant_action, by)
+	EventWarrantClaimed    EventKind = "warrant.claimed"    // its executor claimed it, once and for good (payload: catalog, warrant_action, tier, executor)
+	EventWarrantExecuted   EventKind = "warrant.executed"   // its executor's receipt says it ran (payload: catalog, warrant_action, executor)
+	EventWarrantRefused    EventKind = "warrant.refused"    // its executor's receipt says it refused (payload: catalog, warrant_action, executor, warrant_reason)
+	EventWarrantExpired    EventKind = "warrant.expired"    // it passed expires_at while requested or signed (payload: catalog, warrant_action, from)
+	EventWarrantSuperseded EventKind = "warrant.superseded" // it was replaced: changed while requested, reissued after a tier switch, or its catalog changed (payload: catalog, warrant_action, warrant_reason, superseded_by when a warrant replaced it)
+	EventWarrantRenewed    EventKind = "warrant.renewed"    // a scope warrant's renewal was signed (WR5; payload: catalog, warrant_action)
+	EventWarrantExpiring   EventKind = "warrant.expiring"   // a signed warrant is within warrants.expiring_lead of its expiry (payload: catalog, warrant_action); latched once per warrant
+	EventWarrantCatalog    EventKind = "warrant.catalog"    // an executor declared a catalog, or a new version of one (payload: catalog, executor, superseded -- the unsigned warrants it superseded)
 )
 
 // Event is one entry in the append-only log. Payload carries kind-specific

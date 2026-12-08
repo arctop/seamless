@@ -1,0 +1,221 @@
+package main
+
+// The warrants optional feature's daemon side: the service serve builds
+// under peer_auth, and doctor's rows for the warrants block. A config with
+// no warrants block adds no doctor row, so a default doctor reads exactly as
+// before.
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/events"
+	"github.com/arctop/seamless/internal/features"
+	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/warrants"
+	"github.com/arctop/seamless/warrant"
+)
+
+// warrantSweepInterval is how often serve settles expired warrants and
+// records warrant.expiring, while the feature is on.
+const warrantSweepInterval = time.Minute
+
+// newWarrants builds serve's warrants service: it reissues at the signed
+// tier any automatic warrant whose action the owner's tier no longer runs
+// unsigned (a changed warrants.tiers), then sweeps on a schedule while the
+// feature is on.
+func newWarrants(ctx context.Context, cfg config.Config, db *sql.DB, rec *events.Recorder, logger *slog.Logger) (*warrants.Service, error) {
+	enabled := func(ctx context.Context) bool {
+		fc, _, err := store.FeaturesConfig(ctx, db, cfg.Features)
+		if err != nil {
+			fc = cfg.Features
+		}
+		return features.Enabled(fc, features.Warrants)
+	}
+	svc, err := warrants.New(warrants.Config{DB: db, Events: rec, Warrants: cfg.Warrants, ConsoleURL: consoleBase(cfg),
+		Enabled: enabled, Logger: logger})
+	if err != nil {
+		return nil, err
+	}
+	reissued, err := svc.Reconcile(ctx)
+	if err != nil {
+		logger.Warn("warrants: reconcile tiers", "error", err)
+	}
+	if len(reissued) > 0 {
+		logger.Info("warrants: reissued at the signed tier", "count", len(reissued))
+	}
+	go svc.Run(ctx, warrantSweepInterval)
+	return svc, nil
+}
+
+// logWarrantExecutors logs the executors the policy knows, beside the rest
+// of the peer_auth policy.
+func logWarrantExecutors(logger *slog.Logger, policy *access.Policy) {
+	for _, e := range policy.Executors() {
+		logger.Info("warrant executor", "name", e.Name, "user", e.Account.Name, "uid", e.Account.UID)
+	}
+}
+
+// warrantCheckName and its siblings are doctor's row names for the warrants
+// block.
+const (
+	warrantCheckName          = "warrants"
+	warrantRequestersCheck    = "warrants.requesters"
+	warrantExecutorsCheck     = "warrants.executors"
+	warrantTiersCheck         = "warrants.tiers"
+	warrantSSHSignersCheck    = "warrants.ssh_signers"
+	warrantCatalogMissingNote = "not declared yet (the executor declares it with warrant_catalog)"
+)
+
+// warrantChecks are doctor's warrants rows, under peer_auth: whether the
+// feature is on, the requesters, each executor (its account resolved, its
+// catalogs and whether each is declared), each tier against the declared
+// catalog's bound, and the ssh_signers file. None without a warrants block.
+func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *access.Policy) []check {
+	w := cfg.Warrants
+	if !w.Configured() && strings.TrimSpace(w.SSHSigners) == "" {
+		return nil
+	}
+	var out []check
+	if db != nil {
+		fc, _, err := store.FeaturesConfig(ctx, db, cfg.Features)
+		if err != nil {
+			fc = cfg.Features
+		}
+		if features.Enabled(fc, features.Warrants) {
+			out = append(out, check{statusOK, warrantCheckName, "on: the warrant tools answer the requesters and executors below"})
+		} else {
+			out = append(out, check{statusInfo, warrantCheckName, "configured, but the feature is off: turn it on under Settings -> Features " +
+				"(features.warrants)"})
+		}
+	}
+	if len(w.Requesters) == 0 {
+		out = append(out, check{statusInfo, warrantRequestersCheck, "none: no one may request a warrant"})
+	}
+	for _, r := range w.Requesters {
+		text := fmt.Sprintf("%s may request from [%s]", r.Account, strings.Join(r.Catalogs, ", "))
+		if len(r.Actions) > 0 {
+			text += fmt.Sprintf(", actions [%s] only", strings.Join(r.Actions, ", "))
+		}
+		out = append(out, check{statusOK, warrantRequestersCheck, text})
+	}
+	resolved := make(map[string]access.Executor)
+	if policy != nil {
+		for _, e := range policy.Executors() {
+			resolved[e.Name] = e
+		}
+	}
+	for _, e := range w.Executors {
+		acct := e.Account
+		if r, ok := resolved[e.Name]; ok {
+			acct = fmt.Sprintf("%s (uid %d)", r.Account.Name, r.Account.UID)
+		}
+		var cats []string
+		for _, c := range e.Catalogs {
+			cats = append(cats, c+": "+catalogState(ctx, db, c))
+		}
+		cleared := "nothing (every request waits for a signature)"
+		if len(e.ClearedFor) > 0 {
+			cleared = "[" + strings.Join(e.ClearedFor, ", ") + "]"
+		}
+		out = append(out, check{statusOK, warrantExecutorsCheck, fmt.Sprintf("%s, account %s; catalogs %s; cleared for %s",
+			e.Name, acct, strings.Join(cats, "; "), cleared)})
+	}
+	for _, key := range sortedKeys(w.Tiers) {
+		out = append(out, tierCheck(ctx, db, key, w.Tiers[key]))
+	}
+	if path := strings.TrimSpace(w.SSHSigners); path != "" {
+		signers, err := warrants.LoadSSHSigners(path)
+		if err != nil {
+			out = append(out, check{statusFail, warrantSSHSignersCheck, err.Error()})
+		} else {
+			n := 0
+			for _, sg := range signers {
+				if sg.AllowsNamespace(warrant.Namespace) {
+					n++
+				}
+			}
+			out = append(out, check{statusOK, warrantSSHSignersCheck, fmt.Sprintf("%s allows %d key(s) in namespace %s: an SSHSIG "+
+				"proof is checked against them before it is stored", path, n, warrant.Namespace)})
+		}
+	}
+	return out
+}
+
+// catalogState says whether catalog is declared, and its version.
+func catalogState(ctx context.Context, db *sql.DB, catalog string) string {
+	if db == nil {
+		return "not checked"
+	}
+	row, ok, err := store.CurrentWarrantCatalog(ctx, db, catalog)
+	switch {
+	case err != nil:
+		return "unreadable (" + err.Error() + ")"
+	case !ok:
+		return warrantCatalogMissingNote
+	}
+	return "declared, version " + row.Hash[:12]
+}
+
+// tierCheck judges one warrants.tiers entry against the declared catalog:
+// the executor's declaration bounds the owner's choice.
+func tierCheck(ctx context.Context, db *sql.DB, key, tier string) check {
+	catalog, action, _ := config.SplitWarrantAction(key)
+	if db == nil {
+		return check{statusInfo, warrantTiersCheck, fmt.Sprintf("%s: %s (not checked against its catalog)", key, tier)}
+	}
+	row, ok, err := store.CurrentWarrantCatalog(ctx, db, catalog)
+	if err != nil {
+		return check{statusFail, warrantTiersCheck, fmt.Sprintf("%s: catalog unreadable: %v", key, err)}
+	}
+	if !ok {
+		return check{statusInfo, warrantTiersCheck, fmt.Sprintf("%s: %s; its catalog is %s, so the bound is not checked yet", key, tier,
+			warrantCatalogMissingNote)}
+	}
+	cat, err := warrant.ParseCatalog(row.Canonical)
+	if err != nil {
+		return check{statusFail, warrantTiersCheck, fmt.Sprintf("%s: stored catalog does not parse: %v", key, err)}
+	}
+	a, ok := cat.Action(action)
+	if !ok {
+		return check{statusWarn, warrantTiersCheck, fmt.Sprintf("%s: %s, but catalog %s declares no action %s", key, tier, catalog, action)}
+	}
+	var accepted []string
+	for _, t := range []string{warrant.TierAutomatic, warrant.ProofPasskey, warrant.ProofSSHSIG} {
+		if a.Accepts(t) {
+			accepted = append(accepted, t)
+		}
+	}
+	within := false
+	switch tier {
+	case config.WarrantTierSigned:
+		within = a.Accepts(warrant.ProofPasskey) || a.Accepts(warrant.ProofSSHSIG)
+	default:
+		within = a.Accepts(tier)
+	}
+	if !within {
+		consequence := "no proof could sign its warrants, so requests for it are refused"
+		if tier == config.WarrantTierAutomatic {
+			consequence = "its warrants wait for a signature instead"
+		}
+		return check{statusWarn, warrantTiersCheck, fmt.Sprintf("%s: %s is beyond what its catalog allows ([%s]): %s", key, tier,
+			strings.Join(accepted, ", "), consequence)}
+	}
+	return check{statusOK, warrantTiersCheck, fmt.Sprintf("%s: %s, within its catalog's [%s]", key, tier, strings.Join(accepted, ", "))}
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}

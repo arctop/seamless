@@ -128,11 +128,22 @@ var viewTables = []struct {
 	{"board_messages", "sender_project NOT IN %[1]s AND sender_session NOT IN %[2]s AND to_session NOT IN %[2]s" +
 		" AND to_channel NOT IN " + hiddenBoardChannelsSQL},
 	{"board_cursors", "session_id NOT IN %[2]s AND channel_id NOT IN " + hiddenBoardChannelsSQL},
+	// Warrants (migration 066): a warrant is filed from its requesting
+	// session's home project, and is hidden with it; its proofs, transitions,
+	// receipt and prechecks are hidden with the warrant.
+	{"warrants", "project NOT IN %[1]s"},
+	{"warrant_proofs", "(warrant = '' OR warrant NOT IN " + hiddenWarrantsSQL + ")"},
+	{"warrant_transitions", "warrant NOT IN " + hiddenWarrantsSQL},
+	{"warrant_receipts", "warrant NOT IN " + hiddenWarrantsSQL},
+	{"warrant_prechecks", "warrant NOT IN " + hiddenWarrantsSQL},
 }
 
 // hiddenBoardChannelsSQL is the channels homed in a hidden project, for the
 // board's views (a fmt verb, filled with the hidden-slug set).
 const hiddenBoardChannelsSQL = `(SELECT id FROM main.board_channels WHERE home_project IN %[1]s AND id IS NOT NULL)`
+
+// hiddenWarrantsSQL is the warrants filed from a hidden project, by id.
+const hiddenWarrantsSQL = `(SELECT id FROM main.warrants WHERE project IN %[1]s AND id IS NOT NULL)`
 
 // payloadVisible keeps a row whose JSON payload mentions no hidden slug and no
 // hidden item id. A payload that is not valid JSON is hidden rather than
@@ -202,6 +213,11 @@ var viewExempt = map[string]string{
 	// resolves through the filtered sessions view, which names no hidden
 	// session, and it is judged by its place alone (store.lqLapsedWaiter).
 	"repo_lock_waiters": "the sessions queued for a repo lock: a lock id, a session id and two times; no project column and no free text, about no project",
+	// Warrants (migration 066): a catalog is an executor's declaration, about
+	// no project; a batch lists warrant hashes (no fields of any warrant), and
+	// a batch's proof rides warrant_proofs with its warrant column empty.
+	"warrant_catalogs": "executors' catalog documents: actions, schemas and descriptions an executor declared, about no project",
+	"warrant_batches":  "batch objects: an id, a time and the hashes of the warrants one signature approves; no warrant's fields, about no project",
 }
 
 const (

@@ -83,6 +83,10 @@ type Config struct {
 	// (isolation.go): access requests at a confidential project's fence. Off
 	// by default; off is exactly the previous behavior.
 	Isolation Isolation `yaml:"isolation"`
+	// Warrants configures warrants (warrants.go): who may request them, the
+	// executors that carry them out, and which actions run unsigned. It means
+	// something only under peer_auth with features.warrants on.
+	Warrants Warrants `yaml:"warrants"`
 
 	// sourcePath records which config file was loaded (empty = defaults only).
 	sourcePath string `yaml:"-"`
@@ -387,6 +391,14 @@ type Features struct {
 	// tighten) reaches nothing while it is off, and the family_change tool is
 	// offered only while it is on. A fence that exists holds either way.
 	FamilyFences bool `yaml:"family_fences" json:"family_fences"`
+
+	// Warrants enables warrants: structured requests agents file
+	// (warrant_request), the owner signs, and an executor outside Seamless
+	// verifies offline, claims and carries out (warrant_claim,
+	// warrant_receipt). It needs peer_auth, since every requester and
+	// executor is a uid-verified principal: with peer_auth off nothing
+	// registers. The warrants: block says who requests and who executes.
+	Warrants bool `yaml:"warrants" json:"warrants"`
 }
 
 // RetiredFeatureEnv are the environment overrides of the retired feature keys
@@ -761,6 +773,15 @@ func Defaults() Config {
 		// Auto stays nil: unset means the build decides (internal/backup). An
 		// empty Dir is <data_dir>/backups.
 		Backup: Backup{Every: Duration(DefaultBackupEvery), Keep: DefaultBackupKeep},
+		// Warrants name no principal by default; these are the limits a
+		// configured block starts from.
+		Warrants: Warrants{
+			MaxBatch:            DefaultWarrantMaxBatch,
+			PendingPerRequester: DefaultWarrantPendingPerRequester,
+			RequestsPerHour:     DefaultWarrantRequestsPerHour,
+			DefaultTTL:          Duration(DefaultWarrantTTL),
+			ExpiringLead:        Duration(DefaultWarrantExpiringLead),
+		},
 	}
 }
 
@@ -1072,6 +1093,9 @@ func (c Config) Validate() error {
 	if err := c.validatePeerAuth(); err != nil {
 		return err
 	}
+	if err := c.validateWarrants(); err != nil {
+		return err
+	}
 	if c.Briefing.HardCapMultiplier > 0 && c.Budgets.MaxBriefingTokens > math.MaxInt/c.Briefing.HardCapMultiplier {
 		return fmt.Errorf("config: briefing.hard_cap_multiplier times budgets.max_briefing_tokens overflows int")
 	}
@@ -1168,6 +1192,9 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envBool("SEAMLESS_FEATURES_FAMILY_FENCES", &c.Features.FamilyFences); err != nil {
+		return err
+	}
+	if err := envBool("SEAMLESS_FEATURES_WARRANTS", &c.Features.Warrants); err != nil {
 		return err
 	}
 	envStrSlice("SEAMLESS_SCREENING_URL_ALLOWLIST", &c.Screening.URLAllowlist)

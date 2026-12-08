@@ -17400,12 +17400,117 @@ Confirms, then discards the proposal: nothing lands and its text is erased; the
 row stays as the record. The same refusals and the same terminal requirement as
 `seam promote`.
 
-## Warrants, for executors
+## Warrants
 
-An executor is a program outside Seamless that carries out an action once the
-owner approved it, as a warrant. It verifies each warrant offline, against keys
-it pinned; [Verify a warrant (for executors)](/guides/verify-a-warrant/) is the
-specification. This command is for an executor that cannot link the Go package.
+A warrant is a structured request to run one action of an executor's catalog:
+an agent requests it, the owner signs it (or the owner's configuration lets the
+action run unsigned), and an executor, a program outside Seamless, verifies it
+offline, claims it once and carries it out. It is an optional feature that needs
+peer_auth (`features.warrants` and the `warrants:` block in
+[Configuration](/reference/configuration/)); while it is off these commands say
+so and exit 1. The daemon tells who may run which from the account the command
+runs as and its session, never from a flag: a requester's commands are refused
+to an account `warrants.requesters` does not list, an executor's to one
+`warrants.executors` does not.
+
+### seam warrant request {#seam_warrant_request}
+
+```bash
+seam warrant request --catalog NAME --action NAME [--params JSON] [--target KEY=VALUE ...]
+                     [--object KEY=sha1:HEX ...] [--justification TEXT] [--mission TEXT]
+                     [--expires DURATION] [--scope JSON] [--replaces ID] [--session NAME] [--json]
+```
+
+Calls `warrant_request`. `--params` is the action's parameters as a JSON object;
+`--target` and `--object` give exactly the keys the action declares. `--mission`
+is the only self-reported part, and the owner sees it labeled so. It prints the
+warrant's id, tier (`automatic` or `signed`), expiry, hash and the owner's
+console page. `--replaces` changes a warrant still waiting for the owner: the new
+one supersedes it.
+
+### seam warrant list {#seam_warrant_list}
+
+```bash
+seam warrant list [--state STATE] [--limit N] [--json]
+```
+
+Calls `warrant_list`: a requester's own warrants, or an executor's, the ones
+addressed to it that it may claim or claimed plus the requested ones its
+`cleared_for` covers. Each carries its canonical bytes (base64url) and, once
+signed, its proof record.
+
+### seam warrant show {#seam_warrant_show}
+
+```bash
+seam warrant show <id> [--canonical FILE] [--proof FILE] [--json]
+```
+
+One warrant with its receipt and transitions. `--canonical` and `--proof` write
+its canonical bytes and its proof record to files, the inputs
+[`seam warrant verify`](#seam_warrant_verify) takes.
+
+### seam warrant withdraw {#seam_warrant_withdraw}
+
+```bash
+seam warrant withdraw <id> [--session NAME]
+```
+
+Withdraws a warrant you requested while it still waits for the owner. Once the
+owner signs or declines it, it no longer changes.
+
+### seam warrant wait {#seam_warrant_wait}
+
+```bash
+seam warrant wait <id> [--timeout DURATION] [--interval DURATION]
+```
+
+Asks for the warrant every `--interval` (10 seconds by default, at least 2) and
+exits 0 when its state changes, printing the new one; exits 1 at `--timeout`
+(an hour by default). The requester's session is also told once, at its next
+prompt or Seamless tool call, when the warrant is signed, declined, executed,
+refused, expired or superseded.
+
+### seam warrant claim {#seam_warrant_claim}
+
+```bash
+seam warrant claim <id> --hash HASH [--json]
+```
+
+An executor's single, final claim, after `seam warrant verify` passed: `--hash`
+is the hash it printed. A claim of other bytes, a second claim, an expired
+warrant or one that is neither signed nor automatic is refused, and exits 1: do
+not act. There is no lease and no reclaim.
+
+### seam warrant receipt {#seam_warrant_receipt}
+
+```bash
+seam warrant receipt <id> --outcome executed|refused [--reason CODE] [--detail TEXT] [--ref KEY=VALUE ...]
+seam warrant receipt <id> --precheck --flag CODE [--flag CODE ...]
+```
+
+An executor's receipt, once, after its claim: `executed`, or `refused` with a
+reason code (a verification code, `precondition:<id>`, `object_mismatch`).
+`--precheck` posts flags on a requested warrant the executor may see instead,
+for the owner to read before signing.
+
+### seam warrant catalog {#seam_warrant_catalog}
+
+```bash
+seam warrant catalog <file>
+```
+
+Declares or replaces the executor's catalog from a `seamless.warrant-catalog/1`
+document. It must name the executor and be one of the catalogs
+`warrants.executors` lists for it. A new version supersedes the warrants made
+under an older one that the owner has not signed; the same document again
+changes nothing.
+
+### For executors that cannot link the Go package
+
+An executor verifies each warrant offline, against keys it pinned;
+[Verify a warrant (for executors)](/guides/verify-a-warrant/) is the
+specification. `seam warrant verify` is for an executor that cannot link the Go
+package.
 
 ### seam warrant verify {#seam_warrant_verify}
 
@@ -19940,6 +20045,7 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `features.tool_rules` | bool | - |
 | `features.message_board` | bool | - |
 | `features.family_fences` | bool | - |
+| `features.warrants` | bool | - |
 | `screening.url_allowlist` | []string | - |
 | `screening.blob_min_length` | int | `200` |
 | `screening.drift_interval` | duration | `5m` |
@@ -20009,6 +20115,15 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `peer_auth.restricted` | []config.RestrictedAccount | - |
 | `peer_auth.relays` | map of string to {owner_uid uint32, restricted map of string to {}} | - |
 | `isolation.requests` | bool | - |
+| `warrants.requesters` | []config.WarrantRequester | - |
+| `warrants.executors` | []config.WarrantExecutor | - |
+| `warrants.tiers` | map of string to string | - |
+| `warrants.ssh_signers` | string | - |
+| `warrants.max_batch` | int | `20` |
+| `warrants.pending_per_requester` | int | `20` |
+| `warrants.requests_per_hour` | int | `60` |
+| `warrants.default_ttl` | duration | `24h` |
+| `warrants.expiring_lead` | duration | `6h` |
 
 ## Annotated example
 
@@ -20276,6 +20391,15 @@ features:
   # nothing.
   # env: SEAMLESS_FEATURES_FAMILY_FENCES
   family_fences: false
+  # Warrants: structured requests an agent files (warrant_request), you sign
+  # with a passkey or an external SSH signature, and an executor outside
+  # Seamless verifies offline, claims once and carries out (warrant_claim,
+  # warrant_receipt). Seamless never executes an action. It needs peer_auth --
+  # every requester and executor is an OS account the socket names -- and the
+  # warrants block below; with peer_auth off nothing registers. Off, no
+  # warrant is deleted.
+  # env: SEAMLESS_FEATURES_WARRANTS
+  warrants: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:
@@ -20753,6 +20877,47 @@ update:
 # isolation:
 #   # env: SEAMLESS_ISOLATION_REQUESTS
 #   requests: false
+
+# Warrants (features.warrants, under peer_auth): who may file warrants, the
+# executors that carry them out, and which actions run unsigned. Every
+# principal is an OS account the peer_auth socket names, so requesters,
+# executors and tiers are refused while peer_auth is disabled. Seamless
+# records warrants, renders them for your signature and stores the proofs;
+# an executor verifies each one offline against keys it pinned (seam warrant
+# verify, and the "Verify a warrant" guide). File only (no env). The block is
+# new in this release and older releases refuse config keys they do not know,
+# so it is left commented out here.
+# warrants:
+#   # Each requester: restricted account (peer_auth.restricted), owner, or
+#   # <account>@<relay> of a relay's restricted account; the catalogs it may
+#   # use, and optionally the only actions (catalog/action) it may ask for.
+#   requesters:
+#     - account: _example_dispatcher
+#       catalogs: [example-code-host]
+#       actions: [example-code-host/create_change]
+#   # Each executor: its own OS account, listed nowhere else (never the owner,
+#   # a restricted account or a requester); its name, the audience its
+#   # warrants carry; the catalogs it declares; and the projects (or family
+#   # labels) whose conversations' requests it may see before a signature,
+#   # and run unsigned when automatic.
+#   executors:
+#     - account: _example_executor
+#       name: example-code-host
+#       catalogs: [example-code-host]
+#       cleared_for: []
+#   # Per catalog/action: automatic (no proof; only where the executor's
+#   # catalog lists automatic), signed (any proof the catalog accepts),
+#   # passkey or sshsig (only that proof). Absent, an action is signed.
+#   tiers:
+#     example-code-host/create_change: automatic
+#   # An allowed_signers file: with it, an SSHSIG proof is checked against it
+#   # (namespace seamless-warrant, flags 0x05) before it is stored.
+#   ssh_signers: ""
+#   max_batch: 20
+#   pending_per_requester: 20
+#   requests_per_hour: 60
+#   default_ttl: 24h
+#   expiring_lead: 6h
 ```
 
 ---
@@ -25054,7 +25219,7 @@ soon as you flip it, with no Save button: the toast names the change
 ("Diary is off. Agents see it from their next session.") and offers
 **Undo**. Without JavaScript the section keeps a **Save features** button.
 
-There are eight today. [Momentum](#momentum) and the Now screen's
+There are nine today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
@@ -25152,6 +25317,17 @@ tightenings, never a release. Turn it on here, with
 `SEAMLESS_FEATURES_FAMILY_FENCES=true`. It owns no screen yet. Off, a
 family-shaped entry reaches nothing and `family_change` is not offered; a
 fence that exists keeps holding, and nothing is deleted.
+
+**Warrants** let an agent request an action an executor outside Seamless
+carries out once you approve it: the `warrant_request`, `warrant_withdraw`,
+`warrant_list`, `warrant_claim`, `warrant_receipt` and `warrant_catalog` MCP
+tools and the [`seam warrant`](/reference/cli-seam/#seam_warrant_request)
+commands. It needs peer_auth: every requester and executor is an OS account the
+socket names, so with peer_auth off nothing registers and its row says so. With
+peer_auth on, the tools are registered and answer only while it is on; an
+executor's connection is offered those tools and no other. Seamless records each
+warrant, its proof and its receipt, append-only, and never executes an action.
+Turning it off hides the tools and deletes no warrant.
 
 **Nothing is ever deleted.** Switching a feature off gates exposure and nothing
 else: the trials stay in the database, its screens answer with a short "switched

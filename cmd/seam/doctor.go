@@ -45,6 +45,13 @@ const expectedTools = 41
 // mcp.ToolCountWith.
 const lockedOnlyTool = "access_request"
 
+// warrantTools mirror mcp.WarrantTools: the tools a peer_auth daemon
+// registers for the warrants feature and lists only while it is on. Neither
+// expectedTools nor the feature arithmetic counts them, so a live list that
+// carries them is judged without them.
+var warrantTools = []string{"warrant_request", "warrant_withdraw", "warrant_list", "warrant_claim", "warrant_receipt",
+	"warrant_catalog"}
+
 var doctorCmd = spec("doctor", groupObservability, "reachability + key + tool-count check",
 	noArgs(), bindNoOpts, runDoctor)
 
@@ -111,7 +118,16 @@ func runDoctor(ctx context.Context, e *env, _ *noOpts, _ []string) error {
 	} else {
 		locked := slices.ContainsFunc(tools.Tools, func(t mcp.Tool) bool { return t.Name == lockedOnlyTool })
 		lockTools = slices.ContainsFunc(tools.Tools, func(t mcp.Tool) bool { return t.Name == "locks_list" })
-		ok, detail := toolsCheck(cfg, len(tools.Tools), locked)
+		live, warrantsLive := len(tools.Tools), 0
+		for _, t := range tools.Tools {
+			if slices.Contains(warrantTools, t.Name) {
+				warrantsLive++
+			}
+		}
+		ok, detail := toolsCheck(cfg, live-warrantsLive, locked)
+		if warrantsLive > 0 {
+			detail += fmt.Sprintf(", and %d warrant tools (the warrants feature)", warrantsLive)
+		}
 		report(ok, "mcp_tools", detail)
 	}
 

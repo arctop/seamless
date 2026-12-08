@@ -258,6 +258,11 @@ func stashAttribution(ctx context.Context, sessionID, project string) {
 // "unattributed" tab. It is read after the handler runs so a stashed target is
 // visible.
 func (s *Server) attribution(ctx context.Context) (sessionID, project string) {
+	// A warrant executor has no session and acts in none: its call is never
+	// credited to (or heartbeats, or delivers the notices of) an agent's.
+	if access.ExecutorOf(ctx) != "" {
+		return "", ""
+	}
 	if slot, ok := ctx.Value(attributionSlotKey{}).(*attributionSlot); ok && slot.sessionID != "" {
 		return slot.sessionID, slot.project
 	}

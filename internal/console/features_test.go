@@ -985,7 +985,7 @@ func TestSettingsFeaturesSave_RecordsAnEvent(t *testing.T) {
 	}
 	require.NotNil(t, found, "the toggle must be visible in Activity")
 	require.Equal(t, "console", found.Payload["by"])
-	require.Equal(t, "optional features changed (research on, screening off, repo_locks off, diary off, tell off, tool_rules off, message_board off, family_fences off)", eventSummary(*found))
+	require.Equal(t, "optional features changed (research on, screening off, repo_locks off, diary off, tell off, tool_rules off, message_board off, family_fences off, warrants off)", eventSummary(*found))
 
 	rr = postForm(mux, "/console/settings/features/reset", "")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -1028,7 +1028,7 @@ func TestSettingsJSON_ExposesTheFeatureContract(t *testing.T) {
 	require.Equal(t, "feature_research", cards[0].Field)
 	require.NotEmpty(t, cards[0].WhenOff)
 
-	require.JSONEq(t, `{"research": false, "screening": false, "repo_locks": false, "diary": false, "tell": false, "tool_rules": false, "message_board": false, "family_fences": false}`, string(raw["featuresConfig"]))
+	require.JSONEq(t, `{"research": false, "screening": false, "repo_locks": false, "diary": false, "tell": false, "tool_rules": false, "message_board": false, "family_fences": false, "warrants": false}`, string(raw["featuresConfig"]))
 	require.Equal(t, "false", string(raw["featuresOverridden"]))
 }
 
@@ -1072,4 +1072,14 @@ func TestFeatureOffPage_StaysOnTheSharedNoReloadPath(t *testing.T) {
 	require.Contains(t, page, `href="{{.SettingsHref}}"`)
 	require.Contains(t, strings.Join(pageNames, ","), "feature_off",
 		"the page must be parsed with the layout like every other page")
+}
+
+// A feature that needs peer_auth says so on its row while peer_auth is off,
+// and says nothing once it is on.
+func TestFeatureCards_NeedsPeerAuthNote(t *testing.T) {
+	cards := withPeerAuth([]featureCard{{Key: string(features.Warrants)}, {Key: string(features.Tell)}}, false)
+	require.Equal(t, features.PeerAuthNote, cards[0].Needs)
+	require.Empty(t, cards[1].Needs)
+	cards = withPeerAuth([]featureCard{{Key: string(features.Warrants)}}, true)
+	require.Empty(t, cards[0].Needs)
 }

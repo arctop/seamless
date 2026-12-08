@@ -9439,6 +9439,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .feature-row-name { color: var(--ink); font-size: var(--text-base); font-weight: 650; }
 .feature-row-head .hint { vertical-align: 0; }
 .feature-row-line { margin: 2px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
+.feature-row-needs { margin: 4px 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
 .feature-row > .set-switch { margin-left: auto; }
 .feature-rows-save { padding: 12px 18px; border-top: 1px solid var(--border); }
 .js .feature-rows-save { display: none; }

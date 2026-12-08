@@ -274,6 +274,13 @@ the pointer is where to look, not a substitute for reading it.
 - Stamp provenance with `s.boundSession(ctx)`, not the raw binding.
 - A new tool must be registered in `registerTools` AND bump `ToolCount`, or
   `doctor` fails its tool-count assertion.
+- The warrant tools (`tools_warrants.go`, the `warrants` optional feature) are
+  the one exception, and on purpose: they register only with a warrants
+  service (`Config.Warrants`, set under peer_auth), stay out of `Catalog()`
+  and `ToolCount`, and are counted by `ToolCountFor(locked, warrants)`; both
+  doctors leave them out of the feature arithmetic. `warrantFilter` hides them
+  while the feature is off and offers an executor's connection nothing else.
+  `features.Warrants` therefore lists no `Tools`: its gate is that filter.
 - A tool whose words change with an optional feature is registered through a
   `*ToolFor` method (`sessionStartToolFor`, `tasksUpdateToolFor`,
   `accessRequestToolFor`) that returns the Catalog's tool word for word while
