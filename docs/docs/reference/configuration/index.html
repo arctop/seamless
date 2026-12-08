@@ -664,9 +664,13 @@ relayed executor (<code>&lt;account&gt;@&lt;relay&gt;</code>) is refused.</li>
 <code>[a-z][a-z0-9-]{0,63}</code>, unique across executors.</li>
 <li><code>catalogs</code> lists the catalogs it declares and serves, at least one. A
 catalog belongs to one executor.</li>
-<li><code>cleared_for</code> (optional) lists the projects, or family labels
-(<code>family:&lt;name&gt;</code>), whose conversations' requests it may see before you
-sign and run unsigned when their action is automatic. Empty, every request
+<li><code>cleared_for</code> (optional) lists the fenced projects, or family labels
+(<code>family:&lt;name&gt;</code>), a requesting conversation may hold while the executor
+still sees its request before you sign and runs it unsigned when its
+action is automatic. A conversation that holds nothing fenced is cleared
+for every executor; inside a fenced family a plain member is covered by
+its family's label, and a compartment by its own slug together with that
+label. Empty, a request from a conversation that holds anything fenced
 waits for your signature.</li>
 <li><code>control</code> (optional) lists the projects whose tasks it reads as metadata
 only: status, kind, open gate, dependencies and approval, never a title or

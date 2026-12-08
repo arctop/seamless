@@ -213,7 +213,7 @@ into one project outside it, for the item kinds you list:
   project's slug as a flow out of that project. A plain member's content is
   cleared only through the family's label, and a compartment's needs its own
   slug and the family's label together
-  ([configuration](https://thereisnospoon.org/docs/reference/configuration/)).
+  ([configuration](https://thereisnospoon.org/docs/reference/configuration/#warrants)).
 
 Opening a flow is a release; ending one is a tightening, and an ended flow
 carries nothing more. A flow carries the family's content only: a
