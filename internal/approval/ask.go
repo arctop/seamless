@@ -210,7 +210,7 @@ func (g *Grants) file(ctx context.Context, in AskInput, mode askMode) (store.Acc
 	var carry store.Carry
 	if hi, err := store.IsolationOf(ctx, db, home); err != nil {
 		return store.AccessApproval{}, err
-	} else if kind == store.AccessKindMove || hi == core.IsolationConfidential {
+	} else if kind == store.AccessKindMove || hi.FencesOutbound() {
 		// An open home's read grant (RequestGrant) states no carry, as every
 		// request did before migration 039: what it confines is the grant's own.
 		if carry, err = g.svc.carryFor(ctx, who, home, target, kind, write, now); err != nil {
