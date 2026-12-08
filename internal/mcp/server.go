@@ -302,6 +302,12 @@ type Config struct {
 	// every install that does neither -- the tool does not exist: tools/list,
 	// NumTools (ToolCount) and every refusal are exactly as before.
 	OfferAccessRequest bool
+	// OfferFamilyChange registers the family_change tool (tools_family.go):
+	// set while a family-shaped peer_auth.restricted entry may tighten its
+	// family (tighten: true). The tool is offered to that account alone, while
+	// family_fences is on. Off -- the zero value, every other install -- the
+	// tool does not exist, and it is never part of Catalog or ToolCount.
+	OfferFamilyChange bool
 	// DialogWait bounds an in-session approval dialog (elicit.go), counted
 	// from the start of the tool call; 0 means 110 seconds. DialogPoll is how
 	// often the waiting dialog reads its request; 0 means half a second. Both
@@ -632,6 +638,12 @@ func (s *Server) registerTools() {
 	// tier registers it in words of its own (accessRequestToolFor).
 	if s.cfg.OfferAccessRequest {
 		s.addTool(s.accessRequestToolFor(), s.handleAccessRequest)
+	}
+
+	// Outside the catalog: registered only while an account may tighten its
+	// family (OfferFamilyChange), and offered to it alone (offerFamilyChange).
+	if s.cfg.OfferFamilyChange {
+		s.addTool(familyChangeTool(), s.handleFamilyChange)
 	}
 }
 
