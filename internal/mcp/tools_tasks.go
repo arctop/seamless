@@ -349,7 +349,7 @@ func (s *Server) handleTasksUpdate(ctx context.Context, req mcp.CallToolRequest)
 	if len(commits) > 0 {
 		out["commits_recorded"] = len(commits)
 	}
-	if res.Demoted {
+	if _, approval := out[taskApprovalKey]; res.Demoted && approval {
 		out[approvalDemotedKey] = approvalDemotedLine
 	}
 	if gateTransition(patch, updated) == gateTransitionSet {
@@ -380,8 +380,12 @@ const taskNextKey = "next"
 
 // approvalDemotedKey marks a tasks_update that returned an approved task to
 // proposed (store.TaskUpdateResult.Demoted): in the answer, with
-// approvalDemotedLine, and in its task.transition record.
+// approvalDemotedLine, where the answer carries the approval at all
+// (withholdTask), and in its task.transition record.
 const approvalDemotedKey = "approval_returned"
+
+// taskApprovalKey is the task answer's approval: its state and hash.
+const taskApprovalKey = "approval"
 
 // approvalDemotedLine is what a demoting update's answer says.
 const approvalDemotedLine = "this change altered the content the owner approved, so the task is proposed again: " +
@@ -783,7 +787,7 @@ func taskJSON(t core.Task) map[string]any {
 	// where it lives, reads as every task always has.
 	if t.Approval.State != core.TaskApprovalNative {
 		read := store.ApprovalReadOf(t)
-		j["approval"] = map[string]any{"state": read.State.Word(), "hash": read.Hash}
+		j[taskApprovalKey] = map[string]any{"state": read.State.Word(), "hash": read.Hash}
 	}
 	return j
 }
@@ -817,6 +821,10 @@ var taskAccountFields = []string{"account", "updated_account"}
 
 // withholdTask is withholdContent for a task response. A task the caller may
 // read still lists only the dependencies it may read (fenceWrittenTaskDeps).
+// A trimmed answer keeps the task's approval -- its state and the content
+// hash it is approved at, metadata (store.CanReadMeta) -- only for a caller
+// that may read the project's metadata: a hash of a title and body is a guess
+// oracle for them, so a writer from outside the family learns neither.
 func (s *Server) withholdTask(ctx context.Context, project string, t core.Task) map[string]any {
 	out := s.withholdContent(ctx, project, taskJSON(t), taskContentFields)
 	if _, withheld := out[withheldKey]; withheld {
@@ -825,6 +833,15 @@ func (s *Server) withholdTask(ctx context.Context, project string, t core.Task) 
 		}
 		for _, f := range taskGateFields {
 			delete(out, f)
+		}
+		if _, ok := out[taskApprovalKey]; ok {
+			meta, err := store.CanReadMeta(ctx, s.cfg.DB, s.callerScope(ctx), project)
+			if err != nil {
+				s.logger.Warn("mcp: response metadata fence", "project", project, "error", err)
+			}
+			if err != nil || !meta {
+				delete(out, taskApprovalKey)
+			}
 		}
 		return out
 	}
