@@ -280,9 +280,17 @@ func setAdd(m map[string]bool, k string) map[string]bool {
 // list holds project and its reach this request (WithReachStates) kept it:
 // the control view's reach, task metadata only (store.CanReadMeta). A
 // controlled project is never Visible and never Writable, so every content
-// read and write of it is refused as for any project outside the reach.
+// read and write of it is refused as for any project outside the reach. A
+// warrant executor's view controls the projects its entry's control list
+// names that are not locked (FF5b; executor.go).
 func (v View) Controls(project string) bool {
-	return v.who.Kind == KindRestricted && project != "" && v.controls[project] && !v.reach[project]
+	switch v.who.Kind {
+	case KindRestricted:
+		return project != "" && v.controls[project] && !v.reach[project]
+	case KindExecutor:
+		return v.executorControls(project)
+	}
+	return false
 }
 
 // Controls is View.Controls for the View in ctx; no View controls nothing.
@@ -294,7 +302,7 @@ func Controls(ctx context.Context, project string) bool {
 // Controlled returns the projects v controls this request (Controls), sorted;
 // nil for every other view.
 func (v View) Controlled() []string {
-	if v.who.Kind != KindRestricted || len(v.controls) == 0 {
+	if (v.who.Kind != KindRestricted && v.who.Kind != KindExecutor) || len(v.controls) == 0 {
 		return nil
 	}
 	var out []string
