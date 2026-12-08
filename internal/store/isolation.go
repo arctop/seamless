@@ -315,7 +315,7 @@ func (e IsolationTightenEffects) DetachesTopology() bool {
 // Requesting the state the project is already in is a legal no-op tighten: it
 // re-asserts the standalone rule instead of erroring on a double submit.
 func PreviewIsolationTighten(ctx context.Context, db *sql.DB, slug string, state core.Isolation) (IsolationTightenEffects, error) {
-	return isolationTightenEffects(ctx, db, slug, state, false)
+	return isolationTightenEffects(ctx, db, slug, state)
 }
 
 // TightenProjectIsolation applies exactly what PreviewIsolationTighten
@@ -332,22 +332,13 @@ func PreviewIsolationTighten(ctx context.Context, db *sql.DB, slug string, state
 // A fenced family's member is refused (ErrFamilyMember): its isolation is its
 // role in the family, changed on the family page (ApplyFamilyChange).
 func TightenProjectIsolation(ctx context.Context, db *sql.DB, slug string, state core.Isolation, now time.Time) (IsolationTightenEffects, error) {
-	return tightenProjectIsolation(ctx, db, slug, state, now, false)
-}
-
-// tightenProjectIsolation is TightenProjectIsolation, which with member set
-// also tightens a fenced family's member: a restore keeping today's stricter
-// fence on a project the restored data has in a fenced family
-// (ApplyKeptState) raises the member's own level, which makes it a
-// compartment at that level and never loosens what it presents.
-func tightenProjectIsolation(ctx context.Context, db *sql.DB, slug string, state core.Isolation, now time.Time, member bool) (IsolationTightenEffects, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return IsolationTightenEffects{}, fmt.Errorf("store.TightenProjectIsolation: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 
-	eff, err := isolationTightenEffects(ctx, tx, slug, state, member)
+	eff, err := isolationTightenEffects(ctx, tx, slug, state)
 	if err != nil {
 		return IsolationTightenEffects{}, err
 	}
@@ -409,8 +400,8 @@ type isolationExecutor interface {
 // isolationTightenEffects computes the tighten report via any executor. It is
 // the single implementation behind both the preview and the apply, so what the
 // owner confirms is what the transaction performs. A fenced family's member is
-// ErrFamilyMember unless member is set (tightenProjectIsolation).
-func isolationTightenEffects(ctx context.Context, q isolationExecutor, slug string, state core.Isolation, member bool) (IsolationTightenEffects, error) {
+// ErrFamilyMember.
+func isolationTightenEffects(ctx context.Context, q isolationExecutor, slug string, state core.Isolation) (IsolationTightenEffects, error) {
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
 		// The global scope has no row and is never isolated; guarding here also
@@ -428,15 +419,13 @@ func isolationTightenEffects(ctx context.Context, q isolationExecutor, slug stri
 	if !ok {
 		return IsolationTightenEffects{}, fmt.Errorf("store: tighten isolation: %w: %q", ErrProjectNotFound, slug)
 	}
-	if !member {
-		f, err := fenceOfTx(ctx, q, slug)
-		if err != nil {
-			return IsolationTightenEffects{}, fmt.Errorf("store: tighten isolation: %w", err)
-		}
-		if f.Family != "" {
-			return IsolationTightenEffects{}, fmt.Errorf("store: tighten isolation: %q %w %s: change its role on the family page",
-				slug, ErrFamilyMember, f.Family)
-		}
+	f, err := fenceOfTx(ctx, q, slug)
+	if err != nil {
+		return IsolationTightenEffects{}, fmt.Errorf("store: tighten isolation: %w", err)
+	}
+	if f.Family != "" {
+		return IsolationTightenEffects{}, fmt.Errorf("store: tighten isolation: %q %w %s: change its role on the family page",
+			slug, ErrFamilyMember, f.Family)
 	}
 	from := p.Isolation
 	if from == "" {

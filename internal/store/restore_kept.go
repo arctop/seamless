@@ -6,14 +6,16 @@ package store
 // passkey the owner removed, reset an override the owner chose, drop a lock,
 // forget the grants, moves and flows a fenced-session conversation was given
 // since the backup, or loosen a fence (owner decisions of 2026-11-10 and
-// 2026-11-11). ReadKeptState reads that state from today's database before the
-// restore moves anything; ApplyKeptState writes it into the restored database
-// before it is put in place.
+// 2026-11-11), a fenced family's included (restore_kept_fences.go).
+// ReadKeptState reads that state from today's database before the restore
+// moves anything; ApplyKeptState writes it into the restored database before
+// it is put in place.
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -106,11 +108,18 @@ type KeptState struct {
 	projects map[string]keptProject
 	// lockSlugs are today's console locks, sorted.
 	lockSlugs []string
+	// fences are today's fenced families, their members, standing flows and
+	// change record (keptFences).
+	fences keptFences
 }
 
 type keptProject struct {
-	name      string
+	name string
+	// isolation is what the project presents to the outside (IsolationOf,
+	// its fence's Outer); own is its own isolation column, which for a fenced
+	// family's member is its role.
 	isolation core.Isolation
+	own       core.Isolation
 }
 
 // LockedProject is a project a restore keeps locked, and the fence it has
@@ -193,7 +202,14 @@ func ReadKeptState(ctx context.Context, db *sql.DB) (KeptState, error) {
 		if err != nil {
 			return KeptState{}, fmt.Errorf("%s: %w", op, err)
 		}
-		k.projects[p.Slug] = keptProject{name: p.Name, isolation: state}
+		own := p.Isolation
+		if own == "" {
+			own = core.IsolationOpen
+		}
+		k.projects[p.Slug] = keptProject{name: p.Name, isolation: state, own: own}
+	}
+	if k.fences, err = readKeptFences(ctx, db); err != nil {
+		return KeptState{}, fmt.Errorf("%s: %w", op, err)
 	}
 	return k, nil
 }
@@ -202,14 +218,16 @@ func ReadKeptState(ctx context.Context, db *sql.DB) (KeptState, error) {
 // restore's report.
 type KeptReport struct {
 	// Tightened are projects whose restored fence was looser than today's (or,
-	// for a locked one, than a lock needs), as "slug: from -> to".
+	// for a locked one, than a lock needs), or whose family the restore
+	// changed, as "slug: from -> to" (fenceWords).
 	Tightened []string
-	// Detached are child projects the restored data parented to a project that
-	// is fenced today, as "child (from parent)": a fenced project cannot have
-	// children, so the child was made standalone.
+	// Detached are the parent links the restored data had that the fences no
+	// longer allow, as "child (from parent)": a fenced project has no parent
+	// and no children outside its unit, so the child was made standalone.
 	Detached []string
-	// Registered are projects locked today that the backup did not have: they
-	// come back empty, and locked.
+	// Registered are projects locked today, or members of a fenced family
+	// today, that the backup did not have: they come back empty, locked or in
+	// their family.
 	Registered []string
 }
 
@@ -236,11 +254,12 @@ type ApplyKeptOptions struct {
 //     never reduces the set of locked projects;
 //   - every project in both keeps the stricter of its two fences, so a restore
 //     never loosens one; a locked project is registered if the backup lacks it
-//     and fenced at least confidential.
+//     and fenced at least confidential;
+//   - today's fenced families, members and open standing flows stay, under the
+//     same rule (applyKeptFences); a member the backup lacks is registered.
 //
-// db must be the restored database, never a live one: the fence pass runs as
-// one transaction per project (TightenProjectIsolation opens its own, and the
-// pool has one connection), so a failure part way leaves db half written, and
+// db must be the restored database, never a live one: the steps run as
+// separate transactions, so a failure part way leaves db half written, and
 // the caller discards it.
 func ApplyKeptState(ctx context.Context, db *sql.DB, kept KeptState, opts ApplyKeptOptions) (KeptReport, error) {
 	const op = "store.ApplyKeptState"
@@ -277,9 +296,14 @@ func ApplyKeptState(ctx context.Context, db *sql.DB, kept KeptState, opts ApplyK
 	for _, p := range restored {
 		have[p.Slug] = true
 	}
-	// Locked projects the backup does not have come back registered and empty,
-	// so the lock has a project to hold.
-	for _, slug := range sortedKeys(locked) {
+	// Locked projects and today's fenced-family members the backup does not
+	// have come back registered and empty, so the lock or the membership has
+	// a project to hold.
+	register := maps.Clone(locked)
+	for slug := range kept.fences.members {
+		register[slug] = true
+	}
+	for _, slug := range sortedKeys(register) {
 		if have[slug] {
 			continue
 		}
@@ -294,32 +318,8 @@ func ApplyKeptState(ctx context.Context, db *sql.DB, kept KeptState, opts ApplyK
 		rep.Registered = append(rep.Registered, slug)
 	}
 
-	for _, slug := range sortedKeys(have) {
-		current, err := IsolationOf(ctx, db, slug)
-		if err != nil {
-			return rep, fmt.Errorf("%s: %w", op, err)
-		}
-		target := current
-		if p, ok := kept.projects[slug]; ok {
-			target = stricterIsolation(target, p.isolation)
-		}
-		if locked[slug] {
-			target = stricterIsolation(target, core.IsolationConfidential)
-		}
-		if target == current {
-			continue
-		}
-		detached, err := detachChildren(ctx, db, slug, opts.Now)
-		if err != nil {
-			return rep, fmt.Errorf("%s: %w", op, err)
-		}
-		rep.Detached = append(rep.Detached, detached...)
-		// A project the restored data has in a fenced family keeps today's
-		// stricter fence as a compartment at that level: never a loosening.
-		if _, err := tightenProjectIsolation(ctx, db, slug, target, opts.Now, true); err != nil {
-			return rep, fmt.Errorf("%s: fence %q: %w", op, slug, err)
-		}
-		rep.Tightened = append(rep.Tightened, fmt.Sprintf("%s: %s -> %s", slug, current, target))
+	if err := applyKeptFences(ctx, db, kept, locked, opts.Now, &rep); err != nil {
+		return rep, fmt.Errorf("%s: %w", op, err)
 	}
 	return rep, nil
 }
@@ -368,30 +368,6 @@ func applyKeptRows(ctx context.Context, db *sql.DB, kept KeptState) error {
 		return fmt.Errorf("commit: %w", err)
 	}
 	return nil
-}
-
-// detachChildren makes every project parented to slug standalone, returning
-// them as "child (from slug)", sorted.
-func detachChildren(ctx context.Context, db *sql.DB, slug string, now time.Time) ([]string, error) {
-	var children []string
-	if err := eachRow(ctx, db, `SELECT slug FROM projects WHERE parent_slug = ? ORDER BY slug`, []any{slug}, func(rows *sql.Rows) error {
-		var c string
-		if err := rows.Scan(&c); err != nil {
-			return err
-		}
-		children = append(children, c)
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("children of %q: %w", slug, err)
-	}
-	out := make([]string, 0, len(children))
-	for _, c := range children {
-		if err := SetProjectParent(ctx, db, c, "", now); err != nil {
-			return nil, fmt.Errorf("detach %q from %q: %w", c, slug, err)
-		}
-		out = append(out, c+" (from "+slug+")")
-	}
-	return out, nil
 }
 
 // stricterIsolation returns the stricter of two fences.
