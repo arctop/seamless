@@ -54,10 +54,12 @@ after you approve it. [Fence a family of projects](/guides/family-fences/) isola
 several projects as one unit, with compartments inside it, standing flows out of
 it, a family's reach for restricted accounts and the tasks they propose for your
 approval. [Security and privacy](/concepts/security/) explains how
-these fit together. [Verify a warrant (for executors)](/guides/verify-a-warrant/)
-is the specification for a program outside Seamless that carries out an action
-only once you approved it: the warrant's canonical form, its passkey and SSH
-proofs, every check in order, and test vectors for any language.
+these fit together. [Approve actions with warrants](/guides/warrants/) builds on
+peer_auth: an agent asks for an action that a program outside Seamless carries
+out only once you sign the request, with a passkey or a hardware key.
+[Verify a warrant (for executors)](/guides/verify-a-warrant/) is the
+specification for that program: the warrant's canonical form, its passkey and
+SSH proofs, every check in order, and test vectors for any language.
 
 The last three are operational. [Import, back up & restore](/guides/data/) covers
 the daily backups a release install takes on its own and restoring one from the

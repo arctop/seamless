@@ -97,7 +97,9 @@ Beside those, an event's frame has `event_id` and, when the event names an item,
 `settings.features_changed` adds one `feature_<name>` flag per feature. The
 message board's events (`board.posted`, `board.delivered`, `board.refused`)
 and what each frame carries are in the
-[board's reference](/reference/mcp/board/#events-for-monitors).
+[board's reference](/reference/mcp/board/#events-for-monitors); the warrant
+events (`warrant.requested` to `warrant.catalog`), with their class, severity
+and fields, are in the [warrants guide](/guides/warrants/#events).
 
 Nothing else reaches a frame, and a value that does not fit its pattern (free
 text where a code belongs) is dropped. So a frame never carries arguments,

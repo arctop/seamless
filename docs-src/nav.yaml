@@ -64,6 +64,7 @@ sections:
       - write-screening.md
       - security-monitor.md
       - message-board.md
+      - warrants.md
       - verify-a-warrant.md
       - troubleshooting.md
 
