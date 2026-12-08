@@ -10,6 +10,20 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](https://thereisnospoon.org/docs/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.12.1 {#v0-12-1}
+
+Released 2026-12-08 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.1)
+
+### Features
+
+- feat(console): Board, Warrants and Families on one layout (#64)
+
+### Fixes
+
+- fix(release): macos.sh refuses a tag whose version server.json does not carry
+- fix(warrants): no requester changes the owner's renewal from the console (#65)
+- fix: family attach default, doctor's only-list warning, clearance refusal targets, family preview wording (#63)
+
 ## v0.12.0 {#v0-12-0}
 
 Released 2026-12-08 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.0)
