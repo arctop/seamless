@@ -20,7 +20,7 @@ import (
 // FF8 (plan family-fences-board-warrants): a database written before family
 // fences -- open families in the project_families setting, standalone
 // confidential and sealed projects, a parent link, tasks in every state,
-// sessions and a recorded flow -- upgrades through migrations 064 to 067
+// sessions and a recorded flow -- upgrades through migrations 064 to 068
 // unchanged, and today's judgments of it are exactly the previous release's.
 //
 // TestFF8Migration_RowsUpgradeUnchanged compares every pre-064 table's rows,
@@ -192,7 +192,7 @@ func TestFF8Migration_RowsUpgradeUnchanged(t *testing.T) {
 	for _, m := range all[cut:] {
 		versions = append(versions, m.Version)
 	}
-	require.Equal(t, []int{64, 65, 66, 67}, versions, "the wave's migrations")
+	require.Equal(t, []int{64, 65, 66, 67, 68}, versions, "the wave's migrations")
 
 	for _, table := range tables {
 		require.Subset(t, ff8Columns(t, db, table), cols[table], "%s keeps every column", table)
