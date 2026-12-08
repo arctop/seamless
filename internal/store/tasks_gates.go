@@ -9,6 +9,9 @@
 //	blocked  any other step with an unfinished blocker
 //	ready    the rest: open, no open gate, no unfinished blocker
 //
+// A task held for the owner's approval (FF5, task_approval.go) is in none of
+// them: it is the proposed group's (sqlProposed), not ready and not claimable.
+//
 // The predicates below are the one statement of that rule in SQL; every
 // queue query, ClaimTask's compare-and-set, the plan rollups and the project
 // board's counts (TaskCountsByProject) build on them.
@@ -293,23 +296,38 @@ func sqlOpenBlocker(alias string, gatesOnly bool) string {
 		      WHERE d.task_id = ` + alias + `.id AND b.status IN ('open','in_progress')` + kind + `)`
 }
 
+// sqlNotProposed holds for a row of alias that is not held for the owner's
+// approval (FF5, task_approval.go): every native and approved task.
+func sqlNotProposed(alias string) string {
+	return alias + ".approval_state <> 'proposed'"
+}
+
 // The queue's groups as predicates over alias (the file comment's partition).
+// A proposed task is in none of the four: it is sqlProposed's.
 func sqlReady(alias string) string {
-	return alias + ".status = 'open' AND NOT " + sqlHeldByGate(alias) + " AND NOT " + sqlOpenBlocker(alias, false)
+	return alias + ".status = 'open' AND " + sqlNotProposed(alias) + " AND NOT " + sqlHeldByGate(alias) +
+		" AND NOT " + sqlOpenBlocker(alias, false)
 }
 
 func sqlBlocked(alias string) string {
-	return alias + ".status = 'open' AND NOT " + sqlHeldByGate(alias) +
+	return alias + ".status = 'open' AND " + sqlNotProposed(alias) + " AND NOT " + sqlHeldByGate(alias) +
 		" AND " + sqlOpenBlocker(alias, false) + " AND NOT " + sqlOpenBlocker(alias, true)
 }
 
 func sqlGated(alias string) string {
-	return alias + ".status = 'open' AND " + alias + ".kind <> 'gate'" +
+	return alias + ".status = 'open' AND " + sqlNotProposed(alias) + " AND " + alias + ".kind <> 'gate'" +
 		" AND (" + sqlOwnGateOpen(alias) + " OR " + sqlOpenBlocker(alias, true) + ")"
 }
 
 func sqlGates(alias string) string {
-	return alias + ".kind = 'gate' AND " + alias + ".status IN ('open','in_progress')"
+	return alias + ".kind = 'gate' AND " + sqlNotProposed(alias) + " AND " + alias + ".status IN ('open','in_progress')"
+}
+
+// sqlProposed is the queue's fifth group (FF5): the unfinished tasks held for
+// the owner's approval, whatever else would hold them. Without a proposed task
+// it is empty, and the four groups above are the queue they always were.
+func sqlProposed(alias string) string {
+	return alias + ".approval_state = 'proposed' AND " + alias + ".status IN ('open','in_progress')"
 }
 
 // sqlGatesOpen holds for a row of alias that is an open gate of a plan's
@@ -343,8 +361,14 @@ func sqlClaimLive(alias string) string {
 // holder at all. A step no live claim holds that an open gate holds (its own,
 // or a gate it depends on) reads as waiting instead, so it counts in Waiting
 // and in neither of the last two. Every unfinished task counts in exactly one
-// of the six. GatesOpen is a plan rollup's GatesOpen (sqlGatesOpen) over the
+// of the six, or in Proposed. GatesOpen is a plan rollup's GatesOpen (sqlGatesOpen) over the
 // whole project: the gates, and the unfinished steps whose own gate is open.
+//
+// Proposed counts the tasks held for the owner's approval (FF5) that none of
+// the queue's four groups holds: the open ones, and a gate in progress. A
+// proposed step in progress (an approved one whose content changed while it
+// ran) still counts as in progress, lapsed, unclaimed or waiting, so every
+// unfinished task still counts exactly once.
 type TaskCounts struct {
 	Ready      int `json:"ready"`
 	InProgress int `json:"inProgress"`
@@ -353,6 +377,7 @@ type TaskCounts struct {
 	Blocked    int `json:"blocked"`
 	Waiting    int `json:"waiting"`
 	GatesOpen  int `json:"gatesOpen"`
+	Proposed   int `json:"proposed,omitempty"`
 }
 
 // TaskCountsByProject tallies every project's unfinished tasks (TaskCounts),
@@ -372,7 +397,8 @@ func TaskCountsByProject(ctx context.Context, db *sql.DB, now time.Time) (map[st
 		       SUM(CASE WHEN `+stale+` AND t.claimed_by = '' THEN 1 ELSE 0 END),
 		       SUM(CASE WHEN `+sqlBlocked("t")+` THEN 1 ELSE 0 END),
 		       SUM(CASE WHEN (`+sqlGates("t")+`) OR (`+sqlGated("t")+`) OR (`+started+` AND `+gateHeld+`) THEN 1 ELSE 0 END),
-		       SUM(CASE WHEN `+sqlGatesOpen("t")+` THEN 1 ELSE 0 END)
+		       SUM(CASE WHEN `+sqlGatesOpen("t")+` THEN 1 ELSE 0 END),
+		       SUM(CASE WHEN t.approval_state = 'proposed' AND (t.status = 'open' OR t.kind = 'gate') THEN 1 ELSE 0 END)
 		  FROM tasks t
 		 WHERE t.status IN ('open','in_progress')
 		 GROUP BY t.project_slug`, at, at, at, at)
@@ -386,7 +412,8 @@ func TaskCountsByProject(ctx context.Context, db *sql.DB, now time.Time) (map[st
 			slug string
 			c    TaskCounts
 		)
-		if err := rows.Scan(&slug, &c.Ready, &c.InProgress, &c.Lapsed, &c.Unclaimed, &c.Blocked, &c.Waiting, &c.GatesOpen); err != nil {
+		if err := rows.Scan(&slug, &c.Ready, &c.InProgress, &c.Lapsed, &c.Unclaimed, &c.Blocked, &c.Waiting, &c.GatesOpen,
+			&c.Proposed); err != nil {
 			return nil, fmt.Errorf("store.TaskCountsByProject: scan: %w", err)
 		}
 		out[slug] = c

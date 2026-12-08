@@ -102,8 +102,10 @@ type ClaimResult struct {
 // ErrTaskClosed when it is done/dropped, ErrTaskGated (a *TaskGatedError) when
 // it waits on people: a gate is never claimed, in any branch, and an open step
 // whose own gate is open is not ready (branch (a) is sqlReady, the queue's own
-// rule). Lease expiry is enforced lazily here -- there is no background
-// sweeper. sessionID must be non-empty.
+// rule). A task held for the owner's approval (FF5) is never claimed either,
+// in any branch, a heartbeat included: ErrTaskProposed, in its own words.
+// Lease expiry is enforced lazily here -- there is no background sweeper.
+// sessionID must be non-empty.
 //
 // core.Task.ClaimLive is the single authority on whether a task is held, and
 // branches (b)+(c) are exactly its negation for an in_progress row: an empty
@@ -149,7 +151,7 @@ func ClaimTask(ctx context.Context, db *sql.DB, id, sessionID string, lease time
 	res, err := tx.ExecContext(ctx, `
 		UPDATE tasks
 		   SET status = 'in_progress', claimed_by = ?, lease_expires_at = ?, updated_at = ?
-		 WHERE id = ? AND kind <> 'gate'
+		 WHERE id = ? AND kind <> 'gate' AND approval_state <> 'proposed'
 		   AND (
 		         (`+sqlReady("tasks")+`)
 		      OR (status = 'in_progress' AND (
@@ -222,12 +224,14 @@ func claimRefusal(ctx context.Context, db *sql.DB, id string, now time.Time) (co
 		return core.Task{}, fmt.Errorf("store.ClaimTask: %w: %q", ErrTaskNotFound, id)
 	}
 	switch {
-	case cur.ClaimLive(now):
+	case cur.ClaimLive(now) && !cur.Approval.Proposed():
 		return cur, fmt.Errorf("store.ClaimTask: %w: task %q held by %q",
 			ErrTaskClaimConflict, id, cur.ClaimedBy)
 	case cur.Status.Closed():
 		return cur, fmt.Errorf("store.ClaimTask: %w: task %q is %s",
 			ErrTaskClosed, id, cur.Status)
+	case cur.Approval.Proposed():
+		return cur, fmt.Errorf("store.ClaimTask: %w", proposedRefusal(id))
 	case cur.IsGate():
 		return cur, &TaskGatedError{TaskID: id, IsGate: true, Gate: cur.Gate}
 	case cur.Status == core.TaskOpen && cur.Gate.Open():

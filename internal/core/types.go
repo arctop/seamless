@@ -582,6 +582,52 @@ var TaskKinds = []TaskKind{TaskKindStep, TaskKindGate}
 // Valid reports whether k is a recognized task kind.
 func (k TaskKind) Valid() bool { return slices.Contains(TaskKinds, k) }
 
+// TaskApprovalState is where a task stands with the owner's approval (plan
+// family-fences-board-warrants, FF5): native ("", written where it lives,
+// which needs no approval), proposed (filed through a restricted account's
+// control view, or an approved task whose content changed since: held, not
+// ready and not claimable) or approved (the owner approved its content at a
+// hash).
+type TaskApprovalState string
+
+const (
+	TaskApprovalNative   TaskApprovalState = ""
+	TaskApprovalProposed TaskApprovalState = "proposed"
+	TaskApprovalApproved TaskApprovalState = "approved"
+)
+
+// Word is the state as the control view and the broker read name it:
+// "native" for the empty state.
+func (s TaskApprovalState) Word() string {
+	if s == TaskApprovalNative {
+		return "native"
+	}
+	return string(s)
+}
+
+// TaskApproval is a task's approval record: its state, and for the last
+// approval the content hash it was given at, when and by whom. A task
+// returned to proposed keeps the record of the approval it lost; only the
+// approved state vouches for Hash (ApprovedHash).
+type TaskApproval struct {
+	State TaskApprovalState `json:"state,omitempty"`
+	Hash  string            `json:"hash,omitempty"`
+	At    *time.Time        `json:"at,omitempty"`
+	By    string            `json:"by,omitempty"`
+}
+
+// Proposed reports a task held for the owner's approval.
+func (a TaskApproval) Proposed() bool { return a.State == TaskApprovalProposed }
+
+// ApprovedHash is the content hash the task is approved at, "" unless its
+// state is approved.
+func (a TaskApproval) ApprovedHash() string {
+	if a.State != TaskApprovalApproved {
+		return ""
+	}
+	return a.Hash
+}
+
 // TaskGate is what a task waits on outside Seamless: who must act (the owner,
 // reviewer:<name>, sitting:<name>, hardware, sealed:<project>, or free text)
 // and what must happen, optionally the open question the person answers and
@@ -651,11 +697,15 @@ type Task struct {
 	// or body the text may still carry (a status flip, a claim or a release
 	// never moves it; store.UpdateTask's taskTextAccount); "" for the owner,
 	// background work and every install without restricted accounts.
-	Account        string     `json:"account,omitempty"`
-	UpdatedAccount string     `json:"updatedAccount,omitempty"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	UpdatedAt      time.Time  `json:"updatedAt"`
-	ClosedAt       *time.Time `json:"closedAt,omitempty"`
+	Account        string `json:"account,omitempty"`
+	UpdatedAccount string `json:"updatedAccount,omitempty"`
+	// Approval is where the task stands with the owner's approval
+	// (TaskApprovalState): the zero value, native, for every task written
+	// where it lives.
+	Approval  TaskApproval `json:"approval,omitzero"`
+	CreatedAt time.Time    `json:"createdAt"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+	ClosedAt  *time.Time   `json:"closedAt,omitempty"`
 }
 
 // IsGate reports whether the task is a gate rather than a step.

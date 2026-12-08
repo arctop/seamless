@@ -53,13 +53,15 @@ func scanTask(rows *sql.Rows, lead ...any) (core.Task, error) {
 		status, kind          string
 		created, updated      string
 		lease, closed, gateAt sql.NullString
+		approval, approvedAt  sql.NullString
 	)
-	dest := make([]any, 0, len(lead)+23)
+	dest := make([]any, 0, len(lead)+27)
 	dest = append(dest, lead...)
 	dest = append(dest, &t.ID, &t.ProjectSlug, &t.Title, &t.Body, &status,
 		&t.CreatedBy, &t.PlanSlug, &t.ClaimedBy, &lease, &t.Favorite, &created, &updated, &closed,
 		&t.Account, &t.UpdatedAccount,
-		&kind, &t.Gate.Who, &t.Gate.What, &t.Gate.Decision, &t.Gate.ReadyWhen, &gateAt, &t.Gate.ClearedBy, &t.Gate.Note)
+		&kind, &t.Gate.Who, &t.Gate.What, &t.Gate.Decision, &t.Gate.ReadyWhen, &gateAt, &t.Gate.ClearedBy, &t.Gate.Note,
+		&approval, &t.Approval.Hash, &approvedAt, &t.Approval.By)
 	if err := rows.Scan(dest...); err != nil {
 		return core.Task{}, err
 	}
@@ -80,6 +82,10 @@ func scanTask(rows *sql.Rows, lead ...any) (core.Task, error) {
 	}
 	if t.Gate.ClearedAt, err = nullTimePtr(gateAt); err != nil {
 		return core.Task{}, fmt.Errorf("gate_cleared_at: %w", err)
+	}
+	t.Approval.State = core.TaskApprovalState(approval.String)
+	if t.Approval.At, err = nullTimePtr(approvedAt); err != nil {
+		return core.Task{}, fmt.Errorf("approved_at: %w", err)
 	}
 	return t, nil
 }

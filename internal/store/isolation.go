@@ -193,6 +193,67 @@ func CanReadMeta(ctx context.Context, db *sql.DB, callerProject, targetProject s
 	return caller.SameFamily(target), nil
 }
 
+// ProposeRefusal is why CanPropose refused, for a refusal's copy: the target
+// is no project the caller's control view holds, a standalone fenced project
+// with no open standing flow of kind task from the caller's family, or a
+// destination the caller's clearance does not clear.
+type ProposeRefusal int
+
+const (
+	ProposeAllowed ProposeRefusal = iota
+	ProposeNotControlled
+	ProposeNoFlow
+	ProposeNotCleared
+)
+
+// CanPropose reports whether a session bound to callerProject may file a
+// proposed task into targetProject -- or adjust its own proposal there --
+// through a restricted account's control view (FF5; FF1 section 5.3 as the
+// G1 answers revised it). A proposal is a write of kind task into a project
+// the caller never reads, held until the owner approves it, so it needs:
+//
+//   - the control view of the target (access.Controls) and a caller scope the
+//     View reaches;
+//   - a compartment of the caller's own fenced family (access.ShapedFamily),
+//     or a standalone fenced project with an open standing flow of kind task
+//     from that family to it (owner answer F10);
+//   - the clearance (access.WriteClearedKind, kind task): a conversation that
+//     read one compartment proposes nothing into another, and nothing out of
+//     the family but what the flow carries.
+//
+// It answers why it refused too (ProposeRefusal). Nothing else of the matrix
+// applies: a proposal enters nobody's reads before the owner approves it.
+func CanPropose(ctx context.Context, db *sql.DB, callerProject, targetProject string) (bool, ProposeRefusal, error) {
+	if !access.Controls(ctx, targetProject) || !access.Visible(ctx, callerProject) {
+		return false, ProposeNotControlled, nil
+	}
+	family, ok := access.ShapedFamily(ctx)
+	if !ok {
+		return false, ProposeNotControlled, nil
+	}
+	tf, err := FenceOf(ctx, db, targetProject)
+	if err != nil {
+		return false, ProposeNotControlled, fmt.Errorf("store.CanPropose: %w", err)
+	}
+	switch {
+	case tf.Family == family && tf.Compartment:
+	case tf.Family == "" && tf.Outer.FencesOutbound():
+		covers, err := StandingFlowCovers(ctx, db, family, targetProject, core.ItemKindTask)
+		if err != nil {
+			return false, ProposeNoFlow, fmt.Errorf("store.CanPropose: %w", err)
+		}
+		if !covers {
+			return false, ProposeNoFlow, nil
+		}
+	default:
+		return false, ProposeNotControlled, nil
+	}
+	if !access.WriteClearedKind(ctx, targetProject, core.ItemKindTask) {
+		return false, ProposeNotCleared, nil
+	}
+	return true, ProposeAllowed, nil
+}
+
 // CanReadSession is CanRead for a session row: may a session bound to
 // callerProject read a session recorded under sessionProject, its row, its
 // name and its findings? A session's project says where it ran, not who it
