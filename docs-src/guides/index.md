@@ -48,7 +48,10 @@ commits no tracked work accounts for.
 is your own account: with peer_auth, the daemon runs as an OS account of its
 own, names each caller by its uid, and opens a locked project to an agent only
 after you approve it. [Security and privacy](/concepts/security/) explains how
-these fit together.
+these fit together. [Verify a warrant (for executors)](/guides/verify-a-warrant/)
+is the specification for a program outside Seamless that carries out an action
+only once you approved it: the warrant's canonical form, its passkey and SSH
+proofs, every check in order, and test vectors for any language.
 
 The last three are operational. [Import, back up & restore](/guides/data/) covers
 the daily backups a release install takes on its own and restoring one from the

@@ -1141,6 +1141,7 @@ seamlessd approvers enroll-code <passkey|touchid> --key <fingerprint>
 seamlessd approvers add
 seamlessd approvers approve [--code CODE]
 seamlessd approvers list [--json]
+seamlessd approvers export --warrants
 seamlessd approvers remove <id>
 seamlessd approvers reset --yes
 ```
@@ -1174,9 +1175,22 @@ Touch ID key, which signs for it.
   else, a script or a pipe, it refuses before it opens anything, with or
   without `--code`, and no flag skips the question. A code works once, for 10
   minutes. Run it as the daemon's account under peer_auth, else as yourself.
-- `list` prints the enrolled credentials: id, kind, name, how each was enrolled
-  and when it was last used. `--json` prints them as JSON. It also names waiting
-  passkeys (`pending` in JSON, only while one waits).
+- `list` prints the enrolled credentials: id, kind, name, the key's
+  fingerprint, how each was enrolled and when it was last used. `--json` prints
+  them as JSON (`fingerprint` among the fields). It also names waiting passkeys
+  (`pending` in JSON, only while one waits).
+- `export --warrants` prints the pinned-keys document warrant executors pin
+  (`seamless.warrant-keys/1`, see
+  [Verify a warrant](https://thereisnospoon.org/docs/guides/verify-a-warrant/#the-pinned-keys-document)): the
+  relying party and origins this daemon serves, and every passkey enrolled under
+  that relying party, with its credential id, COSE key, the same key as a PEM
+  public key, and its fingerprint. Only the document goes to stdout, so it can
+  be redirected to a file; stderr lists the fingerprints to check against
+  `list` before an executor pins it, and how many passkeys were left out
+  (enrolled under another relying party, or before relying parties were
+  recorded). Touch ID keys are never exported: they cannot sign a warrant. An
+  executor never fetches keys, so export again and re-pin after adding or
+  removing a passkey.
 - `remove` deletes one credential. Leases it already approved are untouched; the
   browsers it had signed in are signed out.
 - `reset --yes` deletes every credential and every unused code, revokes every
