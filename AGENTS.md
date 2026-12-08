@@ -1211,6 +1211,39 @@ any of it.
   live feed, and check state after every write. A new surface gets a row
   there.
 
+### Family fences (`internal/store/fences.go`, `family_change.go`, `internal/access/fences.go`)
+
+A fenced family (migration 064) isolates several projects as one unit; open
+families stay in the `project_families` setting and only add sibling
+briefings. Plan family-fences-board-warrants; design note FF1.
+
+- **A member's role is its own isolation column**: open is a plain member,
+  confidential or sealed a compartment at that level. `store.FenceOf` derives
+  Inner and Outer, and `IsolationOf` (with `IsolatedSlugs`) returns Outer, the
+  level a project presents to the outside. So `SetProjectIsolation`,
+  `TightenProjectIsolation` and `LoosenProjectIsolation` refuse a member
+  (`ErrFamilyMember`), and the open-family writers refuse a fenced name or
+  member: membership, roles, levels and standing flows change only through
+  `PreviewFamilyChange`/`ApplyFamilyChange`.
+- **The matrix judges each side by `Fence.Facing`** (Inner inside one
+  family, Outer otherwise), in `readsFence`/`writesFence`, which the
+  family-change preview shares. With no fenced family every fence is the
+  project's own state and the matrix is the old one; enforcement never reads
+  the `family_fences` switch.
+- **A write names its item kind where a standing flow could carry it**
+  (`CanWriteKind`, `access.WriteClearedKind`; `resolveWriteScope` passes its
+  tool's kind). `CanWrite` is kind "", which no flow carries.
+- **Labels are normalized at the request** (`access.Topology`): a plain
+  member's slug becomes `family:<name>`, a compartment adds its family's
+  label. History rows (sessions, grants, moves) keep naming projects; only a
+  recorded flow's `from_project` may hold a family label.
+- **A family change is applied with a decision bound to its preview hash**
+  (SHA-256 over the effects' RFC 8785 form, built as an explicit tree for
+  `jcs.Encode`, never from `encoding/json` output). A release is the owner's,
+  with the passkey under peer_auth; a pure tightening takes a confirm from
+  whoever the surface allows. The store verifies no assertion and records no
+  event: the surface does both.
+
 ### The session flag (`internal/transcripts`)
 
 `session_update`/`session_end`'s `verdict` and `reason` (fields, not a tool:
