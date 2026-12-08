@@ -143,7 +143,13 @@ func relayHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger,
 					return
 				}
 			}
-			ctx = access.WithView(ctx, view.WithReach(states.Open, states.Fenced))
+			// A family-shaped entry needs family_fences on to reach anything;
+			// its view carries the chain the relay reported (RelayChainViewNamed).
+			family := false
+			if _, shaped := view.FamilyShaped(); shaped {
+				family = leases.familyFences != nil && leases.familyFences(ctx)
+			}
+			ctx = access.WithView(ctx, view.WithReachStates(states.States(family)))
 		default:
 			if policy.HasLocked() {
 				view = relayLeasedView(ctx, view, leases, logger)

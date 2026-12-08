@@ -10,6 +10,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -56,8 +57,9 @@ func peerAuthChecks(ctx context.Context, cfg config.Config, db *sql.DB, env peer
 			"that holds no lease the owner approved (the TCP bearer key never holds one)", strings.Join(locked, ", "), strings.Join(policy.ForceLocked(), ", "))})
 		out = append(out, approverCheck(ctx, db, runtime.GOOS))
 	}
+	familyFences := familyFencesOn(ctx, cfg, db)
 	for _, e := range policy.RestrictedEntries() {
-		row, rerr := restrictedRow(ctx, db, policy, e)
+		row, rerr := restrictedRow(ctx, db, policy, e, familyFences)
 		if rerr != nil {
 			out = append(out, check{statusFail, restrictedCheckName, "projects: " + rerr.Error()})
 			continue
@@ -66,7 +68,7 @@ func peerAuthChecks(ctx context.Context, cfg config.Config, db *sql.DB, env peer
 	}
 	// A relay's restricted accounts that shape their reach: one row each. The
 	// plain ones are named in the relay's own row (relayMappingChecks).
-	relayRows, rerr := relayRestrictedRows(ctx, db, policy)
+	relayRows, rerr := relayRestrictedRows(ctx, db, policy, familyFences)
 	out = append(out, relayRows...)
 	if rerr != nil {
 		out = append(out, check{statusFail, relayRestrictedCheckName, "projects: " + rerr.Error()})
@@ -199,6 +201,21 @@ func (rt *peerAuthRuntime) restrictedReachWarnings() []string {
 		}
 	}
 	return out
+}
+
+// familyFencesOn reports the family_fences feature as serve resolves it: the
+// file and its environment, then the console's stored override when the
+// database is at hand. One that cannot be read is off.
+func familyFencesOn(ctx context.Context, cfg config.Config, db *sql.DB) bool {
+	feats := cfg.Features
+	if db != nil {
+		f, _, err := store.FeaturesConfig(ctx, db, cfg.Features)
+		if err != nil {
+			return false
+		}
+		feats = f
+	}
+	return features.Enabled(feats, features.FamilyFences)
 }
 
 // pathWithin reports whether path is dir or lies inside it, lexically.
