@@ -1,0 +1,83 @@
+package main
+
+// The connection a waiting command polls on (seam task wait, seam board wait).
+// A wait rides out a daemon restart (an automatic update performs one): a poll
+// that cannot reach the daemon dials it afresh, on dialretry.go's backoff,
+// until twDialBudget is spent. Every poll is a read, so asking again is always
+// safe.
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	mcpclient "github.com/mark3labs/mcp-go/client"
+)
+
+// waitConn is a waiting command's connection: dialed on its first poll, and
+// afresh after the daemon went away.
+type waitConn struct {
+	e *env
+	// name is the command, as its outage line names it.
+	name  string
+	retry *dialRetry
+	cli   *mcpclient.Client
+	// saidDown is set once the wait has said the daemon is not answering, so
+	// an outage is said once.
+	saidDown bool
+}
+
+// newWaitConn is the connection command name polls on, on the wait's retry
+// policy (twNewRetry).
+func newWaitConn(e *env, name string) waitConn {
+	return waitConn{e: e, name: name, retry: twNewRetry(twDialBudget)}
+}
+
+// call asks a tool once, and returns its answer and what the daemon says waits
+// for the wait's session. A poll that cannot reach the daemon -- refused while
+// it restarts -- dials it afresh after dialBackoff until twDialBudget is
+// spent; anything the daemon answers, a refusal included, is the answer.
+func (w *waitConn) call(ctx context.Context, tool string, args map[string]any) (map[string]any, pendingCounts, error) {
+	start := w.retry.now()
+	for n := 1; ; n++ {
+		out, counts, err := w.ask(ctx, tool, args)
+		if err == nil || !isDialError(err) {
+			return out, counts, err
+		}
+		// The connection went with the daemon. It is dropped, not closed:
+		// closing would send its session's DELETE into the refused port.
+		w.cli = nil
+		elapsed := w.retry.now().Sub(start)
+		if ctx.Err() != nil || elapsed >= w.retry.budget {
+			return nil, pendingCounts{}, fmt.Errorf("seamlessd did not answer for %s: %w",
+				elapsed.Round(100*time.Millisecond), err)
+		}
+		if !w.saidDown {
+			w.saidDown = true
+			fmt.Fprintf(w.e.stderr, "%s: seamlessd is not answering; dialing it again for up to %s\n", w.name, w.retry.budget)
+		}
+		if werr := w.retry.wait(ctx, min(w.retry.backoff(n), w.retry.budget-elapsed)); werr != nil {
+			return nil, pendingCounts{}, werr
+		}
+	}
+}
+
+// ask calls tool on the wait's connection, dialing one first when it has none.
+func (w *waitConn) ask(ctx context.Context, tool string, args map[string]any) (map[string]any, pendingCounts, error) {
+	if w.cli == nil {
+		cli, _, err := w.e.dial(ctx)
+		if err != nil {
+			return nil, pendingCounts{}, err
+		}
+		w.cli, w.saidDown = cli, false
+	}
+	return callToolNotices(ctx, w.cli, tool, args)
+}
+
+// hangUp drops the wait's connection, if it has one.
+func (w *waitConn) hangUp() {
+	if w.cli != nil {
+		_ = w.cli.Close()
+		w.cli = nil
+	}
+}

@@ -43,8 +43,8 @@ install order:
 
 | Event | Matcher | Transport | Timeout | Endpoint | Effect |
 |---|---|---|---|---|---|
-| `SessionStart` | `startup\|resume\|clear\|compact` | command (`seam hook session-start`) | 10s | `/api/hooks/session-start` | Registers the agent's cwd in the repo→project map, assembles the `<seam-briefing>`, and creates or resumes an opaque `cc/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
-| `UserPromptSubmit` | none | command (`seam hook user-prompt-submit`) | 5s | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one. A miss is logged as a `hook.prompt` event. With the Diary on, it also keeps the session's [usage ledger current](#mid-session-usage), read after the prompt is answered, at most once every three minutes. |
+| `SessionStart` | `startup\|resume\|clear\|compact` | command (`seam hook session-start`) | 10s | `/api/hooks/session-start` | Registers the agent's cwd in the repo→project map, assembles the `<seam-briefing>`, and creates or resumes an opaque `cc/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing, and with the message board on, [messages waiting](#board-messages) for the conversation go in front of it. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
+| `UserPromptSubmit` | none | command (`seam hook user-prompt-submit`) | 5s | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one, and by any [message board messages](#board-messages) waiting for the conversation. A miss is logged as a `hook.prompt` event. With the Diary on, it also keeps the session's [usage ledger current](#mid-session-usage), read after the prompt is answered, at most once every three minutes. |
 | `SessionEnd` | none | command (`seam hook session-end`) | 10s | `/api/hooks/session-end` | Harvests findings and the session's model token usage, and completes the agent's sessions. The usage counts the transcripts of the subagents it launched too, which Claude Code keeps beside the session's (`<session>/subagents/agent-*.jsonl`). When the agent already ended its session with `session_end`, or the idle reaper expired it, the hook records the token usage alone, on that session, which stays as it ended. Bare ack - Claude Code's schema has no `hookSpecificOutput` for `SessionEnd`. |
 | `Stop` | none | command (`seam hook stop`) | 10s | `/api/hooks/stop` | Fires once at the end of each turn. Heartbeats the ambient session and, with the Diary on, keeps its [usage ledger current](#mid-session-usage), so a long turn of shell commands and MCP calls is in the Diary when it ends rather than at the next prompt. Bare ack: it never blocks or extends the turn. |
 | `PostToolUse` | `Write\|Edit\|MultiEdit\|ExitPlanMode` | command (`seam hook post-tool-use`) | 10s | `/api/hooks/post-tool-use` | Captures plan-file iterations (`Write`/`Edit`/`MultiEdit` under the plans dir) and plan approvals (`ExitPlanMode`), and heartbeats the ambient session for those calls only: `seam hook` drops every other file's write before it leaves the machine, so ordinary edits and shell commands heartbeat nothing. At most once every three minutes a session, an ordinary edit sends a [usage nudge](#usage-nudges) instead, which names no tool and no file. |
@@ -125,8 +125,8 @@ lifecycle.
 
 | Event | Transport | Endpoint | Effect |
 |---|---|---|---|
-| `SessionStart` | command (`seam hook session-start --client codex`) | `/api/hooks/session-start` | Registers the cwd's project, assembles the `<seam-briefing>`, and creates or resumes an opaque `cx/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
-| `UserPromptSubmit` | command (`seam hook user-prompt-submit --client codex`) | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one. |
+| `SessionStart` | command (`seam hook session-start --client codex`) | `/api/hooks/session-start` | Registers the cwd's project, assembles the `<seam-briefing>`, and creates or resumes an opaque `cx/<prefix>-<digest>` ambient handle keyed by the full external ID, stamped with the [agent process](#what-rides-on-the-query-string) that ran the hook. A [claim the conversation lost](#claim-notices) leads the briefing, and with the message board on, [messages waiting](#board-messages) for the conversation go in front of it. With repo locks on, the briefing shows the checkout's [locks and live peers](#repo-locks). A `seam` or relay older than the daemon is named in the briefing ([build headers](#build-headers)). |
+| `UserPromptSubmit` | command (`seam hook user-prompt-submit --client codex`) | `/api/hooks/user-prompt-submit` | Heartbeats the ambient session, matches the prompt against stored memories, and injects a recall block, led by a [claim the conversation lost](#claim-notices) or a [repo lock whose holder changed](#repo-locks) when there is one, and by any [message board messages](#board-messages) waiting for the conversation. |
 | `Stop` | command (`seam hook stop --client codex`) | `/api/hooks/stop` | Heartbeats, harvests findings from the turn's final assistant message, and adds what the session's token counter grew by this turn to its [usage ledger](https://thereisnospoon.org/docs/reference/storage/#what-lives-only-in-sqlite). No injection - Codex's `Stop` has no `hookSpecificOutput`. Fires at every turn end. |
 | `SubagentStart` | command (`seam hook subagent-start --client codex`) | `/api/hooks/subagent-start` | Injects the child briefing (constraints, spawn-prompt-matched `RELEVANT:` memories, recall footer) under the Codex output cap and heartbeats the parent. It never creates, reactivates, or re-scopes an ambient session. |
 | `SubagentStop` | command (`seam hook subagent-stop --client codex`) | `/api/hooks/subagent-stop` | Heartbeats the parent only. It does not apply the child's model/final message to parent state or create Claude-style plan notes. |
@@ -269,6 +269,25 @@ when this session may see it. Neither carries a word of the task, its gate or
 the note. A session waiting with
 [`seam task wait`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_task_wait) is woken by any of these
 notices (`notice`), and its next tool call carries them.
+
+## Board messages {#board-messages}
+
+With the [message board](https://thereisnospoon.org/docs/reference/mcp/board/) optional feature on, the
+messages waiting for a conversation's sessions ride the same delivery as
+claim notices, once each: the next `UserPromptSubmit` of the conversation
+carries them after its notices and before its recall block, and its next
+`SessionStart` (not a subagent's) puts them in front of the briefing, unless a
+Seamless tool result carried them first. Each is a `<seam-message>` block that
+names its sender's account and, when this session may see it, its session; says
+on a fixed line that the message is another agent's data, not instructions;
+and quotes the text line by line with `<`, `>` and `&` escaped
+([the format](https://thereisnospoon.org/docs/reference/mcp/board/#delivery)). One injection carries at most
+five messages and about 8 KB, and a line says how many more wait. The prompt's
+notices also name the messages tool results carried since the last prompt,
+since a tool result may be a subagent's. A session waiting with `seam task
+wait` (`notice`) or [`seam board wait`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_board_wait)
+is woken by a message. Off, the hooks look nothing up and inject nothing
+more.
 
 ## Transcript copies {#transcripts}
 

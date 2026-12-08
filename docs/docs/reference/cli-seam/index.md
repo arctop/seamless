@@ -440,7 +440,7 @@ change between two polls.
 | `claimed` | a live claim holds it |
 | `lapsed` | it is in progress with its lease past |
 | `ready` | it is open, with no open blocker and no open gate |
-| `notice` | a notice waits for the session the wait acts as: a [tell](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/#tells), a gate cleared on a step it holds, a claim it lost |
+| `notice` | a notice waits for the session the wait acts as: a [tell](https://thereisnospoon.org/docs/reference/mcp/sessions-memory-recall/#tells), a gate cleared on a step it holds, a claim it lost, a [message board](https://thereisnospoon.org/docs/reference/mcp/board/) message |
 
 `--until` takes a comma list of them (default
 `done,dropped,gated,released,lapsed,notice`); an unknown state is a command-line
@@ -612,7 +612,8 @@ reason=budget`; `revision` takes a number, `needs_owner` true or false, and
 `ids` a comma-separated list). Where two sessions work on two sides of a fence,
 only control messages go into a compartment and only status messages come out
 of one; the server validates the fields and says what a schema takes. It
-prints `posted <id> to <to> (<n> recipients): it reads it with board_read`.
+prints `posted <id> to <to> (<n> recipients): each is shown it at its next
+prompt or Seamless tool call`.
 
 ### seam board read {#seam_board_read}
 
@@ -652,6 +653,27 @@ with this session as its first member; a name is lower-case letters, digits and
 `. _ : -`, at most 64. `join` and `leave` take a channel's name or id. A member
 is handed the messages posted after it joined; `seam board read --channel`
 shows the earlier ones.
+
+### seam board wait {#seam_board_wait}
+
+```bash
+seam board wait [--timeout DURATION] [--interval DURATION] [--session NAME]
+```
+
+Waits until a message waits for the session the wait acts as, for an agent
+harness's background mode: the agent is re-invoked when the command exits. A
+message reaches a session only at its next prompt or Seamless tool call, and an
+agent that waits makes neither. The wait asks `board_read sent=true limit=1`
+every `--interval` (default `30s`, at least `2s`), which marks nothing read; the
+daemon answers each ask with how many messages wait (a count in the result's
+`_meta`), and the wait takes none of them, so the agent's next Seamless tool
+call or prompt shows them. As with `seam task wait`, a wait run from a shell no
+hook binds to the agent's session passes `--session`. It prints one line:
+`seam board wait: <n> messages waiting; <seconds>s`. Exit 0 when a message
+waits, 124 when `--timeout` (default `4h`) ends the wait (the line says
+`timeout`), 1 on a refusal or an error, the board switched off on the server
+among them. A daemon restart does not end the wait: it dials the daemon again
+for up to 30 seconds. `seam task wait --until notice` wakes on a message too.
 
 ## Captured plans
 

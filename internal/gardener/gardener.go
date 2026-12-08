@@ -559,8 +559,10 @@ func (s *Service) pruneDeliveredNotices(ctx context.Context) {
 // first pass after its last lease lapses reaps it. It flips each to expired,
 // returns the lapsed task claims it still held to the queue and frees the
 // repo locks it still held, with a notice to the session for each
-// (store.ReleaseReapedClaims, store.ReleaseReapedRepoLocks), and records a
-// session.ended event stamped reason=expired. Best-effort: a failure is logged, not returned, so a
+// (store.ReleaseReapedClaims, store.ReleaseReapedRepoLocks), takes it off
+// the message board's channels with what waited for it there expired
+// (store.EndBoardSession), and records a session.ended event stamped
+// reason=expired. Best-effort: a failure is logged, not returned, so a
 // reap problem never aborts the pass. This is the backstop for the fact that an
 // active session is only otherwise cleared by an explicit session_end or the
 // SessionEnd hook, neither of which fires on a crash/kill.
@@ -596,6 +598,9 @@ func (s *Service) reapStaleSessions(ctx context.Context) {
 		locks, lerr := store.ReleaseReapedRepoLocks(ctx, s.db, sess.ID, now)
 		if lerr != nil {
 			s.logger.Warn("gardener: reap release repo locks", "session", sess.ID, "error", lerr)
+		}
+		if _, _, berr := store.EndBoardSession(ctx, s.db, sess.ID, now); berr != nil {
+			s.logger.Warn("gardener: reap board", "session", sess.ID, "error", berr)
 		}
 		payload := map[string]any{"reason": "expired", "reaped": true, "claims_released": released}
 		if locks > 0 {

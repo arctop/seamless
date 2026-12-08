@@ -299,15 +299,17 @@ func TestBoardChannel_MembershipAndCursors(t *testing.T) {
 	post := callJSON(t, ctx, a, "board_post", map[string]any{"to": "channel:mission-42", "text": "channel one"})
 	require.Equal(t, "channel:mission-42", post["to"])
 	require.EqualValues(t, 1, post["recipients"], "every member but the sender")
-	callJSON(t, ctx, b, "board_post", map[string]any{"to": "channel:mission-42", "text": "b's reply"})
 
+	// b reads before its next other call, which would carry the message
+	// itself (the notice path, board_deliver.go).
 	gotB := bdMessages(t, callJSON(t, ctx, b, "board_read", map[string]any{}))
-	require.Equal(t, []string{"channel one"}, bdTexts(gotB), "not what came before it joined, not its own post")
+	require.Equal(t, []string{"channel one"}, bdTexts(gotB), "not what came before it joined")
 	require.Equal(t, "channel:mission-42", gotB[0]["to"])
 	require.Equal(t, "cc/a", gotB[0]["from"])
+	callJSON(t, ctx, b, "board_post", map[string]any{"to": "channel:mission-42", "text": "b's reply"})
 	gotA := bdMessages(t, callJSON(t, ctx, a, "board_read", map[string]any{}))
 	require.Equal(t, []string{"b's reply"}, bdTexts(gotA))
-	require.Empty(t, bdMessages(t, callJSON(t, ctx, b, "board_read", map[string]any{})), "read once")
+	require.Empty(t, bdMessages(t, callJSON(t, ctx, b, "board_read", map[string]any{})), "read once, not its own post")
 
 	hist := callJSON(t, ctx, b, "board_read", map[string]any{"channel": "mission-42"})
 	require.Equal(t, []string{"before b joined", "channel one", "b's reply"}, bdTexts(bdMessages(t, hist)))

@@ -166,7 +166,8 @@ func TestRegistry_MessageBoardEntry(t *testing.T) {
 	require.Equal(t, []string{"board_post", "board_read", "board_channel"}, f.Tools)
 	require.Empty(t, f.NavIDs, "the board owns no console screen yet")
 	require.Empty(t, f.RoutePrefixes)
-	require.Empty(t, f.Surfaces)
+	require.Equal(t, []string{"the messages delivered in prompt injections, session-start briefings and tool results"},
+		f.Surfaces, "its delivery rides surfaces other features own")
 	require.Empty(t, f.Skill)
 	require.False(t, f.Default, "optional features ship off")
 

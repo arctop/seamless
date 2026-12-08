@@ -20,13 +20,13 @@ func TestBoardPost_PostsTheMessage(t *testing.T) {
 	fx := newDaemonFixture(t, map[string]toolFunc{
 		"board_post": fixedReply(`{"status":"posted","id":"` + bdMsg + `","to":"cc/example-peer","to_kind":"session",` +
 			`"recipients":1,"sent_at":"2026-12-07T10:00:00.000000000Z","from":"cc/example-agent",` +
-			`"delivery":"the recipient reads it with board_read"}`),
+			`"delivery":"Seamless shows it to each recipient once, at its next prompt or Seamless tool call; board_read takes it sooner"}`),
 	}, nil, "")
 	stdout, stderr, code := fx.run(t, "board", "post", "cc/example-peer", "--text", "the build is green",
 		"--ref", "01KTASKTASKTASKTASKTASKTAS", "--ref", "01KNOTENOTENOTENOTENOTENOT", "--reply-to", bdMsg,
 		"--session", "cc/example-agent")
 	require.Equal(t, 0, code, stderr)
-	require.Equal(t, "posted "+bdMsg+" to cc/example-peer (1 recipient): it reads it with board_read\n", stdout)
+	require.Equal(t, "posted "+bdMsg+" to cc/example-peer (1 recipient): each is shown it at its next prompt or Seamless tool call\n", stdout)
 	call := fx.lastCall(t)
 	require.Equal(t, "board_post", call.name)
 	require.Equal(t, map[string]any{"to": "cc/example-peer", "text": "the build is green", "session": "cc/example-agent",
@@ -90,7 +90,7 @@ func TestBoardPost_TypedAndReplies(t *testing.T) {
 
 	stdout, stderr, code := fx.run(t, "board", "post", "--reply-to", bdMsg, "--text", "on it")
 	require.Equal(t, 0, code, stderr)
-	require.Equal(t, "posted "+bdMsg+" to a session in account _example_agent (1 recipient): it reads it with board_read\n", stdout)
+	require.Equal(t, "posted "+bdMsg+" to a session in account _example_agent (1 recipient): each is shown it at its next prompt or Seamless tool call\n", stdout)
 	require.Equal(t, map[string]any{"session": "", "reply_to": bdMsg, "text": "on it"}, fx.lastCall(t).args)
 }
 

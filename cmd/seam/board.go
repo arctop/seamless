@@ -171,8 +171,8 @@ func runBoardPost(ctx context.Context, e *env, o *boardPostOpts, pos []string) e
 	if *o.asJSON {
 		return writeRaw(e.stdout, []byte(raw))
 	}
-	fmt.Fprintf(e.stdout, "posted %s to %s (%d recipient%s): it reads it with board_read\n", str(out["id"]), str(out["to"]),
-		int(num(out["recipients"])), bdPlural(int(num(out["recipients"]))))
+	fmt.Fprintf(e.stdout, "posted %s to %s (%d recipient%s): each is shown it at its next prompt or Seamless tool call\n",
+		str(out["id"]), str(out["to"]), int(num(out["recipients"])), bdPlural(int(num(out["recipients"]))))
 	return nil
 }
 

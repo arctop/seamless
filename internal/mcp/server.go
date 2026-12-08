@@ -381,6 +381,10 @@ type Server struct {
 	// moves are the move children whose briefing this server found sent
 	// (conversation.go, moveNews).
 	moves moveSeen
+
+	// boardRecap holds the board messages each session was handed in tool
+	// results since its last prompt (board_deliver.go).
+	boardRecap boardRecapLog
 }
 
 // NumTools returns the number of registered MCP tools. doctor asserts it equals
