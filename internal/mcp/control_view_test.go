@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -368,6 +369,9 @@ func TestControlView_ProposalsArePlanSteps(t *testing.T) {
 	require.ErrorIs(t, err, store.ErrTaskApproval, "never the dispatcher's")
 	_, err = store.ApproveTasks(r.ctx, r.db, []string{id}, store.TaskApprovalDecision{Hashes: map[string]string{id: previews[0].Hash}},
 		time.Now())
+	require.ErrorIs(t, err, store.ErrTaskApproval, "never the owner's account off the console")
+	_, err = store.ApproveTasks(store.AsOwnerConsole(r.ctx), r.db, []string{id},
+		store.TaskApprovalDecision{Hashes: map[string]string{id: previews[0].Hash}}, time.Now())
 	require.NoError(t, err)
 	row = requireRow(t, callJSON(t, r.ctx, d, "tasks_list", map[string]any{"id": id})["tasks"].([]any)[0])
 	require.Equal(t, map[string]any{"state": "approved", "hash": previews[0].Hash}, row["approval"])
@@ -386,6 +390,45 @@ func TestControlView_ProposalsArePlanSteps(t *testing.T) {
 	drop := requireRow(t, callJSON(t, r.ctx, d, "tasks_add", map[string]any{"project": cvVault, "title": "a second thought"}))
 	dropped := requireRow(t, callJSON(t, r.ctx, d, "tasks_update", map[string]any{"id": drop["id"], "status": "dropped"}))
 	require.Equal(t, "dropped", dropped["status"])
+}
+
+// A line appended to an approved task keeps its approval only from a session
+// homed in its project (or the console's owner path, store's test): an MCP
+// caller no session names -- an agent in the owner's own account included --
+// returns it to proposed. No tool approves a task.
+func TestControlView_AppendKeepsApprovalOnlyFromHome(t *testing.T) {
+	r := newCVRig(t, true)
+	id, err := core.NewID()
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	require.NoError(t, store.CreateTask(r.ctx, r.db, core.Task{ID: id, ProjectSlug: cvTracker, Title: "triage the backlog",
+		Status: core.TaskOpen, Approval: core.TaskApproval{State: core.TaskApprovalProposed}, CreatedAt: now, UpdatedAt: now}))
+	approve := func() {
+		t.Helper()
+		previews, err := store.PreviewTaskApprovals(r.ctx, r.db, []string{id})
+		require.NoError(t, err)
+		_, err = store.ApproveTasks(store.AsOwnerConsole(r.ctx), r.db, []string{id},
+			store.TaskApprovalDecision{Hashes: map[string]string{id: previews[0].Hash}}, time.Now())
+		require.NoError(t, err)
+	}
+	approve()
+
+	home := r.ownerIn(cvTracker)
+	out := callJSON(t, r.ctx, home, "tasks_update", map[string]any{"id": id, "body_append": "a line from home"})
+	require.Equal(t, "approved", out["approval"].(map[string]any)["state"])
+	require.NotContains(t, out, "approval_returned")
+
+	anon := r.dial("owner", "")
+	out = callJSON(t, r.ctx, anon, "tasks_update", map[string]any{"id": id, "body_append": "a line from nobody named"})
+	require.Equal(t, map[string]any{"state": "proposed", "hash": ""}, out["approval"])
+	require.Contains(t, out["approval_returned"], "proposed again")
+	got, err := store.TaskByID(r.ctx, r.db, id)
+	require.NoError(t, err)
+	require.True(t, got.Approval.Proposed())
+
+	for _, tool := range mcpserver.Catalog() {
+		require.NotContains(t, strings.ToLower(tool.Name), "approve", "no tool approves a task")
+	}
 }
 
 // A proposal into a standalone fenced project needs an open standing flow of

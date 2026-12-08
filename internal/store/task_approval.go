@@ -10,9 +10,9 @@ package store
 // byte of the task (TaskApprovalOf). A later change of that content returns
 // the task to proposed (approvalTextDemotes, demoteIfChanged): its title or
 // body replaced, its dependencies changed, its project moved, or a line
-// appended by anyone but the owner or a session homed in its project. Status,
-// gate and claim changes never demote, so a worker's progress never kicks a
-// running task back.
+// appended by anyone but the console acting as the owner (AsOwnerConsole) or
+// a session homed in its project. Status, gate and claim changes never
+// demote, so a worker's progress never kicks a running task back.
 
 import (
 	"context"
@@ -85,8 +85,8 @@ func TaskContentHash(t core.Task) (string, error) {
 // approvalTextDemotes reports whether an update returns the approved task it
 // began on (before) to proposed for its text (after is the row the update
 // will write): the title or the body replaced with other text, the project
-// moved (the hash names it), or a line appended by anyone but the owner or a
-// session homed in the task's project (appendKeepsApproval). A task that is
+// moved (the hash names it), or a line appended by anyone but the console's
+// owner path or a session homed in the task's project (appendKeepsApproval). A task that is
 // not approved has nothing to lose. Its dependencies are demoteIfChanged's.
 func approvalTextDemotes(ctx context.Context, tx *sql.Tx, before, after core.Task, patch TaskPatch, actor string) (bool, error) {
 	if before.Approval.State != core.TaskApprovalApproved {
@@ -104,22 +104,51 @@ func approvalTextDemotes(ctx context.Context, tx *sql.Tx, before, after core.Tas
 }
 
 // appendKeepsApproval reports whether a line actor appends to an approved
-// task in project keeps its approval (F4): actor is a session homed in that
-// project, or no session at all -- the owner's own surfaces (the console, the
-// CLI, the gardener) -- while no restricted account speaks. Any other
-// session's line demotes the task, a restricted account's always.
+// task in project keeps its approval (F4). Exactly two writers keep it: the
+// console's own write path acting as the owner (OwnerConsole), and a session
+// homed in that project. Everything else demotes the task -- a session homed
+// elsewhere, a restricted account, an MCP caller no session names, a seam
+// command run with no session, the gardener -- because the owner's account
+// runs ordinary agents too (owner answer M2), and "no session" says nothing
+// about who wrote the line.
 func appendKeepsApproval(ctx context.Context, tx *sql.Tx, actor, project string) (bool, error) {
-	if actor != "" {
-		var home string
-		err := tx.QueryRowContext(ctx, `SELECT project_slug FROM sessions WHERE id = ?`, actor).Scan(&home)
-		switch {
-		case err == nil:
-			return home == project, nil
-		case !errors.Is(err, sql.ErrNoRows):
-			return false, fmt.Errorf("the appending session's project: %w", err)
-		}
+	if OwnerConsole(ctx) {
+		return true, nil
 	}
-	return access.AccountOf(ctx) == "", nil
+	if actor == "" {
+		return false, nil
+	}
+	var home string
+	err := tx.QueryRowContext(ctx, `SELECT project_slug FROM sessions WHERE id = ?`, actor).Scan(&home)
+	switch {
+	case err == nil:
+		return home == project, nil
+	case errors.Is(err, sql.ErrNoRows):
+		return false, nil
+	default:
+		return false, fmt.Errorf("the appending session's project: %w", err)
+	}
+}
+
+// ownerConsoleKey is the context key AsOwnerConsole sets.
+type ownerConsoleKey struct{}
+
+// AsOwnerConsole marks ctx as the console's own write path acting as the
+// owner: the one actor kind, besides a session homed in the task's project,
+// whose appended line keeps an approved task approved, and the only one
+// ApproveTasks accepts. Only the console's handlers call it, after the
+// console has signed the browser in as the owner (and taken whatever
+// assertion the write needs); no MCP tool and no seam command reaches a
+// store call through it.
+func AsOwnerConsole(ctx context.Context) context.Context {
+	return context.WithValue(ctx, ownerConsoleKey{}, true)
+}
+
+// OwnerConsole reports whether ctx is the console's owner write path
+// (AsOwnerConsole) with no restricted account speaking.
+func OwnerConsole(ctx context.Context) bool {
+	marked, _ := ctx.Value(ownerConsoleKey{}).(bool)
+	return marked && access.AccountOf(ctx) == ""
 }
 
 // demoteIfChanged returns the approved task t to proposed, inside the
@@ -205,8 +234,10 @@ type TaskApprovalDecision struct {
 	By     string
 }
 
-// ApproveTasks approves the proposed tasks ids names, for the owner alone (a
-// restricted account's request is refused; the MCP surface never calls it).
+// ApproveTasks approves the proposed tasks ids names, for the owner alone, on
+// the console: ctx must be the console's owner write path (AsOwnerConsole),
+// so an agent in the owner's own account, over MCP or a seam command, never
+// approves anything, and a restricted account's request is refused.
 // Inside one transaction each task must exist, be proposed and unfinished,
 // and hash now (TaskContentHash) to exactly the hash d shows for it --
 // otherwise the world moved since the owner looked, and nothing of the batch
@@ -219,6 +250,9 @@ func ApproveTasks(ctx context.Context, db *sql.DB, ids []string, d TaskApprovalD
 	const op = "store.ApproveTasks"
 	if account := access.AccountOf(ctx); account != "" {
 		return nil, fmt.Errorf("%s: %w: account %s may not approve tasks: approval is the owner's", op, ErrTaskApproval, account)
+	}
+	if !OwnerConsole(ctx) {
+		return nil, fmt.Errorf("%s: %w: tasks are approved on the console, as the owner", op, ErrTaskApproval)
 	}
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("%s: %w: no task named", op, ErrTaskApproval)

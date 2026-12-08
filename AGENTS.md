@@ -1300,13 +1300,18 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   proposal into the caller's family's compartments under its clearance, and
   into a standalone fenced project only through an open standing flow of
   kind task. The control view adjusts or drops only its own proposals before
-  any approval. `store.ApproveTasks` is the owner's alone and binds each task
-  to `TaskContentHash` (RFC 8785 of
-  `{"v":1,"project","title","body","depends_on"}`, an explicit tree for
-  `jcs.Encode`); a later title, body, dependency or project change, or a line
-  appended by anyone but the owner or a session homed in the project,
-  returns it to proposed (F4). Status, gate, claim and commit changes never
-  do. An archive merge returns a merged approval to proposed.
+  any approval. `store.ApproveTasks` binds each task to `TaskContentHash`
+  (RFC 8785 of `{"v":1,"project","title","body","depends_on"}`, an explicit
+  tree for `jcs.Encode`) and accepts only the console's owner write path
+  (`store.AsOwnerConsole`): the owner's account runs ordinary agents (M2), so
+  "no session" or "no restricted account" is never the owner, and
+  `TestApproveTasks_OnlyTheConsoleReachesIt` keeps every package but the store
+  and the console from calling either. A later title, body, dependency or
+  project change, or a line appended by anyone but that console path or a
+  session homed in the project (an unnamed MCP caller, a seam command with
+  no session and the gardener all demote), returns it to proposed (F4).
+  Status, gate, claim and commit changes never do. An archive merge returns
+  a merged approval to proposed.
 - **A family-shaped restricted account's record is placed under its
   clearance at the hooks** (`Handler.judgesClearance`), whatever
   `isolation.requests` says: a conversation homed in a plain member that also

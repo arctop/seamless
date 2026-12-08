@@ -7,6 +7,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,7 +51,7 @@ func taApprove(t *testing.T, db *sql.DB, ids ...string) []core.Task {
 	for _, p := range previews {
 		hashes[p.Task.ID] = p.Hash
 	}
-	got, err := ApproveTasks(ctx, db, ids, TaskApprovalDecision{Hashes: hashes}, taNow)
+	got, err := ApproveTasks(AsOwnerConsole(ctx), db, ids, TaskApprovalDecision{Hashes: hashes}, taNow)
 	require.NoError(t, err)
 	return got
 }
@@ -166,17 +170,24 @@ func TestApproveTasks_RecordsTheHash(t *testing.T) {
 	require.Equal(t, batch, reversed, "a batch's hash does not depend on its order")
 
 	stale := map[string]string{a: hashes[a], b: "sha256:" + hex.EncodeToString(make([]byte, 32))}
+	owner := AsOwnerConsole(ctx)
+	restricted := access.WithView(ctx, taRestrictedView(t))
 	for name, tc := range map[string]struct {
 		ctx context.Context
 		ids []string
 		d   TaskApprovalDecision
 	}{
-		"a hash the preview did not show": {ctx, []string{a, b}, TaskApprovalDecision{Hashes: stale}},
-		"a task with no hash":             {ctx, []string{a, b}, TaskApprovalDecision{Hashes: map[string]string{a: hashes[a]}}},
-		"a native task":                   {ctx, []string{a, native}, TaskApprovalDecision{Hashes: map[string]string{a: hashes[a], native: "sha256:x"}}},
-		"a task named twice":              {ctx, []string{a, a}, TaskApprovalDecision{Hashes: hashes}},
-		"no task":                         {ctx, nil, TaskApprovalDecision{Hashes: hashes}},
-		"a restricted account":            {access.WithView(ctx, taRestrictedView(t)), []string{a, b}, TaskApprovalDecision{Hashes: hashes}},
+		"a hash the preview did not show": {owner, []string{a, b}, TaskApprovalDecision{Hashes: stale}},
+		"a task with no hash":             {owner, []string{a, b}, TaskApprovalDecision{Hashes: map[string]string{a: hashes[a]}}},
+		"a native task":                   {owner, []string{a, native}, TaskApprovalDecision{Hashes: map[string]string{a: hashes[a], native: "sha256:x"}}},
+		"a task named twice":              {owner, []string{a, a}, TaskApprovalDecision{Hashes: hashes}},
+		"no task":                         {owner, nil, TaskApprovalDecision{Hashes: hashes}},
+		// The owner's own account runs ordinary agents (owner answer M2): a
+		// call that is not the console's owner path -- an MCP tool, a seam
+		// command, the gardener -- approves nothing, whatever account it is.
+		"the owner's account off the console": {ctx, []string{a, b}, TaskApprovalDecision{Hashes: hashes}},
+		"a restricted account":                {restricted, []string{a, b}, TaskApprovalDecision{Hashes: hashes}},
+		"a restricted account, marked":        {AsOwnerConsole(restricted), []string{a, b}, TaskApprovalDecision{Hashes: hashes}},
 	} {
 		_, err := ApproveTasks(tc.ctx, db, tc.ids, tc.d, taNow)
 		require.ErrorIs(t, err, ErrTaskApproval, name)
@@ -187,7 +198,7 @@ func TestApproveTasks_RecordsTheHash(t *testing.T) {
 	body := "b's new body"
 	_, err = UpdateTask(ctx, db, b, TaskPatch{Body: &body}, "", taNow)
 	require.NoError(t, err)
-	_, err = ApproveTasks(ctx, db, []string{a, b}, TaskApprovalDecision{Hashes: hashes}, taNow)
+	_, err = ApproveTasks(owner, db, []string{a, b}, TaskApprovalDecision{Hashes: hashes}, taNow)
 	require.ErrorIs(t, err, ErrTaskApproval)
 	require.Contains(t, err.Error(), "preview it again")
 	require.True(t, taGet(t, db, b).Approval.Proposed(), "an adjusted proposal stays proposed")
@@ -211,7 +222,7 @@ func TestApproveTasks_RecordsTheHash(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, core.TaskInProgress, res.Task.Status)
 
-	_, err = ApproveTasks(ctx, db, []string{b}, TaskApprovalDecision{Hashes: map[string]string{b: got[1].Approval.Hash}}, taNow)
+	_, err = ApproveTasks(owner, db, []string{b}, TaskApprovalDecision{Hashes: map[string]string{b: got[1].Approval.Hash}}, taNow)
 	require.ErrorIs(t, err, ErrTaskApproval, "an approved task is not approved twice")
 	read, err := TaskApprovalOf(ctx, db, native)
 	require.NoError(t, err)
@@ -242,7 +253,8 @@ func taRestrictedView(t *testing.T) access.View {
 
 // F4: an approved task returns to proposed when its title or body is
 // replaced, its dependencies change, its project moves, or a line is
-// appended by anyone but the owner or a session homed in its project.
+// appended by anyone but the console acting as the owner (AsOwnerConsole) or
+// a session homed in its project.
 // Status, gate, claim and commit changes never demote, and neither does
 // resending the text it has.
 func TestTaskApproval_DemotionRules(t *testing.T) {
@@ -251,8 +263,9 @@ func TestTaskApproval_DemotionRules(t *testing.T) {
 	tests := []struct {
 		name    string
 		patch   func(blocker string) TaskPatch
-		actor   string // "home", "elsewhere" or "" (no session)
+		actor   string // "home", "elsewhere", "unknown" (no session row) or "" (no session)
 		account bool   // a restricted account's request
+		owner   bool   // the console's owner write path (AsOwnerConsole)
 		demotes bool
 	}{
 		{name: "title replaced", patch: func(string) TaskPatch { return TaskPatch{Title: str("a new title")} }, demotes: true},
@@ -264,7 +277,17 @@ func TestTaskApproval_DemotionRules(t *testing.T) {
 			actor: "elsewhere", demotes: true},
 		{name: "a line from a restricted account", patch: func(string) TaskPatch { return TaskPatch{AppendBody: str("a line")} },
 			account: true, demotes: true},
-		{name: "a line from the owner", patch: func(string) TaskPatch { return TaskPatch{AppendBody: str("a line")} }},
+		// No session says nothing about who wrote the line: an MCP caller no
+		// session names and a seam command run with no session demote, as
+		// the gardener's actor (no session row) does.
+		{name: "a line with no session", patch: func(string) TaskPatch { return TaskPatch{AppendBody: str("a line")} },
+			demotes: true},
+		{name: "a line from an actor no session row names", patch: func(string) TaskPatch { return TaskPatch{AppendBody: str("a line")} },
+			actor: "unknown", demotes: true},
+		{name: "a line from the console as the owner", patch: func(string) TaskPatch { return TaskPatch{AppendBody: str("a line")} },
+			owner: true},
+		{name: "the console's mark under a restricted account", patch: func(string) TaskPatch { return TaskPatch{AppendBody: str("a line")} },
+			owner: true, account: true, demotes: true},
 		{name: "a line from a session homed in its project", patch: func(string) TaskPatch { return TaskPatch{AppendBody: str("a line")} },
 			actor: "home"},
 		{name: "the same title resent", patch: func(string) TaskPatch { return TaskPatch{Title: str("approved")} }},
@@ -293,10 +316,13 @@ func TestTaskApproval_DemotionRules(t *testing.T) {
 				require.NoError(t, CreateSession(ctx, db, core.Session{ID: sid, Name: "sess/" + sid, ProjectSlug: slug,
 					Status: core.SessionActive, CreatedAt: taNow, UpdatedAt: taNow}))
 			}
-			actor := map[string]string{"home": "01HOME", "elsewhere": "01ELSEWHERE"}[tc.actor]
+			actor := map[string]string{"home": "01HOME", "elsewhere": "01ELSEWHERE", "unknown": "gardener"}[tc.actor]
 			uctx := ctx
 			if tc.account {
-				uctx = access.WithView(ctx, taRestrictedView(t))
+				uctx = access.WithView(uctx, taRestrictedView(t))
+			}
+			if tc.owner {
+				uctx = AsOwnerConsole(uctx)
 			}
 			res, err := UpdateTaskDetailed(uctx, db, id, tc.patch(blocker), actor, taNow.Add(time.Hour))
 			require.NoError(t, err)
@@ -454,4 +480,53 @@ func TestMigration067_EveryTaskIsNative(t *testing.T) {
 	require.Equal(t, []string{"old"}, readyTitles(t, db, "demo"))
 	_, err = db.ExecContext(ctx, `UPDATE tasks SET approval_state = 'maybe' WHERE id = '01OLD'`)
 	require.Error(t, err, "the column holds the three states alone")
+}
+
+// Nothing but the console reaches an approval: outside the store and the
+// console, no non-test Go file of the module calls ApproveTasks or marks a
+// context as the console's owner path (AsOwnerConsole) -- so no MCP tool, no
+// seam command, no hook and no gardener pass approves a task or keeps an
+// approval with a line of its own. The owner's account runs ordinary agents
+// (owner answer M2): being that account is not being the console.
+func TestApproveTasks_OnlyTheConsoleReachesIt(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	require.NoError(t, err)
+	_, err = os.Stat(filepath.Join(root, "go.mod"))
+	require.NoError(t, err, "the module root")
+	allowed := []string{filepath.Join(root, "internal", "store") + string(filepath.Separator),
+		filepath.Join(root, "internal", "console") + string(filepath.Separator)}
+	var offenders []string
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			// Dot-dirs hold other trees (worktrees, tool state), never this one's code.
+			if path != root && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules" || d.Name() == "testdata") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		for _, a := range allowed {
+			if strings.HasPrefix(path, a) {
+				return nil
+			}
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, call := range []string{"ApproveTasks(", "AsOwnerConsole("} {
+			if strings.Contains(string(src), call) {
+				rel, _ := filepath.Rel(root, path)
+				offenders = append(offenders, rel+": "+call)
+			}
+		}
+		return nil
+	})
+	require.NoError(t, err)
+	require.Empty(t, offenders, "only the console approves tasks or acts as the owner's console path")
 }
