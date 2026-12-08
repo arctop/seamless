@@ -241,6 +241,14 @@ features:
   # trigger is deleted.
   # env: SEAMLESS_FEATURES_TOOL_RULES
   tool_rules: false
+  # Message board: the board_post, board_read and board_channel MCP tools and
+  # seam board, with which agents' sessions send each other short messages,
+  # directly or in channels they join. A message names its sender as the
+  # transport and the session the call acts as established it, and is never
+  # edited: a correction is a new message that replies to it. Off, the tools
+  # are hidden and seam board says so; no message is deleted.
+  # env: SEAMLESS_FEATURES_MESSAGE_BOARD
+  message_board: false
 
 # The write screens behind features.screening (inert while it is off).
 screening:

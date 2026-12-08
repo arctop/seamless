@@ -31,7 +31,7 @@ const (
 // command renders nothing; help_test pins the converse, that every group a
 // command names is listed here, since a spec in an unlisted group renders
 // nowhere at all.
-var groupOrder = []string{groupAgentLoop, groupKnowledge, groupTasks, groupPlans, groupLocks, groupAccess, groupRestricted, groupObservability, groupCall, groupHooks, groupBridge}
+var groupOrder = []string{groupAgentLoop, groupKnowledge, groupTasks, groupPlans, groupLocks, groupBoard, groupAccess, groupRestricted, groupObservability, groupCall, groupHooks, groupBridge}
 
 // commands returns the migrated command table, in help order.
 //
@@ -76,6 +76,13 @@ func commands() []cmd {
 		lockAcquireCmd,
 		lockReleaseCmd,
 		lockCheckCmd,
+
+		boardPostCmd,
+		boardReadCmd,
+		boardChannelsCmd,
+		boardOpenCmd,
+		boardJoinCmd,
+		boardLeaveCmd,
 
 		accessRequestCmd,
 		approveCmd,

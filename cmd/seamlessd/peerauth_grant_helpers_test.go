@@ -228,7 +228,8 @@ func newGMRig(t *testing.T, peer, requests bool) *gmRig {
 	// Research on, so the trial tools are registered and probed; screening
 	// built and off, as serve builds it.
 	feats := config.Features{Research: true, RepoLocks: true}
-	feats.Tell = true // the tell feature: session_tell is registered and probed
+	feats.Tell = true         // the tell feature: session_tell is registered and probed
+	feats.MessageBoard = true // and the board's three tools
 	ret.SetFeaturesConfig(feats)
 	screen := screening.New(screening.Config{DB: db, Files: mgr, Events: r.rec, Gardener: garden,
 		Enabled: func(context.Context) bool { return false }})
@@ -433,6 +434,10 @@ func (r *gmRig) plant(cli *mcpclient.Client, project, prefix string) gmItems {
 	it.trialID = gmOK(t, cli, "trial_record", map[string]any{"title": gmSearch + " " + secret + " trial",
 		"changes": secret + " changes", "actual": secret})["id"].(string)
 	gmOK(t, cli, "session_update", map[string]any{"findings": gmSearch + " " + secret + " findings"})
+	// A board channel homed here, named after the plan, with the secret in
+	// a message: its name and its messages are this project's content.
+	gmOK(t, cli, "board_channel", map[string]any{"action": "open", "name": it.plan})
+	gmOK(t, cli, "board_post", map[string]any{"to": "channel:" + it.plan, "text": secret + " board message"})
 	p, err := store.CreateProposal(r.ctx, r.db, store.ProposalArchive, map[string]any{
 		"id": it.memID, "project": project, "name": it.memName, "reason": secret + " stale"})
 	require.NoError(t, err)
@@ -702,10 +707,16 @@ func gmReadProbes(it gmItems) map[string][]gmProbe {
 // gmStateProbes are the tools that set only the caller's own session state
 // while answering with what they read: lab_open names the session's lab and
 // answers with the lab's recent trials, across the projects the caller may
-// read (labs span projects by design). It is not refused; what it shows is a
-// read, and it must leave the target unchanged.
-func gmStateProbes(it gmItems) map[string][]map[string]any {
-	return map[string][]map[string]any{"lab_open": {{"lab": it.lab}}}
+// read (labs span projects by design); board_read takes the caller's own
+// waiting messages, moving its own read cursors, and shows its sent ones --
+// never the target's channel or what was posted in it, granted or not. None is
+// refused; what each shows is a read (want as in gmReadProbes), and each must
+// leave the target unchanged.
+func gmStateProbes(it gmItems) map[string][]gmProbe {
+	return map[string][]gmProbe{
+		"lab_open":   {{map[string]any{"lab": it.lab}, true}},
+		"board_read": {{map[string]any{}, false}, {map[string]any{"sent": true}, false}},
+	}
 }
 
 // gmWriteProbes is every other tool in mcp.Catalog(), aimed at its project
@@ -758,6 +769,15 @@ func gmWriteProbes(it gmItems) map[string][]map[string]any {
 		// The tell feature: the target's session told about the target's
 		// note, a write into the target's project like any other.
 		"session_tell": {{"to": it.sessName, "note": it.noteID}, {"to": it.sessID, "note": it.noteID}},
+
+		// The board: a message to the target's session or into its channel, a
+		// write into the target's project; joining its channel; and acting
+		// as its session.
+		"board_post": {{"to": it.sessName, "text": "outsider message"}, {"to": it.sessID, "text": "outsider message"},
+			{"to": "channel:" + it.plan, "text": "outsider message"},
+			{"to": "docs-agent-session", "text": "outsider message", "session": it.sessName}},
+		"board_channel": {{"action": "join", "name": it.plan}, {"action": "leave", "name": it.plan},
+			{"action": "list", "session": it.sessName}},
 	}
 }
 

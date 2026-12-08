@@ -985,7 +985,7 @@ func TestSettingsFeaturesSave_RecordsAnEvent(t *testing.T) {
 	}
 	require.NotNil(t, found, "the toggle must be visible in Activity")
 	require.Equal(t, "console", found.Payload["by"])
-	require.Equal(t, "optional features changed (research on, screening off, repo_locks off, diary off, tell off, tool_rules off)", eventSummary(*found))
+	require.Equal(t, "optional features changed (research on, screening off, repo_locks off, diary off, tell off, tool_rules off, message_board off)", eventSummary(*found))
 
 	rr = postForm(mux, "/console/settings/features/reset", "")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -1028,7 +1028,7 @@ func TestSettingsJSON_ExposesTheFeatureContract(t *testing.T) {
 	require.Equal(t, "feature_research", cards[0].Field)
 	require.NotEmpty(t, cards[0].WhenOff)
 
-	require.JSONEq(t, `{"research": false, "screening": false, "repo_locks": false, "diary": false, "tell": false, "tool_rules": false}`, string(raw["featuresConfig"]))
+	require.JSONEq(t, `{"research": false, "screening": false, "repo_locks": false, "diary": false, "tell": false, "tool_rules": false, "message_board": false}`, string(raw["featuresConfig"]))
 	require.Equal(t, "false", string(raw["featuresOverridden"]))
 }
 

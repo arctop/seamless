@@ -1463,8 +1463,11 @@ var dgAccepted = []struct {
 	// tools/list), which moves the Settings subnav's count and adds its
 	// unchecked box to the Home welcome card. Clearing a step's gate now
 	// passes its holder's live claim, which tasks_update's description says.
-	{"console.txt", "tell and tool rules: the Settings subnav counts six features",
-		"1 of 6 on", "1 of 4 on", 2},
+	// The message board (plan:family-fences-board-warrants, MB2), off by
+	// default too, is the registry's seventh row: the count below counts it,
+	// and it adds nothing else to a default install.
+	{"console.txt", "tell, tool rules and the message board: the Settings subnav counts seven features",
+		"1 of 7 on", "1 of 4 on", 2},
 	{"console.txt", "tell: the Home welcome card offers tells, unchecked",
 		"\n    \n    <label class=\"level-welcome-optin\" data-welcome-optin=\"tell\">\n" +
 			"      <input type=\"checkbox\" name=\"feature_tell\" value=\"1\">\n" +

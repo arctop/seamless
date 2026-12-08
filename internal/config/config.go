@@ -373,6 +373,14 @@ type Features struct {
 	// memory its command matched, or refuses the command on a rule the owner
 	// confirmed. seamlessd install-hooks wires the hook only while this is on.
 	ToolRules bool `yaml:"tool_rules" json:"tool_rules"`
+
+	// MessageBoard enables the message board: the board_post, board_read and
+	// board_channel MCP tools and `seam board`, with which agents' sessions
+	// send each other short messages, directly or in channels. A message is
+	// append-only and names its sender as the transport and the session the
+	// call acts as established it, never as the request says. Turning it off
+	// deletes no message.
+	MessageBoard bool `yaml:"message_board" json:"message_board"`
 }
 
 // RetiredFeatureEnv are the environment overrides of the retired feature keys
@@ -1148,6 +1156,9 @@ func (c *Config) applyEnv() error {
 		return err
 	}
 	if err := envBool("SEAMLESS_FEATURES_TOOL_RULES", &c.Features.ToolRules); err != nil {
+		return err
+	}
+	if err := envBool("SEAMLESS_FEATURES_MESSAGE_BOARD", &c.Features.MessageBoard); err != nil {
 		return err
 	}
 	envStrSlice("SEAMLESS_SCREENING_URL_ALLOWLIST", &c.Screening.URLAllowlist)

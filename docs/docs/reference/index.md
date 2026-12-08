@@ -12,7 +12,7 @@ error, not a doc bug.
 Agents mostly care about the [MCP API](https://thereisnospoon.org/docs/reference/mcp/): the endpoint and auth
 model, the scope rules, and every tool grouped by area - sessions, memory and
 recall; notes, projects and capture; tasks; the research lab, the gardener and
-usage; and repo locks. Humans get the two
+usage; repo locks; and the message board. Humans get the two
 CLIs: [seam](https://thereisnospoon.org/docs/reference/cli-seam/), the short handle an agent or owner types,
 and [seamlessd](https://thereisnospoon.org/docs/reference/cli-seamlessd/), the daemon and operator commands.
 
@@ -40,6 +40,7 @@ memory versus note versus finding, and archive versus supersede versus delete.
 - [Notes, projects & capture](https://thereisnospoon.org/docs/reference/mcp/notes-projects-capture/): Work artifacts, project scope, SSRF-safe URL capture, and asking for a locked project - the tools around the edges of memory.
 - [Tasks](https://thereisnospoon.org/docs/reference/mcp/tasks/): The six task tools - the dependency-aware ready queue and lease-based claiming that lets parallel agents divide work safely.
 - [Repo locks](https://thereisnospoon.org/docs/reference/mcp/locks/): The four repo lock tools - declare a lock on a repository's refs once, then hold it with a lease while landing changes, so landings happen one at a time.
+- [Message board](https://thereisnospoon.org/docs/reference/mcp/board/): The three message board tools - send a short message to a live session or a channel, read what waits for you, and open, join and leave channels.
 - [Lab, gardener & usage](https://thereisnospoon.org/docs/reference/mcp/lab-gardener-usage/): Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the nine tools for keeping the store honest.
 - [seam CLI](https://thereisnospoon.org/docs/reference/cli-seam/): Every seam subcommand - agent loop, memories and notes, tasks, plans, locked-project access requests, observability, seam call, hooks - plus --json output, the flag-order rules and what each one rejects.
 - [seamlessd CLI](https://thereisnospoon.org/docs/reference/cli-seamlessd/): The daemon and operator CLI - serve, doctor, export, import, backups, restore, setup, install-hooks, install-service, client-config, uninstall, update, map-repo, unmap-repo, retire-project, family, devices, relay, console-open, start/stop/restart/status, and version.

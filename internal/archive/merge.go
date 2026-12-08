@@ -96,6 +96,14 @@ import (
 //     fence or flow would be a decision nobody made here, and a merged member
 //     row could put a project in two fenced families. The owner fences again
 //     here, on the family page.
+//   - board_channels, board_members, board_messages, board_cursors: the
+//     message board (migration 065), coordination among the exporting
+//     machine's live sessions. Its read cursors count in that machine's
+//     message numbering (seq), so a merged message would land out of order in
+//     a channel here and a cursor would point into another machine's
+//     numbering; and a channel or membership would hand a session a channel
+//     nobody here opened or joined. A backup's restore carries them with the
+//     database.
 //   - schema_migrations: the destination's own migration history.
 //
 // A host-local table (one keyed by which machine a row came from) does not

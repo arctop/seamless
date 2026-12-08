@@ -192,6 +192,9 @@ var featureIcons = map[features.Key]string{
 
 	// Tool-time rules: patterns over the commands agents run.
 	features.ToolRules: "terminal",
+
+	// The message board: sessions linked by their messages.
+	features.MessageBoard: "share-2",
 }
 
 // featureIconDefault is the Features section's own glyph.
