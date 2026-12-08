@@ -213,11 +213,14 @@ func readyFilterArgs(req mcp.CallToolRequest) (readyFilter, error) {
 }
 
 // readyQueue is what tasks_ready read from the store, before rendering.
+// proposed is the tasks held for the owner's approval (FF5), in no other
+// group.
 type readyQueue struct {
-	ready   []core.Task
-	blocked []store.BlockedTask
-	gated   []store.BlockedTask
-	gates   []store.BlockedTask
+	ready    []core.Task
+	blocked  []store.BlockedTask
+	gated    []store.BlockedTask
+	gates    []store.BlockedTask
+	proposed []core.Task
 }
 
 // loadReadyQueue reads a project's default queue, or one plan's steps.
@@ -234,7 +237,10 @@ func (s *Server) loadReadyQueue(ctx context.Context, project, plan string) (read
 		if q.gated, err = store.GatedTasksForPlan(ctx, s.cfg.DB, project, plan); err != nil {
 			return q, err
 		}
-		q.gates, err = store.GateTasksForPlan(ctx, s.cfg.DB, project, plan)
+		if q.gates, err = store.GateTasksForPlan(ctx, s.cfg.DB, project, plan); err != nil {
+			return q, err
+		}
+		q.proposed, err = store.ProposedTasksForPlan(ctx, s.cfg.DB, project, plan)
 		return q, err
 	}
 	if q.ready, err = store.ReadyTasks(ctx, s.cfg.DB, project); err != nil {
@@ -246,7 +252,10 @@ func (s *Server) loadReadyQueue(ctx context.Context, project, plan string) (read
 	if q.gated, err = store.GatedTasks(ctx, s.cfg.DB, project); err != nil {
 		return q, err
 	}
-	q.gates, err = store.GateTasks(ctx, s.cfg.DB, project)
+	if q.gates, err = store.GateTasks(ctx, s.cfg.DB, project); err != nil {
+		return q, err
+	}
+	q.proposed, err = store.ProposedTasks(ctx, s.cfg.DB, project)
 	return q, err
 }
 
@@ -346,9 +355,11 @@ func (s *Server) blockedTasksJSON(ctx context.Context, readable func(string) (bo
 }
 
 // readyAnswer renders tasks_ready's answer for a filter. The default carries
-// ready and blocked as it always has, plus gated and gates when either holds
-// anything; agent carries ready alone with the other groups' sizes under
-// omitted; who carries the gates and gated tasks waiting on that person.
+// ready and blocked as it always has, plus gated, gates and proposed (the
+// tasks held for the owner's approval, FF5) when each holds anything; agent
+// carries ready alone with the other groups' sizes under omitted (proposed's
+// only when there is one); who carries the gates and gated tasks waiting on
+// that person.
 func (s *Server) readyAnswer(ctx context.Context, project string, q readyQueue, f readyFilter) (map[string]any, error) {
 	readable := s.taskReader(ctx)
 	out := map[string]any{"project": project}
@@ -376,7 +387,11 @@ func (s *Server) readyAnswer(ctx context.Context, project string, q readyQueue, 
 	}
 	out["ready"] = ready
 	if f.agent {
-		out[omittedKey] = map[string]any{"blocked": len(q.blocked), gatedKey: len(q.gated), gatesKey: len(q.gates)}
+		omitted := map[string]any{"blocked": len(q.blocked), gatedKey: len(q.gated), gatesKey: len(q.gates)}
+		if len(q.proposed) > 0 {
+			omitted[proposedKey] = len(q.proposed)
+		}
+		out[omittedKey] = omitted
 		return out, nil
 	}
 	if out["blocked"], err = s.blockedTasksJSON(ctx, readable, q.blocked); err != nil {
@@ -389,6 +404,11 @@ func (s *Server) readyAnswer(ctx context.Context, project string, q readyQueue, 
 	}
 	if len(q.gates) > 0 {
 		if out[gatesKey], err = s.heldTasksJSON(ctx, readable, q.gates); err != nil {
+			return nil, err
+		}
+	}
+	if len(q.proposed) > 0 {
+		if out[proposedKey], err = s.tasksJSON(ctx, readable, q.proposed); err != nil {
 			return nil, err
 		}
 	}
