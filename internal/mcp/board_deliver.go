@@ -111,7 +111,7 @@ func (s *Server) BoardHookDelivery(ctx context.Context, sessionIDs []string, pro
 	if prompt {
 		notice = s.boardRecap.take(sessionIDs)
 	}
-	d := s.deliverBoard(ctx, sessionIDs)
+	d := s.deliverBoard(ctx, sessionIDs, boardViaHook)
 	return notice, strings.Join(d.texts(), "\n")
 }
 
@@ -129,7 +129,7 @@ func (s *Server) deliverBoardToCall(ctx context.Context, tool string) []string {
 	if id == "" || !s.boardOn(ctx) {
 		return nil
 	}
-	d := s.deliverBoard(ctx, []string{id})
+	d := s.deliverBoard(ctx, []string{id}, boardViaTool)
 	if len(d.blocks) > 0 {
 		s.boardRecap.add(id, d.ids)
 	}
@@ -150,8 +150,11 @@ type boardDelivered struct {
 // (store.EndBoardSession). So is one in a project locked to this caller, as
 // the hooks skip it (reachOK): its messages wait until the owner lets it in.
 // A failure to read or take leaves the messages waiting for the next
-// delivery.
-func (s *Server) deliverBoard(ctx context.Context, sessionIDs []string) boardDelivered {
+// delivery. via (hook or tool) is how board.delivered names the delivery; a
+// message whose edge changed since its post is taken unshown and recorded as
+// board.refused (edge_changed). The channel posts a session's full queue
+// dropped are said once, beside what still waits.
+func (s *Server) deliverBoard(ctx context.Context, sessionIDs []string, via string) boardDelivered {
 	var out boardDelivered
 	ctx = access.WithLockRequester(ctx, nil)
 	used := 0
@@ -161,7 +164,12 @@ func (s *Server) deliverBoard(ctx context.Context, sessionIDs []string) boardDel
 			s.logger.Warn("mcp: board delivery", "session", id, "error", err)
 			continue
 		}
-		if pending == 0 {
+		drops, err := store.PendingBoardDropCount(ctx, s.cfg.DB, id)
+		if err != nil {
+			s.logger.Warn("mcp: board delivery", "session", id, "error", err)
+			continue
+		}
+		if pending == 0 && drops == 0 {
 			continue
 		}
 		rec, found, err := store.SessionByID(ctx, s.cfg.DB, id)
@@ -171,7 +179,7 @@ func (s *Server) deliverBoard(ctx context.Context, sessionIDs []string) boardDel
 		r := s.boardRenderer(ctx, rec)
 		slots := boardDeliverMax - len(out.blocks)
 		var take int
-		if slots > 0 {
+		if slots > 0 && pending > 0 {
 			peek, _, err := store.PendingBoardMessages(ctx, s.cfg.DB, id, slots)
 			if err != nil {
 				s.logger.Warn("mcp: board delivery", "session", id, "error", err)
@@ -194,27 +202,56 @@ func (s *Server) deliverBoard(ctx context.Context, sessionIDs []string) boardDel
 				continue
 			}
 			left = rest
-			frame := boardRecipientFrame(ctx, rec)
-			for _, m := range taken {
-				if !s.boardDeliverable(frame, m, rec) {
-					// MB5 records board.refused here (reason edge_changed):
-					// the message is taken and never shown.
-					continue
-				}
-				// MB5 records board.delivered here: message, to_session,
-				// and via (hook from BoardHookDelivery, tool from
-				// deliverBoardToCall).
+			for _, m := range s.boardHandOver(ctx, rec, taken, via) {
 				out.blocks = append(out.blocks, r.block(m))
 				out.ids = append(out.ids, m.ID)
 			}
 		}
-		// MB5: a channel post a full queue dropped for this session (the
-		// pending cap, MB1 section 4.4) is said here, once, beside what still waits.
+		if drops > 0 {
+			out.more = append(out.more, s.boardDropLines(ctx, rec, r)...)
+		}
 		if left > 0 {
 			out.more = append(out.more, boardMoreLine(left, rec))
 		}
 	}
 	return out
+}
+
+// boardHandOver judges each message taken for rec again (boardDeliverable)
+// and answers the ones it may be shown, recording board.delivered via via for
+// each, and board.refused (edge_changed) for each it may no longer be shown.
+func (s *Server) boardHandOver(ctx context.Context, rec core.Session, taken []store.BoardMessage, via string) []store.BoardMessage {
+	frame := boardRecipientFrame(ctx, rec)
+	shown := make([]store.BoardMessage, 0, len(taken))
+	for _, m := range taken {
+		ok, changed := s.boardDeliverable(frame, m, rec)
+		if !ok {
+			if changed {
+				s.recordBoardRefused(ctx, core.Session{ID: m.Sender.Session, ProjectSlug: m.Sender.Project},
+					&boardRefusal{reason: boardRefusedEdgeChanged, msgType: m.Type, toKind: m.ToKind, size: m.Size,
+						message: m.ID, toSession: rec.ID})
+			}
+			continue
+		}
+		s.recordBoardDelivered(ctx, rec, m, via)
+		shown = append(shown, m)
+	}
+	return shown
+}
+
+// boardDropLines takes, once, the channel posts rec's full queue dropped
+// (store.TakeBoardDropNotices) and says them, a line per channel.
+func (s *Server) boardDropLines(ctx context.Context, rec core.Session, r *boardRenderer) []string {
+	notices, err := store.TakeBoardDropNotices(ctx, s.cfg.DB, rec.ID, s.now())
+	if err != nil {
+		s.logger.Warn("mcp: board delivery: drops", "session", rec.ID, "error", err)
+		return nil
+	}
+	lines := make([]string, 0, len(notices))
+	for _, n := range notices {
+		lines = append(lines, boardDropLine(n.Count, r.channel(n.ChannelID), rec, s.boardLimits().MaxPending))
+	}
+	return lines
 }
 
 // boardMoreLine says how many messages still wait for rec after a delivery.
@@ -226,6 +263,17 @@ func boardMoreLine(n int, rec core.Session) string {
 	}
 	return fmt.Sprintf("Seamless: %d more board %s for session %s: board_read session=%s takes them, or the next "+
 		"prompt or Seamless tool call shows them.", n, noun, ref, ref)
+}
+
+// boardDropLine says that n posts of channel were not handed to rec because
+// its queue was full.
+func boardDropLine(n int, channel string, rec core.Session, maxPending int) string {
+	posts := fmt.Sprintf("%d posts", n)
+	if n == 1 {
+		posts = "1 post"
+	}
+	return fmt.Sprintf("Seamless: %s in channel %s were not delivered to session %s because %d messages were already "+
+		"waiting for it: board_read channel=%s shows them.", posts, channel, boardSessionRef(rec), maxPending, channel)
 }
 
 // boardRecipientFrame is ctx bound to rec, as a session= handle naming it
@@ -247,22 +295,28 @@ func boardRecipientFrame(ctx context.Context, rec core.Session) context.Context 
 // (store.SessionClearance), never this request's own, which at delivery is
 // the recipient's (frame binds it); the sender's write fence was judged at the
 // post, in its own call. Every delivery goes through this one function.
-func (s *Server) boardDeliverable(frame context.Context, m store.BoardMessage, rec core.Session) bool {
+// changed reports a refusal by the edge itself (the sender is there and its
+// edge no longer lets the type through), the board.refused edge_changed case,
+// as against a sender that is gone or a read that failed.
+func (s *Server) boardDeliverable(frame context.Context, m store.BoardMessage, rec core.Session) (ok, changed bool) {
 	_, found, err := store.SessionByID(frame, s.cfg.DB, m.Sender.Session)
 	if err != nil || !found {
-		return false
+		return false, false
 	}
 	held, err := store.SessionClearance(frame, s.cfg.DB, m.Sender.Session, s.now())
 	if err != nil {
 		s.logger.Warn("mcp: board delivery: sender clearance", "message", m.ID, "error", err)
-		return false
+		return false, false
 	}
 	edge, err := store.BoardEdge(frame, s.cfg.DB, m.Sender.Project, rec.ProjectSlug, held)
 	if err != nil {
 		s.logger.Warn("mcp: board delivery: edge", "message", m.ID, "error", err)
-		return false
+		return false, false
 	}
-	return edge.Class.Allows(m.Type)
+	if !edge.Class.Allows(m.Type) {
+		return false, true
+	}
+	return true, false
 }
 
 // boardRenderer renders messages for one recipient: who sent each is named as

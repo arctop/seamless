@@ -201,8 +201,21 @@ var frameFields = []struct {
 	{"version", "version", tVersion},
 	{"current", "current_version", tVersion},
 
-	// The tell feature: the session a tell was for (session.told).
+	// The tell feature: the session a tell was for (session.told); the
+	// message board's recipient session (board.delivered, board.refused).
 	{"to_session", "to_session_id", tULID},
+
+	// The message board (board.*): the message's id, its type and schema
+	// version, the sender session of a delivery, and counts. Never the text,
+	// a typed message's field values, a channel's name or the refs, which no
+	// listed key carries.
+	{"message", "message_id", tULID},
+	{"msg_type", "msg_type", tToken},
+	{"schema", "schema", tToken},
+	{"from_session", "from_session_id", tULID},
+	{"recipients", "recipients", tNumber},
+	{"dropped", "dropped", tNumber},
+	{"needs_owner", "needs_owner", tBool},
 
 	// Warrants (warrant.*): names, tiers, states and codes. Never params,
 	// target values, the justification or a receipt's detail, which no
@@ -284,6 +297,11 @@ var shapes = map[core.EventKind]eventShape{
 	core.EventWarrantRenewed:    {"auth", "medium", "success"},
 	core.EventWarrantExpiring:   {"agent", "low", "success"},
 	core.EventWarrantCatalog:    {"config", "medium", "success"},
+
+	// The message board: a refusal at a fence, of a type, or of a message
+	// whose edge changed before delivery is an auth decision; one a limit
+	// made (rate, size, pending, members) is the agent's own (see frame).
+	core.EventBoardRefused: {"auth", "medium", "blocked"},
 }
 
 // session is what the feed knows of an event's session.
@@ -393,6 +411,11 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 		// A refuse the owner confirmed stopped the agent's command.
 		if o, _ := f.Fields["outcome"].(string); o == "refused" {
 			f.Severity, f.Outcome = "medium", "blocked"
+		}
+	case core.EventBoardRefused:
+		switch f.Fields["reason"] {
+		case "rate", "size", "pending", "members":
+			f.Class, f.Severity = "agent", "low"
 		}
 	case core.EventUpdateFailed:
 		// update.release_signers refused a release the owner did not sign

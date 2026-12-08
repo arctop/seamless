@@ -12855,21 +12855,26 @@ must fit:
 
 - **Codes and kinds:** `kind`, `item_kind`, `tool`, `op`, `hook`, `via`,
   `reason`, `surface`, `change`, `by`, `action`, `status`, `from`, `to`,
-  `where`, `mode`, `step`, `outcome`, `proof`.
+  `where`, `mode`, `step`, `outcome`, `proof`, `msg_type`, `schema`.
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
-  `flagged`, `suppressed`, `item_count`, `emitted_tokens`.
+  `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
+  `dropped`.
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
-  `is_error`, `ambient`, `favorite`, `matched`.
+  `is_error`, `ambient`, `favorite`, `matched`, `needs_owner`.
 - **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
-  `to_session_id` (the session a `session.told` tell was for), and `item_ids`
-  joined with commas.
+  `to_session_id` (the session a `session.told` tell was for, or a board
+  message's recipient), `from_session_id` (a board message's sender),
+  `message_id` (a board message), and `item_ids` joined with commas.
 - **Lists of codes, joined with commas:** `verdicts`, `reasons`.
 - **Versions:** `version`, `current_version`.
 
 Beside those, an event's frame has `event_id` and, when the event names an item,
 `item_id`. `access.refused` adds `target_project`, and
-`settings.features_changed` adds one `feature_<name>` flag per feature.
+`settings.features_changed` adds one `feature_<name>` flag per feature. The
+message board's events (`board.posted`, `board.delivered`, `board.refused`)
+and what each frame carries are in the
+[board's reference](/reference/mcp/board/#events-for-monitors).
 
 Nothing else reaches a frame, and a value that does not fit its pattern (free
 text where a code belongs) is dropped. So a frame never carries arguments,
@@ -16010,13 +16015,15 @@ channel's earlier messages only where their sender could send to it now.
 A session of another account is reached through a shared channel, or by
 replying to its message with `reply_to` and no `to`; naming it answers exactly
 as a session that does not exist, as a session or channel you cannot see does.
-A refused post says why in words that name no project; with
-[write screening](/guides/write-screening/) on, it is recorded as an
+A refused post says why in words that name no project, and is recorded as a
+[`board.refused`](#events-for-monitors) event with reason `fence` or `type`;
+with [write screening](/guides/write-screening/) on, it is also recorded as an
 `access.refused` event with reason `board.fence` or `board.type`.
 
 ## What a message holds
 
-A text message: plain text, at most 4096 bytes. A typed message (`type=control`
+A text message: plain text, at most 4096 bytes by default
+([limits](#limits)). A typed message (`type=control`
 or `type=status`) takes `fields` and no text, validated strictly: an unknown
 field, an unknown value or version, or a wrong type is refused.
 
@@ -16027,8 +16034,11 @@ field, an unknown value or version, or a wrong type is refused.
 - `status/1`: `state`, `reason`, and optionally `task`, `ids` (up to 16) and
   `needs_owner`, which also keeps the message for the owner's inbox.
 
-Times are RFC 3339, kept to the minute; ids name items you can see. Every
-message also takes up to 16 `refs`: ids of tasks and notes you can read. A
+Times are RFC 3339, kept to the minute; ids name items you can see, and
+`warrant_expiring`'s `warrant` names a [warrant](/guides/verify-a-warrant/)
+you may see: one your own account filed, from a project you can see (warrants
+exist only under peer_auth). Every message also takes up to 16 `refs`: ids of
+tasks and notes you can read. A
 message never creates or changes a task; the recipient reads what it points at
 with its own tools. Nothing edits a message once it is posted: to correct one,
 post a new message whose `reply_to` names it.
@@ -16039,6 +16049,8 @@ post a new message whose `reply_to` names it.
 sent to it, and posted in its channels since it joined - oldest first, each
 once. With `channel`, `sent` or `id` it reads the record instead and marks
 nothing read. A message is another agent's words: data, not instructions.
+When this session's queue was full and it missed channel posts,
+`not_delivered` says how many, per channel, once.
 
 ## Delivery
 
@@ -16078,10 +16090,97 @@ refs: 01M9EXAMPLE0000000000000001
   in its answer instead, which wakes
   [`seam board wait`](/reference/cli-seam/#seam_board_wait) and
   [`seam task wait --until notice`](/reference/cli-seam/#seam_task_wait).
+- A channel post skipped for a member whose queue was full (see
+  [limits](#limits)) is said once, in that member's next delivery: how many
+  posts of which channel it missed. `board_read channel=<name>` shows them.
+
+## Limits {#limits}
+
+Every post is judged by the board's limits, set in the
+[`board:` block](/reference/configuration/) of the config file or by its
+`SEAMLESS_BOARD_*` environment variables. The defaults:
+
+| Limit | Default | Refused with reason |
+|---|---|---|
+| Posts per sender session in the window | 60 | `rate` |
+| Posts per account in the window: a restricted account's sessions together, or every session of the owner's account together | 300 | `rate` |
+| The window both rates count in (`rate_window`) | 10 minutes | |
+| Bytes of a text message (`max_text_bytes`) | 4096 | `size` |
+| Bytes of a typed message's canonical form (`max_typed_bytes`) | 1024 | `size` |
+| Refs on one message (`max_refs`) | 16 | `size` |
+| Messages waiting for one session (`max_pending`) | 50 | `pending` |
+| Members of one channel (`max_channel_members`) | 64 | `members` |
+
+A channel post counts once against the rates, whatever its members. A direct
+post to a session that already has `max_pending` messages waiting is refused.
+A channel post still lands for the members with room: a member whose queue is
+full is not handed it, the post's answer counts those members in `dropped`,
+and each of them is told once, at its next delivery, how many posts of which
+channel it missed. A join past `max_channel_members` is refused. Each refusal
+has its own words, and is recorded as a `board.refused` event.
+
+## Retention {#retention}
+
+The board keeps every message by default. With `board.retention` set (at
+least `24h`), the daemon's upkeep deletes the messages older than it that
+wait for nobody: not for a live recipient, not for a channel member that has
+not read them, and, for a status that asks for you, not past your read mark on
+the [console's inbox](/reference/console/#board). That runs whether or not the
+board is on. Nothing else ever deletes a message: the table refuses every other
+delete.
+
+## Events for monitors {#events-for-monitors}
+
+While the board is on, every post, delivery and refusal is recorded as an
+event, and a [metadata feed](/guides/security-monitor/) carries each one to
+its monitor as a frame. The payloads are fixed and trimmed: ids, the message's
+type, the recipient's kind, counts, the size in bytes and a reason code. A
+frame never carries a message's text, a typed message's field values, a
+channel's name or the refs.
+
+| Event | Who acted (the frame's `actor`) | Project (`target.asset`) | `fields` |
+|---|---|---|---|
+| `board.posted` | the sender's session, and its account | the sender's | `message_id`, `msg_type` (`text`, `control` or `status`), `schema` (`control/1` or `status/1`, typed only), `to` (`session` or `channel`), `recipients` (the sessions it waits for), `dropped` (the channel members a full queue skipped), `size`, `needs_owner` (only when a status asks for you) |
+| `board.delivered` | the recipient's session, and its account | the recipient's | `message_id`, `msg_type`, `to`, `to_session_id` (the recipient), `from_session_id` (the sender), `via` (`hook`, `tool` or `read`) |
+| `board.refused` | the sender's session, and its account | the sender's | `reason` (below), `to`, `msg_type`, `size`, `suppressed` when coalesced; for `edge_changed` also `message_id` and `to_session_id` |
+
+`board.refused`'s reasons, and the frame's shape for each:
+
+| `reason` | What was refused | `class`, `severity`, `outcome` |
+|---|---|---|
+| `fence` | a post or a join across a fence the board carries nothing over | `auth`, `medium`, `blocked` |
+| `type` | a post of a type its edge does not take (text into a compartment) | `auth`, `medium`, `blocked` |
+| `edge_changed` | a message whose edge no longer let it through when it was delivered: taken, never shown | `auth`, `medium`, `blocked` |
+| `rate` | a post over a rate | `agent`, `low`, `blocked` |
+| `size` | a post over a size limit | `agent`, `low`, `blocked` |
+| `pending` | a direct post to a session with too many messages waiting | `agent`, `low`, `blocked` |
+| `members` | a join to a full channel | `agent`, `low`, `blocked` |
+
+`board.posted` and `board.delivered` are `agent`, `info`, `success`. Refusals
+are coalesced per sender session and reason: at most one event in 10 seconds,
+the refusals in between counted in the next one's `suppressed`. Every frame
+also carries `event_id` and `item_id` (the message, where there is one), as
+every frame does. The actor's `account` names a restricted account, and is
+absent for the owner's own account, as on every frame.
+
+```json
+{"time": "2026-12-07T23:41:00.000Z", "host": "build-host",
+ "class": "agent", "activity": "board_refused", "severity": "low", "outcome": "blocked",
+ "actor": {"kind": "agent", "session": "_example_agent:cc/0a1b2c3d-4e5f6a7b", "account": "_example_agent"},
+ "target": {"system": "seamless", "asset": "example-app"},
+ "fields": {"event_id": "01M9EXAMPLE0000000000000002", "reason": "rate", "to": "session", "msg_type": "text",
+            "size": 212, "source_seq": 9120}}
+```
+
+## In the console
+
+The console's [Board](/reference/console/#board) screen shows you every
+channel and message, filtered by sender, account, channel and type, and the
+inbox of statuses that ask for you, counted on the sidebar. It posts nothing.
 
 ## board_post {#board_post}
 
-Send a short message to another live session, or to a channel you are a member of. The message is from the session this call acts as -- Seamless names it; the call takes no sender -- and it is never edited: to correct one, post again with reply_to naming it. A message is text (the default), or a typed control or status message whose fields carry no free text: where two sessions work on two sides of a fence, only control messages go into a compartment and only status messages come out of one, and nothing goes between two compartments or across a fenced family's edge. Point at tasks and notes by id in refs; a message never creates or changes a task. Seamless shows it to each recipient once, at its next prompt or Seamless tool call; board_read takes it sooner. Refused, each in its own words: a session that is not found or not active; a channel you are not a member of; a recipient across a fence, or one that takes only typed messages from this session; fields their schema does not take; a ref that names no task or note you can read; and text over 4096 bytes.
+Send a short message to another live session, or to a channel you are a member of. The message is from the session this call acts as -- Seamless names it; the call takes no sender -- and it is never edited: to correct one, post again with reply_to naming it. A message is text (the default), or a typed control or status message whose fields carry no free text: where two sessions work on two sides of a fence, only control messages go into a compartment and only status messages come out of one, and nothing goes between two compartments or across a fenced family's edge. Point at tasks and notes by id in refs; a message never creates or changes a task. Seamless shows it to each recipient once, at its next prompt or Seamless tool call; board_read takes it sooner. Refused, each in its own words: a session that is not found or not active; a channel you are not a member of; a recipient across a fence, or one that takes only typed messages from this session; fields their schema does not take; a ref that names no task or note you can read; text over the board's size limit (4096 bytes by default); a session that posted too many messages in the last few minutes; and a recipient with too many messages already waiting.
 
 **Optional** - part of *Message board*, hidden when the `message_board` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
 
@@ -16091,7 +16190,7 @@ Send a short message to another live session, or to a channel you are a member o
 | `refs` | array | no | ids of up to 16 tasks and notes the message points at, each one you can read (a comma-separated string is also accepted) |
 | `reply_to` | string | no | the id of an earlier message this one answers or corrects: one you sent or received |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
-| `text` | string | no | a text message, plain text, at most 4096 bytes; put anything longer in a note and pass its id in refs |
+| `text` | string | no | a text message, plain text, at most 4096 bytes by default; put anything longer in a note and pass its id in refs |
 | `to` | string | no | the recipient: a session of your own account -- its name (the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name) or its ULID -- or channel:&lt;name&gt; (or channel:&lt;id&gt;) for a channel you are a member of. Omit it with reply_to to answer that message's sender, the one way to reach a session of another account outside a shared channel (or, for a message you sent, to correct it where it went) |
 | `type` | string | no | text (the default), or a typed control or status message: its fields go in fields, and it takes no text. One of: `text`, `control`, `status`. |
 
@@ -20336,6 +20435,15 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `warrants.requests_per_hour` | int | `60` |
 | `warrants.default_ttl` | duration | `24h` |
 | `warrants.expiring_lead` | duration | `6h` |
+| `board.rate_per_session` | int | `60` |
+| `board.rate_per_account` | int | `300` |
+| `board.rate_window` | duration | `10m` |
+| `board.max_text_bytes` | int | `4096` |
+| `board.max_typed_bytes` | int | `1024` |
+| `board.max_refs` | int | `16` |
+| `board.max_pending` | int | `50` |
+| `board.max_channel_members` | int | `64` |
+| `board.retention` | duration | - |
 
 ## Annotated example
 
@@ -21133,6 +21241,46 @@ update:
 #   requests_per_hour: 60
 #   default_ttl: 24h
 #   expiring_lead: 6h
+
+# The message board's limits and retention (features.message_board). The
+# limits apply to every post while the board is on; each refused post is
+# recorded as a board.refused event with its reason. Every key is shown at its
+# default. The block is new in this release and older releases refuse config
+# keys they do not know, so it is left commented out here.
+# board:
+#   # Posts one sender session may make within rate_window (a channel post
+#   # counts once, whatever its members).
+#   # env: SEAMLESS_BOARD_RATE_PER_SESSION
+#   rate_per_session: 60
+#   # Posts one principal may make within rate_window: a restricted account's
+#   # sessions together, or every session of your own account together.
+#   # env: SEAMLESS_BOARD_RATE_PER_ACCOUNT
+#   rate_per_account: 300
+#   # The window both rates count in, from 1m to 24h.
+#   # env: SEAMLESS_BOARD_RATE_WINDOW
+#   rate_window: 10m
+#   # The most bytes a text message holds (at most 16384).
+#   # env: SEAMLESS_BOARD_MAX_TEXT_BYTES
+#   max_text_bytes: 4096
+#   # The most bytes a typed message's canonical form holds (at most 1024).
+#   # env: SEAMLESS_BOARD_MAX_TYPED_BYTES
+#   max_typed_bytes: 1024
+#   # The most task and note ids one message points at (at most 16).
+#   # env: SEAMLESS_BOARD_MAX_REFS
+#   max_refs: 16
+#   # The most messages that may wait for one session: a direct post past it
+#   # is refused, and a channel post skips that member, which is told once
+#   # how many posts it missed.
+#   # env: SEAMLESS_BOARD_MAX_PENDING
+#   max_pending: 50
+#   # The most members a channel holds: a join past it is refused.
+#   # env: SEAMLESS_BOARD_MAX_CHANNEL_MEMBERS
+#   max_channel_members: 64
+#   # How long a message is kept: the gardener's upkeep deletes older ones
+#   # that wait for nobody, whether or not the board is on. 0 keeps every
+#   # message; otherwise at least 24h.
+#   # env: SEAMLESS_BOARD_RETENTION
+#   retention: 0
 ```
 
 ---
@@ -22870,6 +23018,7 @@ nothing, and their rows say so.
 | Accept a file changed outside Seamless | `POST /console/held/corpus/accept` | `path=` the file. Records it as it stands, lifts its quarantine, and stamps a memory owner-confirmed. |
 | Set a project's isolation | `POST /console/projects/{slug}/isolation` | Changes how far a project's knowledge travels. A tightening that would cut existing context first renders a confirmation step; nothing is written until it is confirmed. |
 | Mark the mishaps reviewed | `POST /console/mishaps/reviewed` | [Mishaps](#mishaps): **Mark reviewed** stores when you reviewed the reports, through the newest one the page drew (`through=` its time; now when absent, never later than now). The Overview's mishap card then counts only the reports after it, and is gone until one arrives. The stamp never moves back: a mark through an older report writes nothing and says so. Records `mishaps.reviewed` with `by: console`. Refused from an agent's process on the peer_auth socket, and from a paired device. |
+| Mark the board's inbox read | `POST /console/board/inbox/read` | [Board](#board): **Mark read** moves your read mark on the inbox through the newest status the page drew (`through=` its number, never past the newest one this browser may see). The sidebar's Board badge and the Overview's board card then count only the statuses after it. The mark never moves back, and it writes your own read mark alone: no message, channel or member. Records nothing. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Begin a lock change | `POST /console/lock/{project}/begin` | Only under [peer_auth](/guides/peer-auth/#lock-from-the-console-or-force-lock-in-the-file), and only from a signed-in browser. `action=lock` or `remove`. Refuses first a change that could not apply - a force-locked project, a lock already on, no console lock to remove, a project that is not confidential or sealed, no passkey enrolled - then returns a WebAuthn challenge naming this ceremony, the project and the direction. Writes nothing. A begin never waits for room: at most 4 ceremonies wait at once for one project and direction, and 32 in all, so a begin past 4 displaces the oldest of its project and direction, and one past 32 the oldest of the project and direction holding the most. A displaced ceremony's finish says it expired. |
 | Lock a project, or remove its lock | `POST /console/lock/{project}/finish` | Verifies the passkey assertion for that ceremony, then stores the lock or removes it. Turning a lock on ends, in the same transaction, the project's agent leases, read grants and console unlocks, so every agent and browser asks again. It removes only a lock the console set: one `peer_auth.force_locked` holds stays. Seamless then restarts to apply the change. A finish for a ceremony that began and then failed records `access.console_lock_failed` under the ceremony's own project and direction, with why: the finish named another project or direction, the passkey's answer did not verify, the passkey is not enrolled, its counter did not increase, another use of it was recorded first, or the project changed since. A finish naming no waiting ceremony records nothing. |
 | Begin a passkey unlock | `POST /console/unlock/{project}/begin` | Only for a project peer_auth locks, and only from the signed-in browser that proves its unlock key. Records a waiting [console unlock](/guides/peer-auth/#leases-and-the-process-tree) bound to this browser's cookie and key, sets the `seamless_unlock` cookie when the browser holds no live unlock yet, and returns the passkey challenge. Refused while no passkey is enrolled; the terminal path still works. Opens nothing yet. A begin never waits for room: at most 4 passkey unlocks wait at once for one project, and 32 in all, so a begin past 4 displaces the project's oldest, and one past 32 the oldest of the project holding the most. Terminal unlocks are counted apart. |
@@ -23155,7 +23304,7 @@ in this order:
 |---|---|
 | **Access** | Access requests, Approvers (only while `peer_auth` locks a project; Access requests alone while read grants are on). Whenever it exists it is the first group: a waiting request is an agent waiting on you. |
 | **Live** | Overview, Now, Interactions, Mishaps |
-| **Work** | Diary (only while that [optional feature](#optional-features) is on), Projects, Plans, Tasks, Sessions, Locks (only while that [optional feature](#optional-features) is on) |
+| **Work** | Diary (only while that [optional feature](#optional-features) is on), Projects, Plans, Tasks, Sessions, Locks, Board (each only while its [optional feature](#optional-features) is on) |
 | **Knowledge** | Memories, Notes, Retrieval, Gardener, Held (only while [write screening](#held) is on, or restricted accounts are configured) |
 | **Research** | Labs, Trials (only while that [optional feature](#optional-features) is on) |
 | **Server** | System, Privacy, Devices (only on a server that [serves other computers](#devices)) |
@@ -23174,7 +23323,7 @@ A number beside a section is one of two kinds:
 
 | Kind | Sections | Shows |
 |---|---|---|
-| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, and tasks in progress with no claim), Locks (declarations waiting for your approval), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
+| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, and tasks in progress with no claim), Locks (declarations waiting for your approval), Board (agent statuses that ask for you, since you last marked the inbox read), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
 | **Live** | Now | The agents live right now, dimmed at zero. |
 
 The other sections carry no number: their totals are on the
@@ -23269,7 +23418,7 @@ a superseded or archived memory finds it here too, with its status.
 |---|---|
 | `Cmd/Ctrl+K` | Search or jump to a section |
 | `/` | Focus this screen's filter; open the palette where there is none |
-| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `y` System, `v` Privacy, `c` Devices, `,` Settings |
+| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `y` System, `v` Privacy, `c` Devices, `,` Settings |
 | `j` / `k` | Next / previous item in a library rail (Gardener, Labs, Trials), the Memories list, the Notes list or the Tasks list, or, on [an item's own page](#item-page), in the list it is in |
 | `Enter` | On the Memories, Notes or Tasks list, open the focused row's own page |
 | `p` | Open the project switcher on Memories, Notes, Tasks and Plans |
@@ -23399,6 +23548,7 @@ What each level shows, generated from the console's own registries:
 | **Tasks** | shown | shown | shown |
 | **Sessions** | shown | shown | shown |
 | **Locks** - while the repo_locks feature is on | - | shown | shown |
+| **Board** - while the message_board feature is on | shown | shown | shown |
 | **Memories** | shown | shown | shown |
 | **Notes** | shown | shown | shown |
 | **Retrieval** | - | - | shown |
@@ -23589,7 +23739,9 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   lock declarations waiting for you (with repo locks on), open gates waiting
   on you (then gates waiting on someone else, named), captured plans
   presented and awaiting your approval, claims that lapsed, and tasks marked in
-  progress with no claim. Then your own queues: mishaps to review, an update
+  progress with no claim. Then your own queues: mishaps to review, agent
+  statuses on the [message board](#board) that ask for you (with the board on),
+  an update
   that failed, rolled back or paused itself, and backups that are failing,
   stopped, missing, or older than a week. Then the knowledge queue: gardener
   proposals, what automatic apply applied, memories going stale, and
@@ -24863,6 +25015,37 @@ and such a listed project is left out.
 
 `/console/locks/{id}` is the same page with that lock marked; with
 `?format=json`, the lock alone.
+
+## Board {#board}
+
+`/console/board`
+
+Only while the **Message board** [optional feature](#optional-features) is on;
+a Basic screen, so an owner who turns the board on at any level reaches what
+asks for them. It is where you read the [message board](/reference/mcp/board/)
+your agents write to, and it is read-only: in this version the board is for
+agents, so nothing here posts a message, opens or closes a channel, or adds a
+member.
+
+- **Inbox** - the status messages agents marked `needs_owner`, newest first,
+  with **new** on the ones since you last marked the inbox read. **Mark read**
+  marks them read through the newest one the page drew; a status that arrives
+  while you read stays new. The sidebar badge and the Overview's card count
+  the new ones.
+- **Messages** - every message, newest first, filtered by sender session,
+  account (a restricted account, or your own), channel (or the direct
+  messages) and type (`text`, `control`, `status`). Each row names the sender
+  and its account, where it went, when, the project it was posted from and
+  its size; a text message's words, a typed message's fields one per line,
+  its refs and the message it replies to. A channel post a member's full queue
+  skipped says how many members were not handed it. **Older messages** pages
+  back.
+- **Channels** - every channel, open or closed: its home project, its message
+  count (a link to its messages) and its members, every one by name.
+
+A message whose sender or recipient works in a project this browser has not
+unlocked, and a channel homed in one, are absent from every list and count.
+With `?format=json`, the inbox, the filtered messages and the channels.
 
 ## Plans
 

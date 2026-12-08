@@ -77,21 +77,26 @@ must fit:
 
 - **Codes and kinds:** `kind`, `item_kind`, `tool`, `op`, `hook`, `via`,
   `reason`, `surface`, `change`, `by`, `action`, `status`, `from`, `to`,
-  `where`, `mode`, `step`, `outcome`, `proof`.
+  `where`, `mode`, `step`, `outcome`, `proof`, `msg_type`, `schema`.
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
-  `flagged`, `suppressed`, `item_count`, `emitted_tokens`.
+  `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
+  `dropped`.
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
-  `is_error`, `ambient`, `favorite`, `matched`.
+  `is_error`, `ambient`, `favorite`, `matched`, `needs_owner`.
 - **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
-  `to_session_id` (the session a `session.told` tell was for), and `item_ids`
-  joined with commas.
+  `to_session_id` (the session a `session.told` tell was for, or a board
+  message's recipient), `from_session_id` (a board message's sender),
+  `message_id` (a board message), and `item_ids` joined with commas.
 - **Lists of codes, joined with commas:** `verdicts`, `reasons`.
 - **Versions:** `version`, `current_version`.
 
 Beside those, an event's frame has `event_id` and, when the event names an item,
 `item_id`. `access.refused` adds `target_project`, and
-`settings.features_changed` adds one `feature_<name>` flag per feature.
+`settings.features_changed` adds one `feature_<name>` flag per feature. The
+message board's events (`board.posted`, `board.delivered`, `board.refused`)
+and what each frame carries are in the
+[board's reference](https://thereisnospoon.org/docs/reference/mcp/board/#events-for-monitors).
 
 Nothing else reaches a frame, and a value that does not fit its pattern (free
 text where a code belongs) is dropped. So a frame never carries arguments,

@@ -134,6 +134,7 @@ func (s *Service) needsFor(ctx context.Context, in needsInput) []attnCard {
 	out = append(out, s.needPlanApprovals(ctx, in.next)...)
 	out = append(out, needClaims(in.work.Loose, in.next)...)
 	out = append(out, s.needMishapReview(ctx)...)
+	out = append(out, s.needBoardInbox(ctx)...)
 	out = append(out, s.needUpdate(in.now)...)
 	out = append(out, s.needBackup(in.now)...)
 	out = append(out, s.needKnowledge(ctx, in)...)

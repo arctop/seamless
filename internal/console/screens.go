@@ -129,6 +129,12 @@ var screens = []screen{
 	{ID: "locks", Label: "Locks", Icon: "git-branch", Href: "/console/locks", Group: groupWork, Key: "b",
 		Min: levelStandard, Feature: features.RepoLocks, NavRow: true, Badge: "locks", BadgeKind: badgeQueue,
 		BadgeTitle: "Lock declarations waiting for you"},
+	// The message board (board.go): every channel and message, read-only,
+	// and the statuses that ask for the owner. Basic, like Held: an owner who
+	// turns the board on at any level must be able to reach what asks for it.
+	{ID: "board", Label: "Board", Icon: "message-square", Href: "/console/board", Group: groupWork, Key: "j",
+		Min: levelBasic, Feature: features.MessageBoard, NavRow: true, Badge: "board", BadgeKind: badgeQueue,
+		BadgeTitle: "Agent statuses that ask for you, since you last marked the inbox read"},
 	{ID: "memories", Label: "Memories", Icon: "database", Href: "/console/memories", Group: groupKnowledge, Key: "m",
 		Min: levelBasic, NavRow: true, Scope: "memories"},
 	{ID: "notes", Label: "Notes", Icon: "file-text", Href: "/console/notes", Group: groupKnowledge, Key: "e",
@@ -408,6 +414,8 @@ func (n navCounts) count(badge string) (int, bool) {
 		return n.Warrants, true
 	case "locks":
 		return n.Locks, true
+	case "board":
+		return n.Board, true
 	case "mishaps":
 		return n.Mishaps, true
 	default:

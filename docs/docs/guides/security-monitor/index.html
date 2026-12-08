@@ -396,21 +396,26 @@ must fit:</p>
 <ul>
 <li><strong>Codes and kinds:</strong> <code>kind</code>, <code>item_kind</code>, <code>tool</code>, <code>op</code>, <code>hook</code>, <code>via</code>,
 <code>reason</code>, <code>surface</code>, <code>change</code>, <code>by</code>, <code>action</code>, <code>status</code>, <code>from</code>, <code>to</code>,
-<code>where</code>, <code>mode</code>, <code>step</code>, <code>outcome</code>, <code>proof</code>.</li>
+<code>where</code>, <code>mode</code>, <code>step</code>, <code>outcome</code>, <code>proof</code>, <code>msg_type</code>, <code>schema</code>.</li>
 <li><strong>Numbers:</strong> <code>size</code>, <code>bytes</code>, <code>memories</code>, <code>notes</code>, <code>projects</code>, <code>added</code>,
 <code>failures</code>, <code>leases</code>, <code>grants</code>, <code>unlocks</code>, <code>duration_ms</code>, <code>items</code>, <code>safe</code>,
-<code>flagged</code>, <code>suppressed</code>, <code>item_count</code>, <code>emitted_tokens</code>.</li>
+<code>flagged</code>, <code>suppressed</code>, <code>item_count</code>, <code>emitted_tokens</code>, <code>recipients</code>,
+<code>dropped</code>.</li>
 <li><strong>Flags:</strong> <code>held</code>, <code>quarantined</code>, <code>baseline</code>, <code>on</code>, <code>updated</code>, <code>truncated</code>,
-<code>is_error</code>, <code>ambient</code>, <code>favorite</code>, <code>matched</code>.</li>
+<code>is_error</code>, <code>ambient</code>, <code>favorite</code>, <code>matched</code>, <code>needs_owner</code>.</li>
 <li><strong>Ids:</strong> <code>hold_id</code>, <code>released_hold_id</code>, <code>superseded_by</code>, <code>credential_id</code>,
-<code>to_session_id</code> (the session a <code>session.told</code> tell was for), and <code>item_ids</code>
-joined with commas.</li>
+<code>to_session_id</code> (the session a <code>session.told</code> tell was for, or a board
+message's recipient), <code>from_session_id</code> (a board message's sender),
+<code>message_id</code> (a board message), and <code>item_ids</code> joined with commas.</li>
 <li><strong>Lists of codes, joined with commas:</strong> <code>verdicts</code>, <code>reasons</code>.</li>
 <li><strong>Versions:</strong> <code>version</code>, <code>current_version</code>.</li>
 </ul>
 <p>Beside those, an event's frame has <code>event_id</code> and, when the event names an item,
 <code>item_id</code>. <code>access.refused</code> adds <code>target_project</code>, and
-<code>settings.features_changed</code> adds one <code>feature_&lt;name&gt;</code> flag per feature.</p>
+<code>settings.features_changed</code> adds one <code>feature_&lt;name&gt;</code> flag per feature. The
+message board's events (<code>board.posted</code>, <code>board.delivered</code>, <code>board.refused</code>)
+and what each frame carries are in the
+<a href="../../reference/mcp/board/#events-for-monitors">board's reference</a>.</p>
 <p>Nothing else reaches a frame, and a value that does not fit its pattern (free
 text where a code belongs) is dropped. So a frame never carries arguments,
 results, bodies, prompts, queries, names or titles.</p>

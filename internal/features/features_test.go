@@ -189,8 +189,8 @@ func TestRegistry_MessageBoardEntry(t *testing.T) {
 	require.NotEmpty(t, f.Blurb)
 	require.LessOrEqual(t, len([]rune(f.Line)), lineMax)
 	require.Equal(t, []string{"board_post", "board_read", "board_channel"}, f.Tools)
-	require.Empty(t, f.NavIDs, "the board owns no console screen yet")
-	require.Empty(t, f.RoutePrefixes)
+	require.Equal(t, []string{"board"}, f.NavIDs, "the board owns the console's Board screen (MB5)")
+	require.Equal(t, []string{"/console/board"}, f.RoutePrefixes)
 	require.Equal(t, []string{"the messages delivered in prompt injections, session-start briefings and tool results"},
 		f.Surfaces, "its delivery rides surfaces other features own")
 	require.Empty(t, f.Skill)

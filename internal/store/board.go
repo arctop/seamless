@@ -26,7 +26,7 @@ package store
 // recipient only of a status that asks for the owner (needs_owner, which only
 // a typed status carries): the console's board view lists those messages, and
 // keeps its read position in board_cursors' row for session '' (no session
-// has that id). Nothing writes either yet.
+// has that id), which the owner's Mark read moves (board_inbox.go).
 
 import (
 	"context"
@@ -231,19 +231,30 @@ func (m *BoardMessage) validate() error {
 // channel post is written only while the channel takes posts
 // (ErrBoardChannelClosed, ErrBoardChannelNotFound) and m's sender is one of
 // its members (ErrBoardNotMember), judged in the insert's own transaction. A
-// malformed message is ErrBoardInvalid and writes nothing.
+// malformed message is ErrBoardInvalid and writes nothing. It applies no
+// limit: PostBoardMessageLimited (board_limits.go) is the surfaces' post.
 func PostBoardMessage(ctx context.Context, db *sql.DB, m BoardMessage) (BoardMessage, error) {
-	const op = "store.PostBoardMessage"
+	posted, _, err := postBoardMessage(ctx, db, m, BoardLimits{})
+	if err != nil {
+		return BoardMessage{}, fmt.Errorf("store.PostBoardMessage: %w", err)
+	}
+	return posted, nil
+}
+
+// postBoardMessage is PostBoardMessage under lim, judged in the insert's own
+// transaction: it answers the message as stored and the members its full
+// queue dropped the post for. Its errors carry no operation name.
+func postBoardMessage(ctx context.Context, db *sql.DB, m BoardMessage, lim BoardLimits) (BoardMessage, []string, error) {
 	if m.ID == "" {
 		id, err := core.NewID()
 		if err != nil {
-			return BoardMessage{}, fmt.Errorf("%s: %w", op, err)
+			return BoardMessage{}, nil, err
 		}
 		m.ID = id
 	}
 	m.CreatedAt = m.CreatedAt.UTC()
 	if err := m.validate(); err != nil {
-		return BoardMessage{}, fmt.Errorf("%s: %w", op, err)
+		return BoardMessage{}, nil, err
 	}
 	refs := m.Refs
 	if refs == nil {
@@ -251,17 +262,21 @@ func PostBoardMessage(ctx context.Context, db *sql.DB, m BoardMessage) (BoardMes
 	}
 	rawRefs, err := json.Marshal(refs)
 	if err != nil {
-		return BoardMessage{}, fmt.Errorf("%s: refs: %w", op, err)
+		return BoardMessage{}, nil, fmt.Errorf("refs: %w", err)
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return BoardMessage{}, fmt.Errorf("%s: begin: %w", op, err)
+		return BoardMessage{}, nil, fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	if m.ToKind == BoardToChannel {
 		if err := boardPostable(ctx, tx, m.ToChannel, m.Sender.Session); err != nil {
-			return BoardMessage{}, fmt.Errorf("%s: %w", op, err)
+			return BoardMessage{}, nil, err
 		}
+	}
+	full, err := lim.judge(ctx, tx, m)
+	if err != nil {
+		return BoardMessage{}, nil, err
 	}
 	var uid sql.NullInt64
 	if m.Sender.HasUID {
@@ -278,13 +293,19 @@ func PostBoardMessage(ctx context.Context, db *sql.DB, m BoardMessage) (BoardMes
 		m.Sender.Position, string(m.ToKind), m.ToSession, m.ToChannel, string(m.Type), m.Schema, m.Body, string(rawRefs),
 		m.ReplyTo, needsOwner, m.Size).Scan(&m.Seq)
 	if err != nil {
-		return BoardMessage{}, fmt.Errorf("%s: %w", op, err)
+		return BoardMessage{}, nil, err
+	}
+	for _, member := range full {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO board_drops (message_id, session_id, channel_id, dropped_at)
+			VALUES (?, ?, ?, ?)`, m.ID, member, m.ToChannel, core.FormatTime(m.CreatedAt)); err != nil {
+			return BoardMessage{}, nil, fmt.Errorf("drop record: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
-		return BoardMessage{}, fmt.Errorf("%s: commit: %w", op, err)
+		return BoardMessage{}, nil, fmt.Errorf("commit: %w", err)
 	}
 	m.Refs = refs
-	return m, nil
+	return m, full, nil
 }
 
 // boardPostable is nil when channelID takes posts from sessionID: the channel
@@ -664,9 +685,10 @@ func BoardMessageByID(ctx context.Context, db *sql.DB, id string) (BoardMessage,
 	return m, true, nil
 }
 
-// boardWaitingSQL selects the messages waiting for one session (bound five
+// boardWaitingSQL selects the messages waiting for one session (bound six
 // times, all the session's id): its inbox past its inbox cursor, and each
-// channel it is a member of past its cursor there, its own posts left out.
+// channel it is a member of past its cursor there, its own posts and the
+// posts its full queue dropped (board_drops, board_limits.go) left out.
 const boardWaitingSQL = `SELECT ` + boardMessageCols + ` FROM board_messages m
 	WHERE m.to_kind = 'session' AND m.to_session = ?
 	  AND m.seq > COALESCE((SELECT c.last_seq FROM board_cursors c WHERE c.session_id = ? AND c.channel_id = ''), 0)
@@ -674,10 +696,11 @@ const boardWaitingSQL = `SELECT ` + boardMessageCols + ` FROM board_messages m
 	SELECT ` + boardMessageCols + ` FROM board_messages m
 	  JOIN board_members b ON b.channel_id = m.to_channel AND b.session_id = ? AND b.left_at IS NULL
 	WHERE m.to_kind = 'channel' AND m.sender_session <> ?
-	  AND m.seq > COALESCE((SELECT c.last_seq FROM board_cursors c WHERE c.session_id = ? AND c.channel_id = m.to_channel), 0)`
+	  AND m.seq > COALESCE((SELECT c.last_seq FROM board_cursors c WHERE c.session_id = ? AND c.channel_id = m.to_channel), 0)
+	  AND NOT EXISTS (SELECT 1 FROM board_drops d WHERE d.message_id = m.id AND d.session_id = ?)`
 
 func boardWaitingArgs(sessionID string) []any {
-	return []any{sessionID, sessionID, sessionID, sessionID, sessionID}
+	return []any{sessionID, sessionID, sessionID, sessionID, sessionID, sessionID}
 }
 
 // boardReadLimit is limit, clamped to 1..BoardReadMax (0 or less: the max).

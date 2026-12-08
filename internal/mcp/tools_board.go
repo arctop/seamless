@@ -40,6 +40,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/board"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -52,11 +53,10 @@ const (
 )
 
 const (
-	// boardMaxTextBytes is the most bytes a text message holds. The board's
-	// limits (plan family-fences-board-warrants, MB5) move it into the
-	// board: config block; store.BoardBodyCeiling stays the ceiling under any
-	// value it takes.
-	boardMaxTextBytes = 4096
+	// boardMaxTextBytes is the most bytes a text message holds by default, as
+	// the tool's description says it: board.max_text_bytes sets the limit a
+	// post is judged by (board_events.go), under store.BoardBodyCeiling.
+	boardMaxTextBytes = config.DefaultBoardMaxTextBytes
 	// boardDefaultReadLimit is how many messages a read returns unless told.
 	boardDefaultReadLimit = 20
 	// boardChannelPrefix marks a channel in board_post's to.
@@ -82,7 +82,9 @@ func boardPostTool() mcp.Tool {
 			"refs; a message never creates or changes a task. Seamless shows it to each recipient once, at its next "+
 			"prompt or Seamless tool call; board_read takes it sooner. Refused, each in its own words: a session that is not found or not active; a channel you are not a member of; a recipient "+
 			"across a fence, or one that takes only typed messages from this session; fields their schema does not "+
-			fmt.Sprintf("take; a ref that names no task or note you can read; and text over %d bytes.", boardMaxTextBytes)),
+			fmt.Sprintf("take; a ref that names no task or note you can read; text over the board's size limit (%d "+
+				"bytes by default); a session that posted too many messages in the last few minutes; and a recipient "+
+				"with too many messages already waiting.", boardMaxTextBytes)),
 		mcp.WithString("to", mcp.Description("the recipient: a session of your own account -- its name (the cc/<id> "+
 			"or cx/<id> on its briefing's 'Seam session' line, or a sess/... name) or its ULID -- or channel:<name> "+
 			"(or channel:<id>) for a channel you are a member of. Omit it with reply_to to answer that message's "+
@@ -90,8 +92,8 @@ func boardPostTool() mcp.Tool {
 			"you sent, to correct it where it went)")),
 		mcp.WithString("type", enumOf(boardTypes), mcp.Description("text (the default), or a typed control or status "+
 			"message: its fields go in fields, and it takes no text")),
-		mcp.WithString("text", mcp.Description(fmt.Sprintf("a text message, plain text, at most %d bytes; put anything "+
-			"longer in a note and pass its id in refs", boardMaxTextBytes))),
+		mcp.WithString("text", mcp.Description(fmt.Sprintf("a text message, plain text, at most %d bytes by "+
+			"default; put anything longer in a note and pass its id in refs", boardMaxTextBytes))),
 		mcp.WithObject("fields", mcp.Description("a typed message's fields, validated strictly (an unknown field is "+
 			"refused). "+board.SchemaControl+": verb, one of pause {task?, until?, reason}, resume {task?}, wrap_up "+
 			"{task?, by}, reread_task {task, revision?}, warrant_expiring {warrant, expires_at}, pool_switch {pool, "+
@@ -208,15 +210,18 @@ func (s *Server) handleBoardPost(ctx context.Context, req mcp.CallToolRequest) (
 	case to == "" && replyTo == "":
 		return errResult(tool, errors.New("to is required: a session's name or ULID, or channel:<name> (or reply_to "+
 			"alone, to answer that message's sender)"))
-	case len(refs) > store.BoardMaxRefs:
-		return errResult(tool, fmt.Errorf("refs names %d items, at most %d: point at a note that lists the rest",
-			len(refs), store.BoardMaxRefs))
 	}
 	// A post reads nothing for its sender: no refusal below files a request.
 	ctx = access.WithLockRequester(ctx, nil)
 	actor, err := s.boardActorFor(ctx, req)
 	if err != nil {
 		return errResult(tool, err)
+	}
+	// The board's size limits (board_events.go), before anything is read for
+	// the post.
+	if refusal := s.boardSizeRefusal(content, len(refs)); refusal != nil {
+		s.recordBoardRefused(ctx, actor.session, refusal)
+		return errResult(tool, refusal)
 	}
 	if err := s.boardRefs(ctx, refs); err != nil {
 		return errResult(tool, err)
@@ -259,6 +264,7 @@ func (s *Server) handleBoardPost(ctx context.Context, req mcp.CallToolRequest) (
 		}
 		toName = boardChannelPrefix + ch.Name
 		if refusal := boardRefusalFor(edge, msg.Type, toName, store.BoardToChannel, ch.HomeProject); refusal != nil {
+			refusal.size = len(msg.Body)
 			s.recordBoardRefusal(ctx, sender, refusal)
 			return errResult(tool, refusal)
 		}
@@ -274,15 +280,20 @@ func (s *Server) handleBoardPost(ctx context.Context, req mcp.CallToolRequest) (
 			return errResult(tool, err)
 		}
 		if refusal := boardRefusalFor(edge, msg.Type, toName, store.BoardToSession, recipient.ProjectSlug); refusal != nil {
+			refusal.size = len(msg.Body)
 			s.recordBoardRefusal(ctx, sender, refusal)
 			return errResult(tool, refusal)
 		}
 		msg.ToKind, msg.ToSession, recipients = store.BoardToSession, recipient.ID, 1
 	}
-	// The board's limits (plan family-fences-board-warrants, MB5) judge the
-	// post here, before it is written: the sender's rate and the recipients'
-	// waiting messages.
-	posted, err := store.PostBoardMessage(ctx, s.cfg.DB, msg)
+	// The counted limits -- the sender's rate, the recipient's waiting
+	// messages -- are judged in the post's own transaction; a channel member
+	// whose queue is full gets a drop record instead of the post.
+	posted, dropped, err := store.PostBoardMessageLimited(ctx, s.cfg.DB, msg, s.boardStoreLimits())
+	if refusal := boardLimitRefusal(err, content, toName, msg.ToKind); refusal != nil {
+		s.recordBoardRefused(ctx, actor.session, refusal)
+		return errResult(tool, refusal)
+	}
 	switch {
 	case errors.Is(err, store.ErrBoardNotMember):
 		return errResult(tool, fmt.Errorf("this session is not a member of %s: join it first (board_channel action=join)", toName))
@@ -292,13 +303,25 @@ func (s *Server) handleBoardPost(ctx context.Context, req mcp.CallToolRequest) (
 		return errResult(tool, err)
 	}
 	// It waits for its recipients from here: the notice path hands it to each
-	// at its next prompt or Seamless tool call (board_deliver.go). MB5
-	// records board.posted here.
-	return jsonResult(map[string]any{
+	// at its next prompt or Seamless tool call (board_deliver.go).
+	recipients = max(recipients-len(dropped), 0)
+	s.recordBoardPosted(ctx, posted, recipients, len(dropped))
+	out := map[string]any{
 		"status": "posted", "id": posted.ID, "to": toName, "to_kind": string(posted.ToKind), "recipients": recipients,
 		"sent_at": posted.CreatedAt, "from": boardSessionRef(actor.session),
 		"delivery": boardPostDelivery,
-	})
+	}
+	if n := len(dropped); n > 0 {
+		who := fmt.Sprintf("%d members", n)
+		if n == 1 {
+			who = "1 member"
+		}
+		out["dropped"] = n
+		out["dropped_note"] = fmt.Sprintf("%s already had %d messages waiting, the most the board holds for one "+
+			"session, and was not handed it: the post is in the channel's record, and each is told it missed it", who,
+			s.boardLimits().MaxPending)
+	}
+	return jsonResult(out)
 }
 
 // boardRefs checks a post's references: each a task or note id the sender can
@@ -574,13 +597,23 @@ func (s *Server) handleBoardRead(ctx context.Context, req mcp.CallToolRequest) (
 		}
 		return jsonResult(map[string]any{"messages": names.views(msgs), "more": more, "note": boardDataNote})
 	}
-	// The waiting messages, taken: each is handed out once. MB4's delivery
-	// (the notice path) takes them the same way, via=read here.
+	// The waiting messages, taken: each is handed out once, judged again as
+	// the notice path judges what it delivers (boardHandOver, via=read), and
+	// with the posts this session's full queue dropped said once.
 	msgs, left, err := store.TakeBoardMessages(ctx, s.cfg.DB, me, limit, s.now())
 	if err != nil {
 		return errResult(tool, err)
 	}
-	return jsonResult(map[string]any{"messages": names.views(msgs), "waiting": left, "note": boardDataNote})
+	msgs = s.boardHandOver(ctx, actor.session, msgs, boardViaRead)
+	out := map[string]any{"messages": names.views(msgs), "waiting": left, "note": boardDataNote}
+	if drops, err := store.PendingBoardDropCount(ctx, s.cfg.DB, me); err != nil {
+		return errResult(tool, err)
+	} else if drops > 0 {
+		if lines := s.boardDropLines(ctx, actor.session, s.boardRenderer(ctx, actor.session)); len(lines) > 0 {
+			out["not_delivered"] = lines
+		}
+	}
+	return jsonResult(out)
 }
 
 func (s *Server) handleBoardChannel(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -618,6 +651,19 @@ func (s *Server) handleBoardChannel(ctx context.Context, req mcp.CallToolRequest
 					"channel's project, and the board carries nothing across it", ch.Name)}
 			s.recordBoardRefusal(ctx, sender, refusal)
 			return errResult(tool, refusal)
+		}
+		// The member cap (board.max_channel_members): a session already in
+		// the channel joins nothing new and is never refused by it.
+		if limit := s.boardLimits().MaxChannelMembers; ch.Members >= limit {
+			member, err := store.IsBoardMember(ctx, s.cfg.DB, ch.ID, actor.session.ID)
+			if err != nil {
+				return errResult(tool, err)
+			}
+			if !member {
+				refusal := boardChannelFull(ch, limit)
+				s.recordBoardRefusal(ctx, sender, refusal)
+				return errResult(tool, refusal)
+			}
 		}
 		joined, err := store.JoinBoardChannel(ctx, s.cfg.DB, ch.ID, actor.session.ID, store.BoardAddedSelf, s.now())
 		if errors.Is(err, store.ErrBoardChannelClosed) {
@@ -673,7 +719,6 @@ func (s *Server) boardChannelOpen(ctx context.Context, actor boardActor, name st
 	if err != nil {
 		return errResult(tool, err)
 	}
-	// MB5 records board.channel (opened) here.
 	return jsonResult(map[string]any{"status": "opened", "channel": ch.Name, "id": ch.ID, "project": ch.HomeProject,
 		"members": ch.Members})
 }

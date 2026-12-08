@@ -529,6 +529,8 @@ func runServe(args []string) error {
 	// The mishap-trigger pass runs only while tool-time rules are on: the
 	// file/env features, under the console's stored override, read live.
 	gardenCfg.Features = cfg.Features
+	// The message board's retention: 0 (the default) keeps every message.
+	gardenCfg.BoardRetention = cfg.Board.Retention.Std()
 	garden := gardener.New(db, mgr, embedder, chat, rec, gardenCfg, logger)
 	// Write screening (the screening optional feature): the held queue and the
 	// session marks. Built unconditionally and inert while the feature is off --
@@ -700,6 +702,9 @@ func runServe(args []string) error {
 		// Commit records: off, session_end and tasks_update are registered
 		// without their commits argument.
 		RecordCommits: cfg.Commits.Record,
+		// The message board's limits (board:): every post is judged by them
+		// while the feature is on.
+		Board: cfg.Board,
 		// The file/env optional-features base. The server layers the console's
 		// stored override on top of it per request, so a toggle needs no restart
 		// -- but without this line the file and SEAMLESS_FEATURES_* env would be

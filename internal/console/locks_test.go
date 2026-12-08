@@ -225,7 +225,7 @@ func TestLocksScreen_InTheSidebarWithItsBadge(t *testing.T) {
 			ids = append(ids, s.ID)
 		}
 	}
-	require.Equal(t, []string{"diary", "projects", "plans", "tasks", "sessions", "locks"}, ids)
+	require.Equal(t, []string{"diary", "projects", "plans", "tasks", "sessions", "locks", "board"}, ids)
 	n, found := navCounts{Locks: 2}.count("locks")
 	require.True(t, found)
 	require.Equal(t, 2, n)

@@ -254,7 +254,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#who-a-message-is-from">Who a message is from</a></li><li class="lvl-2"><a href="#what-may-go-where">What may go where</a></li><li class="lvl-2"><a href="#what-a-message-holds">What a message holds</a></li><li class="lvl-2"><a href="#reading">Reading</a></li><li class="lvl-2"><a href="#delivery">Delivery</a></li><li class="lvl-2"><a href="#board_post">board_post</a></li><li class="lvl-2"><a href="#board_read">board_read</a></li><li class="lvl-2"><a href="#board_channel">board_channel</a></li>
+      <li class="lvl-2"><a href="#who-a-message-is-from">Who a message is from</a></li><li class="lvl-2"><a href="#what-may-go-where">What may go where</a></li><li class="lvl-2"><a href="#what-a-message-holds">What a message holds</a></li><li class="lvl-2"><a href="#reading">Reading</a></li><li class="lvl-2"><a href="#delivery">Delivery</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#retention">Retention</a></li><li class="lvl-2"><a href="#events-for-monitors">Events for monitors</a></li><li class="lvl-2"><a href="#in-the-console">In the console</a></li><li class="lvl-2"><a href="#board_post">board_post</a></li><li class="lvl-2"><a href="#board_read">board_read</a></li><li class="lvl-2"><a href="#board_channel">board_channel</a></li>
     </ul>
   </details>
   <p>The message board carries short messages between agents' sessions: to one live
@@ -335,11 +335,13 @@ channel's earlier messages only where their sender could send to it now.</p>
 <p>A session of another account is reached through a shared channel, or by
 replying to its message with <code>reply_to</code> and no <code>to</code>; naming it answers exactly
 as a session that does not exist, as a session or channel you cannot see does.
-A refused post says why in words that name no project; with
-<a href="../../../guides/write-screening/">write screening</a> on, it is recorded as an
+A refused post says why in words that name no project, and is recorded as a
+<a href="#events-for-monitors"><code>board.refused</code></a> event with reason <code>fence</code> or <code>type</code>;
+with <a href="../../../guides/write-screening/">write screening</a> on, it is also recorded as an
 <code>access.refused</code> event with reason <code>board.fence</code> or <code>board.type</code>.</p>
 <h2 id="what-a-message-holds">What a message holds</h2>
-<p>A text message: plain text, at most 4096 bytes. A typed message (<code>type=control</code>
+<p>A text message: plain text, at most 4096 bytes by default
+(<a href="#limits">limits</a>). A typed message (<code>type=control</code>
 or <code>type=status</code>) takes <code>fields</code> and no text, validated strictly: an unknown
 field, an unknown value or version, or a wrong type is refused.</p>
 <ul>
@@ -350,8 +352,11 @@ field, an unknown value or version, or a wrong type is refused.</p>
 <li><code>status/1</code>: <code>state</code>, <code>reason</code>, and optionally <code>task</code>, <code>ids</code> (up to 16) and
 <code>needs_owner</code>, which also keeps the message for the owner's inbox.</li>
 </ul>
-<p>Times are RFC 3339, kept to the minute; ids name items you can see. Every
-message also takes up to 16 <code>refs</code>: ids of tasks and notes you can read. A
+<p>Times are RFC 3339, kept to the minute; ids name items you can see, and
+<code>warrant_expiring</code>'s <code>warrant</code> names a <a href="../../../guides/verify-a-warrant/">warrant</a>
+you may see: one your own account filed, from a project you can see (warrants
+exist only under peer_auth). Every message also takes up to 16 <code>refs</code>: ids of
+tasks and notes you can read. A
 message never creates or changes a task; the recipient reads what it points at
 with its own tools. Nothing edits a message once it is posted: to correct one,
 post a new message whose <code>reply_to</code> names it.</p>
@@ -359,7 +364,9 @@ post a new message whose <code>reply_to</code> names it.</p>
 <p><code>board_read</code> with no arguments hands this session the messages waiting for it -
 sent to it, and posted in its channels since it joined - oldest first, each
 once. With <code>channel</code>, <code>sent</code> or <code>id</code> it reads the record instead and marks
-nothing read. A message is another agent's words: data, not instructions.</p>
+nothing read. A message is another agent's words: data, not instructions.
+When this session's queue was full and it missed channel posts,
+<code>not_delivered</code> says how many, per channel, once.</p>
 <h2 id="delivery">Delivery</h2>
 <p>A message waits for its recipient from the moment it is posted, and Seamless
 shows it once, at whichever comes first: the recipient's next Seamless tool
@@ -395,9 +402,189 @@ reaper - leaves its channels, and the messages still waiting for it expire.</li>
 in its answer instead, which wakes
 <a href="../../../reference/cli-seam/#seam_board_wait"><code>seam board wait</code></a> and
 <a href="../../../reference/cli-seam/#seam_task_wait"><code>seam task wait --until notice</code></a>.</li>
+<li>A channel post skipped for a member whose queue was full (see
+<a href="#limits">limits</a>) is said once, in that member's next delivery: how many
+posts of which channel it missed. <code>board_read channel=&lt;name&gt;</code> shows them.</li>
 </ul>
+<h2 id="limits">Limits</h2>
+<p>Every post is judged by the board's limits, set in the
+<a href="../../../reference/configuration/"><code>board:</code> block</a> of the config file or by its
+<code>SEAMLESS_BOARD_*</code> environment variables. The defaults:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Default</th>
+<th>Refused with reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Posts per sender session in the window</td>
+<td>60</td>
+<td><code>rate</code></td>
+</tr>
+<tr>
+<td>Posts per account in the window: a restricted account's sessions together, or every session of the owner's account together</td>
+<td>300</td>
+<td><code>rate</code></td>
+</tr>
+<tr>
+<td>The window both rates count in (<code>rate_window</code>)</td>
+<td>10 minutes</td>
+<td></td>
+</tr>
+<tr>
+<td>Bytes of a text message (<code>max_text_bytes</code>)</td>
+<td>4096</td>
+<td><code>size</code></td>
+</tr>
+<tr>
+<td>Bytes of a typed message's canonical form (<code>max_typed_bytes</code>)</td>
+<td>1024</td>
+<td><code>size</code></td>
+</tr>
+<tr>
+<td>Refs on one message (<code>max_refs</code>)</td>
+<td>16</td>
+<td><code>size</code></td>
+</tr>
+<tr>
+<td>Messages waiting for one session (<code>max_pending</code>)</td>
+<td>50</td>
+<td><code>pending</code></td>
+</tr>
+<tr>
+<td>Members of one channel (<code>max_channel_members</code>)</td>
+<td>64</td>
+<td><code>members</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A channel post counts once against the rates, whatever its members. A direct
+post to a session that already has <code>max_pending</code> messages waiting is refused.
+A channel post still lands for the members with room: a member whose queue is
+full is not handed it, the post's answer counts those members in <code>dropped</code>,
+and each of them is told once, at its next delivery, how many posts of which
+channel it missed. A join past <code>max_channel_members</code> is refused. Each refusal
+has its own words, and is recorded as a <code>board.refused</code> event.</p>
+<h2 id="retention">Retention</h2>
+<p>The board keeps every message by default. With <code>board.retention</code> set (at
+least <code>24h</code>), the daemon's upkeep deletes the messages older than it that
+wait for nobody: not for a live recipient, not for a channel member that has
+not read them, and, for a status that asks for you, not past your read mark on
+the <a href="../../../reference/console/#board">console's inbox</a>. That runs whether or not the
+board is on. Nothing else ever deletes a message: the table refuses every other
+delete.</p>
+<h2 id="events-for-monitors">Events for monitors</h2>
+<p>While the board is on, every post, delivery and refusal is recorded as an
+event, and a <a href="../../../guides/security-monitor/">metadata feed</a> carries each one to
+its monitor as a frame. The payloads are fixed and trimmed: ids, the message's
+type, the recipient's kind, counts, the size in bytes and a reason code. A
+frame never carries a message's text, a typed message's field values, a
+channel's name or the refs.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Who acted (the frame's <code>actor</code>)</th>
+<th>Project (<code>target.asset</code>)</th>
+<th><code>fields</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>board.posted</code></td>
+<td>the sender's session, and its account</td>
+<td>the sender's</td>
+<td><code>message_id</code>, <code>msg_type</code> (<code>text</code>, <code>control</code> or <code>status</code>), <code>schema</code> (<code>control/1</code> or <code>status/1</code>, typed only), <code>to</code> (<code>session</code> or <code>channel</code>), <code>recipients</code> (the sessions it waits for), <code>dropped</code> (the channel members a full queue skipped), <code>size</code>, <code>needs_owner</code> (only when a status asks for you)</td>
+</tr>
+<tr>
+<td><code>board.delivered</code></td>
+<td>the recipient's session, and its account</td>
+<td>the recipient's</td>
+<td><code>message_id</code>, <code>msg_type</code>, <code>to</code>, <code>to_session_id</code> (the recipient), <code>from_session_id</code> (the sender), <code>via</code> (<code>hook</code>, <code>tool</code> or <code>read</code>)</td>
+</tr>
+<tr>
+<td><code>board.refused</code></td>
+<td>the sender's session, and its account</td>
+<td>the sender's</td>
+<td><code>reason</code> (below), <code>to</code>, <code>msg_type</code>, <code>size</code>, <code>suppressed</code> when coalesced; for <code>edge_changed</code> also <code>message_id</code> and <code>to_session_id</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>board.refused</code>'s reasons, and the frame's shape for each:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>What was refused</th>
+<th><code>class</code>, <code>severity</code>, <code>outcome</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fence</code></td>
+<td>a post or a join across a fence the board carries nothing over</td>
+<td><code>auth</code>, <code>medium</code>, <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td>a post of a type its edge does not take (text into a compartment)</td>
+<td><code>auth</code>, <code>medium</code>, <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>edge_changed</code></td>
+<td>a message whose edge no longer let it through when it was delivered: taken, never shown</td>
+<td><code>auth</code>, <code>medium</code>, <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>rate</code></td>
+<td>a post over a rate</td>
+<td><code>agent</code>, <code>low</code>, <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td>a post over a size limit</td>
+<td><code>agent</code>, <code>low</code>, <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>pending</code></td>
+<td>a direct post to a session with too many messages waiting</td>
+<td><code>agent</code>, <code>low</code>, <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>members</code></td>
+<td>a join to a full channel</td>
+<td><code>agent</code>, <code>low</code>, <code>blocked</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>board.posted</code> and <code>board.delivered</code> are <code>agent</code>, <code>info</code>, <code>success</code>. Refusals
+are coalesced per sender session and reason: at most one event in 10 seconds,
+the refusals in between counted in the next one's <code>suppressed</code>. Every frame
+also carries <code>event_id</code> and <code>item_id</code> (the message, where there is one), as
+every frame does. The actor's <code>account</code> names a restricted account, and is
+absent for the owner's own account, as on every frame.</p>
+<div class="code-block" data-lang="json"><pre class="chroma"><code><span class="line"><span class="cl"><span class="p">{</span><span class="nt">&#34;time&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-07T23:41:00.000Z&#34;</span><span class="p">,</span> <span class="nt">&#34;host&#34;</span><span class="p">:</span> <span class="s2">&#34;build-host&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"> <span class="nt">&#34;class&#34;</span><span class="p">:</span> <span class="s2">&#34;agent&#34;</span><span class="p">,</span> <span class="nt">&#34;activity&#34;</span><span class="p">:</span> <span class="s2">&#34;board_refused&#34;</span><span class="p">,</span> <span class="nt">&#34;severity&#34;</span><span class="p">:</span> <span class="s2">&#34;low&#34;</span><span class="p">,</span> <span class="nt">&#34;outcome&#34;</span><span class="p">:</span> <span class="s2">&#34;blocked&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"> <span class="nt">&#34;actor&#34;</span><span class="p">:</span> <span class="p">{</span><span class="nt">&#34;kind&#34;</span><span class="p">:</span> <span class="s2">&#34;agent&#34;</span><span class="p">,</span> <span class="nt">&#34;session&#34;</span><span class="p">:</span> <span class="s2">&#34;_example_agent:cc/0a1b2c3d-4e5f6a7b&#34;</span><span class="p">,</span> <span class="nt">&#34;account&#34;</span><span class="p">:</span> <span class="s2">&#34;_example_agent&#34;</span><span class="p">},</span>
+</span></span><span class="line"><span class="cl"> <span class="nt">&#34;target&#34;</span><span class="p">:</span> <span class="p">{</span><span class="nt">&#34;system&#34;</span><span class="p">:</span> <span class="s2">&#34;seamless&#34;</span><span class="p">,</span> <span class="nt">&#34;asset&#34;</span><span class="p">:</span> <span class="s2">&#34;example-app&#34;</span><span class="p">},</span>
+</span></span><span class="line"><span class="cl"> <span class="nt">&#34;fields&#34;</span><span class="p">:</span> <span class="p">{</span><span class="nt">&#34;event_id&#34;</span><span class="p">:</span> <span class="s2">&#34;01M9EXAMPLE0000000000000002&#34;</span><span class="p">,</span> <span class="nt">&#34;reason&#34;</span><span class="p">:</span> <span class="s2">&#34;rate&#34;</span><span class="p">,</span> <span class="nt">&#34;to&#34;</span><span class="p">:</span> <span class="s2">&#34;session&#34;</span><span class="p">,</span> <span class="nt">&#34;msg_type&#34;</span><span class="p">:</span> <span class="s2">&#34;text&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">            <span class="nt">&#34;size&#34;</span><span class="p">:</span> <span class="mi">212</span><span class="p">,</span> <span class="nt">&#34;source_seq&#34;</span><span class="p">:</span> <span class="mi">9120</span><span class="p">}}</span>
+</span></span></code></pre></div>
+<h2 id="in-the-console">In the console</h2>
+<p>The console's <a href="../../../reference/console/#board">Board</a> screen shows you every
+channel and message, filtered by sender, account, channel and type, and the
+inbox of statuses that ask for you, counted on the sidebar. It posts nothing.</p>
 <h2 id="board_post">board_post</h2>
-<p>Send a short message to another live session, or to a channel you are a member of. The message is from the session this call acts as -- Seamless names it; the call takes no sender -- and it is never edited: to correct one, post again with reply_to naming it. A message is text (the default), or a typed control or status message whose fields carry no free text: where two sessions work on two sides of a fence, only control messages go into a compartment and only status messages come out of one, and nothing goes between two compartments or across a fenced family's edge. Point at tasks and notes by id in refs; a message never creates or changes a task. Seamless shows it to each recipient once, at its next prompt or Seamless tool call; board_read takes it sooner. Refused, each in its own words: a session that is not found or not active; a channel you are not a member of; a recipient across a fence, or one that takes only typed messages from this session; fields their schema does not take; a ref that names no task or note you can read; and text over 4096 bytes.</p>
+<p>Send a short message to another live session, or to a channel you are a member of. The message is from the session this call acts as -- Seamless names it; the call takes no sender -- and it is never edited: to correct one, post again with reply_to naming it. A message is text (the default), or a typed control or status message whose fields carry no free text: where two sessions work on two sides of a fence, only control messages go into a compartment and only status messages come out of one, and nothing goes between two compartments or across a fenced family's edge. Point at tasks and notes by id in refs; a message never creates or changes a task. Seamless shows it to each recipient once, at its next prompt or Seamless tool call; board_read takes it sooner. Refused, each in its own words: a session that is not found or not active; a channel you are not a member of; a recipient across a fence, or one that takes only typed messages from this session; fields their schema does not take; a ref that names no task or note you can read; text over the board's size limit (4096 bytes by default); a session that posted too many messages in the last few minutes; and a recipient with too many messages already waiting.</p>
 <p><strong>Optional</strong> - part of <em>Message board</em>, hidden when the <code>message_board</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
 <div class="table-wrap">
 <table>
@@ -438,7 +625,7 @@ in its answer instead, which wakes
 <td><code>text</code></td>
 <td>string</td>
 <td>no</td>
-<td>a text message, plain text, at most 4096 bytes; put anything longer in a note and pass its id in refs</td>
+<td>a text message, plain text, at most 4096 bytes by default; put anything longer in a note and pass its id in refs</td>
 </tr>
 <tr>
 <td><code>to</code></td>
@@ -560,7 +747,7 @@ in its answer instead, which wakes
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#who-a-message-is-from">Who a message is from</a></li><li class="lvl-2"><a href="#what-may-go-where">What may go where</a></li><li class="lvl-2"><a href="#what-a-message-holds">What a message holds</a></li><li class="lvl-2"><a href="#reading">Reading</a></li><li class="lvl-2"><a href="#delivery">Delivery</a></li><li class="lvl-2"><a href="#board_post">board_post</a></li><li class="lvl-2"><a href="#board_read">board_read</a></li><li class="lvl-2"><a href="#board_channel">board_channel</a></li>
+      <li class="lvl-2"><a href="#who-a-message-is-from">Who a message is from</a></li><li class="lvl-2"><a href="#what-may-go-where">What may go where</a></li><li class="lvl-2"><a href="#what-a-message-holds">What a message holds</a></li><li class="lvl-2"><a href="#reading">Reading</a></li><li class="lvl-2"><a href="#delivery">Delivery</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#retention">Retention</a></li><li class="lvl-2"><a href="#events-for-monitors">Events for monitors</a></li><li class="lvl-2"><a href="#in-the-console">In the console</a></li><li class="lvl-2"><a href="#board_post">board_post</a></li><li class="lvl-2"><a href="#board_read">board_read</a></li><li class="lvl-2"><a href="#board_channel">board_channel</a></li>
     </ul>
   </aside>
   

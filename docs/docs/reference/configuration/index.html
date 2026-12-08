@@ -1216,6 +1216,51 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td>duration</td>
 <td><code>6h</code></td>
 </tr>
+<tr>
+<td><code>board.rate_per_session</code></td>
+<td>int</td>
+<td><code>60</code></td>
+</tr>
+<tr>
+<td><code>board.rate_per_account</code></td>
+<td>int</td>
+<td><code>300</code></td>
+</tr>
+<tr>
+<td><code>board.rate_window</code></td>
+<td>duration</td>
+<td><code>10m</code></td>
+</tr>
+<tr>
+<td><code>board.max_text_bytes</code></td>
+<td>int</td>
+<td><code>4096</code></td>
+</tr>
+<tr>
+<td><code>board.max_typed_bytes</code></td>
+<td>int</td>
+<td><code>1024</code></td>
+</tr>
+<tr>
+<td><code>board.max_refs</code></td>
+<td>int</td>
+<td><code>16</code></td>
+</tr>
+<tr>
+<td><code>board.max_pending</code></td>
+<td>int</td>
+<td><code>50</code></td>
+</tr>
+<tr>
+<td><code>board.max_channel_members</code></td>
+<td>int</td>
+<td><code>64</code></td>
+</tr>
+<tr>
+<td><code>board.retention</code></td>
+<td>duration</td>
+<td>-</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -2012,6 +2057,46 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   requests_per_hour: 60</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   default_ttl: 24h</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   expiring_lead: 6h</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># The message board&#39;s limits and retention (features.message_board). The</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># limits apply to every post while the board is on; each refused post is</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># recorded as a board.refused event with its reason. Every key is shown at its</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># default. The block is new in this release and older releases refuse config</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># keys they do not know, so it is left commented out here.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c"># board:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Posts one sender session may make within rate_window (a channel post</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # counts once, whatever its members).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_RATE_PER_SESSION</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   rate_per_session: 60</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Posts one principal may make within rate_window: a restricted account&#39;s</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # sessions together, or every session of your own account together.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_RATE_PER_ACCOUNT</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   rate_per_account: 300</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The window both rates count in, from 1m to 24h.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_RATE_WINDOW</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   rate_window: 10m</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The most bytes a text message holds (at most 16384).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_MAX_TEXT_BYTES</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   max_text_bytes: 4096</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The most bytes a typed message&#39;s canonical form holds (at most 1024).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_MAX_TYPED_BYTES</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   max_typed_bytes: 1024</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The most task and note ids one message points at (at most 16).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_MAX_REFS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   max_refs: 16</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The most messages that may wait for one session: a direct post past it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # is refused, and a channel post skips that member, which is told once</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # how many posts it missed.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_MAX_PENDING</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   max_pending: 50</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # The most members a channel holds: a join past it is refused.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_MAX_CHANNEL_MEMBERS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   max_channel_members: 64</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # How long a message is kept: the gardener&#39;s upkeep deletes older ones</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # that wait for nobody, whether or not the board is on. 0 keeps every</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # message; otherwise at least 24h.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_RETENTION</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   retention: 0</span><span class="w">
 </span></span></span></code></pre></div>
 
 </article>

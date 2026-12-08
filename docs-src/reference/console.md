@@ -58,6 +58,7 @@ nothing, and their rows say so.
 | Accept a file changed outside Seamless | `POST /console/held/corpus/accept` | `path=` the file. Records it as it stands, lifts its quarantine, and stamps a memory owner-confirmed. |
 | Set a project's isolation | `POST /console/projects/{slug}/isolation` | Changes how far a project's knowledge travels. A tightening that would cut existing context first renders a confirmation step; nothing is written until it is confirmed. |
 | Mark the mishaps reviewed | `POST /console/mishaps/reviewed` | [Mishaps](#mishaps): **Mark reviewed** stores when you reviewed the reports, through the newest one the page drew (`through=` its time; now when absent, never later than now). The Overview's mishap card then counts only the reports after it, and is gone until one arrives. The stamp never moves back: a mark through an older report writes nothing and says so. Records `mishaps.reviewed` with `by: console`. Refused from an agent's process on the peer_auth socket, and from a paired device. |
+| Mark the board's inbox read | `POST /console/board/inbox/read` | [Board](#board): **Mark read** moves your read mark on the inbox through the newest status the page drew (`through=` its number, never past the newest one this browser may see). The sidebar's Board badge and the Overview's board card then count only the statuses after it. The mark never moves back, and it writes your own read mark alone: no message, channel or member. Records nothing. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Begin a lock change | `POST /console/lock/{project}/begin` | Only under [peer_auth](/guides/peer-auth/#lock-from-the-console-or-force-lock-in-the-file), and only from a signed-in browser. `action=lock` or `remove`. Refuses first a change that could not apply - a force-locked project, a lock already on, no console lock to remove, a project that is not confidential or sealed, no passkey enrolled - then returns a WebAuthn challenge naming this ceremony, the project and the direction. Writes nothing. A begin never waits for room: at most 4 ceremonies wait at once for one project and direction, and 32 in all, so a begin past 4 displaces the oldest of its project and direction, and one past 32 the oldest of the project and direction holding the most. A displaced ceremony's finish says it expired. |
 | Lock a project, or remove its lock | `POST /console/lock/{project}/finish` | Verifies the passkey assertion for that ceremony, then stores the lock or removes it. Turning a lock on ends, in the same transaction, the project's agent leases, read grants and console unlocks, so every agent and browser asks again. It removes only a lock the console set: one `peer_auth.force_locked` holds stays. Seamless then restarts to apply the change. A finish for a ceremony that began and then failed records `access.console_lock_failed` under the ceremony's own project and direction, with why: the finish named another project or direction, the passkey's answer did not verify, the passkey is not enrolled, its counter did not increase, another use of it was recorded first, or the project changed since. A finish naming no waiting ceremony records nothing. |
 | Begin a passkey unlock | `POST /console/unlock/{project}/begin` | Only for a project peer_auth locks, and only from the signed-in browser that proves its unlock key. Records a waiting [console unlock](/guides/peer-auth/#leases-and-the-process-tree) bound to this browser's cookie and key, sets the `seamless_unlock` cookie when the browser holds no live unlock yet, and returns the passkey challenge. Refused while no passkey is enrolled; the terminal path still works. Opens nothing yet. A begin never waits for room: at most 4 passkey unlocks wait at once for one project, and 32 in all, so a begin past 4 displaces the project's oldest, and one past 32 the oldest of the project holding the most. Terminal unlocks are counted apart. |
@@ -343,7 +344,7 @@ in this order:
 |---|---|
 | **Access** | Access requests, Approvers (only while `peer_auth` locks a project; Access requests alone while read grants are on). Whenever it exists it is the first group: a waiting request is an agent waiting on you. |
 | **Live** | Overview, Now, Interactions, Mishaps |
-| **Work** | Diary (only while that [optional feature](#optional-features) is on), Projects, Plans, Tasks, Sessions, Locks (only while that [optional feature](#optional-features) is on) |
+| **Work** | Diary (only while that [optional feature](#optional-features) is on), Projects, Plans, Tasks, Sessions, Locks, Board (each only while its [optional feature](#optional-features) is on) |
 | **Knowledge** | Memories, Notes, Retrieval, Gardener, Held (only while [write screening](#held) is on, or restricted accounts are configured) |
 | **Research** | Labs, Trials (only while that [optional feature](#optional-features) is on) |
 | **Server** | System, Privacy, Devices (only on a server that [serves other computers](#devices)) |
@@ -362,7 +363,7 @@ A number beside a section is one of two kinds:
 
 | Kind | Sections | Shows |
 |---|---|---|
-| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, and tasks in progress with no claim), Locks (declarations waiting for your approval), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
+| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, and tasks in progress with no claim), Locks (declarations waiting for your approval), Board (agent statuses that ask for you, since you last marked the inbox read), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
 | **Live** | Now | The agents live right now, dimmed at zero. |
 
 The other sections carry no number: their totals are on the
@@ -457,7 +458,7 @@ a superseded or archived memory finds it here too, with its status.
 |---|---|
 | `Cmd/Ctrl+K` | Search or jump to a section |
 | `/` | Focus this screen's filter; open the palette where there is none |
-| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `y` System, `v` Privacy, `c` Devices, `,` Settings |
+| `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `y` System, `v` Privacy, `c` Devices, `,` Settings |
 | `j` / `k` | Next / previous item in a library rail (Gardener, Labs, Trials), the Memories list, the Notes list or the Tasks list, or, on [an item's own page](#item-page), in the list it is in |
 | `Enter` | On the Memories, Notes or Tasks list, open the focused row's own page |
 | `p` | Open the project switcher on Memories, Notes, Tasks and Plans |
@@ -710,7 +711,9 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   lock declarations waiting for you (with repo locks on), open gates waiting
   on you (then gates waiting on someone else, named), captured plans
   presented and awaiting your approval, claims that lapsed, and tasks marked in
-  progress with no claim. Then your own queues: mishaps to review, an update
+  progress with no claim. Then your own queues: mishaps to review, agent
+  statuses on the [message board](#board) that ask for you (with the board on),
+  an update
   that failed, rolled back or paused itself, and backups that are failing,
   stopped, missing, or older than a week. Then the knowledge queue: gardener
   proposals, what automatic apply applied, memories going stale, and
@@ -1984,6 +1987,37 @@ and such a listed project is left out.
 
 `/console/locks/{id}` is the same page with that lock marked; with
 `?format=json`, the lock alone.
+
+## Board {#board}
+
+`/console/board`
+
+Only while the **Message board** [optional feature](#optional-features) is on;
+a Basic screen, so an owner who turns the board on at any level reaches what
+asks for them. It is where you read the [message board](/reference/mcp/board/)
+your agents write to, and it is read-only: in this version the board is for
+agents, so nothing here posts a message, opens or closes a channel, or adds a
+member.
+
+- **Inbox** - the status messages agents marked `needs_owner`, newest first,
+  with **new** on the ones since you last marked the inbox read. **Mark read**
+  marks them read through the newest one the page drew; a status that arrives
+  while you read stays new. The sidebar badge and the Overview's card count
+  the new ones.
+- **Messages** - every message, newest first, filtered by sender session,
+  account (a restricted account, or your own), channel (or the direct
+  messages) and type (`text`, `control`, `status`). Each row names the sender
+  and its account, where it went, when, the project it was posted from and
+  its size; a text message's words, a typed message's fields one per line,
+  its refs and the message it replies to. A channel post a member's full queue
+  skipped says how many members were not handed it. **Older messages** pages
+  back.
+- **Channels** - every channel, open or closed: its home project, its message
+  count (a link to its messages) and its members, every one by name.
+
+A message whose sender or recipient works in a project this browser has not
+unlocked, and a channel homed in one, are absent from every list and count.
+With `?format=json`, the inbox, the filtered messages and the channels.
 
 ## Plans
 

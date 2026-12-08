@@ -116,6 +116,10 @@ type Config struct {
 	// each time a check decides.
 	AgentsMayApply *bool
 	AutoApply      []string
+	// BoardRetention is board.retention: the message board's messages older
+	// than this, that wait for nobody, are deleted on each upkeep pass
+	// (store.PruneBoardMessages). 0 -- the default -- keeps every message.
+	BoardRetention time.Duration
 }
 
 // withDefaults fills non-positive fields from the package defaults.
@@ -396,6 +400,9 @@ func (s *Service) Housekeep(ctx context.Context) {
 	// again.
 	s.pruneDeliveredNotices(ctx)
 
+	// The message board keeps every message unless board.retention is set.
+	s.pruneBoardMessages(ctx)
+
 	// Reap sessions that went idle without a graceful session_end (crashed agents,
 	// explicit session_starts whose agent never ended them). Keeps the "active" set
 	// honest -- the only reliable close for these, since no hook fires on a kill.
@@ -549,6 +556,23 @@ func (s *Service) pruneDeliveredNotices(ctx context.Context) {
 	}
 	if n > 0 {
 		s.logger.Info("gardener pruned delivered claim notices", "deleted", n, "older_than_days", s.cfg.ToolEventRetentionDays)
+	}
+}
+
+// pruneBoardMessages deletes the message board's messages older than
+// board.retention that wait for nobody, best-effort; with no retention set it
+// does nothing at all.
+func (s *Service) pruneBoardMessages(ctx context.Context) {
+	if s.db == nil || s.cfg.BoardRetention <= 0 {
+		return
+	}
+	n, err := store.PruneBoardMessages(ctx, s.db, s.now().UTC().Add(-s.cfg.BoardRetention))
+	if err != nil {
+		s.logger.Warn("gardener: prune board messages", "error", err)
+		return
+	}
+	if n > 0 {
+		s.logger.Info("gardener pruned board messages", "deleted", n, "older_than", s.cfg.BoardRetention.String())
 	}
 }
 
