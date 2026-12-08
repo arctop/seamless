@@ -148,6 +148,10 @@ func SignWarrants(ctx context.Context, db *sql.DB, p WarrantProof, memberIDs []s
 		if err != nil {
 			return nil, err
 		}
+		// A renewal supersedes the warrant it renews (WR5, warrants_chain.go).
+		if err := supersedeRenewedTx(ctx, tx, signed, p.AddedAt, by); err != nil {
+			return nil, err
+		}
 		if p.Batch != "" {
 			if _, err := tx.ExecContext(ctx, `UPDATE warrants SET batch = ? WHERE id = ?`, p.Batch, id); err != nil {
 				return nil, fmt.Errorf("store.SignWarrants: %w", err)

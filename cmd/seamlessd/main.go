@@ -625,6 +625,8 @@ func runServe(args []string) error {
 		if warrantSvc, err = newWarrants(ctx, cfg, db, rec, logger); err != nil {
 			return fmt.Errorf("seamlessd.serve: %w", err)
 		}
+		// A scope warrant renewal's digest note is read from its file (WR5).
+		warrantSvc.SetNotes(warrants.FilesNotes(db, mgr.Store()))
 	}
 	// Read grants (isolation.requests): a read refused at a confidential
 	// project's fence files a request the owner may approve. Under peer_auth
@@ -834,7 +836,9 @@ func runServe(args []string) error {
 		PeerAuth:    peer != nil,
 		Transcripts: transcriptCopies,
 		Deployment:  consoleDeployment(cfg, bind, mcpSrv.NumTools(), garden.CanRequest()),
-		Logger:      logger,
+		// The scope warrant renewal pages (WR5); nil without peer_auth.
+		WarrantRenewals: warrantSvc,
+		Logger:          logger,
 	})
 	if err != nil {
 		return fmt.Errorf("seamlessd.serve: console: %w", err)

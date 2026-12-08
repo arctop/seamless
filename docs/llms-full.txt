@@ -13537,9 +13537,10 @@ warrant's `catalog_hash` must name; the file itself may be indented.
 | `actions[].tiers` | At least one of `automatic`, `passkey`, `sshsig`, no repeats: the ways the executor accepts the action. Only an action that lists `automatic` may run unsigned |
 | `actions[].batchable` | Whether a batch proof is accepted |
 | `actions[].max_ttl_s` | 1 to 604,800 (seven days): the longest life a warrant for it may have |
+| `actions[].renewal_grace_s` | Optional, and only on a `scope` action: 0 to 604,800. A scope warrant for it lives at most its `renewal_period_s` plus this grace, which lets a renewal be signed a little late without a gap. Absent is 0 |
 
-Every member is required and no other is allowed; numbers are integers; strings
-follow the warrant's value rules.
+Every member but `renewal_grace_s` is required and no other is allowed; numbers
+are integers; strings follow the warrant's value rules.
 
 **Parameter schemas** are a closed subset of JSON Schema. Each schema has a
 `type` and exactly the keywords its type allows:
@@ -13582,7 +13583,8 @@ record P (absent for an automatic warrant) and the executor's clock `now`:
 6. **Time.** With a skew of 120 seconds: `issued_at` is at most now + 120 s
    [`not_yet_valid`]; now − 120 s is before `expires_at` [`expired`];
    `expires_at` − `issued_at` is at most the action's `max_ttl_s`
-   [`expired`].
+   [`expired`], and for a `scope` warrant at most its
+   `scope.renewal_period_s` plus the action's `renewal_grace_s` [`expired`].
 7. **Tier.** If `tier` is `automatic`, the action's `tiers` must list
    `automatic` [`tier_not_accepted`]; check no proof and go to step 10.
    Otherwise (`signed`) a proof must be present [`tier_not_accepted`] and meet
@@ -13641,6 +13643,51 @@ Then, outside verification:
 13. **Act, then send the receipt**, executed or refused, and keep a log of your
     own.
 
+## Scope warrants and the validity read {#scope-warrants}
+
+A `scope` warrant is not one action but a standing permission: the accounts,
+projects and plans its `scope` names, a session budget, and a renewal period.
+An executor that enforces one (a broker starting sessions, say) never claims
+it - Seamless refuses the claim - and never spends its nonce: it asks
+Seamless which warrant of the chain is in force, verifies that warrant itself,
+and asks again later.
+
+**The chain.** The first scope warrant's `chain` is its own id. The owner keeps
+it in force by signing a **renewal**: a new scope warrant with the same
+`chain`, `catalog`, `action` and `audience`, `renews` naming the warrant it
+renews, a fresh `nonce`, and a life of its `renewal_period_s` plus the action's
+`renewal_grace_s`, counted from when the owner readied it for the signature. Its
+`scope` is the same or narrower; a wider one is flagged to the owner before
+signing. Its `attachments` bind the digest notes the owner read with it. Once
+signed, the renewal supersedes the warrant it renews in Seamless, and the older
+warrant's bytes still verify offline until their own `expires_at`.
+
+**The validity read** is `warrant_list chain=<id>` (or
+[`seam warrant list --chain`](/reference/cli-seam/#seam_warrant_list)), open to
+the executor the chain is addressed to and to the requesters listed for its
+catalog. It answers the chain's newest signed warrant:
+
+```json
+{"chain": "01M9...", "status": "valid", "valid_until": "2026-12-09T01:00:00Z",
+ "warrant": {"id": "01M9...", "state": "signed", "hash": "9f2c...", "canonical": "eyJh...",
+             "expires_at": "2026-12-09T01:00:00Z", "renews": "01M8...",
+             "proof": {...}, "proof_kind": "passkey"}}
+```
+
+| `status` | Meaning |
+|---|---|
+| `valid` | The newest signed warrant is in force until `valid_until`. Verify `canonical` and `proof` with checks 1 to 9 before relying on it |
+| `expired` | Its newest signed warrant expired and no renewal was signed in time. The bytes and proof still come, for the record |
+| `revoked` | The owner revoked its newest signed warrant: stop at once. No bytes come, and a revoked chain is never renewed |
+| `none` | No signed warrant in a chain this caller may read, or no such chain |
+
+A revocation cannot be proven offline: honor `revoked` on Seamless's word
+alone. A `valid` answer, though, is only Seamless's claim until its proof
+verifies against your pinned keys, and a warrant whose `expires_at` has passed
+is expired whatever the answer says. Check 10 only reads the nonce store, so
+verifying the same scope warrant on every read passes as long as you never
+spend its nonce.
+
 ## Refusal codes {#refusal-codes}
 
 | Code | Check | Meaning |
@@ -13652,7 +13699,7 @@ Then, outside verification:
 | `catalog_mismatch` | 4 | Made against a catalog version the executor does not accept |
 | `params_invalid` | 5 | The kind, params, target or objects keys, or preconditions do not match the action |
 | `not_yet_valid` | 6 | Issued more than the skew in the future |
-| `expired` | 6 | Past its expiry by more than the skew, or claiming a longer life than `max_ttl_s` |
+| `expired` | 6 | Past its expiry by more than the skew, or claiming a longer life than `max_ttl_s` (for a scope warrant, than its renewal period plus the action's grace) |
 | `tier_not_accepted` | 7 | Automatic for an action that does not list it, signed with no proof, a proof kind the action does not list, or a batch for an action that is not batchable |
 | `bad_proof` | 7 | The proof record is not a version 1 record (a field missing or unknown, invalid base64url, authenticator data under 37 bytes) |
 | `not_in_batch` | 8 | The signed batch does not list this warrant |
@@ -13688,7 +13735,8 @@ holds one JSON file per case, each complete on its own:
 
 They cover passing ES256, EdDSA and RS256 passkeys, a batch approved by a
 passkey and by a security key, `sk-ssh-ed25519` and `ssh-ed25519` SSHSIG
-signatures, an automatic warrant and a scope warrant; at least one refusal for
+signatures, an automatic warrant, a scope warrant and its renewal (with a
+digest note attached); at least one refusal for
 every code; and the stateful replay pair. Each refusal's proof is a real
 signature by a pinned key over the bytes it is given, unless the forgery is the
 point, so an implementation that skips a check passes a vector it must refuse.
@@ -17534,6 +17582,7 @@ to an account `warrants.requesters` does not list, an executor's to one
 seam warrant request --catalog NAME --action NAME [--params JSON] [--target KEY=VALUE ...]
                      [--object KEY=sha1:HEX ...] [--justification TEXT] [--mission TEXT]
                      [--expires DURATION] [--scope JSON] [--replaces ID] [--session NAME] [--json]
+seam warrant request --renews ID [--attach NOTE] [--scope JSON] [--justification TEXT] [--json]
 ```
 
 Calls `warrant_request`. `--params` is the action's parameters as a JSON object;
@@ -17543,16 +17592,34 @@ warrant's id, tier (`automatic` or `signed`), expiry, hash and the owner's
 console page. `--replaces` changes a warrant still waiting for the owner: the new
 one supersedes it.
 
+`--renews` renews a scope warrant: the newest signed (or expired) warrant of
+its chain. The catalog, action, scope, params, target and objects default to
+the renewed warrant's; a `--scope` wider than it is filed and flagged to the
+owner, and the answer names the widened fields and the renewal's console page.
+`--attach` binds a digest note, by the SHA-256 of its body, that the owner reads
+before signing. A scope warrant is always signed, never claimed, and lives its
+`renewal_period_s` plus the catalog's grace, so `--expires` is refused for one.
+A revoked chain is not renewed, and while one renewal waits for the owner a
+second is refused: change the waiting one with `--replaces`.
+
 ### seam warrant list {#seam_warrant_list}
 
 ```bash
 seam warrant list [--state STATE] [--limit N] [--json]
+seam warrant list --chain ID [--json]
 ```
 
 Calls `warrant_list`: a requester's own warrants, or an executor's, the ones
 addressed to it that it may claim or claimed plus the requested ones its
 `cleared_for` covers. Each carries its canonical bytes (base64url) and, once
-signed, its proof record.
+signed, its proof record. A requester also sees the scope warrants of the
+actions it is listed for, in projects its session may read.
+
+`--chain` is the validity read of a scope warrant's renewal chain instead, open
+to the chain's executor and the requesters listed for its catalog: `valid` (until
+`valid_until`), `expired`, `revoked` or `none`, and the chain's newest signed
+warrant, whose canonical bytes and proof `--json` prints for verifying
+([how](/guides/verify-a-warrant/#scope-warrants)).
 
 ### seam warrant show {#seam_warrant_show}
 
@@ -22797,6 +22864,8 @@ nothing, and their rows say so.
 | Begin a device approval | `POST /console/devices/{id}/approve/begin` | Only under peer_auth, from a signed-in browser, for a pairing that waits, or for a relay that waits for its approval in place: active, paired with its one-time code alone, and mapped in `peer_auth.relays`. Returns the WebAuthn challenge, bound to that device's id, kind, name, fingerprint and key (and, in place, to its status and that purpose), and a ticket. Writes nothing. |
 | Approve a device | `POST /console/devices/{id}/approve/finish` | Verifies the passkey assertion for that ticket over the device as it stands, records the passkey's use, and pairs the device: a relay's certificate is accepted from its next request, and a key device collects its own key, once, on its next status. A relay waiting in place is approved where it stands, the same device id and certificate, in one compare-and-set that refuses a relay revoked meanwhile; its requests are judged from the next one on, and an `access.device_paired` event marked `in_place` records it. |
 | Revoke a device, or deny a pairing | `POST /console/devices/{id}/revoke` | Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off. |
+| File a scope warrant's renewal | `POST /console/warrants/{id}/renew` | **File the renewal** on a scope warrant's [Renew form](#warrant-renewals): files, as the owner, a renewal of the chain's newest signed or expired warrant with the scope the form gives (anything wider than the warrant it renews is filed and flagged), an optional `attach=` note this console shows, bound by the SHA-256 of its body, and optional words. Writes no signature: it goes on to the renewal's page. Refused (409) while a renewal of the chain already waits, for a revoked chain, and for a note this console does not show; a warrant of a project it does not show is a 404. Refused from an agent's process on the peer_auth socket, and from a paired device. Records `warrant.requested`. |
+| Ready a renewal for your signature | `POST /console/warrants/{id}/renewal/sign` | **Go to sign this renewal** on a [renewal's page](#warrant-renewals), carrying `note.<id>=` the SHA-256 of each digest note body the page showed. Writes no signature. A note whose body changed since the page was drawn sends you back to read it again (409 for a JSON caller). A renewal filed more than five minutes ago, or one whose note changed since it was filed, is made again - a new id, nonce and expiry running from now, binding the bodies you read - and supersedes the one you read (`warrant.superseded` with reason `renewal_refreshed`, then `warrant.requested`). Then on to the warrant's own page, whose ceremony signs it. Refused for a renewal no longer waiting, one with a note this console does not show, from an agent's process on the peer_auth socket, and from a paired device. |
 | Save briefing settings | `POST /console/settings/briefing` | Writes the briefing knobs as a runtime **override row** in the DB. It never writes the config file. |
 | Reset briefing settings | `POST /console/settings/briefing/reset` | Clears the override row, reverting to the file/env configuration. |
 | Preview a briefing | `POST /console/settings/briefing/preview` | A read, not a write: it POSTs only to carry the Briefing form's unsaved values, which it checks with the save's own validation, and answers with the briefing a new session in the chosen project would start with. Writes no settings row and records no event. A locked project is not previewed. |
@@ -25248,6 +25317,36 @@ exist. The computers paired with this server, and how to pair another
 
 It shows at every [level](#choose-how-much-you-see), in the sidebar's Server
 group; `g` then `c` opens it.
+
+## Warrant renewals {#warrant-renewals}
+
+A scope warrant lets accounts start sessions within its scope until its expiry;
+renewing it is how you keep it in force. A renewal is a new scope warrant of the
+same chain, with the same catalog, action and executor, a fresh nonce, and an
+expiry of its renewal period plus the catalog's grace, counted from when you go
+to sign it. Signing it supersedes the warrant it renews, which an executor still
+verifies offline until its own expiry. Only the
+[warrants](#optional-features) feature, under peer_auth, shows these pages.
+
+- **The renewal page**, `/console/warrants/{id}/renewal`, is what you read
+  before signing a renewal an agent filed (`warrant_request renews=<id>`) or one
+  you filed here. It shows the scope it renews beside the renewal's, what
+  changed, with anything wider flagged, the requester's words, and each digest
+  note the renewal binds, rendered as any note is and labeled with who attached
+  it: you, or the requester that filed it, whose text it is. A note changed
+  since it was attached is marked, and a note in a project this console does not
+  show (a locked one) cannot be read here, so neither can the renewal be signed.
+  **Go to sign this renewal** takes you to the warrant's own page and its
+  passkey or SSH signature.
+- **The Renew form**, `/console/warrants/{id}/renew`, files your own renewal,
+  prefilled with the warrant's scope. A renewal already waiting is where it goes
+  instead, and a chain whose newest signed warrant you revoked says it cannot be
+  renewed: a revoked chain stays revoked.
+- **The renewal chain** beside a scope warrant lists its warrants newest first,
+  what the validity read (`warrant_list chain=<id>`) answers an executor now -
+  `valid` until a time, `expired`, `revoked` or `none` - and the way to renew.
+
+Each page answers JSON with `?format=json`.
 
 ## Settings
 

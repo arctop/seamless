@@ -1,0 +1,27 @@
+{{/* The renewal chain beside a scope warrant (warrant_renewal.go; the WR5
+     HOOK for the warrant page): what the validity read answers a broker, the
+     chain's warrants newest first, and the way to renew it. Its dot is a
+     *wrChainBox; nil draws nothing. */}}
+{{define "warrant-chain"}}{{with .}}
+<section class="wr-chain" aria-labelledby="wr-chain-title" data-warrant-chain="{{.Chain}}">
+  <h2 id="wr-chain-title" class="ax-kicker">{{icon "link"}}Renewal chain <span class="mono faint">{{shortID .Chain}}</span></h2>
+  <p class="wr-chain-status">A broker reading this chain gets <span class="badge {{if eq .Status "valid"}}ok{{else if eq .Status "revoked"}}danger{{else if eq .Status "expired"}}warn{{else}}quiet{{end}}" data-chain-status="{{.Status}}">{{.Status}}</span>{{with .ValidUntil}}, valid until {{clockDate .}}{{end}}.{{hintFor "the validity read" "warrant_list chain= answers the newest signed warrant of the chain, its bytes and proof. A broker verifies the proof itself; a revocation it honors on Seamless's word alone."}}</p>
+  <ol class="wr-chain-list">
+  {{- range .Links}}
+    <li class="wr-chain-link{{if .Current}} is-current{{end}}" data-chain-link="{{.ID}}"{{if .Current}} aria-current="true"{{end}}>
+      <a class="mono" href="{{.Href}}">{{.Short}}</a>
+      <span class="badge {{if eq .State "signed"}}ok{{else if eq .State "revoked"}}danger{{else if eq .State "requested"}}brand{{else}}quiet{{end}}">{{.State}}</span>
+      {{- if .Renews}} <span class="faint">renews <span class="mono">{{shortID .Renews}}</span></span>{{end}}
+      <span class="faint">issued {{clockDate .IssuedAt}}, expires {{clockDate .ExpiresAt}}</span>
+      {{- if .RenewalHref}} <a href="{{.RenewalHref}}">renewal page</a>{{end}}
+    </li>
+  {{- end}}
+  </ol>
+  {{- if or .PendingHref .RenewHref}}
+  <p class="wr-chain-actions">
+    {{- if .PendingHref}}<a class="btn primary small" href="{{.PendingHref}}" data-renewal-pending>{{icon "file-text"}} Read the renewal waiting for you</a>{{end}}
+    {{- if .RenewHref}}<a class="btn small" href="{{.RenewHref}}" data-renew>{{icon "refresh-cw"}} Renew</a>{{end}}
+  </p>
+  {{- end}}
+</section>
+{{end}}{{end}}

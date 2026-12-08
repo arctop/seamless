@@ -115,10 +115,15 @@ session (--session when several agents are active); only --mission is
 self-reported. It answers the warrant's id, hash, tier and the owner's page.
 
 --replaces changes a warrant still waiting for the owner: the new one
-supersedes it. Wait for the owner with seam warrant wait <id>.`)
+supersedes it. --renews renews a signed (or expired) scope warrant, the newest
+of its chain, with --attach naming a digest note the owner reads first: the
+catalog, action, scope, params, target and objects default to the renewed
+warrant's, and a wider scope is flagged to the owner. Wait for the owner with
+seam warrant wait <id>.`)
 
 type warrantRequestOpts struct {
 	catalog, action, params, justification, mission, replaces, scope, session *string
+	renews, attach                                                            *string
 	expires                                                                   *time.Duration
 	target, objects                                                           *wtPairs
 	asJSON                                                                    *bool
@@ -136,16 +141,23 @@ func bindWarrantRequest(fs *flag.FlagSet) *warrantRequestOpts {
 	o.expires = fs.Duration("expires", 0, "expire unclaimed after `DURATION` (default: the server's warrants.default_ttl)")
 	o.scope = fs.String("scope", "", "a scope action's grant as a JSON `OBJECT`")
 	o.replaces = fs.String("replaces", "", "the `ID` of a waiting warrant this one changes")
+	o.renews = fs.String("renews", "", "the `ID` of the signed scope warrant this one renews")
+	o.attach = fs.String("attach", "", "with --renews: a digest note's `ID` the owner reads with the renewal")
 	o.session = actorSessionFlag(fs)
 	o.asJSON = jsonFlag(fs, jsonUsage)
 	return o
 }
 
 func runWarrantRequest(ctx context.Context, e *env, o *warrantRequestOpts, _ []string) error {
-	if strings.TrimSpace(*o.catalog) == "" || strings.TrimSpace(*o.action) == "" {
-		return errors.New("--catalog and --action are required")
+	if *o.renews == "" && (strings.TrimSpace(*o.catalog) == "" || strings.TrimSpace(*o.action) == "") {
+		return errors.New("--catalog and --action are required (unless --renews names the scope warrant to renew)")
 	}
-	args := map[string]any{"catalog": *o.catalog, "action": *o.action}
+	args := map[string]any{}
+	for k, v := range map[string]string{"catalog": *o.catalog, "action": *o.action, "renews": *o.renews, "attach": *o.attach} {
+		if strings.TrimSpace(v) != "" {
+			args[k] = v
+		}
+	}
 	for flagName, raw := range map[string]string{"params": *o.params, "scope": *o.scope} {
 		if strings.TrimSpace(raw) == "" {
 			continue
@@ -178,31 +190,61 @@ func runWarrantRequest(ctx context.Context, e *env, o *warrantRequestOpts, _ []s
 	fmt.Fprintf(e.stdout, "warrant %s requested: %s tier, %s, expires %s\n", str(out["id"]), str(out["tier"]), str(out["state"]),
 		str(out["expires_at"]))
 	fmt.Fprintf(e.stdout, "  hash %s\n  the owner's page: %s\n  wait: %s\n", str(out["hash"]), str(out["url"]), str(out["wait"]))
+	if r := str(out["renews"]); r != "" {
+		fmt.Fprintf(e.stdout, "  renews %s (chain %s); the renewal page: %s\n", r, str(out["chain"]), str(out["renewal_url"]))
+	}
+	if w, ok := out["widens"].([]any); ok && len(w) > 0 {
+		parts := make([]string, 0, len(w))
+		for _, f := range w {
+			parts = append(parts, str(f))
+		}
+		fmt.Fprintf(e.stdout, "  widens the renewed scope in: %s (the owner's page flags it)\n", strings.Join(parts, ", "))
+	}
 	return nil
 }
 
 // ---- list / show ------------------------------------------------------------
 
 var warrantListCmd = spec("warrant list", groupWarrants, "list your warrants (a requester's own; an executor's addressed to it)",
-	noArgs(), bindWarrantList, runWarrantList).withLong(`Calls warrant_list. A requester sees the warrants it requested; an executor
-the ones addressed to it that it may claim or claimed, and the requested ones
-its cleared_for covers.`)
+	noArgs(), bindWarrantList, runWarrantList).withLong(`Calls warrant_list. A requester sees the warrants it requested, and the scope
+warrants of the actions it is listed for; an executor the ones addressed to it
+that it may claim or claimed, and the requested ones its cleared_for covers.
+
+--chain is the validity read of a scope warrant's renewal chain instead: its
+status (valid, expired, revoked or none), valid_until, and the newest signed
+warrant, whose canonical bytes and proof --json prints for verifying.`)
 
 type warrantListOpts struct {
-	state  *string
-	limit  *int
-	asJSON *bool
+	state, chain *string
+	limit        *int
+	asJSON       *bool
 }
 
 func bindWarrantList(fs *flag.FlagSet) *warrantListOpts {
 	return &warrantListOpts{
 		state:  fs.String("state", "", "only warrants in `STATE` (requested, signed, claimed, executed, refused, ...)"),
+		chain:  fs.String("chain", "", "the validity read of renewal chain `ID` instead of a list"),
 		limit:  fs.Int("limit", 0, "at most `N`, newest first"),
 		asJSON: jsonFlag(fs, jsonUsage),
 	}
 }
 
 func runWarrantList(ctx context.Context, e *env, o *warrantListOpts, _ []string) error {
+	if *o.chain != "" {
+		out, err := callWarrantTool(ctx, e, "warrant_list", map[string]any{"chain": *o.chain}, *o.asJSON)
+		if err != nil || out == nil {
+			return err
+		}
+		fmt.Fprintf(e.stdout, "chain %s: %s", str(out["chain"]), str(out["status"]))
+		if until := str(out["valid_until"]); until != "" {
+			fmt.Fprintf(e.stdout, ", valid until %s", until)
+		}
+		if w, ok := out["warrant"].(map[string]any); ok {
+			fmt.Fprintf(e.stdout, " (warrant %s)", str(w["id"]))
+		}
+		fmt.Fprintln(e.stdout)
+		return nil
+	}
 	args := map[string]any{}
 	if *o.state != "" {
 		args["state"] = *o.state

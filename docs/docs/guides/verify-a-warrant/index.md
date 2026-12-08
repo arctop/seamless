@@ -261,9 +261,10 @@ warrant's `catalog_hash` must name; the file itself may be indented.
 | `actions[].tiers` | At least one of `automatic`, `passkey`, `sshsig`, no repeats: the ways the executor accepts the action. Only an action that lists `automatic` may run unsigned |
 | `actions[].batchable` | Whether a batch proof is accepted |
 | `actions[].max_ttl_s` | 1 to 604,800 (seven days): the longest life a warrant for it may have |
+| `actions[].renewal_grace_s` | Optional, and only on a `scope` action: 0 to 604,800. A scope warrant for it lives at most its `renewal_period_s` plus this grace, which lets a renewal be signed a little late without a gap. Absent is 0 |
 
-Every member is required and no other is allowed; numbers are integers; strings
-follow the warrant's value rules.
+Every member but `renewal_grace_s` is required and no other is allowed; numbers
+are integers; strings follow the warrant's value rules.
 
 **Parameter schemas** are a closed subset of JSON Schema. Each schema has a
 `type` and exactly the keywords its type allows:
@@ -306,7 +307,8 @@ record P (absent for an automatic warrant) and the executor's clock `now`:
 6. **Time.** With a skew of 120 seconds: `issued_at` is at most now + 120 s
    [`not_yet_valid`]; now − 120 s is before `expires_at` [`expired`];
    `expires_at` − `issued_at` is at most the action's `max_ttl_s`
-   [`expired`].
+   [`expired`], and for a `scope` warrant at most its
+   `scope.renewal_period_s` plus the action's `renewal_grace_s` [`expired`].
 7. **Tier.** If `tier` is `automatic`, the action's `tiers` must list
    `automatic` [`tier_not_accepted`]; check no proof and go to step 10.
    Otherwise (`signed`) a proof must be present [`tier_not_accepted`] and meet
@@ -365,6 +367,51 @@ Then, outside verification:
 13. **Act, then send the receipt**, executed or refused, and keep a log of your
     own.
 
+## Scope warrants and the validity read {#scope-warrants}
+
+A `scope` warrant is not one action but a standing permission: the accounts,
+projects and plans its `scope` names, a session budget, and a renewal period.
+An executor that enforces one (a broker starting sessions, say) never claims
+it - Seamless refuses the claim - and never spends its nonce: it asks
+Seamless which warrant of the chain is in force, verifies that warrant itself,
+and asks again later.
+
+**The chain.** The first scope warrant's `chain` is its own id. The owner keeps
+it in force by signing a **renewal**: a new scope warrant with the same
+`chain`, `catalog`, `action` and `audience`, `renews` naming the warrant it
+renews, a fresh `nonce`, and a life of its `renewal_period_s` plus the action's
+`renewal_grace_s`, counted from when the owner readied it for the signature. Its
+`scope` is the same or narrower; a wider one is flagged to the owner before
+signing. Its `attachments` bind the digest notes the owner read with it. Once
+signed, the renewal supersedes the warrant it renews in Seamless, and the older
+warrant's bytes still verify offline until their own `expires_at`.
+
+**The validity read** is `warrant_list chain=<id>` (or
+[`seam warrant list --chain`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_warrant_list)), open to
+the executor the chain is addressed to and to the requesters listed for its
+catalog. It answers the chain's newest signed warrant:
+
+```json
+{"chain": "01M9...", "status": "valid", "valid_until": "2026-12-09T01:00:00Z",
+ "warrant": {"id": "01M9...", "state": "signed", "hash": "9f2c...", "canonical": "eyJh...",
+             "expires_at": "2026-12-09T01:00:00Z", "renews": "01M8...",
+             "proof": {...}, "proof_kind": "passkey"}}
+```
+
+| `status` | Meaning |
+|---|---|
+| `valid` | The newest signed warrant is in force until `valid_until`. Verify `canonical` and `proof` with checks 1 to 9 before relying on it |
+| `expired` | Its newest signed warrant expired and no renewal was signed in time. The bytes and proof still come, for the record |
+| `revoked` | The owner revoked its newest signed warrant: stop at once. No bytes come, and a revoked chain is never renewed |
+| `none` | No signed warrant in a chain this caller may read, or no such chain |
+
+A revocation cannot be proven offline: honor `revoked` on Seamless's word
+alone. A `valid` answer, though, is only Seamless's claim until its proof
+verifies against your pinned keys, and a warrant whose `expires_at` has passed
+is expired whatever the answer says. Check 10 only reads the nonce store, so
+verifying the same scope warrant on every read passes as long as you never
+spend its nonce.
+
 ## Refusal codes {#refusal-codes}
 
 | Code | Check | Meaning |
@@ -376,7 +423,7 @@ Then, outside verification:
 | `catalog_mismatch` | 4 | Made against a catalog version the executor does not accept |
 | `params_invalid` | 5 | The kind, params, target or objects keys, or preconditions do not match the action |
 | `not_yet_valid` | 6 | Issued more than the skew in the future |
-| `expired` | 6 | Past its expiry by more than the skew, or claiming a longer life than `max_ttl_s` |
+| `expired` | 6 | Past its expiry by more than the skew, or claiming a longer life than `max_ttl_s` (for a scope warrant, than its renewal period plus the action's grace) |
 | `tier_not_accepted` | 7 | Automatic for an action that does not list it, signed with no proof, a proof kind the action does not list, or a batch for an action that is not batchable |
 | `bad_proof` | 7 | The proof record is not a version 1 record (a field missing or unknown, invalid base64url, authenticator data under 37 bytes) |
 | `not_in_batch` | 8 | The signed batch does not list this warrant |
@@ -412,7 +459,8 @@ holds one JSON file per case, each complete on its own:
 
 They cover passing ES256, EdDSA and RS256 passkeys, a batch approved by a
 passkey and by a security key, `sk-ssh-ed25519` and `ssh-ed25519` SSHSIG
-signatures, an automatic warrant and a scope warrant; at least one refusal for
+signatures, an automatic warrant, a scope warrant and its renewal (with a
+digest note attached); at least one refusal for
 every code; and the stateful replay pair. Each refusal's proof is a real
 signature by a pinned key over the bytes it is given, unless the forgery is the
 point, so an implementation that skips a check passes a vector it must refuse.

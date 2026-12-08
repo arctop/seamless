@@ -118,20 +118,26 @@ func warrantRequestTool() mcp.Tool {
 			"owner signs (or declines) on the console, or the owner's configuration lets the action run unsigned (the "+
 			"automatic tier), and the executor verifies, claims and runs it, then reports. You are told once, at your next "+
 			"prompt or Seamless tool call, when it is signed, declined, executed, refused, expired or superseded. Pass "+
-			"replaces=<id> to change a warrant still waiting for the owner (a new warrant supersedes it). Refused, each in "+
-			"its own words: a caller warrants.requesters does not list for this catalog and action; an undeclared catalog "+
-			"or action; params, target or objects that do not fit the action; and a requester over its limits."),
-		mcp.WithString("catalog", mcp.Required(), mcp.Description("the executor's catalog name, e.g. example-code-host")),
-		mcp.WithString("action", mcp.Required(), mcp.Description("the action's name in that catalog, e.g. merge_change")),
+			"replaces=<id> to change a warrant still waiting for the owner (a new warrant supersedes it): a scope warrant "+
+			"may be changed by any requester listed for its action. Pass renews=<id> to renew a signed (or expired) scope "+
+			"warrant, optionally with attach=<note id>, a digest the owner reads first: catalog, action, scope, params, "+
+			"target and objects default to the renewed warrant's, a scope wider than it is flagged to the owner (widens), "+
+			"and once signed the renewal supersedes it. Refused, each in its own words: a caller warrants.requesters does "+
+			"not list for this catalog and action; an undeclared catalog or action; params, target or objects that do not "+
+			"fit the action; and a requester over its limits."),
+		mcp.WithString("catalog", mcp.Description("the executor's catalog name, e.g. example-code-host (required unless renews names the warrant to renew)")),
+		mcp.WithString("action", mcp.Description("the action's name in that catalog, e.g. merge_change (required unless renews names the warrant to renew)")),
 		mcp.WithObject("params", mcp.Description("the action's parameters, as its catalog's schema declares them (a JSON-object string is also accepted)")),
 		mcp.WithObject("target", mcp.Description("what the action acts on: exactly the keys the action declares, string values (a JSON-object string is also accepted)")),
 		mcp.WithObject("objects", mcp.Description(`content the action is bound to: exactly the keys the action declares, values "sha1:<hex>" or "sha256:<hex>" (a JSON-object string is also accepted)`)),
 		mcp.WithString("justification", mcp.Description(fmt.Sprintf("why, for the owner (at most %d characters); shown with the warrant and kept in it", warrant.MaxJustificationRunes))),
 		mcp.WithString("mission", mcp.Description(fmt.Sprintf("optional: your task in a few words (at most %d characters), shown as self-reported", warrant.MaxMissionRunes))),
-		mcp.WithInteger("expires_in_s", mcp.Min(1), mcp.Description("optional: seconds until it expires unclaimed; default warrants.default_ttl, capped by the action's max_ttl_s and 7 days")),
+		mcp.WithInteger("expires_in_s", mcp.Min(1), mcp.Description("optional, action warrants only: seconds until it expires unclaimed; default warrants.default_ttl, capped by the action's max_ttl_s and 7 days. A scope warrant lives its renewal_period_s plus the catalog's renewal_grace_s")),
 		mcp.WithObject("scope", mcp.Description("a scope action's grant, and only a scope action's: accounts, projects, plans (string arrays), "+
-			"session_budget, renewal_period_s (integers), urgent (boolean)")),
+			"session_budget, renewal_period_s (integers, the period at least 1), urgent (boolean)")),
 		mcp.WithString("replaces", mcp.Description("optional: the id of a warrant still waiting for the owner that this one changes (same catalog and action)")),
+		mcp.WithString("renews", mcp.Description("optional: the id of the signed or expired scope warrant this one renews (the newest signed warrant of its chain)")),
+		mcp.WithString("attach", mcp.Description("optional, with renews: a note id the owner reads with the renewal (a digest); its body's SHA-256 goes into the warrant")),
 	)
 }
 
@@ -148,8 +154,12 @@ func warrantListTool() mcp.Tool {
 		mcp.WithDescription("List warrants: a requester's own, or, for an executor, those addressed to it (the ones it may "+
 			"claim and those it claimed, plus requested ones its cleared_for covers, for prechecks). Each carries its "+
 			"canonical bytes (base64url) and its proof record, which an executor verifies before claiming. With id, one "+
-			"warrant with its receipt, prechecks and transitions."),
+			"warrant with its receipt, prechecks and transitions. A requester also sees the scope warrants of the actions "+
+			"it is listed for. With chain, the validity read of a scope warrant's renewal chain instead: its newest signed "+
+			"warrant with canonical bytes and proof, valid_until, and status valid, expired, revoked or none -- verify the "+
+			"proof yourself, and stop on revoked, which needs no proof."),
 		mcp.WithString("id", mcp.Description("optional: one warrant's id")),
+		mcp.WithString("chain", mcp.Description("optional: a renewal chain's id (its first warrant's): answer its validity read instead of a list")),
 		mcp.WithString("state", mcp.Description("optional: only warrants in this state"), mcp.Enum(store.WarrantStates...)),
 		mcp.WithInteger("limit", mcp.Min(1), mcp.Max(store.MaxWarrantList), mcp.Description(fmt.Sprintf("optional: at most this many, newest first (default %d)", store.DefaultWarrantList))),
 	)
@@ -224,7 +234,10 @@ func (s *Server) handleWarrantRequest(ctx context.Context, req mcp.CallToolReque
 	r := warrants.Request{
 		SessionID: sessionID, Catalog: argString(req, "catalog"), Action: argString(req, "action"),
 		Params: argObject(req, "params"), Justification: argRaw(req, "justification"), Mission: argString(req, "mission"),
-		Replaces: argString(req, "replaces"),
+		Replaces: argString(req, "replaces"), Renews: argString(req, "renews"), Attach: argString(req, "attach"),
+	}
+	if r.Renews == "" && (r.Catalog == "" || r.Action == "") {
+		return errResult(tool, errors.New("catalog and action are required (unless renews names the scope warrant to renew)"))
 	}
 	if r.Target, err = stringMap(argObject(req, "target"), "target"); err != nil {
 		return errResult(tool, err)
@@ -266,7 +279,14 @@ func (s *Server) handleWarrantList(ctx context.Context, req mcp.CallToolRequest)
 	ctx = access.WithLockRequester(ctx, nil)
 	var sessionID string
 	if access.ExecutorOf(ctx) == "" {
-		sessionID, _, _ = s.resolveActor(ctx, req) //nolint:errcheck // the session only labels a refusal's event
+		sessionID, _, _ = s.resolveActor(ctx, req) //nolint:errcheck // the session only labels a refusal's event, and scopes a fence
+	}
+	if chain := argString(req, "chain"); chain != "" {
+		v, err := s.cfg.Warrants.Validity(ctx, warrants.ValidityRequest{SessionID: sessionID, Chain: chain})
+		if err != nil {
+			return errResult(tool, err)
+		}
+		return jsonResult(validityJSON(v))
 	}
 	views, err := s.cfg.Warrants.List(ctx, warrants.ListRequest{SessionID: sessionID, ID: argString(req, "id"),
 		State: argString(req, "state"), Limit: argInt(req, "limit", 0)})
@@ -410,6 +430,9 @@ func warrantJSON(v warrants.View, detail bool) map[string]any {
 	if w.Chain != "" {
 		m["chain"] = w.Chain
 	}
+	if w.Renews != "" {
+		m["renews"] = w.Renews
+	}
 	if w.Batch != "" {
 		m["batch"] = w.Batch
 	}
@@ -457,6 +480,33 @@ func warrantJSON(v warrants.View, detail bool) map[string]any {
 			ts = append(ts, e)
 		}
 		m["transitions"] = ts
+	}
+	return m
+}
+
+// validityJSON is the validity read as warrant_list chain=<id> answers it:
+// the chain, its status and valid_until, and -- for valid and expired -- the
+// newest signed warrant's id, hash, canonical bytes (base64url) and proof
+// record, which the caller verifies itself; for revoked, the revoked
+// warrant's id alone.
+func validityJSON(v warrants.Validity) map[string]any {
+	m := map[string]any{"chain": v.Chain, "status": v.Status}
+	if v.ValidUntil != nil {
+		m["valid_until"] = *v.ValidUntil
+	}
+	if w := v.Warrant; w != nil {
+		wm := map[string]any{"id": w.ID, "state": w.State}
+		if v.Status != warrants.ValidityRevoked {
+			wm["hash"], wm["canonical"] = w.Hash, base64.RawURLEncoding.EncodeToString(w.Canonical)
+			wm["expires_at"] = w.ExpiresAt
+			if w.Renews != "" {
+				wm["renews"] = w.Renews
+			}
+			if v.Proof != nil {
+				wm["proof"], wm["proof_kind"] = json.RawMessage(v.Proof.Proof), v.Proof.Kind
+			}
+		}
+		m["warrant"] = wm
 	}
 	return m
 }

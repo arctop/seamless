@@ -405,6 +405,7 @@ func (s *Service) sign(ctx context.Context, t Target, tg target, p *warrant.Proo
 		}
 		s.record(ctx, core.EventWarrantSigned, w, payload)
 	}
+	s.recordRenewals(ctx, signed) // WR5: warrant.renewed (renewal.go)
 	return signed, nil
 }
 

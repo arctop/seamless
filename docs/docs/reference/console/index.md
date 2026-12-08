@@ -80,6 +80,8 @@ nothing, and their rows say so.
 | Begin a device approval | `POST /console/devices/{id}/approve/begin` | Only under peer_auth, from a signed-in browser, for a pairing that waits, or for a relay that waits for its approval in place: active, paired with its one-time code alone, and mapped in `peer_auth.relays`. Returns the WebAuthn challenge, bound to that device's id, kind, name, fingerprint and key (and, in place, to its status and that purpose), and a ticket. Writes nothing. |
 | Approve a device | `POST /console/devices/{id}/approve/finish` | Verifies the passkey assertion for that ticket over the device as it stands, records the passkey's use, and pairs the device: a relay's certificate is accepted from its next request, and a key device collects its own key, once, on its next status. A relay waiting in place is approved where it stands, the same device id and certificate, in one compare-and-set that refuses a relay revoked meanwhile; its requests are judged from the next one on, and an `access.device_paired` event marked `in_place` records it. |
 | Revoke a device, or deny a pairing | `POST /console/devices/{id}/revoke` | Revokes a paired device: its credential is refused from its next request, and the requests it is making end. A pairing that waits is denied instead. Refused from an agent's process on the peer_auth socket, and from a paired device, peer_auth on or off. |
+| File a scope warrant's renewal | `POST /console/warrants/{id}/renew` | **File the renewal** on a scope warrant's [Renew form](#warrant-renewals): files, as the owner, a renewal of the chain's newest signed or expired warrant with the scope the form gives (anything wider than the warrant it renews is filed and flagged), an optional `attach=` note this console shows, bound by the SHA-256 of its body, and optional words. Writes no signature: it goes on to the renewal's page. Refused (409) while a renewal of the chain already waits, for a revoked chain, and for a note this console does not show; a warrant of a project it does not show is a 404. Refused from an agent's process on the peer_auth socket, and from a paired device. Records `warrant.requested`. |
+| Ready a renewal for your signature | `POST /console/warrants/{id}/renewal/sign` | **Go to sign this renewal** on a [renewal's page](#warrant-renewals), carrying `note.<id>=` the SHA-256 of each digest note body the page showed. Writes no signature. A note whose body changed since the page was drawn sends you back to read it again (409 for a JSON caller). A renewal filed more than five minutes ago, or one whose note changed since it was filed, is made again - a new id, nonce and expiry running from now, binding the bodies you read - and supersedes the one you read (`warrant.superseded` with reason `renewal_refreshed`, then `warrant.requested`). Then on to the warrant's own page, whose ceremony signs it. Refused for a renewal no longer waiting, one with a note this console does not show, from an agent's process on the peer_auth socket, and from a paired device. |
 | Save briefing settings | `POST /console/settings/briefing` | Writes the briefing knobs as a runtime **override row** in the DB. It never writes the config file. |
 | Reset briefing settings | `POST /console/settings/briefing/reset` | Clears the override row, reverting to the file/env configuration. |
 | Preview a briefing | `POST /console/settings/briefing/preview` | A read, not a write: it POSTs only to carry the Briefing form's unsaved values, which it checks with the save's own validation, and answers with the briefing a new session in the chosen project would start with. Writes no settings row and records no event. A locked project is not previewed. |
@@ -2531,6 +2533,36 @@ exist. The computers paired with this server, and how to pair another
 
 It shows at every [level](#choose-how-much-you-see), in the sidebar's Server
 group; `g` then `c` opens it.
+
+## Warrant renewals {#warrant-renewals}
+
+A scope warrant lets accounts start sessions within its scope until its expiry;
+renewing it is how you keep it in force. A renewal is a new scope warrant of the
+same chain, with the same catalog, action and executor, a fresh nonce, and an
+expiry of its renewal period plus the catalog's grace, counted from when you go
+to sign it. Signing it supersedes the warrant it renews, which an executor still
+verifies offline until its own expiry. Only the
+[warrants](#optional-features) feature, under peer_auth, shows these pages.
+
+- **The renewal page**, `/console/warrants/{id}/renewal`, is what you read
+  before signing a renewal an agent filed (`warrant_request renews=<id>`) or one
+  you filed here. It shows the scope it renews beside the renewal's, what
+  changed, with anything wider flagged, the requester's words, and each digest
+  note the renewal binds, rendered as any note is and labeled with who attached
+  it: you, or the requester that filed it, whose text it is. A note changed
+  since it was attached is marked, and a note in a project this console does not
+  show (a locked one) cannot be read here, so neither can the renewal be signed.
+  **Go to sign this renewal** takes you to the warrant's own page and its
+  passkey or SSH signature.
+- **The Renew form**, `/console/warrants/{id}/renew`, files your own renewal,
+  prefilled with the warrant's scope. A renewal already waiting is where it goes
+  instead, and a chain whose newest signed warrant you revoked says it cannot be
+  renewed: a revoked chain stays revoked.
+- **The renewal chain** beside a scope warrant lists its warrants newest first,
+  what the validity read (`warrant_list chain=<id>`) answers an executor now -
+  `valid` until a time, `expired`, `revoked` or `none` - and the way to renew.
+
+Each page answers JSON with `?format=json`.
 
 ## Settings
 

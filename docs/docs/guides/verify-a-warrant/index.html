@@ -254,7 +254,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
+      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and the validity read</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
     </ul>
   </details>
   <p>A <strong>warrant</strong> is a structured request that an agent files in Seamless: &quot;run
@@ -788,11 +788,15 @@ warrant's <code>catalog_hash</code> must name; the file itself may be indented.<
 <td><code>actions[].max_ttl_s</code></td>
 <td>1 to 604,800 (seven days): the longest life a warrant for it may have</td>
 </tr>
+<tr>
+<td><code>actions[].renewal_grace_s</code></td>
+<td>Optional, and only on a <code>scope</code> action: 0 to 604,800. A scope warrant for it lives at most its <code>renewal_period_s</code> plus this grace, which lets a renewal be signed a little late without a gap. Absent is 0</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>Every member is required and no other is allowed; numbers are integers; strings
-follow the warrant's value rules.</p>
+<p>Every member but <code>renewal_grace_s</code> is required and no other is allowed; numbers
+are integers; strings follow the warrant's value rules.</p>
 <p><strong>Parameter schemas</strong> are a closed subset of JSON Schema. Each schema has a
 <code>type</code> and exactly the keywords its type allows:</p>
 <div class="table-wrap">
@@ -866,7 +870,8 @@ equals its precondition ids in order. [<code>params_invalid</code>]</p>
 <p><strong>Time.</strong> With a skew of 120 seconds: <code>issued_at</code> is at most now + 120 s
 [<code>not_yet_valid</code>]; now − 120 s is before <code>expires_at</code> [<code>expired</code>];
 <code>expires_at</code> − <code>issued_at</code> is at most the action's <code>max_ttl_s</code>
-[<code>expired</code>].</p>
+[<code>expired</code>], and for a <code>scope</code> warrant at most its
+<code>scope.renewal_period_s</code> plus the action's <code>renewal_grace_s</code> [<code>expired</code>].</p>
 </li>
 <li>
 <p><strong>Tier.</strong> If <code>tier</code> is <code>automatic</code>, the action's <code>tiers</code> must list
@@ -935,6 +940,65 @@ reason <code>precondition:&lt;id&gt;</code> or <code>object_mismatch</code>.</li
 <li><strong>Act, then send the receipt</strong>, executed or refused, and keep a log of your
 own.</li>
 </ol>
+<h2 id="scope-warrants">Scope warrants and the validity read</h2>
+<p>A <code>scope</code> warrant is not one action but a standing permission: the accounts,
+projects and plans its <code>scope</code> names, a session budget, and a renewal period.
+An executor that enforces one (a broker starting sessions, say) never claims
+it - Seamless refuses the claim - and never spends its nonce: it asks
+Seamless which warrant of the chain is in force, verifies that warrant itself,
+and asks again later.</p>
+<p><strong>The chain.</strong> The first scope warrant's <code>chain</code> is its own id. The owner keeps
+it in force by signing a <strong>renewal</strong>: a new scope warrant with the same
+<code>chain</code>, <code>catalog</code>, <code>action</code> and <code>audience</code>, <code>renews</code> naming the warrant it
+renews, a fresh <code>nonce</code>, and a life of its <code>renewal_period_s</code> plus the action's
+<code>renewal_grace_s</code>, counted from when the owner readied it for the signature. Its
+<code>scope</code> is the same or narrower; a wider one is flagged to the owner before
+signing. Its <code>attachments</code> bind the digest notes the owner read with it. Once
+signed, the renewal supersedes the warrant it renews in Seamless, and the older
+warrant's bytes still verify offline until their own <code>expires_at</code>.</p>
+<p><strong>The validity read</strong> is <code>warrant_list chain=&lt;id&gt;</code> (or
+<a href="../../reference/cli-seam/#seam_warrant_list"><code>seam warrant list --chain</code></a>), open to
+the executor the chain is addressed to and to the requesters listed for its
+catalog. It answers the chain's newest signed warrant:</p>
+<div class="code-block" data-lang="json"><pre class="chroma"><code><span class="line"><span class="cl"><span class="p">{</span><span class="nt">&#34;chain&#34;</span><span class="p">:</span> <span class="s2">&#34;01M9...&#34;</span><span class="p">,</span> <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="s2">&#34;valid&#34;</span><span class="p">,</span> <span class="nt">&#34;valid_until&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-09T01:00:00Z&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"> <span class="nt">&#34;warrant&#34;</span><span class="p">:</span> <span class="p">{</span><span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;01M9...&#34;</span><span class="p">,</span> <span class="nt">&#34;state&#34;</span><span class="p">:</span> <span class="s2">&#34;signed&#34;</span><span class="p">,</span> <span class="nt">&#34;hash&#34;</span><span class="p">:</span> <span class="s2">&#34;9f2c...&#34;</span><span class="p">,</span> <span class="nt">&#34;canonical&#34;</span><span class="p">:</span> <span class="s2">&#34;eyJh...&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">             <span class="nt">&#34;expires_at&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-09T01:00:00Z&#34;</span><span class="p">,</span> <span class="nt">&#34;renews&#34;</span><span class="p">:</span> <span class="s2">&#34;01M8...&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">             <span class="nt">&#34;proof&#34;</span><span class="p">:</span> <span class="p">{</span><span class="err">...</span><span class="p">},</span> <span class="nt">&#34;proof_kind&#34;</span><span class="p">:</span> <span class="s2">&#34;passkey&#34;</span><span class="p">}}</span>
+</span></span></code></pre></div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th><code>status</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>valid</code></td>
+<td>The newest signed warrant is in force until <code>valid_until</code>. Verify <code>canonical</code> and <code>proof</code> with checks 1 to 9 before relying on it</td>
+</tr>
+<tr>
+<td><code>expired</code></td>
+<td>Its newest signed warrant expired and no renewal was signed in time. The bytes and proof still come, for the record</td>
+</tr>
+<tr>
+<td><code>revoked</code></td>
+<td>The owner revoked its newest signed warrant: stop at once. No bytes come, and a revoked chain is never renewed</td>
+</tr>
+<tr>
+<td><code>none</code></td>
+<td>No signed warrant in a chain this caller may read, or no such chain</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A revocation cannot be proven offline: honor <code>revoked</code> on Seamless's word
+alone. A <code>valid</code> answer, though, is only Seamless's claim until its proof
+verifies against your pinned keys, and a warrant whose <code>expires_at</code> has passed
+is expired whatever the answer says. Check 10 only reads the nonce store, so
+verifying the same scope warrant on every read passes as long as you never
+spend its nonce.</p>
 <h2 id="refusal-codes">Refusal codes</h2>
 <div class="table-wrap">
 <table>
@@ -984,7 +1048,7 @@ own.</li>
 <tr>
 <td><code>expired</code></td>
 <td>6</td>
-<td>Past its expiry by more than the skew, or claiming a longer life than <code>max_ttl_s</code></td>
+<td>Past its expiry by more than the skew, or claiming a longer life than <code>max_ttl_s</code> (for a scope warrant, than its renewal period plus the action's grace)</td>
 </tr>
 <tr>
 <td><code>tier_not_accepted</code></td>
@@ -1112,7 +1176,8 @@ holds one JSON file per case, each complete on its own:</p>
 </div>
 <p>They cover passing ES256, EdDSA and RS256 passkeys, a batch approved by a
 passkey and by a security key, <code>sk-ssh-ed25519</code> and <code>ssh-ed25519</code> SSHSIG
-signatures, an automatic warrant and a scope warrant; at least one refusal for
+signatures, an automatic warrant, a scope warrant and its renewal (with a
+digest note attached); at least one refusal for
 every code; and the stateful replay pair. Each refusal's proof is a real
 signature by a pinned key over the bytes it is given, unless the forgery is the
 point, so an implementation that skips a check passes a vector it must refuse.
@@ -1272,7 +1337,7 @@ catalog bounds every action's tiers.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
+      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and the validity read</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
     </ul>
   </aside>
   

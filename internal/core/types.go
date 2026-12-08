@@ -916,7 +916,7 @@ const (
 	// executor, proof (passkey or sshsig), warrant_reason (a code), batch and
 	// by -- never params, target values, the justification or a receipt's
 	// detail.
-	EventWarrantRequested  EventKind = "warrant.requested"  // a requester filed a warrant (payload: catalog, warrant_action, tier, executor, state, warrant_reason -- changed or tier_switched for a replacement)
+	EventWarrantRequested  EventKind = "warrant.requested"  // a requester filed a warrant (payload: catalog, warrant_action, tier, executor, state, warrant_reason -- changed or tier_switched for a replacement, renewal or renewal_refreshed for a renewal -- and a scope warrant's chain and renews)
 	EventWarrantSigned     EventKind = "warrant.signed"     // a proof moved a warrant to signed (payload: catalog, warrant_action, proof, batch when a batch's proof signed it)
 	EventWarrantDeclined   EventKind = "warrant.declined"   // the owner declined to sign (payload: catalog, warrant_action, by)
 	EventWarrantWithdrawn  EventKind = "warrant.withdrawn"  // its requester withdrew it (payload: catalog, warrant_action)
@@ -924,10 +924,10 @@ const (
 	EventWarrantClaimed    EventKind = "warrant.claimed"    // its executor claimed it, once and for good (payload: catalog, warrant_action, tier, executor)
 	EventWarrantExecuted   EventKind = "warrant.executed"   // its executor's receipt says it ran (payload: catalog, warrant_action, executor)
 	EventWarrantRefused    EventKind = "warrant.refused"    // its executor's receipt says it refused (payload: catalog, warrant_action, executor, warrant_reason)
-	EventWarrantExpired    EventKind = "warrant.expired"    // it passed expires_at while requested or signed (payload: catalog, warrant_action, from)
-	EventWarrantSuperseded EventKind = "warrant.superseded" // it was replaced: changed while requested, reissued after a tier switch, or its catalog changed (payload: catalog, warrant_action, warrant_reason, superseded_by when a warrant replaced it)
-	EventWarrantRenewed    EventKind = "warrant.renewed"    // a scope warrant's renewal was signed (WR5; payload: catalog, warrant_action)
-	EventWarrantExpiring   EventKind = "warrant.expiring"   // a signed warrant is within warrants.expiring_lead of its expiry (payload: catalog, warrant_action); latched once per warrant
+	EventWarrantExpired    EventKind = "warrant.expired"    // it passed expires_at while requested or signed (payload: catalog, warrant_action, from, chain for a scope warrant)
+	EventWarrantSuperseded EventKind = "warrant.superseded" // it was replaced: changed while requested, reissued after a tier switch, its catalog changed, or a signed renewal renewed it (payload: catalog, warrant_action, warrant_reason, superseded_by when a warrant replaced it, chain for a scope warrant)
+	EventWarrantRenewed    EventKind = "warrant.renewed"    // a scope warrant's renewal was signed (WR5; payload: catalog, warrant_action, executor, renews, chain); the renewed warrant's warrant.superseded follows
+	EventWarrantExpiring   EventKind = "warrant.expiring"   // a signed warrant is within warrants.expiring_lead of its expiry (payload: catalog, warrant_action, executor, chain for a scope warrant); latched once per warrant
 	EventWarrantCatalog    EventKind = "warrant.catalog"    // an executor declared a catalog, or a new version of one (payload: catalog, executor, superseded -- the unsigned warrants it superseded)
 )
 
