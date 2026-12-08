@@ -1279,6 +1279,38 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   out) are the metadata class, which the clearance never narrows; a channel
   post is the meet of the sender's edges to its home and every live member,
   refused whole, never delivered in part.
+- **The control view answers the existing task tools in one fixed row**
+  (FF5, `internal/mcp/tools_tasks_control.go`; no new tool, `ToolCount`
+  unchanged). For a project `access.Controls` holds, `tasks_list project=`
+  and `id=` and `tasks_ready project= [plan=]` answer `controlRows`
+  whatever a task sets: the gate's words, dependency ids, `updated_at`,
+  `approval {state, hash}`, an HMAC `plan_ref` (`store.OpaquePlanRef` under
+  the `plan_ref_secret` setting) and a fixed `withheld` list. `plan=` takes a
+  `plan_ref`, or only a slug the caller's account filed under
+  (`controlPlan`), so the view is no oracle for slugs. Every other call into
+  the project is refused as outside the reach. `Server.controlView` is the
+  one place the tools ask; an executor's principal joins there. A gate set in
+  a project a control list names answers with `gate_notice`.
+- **A proposal is a real task held for the owner's approval** (migration
+  067: `tasks.approval_state` '' native, `proposed`, `approved`, with
+  `approved_hash/at/by`; `store/task_approval.go`). The four queue predicates
+  exclude a proposed task and `sqlProposed` is its own group; `ClaimTask`'s
+  compare-and-set refuses it (`ErrTaskProposed`, "waiting for the owner's
+  approval"), and so does a move to in progress. `store.CanPropose` admits a
+  proposal into the caller's family's compartments under its clearance, and
+  into a standalone fenced project only through an open standing flow of
+  kind task. The control view adjusts or drops only its own proposals before
+  any approval. `store.ApproveTasks` is the owner's alone and binds each task
+  to `TaskContentHash` (RFC 8785 of
+  `{"v":1,"project","title","body","depends_on"}`, an explicit tree for
+  `jcs.Encode`); a later title, body, dependency or project change, or a line
+  appended by anyone but the owner or a session homed in the project,
+  returns it to proposed (F4). Status, gate, claim and commit changes never
+  do. An archive merge returns a merged approval to proposed.
+- **A family-shaped restricted account's record is placed under its
+  clearance at the hooks** (`Handler.judgesClearance`), whatever
+  `isolation.requests` says: a conversation homed in a plain member that also
+  held a compartment session never harvests or captures into its home.
 
 ### The session flag (`internal/transcripts`)
 
