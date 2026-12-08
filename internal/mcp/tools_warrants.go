@@ -119,7 +119,7 @@ func warrantRequestTool() mcp.Tool {
 			"automatic tier), and the executor verifies, claims and runs it, then reports. You are told once, at your next "+
 			"prompt or Seamless tool call, when it is signed, declined, executed, refused, expired or superseded. Pass "+
 			"replaces=<id> to change a warrant still waiting for the owner (a new warrant supersedes it): a scope warrant "+
-			"may be changed by any requester listed for its action. Pass renews=<id> to renew a signed (or expired) scope "+
+			"may be changed by any requester listed for its action, except a renewal the owner filed on the console. Pass renews=<id> to renew a signed (or expired) scope "+
 			"warrant, optionally with attach=<note id>, a digest the owner reads first: catalog, action, scope, params, "+
 			"target and objects default to the renewed warrant's, a scope wider than it is flagged to the owner (widens), "+
 			"and once signed the renewal supersedes it. Refused, each in its own words: a caller warrants.requesters does "+

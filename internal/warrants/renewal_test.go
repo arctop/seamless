@@ -576,6 +576,44 @@ func TestRenewByOwner(t *testing.T) {
 	require.ErrorIs(t, err, ErrNotFound)
 }
 
+// No requester changes the owner's renewal from the console: neither the
+// dispatcher listed for its action nor the owner's own agent, so no agent
+// picks what the owner then signs. A requester's renewal of the chain waits
+// until the owner decides the console's, and is not pointed at replaces.
+func TestRenewByOwner_NoRequesterChangesIt(t *testing.T) {
+	r := newWRRig(t)
+	first := r.request(r.scope(wrBaseScope()))
+	r.mustSign(first.ID)
+	res, err := r.svc.RenewByOwner(r.ctx, first.ID, OwnerRenewal{Justification: "daily"})
+	require.NoError(t, err)
+	before := r.warrant(res.ID)
+
+	wider := wrBaseScope()
+	wider.SessionBudget++
+	for _, who := range []struct {
+		ctx     context.Context
+		session string
+	}{{r.as(rigDispatcher), r.session}, {r.as("owner"), r.owner}} {
+		_, err := r.svc.Request(who.ctx, Request{SessionID: who.session, Renews: first.ID, Replaces: res.ID, Scope: &wider})
+		require.ErrorIs(t, err, ErrInvalid, who.session)
+		require.Contains(t, err.Error(), "the owner's renewal from the console, and no requester changes it", who.session)
+
+		_, err = r.svc.Request(who.ctx, Request{SessionID: who.session, Renews: first.ID, Scope: &wider})
+		require.ErrorIs(t, err, ErrInvalid, who.session)
+		require.Contains(t, err.Error(), "the owner's renewal from the console", who.session)
+		require.NotContains(t, err.Error(), "replaces=", who.session)
+	}
+	after := r.warrant(res.ID)
+	require.Equal(t, store.WarrantRequested, after.State)
+	require.Equal(t, before.Hash, after.Hash)
+
+	// Declined, the chain is the requesters' to renew again.
+	_, err = r.svc.Decline(r.ctx, res.ID, "console")
+	require.NoError(t, err)
+	ren := r.request(Request{SessionID: r.session, Renews: first.ID})
+	require.Equal(t, first.ID, r.warrant(ren.ID).Renews)
+}
+
 // A scope warrant is never claimed: it is in force while valid, and an
 // executor reads it with the validity read.
 func TestClaim_ScopeWarrantRefused(t *testing.T) {

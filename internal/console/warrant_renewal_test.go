@@ -457,7 +457,8 @@ func TestWarrantRenew_OwnerFromConsole(t *testing.T) {
 	require.Equal(t, http.StatusSeeOther, rr.Code)
 	require.Equal(t, "/console/warrants/"+id+"/renewal", rr.Header().Get("Location"))
 	_, _, errMsg = wrcFlash(t, wrcPost(mux, "/console/warrants/"+first.ID+"/renew", url.Values{"renewal_period_s": {"86400"}}))
-	require.Contains(t, errMsg, "replaces=")
+	require.Contains(t, errMsg, "the owner's renewal from the console, already renews chain")
+	require.NotContains(t, errMsg, "replaces=", "the console changes no renewal, so it is never pointed at replaces")
 
 	// A widening owner renewal is filed and flagged.
 	f.sign(id)

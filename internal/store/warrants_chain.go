@@ -145,6 +145,11 @@ func checkRenewableTx(ctx context.Context, tx *sql.Tx, w Warrant, replacing stri
 		return fmt.Errorf("%w: warrant %s is %s: only a signed or expired scope warrant is renewed", ErrWarrantRenewal, prev.ID, prev.State)
 	}
 	if pending, ok := PendingRenewal(chain); ok && pending.ID != replacing {
+		if pending.FiledByConsole() {
+			return fmt.Errorf("%w: warrant %s, the owner's renewal from the console, already renews chain %s and waits for "+
+				"the owner's decision; no requester changes it, so the chain is renewed again once it is signed or declined",
+				ErrWarrantRenewal, pending.ID, w.Chain)
+		}
 		return fmt.Errorf("%w: warrant %s already renews chain %s and waits for the owner; change it with replaces=%s", ErrWarrantRenewal,
 			pending.ID, w.Chain, pending.ID)
 	}

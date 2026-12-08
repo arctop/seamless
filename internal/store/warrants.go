@@ -172,6 +172,12 @@ func (w Warrant) AwaitsSignature(now time.Time) bool {
 	return w.State == WarrantRequested && w.Tier == WarrantTierSigned && now.Before(w.ExpiresAt)
 }
 
+// FiledByConsole reports whether the owner filed w from the console (a
+// renewal, warrants.RenewByOwner): the one way a warrant is filed with no
+// requester session, since every requester files from a session of its own.
+// No requester changes such a warrant; it waits for the owner's decision.
+func (w Warrant) FiledByConsole() bool { return w.RequesterSession == "" }
+
 // WarrantsAwaitingSignature lists the warrants waiting for the owner's
 // signature now (AwaitsSignature), newest first, through db. On the console's
 // filtered handle a locked project's are already absent; a caller on the main
