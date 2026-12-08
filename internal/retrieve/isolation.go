@@ -42,15 +42,28 @@ func (s *Service) scopedActiveMemories(ctx context.Context, project string, extr
 }
 
 // familyPeers filters a project's family members (its shared parent, its
-// siblings) down to those it may exchange briefing content with. Family
-// cross-over is bidirectional -- a member both contributes findings and
-// memories and receives them -- so it requires the read fence open BOTH ways:
-// an isolated member never leaks into this briefing, and an isolated caller
-// receives nothing from its family either. Isolation already requires a
-// standalone project, so in practice this fires only on topology rows that
-// outlived a tighten; it is the defense in depth the design asks for, not the
-// primary guard.
+// siblings) down to those it may exchange briefing content with.
+//
+// In an open family, cross-over is bidirectional -- a member both contributes
+// findings and memories and receives them -- so it requires the read fence
+// open BOTH ways: an isolated member never leaks into this briefing, and an
+// isolated caller receives nothing from its family either. Isolation outside
+// a fenced family requires a standalone project, so in practice this fires
+// only on topology rows that outlived a tighten; it is the defense in depth
+// the design asks for, not the primary guard.
+//
+// Inside one fenced family it is pull-only (FF1 section 6, row 4): the
+// siblings store.SiblingProjects names there are the family's plain members,
+// so nothing of a compartment is ever offered to anyone, and a compartment's
+// briefing takes its plain siblings' findings whenever it may read them -- a
+// sealed compartment reads none (store.CanRead). Requiring the push side too
+// would starve every compartment of its family for no fence: what it receives
+// is the family's own content, which the family lets into its compartments.
 func (s *Service) familyPeers(ctx context.Context, project string, peers []string) ([]string, error) {
+	self, err := store.FenceOf(ctx, s.db, project)
+	if err != nil {
+		return nil, err
+	}
 	kept := make([]string, 0, len(peers))
 	for _, peer := range peers {
 		// pull: the peer's knowledge entering this briefing.
@@ -60,6 +73,16 @@ func (s *Service) familyPeers(ctx context.Context, project string, peers []strin
 		}
 		if !pull {
 			continue
+		}
+		if self.Family != "" {
+			pf, err := store.FenceOf(ctx, s.db, peer)
+			if err != nil {
+				return nil, err
+			}
+			if self.SameFamily(pf) && pf.Plain() {
+				kept = append(kept, peer)
+				continue
+			}
 		}
 		// push: this project's knowledge reaching a briefing assembled for the
 		// peer. A confidential caller passes the pull check (its inbound side is
@@ -143,4 +166,30 @@ func isolationLine(iso core.Isolation) string {
 	// Open, and any state store.CanRead also reads as open: no line rather than
 	// a promise the fences are not making.
 	return ""
+}
+
+// fenceLine is isolationLine for a project's whole fence (store.FenceOf): a
+// standalone project's line is isolationLine's, word for word; a fenced
+// family's member says which family it belongs to and what that changes,
+// since the standalone lines would be wrong about it -- a plain member's
+// briefing carries its family's findings, and it writes freely inside the
+// family. Like isolationLine it interpolates no stored text: the family name
+// is a validated identifier, rendered verbatim as every name is
+// (briefing-scrub-prose-only-names-verbatim).
+func fenceLine(f store.Fence) string {
+	switch {
+	case f.Family == "":
+		return isolationLine(f.Outer)
+	case f.Plain() && f.Outer == core.IsolationSealed:
+		return "Isolation: sealed family " + f.Family + " -- this briefing contains only the family's knowledge (no global memories)\n"
+	case f.Plain():
+		return "Isolation: confidential family " + f.Family + " -- writes outside the family are disabled\n"
+	case f.Inner == core.IsolationSealed:
+		return "Isolation: sealed compartment of family " + f.Family +
+			" -- this briefing contains only this project's knowledge (no global memories, no family)\n"
+	case f.Outer == core.IsolationSealed:
+		return "Isolation: confidential compartment of sealed family " + f.Family +
+			" -- writes outside this project are disabled (no global memories)\n"
+	}
+	return "Isolation: confidential compartment of family " + f.Family + " -- writes outside this project are disabled\n"
 }
