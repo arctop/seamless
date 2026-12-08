@@ -2201,7 +2201,9 @@ unfence the family.
 `/console/families?kind=fence`): the fences that move, what changes, in the
 danger tone when it is a release, and, as things stand now, the live grants it
 ends, the live conversations the new fences judge at their next request, and
-the items a detach releases with its project. The
+the items a detach releases with its project. What it
+touches in a locked project this browser has not unlocked stays out, and the
+preview says so in one line; the hash is still over everything. The
 preview's hash is what you approve: applying sends it back, and a change that
 moved since - another change landed, a member's isolation changed - is refused
 with a fresh preview. A pure tightening takes a confirm. A release takes your
