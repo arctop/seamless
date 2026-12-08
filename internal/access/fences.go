@@ -156,6 +156,17 @@ func (t Topology) standingFlowCovers(family, dest, kind string) bool {
 	return false
 }
 
+// standingFlowInto returns the id of family's open standing flow into dest,
+// and whether there is one (at most one is open per pair).
+func (t Topology) standingFlowInto(family, dest string) (string, bool) {
+	for _, f := range t.Flows {
+		if f.Family == family && f.To == dest {
+			return f.ID, true
+		}
+	}
+	return "", false
+}
+
 // familyClears reports whether the label entry entry is cleared into dest by
 // the family rule: dest is a member of F, and entry is family:F or a project
 // that is now a plain member of F.

@@ -114,12 +114,14 @@ const provenanceCols = `p.item_kind, p.item_id, p.project_slug, p.source_project
 	CASE WHEN a.kind = '` + AccessKindGrant + `' THEN '` + core.StampViaGrant + `'
 	     WHEN a.kind = '` + AccessKindMove + `' THEN '` + core.StampViaMove + `'
 	     WHEN a.id IS NULL AND s.id IS NOT NULL THEN '` + core.StampViaSession + `'
+	     WHEN a.id IS NULL AND s.id IS NULL AND f.id IS NOT NULL THEN '` + core.StampViaFlow + `'
 	     ELSE '' END`
 
 // provenanceFrom is the FROM clause provenanceCols reads.
 const provenanceFrom = ` FROM item_provenance p
 	LEFT JOIN access_approvals a ON a.id = p.approval_id
-	LEFT JOIN sessions s ON s.id = p.approval_id`
+	LEFT JOIN sessions s ON s.id = p.approval_id
+	LEFT JOIN family_flows f ON f.id = p.approval_id`
 
 func provenanceScan(rows *sql.Rows) ([]ProvenanceStamp, error) {
 	var out []ProvenanceStamp
