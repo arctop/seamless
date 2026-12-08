@@ -51,6 +51,12 @@ cmd/releasekit/    the release's macOS half: builds and packs the darwin binarie
                    verify-owner over release_signers at two tags), and the
                    Homebrew cask. Driven by scripts/release/
 docs-src/          docs site markdown + nav.yaml (source; docs/docs/ is output)
+jcs/               public, standard library only: RFC 8785 JSON canonicalization
+                   (a strict parser that refuses duplicate names, invalid UTF-8
+                   and lone surrogates; the canonical encoder; ECMAScript number
+                   form), cross-tested against the RFC author's implementation;
+                   for the hashes signed or compared over JSON (warrants, task
+                   content hashes, family-change challenges)
 internal/core/     domain types: Project, Memory, Session, Task, Trial, Event
 internal/config/   single YAML + env config (static key, budgets, briefing tunables, llm,
                    peer_auth)
