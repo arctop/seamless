@@ -125,7 +125,7 @@ func restrictedReachFindings(ctx context.Context, db *sql.DB, policy *access.Pol
 			}
 		}
 		for _, slug := range e.Only {
-			p, found, err := store.ProjectBySlug(ctx, db, slug)
+			_, found, err := store.ProjectBySlug(ctx, db, slug)
 			if err != nil {
 				return nil, err
 			}
@@ -136,11 +136,28 @@ func restrictedReachFindings(ctx context.Context, db *sql.DB, policy *access.Pol
 			case locked[slug]:
 				add(statusWarn, fmt.Sprintf("%s names project %q under only, "+
 					"which is locked: a lock closes a project to every restricted account, so this one does not reach it", key, slug))
-			case len(e.Only) > 1 && p.Isolation.FencesOutbound():
-				add(statusWarn, fmt.Sprintf("%s names project %q under only "+
-					"beside other projects, and it is %s: a confidential or sealed project is reached only as an entry's one "+
-					"project, so this account does not reach it -- give it an entry of its own (only: [%s]) on another account, "+
-					"or open it", key, slug, isolationWord(p.Isolation), slug))
+			case len(e.Only) > 1:
+				// The level the project presents decides, as it decides the
+				// reach: a fenced family's plain member presents its family's
+				// level whatever its own isolation says.
+				f, err := store.FenceOf(ctx, db, slug)
+				if err != nil {
+					return nil, err
+				}
+				switch {
+				case !f.Outer.FencesOutbound():
+				case f.Family != "":
+					add(statusWarn, fmt.Sprintf("%s names project %q under only "+
+						"beside other projects, and it is a member of fenced family %s, presenting %s: a fenced project is "+
+						"reached only as an entry's one project, so this account does not reach it -- give it an entry of its "+
+						"own (only: [%s]) on another account, or a family-shaped entry (family: %s)", key, slug, f.Family,
+						isolationWord(f.Outer), slug, f.Family))
+				default:
+					add(statusWarn, fmt.Sprintf("%s names project %q under only "+
+						"beside other projects, and it is %s: a confidential or sealed project is reached only as an entry's one "+
+						"project, so this account does not reach it -- give it an entry of its own (only: [%s]) on another account, "+
+						"or open it", key, slug, isolationWord(f.Outer), slug))
+				}
 			}
 		}
 	}
