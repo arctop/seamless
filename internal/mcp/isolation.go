@@ -108,12 +108,13 @@ func (s *Server) fenceReadQuiet(ctx context.Context, target string) error {
 	}
 	// CanRead judges the target's outbound fence first, so the refusal names the
 	// same side it refused on. Only a sealed caller can be the other side --
-	// nothing else fences inbound -- so that branch needs no second lookup.
-	state, err := store.IsolationOf(ctx, s.cfg.DB, target)
+	// nothing else fences inbound. Each side is named by the level it presents
+	// to the other (store.Fence.Facing), as the matrix judged it.
+	cf, tf, err := s.fencesFor(ctx, caller, target)
 	if err != nil {
 		return err
 	}
-	if state.FencesOutbound() {
+	if state := tf.Facing(cf); state.FencesOutbound() {
 		if c, ok := identifiedConversation(ctx); ok {
 			// Binding is no way in for a conversation: working in it, or the
 			// owner's grant of it, is.
@@ -122,13 +123,62 @@ func (s *Server) fenceReadQuiet(ctx context.Context, target string) error {
 				who = "only a conversation working in it, or one the owner granted a read of it, reads it"
 			}
 			return &fenceRefusal{reason: screening.RefusedFenceRead,
-				err: fmt.Errorf("project %s is %s: %s%s", target, state, who, s.bindRemedyFor(ctx, target))}
+				err: fmt.Errorf("%s: %s%s", fenceSubject(tf, state, cf), who, s.bindRemedyFor(ctx, target))}
 		}
 		return &fenceRefusal{reason: screening.RefusedFenceRead,
-			err: fmt.Errorf("project %s is %s: reads require a session bound to it%s", target, state, bindRemedy(target))}
+			err: fmt.Errorf("%s: reads require a session bound to it%s", fenceSubject(tf, state, cf), bindRemedy(target))}
 	}
-	return &fenceRefusal{reason: screening.RefusedFenceRead, err: fmt.Errorf("this session is bound to %s project %s: reads outside it are disabled",
-		core.IsolationSealed, caller)}
+	return &fenceRefusal{reason: screening.RefusedFenceRead, err: fmt.Errorf("this session is bound to %s: reads outside it are disabled",
+		fenceBound(cf, core.IsolationSealed))}
+}
+
+// fencesFor reads the caller's and the target's fences (store.FenceOf) for a
+// refusal's copy. The decision is always the matrix's (CanRead, CanWrite);
+// these only name the side it refused on, in the words of the fence it is.
+func (s *Server) fencesFor(ctx context.Context, caller, target string) (store.Fence, store.Fence, error) {
+	cf, err := store.FenceOf(ctx, s.cfg.DB, caller)
+	if err != nil {
+		return store.Fence{}, store.Fence{}, err
+	}
+	tf, err := store.FenceOf(ctx, s.cfg.DB, target)
+	if err != nil {
+		return store.Fence{}, store.Fence{}, err
+	}
+	return cf, tf, nil
+}
+
+// fenceSubject names a refused project's fence as it faces the caller, state
+// being the level it presents to the caller's fence from: "project X is
+// confidential" for a standalone project, exactly as before family fences;
+// "project X is a confidential compartment of family F" seen from inside
+// its family; "project X is a member of confidential family F" (a plain
+// member) or "project X is confidential, a compartment of family F" seen from
+// outside it. It names projects, families and levels, never content.
+func fenceSubject(f store.Fence, state core.Isolation, from store.Fence) string {
+	switch {
+	case f.Family == "":
+		return fmt.Sprintf("project %s is %s", f.Project, state)
+	case f.Compartment && f.SameFamily(from):
+		return fmt.Sprintf("project %s is a %s compartment of family %s", f.Project, state, f.Family)
+	case f.Compartment:
+		return fmt.Sprintf("project %s is %s, a compartment of family %s", f.Project, state, f.Family)
+	}
+	return fmt.Sprintf("project %s is a member of %s family %s", f.Project, state, f.Family)
+}
+
+// fenceBound names the caller's own fence for a refusal that says "this
+// session is bound to <it>", state being the level it presents to the
+// target: "confidential project X" for a standalone project, exactly as
+// before family fences; "confidential project X, a compartment of family F";
+// "project X, a member of confidential family F" for a plain member.
+func fenceBound(f store.Fence, state core.Isolation) string {
+	switch {
+	case f.Family == "":
+		return fmt.Sprintf("%s project %s", state, f.Project)
+	case f.Compartment:
+		return fmt.Sprintf("%s project %s, a compartment of family %s", state, f.Project, f.Family)
+	}
+	return fmt.Sprintf("project %s, a member of %s family %s", f.Project, state, f.Family)
 }
 
 // fenceWrite refuses a write that would cross an isolation fence. It backs the
@@ -196,31 +246,56 @@ func (s *Server) fenceWriteQuietKind(ctx context.Context, target, kind string) e
 		return &fenceRefusal{reason: screening.RefusedFenceWrite, err: s.clearanceRefusal(ctx, target)}
 	}
 	// CanWrite judges the caller's outbound fence first (the mirror of fenceRead),
-	// and only a sealed target can be the other side.
-	state, err := store.IsolationOf(ctx, s.cfg.DB, caller)
+	// and only a sealed target can be the other side. Each side is named by the
+	// level it presents to the other (store.Fence.Facing).
+	cf, tf, err := s.fencesFor(ctx, caller, target)
 	if err != nil {
 		return err
 	}
 	c, identified := identifiedConversation(ctx)
-	if state.FencesOutbound() {
+	if state := cf.Facing(tf); state.FencesOutbound() {
+		if cf.Plain() {
+			return &fenceRefusal{reason: screening.RefusedFenceWrite, err: s.familyWriteRefusal(ctx, c, identified, cf, state, target)}
+		}
+		bound := fenceBound(cf, state)
 		if identified && state == core.IsolationConfidential {
-			return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("this conversation works in %s "+
-				"project %s: it writes into another project only with the owner's read-and-write grant of it%s",
-				state, caller, s.writeRemedyFor(ctx, c, target))}
+			return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("this conversation works in %s: "+
+				"it writes into another project only with the owner's read-and-write grant of it%s",
+				bound, s.writeRemedyFor(ctx, c, target))}
 		}
 		if identified {
-			return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("this conversation works in %s "+
-				"project %s: writes outside it are disabled", state, caller)}
+			return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("this conversation works in %s: "+
+				"writes outside it are disabled", bound)}
 		}
-		return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("this session is bound to %s project %s: writes outside it are disabled",
-			state, caller)}
+		return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("this session is bound to %s: writes outside it are disabled",
+			bound)}
 	}
+	subject := fenceSubject(tf, core.IsolationSealed, cf)
 	if identified {
-		return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("project %s is %s: only a conversation "+
-			"working in it writes into it%s", target, core.IsolationSealed, s.bindRemedyFor(ctx, target))}
+		return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("%s: only a conversation "+
+			"working in it writes into it%s", subject, s.bindRemedyFor(ctx, target))}
 	}
-	return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("project %s is %s: writes into it require a session bound to it%s",
-		target, core.IsolationSealed, bindRemedy(target))}
+	return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("%s: writes into it require a session bound to it%s",
+		subject, bindRemedy(target))}
+}
+
+// familyWriteRefusal is the refusal of a write out of a plain member of a
+// fenced family (cf), whose family presents state to the target: the family
+// is one unit, so the rule is about leaving the family, and what opens it is
+// the owner's read-and-write grant of the destination (a confidential
+// family's member only) or a standing flow the owner approved, for the item
+// kinds it names. It names projects, the family and its level, never content.
+func (s *Server) familyWriteRefusal(ctx context.Context, c conversation, identified bool, cf store.Fence, state core.Isolation, target string) error {
+	where := fmt.Sprintf("project %s, a member of %s family %s", cf.Project, state, cf.Family)
+	const flows = "a standing flow the owner approved carries only the item kinds it names"
+	switch {
+	case identified && state == core.IsolationConfidential:
+		return fmt.Errorf("this conversation works in %s: it writes outside the family only with the owner's "+
+			"read-and-write grant of the destination (%s)%s", where, flows, s.writeRemedyFor(ctx, c, target))
+	case identified:
+		return fmt.Errorf("this conversation works in %s: writes outside the family are disabled (%s)", where, flows)
+	}
+	return fmt.Errorf("this session is bound to %s: writes outside the family are disabled (%s)", where, flows)
 }
 
 // writeRemedyFor completes the refusal of a write out of a confidential home
@@ -315,6 +390,18 @@ func (s *Server) fenceProposal(ctx context.Context, p store.Proposal) error {
 		if err := s.fenceWrite(ctx, project); err != nil {
 			return err
 		}
+	}
+	// A move out of a compartment, or out of a fenced family, is a release:
+	// the owner's alone, whatever the fences above let this caller read and
+	// write (a grant may open both halves). The owner applies it from the
+	// console.
+	released, err := gardener.ReleasesFromFence(ctx, s.cfg.DB, p)
+	if err != nil {
+		return err
+	}
+	if released {
+		return fmt.Errorf("proposal %s moves a memory out of a compartment or out of its fenced family: that is a release, "+
+			"which only the owner applies, from the console", p.ID)
 	}
 	return nil
 }

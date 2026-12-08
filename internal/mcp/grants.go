@@ -356,13 +356,31 @@ func (s *Server) grantRemedy(a store.AccessApproval, after access.Grants, ways a
 		// no approval let into it.
 		brings = fmt.Sprintf("An approved read is read-only, and confines this %s's writes to %s for the rest of its life",
 			s.holderWord(), confinedTo(after.ClearedProjects()))
-		if !slices.Contains(after.Label(), a.FromProject) {
+		if !labelHolds(after, a.FromProject) {
 			brings += fmt.Sprintf(": once it holds %s's content, it writes into no open project, %s included, and not into "+
 				"the global scope", a.Project, a.FromProject)
 		}
 		brings += "."
 	}
 	return fmt.Sprintf("read request %s is waiting -- %s; retry once it is approved. %s", short, how, brings)
+}
+
+// labelHolds reports whether g's label holds project as the topology it was
+// judged by normalizes it (access.Topology.LabelEntries): a standalone fenced
+// project as itself, a plain member of a fenced family as its family's label,
+// a compartment as itself and its family's label. An open project holds no
+// label entry of its own, so it is never held.
+func labelHolds(g access.Grants, project string) bool {
+	if project == "" {
+		return false
+	}
+	label := g.Label()
+	for _, entry := range g.Topology().LabelEntries(project) {
+		if !slices.Contains(label, entry) {
+			return false
+		}
+	}
+	return true
 }
 
 // confinedTo names the projects a conversation may still write into, for a

@@ -137,7 +137,7 @@ func (s *Server) speakAs(ctx context.Context, c conversation) error {
 	if sess, found, err := store.SessionByID(ctx, s.cfg.DB, b.sessionID); err == nil && found {
 		name = sess.Name
 	}
-	why, err := s.speakWhy(ctx, b.project, readable)
+	why, err := s.speakWhy(ctx, c.home, b.project, readable)
 	if err != nil {
 		return err
 	}
@@ -156,11 +156,14 @@ func (s *Server) speakAs(ctx context.Context, c conversation) error {
 // speakWhy says why the home may not act in project: the project's fence (a
 // read the home may not make), or what the conversation holds (the clearance
 // rule), or the home's own fence. Projects only, never anything they hold.
-func (s *Server) speakWhy(ctx context.Context, project string, readable bool) (string, error) {
-	state, err := store.IsolationOf(ctx, s.cfg.DB, project)
+// The project's fence is the level it presents to the home (store.Fence.
+// Facing), as the matrix judged it.
+func (s *Server) speakWhy(ctx context.Context, home, project string, readable bool) (string, error) {
+	hf, pf, err := s.fencesFor(ctx, home, project)
 	if err != nil {
 		return "", err
 	}
+	state := pf.Facing(hf)
 	if !readable {
 		if !state.FencesOutbound() {
 			// Every conversation reads an open project (and the global scope)
@@ -168,7 +171,7 @@ func (s *Server) speakWhy(ctx context.Context, project string, readable bool) (s
 			// nothing outside it, so the fence that refused is the home's.
 			return "its home's fence keeps its reads out of " + projectWords(project), nil
 		}
-		return fmt.Sprintf("%s is %s, and only a conversation working in it reads it", project, state), nil
+		return fmt.Sprintf("%s, and only a conversation working in it reads it", strings.TrimPrefix(fenceSubject(pf, state, hf), "project ")), nil
 	}
 	if !access.WriteCleared(ctx, project) {
 		g, _ := access.GrantsFrom(ctx)
@@ -440,10 +443,14 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 	if dest == c.home {
 		return nil
 	}
-	state, err := store.IsolationOf(ctx, s.cfg.DB, dest)
+	// Each side is judged by the level it presents to the other (store.Fence.
+	// Facing): a plain sibling in the home's own fenced family presents open,
+	// so binding there needs no request, only the clearance.
+	hf, df, err := s.fencesFor(ctx, c.home, dest)
 	if err != nil {
 		return err
 	}
+	state := df.Facing(hf)
 	if !state.FencesOutbound() {
 		if access.WriteCleared(ctx, dest) {
 			return nil
@@ -469,7 +476,7 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 		return fmt.Errorf("nothing was bound: this conversation works in sealed project %s, and a sealed project's "+
 			"conversation reaches no confidential project\nRemedy: keep working in %s", c.home, c.home)
 	case err != nil:
-		rule := fmt.Errorf("nothing was bound: project %s is %s, and this conversation works in %s", dest, state,
+		rule := fmt.Errorf("nothing was bound: %s, and this conversation works in %s", fenceSubject(df, state, hf),
 			projectWords(c.home))
 		if remedy, ok := s.unfiledRemedy(err, dest); ok {
 			return fmt.Errorf("%w%s", rule, remedy)
@@ -483,12 +490,12 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 		if state == core.IsolationSealed {
 			how = "a conversation reaches " + dest + " only by moving in, once the owner approves"
 		}
-		return fmt.Errorf("nothing was bound: project %s is %s, and this conversation works in %s, so %s\nRemedy: %s",
-			dest, state, projectWords(c.home), how, s.moveRemedy(ctx, a, ways))
+		return fmt.Errorf("nothing was bound: %s, and this conversation works in %s, so %s\nRemedy: %s",
+			fenceSubject(df, state, hf), projectWords(c.home), how, s.moveRemedy(ctx, a, ways))
 	}
-	return fmt.Errorf("nothing was bound: project %s is %s, and this conversation works in confidential project %s, which "+
+	return fmt.Errorf("nothing was bound: %s, and this conversation works in %s, which "+
 		"stays its home: it reaches %s only with the owner's grant\nRemedy: %s Once it is approved, name project=%s on the "+
-		"calls that work there", dest, state, c.home, dest, s.writeGrantRemedy(a, ways), dest)
+		"calls that work there", fenceSubject(df, state, hf), fenceBound(hf, hf.Outer), dest, s.writeGrantRemedy(a, ways), dest)
 }
 
 // unrecordedEnd reports whether session_end may still end sess, refused
