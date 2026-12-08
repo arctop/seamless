@@ -64,6 +64,15 @@ func (s *Server) handleTasksAdd(ctx context.Context, req mcp.CallToolRequest) (*
 	if title == "" {
 		return errResult("tasks_add", errors.New("title is required"))
 	}
+	// A project the caller reads through its control view takes a proposal
+	// (FF5), never a task of its own.
+	if p := argString(req, "project"); p != "" {
+		if controlled, err := s.controlView(ctx, p); err != nil {
+			return errResult("tasks_add", err)
+		} else if controlled {
+			return s.proposeTask(ctx, req, p)
+		}
+	}
 	project, err := s.resolveWriteScope(ctx, argString(req, "project"), core.ItemKindTask)
 	if err != nil {
 		return errResult("tasks_add", err)
@@ -106,6 +115,9 @@ func (s *Server) handleTasksAdd(ctx context.Context, req mcp.CallToolRequest) (*
 	s.record(ctx, core.EventTaskTransition, s.boundSession(ctx), project, id, record)
 	out := taskJSON(created)
 	s.fenceWrittenTaskDeps(ctx, created, out)
+	if created.Gate.Set() {
+		s.gateNotice(ctx, out, project)
+	}
 	return jsonResult(out)
 }
 
@@ -243,6 +255,13 @@ func (s *Server) handleTasksUpdate(ctx context.Context, req mcp.CallToolRequest)
 		patch.Kind == nil && patch.Gate == nil && patch.ClearGate == nil && ref.IsZero() {
 		return errResult("tasks_update", nothingToUpdate(s.cfg.RecordCommits))
 	}
+	// A task in a project the caller reads through its control view takes an
+	// adjustment of the caller's own proposal, and nothing else (FF5).
+	if t, controlled, err := s.controlledTask(ctx, id); err != nil {
+		return errResult("tasks_update", err)
+	} else if controlled {
+		return s.adjustProposal(ctx, req, t, patch)
+	}
 	// A task id is globally unique, so nothing above resolved a write scope. The
 	// row is loaded first purely to learn the project the fence judges against;
 	// UpdateTask still owns the update itself.
@@ -318,6 +337,9 @@ func (s *Server) handleTasksUpdate(ctx context.Context, req mcp.CallToolRequest)
 		if g := gateTransition(patch, updated); g != "" {
 			transition[gateTransitionKey] = g
 		}
+		if res.Demoted {
+			transition[approvalDemotedKey] = true
+		}
 		s.record(ctx, core.EventTaskTransition, actor, updated.ProjectSlug, id, transition)
 	}
 	// The response is judged against the project the task now sits in: a move
@@ -326,6 +348,12 @@ func (s *Server) handleTasksUpdate(ctx context.Context, req mcp.CallToolRequest)
 	out := s.withholdTask(ctx, updated.ProjectSlug, updated)
 	if len(commits) > 0 {
 		out["commits_recorded"] = len(commits)
+	}
+	if res.Demoted {
+		out[approvalDemotedKey] = approvalDemotedLine
+	}
+	if gateTransition(patch, updated) == gateTransitionSet {
+		s.gateNotice(ctx, out, updated.ProjectSlug)
 	}
 	if _, withheld := out[withheldKey]; !withheld {
 		// The removal's report names only ids the caller sent. A caller that may
@@ -349,6 +377,15 @@ func (s *Server) handleTasksUpdate(ctx context.Context, req mcp.CallToolRequest)
 
 // taskNextKey is the tasks_update answer's hint at what to do next.
 const taskNextKey = "next"
+
+// approvalDemotedKey marks a tasks_update that returned an approved task to
+// proposed (store.TaskUpdateResult.Demoted): in the answer, with
+// approvalDemotedLine, and in its task.transition record.
+const approvalDemotedKey = "approval_returned"
+
+// approvalDemotedLine is what a demoting update's answer says.
+const approvalDemotedLine = "this change altered the content the owner approved, so the task is proposed again: " +
+	"it is not ready, and nobody claims it until the owner approves it again"
 
 // holderSessionRef is how the holder names its own session to seam: the
 // session's name (a restricted account's as qualified, which it may name
@@ -400,14 +437,10 @@ func tasksReadyTool() mcp.Tool {
 }
 
 func (s *Server) handleTasksReady(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	if plan := argString(req, "plan"); plan != "" {
-		out, ok, err := s.familyPlanSteps(ctx, argString(req, "project"), plan)
-		if err != nil {
-			return errResult("tasks_ready", err)
-		}
-		if ok {
-			return jsonResult(out)
-		}
+	if out, ok, err := s.metaQueue(ctx, req); err != nil {
+		return errResult("tasks_ready", err)
+	} else if ok {
+		return jsonResult(out)
 	}
 	project, err := s.resolveReadScope(ctx, argString(req, "project"))
 	if err != nil {
@@ -438,7 +471,8 @@ var planMetaWithheld = []string{"title", "body", "depends_on", "blockers", "kind
 // tasks the caller may not read but whose metadata it may: a compartment of
 // the caller's own fenced family (store.CanReadMeta; FF1 section 6, row 10).
 // Each step is its id and status alone, in the groups tasks_ready always
-// answers, every group present; the plan's narrative notes stay behind the
+// answers and the proposed one (FF5), every group present; the plan's
+// narrative notes stay behind the
 // fence (notes_read refuses them), and nothing is added to the caller's
 // label. ok is false for every other call, which tasks_ready answers as it
 // always has -- outside the family a compartment's plan is refused, and the
@@ -479,6 +513,7 @@ func (s *Server) familyPlanSteps(ctx context.Context, project, plan string) (map
 	return map[string]any{
 		"project": project, "plan": plan,
 		"ready": rows(q.ready), "blocked": held(q.blocked), gatedKey: held(q.gated), gatesKey: held(q.gates),
+		proposedKey: rows(q.proposed),
 		withheldKey: map[string]any{
 			"fields": planMetaWithheld,
 			"reason": fenceSubject(tf, tf.Facing(cf), cf) + ": a member of its family reads a plan's steps there as their " +
@@ -506,6 +541,13 @@ func (s *Server) handleTasksList(ctx context.Context, req mcp.CallToolRequest) (
 	// id is a globally-unique ULID, so a by-id load is a direct lookup that needs
 	// no project scope -- an agent can load a task it only knows the id of.
 	if id := argString(req, "id"); id != "" {
+		// A task in a project the caller reads through its control view is
+		// answered with its row (FF5).
+		if t, controlled, err := s.controlledTask(ctx, id); err != nil {
+			return errResult("tasks_list", err)
+		} else if controlled {
+			return s.controlByID(ctx, t, revisions)
+		}
 		task, err := s.taskByIDFor(ctx, id)
 		if err != nil {
 			return errResult("tasks_list", err)
@@ -538,16 +580,23 @@ func (s *Server) handleTasksList(ctx context.Context, req mcp.CallToolRequest) (
 	if revisions {
 		return errResult("tasks_list", errors.New(bodyRevisionsParam+" reads one task's earlier bodies: pass it with id=<task id>"))
 	}
-	project, err := s.resolveReadScope(ctx, argString(req, "project"))
-	if err != nil {
-		return errResult("tasks_list", err)
-	}
 	var status core.TaskStatus
 	if st := argString(req, "status"); st != "" {
 		status = core.TaskStatus(st)
 		if !status.Valid() {
 			return errResult("tasks_list", fmt.Errorf("invalid status %q", st))
 		}
+	}
+	if p := argString(req, "project"); p != "" {
+		if controlled, err := s.controlView(ctx, p); err != nil {
+			return errResult("tasks_list", err)
+		} else if controlled {
+			return s.controlList(ctx, p, status, argString(req, "plan"))
+		}
+	}
+	project, err := s.resolveReadScope(ctx, argString(req, "project"))
+	if err != nil {
+		return errResult("tasks_list", err)
 	}
 	var tasks []core.Task
 	if plan := argString(req, "plan"); plan != "" {
@@ -721,6 +770,13 @@ func taskJSON(t core.Task) map[string]any {
 		j["updated_account"] = t.UpdatedAccount
 	}
 	putGate(j, t)
+	// The owner's approval (FF5): a proposed or approved task says where it
+	// stands, and the hash it is approved at; a native one, every task written
+	// where it lives, reads as every task always has.
+	if t.Approval.State != core.TaskApprovalNative {
+		read := store.ApprovalReadOf(t)
+		j["approval"] = map[string]any{"state": read.State.Word(), "hash": read.Hash}
+	}
 	return j
 }
 
@@ -1085,7 +1141,9 @@ func (s *Server) reachableDeps(ctx context.Context, deps []string) error {
 	}
 	for _, dep := range deps {
 		t, err := store.TaskByID(ctx, s.cfg.DB, dep)
-		if err == nil && access.Visible(ctx, t.ProjectSlug) {
+		// A task the caller reads through its control view (FF5) is one it
+		// sees the id and state of already.
+		if err == nil && (access.Visible(ctx, t.ProjectSlug) || access.Controls(ctx, t.ProjectSlug)) {
 			continue
 		}
 		if err == nil || errors.Is(err, store.ErrTaskNotFound) {
