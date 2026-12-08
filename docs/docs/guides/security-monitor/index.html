@@ -511,6 +511,18 @@ not:</p>
 <td><code>success</code></td>
 </tr>
 <tr>
+<td><code>family.changed</code></td>
+<td><code>config</code></td>
+<td><code>high</code> for a release, else <code>medium</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
+<td><code>task.approved</code></td>
+<td><code>auth</code></td>
+<td><code>medium</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
 <td><code>update.failed</code></td>
 <td><code>config</code></td>
 <td><code>medium</code></td>
@@ -645,6 +657,30 @@ project's always is. What its frames carry:</p>
 <tr>
 <td><code>access.console_lock_failed</code></td>
 <td><code>action</code> and <code>reason</code>: <code>mismatch</code> (the finish named another project or direction than its ceremony's), <code>assertion</code>, <code>credential</code> (a passkey that is not enrolled), <code>counter</code>, <code>race</code> (another use of the passkey came first), <code>state</code> (the project changed since the ceremony began) or <code>error</code>. Only a ceremony that began records one</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A change to a <a href="../../reference/console/#family-fences">fenced family</a> records
+<code>family.changed</code>, and approving a proposed task records <code>task.approved</code>, one
+per task. Their frames carry fixed words, ids and hashes, never a family's
+name, a member's project or a task's text:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>family.changed</code></td>
+<td><code>item_id</code> (the change), <code>kind</code> (<code>fence</code>, <code>attach</code>, <code>detach</code>, <code>role</code>, <code>level</code>, <code>flow_add</code>, <code>flow_end</code> or <code>unfence</code>), <code>preview_hash</code>, the hash the owner approved, <code>release</code>, <code>proof</code> (<code>passkey</code> or <code>confirm</code>), <code>by</code> (<code>console</code>, or <code>agent</code> for a tightening one of the owner's agents confirmed in the console), and <code>credential_id</code>, the approving passkey's id, for a passkey's change</td>
+</tr>
+<tr>
+<td><code>task.approved</code></td>
+<td><code>item_id</code> (the task), its project as the target, <code>content_hash</code>, the task's hash as approved, <code>batch_id</code> and <code>batch_hash</code>, the approval's batch, <code>proof</code> (<code>passkey</code> or <code>confirm</code>), <code>by</code> <code>console</code>, and <code>credential_id</code> for a passkey's approval</td>
 </tr>
 </tbody>
 </table>

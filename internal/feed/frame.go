@@ -134,6 +134,7 @@ const (
 	tULIDs                    // a list of ids, joined with ","
 	tVersion                  // an X.Y.Z version
 	tCode                     // a snake_case code, optionally one ":"-qualified: a warrant's action or reason
+	tHash                     // a content hash: "sha256:" and 64 lowercase hex digits
 )
 
 // frameFields is the allowlist: the payload keys a frame may carry, the field
@@ -231,7 +232,17 @@ var frameFields = []struct {
 	// the warrant a renewal renews.
 	{"chain", "chain_id", tULID},
 	{"renews", "renews_id", tULID},
+
+	// Family fences (family.changed, task.approved): fixed words and hashes,
+	// never a family's name, a member's slug or a task's text.
+	{"preview_hash", "preview_hash", tHash},
+	{"release", "release", tBool},
+	{"hash", "content_hash", tHash},
+	{"batch_hash", "batch_hash", tHash},
 }
+
+// hashRe is a tHash value.
+var hashRe = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 // codeRe is a tCode value: a snake_case word, or two joined by ":" (a
 // warrant's "precondition:head_unchanged").
@@ -302,6 +313,12 @@ var shapes = map[core.EventKind]eventShape{
 	// whose edge changed before delivery is an auth decision; one a limit
 	// made (rate, size, pending, members) is the agent's own (see frame).
 	core.EventBoardRefused: {"auth", "medium", "blocked"},
+
+	// Family fences: a family change is the owner's decision on a fence (a
+	// release reads high: see frame), an approval the owner's decision on a
+	// proposed task.
+	core.EventFamilyChanged: {"config", "medium", "success"},
+	core.EventTaskApproved:  {"auth", "medium", "success"},
 }
 
 // session is what the feed knows of an event's session.
@@ -394,6 +411,16 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 		// passkey whose counter did not move on (a cloned key), is no slip of
 		// the owner's: the reasons approval.FinishLockChange records.
 		if r, _ := f.Fields["reason"].(string); r == "mismatch" || r == "counter" {
+			f.Severity = "high"
+		}
+	case core.EventFamilyChanged:
+		// The change's kind is a snake_case word (flow_add, flow_end) the
+		// token check refuses: this kind's alone is read as a code.
+		if k, ok := fieldValue(p["kind"], tCode); ok {
+			f.Fields["kind"] = k
+		}
+		// A release lets content reach a place it could not reach before.
+		if rel, _ := f.Fields["release"].(bool); rel {
 			f.Severity = "high"
 		}
 	case core.EventMemoryScreened:
@@ -503,6 +530,9 @@ func fieldValue(v any, t valueType) (any, bool) {
 	case tCode:
 		s, ok := v.(string)
 		return s, ok && codeRe.MatchString(s)
+	case tHash:
+		s, ok := v.(string)
+		return s, ok && hashRe.MatchString(s)
 	case tCodes, tULIDs:
 		list := stringList(v)
 		if list == nil {

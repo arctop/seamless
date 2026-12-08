@@ -11,6 +11,9 @@ package console
 //	unclaimed         in progress with no claim at all (a claimless start)
 //	blocked           open, waiting on unfinished work
 //	waiting on <who>  a gate, or a step an open gate holds
+//	proposed          held for the owner's approval (family fences' control
+//	                  view): not ready and not claimable until approved; a
+//	                  step in progress whose content changed keeps its word
 //	done, dropped     closed
 //
 // core.Task.ClaimLive is the only authority on "held" (constraint
@@ -50,6 +53,7 @@ const (
 	wordWaiting    = "waiting"
 	wordDone       = "done"
 	wordDropped    = "dropped"
+	wordProposed   = "proposed"
 	// wordOpen is an open task whose blockers and gates were not read: a
 	// day's record (the Diary) knows only the status it had then.
 	wordOpen = "open"
@@ -69,6 +73,10 @@ type taskFacts struct {
 	Holder     bool // claimed_by names a session
 	Live       bool // core.Task.ClaimLive as of the read
 	StatusOnly bool
+	// Proposed says the task is held for the owner's approval: open, or a
+	// gate, it reads as proposed whatever else would hold it; a step in
+	// progress keeps its in-progress word, as store.TaskCounts counts it.
+	Proposed bool
 }
 
 // wordFor is the mapping: a task's facts in the owner's words, with the tone.
@@ -78,6 +86,12 @@ func wordFor(f taskFacts) taskWord {
 		return taskWord{Key: wordDone, Text: "done", Tone: "ok"}
 	case core.TaskDropped:
 		return taskWord{Key: wordDropped, Text: "dropped", Hint: "Closed without being done."}
+	}
+	if f.Proposed && !f.StatusOnly && (f.Gate || core.TaskStatus(f.Status) != core.TaskInProgress) {
+		return taskWord{Key: wordProposed, Text: "proposed", Tone: "warn",
+			Hint: "Waits for your approval: not ready and not claimable until you approve it."}
+	}
+	switch core.TaskStatus(f.Status) {
 	case core.TaskInProgress:
 		switch {
 		case f.StatusOnly, f.Live:
@@ -130,7 +144,7 @@ func statusWord(status string) taskWord {
 func factsOf(t core.Task, blockerOf func(string) (core.Task, bool), locked int, now time.Time) taskFacts {
 	f := taskFacts{
 		Status: string(t.Status), Gate: t.IsGate(), Blocked: locked,
-		Holder: t.ClaimedBy != "", Live: t.ClaimLive(now),
+		Holder: t.ClaimedBy != "", Live: t.ClaimLive(now), Proposed: t.Approval.Proposed(),
 	}
 	if t.Gate.Open() {
 		f.WaitsOn = append(f.WaitsOn, t.Gate.Who)

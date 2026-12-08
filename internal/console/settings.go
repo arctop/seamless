@@ -48,6 +48,9 @@ type settingsData struct {
 	UnboundRepos       []repoRoute           `json:"unboundRepos"`
 	FamilyEditors      []familyEditor        `json:"familyEditors"`
 	FamilyOptions      []familyProjectOption `json:"familyOptions"`
+	// FamiliesPage says the family page shows (families.go: family fences
+	// on, or a fenced family that still holds): the family manager links it.
+	FamiliesPage bool `json:"familiesPage,omitempty"`
 	// BylineHidden reports that the owner hid the "by Arctop" line under the
 	// sidebar's Seamless name: Experience's Sidebar byline switch, stored for
 	// every browser (settings_byline.go).
@@ -129,6 +132,11 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaces, unboundRepos := buildWorkspaceRegistry(projects, repoRows, families)
 	familyEditors, familyOptions := buildFamilyEditors(workspaces, families)
+	familiesPage, err := s.familiesVisible(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	briefing, overridden, err := store.BriefingConfig(ctx, s.db(ctx), s.cfg.BriefingCfg)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -206,6 +214,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		UnboundRepos:       unboundRepos,
 		FamilyEditors:      familyEditors,
 		FamilyOptions:      familyOptions,
+		FamiliesPage:       familiesPage,
 		BylineHidden:       s.bylineHidden(ctx),
 
 		ConsoleLevel:           lvl.Level.String(),

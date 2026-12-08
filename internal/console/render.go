@@ -106,6 +106,7 @@ var pageNames = []string{
 	// The Warrants screen: its queue, a warrant's page and a batch's
 	// (warrants.go), one template.
 	"warrants",
+	"families", // the family page (families.go)
 }
 
 // peekNames are the entity detail templates. Each templates/peek_<name>.html
@@ -429,9 +430,9 @@ func evtTone(kind string) string {
 		return "pop"
 	case kind == "memory.superseded" || kind == "memory.archived":
 		return "warn"
-	case kind == "project.isolation.changed":
+	case kind == "project.isolation.changed", kind == "family.changed":
 		return "accent"
-	case kind == "plan.approved":
+	case kind == "plan.approved", kind == "task.approved":
 		return "ok"
 	case strings.HasPrefix(kind, "plan."), kind == "subagent.captured":
 		return "accent"
@@ -490,6 +491,8 @@ var eventLabels = map[string]string{
 	"plan.shipped":               "Plan shipped",
 	"subagent.captured":          "Subagent captured",
 	"project.isolation.changed":  "Isolation changed",
+	"family.changed":             "Family changed", // families.go
+	"task.approved":              "Task approved",  // proposals.go
 	"project.stage_reached":      "Project matured",
 	"gamification.record_broken": "New record",
 	"milestone.reached":          "Milestone",
@@ -550,8 +553,10 @@ func evtIcon(kind string) string {
 		return "circle"
 	case kind == "subagent.captured":
 		return "git-fork"
-	case kind == "project.isolation.changed":
+	case kind == "project.isolation.changed", kind == "family.changed":
 		return "lock"
+	case kind == "task.approved":
+		return "check"
 	case kind == "memory.first_reuse":
 		return "zap"
 	case kind == "project.stage_reached":
@@ -647,6 +652,11 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		// (warrant_renewal.go).
 		if name == "warrants" {
 			files = append(files, "templates/warrant_chain_shared.html")
+		}
+		// The proposed steps' approval panel (proposals.go), beside the
+		// plan's page and the task's.
+		if name == "plans" || name == "tasks" {
+			files = append(files, "templates/proposals_shared.html")
 		}
 		// An item's own page (item_shared.html) and the project switcher
 		// (scope_shared.html), beside the screens that draw them.

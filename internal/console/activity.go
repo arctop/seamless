@@ -217,6 +217,19 @@ func eventSummary(e core.Event) string {
 			line += "; detached from " + parent
 		}
 		return line
+	case core.EventFamilyChanged:
+		// Ids and hashes only, as the event holds: the change's kind, never
+		// the family or its members.
+		line := "family change: " + payloadStr(p, "kind")
+		if release, _ := p["release"].(bool); release {
+			line += " (a release)"
+		}
+		if proof := payloadStr(p, "proof"); proof != "" {
+			line += ", " + proof
+		}
+		return line
+	case core.EventTaskApproved:
+		return "approved task " + shortID(e.ItemID) + " at " + shortHash(payloadStr(p, "hash"))
 	case core.EventRepoMoved:
 		if path := payloadStr(p, "new_path"); path != "" {
 			return "repo moved to " + path + "; project adopted"

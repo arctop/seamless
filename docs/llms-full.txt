@@ -12934,6 +12934,8 @@ not:
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
+| `family.changed` | `config` | `high` for a release, else `medium` | `success` |
+| `task.approved` | `auth` | `medium` | `success` |
 | `update.failed` | `config` | `medium` | `failure` |
 | `backup.restored` | `file` | `high` | `success` |
 | `backup.failed`, `backup.restore_failed` | `file` | `medium` | `failure` |
@@ -12969,6 +12971,16 @@ project's always is. What its frames carry:
 |---|---|
 | `access.console_lock_changed` | `action` (`lock` or `remove`), `proof` (`passkey`, or `import` for an archive import), `by` `console` for a passkey's change, whose actor is then the owner, the approving passkey's id as `item_id`, and the `leases`, `grants` and `unlocks` a new lock ended |
 | `access.console_lock_failed` | `action` and `reason`: `mismatch` (the finish named another project or direction than its ceremony's), `assertion`, `credential` (a passkey that is not enrolled), `counter`, `race` (another use of the passkey came first), `state` (the project changed since the ceremony began) or `error`. Only a ceremony that began records one |
+
+A change to a [fenced family](/reference/console/#family-fences) records
+`family.changed`, and approving a proposed task records `task.approved`, one
+per task. Their frames carry fixed words, ids and hashes, never a family's
+name, a member's project or a task's text:
+
+| Event | Fields |
+|---|---|
+| `family.changed` | `item_id` (the change), `kind` (`fence`, `attach`, `detach`, `role`, `level`, `flow_add`, `flow_end` or `unfence`), `preview_hash`, the hash the owner approved, `release`, `proof` (`passkey` or `confirm`), `by` (`console`, or `agent` for a tightening one of the owner's agents confirmed in the console), and `credential_id`, the approving passkey's id, for a passkey's change |
+| `task.approved` | `item_id` (the task), its project as the target, `content_hash`, the task's hash as approved, `batch_id` and `batch_hash`, the approval's batch, `proof` (`passkey` or `confirm`), `by` `console`, and `credential_id` for a passkey's approval |
 
 A [tool-time rule](/reference/hooks/#tool-time-rules) that matched an
 agent's command records `rule.matched`, one event per memory the answer
@@ -22995,6 +23007,9 @@ nothing, and their rows say so.
 | Approve a lock declaration | `POST /console/locks/{id}/approve` | Makes a restricted account's waiting declaration an active lock, which agents may then hold. With `next=` a console page (the Overview's **Approve**), it returns there; a lock decision without one returns to Locks. Refused for a lock already active (409), from an agent's process on the peer_auth socket, and from a paired device. |
 | Discard a lock declaration | `POST /console/locks/{id}/discard` | Deletes a restricted account's waiting declaration with its repository identities, so the repository may be declared again. An active lock is refused (409): no route removes one. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Approve a captured plan | `POST /console/plans/{slug}/approve` | The escape hatch for a Claude Code approval whose `PostToolUse` never fired: flips the `cc-plan` note to `plan-status:approved` and creates the tracking task, exactly as the hook would have. Only applies to a CC capture. `?project=<slug>` names the capture's project (every card's **Approve** sends it); without it the slug's only capture is approved, and a slug captured in two projects is refused (409) with both named. Returns to the plan's page, or with `next=` a console page (the Overview's **Approve**, a plan card's) there, with a notice. |
+| Approve proposed tasks | `POST /console/tasks/approve` | Only with [family fences](#family-fences) on, and only without peer_auth (under it, approving takes your passkey: the two routes below). **Approve** on one proposed task (`only=<id>`), or **Approve selected** over the checked ones (`approve=<id>`, repeated, at most 200), each with `hash.<id>=` the content hash the page showed and `confirm=1`, the in-page confirm. Every task is read again first: one that is no longer proposed, or whose hash moved, refuses the whole batch (409) with a fresh preview, and nothing is approved. Approving records each task's hash (`store.ApproveTasks`, the console acting as the owner) and a `task.approved` event per task (item: the task; payload: its `hash`, the `batch` id, the `batch_hash`, the `proof`, `by: console`). Refused from an agent's process and from a paired device. |
+| Begin a proposed tasks' passkey ceremony | `POST /console/tasks/approve/begin` | Only under peer_auth, from a signed-in browser, with family fences on: the selection and its hashes as above. Returns a WebAuthn challenge that is the batch's hash (`store.TaskApprovalBatchHash` over each task's id and hash), bound to that selection for five minutes. Writes nothing. Refused from an agent's process and from a paired device. |
+| Approve proposed tasks with your passkey | `POST /console/tasks/approve/finish` | Verifies the assertion for that ceremony over the same selection and batch hash, records the passkey's use, then approves as the confirm route does, with `proof: passkey` and the passkey's credential in each `task.approved` event. A batch whose tasks moved since the begin is refused (409) with a fresh preview. |
 | Star / unstar an entity | `POST /console/favorites/{kind}/{id}` | Toggles the same starred flag the `favorite_set` MCP tool sets: a starred memory pins into briefings and gets a post-fusion recall boost. For memories and notes the star lives in frontmatter; it never bumps `updated`. A plan's star is its narrative note's, in the project `?project=` names (`global` for the global scope); without it, the slug's earliest note in any project. |
 | Ask the gardener for proposals | `POST /console/gardener/request` | Interprets a natural-language maintenance request into **pending proposals**. It never mutates a memory. |
 | Plan a project split | `POST /console/gardener/split` | Interprets a split request into a plan batch of **pending proposals** (one split setup plus one reproject per memory). Also never mutates a memory. |
@@ -23082,6 +23097,9 @@ nothing, and their rows say so.
 | Dismiss a restore's result | `POST /console/settings/backups/restore/dismiss` | Hides the last restore's result card. Changes no data. |
 | Save a project family | `POST /console/settings/families/save` | Creates a family or replaces one family's name and member set - the same `project_families` setting `seamlessd family` manages. Members come from a closed picker of registered projects, so a typo cannot create an inert member. |
 | Delete a project family | `POST /console/settings/families/delete` | Removes the whole family. Its projects lose the sibling-findings channel; nothing else about them changes. |
+| Change a fenced family | `POST /console/families/{name}/change` | Only with [family fences](#family-fences) on. The change the family page previewed - `kind=` `fence`, `attach`, `detach`, `role`, `level`, `flow_add`, `flow_end` or `unfence`, its fields, `hash=` the preview's hash and `confirm=1`, the in-page confirm - applied by `store.ApplyFamilyChange`, which reads the change again and refuses a hash that moved (409, or back to a fresh preview with a notice) and a change something blocks. A pure tightening takes the confirm, from you or from your agent's process. A release - anything that opens a fence or lets more through - takes, without peer_auth, the proof bringing a project's fence down takes - refused from an agent's process and from a paired device, then your confirm - and under peer_auth your passkey (the two routes below; this route refuses it). Records a `family.changed` event (item: the change; payload: its `kind`, `preview_hash`, `release`, `proof` and `by`, never the family or its members). |
+| Begin a family release's passkey ceremony | `POST /console/families/{name}/change/begin` | Only under peer_auth, from a signed-in browser, with family fences on, for a change that is a release: the change's fields and `hash=`. Returns a WebAuthn challenge that is the change's canonical hash, bound to it for five minutes. A hash that moved is refused (409) with a fresh preview. Writes nothing. Refused from an agent's process and from a paired device. |
+| Release a fenced family with your passkey | `POST /console/families/{name}/change/finish` | Verifies the assertion for that ceremony over the same change and hash, records the passkey's use, and applies the change as the confirm route does, with `proof: passkey` and the passkey's credential in the change record and the `family.changed` event. |
 | Sign in / sign out | `POST /console/login`, `POST /console/logout` | Sets or clears the console cookie. Touches no data. |
 
 **Your decisions come through a paired device only as your own hands.** On a
@@ -23323,7 +23341,7 @@ A number beside a section is one of two kinds:
 
 | Kind | Sections | Shows |
 |---|---|---|
-| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, and tasks in progress with no claim), Locks (declarations waiting for your approval), Board (agent statuses that ask for you, since you last marked the inbox read), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
+| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Board (agent statuses that ask for you, since you last marked the inbox read), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
 | **Live** | Now | The agents live right now, dimmed at zero. |
 
 The other sections carry no number: their totals are on the
@@ -23839,7 +23857,7 @@ the reaper runs.
 
 `?format=json` answers the page's model at every level: `Attention` is the
 needs-you list, each item with its `Kind` (a stable key: `access`, `held`,
-`lock-declarations`, `gates`, `gates-others`, `plan-approval`,
+`lock-declarations`, `gates`, `gates-others`, `step-approval`, `plan-approval`,
 `claims-lapsed`, `claims-unclaimed`, `mishaps`, `updates`, `backups`,
 `proposals`, `auto-applied`, `stale`, `finish-line`), `Count`, `Title`,
 `Sub`, `Href`, `Blocking` when an agent is blocked on it, and its `Action`
@@ -24882,6 +24900,10 @@ under the bar jump to them:
   task marked in progress that no claim holds, the tasks the Overview's
   **Needs you** cards and the sidebar's Tasks badge count. A plan step that
   waits on you is here whatever **Plan steps too** says.
+- **Waiting for your approval**: the [proposed tasks](#family-fences), plan
+  steps included whatever **Plan steps too** says. A proposed step already in
+  progress (one whose content changed after its approval) stays with the
+  steps in progress; its own page still shows it for approval.
 - **In progress**: held by a live claim.
 - **Ready**: the first 10 in the sort's order, then "N more ready - show
   them", which draws every one (`?ready=all`).
@@ -24920,13 +24942,14 @@ a page, with `&page=N`) and `?sort=oldest|newest` (oldest first, the order
 agents claim in, is the default). A value the page cannot read, or a project
 or plan it holds no task of (a locked one's included), is a 400 that names
 what it takes. The JSON model (`?format=json`) carries the rails as before
-(`ready`, `inProgress`, `blocked`, `gates`, `gated`, and `closed`, a page of
-the newest closed tasks) with `projects`, `filter` and `counts`, which count
+(`ready`, `inProgress`, `blocked`, `gates`, `gated`, `proposed` when one
+waits, and `closed`, a page of the newest closed tasks) with `projects`, `filter` and `counts`, which count
 as the [project board](#projects) does: in progress is a live claim's alone,
 lapsed claims and unclaimed starts are counted apart, and waiting on people is
 the gates and the steps they hold together. `counts.open`, the head's **N open**,
 is every unfinished row the list draws, so it also counts the plan steps that
-wait on you, which Needs you draws while plan steps are toggled off. It adds the list's `needsYou`
+wait on you, which Needs you draws while plan steps are toggled off, and the
+proposed tasks (`counts.proposed`). It adds the list's `needsYou`
 (the Needs you group, in its order) and `closedRecent` (how many tasks closed
 in the last 7 days).
 
@@ -25057,7 +25080,7 @@ the plan is in, top to bottom:
 
 | Group | What puts a plan there |
 | --- | --- |
-| **Needs you** | A captured plan you can approve (a draft, or presented and awaiting approval), a step waiting on people (an open gate, its own or one it depends on), or a step in progress that no live claim holds (a lapsed claim, or one started with none). |
+| **Needs you** | A captured plan you can approve (a draft, or presented and awaiting approval), a step waiting on people (an open gate, its own or one it depends on), a step in progress that no live claim holds (a lapsed claim, or one started with none), or a [proposed step](#family-fences) waiting for your approval. |
 | **In progress** | A live claim holds a step. |
 | **Stalled** | Open steps, none in progress, and nothing moved for 7 days. |
 | **Ready** | Everything else still open: open steps that moved in the last 7 days, or a plan with no steps yet. |
@@ -25131,6 +25154,52 @@ many steps it moved. Claude Code reports tokens at session end (and, while the
 session stays *unreported* until then; a session that touched more than
 one plan is disclosed as *shared* rather than split by guesswork - which is
 also why plan totals must never be summed across plans.
+
+## Families {#family-fences}
+
+`/console/families` is the family page, shown only while
+[family fences](#optional-features) are on or a fenced family exists: switched
+off with none, it answers as a switched-off screen, and Settings > Workspaces
+does not link it. It lists each fenced family - its level, its members with
+their roles, its standing flows and its change record - and the open families
+of Settings > Workspaces, each with **Fence it**, under a form that fences a new
+family from registered projects. `/console/families/{name}` is one fenced
+family, with a form for each change: attach a project, detach one, change a
+member's role (a plain member, or a confidential or sealed compartment),
+change the family's level, open a standing flow out of the family into a
+project outside it (for tasks, notes, board messages or warrants), end one, or
+unfence the family.
+
+**Every change shows its preview first.** A change form opens
+`/console/families/{name}/change` (a change that fences a new family,
+`/console/families?kind=fence`): the fences that move, what changes, in the
+danger tone when it is a release, and, as things stand now, the live grants it
+ends, the live conversations the new fences judge at their next request, and
+the items a detach releases with its project. The
+preview's hash is what you approve: applying sends it back, and a change that
+moved since - another change landed, a member's isolation changed - is refused
+with a fresh preview. A pure tightening takes a confirm. A release takes your
+passkey under peer_auth, over the change's canonical hash, from the browser you
+sign in to the console with; without peer_auth it is refused from an agent's
+process and from a paired device, then takes your confirm. Each applied change
+records a `family.changed` event with ids and hashes only.
+
+With the switch off, a fence that exists keeps holding, and the page still
+shows it, read-only: nothing on it can be pressed until the switch is on again.
+
+**Proposed tasks.** A task a restricted account files through a control view
+is proposed: not ready and not claimable until you approve it. Its plan's page
+lists the plan's proposed steps under **Waiting for your approval**, and a
+proposed task's own page shows it the same way: its project, title, whole
+body, dependencies and content hash, with **Approve**, and **Approve selected**
+for the checked ones at once. Under peer_auth approving takes one passkey over
+the batch's hash; without it, a confirm. Approving records each task's hash,
+so a later change to its title, body or dependencies brings it back here. The
+Tasks list holds them in their own group, **Waiting for your approval**, right
+after Needs you, plan steps included, and a plan's counts say how many are
+proposed. While family fences are on, the Overview's `step-approval` item and
+the Tasks badge count them; switched off, they still show, marked proposed,
+with nothing to press.
 
 ## Labs
 
@@ -25810,9 +25879,11 @@ projects it controls. An account whose entry sets `tighten` gets the
 `family_change` MCP tool, with which it confirms its family's pure
 tightenings, never a release. Turn it on here, with
 `features.family_fences: true` in the config file, or with
-`SEAMLESS_FEATURES_FAMILY_FENCES=true`. It owns no screen yet. Off, a
-family-shaped entry reaches nothing and `family_change` is not offered; a
-fence that exists keeps holding, and nothing is deleted.
+`SEAMLESS_FEATURES_FAMILY_FENCES=true`. It owns
+[the family page](#family-fences) and the approval of proposed tasks. Off, a
+family-shaped entry reaches nothing, `family_change` is not offered, and
+nothing on the family page or a proposals panel can be pressed; a fence that
+exists keeps holding and still shows there, read-only, and nothing is deleted.
 
 **Warrants** let an agent request an action an executor outside Seamless
 carries out once you approve it: the `warrant_request`, `warrant_withdraw`,

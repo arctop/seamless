@@ -850,6 +850,12 @@ const (
 	// Project isolation: the owner moved a project's agent-facing fence.
 	EventProjectIsolationChanged EventKind = "project.isolation.changed" // (payload: slug, from, to, families + parent detached by a tighten, by)
 
+	// Family fences (the family_fences optional feature, the console's family
+	// page and its proposed steps). Ids, fixed words and hashes only: never a
+	// family's name, a member's slug, a task's title or its body.
+	EventFamilyChanged EventKind = "family.changed" // a family change was applied (item_id: the family_changes row; payload: kind -- fence, attach, detach, role, level, flow_add, flow_end or unfence -- preview_hash, release, proof -- passkey or confirm -- credential when a passkey signed, by -- console, or agent for an agent's confirm of a pure tightening)
+	EventTaskApproved  EventKind = "task.approved"  // the owner approved a proposed task, one event per task of a batch (item_id: the task; project: its project; payload: hash -- the content hash approved -- batch, batch_hash, proof -- passkey or confirm -- credential when a passkey signed, by -- console)
+
 	// Write screening (the screening optional feature, internal/screening).
 	// Payloads carry verdict and reason codes, ids, kinds and sizes -- never a
 	// body, a description, or the text a screen matched.

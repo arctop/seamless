@@ -773,7 +773,8 @@ func (s *Service) planCardOf(ctx context.Context, e planEntry, steps []core.Task
 
 // planStateOf is a plan's group on the board, first match wins: Needs you
 // (a capture the owner can approve, a step waiting on people, a step in
-// progress no live claim holds), Shipped (every step closed), In progress (a
+// progress no live claim holds, a step waiting for the owner's approval),
+// Shipped (every step closed), In progress (a
 // live claim holds a step), Stalled, then Ready.
 func planStateOf(tl planTimelineVM, rows []planStepVM, shipped bool) string {
 	if tl.CanApprove {
@@ -781,7 +782,7 @@ func planStateOf(tl planTimelineVM, rows []planStepVM, shipped bool) string {
 	}
 	for _, r := range rows {
 		switch r.Word.Key {
-		case wordWaiting, wordLapsed, wordUnclaimed:
+		case wordWaiting, wordLapsed, wordUnclaimed, wordProposed:
 			return planStateNeeds
 		}
 	}

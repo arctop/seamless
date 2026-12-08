@@ -1,0 +1,325 @@
+{{define "content"}}
+{{with .Data}}
+{{/* The family page (families.go): the fenced families -- members and roles,
+     level, standing flows, change record -- and the open families. Every
+     change is a GET to its preview first; the preview applies with its hash,
+     by a confirm or, for a release under peer_auth, a passkey over the hash.
+     Switched off with fences still holding, everything shows and nothing is
+     offered. */}}
+<div class="access-page fam-page" data-families{{if .ReadOnly}} data-families-readonly{{end}}>
+{{if .Preview}}{{template "family-preview" .}}{{else if .Family}}{{template "family-detail" .}}{{else if .OpenFamily}}{{template "family-open" .}}{{else}}{{template "family-index" .}}{{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "family-off-note"}}{{if .ReadOnly}}
+<p class="door-notice" data-family-readonly>{{icon "triangle-alert"}}<span>Family fences are switched off. The fences below still hold, exactly as shown; to change one, <a href="/console/settings?s=features">turn family fences on in Settings</a>.</span></p>
+{{end}}{{end}}
+
+{{define "family-index"}}
+<header class="mv2-bar">
+  <h1>{{icon "folder-tree"}}Families</h1>{{about "A fenced family isolates several projects as one unit. Its plain members share freely; a compartment keeps its own fence against its siblings. Nothing outside the family reads in, and nothing leaves it except through a standing flow you approved. Every change is previewed first. A change that lets content reach a place it could not reach before is a release: it takes your passkey under peer_auth, and your confirm otherwise. A change that only tightens takes a confirm."}}
+  <span class="mv2-count" aria-label="{{len .Families}} fenced families"><strong>{{len .Families}}</strong>fenced</span>
+</header>
+{{template "family-off-note" .}}
+
+<section aria-labelledby="fam-fenced-title">
+  <h2 id="fam-fenced-title">Fenced families</h2>
+  {{if .Families}}
+  <ul class="access-list">
+    {{range .Families}}
+    <li class="access-item" id="family-{{.Name}}" data-family="{{.Name}}">
+      {{.LevelPill}}
+      <strong><a href="{{.Href}}">{{.Name}}</a></strong>
+      <small>{{len .Members}} member{{if ne (len .Members) 1}}s{{end}}: {{range $i, $m := .Members}}{{if $i}}, {{end}}{{$m.Project}} ({{$m.RoleText}}){{end}}{{with .Flows}} &middot; {{len .}} standing flow{{if ne (len .) 1}}s{{end}}{{end}}</small>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="held-sub">No family is fenced yet.{{if .On}} Fence an open family below, or make a new one.{{end}}</p>
+  {{end}}
+</section>
+
+<section aria-labelledby="fam-open-title">
+  <h2 id="fam-open-title">Open families</h2>
+  <p class="held-sub">An open family only adds its members' findings to each other's briefings. You edit them in <a href="/console/settings?s=workspaces#workspace-registry">Settings › Workspaces</a>.{{if .On}} Fencing one moves it here, after a preview.{{end}}</p>
+  {{if .Open}}
+  <ul class="access-list">
+    {{range .Open}}
+    <li class="access-item" data-open-family="{{.Name}}">
+      <span class="badge">open</span>
+      <strong>{{.Name}}</strong>
+      <small>{{range $i, $m := .Members}}{{if $i}}, {{end}}{{$m}}{{end}}</small>
+      {{if $.On}}
+      <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
+        <input type="hidden" name="kind" value="fence">
+        <label>Fence it at <select name="level">{{range $.Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+        <button class="btn" type="submit">Preview</button>
+      </form>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="held-sub">No open family.</p>
+  {{end}}
+</section>
+
+{{if and .On .Choices}}
+<section aria-labelledby="fam-new-title">
+  <h2 id="fam-new-title">Fence a new family</h2>
+  <form class="fam-form fam-new" method="get" action="/console/families" data-seam-query data-family-new>
+    <input type="hidden" name="kind" value="fence">
+    <label>Name <input name="family" required pattern="[^/]+" autocomplete="off"></label>
+    <label>Level <select name="level">{{range .Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+    <fieldset class="fam-choices"><legend>Members</legend>
+      {{range .Choices}}<label class="fam-choice"><input type="checkbox" name="members" value="{{.}}"> {{.}}</label>{{end}}
+    </fieldset>
+    <button class="btn primary" type="submit">Preview</button>
+  </form>
+  <p class="held-sub">An open project joins as a plain member; a confidential or sealed one joins as a compartment at its own level.</p>
+</section>
+{{end}}
+{{end}}
+
+{{define "family-open"}}{{with .OpenFamily}}
+<div class="crumb"><a href="/console/families">Families</a> <span class="faint">/</span> <b>{{.Name}}</b></div>
+<header class="mv2-bar"><h1>{{icon "folder-tree"}}{{.Name}}</h1><span class="badge">open</span></header>
+<p class="held-sub">An open family: its members' findings reach each other's briefings, and nothing more. Members: {{range $i, $m := .Members}}{{if $i}}, {{end}}{{$m}}{{end}}.</p>
+{{if $.On}}
+<form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
+  <input type="hidden" name="kind" value="fence">
+  <label>Fence it at <select name="level">{{range $.Levels}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+  <button class="btn primary" type="submit">Preview</button>
+</form>
+{{end}}
+{{end}}{{end}}
+
+{{define "family-detail"}}{{$on := .On}}{{$d := .}}{{with .Family}}
+<div class="crumb"><a href="/console/families">Families</a> <span class="faint">/</span> <b>{{.Name}}</b></div>
+<header class="mv2-bar">
+  <h1>{{icon "folder-tree"}}{{.Name}}</h1>{{.LevelPill}}
+  <span class="mv2-count"><strong>{{len .Members}}</strong>member{{if ne (len .Members) 1}}s{{end}}</span>
+</header>
+{{template "family-off-note" $d}}
+
+<section aria-labelledby="fam-members-title" id="family-members">
+  <h2 id="fam-members-title">Members</h2>
+  <ul class="access-list">
+    {{range .Members}}
+    <li class="access-item" data-member="{{.Project}}" data-role="{{.Role}}">
+      <span class="badge{{if eq .Role "compartment"}} warn{{end}}">{{.RoleText}}</span>
+      <strong><a href="/console/projects/{{.Project}}">{{.Project}}</a></strong>
+      <small>presents {{.Presents}} outside the family</small>
+      {{if $on}}
+      <form class="fam-form" method="get" action="/console/families/{{$.Family.Name}}/change" data-seam-query>
+        <input type="hidden" name="kind" value="role"><input type="hidden" name="project" value="{{.Project}}">
+        <label>Role <select name="own">
+          <option value="open"{{if eq .Role "plain"}} selected{{end}}>plain member</option>
+          <option value="confidential"{{if and (eq .Role "compartment") (eq (printf "%s" .Own) "confidential")}} selected{{end}}>confidential compartment</option>
+          <option value="sealed"{{if and (eq .Role "compartment") (eq (printf "%s" .Own) "sealed")}} selected{{end}}>sealed compartment</option>
+        </select></label>
+        <button class="btn small" type="submit">Preview</button>
+      </form>
+      <form class="fam-form" method="get" action="/console/families/{{$.Family.Name}}/change" data-seam-query>
+        <input type="hidden" name="kind" value="detach"><input type="hidden" name="project" value="{{.Project}}">
+        <button class="btn small" type="submit">Detach…</button>
+      </form>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{if and $on .Attachable}}
+  <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query data-family-attach>
+    <input type="hidden" name="kind" value="attach">
+    <label>Attach <select name="project">{{range .Attachable}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+    <label>as <select name="own"><option value="open">a plain member</option><option value="confidential">a confidential compartment</option><option value="sealed">a sealed compartment</option></select></label>
+    <button class="btn" type="submit">Preview</button>
+  </form>
+  {{end}}
+</section>
+
+<section aria-labelledby="fam-level-title" id="family-level">
+  <h2 id="fam-level-title">Level</h2>
+  <p class="held-sub">{{if eq (printf "%s" .Level) "sealed"}}Sealed: nothing reads in from outside, nothing is written in from outside, and nothing leaves but through a standing flow.{{else}}Confidential: nothing outside reads in, and nothing leaves but through a standing flow; projects outside may still write in.{{end}}</p>
+  {{if $on}}
+  <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
+    <input type="hidden" name="kind" value="level">
+    <label>Set the level to <select name="level">{{range $d.Levels}}<option value="{{.}}"{{if eq . $.Family.Level}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+    <button class="btn small" type="submit">Preview</button>
+  </form>
+  {{end}}
+</section>
+
+<section aria-labelledby="fam-flows-title" id="family-flows">
+  <h2 id="fam-flows-title">Standing flows</h2>
+  {{if .Flows}}
+  <ul class="access-list">
+    {{range .Flows}}
+    <li class="access-item" data-flow="{{.ID}}">
+      <span class="badge accent">flow</span>
+      <strong>into <a href="/console/projects/{{.To}}">{{.To}}</a></strong>
+      <small>{{.KindsText}} &middot; since {{clockDate .Since}}</small>
+      {{if $on}}
+      <form class="fam-form" method="get" action="/console/families/{{$.Family.Name}}/change" data-seam-query>
+        <input type="hidden" name="kind" value="flow_end"><input type="hidden" name="flow" value="{{.ID}}">
+        <button class="btn small" type="submit">End…</button>
+      </form>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="held-sub">No standing flow: nothing of the family's leaves it.</p>
+  {{end}}
+  {{if and $on .FlowTargets}}
+  <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query data-family-flow>
+    <input type="hidden" name="kind" value="flow_add">
+    <label>Open a flow into <select name="project">{{range .FlowTargets}}<option value="{{.}}">{{.}}</option>{{end}}</select></label>
+    <fieldset class="fam-choices"><legend>for</legend>{{range $d.FlowKinds}}<label class="fam-choice"><input type="checkbox" name="kinds" value="{{.}}"> {{.}}</label>{{end}}</fieldset>
+    <button class="btn" type="submit">Preview</button>
+  </form>
+  {{end}}
+</section>
+
+{{if $on}}
+<section aria-labelledby="fam-unfence-title">
+  <h2 id="fam-unfence-title">Unfence</h2>
+  <p class="held-sub">Dissolves the family: every member leaves at the level it presents now, never open, and every standing flow ends.</p>
+  <form class="fam-form" method="get" action="/console/families/{{.Name}}/change" data-seam-query>
+    <input type="hidden" name="kind" value="unfence">
+    <button class="btn small" type="submit">Unfence…</button>
+  </form>
+</section>
+{{end}}
+
+<section aria-labelledby="fam-changes-title" id="family-changes">
+  <h2 id="fam-changes-title">Change record</h2>
+  {{if .Changes}}
+  <ul class="access-list">
+    {{range .Changes}}
+    <li class="access-item" data-change="{{.ID}}" data-change-kind="{{.Kind}}">
+      <span class="badge{{if .Release}} warn{{end}}">{{if .Release}}release{{else}}tightening{{end}}</span>
+      <strong>{{.Summary}}</strong>
+      <small>{{clockDate .At}} &middot; {{if eq .Proof "passkey"}}approved with a passkey{{else}}confirmed{{end}} by {{.DecidedBy}} &middot; <code title="{{.Hash}}">{{.ShortHash}}</code></small>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="held-sub">No change recorded.</p>
+  {{end}}
+</section>
+{{end}}{{end}}
+
+{{define "family-preview"}}{{with .Preview}}
+<div class="crumb"><a href="/console/families">Families</a> <span class="faint">/</span> <a href="{{.Back}}">{{.Change.Family}}</a> <span class="faint">/</span> <b>Preview</b></div>
+<section class="door fam-preview" aria-labelledby="fam-preview-title" data-family-preview data-proof="{{.Proof}}"{{if .Release}} data-release{{end}}{{if .Blocked}} data-blocked{{end}}>
+  <h1 class="door-title" id="fam-preview-title">{{.Summary}}?</h1>
+  {{if .Release}}
+  <p class="door-sub"><span class="badge warn">release</span> This change lets content reach a place it could not reach before.</p>
+  {{else}}
+  <p class="door-sub"><span class="badge ok">tightening</span> This change only tightens: nothing reaches a place it could not reach before.</p>
+  {{end}}
+  {{if .Fences}}
+  <h2 class="fam-hd">Fences that move</h2>
+  <ul class="fam-lines">{{range .Fences}}<li data-fence="{{.Project}}"><strong>{{.Project}}</strong>: {{.Before}} {{icon "arrow-right"}} {{.After}}</li>{{end}}</ul>
+  {{end}}
+  {{if .Lines}}
+  <h2 class="fam-hd">What changes</h2>
+  <ul class="fam-lines">{{range .Lines}}<li{{with .Tone}} class="tone-{{.}}"{{end}}>{{.Text}}</li>{{end}}</ul>
+  {{end}}
+  {{if .Info}}
+  <h2 class="fam-hd">As things stand now</h2>
+  <ul class="fam-lines" data-family-info>{{range .Info}}<li>{{.}}</li>{{end}}</ul>
+  {{end}}
+  <p class="door-note">Preview hash <code data-preview-hash="{{.Hash}}" title="{{.Hash}}">{{.ShortHash}}</code>{{copyBtn .Hash}}{{hintFor "the preview hash" "The SHA-256 of exactly what this page shows. The change applies only while the family still hashes to it: if anything moved since, nothing is applied and you are shown the new preview."}}</p>
+  <div class="door-actions">
+  {{if not .On}}
+    <p class="door-notice">{{icon "triangle-alert"}}<span>Family fences are switched off: <a href="/console/settings?s=features">turn them on in Settings</a> to make this change.</span></p>
+  {{else if .Blocked}}
+    <p class="door-notice">{{icon "triangle-alert"}}<span>Blocked: re-parent the projects named above, then preview it again.</span></p>
+  {{else if eq .Proof "passkey"}}
+    {{if not .Passkey.PasskeysOn}}
+    <p class="door-notice">{{icon "triangle-alert"}}<span>A release takes your passkey, and passkeys are not configured on this daemon.</span></p>
+    {{else if not .Passkey.HasPasskey}}
+    <p class="door-say" data-needs-passkey>A release takes your passkey, and none is added yet.</p>
+    <a class="btn primary" href="/console/approvers">{{icon "key-round"}}Add a passkey on Approvers {{icon "arrow-right"}}</a>
+    {{else if not .Passkey.Browser}}
+    <p class="door-notice">{{icon "triangle-alert"}}<span>A release takes your passkey: open this page in the browser you sign in to the console with.</span></p>
+    {{else if not .Passkey.OnOrigin}}
+    <p class="door-notice">{{icon "triangle-alert"}}<span>A passkey works only on <a href="{{.Passkey.Origin}}">{{.Passkey.Origin}}</a>. Open this page there to make the change.</span></p>
+    {{else}}
+    <form id="fam-passkey" data-passkey-begin="{{.Action}}/begin" data-passkey-finish="{{.Action}}/finish">
+      {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <input type="hidden" name="hash" value="{{.Hash}}">
+      <button class="btn primary" id="fam-passkey-go" type="submit">{{icon "key-round"}}Approve with your passkey</button>
+    </form>
+    {{end}}
+  {{else}}
+    <form method="post" action="{{.Action}}" data-family-confirm>
+      {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <input type="hidden" name="hash" value="{{.Hash}}">
+      <input type="hidden" name="confirm" value="1">
+      <button class="btn {{if .Release}}danger{{else}}primary{{end}}" type="submit" data-confirm="{{.Summary}}: apply it now?" data-confirm-label="Apply">{{if .Release}}Release it{{else}}Apply{{end}}</button>
+    </form>
+  {{end}}
+    <a class="btn small" href="{{.Back}}">Cancel</a>
+  </div>
+  <p class="door-status" id="fam-status" data-live-skip role="status" aria-live="polite"></p>
+</section>
+{{end}}{{end}}
+
+{{define "scripts"}}
+<script src="{{static "passkey.js"}}"></script>
+<script>
+(function () {
+  // A release under peer_auth: one passkey over the preview hash. Begin and
+  // finish post the change's fields with the hash; the daemon recomputes the
+  // preview each time and refuses a hash that moved.
+  var pk = window.SeamPasskey;
+  function enhance() {
+    var form = document.getElementById('fam-passkey');
+    if (!form || form._seamWired || !pk) return;
+    form._seamWired = true;
+    // A refresh must not redraw the form under a ceremony; a new build's
+    // reload already waits for one (passkey.js busy, build.js).
+    window.SEAM_NO_LIVE_REFRESH = true;
+    var status = document.getElementById('fam-status');
+    var go = document.getElementById('fam-passkey-go');
+    function say(msg) { if (status) status.textContent = msg; }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!pk.supported()) { say('This browser cannot use a passkey here.'); return; }
+      var fields = {};
+      new FormData(form).forEach(function (v, k) {
+        if (fields[k] === undefined) fields[k] = v; else fields[k] = [].concat(fields[k], v);
+      });
+      var params = function (extra) {
+        var p = new URLSearchParams();
+        Object.keys(fields).forEach(function (k) { [].concat(fields[k]).forEach(function (v) { p.append(k, v); }); });
+        Object.keys(extra || {}).forEach(function (k) { p.append(k, extra[k]); });
+        return p;
+      };
+      go.disabled = true;
+      say('Follow your browser\'s prompt.');
+      var id = '';
+      pk.post(form.getAttribute('data-passkey-begin'), params()).then(function (begun) {
+        id = begun.id;
+        return pk.assert(begun);
+      }).then(function (cred) {
+        return pk.post(form.getAttribute('data-passkey-finish'), params({ id: id, response: JSON.stringify(pk.toJSON(cred)) }));
+      }).then(function (done) {
+        say(done.message || 'Applied.');
+        if (done.next && window.SeamConsole && window.SeamConsole.load) {
+          return window.SeamConsole.load(done.next, { history: 'push', source: 'query' });
+        }
+      }).catch(function (err) {
+        say(pk.refusal(err));
+      }).finally(function () { go.disabled = false; });
+    });
+  }
+  enhance();
+  document.addEventListener('seam:content-updated', enhance);
+})();
+</script>
+{{end}}

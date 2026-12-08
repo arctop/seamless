@@ -23,6 +23,9 @@ import (
 type taskItem struct {
 	*taskDetail
 	Plan *itemPlanCard
+	// Approval is a proposed task's approval panel (proposals.go), nil for
+	// every other task.
+	Approval *proposalsPanel
 }
 
 // taskItemPage answers a task's own URL in HTML: the item page, its place in
@@ -104,6 +107,13 @@ func (s *Service) taskItemPage(w http.ResponseWriter, r *http.Request, t core.Ta
 		}
 	} else {
 		page.Crumbs = []frameLink{s.projectCrumb(ctx, t.ProjectSlug, tasksHere, "global"), {Label: "Tasks", Href: tasksHere}}
+	}
+	if t.Approval.Proposed() && !t.Status.Closed() {
+		var err error
+		if item.Approval, err = s.proposalsPanelFor(r, []core.Task{t}, self+"#proposals"); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 	}
 	page.Task = item
 	s.render(w, r, "tasks", pageData{Title: taskPageTitle(t), Active: "tasks", Data: tasksData{Item: page}})

@@ -219,7 +219,7 @@ func TestSbQueues_EqualTheNeedsModel(t *testing.T) {
 	}
 	badges := sbBadges(t, sbPage(t, c.mux, "/console/"))
 	got := func(href string) int { return badges[href].Count }
-	require.Equal(t, need(needGates)+need(needLapsed)+need(needUnclaimed), got("/console/tasks"))
+	require.Equal(t, need(needGates)+need(needLapsed)+need(needUnclaimed)+need(needStepApproval), got("/console/tasks"))
 	require.Equal(t, need(needPlans), got("/console/plans"))
 	require.Equal(t, need(needProposals), got("/console/gardener"))
 	require.Equal(t, need(needHeld), got("/console/held"))

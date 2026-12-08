@@ -157,6 +157,8 @@ not:
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
+| `family.changed` | `config` | `high` for a release, else `medium` | `success` |
+| `task.approved` | `auth` | `medium` | `success` |
 | `update.failed` | `config` | `medium` | `failure` |
 | `backup.restored` | `file` | `high` | `success` |
 | `backup.failed`, `backup.restore_failed` | `file` | `medium` | `failure` |
@@ -192,6 +194,16 @@ project's always is. What its frames carry:
 |---|---|
 | `access.console_lock_changed` | `action` (`lock` or `remove`), `proof` (`passkey`, or `import` for an archive import), `by` `console` for a passkey's change, whose actor is then the owner, the approving passkey's id as `item_id`, and the `leases`, `grants` and `unlocks` a new lock ended |
 | `access.console_lock_failed` | `action` and `reason`: `mismatch` (the finish named another project or direction than its ceremony's), `assertion`, `credential` (a passkey that is not enrolled), `counter`, `race` (another use of the passkey came first), `state` (the project changed since the ceremony began) or `error`. Only a ceremony that began records one |
+
+A change to a [fenced family](/reference/console/#family-fences) records
+`family.changed`, and approving a proposed task records `task.approved`, one
+per task. Their frames carry fixed words, ids and hashes, never a family's
+name, a member's project or a task's text:
+
+| Event | Fields |
+|---|---|
+| `family.changed` | `item_id` (the change), `kind` (`fence`, `attach`, `detach`, `role`, `level`, `flow_add`, `flow_end` or `unfence`), `preview_hash`, the hash the owner approved, `release`, `proof` (`passkey` or `confirm`), `by` (`console`, or `agent` for a tightening one of the owner's agents confirmed in the console), and `credential_id`, the approving passkey's id, for a passkey's change |
+| `task.approved` | `item_id` (the task), its project as the target, `content_hash`, the task's hash as approved, `batch_id` and `batch_hash`, the approval's batch, `proof` (`passkey` or `confirm`), `by` `console`, and `credential_id` for a passkey's approval |
 
 A [tool-time rule](/reference/hooks/#tool-time-rules) that matched an
 agent's command records `rule.matched`, one event per memory the answer

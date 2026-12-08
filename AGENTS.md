@@ -1332,6 +1332,25 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   no session and the gardener all demote), returns it to proposed (F4).
   Status, gate, claim and commit changes never do. An archive merge returns
   a merged approval to proposed.
+- **The console is the owner's surface for both** (FF6: `console/families.go`,
+  `console/proposals.go`, `approval/hash_approval.go`). A family change
+  previews first and applies with the preview's hash; a hash that moved
+  answers a fresh preview (409). A release takes, under peer_auth, a passkey
+  whose challenge is the change's canonical hash
+  (`approval.BeginHashApproval`/`FinishHashApproval`: single-use, bound to a
+  purpose and a hash, a cookie browser only, `ownerHands` on both routes),
+  and without it `refusedFromAgent` plus the confirm; a pure tightening takes
+  a confirm, an agent's process included (`decided_by: agent`). A batch of
+  proposed tasks is approved with one passkey over `TaskApprovalBatchHash`,
+  or a confirm. Each records `family.changed` or `task.approved`, ids and
+  hashes only, allowlisted in the feed. The family routes take no
+  `RoutePrefixes`: switched off, a fence that exists still shows read-only
+  (`familiesShown`), and every change answers the switched-off page
+  (`familiesWritable`). The Tasks list's Waiting for your approval is
+  `store.FilteredProposedTasks` (`sqlProposedHeld`, TaskCounts.Proposed's
+  rule: a proposed step in progress stays in progress), ranked
+  `taskRankProposed` in `TaskPlace`; the Overview's `step-approval` item and
+  the Tasks badge count every proposed task while the switch is on.
 - **A family-shaped restricted account's record is placed under its
   clearance at the hooks** (`Handler.judgesClearance`), whatever
   `isolation.requests` says: a conversation homed in a plain member that also

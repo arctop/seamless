@@ -23,7 +23,7 @@
       <section class="registry-panel family-manager" data-family-manager>
         <header class="registry-panel-head family-manager-head">
           <span class="runtime-icon ok">{{icon "git-fork"}}</span>
-          <div><span>Shared context</span><h3>Project families</h3><p>Family members contribute sibling findings and, when enabled, sibling memories.</p></div>
+          <div><span>Shared context</span><h3>Project families</h3><p>Family members contribute sibling findings and, when enabled, sibling memories.{{if .FamiliesPage}} <a href="/console/families" data-families-link>Fence a family, or change a fenced one, on the family page</a>.{{end}}</p></div>
           <button class="btn small" type="button" data-dialog-open="family-create-dialog" aria-haspopup="dialog" aria-controls="family-create-dialog"{{if not .FamilyOptions}} disabled title="Register a project before creating a family"{{end}}>New family</button>
         </header>
         {{if .FamilyEditors}}
