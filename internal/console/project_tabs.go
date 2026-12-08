@@ -655,10 +655,11 @@ func noteOnlyCards(notes map[string]core.Note, hasSteps map[string]bool, project
 // planCounts words a plan's unfinished steps for its head, each step once by
 // its word (taskwords.go), in reading order: held, then the in-progress steps
 // no live claim holds, what an agent could claim now, what waits on
-// unfinished work, and what waits on people, by who, verbatim and sorted. The
-// closed steps are the head's own "3/5 done".
+// unfinished work, what waits on people, by who, verbatim and sorted, and
+// what waits for the owner's approval (store.TaskCounts.Proposed's steps).
+// The closed steps are the head's own "3/5 done".
 func planCounts(rows []planStepVM) []planCountVM {
-	order := []string{wordInProgress, wordLapsed, wordUnclaimed, wordReady, wordBlocked, wordWaiting}
+	order := []string{wordInProgress, wordLapsed, wordUnclaimed, wordReady, wordBlocked, wordWaiting, wordProposed}
 	type group struct {
 		key, text string
 		n         int
@@ -952,6 +953,12 @@ func (s *Service) planStep(ctx context.Context, t core.Task, pc planStepCtx) pla
 		// is never read, so a step it holds stays blocked, its gate unnamed.
 		step.Claimable = false
 		step.State = "waiting"
+	}
+	if step.Word.Key == wordProposed {
+		// A step held for the owner's approval (FF5) is not claimable,
+		// whatever else holds it: the plan page's proposals panel approves it.
+		step.Claimable = false
+		step.State = wordProposed
 	}
 	// A closed step's reverse edges are spent: it already unblocked whatever was
 	// waiting, so saying so on the row is noise rather than a cue.

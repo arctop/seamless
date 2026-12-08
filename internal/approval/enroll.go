@@ -102,6 +102,9 @@ type Service struct {
 	pending     map[string]*pendingEnroll
 	lockChanges map[string]*pendingLockChange
 	restores    map[string]*pendingRestore
+	// hashes are the hash-bound ceremonies (hash_approval.go), made on the
+	// first begin.
+	hashes map[string]*pendingHash
 }
 
 // New builds a Service.

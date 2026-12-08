@@ -1,0 +1,107 @@
+{{/* The proposed steps' approval panel (proposals.go), drawn on a plan's
+     page and on a proposed task's own page: each step with its project, its
+     title, its whole body, its dependencies and its content hash, and an
+     Approve of its own; Approve selected approves the checked ones at once.
+     Under peer_auth the form runs one passkey over the batch's hash
+     (proposals-js); otherwise it posts with a confirm. Switched off, the
+     steps still show, marked proposed, with nothing to press. */}}
+{{define "proposals-panel"}}
+<section class="item-card fam-proposals" id="proposals" aria-labelledby="proposals-title" data-proposals="{{len .Rows}}">
+  <h2 class="item-card-hd" id="proposals-title">Waiting for your approval <span class="count">{{len .Rows}}</span></h2>
+  <p class="held-sub">Proposed through a control view: not ready and not claimable until you approve it. Approving records each step's content hash; a later change to its title, body or dependencies brings it back here.</p>
+  {{- $form := and .On (or (not .Passkey) .Ready.Ready)}}
+  {{- if and .On .Passkey (not .Ready.Ready)}}
+  <p class="door-notice" data-approval-passkey-needed>{{icon "triangle-alert"}}<span>{{if not .Ready.PasskeysOn}}Approving takes your passkey, and passkeys are not configured on this daemon.{{else if not .Ready.HasPasskey}}Approving takes your passkey, and none is added yet: <a href="/console/approvers">add one on Approvers</a>.{{else if not .Ready.Browser}}Approving takes your passkey: open this page in the browser you sign in to the console with.{{else}}A passkey works only on <a href="{{.Ready.Origin}}">{{.Ready.Origin}}</a>: open this page there to approve.{{end}}</span></p>
+  {{- else if not .On}}
+  <p class="door-notice" data-approval-off>{{icon "triangle-alert"}}<span>Family fences are switched off: <a href="/console/settings?s=features">turn them on in Settings</a> to approve these steps.</span></p>
+  {{- end}}
+  {{- if $form}}
+  <form id="proposals-form" class="fam-approve" method="post" action="{{.Action}}"{{if .Passkey}} data-passkey-begin="{{.Action}}/begin" data-passkey-finish="{{.Action}}/finish"{{end}}>
+    <input type="hidden" name="next" value="{{.Next}}">
+    <input type="hidden" name="confirm" value="1">
+  {{- end}}
+  <ul class="access-list">
+    {{- range .Rows}}
+    <li class="access-item fam-proposal" id="proposal-{{.ID}}" data-proposal="{{.ID}}">
+      {{- if $form}}
+      <input type="checkbox" name="approve" value="{{.ID}}" checked aria-label="Select {{shownTitle .Title}}">
+      <input type="hidden" name="hash.{{.ID}}" value="{{.Hash}}">
+      {{- end}}
+      <span class="badge warn" data-word="proposed">proposed</span>
+      <strong><a href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a></strong>
+      <small><span class="mono">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>{{with .Plan}} &middot; plan:{{.}}{{end}}{{with .Account}} &middot; proposed by account {{.}}{{end}} &middot; {{agoTime .Created}} &middot; <code data-content-hash="{{.Hash}}" title="{{.Hash}}">{{.ShortHash}}</code>{{copyBtn .Hash}}{{if .LostApproval}} &middot; <span data-lost-approval>approved once; its content changed since</span>{{end}}</small>
+      <div class="prose fam-proposal-body">{{.Body}}</div>
+      {{- with .Deps}}
+      <p class="fam-deps" data-deps>After {{range $i, $d := .}}{{if $i}}, {{end}}{{if .Shown}}<a href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a> {{taskBadge .Word}}{{else}}<code>{{shortID .ID}}</code> (a task this page does not show){{end}}{{end}}</p>
+      {{- end}}
+      {{- if $form}}
+      <button class="btn small" type="submit" name="only" value="{{.ID}}"{{if not $.Passkey}} data-confirm="Approve this step at {{.ShortHash}}?" data-confirm-label="Approve"{{end}}>{{if $.Passkey}}{{icon "key-round"}}{{end}}Approve</button>
+      {{- end}}
+    </li>
+    {{- end}}
+  </ul>
+  {{- if $form}}
+  {{- if gt (len .Rows) 1}}
+    <button class="btn primary" type="submit"{{if not .Passkey}} data-confirm="Approve every checked step?" data-confirm-label="Approve"{{end}}>{{if .Passkey}}{{icon "key-round"}}{{end}}Approve selected</button>
+  {{- end}}
+  </form>
+  <p class="door-status" id="proposals-status" data-live-skip role="status" aria-live="polite"></p>
+  {{- end}}
+</section>
+{{end}}
+
+{{define "proposals-js"}}
+<script src="{{static "passkey.js"}}"></script>
+<script>
+(function () {
+  // Under peer_auth: one passkey over the batch's hash. Begin and finish post
+  // the selection with each step's content hash; the daemon reads each step
+  // again and refuses a hash that moved.
+  var pk = window.SeamPasskey;
+  function enhance() {
+    var form = document.getElementById('proposals-form');
+    if (!form || form._seamWired || !pk || !form.hasAttribute('data-passkey-begin')) return;
+    form._seamWired = true;
+    var status = document.getElementById('proposals-status');
+    function say(msg) { if (status) status.textContent = msg; }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!pk.supported()) { say('This browser cannot use a passkey here.'); return; }
+      var data = new FormData(form, e.submitter);
+      var params = function (extra) {
+        var p = new URLSearchParams();
+        data.forEach(function (v, k) { p.append(k, v); });
+        Object.keys(extra || {}).forEach(function (k) { p.append(k, extra[k]); });
+        return p;
+      };
+      var buttons = form.querySelectorAll('button');
+      buttons.forEach(function (b) { b.disabled = true; });
+      // A refresh must not redraw the panel under a ceremony; a new build's
+      // reload already waits for one (passkey.js busy, build.js).
+      var held = window.SEAM_NO_LIVE_REFRESH;
+      window.SEAM_NO_LIVE_REFRESH = true;
+      say('Follow your browser\'s prompt.');
+      var id = '';
+      pk.post(form.getAttribute('data-passkey-begin'), params()).then(function (begun) {
+        id = begun.id;
+        return pk.assert(begun);
+      }).then(function (cred) {
+        return pk.post(form.getAttribute('data-passkey-finish'), params({ id: id, response: JSON.stringify(pk.toJSON(cred)) }));
+      }).then(function (done) {
+        say(done.message || 'Approved.');
+        if (window.SeamConsole && window.SeamConsole.load) {
+          return window.SeamConsole.load(location.href, { history: 'replace', source: 'query' });
+        }
+      }).catch(function (err) {
+        say(pk.refusal(err));
+      }).finally(function () {
+        window.SEAM_NO_LIVE_REFRESH = held;
+        buttons.forEach(function (b) { b.disabled = false; });
+      });
+    });
+  }
+  enhance();
+  document.addEventListener('seam:content-updated', enhance);
+})();
+</script>
+{{end}}

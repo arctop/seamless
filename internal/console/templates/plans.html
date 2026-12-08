@@ -181,6 +181,7 @@
 
 {{define "item-main"}}{{with .Plan}}
       <div class="plan-page" data-plan-scope data-return="{{.Return}}">
+        {{- with $.Proposals}}{{template "proposals-panel" .}}{{end}}
         <section class="plan-page-steps" aria-label="Steps">
           {{- if not .Card.NoteOnly}}
           <h2 class="plan-page-hd">Steps <span class="count">{{.Card.Total}}</span></h2>
@@ -235,4 +236,5 @@
 <script>
 {{template "plan-steps-js"}}
 </script>
+{{- with .Data.Item}}{{if .Proposals}}{{template "proposals-js"}}{{end}}{{end}}
 {{end}}

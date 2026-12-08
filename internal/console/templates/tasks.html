@@ -132,6 +132,7 @@
 {{- if eq .Need "gate"}}{{if .Kind}}gate &middot; {{end}}{{with .Gate}}waits on you: {{.What}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}
 {{- else if eq .Need "lapsed"}}{{with .LeaseExpiry}}{{timeAs . (print "claim lapsed " (agoPhrase .))}}{{else}}claim lapsed{{end}}{{with .Holder}} &middot; was {{.Name}}{{end}}
 {{- else if eq .Need "claimless"}}in progress, but nobody holds a claim{{with .Since}} &middot; {{timeAs . (print "started " (agoPhrase .))}}{{end}}
+{{- else if eq .Mark "proposed"}}<a href="/console/tasks/{{.ID}}#proposals" data-approve-link>waits for your approval</a>{{with .InState}} &middot; {{.}}{{end}}
 {{- else if eq .Mark "live"}}{{with .Holder}}{{.Name}}{{end}}{{with .LeaseLeft}} &middot; {{timeAs $.LeaseExpiry (print "lease " .)}}{{end}}{{with .Since}} &middot; {{timeAs . (print "started " (agoPhrase .))}}{{end}}
 {{- else if eq .Mark "ready"}}{{if .Untouched}}{{timeAs .Updated (print "untouched " (ago .Updated))}}{{else}}{{.InState}}{{end}}
 {{- else if eq .Mark "blocked"}}{{with .FirstBlocker}}blocked by <a href="/console/tasks/{{.ID}}" data-first-blocker="{{.ID}}">{{shownTitle .Title}}</a>{{if $.MoreBlockers}} (+{{$.MoreBlockers}}){{end}}{{end}}{{range .LockedIn}}{{if $.FirstBlocker}} &middot; {{end}}<span data-locked-blocker="{{.}}" title="Unlock {{.}} in the console to see the task">{{icon "lock"}} a task in locked project {{.}} blocks this one</span>{{end}}
@@ -236,6 +237,7 @@
 {{end}}{{end}}
 
 {{define "item-main"}}{{with .Task}}
+      {{- with .Approval}}{{template "proposals-panel" .}}{{end}}
       {{- template "task-gate" .}}
       {{- if .Actions.WaitOn}}
       <div class="item-wait" id="item-wait">{{template "task-wait" .}}</div>
@@ -284,3 +286,7 @@
       </section>
       {{- end}}
 {{end}}{{end}}
+
+{{/* A proposed task's page approves it with a passkey under peer_auth
+     (proposals-js, proposals_shared.html). */}}
+{{define "scripts"}}{{with .Data.Item}}{{with .Task}}{{if .Approval}}{{template "proposals-js"}}{{end}}{{end}}{{end}}{{end}}

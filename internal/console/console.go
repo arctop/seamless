@@ -390,6 +390,12 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/plans", s.auth(s.plansList))
 	handle("GET /console/plans/{slug}", s.auth(s.planDetail))
 	post("POST /console/plans/{slug}/approve", formBodySmall, s.planApprove)
+	// A plan's proposed steps (proposals.go): approving one, or a batch, is
+	// the owner's alone -- a confirm without peer_auth, one passkey over the
+	// batch's hash under it.
+	post("POST /console/tasks/approve", formBodyFamily, ownerHands(s.familiesWritable(s.taskApprove)))
+	post("POST /console/tasks/approve/begin", formBodyFamily, ownerHands(s.familiesWritable(s.taskApproveBegin)))
+	post("POST /console/tasks/approve/finish", formBodyFamily, ownerHands(s.familiesWritable(s.taskApproveFinish)))
 	// The repo locks (locks.go), behind their optional feature: every
 	// decision on one is the owner's.
 	handle("GET /console/locks", s.auth(gated(features.RepoLocks, s.locksPage)))
@@ -518,6 +524,17 @@ func (s *Service) Register(mux *http.ServeMux) {
 	post("POST /console/settings/embeddings/reembed", formBodySmall, s.settingsEmbeddingsReembed)
 	post("POST /console/settings/families/save", formBodyFamily, s.settingsFamilySave)
 	post("POST /console/settings/families/delete", formBodySmall, s.settingsFamilyDelete)
+	// The family page (families.go): shown while family fences are on, or
+	// read-only while a fenced family still holds with them off; a change is
+	// previewed, then applied with the preview's hash. A release refuses an
+	// agent's process and, under peer_auth, takes the owner's passkey; a pure
+	// tightening takes a confirm (families.go says who may give it).
+	handle("GET /console/families", s.auth(s.familiesShown(s.familiesPage)))
+	handle("GET /console/families/{name}", s.auth(s.familiesShown(s.familyPage)))
+	handle("GET /console/families/{name}/change", s.auth(s.familiesShown(s.familyChangePreview)))
+	post("POST /console/families/{name}/change", formBodyFamily, s.familiesWritable(s.familyChangeApply))
+	post("POST /console/families/{name}/change/begin", formBodyFamily, ownerHands(s.familiesWritable(s.familyChangeBegin)))
+	post("POST /console/families/{name}/change/finish", formBodyFamily, ownerHands(s.familiesWritable(s.familyChangeFinish)))
 	post("POST /console/settings/level", formBodySmall, s.settingsLevelSave)
 	post("POST /console/settings/level/reset", formBodySmall, s.settingsLevelReset)
 	post("POST /console/settings/level/welcome", formBodySmall, s.settingsLevelWelcome)
@@ -1657,6 +1674,15 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 		}
 		return n, err
 	})
+	// The proposed tasks waiting for the owner's approval join the Tasks
+	// badge while family fences are on, as the Overview's step-approval item
+	// counts them (needProposedSteps).
+	if features.Enabled(feats, features.FamilyFences) {
+		read("proposed tasks", &counts.Tasks, func() (int, error) {
+			tasks, err := s.proposedSteps(ctx)
+			return counts.Tasks + len(tasks), err
+		})
+	}
 	read("plans awaiting approval", &counts.Plans, func() (int, error) {
 		captures, err := store.NotesByTag(ctx, db, "", plans.TagPlan)
 		n := 0

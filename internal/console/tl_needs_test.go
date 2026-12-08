@@ -35,7 +35,7 @@ func tlNeedCards(t *testing.T, mux *http.ServeMux) map[string]attnCard {
 }
 
 // tlBadgeRe is the sidebar's Tasks badge.
-var tlBadgeRe = regexp.MustCompile(`title="Gates waiting on you, lapsed claims and tasks in progress with no claim">(\d+)<`)
+var tlBadgeRe = regexp.MustCompile(`title="Gates waiting on you, lapsed claims, tasks in progress with no claim and proposed tasks awaiting your approval">(\d+)<`)
 
 // tlNeedsMatch checks the Tasks list's Needs you against the needs model on
 // mux: as many of each kind as the Overview's item counts (gates on the

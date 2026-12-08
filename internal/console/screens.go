@@ -120,8 +120,8 @@ var screens = []screen{
 		Min: levelBasic, NavRow: true, Badge: "plans", BadgeKind: badgeQueue, BadgeTitle: "Plans awaiting your approval",
 		Scope: "plans"},
 	{ID: "tasks", Label: "Tasks", Icon: "list-checks", Href: "/console/tasks", Group: groupWork, Key: "t",
-		Min: levelBasic, NavRow: true, Badge: "tasks", BadgeKind: badgeQueue,
-		BadgeTitle: "Gates waiting on you, lapsed claims and tasks in progress with no claim", Scope: "tasks"},
+		Min: levelBasic, NavRow: true, Badge: "tasks", BadgeKind: badgeQueue, Scope: "tasks",
+		BadgeTitle: "Gates waiting on you, lapsed claims, tasks in progress with no claim and proposed tasks awaiting your approval"},
 	{ID: "sessions", Label: "Sessions", Icon: "terminal", Href: "/console/sessions", Group: groupWork, Key: "s",
 		Min: levelBasic, NavRow: true, Scope: "sessions"},
 	// The repo locks (locks.go): every lock on a repository's refs, and the

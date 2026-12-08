@@ -34,7 +34,8 @@ type TaskList struct {
 }
 
 // The Tasks list's groups, in its order, as TaskPlace ranks them: Needs you
-// (a gate on the owner, a lapsed claim, a claimless start), In progress
+// (a gate on the owner, a lapsed claim, a claimless start), Waiting for your
+// approval (a proposed task no other group holds, sqlProposedHeld), In progress
 // under a live claim, Ready, Blocked (a step only the owner's gates hold
 // among them), Waiting on others (the gates on anyone else, then the steps
 // an open gate holds), and the closed tasks.
@@ -42,6 +43,7 @@ const (
 	taskRankOwnerGate = iota
 	taskRankLapsed
 	taskRankClaimless
+	taskRankProposed
 	taskRankLive
 	taskRankReady
 	taskRankBlocked
@@ -88,7 +90,8 @@ func sqlGateBlockerOnOthers(alias string) string {
 // first (newest first with Newest), but the gates on others, which go by
 // who must act, and the closed tasks, newest-closed first. The tasks that
 // wait on the owner are in the list whether or not it keeps the plan steps
-// out, as the list draws them. The list is the whole of what its URL names:
+// out, as the list draws them, and so are the proposed tasks
+// (sqlProposedHeld). The list is the whole of what its URL names:
 // the page draws the first ready tasks and one page of the closed ones, the
 // rest a link away, and the place counts them all. now is the instant a
 // claim is judged live at. found is false when the list does not hold the
@@ -107,6 +110,7 @@ func TaskPlace(ctx context.Context, db *sql.DB, l TaskList, now time.Time, id st
 	// blocked ids, the closed window's start, then the filter's.
 	rank := fmt.Sprintf(`CASE
 		WHEN %s THEN %d
+		WHEN %s THEN %d
 		WHEN %s AND t.claimed_by <> '' AND NOT %s THEN %d
 		WHEN %s AND t.claimed_by = '' THEN %d
 		WHEN %s THEN %d
@@ -117,6 +121,7 @@ func TaskPlace(ctx context.Context, db *sql.DB, l TaskList, now time.Time, id st
 		WHEN %s THEN %d
 		WHEN %s THEN %d
 	END`,
+		sqlProposedHeld("t"), taskRankProposed,
 		sqlOwnerGateOpen("t"), taskRankOwnerGate,
 		started, sqlClaimLive("t"), taskRankLapsed,
 		started, taskRankClaimless,
@@ -138,7 +143,7 @@ func TaskPlace(ctx context.Context, db *sql.DB, l TaskList, now time.Time, id st
 	args = append(args, scope...)
 	keep := "rk IS NOT NULL"
 	if l.Filter.offPlanOnly() {
-		keep += fmt.Sprintf(" AND (plan = '' OR rk <= %d)", taskRankClaimless)
+		keep += fmt.Sprintf(" AND (plan = '' OR rk <= %d)", taskRankProposed)
 	}
 	inner := `SELECT id, label, rk, created_at, closed, who FROM (
 		SELECT t.id AS id, t.title AS label, ` + rank + ` AS rk, t.created_at AS created_at,

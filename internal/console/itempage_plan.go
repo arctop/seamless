@@ -27,6 +27,8 @@ package console
 import (
 	"net/http"
 	"net/url"
+
+	"github.com/arctop/seamless/internal/store"
 )
 
 // planItemPage is a plan's own page: the frame every kind shares (itemPage,
@@ -42,6 +44,9 @@ type planItemPage struct {
 	// Plans is the board scoped to the plan's project, the context column's
 	// way to the project's other plans.
 	Plans frameLink
+	// Proposals are the plan's proposed steps with their approval
+	// (proposals.go), nil when none waits.
+	Proposals *proposalsPanel
 }
 
 // planStateWords names a board state for a plan's title row: its group,
@@ -99,6 +104,15 @@ func (s *Service) planPage(w http.ResponseWriter, r *http.Request, d planDetailD
 	}
 	if d.Card.StatusText == "" {
 		page.StateText, page.StateTone = planStateWords(d.Card.State)
+	}
+	proposed, err := store.ProposedTasksForPlan(ctx, s.db(ctx), project, d.Row.Slug)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if page.Proposals, err = s.proposalsPanelFor(r, proposed, planHref(project, d.Row.Slug)+"#proposals"); err != nil {
+		s.serverError(w, r, err)
+		return
 	}
 	s.render(w, r, "plans", pageData{Title: "Plan " + d.Row.Title, Active: "plans", Data: plansData{Item: page, Return: d.Return}})
 }

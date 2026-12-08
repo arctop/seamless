@@ -9957,3 +9957,30 @@ html:not(.js) .brief-preview { display: none; }
 @media (max-width: 720px) {
   .now-zone-note { order: 3; flex-basis: 100%; }
 }
+
+/* FF6: the family page (families.go) and the proposed tasks' approval
+   (proposals.go). A family's change forms are inline GET forms that open the
+   change's preview; the preview lists the fences that move, what changes
+   (a release in the danger tone) and the counts as things stand. */
+.fam-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.access-item .fam-form { margin: 0 0 0 auto; }
+.fam-form select, .fam-form input[type="text"] { min-width: 0; max-width: 100%; }
+.fam-new { flex-direction: column; align-items: flex-start; }
+.fam-choices { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.fam-choices legend { padding: 0 4px; color: var(--muted); font-size: var(--text-xs); }
+.fam-choice { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: var(--text-sm); }
+.fam-hd { margin: 16px 0 4px; font-size: var(--text-sm); font-weight: 650; color: var(--ink); }
+.fam-lines { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.fam-lines li { font-size: var(--text-sm); }
+.fam-lines li .ico { width: 12px; height: 12px; vertical-align: -1px; }
+.fam-lines li.tone-danger { color: var(--danger); font-weight: 600; }
+.fam-lines li.tone-warn { color: var(--warn); }
+.fam-lines li.tone-ok { color: var(--ok); }
+.fam-preview code { overflow-wrap: anywhere; }
+.fam-proposals .access-item { flex-wrap: wrap; align-items: flex-start; }
+.fam-proposal > input[type="checkbox"] { margin-top: 3px; }
+.fam-proposal-body { flex: 1 1 100%; max-height: 18em; overflow: auto; padding: 8px 10px; border-left: 2px solid var(--border); font-size: var(--text-sm); }
+.fam-deps { flex: 1 1 100%; margin: 0; color: var(--muted); font-size: var(--text-xs); }
+.fam-approve > .btn.primary { margin-top: 10px; }
+.tl-row[data-mark="proposed"] .tl-mark { border-color: var(--warn); border-style: dotted; }
+.step.proposed .dot { border-color: var(--warn); border-style: dotted; }

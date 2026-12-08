@@ -64,6 +64,9 @@ type taskRow struct {
 	// Since is when the task entered the state its word names (rowSince),
 	// set where a list shows the time in state (the Tasks page).
 	Since *time.Time `json:"since,omitempty"`
+	// Proposed says the task is held for the owner's approval (FF5): its
+	// word is proposed, but a step in progress keeps its own (wordFor).
+	Proposed bool `json:"proposed,omitempty"`
 	// dependsOn is the task's own dependencies, for a list that reads their
 	// blockers after the fact (readRowBlockers); blockersRead says Blockers
 	// is the row's whole set of unfinished blockers.
@@ -75,7 +78,7 @@ type taskRow struct {
 func (r taskRow) Word() taskWord {
 	return wordFor(taskFacts{
 		Status: r.Status, Gate: r.Kind == string(core.TaskKindGate), WaitsOn: r.WaitsOn(),
-		Blocked: r.BlockedBy(), Holder: r.ClaimedBy != "", Live: r.ClaimLive,
+		Blocked: r.BlockedBy(), Holder: r.ClaimedBy != "", Live: r.ClaimLive, Proposed: r.Proposed,
 	})
 }
 
@@ -134,6 +137,7 @@ func (r taskRow) InState() template.HTML {
 var stateWords = map[string]string{
 	wordReady: "ready", wordInProgress: "in progress", wordLapsed: "started", wordUnclaimed: "started",
 	wordBlocked: "blocked", wordWaiting: "waiting", wordDone: "done", wordDropped: "dropped",
+	wordProposed: "proposed",
 }
 
 // taskGateView is a task's gate as the console shows it (core.TaskGate).
@@ -222,6 +226,11 @@ type tasksData struct {
 	Blocked    []taskRow `json:"blocked"`
 	Gates      []taskRow `json:"gates,omitempty"`
 	Gated      []taskRow `json:"gated,omitempty"`
+	// Proposed is the tasks held for the owner's approval (FF5) that no other
+	// rail holds (store.FilteredProposedTasks: a proposed step in progress
+	// stays in progress), plan steps included whatever the steps toggle says:
+	// the list's Waiting for your approval, right after Needs you.
+	Proposed   []taskRow `json:"proposed,omitempty"`
 	Closed     []taskRow `json:"closed"`
 	ClosedMore int       `json:"closedMore"`
 	// ClosedTotal is every closed task under the filters; ClosedPage and
@@ -255,7 +264,8 @@ type tasksData struct {
 
 // listsAny reports a row in any rail.
 func (d tasksData) listsAny() bool {
-	return len(d.Ready)+len(d.InProgress)+len(d.Blocked)+len(d.Gates)+len(d.Gated)+len(d.Closed)+len(d.needSteps) > 0
+	return len(d.Ready)+len(d.InProgress)+len(d.Blocked)+len(d.Gates)+len(d.Gated)+len(d.Closed)+len(d.needSteps)+
+		len(d.Proposed) > 0
 }
 
 // taskCounts is the Tasks header's tally, in the words the project board
@@ -270,6 +280,8 @@ type taskCounts struct {
 	Ready      int `json:"ready"`
 	Blocked    int `json:"blocked"`
 	Waiting    int `json:"waiting"`
+	// Proposed is the tasks waiting for the owner's approval (FF5).
+	Proposed int `json:"proposed,omitempty"`
 }
 
 // taskProjectCount is one entry of the project menu: a project ("" for the
@@ -578,6 +590,10 @@ func (s *Service) tasksPage(ctx context.Context, q taskQuery) (tasksData, error)
 	if err != nil {
 		return tasksData{}, err
 	}
+	proposed, err := store.FilteredProposedTasks(ctx, db, f)
+	if err != nil {
+		return tasksData{}, err
+	}
 	page := 1
 	if q.ClosedAll {
 		page = q.Page
@@ -595,6 +611,7 @@ func (s *Service) tasksPage(ctx context.Context, q taskQuery) (tasksData, error)
 	data := tasksData{
 		Ready:      taskRows(ready),
 		Blocked:    blockedRows(blocked),
+		Proposed:   taskRows(proposed),
 		Closed:     taskRows(closed),
 		ClosedMore: total - len(closed), ClosedTotal: total, ClosedPage: page, ClosedPages: pages,
 		Filter: q.json(),
@@ -629,7 +646,7 @@ func (s *Service) tasksPage(ctx context.Context, q taskQuery) (tasksData, error)
 	// claim in, which the default sort keeps; markLockedBlockers may have
 	// moved a ready row to the blocked group's end. The people's queue keeps
 	// its own order: by who must act.
-	for _, bucket := range [][]taskRow{data.Ready, data.InProgress, data.Blocked, data.Gated} {
+	for _, bucket := range [][]taskRow{data.Ready, data.InProgress, data.Blocked, data.Gated, data.Proposed} {
 		if q.Sort == taskSortNewest {
 			sortTaskRowsNewest(bucket)
 		} else {
@@ -814,7 +831,8 @@ func (r taskListRow) MoreBlockers() int { return max(0, len(r.Blockers)-1) }
 
 // buildTaskList draws data's rails as the list q names, at now: Needs you
 // (the gates on the owner, the lapsed claims, the claimless starts, each
-// part in the sort's order), In progress (a live claim's), Ready, Blocked,
+// part in the sort's order), Waiting for your approval (the proposed tasks,
+// FF6), In progress (a live claim's), Ready, Blocked,
 // Waiting on others (the gates on anyone else, by who must act, then the
 // steps an open gate holds), and the closed tasks: those of the last
 // recentlyClosed from the newest page, folded, or the closed=all page. It
@@ -905,6 +923,8 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 			}
 		case taskGroupClosed:
 			out.Mark = r.Word().Key
+		case taskGroupProposed:
+			out.Tone = "warn"
 		}
 		if r.Plan != "" {
 			o := q
@@ -916,7 +936,11 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 	rows := func(src []taskRow, group string) []taskListRow {
 		out := make([]taskListRow, 0, len(src))
 		for _, r := range src {
-			out = append(out, row(r, taskNeed(r, now), group))
+			need := taskNeed(r, now)
+			if group == taskGroupProposed {
+				need = "" // what waits is the approval, whatever else would
+			}
+			out = append(out, row(r, need, group))
 		}
 		return out
 	}
@@ -933,6 +957,7 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 	}
 	add(taskGroup{Key: taskGroupNeeds, Label: "Needs you", Gloss: "a gate waits on you, or a claim went stale",
 		Pill: needsPill, PillClass: "status-blocked", Rows: rows(needs, taskGroupNeeds), Total: len(needs)})
+	add(proposedGroup(rows(data.Proposed, taskGroupProposed)))
 	add(taskGroup{Key: taskGroupInProgress, Label: "In progress", Gloss: "held by a live claim",
 		Pill: "in progress", PillClass: "status-live", Rows: rows(live, taskGroupInProgress), Total: len(live)})
 	ready := taskGroup{Key: taskGroupReady, Label: "Ready", Gloss: "an agent can claim it now",
@@ -990,7 +1015,7 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 
 // countTaskRows tallies the rails in the board's words (taskCounts).
 func countTaskRows(d tasksData) taskCounts {
-	c := taskCounts{Ready: len(d.Ready), Blocked: len(d.Blocked), Waiting: len(d.Gates) + len(d.Gated)}
+	c := taskCounts{Ready: len(d.Ready), Blocked: len(d.Blocked), Waiting: len(d.Gates) + len(d.Gated), Proposed: len(d.Proposed)}
 	for _, r := range d.InProgress {
 		switch r.Word().Key {
 		case wordInProgress:
@@ -1006,7 +1031,7 @@ func countTaskRows(d tasksData) taskCounts {
 	// Open is every unfinished row the list draws, so the head equals its
 	// rows: the plan steps that wait on the owner join Needs you while the
 	// list keeps the other steps out (needSteps), and count with it.
-	c.Open = len(d.Ready) + len(d.InProgress) + len(d.Blocked) + len(d.Gates) + len(d.Gated) + len(d.needSteps)
+	c.Open = len(d.Ready) + len(d.InProgress) + len(d.Blocked) + len(d.Gates) + len(d.Gated) + len(d.needSteps) + len(d.Proposed)
 	return c
 }
 
@@ -1014,7 +1039,8 @@ func countTaskRows(d tasksData) taskCounts {
 // when each task's state began, through the request's handle, and marks the
 // ready rows nothing changed on for untouchedAfter.
 func (s *Service) stampTaskTimes(ctx context.Context, data *tasksData, now time.Time) error {
-	buckets := []*[]taskRow{&data.Ready, &data.InProgress, &data.Blocked, &data.Gates, &data.Gated, &data.Closed, &data.needSteps}
+	buckets := []*[]taskRow{&data.Ready, &data.InProgress, &data.Blocked, &data.Gates, &data.Gated, &data.Closed, &data.needSteps,
+		&data.Proposed}
 	var tasks []core.Task
 	for _, b := range buckets {
 		for _, r := range *b {
@@ -1826,7 +1852,7 @@ func rowOf(t core.Task, now time.Time) taskRow {
 		Favorite: t.Favorite, Deps: len(t.DependsOn), Account: t.Account, Created: t.CreatedAt, Closed: t.ClosedAt,
 		Kind: taskKind(t), Gate: gateView(t),
 		ClaimedBy: t.ClaimedBy, ClaimLive: t.ClaimLive(now),
-		Plan: t.PlanSlug, Updated: t.UpdatedAt,
+		Plan: t.PlanSlug, Updated: t.UpdatedAt, Proposed: t.Approval.Proposed(),
 		dependsOn: t.DependsOn,
 	}
 	if t.ClaimedBy != "" && t.Status == core.TaskInProgress {

@@ -73,6 +73,9 @@ type projectRowVM struct {
 	Blocked    int
 	Waiting    int
 	GatesOpen  int
+	// Proposed is its tasks waiting for the owner's approval
+	// (store.TaskCounts.Proposed, FF6).
+	Proposed int
 	// PlansActive are its plans with a step still open; PlansMoving those a
 	// step changed in within planStalledAfter; PlansAwaiting its captured
 	// plans presented and awaiting approval.
@@ -174,6 +177,7 @@ type projectsData struct {
 	Blocked       int
 	Waiting       int
 	GatesOpen     int
+	Proposed      int // store.TaskCounts.Proposed across the rows shown (FF6)
 	PlansActive   int
 	PlansMoving   int
 	PlansAwaiting int
@@ -291,6 +295,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		data.Blocked += vm.Blocked
 		data.Waiting += vm.Waiting
 		data.GatesOpen += vm.GatesOpen
+		data.Proposed += vm.Proposed
 		data.PlansActive += vm.PlansActive
 		data.PlansMoving += vm.PlansMoving
 		data.PlansAwaiting += vm.PlansAwaiting
@@ -554,6 +559,7 @@ func newProjectRowVM(b store.ProjectBoardRow, p core.Project, parent bool) proje
 		Blocked:      b.Blocked,
 		Waiting:      b.Waiting,
 		GatesOpen:    b.GatesOpen,
+		Proposed:     b.Proposed,
 		Memories:     b.Memories,
 		Notes:        b.Notes,
 		ReachRate:    b.ReachRate,
@@ -615,7 +621,7 @@ func newProjectGroupVM(key, label, icon, note string, rows []projectRowVM) proje
 // projectNeedsAttention is what the board's attention chip means: something
 // in an open project waits on the owner or is stuck -- a claim that lapsed, a
 // task marked in progress that no claim holds, an open gate, a captured plan
-// awaiting approval, or data under a slug the project registry does not know.
+// or a proposed task awaiting approval, or data under a slug the project registry does not know.
 // Work that waits on other work is ordinary plan sequencing, not a reason:
 // blocked tasks never flag a project. A locked row is not read, so it is never
 // judged.
@@ -623,7 +629,8 @@ func projectNeedsAttention(row projectRowVM) bool {
 	if row.Retired || row.Locked || row.Global {
 		return false
 	}
-	return row.Lapsed > 0 || row.Unclaimed > 0 || row.GatesOpen > 0 || row.PlansAwaiting > 0 || row.Unregistered
+	return row.Lapsed > 0 || row.Unclaimed > 0 || row.GatesOpen > 0 || row.PlansAwaiting > 0 || row.Proposed > 0 ||
+		row.Unregistered
 }
 
 // projectWorkFacts is what the board reads about a project's work beyond its
@@ -765,6 +772,10 @@ func projectNeeds(vm projectRowVM) []projectBit {
 		bits = append(bits, projectBit{Key: "approval", Tone: "warn", Text: plural(vm.PlansAwaiting, "plan awaiting approval", "plans awaiting approval"),
 			Hint: "A captured plan, presented and awaiting your approval"})
 	}
+	if vm.Proposed > 0 {
+		bits = append(bits, projectBit{Key: wordProposed, Tone: "warn", Text: plural(vm.Proposed, "task proposed", "tasks proposed"),
+			Hint: "Proposed through a control view: nobody claims it until you approve it"})
+	}
 	return bits
 }
 
@@ -779,6 +790,9 @@ func boardTaskLine(d projectsData) string {
 	}
 	if d.Unclaimed > 0 {
 		parts = append(parts, plural(d.Unclaimed, "unclaimed", "unclaimed"))
+	}
+	if d.Proposed > 0 {
+		parts = append(parts, fmt.Sprintf("%d proposed", d.Proposed))
 	}
 	if d.LockedTasks > 0 {
 		parts = append(parts, fmt.Sprintf("%d in locked projects", d.LockedTasks))

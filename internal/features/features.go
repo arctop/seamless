@@ -126,7 +126,10 @@ const MessageBoard Key = "message_board"
 // tool a configured account confirms the family's pure tightenings with is
 // offered only while it is on. It owns no tool of the catalog's (the
 // family_change tool is registered only for a config that lets an account
-// tighten), no console screen yet, and turning it off deletes nothing.
+// tighten) and no sidebar screen: the console's family page and the approval
+// of proposed tasks (FF6) take their changes only while it is on, and a fence
+// that exists still shows there, read-only, with it off. Turning it off
+// deletes nothing.
 const FamilyFences Key = "family_fences"
 
 // Warrants covers warrants: structured requests an agent files, the owner
@@ -329,7 +332,10 @@ var registry = []Feature{
 		Blurb: "Lets a family of projects be isolated as one unit, with compartments inside it that keep their own fence, " +
 			"and lets restricted accounts reach a fenced family: its plain members, the compartments their entry lists, " +
 			"and the task metadata of the projects it controls. A fence that exists keeps holding while this is off.",
-		Line:    "Fences a family of projects as one unit, with compartments inside.",
+		Line: "Fences a family of projects as one unit, with compartments inside.",
+		Surfaces: []string{
+			"the family page's changes and the approval of proposed tasks (a fenced family still shows, read-only)",
+		},
 		Default: false,
 		get:     func(c config.Features) bool { return c.FamilyFences },
 		set:     func(c *config.Features, on bool) { c.FamilyFences = on },
