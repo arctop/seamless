@@ -74,7 +74,7 @@ warrants:
     - account: _example_executor         # the executor's own OS account
       name: example-deploy               # the audience every warrant to it carries
       catalogs: [example-deploy]
-      cleared_for: [example-app]         # what it may see before you sign
+      cleared_for: [example-app]         # fenced projects it may see before you sign
       control: []                        # projects whose task metadata it reads
   tiers:
     example-deploy/open_change: automatic
@@ -121,12 +121,18 @@ with a `control` list, the two task reads below; nothing else. It reaches no
 project's memories or notes. It lists the warrants addressed to it, claims
 them, sends receipts and prechecks, and declares its catalog.
 
-**`cleared_for`** names the projects (or, with family fences, the family labels)
-whose conversations' requests the executor may see before you sign - to post
-**prechecks**, flags you read on the warrant's page - and run unsigned when the
-action is automatic. A request from a conversation holding anything else waits
-for your signature, which is the release: you read it before anything leaves.
-Empty, every request waits for a signature.
+**`cleared_for`** names the fenced projects (or, with family fences, the family
+labels) a requesting conversation may hold while the executor still sees its
+request before you sign - to post **prechecks**, flags you read on the
+warrant's page - and runs it unsigned when the action is automatic. A
+conversation that holds nothing fenced, only open projects and the global
+scope, is cleared for every executor whatever the list says; one holding a
+fenced project the list does not cover waits for your signature, which is the
+release: you read it before anything leaves. Inside a fenced family a plain
+member is covered by the family's label alone, and a compartment by its own
+slug together with the family's label
+([family fences](https://thereisnospoon.org/docs/guides/family-fences/#standing-flows)). Empty, only
+conversations that hold nothing fenced are cleared.
 
 **`control`** gives the executor one more read, for a broker that must know
 whether a task is ready before it starts an agent on it: for the projects it

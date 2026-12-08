@@ -379,9 +379,13 @@ account the socket names. It is file-only: no key has an environment variable.
     `[a-z][a-z0-9-]{0,63}`, unique across executors.
   - `catalogs` lists the catalogs it declares and serves, at least one. A
     catalog belongs to one executor.
-  - `cleared_for` (optional) lists the projects, or family labels
-    (`family:<name>`), whose conversations' requests it may see before you
-    sign and run unsigned when their action is automatic. Empty, every request
+  - `cleared_for` (optional) lists the fenced projects, or family labels
+    (`family:<name>`), a requesting conversation may hold while the executor
+    still sees its request before you sign and runs it unsigned when its
+    action is automatic. A conversation that holds nothing fenced is cleared
+    for every executor; inside a fenced family a plain member is covered by
+    its family's label, and a compartment by its own slug together with that
+    label. Empty, a request from a conversation that holds anything fenced
     waits for your signature.
   - `control` (optional) lists the projects whose tasks it reads as metadata
     only: status, kind, open gate, dependencies and approval, never a title or

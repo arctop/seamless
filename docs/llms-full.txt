@@ -12618,7 +12618,7 @@ into one project outside it, for the item kinds you list:
   project's slug as a flow out of that project. A plain member's content is
   cleared only through the family's label, and a compartment's needs its own
   slug and the family's label together
-  ([configuration](/reference/configuration/)).
+  ([configuration](/reference/configuration/#warrants)).
 
 Opening a flow is a release; ending one is a tightening, and an ended flow
 carries nothing more. A flow carries the family's content only: a
@@ -14137,7 +14137,7 @@ warrants:
     - account: _example_executor         # the executor's own OS account
       name: example-deploy               # the audience every warrant to it carries
       catalogs: [example-deploy]
-      cleared_for: [example-app]         # what it may see before you sign
+      cleared_for: [example-app]         # fenced projects it may see before you sign
       control: []                        # projects whose task metadata it reads
   tiers:
     example-deploy/open_change: automatic
@@ -14184,12 +14184,18 @@ with a `control` list, the two task reads below; nothing else. It reaches no
 project's memories or notes. It lists the warrants addressed to it, claims
 them, sends receipts and prechecks, and declares its catalog.
 
-**`cleared_for`** names the projects (or, with family fences, the family labels)
-whose conversations' requests the executor may see before you sign - to post
-**prechecks**, flags you read on the warrant's page - and run unsigned when the
-action is automatic. A request from a conversation holding anything else waits
-for your signature, which is the release: you read it before anything leaves.
-Empty, every request waits for a signature.
+**`cleared_for`** names the fenced projects (or, with family fences, the family
+labels) a requesting conversation may hold while the executor still sees its
+request before you sign - to post **prechecks**, flags you read on the
+warrant's page - and runs it unsigned when the action is automatic. A
+conversation that holds nothing fenced, only open projects and the global
+scope, is cleared for every executor whatever the list says; one holding a
+fenced project the list does not cover waits for your signature, which is the
+release: you read it before anything leaves. Inside a fenced family a plain
+member is covered by the family's label alone, and a compartment by its own
+slug together with the family's label
+([family fences](/guides/family-fences/#standing-flows)). Empty, only
+conversations that hold nothing fenced are cleared.
 
 **`control`** gives the executor one more read, for a broker that must know
 whether a task is ready before it starts an agent on it: for the projects it
@@ -21473,9 +21479,13 @@ account the socket names. It is file-only: no key has an environment variable.
     `[a-z][a-z0-9-]{0,63}`, unique across executors.
   - `catalogs` lists the catalogs it declares and serves, at least one. A
     catalog belongs to one executor.
-  - `cleared_for` (optional) lists the projects, or family labels
-    (`family:<name>`), whose conversations' requests it may see before you
-    sign and run unsigned when their action is automatic. Empty, every request
+  - `cleared_for` (optional) lists the fenced projects, or family labels
+    (`family:<name>`), a requesting conversation may hold while the executor
+    still sees its request before you sign and runs it unsigned when its
+    action is automatic. A conversation that holds nothing fenced is cleared
+    for every executor; inside a fenced family a plain member is covered by
+    its family's label, and a compartment by its own slug together with that
+    label. Empty, a request from a conversation that holds anything fenced
     waits for your signature.
   - `control` (optional) lists the projects whose tasks it reads as metadata
     only: status, kind, open gate, dependencies and approval, never a title or
