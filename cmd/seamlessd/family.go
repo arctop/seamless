@@ -8,6 +8,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/store"
@@ -19,12 +20,18 @@ import (
 // Members are project slugs, not repo paths -- resolve a repo to its slug with
 // the repo_project_map (seamlessd map-repo) first.
 //
+// A fenced family (store.FencedFamilies) is listed beside the open ones, and
+// its membership changes only as a previewed family change the owner approves
+// (store.ApplyFamilyChange): add and remove refuse it, and preview prints what
+// a change would do, changing nothing.
+//
 //	seamlessd family list
 //	seamlessd family add <name> <slug> [<slug>...]
 //	seamlessd family remove <name> [<slug>...]
+//	seamlessd family preview [--json] <change> <name> [args]
 func runFamily(args []string) error {
 	if len(args) == 0 {
-		return errors.New("seamlessd.family: usage: family <list|add|remove> [args]")
+		return errors.New("seamlessd.family: usage: family <list|add|remove|preview> [args]")
 	}
 	sub, rest := args[0], args[1:]
 
@@ -38,8 +45,16 @@ func runFamily(args []string) error {
 		run = familyAdd
 	case "remove", "rm":
 		run = familyRemove
+	case "preview":
+		change, asJSON, err := parseFamilyChange(rest)
+		if err != nil {
+			return err
+		}
+		run = func(ctx context.Context, db *sql.DB, _ []string) error {
+			return familyPreview(ctx, db, os.Stdout, change, asJSON, time.Now().UTC())
+		}
 	default:
-		return fmt.Errorf("seamlessd.family: unknown subcommand %q (want list|add|remove)", sub)
+		return fmt.Errorf("seamlessd.family: unknown subcommand %q (want list|add|remove|preview)", sub)
 	}
 
 	cfg, err := config.Load()
@@ -61,7 +76,11 @@ func familyList(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("seamlessd.family: %w", err)
 	}
-	if len(families) == 0 {
+	fenced, err := store.FencedFamilies(ctx, db)
+	if err != nil {
+		return fmt.Errorf("seamlessd.family: %w", err)
+	}
+	if len(families) == 0 && len(fenced) == 0 {
 		fmt.Println("no project families configured")
 		return nil
 	}
@@ -75,7 +94,26 @@ func familyList(ctx context.Context, db *sql.DB) error {
 		sort.Strings(members)
 		fmt.Printf("%s: %s\n", name, strings.Join(members, ", "))
 	}
+	for _, f := range fenced {
+		members := make([]string, len(f.Members))
+		for i, m := range f.Members {
+			members[i] = m.Project + " (" + familyRoleWords(m) + ")"
+		}
+		fmt.Printf("%s [fenced, %s]: %s\n", f.Name, f.Isolation, strings.Join(members, ", "))
+		for _, fl := range f.Flows {
+			fmt.Printf("  standing flow %s -> %s: %s\n", fl.ID, fl.To, strings.Join(fl.Kinds, ", "))
+		}
+	}
 	return nil
+}
+
+// familyRoleWords names a fenced family member's role: plain, or a
+// compartment at its own level.
+func familyRoleWords(f store.Fence) string {
+	if f.Compartment {
+		return string(f.Inner) + " compartment"
+	}
+	return "plain"
 }
 
 func familyAdd(ctx context.Context, db *sql.DB, args []string) error {
@@ -85,6 +123,9 @@ func familyAdd(ctx context.Context, db *sql.DB, args []string) error {
 	name, slugs := args[0], args[1:]
 	if err := validate.Name(name); err != nil {
 		return fmt.Errorf("seamlessd.family: %w", err)
+	}
+	if err := rejectFencedFamily(ctx, db, name); err != nil {
+		return err
 	}
 	if err := rejectIsolatedSlugs(ctx, db, slugs); err != nil {
 		return err
@@ -105,6 +146,9 @@ func familyRemove(ctx context.Context, db *sql.DB, args []string) error {
 		return fmt.Errorf("seamlessd.family: usage: family remove <name> [<slug>...]")
 	}
 	name, slugs := args[0], args[1:]
+	if err := rejectFencedFamily(ctx, db, name); err != nil {
+		return err
+	}
 	members, err := store.RemoveFamilyMembers(ctx, db, name, slugs)
 	if err != nil {
 		return fmt.Errorf("seamlessd.family: %w", err)
@@ -114,6 +158,21 @@ func familyRemove(ctx context.Context, db *sql.DB, args []string) error {
 		return nil
 	}
 	fmt.Printf("family %q -> %s\n", name, strings.Join(members, ", "))
+	return nil
+}
+
+// rejectFencedFamily refuses add and remove on a fenced family: its membership
+// is a fence decision, a previewed family change the owner approves on the
+// console's family page, never a setting this command edits.
+func rejectFencedFamily(ctx context.Context, db *sql.DB, name string) error {
+	_, fenced, err := store.FencedFamilyByName(ctx, db, strings.TrimSpace(name))
+	if err != nil {
+		return fmt.Errorf("seamlessd.family: %w", err)
+	}
+	if fenced {
+		return fmt.Errorf("seamlessd.family: %q is a fenced family: its membership changes only as a family change "+
+			"the owner approves on the console's family page (seamlessd family preview shows what one does)", name)
+	}
 	return nil
 }
 

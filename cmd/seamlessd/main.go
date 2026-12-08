@@ -244,7 +244,7 @@ usage:
                            --host NAME --path DIR removes another machine's mapping on a shared daemon
   seamlessd retire-project mark a mistakenly minted project retired (--project SLUG); refused while
                            repos map to it or it holds memories, notes or open tasks; --undo; --dry-run
-  seamlessd family         manage project families (list|add|remove)
+  seamlessd family         manage project families (list|add|remove|preview)
   seamlessd approvers      the owner's passkeys and Touch ID keys for locked projects
                            (enroll-code <kind> --key <fingerprint>|list|remove|reset; run as the daemon's account)
   seamlessd approve        commit an access approval for a locked project (seam approve runs it

@@ -18211,6 +18211,7 @@ Writes straight to the database; no running daemon needed.
 seamlessd family list
 seamlessd family add <name> <slug> [<slug>...]
 seamlessd family remove <name> [<slug>...]
+seamlessd family preview [--json] <change> <name> [args]
 ```
 
 Manages the `project_families` setting: named groupings whose members surface
@@ -18224,6 +18225,29 @@ removes just those members. `rm` is accepted as an alias for `remove`.
 Adding a slug that is not yet a registered project prints a warning but
 succeeds: the membership starts taking effect once an agent opens that repo and
 registers it.
+
+`list` also shows fenced families: families isolated as one unit, with their
+level and each member's role (plain, or a compartment at its own level). A
+fenced family's membership is a fence decision the owner approves, so `add`
+and `remove` refuse one, and no fenced family's member joins an open family.
+`preview` prints what a change to a fenced family would do, and changes
+nothing:
+
+| Change | Arguments |
+|---|---|
+| `fence` | `<name> <confidential\|sealed> [<slug>...]` |
+| `attach` | `<name> <slug> <plain\|confidential\|sealed>` |
+| `detach` | `<name> <slug>` |
+| `role` | `<name> <slug> <plain\|confidential\|sealed>` |
+| `level` | `<name> <confidential\|sealed>` |
+| `flow-add` | `<name> <slug> <kind>[,<kind>...]` (task, note, board, warrant) |
+| `flow-end` | `<name> <flow id>` |
+| `unfence` | `<name>` |
+
+The preview names the fences that move, the reach that opens or closes, the
+memberships and parent links it drops, the children that block it, the grants
+and standing flows it ends, and the hash a decision must carry. `--json`
+prints it as JSON.
 
 ## seamlessd approvers {#seamlessd_approvers}
 
