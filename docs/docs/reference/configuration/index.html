@@ -1988,14 +1988,17 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#       actions: [example-code-host/create_change]</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Each executor: its own OS account, listed nowhere else (never the owner,</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # a restricted account or a requester); its name, the audience its</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # warrants carry; the catalogs it declares; and the projects (or family</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # warrants carry; the catalogs it declares; the projects (or family</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # labels) whose conversations&#39; requests it may see before a signature,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # and run unsigned when automatic.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # and run unsigned when automatic; and, optionally, the projects whose</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # tasks it reads as metadata only (status, kind, open gate, dependencies,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # approval; never a title or body), for a broker that checks readiness.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   executors:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#     - account: _example_executor</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#       name: example-code-host</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#       catalogs: [example-code-host]</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#       cleared_for: []</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       control: []</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Per catalog/action: automatic (no proof; only where the executor&#39;s</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # catalog lists automatic), signed (any proof the catalog accepts),</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # passkey or sshsig (only that proof). Absent, an action is signed.</span><span class="w">

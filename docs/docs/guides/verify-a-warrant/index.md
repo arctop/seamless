@@ -462,6 +462,91 @@ It exits 0 when every check passed, 3 when the warrant was refused (with
 `--json`, the code is `"code"` on stdout), and 1 when it could not judge the
 warrant. Act only on 0.
 
+## Reading task readiness {#control}
+
+A broker that starts agents on Seamless tasks needs to know whether a task is
+ready before it starts one: its status, whether it waits on a gate, whether
+its dependencies are done, and whether the owner approved it. An executor
+reaches no project, so its configuration names the projects whose tasks it
+may read this way, under `control`:
+
+```yaml
+warrants:
+  executors:
+    - account: _example_broker
+      name: example-dispatch
+      catalogs: [example-dispatch]
+      cleared_for: []
+      control: [example-app, example-ledger]
+```
+
+`control` takes project slugs, each once: plain members of a fenced family,
+standalone fenced projects and open projects alike, never the global scope or
+a family label. Only an executor has it. A restricted account's own control
+list is a separate key under `peer_auth.restricted`, and a requester has none.
+`seamlessd doctor` shows the list beside the executor's catalogs.
+
+For those projects, and only while the owner has not locked one, the executor
+reads one fixed row a task, through `tasks_list` and `tasks_ready`, and is
+offered no other tool besides the warrant tools:
+
+```json
+{
+  "id": "01K7ABCDEFGHJKMNPQRSTVWXYZ",
+  "project": "example-app",
+  "plan": "example-launch",
+  "status": "open",
+  "kind": "step",
+  "gate": {"open": false},
+  "depends_on": [{"id": "01K7BCDEFGHJKMNPQRSTVWXYZA", "status": "done"}],
+  "approval": {"state": "approved", "hash": "5d41402abc4b2a76..."},
+  "updated_at": "2026-12-08T10:00:00.000000000Z",
+  "withheld": {
+    "fields": ["title", "body", "gate.who", "gate.what", "gate.decision",
+               "gate.ready_when", "claimed_by", "created_by", "commits"],
+    "reason": "..."
+  }
+}
+```
+
+- `plan` is the task's plan slug, `""` for a task outside a plan. `kind` is
+  `step` or `gate`. `status` is `open`, `in_progress`, `done` or `dropped`.
+- `gate.open` says whether the task waits on a person. The gate's words are
+  never shown.
+- `approval.state` is `native` (written where it lives, which needs no
+  approval), `proposed` (held for the owner) or `approved`, and `hash` is the
+  content hash it was approved at (`""` unless approved).
+- `depends_on` lists the dependencies in projects the control list names, each
+  with its status. A dependency elsewhere is left out, as if it did not exist.
+  `tasks_ready` still judges every dependency, so a task such a dependency
+  blocks is never in its `ready` list.
+- The row never holds a title, a body, a note, a memory, an account label or a
+  message, and reading it changes nothing. The executor writes nothing.
+
+The answers:
+
+| Call | Answer |
+|---|---|
+| `tasks_list id=<id>` | `{"project": P, "tasks": [row]}` |
+| `tasks_list project=<P> [plan=<slug>] [status=<s>]` | `{"project": P, "tasks": [row, ...]}`: the tasks outside a plan, or the plan's steps |
+| `tasks_ready project=<P> [plan=<slug>]` | `{"project": P, "plan": slug, "ready": [...], "blocked": [...], "gated": [...], "gates": [...], "proposed": [...]}`, each a list of rows; `agent=true` answers `ready` with the other groups' sizes under `omitted` |
+
+A project the list does not name, a project that does not exist, a task in
+either and a call that names no project are refused in one text, which names
+no project. `who=` is refused too: the executor reads whether a gate is open,
+never who it waits on.
+
+From a shell, run as the executor's account:
+
+```bash
+seam task meta 01K7ABCDEFGHJKMNPQRSTVWXYZ --json
+seam task meta --project example-app --plan example-launch --json
+seam ready --project example-app --plan example-launch --json
+```
+
+`seam task meta` prints `tasks_list`'s answer as-is with `--json`
+([reference](https://thereisnospoon.org/docs/reference/cli-seam/#seam_task_meta)).
+
 ## Clocks and keys
 
 - **Skew** is 120 seconds each way. Run NTP on the executor's host.

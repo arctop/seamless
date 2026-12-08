@@ -279,7 +279,9 @@ the pointer is where to look, not a substitute for reading it.
   service (`Config.Warrants`, set under peer_auth), stay out of `Catalog()`
   and `ToolCount`, and are counted by `ToolCountFor(locked, warrants)`; both
   doctors leave them out of the feature arithmetic. `warrantFilter` hides them
-  while the feature is off and offers an executor's connection nothing else.
+  while the feature is off and offers an executor's connection nothing else
+  but, for an executor with a `control` list, `tasks_list` and `tasks_ready`
+  (`executorTaskReads`).
   `features.Warrants` therefore lists no `Tools`: its gate is that filter.
 - A tool whose words change with an optional feature is registered through a
   `*ToolFor` method (`sessionStartToolFor`, `tasksUpdateToolFor`,
@@ -1291,6 +1293,24 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   the project is refused as outside the reach. `Server.controlView` is the
   one place the tools ask; an executor's principal joins there. A gate set in
   a project a control list names answers with `gate_notice`.
+- **A warrant executor's `control` list reads its own fixed row** (FF5b,
+  `executorRows`): id, project and plan slugs, status, kind, `gate {open}`
+  (never the gate's words), `depends_on [{id, status}]` for dependencies it
+  may read (others drop out), `approval {state, hash}`, `updated_at` and a
+  fixed `withheld`. `access.Controls` holds the list's projects that are not
+  locked, and `store.CanReadMeta` admits an executor without a caller scope.
+  Every task read the list does not answer -- an unlisted, missing, global or
+  implicit project, a task in one (`taskByIDFor` answers not found) -- is
+  refused in the View's one text that names no project
+  (`executorReadRefusal`), so an unlisted project reads as one that does not
+  exist; never let an executor fall through to `resolveReadScope`, whose
+  implicit scope is the global one.
+- **R5: whether a requested warrant reaches its executor unsigned is the
+  clearance rule** (`warrants.DefaultCleared` over
+  `access.Grants.ClearsExecutor`): the conversation's label cleared into
+  `executor:<name>` for kind warrant, the executor's `cleared_for` read as
+  standing flows into it (a family label as its family's, a slug as a flow
+  out of that project). A plain member clears only through `family:<name>`.
 - **A proposal is a real task held for the owner's approval** (migration
   067: `tasks.approval_state` '' native, `proposed`, `approved`, with
   `approved_hash/at/by`; `store/task_approval.go`). The four queue predicates

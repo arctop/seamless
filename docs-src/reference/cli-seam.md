@@ -51,7 +51,7 @@ positionals (`ready`, `task list`, `task add`, `plan list`, `status`, `usage`,
 ## JSON output {#json-output}
 
 Every read command takes `--json`: `recall`, `memory read`, `memory list`,
-`note read`, `note list`, `ready`, `task list`, `task wait`, `plan list`, `plan show`,
+`note read`, `note list`, `ready`, `task list`, `task meta`, `task wait`, `plan list`, `plan show`,
 `status`, `sessions`, `mishaps`, `project isolation`, `usage`, and `version`. With it, the
 command prints the daemon's own answer - the tool's result, or the console
 route's JSON - byte for byte, followed by a newline. It is not re-encoded from
@@ -468,7 +468,10 @@ fenced one closes, and the wait learns nothing else about it. A connection
 that reads the task through a restricted account's control view sees its
 metadata only: no claim shows, so `claimed`, `lapsed` and `released` never wake
 that wait (asked for alone, they are refused), and `ready` asks the control
-view's queue by the task's `plan_ref`. `--start-within`
+view's queue by the task's `plan_ref`. A warrant executor's
+[control](/guides/verify-a-warrant/#control) row reads the same way, by plan
+slug, and shows only whether a gate is open, so `gate-cleared` never wakes its
+wait. `--start-within`
 (default `15m`, `0` for never) wakes `not-started` when the task is still open
 and no claim was seen by then.
 
@@ -496,6 +499,23 @@ while it waits. One waiting hour at the default interval is 120 such events,
 about 61 KB, or 520 KB for the larger task; a 10-second interval would make it
 360 events and up to 1.6 MB. Tool events are pruned after
 `gardener.tool_event_retention_days` (30 by default).
+
+### seam task meta {#seam_task_meta}
+
+```bash
+seam task meta <id> [--json]
+seam task meta --project P [--plan S] [--status S] [--json]
+```
+
+A task's metadata row, for a warrant executor whose `control` list names its
+project: calls `tasks_list id=<id>`, or with `--project` `tasks_list
+project=<P>` with `--plan` and `--status` passed on. The answer is the
+executor's fixed row a task: id, project, plan, status, kind, `gate.open`, its
+dependencies with their statuses and its approval state and hash, never a
+title, a body or a gate's words ([Reading task readiness](/guides/verify-a-warrant/#control)).
+A project the list does not name is refused exactly as one that does not
+exist. The text form prints one line a task; `--json` prints the daemon's
+answer as-is. Name one task or one project, not both.
 
 ## Repo locks
 
