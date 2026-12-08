@@ -14149,7 +14149,9 @@ warrants:
   expiring_lead: 6h
 ```
 
-`seamless.yaml.example` carries the block, commented out, with every key.
+`seamless.yaml.example` carries the block, commented out, with every key, and
+[the configuration reference](/reference/configuration/#warrants) gives each
+key's rules and limits.
 
 ### Requesters {#requesters}
 
@@ -21136,7 +21138,7 @@ That fourth layer covers four blocks where the stored row simply wins:
 | Block | Written by | When it takes effect |
 |---|---|---|
 | `briefing:` | Settings → [Briefing](/reference/console/#briefing) | From the next session start. |
-| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening, message-board, tool-time-rules and family-fences boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
+| `features:` | Settings → [Features](/reference/console/#optional-features), or the Home welcome card's write-screening, message-board, tool-time-rules, family-fences and (under peer_auth) warrants boxes | Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's [mid-session usage](/reference/hooks/#mid-session-usage) from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' [hook](/reference/hooks/#tool-time-rules) answers follow it from the next Bash call, but the hook itself is added or removed by the next `seamlessd install-hooks`. |
 | `console.level` | Settings → [Experience](/reference/console/#experience), or the Home welcome card | Immediately, in the console only. |
 | `backup:` | Settings → [Backups](/reference/console/#backups) | From the next scheduled backup. |
 
@@ -21437,6 +21439,80 @@ account), a passkey, or a Touch ID key, which approves no move. Locks work
 without this switch; grants and moves do not.
 
 The block is new after v0.7.4; releases before it refuse config keys they do
+not know, so the example file leaves it commented out.
+
+### Warrants {#warrants}
+
+The `warrants:` block says who may file [warrants](/guides/warrants/), which
+executors carry them out, and which actions run unsigned. A warrant is a
+structured request your signature approves and a program outside Seamless
+verifies offline and carries out; Seamless never runs an action. The block
+works only with `features.warrants` on and only under
+[`peer_auth`](#peer-auth), because every requester and executor is an OS
+account the socket names. It is file-only: no key has an environment variable.
+
+- `requesters` lists who may file warrants. Each entry is a mapping:
+  - `account` is a `peer_auth.restricted` account (as that list names it),
+    `owner` for your own agents, or `<account>@<relay>` for a restricted
+    account `peer_auth.relays` maps on that relay's computer. Each account is
+    listed once.
+  - `catalogs` lists the catalogs it may request from, at least one, each
+    served by an executor below.
+  - `actions` (optional) narrows it to these actions, each `catalog/action` of
+    one of its own catalogs.
+
+  Anyone else is refused, recorded as `access.refused` with surface
+  `warrant_request`.
+- `executors` lists the programs that list, claim and receipt warrants. Each
+  entry is a mapping:
+  - `account` is the executor's own OS account on this machine, a user name or
+    a numeric uid. It is never the owner's, never a `peer_auth.restricted`
+    account and never a requester, and one account serves one executor. A
+    relayed executor (`<account>@<relay>`) is refused.
+  - `name` is the audience every warrant addressed to it carries,
+    `[a-z][a-z0-9-]{0,63}`, unique across executors.
+  - `catalogs` lists the catalogs it declares and serves, at least one. A
+    catalog belongs to one executor.
+  - `cleared_for` (optional) lists the projects, or family labels
+    (`family:<name>`), whose conversations' requests it may see before you
+    sign and run unsigned when their action is automatic. Empty, every request
+    waits for your signature.
+  - `control` (optional) lists the projects whose tasks it reads as metadata
+    only: status, kind, open gate, dependencies and approval, never a title or
+    body. Project slugs only, each once, never the global scope or a family
+    label.
+- `tiers` maps `catalog/action` to how a warrant for it is approved:
+  `automatic` (no proof), `signed` (any proof the catalog accepts), `passkey`
+  or `sshsig` (only that proof). An absent action is `signed`. Each key's
+  catalog must be an executor's. An action is automatic only where the
+  executor's declared catalog lists `automatic` for it; anywhere else it stays
+  signed, and doctor's `warrants.tiers` row says so. A change takes effect at
+  the next start.
+- `ssh_signers` (optional) is an OpenSSH allowed_signers file. With it set, an
+  external SSH signature is checked against it (namespace `seamless-warrant`,
+  flags `0x05`) before it is stored. A file that cannot be read, or allows no
+  key in that namespace, stops `serve` and fails doctor's
+  `warrants.ssh_signers` row. Executors verify every signature themselves
+  either way.
+- `max_batch` (default `20`, at most `100`) caps how many warrants one batch
+  signature covers.
+- `pending_per_requester` (default `20`, from 1 to 10000) caps the warrants
+  one requester may have waiting for you.
+- `requests_per_hour` (default `60`, from 1 to 100000) caps the warrants one
+  requester may file in an hour.
+- `default_ttl` (default `24h`) is how long an action warrant lasts when its
+  request names no expiry: whole seconds, from `1m` to `168h`. Its catalog's
+  `max_ttl_s` and the 7-day cap still bound it.
+- `expiring_lead` (default `6h`) is how long before a warrant's expiry the
+  `warrant.expiring` event is recorded: whole seconds, at most `168h`.
+
+A config that lists requesters, executors or tiers while `peer_auth.enabled`
+is false is refused when it loads, and so is any entry that breaks the rules
+above. Doctor's warrants rows name each requester's kind and uid, each
+executor's account and uid, each tier against its catalog's bound, and each
+catalog ([What doctor shows](/guides/warrants/#doctor)).
+
+The block is new after v0.11.9; releases before it refuse config keys they do
 not know, so the example file leaves it commented out.
 
 ### Feeding a security monitor {#security-monitor}

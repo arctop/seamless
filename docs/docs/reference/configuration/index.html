@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
+      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
     </ul>
   </details>
   <p>Seamless reads a single YAML file. Every key also has a <code>SEAMLESS_*</code> environment
@@ -313,7 +313,7 @@ restart, and stay until reset.</li>
 </tr>
 <tr>
 <td><code>features:</code></td>
-<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening, message-board, tool-time-rules and family-fences boxes</td>
+<td>Settings → <a href="../../reference/console/#optional-features">Features</a>, or the Home welcome card's write-screening, message-board, tool-time-rules, family-fences and (under peer_auth) warrants boxes</td>
 <td>Immediately in the console; an agent sees it from its next session (tool lists and briefings alike), write screening from its next write, and the Diary's <a href="../../reference/hooks/#mid-session-usage">mid-session usage</a> from the next Claude Code prompt or subagent (a session's edits within an hour). Tool-time rules' <a href="../../reference/hooks/#tool-time-rules">hook</a> answers follow it from the next Bash call, but the hook itself is added or removed by the next <code>seamlessd install-hooks</code>.</td>
 </tr>
 <tr>
@@ -627,6 +627,98 @@ proofs: <code>seam approve</code> in your terminal (through <code>sudo</code> to
 account), a passkey, or a Touch ID key, which approves no move. Locks work
 without this switch; grants and moves do not.</p>
 <p>The block is new after v0.7.4; releases before it refuse config keys they do
+not know, so the example file leaves it commented out.</p>
+<h3 id="warrants">Warrants</h3>
+<p>The <code>warrants:</code> block says who may file <a href="../../guides/warrants/">warrants</a>, which
+executors carry them out, and which actions run unsigned. A warrant is a
+structured request your signature approves and a program outside Seamless
+verifies offline and carries out; Seamless never runs an action. The block
+works only with <code>features.warrants</code> on and only under
+<a href="#peer-auth"><code>peer_auth</code></a>, because every requester and executor is an OS
+account the socket names. It is file-only: no key has an environment variable.</p>
+<ul>
+<li>
+<p><code>requesters</code> lists who may file warrants. Each entry is a mapping:</p>
+<ul>
+<li><code>account</code> is a <code>peer_auth.restricted</code> account (as that list names it),
+<code>owner</code> for your own agents, or <code>&lt;account&gt;@&lt;relay&gt;</code> for a restricted
+account <code>peer_auth.relays</code> maps on that relay's computer. Each account is
+listed once.</li>
+<li><code>catalogs</code> lists the catalogs it may request from, at least one, each
+served by an executor below.</li>
+<li><code>actions</code> (optional) narrows it to these actions, each <code>catalog/action</code> of
+one of its own catalogs.</li>
+</ul>
+<p>Anyone else is refused, recorded as <code>access.refused</code> with surface
+<code>warrant_request</code>.</p>
+</li>
+<li>
+<p><code>executors</code> lists the programs that list, claim and receipt warrants. Each
+entry is a mapping:</p>
+<ul>
+<li><code>account</code> is the executor's own OS account on this machine, a user name or
+a numeric uid. It is never the owner's, never a <code>peer_auth.restricted</code>
+account and never a requester, and one account serves one executor. A
+relayed executor (<code>&lt;account&gt;@&lt;relay&gt;</code>) is refused.</li>
+<li><code>name</code> is the audience every warrant addressed to it carries,
+<code>[a-z][a-z0-9-]{0,63}</code>, unique across executors.</li>
+<li><code>catalogs</code> lists the catalogs it declares and serves, at least one. A
+catalog belongs to one executor.</li>
+<li><code>cleared_for</code> (optional) lists the projects, or family labels
+(<code>family:&lt;name&gt;</code>), whose conversations' requests it may see before you
+sign and run unsigned when their action is automatic. Empty, every request
+waits for your signature.</li>
+<li><code>control</code> (optional) lists the projects whose tasks it reads as metadata
+only: status, kind, open gate, dependencies and approval, never a title or
+body. Project slugs only, each once, never the global scope or a family
+label.</li>
+</ul>
+</li>
+<li>
+<p><code>tiers</code> maps <code>catalog/action</code> to how a warrant for it is approved:
+<code>automatic</code> (no proof), <code>signed</code> (any proof the catalog accepts), <code>passkey</code>
+or <code>sshsig</code> (only that proof). An absent action is <code>signed</code>. Each key's
+catalog must be an executor's. An action is automatic only where the
+executor's declared catalog lists <code>automatic</code> for it; anywhere else it stays
+signed, and doctor's <code>warrants.tiers</code> row says so. A change takes effect at
+the next start.</p>
+</li>
+<li>
+<p><code>ssh_signers</code> (optional) is an OpenSSH allowed_signers file. With it set, an
+external SSH signature is checked against it (namespace <code>seamless-warrant</code>,
+flags <code>0x05</code>) before it is stored. A file that cannot be read, or allows no
+key in that namespace, stops <code>serve</code> and fails doctor's
+<code>warrants.ssh_signers</code> row. Executors verify every signature themselves
+either way.</p>
+</li>
+<li>
+<p><code>max_batch</code> (default <code>20</code>, at most <code>100</code>) caps how many warrants one batch
+signature covers.</p>
+</li>
+<li>
+<p><code>pending_per_requester</code> (default <code>20</code>, from 1 to 10000) caps the warrants
+one requester may have waiting for you.</p>
+</li>
+<li>
+<p><code>requests_per_hour</code> (default <code>60</code>, from 1 to 100000) caps the warrants one
+requester may file in an hour.</p>
+</li>
+<li>
+<p><code>default_ttl</code> (default <code>24h</code>) is how long an action warrant lasts when its
+request names no expiry: whole seconds, from <code>1m</code> to <code>168h</code>. Its catalog's
+<code>max_ttl_s</code> and the 7-day cap still bound it.</p>
+</li>
+<li>
+<p><code>expiring_lead</code> (default <code>6h</code>) is how long before a warrant's expiry the
+<code>warrant.expiring</code> event is recorded: whole seconds, at most <code>168h</code>.</p>
+</li>
+</ul>
+<p>A config that lists requesters, executors or tiers while <code>peer_auth.enabled</code>
+is false is refused when it loads, and so is any entry that breaks the rules
+above. Doctor's warrants rows name each requester's kind and uid, each
+executor's account and uid, each tier against its catalog's bound, and each
+catalog (<a href="../../guides/warrants/#doctor">What doctor shows</a>).</p>
+<p>The block is new after v0.11.9; releases before it refuse config keys they do
 not know, so the example file leaves it commented out.</p>
 <h3 id="security-monitor">Feeding a security monitor</h3>
 <p><code>screening.feed_socket</code> and <code>screening.feed_spool</code> deliver a metadata feed of
@@ -2115,7 +2207,7 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
+      <li class="lvl-2"><a href="#where-the-config-comes-from">Where the config comes from</a></li><li class="lvl-2"><a href="#precedence">Precedence</a></li><li class="lvl-3"><a href="#the-console-level">The console level</a></li><li class="lvl-3"><a href="#the-update-check">The update check</a></li><li class="lvl-3"><a href="#backups">Scheduled backups</a></li><li class="lvl-3"><a href="#peer-auth">Peer-user authentication</a></li><li class="lvl-3"><a href="#isolation-requests">Access requests at a confidential fence</a></li><li class="lvl-3"><a href="#warrants">Warrants</a></li><li class="lvl-3"><a href="#security-monitor">Feeding a security monitor</a></li><li class="lvl-2"><a href="#generating-a-key">Generating a key</a></li><li class="lvl-2"><a href="#every-key">Every key</a></li><li class="lvl-2"><a href="#annotated-example">Annotated example</a></li>
     </ul>
   </aside>
   
