@@ -30,6 +30,7 @@ import (
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/shellcmd"
 	"github.com/arctop/seamless/internal/store"
@@ -561,12 +562,27 @@ type peerLeases struct {
 	// locked ones. Nil loads none, so such an account reaches only the global
 	// scope, read-only.
 	reach func(ctx context.Context) (store.RestrictedReachStates, error)
+	// familyFences reports, for one request, whether the family_fences
+	// feature is on (the console's override over the file's), which a
+	// family-shaped restricted entry needs to reach anything. Nil reads it
+	// off: such an entry then reaches nothing.
+	familyFences func(ctx context.Context) bool
 }
 
 // storeLeases is the daemon's peerLeases: rows from the database, judged
-// again by the View.
-func storeLeases(db *sql.DB) peerLeases {
+// again by the View, with the optional features read over an empty base (the
+// console's stored override alone).
+func storeLeases(db *sql.DB) peerLeases { return storeLeasesWith(db, config.Features{}) }
+
+// storeLeasesWith is storeLeases with the file/env optional-features base the
+// console's override is layered over: serve passes cfg.Features. A feature
+// state that cannot be read is off, so a family-shaped entry fails closed.
+func storeLeasesWith(db *sql.DB, base config.Features) peerLeases {
 	return peerLeases{
+		familyFences: func(ctx context.Context) bool {
+			feats, _, err := store.FeaturesConfig(ctx, db, base)
+			return err == nil && features.Enabled(feats, features.FamilyFences)
+		},
 		load: func(ctx context.Context, keys []string, now time.Time) ([]access.Lease, error) {
 			rows, err := store.ActiveAccessLeasesFor(ctx, db, keys, now)
 			if err != nil {
@@ -627,7 +643,14 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 					return
 				}
 			}
-			view = view.WithReach(states.Open, states.Fenced)
+			family := false
+			if _, shaped := view.FamilyShaped(); shaped {
+				// A family-shaped entry's conversations are held by their
+				// process chain (the clearance rule), so its view carries it.
+				view = restrictedChainView(policy, cred, logger, view)
+				family = leases.familyFences != nil && leases.familyFences(r.Context())
+			}
+			view = view.WithReachStates(states.States(family))
 		}
 		ctx := access.WithView(r.Context(), view)
 		if view.Principal().Kind == access.KindOwner {
@@ -692,6 +715,58 @@ func leasedView(ctx context.Context, policy *access.Policy, cred peerCred, lease
 	return view.WithLeases(at, rows)
 }
 
+// restrictedChainView is a family-shaped restricted account's socket view with
+// the connection's kernel-verified process chain attached: the holder of its
+// clearance. It fails closed: a connection whose process the kernel did not
+// name, or a chain that cannot be walked, leaves the plain view, which
+// reaches the family's plain members alone (access.View.WithReachStates).
+func restrictedChainView(policy *access.Policy, cred peerCred, logger *slog.Logger, plain access.View) access.View {
+	if cred.chain == nil {
+		logger.Debug("peer_auth: no process for a restricted account's connection; it reaches its family's plain members alone",
+			"uid", cred.uid, "error", cred.chainErr)
+		return plain
+	}
+	hops, err := cred.chain()
+	if err != nil {
+		logger.Warn("peer_auth: a restricted account's process chain is unavailable; it reaches its family's plain members alone",
+			"uid", cred.uid, "error", err)
+		return plain
+	}
+	view, ok := policy.PeerChainView(cred.uid, access.Tokens(hops))
+	if !ok {
+		return plain
+	}
+	return view
+}
+
+// restrictedEntryAttrs are a restricted entry's shape as the startup log
+// writes it: exclude= and only=, and a family-shaped entry's family=,
+// compartments=, control=, open= and tighten=, each only when set.
+func restrictedEntryAttrs(e access.RestrictedEntry) []any {
+	var attrs []any
+	for _, kv := range []struct {
+		key   string
+		slugs []string
+	}{{"exclude", e.Exclude}, {"only", e.Only}} {
+		if len(kv.slugs) > 0 {
+			attrs = append(attrs, kv.key, strings.Join(kv.slugs, ","))
+		}
+	}
+	if e.Family == "" {
+		return attrs
+	}
+	attrs = append(attrs, "family", e.Family)
+	for _, kv := range []struct {
+		key   string
+		slugs []string
+	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}} {
+		if len(kv.slugs) > 0 {
+			attrs = append(attrs, kv.key, strings.Join(kv.slugs, ","))
+		}
+	}
+	return append(attrs, "tighten", e.Tighten)
+}
+
 // logPolicy writes the policy into the startup log: which account is the owner,
 // what is locked, and each restricted account. Slugs and account names only.
 func (rt *peerAuthRuntime) logPolicy(logger *slog.Logger) {
@@ -699,13 +774,7 @@ func (rt *peerAuthRuntime) logPolicy(logger *slog.Logger) {
 	logger.Info("peer_auth enabled", "socket", rt.cfg.Socket.Path, "owner", owner.Name, "owner_uid", owner.UID,
 		"locked", strings.Join(rt.policy.OwnerLocked(), ","))
 	for _, e := range rt.policy.RestrictedEntries() {
-		attrs := []any{"user", e.Account.Name, "uid", e.Account.UID}
-		if len(e.Exclude) > 0 {
-			attrs = append(attrs, "exclude", strings.Join(e.Exclude, ","))
-		}
-		if len(e.Only) > 0 {
-			attrs = append(attrs, "only", strings.Join(e.Only, ","))
-		}
+		attrs := append([]any{"user", e.Account.Name, "uid", e.Account.UID}, restrictedEntryAttrs(e)...)
 		if e.Disabled {
 			logger.Error("peer_auth restricted account disabled: its exclude names a project that does not exist, so serve "+
 				"refuses it until the entry is corrected (seamlessd doctor names it)", attrs...)
@@ -716,13 +785,7 @@ func (rt *peerAuthRuntime) logPolicy(logger *slog.Logger) {
 	for _, name := range slices.Sorted(maps.Keys(rt.cfg.Relays)) {
 		logger.Info("peer_auth relay mapped", "relay", name, "owner_uid", rt.cfg.Relays[name].OwnerUID)
 		for _, e := range rt.policy.RelayRestrictedEntries(name) {
-			attrs := []any{"relay", name, "user", e.Account.Name, "uid", e.Account.UID}
-			if len(e.Exclude) > 0 {
-				attrs = append(attrs, "exclude", strings.Join(e.Exclude, ","))
-			}
-			if len(e.Only) > 0 {
-				attrs = append(attrs, "only", strings.Join(e.Only, ","))
-			}
+			attrs := append([]any{"relay", name, "user", e.Account.Name, "uid", e.Account.UID}, restrictedEntryAttrs(e)...)
 			if e.Disabled {
 				logger.Error("peer_auth relay restricted account disabled: its exclude names a project that does not exist, so "+
 					"serve refuses it until the entry is corrected (seamlessd doctor names it)", attrs...)

@@ -115,6 +115,15 @@ func restrictedReachFindings(ctx context.Context, db *sql.DB, policy *access.Pol
 					"is %s now: it stays excluded whatever its isolation becomes", key, slug, isolationWord(p.Isolation)))
 			}
 		}
+		if e.Family != "" {
+			ff, err := familyShapeFindings(ctx, db, e, locked)
+			if err != nil {
+				return nil, err
+			}
+			for _, f := range ff {
+				add(f.status, f.text)
+			}
+		}
 		for _, slug := range e.Only {
 			p, found, err := store.ProjectBySlug(ctx, db, slug)
 			if err != nil {
@@ -132,6 +141,66 @@ func restrictedReachFindings(ctx context.Context, db *sql.DB, policy *access.Pol
 					"beside other projects, and it is %s: a confidential or sealed project is reached only as an entry's one "+
 					"project, so this account does not reach it -- give it an entry of its own (only: [%s]) on another account, "+
 					"or open it", key, slug, isolationWord(p.Isolation), slug))
+			}
+		}
+	}
+	return out, nil
+}
+
+// familyShapeFinding is one finding of a family-shaped entry's lists.
+type familyShapeFinding struct {
+	status checkStatus
+	text   string
+}
+
+// familyShapeFindings checks a family-shaped entry's family and lists against
+// the fence topology now (FF1 section 4.2, B-D7 extended): an unknown family,
+// a compartments slug that is not a compartment of it, a control slug that is
+// neither one nor a standalone fenced project, an open slug that does not
+// present open, and a locked slug each only warn, because each fails closed --
+// the account reaches less than its entry says.
+func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEntry, locked map[string]bool) ([]familyShapeFinding, error) {
+	key := reachEntryKey(e)
+	var out []familyShapeFinding
+	warn := func(format string, args ...any) {
+		out = append(out, familyShapeFinding{statusWarn, key + " " + fmt.Sprintf(format, args...)})
+	}
+	if _, found, err := store.FencedFamilyByName(ctx, db, e.Family); err != nil {
+		return nil, err
+	} else if !found {
+		warn("names family %q, which is not a fenced family: the account reaches nothing of it until the owner fences it", e.Family)
+	}
+	fenceOf := func(slug string) (store.Fence, bool, error) {
+		if _, found, err := store.ProjectBySlug(ctx, db, slug); err != nil || !found {
+			return store.Fence{}, false, err
+		}
+		f, err := store.FenceOf(ctx, db, slug)
+		return f, err == nil, err
+	}
+	for _, list := range []struct {
+		key   string
+		slugs []string
+	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}} {
+		for _, slug := range list.slugs {
+			f, found, err := fenceOf(slug)
+			if err != nil {
+				return nil, err
+			}
+			switch {
+			case !found:
+				warn("names project %q under %s, which does not exist: the account reaches nothing there until the owner creates it",
+					slug, list.key)
+			case locked[slug]:
+				warn("names project %q under %s, which is locked: a lock closes a project to every restricted account", slug, list.key)
+			case list.key == "compartments" && (f.Family != e.Family || !f.Compartment):
+				warn("names project %q under compartments, which is not a compartment of family %s now: the account does not "+
+					"reach it", slug, e.Family)
+			case list.key == "control" && !(f.Family == e.Family && f.Compartment) && !(f.Family == "" && f.Outer.FencesOutbound()):
+				warn("names project %q under control, which is neither a compartment of family %s nor a standalone confidential or "+
+					"sealed project now: the account does not control it", slug, e.Family)
+			case list.key == "open" && f.Outer.FencesOutbound():
+				warn("names project %q under open, which is %s now: the account reaches an open list's projects only while they "+
+					"are open", slug, isolationWord(f.Outer))
 			}
 		}
 	}
@@ -180,11 +249,14 @@ const restrictedRowTail = "its writes are labeled with its name, and its constra
 // (decision B-D8). A plain entry's row is the one doctor printed before
 // shapes existed, word for word; a shaped entry's names its shape and, when
 // the database is at hand, what it reaches now (shapedReachRow).
-func restrictedRow(ctx context.Context, db *sql.DB, policy *access.Policy, e access.RestrictedEntry) (check, error) {
+func restrictedRow(ctx context.Context, db *sql.DB, policy *access.Policy, e access.RestrictedEntry, familyFences bool) (check, error) {
 	a := e.Account
 	if !e.Shaped() {
 		return check{statusOK, restrictedCheckName, fmt.Sprintf("%s (uid %d): restricted -- the socket only; "+
 			"reads and writes every open project that is not locked, reads global; "+restrictedRowTail, a.Name, a.UID)}, nil
+	}
+	if e.Family != "" {
+		return familyReachRow(ctx, db, policy, e, familyFences)
 	}
 	return shapedReachRow(ctx, db, policy, e)
 }
@@ -193,14 +265,14 @@ func restrictedRow(ctx context.Context, db *sql.DB, policy *access.Policy, e acc
 // that shape their reach: one row each, as restrictedRow's shaped row. A
 // plain entry there has no row of its own: the relay's mapping row names it
 // (relayRestrictedWords), word for word as before shapes existed.
-func relayRestrictedRows(ctx context.Context, db *sql.DB, policy *access.Policy) ([]check, error) {
+func relayRestrictedRows(ctx context.Context, db *sql.DB, policy *access.Policy, familyFences bool) ([]check, error) {
 	var out []check
 	for _, relay := range policy.Relays() {
 		for _, e := range policy.RelayRestrictedEntries(relay) {
 			if !e.Shaped() {
 				continue
 			}
-			row, err := shapedReachRow(ctx, db, policy, e)
+			row, err := restrictedRow(ctx, db, policy, e, familyFences)
 			if err != nil {
 				return out, err
 			}
@@ -245,11 +317,13 @@ func shapedReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 		}
 		described := make([]string, 0, len(reach))
 		for _, slug := range reach {
-			p, _, err := store.ProjectBySlug(ctx, db, slug)
+			// The level the project presents (a fenced family's member, its
+			// family's): with no fenced family, its own isolation.
+			f, err := store.FenceOf(ctx, db, slug)
 			if err != nil {
 				return check{}, err
 			}
-			described = append(described, fmt.Sprintf("%s (%s)", slug, isolationWord(p.Isolation)))
+			described = append(described, fmt.Sprintf("%s (%s)", slug, isolationWord(f.Outer)))
 		}
 		switch {
 		case len(e.Exclude) > 0 && len(reach) == 1:
@@ -263,4 +337,82 @@ func shapedReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 		}
 	}
 	return check{statusOK, reachCheckName(e.Relay), fmt.Sprintf("%s: restricted, %s%s; %s", who, rule, now, restrictedRowTail)}, nil
+}
+
+// familyReachRow is doctor's row for one family-shaped restricted entry, on
+// this machine or on a relay's computer (FF1 section 4.2, B-D8 extended): the
+// family and its level, the plain members it reaches now, the compartments it
+// works in (content), the projects it controls (task metadata), its open list
+// and its exclusions, and whether it may confirm the family's pure
+// tightenings. It FAILs while family_fences is off: the entry then reaches
+// nothing.
+func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e access.RestrictedEntry, familyFences bool) (check, error) {
+	a := e.Account
+	who, via := fmt.Sprintf("%s (uid %d)", a.Name, a.UID), "the socket only"
+	if e.Relay != "" {
+		who, via = fmt.Sprintf("%s (uid %d there)", a.Name, a.UID), "through relay "+e.Relay+" only"
+	}
+	list := func(slugs []string) string {
+		if len(slugs) == 0 {
+			return "none"
+		}
+		return "[" + strings.Join(slugs, ", ") + "]"
+	}
+	level := ""
+	var plain, compartments, open, controls []string
+	if db != nil {
+		fam, found, err := store.FencedFamilyByName(ctx, db, e.Family)
+		if err != nil {
+			return check{}, err
+		}
+		level = " (not fenced)"
+		if found {
+			level = " (" + isolationWord(fam.Isolation) + ")"
+		}
+		states, err := store.ReachProjects(ctx, db)
+		if err != nil {
+			return check{}, err
+		}
+		var reach []string
+		reach, controls = policy.EntryReach(e, states.States(true))
+		for _, slug := range reach {
+			p, member := states.Topology.PathOf(slug)
+			switch {
+			case member && p.Compartment:
+				compartments = append(compartments, slug)
+			case member:
+				plain = append(plain, slug)
+			default:
+				open = append(open, slug)
+			}
+		}
+	}
+	text := fmt.Sprintf("%s: restricted, family %s%s -- %s; reads and writes its plain members that are not locked", who,
+		e.Family, level, via)
+	if db != nil {
+		text += fmt.Sprintf(" (now %s)", list(plain))
+	}
+	text += fmt.Sprintf("; compartments (content) %s", list(e.Compartments))
+	if db != nil && len(e.Compartments) > 0 {
+		text += fmt.Sprintf(" (now %s)", list(compartments))
+	}
+	text += fmt.Sprintf("; control (task metadata only) %s", list(e.Control))
+	if db != nil && len(e.Control) > 0 {
+		text += fmt.Sprintf(" (now %s)", list(controls))
+	}
+	text += fmt.Sprintf("; open %s", list(e.Open))
+	if db != nil && len(e.Open) > 0 {
+		text += fmt.Sprintf(" (now %s)", list(open))
+	}
+	text += fmt.Sprintf("; excludes %s; reads global", list(e.Exclude))
+	text += "; each agent tree writes only where everything it read is cleared"
+	if e.Tighten {
+		text += "; may confirm the family's pure tightenings (family_change), never a release"
+	}
+	text += "; " + restrictedRowTail
+	if !familyFences {
+		return check{statusFail, reachCheckName(e.Relay), text + " -- family_fences is off, so this entry reaches nothing: " +
+			"turn it on in the console (Settings > Features) or remove the entry"}, nil
+	}
+	return check{statusOK, reachCheckName(e.Relay), text}, nil
 }

@@ -697,6 +697,10 @@ func runServe(args []string) error {
 		// grants are on without peer_auth (the advisory tier's explicit ask):
 		// every other install's tool surface is unchanged.
 		OfferAccessRequest: mcp.OffersAccessRequest(peer != nil && peer.policy.HasLocked(), peer != nil, cfg.Isolation.Requests),
+		// family_change exists only while a family-shaped restricted entry may
+		// tighten its family (tighten: true); it is offered to that account
+		// alone, while family_fences is on.
+		OfferFamilyChange: peer != nil && peer.policy.HasTighten(),
 	})
 	// A2A: the agent-to-agent surface, one recall skill over the same retrieve
 	// service and bearer key as MCP. The endpoint URL in the card is the URL
@@ -854,7 +858,7 @@ func runServe(args []string) error {
 			// Under peer_auth a relay peer_auth.relays maps is judged by what
 			// it forwards of its local caller, as the socket judges a peer
 			// (relayHandler); every other request keeps the owner's view.
-			tcpRoutes = relayHandler(peer.policy, storeLeases(db), logger, tcpRoutes)
+			tcpRoutes = relayHandler(peer.policy, storeLeasesWith(db, cfg.Features), logger, tcpRoutes)
 		}
 		// A paired device's own credential is matched here, before any route:
 		// a relay's client certificate, a key device's key.
@@ -950,7 +954,7 @@ func runServe(args []string) error {
 		}
 		// The owner's process chain is walked while a project is locked, and for
 		// read grants (isolation.requests), which are keyed on it under peer_auth.
-		sockLeases := storeLeases(db)
+		sockLeases := storeLeasesWith(db, cfg.Features)
 		sockLeases.chains = cfg.Isolation.Requests
 		sockSrv = newHTTPServer(ctx, peer.cfg.Socket.Path, refusalWatch(screen, peerHandler(peer.policy, sockLeases, logger, activity.wrap(mux))))
 		sockSrv.ConnContext = peerConnContext
