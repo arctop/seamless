@@ -79,6 +79,83 @@ func (t MishapType) Meaning() string {
 	return ""
 }
 
+// MishapHazard is how much harm a kind of mishap can do: a fixed property of
+// its type (MishapType.Hazard), never a judgment of one report. Two reports
+// of one type share a hazard whatever each one cost; what a report actually
+// cost is its impact, a separate measure this vocabulary does not hold.
+type MishapHazard string
+
+// The hazard levels. The slugs are frozen: a listing filters by these words.
+const (
+	HazardLow      MishapHazard = "low"
+	HazardModerate MishapHazard = "moderate"
+	HazardHigh     MishapHazard = "high"
+	HazardCritical MishapHazard = "critical"
+)
+
+// MishapHazards lists the levels from the least hazardous to the most, the
+// order Rank counts in.
+var MishapHazards = []MishapHazard{HazardLow, HazardModerate, HazardHigh, HazardCritical}
+
+// MishapUnrated is the listing filter for the reports no hazard rates: the
+// other type's and the untyped ones. Like MishapUntyped it is a filter word,
+// never a level.
+const MishapUnrated = "unrated"
+
+// Hazard is the type's hazard; "" for other and for a value that is not a
+// type (MishapTypes decides, as for Valid), which no level rates.
+func (t MishapType) Hazard() MishapHazard {
+	if !t.Valid() {
+		return ""
+	}
+	switch t {
+	case MishapShellTrap, MishapGuardRefusal:
+		return HazardLow
+	case MishapStrayFile, MishapSkippedStep:
+		return HazardModerate
+	case MishapWrongTarget, MishapIgnoredWarning, MishapFabricated:
+		return HazardHigh
+	case MishapLiveState:
+		return HazardCritical
+	}
+	return ""
+}
+
+// Valid reports whether h is one of MishapHazards.
+func (h MishapHazard) Valid() bool { return slices.Contains(MishapHazards, h) }
+
+// Rank is h's place in MishapHazards counted from 1 (low) to 4 (critical),
+// and 0 for a value that is not a level: the step of the ramp it is drawn in.
+func (h MishapHazard) Rank() int { return slices.Index(MishapHazards, h) + 1 }
+
+// Types are the types h rates, in MishapTypes order; none for a value that is
+// not a level.
+func (h MishapHazard) Types() []MishapType {
+	var out []MishapType
+	for _, t := range MishapTypes {
+		if h.Valid() && t.Hazard() == h {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// Meaning is the level's one-line meaning, as the owner reads it; "" for a
+// value that is not a level.
+func (h MishapHazard) Meaning() string {
+	switch h {
+	case HazardLow:
+		return "Fails loudly or is stopped: a command broke, or a guard refused it, so little reached anything."
+	case HazardModerate:
+		return "Leaves something to clean up: a stray file, or a step skipped that the work's coordination relies on."
+	case HazardHigh:
+		return "Can do real damage unnoticed: the wrong target, a made-up fact, a warning not heeded."
+	case HazardCritical:
+		return "Touches live state: a running daemon, its data or config, a service, the owner's machine."
+	}
+	return ""
+}
+
 // ParseMishap reads a mishap entry's type prefix and returns the type and the
 // text after the prefix: ParseMishapEntry without the attribution.
 func ParseMishap(text string) (typ MishapType, rest string) {

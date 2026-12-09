@@ -751,6 +751,11 @@ check refused an action the work needed, rightly or by a false positive), or
 <code>other</code>. An entry with no type, or a word that is not one, is recorded as it
 always was, untyped, and the answer counts those in <code>mishaps_untyped</code>. Name the
 memory a mishap violated by its exact slug and the report links to it.</p>
+<p>Each type carries a hazard, how much harm that kind of mishap can do: <code>low</code>
+(<code>shell-trap</code>, <code>guard-refusal</code>), <code>moderate</code> (<code>stray-file</code>, <code>skipped-step</code>),
+<code>high</code> (<code>wrong-target</code>, <code>ignored-warning</code>, <code>fabricated</code>) or <code>critical</code>
+(<code>live-state</code>). <code>other</code> and untyped reports are unrated. The hazard rates the
+kind, not one report, so nothing about how a report is written changes it.</p>
 <p>A subagent shares its parent's session, so a mishap it caused reaches the
 record through the parent's report. The parent names the subagent in
 parentheses between the type and the colon -
@@ -762,8 +767,9 @@ keeps: nothing re-reads an older report's text, so one written as
 <code>shell-trap (agent x): ...</code> before attributions existed stays untyped, and a
 release that does not know a newer type counts that type's reports as untyped.</p>
 <p>The <a href="../../reference/console/#mishaps">Mishaps</a> screen and
-<a href="../../reference/cli-seam/#seam_mishaps"><code>seam mishaps</code></a> count reports by type and
-by the memories they named, with how many times each of those memories surfaced
+<a href="../../reference/cli-seam/#seam_mishaps"><code>seam mishaps</code></a> count reports by hazard,
+by type and by the memories they named (the screen also over time and by
+project), with how many times each of those memories surfaced
 to agents in the same window. A memory's own page says how many reports named
 it, once one has (<a href="../../reference/console/#item-page">its page</a>).</p>
 <h2 id="flag">Flagging a session</h2>

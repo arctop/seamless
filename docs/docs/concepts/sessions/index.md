@@ -502,6 +502,12 @@ check refused an action the work needed, rightly or by a false positive), or
 always was, untyped, and the answer counts those in `mishaps_untyped`. Name the
 memory a mishap violated by its exact slug and the report links to it.
 
+Each type carries a hazard, how much harm that kind of mishap can do: `low`
+(`shell-trap`, `guard-refusal`), `moderate` (`stray-file`, `skipped-step`),
+`high` (`wrong-target`, `ignored-warning`, `fabricated`) or `critical`
+(`live-state`). `other` and untyped reports are unrated. The hazard rates the
+kind, not one report, so nothing about how a report is written changes it.
+
 A subagent shares its parent's session, so a mishap it caused reaches the
 record through the parent's report. The parent names the subagent in
 parentheses between the type and the colon -
@@ -514,8 +520,9 @@ keeps: nothing re-reads an older report's text, so one written as
 release that does not know a newer type counts that type's reports as untyped.
 
 The [Mishaps](https://thereisnospoon.org/docs/reference/console/#mishaps) screen and
-[`seam mishaps`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_mishaps) count reports by type and
-by the memories they named, with how many times each of those memories surfaced
+[`seam mishaps`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_mishaps) count reports by hazard,
+by type and by the memories they named (the screen also over time and by
+project), with how many times each of those memories surfaced
 to agents in the same window. A memory's own page says how many reports named
 it, once one has ([its page](https://thereisnospoon.org/docs/reference/console/#item-page)).
 

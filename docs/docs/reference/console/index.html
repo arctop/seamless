@@ -2746,25 +2746,57 @@ conversation that never moved, asked for nothing and wrote nothing stamped shows
 no card.</p>
 <h2 id="mishaps">Mishaps</h2>
 <p><code>/console/mishaps</code></p>
-<p>Every mishap agents reported at <code>session_end</code>, newest first, for a recurrence
-review: which kinds keep happening, and which memories fail to prevent them. Its
-sidebar row is under Live, at every level, with a count of the reports since you
-last marked them reviewed (nothing at zero), and <code>g</code> then <code>f</code> opens it; the
-Overview's mishap card and the check-in's mishap count open it too.</p>
+<p>Every mishap agents reported at <code>session_end</code>, for a recurrence review: which
+kinds keep happening, how hazardous they are, when and where, and which
+memories fail to prevent them. The analysis comes first, then the reports,
+newest first. Its sidebar row is under Live, at every level, with a count of
+the reports since you last marked them reviewed (nothing at zero), and <code>g</code> then
+<code>f</code> opens it; the Overview's mishap card and the check-in's mishap count open
+it too.</p>
+<p>Hazard is how much harm a kind of mishap can do, read from its type alone
+(<a href="../../concepts/sessions/#mishaps">the types</a>): <strong>critical</strong> (<code>live-state</code>),
+<strong>high</strong> (<code>wrong-target</code>, <code>ignored-warning</code>, <code>fabricated</code>), <strong>moderate</strong>
+(<code>stray-file</code>, <code>skipped-step</code>) and <strong>low</strong> (<code>shell-trap</code>, <code>guard-refusal</code>).
+<code>other</code> and untyped reports are <strong>unrated</strong>. It rates the kind, never one
+report: a harmless <code>wrong-target</code> and a costly one share it. Each level keeps
+one step of a warm ramp everywhere on the page, light to dark on the light
+theme and dim to bright on the dark one, and unrated reports wear the neutral.</p>
 <ul>
-<li><strong>Type chips</strong> - All, then each type with its count - <code>shell-trap</code>,
-<code>wrong-target</code>, <code>live-state</code>, <code>ignored-warning</code>, <code>fabricated</code>, <code>stray-file</code>,
-<code>skipped-step</code>, <code>guard-refusal</code>, <code>other</code> - and
+<li><strong>By hazard</strong> - a bar split by hazard over a tile for each level, the most
+hazardous first, then the unrated reports, beside <strong>All</strong>. Each tile shows
+its count, its share and the types it rates; click one to keep only its
+reports, and click it again to clear that. The counts cover the project and
+window in view whatever is selected. A window other than all time compares
+each count with the window of the same length before it, and a rise is
+judged bad. There is no comparison while that earlier window reaches back
+before the project's first report, since a rise from nothing would be made
+up.</li>
+<li><strong>Type chips</strong> - All, then each type with its count and its hazard's
+swatch - <code>shell-trap</code>, <code>wrong-target</code>, <code>live-state</code>, <code>ignored-warning</code>,
+<code>fabricated</code>, <code>stray-file</code>, <code>skipped-step</code>, <code>guard-refusal</code>, <code>other</code> - and
 <strong>untyped</strong>: reports that named no type, among them every report written
 before types existed. The counts cover the project and window in view
-whatever type is selected; point at a chip for what its type means.</li>
+whatever type is selected; point at a chip for its hazard and what its type
+means. A type chip replaces a hazard filter, and a hazard tile a type filter.</li>
+<li><strong>Over time</strong> - the reports the filters select as columns stacked by hazard,
+the most hazardous at the base: an hour a column for the last 24 hours, a
+day for windows up to about three months (all time starts at the oldest
+report), then a week, then a month. Point at a column for its counts by
+hazard; <strong>Show as table</strong> reads the same numbers.</li>
+<li><strong>By project</strong> - where the type or hazard filter's reports in the window
+happen, a bar per project split by hazard, the busiest eight drawn and the
+rest counted under them (the table lists every one). A project filter
+leaves it whole, so you can see where that project stands. Click a project
+to keep only its reports.</li>
 <li><strong>Your review</strong> - how many reports arrived since you last marked them
 reviewed, whatever the filters, with <strong>Mark reviewed</strong>, and a <strong>new</strong> mark
 on each of those reports. Marking them reviewed clears the Overview's
 mishap card until another report arrives; it marks through the newest
 report the page drew, so one that arrives while you read stays new.</li>
-<li><strong>Reports</strong> - each with its type (or <code>untyped</code>), its text with the type
-prefix taken off, its project (click it to keep only that scope's reports),
+<li><strong>Reports</strong> - each with its type (or <code>untyped</code>) and its hazard's swatch,
+its left edge in its hazard's step (an unrated report keeps the plain edge),
+its text with the type prefix taken off, its project (click it to keep only
+that scope's reports),
 the session that reported it with its agent, and the memories it named.
 A report relayed for a subagent says who it is for (<strong>for agent x</strong>): the
 name its prefix gave in parentheses before the colon
@@ -2787,11 +2819,18 @@ While <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> are o
 gardener proposes a warn trigger for such a memory, to put it in front of
 the agent at the command itself (<a href="#gardener">Gardener</a>).</li>
 </ul>
-<p>Filters: <code>?type=</code> (a type, or <code>untyped</code>), <code>?project=</code> (a slug, or <code>global</code>),
-and the window <code>?w=24h|7d|30d|all</code> (all time by default) or <code>?days=N</code>. A value
-the page cannot read is a 400 naming what it takes. <code>?format=json</code> answers
-<code>total</code>, <code>types</code> (each with its <code>count</code> and <code>meaning</code>), <code>shown</code> (the reports the
-filters select), <code>mishaps</code> (each with <code>type</code>, <code>attribution</code> when it names one,
+<p>Filters: <code>?type=</code> (a type, or <code>untyped</code>) or <code>?hazard=</code> (<code>low</code>, <code>moderate</code>,
+<code>high</code>, <code>critical</code>, or <code>unrated</code>), never both; <code>?project=</code> (a slug, or
+<code>global</code>); and the window <code>?w=24h|7d|30d|all</code> (all time by default) or
+<code>?days=N</code>. A value the page cannot read is a 400 naming what it takes.
+<code>?format=json</code> answers <code>total</code>, <code>compared</code> and <code>priorTotal</code> (whether the window
+is compared with the one before it, and that window's total), <code>hazards</code> (each
+with its <code>count</code>, <code>meaning</code>, the <code>types</code> it rates, and <code>prior</code> while compared),
+<code>types</code> (each with its <code>count</code>, <code>meaning</code> and <code>hazard</code>), <code>bucket</code> and
+<code>timeline</code> (the columns, each with its <code>start</code>, <code>total</code> and <code>counts</code> by
+hazard), <code>projects</code> (each with its <code>count</code> and <code>counts</code> by hazard), <code>shown</code> (the
+reports the filters select), <code>mishaps</code> (each with <code>type</code>, <code>hazard</code>,
+<code>attribution</code> when it names one,
 <code>text</code>, the recorded <code>description</code>, <code>project</code>, <code>sessionId</code>, <code>session</code> and
 <code>memories</code>), <code>memories</code> (each with its <code>count</code>, and <code>surfaced</code>, the times it
 surfaced in the window, all time from the retrieval statistics and a narrower

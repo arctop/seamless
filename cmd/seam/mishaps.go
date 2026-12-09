@@ -5,6 +5,7 @@ package main
 // (/console/mishaps?format=json), the way seam sessions reads its list.
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
@@ -17,11 +18,15 @@ import (
 	"github.com/arctop/seamless/internal/core"
 )
 
-var mishapsCmd = spec("mishaps", groupObservability, "list self-reported mishaps, counted by type",
+var mishapsCmd = spec("mishaps", groupObservability, "list self-reported mishaps, counted by hazard and type",
 	noArgs(), bindMishaps, runMishaps).
-	withLong(`Lists the mishaps agents reported at session_end, newest first, under a
-table of how many there are of each type and of the memories the reports named:
-a memory many reports name is one that is not preventing its mishap. Each memory
+	withLong(`Lists the mishaps agents reported at session_end, newest first, under
+tables of how many there are of each hazard and each type, and of the memories
+the reports named: a memory many reports name is one that is not preventing its
+mishap. Hazard is how much harm a kind of mishap can do, read from its type
+alone: low, moderate, high or critical; the other type and untyped reports are
+unrated. A window other than all time also counts each hazard in the window of
+the same length before it, once reports reach back that far. Each memory
 says how many reports named it and how many times it surfaced to agents in the
 window: all time, as the retrieval statistics counted it at their last rebuild;
 with --days, from the event log. A report names its type as a prefix
@@ -30,11 +35,14 @@ untyped. A report relayed for a subagent names it in parentheses before the
 colon ("shell-trap (agent x): ..."), and its line says who it is for.
 
 All time unless --days narrows it. --type keeps one type's reports (untyped:
-those that named none) and --project one project's (global: the global
-scope's); the type table always counts every type in the scope and window.`)
+those that named none), --hazard one hazard's (unrated: other and untyped; pass
+--type or --hazard, not both) and --project one project's (global: the global
+scope's); the hazard and type tables always count every report in the scope and
+window. --json adds the reports over time and by project.`)
 
 type mishapsOpts struct {
 	typ     *string
+	hazard  *string
 	project *string
 	days    *int
 	asJSON  *bool
@@ -44,6 +52,8 @@ func bindMishaps(fs *flag.FlagSet) *mishapsOpts {
 	return &mishapsOpts{
 		typ: enumFlag(fs, "type", "", "list only the reports of `TYPE` (untyped: the ones that named none)",
 			append(enumOf(core.MishapTypes), core.MishapUntyped)),
+		hazard: enumFlag(fs, "hazard", "", "list only the reports of `HAZARD` (unrated: other and untyped)",
+			append(enumOf(core.MishapHazards), core.MishapUnrated)),
 		project: fs.String("project", "", "list only the reports from project `SLUG` (global: the global scope)"),
 		days:    posIntFlag(fs, "days", 0, "list only the last `N` days (default: all time)"),
 		asJSON:  jsonFlag(fs, jsonUsage),
@@ -55,9 +65,17 @@ type mishapsAnswer struct {
 	WindowLabel string `json:"windowLabel"`
 	Total       int    `json:"total"`
 	Shown       int    `json:"shown"`
-	Types       []struct {
-		Type  string `json:"type"`
-		Count int    `json:"count"`
+	Compared    bool   `json:"compared"`
+	PriorTotal  int    `json:"priorTotal"`
+	Hazards     []struct {
+		Hazard string `json:"hazard"`
+		Count  int    `json:"count"`
+		Prior  *int   `json:"prior"`
+	} `json:"hazards"`
+	Types []struct {
+		Type   string `json:"type"`
+		Hazard string `json:"hazard"`
+		Count  int    `json:"count"`
 	} `json:"types"`
 	Mishaps []struct {
 		ID          string    `json:"id"`
@@ -87,6 +105,9 @@ func mishapsPath(o *mishapsOpts) string {
 	if *o.typ != "" {
 		v.Set("type", *o.typ)
 	}
+	if *o.hazard != "" {
+		v.Set("hazard", *o.hazard)
+	}
 	if *o.project != "" {
 		v.Set("project", *o.project)
 	}
@@ -109,21 +130,47 @@ func runMishaps(_ context.Context, e *env, o *mishapsOpts, _ []string) error {
 	if err := consoleJSON(cfg, path, &data); err != nil {
 		return err
 	}
-	printMishaps(e.stdout, data, *o.typ)
+	printMishaps(e.stdout, data, cmp.Or(*o.typ, hazardFilterWords(*o.hazard)))
 	if line := lockedSkipped(data.Locked, *o.project); line != "" {
 		fmt.Fprintln(e.stdout, line)
 	}
 	return nil
 }
 
-// printMishaps renders the answer: the count by type, the memories named
-// with how many reports named each and how often it surfaced to agents in the
-// window, then the reports, each naming its session and, when it was relayed
-// for a subagent, who it is for.
-func printMishaps(out io.Writer, d mishapsAnswer, typ string) {
-	fmt.Fprintf(out, "%s reported (%s)\n", countNoun(d.Total, "mishap", "mishaps"), d.WindowLabel)
+// hazardFilterWords is a --hazard value as the words before "reports"
+// ("high-hazard", "unrated"), "" for none.
+func hazardFilterWords(h string) string {
+	if h == "" || h == core.MishapUnrated {
+		return h
+	}
+	return h + "-hazard"
+}
+
+// printMishaps renders the answer: the count by hazard (against the window
+// before, when the answer compares) and by type, the memories named with how
+// many reports named each and how often it surfaced to agents in the window,
+// then the reports, each naming its session and, when it was relayed for a
+// subagent, who it is for. filter names the type or hazard filter ("" for
+// none). An answer from a daemon without hazards prints the type table alone.
+func printMishaps(out io.Writer, d mishapsAnswer, filter string) {
+	head := fmt.Sprintf("%s reported (%s)", countNoun(d.Total, "mishap", "mishaps"), d.WindowLabel)
+	if d.Compared {
+		head += fmt.Sprintf(", %d the window before", d.PriorTotal)
+	}
+	fmt.Fprintln(out, head)
+	if len(d.Hazards) > 0 {
+		fmt.Fprintln(out, "\nby hazard:")
+		for _, h := range d.Hazards {
+			line := fmt.Sprintf("  %-16s %4d", h.Hazard, h.Count)
+			if h.Prior != nil {
+				line += fmt.Sprintf("  (was %d)", *h.Prior)
+			}
+			fmt.Fprintln(out, line)
+		}
+		fmt.Fprintln(out, "\nby type:")
+	}
 	for _, tc := range d.Types {
-		fmt.Fprintf(out, "  %-16s %d\n", tc.Type, tc.Count)
+		fmt.Fprintln(out, strings.TrimRight(fmt.Sprintf("  %-16s %4d  %s", tc.Type, tc.Count, tc.Hazard), " "))
 	}
 	if len(d.Memories) > 0 {
 		fmt.Fprintln(out, "\nmemories named:")
@@ -136,12 +183,12 @@ func printMishaps(out io.Writer, d mishapsAnswer, typ string) {
 				countNoun(m.Count, "report", "reports"), countNoun(m.Surfaced, "time", "times"))
 		}
 	}
-	if typ != "" {
+	if filter != "" {
 		noun := "reports"
 		if d.Shown == 1 {
 			noun = "report"
 		}
-		fmt.Fprintf(out, "\n%d %s %s:\n", d.Shown, typ, noun)
+		fmt.Fprintf(out, "\n%d %s %s:\n", d.Shown, filter, noun)
 	} else if len(d.Mishaps) > 0 {
 		fmt.Fprintln(out)
 	}

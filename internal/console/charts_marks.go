@@ -547,16 +547,17 @@ type rhythmSpec struct {
 	MinScale int64          // the plot's full height stands for at least this much (0: the busiest hour)
 }
 
-// rhythmPart is one stacked layer: a kept series, or the folded Other.
-type rhythmPart struct {
+// stackLayer is one stacked layer of a column chart: the rhythm's kept
+// series or its folded Other, or one of the caller's ordered parts.
+type stackLayer struct {
 	name    string
-	tone    string
-	slot    int     // 0 for Other
-	striped bool    // never for Other
-	values  []int64 // one per hour
+	tone    string  // the classes its marks, swatch and readout key wear
+	slot    int     // the stripe slot of a striped layer; 0 for none
+	striped bool    // paints with the chart's stripe pattern for slot
+	values  []int64 // one per column
 }
 
-func (r rhythmSpec) parts() []rhythmPart {
+func (r rhythmSpec) parts() []stackLayer {
 	n := len(r.Hours)
 	items := make([]foldItem, 0, len(r.Series))
 	vals := make([][]int64, len(r.Series))
@@ -573,9 +574,9 @@ func (r rhythmSpec) parts() []rhythmPart {
 		items = append(items, foldItem{name: s.Name, slot: s.Slot, striped: s.Striped, weight: sum, index: i})
 	}
 	kept, other := foldSlots(items)
-	parts := make([]rhythmPart, 0, len(kept)+1)
+	parts := make([]stackLayer, 0, len(kept)+1)
 	for _, k := range kept {
-		parts = append(parts, rhythmPart{name: k.name, tone: seriesTone(k.slot, k.striped), slot: k.slot, striped: k.striped,
+		parts = append(parts, stackLayer{name: k.name, tone: seriesTone(k.slot, k.striped), slot: k.slot, striped: k.striped,
 			values: vals[k.index]})
 	}
 	if len(other) > 0 {
@@ -585,7 +586,7 @@ func (r rhythmSpec) parts() []rhythmPart {
 				sum[h] += vals[o.index][h]
 			}
 		}
-		parts = append(parts, rhythmPart{name: otherName(other), tone: seriesClass(0), values: sum})
+		parts = append(parts, stackLayer{name: otherName(other), tone: seriesClass(0), values: sum})
 	}
 	return parts
 }
@@ -631,17 +632,69 @@ func clockLabels(hours []time.Time) []string {
 // 18. Two or more series get a key. A day with nothing in it renders nothing.
 // The columns rise once on arrival (static/console.css).
 func rhythmChart(r rhythmSpec) template.HTML {
-	n := len(r.Hours)
+	return stackedColumns(r.stack())
+}
+
+// stack is the rhythm as stacked columns: an hour a column, named by its
+// local span, with ticks at 00, 06, 12 and 18.
+func (r rhythmSpec) stack() stackSpec {
+	cols := make([]stackCol, len(r.Hours))
+	if len(cols) > 0 {
+		labels := clockLabels(r.Hours)
+		seenHour := map[int]bool{}
+		for h, t := range r.Hours {
+			cols[h].Label = labels[h] + "-" + labels[h+1]
+			if t.Minute() == 0 && t.Hour()%6 == 0 && !seenHour[t.Hour()] {
+				seenHour[t.Hour()] = true
+				cols[h].Tick = t.Format("15:04")
+			}
+		}
+	}
+	return stackSpec{Label: cmp.Or(r.Label, "By hour"), Noun: "hours", Unit: r.Unit,
+		Cols: cols, Layers: r.parts(), MinScale: r.MinScale}
+}
+
+// stackCol is one column of a stacked-column chart: the name its readout
+// gives it, and the axis label it carries, if any.
+type stackCol struct {
+	Label string // "14:00-15:00", "Tue, Dec 8"
+	Tick  string // the axis label under the column; "" for none
+}
+
+// stackSpec is a stacked-column chart: the rhythm's hours, or any run of
+// columns the caller labels, stacked bottom-up by layer.
+type stackSpec struct {
+	Label  string    // what is measured; the summary opens with it
+	Noun   string    // the columns, counted in the summary ("hours", "days")
+	Class  string    // an extra class on the chart's root ("" for none)
+	Unit   chartUnit // how the values print
+	Cols   []stackCol
+	Layers []stackLayer // bottom-up; each holds a value per column
+	// TickMid puts a tick under its column's middle; otherwise at its left
+	// edge, where an hour starts.
+	TickMid  bool
+	MinScale int64 // the plot's full height stands for at least this much (0: the busiest column)
+}
+
+// stackedColumns renders the columns: each stacked bottom-up by layer with a
+// 2px surface gap between parts and a rounded data end, on a quiet baseline,
+// with the busiest column's figure on its cap and the caller's ticks under
+// it. Two or more layers get a key. Columns with nothing in them render
+// nothing. The columns rise once on arrival (static/console.css).
+func stackedColumns(r stackSpec) template.HTML {
+	n := len(r.Cols)
 	if n == 0 {
 		return ""
 	}
-	parts := r.parts()
+	parts := r.Layers
 	totals := make([]int64, n)
 	var sum int64
 	peak := 0
 	for h := range n {
 		for _, p := range parts {
-			totals[h] += p.values[h]
+			if h < len(p.values) {
+				totals[h] += max(p.values[h], 0)
+			}
 		}
 		sum += totals[h]
 		if totals[h] > totals[peak] {
@@ -651,11 +704,16 @@ func rhythmChart(r rhythmSpec) template.HTML {
 	if sum <= 0 {
 		return ""
 	}
+	value := func(p stackLayer, h int) int64 {
+		if h < len(p.values) {
+			return max(p.values[h], 0)
+		}
+		return 0
+	}
 	scale := float64(max(totals[peak], r.MinScale))
 	slot := (rhythmW - 2*rhythmPadX) / float64(n)
 	bar := min(slot*0.64, rhythmBarMax)
 	ph := rhythmBase - rhythmTop
-	labels := clockLabels(r.Hours)
 
 	var cols, hits strings.Builder
 	marks := make([]markReadout, n)
@@ -681,7 +739,7 @@ func rhythmChart(r rhythmSpec) template.HTML {
 		var stack []seg
 		var cum int64
 		for i, p := range parts {
-			v := p.values[h]
+			v := value(p, h)
 			if v <= 0 {
 				continue
 			}
@@ -715,19 +773,19 @@ func rhythmChart(r rhythmSpec) template.HTML {
 			}
 			cols.WriteString(`</g>`)
 		}
-		// The whole hour's slot, full height, is the hit target: the pointer
-		// aims at an hour, never at a 10px column.
+		// The whole column's slot, full height, is the hit target: the pointer
+		// aims at a column, never at a 10px bar.
 		fmt.Fprintf(&hits, `<rect class="chart-hit" data-i="%d" x="%.2f" y="0" width="%.2f" height="%g"></rect>`, h, x, slot, rhythmH)
-		m := markReadout{Label: labels[h] + "-" + labels[h+1], Value: r.Unit.figure(totals[h]), At: markAt(cx, tops[h])}
+		m := markReadout{Label: r.Cols[h].Label, Value: r.Unit.figure(totals[h]), At: markAt(cx, tops[h])}
 		for _, p := range parts {
-			if p.values[h] > 0 {
-				m.Rows = append(m.Rows, markRow{Tone: p.tone, Value: r.Unit.figure(p.values[h]), Name: p.name})
+			if v := value(p, h); v > 0 {
+				m.Rows = append(m.Rows, markRow{Tone: p.tone, Value: r.Unit.figure(v), Name: p.name})
 			}
 		}
 		marks[h] = m
 	}
 
-	// The busiest hour's figure rides its cap, in HTML so it keeps its size
+	// The busiest column's figure rides its cap, in HTML so it keeps its size
 	// when the chart scales; near an edge it aligns inward instead of centering.
 	pcx := rhythmPadX + (float64(peak)+0.5)*slot
 	edge := ""
@@ -741,17 +799,17 @@ func rhythmChart(r rhythmSpec) template.HTML {
 		edge, pcx/rhythmW*100, tops[peak]/rhythmH*100, template.HTMLEscapeString(r.Unit.figure(totals[peak])))
 
 	var ticks strings.Builder
-	seenHour := map[int]bool{}
-	for h, t := range r.Hours {
-		if t.Minute() != 0 || t.Hour()%6 != 0 || seenHour[t.Hour()] {
+	for h, c := range r.Cols {
+		if c.Tick == "" {
 			continue
 		}
-		seenHour[t.Hour()] = true
-		cls := ""
-		if h == 0 {
+		cls, at := "", rhythmPadX+float64(h)*slot
+		if r.TickMid {
+			at += slot / 2
+		} else if h == 0 {
 			cls = ` class="first"`
 		}
-		fmt.Fprintf(&ticks, `<span%s style="left:%.2f%%">%s</span>`, cls, (rhythmPadX+float64(h)*slot)/rhythmW*100, t.Format("15:04"))
+		fmt.Fprintf(&ticks, `<span%s style="left:%.2f%%">%s</span>`, cls, at/rhythmW*100, template.HTMLEscapeString(c.Tick))
 	}
 
 	var key strings.Builder
@@ -763,15 +821,58 @@ func rhythmChart(r rhythmSpec) template.HTML {
 		key.WriteString(`</ul>`)
 	}
 
-	summary := fmt.Sprintf("%s, %d hours: %s in total; busiest %s with %s.",
-		cmp.Or(r.Label, "By hour"), n, r.Unit.figure(sum), marks[peak].Label, r.Unit.figure(totals[peak]))
-	return template.HTML(fmt.Sprintf(`<div class="chart chart-rhythm"%s><div class="chart-plot">`+
+	class := "chart chart-rhythm"
+	if r.Class != "" {
+		class += " " + template.HTMLEscapeString(r.Class)
+	}
+	summary := fmt.Sprintf("%s, %d %s: %s in total; busiest %s with %s.",
+		r.Label, n, r.Noun, r.Unit.figure(sum), marks[peak].Label, r.Unit.figure(totals[peak]))
+	return template.HTML(fmt.Sprintf(`<div class="%s"%s><div class="chart-plot">`+
 		`<svg class="chart-svg chart-rhythm-svg chart-walk" viewBox="0 0 %g %g" role="img" aria-label="%s" tabindex="0">`+
 		`%s<line class="chart-base" x1="0" x2="%g" y1="%g" y2="%g" vector-effect="non-scaling-stroke"></line>`+
 		`<g class="chart-cols">%s</g><g class="chart-hits">%s</g></svg>%s</div>`+
 		`<div class="chart-ticks" aria-hidden="true">%s</div>%s</div>`,
-		markAttr(markData{W: rhythmW, H: rhythmH, Start: peak, Marks: marks}), rhythmW, rhythmH, template.HTMLEscapeString(summary),
+		class, markAttr(markData{W: rhythmW, H: rhythmH, Start: peak, Marks: marks}), rhythmW, rhythmH, template.HTMLEscapeString(summary),
 		stripeDefs("rhythm", striped), rhythmW, rhythmBase, rhythmBase, cols.String(), hits.String(), capHTML, ticks.String(), key.String()))
+}
+
+// stackTable is the columns as a table: a row per column, a column per layer.
+// Columns with nothing in them render nothing.
+func stackTable(r stackSpec, head string) template.HTML {
+	if len(r.Cols) == 0 || len(r.Layers) == 0 {
+		return ""
+	}
+	t := dataTable{Caption: r.Label, Head: []string{head}}
+	for _, p := range r.Layers {
+		t.Head = append(t.Head, p.name)
+	}
+	t.Head = append(t.Head, "Total")
+	sums := make([]int64, len(r.Layers))
+	var all int64
+	for h, c := range r.Cols {
+		cells := []string{c.Label}
+		var tot int64
+		for k, p := range r.Layers {
+			var v int64
+			if h < len(p.values) {
+				v = max(p.values[h], 0)
+			}
+			cells = append(cells, r.Unit.figure(v))
+			tot += v
+			sums[k] += v
+		}
+		all += tot
+		t.Rows = append(t.Rows, append(cells, r.Unit.figure(tot)))
+	}
+	if all <= 0 {
+		return ""
+	}
+	t.Foot = []string{"Total"}
+	for _, s := range sums {
+		t.Foot = append(t.Foot, r.Unit.figure(s))
+	}
+	t.Foot = append(t.Foot, r.Unit.figure(all))
+	return t.html()
 }
 
 // ---------------------------------------------------------------------------
@@ -785,6 +886,17 @@ type rankRow struct {
 	Href  string // optional same-origin path or "#anchor"; a refused one renders the name as text
 	Peek  bool   // with an Href: the link opens in the detail pane (data-peek)
 	Title string // optional hover title on the name ("no longer exists")
+	// Segs, when set, draws the bar as these parts in their order, each in its
+	// own tone, with a 2px surface gap between them: Value split by an
+	// ordinal (the mishaps' hazard). Their values add up to Value.
+	Segs []rankSeg
+}
+
+// rankSeg is one part of a split ranked bar.
+type rankSeg struct {
+	Name  string
+	Tone  string // the class its mark and readout key wear (hazard-1..4, series-other)
+	Value int64  // zero or below draws nothing
 }
 
 // rankSpec is a whole's parts compared on one baseline: agent time by project.
@@ -816,8 +928,10 @@ func (r rankSpec) sorted() (rows []rankRow, total, top int64) {
 
 // rankBars renders ranked horizontal bars in one ink tone, largest first: a
 // name, a bar from a shared baseline with a rounded data end, and the figure,
-// per row. With an accepted Href the name is a link (with data-peek when Peek
-// is set); without one it is text. Nothing to rank renders nothing.
+// per row. A row with Segs splits its bar into its parts' tones instead, and
+// its readout lists them. With an accepted Href the name is a link (with
+// data-peek when Peek is set); without one it is text. Nothing to rank renders
+// nothing.
 func rankBars(r rankSpec) template.HTML {
 	rows, total, top := r.sorted()
 	if total <= 0 {
@@ -841,12 +955,27 @@ func rankBars(r rankSpec) template.HTML {
 		}
 		fig := r.Unit.figure(row.Value)
 		bar := "" // a row at zero keeps its place and figure, and draws no bar
+		m := markReadout{Label: row.Name, Value: fig, Sub: chartShare(row.Value, total) + " of " + r.Unit.figure(total)}
 		if row.Value > 0 {
-			bar = fmt.Sprintf(`<span class="chart-rank-bar" style="width:%.2f%%"></span>`, float64(row.Value)/float64(top)*100)
+			width := float64(row.Value) / float64(top) * 100
+			var segs strings.Builder
+			for _, sg := range row.Segs {
+				if sg.Value <= 0 {
+					continue
+				}
+				tone := template.HTMLEscapeString(sg.Tone)
+				fmt.Fprintf(&segs, `<i class="chart-rank-seg %s" style="flex-grow:%.3f"></i>`, tone, float64(sg.Value)/float64(row.Value)*100)
+				m.Rows = append(m.Rows, markRow{Tone: sg.Tone, Value: r.Unit.figure(sg.Value), Name: sg.Name})
+			}
+			if segs.Len() > 0 {
+				bar = fmt.Sprintf(`<span class="chart-rank-bar is-split" style="width:%.2f%%">%s</span>`, width, segs.String())
+			} else {
+				bar = fmt.Sprintf(`<span class="chart-rank-bar" style="width:%.2f%%"></span>`, width)
+			}
 		}
 		fmt.Fprintf(&b, `<li class="chart-rank-row" data-i="%d">%s<span class="chart-rank-track" aria-hidden="true">%s</span><span class="chart-rank-fig">%s</span></li>`,
 			i, nameHTML, bar, template.HTMLEscapeString(fig))
-		marks = append(marks, markReadout{Label: row.Name, Value: fig, Sub: chartShare(row.Value, total) + " of " + r.Unit.figure(total)})
+		marks = append(marks, m)
 	}
 	return template.HTML(`<div class="chart chart-rank"` + markAttr(markData{Marks: marks}) + `><ol class="chart-rank-list" aria-label="` +
 		template.HTMLEscapeString(rankSummary(r, rows)) + `">` + b.String() + `</ol></div>`)
@@ -940,6 +1069,38 @@ func mixBar(m mixSpec) template.HTML {
 	return template.HTML(`<div class="chart chart-mix"` + markAttr(markData{Start: start, Marks: marks}) +
 		`><div class="chart-mix-bar chart-walk" role="img" aria-label="` + template.HTMLEscapeString(sum.String()) + `" tabindex="0">` +
 		bar.String() + `</div><ul class="chart-legend chart-mix-legend">` + list.String() + `</ul></div>`)
+}
+
+// splitBar renders a thin 8px whole split into the caller's parts, in their
+// order and each in its own tone (rankSeg.Tone), with a 2px surface gap
+// between them and no text on the bar: the figures live beside it, in the
+// caller's own legend (the Mishaps hazard tiles). Nothing in the whole renders
+// nothing.
+func splitBar(label string, parts []rankSeg) template.HTML {
+	var total int64
+	for _, p := range parts {
+		total += max(p.Value, 0)
+	}
+	if total <= 0 {
+		return ""
+	}
+	var bar, sum strings.Builder
+	sum.WriteString(cmp.Or(label, "Split") + ": " + unitCount.figure(total) + " in total")
+	for i, p := range parts {
+		v := max(p.Value, 0)
+		if v > 0 {
+			fmt.Fprintf(&bar, `<i class="chart-mix-seg %s" style="flex-grow:%.3f"></i>`, template.HTMLEscapeString(p.Tone), float64(v)/float64(total)*100)
+		}
+		if i == 0 {
+			sum.WriteString(". ")
+		} else {
+			sum.WriteString(", ")
+		}
+		sum.WriteString(p.Name + " " + chartShare(v, total))
+	}
+	sum.WriteString(".")
+	return template.HTML(`<div class="chart-mix-bar chart-split-bar" role="img" aria-label="` + template.HTMLEscapeString(sum.String()) + `">` +
+		bar.String() + `</div>`)
 }
 
 // ---------------------------------------------------------------------------
@@ -1270,53 +1431,44 @@ func ringTable(r ringSpec) template.HTML {
 }
 
 // rhythmTable is the rhythm as a table: a row per hour, a column per series.
-func rhythmTable(r rhythmSpec) template.HTML {
-	n := len(r.Hours)
-	parts := r.parts()
-	if n == 0 || len(parts) == 0 {
-		return ""
-	}
-	labels := clockLabels(r.Hours)
-	t := dataTable{Caption: cmp.Or(r.Label, "By hour"), Head: []string{"Hour"}}
-	for _, p := range parts {
-		t.Head = append(t.Head, p.name)
-	}
-	t.Head = append(t.Head, "Total")
-	sums := make([]int64, len(parts))
-	var all int64
-	for h := range n {
-		cells := []string{labels[h] + "-" + labels[h+1]}
-		var tot int64
-		for k, p := range parts {
-			cells = append(cells, r.Unit.figure(p.values[h]))
-			tot += p.values[h]
-			sums[k] += p.values[h]
-		}
-		all += tot
-		t.Rows = append(t.Rows, append(cells, r.Unit.figure(tot)))
-	}
-	if all <= 0 {
-		return ""
-	}
-	t.Foot = []string{"Total"}
-	for _, s := range sums {
-		t.Foot = append(t.Foot, r.Unit.figure(s))
-	}
-	t.Foot = append(t.Foot, r.Unit.figure(all))
-	return t.html()
-}
+func rhythmTable(r rhythmSpec) template.HTML { return stackTable(r.stack(), "Hour") }
 
-// rankTable is the ranked bars as a table, largest first.
+// rankTable is the ranked bars as a table, largest first. Split bars add a
+// column per part, named as the parts are, in the order they first appear.
 func rankTable(r rankSpec) template.HTML {
 	rows, total, _ := r.sorted()
 	if total <= 0 {
 		return ""
 	}
-	t := dataTable{Caption: cmp.Or(r.Label, "Ranked"), Head: []string{"Name", "Value", "Share"}}
+	var parts []string
 	for _, row := range rows {
-		t.Rows = append(t.Rows, []string{row.Name, r.Unit.figure(row.Value), chartShare(row.Value, total)})
+		for _, sg := range row.Segs {
+			if !slices.Contains(parts, sg.Name) {
+				parts = append(parts, sg.Name)
+			}
+		}
 	}
-	t.Foot = []string{"Total", r.Unit.figure(total), "100%"}
+	t := dataTable{Caption: cmp.Or(r.Label, "Ranked"), Head: append(append([]string{"Name"}, parts...), "Value", "Share")}
+	sums := make([]int64, len(parts))
+	for _, row := range rows {
+		cells := []string{row.Name}
+		for k, name := range parts {
+			var v int64
+			for _, sg := range row.Segs {
+				if sg.Name == name {
+					v += max(sg.Value, 0)
+				}
+			}
+			sums[k] += v
+			cells = append(cells, r.Unit.figure(v))
+		}
+		t.Rows = append(t.Rows, append(cells, r.Unit.figure(row.Value), chartShare(row.Value, total)))
+	}
+	t.Foot = []string{"Total"}
+	for _, v := range sums {
+		t.Foot = append(t.Foot, r.Unit.figure(v))
+	}
+	t.Foot = append(t.Foot, r.Unit.figure(total), "100%")
 	return t.html()
 }
 

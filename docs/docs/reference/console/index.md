@@ -1654,25 +1654,58 @@ no card.
 
 `/console/mishaps`
 
-Every mishap agents reported at `session_end`, newest first, for a recurrence
-review: which kinds keep happening, and which memories fail to prevent them. Its
-sidebar row is under Live, at every level, with a count of the reports since you
-last marked them reviewed (nothing at zero), and `g` then `f` opens it; the
-Overview's mishap card and the check-in's mishap count open it too.
+Every mishap agents reported at `session_end`, for a recurrence review: which
+kinds keep happening, how hazardous they are, when and where, and which
+memories fail to prevent them. The analysis comes first, then the reports,
+newest first. Its sidebar row is under Live, at every level, with a count of
+the reports since you last marked them reviewed (nothing at zero), and `g` then
+`f` opens it; the Overview's mishap card and the check-in's mishap count open
+it too.
 
-- **Type chips** - All, then each type with its count - `shell-trap`,
-  `wrong-target`, `live-state`, `ignored-warning`, `fabricated`, `stray-file`,
-  `skipped-step`, `guard-refusal`, `other` - and
+Hazard is how much harm a kind of mishap can do, read from its type alone
+([the types](https://thereisnospoon.org/docs/concepts/sessions/#mishaps)): **critical** (`live-state`),
+**high** (`wrong-target`, `ignored-warning`, `fabricated`), **moderate**
+(`stray-file`, `skipped-step`) and **low** (`shell-trap`, `guard-refusal`).
+`other` and untyped reports are **unrated**. It rates the kind, never one
+report: a harmless `wrong-target` and a costly one share it. Each level keeps
+one step of a warm ramp everywhere on the page, light to dark on the light
+theme and dim to bright on the dark one, and unrated reports wear the neutral.
+
+- **By hazard** - a bar split by hazard over a tile for each level, the most
+  hazardous first, then the unrated reports, beside **All**. Each tile shows
+  its count, its share and the types it rates; click one to keep only its
+  reports, and click it again to clear that. The counts cover the project and
+  window in view whatever is selected. A window other than all time compares
+  each count with the window of the same length before it, and a rise is
+  judged bad. There is no comparison while that earlier window reaches back
+  before the project's first report, since a rise from nothing would be made
+  up.
+- **Type chips** - All, then each type with its count and its hazard's
+  swatch - `shell-trap`, `wrong-target`, `live-state`, `ignored-warning`,
+  `fabricated`, `stray-file`, `skipped-step`, `guard-refusal`, `other` - and
   **untyped**: reports that named no type, among them every report written
   before types existed. The counts cover the project and window in view
-  whatever type is selected; point at a chip for what its type means.
+  whatever type is selected; point at a chip for its hazard and what its type
+  means. A type chip replaces a hazard filter, and a hazard tile a type filter.
+- **Over time** - the reports the filters select as columns stacked by hazard,
+  the most hazardous at the base: an hour a column for the last 24 hours, a
+  day for windows up to about three months (all time starts at the oldest
+  report), then a week, then a month. Point at a column for its counts by
+  hazard; **Show as table** reads the same numbers.
+- **By project** - where the type or hazard filter's reports in the window
+  happen, a bar per project split by hazard, the busiest eight drawn and the
+  rest counted under them (the table lists every one). A project filter
+  leaves it whole, so you can see where that project stands. Click a project
+  to keep only its reports.
 - **Your review** - how many reports arrived since you last marked them
   reviewed, whatever the filters, with **Mark reviewed**, and a **new** mark
   on each of those reports. Marking them reviewed clears the Overview's
   mishap card until another report arrives; it marks through the newest
   report the page drew, so one that arrives while you read stays new.
-- **Reports** - each with its type (or `untyped`), its text with the type
-  prefix taken off, its project (click it to keep only that scope's reports),
+- **Reports** - each with its type (or `untyped`) and its hazard's swatch,
+  its left edge in its hazard's step (an unrated report keeps the plain edge),
+  its text with the type prefix taken off, its project (click it to keep only
+  that scope's reports),
   the session that reported it with its agent, and the memories it named.
   A report relayed for a subagent says who it is for (**for agent x**): the
   name its prefix gave in parentheses before the colon
@@ -1695,11 +1728,18 @@ Overview's mishap card and the check-in's mishap count open it too.
   gardener proposes a warn trigger for such a memory, to put it in front of
   the agent at the command itself ([Gardener](#gardener)).
 
-Filters: `?type=` (a type, or `untyped`), `?project=` (a slug, or `global`),
-and the window `?w=24h|7d|30d|all` (all time by default) or `?days=N`. A value
-the page cannot read is a 400 naming what it takes. `?format=json` answers
-`total`, `types` (each with its `count` and `meaning`), `shown` (the reports the
-filters select), `mishaps` (each with `type`, `attribution` when it names one,
+Filters: `?type=` (a type, or `untyped`) or `?hazard=` (`low`, `moderate`,
+`high`, `critical`, or `unrated`), never both; `?project=` (a slug, or
+`global`); and the window `?w=24h|7d|30d|all` (all time by default) or
+`?days=N`. A value the page cannot read is a 400 naming what it takes.
+`?format=json` answers `total`, `compared` and `priorTotal` (whether the window
+is compared with the one before it, and that window's total), `hazards` (each
+with its `count`, `meaning`, the `types` it rates, and `prior` while compared),
+`types` (each with its `count`, `meaning` and `hazard`), `bucket` and
+`timeline` (the columns, each with its `start`, `total` and `counts` by
+hazard), `projects` (each with its `count` and `counts` by hazard), `shown` (the
+reports the filters select), `mishaps` (each with `type`, `hazard`,
+`attribution` when it names one,
 `text`, the recorded `description`, `project`, `sessionId`, `session` and
 `memories`), `memories` (each with its `count`, and `surfaced`, the times it
 surfaced in the window, all time from the retrieval statistics and a narrower
