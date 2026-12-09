@@ -594,23 +594,23 @@ func busyMinutes(seconds int) int64 { return int64((seconds + 30) / 60) }
 const busyFromAgentTitle = "No busy time was recorded (a Codex session, or one harvested before busy time was " +
 	"measured), so its agent time stands in"
 
-// runSplit words a run time for its tooltip: what busy time counts, and with
-// background commands in it, how it splits -- "Busy 2h 59m: 35m in turns,
-// 2h 24m background commands". The two parts add up to the whole as printed.
+// busyCounts says what busy time counts and leaves out, for its tooltips.
+const busyCounts = "Busy time counts the agent's turns (its model, its tool calls and its subagents); " +
+	"background commands running on their own, waits on you and idle time are left out."
+
+// runSplit words a run time for its tooltip: its busy time (the turns), the
+// time its background commands ran on their own beside it, not counted, and
+// what busy time counts -- "Busy 35m. Background commands ran on their own
+// for 2h 24m more: not counted. Busy time counts ...". "" for no run time.
 func runSplit(t core.RunTotal) string {
 	if t.Seconds <= 0 {
 		return ""
 	}
-	const counts = " Busy time counts the agent's turns (its model, its tool calls and its subagents) and the " +
-		"background commands it waited on; waits on you and idle time are left out."
-	all := runFigure(t.Seconds)
-	if t.Background <= 0 {
-		return "Busy " + all + "." + counts
+	out := "Busy " + busyFigure(t.Turns()) + "."
+	if t.Background > 0 {
+		out += " Background commands ran on their own for " + busyFigure(t.Background) + " more: not counted."
 	}
-	bg := (t.Background + 30) / 60
-	turns := max(0, (t.Seconds+30)/60-bg)
-	return "Busy " + all + ": " + diary.Duration(turns) + " in turns, " + runFigure(t.Background) +
-		" background commands." + counts
+	return out + " " + busyCounts
 }
 
 // dyReason is one fact that put a thread in the spotlight.
@@ -925,8 +925,7 @@ func busyTileTitle(f diary.Facts) string {
 		parts = append(parts, strings.Replace(runSplit(core.RunTotal{Seconds: f.RunSeconds, Background: f.RunBackground}),
 			"Busy ", "The day's sessions were busy ", 1))
 	} else {
-		parts = append(parts, "Busy time counts the agent's turns (its model, its tool calls and its subagents) and "+
-			"the background commands it waited on; waits on you and idle time are left out.")
+		parts = append(parts, busyCounts)
 	}
 	if f.BusyFromAgent > 0 {
 		parts = append(parts, plural(f.BusyFromAgent, "session", "sessions")+" recorded no busy time (a Codex "+
@@ -1150,6 +1149,11 @@ func buildSession(sd diary.SessionDay) dySession {
 		Busy:       runFigure(sd.Busy), BusyTitle: runSplit(sd.Run), ByAgent: sd.BusyFromAgent,
 		Minutes: diary.Duration(sd.Minutes), Tokens: compactNum(sd.Tokens.Total),
 		Unreported: sd.Unreported, Shared: sd.Shared, Started: sd.Started, Ended: sd.Ended,
+	}
+	if out.Busy == "" && sd.Run.Seconds > 0 {
+		// Only its background commands ran on the day (a build past
+		// midnight): a record of no busy time, not a missing one.
+		out.Busy = busyFigure(0)
 	}
 	switch {
 	case sd.BusyFromAgent:

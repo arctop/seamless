@@ -149,10 +149,11 @@ type Facts struct {
 	// wall-clock time.
 	Minutes int `json:"minutes"`
 	// Busy is the day's busy time, in seconds, the Diary's leading time
-	// figure: each session-day's run time (RunSeconds), or where a session
-	// recorded none, its agent time. Sessions at work at once add up; a
-	// session's subagents add nothing of their own. BusyFromAgent counts the
-	// session-days counted by their agent time.
+	// figure: each session-day's run time in turns (RunSeconds less
+	// RunBackground), or where a session recorded none, its agent time.
+	// Sessions at work at once add up; a session's subagents add nothing of
+	// their own. BusyFromAgent counts the session-days counted by their agent
+	// time.
 	Busy          int `json:"busy"`
 	BusyFromAgent int `json:"busyFromAgent,omitempty"`
 	// Tokens and Output are the model tokens counted on the day (Usage.Tokens'
@@ -163,8 +164,9 @@ type Facts struct {
 	// (core.RunBucket), each session's wall clock apart, so sessions at work
 	// at once add up; a session's subagents add nothing of their own.
 	// RunBackground is the part of it when only background commands were
-	// running. Both are 0 where no session recorded run time (a Codex session,
-	// a Claude Code session harvested before run time was).
+	// running, which busy time leaves out. Both are 0 where no session
+	// recorded run time (a Codex session, a Claude Code session harvested
+	// before run time was).
 	RunSeconds    int `json:"runSeconds,omitempty"`
 	RunBackground int `json:"runBackground,omitempty"`
 	// Sessions counts the session-days: the sessions with ledger buckets,
@@ -417,15 +419,16 @@ type SessionDay struct {
 	Minutes int             `json:"minutes"`
 	Tokens  core.TokenUsage `json:"tokens"`
 	Hours   []int           `json:"hours"`
-	// Busy is its busy time on the day, in seconds: its run time, or with
-	// BusyFromAgent set, where it recorded none, its agent time. BusyHours
-	// splits it by local hour (aligned with Usage.Hours).
+	// Busy is its busy time on the day, in seconds: its run time in turns
+	// (Run.Turns), or with BusyFromAgent set, where it recorded none, its
+	// agent time. BusyHours splits it by local hour (aligned with
+	// Usage.Hours).
 	Busy          int   `json:"busy"`
 	BusyFromAgent bool  `json:"busyFromAgent,omitempty"`
 	BusyHours     []int `json:"busyHours"`
 	// Run is its run time on the day, in seconds, and the part of it when
-	// only its background commands were running (Facts.RunSeconds); zero
-	// when it recorded none.
+	// only its background commands were running (Facts.RunSeconds), which
+	// Busy leaves out; zero when it recorded none.
 	Run core.RunTotal `json:"run,omitzero"`
 	// Unreported is set when the session has no token record at all.
 	// Approximate when it is from before the ledger: its stored total counts

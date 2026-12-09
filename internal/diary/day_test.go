@@ -428,6 +428,11 @@ func TestDay_RunTime(t *testing.T) {
 	require.Equal(t, core.RunTotal{Seconds: 420, Background: 420}, days[d].Run, "it ran on the day: a session-day of it")
 	require.Equal(t, 4, e.Facts.Sessions)
 
+	require.Equal(t, 1500-480, days[a].Busy, "busy time is its turns: its background part is left out")
+	require.Zero(t, days[d].Busy, "only its build ran on the day: busy for none of it")
+	require.False(t, days[d].BusyFromAgent, "a run record of no turns is no busy time, not agent time standing in")
+	require.Equal(t, 900+600+300+420-(480+420)+5*60, e.Facts.Busy, "c's agent time stands in for its missing record")
+
 	m, err := monthAt(f.ctx, f.db, nine, nine.AddDate(1, 0, 0), f.loc)
 	require.NoError(t, err)
 	found := false
@@ -438,6 +443,65 @@ func TestDay_RunTime(t *testing.T) {
 		}
 	}
 	require.True(t, found, e.Day)
+}
+
+// Busy time counts a session's turns, never the time only its background
+// commands ran: a background wait -- a poll for a deploy, a `seam task wait`
+// on another agent -- that runs all night is no work. The run record keeps
+// it, the hours it alone filled are busy for none of it, and a night of
+// waiting leaves a session as short as its turns were (2026-12-08: three such
+// waits drew a flat 3h in every hour of the night).
+func TestDay_BusyLeavesOutBackgroundOnly(t *testing.T) {
+	f := dmOpen(t, time.UTC)
+	one, eight := f.at(2026, 11, 18, 1, 0), f.at(2026, 11, 18, 8, 0)
+	w := f.session(dmSession{Project: "example-ops", Created: one, Updated: eight.Add(time.Hour), Model: "claude-x"})
+	f.work(w, one, 4, 4_000, "claude-x", core.UsageThreadMain)
+	f.run(w, one, 300, 60) // the turn that launches the wait, then the wait alone
+	waits := 0
+	for q := one.Add(15 * time.Minute); q.Before(eight); q = q.Add(15 * time.Minute) {
+		f.run(w, q, 900, 900) // nothing but the wait
+		waits++
+	}
+	f.work(w, eight, 2, 2_000, "claude-x", core.UsageThreadMain)
+	f.run(w, eight, 240, 0) // the turn its end opened
+
+	e := f.day(one)
+	require.Equal(t, 300+waits*900+240, e.Facts.RunSeconds, "the run record keeps the wait")
+	require.Equal(t, 60+waits*900, e.Facts.RunBackground)
+	require.Equal(t, 240+240, e.Facts.Busy)
+	require.Equal(t, e.Facts.Busy, e.Usage.Busy)
+
+	var sd SessionDay
+	for _, th := range slices.Concat(e.Spotlight, e.Also) {
+		for _, s := range th.Sessions {
+			if s.Session.ID == w {
+				sd = s
+			}
+		}
+	}
+	for _, s := range e.Short.Sessions {
+		if s.Session.ID == w {
+			sd = s
+		}
+	}
+	require.Equal(t, w, sd.Session.ID)
+	require.Equal(t, 480, sd.Busy)
+	require.False(t, sd.BusyFromAgent)
+	require.True(t, sd.Minor, "six minutes of turns: a short session, however long it waited")
+	require.Equal(t, 240, sd.BusyHours[1])
+	require.Equal(t, 240, sd.BusyHours[8])
+	for h := 2; h < 8; h++ {
+		require.Zero(t, sd.BusyHours[h], "hour %d held only the wait", h)
+		require.Zero(t, e.Usage.Hours[h].Busy, "hour %d held only the wait", h)
+	}
+
+	m, err := monthAt(f.ctx, f.db, one, one.AddDate(1, 0, 0), f.loc)
+	require.NoError(t, err)
+	for _, md := range m.Days {
+		if md.Day == e.Day {
+			require.Equal(t, e.Facts, md.Facts, "the month's day counts the same")
+		}
+	}
 }
 
 // Busy time leads the Diary's time figures: a session-day's run time, or

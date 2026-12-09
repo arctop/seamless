@@ -14,6 +14,12 @@ import "time"
 // it add none of their own, where agent time (UsageBucket.ActiveMinutes)
 // counts each agent apart. Only a Claude Code transcript records it
 // (harvest.ClaudeHarvest); a Codex session has none.
+//
+// The part when only background commands were running is kept apart
+// (Background), and the Diary's busy time leaves it out (Turns): a background
+// command runs to its end as often to wait -- a poll for a deploy, a tag,
+// another agent's task -- as to work, and nothing in a transcript tells the
+// two apart.
 
 // RunBucketSeconds is how many seconds a bucket spans: the most run time a
 // bucket can hold.
@@ -32,6 +38,10 @@ type RunBucket struct {
 	Background int `json:"background,omitempty"`
 }
 
+// Turns is the part of Seconds when the session's own turns or its subagents
+// were running: Seconds less Background.
+func (b RunBucket) Turns() int { return max(0, b.Seconds-b.Background) }
+
 // Aligned reports whether Bucket is the start of a quarter-hour.
 func (b RunBucket) Aligned() bool { return b.Bucket.Equal(UsageBucketStart(b.Bucket)) }
 
@@ -47,6 +57,10 @@ type RunTotal struct {
 	Seconds    int `json:"seconds"`
 	Background int `json:"background,omitempty"`
 }
+
+// Turns is the part of the run time when the session's own turns or its
+// subagents were running: Seconds less Background.
+func (t RunTotal) Turns() int { return max(0, t.Seconds-t.Background) }
 
 // SumRun adds rows' run time up.
 func SumRun(rows []RunBucket) RunTotal {
