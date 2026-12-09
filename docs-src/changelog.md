@@ -15,6 +15,14 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.12.2 {#v0-12-2}
+
+Released 2026-12-09 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.2)
+
+### Fixes
+
+- fix(diary): busy time counts turns only, never background waits (#68)
+
 ## v0.12.1 {#v0-12-1}
 
 Released 2026-12-08 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.1)
