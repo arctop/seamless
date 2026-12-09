@@ -1142,8 +1142,9 @@ at all with fewer than 3. Today's tiles show no change, since part of a day
 against a whole one would read as a fall every morning, and its busy time and
 tokens say "so far". The busy time tile adds the day's
 [agent time](#diary-usage) ("agent time *9h 12m*"), and its tooltip what each
-counts, how the busy time splits between turns and background commands, and
-how many sessions recorded no busy time; on a day none of whose sessions did,
+counts, how long background commands ran on their own beside the busy time
+(not counted), and how many sessions recorded no busy time; on a day none of
+whose sessions did,
 it says "agent time: no busy record" instead. Each tile jumps to the part of
 the entry that lists what it counts.
 
@@ -1278,23 +1279,30 @@ than whole:
 
 **Busy time** leads the Diary's time figures: the first tile, the day rhythm,
 each session's line and each thread's, the projects, the headline and the
-rail. It is a session's run time, or, for a session that recorded none, its
-agent time, marked "by agent time" wherever it shows.
+rail. It is the part of a session's run time spent in turns, or, for a
+session that recorded no run time, its agent time, marked "by agent time"
+wherever it shows.
 
-**Run time** is how long a session was working, by the
-clock: the agent's turns (its model and its tool calls), its subagents, and
-the background commands it started that ran to their end. It leaves out every wait: on you (a prompt, a
+**Run time** is how long a session was working, by the clock: the agent's
+turns (its model and its tool calls) and its subagents, plus, kept apart, the
+time its background commands ran on their own. It leaves out every wait: on you (a prompt, a
 permission you decided, a question the agent asked you, a plan it showed you)
 and on nothing at all (a session left open). A turn is read from the
 transcript's own timestamps: the time between two lines counts when a turn is
 open and the later line shows work went on until it (a model message, a
 tool's result, a compaction), so a long tool run counts and idle never does.
 A session's subagents add only the time they worked while the agent itself
-did not, and a background command counts from its launch to the notice that
-it completed or failed; one killed or stopped (a dev server left running) never
-counts. The part of the run time when only background commands were running is
-kept apart, and a session's line says "*51m* busy" with the split in its
-tooltip ("Busy 2h 59m: 35m in turns, 2h 24m background commands"). Run time is
+did not. A background command is timed from its launch to the notice that it
+completed or failed (one killed or stopped, such as a dev server left running,
+has no end and is never timed), and the part of the run time when only
+background commands were running is kept apart from the turns. **Busy time
+leaves that part out.** A background command that ends on its own is as often
+a wait as work: a loop polling for a deploy or a tag, `seam task wait` on
+another agent's task, `gh pr checks --watch`. Left in, a few agents waiting
+overnight would show as busy every hour of the night. A background build or
+test still counts while a turn is open beside it. A session's line says
+"*35m* busy", and its tooltip names what ran on its own beside it ("Busy 35m.
+Background commands ran on their own for 2h 24m more: not counted."). Run time is
 each session's own: two sessions at work at once make twice the clock, but a
 session's subagents never do, which is where it differs from agent time. Only
 a Claude Code transcript records it, read whenever its usage is; a Codex
@@ -1395,7 +1403,8 @@ and its bounds (`day`, `start`, `end`, `hours`, `today`), `headline`,
 `character` (`word` and `rule`), `facts` (the tiles' and the character's
 counts: `busy` and `busyFromAgent`, the busy time in seconds and the
 session-days counted by their agent time, beside `minutes`, with `runSeconds`
-and `runBackground` on a day with run time; a session-day carries its own as
+and `runBackground` on a day with run time, the run time's background part
+being the one busy time leaves out; a session-day carries its own as
 `busy`, `busyFromAgent`, `busyHours` and `run`), `usage` (by agent, project and hour, with the token mix,
 `unreported` and `approximate`), `spotlight` and `also` (the threads, each with
 its `score` and `reasons`), `short`, `kept`, `moments`, `sessionsStarted` and

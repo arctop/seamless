@@ -43,7 +43,9 @@ import (
 //     or failed. One that was killed or stopped never reports an end of its
 //     own, so it never counts: a dev server left running is no work. The
 //     time only background commands account for is kept apart
-//     (core.RunBucket.Background).
+//     (core.RunBucket.Background), and the Diary's busy time leaves it out:
+//     one that ends on its own is as often a wait (a poll for a deploy,
+//     `seam task wait`) as work, and nothing here tells them apart.
 //
 // Claude Code's own turn_duration lines are not used: a turn that a task
 // notification or another agent's message opened can report a duration

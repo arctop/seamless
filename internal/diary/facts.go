@@ -213,13 +213,17 @@ func (s *span) count(d dayRows) *tally {
 	return t
 }
 
-// busyOf is a session-day's busy time in seconds: its run time, or where it
-// recorded none -- a Codex session, a Claude Code session harvested before run
-// time was -- its agent time, fromAgent set.
+// busyOf is a session-day's busy time in seconds: the part of its run time
+// when its turns ran (core.RunTotal.Turns), or where it recorded none -- a
+// Codex session, a Claude Code session harvested before run time was -- its
+// agent time, fromAgent set. The part when only its background commands ran
+// never counts: a background wait (a poll for a deploy, `seam task wait`)
+// would read as hours of work. A run record that is all background is a busy
+// time of none, never agent time standing in.
 func busyOf(run core.RunTotal, minutes int) (seconds int, fromAgent bool) {
 	switch {
 	case run.Seconds > 0:
-		return run.Seconds, false
+		return run.Turns(), false
 	case minutes > 0:
 		return minutes * 60, true
 	}
@@ -227,8 +231,8 @@ func busyOf(run core.RunTotal, minutes int) (seconds int, fromAgent bool) {
 }
 
 // busyHours is a session-day's busy time by local hour of the day starting at
-// lo, n hours long, in seconds: its run rows', or where its busy time is its
-// agent time, its ledger rows' minutes.
+// lo, n hours long, in seconds: its run rows' turns (busyOf), or where its
+// busy time is its agent time, its ledger rows' minutes.
 func (u *sessionUse) busyHours(lo time.Time, n int) []int {
 	out := make([]int, n)
 	if u.busyFromAgent {
@@ -238,7 +242,7 @@ func (u *sessionUse) busyHours(lo time.Time, n int) []int {
 		return out
 	}
 	for _, r := range u.runRows {
-		out[hourOf(r.Bucket, lo, n)] += r.Seconds
+		out[hourOf(r.Bucket, lo, n)] += r.Turns()
 	}
 	return out
 }

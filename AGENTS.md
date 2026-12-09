@@ -1575,9 +1575,15 @@ URLs and no feature state.
   summing threads or cards. A session with totals and no rows predates the
   ledger: it counts only on the day it ended, marked approximate.
 - **Busy time leads the time figures; agent time classifies.** A
-  session-day's busy time (`busyOf` in `facts.go`) is its run time, or where
-  it recorded none (Codex, a harvest from before run time), its agent time,
-  marked `BusyFromAgent` -- never a zero. The tiles, the rhythm, the session
+  session-day's busy time (`busyOf` in `facts.go`) is its run time in turns
+  (`core.RunTotal.Turns`: seconds less background), or where it recorded none
+  (Codex, a harvest from before run time), its agent time, marked
+  `BusyFromAgent` -- never a zero for a missing record. The background-only
+  part never counts (owner, 2026-12-08): a background command that ends on its
+  own is as often a wait (a deploy poll, `seam task wait`) as work, and three
+  such waits once drew a flat 3h in every hour of a night. Never add it back
+  into a busy figure, the rhythm or `busyHours`; it stays in the ledger and in
+  the tooltips, named as not counted. The tiles, the rhythm, the session
   and thread figures, the projects' order, the headline and the rail read
   busy time; the character, `TopShare`, the spotlight's score and the agent
   colors (`agentWeight`) stay on agent time, which their thresholds were
