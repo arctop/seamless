@@ -1,14 +1,16 @@
 package console
 
-// The family page (plan family-fences-board-warrants, FF6): the fenced
-// families, each with its members and their roles, its level, its standing
-// flows and its change record, and the open families as Settings › Workspaces
-// keeps them. Every change to a fenced family -- fence, attach, detach, role,
-// level, flow add, flow end, unfence -- is previewed first
-// (store.PreviewFamilyChange: the effects by unit, and the counts the apply
-// acts on as they stand then), then applied with the preview's hash
-// (store.ApplyFamilyChange recomputes it inside its write and refuses a world
-// that moved since: the owner is shown the new preview).
+// The Families screen: every family, open and fenced, on one page. An open
+// family shares its members' recent findings in each other's briefings
+// (families_open.go makes, changes and deletes one); a fenced family is also
+// an isolation unit (plan family-fences-board-warrants, FF6), with its members
+// and their roles, its level, its standing flows and its change record. Every
+// change to a fenced family -- fence, attach, detach, role, level, flow add,
+// flow end, unfence -- is previewed first (store.PreviewFamilyChange: the
+// effects by unit, and the counts the apply acts on as they stand then), then
+// applied with the preview's hash (store.ApplyFamilyChange recomputes it inside
+// its write and refuses a world that moved since: the owner is shown the new
+// preview).
 //
 // The proof (owner answers R1 and F7):
 //
@@ -30,10 +32,11 @@ package console
 // hash another one. What it shows is metadata -- names, levels, kinds, ids,
 // hashes and times -- never a project's content.
 //
-// Off, nothing shows: with family_fences off and no fenced family every route
-// here answers as a switched-off feature does. A fence that exists keeps
-// holding with the switch off, so the page still shows it, read-only, and the
-// changes wait for the switch.
+// The open families are core: the screen and a family's page answer whatever
+// the switch says. Fences are the optional part: with family_fences off and no
+// fenced family the page draws no fence and no fence change answers; a fence
+// that exists keeps holding with the switch off, so the page still shows it,
+// read-only, and its changes wait for the switch.
 
 import (
 	"context"
@@ -59,31 +62,58 @@ import (
 const familiesPath = "/console/families"
 
 // familiesScreen is the Families screen's registry entry. Like Warrants it is
-// not in screens: it shows while family fences are on, and also while they
-// are off with a fence that still holds (the page is read-only then), which
-// the registry's feature gate cannot say. withFamiliesScreen places it, in
-// the Server group (what agents can reach), while the family pages show. Its
-// chord is z.
+// not in screens, because when it shows is more than one level and one
+// feature can say: it is the home of every family, open ones included, so it
+// shows from Standard (the level Settings > Workspaces, their home before it,
+// shows at); and while family fences are on, or a fenced family still holds,
+// it shows at every level as the feature's screen, which Settings > Features'
+// Family fences row links. familiesNav chooses; withFamiliesScreen places it,
+// in the Server group (what agents can reach). Its chord is z.
 var familiesScreen = screen{ID: "families", Label: "Families", Icon: "folder-tree", Href: familiesPath, Group: groupServer, Key: "z",
 	Min: levelBasic, Feature: features.FamilyFences, NavRow: true}
 
-// withFamiliesScreen returns visible with the Families screen after the
-// Server group's last entry (ahead of Settings when the level shows no Server
-// screen) when shown, or visible itself.
+// familiesCoreScreen is the Families screen offered for the open families
+// alone: from Standard, owned by no feature, so no feature's row links it.
+var familiesCoreScreen = func() screen {
+	sc := familiesScreen
+	sc.Min, sc.Feature = levelStandard, ""
+	return sc
+}()
+
+// familiesNav is the Families screen a request is offered, and whether it is
+// offered at all: the feature's screen while the fence surfaces show
+// (familiesOffered), else the core screen from Standard.
+func (s *Service) familiesNav(ctx context.Context, feats config.Features, lvl level) (screen, bool) {
+	if s.familiesOffered(ctx, feats) {
+		return familiesScreen, true
+	}
+	return familiesCoreScreen, lvl >= familiesCoreScreen.Min
+}
+
+// withFamiliesScreen returns visible with the Families screen (the feature's
+// entry) after the Server group's last entry, as placeFamiliesScreen places
+// it, when shown, or visible itself.
 func withFamiliesScreen(visible []screen, shown bool) []screen {
+	return placeFamiliesScreen(visible, familiesScreen, shown)
+}
+
+// placeFamiliesScreen returns visible with sc after the Server group's last
+// entry (ahead of Settings when the level shows no Server screen) when shown,
+// or visible itself.
+func placeFamiliesScreen(visible []screen, sc screen, shown bool) []screen {
 	if !shown {
 		return visible
 	}
 	at := -1
-	for i, sc := range visible {
-		if sc.Group == groupServer {
+	for i, v := range visible {
+		if v.Group == groupServer {
 			at = i
 		}
 	}
 	if at < 0 {
-		return beforeTail(visible, []screen{familiesScreen})
+		return beforeTail(visible, []screen{sc})
 	}
-	return slices.Concat(visible[:at+1:at+1], []screen{familiesScreen}, visible[at+1:])
+	return slices.Concat(visible[:at+1:at+1], []screen{sc}, visible[at+1:])
 }
 
 // familiesOffered is familiesVisible for the sidebar, failure-soft like the
@@ -202,9 +232,11 @@ func (s *Service) familiesOn(ctx context.Context) bool {
 	return features.Enabled(s.effectiveFeatures(ctx), features.FamilyFences)
 }
 
-// familiesShown wraps a family page so it answers only while the family
-// surfaces show: the feature on, or a fenced family that still holds (shown
-// read-only). Otherwise it is the switched-off page, as a gated route's.
+// familiesShown wraps a fenced family's change preview so it answers only
+// while the fence surfaces show: the feature on, or a fenced family that
+// still holds (shown read-only). Otherwise it is the switched-off page, as a
+// gated route's. The index and a family's own page answer whatever the switch
+// says: the open families are core.
 func (s *Service) familiesShown(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		shown, err := s.familiesVisible(r.Context())
@@ -220,9 +252,8 @@ func (s *Service) familiesShown(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// familiesVisible reports whether the family surfaces show: the feature on,
-// or a fenced family that still holds. Settings > Workspaces draws its
-// Fenced families panel by it.
+// familiesVisible reports whether the fence surfaces show: the feature on,
+// or a fenced family that still holds.
 func (s *Service) familiesVisible(ctx context.Context) (bool, error) {
 	if s.familiesOn(ctx) {
 		return true, nil
@@ -302,11 +333,12 @@ func (s *Service) passkeyReadyFor(r *http.Request) (passkeyReady, error) {
 
 // --- The page's model ---------------------------------------------------------
 
-// familiesData is the family page: every fenced family, the open families,
-// and, on a family's own page, that family.
+// familiesData is the Families screen: every fenced family, the open
+// families, and, on a family's own page, that family.
 type familiesData struct {
-	// On says the feature is on: the page offers changes. ReadOnly says it is
-	// off while fences still hold: the page shows them and offers nothing.
+	// On says the feature is on: the page offers fence changes. ReadOnly says
+	// it is off: the fences that still hold show, and no fence change is
+	// offered (the open families stay editable either way).
 	On       bool `json:"on"`
 	ReadOnly bool `json:"readOnly"`
 	// PasskeyRequired says a release takes the owner's passkey here.
@@ -325,7 +357,57 @@ type familiesData struct {
 	FlowKinds []string         `json:"-"`
 	// Preview is the preview page's change, when the page is one.
 	Preview *familyPreviewData `json:"-"`
+
+	// Fences says the page draws what a fence lets through (the level key):
+	// the feature is on, or a fenced family still holds.
+	Fences bool `json:"-"`
+	// Editors are the open families' cards and edit dialogs, in name order;
+	// OpenEdit is the open family a family's own page shows, as its card and
+	// its dialog draw it. NewChoices are the projects a new family may take,
+	// and NewLevels the levels it may take (open alone with the switch off).
+	Editors    []familyEditDialog `json:"-"`
+	OpenEdit   *familyEditDialog  `json:"-"`
+	NewChoices []familyChoice     `json:"-"`
+	NewLevels  []core.Isolation   `json:"-"`
+	// Share is what an open family's members carry into each other's
+	// briefings, as the live briefing settings have it.
+	Share familyShare `json:"-"`
 }
+
+// familyShare is what an open family shares, read from the briefing settings
+// in force (Settings > Briefing): its members' recent findings, their
+// memories, both, or nothing while both channels are off.
+type familyShare struct {
+	Label, Title string
+	Off          bool
+}
+
+func familyShareOf(b config.Briefing) familyShare {
+	findings, memories := b.SiblingFindingsCount > 0, b.IncludeSiblingMemories
+	switch {
+	case findings && memories:
+		return familyShare{Label: "shares findings and memories",
+			Title: fmt.Sprintf("Each member's briefing carries its siblings' %d most recent findings and their memories", b.SiblingFindingsCount)}
+	case findings:
+		return familyShare{Label: "shares findings",
+			Title: fmt.Sprintf("Each member's briefing carries its siblings' %d most recent findings", b.SiblingFindingsCount)}
+	case memories:
+		return familyShare{Label: "shares memories", Title: "Each member's briefing carries its siblings' memories"}
+	default:
+		return familyShare{Label: "shares nothing", Off: true,
+			Title: "Sibling findings and memories are both off in Settings, Briefing"}
+	}
+}
+
+// Total counts every family the index shows, fenced and open.
+func (d familiesData) Total() int { return len(d.Families) + len(d.Editors) }
+
+// FencesReadOnly says fenced families show with nothing to change them: the
+// switch is off while one still holds.
+func (d familiesData) FencesReadOnly() bool { return d.ReadOnly && len(d.Families) > 0 }
+
+// KeyLevels are the levels the index's key explains, open to sealed.
+func (d familiesData) KeyLevels() []core.Isolation { return familyLevels }
 
 // familyView is one fenced family as the page shows it.
 type familyView struct {
@@ -341,32 +423,26 @@ type familyView struct {
 	FlowTargets []string `json:"-"`
 }
 
-// LevelPill is the family's level as the isolation pill draws it.
-func (f familyView) LevelPill() any { return isolationPill(f.Level) }
-
-// Compartments counts the members that keep a fence of their own.
-func (f familyView) Compartments() int {
-	n := 0
+// Plain are the members that share freely, in project order.
+func (f familyView) Plain() []familyMemberView {
+	var out []familyMemberView
 	for _, m := range f.Members {
-		if m.Role == "compartment" {
-			n++
+		if m.Role != "compartment" {
+			out = append(out, m)
 		}
 	}
-	return n
+	return out
 }
 
-// levelChoice is a level field drawn as segments (the family-level-seg
-// template): the levels offered, the one chosen ("" chooses the first) and
-// the group's accessible name.
-type levelChoice struct {
-	Levels   []core.Isolation
-	Selected string
-	Label    string
-}
-
-// levelPick builds a level field's segments.
-func levelPick(levels []core.Isolation, selected, label string) levelChoice {
-	return levelChoice{Levels: levels, Selected: selected, Label: label}
+// Walled are the members that keep a fence of their own, in project order.
+func (f familyView) Walled() []familyMemberView {
+	var out []familyMemberView
+	for _, m := range f.Members {
+		if m.Role == "compartment" {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // familyMemberView is one member and its role.
@@ -386,6 +462,20 @@ func (m familyMemberView) RoleText() string {
 		return "plain member"
 	}
 	return string(m.Own) + " compartment"
+}
+
+// familyMemberMenuView is one member as the fence map draws it (the
+// family-member partial): its chip, and with fences on, the menu that changes
+// its role or detaches it. Base is the family's change route.
+type familyMemberMenuView struct {
+	On     bool
+	Base   string
+	Member familyMemberView
+}
+
+// familyMemberMenu builds a member's chip and menu for the template.
+func familyMemberMenu(on bool, base string, m familyMemberView) familyMemberMenuView {
+	return familyMemberMenuView{On: on, Base: base, Member: m}
 }
 
 // familyFlowView is one open standing flow.
@@ -460,24 +550,6 @@ func (s *Service) familyViewOf(ctx context.Context, f store.FencedFamily, withCh
 	return v, nil
 }
 
-// fencedFamilyViews is every fenced family as a row shows it (no change
-// record): Settings > Workspaces' Fenced families panel.
-func (s *Service) fencedFamilyViews(ctx context.Context) ([]familyView, error) {
-	fenced, err := store.FencedFamilies(ctx, s.writeDB())
-	if err != nil {
-		return nil, err
-	}
-	views := make([]familyView, 0, len(fenced))
-	for _, f := range fenced {
-		v, err := s.familyViewOf(ctx, f, false)
-		if err != nil {
-			return nil, err
-		}
-		views = append(views, v)
-	}
-	return views, nil
-}
-
 // familiesModel reads the page's model: every fenced family (with its change
 // record when one is named), the open families, and the forms' choices.
 func (s *Service) familiesModel(ctx context.Context, name string) (familiesData, error) {
@@ -497,7 +569,10 @@ func (s *Service) familiesModel(ctx context.Context, name string) (familiesData,
 	}
 	d := familiesData{On: on, ReadOnly: !on, PasskeyRequired: s.passkeyRequired(), Families: []familyView{},
 		Open: sortedFamilies(open), Levels: []core.Isolation{core.IsolationConfidential, core.IsolationSealed},
-		FlowKinds: access.FlowKinds}
+		FlowKinds: access.FlowKinds, Fences: on || len(fenced) > 0, NewLevels: []core.Isolation{core.IsolationOpen}}
+	if on {
+		d.NewLevels = familyLevels
+	}
 	inFenced := map[string]string{}
 	for _, f := range fenced {
 		for _, m := range f.Members {
@@ -541,14 +616,32 @@ func (s *Service) familiesModel(ctx context.Context, name string) (familiesData,
 			}
 		}
 	}
+	if err := s.withOpenFamilies(ctx, &d, open, inFenced, name); err != nil {
+		return familiesData{}, err
+	}
+	briefing, _, err := store.BriefingConfig(ctx, s.db(ctx), s.cfg.BriefingCfg)
+	if err != nil {
+		return familiesData{}, err
+	}
+	d.Share = familyShareOf(briefing)
 	return d, nil
 }
 
-// familiesPage is the family page: GET /console/families. With kind= it is
-// the preview of the change the index's own forms name (a new family's name
-// is a field there, not yet a path).
+// familiesPage is the Families screen: GET /console/families. With kind= it
+// is the preview of a new family's fence (the answer to the new family's
+// dialog at a fenced level, familySave: its name is a field there, not yet a
+// path), which answers only while the fence surfaces show.
 func (s *Service) familiesPage(w http.ResponseWriter, r *http.Request) {
 	if q := r.URL.Query(); q.Has("kind") {
+		shown, err := s.familiesVisible(r.Context())
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if !shown {
+			s.featureOff(w, r, features.FamilyFences)
+			return
+		}
 		names := q["family"]
 		if len(names) != 1 {
 			s.badRequest(w, r, "family must be given exactly once: the family's name")
@@ -763,7 +856,16 @@ func (s *Service) newFamilyPreviewData(ctx context.Context, p store.FamilyChange
 		Lines: []familyEffectLine{}, Info: []string{}, Action: familyHref(c.Family) + "/change", Back: familyHref(c.Family),
 	}
 	if c.Kind == store.FamilyChangeFence {
+		// A fence names a family no fenced page has yet: back is the open
+		// family's own page when it fences one, else the index.
 		d.Back = familiesPath
+		open, err := store.ProjectFamilies(ctx, s.writeDB())
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := open[c.Family]; ok {
+			d.Back = familyHref(c.Family)
+		}
 	}
 	for _, f := range p.Effects.Fences {
 		d.Fences = append(d.Fences, familyFenceLine{Project: f.Project, Before: fenceWords(f.Before), After: fenceWords(f.After)})

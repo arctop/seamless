@@ -93,89 +93,6 @@ window.SEAM_NO_LIVE_REFRESH = true; // preserve unsaved form state on this contr
     }
     reflectDirty(form);
   }
-  function updateFamilyCount(form) {
-    var options = Array.from(form.querySelectorAll('[data-family-option]'));
-    var count = form.querySelector('[data-family-selection]');
-    var optionList = form.querySelector('[data-family-options]');
-    var selected = options.filter(function (option) { return option.querySelector('input[type="checkbox"]').checked; }).length;
-    if (count) {
-      count.textContent = selected + ' selected';
-      count.classList.remove('is-error');
-    }
-    if (optionList) optionList.classList.remove('has-error');
-  }
-  function enhanceFamilyForm(form) {
-    if (!form._seamWired) {
-      form._seamWired = true;
-      form.addEventListener('change', function (event) {
-        if (event.target.matches('input[type="checkbox"]')) updateFamilyCount(form);
-      });
-      form.addEventListener('input', function (event) {
-        if (!event.target.matches('[data-family-filter]')) return;
-        var query = event.target.value.trim().toLowerCase();
-        form.querySelectorAll('[data-family-option]').forEach(function (option) {
-          option.hidden = query !== '' && option.textContent.toLowerCase().indexOf(query) === -1;
-        });
-      });
-      form.addEventListener('submit', function (event) {
-        var options = Array.from(form.querySelectorAll('[data-family-option]'));
-        if (options.some(function (option) { return option.querySelector('input[type="checkbox"]').checked; })) return;
-        event.preventDefault();
-        var count = form.querySelector('[data-family-selection]');
-        var optionList = form.querySelector('[data-family-options]');
-        var filter = form.querySelector('[data-family-filter]');
-        if (count) {
-          count.textContent = 'Choose at least one project';
-          count.classList.add('is-error');
-        }
-        if (optionList) optionList.classList.add('has-error');
-        if (filter) filter.focus();
-      });
-    }
-    updateFamilyCount(form);
-  }
-  function closeDialog(dialog) {
-    if (typeof dialog.close === 'function') dialog.close();
-    else dialog.removeAttribute('open');
-  }
-  function enhanceFamilies() {
-    document.querySelectorAll('[data-family-form]').forEach(enhanceFamilyForm);
-    document.querySelectorAll('[data-dialog-open]').forEach(function (button) {
-      if (button._seamWired) return;
-      button._seamWired = true;
-      button.addEventListener('click', function () {
-        var dialog = document.getElementById(button.getAttribute('data-dialog-open'));
-        if (!dialog) return;
-        if (typeof dialog.showModal === 'function') dialog.showModal();
-        else dialog.setAttribute('open', '');
-        var name = dialog.querySelector('input[name="name"]');
-        if (name) name.focus();
-      });
-    });
-    document.querySelectorAll('.family-dialog').forEach(function (dialog) {
-      dialog.querySelectorAll('[data-dialog-close]').forEach(function (button) {
-        if (button._seamWired) return;
-        button._seamWired = true;
-        button.addEventListener('click', function () { closeDialog(dialog); });
-      });
-      if (dialog._seamWired) return;
-      dialog._seamWired = true;
-      dialog.addEventListener('click', function (event) {
-        if (event.target === dialog) closeDialog(dialog);
-      });
-      dialog.addEventListener('close', function () {
-        var form = dialog.querySelector('[data-family-form]');
-        if (!form) return;
-        form.reset();
-        var filter = form.querySelector('[data-family-filter]');
-        if (filter) {
-          filter.value = '';
-          filter.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        updateFamilyCount(form);
-      });
-    });
-  }
   // The Experience theme radios and the sidebar's toggle drive one per-browser
   // setting (layout.html's SeamTheme); each follows the other, and a morph
   // (which resets the radios to the unchecked server markup) re-syncs them.
@@ -376,20 +293,18 @@ window.SEAM_NO_LIVE_REFRESH = true; // preserve unsaved form state on this contr
     followReembed();
     enhanceDirtyForm('[data-briefing-form]', 'brief-state', 'Unsaved changes: save to use them for new sessions.');
     enhanceDirtyForm('[data-backups-form]', 'backups-state', 'Unsaved changes: save to use them from the next backup.');
-    enhanceFamilies();
     refreshPreview(true);
   }
   enhanceSettings();
   document.addEventListener('seam:content-updated', enhanceSettings);
   // Settings > Workspaces: the directory's filter and its With repo routes
   // switch narrow the rows in the page, with no reload. The filter matches a
-  // row's slug, name and repo routes (data-workspace-find), as the family
-  // dialogs' filter matches a project; the switch keeps the rows that have a
-  // route. The server draws every row and keeps the bar hidden, so without
-  // script nothing is hidden; this reveals the bar and applies both, on load
-  // and after every in-place swap. The listeners sit on document, so a section
-  // swapped in needs no wiring, and the bar is data-live-skip, so the redraw
-  // after a family save keeps what the owner typed and switched.
+  // row's slug, name and repo routes (data-workspace-find); the switch keeps
+  // the rows that have a route. The server draws every row and keeps the bar
+  // hidden, so without script nothing is hidden; this reveals the bar and
+  // applies both, on load and after every in-place swap. The listeners sit on
+  // document, so a section swapped in needs no wiring, and the bar is
+  // data-live-skip, so a redraw keeps what the owner typed and switched.
   function filterWorkspaces() {
     var panel = document.querySelector('[data-workspace-directory]');
     if (!panel) return;

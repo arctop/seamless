@@ -81,7 +81,7 @@ func TestSwSettingsSaysProjectAndOverview(t *testing.T) {
 
 	ws := getHTMLBody(t, mux, "/console/settings?s=workspaces")
 	ws = ws[strings.Index(ws, `id="workspace-registry"`):]
-	ws = ws[:strings.Index(ws, `<dialog`)]
+	ws = ws[:strings.Index(ws, `<script`)]
 	require.Contains(t, ws, "See which project each repository resolves to")
 	for _, gone := range []string{"Scope topology", "project scope", "workspace scopes", "per scope", "workspace metadata"} {
 		require.NotContains(t, ws, gone)

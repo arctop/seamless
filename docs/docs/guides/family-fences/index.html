@@ -432,13 +432,16 @@ change below): the isolation control on its project page refuses a member.
 Parent links stay inside one unit, never across the family's edge and never
 to or from a compartment, and a member is not split by <code>gardener_split</code>.</p>
 <h2 id="fence-a-family">Fence a family</h2>
-<p>The <strong>Families</strong> screen (<code>/console/families</code>) is in the sidebar's Server
-group once the switch is on, and Settings &gt; Features and Settings &gt; Workspaces
-both link it. On it, every open family of Settings &gt; Workspaces has
-<strong>Fence it at</strong> a level, and <strong>Fence a new family</strong> makes one of the
-projects you pick. An open project joins as a plain member, a confidential or
-sealed one as a compartment at its own level; to make a plain member a
-compartment later, change its role.</p>
+<p>The <strong>Families</strong> screen (<code>/console/families</code>) holds every family, open and
+fenced; it is in the sidebar's Server group (at every level once the switch is
+on), and Settings &gt; Features and Settings &gt; Workspaces both link it. Each
+family is drawn as its fence: a dashed line for an open family, a solid one
+for confidential, a doubled one for sealed. An open family's card has a
+<strong>Fence</strong> menu, and its page <strong>Fence it</strong> tiles, that fence it at a level;
+<strong>New family</strong> at confidential or sealed fences a new one of the projects you
+pick. An open project joins as a plain member, a confidential or sealed one as
+a compartment at its own level; to make a plain member a compartment later,
+change its role.</p>
 <p>Fencing shows its preview first, like every change below. From a shell,
 <code>seamlessd family preview</code> prints the same preview and changes nothing, and
 <code>seamlessd family list</code> shows each fenced family with its level and its

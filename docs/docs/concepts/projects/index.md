@@ -131,6 +131,10 @@ Two briefing knobs control the cross-over:
   (two per briefing); sibling *memories* do not, because what is true of one
   sibling often is not true of another.
 
+Sibling families are made and changed on the console's
+[Families](https://thereisnospoon.org/docs/reference/console/#family-fences) screen, or with
+[`seamlessd family`](https://thereisnospoon.org/docs/reference/cli-seamlessd/#seamlessd_family).
+
 Splitting one project into children is planned as a unit - see
 [The gardener](https://thereisnospoon.org/docs/concepts/gardener/), which handles it as a `split` rather than a
 pile of individual moves.

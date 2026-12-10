@@ -1,6 +1,8 @@
-{{/* Settings > Workspaces: the project directory and the families. Parsed with the
-     settings page (render.go), whose dispatch calls it with the page's
-     data, so $ reads as it does there ($.Level, $.Features, $.Data).
+{{/* Settings > Workspaces: the project directory, which project each repo
+     route resolves to and the family each project belongs to. The families
+     themselves live on the Families screen, which the head links. Parsed
+     with the settings page (render.go), whose dispatch calls it with the
+     page's data, so $ reads as it does there ($.Level, $.Features, $.Data).
      $dir is the directory counted (settings_workspaces.go,
      workspaceDirectory): whether the With repo routes switch is offered and
      starts on, and whether the Family column is drawn. */}}
@@ -8,82 +10,27 @@
     <section class="settings-zone settings-section" id="workspace-registry">
       <header class="settings-section-head registry-zone-head">
         <div>
-          <h2>Workspaces{{hintFor "Workspaces" "A repo route ties a repository folder to a project: an agent that starts in that folder, or anywhere under it, works in that project. A session that starts in a repository with no route adds one, and seamlessd map-repo sets one by hand. A family lets related projects share recent work in their briefings."}}</h2>
-          <p>See which project each repository resolves to, then group related projects when they should share context.</p>
+          <h2>Workspaces{{hintFor "Workspaces" "A repo route ties a repository folder to a project: an agent that starts in that folder, or anywhere under it, works in that project. A session that starts in a repository with no route adds one, and seamlessd map-repo sets one by hand."}}</h2>
+          <p>See which project each repository resolves to.</p>
         </div>
-        <a class="btn small" href="/console/projects">Open project explorer {{icon "arrow-right"}}</a>
+        <span class="registry-head-actions"><a class="btn small" href="/console/families" data-families-link>{{icon "folder-tree"}}Families {{icon "arrow-right"}}</a><a class="btn small" href="/console/projects">Open project explorer {{icon "arrow-right"}}</a></span>
       </header>
 
+      {{$families := add (len .FamilyEditors) .FencedCount}}
       <div class="registry-overview" aria-label="Projects, repo routes and families">
         <span>{{icon "box"}}<strong>{{len .Projects}}</strong> {{if eq (len .Projects) 1}}project{{else}}projects{{end}}</span>
         <span>{{icon "link"}}<strong>{{len .RepoMap}}</strong> {{if eq (len .RepoMap) 1}}repo route{{else}}repo routes{{end}}</span>
-        <span>{{icon "git-fork"}}<strong>{{len .FamilyEditors}}</strong> {{if eq (len .FamilyEditors) 1}}family{{else}}families{{end}}</span>
+        <a href="/console/families">{{icon "git-fork"}}<strong>{{$families}}</strong> {{if eq $families 1}}family{{else}}families{{end}}</a>
       </div>
-
-      <section class="registry-panel family-manager" data-family-manager>
-        <header class="registry-panel-head family-manager-head">
-          <span class="runtime-icon ok">{{icon "git-fork"}}</span>
-          <div><span>Shared context</span><h3>Project families</h3><p>Family members contribute sibling findings and, when enabled, sibling memories.</p></div>
-          <button class="btn small" type="button" data-dialog-open="family-create-dialog" aria-haspopup="dialog" aria-controls="family-create-dialog"{{if not .FamilyOptions}} disabled title="Register a project before creating a family"{{end}}>New family</button>
-        </header>
-        {{if .FamilyEditors}}
-        <div class="family-summary-list">
-          {{range $index, $family := .FamilyEditors}}
-          <article class="family-summary" id="family-summary-{{$index}}">
-            <div class="family-summary-title">
-              <span class="family-summary-icon">{{icon "git-fork"}}</span>
-              <div><strong>{{$family.Name}}</strong><small>{{len $family.Members}} project{{if ne (len $family.Members) 1}}s{{end}}</small></div>
-            </div>
-            <div class="family-summary-members" aria-label="{{$family.Name}} family members">
-              {{range $family.Members}}{{if .Registered}}<a class="mono" href="/console/projects/{{.Slug}}">{{.Slug}}</a>{{else}}<span class="mono referenced" title="Referenced but not registered">{{.Slug}}</span>{{end}}{{end}}
-            </div>
-            <button class="btn small" type="button" data-dialog-open="family-editor-{{$index}}" aria-haspopup="dialog" aria-controls="family-editor-{{$index}}">Edit</button>
-          </article>
-          {{end}}
-        </div>
-        {{else}}
-        <div class="family-manager-empty"><span>No families yet.</span> Create one when projects should share recent work in their briefings.</div>
-        {{end}}
-      </section>
-
-      {{/* Fenced families (families.go), while the family pages show: the
-           families that isolate their projects as one unit, each a way into
-           its own page, and the button that opens the Families screen, where
-           a family is fenced or changed after a preview. */}}
-      {{if .FamiliesPage}}
-      <section class="registry-panel fenced-panel" id="fenced-families" data-fenced-families>
-        <header class="registry-panel-head family-manager-head">
-          <span class="runtime-icon brand">{{icon "lock"}}</span>
-          <div><span>Isolation</span><h3>Fenced families</h3><p>A fenced family isolates its projects as one unit: nothing outside reads in, and nothing leaves but through a standing flow you approved.{{if not .FamiliesOn}} Family fences are switched off, so these fences hold and cannot be changed.{{end}}</p></div>
-          <a class="btn small" href="/console/families" data-families-link>{{if .FamiliesOn}}Manage fences{{else}}View fences{{end}} {{icon "arrow-right"}}</a>
-        </header>
-        {{if .Fenced}}
-        <div class="family-summary-list">
-          {{range .Fenced}}
-          <article class="family-summary" data-fenced-family="{{.Name}}">
-            <div class="family-summary-title">
-              <span class="family-summary-icon">{{icon "folder-tree"}}</span>
-              <div><strong>{{.Name}}</strong><small>{{.LevelPill}} {{len .Members}} project{{if ne (len .Members) 1}}s{{end}}{{with .Compartments}} &middot; {{.}} compartment{{if ne . 1}}s{{end}}{{end}}</small></div>
-            </div>
-            <div class="family-summary-members" aria-label="{{.Name}} family members">
-              {{range .Members}}<a class="mono" href="/console/projects/{{.Project}}" title="{{.RoleText}}">{{.Project}}</a>{{end}}
-            </div>
-            <a class="btn small" href="{{.Href}}">{{if $.Data.FamiliesOn}}Manage{{else}}View{{end}}</a>
-          </article>
-          {{end}}
-        </div>
-        {{else}}
-        <div class="family-manager-empty"><span>No family is fenced yet.</span> Fence an open family, or make a new fenced one, on the Families screen.</div>
-        {{end}}
-      </section>
-      {{end}}
 
       {{/* The directory. Its bar (a filter, and the With repo routes switch
            where some rows have a route and some do not) is hidden until the
            page script reveals it, so without script every row shows; the
            script narrows the rows in place (settings.html, filterWorkspaces).
-           data-live-skip keeps a redraw after a family save off the bar, so
-           what the owner typed and switched stays. */}}
+           data-live-skip keeps a redraw off the bar, so what the owner typed
+           and switched stays. The Family column names a project's open
+           families, its fenced family (in its level's tone: a compartment's
+           own) and its parent, each a link to where it is managed. */}}
       <section class="registry-panel workspace-panel{{if not $dir.Family}} is-no-family{{end}}" data-workspace-directory>
         <header class="registry-panel-head workspace-panel-head">
           <span class="runtime-icon brand">{{icon "folder-tree"}}</span>
@@ -129,9 +76,10 @@
             {{if $dir.Family}}
             <div class="workspace-cell workspace-lineage">
               <span class="workspace-cell-label">Family</span>
-              {{if or .ParentSlug .Families}}<div class="workspace-tags">
+              {{if or .ParentSlug .Families .Fence}}<div class="workspace-tags">
                 {{if .ParentSlug}}<span class="workspace-tag parent" title="Inherits parent memories">{{icon "git-branch"}}{{if .ParentRegistered}}<a class="mono" href="/console/projects/{{.ParentSlug}}">{{.ParentSlug}}</a>{{else}}<span class="mono referenced">{{.ParentSlug}}</span>{{end}}</span>{{end}}
-                {{range .Families}}<span class="workspace-tag family" title="{{.MemberCount}} projects in this family">{{icon "git-fork"}}<span class="mono">{{.Name}}</span></span>{{end}}
+                {{with .Fence}}<a class="workspace-tag fenced lv-{{if .Compartment}}{{.Own}}{{else}}{{.Level}}{{end}}" href="{{.Href}}" title="{{.Title}}">{{icon "lock"}}<span class="mono">{{.Family}}</span></a>{{end}}
+                {{range .Families}}<a class="workspace-tag family" href="{{.Href}}" title="{{.MemberCount}} projects in this family">{{icon "git-fork"}}<span class="mono">{{.Name}}</span></a>{{end}}
               </div>{{else}}<span class="workspace-empty-mark" title="No family membership">none</span>{{end}}
             </div>
             {{end}}
@@ -149,56 +97,5 @@
         {{end}}
       </section>
 
-      <dialog class="family-dialog" id="family-create-dialog" aria-labelledby="family-create-title">
-        <div class="family-dialog-card">
-          <header class="family-dialog-head"><div><span>New group</span><h3 id="family-create-title">Create project family</h3><p>Choose projects that should share recent findings in their briefings.</p></div><button type="button" data-dialog-close aria-label="Close">&times;</button></header>
-          <form method="post" action="/console/settings/families/save" data-family-form>
-            <label class="family-name-field"><span>Family name</span><input type="text" name="name" maxlength="255" autocomplete="off" placeholder="e.g. mobile-apps" required></label>
-            <fieldset class="family-project-fieldset">
-              <legend><span>Projects</span><small data-family-selection>0 selected</small></legend>
-              <label class="family-project-search">{{icon "search"}}<input type="search" placeholder="Filter projects" autocomplete="off" data-family-filter></label>
-              <div class="family-project-options" data-family-options>
-                {{range .FamilyOptions}}
-                <label class="family-project-option" data-family-option>
-                  <input type="checkbox" name="members" value="{{.Slug}}">
-                  <span class="family-option-check">{{icon "check"}}</span>
-                  <span><strong class="mono">{{.Slug}}</strong>{{if and .Name (ne .Name .Slug)}}<small>{{.Name}}</small>{{end}}</span>
-                </label>
-                {{end}}
-              </div>
-            </fieldset>
-            <footer class="family-dialog-actions"><button class="btn" type="button" data-dialog-close>Cancel</button><button class="btn primary" type="submit">Create family</button></footer>
-          </form>
-        </div>
-      </dialog>
-
-      {{range $index, $family := .FamilyEditors}}
-      <dialog class="family-dialog" id="family-editor-{{$index}}" aria-labelledby="family-editor-title-{{$index}}">
-        <div class="family-dialog-card">
-          <header class="family-dialog-head"><div><span>Edit group</span><h3 id="family-editor-title-{{$index}}">Project family</h3><p>Rename the family or change which projects share context.</p></div><button type="button" data-dialog-close aria-label="Close">&times;</button></header>
-          <form id="family-save-{{$index}}" method="post" action="/console/settings/families/save" data-family-form>
-            <input type="hidden" name="original_name" value="{{$family.Name}}">
-            <label class="family-name-field"><span>Family name</span><input type="text" name="name" maxlength="255" autocomplete="off" value="{{$family.Name}}" required></label>
-            <fieldset class="family-project-fieldset">
-              <legend><span>Projects</span><small data-family-selection>{{len $family.Members}} selected</small></legend>
-              <label class="family-project-search">{{icon "search"}}<input type="search" placeholder="Filter projects" autocomplete="off" data-family-filter></label>
-              <div class="family-project-options" data-family-options>
-                {{range $family.Options}}
-                <label class="family-project-option{{if not .Registered}} is-referenced{{end}}{{if .Retired}} is-retired{{end}}" data-family-option>
-                  <input type="checkbox" name="members" value="{{.Slug}}"{{if .Selected}} checked{{end}}>
-                  <span class="family-option-check">{{icon "check"}}</span>
-                  <span><strong class="mono">{{.Slug}}</strong>{{if and .Name (ne .Name .Slug)}}<small>{{.Name}}</small>{{else if not .Registered}}<small>Referenced, not registered</small>{{else if .Retired}}<small>Retired project</small>{{end}}</span>
-                </label>
-                {{end}}
-              </div>
-            </fieldset>
-          </form>
-          <footer class="family-dialog-actions split family-dialog-outer-actions">
-            <form method="post" action="/console/settings/families/delete"><input type="hidden" name="original_name" value="{{$family.Name}}"><button class="btn danger" type="submit" data-confirm="Delete this project family? Projects and their knowledge will not be deleted." data-confirm-label="Delete it">Delete family</button></form>
-            <div><button class="btn" type="button" data-dialog-close>Cancel</button><button class="btn primary" type="submit" form="family-save-{{$index}}">Save changes</button></div>
-          </footer>
-        </div>
-      </dialog>
-      {{end}}
     </section>
 {{end}}{{end}}

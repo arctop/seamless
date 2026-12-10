@@ -222,13 +222,14 @@ func beforeTail(visible, extra []screen) []screen {
 // offeredScreens is the sidebar's screen list for one request: the screens
 // the feature state and level make visible, with the Held screen while
 // restricted accounts' proposals wait there, the Warrants screen, the
-// Families screen while the family pages show, the Devices screen on a server
+// Families screen (familiesNav says when), the Devices screen on a server
 // that pairs devices, and the access screens while a project is locked or
 // read grants are on. The sidebar is drawn from it (withChrome), and the
 // Overview offers a link only into a screen on it (linkOffer).
 func (s *Service) offeredScreens(ctx context.Context, feats config.Features, lvl level) []screen {
 	work := withWarrantsScreen(s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl), s.warrantsOn(feats))
-	server := withDevicesScreen(withFamiliesScreen(work, s.familiesOffered(ctx, feats)), s.cfg.Devices != nil)
+	families, shown := s.familiesNav(ctx, feats, lvl)
+	server := withDevicesScreen(placeFamiliesScreen(work, families, shown), s.cfg.Devices != nil)
 	return withAccessScreens(server, s.cfg.Approvals != nil, s.grantsOnWith(feats))
 }
 

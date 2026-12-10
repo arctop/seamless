@@ -131,13 +131,28 @@ func ffAgentSocket(t *testing.T, policy *access.Policy) func(*http.Request) *htt
 	}
 }
 
-// Off with no fenced family: nothing shows. The family routes answer the
-// switched-off page, Settings does not link the page, and nothing applies.
-func TestFF6Families_OffWithNoFenceShowsNothing(t *testing.T) {
+// Off with no fenced family: the Families screen is the open families' (they
+// are core), and nothing of a fence shows. No level key, no fence offered on
+// a card or a family's page, no level in the new family's dialog; the fence
+// preview answers the switched-off page, and nothing applies.
+func TestFF6Families_OffWithNoFenceOffersNoFence(t *testing.T) {
 	db, mux := newConsoleFeatures(t, config.Features{})
 	ffProjects(t, db)
-	for _, path := range []string{"/console/families", "/console/families/" + ffFamily,
-		ffPreviewPath(url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha}})} {
+	_, err := store.SaveProjectFamily(context.Background(), db, "", ffFamily, []string{ffAlpha, ffBeta})
+	require.NoError(t, err)
+
+	index := getHTMLBody(t, mux, "/console/families")
+	require.Contains(t, index, `data-open-family="`+ffFamily+`"`)
+	require.Contains(t, index, "data-family-new")
+	for _, fence := range []string{`class="fam-key"`, "kind=fence", `<input type="radio" name="level"`, "data-families-readonly"} {
+		require.NotContains(t, index, fence)
+	}
+	page := getHTMLBody(t, mux, "/console/families/"+ffFamily)
+	require.Contains(t, page, `data-member="`+ffAlpha+`"`)
+	require.NotContains(t, page, "kind=fence")
+
+	for _, path := range []string{ffPreviewPath(url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha}}),
+		"/console/families/" + ffFamily + "/change?kind=fence&level=sealed"} {
 		req := authedReq(httptest.NewRequest(http.MethodGet, path, nil))
 		req.Header.Set("Accept", "application/json")
 		rr := do(mux, req)
@@ -147,11 +162,17 @@ func TestFF6Families_OffWithNoFenceShowsNothing(t *testing.T) {
 	rr := ffPost(t, mux, ffChangePath, url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha},
 		"hash": {"sha256:x"}, "confirm": {"1"}}, nil)
 	require.Equal(t, http.StatusForbidden, rr.Code, rr.Body.String())
+	// A new family at a fenced level is refused too, before any preview.
+	rr = postForm(mux, "/console/families/save", url.Values{"name": {"example-new"}, "level": {"sealed"},
+		"members": {ffGamma}}.Encode())
+	require.Equal(t, http.StatusSeeOther, rr.Code)
+	require.Contains(t, rr.Header().Get("Location"), "error=")
 	fenced, err := store.FencedFamilies(context.Background(), db)
 	require.NoError(t, err)
 	require.Empty(t, fenced)
 	settings := getHTMLBody(t, mux, "/console/settings?s=workspaces")
-	require.NotContains(t, settings, "data-families-link")
+	require.Contains(t, settings, "data-families-link", "the open families have the screen")
+	require.NotContains(t, settings, "workspace-tag fenced")
 }
 
 // Off with a fence that exists: the page shows it, read-only, with nothing
@@ -174,11 +195,15 @@ func TestFF6Families_OffShowsAFenceReadOnly(t *testing.T) {
 	require.Contains(t, page, `data-member="`+ffBeta+`"`)
 	require.Contains(t, page, "sealed compartment")
 	require.NotContains(t, page, `name="kind"`, "no change form while off")
+	require.NotContains(t, page, "data-seam-query data-role-to", "no member menu while off")
+	index := getHTMLBody(t, mux, "/console/families")
+	require.Contains(t, index, "data-families-readonly")
+	require.Contains(t, index, `class="fam-key"`, "a fence that holds keeps the key that reads it")
+	require.Contains(t, index, `View<svg`, "switched off, a fenced card opens its page to read, not to manage")
+	require.NotContains(t, index, `Manage<svg`)
 	workspaces := getHTMLBody(t, mux, "/console/settings?s=workspaces")
 	require.Contains(t, workspaces, "data-families-link")
-	require.Contains(t, workspaces, `data-fenced-family="`+ffFamily+`"`)
-	require.Contains(t, workspaces, "View fences", "switched off, the panel opens the page to read, not to manage")
-	require.NotContains(t, workspaces, "Manage fences")
+	require.Contains(t, workspaces, `<a class="workspace-tag fenced lv-confidential" href="/console/families/`+ffFamily+`"`)
 
 	change := url.Values{"kind": {"level"}, "level": {"sealed"}}
 	preview := ffPreview(t, mux, change)
@@ -515,8 +540,9 @@ func TestFF6Families_UnderPeerAuthEveryReleaseTakesThePasskey(t *testing.T) {
 	require.Equal(t, familyDecidedByAgent, got.Change.DecidedBy)
 }
 
-// Open families show as today, each offering Fence it, which previews the
-// fence of that open family: its members move with it.
+// Open families show beside the fenced ones, each offering to fence it: its
+// card's Fence menu and its page's level tiles each open the preview of that
+// open family's fence, and its members move with it.
 func TestFF6Families_OpenFamiliesOfferFenceIt(t *testing.T) {
 	db, mux := newConsoleFeatures(t, config.Features{FamilyFences: true})
 	ffProjects(t, db)
@@ -524,18 +550,20 @@ func TestFF6Families_OpenFamiliesOfferFenceIt(t *testing.T) {
 	require.NoError(t, err)
 
 	index := getHTMLBody(t, mux, "/console/families")
-	require.Contains(t, index, `action="/console/families/`+ffFamily+`/change"`)
-	require.Contains(t, index, `<input type="radio" name="level" value="confidential" checked>`,
-		"the level is two segments, the first chosen")
-	require.Contains(t, index, `<input type="radio" name="level" value="sealed">`)
+	for _, level := range []string{"confidential", "sealed"} {
+		require.Contains(t, index, `<a href="/console/families/`+ffFamily+`/change?kind=fence&amp;level=`+level+`" data-seam-query>`)
+	}
 	var data familiesData
 	getJSON(t, mux, "/console/families?format=json", &data)
 	require.Len(t, data.Open, 1)
 	require.Empty(t, data.Families)
 
 	page := getHTMLBody(t, mux, "/console/families/"+ffFamily)
-	require.Contains(t, page, "An open family")
-	require.Contains(t, page, `name="kind" value="fence"`)
+	require.Contains(t, page, `<section class="fam-map lv-open" id="family-members"`)
+	require.Contains(t, page, `<div class="fam-tile lv-open is-current" aria-current="true">`)
+	for _, level := range []string{"confidential", "sealed"} {
+		require.Contains(t, page, `href="/console/families/`+ffFamily+`/change?kind=fence&amp;level=`+level+`" data-seam-query data-fence-to="`+level+`"`)
+	}
 
 	fence := url.Values{"kind": {"fence"}, "level": {"sealed"}}
 	req := authedReq(httptest.NewRequest(http.MethodGet, ffChangePath+"?"+fence.Encode(), nil))
@@ -651,10 +679,10 @@ func TestFF6Families_APreviewWithholdsALockedProjectsWork(t *testing.T) {
 	require.Equal(t, 1, p.Preview.Info.Copies)
 }
 
-// Families is a sidebar screen of its own while the family pages show -- the
-// feature on, at every level, or a fence that still holds with it off -- with
-// its chord, and its pages light it rather than Projects. Off with nothing
-// fenced, the sidebar never names it.
+// Families is a sidebar screen of its own, with its chord, and its pages
+// light it rather than Projects. With fences on, or a fence that still holds
+// with them off, it shows at every level; with neither it is the open
+// families' screen, from Standard up.
 func TestFF6Families_SidebarScreen(t *testing.T) {
 	db, mux := newConsoleFeatures(t, config.Features{FamilyFences: true})
 	ffProjects(t, db)
@@ -670,29 +698,39 @@ func TestFF6Families_SidebarScreen(t *testing.T) {
 	_, basic := newConsoleLevel(t, config.Features{FamilyFences: true}, "basic")
 	require.Contains(t, sbNav(t, sbPage(t, basic, "/console/")), link, "Basic shows a screen its owner turned on")
 
-	offDB, off := newConsoleFeatures(t, config.Features{})
-	require.NotContains(t, sbNav(t, sbPage(t, off, "/console/")), `href="/console/families"`)
+	offDB, off := newConsoleLevel(t, config.Features{}, "basic")
+	require.NotContains(t, sbNav(t, sbPage(t, off, "/console/")), `href="/console/families"`, "Basic, off, nothing fenced")
 	storetest.FenceFamily(t, offDB, ffFamily, core.IsolationConfidential, map[string]core.Isolation{ffAlpha: core.IsolationOpen})
 	require.Contains(t, sbNav(t, sbPage(t, off, "/console/")), link, "a fence that still holds keeps its screen")
+
+	for _, lvl := range []string{"standard", "advanced"} {
+		_, plain := newConsoleLevel(t, config.Features{}, lvl)
+		require.Contains(t, sbNav(t, sbPage(t, plain, "/console/")), link, "%s: the open families' screen", lvl)
+		require.Contains(t, sbNav(t, sbPage(t, plain, "/console/families")), link+`active">`, lvl)
+	}
 }
 
-// Settings > Workspaces draws the fenced families in a panel of their own:
-// each a way into its page, and the button that opens the Families screen.
-func TestFF6Families_SettingsWorkspacesPanel(t *testing.T) {
+// Settings > Workspaces keeps no family of its own: its head opens the
+// Families screen, its count of families counts both kinds and opens it too,
+// and its Family column names each project's family, a fenced one in its
+// level's tone, each a way into that family's page.
+func TestFF6Families_SettingsWorkspacesLinksFamilies(t *testing.T) {
 	db, mux := newConsoleFeatures(t, config.Features{FamilyFences: true})
 	ffProjects(t, db)
 	page := getHTMLBody(t, mux, "/console/settings?s=workspaces")
-	require.Contains(t, page, "data-fenced-families")
-	require.Contains(t, page, "No family is fenced yet.")
-	require.Contains(t, page, `<a class="btn small" href="/console/families" data-families-link>Manage fences`)
+	require.Contains(t, page, `<a class="btn small" href="/console/families" data-families-link>`)
+	require.Contains(t, page, `<strong>0</strong> families</a>`)
 
+	_, err := store.SaveProjectFamily(context.Background(), db, "", "example-open", []string{ffGamma, ffOutTo})
+	require.NoError(t, err)
 	storetest.FenceFamily(t, db, ffFamily, core.IsolationConfidential, map[string]core.Isolation{
 		ffAlpha: core.IsolationOpen, ffBeta: core.IsolationSealed})
 	page = getHTMLBody(t, mux, "/console/settings?s=workspaces")
-	require.Contains(t, page, `data-fenced-family="`+ffFamily+`"`)
-	require.Contains(t, page, `<a class="btn small" href="/console/families/`+ffFamily+`">Manage</a>`)
-	require.Contains(t, page, "2 projects &middot; 1 compartment")
-	require.NotContains(t, page, "No family is fenced yet.")
+	require.Contains(t, page, `<strong>2</strong> families</a>`, "one open and one fenced")
+	require.Contains(t, page, `<a class="workspace-tag fenced lv-confidential" href="/console/families/`+ffFamily+`"`)
+	require.Contains(t, page, `<a class="workspace-tag fenced lv-sealed" href="/console/families/`+ffFamily+`"`)
+	require.Equal(t, 2, strings.Count(page, `<a class="workspace-tag family" href="/console/families/example-open"`))
+	require.NotContains(t, page, "data-fenced-famil", "no fenced families panel")
 }
 
 // A fenced family's member changes its role, or leaves, from one menu on its

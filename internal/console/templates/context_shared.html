@@ -86,7 +86,7 @@
   <div class="context-family-grid">
     {{range .Families}}
     <article class="context-family-card{{if .Warnings}} warned{{end}}">
-      <header><span>{{icon "share-2"}}</span><div><small>family</small><strong>{{.Name}}</strong></div></header>
+      <header><span>{{icon "share-2"}}</span><div><small>family</small><strong><a href="/console/families/{{.Name}}">{{.Name}}</a></strong></div></header>
       <div class="context-members">
         {{range .Members}}{{if .FocusHref}}<a href="{{.FocusHref}}"{{if not .Registered}} class="warn"{{end}}>{{.Slug}}{{if .Retired}} <small>retired</small>{{else if not .Registered}} <small>unregistered</small>{{end}}</a>{{else}}<span class="warn">{{.Slug}} <small>unknown project</small></span>{{end}}{{end}}
       </div>

@@ -341,8 +341,10 @@ func TestLocksPage_HostLockShowsItsSlotsAndHolds(t *testing.T) {
 	l := got.Lock
 	shown := lkSeedSession(t, db, "cc/lk-gate-shown", "example-ops")
 	hidden := lkSeedSession(t, db, "cc/lk-gate-hidden", "example-finance")
-	for _, sess := range []string{shown, hidden} {
-		res, err := store.AcquireRepoLock(ctx, db, l.ID, sess, time.Minute, now)
+	// A millisecond apart: holds taken at one instant are in session id
+	// order, and ids made within a millisecond are not in the order made.
+	for i, sess := range []string{shown, hidden} {
+		res, err := store.AcquireRepoLock(ctx, db, l.ID, sess, time.Minute, now.Add(time.Duration(i)*time.Millisecond))
 		require.NoError(t, err)
 		require.False(t, res.Queued)
 	}
@@ -427,12 +429,14 @@ func TestLocksPage_ShowsTheLandingQueue(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.CreateTask(ctx, db, core.Task{ID: taskID, ProjectSlug: "example-finance", Title: "fin work",
 		Status: core.TaskOpen, CreatedAt: now, UpdatedAt: now}))
-	for _, s := range []store.RepoLockSubmission{
+	// A millisecond apart, as the daemon's clock queues them: entries queued
+	// at one instant are in id order, which is not the order they were made.
+	for i, s := range []store.RepoLockSubmission{
 		{LockID: l.ID, Session: shown, Ref: "refs/heads/land/ops", Tip: strings.Repeat("a", 40), Base: strings.Repeat("0", 40)},
 		{LockID: l.ID, Session: hidden, Ref: "refs/heads/land/" + taskID, Tip: strings.Repeat("b", 40),
 			Base: strings.Repeat("0", 40), Task: taskID},
 	} {
-		_, err := store.SubmitRepoLockEntry(ctx, db, s, now)
+		_, err := store.SubmitRepoLockEntry(ctx, db, s, now.Add(time.Duration(i)*time.Millisecond))
 		require.NoError(t, err)
 	}
 

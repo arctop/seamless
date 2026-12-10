@@ -15,9 +15,10 @@ import (
 )
 
 // settingsData is the payload for the Settings page. Briefing carries the
-// effective briefing knobs (file/env base + the console override row), while
-// FamilyEditors supplies the other intentionally editable control surface.
-// Runtime configuration and project routing remain read-only here.
+// effective briefing knobs (file/env base + the console override row).
+// Runtime configuration and project routing remain read-only here; the
+// families (Families, FamilyEditors, FamilyOptions) stay in the JSON payload
+// as they were, and the Families screen is where they change.
 type settingsData struct {
 	DataDir            string          `json:"dataDir"`
 	Budgets            config.Budgets  `json:"budgets"`
@@ -52,14 +53,9 @@ type settingsData struct {
 	UnboundRepos     []repoRoute           `json:"unboundRepos"`
 	FamilyEditors    []familyEditor        `json:"familyEditors"`
 	FamilyOptions    []familyProjectOption `json:"familyOptions"`
-	// FamiliesPage says the family page shows (families.go: family fences
-	// on, or a fenced family that still holds): Workspaces draws its Fenced
-	// families panel, which opens it. Fenced are that panel's families
-	// (filled for the Workspaces section's page only), and FamiliesOn says a
-	// fence can be changed there, so the panel's button says Manage.
-	FamiliesPage bool         `json:"familiesPage,omitempty"`
-	Fenced       []familyView `json:"-"`
-	FamiliesOn   bool         `json:"-"`
+	// FencedCount is how many families are fenced, for Workspaces' count of
+	// families (filled for that section's page only).
+	FencedCount int `json:"-"`
 	// BylineHidden reports that the owner hid the "by Arctop" line under the
 	// sidebar's Seamless name: Experience's Sidebar byline switch, stored for
 	// every browser (settings_byline.go).
@@ -141,17 +137,17 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaces, unboundRepos := buildWorkspaceRegistry(projects, repoRows, families)
 	familyEditors, familyOptions := buildFamilyEditors(workspaces, families)
-	familiesPage, err := s.familiesVisible(ctx)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	var fenced []familyView
-	if familiesPage && section.ID == "workspaces" && !wantsJSON(r) {
-		if fenced, err = s.fencedFamilyViews(ctx); err != nil {
+	// The directory's Family column names a fenced family beside the open
+	// ones. The topology is read as the Families screen reads it (familiesModel
+	// says why), for the Workspaces page alone.
+	fencedCount := 0
+	if section.ID == "workspaces" && !wantsJSON(r) {
+		fenced, err := store.FencedFamilies(ctx, s.writeDB())
+		if err != nil {
 			s.serverError(w, r, err)
 			return
 		}
+		workspaces, fencedCount = withFencedFamilies(workspaces, fenced), len(fenced)
 	}
 	briefing, overridden, err := store.BriefingConfig(ctx, s.db(ctx), s.cfg.BriefingCfg)
 	if err != nil {
@@ -231,9 +227,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		UnboundRepos:       unboundRepos,
 		FamilyEditors:      familyEditors,
 		FamilyOptions:      familyOptions,
-		FamiliesPage:       familiesPage,
-		Fenced:             fenced,
-		FamiliesOn:         s.familiesOn(ctx),
+		FencedCount:        fencedCount,
 		BylineHidden:       s.bylineHidden(ctx),
 
 		ConsoleLevel:           lvl.Level.String(),

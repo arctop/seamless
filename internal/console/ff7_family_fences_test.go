@@ -128,6 +128,15 @@ func ff7FamilyRoutes(t *testing.T, mux *http.ServeMux) (int, familiesData) {
 	return rr.Code, data
 }
 
+// ff7FencePreview is the status a new fence's preview answers.
+func ff7FencePreview(t *testing.T, mux *http.ServeMux) int {
+	t.Helper()
+	req := authedReq(httptest.NewRequest(http.MethodGet,
+		ffPreviewPath(url.Values{"kind": {"fence"}, "level": {"confidential"}, "members": {ffAlpha}}), nil))
+	req.Header.Set("Accept", "application/json")
+	return do(mux, req).Code
+}
+
 // The switch toggles cleanly both ways. On then off with no fence made is
 // today's behavior exactly: the family routes answer the switched-off page and
 // the matrix is the open one. A fence made while it is on keeps holding with
@@ -143,17 +152,23 @@ func TestFF7FamilyFences_TogglesCleanlyBothWays(t *testing.T) {
 	require.Equal(t, ff7Matrix{OutsiderReadsMember: true, SiblingReadsSibling: true, PlainReadsCompartment: false,
 		MemberWritesOut: true}, today, "the matrix before any fence: only beta's own fence holds")
 
-	code, _ := ff7FamilyRoutes(t, mux)
-	require.Equal(t, http.StatusForbidden, code, "off with no fence: switched off")
+	code, data := ff7FamilyRoutes(t, mux)
+	require.Equal(t, http.StatusOK, code, "the open families' screen answers whatever the switch says")
+	require.False(t, data.On)
+	require.Equal(t, http.StatusForbidden, ff7FencePreview(t, mux), "off with no fence: no fence previews")
 
 	// On, then off, with no fence made: nothing of it is left.
 	ff7Switch(t, mux, db, true)
-	code, data := ff7FamilyRoutes(t, mux)
+	code, data = ff7FamilyRoutes(t, mux)
 	require.Equal(t, http.StatusOK, code)
 	require.True(t, data.On)
+	require.Equal(t, http.StatusOK, ff7FencePreview(t, mux))
 	ff7Switch(t, mux, db, false)
-	code, _ = ff7FamilyRoutes(t, mux)
-	require.Equal(t, http.StatusForbidden, code)
+	code, data = ff7FamilyRoutes(t, mux)
+	require.Equal(t, http.StatusOK, code)
+	require.False(t, data.On)
+	require.Empty(t, data.Families)
+	require.Equal(t, http.StatusForbidden, ff7FencePreview(t, mux))
 	require.Equal(t, today, ff7MatrixOf(t, db))
 	require.Empty(t, ffEvents(t, db), "no family change was recorded")
 
@@ -196,9 +211,11 @@ func TestFF7FamilyFences_TogglesCleanlyBothWays(t *testing.T) {
 
 	// Off again: today's behavior, as it was before the switch was ever on.
 	ff7Switch(t, mux, db, false)
-	code, _ = ff7FamilyRoutes(t, mux)
-	require.Equal(t, http.StatusForbidden, code)
+	code, data = ff7FamilyRoutes(t, mux)
+	require.Equal(t, http.StatusOK, code)
+	require.Empty(t, data.Families)
+	require.Equal(t, http.StatusForbidden, ff7FencePreview(t, mux))
 	require.Equal(t, today, ff7MatrixOf(t, db))
 	settings := getHTMLBody(t, mux, "/console/settings?s=workspaces")
-	require.NotContains(t, settings, "data-families-link", "no family page to link")
+	require.NotContains(t, settings, "workspace-tag fenced", "no fence left to name")
 }

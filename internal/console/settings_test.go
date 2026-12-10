@@ -105,11 +105,13 @@ func TestSettingsPage(t *testing.T) {
 	require.Contains(t, page, `class="registry-scroll workspace-directory"`)
 	require.Contains(t, page, `class="workspace-row" data-workspace-scope="seamless"`)
 	require.Contains(t, page, `class="workspace-route" title="/Users/x/repos/seamless"`)
-	require.Contains(t, page, `class="workspace-tag family"`)
-	require.Contains(t, page, `class="family-summary"`)
-	require.Contains(t, page, `data-dialog-open="family-create-dialog"`)
-	require.Contains(t, page, `action="/console/settings/families/save"`)
-	require.Contains(t, page, `action="/console/settings/families/delete"`)
+	require.Contains(t, page, `<a class="workspace-tag family" href="/console/families/seam-tools"`)
+	require.Contains(t, page, `href="/console/families" data-families-link`)
+	// The families are made and changed on the Families screen, not here.
+	for _, gone := range []string{`class="family-summary"`, `data-dialog-open="family-create-dialog"`,
+		`/console/settings/families/`, "<dialog"} {
+		require.NotContains(t, page, gone)
+	}
 	require.NotContains(t, page, `workspace-family-peers`)
 	require.NotContains(t, page, `class="repos-panel"`)
 	require.NotContains(t, page, `class="families-panel"`)
@@ -172,76 +174,6 @@ func TestBuildWorkspaceRegistry_JoinsSourcesAndPreservesReferences(t *testing.T)
 	require.False(t, editors[1].Options[1].Selected)
 	require.True(t, editors[1].Options[2].Selected)
 	require.Equal(t, []string{"app", "shared"}, []string{createOptions[0].Slug, createOptions[1].Slug})
-}
-
-func TestSettingsFamilyCreateUpdateAndDelete(t *testing.T) {
-	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	ctx := context.Background()
-	for _, slug := range []string{"app", "backend", "ops"} {
-		_, err := store.EnsureProject(ctx, db, slug, slug)
-		require.NoError(t, err)
-	}
-
-	svc, err := New(Config{DB: db, APIKey: testKey, BriefingCfg: config.Defaults().Briefing})
-	require.NoError(t, err)
-	mux := http.NewServeMux()
-	svc.Register(mux)
-
-	rr := postForm(mux, "/console/settings/families/save", url.Values{
-		"name":    {"product"},
-		"members": {"app", "backend"},
-	}.Encode())
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Contains(t, rr.Header().Get("Location"), "notice=")
-	require.Contains(t, rr.Header().Get("Location"), "#workspace-registry")
-	families, err := store.ProjectFamilies(ctx, db)
-	require.NoError(t, err)
-	require.Equal(t, map[string][]string{"product": {"app", "backend"}}, families)
-
-	// A create using an occupied name errors instead of silently replacing it.
-	rr = postForm(mux, "/console/settings/families/save", url.Values{
-		"name":    {"product"},
-		"members": {"ops"},
-	}.Encode())
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Contains(t, rr.Header().Get("Location"), "error=")
-	families, err = store.ProjectFamilies(ctx, db)
-	require.NoError(t, err)
-	require.Equal(t, []string{"app", "backend"}, families["product"])
-
-	// Editing replaces the member set and can rename the family in one write.
-	rr = postForm(mux, "/console/settings/families/save", url.Values{
-		"original_name": {"product"},
-		"name":          {"platform"},
-		"members":       {"backend", "ops"},
-	}.Encode())
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	families, err = store.ProjectFamilies(ctx, db)
-	require.NoError(t, err)
-	require.Equal(t, map[string][]string{"platform": {"backend", "ops"}}, families)
-
-	// The picker is a closed set: a forged or stale unknown slug is rejected.
-	rr = postForm(mux, "/console/settings/families/save", url.Values{
-		"original_name": {"platform"},
-		"name":          {"platform"},
-		"members":       {"not-a-project"},
-	}.Encode())
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Contains(t, rr.Header().Get("Location"), "error=")
-	families, err = store.ProjectFamilies(ctx, db)
-	require.NoError(t, err)
-	require.Equal(t, []string{"backend", "ops"}, families["platform"])
-
-	rr = postForm(mux, "/console/settings/families/delete", url.Values{
-		"original_name": {"platform"},
-	}.Encode())
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Contains(t, rr.Header().Get("Location"), "notice=")
-	families, err = store.ProjectFamilies(ctx, db)
-	require.NoError(t, err)
-	require.Empty(t, families)
 }
 
 func TestSettingsBriefingSaveAndReset(t *testing.T) {
@@ -777,9 +709,6 @@ func TestSettingsSections_EveryPostReturnsToItsSection(t *testing.T) {
 		{"/console/settings/embeddings/mode", "mode=off", "/console/settings?s=engine&notice="},
 		{"/console/settings/embeddings/mode", "mode=sideways", "/console/settings?s=engine&error="},
 		{"/console/settings/embeddings/reembed", "", "/console/settings?s=engine&error="},
-		{"/console/settings/families/save", "name=fam&members=app", "/console/settings?s=workspaces&notice="},
-		{"/console/settings/families/save", "name=fam&members=nope", "/console/settings?s=workspaces&error="},
-		{"/console/settings/families/delete", "original_name=fam", "/console/settings?s=workspaces&notice="},
 		// No update check runs in this console: each Updates POST says so.
 		{"/console/settings/updates", "check=off", "/console/settings?s=updates&error="},
 		{"/console/settings/updates/reset", "", "/console/settings?s=updates&error="},

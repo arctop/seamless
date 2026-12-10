@@ -531,16 +531,19 @@ func (s *Service) Register(mux *http.ServeMux) {
 	post("POST /console/settings/utility", formBodySmall, s.settingsUtilityForce)
 	post("POST /console/settings/embeddings/mode", formBodySmall, s.settingsEmbeddingsMode)
 	post("POST /console/settings/embeddings/reembed", formBodySmall, s.settingsEmbeddingsReembed)
-	post("POST /console/settings/families/save", formBodyFamily, s.settingsFamilySave)
-	post("POST /console/settings/families/delete", formBodySmall, s.settingsFamilyDelete)
-	// The family page (families.go): shown while family fences are on, or
-	// read-only while a fenced family still holds with them off; a change is
-	// previewed, then applied with the preview's hash. A release refuses an
-	// agent's process and, under peer_auth, takes the owner's passkey; a pure
-	// tightening takes a confirm (families.go says who may give it).
-	handle("GET /console/families", s.auth(s.familiesShown(s.familiesPage)))
-	handle("GET /console/families/{name}", s.auth(s.familiesShown(s.familyPage)))
+	// The Families screen (families.go): every family, open and fenced. An
+	// open family is saved and deleted from its dialogs (families_open.go;
+	// a new family at a fenced level answers with its fence's preview). A
+	// fenced family shows while family fences are on, or read-only while one
+	// still holds with them off; a change to it is previewed, then applied
+	// with the preview's hash. A release refuses an agent's process and, under
+	// peer_auth, takes the owner's passkey; a pure tightening takes a confirm
+	// (families.go says who may give it).
+	handle("GET /console/families", s.auth(s.familiesPage))
+	handle("GET /console/families/{name}", s.auth(s.familyPage))
 	handle("GET /console/families/{name}/change", s.auth(s.familiesShown(s.familyChangePreview)))
+	post("POST /console/families/save", formBodyFamily, s.familySave)
+	post("POST /console/families/delete", formBodySmall, s.familyDelete)
 	post("POST /console/families/{name}/change", formBodyFamily, s.familiesWritable(s.familyChangeApply))
 	post("POST /console/families/{name}/change/begin", formBodyFamily, ownerHands(s.familiesWritable(s.familyChangeBegin)))
 	post("POST /console/families/{name}/change/finish", formBodyFamily, ownerHands(s.familiesWritable(s.familyChangeFinish)))
