@@ -645,7 +645,10 @@ clearing its own gate tells it nothing. It carries no word of the task or its
 gate. A tell an earlier release recorded and never delivered (the tell
 feature, which the <a href="#board-messages">message board</a> replaced) is still carried
 once, as <code>Message: session &lt;name&gt; left a message for you in note &lt;id&gt; ...</code>,
-naming the sender only when this session may see it. A session waiting with
+naming the sender only when this session may see it. A change it submitted to a
+lock's <a href="../../concepts/repo-locks/#the-landing-queue">landing queue</a> that the lander
+settled is told once too: <code>Landed: your entry &lt;id&gt; in the landing queue of LOCK &lt;repo&gt; &lt;name&gt; landed as &lt;commit&gt; at &lt;time&gt;.</code>, or <code>Ejected: ...</code> with the reason,
+unless the session settled it itself. A session waiting with
 <a href="../../reference/cli-seam/#seam_task_wait"><code>seam task wait</code></a> is woken by any of these
 notices, and by a board message (<code>notice</code>), and its next tool call carries
 them.</p>

@@ -151,6 +151,9 @@ type RepoLock struct {
 	// Holds are a host lock's holds, lapsed ones included, oldest first; a
 	// repo lock's one hold is Holder, HeldSince and LeaseExpiresAt instead.
 	Holds []RepoLockHold `json:"holds,omitempty"`
+	// Landing counts the lock's open landing-queue entries (a repo lock's
+	// only; locks_land).
+	Landing RepoLockLanding `json:"landing"`
 	// Refs are the guarded refs: full ref names (refs/heads/main) or patterns
 	// with one '*' (refs/tags/v*), each one valid under ValidRepoLockRef.
 	Refs  []string      `json:"refs"`
@@ -489,8 +492,9 @@ func FollowLocalOrigin(origin, base string, read func(path string) (mainRoot, or
 // lock; session_id: the session that acted, or the holder a release freed;
 // payload: action -- one of the RepoLockAction words -- and name, plus
 // lease_seconds, reclaimed and prior_holder for a hold, aliases for an alias
-// record, position for a place in the queue, and by for the console's own
-// actions; account names the restricted account that acted, on an acquire, a
+// record, position for a place in the queue, entry (and resubmit) for a
+// submission or a withdrawal, entries for a take, entries and outcome for a
+// settle, and by for the console's own actions; account names the restricted account that acted, on an acquire, a
 // heartbeat, a release and a queue change, and is absent for the owner
 // principal). Never a path or a free word.
 const EventRepoLockChanged EventKind = "repo_lock.changed"
@@ -508,4 +512,8 @@ const (
 	RepoLockActionDiscarded     = "discarded"      // the owner discarded a waiting declaration
 	RepoLockActionQueued        = "queued"         // a session joined the lock's queue
 	RepoLockActionLeftQueue     = "left_queue"     // a waiting session left the queue (released its place)
+	RepoLockActionSubmitted     = "submitted"      // a session submitted a change to the landing queue
+	RepoLockActionWithdrawn     = "withdrawn"      // its submitter withdrew a change from the landing queue
+	RepoLockActionTaken         = "taken"          // the holder took a batch of the landing queue
+	RepoLockActionSettled       = "settled"        // the holder settled entries: landed, ejected or requeued
 )

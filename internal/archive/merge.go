@@ -93,6 +93,9 @@ import (
 //   - repo_lock_holds: a host lock's holds (migration 070), each one of the
 //     exporting server's sessions holding one of its locks: neither comes
 //     with a merge.
+//   - repo_lock_entries: the landing queues of those locks (migration 071),
+//     each entry submitted by and taken by the exporting server's sessions:
+//     neither the locks nor the sessions come with a merge.
 //   - fenced_families, fenced_family_members, family_flows, family_changes:
 //     the exporting machine's family fences, the standing flows out of them
 //     and the record of who approved each change (migration 064). A merged

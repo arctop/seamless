@@ -363,6 +363,11 @@ repository: <code>HOST example-host gate</code>, declared once per machine and n
 optional slots (several holders at once), so jobs that saturate the machine,
 such as full test gates, take turns. <code>seam lock run --host-lock gate -- make check</code> holds it for as long as the command runs. See <a href="../../concepts/repo-locks/#host-locks">Host
 locks</a>.</p>
+<p><strong>Landing queue</strong> - a Seamless <em>repo lock</em>'s queue of changes waiting to land:
+agents submit their gated changes (<code>seam lock submit</code>), and the lock's holder
+takes a batch, gates it once, lands it and settles each entry, landed or
+ejected, which tells its submitter. See <a href="../../concepts/repo-locks/#the-landing-queue">The landing
+queue</a>.</p>
 <p><strong>Isolation</strong> - a Seamless project's fence: <code>open</code> (the default),
 <em>confidential</em> (nothing leaves) or <em>sealed</em> (nothing enters or leaves). It
 governs what flows in and out of a project; whether even its own agents need

@@ -630,6 +630,11 @@ func lmToolProbes(it lmItems) map[string][]map[string]any {
 		"locks_declare": {{"repo_root": it.repo}},
 		"locks_acquire": {{"repo_root": it.repo, "name": "lm-none"}},
 		"locks_release": {{"repo_root": it.repo, "name": "lm-none"}},
+		// The landing queue: the target's queue, a change submitted for its
+		// task, and its task id read as an entry id.
+		"locks_land": {{"action": "show", "repo_root": it.repo}, {"action": "submit", "repo_root": it.repo,
+			"ref": "refs/heads/land/" + it.taskID, "tip": lmCommit, "base": lmCommit, "task": it.taskID},
+			{"action": "show", "entry": it.taskID}},
 		"favorite_set": {
 			{"kind": "memory", "id": it.memID, "favorite": true}, {"kind": "memory", "id": it.memName, "favorite": true},
 			{"kind": "memory", "id": it.memName, "project": it.project, "favorite": true},

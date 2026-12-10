@@ -5,20 +5,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Repo locks - Seamless docs</title>
-<meta name="description" content="The four repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.">
+<meta name="description" content="The five repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, hold it with a lease while landing changes, and queue changes for a lander to land in batches.">
 <link rel="canonical" href="https://thereisnospoon.org/docs/reference/mcp/locks/">
 <meta name="robots" content="max-image-preview:large, max-snippet:-1">
 <meta property="og:site_name" content="Seamless">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://thereisnospoon.org/docs/reference/mcp/locks/">
 <meta property="og:title" content="Repo locks - Seamless docs">
-<meta property="og:description" content="The four repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.">
+<meta property="og:description" content="The five repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, hold it with a lease while landing changes, and queue changes for a lander to land in batches.">
 <meta property="og:image" content="https://thereisnospoon.org/static/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Seamless - every agent you run should know what the others learned.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://thereisnospoon.org/docs/reference/"},{"@type":"ListItem","position":3,"name":"Repo locks","item":"https://thereisnospoon.org/docs/reference/mcp/locks/"}]},{"@type":"TechArticle","headline":"Repo locks - Seamless docs","description":"The four repo lock tools - declare a lock on a repository's refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.","url":"https://thereisnospoon.org/docs/reference/mcp/locks/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://thereisnospoon.org/docs/reference/"},{"@type":"ListItem","position":3,"name":"Repo locks","item":"https://thereisnospoon.org/docs/reference/mcp/locks/"}]},{"@type":"TechArticle","headline":"Repo locks - Seamless docs","description":"The five repo lock tools - declare a lock on a repository's refs (or a host lock on one machine) once, hold it with a lease while landing changes, and queue changes for a lander to land in batches.","url":"https://thereisnospoon.org/docs/reference/mcp/locks/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1f5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070a13">
 <link rel="icon" type="image/svg+xml" href="../../../../static/favicon.svg">
@@ -256,11 +256,11 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
 </nav>
 
   <h1>Repo locks</h1>
-  <p class="lede">The four repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.</p>
+  <p class="lede">The five repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, hold it with a lease while landing changes, and queue changes for a lander to land in batches.</p>
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li>
+      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#the-landing-queue">The landing queue</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li><li class="lvl-2"><a href="#locks_land">locks_land</a></li>
     </ul>
   </details>
   <p>A repo lock guards a repository's refs, so agents on several machines land
@@ -303,6 +303,8 @@ whatever session an unbound call would act as.</li>
 <li><code>next_waiter_session</code> - the session first in the queue, only where the caller
 may read that session (as for the holder).</li>
 </ul>
+<p>A repo lock also answers with <code>landing</code>: how many entries of its <a href="#the-landing-queue">landing
+queue</a> are <code>queued</code>, and how many are <code>in_batch</code>.</p>
 <p>A host lock also answers with <code>host</code>, <code>slots</code>, <code>held_slots</code> (live holds),
 <code>free_slots</code>, <code>full</code>, and <code>holds</code>: each hold's <code>since</code>, <code>until</code> and <code>yours</code>,
 with its <code>holder</code> and <code>holder_session</code> where the caller may read that session.
@@ -328,6 +330,33 @@ session that waits and does not hold the lock leaves the queue and answers
 to a confidential project, or confined by <code>isolation.requests</code>) is refused in
 the fence's own words, and such a conversation's <code>locks_acquire</code> records no new
 repository identity on the lock.</p>
+<h2 id="the-landing-queue">The landing queue</h2>
+<p><code>locks_land</code> is a repo lock's <a href="../../../concepts/repo-locks/#the-landing-queue">landing queue</a>,
+one tool with five actions; it names its lock as <code>locks_acquire</code> does, and
+<code>withdraw</code>, <code>settle</code> and <code>show</code> of an entry find the entry's lock themselves.</p>
+<ul>
+<li><code>submit</code> - <code>ref</code> (a full ref, never a pattern), <code>tip</code> and <code>base</code> (full commit
+ids, 40 or 64 hex digits), and optionally <code>task</code>, a task you may read. It
+answers the <code>entry</code> and <code>resubmitted</code>, true when it updated your queued entry
+of the same ref in its place.</li>
+<li><code>withdraw</code> - your queued <code>entry</code>, which becomes <code>ejected</code> with reason
+<code>withdrawn</code>.</li>
+<li><code>take</code> - for the lock's live holder: fills your batch up to <code>max</code> entries
+(default and at most 256) and answers the whole <code>batch</code>, in queue order, and
+<code>taken</code>, how many this call moved into it.</li>
+<li><code>settle</code> - for the holder, on <code>entries</code> of its batch, all or none: <code>outcome</code>
+<code>landed</code> with <code>landed_sha</code>, <code>ejected</code> with <code>reason</code> (<code>conflict</code>,
+<code>gate_failed</code>, <code>ref_missing</code>, <code>tip_moved</code> or <code>other</code>), or <code>requeue</code>.</li>
+<li><code>show</code> - one <code>entry</code>, or the lock's queue as <code>entries</code>: the batch, the queued
+entries with their <code>position</code>, then up to <code>settled</code> (default 10) settled
+entries, the most recent first.</li>
+</ul>
+<p>An entry answers with its <code>id</code>, <code>lock</code>, <code>state</code> (<code>queued</code>, <code>in_batch</code>,
+<code>landed</code>, <code>ejected</code>), <code>position</code> while queued, <code>ref</code>, <code>tip</code>, <code>base</code>,
+<code>landed_sha</code> or <code>reason</code>, its times, and <code>yours</code>. Its <code>session</code> and
+<code>submitter_session</code>, its <code>taken_by</code> and <code>taken_by_session</code>, and its <code>task</code> are
+named only where you may read them. A conversation that may not write the
+global scope submits only <code>ref</code> <code>refs/heads/land/&lt;task id&gt;</code> with that <code>task</code>.</p>
 <h2 id="locks_list">locks_list</h2>
 <p>List repo locks: each lock's repository and name, the refs it guards, whether it is held, by which session (when you may see that session), since and until when, whether you hold it, how many sessions wait for it and which is next, the repository identities that resolve to it, and the projects whose restricted accounts the declaration lists. Pass a checkout's identity (cwd, or repo_root and repo_origin) to list only that repository's locks, or kind=host for this machine's host locks (host= for another machine's): each with its slots, how many are held, and the holders you may see. A declaration waiting for the owner's approval is listed with state requested. Read-only.</p>
 <p><strong>Optional</strong> - part of <em>Repo locks</em>, hidden when the <code>repo_locks</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
@@ -642,6 +671,149 @@ repository identity on the lock.</p>
 </tbody>
 </table>
 </div>
+<h2 id="locks_land">locks_land</h2>
+<p>A repo lock's landing queue: changes waiting to land on the refs it guards, so one lander stacks and gates many of them once instead of each agent rebasing and gating again whenever another lands first. action=submit adds your gated change: the ref holding it (refs/heads/land/&lt;task&gt;), its tip and the base it was gated on, all full commit ids, and optionally its task; a resubmit of the same ref updates it in its place, refused while it is in a batch. action=withdraw takes your queued entry back out. action=take is for the lock's live holder (locks_acquire first): it fills your batch, at most max entries, first with a batch a holder before you never settled, then in queue order, and answers the whole batch. action=settle is the holder's too, on entries of its batch: outcome landed (landed_sha, the commit each landed as), ejected (reason) or requeue (back to its place); each landed or ejected submitter is told once, at its next Seamless call. action=show reads one entry, or the lock's queue. Seamless runs nothing and pushes nothing: the lander does. Name the lock by id, or by the checkout and name (default main); withdraw, settle and show of an entry find its lock themselves.</p>
+<p><strong>Optional</strong> - part of <em>Repo locks</em>, hidden when the <code>repo_locks</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>action</code></td>
+<td>string</td>
+<td><strong>yes</strong></td>
+<td>submit, withdraw, take, settle or show. One of: <code>submit</code>, <code>withdraw</code>, <code>take</code>, <code>settle</code>, <code>show</code>.</td>
+</tr>
+<tr>
+<td><code>base</code></td>
+<td>string</td>
+<td>no</td>
+<td>submit: the full commit id the change was gated on</td>
+</tr>
+<tr>
+<td><code>cwd</code></td>
+<td>string</td>
+<td>no</td>
+<td>Absolute working directory inside the repository's checkout. The daemon reads the checkout's git identity from it only on its own machine with peer_auth off; otherwise pass repo_root (and main_worktree_root, repo_origin) resolved on your machine. <code>seam lock</code> sends all of them</td>
+</tr>
+<tr>
+<td><code>entries</code></td>
+<td>array</td>
+<td>no</td>
+<td>entry ids to settle, all in your batch</td>
+</tr>
+<tr>
+<td><code>entry</code></td>
+<td>string</td>
+<td>no</td>
+<td>entry id: the one to withdraw, or to show</td>
+</tr>
+<tr>
+<td><code>host</code></td>
+<td>string</td>
+<td>no</td>
+<td>Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td>string</td>
+<td>no</td>
+<td>lock id (from locks_list); or name the checkout instead</td>
+</tr>
+<tr>
+<td><code>landed_sha</code></td>
+<td>string</td>
+<td>no</td>
+<td>settle landed: the full commit id the entries landed as</td>
+</tr>
+<tr>
+<td><code>main_worktree_root</code></td>
+<td>string</td>
+<td>no</td>
+<td>Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root</td>
+</tr>
+<tr>
+<td><code>max</code></td>
+<td>number</td>
+<td>no</td>
+<td>take: the most entries the batch holds (default and at most 256)</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>no</td>
+<td>The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate</td>
+</tr>
+<tr>
+<td><code>outcome</code></td>
+<td>string</td>
+<td>no</td>
+<td>settle: landed, ejected or requeue. One of: <code>landed</code>, <code>ejected</code>, <code>requeue</code>.</td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>string</td>
+<td>no</td>
+<td>settle ejected: why it did not land: conflict, gate_failed, ref_missing, tip_moved or other. One of: <code>conflict</code>, <code>gate_failed</code>, <code>ref_missing</code>, <code>tip_moved</code>, <code>other</code>.</td>
+</tr>
+<tr>
+<td><code>ref</code></td>
+<td>string</td>
+<td>no</td>
+<td>submit: the full ref holding the change, refs/heads/land/&lt;task&gt;; a conversation that may not write the global scope submits only refs/heads/land/&lt;task id&gt; with that task</td>
+</tr>
+<tr>
+<td><code>repo_origin</code></td>
+<td>string</td>
+<td>no</td>
+<td>The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path</td>
+</tr>
+<tr>
+<td><code>repo_root</code></td>
+<td>string</td>
+<td>no</td>
+<td>Absolute root of the checkout, resolved on its own machine</td>
+</tr>
+<tr>
+<td><code>session</code></td>
+<td>string</td>
+<td>no</td>
+<td>the acting agent's session: the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, another session name, or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- then a sole active ambient. Pass it when a call reports the agent as ambiguous: the bare call then fails rather than guesses.</td>
+</tr>
+<tr>
+<td><code>session_id</code></td>
+<td>string</td>
+<td>no</td>
+<td>the acting agent's session ULID; takes precedence over session and the bound session</td>
+</tr>
+<tr>
+<td><code>settled</code></td>
+<td>number</td>
+<td>no</td>
+<td>show of a lock: how many settled entries follow the open ones, the most recent first (default 10)</td>
+</tr>
+<tr>
+<td><code>task</code></td>
+<td>string</td>
+<td>no</td>
+<td>submit: the task the change is for (optional); one open entry per task</td>
+</tr>
+<tr>
+<td><code>tip</code></td>
+<td>string</td>
+<td>no</td>
+<td>submit: the full commit id the ref points at</td>
+</tr>
+</tbody>
+</table>
+</div>
 
 </article>
 
@@ -659,7 +831,7 @@ repository identity on the lock.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li>
+      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#the-landing-queue">The landing queue</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li><li class="lvl-2"><a href="#locks_land">locks_land</a></li>
     </ul>
   </aside>
   

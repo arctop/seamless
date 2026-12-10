@@ -149,7 +149,7 @@ func lkLine(l map[string]any) string {
 		state = "free (a lapsed hold)"
 	}
 	line := fmt.Sprintf("%s  %s  %s", lkTitle(l), state, strings.Join(strs(l["refs"]), ","))
-	return line + lkQueueWords(l)
+	return line + lkQueueWords(l) + llLandingWords(l)
 }
 
 // lkQueueWords is the queue when anyone waits -- its length, and the next

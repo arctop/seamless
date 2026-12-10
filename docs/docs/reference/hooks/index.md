@@ -272,7 +272,11 @@ clearing its own gate tells it nothing. It carries no word of the task or its
 gate. A tell an earlier release recorded and never delivered (the tell
 feature, which the [message board](#board-messages) replaced) is still carried
 once, as `Message: session <name> left a message for you in note <id> ...`,
-naming the sender only when this session may see it. A session waiting with
+naming the sender only when this session may see it. A change it submitted to a
+lock's [landing queue](https://thereisnospoon.org/docs/concepts/repo-locks/#the-landing-queue) that the lander
+settled is told once too: `Landed: your entry <id> in the landing queue of LOCK
+<repo> <name> landed as <commit> at <time>.`, or `Ejected: ...` with the reason,
+unless the session settled it itself. A session waiting with
 [`seam task wait`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_task_wait) is woken by any of these
 notices, and by a board message (`notice`), and its next tool call carries
 them.

@@ -37,7 +37,7 @@ import (
 // stays a bare equality; on a CLIENT install it asks the same live question this
 // command does, through the same features.ToolCountVerdict. The two checks
 // measure different things on purpose.
-const expectedTools = 40
+const expectedTools = 41
 
 // lockedOnlyTool is the one tool a daemon lists only while it locks a project
 // or, without peer_auth, while its access requests are on (mcp.LockedOnlyTools):

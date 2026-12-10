@@ -1,6 +1,6 @@
 # Repo locks
 
-> The four repo lock tools - declare a lock on a repository's refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.
+> The five repo lock tools - declare a lock on a repository's refs (or a host lock on one machine) once, hold it with a lease while landing changes, and queue changes for a lander to land in batches.
 
 A repo lock guards a repository's refs, so agents on several machines land
 changes one at a time ([how repo locks work](https://thereisnospoon.org/docs/concepts/repo-locks/)). These
@@ -51,6 +51,9 @@ Every lock also answers with:
 - `next_waiter_session` - the session first in the queue, only where the caller
   may read that session (as for the holder).
 
+A repo lock also answers with `landing`: how many entries of its [landing
+queue](#the-landing-queue) are `queued`, and how many are `in_batch`.
+
 A host lock also answers with `host`, `slots`, `held_slots` (live holds),
 `free_slots`, `full`, and `holds`: each hold's `since`, `until` and `yours`,
 with its `holder` and `holder_session` where the caller may read that session.
@@ -81,6 +84,35 @@ A declaration from a conversation that may not write the global scope (bound
 to a confidential project, or confined by `isolation.requests`) is refused in
 the fence's own words, and such a conversation's `locks_acquire` records no new
 repository identity on the lock.
+
+## The landing queue {#the-landing-queue}
+
+`locks_land` is a repo lock's [landing queue](https://thereisnospoon.org/docs/concepts/repo-locks/#the-landing-queue),
+one tool with five actions; it names its lock as `locks_acquire` does, and
+`withdraw`, `settle` and `show` of an entry find the entry's lock themselves.
+
+- `submit` - `ref` (a full ref, never a pattern), `tip` and `base` (full commit
+  ids, 40 or 64 hex digits), and optionally `task`, a task you may read. It
+  answers the `entry` and `resubmitted`, true when it updated your queued entry
+  of the same ref in its place.
+- `withdraw` - your queued `entry`, which becomes `ejected` with reason
+  `withdrawn`.
+- `take` - for the lock's live holder: fills your batch up to `max` entries
+  (default and at most 256) and answers the whole `batch`, in queue order, and
+  `taken`, how many this call moved into it.
+- `settle` - for the holder, on `entries` of its batch, all or none: `outcome`
+  `landed` with `landed_sha`, `ejected` with `reason` (`conflict`,
+  `gate_failed`, `ref_missing`, `tip_moved` or `other`), or `requeue`.
+- `show` - one `entry`, or the lock's queue as `entries`: the batch, the queued
+  entries with their `position`, then up to `settled` (default 10) settled
+  entries, the most recent first.
+
+An entry answers with its `id`, `lock`, `state` (`queued`, `in_batch`,
+`landed`, `ejected`), `position` while queued, `ref`, `tip`, `base`,
+`landed_sha` or `reason`, its times, and `yours`. Its `session` and
+`submitter_session`, its `taken_by` and `taken_by_session`, and its `task` are
+named only where you may read them. A conversation that may not write the
+global scope submits only `ref` `refs/heads/land/<task id>` with that `task`.
 
 ## locks_list {#locks_list}
 
@@ -158,3 +190,33 @@ Release a repo lock the current session holds, live or lapsed, so another sessio
 | `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
 | `session` | string | no | the acting agent's session: the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, another session name, or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- then a sole active ambient. Pass it when a call reports the agent as ambiguous: the bare call then fails rather than guesses. |
 | `session_id` | string | no | the acting agent's session ULID; takes precedence over session and the bound session |
+
+## locks_land {#locks_land}
+
+A repo lock's landing queue: changes waiting to land on the refs it guards, so one lander stacks and gates many of them once instead of each agent rebasing and gating again whenever another lands first. action=submit adds your gated change: the ref holding it (refs/heads/land/&lt;task&gt;), its tip and the base it was gated on, all full commit ids, and optionally its task; a resubmit of the same ref updates it in its place, refused while it is in a batch. action=withdraw takes your queued entry back out. action=take is for the lock's live holder (locks_acquire first): it fills your batch, at most max entries, first with a batch a holder before you never settled, then in queue order, and answers the whole batch. action=settle is the holder's too, on entries of its batch: outcome landed (landed_sha, the commit each landed as), ejected (reason) or requeue (back to its place); each landed or ejected submitter is told once, at its next Seamless call. action=show reads one entry, or the lock's queue. Seamless runs nothing and pushes nothing: the lander does. Name the lock by id, or by the checkout and name (default main); withdraw, settle and show of an entry find its lock themselves.
+
+**Optional** - part of *Repo locks*, hidden when the `repo_locks` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `action` | string | **yes** | submit, withdraw, take, settle or show. One of: `submit`, `withdraw`, `take`, `settle`, `show`. |
+| `base` | string | no | submit: the full commit id the change was gated on |
+| `cwd` | string | no | Absolute working directory inside the repository's checkout. The daemon reads the checkout's git identity from it only on its own machine with peer_auth off; otherwise pass repo_root (and main_worktree_root, repo_origin) resolved on your machine. `seam lock` sends all of them |
+| `entries` | array | no | entry ids to settle, all in your batch |
+| `entry` | string | no | entry id: the one to withdraw, or to show |
+| `host` | string | no | Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host |
+| `id` | string | no | lock id (from locks_list); or name the checkout instead |
+| `landed_sha` | string | no | settle landed: the full commit id the entries landed as |
+| `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
+| `max` | number | no | take: the most entries the batch holds (default and at most 256) |
+| `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate |
+| `outcome` | string | no | settle: landed, ejected or requeue. One of: `landed`, `ejected`, `requeue`. |
+| `reason` | string | no | settle ejected: why it did not land: conflict, gate_failed, ref_missing, tip_moved or other. One of: `conflict`, `gate_failed`, `ref_missing`, `tip_moved`, `other`. |
+| `ref` | string | no | submit: the full ref holding the change, refs/heads/land/&lt;task&gt;; a conversation that may not write the global scope submits only refs/heads/land/&lt;task id&gt; with that task |
+| `repo_origin` | string | no | The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path |
+| `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
+| `session` | string | no | the acting agent's session: the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, another session name, or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- then a sole active ambient. Pass it when a call reports the agent as ambiguous: the bare call then fails rather than guesses. |
+| `session_id` | string | no | the acting agent's session ULID; takes precedence over session and the bound session |
+| `settled` | number | no | show of a lock: how many settled entries follow the open ones, the most recent first (default 10) |
+| `task` | string | no | submit: the task the change is for (optional); one open entry per task |
+| `tip` | string | no | submit: the full commit id the ref points at |

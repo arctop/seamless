@@ -134,6 +134,12 @@ such as full test gates, take turns. `seam lock run --host-lock gate -- make
 check` holds it for as long as the command runs. See [Host
 locks](https://thereisnospoon.org/docs/concepts/repo-locks/#host-locks).
 
+**Landing queue** - a Seamless *repo lock*'s queue of changes waiting to land:
+agents submit their gated changes (`seam lock submit`), and the lock's holder
+takes a batch, gates it once, lands it and settles each entry, landed or
+ejected, which tells its submitter. See [The landing
+queue](https://thereisnospoon.org/docs/concepts/repo-locks/#the-landing-queue).
+
 **Isolation** - a Seamless project's fence: `open` (the default),
 *confidential* (nothing leaves) or *sealed* (nothing enters or leaves). It
 governs what flows in and out of a project; whether even its own agents need

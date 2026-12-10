@@ -403,6 +403,9 @@ func (s *Service) Housekeep(ctx context.Context) {
 	// The message board keeps every message unless board.retention is set.
 	s.pruneBoardMessages(ctx)
 
+	// A settled landing-queue entry is readable for a week, then pruned.
+	s.pruneSettledEntries(ctx)
+
 	// Reap sessions that went idle without a graceful session_end (crashed agents,
 	// explicit session_starts whose agent never ended them). Keeps the "active" set
 	// honest -- the only reliable close for these, since no hook fires on a kill.
@@ -556,6 +559,24 @@ func (s *Service) pruneDeliveredNotices(ctx context.Context) {
 	}
 	if n > 0 {
 		s.logger.Info("gardener pruned delivered claim notices", "deleted", n, "older_than_days", s.cfg.ToolEventRetentionDays)
+	}
+}
+
+// pruneSettledEntries deletes the landing-queue entries settled longer ago
+// than core.RepoLockEntryRetention (store.PruneSettledRepoLockEntries): a
+// late wait for one has had a week to learn how it settled. An open entry is
+// never touched. Best-effort: a failure is logged, not returned.
+func (s *Service) pruneSettledEntries(ctx context.Context) {
+	if s.db == nil {
+		return
+	}
+	n, err := store.PruneSettledRepoLockEntries(ctx, s.db, s.now().UTC().Add(-core.RepoLockEntryRetention))
+	if err != nil {
+		s.logger.Warn("gardener: prune settled landing entries", "error", err)
+		return
+	}
+	if n > 0 {
+		s.logger.Info("gardener pruned settled landing entries", "deleted", n)
 	}
 }
 

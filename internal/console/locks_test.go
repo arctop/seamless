@@ -406,3 +406,56 @@ func TestLocksPage_HostLockShowsItsSlotsAndHolds(t *testing.T) {
 	require.Equal(t, http.StatusConflict, rr.Code)
 	require.Contains(t, rr.Body.String(), "HOST example-host gate is not held")
 }
+
+// A repo lock's landing queue is on its row: each open entry's ref and tip,
+// with its submitter and task only where the request's handle shows them.
+func TestLocksPage_ShowsTheLandingQueue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := storetest.OpenFresh(t, path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := context.Background()
+	for _, slug := range []string{"example-finance", "example-ops"} {
+		_, err := store.EnsureProject(ctx, db, slug, slug)
+		require.NoError(t, err)
+	}
+	l := lkSeedLock(t, db, "main", "/work/app", core.RepoLockActive, "example-ops")
+	shown := lkSeedSession(t, db, "cc/ll-shown", "example-ops")
+	hidden := lkSeedSession(t, db, "cc/ll-hidden", "example-finance")
+	now := time.Now().UTC()
+	taskID, err := core.NewID()
+	require.NoError(t, err)
+	require.NoError(t, store.CreateTask(ctx, db, core.Task{ID: taskID, ProjectSlug: "example-finance", Title: "fin work",
+		Status: core.TaskOpen, CreatedAt: now, UpdatedAt: now}))
+	for _, s := range []store.RepoLockSubmission{
+		{LockID: l.ID, Session: shown, Ref: "refs/heads/land/ops", Tip: strings.Repeat("a", 40), Base: strings.Repeat("0", 40)},
+		{LockID: l.ID, Session: hidden, Ref: "refs/heads/land/" + taskID, Tip: strings.Repeat("b", 40),
+			Base: strings.Repeat("0", 40), Task: taskID},
+	} {
+		_, err := store.SubmitRepoLockEntry(ctx, db, s, now)
+		require.NoError(t, err)
+	}
+
+	view, err := store.OpenView(path, []string{"example-finance"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	svc, err := New(Config{DB: view, WriteDB: db, Events: events.NewRecorder(db), APIKey: testKey,
+		Retrieve: retrieve.New(view, nil, config.Defaults().Budgets, nil), Level: "advanced",
+		Features: config.Features{RepoLocks: true}})
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	svc.Register(mux)
+
+	page := lkGet(t, mux, "/console/locks")
+	require.Contains(t, page, "landing queue: 2 queued, 0 in a batch")
+	require.Contains(t, page, `number 1: <code>refs/heads/land/ops</code> at <code>aaaaaaaaaaaa</code>, submitted by <a href="/console/sessions/`+shown+`">cc/ll-shown</a>`)
+	require.Contains(t, page, "number 2: <code>refs/heads/land/"+taskID+"</code> at <code>bbbbbbbbbbbb</code>, submitted by a session this console does not show</small>")
+	require.NotContains(t, page, hidden)
+	require.NotContains(t, page, `href="/console/tasks/`+taskID, "a hidden project's task is not linked")
+	var d lkPageData
+	getJSON(t, mux, "/console/locks", &d)
+	require.Equal(t, core.RepoLockLanding{Queued: 2}, d.Locks[0].Landing)
+	require.Len(t, d.Locks[0].Entries, 2)
+	require.Empty(t, d.Locks[0].Entries[1].Task)
+	require.True(t, d.Locks[0].Entries[1].SubmitterHidden)
+}
