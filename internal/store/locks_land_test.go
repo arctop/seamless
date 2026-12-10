@@ -18,7 +18,9 @@ import (
 func llSHA(c string) string { return strings.Repeat(c, 40) }
 
 // llRig is a repo lock with two live sessions that submit, and a lander that
-// holds the lock.
+// holds the lock. Its clock moves on a millisecond with each submit (tick):
+// entries queued at one instant are in id order, and ids made within a
+// millisecond are not in the order they were made.
 type llRig struct {
 	db                 *sql.DB
 	lock               core.RepoLock
@@ -26,11 +28,11 @@ type llRig struct {
 	now                time.Time
 }
 
-func llNewRig(t *testing.T) llRig {
+func llNewRig(t *testing.T) *llRig {
 	t.Helper()
 	db := openTestDB(t)
 	now := lqNow()
-	r := llRig{db: db, now: now,
+	r := &llRig{db: db, now: now,
 		lock:   lkTestDeclare(t, db, CWDIdentity{Host: "h", RepoRoot: "/work/app"}, "main").Lock,
 		alice:  lqSession(t, db, "cc/alice", core.SessionActive, now),
 		bob:    lqSession(t, db, "cc/bob", core.SessionActive, now),
@@ -41,8 +43,12 @@ func llNewRig(t *testing.T) llRig {
 	return r
 }
 
-func (r llRig) submit(t *testing.T, session, ref, tip, task string) RepoLockSubmitted {
+// tick moves the rig's clock on a millisecond.
+func (r *llRig) tick() { r.now = r.now.Add(time.Millisecond) }
+
+func (r *llRig) submit(t *testing.T, session, ref, tip, task string) RepoLockSubmitted {
 	t.Helper()
+	r.tick()
 	got, err := SubmitRepoLockEntry(context.Background(), r.db, RepoLockSubmission{LockID: r.lock.ID, Session: session,
 		Ref: ref, Tip: tip, Base: llSHA("0"), Task: task}, r.now)
 	require.NoError(t, err)
@@ -191,6 +197,9 @@ func TestLandingQueue_TakeAndSettle(t *testing.T) {
 	require.Equal(t, llSHA("1"), landed[0].LandedSHA)
 	require.NotNil(t, landed[0].SettledAt)
 	require.Equal(t, core.RepoLockLanding{InBatch: 2}, l.Landing)
+	landedAt := r.now
+	r.tick()
+	ejectedAt := r.now
 	ejected, _, err := SettleRepoLockEntries(ctx, r.db, r.lock.ID, r.lander, []string{b.ID},
 		RepoLockSettlement{Outcome: RepoLockSettleEjected, Reason: core.RepoLockEjectConflict}, r.now)
 	require.NoError(t, err)
@@ -218,9 +227,9 @@ func TestLandingQueue_TakeAndSettle(t *testing.T) {
 	texts := ClaimNoticeTexts(ctx, r.db, notices)
 	require.Len(t, texts, 2)
 	require.Contains(t, texts, "Landed: your entry "+a.ID+" in the landing queue of LOCK app main landed as "+llSHA("1")+
-		" at "+access.Clock(r.now)+".")
+		" at "+access.Clock(landedAt)+".")
 	require.Contains(t, texts, "Ejected: your entry "+b.ID+" in the landing queue of LOCK app main was ejected at "+
-		access.Clock(r.now)+" (conflict): it did not land. Fix the change, then submit it again (locks_land action=submit, "+
+		access.Clock(ejectedAt)+" (conflict): it did not land. Fix the change, then submit it again (locks_land action=submit, "+
 		"or `seam lock submit`).")
 }
 
