@@ -775,7 +775,8 @@ badge count them.</p>
 in the sidebar while a fence holds; nothing on it can be pressed, and every
 change route answers that the feature is off.</li>
 <li><strong>A family-shaped restricted entry reaches nothing</strong>, and <code>family_change</code> is
-not offered.</li>
+not offered. The daemon reads the switch at each such request, and a read
+that fails counts as off, even if the switch was on at the last read.</li>
 <li><strong>Proposed tasks still show, marked proposed,</strong> with nothing to press, and
 stay unclaimable.</li>
 <li><code>seamlessd doctor</code> warns that the feature is off while fences still hold.</li>

@@ -405,7 +405,8 @@ Turning family fences off deletes nothing and loosens nothing:
   in the sidebar while a fence holds; nothing on it can be pressed, and every
   change route answers that the feature is off.
 - **A family-shaped restricted entry reaches nothing**, and `family_change` is
-  not offered.
+  not offered. The daemon reads the switch at each such request, and a read
+  that fails counts as off, even if the switch was on at the last read.
 - **Proposed tasks still show, marked proposed,** with nothing to press, and
   stay unclaimable.
 - `seamlessd doctor` warns that the feature is off while fences still hold.

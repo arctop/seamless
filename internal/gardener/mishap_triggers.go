@@ -111,14 +111,15 @@ var (
 func addTriggerKey(memoryID string) string { return store.ProposalAddTrigger + ":" + memoryID }
 
 // toolRulesOn reports whether tool-time rules are on, read live: the stored
-// console override over the file/env base. A failed read falls back to the
-// base, as every live feature read does.
+// console override over the file/env base. A failed read keeps the handle's
+// last good override, as every live feature read does
+// (store.LiveFeaturesConfig).
 func (s *Service) toolRulesOn(ctx context.Context) bool {
 	cfg := s.cfg.Features
 	if s.db != nil {
-		got, _, err := store.FeaturesConfig(ctx, s.db, cfg)
+		got, _, err := store.LiveFeaturesConfig(ctx, s.db, cfg)
 		if err != nil {
-			s.logger.Warn("gardener: optional features unreadable; using the config file's", "error", err)
+			s.logger.Warn("gardener: features override unreadable", "error", err)
 		}
 		cfg = got
 	}

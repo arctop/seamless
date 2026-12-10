@@ -421,43 +421,62 @@ const SettingFeaturesConfig = "features_config"
 // stays forward-compatible -- a newly added feature keeps its default rather
 // than being zeroed off by an old row.
 //
-// Callers resolve this LIVE (per request or per assembly, like the briefing
-// override) and must be failure-soft: on error, log and fall back to base rather
-// than failing an agent call or a console page over a corrupt row.
+// On a failed read it answers base and the error. A caller that resolves the
+// features live (per request, per assembly, per pass) reads LiveFeaturesConfig
+// instead, which keeps the last good override rather than falling back to base
+// (features_live.go). FeaturesConfig is for a caller that must fail closed, or
+// that reports the error itself (doctor). A read that succeeds here is kept as
+// db's last good too.
 //
 // The row is read through the read pool (readHandle): a hook asks on every
 // call, and behind a long statement on the writer the read ran out of the
 // hook's time, so a feature on only in the override read as off.
 func FeaturesConfig(ctx context.Context, db *sql.DB, base config.Features) (cfg config.Features, overridden bool, err error) {
-	raw, found, err := GetSetting(ctx, readHandle(db), SettingFeaturesConfig)
+	memo := memoOf(db)
+	gen := memo.begin()
+	row, err := readFeaturesRow(ctx, db)
 	if err != nil {
 		return base, false, err
 	}
-	if !found || strings.TrimSpace(raw) == "" {
-		return base, false, nil
+	if cfg, overridden, err = row.over(base); err != nil {
+		return base, false, err
 	}
-	cfg = base
-	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-		return base, false, fmt.Errorf("store.FeaturesConfig: decode: %w", err)
-	}
-	return cfg, true, nil
+	memo.read(gen, row)
+	return cfg, overridden, nil
 }
 
-// SetFeaturesConfig persists f as the optional-features override. Callers
-// validate first; this only encodes and stores.
+// SetFeaturesConfig persists f as the optional-features override, and keeps it
+// as db's last good (LiveFeaturesConfig), so a request whose read fails after
+// the save already answers it. Callers validate first; this only encodes and
+// stores.
 func SetFeaturesConfig(ctx context.Context, db *sql.DB, f config.Features) error {
 	raw, err := json.Marshal(f)
 	if err != nil {
 		return fmt.Errorf("store.SetFeaturesConfig: %w", err)
 	}
-	return SetSetting(ctx, db, SettingFeaturesConfig, string(raw))
+	memo := memoOf(db)
+	memo.saving.Lock()
+	defer memo.saving.Unlock()
+	if err := SetSetting(ctx, db, SettingFeaturesConfig, string(raw)); err != nil {
+		return err
+	}
+	memo.saved(featuresRow{found: true, raw: string(raw)})
+	return nil
 }
 
 // ClearFeaturesConfig removes the optional-features override, reverting the
 // effective config to the file/env base -- which, for an installation that never
-// set the keys, means every optional feature is off again.
+// set the keys, means every optional feature is off again. Like a save, it is
+// db's last good from then on.
 func ClearFeaturesConfig(ctx context.Context, db *sql.DB) error {
-	return DeleteSetting(ctx, db, SettingFeaturesConfig)
+	memo := memoOf(db)
+	memo.saving.Lock()
+	defer memo.saving.Unlock()
+	if err := DeleteSetting(ctx, db, SettingFeaturesConfig); err != nil {
+		return err
+	}
+	memo.saved(featuresRow{})
+	return nil
 }
 
 // SettingConsoleLevel is the settings key holding the console experience level

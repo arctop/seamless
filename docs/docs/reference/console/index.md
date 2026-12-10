@@ -3050,6 +3050,15 @@ briefing form uses. It wins over file and env, never touches your config file,
 and holds until **Reset** on the source chip clears it; reset means back to
 the file/env configuration, which unless you set `features:` there is off.
 
+Every surface reads that row live, at each request, briefing or gardener pass.
+When one read of it fails - a hook that ran out of time behind a long statement, a
+row that does not decode - that surface keeps the state it last read or saved
+rather than falling back to the file/env configuration, so a feature you
+turned on here is never off for that request alone. A save or a reset still
+reaches the agents' surfaces at once. One read fails closed instead: under
+peer_auth, a family-shaped restricted account reaches nothing while the family
+fences switch cannot be read, whatever it last read.
+
 One override can be in force without you having set it. Upgrading an
 installation that already holds trial data seeds the override with research on,
 so a feature that now ships off does not disappear from under data you were
