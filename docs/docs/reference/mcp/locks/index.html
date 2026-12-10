@@ -5,20 +5,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Repo locks - Seamless docs</title>
-<meta name="description" content="The four repo lock tools - declare a lock on a repository&#39;s refs once, then hold it with a lease while landing changes, so landings happen one at a time.">
+<meta name="description" content="The four repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.">
 <link rel="canonical" href="https://thereisnospoon.org/docs/reference/mcp/locks/">
 <meta name="robots" content="max-image-preview:large, max-snippet:-1">
 <meta property="og:site_name" content="Seamless">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://thereisnospoon.org/docs/reference/mcp/locks/">
 <meta property="og:title" content="Repo locks - Seamless docs">
-<meta property="og:description" content="The four repo lock tools - declare a lock on a repository&#39;s refs once, then hold it with a lease while landing changes, so landings happen one at a time.">
+<meta property="og:description" content="The four repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.">
 <meta property="og:image" content="https://thereisnospoon.org/static/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Seamless - every agent you run should know what the others learned.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://thereisnospoon.org/docs/reference/"},{"@type":"ListItem","position":3,"name":"Repo locks","item":"https://thereisnospoon.org/docs/reference/mcp/locks/"}]},{"@type":"TechArticle","headline":"Repo locks - Seamless docs","description":"The four repo lock tools - declare a lock on a repository's refs once, then hold it with a lease while landing changes, so landings happen one at a time.","url":"https://thereisnospoon.org/docs/reference/mcp/locks/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Reference","item":"https://thereisnospoon.org/docs/reference/"},{"@type":"ListItem","position":3,"name":"Repo locks","item":"https://thereisnospoon.org/docs/reference/mcp/locks/"}]},{"@type":"TechArticle","headline":"Repo locks - Seamless docs","description":"The four repo lock tools - declare a lock on a repository's refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.","url":"https://thereisnospoon.org/docs/reference/mcp/locks/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1f5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070a13">
 <link rel="icon" type="image/svg+xml" href="../../../../static/favicon.svg">
@@ -256,11 +256,11 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
 </nav>
 
   <h1>Repo locks</h1>
-  <p class="lede">The four repo lock tools - declare a lock on a repository&#39;s refs once, then hold it with a lease while landing changes, so landings happen one at a time.</p>
+  <p class="lede">The four repo lock tools - declare a lock on a repository&#39;s refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.</p>
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li>
+      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li>
     </ul>
   </details>
   <p>A repo lock guards a repository's refs, so agents on several machines land
@@ -276,9 +276,20 @@ from anywhere else, send <code>repo_root</code> (and <code>main_worktree_root</c
 resolved on the checkout's own machine. <code>seam lock</code> always does.</p>
 <p><code>locks_acquire</code> and <code>locks_release</code> also take a lock's <code>id</code> (from <code>locks_list</code>
 or <code>locks_declare</code>) in place of the checkout and the name.</p>
+<h2 id="host-locks">Host locks</h2>
+<p><code>kind: host</code> names a <a href="../../../concepts/repo-locks/#host-locks">host lock</a> instead: a
+lock on one machine, keyed by the machine and the <code>name</code> (required). The
+machine is the caller's own - the <code>host</code> its connection names, else the
+daemon's - unless <code>host</code> names another; any form of the host name works
+(<code>Example-Host.local</code> is <code>example-host</code>). A host lock takes no checkout and no
+<code>refs</code>, and <code>locks_declare</code> takes <code>slots</code>, how many sessions may hold it at
+once (1 by default, at most 64). <code>locks_acquire</code> takes a host lock only from
+the machine it names. <code>locks_list</code> with <code>kind: host</code> lists one machine's host
+locks (the caller's, or <code>host</code>'s), with <code>kind: repo</code> repository locks only, and
+with neither, every lock the caller may reach.</p>
 <h2 id="what-an-answer-shows">What an answer shows</h2>
-<p>A lock answers with its <code>label</code> (the repository and the name), its <code>refs</code>, its
-<code>state</code> (<code>active</code>, or <code>requested</code> for a declaration waiting for the owner),
+<p>A lock answers with its <code>kind</code> (<code>repo</code> or <code>host</code>), its <code>title</code> (<code>LOCK seamless main</code>, <code>HOST example-host gate</code>), its <code>label</code> (the repository or machine, and
+the name), its <code>refs</code>, its <code>state</code> (<code>active</code>, or <code>requested</code> for a declaration waiting for the owner),
 whether it is <code>held</code>, <code>since</code> and <code>until</code> for a hold, its <code>aliases</code> and its
 <code>projects</code>. A holder is named (<code>holder</code>, <code>holder_session</code>) only to a caller who
 may read that session; a project is listed only where the caller may list it.</p>
@@ -292,6 +303,10 @@ whatever session an unbound call would act as.</li>
 <li><code>next_waiter_session</code> - the session first in the queue, only where the caller
 may read that session (as for the holder).</li>
 </ul>
+<p>A host lock also answers with <code>host</code>, <code>slots</code>, <code>held_slots</code> (live holds),
+<code>free_slots</code>, <code>full</code>, and <code>holds</code>: each hold's <code>since</code>, <code>until</code> and <code>yours</code>,
+with its <code>holder</code> and <code>holder_session</code> where the caller may read that session.
+<code>holds_hidden</code> counts the holds it does not name.</p>
 <p><code>locks_list</code> adds <code>caller_bound</code> beside <code>locks</code>: whether this connection is
 bound to an active session at all, the same binding <code>held_by_caller</code> reads.</p>
 <p>A <a href="../../../guides/peer-auth/#repo-locks">restricted account</a> sees no <code>aliases</code> (the
@@ -314,7 +329,7 @@ to a confidential project, or confined by <code>isolation.requests</code>) is re
 the fence's own words, and such a conversation's <code>locks_acquire</code> records no new
 repository identity on the lock.</p>
 <h2 id="locks_list">locks_list</h2>
-<p>List repo locks: each lock's repository and name, the refs it guards, whether it is held, by which session (when you may see that session), since and until when, whether you hold it, how many sessions wait for it and which is next, the repository identities that resolve to it, and the projects whose restricted accounts the declaration lists. Pass a checkout's identity (cwd, or repo_root and repo_origin) to list only that repository's locks. A declaration waiting for the owner's approval is listed with state requested. Read-only.</p>
+<p>List repo locks: each lock's repository and name, the refs it guards, whether it is held, by which session (when you may see that session), since and until when, whether you hold it, how many sessions wait for it and which is next, the repository identities that resolve to it, and the projects whose restricted accounts the declaration lists. Pass a checkout's identity (cwd, or repo_root and repo_origin) to list only that repository's locks, or kind=host for this machine's host locks (host= for another machine's): each with its slots, how many are held, and the holders you may see. A declaration waiting for the owner's approval is listed with state requested. Read-only.</p>
 <p><strong>Optional</strong> - part of <em>Repo locks</em>, hidden when the <code>repo_locks</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
 <div class="table-wrap">
 <table>
@@ -338,6 +353,12 @@ repository identity on the lock.</p>
 <td>string</td>
 <td>no</td>
 <td>Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host</td>
+</tr>
+<tr>
+<td><code>kind</code></td>
+<td>string</td>
+<td>no</td>
+<td>repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: <code>repo</code>, <code>host</code>.</td>
 </tr>
 <tr>
 <td><code>main_worktree_root</code></td>
@@ -367,7 +388,7 @@ repository identity on the lock.</p>
 </table>
 </div>
 <h2 id="locks_declare">locks_declare</h2>
-<p>Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to.</p>
+<p>Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to. With kind=host it declares a lock on your machine instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one.</p>
 <p><strong>Optional</strong> - part of <em>Repo locks</em>, hidden when the <code>repo_locks</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
 <div class="table-wrap">
 <table>
@@ -393,6 +414,12 @@ repository identity on the lock.</p>
 <td>Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host</td>
 </tr>
 <tr>
+<td><code>kind</code></td>
+<td>string</td>
+<td>no</td>
+<td>repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: <code>repo</code>, <code>host</code>.</td>
+</tr>
+<tr>
 <td><code>main_worktree_root</code></td>
 <td>string</td>
 <td>no</td>
@@ -402,7 +429,7 @@ repository identity on the lock.</p>
 <td><code>name</code></td>
 <td>string</td>
 <td>no</td>
-<td>The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main</td>
+<td>The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate</td>
 </tr>
 <tr>
 <td><code>projects</code></td>
@@ -440,11 +467,17 @@ repository identity on the lock.</p>
 <td>no</td>
 <td>the acting agent's session ULID; takes precedence over session and the bound session</td>
 </tr>
+<tr>
+<td><code>slots</code></td>
+<td>number</td>
+<td>no</td>
+<td>kind=host only: how many sessions may hold the lock at once, 1 to 64 (default 1)</td>
+</tr>
 </tbody>
 </table>
 </div>
 <h2 id="locks_acquire">locks_acquire</h2>
-<p>Take a repo lock for the current session, with a lease, before landing changes on the refs it guards. Re-acquiring a lock you hold refreshes the lease: the heartbeat for a long landing. A lock another session holds under a live lease is refused, naming the holder when you may see that session, since and until; a lapsed lease is taken over. Sessions waiting for a lock take it first come, first served: while any wait, only the next one may take it, and anyone else is refused with the next waiter and their own place. With wait, a refusal joins the queue instead (or keeps your place) and answers queued, with your position; ask again within two minutes to keep the place, or run <code>seam lock acquire --wait</code> in the background, which asks every few seconds and returns once you hold the lock. A declaration still waiting for the owner cannot be held. Name the lock by id, or by the checkout and name (default main). Release it with locks_release once the refs have landed; a hold also lapses at the end of its lease.</p>
+<p>Take a repo lock for the current session, with a lease, before landing changes on the refs it guards. Re-acquiring a lock you hold refreshes the lease: the heartbeat for a long landing. A lock another session holds under a live lease is refused, naming the holder when you may see that session, since and until; a lapsed lease is taken over. Sessions waiting for a lock take it first come, first served: while any wait, only the next one may take it, and anyone else is refused with the next waiter and their own place. With wait, a refusal joins the queue instead (or keeps your place) and answers queued, with your position; ask again within two minutes to keep the place, or run <code>seam lock acquire --wait</code> in the background, which asks every few seconds and returns once you hold the lock. A declaration still waiting for the owner cannot be held. Name the lock by id, or by the checkout and name (default main). Release it with locks_release once the refs have landed; a hold also lapses at the end of its lease. A host lock (kind=host and its name) is taken the same way, from its own machine only, while one of its slots is free; <code>seam lock run</code> holds one around a command, refreshing the lease while it runs.</p>
 <p><strong>Optional</strong> - part of <em>Repo locks</em>, hidden when the <code>repo_locks</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
 <div class="table-wrap">
 <table>
@@ -476,6 +509,12 @@ repository identity on the lock.</p>
 <td>lock id (from locks_list or locks_declare); or name the checkout instead</td>
 </tr>
 <tr>
+<td><code>kind</code></td>
+<td>string</td>
+<td>no</td>
+<td>repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: <code>repo</code>, <code>host</code>.</td>
+</tr>
+<tr>
 <td><code>lease_seconds</code></td>
 <td>number</td>
 <td>no</td>
@@ -491,7 +530,7 @@ repository identity on the lock.</p>
 <td><code>name</code></td>
 <td>string</td>
 <td>no</td>
-<td>The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main</td>
+<td>The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate</td>
 </tr>
 <tr>
 <td><code>repo_origin</code></td>
@@ -527,7 +566,7 @@ repository identity on the lock.</p>
 </table>
 </div>
 <h2 id="locks_release">locks_release</h2>
-<p>Release a repo lock the current session holds, live or lapsed, so another session can take it: the next waiter, when sessions wait for it. A session that waits for the lock and does not hold it leaves the queue instead. Only the holder may release; the owner can force-release any hold from the console. Name the lock by id, or by the checkout and name (default main).</p>
+<p>Release a repo lock the current session holds, live or lapsed, so another session can take it: the next waiter, when sessions wait for it. A session that waits for the lock and does not hold it leaves the queue instead. Only the holder may release; the owner can force-release any hold from the console. Name the lock by id, or by the checkout and name (default main), or a host lock by kind=host and its name.</p>
 <p><strong>Optional</strong> - part of <em>Repo locks</em>, hidden when the <code>repo_locks</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
 <div class="table-wrap">
 <table>
@@ -559,6 +598,12 @@ repository identity on the lock.</p>
 <td>lock id (from locks_list or locks_acquire); or name the checkout instead</td>
 </tr>
 <tr>
+<td><code>kind</code></td>
+<td>string</td>
+<td>no</td>
+<td>repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: <code>repo</code>, <code>host</code>.</td>
+</tr>
+<tr>
 <td><code>main_worktree_root</code></td>
 <td>string</td>
 <td>no</td>
@@ -568,7 +613,7 @@ repository identity on the lock.</p>
 <td><code>name</code></td>
 <td>string</td>
 <td>no</td>
-<td>The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main</td>
+<td>The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate</td>
 </tr>
 <tr>
 <td><code>repo_origin</code></td>
@@ -614,7 +659,7 @@ repository identity on the lock.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li>
+      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li>
     </ul>
   </aside>
   

@@ -76,6 +76,7 @@ func commands() []cmd {
 		lockDeclareCmd,
 		lockAcquireCmd,
 		lockReleaseCmd,
+		lockRunCmd,
 		lockCheckCmd,
 
 		boardPostCmd,

@@ -1,6 +1,6 @@
 # Repo locks
 
-> A lock on a repository's refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time.
+> A lock on a repository's refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time; and host locks, for jobs that saturate one machine.
 
 A repo lock guards a repository's refs - its main branch, or a pattern such
 as every release tag - so that agents working on several machines land their
@@ -8,7 +8,9 @@ changes one at a time. An agent declares a repository's lock once, takes it
 before it lands, and lets it go when the refs have landed. While one agent
 holds the lock, another agent's attempt to take it is refused, naming the
 holder (when the asker may see that session), since when it has held it and
-until when.
+until when. A [host lock](#host-locks) is the same mechanism for one machine
+instead of one repository, and [`seam lock run`](#running-a-command-under-a-lock)
+holds either kind for exactly as long as a command runs.
 
 Repo locks are an [optional feature](https://thereisnospoon.org/docs/reference/console/#optional-features),
 off by default. Turn them on in the console under **Settings → Features**
@@ -123,6 +125,75 @@ session holds the lock, so the agent is re-invoked then. `seam lock list` and
 the console's Locks page show each lock's queue: how many sessions wait, and
 which is next (named where the reader may see that session).
 
+## Host locks {#host-locks}
+
+Some work contends for a machine rather than a repository. A full test gate
+can keep every core of the machine it runs on busy, so two gates of different
+repositories slow each other down as much as two gates of one. A host lock
+guards one machine, so such jobs take turns there:
+
+- **Keyed by machine and name.** `seam lock declare --host-lock gate` declares
+  `HOST example-host gate` on the machine it runs on. The machine is its host
+  name, lower-cased and cut at the first dot, so `Example-Host.local` and
+  `example-host` are one machine, whatever account asks.
+- **Slots.** `--slots 2` lets up to two sessions hold it at once (one by
+  default, at most 64). Each hold has its own lease, heartbeat and release.
+  The queue works as for a repo lock, with no barging: a free slot goes to the
+  head of the queue.
+- **No refs.** A host lock guards no ref and answers to no repository, so the
+  commit-time hooks ignore it and no briefing names it.
+- **Held from its own machine.** A session takes a host lock only from the
+  machine the lock names; a `locks_acquire` from another machine is refused.
+  It may list a host lock of any machine.
+- **The rest is a repo lock's.** Leases, heartbeats and lapsed holds, the queue,
+  force-release (which ends every hold), a hold keeping its session live, a
+  session's holds ending with it, and the `Lock lost:` notice (naming the host
+  lock) all work as above. A full lock with a lapsed hold is taken over the
+  same way: the session that takes the slot frees every lapsed hold.
+- **Restricted accounts.** A restricted account's declaration waits for the
+  owner and must list a project it may write, as for a repo lock, and it holds
+  the lock only through such a project. A reader who may not see a holder is
+  told only how busy the lock is: `busy, 1 of 1 slots held, 2 waiting`.
+
+Every `locks_*` tool takes `kind=host` with the lock's `name`; the machine is
+the caller's own unless `host` names another. `seam lock` takes
+`--host-lock NAME` in place of `--name`, and `seam lock list --host` lists
+this machine's host locks.
+
+## Running a command under a lock {#running-a-command-under-a-lock}
+
+`seam lock run` holds a lock for exactly as long as a command runs:
+
+```sh
+seam lock run --host-lock gate -- make check
+seam lock run --name land -- ./scripts/land.sh
+```
+
+- **It waits its turn.** A busy lock puts the run in the lock's queue, with one
+  line on stderr while its place stays the same:
+  `seam lock run: waiting for HOST example-host gate: busy, 1 of 1 slots held, 2 waiting (number 1)`.
+  `--timeout 10m` gives up after ten minutes.
+- **It holds the lock while the command runs**, refreshing the hold every
+  quarter of its lease (`--lease`, two minutes by default), and releases it
+  when the command ends. A run killed outright stops refreshing, so its hold
+  lapses within the lease.
+- **It exits with the command's status**, or 128 plus the signal's number when
+  a signal ended the command, and prints nothing of its own. A failure of the
+  lock itself - no such lock, the feature off, a declaration still waiting for
+  the owner, the timeout, a daemon that does not answer - exits 75 with one
+  `seam lock run:` line on stderr, and the command never runs.
+- **Signals reach the command.** The command runs in a process group of its
+  own, and SIGINT, SIGTERM and SIGHUP are passed on to that group.
+- **Nested runs pass through.** The command's environment carries
+  `SEAMLESS_LOCK_HELD`, naming each lock the runs around it hold. A
+  `seam lock run` of the same lock inside the command runs its own command
+  without waiting (at one slot it would otherwise wait for itself forever),
+  and `seam lock acquire` or `seam lock release` of that lock says the
+  enclosing run holds it and leaves the hold alone. An entry whose run is not
+  an ancestor of the process is stale and counts for nothing.
+- **From a terminal**, where no agent session binds the call, a run starts a
+  session of its own to hold the lock as.
+
 ## What a session is told
 
 With repo locks on, a session that starts in a checkout of a repository with
@@ -148,7 +219,7 @@ A lock has no project, so no project fence judges it:
 - **The owner** sees and holds every lock, from any conversation on any host:
   a lock's state carries no content.
 - **A [restricted account](https://thereisnospoon.org/docs/guides/peer-auth/#repo-locks)**, on this machine or
-  through a relay, sees and holds (and waits for) a lock only when one of its
+  through a relay, sees and holds (and waits for) a lock, of either kind, only when one of its
   listed projects is a project the account may write, judged on every request.
   The owner alone sets the listed projects. Outside that reach the lock does not
   exist for it: not listed, and refused in a missing lock's words.

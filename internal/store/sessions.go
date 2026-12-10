@@ -31,7 +31,9 @@ const sessionCols = `id, name, project_slug, status, findings, claude_session_id
 // text order is time order and equality is exact). A hold is a task claim,
 // read as core.Task.ClaimLive reads one (an in_progress task the session
 // claimed, with a lease), or a repo lock, read as core.RepoLock.HoldLive reads
-// one (an active lock the session holds, with a lease). It is the one place
+// one (an active lock the session holds, with a lease), or a host lock's hold
+// (a repo_lock_holds row, read as core.RepoLockHold.Live reads one; a hold
+// exists only on an active lock). It is the one place
 // the holds are listed: another kind of hold joins here as a UNION ALL arm,
 // and every reader follows -- the held-until column each session read fills
 // core.Session.HeldUntil from (sessionHeldUntil), and the rule itself
@@ -39,7 +41,8 @@ const sessionCols = `id, name, project_slug, status, findings, claude_session_id
 const sessionHolds = `SELECT lease_expires_at AS expires_at FROM tasks
 	WHERE claimed_by = sessions.id AND status = 'in_progress' AND lease_expires_at IS NOT NULL
 	UNION ALL SELECT lease_expires_at FROM repo_locks
-	WHERE holder = sessions.id AND state = 'active' AND lease_expires_at IS NOT NULL`
+	WHERE holder = sessions.id AND state = 'active' AND lease_expires_at IS NOT NULL
+	UNION ALL SELECT lease_expires_at FROM repo_lock_holds WHERE session_id = sessions.id`
 
 // sessionHeldUntil is the column core.Session.HeldUntil is read from: the
 // latest expiry among the session's holds, lapsed or not; NULL when it holds

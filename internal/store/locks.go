@@ -117,10 +117,12 @@ type RepoLockAcquired struct {
 }
 
 // RepoLockForceReleased reports a force-release: the lock as it now stands,
-// free, and the session whose hold the owner ended.
+// free, and the session whose hold the owner ended -- for a host lock, the
+// first of PriorHolders, every session whose hold it ended, oldest hold first.
 type RepoLockForceReleased struct {
-	Lock        core.RepoLock
-	PriorHolder string
+	Lock         core.RepoLock
+	PriorHolder  string
+	PriorHolders []string
 }
 
 // RepoLockAliasesFor derives the aliases a checkout's identity resolves a lock
@@ -249,7 +251,8 @@ func lkCheckIdentityValue(field, value string) error {
 }
 
 // lkLockCols is the locks columns every reader scans, in lkScanLock's order.
-const lkLockCols = `id, name, refs, state, holder, held_since, lease_expires_at, created_by, account, created_at, updated_at`
+const lkLockCols = `id, name, refs, state, holder, held_since, lease_expires_at, created_by, account, created_at, updated_at,
+	kind, host, slots`
 
 // lkScanner is the Scan shared by *sql.Row and *sql.Rows.
 type lkScanner interface{ Scan(dest ...any) error }
@@ -262,11 +265,13 @@ func lkScanLock(sc lkScanner) (core.RepoLock, error) {
 		since, until        sql.NullString
 		created, updated    string
 		parseErr, decodeErr error
+		kind                string
 	)
-	if err := sc.Scan(&l.ID, &l.Name, &refs, &state, &l.Holder, &since, &until, &l.CreatedBy, &l.Account, &created, &updated); err != nil {
+	if err := sc.Scan(&l.ID, &l.Name, &refs, &state, &l.Holder, &since, &until, &l.CreatedBy, &l.Account, &created, &updated,
+		&kind, &l.Host, &l.Slots); err != nil {
 		return core.RepoLock{}, err
 	}
-	l.State = core.RepoLockState(state)
+	l.State, l.Kind = core.RepoLockState(state), core.RepoLockKind(kind)
 	if decodeErr = json.Unmarshal([]byte(refs), &l.Refs); decodeErr != nil {
 		return core.RepoLock{}, fmt.Errorf("store: lock %s: refs: %w", l.ID, decodeErr)
 	}
@@ -384,6 +389,9 @@ func lkLocks(ctx context.Context, q lkQuerier, now time.Time, query string, args
 		return nil, err
 	}
 	if err := lqAttachWaiters(ctx, q, out, ids, in, now); err != nil {
+		return nil, err
+	}
+	if err := lhAttachHolds(ctx, q, out, ids, in); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -757,6 +765,9 @@ func AcquireRepoLockWaiting(ctx context.Context, db *sql.DB, id, sessionID strin
 	if prior.State == core.RepoLockRequested {
 		return RepoLockAcquired{Lock: prior}, fmt.Errorf("store.AcquireRepoLock: %w: lock %q", ErrRepoLockRequested, id)
 	}
+	if prior.IsHost() {
+		return lhAcquire(ctx, tx, prior, sessionID, lease, now, wait)
+	}
 	position := slices.Index(prior.Waiters, sessionID) + 1
 	if prior.Holder != sessionID {
 		held := prior.HoldLive(now)
@@ -873,6 +884,13 @@ func ReleaseRepoLock(ctx context.Context, db *sql.DB, id, sessionID string, now 
 	if err != nil {
 		return core.RepoLock{}, fmt.Errorf("store.ReleaseRepoLock: rows affected: %w", err)
 	}
+	// A host lock's hold is a repo_lock_holds row instead; a lock is only ever
+	// one kind, so at most one of the two writes lands.
+	hn, err := lhRelease(ctx, tx, id, sessionID, now)
+	if err != nil {
+		return core.RepoLock{}, fmt.Errorf("store.ReleaseRepoLock: %w", err)
+	}
+	n += hn
 	if n > 0 {
 		// A holder waits for nothing: a place it kept would put it in the
 		// queue behind its own release.
@@ -933,6 +951,9 @@ func lkForceReleaseOnce(ctx context.Context, db *sql.DB, id string, now time.Tim
 	if !ok {
 		return RepoLockForceReleased{}, false, fmt.Errorf("store.ForceReleaseRepoLock: %w: %q", ErrRepoLockNotFound, id)
 	}
+	if cur.IsHost() {
+		return lhForceRelease(ctx, tx, cur, now)
+	}
 	if cur.Holder == "" {
 		return RepoLockForceReleased{Lock: cur}, false, fmt.Errorf("store.ForceReleaseRepoLock: %w: lock %q", ErrRepoLockFree, id)
 	}
@@ -967,7 +988,7 @@ func lkForceReleaseOnce(ctx context.Context, db *sql.DB, id string, now time.Tim
 	if err := tx.Commit(); err != nil {
 		return RepoLockForceReleased{}, false, fmt.Errorf("store.ForceReleaseRepoLock: commit: %w", err)
 	}
-	return RepoLockForceReleased{Lock: freed, PriorHolder: cur.Holder}, true, nil
+	return RepoLockForceReleased{Lock: freed, PriorHolder: cur.Holder, PriorHolders: []string{cur.Holder}}, true, nil
 }
 
 // ReleaseRepoLocksForSession frees every lock sessionID holds, live or lapsed,
@@ -995,6 +1016,15 @@ func ReleaseRepoLocksForSession(ctx context.Context, db *sql.DB, sessionID strin
 	if err != nil {
 		return 0, fmt.Errorf("store.ReleaseRepoLocksForSession: rows affected: %w", err)
 	}
+	hres, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds WHERE session_id = ?`, sessionID)
+	if err != nil {
+		return 0, fmt.Errorf("store.ReleaseRepoLocksForSession: host holds: %w", err)
+	}
+	hn, err := hres.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("store.ReleaseRepoLocksForSession: host holds: rows affected: %w", err)
+	}
+	n += hn
 	if _, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_waiters WHERE session_id = ?`, sessionID); err != nil {
 		return 0, fmt.Errorf("store.ReleaseRepoLocksForSession: places: %w", err)
 	}
@@ -1057,6 +1087,11 @@ func ReleaseReapedRepoLocks(ctx context.Context, db *sql.DB, sessionID string, n
 		}
 		released++
 	}
+	hosts, err := lhReleaseReaped(ctx, tx, sessionID, now)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
+	released += hosts
 	if _, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_waiters WHERE session_id = ?`, sessionID); err != nil {
 		return 0, fmt.Errorf("%s: places: %w", op, err)
 	}
@@ -1121,7 +1156,7 @@ func DiscardRepoLock(ctx context.Context, db *sql.DB, id string) (core.RepoLock,
 		return cur, fmt.Errorf("store.DiscardRepoLock: %w: lock %q is %s", ErrRepoLockNotRequested, id, cur.State)
 	}
 	for _, q := range []string{`DELETE FROM repo_lock_aliases WHERE lock_id = ?`, `DELETE FROM repo_lock_projects WHERE lock_id = ?`,
-		`DELETE FROM repo_lock_waiters WHERE lock_id = ?`} {
+		`DELETE FROM repo_lock_waiters WHERE lock_id = ?`, `DELETE FROM repo_lock_holds WHERE lock_id = ?`} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return core.RepoLock{}, fmt.Errorf("store.DiscardRepoLock: %w", err)
 		}

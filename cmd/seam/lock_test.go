@@ -181,15 +181,17 @@ func TestLock_ParseAndCheckoutRefusals(t *testing.T) {
 // The CLI reference's synopses are the specs' own, and bare `seam lock` names
 // its subcommands like bare `seam task`.
 func TestLock_SynopsesAndTheBareFamily(t *testing.T) {
-	require.Equal(t, "seam lock list [--cwd DIR] [--here] [--json]", synopsis(lockListCmd))
-	require.Equal(t, "seam lock declare [--cwd DIR] [--json] [--name NAME] [--projects SLUGS] [--refs REFS] [--session NAME]",
-		synopsis(lockDeclareCmd))
-	require.Equal(t, "seam lock acquire [--cwd DIR] [--id ID] [--json] [--lease SECONDS] [--name NAME] [--session NAME] [--timeout D] [--wait]",
-		synopsis(lockAcquireCmd))
-	require.Equal(t, "seam lock release [--cwd DIR] [--force] [--id ID] [--json] [--name NAME] [--session NAME]",
+	require.Equal(t, "seam lock list [--cwd DIR] [--here] [--host] [--json]", synopsis(lockListCmd))
+	require.Equal(t, "seam lock declare [--cwd DIR] [--host-lock NAME] [--json] [--name NAME] [--projects SLUGS] [--refs REFS] "+
+		"[--session NAME] [--slots N]", synopsis(lockDeclareCmd))
+	require.Equal(t, "seam lock acquire [--cwd DIR] [--host-lock NAME] [--id ID] [--json] [--lease SECONDS] [--name NAME] "+
+		"[--session NAME] [--timeout D] [--wait]", synopsis(lockAcquireCmd))
+	require.Equal(t, "seam lock release [--cwd DIR] [--force] [--host-lock NAME] [--id ID] [--json] [--name NAME] [--session NAME]",
 		synopsis(lockReleaseCmd))
+	require.Equal(t, "seam lock run [--cwd DIR] [--host-lock NAME] [--id ID] [--lease SECONDS] [--name NAME] [--session NAME] "+
+		"[--timeout D] <command>...", synopsis(lockRunCmd))
 
 	e, _, errb := stubEnv()
 	require.Equal(t, 2, dispatch(context.Background(), e, []string{"lock"}))
-	require.Contains(t, errb.String(), "valid values are lock list, lock declare, lock acquire, lock release")
+	require.Contains(t, errb.String(), "valid values are lock list, lock declare, lock acquire, lock release, lock run")
 }

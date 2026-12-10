@@ -5,20 +5,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Repo locks - Seamless docs</title>
-<meta name="description" content="A lock on a repository&#39;s refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time.">
+<meta name="description" content="A lock on a repository&#39;s refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time; and host locks, for jobs that saturate one machine.">
 <link rel="canonical" href="https://thereisnospoon.org/docs/concepts/repo-locks/">
 <meta name="robots" content="max-image-preview:large, max-snippet:-1">
 <meta property="og:site_name" content="Seamless">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://thereisnospoon.org/docs/concepts/repo-locks/">
 <meta property="og:title" content="Repo locks - Seamless docs">
-<meta property="og:description" content="A lock on a repository&#39;s refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time.">
+<meta property="og:description" content="A lock on a repository&#39;s refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time; and host locks, for jobs that saturate one machine.">
 <meta property="og:image" content="https://thereisnospoon.org/static/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Seamless - every agent you run should know what the others learned.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Concepts","item":"https://thereisnospoon.org/docs/concepts/"},{"@type":"ListItem","position":3,"name":"Repo locks","item":"https://thereisnospoon.org/docs/concepts/repo-locks/"}]},{"@type":"TechArticle","headline":"Repo locks - Seamless docs","description":"A lock on a repository's refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time.","url":"https://thereisnospoon.org/docs/concepts/repo-locks/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Docs","item":"https://thereisnospoon.org/docs/"},{"@type":"ListItem","position":2,"name":"Concepts","item":"https://thereisnospoon.org/docs/concepts/"},{"@type":"ListItem","position":3,"name":"Repo locks","item":"https://thereisnospoon.org/docs/concepts/repo-locks/"}]},{"@type":"TechArticle","headline":"Repo locks - Seamless docs","description":"A lock on a repository's refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time; and host locks, for jobs that saturate one machine.","url":"https://thereisnospoon.org/docs/concepts/repo-locks/","inLanguage":"en","isPartOf":{"@id":"https://thereisnospoon.org/#website"}}]}</script>
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1f5">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070a13">
 <link rel="icon" type="image/svg+xml" href="../../../static/favicon.svg">
@@ -256,11 +256,11 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
 </nav>
 
   <h1>Repo locks</h1>
-  <p class="lede">A lock on a repository&#39;s refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time.</p>
+  <p class="lede">A lock on a repository&#39;s refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time; and host locks, for jobs that saturate one machine.</p>
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#a-lock-belongs-to-a-repository">A lock belongs to a repository</a></li><li class="lvl-2"><a href="#declared-once-keyed-by-the-origin">Declared once, keyed by the origin</a></li><li class="lvl-2"><a href="#holding-a-lock">Holding a lock</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#what-a-session-is-told">What a session is told</a></li><li class="lvl-2"><a href="#who-may-see-and-hold-a-lock">Who may see and hold a lock</a></li><li class="lvl-2"><a href="#checked-at-commit-time">Checked at commit time</a></li>
+      <li class="lvl-2"><a href="#a-lock-belongs-to-a-repository">A lock belongs to a repository</a></li><li class="lvl-2"><a href="#declared-once-keyed-by-the-origin">Declared once, keyed by the origin</a></li><li class="lvl-2"><a href="#holding-a-lock">Holding a lock</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#running-a-command-under-a-lock">Running a command under a lock</a></li><li class="lvl-2"><a href="#what-a-session-is-told">What a session is told</a></li><li class="lvl-2"><a href="#who-may-see-and-hold-a-lock">Who may see and hold a lock</a></li><li class="lvl-2"><a href="#checked-at-commit-time">Checked at commit time</a></li>
     </ul>
   </details>
   <p>A repo lock guards a repository's refs - its main branch, or a pattern such
@@ -269,7 +269,9 @@ changes one at a time. An agent declares a repository's lock once, takes it
 before it lands, and lets it go when the refs have landed. While one agent
 holds the lock, another agent's attempt to take it is refused, naming the
 holder (when the asker may see that session), since when it has held it and
-until when.</p>
+until when. A <a href="#host-locks">host lock</a> is the same mechanism for one machine
+instead of one repository, and <a href="#running-a-command-under-a-lock"><code>seam lock run</code></a>
+holds either kind for exactly as long as a command runs.</p>
 <p>Repo locks are an <a href="../../reference/console/#optional-features">optional feature</a>,
 off by default. Turn them on in the console under <strong>Settings → Features</strong>
 (<strong>Repo locks</strong>), or in the configuration file with <code>features.repo_locks: true</code>, or with <code>SEAMLESS_FEATURES_REPO_LOCKS=true</code>. While the feature is off,
@@ -370,6 +372,70 @@ prints its place on stderr when the place changes, and exits 0 once the
 session holds the lock, so the agent is re-invoked then. <code>seam lock list</code> and
 the console's Locks page show each lock's queue: how many sessions wait, and
 which is next (named where the reader may see that session).</p>
+<h2 id="host-locks">Host locks</h2>
+<p>Some work contends for a machine rather than a repository. A full test gate
+can keep every core of the machine it runs on busy, so two gates of different
+repositories slow each other down as much as two gates of one. A host lock
+guards one machine, so such jobs take turns there:</p>
+<ul>
+<li><strong>Keyed by machine and name.</strong> <code>seam lock declare --host-lock gate</code> declares
+<code>HOST example-host gate</code> on the machine it runs on. The machine is its host
+name, lower-cased and cut at the first dot, so <code>Example-Host.local</code> and
+<code>example-host</code> are one machine, whatever account asks.</li>
+<li><strong>Slots.</strong> <code>--slots 2</code> lets up to two sessions hold it at once (one by
+default, at most 64). Each hold has its own lease, heartbeat and release.
+The queue works as for a repo lock, with no barging: a free slot goes to the
+head of the queue.</li>
+<li><strong>No refs.</strong> A host lock guards no ref and answers to no repository, so the
+commit-time hooks ignore it and no briefing names it.</li>
+<li><strong>Held from its own machine.</strong> A session takes a host lock only from the
+machine the lock names; a <code>locks_acquire</code> from another machine is refused.
+It may list a host lock of any machine.</li>
+<li><strong>The rest is a repo lock's.</strong> Leases, heartbeats and lapsed holds, the queue,
+force-release (which ends every hold), a hold keeping its session live, a
+session's holds ending with it, and the <code>Lock lost:</code> notice (naming the host
+lock) all work as above. A full lock with a lapsed hold is taken over the
+same way: the session that takes the slot frees every lapsed hold.</li>
+<li><strong>Restricted accounts.</strong> A restricted account's declaration waits for the
+owner and must list a project it may write, as for a repo lock, and it holds
+the lock only through such a project. A reader who may not see a holder is
+told only how busy the lock is: <code>busy, 1 of 1 slots held, 2 waiting</code>.</li>
+</ul>
+<p>Every <code>locks_*</code> tool takes <code>kind=host</code> with the lock's <code>name</code>; the machine is
+the caller's own unless <code>host</code> names another. <code>seam lock</code> takes
+<code>--host-lock NAME</code> in place of <code>--name</code>, and <code>seam lock list --host</code> lists
+this machine's host locks.</p>
+<h2 id="running-a-command-under-a-lock">Running a command under a lock</h2>
+<p><code>seam lock run</code> holds a lock for exactly as long as a command runs:</p>
+<div class="code-block" data-lang="sh"><pre class="chroma"><code><span class="line"><span class="cl">seam lock run --host-lock gate -- make check
+</span></span><span class="line"><span class="cl">seam lock run --name land -- ./scripts/land.sh
+</span></span></code></pre></div>
+<ul>
+<li><strong>It waits its turn.</strong> A busy lock puts the run in the lock's queue, with one
+line on stderr while its place stays the same:
+<code>seam lock run: waiting for HOST example-host gate: busy, 1 of 1 slots held, 2 waiting (number 1)</code>.
+<code>--timeout 10m</code> gives up after ten minutes.</li>
+<li><strong>It holds the lock while the command runs</strong>, refreshing the hold every
+quarter of its lease (<code>--lease</code>, two minutes by default), and releases it
+when the command ends. A run killed outright stops refreshing, so its hold
+lapses within the lease.</li>
+<li><strong>It exits with the command's status</strong>, or 128 plus the signal's number when
+a signal ended the command, and prints nothing of its own. A failure of the
+lock itself - no such lock, the feature off, a declaration still waiting for
+the owner, the timeout, a daemon that does not answer - exits 75 with one
+<code>seam lock run:</code> line on stderr, and the command never runs.</li>
+<li><strong>Signals reach the command.</strong> The command runs in a process group of its
+own, and SIGINT, SIGTERM and SIGHUP are passed on to that group.</li>
+<li><strong>Nested runs pass through.</strong> The command's environment carries
+<code>SEAMLESS_LOCK_HELD</code>, naming each lock the runs around it hold. A
+<code>seam lock run</code> of the same lock inside the command runs its own command
+without waiting (at one slot it would otherwise wait for itself forever),
+and <code>seam lock acquire</code> or <code>seam lock release</code> of that lock says the
+enclosing run holds it and leaves the hold alone. An entry whose run is not
+an ancestor of the process is stale and counts for nothing.</li>
+<li><strong>From a terminal</strong>, where no agent session binds the call, a run starts a
+session of its own to hold the lock as.</li>
+</ul>
 <h2 id="what-a-session-is-told">What a session is told</h2>
 <p>With repo locks on, a session that starts in a checkout of a repository with
 a declared lock - any checkout or worktree of it, on any machine - is told in
@@ -392,7 +458,7 @@ get no line. The lines and their rules are in
 <li><strong>The owner</strong> sees and holds every lock, from any conversation on any host:
 a lock's state carries no content.</li>
 <li><strong>A <a href="../../guides/peer-auth/#repo-locks">restricted account</a></strong>, on this machine or
-through a relay, sees and holds (and waits for) a lock only when one of its
+through a relay, sees and holds (and waits for) a lock, of either kind, only when one of its
 listed projects is a project the account may write, judged on every request.
 The owner alone sets the listed projects. Outside that reach the lock does not
 exist for it: not listed, and refused in a missing lock's words.</li>
@@ -435,7 +501,7 @@ checkout whose repository declares a lock but runs no hook.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#a-lock-belongs-to-a-repository">A lock belongs to a repository</a></li><li class="lvl-2"><a href="#declared-once-keyed-by-the-origin">Declared once, keyed by the origin</a></li><li class="lvl-2"><a href="#holding-a-lock">Holding a lock</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#what-a-session-is-told">What a session is told</a></li><li class="lvl-2"><a href="#who-may-see-and-hold-a-lock">Who may see and hold a lock</a></li><li class="lvl-2"><a href="#checked-at-commit-time">Checked at commit time</a></li>
+      <li class="lvl-2"><a href="#a-lock-belongs-to-a-repository">A lock belongs to a repository</a></li><li class="lvl-2"><a href="#declared-once-keyed-by-the-origin">Declared once, keyed by the origin</a></li><li class="lvl-2"><a href="#holding-a-lock">Holding a lock</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#running-a-command-under-a-lock">Running a command under a lock</a></li><li class="lvl-2"><a href="#what-a-session-is-told">What a session is told</a></li><li class="lvl-2"><a href="#who-may-see-and-hold-a-lock">Who may see and hold a lock</a></li><li class="lvl-2"><a href="#checked-at-commit-time">Checked at commit time</a></li>
     </ul>
   </aside>
   

@@ -32,6 +32,9 @@ package mcp
 //
 // A lock is named by the checkout's git identity -- the arguments session_start
 // takes (cwd, host, repo_root, main_worktree_root, repo_origin) -- or by its id.
+// A host lock (kind=host, store/locks_host.go) is named by its name on the
+// caller's machine (host= names another, for a list or a declaration), and is
+// held only from its own machine.
 // The daemon reads a checkout from its own disk only when the identity is its
 // own machine's and no View rides the request (peer_auth off): that is
 // CWDIdentity's rule, and the hooks' localDiskOK. `seam lock` always sends the
@@ -114,7 +117,17 @@ func lkIdentityOpts() []mcp.ToolOption {
 // lkNameOpt declares the lock's name.
 func lkNameOpt() mcp.ToolOption {
 	return mcp.WithString("name", mcp.Description("The lock's name on its repository, a token: main (the default), "+
-		"release. A line naming a lock shows its repository and its name: LOCK seamless main"))
+		"release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name "+
+		"(kind=host) has no default: gate, say, shown as HOST <machine> gate"))
+}
+
+// lkKindOpt declares which kind of lock a call names.
+func lkKindOpt() mcp.ToolOption {
+	return mcp.WithString("kind", enumOf(core.RepoLockKinds), mcp.Description("repo (the default): a lock on a "+
+		"repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it "+
+		"whichever repository runs it (a full test gate), named by its name on your machine (host= names another "+
+		"machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its "+
+		"slots), and is held only from its own machine"))
 }
 
 func lkListTool() mcp.Tool {
@@ -123,8 +136,10 @@ func lkListTool() mcp.Tool {
 			"by which session (when you may see that session), since and until when, whether you hold it, how many " +
 			"sessions wait for it and which is next, the repository identities that resolve to it, and the projects " +
 			"whose restricted accounts the declaration lists. Pass a checkout's identity (cwd, or repo_root and " +
-			"repo_origin) to list only that repository's locks. A declaration waiting for the owner's approval is listed " +
-			"with state requested. Read-only."),
+			"repo_origin) to list only that repository's locks, or kind=host for this machine's host locks (host= for " +
+			"another machine's): each with its slots, how many are held, and the holders you may see. A declaration " +
+			"waiting for the owner's approval is listed with state requested. Read-only."),
+		lkKindOpt(),
 	}
 	return mcp.NewTool("locks_list", append(opts, lkIdentityOpts()...)...)
 }
@@ -139,8 +154,13 @@ func lkDeclareTool() mcp.Tool {
 			"checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted " +
 			"account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/<name>; " +
 			"projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout " +
-			"maps to."),
+			"maps to. With kind=host it declares a lock on your machine instead, once per machine and name, named by " +
+			"name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, " +
+			"so only the owner's sessions may hold it until it lists one."),
 		lkNameOpt(),
+		lkKindOpt(),
+		mcp.WithNumber("slots", mcp.Description(fmt.Sprintf("kind=host only: how many sessions may hold the lock at once, "+
+			"1 to %d (default 1)", core.MaxHostLockSlots))),
 		mcp.WithArray("refs", mcp.WithStringItems(), mcp.Description("The guarded refs: full ref names (refs/heads/main) "+
 			"or patterns with one '*' (refs/tags/v*), at most 16 (a comma-separated string is also accepted). "+
 			"Defaults to refs/heads/<name>")),
@@ -163,9 +183,12 @@ func lkAcquireTool() mcp.Tool {
 			"ask again within two minutes to keep the place, or run `seam lock acquire --wait` in the background, which " +
 			"asks every few seconds and returns once you hold the lock. A declaration still waiting for the owner cannot " +
 			"be held. Name the lock by id, or by the checkout and name (default main). Release it with locks_release once " +
-			"the refs have landed; a hold also lapses at the end of its lease."),
+			"the refs have landed; a hold also lapses at the end of its lease. A host lock (kind=host and its name) is " +
+			"taken the same way, from its own machine only, while one of its slots is free; `seam lock run` holds one " +
+			"around a command, refreshing the lease while it runs."),
 		mcp.WithString("id", mcp.Description("lock id (from locks_list or locks_declare); or name the checkout instead")),
 		lkNameOpt(),
+		lkKindOpt(),
 		mcp.WithBoolean("wait", mcp.Description("join the lock's queue, or keep your place in it, when the lock cannot be "+
 			"yours now; the answer is queued with your position instead of a refusal (default false)")),
 		// No Min/Max, as tasks_claim: the handler owns the range, whose upper end
@@ -183,9 +206,11 @@ func lkReleaseTool() mcp.Tool {
 		mcp.WithDescription("Release a repo lock the current session holds, live or lapsed, so another session can take " +
 			"it: the next waiter, when sessions wait for it. A session that waits for the lock and does not hold it " +
 			"leaves the queue instead. Only the holder may release; the owner can force-release any hold from the " +
-			"console. Name the lock by id, or by the checkout and name (default main)."),
+			"console. Name the lock by id, or by the checkout and name (default main), or a host lock by kind=host " +
+			"and its name."),
 		mcp.WithString("id", mcp.Description("lock id (from locks_list or locks_acquire); or name the checkout instead")),
 		lkNameOpt(),
+		lkKindOpt(),
 		mcp.WithString("session", mcp.Description(actorSessionArgDesc)),
 		mcp.WithString("session_id", mcp.Description(actorSessionIDArgDesc)),
 	}
@@ -279,10 +304,18 @@ func (s *Server) lkAliases(ctx context.Context, req mcp.CallToolRequest) ([]core
 // checkout and the name. It returns the checkout's aliases too (nil for an id).
 func (s *Server) lkTarget(ctx context.Context, req mcp.CallToolRequest) (core.RepoLock, []core.RepoLockAlias, error) {
 	byID := argString(req, "id")
+	kind, err := lkKind(req)
+	if err != nil {
+		return core.RepoLock{}, nil, err
+	}
+	if byID == "" && kind == core.RepoLockKindHost {
+		l, err := s.lhTarget(ctx, req)
+		return l, nil, err
+	}
 	aliases, _, named, err := s.lkAliases(ctx, req)
 	if byID != "" {
-		if named || argString(req, "name") != "" {
-			return core.RepoLock{}, nil, errors.New("pass id, or the checkout and the lock's name, not both")
+		if named || argString(req, "name") != "" || argPresent(req, "kind") {
+			return core.RepoLock{}, nil, errors.New("pass id, or the checkout and the lock's name (or kind=host and its name), not both")
 		}
 		l, ok, err := store.RepoLockByID(ctx, s.cfg.DB, byID)
 		if err != nil {
@@ -314,6 +347,111 @@ func (s *Server) lkTarget(ctx context.Context, req mcp.CallToolRequest) (core.Re
 			"with locks_declare, or `seam lock declare`", store.ErrRepoLockNotFound, name, aliases[0].Alias)
 	}
 	return l, aliases, nil
+}
+
+// lkKind reads the kind of lock a call names, a repo lock when absent.
+func lkKind(req mcp.CallToolRequest) (core.RepoLockKind, error) {
+	raw := argString(req, "kind")
+	if raw == "" {
+		return core.RepoLockKindRepo, nil
+	}
+	k := core.RepoLockKind(raw)
+	if !k.Valid() {
+		return "", fmt.Errorf("invalid kind %q: valid values are %s", raw, joinKinds(core.RepoLockKinds))
+	}
+	return k, nil
+}
+
+// joinKinds renders a kind list for a refusal.
+func joinKinds(kinds []core.RepoLockKind) string {
+	out := make([]string, len(kinds))
+	for i, k := range kinds {
+		out[i] = string(k)
+	}
+	return strings.Join(out, ", ")
+}
+
+// lhNamesCheckout reports whether a host lock call also names a checkout,
+// which a host lock has none of.
+func lhNamesCheckout(req mcp.CallToolRequest) bool {
+	for _, k := range []string{"cwd", "repo_root", "main_worktree_root", "repo_origin"} {
+		if argString(req, k) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// errLhCheckout is a host lock call that names a checkout.
+var errLhCheckout = errors.New("a host lock belongs to a machine, not a repository: name it by kind=host and its name " +
+	"(and host= for another machine's), without cwd, repo_root, main_worktree_root or repo_origin")
+
+// lhHost is the machine a host lock call names: host=, else the caller's own
+// (the X-Seamless-Host header, else the daemon's machine), in the form a host
+// lock is keyed by (core.LockHost).
+func (s *Server) lhHost(ctx context.Context, req mcp.CallToolRequest) (string, error) {
+	host := argString(req, "host")
+	if host == "" {
+		host = s.callerHost(ctx)
+	}
+	return core.LockHost(host)
+}
+
+// lhName reads a host lock's name, which has no default.
+func lhName(req mcp.CallToolRequest) (string, error) {
+	name := argString(req, "name")
+	if name == "" {
+		return "", errors.New("name the host lock: name=<its name> (gate, say); a host lock's name has no default")
+	}
+	return name, core.ValidRepoLockName(name)
+}
+
+// lhTarget resolves the host lock a hold or a release names by kind=host and
+// its name, on host= or the caller's machine. A lock the caller may not reach
+// reads like a missing one.
+func (s *Server) lhTarget(ctx context.Context, req mcp.CallToolRequest) (core.RepoLock, error) {
+	if lhNamesCheckout(req) {
+		return core.RepoLock{}, errLhCheckout
+	}
+	name, err := lhName(req)
+	if err != nil {
+		return core.RepoLock{}, err
+	}
+	host, err := s.lhHost(ctx, req)
+	if err != nil {
+		return core.RepoLock{}, err
+	}
+	l, ok, err := store.ResolveHostLock(ctx, s.cfg.DB, host, name)
+	if err != nil {
+		return core.RepoLock{}, err
+	}
+	if !ok || !store.RepoLockReachable(ctx, l) {
+		return core.RepoLock{}, fmt.Errorf("%w: no host lock named %s is declared for machine %s: declare it with "+
+			"locks_declare kind=host, or `seam lock declare --host-lock %s`", store.ErrRepoLockNotFound, name, host, name)
+	}
+	return l, nil
+}
+
+// lhFromElsewhere refuses a hold of a host lock from another machine than the
+// lock's: a host lock coordinates the jobs that load its own machine.
+func (s *Server) lhFromElsewhere(ctx context.Context, l core.RepoLock) error {
+	if !l.IsHost() {
+		return nil
+	}
+	here, err := core.LockHost(s.callerHost(ctx))
+	if err != nil || here != l.Host {
+		return fmt.Errorf("%s is machine %s's: a host lock is held from its own machine, and this call comes from %s",
+			l.Title(), l.Host, orUnknownHost(here))
+	}
+	return nil
+}
+
+// orUnknownHost is a machine name for a sentence, "an unnamed machine" for none.
+func orUnknownHost(h string) string {
+	if h == "" {
+		return "an unnamed machine"
+	}
+	return "machine " + h
 }
 
 // lkSeer judges, for one call, which projects an answer may name and which
@@ -420,13 +558,23 @@ func (v *lkSeer) lkJSON(l core.RepoLock, now time.Time) (map[string]any, error) 
 		refs = []string{}
 	}
 	held := l.HoldLive(now)
+	kind := l.Kind
+	if kind == "" {
+		kind = core.RepoLockKindRepo
+	}
 	j := map[string]any{
-		"id": l.ID, "label": l.Label(), "repo": l.Repo(), "name": l.Name, "refs": refs, "state": string(l.State),
-		"held": held, "aliases": aliases, "projects": projects,
+		"id": l.ID, "kind": string(kind), "title": l.Title(), "label": l.Label(), "repo": l.Repo(), "name": l.Name,
+		"refs": refs, "state": string(l.State), "held": held, "aliases": aliases, "projects": projects,
 		// held_by_caller is this connection's own bound session (lkBound),
 		// never an inference: a caller bound to no session reads false.
-		"held_by_caller": held && l.Holder != "" && l.Holder == v.boundSession(),
+		"held_by_caller": l.HeldBy(v.boundSession(), now),
 		"waiting":        len(l.Waiters),
+		"slots":          max(l.Slots, 1),
+	}
+	if l.IsHost() {
+		if err := v.lhHoldsJSON(j, l, now); err != nil {
+			return nil, err
+		}
 	}
 	if next := l.NextWaiter(); next != "" {
 		who, err := v.session(next)
@@ -459,6 +607,40 @@ func (v *lkSeer) lkJSON(l core.RepoLock, now time.Time) (map[string]any, error) 
 	return j, nil
 }
 
+// lhHoldsJSON adds a host lock's holds to its answer: host, how many slots are
+// held live and how many are free, whether every one is, and each live hold
+// whose session the caller may read (its name, since and until, and whether it
+// is the caller's own); the others
+// are counted in holds_hidden, so a reader who may see none of the holders
+// learns only "busy, N of M".
+func (v *lkSeer) lhHoldsJSON(j map[string]any, l core.RepoLock, now time.Time) error {
+	live := l.LiveHolds(now)
+	holds := make([]map[string]any, 0, len(live))
+	hidden := 0
+	for _, h := range live {
+		who, err := v.session(h.Session)
+		if err != nil {
+			return err
+		}
+		if !who.shown {
+			hidden++
+			continue
+		}
+		holds = append(holds, map[string]any{"holder": h.Session, "holder_session": who.name,
+			"since": core.FormatTime(h.HeldSince), "until": core.FormatTime(h.LeaseExpiresAt),
+			// yours is this connection's own bound session (lkBound), as
+			// held_by_caller is.
+			"yours": h.Session == v.boundSession()})
+	}
+	j["host"] = l.Host
+	j["held_slots"] = len(live)
+	j["free_slots"] = max(max(l.Slots, 1)-len(live), 0)
+	j["full"] = l.Full(now)
+	j["holds"] = holds
+	j["holds_hidden"] = hidden
+	return nil
+}
+
 // sessionWords names a session for a sentence: "session <name>" where the
 // caller may read it, else "another session".
 func (v *lkSeer) sessionWords(id string) string {
@@ -479,7 +661,10 @@ func lkPlaceWords(position int) string {
 
 // lkHeldRefusal is an acquire refused at another session's live hold, in words
 // naming the holder only where the caller may read its session.
-func (v *lkSeer) lkHeldRefusal(l core.RepoLock, position int) error {
+func (v *lkSeer) lkHeldRefusal(l core.RepoLock, position int, now time.Time) error {
+	if l.IsHost() {
+		return v.lhFullRefusal(l, position, now)
+	}
 	when := ""
 	if l.HeldSince != nil && l.LeaseExpiresAt != nil {
 		when = fmt.Sprintf(" since %s, until %s", core.FormatTime(*l.HeldSince), core.FormatTime(*l.LeaseExpiresAt))
@@ -488,16 +673,49 @@ func (v *lkSeer) lkHeldRefusal(l core.RepoLock, position int) error {
 	if len(l.Waiters) > 0 {
 		queue = fmt.Sprintf("; %d %s for it and %s", len(l.Waiters), lkSessionsWait(len(l.Waiters)), lkPlaceWords(position))
 	}
-	return fmt.Errorf("%w: LOCK %s is held by %s%s; wait for its release or for the lease to lapse%s",
-		store.ErrRepoLockHeld, l.Label(), v.sessionWords(l.Holder), when, queue)
+	return fmt.Errorf("%w: %s is held by %s%s; wait for its release or for the lease to lapse%s",
+		store.ErrRepoLockHeld, l.Title(), v.sessionWords(l.Holder), when, queue)
+}
+
+// lhFullRefusal is an acquire of a host lock refused because every slot is
+// held live: how many, by whom where the caller may read the session (the rest
+// counted), and the queue.
+func (v *lkSeer) lhFullRefusal(l core.RepoLock, position int, now time.Time) error {
+	live := l.LiveHolds(now)
+	var named []string
+	others := 0
+	for _, h := range live {
+		if who, err := v.session(h.Session); err == nil && who.shown {
+			named = append(named, "session "+who.name)
+		} else {
+			others++
+		}
+	}
+	if others > 0 {
+		named = append(named, fmt.Sprintf("%d other %s", others, plural(others, "session", "sessions")))
+	}
+	queue := ""
+	if len(l.Waiters) > 0 {
+		queue = fmt.Sprintf("; %d %s for it and %s", len(l.Waiters), lkSessionsWait(len(l.Waiters)), lkPlaceWords(position))
+	}
+	return fmt.Errorf("%w: %s is busy: %d of %d slots held (by %s); wait for a release or for a lease to lapse%s",
+		store.ErrRepoLockHeld, l.Title(), len(live), max(l.Slots, 1), strings.Join(named, ", "), queue)
+}
+
+// plural is one or many, by n.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 // lkQueuedRefusal is an acquire refused because the lock's queue puts another
 // session first, naming the next waiter only where the caller may read its
 // session, and the caller's own place.
 func (v *lkSeer) lkQueuedRefusal(l core.RepoLock, position int) error {
-	return fmt.Errorf("%w: LOCK %s is queued: %d %s for it, %s is next, and %s",
-		store.ErrRepoLockQueued, l.Label(), len(l.Waiters), lkSessionsWait(len(l.Waiters)), v.sessionWords(l.NextWaiter()),
+	return fmt.Errorf("%w: %s is queued: %d %s for it, %s is next, and %s",
+		store.ErrRepoLockQueued, l.Title(), len(l.Waiters), lkSessionsWait(len(l.Waiters)), v.sessionWords(l.NextWaiter()),
 		lkPlaceWords(position))
 }
 
@@ -572,16 +790,7 @@ func (s *Server) lkEvent(ctx context.Context, sessionID, lockID string, payload 
 }
 
 func (s *Server) lkHandleList(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	aliases, _, named, err := s.lkAliases(ctx, req)
-	if err != nil {
-		return errResult("locks_list", err)
-	}
-	var locks []core.RepoLock
-	if named {
-		locks, err = store.RepoLocksFor(ctx, s.cfg.DB, aliases)
-	} else {
-		locks, err = store.ListRepoLocks(ctx, s.cfg.DB)
-	}
+	locks, err := s.lkListed(ctx, req)
 	if err != nil {
 		return errResult("locks_list", err)
 	}
@@ -602,6 +811,38 @@ func (s *Server) lkHandleList(ctx context.Context, req mcp.CallToolRequest) (*mc
 	// caller_bound says whether this connection is bound to a session at all
 	// (lkBound), so a client tells "not held by me" from "nobody to be".
 	return jsonResult(map[string]any{"locks": out, "caller_bound": seer.boundSession() != ""})
+}
+
+// lkListed reads the locks a locks_list call names: a repository's (a
+// checkout), a machine's host locks (kind=host: host= or the caller's), every
+// repo lock (kind=repo alone), or every lock of both kinds (nothing named).
+func (s *Server) lkListed(ctx context.Context, req mcp.CallToolRequest) ([]core.RepoLock, error) {
+	kind, err := lkKind(req)
+	if err != nil {
+		return nil, err
+	}
+	if kind == core.RepoLockKindHost {
+		if lhNamesCheckout(req) {
+			return nil, errLhCheckout
+		}
+		host, err := s.lhHost(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		return store.HostLocks(ctx, s.cfg.DB, host)
+	}
+	aliases, _, named, err := s.lkAliases(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if named {
+		return store.RepoLocksFor(ctx, s.cfg.DB, aliases)
+	}
+	locks, err := store.ListRepoLocks(ctx, s.cfg.DB)
+	if err != nil || !argPresent(req, "kind") {
+		return locks, err
+	}
+	return slices.DeleteFunc(locks, func(l core.RepoLock) bool { return l.IsHost() }), nil
 }
 
 // lkDeclarer is the session a declaration records as its declarer: one the
@@ -677,6 +918,16 @@ func (s *Server) lkProjects(ctx context.Context, req mcp.CallToolRequest, id sto
 }
 
 func (s *Server) lkHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	kind, err := lkKind(req)
+	if err != nil {
+		return errResult("locks_declare", err)
+	}
+	if kind == core.RepoLockKindHost {
+		return s.lhHandleDeclare(ctx, req)
+	}
+	if argPresent(req, "slots") {
+		return errResult("locks_declare", errors.New("slots is a host lock's (kind=host): a repo lock is held by one session at a time"))
+	}
 	name, err := lkName(req)
 	if err != nil {
 		return errResult("locks_declare", err)
@@ -722,8 +973,8 @@ func (s *Server) lkHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 		RecordAliases: owner, CreatedBy: declarer, Account: access.AccountOf(ctx),
 	}, time.Now().UTC())
 	if errors.Is(err, store.ErrRepoLockRequested) {
-		return errResult("locks_declare", fmt.Errorf("%w: LOCK %s is a restricted account's declaration; the owner "+
-			"approves or discards it on the console's Locks page", store.ErrRepoLockRequested, res.Lock.Label()))
+		return errResult("locks_declare", fmt.Errorf("%w: %s is a restricted account's declaration; the owner "+
+			"approves or discards it on the console's Locks page", store.ErrRepoLockRequested, res.Lock.Title()))
 	}
 	if err != nil {
 		return errResult("locks_declare", err)
@@ -767,6 +1018,90 @@ func (s *Server) lkHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 	return jsonResult(out)
 }
 
+// lhHandleDeclare is locks_declare with kind=host: a lock on a machine (host=,
+// else the caller's), once per machine and name, with its slots and the
+// projects whose restricted accounts may hold it (named, or none). The rules a
+// repo lock's declaration meets hold here too: the clearance of a write into
+// the global scope (a declaration writes the caller's text where every caller
+// reads it), and a restricted account's declaration, which must list a
+// project it may write, waits for the owner.
+func (s *Server) lhHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	if lhNamesCheckout(req) {
+		return errResult("locks_declare", errLhCheckout)
+	}
+	if argPresent(req, "refs") {
+		return errResult("locks_declare", errors.New("a host lock guards no refs: drop refs, or declare a repo lock"))
+	}
+	name, err := lhName(req)
+	if err != nil {
+		return errResult("locks_declare", err)
+	}
+	host, err := s.lhHost(ctx, req)
+	if err != nil {
+		return errResult("locks_declare", err)
+	}
+	slots := 0
+	if argPresent(req, "slots") {
+		if slots = argInt(req, "slots", 0); slots < 1 || slots > core.MaxHostLockSlots {
+			return errResult("locks_declare", fmt.Errorf("%w %d: a host lock has 1 to %d slots", store.ErrHostLockSlots,
+				slots, core.MaxHostLockSlots))
+		}
+	}
+	projects, err := s.lkProjects(ctx, req, store.CWDIdentity{})
+	if err != nil {
+		return errResult("locks_declare", err)
+	}
+	declarer, err := s.lkDeclarer(ctx, req)
+	if err != nil {
+		return errResult("locks_declare", err)
+	}
+	if err := s.lkRegistryRefusal(ctx); err != nil {
+		s.noteRefusal(ctx, err, "")
+		return errResult("locks_declare", err)
+	}
+	owner := access.OwnerOnly(ctx)
+	state := core.RepoLockActive
+	if !owner {
+		state = core.RepoLockRequested
+		if len(projects) == 0 {
+			return errResult("locks_declare", errLkRestrictedDeclaration(ctx))
+		}
+	}
+	res, err := store.DeclareHostLock(ctx, s.cfg.DB, store.HostLockDeclaration{
+		Name: name, Host: host, Slots: slots, Projects: projects, State: state, CreatedBy: declarer, Account: access.AccountOf(ctx),
+	}, time.Now().UTC())
+	if errors.Is(err, store.ErrRepoLockRequested) {
+		return errResult("locks_declare", fmt.Errorf("%w: %s is a restricted account's declaration; the owner "+
+			"approves or discards it on the console's Locks page", store.ErrRepoLockRequested, res.Lock.Title()))
+	}
+	if err != nil {
+		return errResult("locks_declare", err)
+	}
+	if !store.RepoLockReachable(ctx, res.Lock) {
+		return errResult("locks_declare", errLkRestrictedDeclaration(ctx))
+	}
+	if res.Created {
+		action := core.RepoLockActionDeclared
+		if state == core.RepoLockRequested {
+			action = core.RepoLockActionRequested
+		}
+		s.lkEvent(ctx, declarer, res.Lock.ID, map[string]any{"action": action, "name": res.Lock.Name, "kind": string(core.RepoLockKindHost)})
+	}
+	j, err := s.lkSeer(ctx).lkJSON(res.Lock, time.Now().UTC())
+	if err != nil {
+		return errResult("locks_declare", err)
+	}
+	out := map[string]any{"lock": j, "declared": res.Created, "recorded_aliases": []map[string]any{}}
+	switch {
+	case res.Lock.State == core.RepoLockRequested:
+		out["note"] = "this declaration waits for the owner, who approves or discards it on the console's Locks page; " +
+			"nobody can hold it until then"
+	case !res.Created:
+		out["note"] = "this machine's host lock of that name was already declared: its slots and projects are unchanged"
+	}
+	return jsonResult(out)
+}
+
 // lkLease reads lease_seconds, lkDefaultLease when absent. A lease past the
 // ceiling a task claim has too (core.MaxClaimLease) is refused with the
 // ceiling named, as tasks_claim refuses one; the store refuses it again.
@@ -788,6 +1123,9 @@ func lkLease(req mcp.CallToolRequest) (time.Duration, error) {
 func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	target, aliases, err := s.lkTarget(ctx, req)
 	if err != nil {
+		return errResult("locks_acquire", err)
+	}
+	if err := s.lhFromElsewhere(ctx, target); err != nil {
 		return errResult("locks_acquire", err)
 	}
 	lease, err := lkLease(req)
@@ -815,13 +1153,13 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 	seer := s.lkSeer(ctx)
 	got, err := store.AcquireRepoLockWaiting(ctx, s.cfg.DB, target.ID, sessionID, lease, now, wait)
 	switch {
-	case errors.Is(err, store.ErrRepoLockHeld) && got.Lock.Holder != "":
-		return errResult("locks_acquire", seer.lkHeldRefusal(got.Lock, got.Position))
+	case errors.Is(err, store.ErrRepoLockHeld) && (got.Lock.Holder != "" || got.Lock.IsHost()):
+		return errResult("locks_acquire", seer.lkHeldRefusal(got.Lock, got.Position, now))
 	case errors.Is(err, store.ErrRepoLockQueued):
 		return errResult("locks_acquire", seer.lkQueuedRefusal(got.Lock, got.Position))
 	case errors.Is(err, store.ErrRepoLockRequested):
-		return errResult("locks_acquire", fmt.Errorf("%w: LOCK %s is a declaration the owner has not approved yet",
-			store.ErrRepoLockRequested, target.Label()))
+		return errResult("locks_acquire", fmt.Errorf("%w: %s is a declaration the owner has not approved yet",
+			store.ErrRepoLockRequested, target.Title()))
 	case err != nil:
 		return errResult("locks_acquire", err)
 	}
@@ -908,8 +1246,8 @@ func (s *Server) lkHandleRelease(ctx context.Context, req mcp.CallToolRequest) (
 			return errResult("locks_release", lerr)
 		}
 		if !left {
-			return errResult("locks_release", fmt.Errorf("%w: LOCK %s is not held by this session, which does not wait "+
-				"for it either", store.ErrRepoLockNotHolder, target.Label()))
+			return errResult("locks_release", fmt.Errorf("%w: %s is not held by this session, which does not wait "+
+				"for it either", store.ErrRepoLockNotHolder, target.Title()))
 		}
 		s.lkEvent(ctx, sessionID, cur.ID, map[string]any{"action": core.RepoLockActionLeftQueue, "name": cur.Name})
 		j, err := s.lkSeer(ctx).lkJSON(cur, now)

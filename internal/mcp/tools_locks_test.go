@@ -220,6 +220,9 @@ func lkOwnerView(t *testing.T) access.View {
 type lkRig struct {
 	db                 *sql.DB
 	owner, agent, none *mcpclient.Client
+	// ownerURL and agentURL serve the owner's and the restricted account's
+	// views, for a client of its own (a host lock's caller sends its machine).
+	ownerURL, agentURL string
 }
 
 // lkServe serves a server over a fresh store behind view.
@@ -274,7 +277,7 @@ func lkNewRig(t *testing.T) *lkRig {
 	})
 	ownerURL := serve(func() (access.View, bool) { return p.OwnerView(), true })
 	return &lkRig{db: db, owner: dialClient(t, ctx, ownerURL, testKey), agent: dialClient(t, ctx, agentURL, testKey),
-		none: dialClient(t, ctx, serve(nil), testKey)}
+		none: dialClient(t, ctx, serve(nil), testKey), ownerURL: ownerURL, agentURL: agentURL}
 }
 
 // A restricted account's declaration is stored as requested and waits for the

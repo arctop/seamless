@@ -41,6 +41,75 @@ var RepoLockStates = []RepoLockState{RepoLockRequested, RepoLockActive}
 // Valid reports whether s is a lock state.
 func (s RepoLockState) Valid() bool { return slices.Contains(RepoLockStates, s) }
 
+// RepoLockKind is what a lock is on: a repository's refs, or a machine.
+type RepoLockKind string
+
+const (
+	// RepoLockKindRepo is a lock on a repository's refs, found by the
+	// repository's identity (its aliases) and its name, and held by one
+	// session at a time (Holder).
+	RepoLockKindRepo RepoLockKind = "repo"
+	// RepoLockKindHost is a lock on a machine, for a job that saturates it
+	// whichever repository runs it (a full test gate): found by the machine's
+	// name and the lock's ("HOST example-host gate"), guarding no refs, and
+	// held by up to Slots sessions at once (Holds).
+	RepoLockKindHost RepoLockKind = "host"
+)
+
+// RepoLockKinds lists every lock kind.
+var RepoLockKinds = []RepoLockKind{RepoLockKindRepo, RepoLockKindHost}
+
+// Valid reports whether k is a lock kind.
+func (k RepoLockKind) Valid() bool { return slices.Contains(RepoLockKinds, k) }
+
+// MaxHostLockSlots bounds how many sessions may hold one host lock at once.
+const MaxHostLockSlots = 64
+
+// maxLockHost bounds a host lock's machine name, as DNS bounds a label.
+const maxLockHost = 63
+
+// ErrLockHost is a machine name no host lock may be keyed by.
+var ErrLockHost = errors.New("invalid host")
+
+// LockHost is the machine name a host lock is keyed by: host lowercased, with
+// only its first label kept, so the names one machine answers to as the network
+// changes ("example-host", "example-host.local") are one host. It refuses a
+// name that is empty or is not a DNS label once cut: lowercase letters, digits
+// and '-', at most 63 bytes, not starting or ending with '-'.
+func LockHost(host string) (string, error) {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if i := strings.IndexByte(h, '.'); i >= 0 {
+		h = h[:i]
+	}
+	if h == "" {
+		return "", fmt.Errorf("%w: no machine name", ErrLockHost)
+	}
+	if len(h) > maxLockHost {
+		return "", fmt.Errorf("%w %q: longer than %d bytes", ErrLockHost, h, maxLockHost)
+	}
+	for i := 0; i < len(h); i++ {
+		c := h[i]
+		alnum := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+		if !alnum && (c != '-' || i == 0 || i == len(h)-1) {
+			return "", fmt.Errorf("%w %q: a host lock's machine name is lowercase letters, digits and '-'", ErrLockHost, h)
+		}
+	}
+	return h, nil
+}
+
+// RepoLockHold is one session's hold of a host lock. A hold is live only while
+// its lease has not run out (Live); a lapsed hold stays its holder's until
+// another session takes a slot.
+type RepoLockHold struct {
+	Session        string    `json:"session"`
+	HeldSince      time.Time `json:"heldSince"`
+	LeaseExpiresAt time.Time `json:"leaseExpiresAt"`
+}
+
+// Live reports whether the hold is live as of now: Task.ClaimLive's rule, so a
+// lease expiring at exactly now is already dead.
+func (h RepoLockHold) Live(now time.Time) bool { return h.LeaseExpiresAt.After(now) }
+
 // RepoLockAliasKind says how an alias names a repository.
 type RepoLockAliasKind string
 
@@ -66,10 +135,22 @@ type RepoLockAlias struct {
 	CreatedAt time.Time         `json:"createdAt"`
 }
 
-// RepoLock is one lock on a repository's refs.
+// RepoLock is one lock: on a repository's refs (RepoLockKindRepo), or on a
+// machine (RepoLockKindHost).
 type RepoLock struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Kind is what the lock is on. A lock an earlier release declared is a
+	// repo lock.
+	Kind RepoLockKind `json:"kind"`
+	// Host is a host lock's machine (LockHost's form); "" for a repo lock.
+	Host string `json:"host,omitempty"`
+	// Slots is how many sessions may hold the lock at once: 1 for a repo
+	// lock, at least 1 for a host lock.
+	Slots int `json:"slots"`
+	// Holds are a host lock's holds, lapsed ones included, oldest first; a
+	// repo lock's one hold is Holder, HeldSince and LeaseExpiresAt instead.
+	Holds []RepoLockHold `json:"holds,omitempty"`
 	// Refs are the guarded refs: full ref names (refs/heads/main) or patterns
 	// with one '*' (refs/tags/v*), each one valid under ValidRepoLockRef.
 	Refs  []string      `json:"refs"`
@@ -108,13 +189,65 @@ type RepoLock struct {
 // HoldLive reports whether the lock is held as of now: active, a holder, and an
 // unexpired lease. It is Task.ClaimLive's rule exactly: After is strict, so a
 // lease expiring at exactly now is already dead, and a lapsed hold is free to
-// take.
+// take. A host lock is held while any of its holds is live (LiveHolds).
 func (l RepoLock) HoldLive(now time.Time) bool {
+	if l.IsHost() {
+		return l.State == RepoLockActive && len(l.LiveHolds(now)) > 0
+	}
 	return l.Holder != "" && l.State == RepoLockActive && l.LeaseExpiresAt != nil && l.LeaseExpiresAt.After(now)
 }
 
+// IsHost reports whether l is a host lock.
+func (l RepoLock) IsHost() bool { return l.Kind == RepoLockKindHost }
+
+// LiveHolds are a host lock's holds that are live at now, oldest first; none
+// for a repo lock.
+func (l RepoLock) LiveHolds(now time.Time) []RepoLockHold {
+	var out []RepoLockHold
+	for _, h := range l.Holds {
+		if h.Live(now) {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// Full reports whether no session may take the lock now: every slot is held
+// live. A repo lock is full while its one hold is live.
+func (l RepoLock) Full(now time.Time) bool {
+	if !l.IsHost() {
+		return l.HoldLive(now)
+	}
+	return len(l.LiveHolds(now)) >= max(l.Slots, 1)
+}
+
+// HoldOf is session's hold of a host lock, live or lapsed; ok is false when it
+// holds none (and for a repo lock, whose hold is Holder).
+func (l RepoLock) HoldOf(session string) (RepoLockHold, bool) {
+	for _, h := range l.Holds {
+		if h.Session == session {
+			return h, true
+		}
+	}
+	return RepoLockHold{}, false
+}
+
+// HeldBy reports whether session holds the lock live at now: its host lock
+// hold, or a repo lock's one hold.
+func (l RepoLock) HeldBy(session string, now time.Time) bool {
+	if session == "" || l.State != RepoLockActive {
+		return false
+	}
+	if l.IsHost() {
+		h, ok := l.HoldOf(session)
+		return ok && h.Live(now)
+	}
+	return l.Holder == session && l.HoldLive(now)
+}
+
 // Repo is the repository's basename, from the lock's first alias: an origin's
-// last path segment, else a checkout root's. "" for a lock with no alias.
+// last path segment, else a checkout root's. "" for a lock with no alias (a host
+// lock answers to none).
 func (l RepoLock) Repo() string {
 	for _, kind := range RepoLockAliasKinds {
 		for _, a := range l.Aliases {
@@ -141,12 +274,28 @@ func (l RepoLock) Repo() string {
 }
 
 // Label is how every surface names the lock: its repository and its name
-// ("seamless main"). A line naming it reads "LOCK seamless main".
+// ("seamless main"), or a host lock's machine and its name ("example-host
+// gate"). A line naming it reads Title.
 func (l RepoLock) Label() string {
+	if l.IsHost() {
+		if l.Host != "" {
+			return l.Host + " " + l.Name
+		}
+		return l.Name
+	}
 	if repo := l.Repo(); repo != "" {
 		return repo + " " + l.Name
 	}
 	return l.Name
+}
+
+// Title is the lock as a line names it: "LOCK seamless main" for a repo lock,
+// "HOST example-host gate" for a host lock.
+func (l RepoLock) Title() string {
+	if l.IsHost() {
+		return "HOST " + l.Label()
+	}
+	return "LOCK " + l.Label()
 }
 
 // DefaultRepoLockName is the lock a declaration or a hold names when it names

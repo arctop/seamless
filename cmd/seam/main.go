@@ -36,7 +36,8 @@ func main() {
 //
 //	--help, -h, help, <cmd> --help   0, to stdout
 //	success                          0
-//	handler error                    1, or the error's own seamExitCode()
+//	handler error                    1, or the error's own seamExitCode(); a
+//	                                 seamQuiet error prints no "error:" line
 //	unparseable command line         c.usageExit() -- 2, except hook (see spec.go)
 //
 // A handler error carries its own code only through the unexported
@@ -85,7 +86,12 @@ func dispatch(ctx context.Context, e *env, argv []string) int {
 		return c.usageExit()
 	}
 	if err := p.cmd.run(ctx, e, p.opts, p.pos); err != nil {
-		fmt.Fprintln(e.stderr, "error:", err)
+		// A quiet error said what it had to on its own (seam lock run passes
+		// its command's status through, and prints its own line).
+		var quiet interface{ seamQuiet() }
+		if !errors.As(err, &quiet) {
+			fmt.Fprintln(e.stderr, "error:", err)
+		}
 		var coded interface{ seamExitCode() int }
 		if errors.As(err, &coded) {
 			return coded.seamExitCode()

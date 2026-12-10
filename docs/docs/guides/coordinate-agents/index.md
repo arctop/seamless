@@ -206,6 +206,24 @@ override - the console's **Release claim** button, or `seam task release --force
 deliberately **not on the MCP surface**: agents get the cooperative protocol, you
 get the override.
 
+## Take turns on one machine {#take-turns-on-one-machine}
+
+Agents that each run a full test gate when they finish compete for the same
+cores: seven gates at once on one machine can each take ten times as long as
+one alone. A [host lock](https://thereisnospoon.org/docs/concepts/repo-locks/#host-locks) makes them take
+turns, whatever repository each works in. Declare it once on the machine, then
+wrap the gate in it:
+
+```sh
+seam lock declare --host-lock gate            # once; --slots 2 lets two run at once
+seam lock run --host-lock gate -- make check  # waits its turn, holds it while the gate runs
+```
+
+`seam lock run` exits with the gate's own status, or 75 when the lock itself
+failed and the gate never ran, so a script tells one from the other. Leave
+targeted test runs outside it: only the jobs that saturate the machine need to
+take turns. Repo locks must be on in the server.
+
 ## Commit-time lock checks {#commit-time-lock-checks}
 
 A [repo lock](https://thereisnospoon.org/docs/concepts/repo-locks/) tells cooperating agents that a

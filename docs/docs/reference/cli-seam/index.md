@@ -507,10 +507,14 @@ machine's disk. Repo locks are an optional feature, off by default: while it is
 off on the server, each command says so and exits 1. Bare `seam lock` names its
 subcommands and exits 2.
 
+`--host-lock NAME` names a [host lock](https://thereisnospoon.org/docs/concepts/repo-locks/#host-locks) on
+this machine instead of a repository's lock: `HOST <machine> <name>`, for jobs
+that saturate the machine, such as a full test gate.
+
 ### seam lock list {#seam_lock_list}
 
 ```bash
-seam lock list [--cwd DIR] [--here] [--json]
+seam lock list [--cwd DIR] [--here] [--host] [--json]
 ```
 
 Calls `locks_list` and prints one line per lock: `LOCK <repo> <name>`, whether
@@ -518,12 +522,14 @@ it is free, held (by which session, when you may see it, and until when) or
 waiting for the owner's approval, its guarded refs, and, when sessions wait for
 it, how many and which is next (`2 waiting, next cc/...`, the name only when you
 may see that session). `--here` (or `--cwd`) lists only the locks of the
-repository the directory is in.
+repository the directory is in. A host lock's line reads `HOST <machine>
+<name>`, `free 0/2`, `held 1/2` or `busy 2/2` (its live holds and slots), and
+the holders you may see. `--host` lists only this machine's host locks.
 
 ### seam lock declare {#seam_lock_declare}
 
 ```bash
-seam lock declare [--cwd DIR] [--json] [--name NAME] [--projects SLUGS] [--refs REFS] [--session NAME]
+seam lock declare [--cwd DIR] [--host-lock NAME] [--json] [--name NAME] [--projects SLUGS] [--refs REFS] [--session NAME] [--slots N]
 ```
 
 Calls `locks_declare` for this repository: once per repository and name. A
@@ -531,12 +537,15 @@ second declaration from any project or machine reports the existing lock, its
 refs unchanged. `--name` defaults to `main`, `--refs` (comma-separated full ref
 names or one-`*` patterns) to `refs/heads/<name>`, and `--projects` to the
 project the checkout maps to. A restricted account's declaration waits for the
-owner's approval on the console's Locks page.
+owner's approval on the console's Locks page. `--host-lock NAME` declares a
+host lock on this machine instead, with `--slots N` sessions holding it at once
+(1 by default, at most 64), and no refs; `--projects` then lists only the
+projects you name.
 
 ### seam lock acquire {#seam_lock_acquire}
 
 ```bash
-seam lock acquire [--cwd DIR] [--id ID] [--json] [--lease SECONDS] [--name NAME] [--session NAME] [--timeout D] [--wait]
+seam lock acquire [--cwd DIR] [--host-lock NAME] [--id ID] [--json] [--lease SECONDS] [--name NAME] [--session NAME] [--timeout D] [--wait]
 ```
 
 Calls `locks_acquire` and prints the lease's end. Acquiring a lock you already
@@ -556,17 +565,47 @@ agent is re-invoked when the lock is its own. `--timeout D` (a duration such as
 queue (no such lock, a declaration the owner has not approved) ends the wait at
 once. `--timeout` without `--wait` is refused.
 
+A host lock with free slots is taken by the head of its queue; a full one is
+refused with how many of its slots are held (`busy: 2 of 2 slots held`). Inside
+a [`seam lock run`](#seam_lock_run) that holds the same lock, acquire takes
+nothing and says the enclosing run holds it.
+
 ### seam lock release {#seam_lock_release}
 
 ```bash
-seam lock release [--cwd DIR] [--force] [--id ID] [--json] [--name NAME] [--session NAME]
+seam lock release [--cwd DIR] [--force] [--host-lock NAME] [--id ID] [--json] [--name NAME] [--session NAME]
 ```
 
 Without `--force`, calls `locks_release`, which releases a hold you have, or
 gives up your place in the lock's queue when you wait for it and hold nothing.
 `--force` is the owner override: it POSTs to the console's force-release route,
-which ends any hold, live or lapsed, and is refused from an agent's process on
-the peer_auth socket.
+which ends any hold, live or lapsed (every hold of a host lock), and is refused
+from an agent's process on the peer_auth socket. Inside a `seam lock run` that
+holds the same lock, release leaves the hold to the run.
+
+### seam lock run {#seam_lock_run}
+
+```bash
+seam lock run [--cwd DIR] [--host-lock NAME] [--id ID] [--lease SECONDS] [--name NAME] [--session NAME] [--timeout D] <command>...
+```
+
+Holds a lock for as long as a command runs: `seam lock run --host-lock gate --
+make check`. It waits in the lock's queue (one `seam lock run: waiting for ...`
+line on stderr while its place stays the same), runs the command, refreshes the
+hold every quarter of its lease (`--lease`, default 120 seconds), and releases
+it when the command ends. Put the command after `--`.
+
+It exits with the command's status, or 128 plus the signal's number when a
+signal ended the command. A failure of the lock itself - no such lock, the
+feature off, a declaration waiting for the owner, `--timeout D` reached while
+waiting, a daemon that does not answer - exits 75 with one `seam lock run:` line
+on stderr, and the command never runs. SIGINT, SIGTERM and SIGHUP are passed on
+to the command's process group.
+
+The command's environment carries `SEAMLESS_LOCK_HELD` (`<lock id>:<pid>:<session>`,
+comma-separated for nested runs). A run, acquire or release of the same lock
+inside the command passes through instead of waiting for itself. With no agent
+session to act as (a terminal), the run starts a session of its own.
 
 ### seam lock check {#seam_lock_check}
 
