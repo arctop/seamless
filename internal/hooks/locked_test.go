@@ -115,10 +115,17 @@ func newLockHooks(t *testing.T, approvals bool) *lockHooks {
 // the handler's Config (the files layer, plan capture) before it is built.
 func newLockHooksWith(t *testing.T, approvals bool, configure func(db *sql.DB, cfg *Config)) *lockHooks {
 	t.Helper()
-	ctx := context.Background()
 	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
+	return newLockHooksOn(t, db, approvals, configure)
+}
+
+// newLockHooksOn is newLockHooksWith on db, a migrated database with nothing
+// in it yet.
+func newLockHooksOn(t *testing.T, db *sql.DB, approvals bool, configure func(db *sql.DB, cfg *Config)) *lockHooks {
+	t.Helper()
+	ctx := context.Background()
 	require.NoError(t, store.AdoptLocalHost(ctx, db, localHostName))
 	require.NoError(t, store.AddRepoMapping(ctx, db, "/work/finance", lkFin))
 	require.NoError(t, store.AddRepoMapping(ctx, db, "/work/ops", lkOps))

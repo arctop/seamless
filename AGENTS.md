@@ -78,10 +78,15 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 
 - SQLite with WAL mode and foreign keys ON, set by Go on connection open (never
   in migration SQL). Single `seam.db` at `{data_dir}/seam.db`. `SetMaxOpenConns(1)`.
-  Reads that must not hold that connection (the event-log walks, the hooks'
-  features and repo-map lookups) go through `readHandle(db)`: a read-only pool
-  beside the writer, opened on first use and closed with the handle
-  (internal/store/hookread.go).
+  Reads that must not wait for that connection go through `readHandle(db)`: a
+  read-only pool beside the writer, opened on first use and closed with the
+  handle (internal/store/hookread.go). They are the event-log walks and every
+  lookup Bash's pre-tool-use makes within its 500 ms, from the peer_auth edge
+  on (hookread.go lists them). Only a store function that takes the `*sql.DB`
+  and runs outside any transaction may use it: it sees the last commit, never
+  a caller's open transaction. A new read on that hook's path goes through it,
+  and `TestReadHandle_PreToolUseLookupsDoNotWaitForTheWriter` and
+  `TestPreToolUse_AHeldWriterDoesNotHoldTheMatch` hold the writer to prove it.
 - A live caller (per request, per assembly, per pass) reads the optional
   features through `store.LiveFeaturesConfig`, never `store.FeaturesConfig`
   with its own fall back to the file/env base: a failed read keeps the
@@ -460,7 +465,12 @@ any of it.
   (a parent starts no later than its child; on macOS the parent's unique id
   is the one the child records). A link that does not verify ends the chain:
   an orphan, or a reused pid, reaches nothing above it. `peerHandler` attaches
-  the chain and its leases (`leasedView`) and fails closed on every error. A
+  the chain and its leases (`leasedView`) and fails closed on every error. Its
+  store reads for one request (requests on, the chain's leases, a restricted
+  account's reach and family_fences), and `relayHandler`'s, share one bound,
+  `peerReadBound` (half of pre-tool-use's budget, which starts after them):
+  one that runs out is a failed read, so no lease, a 503 or family_fences
+  off. Test rigs raise it (`edgeReadBound`, TestMain). A
   lease names the AGENT process (claude/codex), never a shell, terminal or
   multiplexer above it -- one of those would lease every process under it --
   and the self-reported agent-process header is never part of the chain. That

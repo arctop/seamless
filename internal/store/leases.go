@@ -693,6 +693,12 @@ func ActiveAccessLeases(ctx context.Context, db *sql.DB, processKey string, now 
 // the access layer, which judges them again (access.View.WithLeases). Empty
 // keys are ignored, and more than access.MaxChainHops keys are refused rather
 // than truncated: a longer list did not come from a chain.
+//
+// It reads through the read pool (readHandle): under peer_auth the socket's
+// edge reads the chain's leases on every request before the route runs
+// (cmd/seamlessd leasedView), a hook's included, and must not wait for a
+// write on the writer. A lease the approval committed is seen by the next
+// request.
 func ActiveAccessLeasesFor(ctx context.Context, db *sql.DB, processKeys []string, now time.Time) ([]AccessLease, error) {
 	keys := make([]any, 0, len(processKeys)+1)
 	for _, k := range processKeys {
@@ -707,7 +713,7 @@ func ActiveAccessLeasesFor(ctx context.Context, db *sql.DB, processKeys []string
 		return nil, fmt.Errorf("store.ActiveAccessLeasesFor: %w: %d process keys, at most %d", ErrInvalidAccessRequest, len(keys), access.MaxChainHops)
 	}
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
-	rows, err := db.QueryContext(ctx, `SELECT `+leaseCols+` FROM access_leases
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+leaseCols+` FROM access_leases
 		WHERE process_key IN (`+marks+`) AND revoked_at IS NULL AND expires_at > ?
 		ORDER BY project_slug, expires_at DESC, id`, append(keys, core.FormatTime(now))...)
 	if err != nil {
@@ -725,11 +731,13 @@ func ActiveAccessLeasesFor(ctx context.Context, db *sql.DB, processKeys []string
 // requests were granted, for the expiry warnings its hook injections carry. An
 // empty session id is refused: requests that named no session all share it,
 // and answering for them together would hand one session another's leases.
+// It reads through the read pool (readHandle), as ActiveAccessLeasesFor does:
+// under peer_auth every hook asks whether the session it names holds one.
 func AccessLeasesForSession(ctx context.Context, db *sql.DB, sessionID string, now time.Time) ([]AccessLease, error) {
 	if sessionID == "" {
 		return nil, fmt.Errorf("store.AccessLeasesForSession: %w: empty session id is ambiguous", ErrInvalidAccessRequest)
 	}
-	rows, err := db.QueryContext(ctx, `SELECT `+leaseCols+` FROM access_leases
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+leaseCols+` FROM access_leases
 		WHERE session_id = ? AND revoked_at IS NULL AND expires_at > ?
 		ORDER BY project_slug, expires_at DESC, id`, sessionID, core.FormatTime(now))
 	if err != nil {

@@ -1024,11 +1024,16 @@ checked), the hook installed with the feature off (every Bash call starts
 not this one, or a copy beside a managed one (twice for every Bash call). It
 also names the memories whose triggers the index skips (<code>triggers</code>).</p>
 <p><strong>Fail open, fast.</strong> <code>seam hook pre-tool-use</code> dials once, with no retry, and
-gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,
-slow or unreachable lets the command run unchecked, with an exit 0 and
-nothing on stdout. A scope's triggers are compiled once and cached for ten
-seconds, so a new trigger applies within ten seconds, while an archived,
-superseded or edited memory stops applying at once.</p>
+gives up after 1s; the daemon gives the matcher 500ms. Under
+<a href="../../guides/peer-auth/#leases-and-the-process-tree">peer_auth</a> the socket first
+reads the leases on the caller's process tree, for at most 250ms. The
+matcher's reads and that one run beside the database's writer, so a long
+statement elsewhere in the daemon, such as the gardener's pass, does not hold
+them up. A daemon that is down, slow or unreachable lets the command run
+unchecked, with an exit 0 and nothing on stdout. A scope's triggers are
+compiled once and cached for ten seconds, so a new trigger applies within ten
+seconds, while an archived, superseded or edited memory stops applying at
+once.</p>
 <p><strong>Where triggers come from.</strong> An agent writes them (<code>memory_write</code>,
 <code>memory_edit</code>), the owner edits a memory's file, or the gardener proposes one:
 while the feature is on, its <a href="../../concepts/gardener/#what-it-looks-for">mishap-trigger

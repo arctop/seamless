@@ -11587,6 +11587,14 @@ init, or a reused pid, reaches nothing above it. Nothing the client sends, the
 self-reported agent-process header included, enters the chain. Only the owner's
 socket connections can hold a lease; a TCP request never can. Through a relay you map, they can ([relays](#agents-on-another-computer-relays)).
 
+The leases are read per request too, before the request does anything else,
+and that read gets at most 250ms (a restricted account's reach is read the
+same way, within the same 250ms). It runs beside the database's writer, so it
+normally takes a millisecond or so. A read that cannot finish in time is
+treated as one that failed: the request gets no lease, so every locked
+project stays locked for it (a restricted account's request is refused with
+503), and the next request reads again. A wait never opens a project.
+
 A lease ends at its expiry, when its session ends (`session_end`, or the client's
 own session-end hook), when you Revoke it on `/console/access`, when you run
 `seamlessd approvers reset --yes`, or when the database is restored from a
@@ -23754,11 +23762,16 @@ not this one, or a copy beside a managed one (twice for every Bash call). It
 also names the memories whose triggers the index skips (`triggers`).
 
 **Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
-gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,
-slow or unreachable lets the command run unchecked, with an exit 0 and
-nothing on stdout. A scope's triggers are compiled once and cached for ten
-seconds, so a new trigger applies within ten seconds, while an archived,
-superseded or edited memory stops applying at once.
+gives up after 1s; the daemon gives the matcher 500ms. Under
+[peer_auth](/guides/peer-auth/#leases-and-the-process-tree) the socket first
+reads the leases on the caller's process tree, for at most 250ms. The
+matcher's reads and that one run beside the database's writer, so a long
+statement elsewhere in the daemon, such as the gardener's pass, does not hold
+them up. A daemon that is down, slow or unreachable lets the command run
+unchecked, with an exit 0 and nothing on stdout. A scope's triggers are
+compiled once and cached for ten seconds, so a new trigger applies within ten
+seconds, while an archived, superseded or edited memory stops applying at
+once.
 
 **Where triggers come from.** An agent writes them (`memory_write`,
 `memory_edit`), the owner edits a memory's file, or the gardener proposes one:
@@ -29474,10 +29487,12 @@ Always go through them.
 
 - **WAL and foreign keys are set by Go on connection open**, never in migration
   SQL. One `seam.db` at `{data_dir}/seam.db`, with `SetMaxOpenConns(1)`. Reads
-  that must not hold that connection (the event-log walks, the hooks' features
-  and repo-map lookups) go through `readHandle(db)`: a read-only pool beside
-  the writer, opened on first use and closed with the handle
-  (`internal/store/hookread.go`).
+  that must not wait for that connection go through `readHandle(db)`: a
+  read-only pool beside the writer, opened on first use and closed with the
+  handle (`internal/store/hookread.go`). They are the event-log walks and every
+  lookup Bash's pre-tool-use hook makes within its 500ms, from the peer_auth
+  edge on. Only a store function that takes the `*sql.DB` and runs outside any
+  transaction may use it: it sees the last commit, never an open transaction.
 - **Migrations are numbered SQL files** under `internal/store/migrations/`,
   embedded with `go:embed` and registered in the `Migrations()` list. Each runs
   once, inside a transaction, tracked in `schema_migrations`.

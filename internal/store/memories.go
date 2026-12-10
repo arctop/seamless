@@ -274,8 +274,12 @@ func ActiveMemoryAddresses(ctx context.Context, db *sql.DB) ([]MemoryAddress, er
 }
 
 // MemoryByID returns the memory with the given id. found is false when absent.
+//
+// It reads through the read pool (readHandle): Bash's pre-tool-use re-reads
+// each memory a command matched within its 500 ms (retrieve's
+// currentToolRuleHit), and must not wait for a write on the writer.
 func MemoryByID(ctx context.Context, db *sql.DB, id string) (core.Memory, bool, error) {
-	rows, err := db.QueryContext(ctx, `SELECT `+memoryCols+`
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+memoryCols+`
 		FROM memories_index WHERE id = ? LIMIT 1`, id)
 	if err != nil {
 		return core.Memory{}, false, fmt.Errorf("store.MemoryByID: %w", err)

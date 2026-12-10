@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,7 @@ import (
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/store/storetest"
 )
 
 // A hook's event writes outlive its deadline (record.go). The most common
@@ -189,12 +191,30 @@ func heBash(base, session, cwd, command string) (string, error) {
 	return string(raw), nil
 }
 
-// A store held past pre-tool-use's budget: the call gets the plain ack when
+// heNoPoolStore is a migrated database opened as store.OpenExisting opens
+// one: with no read pool beside its one connection, so every read waits for
+// that connection, as every read did before the pool. A test that needs the
+// matcher itself to wait out a held store runs on it.
+func heNoPoolStore(t *testing.T) *sql.DB {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "seam.db")
+	fresh, err := storetest.OpenFresh(t, path)
+	require.NoError(t, err)
+	require.NoError(t, fresh.Close())
+	db, err := store.OpenExisting(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}
+
+// A store held past pre-tool-use's budget, on a handle whose reads all wait
+// for its one connection (heNoPoolStore): the call gets the plain ack when
 // the budget ends, and the matcher's failure -- "store: repo map: context
 // deadline exceeded", once logged and never recorded -- is a hook.error once
-// the store lets go.
+// the store lets go. The daemon's own store reads beside a held writer
+// (TestPreToolUse_AHeldWriterDoesNotHoldTheMatch).
 func TestPreToolUse_AStoreHeldPastTheBudgetIsAHookError(t *testing.T) {
-	e := newToolRulesEnv(t, true)
+	e := newToolRulesEnvOn(t, heNoPoolStore(t), true, nil)
 	e.remember(lkOps, core.KindGotcha, "ops-push-force", warnPushForce)
 	e.heFixView()
 	since := time.Now().UTC().Add(-time.Minute)
@@ -224,6 +244,63 @@ func TestPreToolUse_AStoreHeldPastTheBudgetIsAHookError(t *testing.T) {
 	}
 	require.Contains(t, stages, "tool-rules", "the matcher's failure is recorded")
 	require.Empty(t, e.matchedEvents(), "nothing matched")
+}
+
+// The daemon's store with its writer held, as a long write holds it: every
+// read pre-tool-use makes goes through the read pool -- the sessions the
+// hook's id names and what they hold, with access requests on the
+// conversation's clearance, the rule set, the matched memories, their
+// triggers and a refuse's confirmation -- so the call still gets its warning
+// and a confirmed refuse still refuses. Only the records wait for the writer,
+// and they land once it lets go. The rig's view reads the leases on its chain
+// per request, as the peer_auth edge does, through the pool too.
+func TestPreToolUse_AHeldWriterDoesNotHoldTheMatch(t *testing.T) {
+	for _, requests := range []bool{false, true} {
+		t.Run(fmt.Sprintf("access requests %v", requests), func(t *testing.T) {
+			db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			e := newToolRulesEnvOn(t, db, true, func(cfg *Config) { cfg.ReadGrants = requests })
+			warn := e.remember(lkOps, core.KindGotcha, "ops-push-force", warnPushForce)
+			refuse := e.remember(lkOps, core.KindConstraint, "no-make-install", refuseInstall)
+			e.confirm(refuse)
+			e.hook("session-start", "", map[string]any{"session_id": "ops-1", "cwd": "/work/ops", "source": "startup"})
+			e.h.Wait()
+
+			release := heHoldStore(t, e.db)
+			ask := func(command string) hookSpecificOutput {
+				t.Helper()
+				done := make(chan struct{})
+				var (
+					out  string
+					perr error
+				)
+				go func() {
+					defer close(done)
+					out, perr = heBash(e.url, "ops-1", "/work/ops", command)
+				}()
+				heWithin(t, done, release, "the pre-tool-use answer")
+				require.NoError(t, perr)
+				return decision(t, out)
+			}
+			out := ask("git push --force origin main")
+			require.Contains(t, out.AdditionalContext, "ops-push-force", "the warning goes out while the writer is held")
+			require.Empty(t, out.PermissionDecision)
+			out = ask("make install")
+			require.Equal(t, "deny", out.PermissionDecision, "a confirmed refuse still refuses")
+			require.Contains(t, out.PermissionDecisionReason, "no-make-install")
+
+			release()
+			e.h.Wait()
+			evs := e.matchedEvents()
+			require.Len(t, evs, 2, "the records waited for the writer, and landed")
+			require.Equal(t, warn.ID, evs[0]["_item_id"])
+			require.Equal(t, refuse.ID, evs[1]["_item_id"])
+			require.Equal(t, "refused", evs[1]["outcome"])
+			require.Equal(t, 2, e.preToolInjections())
+			require.Empty(t, heHookErrors(t, e.db, time.Time{}), "no read failed")
+		})
+	}
 }
 
 // A match whose budget ends right after matching -- spent, or the call given

@@ -277,8 +277,14 @@ func UpsertOwnerConfirmation(ctx context.Context, db *sql.DB, itemID, digest, vi
 
 // OwnerConfirmations returns the confirmed digest of each of ids that has
 // one. An id with no confirmation is absent from the map.
+//
+// It reads through the read pool (readHandle), as ContentWriters and
+// SessionRefs do: a refuse trigger takes effect at Bash's pre-tool-use only
+// on a confirmed memory, read within the hook's 500 ms, and a read that waited
+// for the writer instead left the refuse a warn.
 func OwnerConfirmations(ctx context.Context, db *sql.DB, ids []string) (map[string]string, error) {
 	out := make(map[string]string)
+	db = readHandle(db)
 	for chunk := range chunked(ids, sqlInChunk) {
 		err := eachRow(ctx, db, `SELECT item_id, digest FROM owner_confirmations
 			WHERE item_id IN (`+placeholders(len(chunk))+`)`, anySlice(chunk), func(rows *sql.Rows) error {
@@ -300,8 +306,10 @@ func OwnerConfirmations(ctx context.Context, db *sql.DB, ids []string) (map[stri
 // item's content through Seamless: the session of its newest memory.written
 // or note.written event, "" when that write ran in no session (the gardener,
 // an unbound connection). An id with no such event is absent from the map.
+// It reads through the read pool (readHandle; OwnerConfirmations says why).
 func ContentWriters(ctx context.Context, db *sql.DB, ids []string) (map[string]string, error) {
 	out := make(map[string]string)
+	db = readHandle(db)
 	for chunk := range chunked(ids, sqlInChunk) {
 		args := append([]any{string(core.EventMemoryWritten), string(core.EventNoteWritten)}, anySlice(chunk)...)
 		err := eachRow(ctx, db, `SELECT e.item_id, e.session_id FROM events e
@@ -328,9 +336,11 @@ type SessionRef struct {
 }
 
 // SessionRefs maps session ids to their display names (cc/..., cx/..., or an
-// explicit session's name) and projects. Unknown ids are absent.
+// explicit session's name) and projects. Unknown ids are absent. It reads
+// through the read pool (readHandle; OwnerConfirmations says why).
 func SessionRefs(ctx context.Context, db *sql.DB, ids []string) (map[string]SessionRef, error) {
 	out := make(map[string]SessionRef)
+	db = readHandle(db)
 	for chunk := range chunked(ids, sqlInChunk) {
 		err := eachRow(ctx, db, `SELECT id, name, project_slug FROM sessions
 			WHERE id IN (`+placeholders(len(chunk))+`)`, anySlice(chunk), func(rows *sql.Rows) error {

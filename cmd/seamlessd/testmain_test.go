@@ -11,7 +11,13 @@ import (
 // install-hooks read them, so without this a hooks test would judge or skip
 // events by what happens to be installed on the host. A test that wants managed
 // settings points claudeManagedSettingsDir at a temp dir (useManagedSettingsDir).
+//
+// It also raises the peer_auth edge's read bound (edgeReadBound) to the hook
+// rigs' own (paHookTimeout): on a machine other suites load, a quarter second
+// can pass before a lease read runs, and the rigs' leased views would close
+// at random. The tests of the bound set peerLeases.bound themselves.
 func TestMain(m *testing.M) {
 	claudeManagedSettingsDir = func() string { return "" }
+	edgeReadBound = paHookTimeout
 	os.Exit(m.Run())
 }

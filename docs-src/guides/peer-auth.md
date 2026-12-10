@@ -757,6 +757,14 @@ init, or a reused pid, reaches nothing above it. Nothing the client sends, the
 self-reported agent-process header included, enters the chain. Only the owner's
 socket connections can hold a lease; a TCP request never can. Through a relay you map, they can ([relays](#agents-on-another-computer-relays)).
 
+The leases are read per request too, before the request does anything else,
+and that read gets at most 250ms (a restricted account's reach is read the
+same way, within the same 250ms). It runs beside the database's writer, so it
+normally takes a millisecond or so. A read that cannot finish in time is
+treated as one that failed: the request gets no lease, so every locked
+project stays locked for it (a restricted account's request is refused with
+503), and the next request reads again. A wait never opens a project.
+
 A lease ends at its expiry, when its session ends (`session_end`, or the client's
 own session-end hook), when you Revoke it on `/console/access`, when you run
 `seamlessd approvers reset --yes`, or when the database is restored from a

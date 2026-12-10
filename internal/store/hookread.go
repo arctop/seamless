@@ -33,9 +33,14 @@ import (
 // What a read through the pool sees: the last commit when its statement
 // starts. A store function that takes the *sql.DB runs outside any transaction
 // on it (a transaction holds the one connection), so every write its caller
-// committed first is seen. The reads that use it: the hooks' lookups (the
-// features override, the repo map) and the long walks that kept them waiting.
-// Writes never do: the pool cannot write, and a write sent to it fails.
+// committed first is seen. The reads that use it: the long walks that kept the
+// hooks waiting, and every lookup Bash's pre-tool-use makes within its 500 ms,
+// from the peer_auth edge on: the features override, the repo map, the leases
+// on the caller's chain and a restricted account's reach, the sessions the
+// hook's id names and what they hold (leases, grants, agent processes), the
+// conversation's clearance, the fences, and the matched memories, their
+// triggers and their owner confirmations. Writes never do: the pool cannot
+// write, and a write sent to it fails.
 
 // readPoolConns bounds the pool: the gardener's walk, a console page and a
 // few hook lookups at once.

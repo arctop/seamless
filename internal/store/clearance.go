@@ -96,8 +96,14 @@ type clearanceHolders struct {
 // keeps its record in that home whatever its own sessions reach, so the
 // fenced project of each of its own sessions flows into a fenced home. The
 // home is the one place its record goes, and the clearance agrees.
+//
+// Every read goes through the read pool (readHandle): with access requests on,
+// a hook judges its conversation's clearance (Bash's pre-tool-use within its
+// 500 ms), as the MCP edge does per request, and must not wait for a write on
+// the writer.
 func ConversationClearance(ctx context.Context, db *sql.DB, ref ConversationRef, now time.Time) (access.Grants, error) {
 	const op = "store.ConversationClearance"
+	db = readHandle(db)
 	c, ok, err := clearanceHoldersOf(ctx, db, ref)
 	if err != nil {
 		return access.Grants{}, fmt.Errorf("%s: %w", op, err)

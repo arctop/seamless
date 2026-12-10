@@ -17,6 +17,7 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/store/storetest"
 )
 
 // Tool-time rules at Claude Code's PreToolUse hook (toolrules.go). The
@@ -34,8 +35,19 @@ type toolRulesEnv struct {
 
 func newToolRulesEnv(t *testing.T, on bool) *toolRulesEnv {
 	t.Helper()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	return newToolRulesEnvOn(t, db, on, nil)
+}
+
+// newToolRulesEnvOn is newToolRulesEnv on db, a migrated database with
+// nothing in it yet, with configure, when non-nil, adjusting the handler's
+// Config last.
+func newToolRulesEnvOn(t *testing.T, db *sql.DB, on bool, configure func(cfg *Config)) *toolRulesEnv {
+	t.Helper()
 	e := &toolRulesEnv{}
-	e.lockHooks = newLockHooksWith(t, true, func(db *sql.DB, cfg *Config) {
+	e.lockHooks = newLockHooksOn(t, db, true, func(db *sql.DB, cfg *Config) {
 		mgr, err := files.NewManager(filepath.Join(t.TempDir(), "data"), db, nil)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = mgr.Close() })
@@ -43,6 +55,9 @@ func newToolRulesEnv(t *testing.T, on bool) *toolRulesEnv {
 		cfg.Features.ToolRules = on
 		cfg.Retrieve.SetBodyReader(mgr.Store())
 		e.mgr = mgr
+		if configure != nil {
+			configure(cfg)
+		}
 	})
 	return e
 }

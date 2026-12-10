@@ -125,6 +125,11 @@ func relayHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger,
 			return
 		}
 		ctx := r.Context()
+		// The reads that build the View share the edge's bound (leases.bound,
+		// peerReadBound), as on this machine's socket; the route is served
+		// with ctx.
+		edge, cancel := leases.edgeContext(ctx)
+		defer cancel()
 		switch view.Principal().Kind {
 		case access.KindRestricted:
 			// A restricted account's reach is drawn from the projects' states
@@ -136,7 +141,7 @@ func relayHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger,
 			var states store.RestrictedReachStates
 			if leases.reach != nil {
 				var err error
-				if states, err = leases.reach(ctx); err != nil {
+				if states, err = leases.reach(edge); err != nil {
 					logger.Warn("peer_auth: open projects unavailable; refusing a relay's restricted account", "relay", cred.Name,
 						"uid", attrs.UID, "error", err)
 					http.Error(w, "service unavailable: the project list could not be read", http.StatusServiceUnavailable)
@@ -147,12 +152,12 @@ func relayHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger,
 			// its view carries the chain the relay reported (RelayChainViewNamed).
 			family := false
 			if _, shaped := view.FamilyShaped(); shaped {
-				family = leases.familyFences != nil && leases.familyFences(ctx)
+				family = leases.familyFences != nil && leases.familyFences(edge)
 			}
 			ctx = access.WithView(ctx, view.WithReachStates(states.States(family)))
 		default:
 			if policy.HasLocked() {
-				view = relayLeasedView(ctx, view, leases, logger)
+				view = relayLeasedView(edge, view, leases, logger)
 			}
 			// The owner's own hands there, or not (owner decision R-D3): the
 			// chain judged as this machine's socket judges one, with the
@@ -181,8 +186,9 @@ func relayCodeOnlyRefusal(relay string) string {
 const healthzPath = devices.HealthPath
 
 // relayLeasedView attaches the leases live on a relay view's chain at now. It
-// fails closed as leasedView does: no chain, or a lookup that fails, leaves
-// the view without a lease, on which every locked project stays locked.
+// fails closed as leasedView does: no chain, or a lookup that fails or runs
+// out of the edge's bound (ctx), leaves the view without a lease, on which
+// every locked project stays locked.
 func relayLeasedView(ctx context.Context, view access.View, leases peerLeases, logger *slog.Logger) access.View {
 	if !view.Principal().HasProcess || leases.load == nil {
 		return view

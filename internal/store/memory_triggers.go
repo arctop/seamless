@@ -71,9 +71,11 @@ func ForgetMemoryTriggers(ctx context.Context, ex triggerExecutor, id string) er
 }
 
 // MemoryTriggerRows returns one memory's rows in list order, the skipped ones
-// included (the console's item page, memory_read's note).
+// included (the console's item page, memory_read's note). It reads through the
+// read pool (readHandle), as ActiveTriggersForScopes does: Bash's pre-tool-use
+// re-reads a matched memory's triggers within its 500 ms.
 func MemoryTriggerRows(ctx context.Context, db *sql.DB, id string) ([]TriggerRow, error) {
-	rows, err := db.QueryContext(ctx, `SELECT memory_id, position, tool, command, mode, problem, message
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT memory_id, position, tool, command, mode, problem, message
 		FROM memory_triggers WHERE memory_id = ? ORDER BY position`, id)
 	if err != nil {
 		return nil, fmt.Errorf("store.MemoryTriggerRows: %w", err)
@@ -96,7 +98,9 @@ type ScopedTrigger struct {
 // ActiveTriggersForScopes returns the applied triggers of the active memories
 // whose project is one of scopes ("" is the global scope), in memory then list
 // order. The caller decides the scopes, fences included (retrieve's
-// toolRuleScopes); this reads exactly what it is given.
+// toolRuleScopes); this reads exactly what it is given, through the read pool
+// (readHandle): a scope's first Bash call builds its rule set within the
+// hook's 500 ms.
 func ActiveTriggersForScopes(ctx context.Context, db *sql.DB, scopes []string) ([]ScopedTrigger, error) {
 	const op = "store.ActiveTriggersForScopes"
 	if len(scopes) == 0 {
@@ -106,7 +110,7 @@ func ActiveTriggersForScopes(ctx context.Context, db *sql.DB, scopes []string) (
 	for i, s := range scopes {
 		args[i] = s
 	}
-	rows, err := db.QueryContext(ctx, `SELECT t.memory_id, t.position, t.tool, t.command, t.mode, t.problem, t.message,
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT t.memory_id, t.position, t.tool, t.command, t.mode, t.problem, t.message,
 		    m.name, m.kind, m.description, m.project, m.file_path, m.account
 		FROM memory_triggers t JOIN memories_index m ON m.id = t.memory_id
 		WHERE t.problem = '' AND m.invalid_at IS NULL AND m.project IN (`+placeholders(len(scopes))+`)

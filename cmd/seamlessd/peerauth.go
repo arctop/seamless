@@ -31,6 +31,7 @@ import (
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
+	"github.com/arctop/seamless/internal/hooks"
 	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/shellcmd"
 	"github.com/arctop/seamless/internal/store"
@@ -552,6 +553,30 @@ func peerConnContext(ctx context.Context, c net.Conn) context.Context {
 	return context.WithValue(ctx, peerCredKey{}, cred)
 }
 
+// peerReadBound bounds the store reads the peer_auth edge makes for one
+// request before its route runs, together: whether access requests are on,
+// the leases on the caller's process chain, and a restricted account's reach
+// and family_fences. The route's own bound starts only after them -- Bash's
+// pre-tool-use gets hooks.ToolRulesHookTimeout inside the seam client's 1s --
+// so the edge gets half of it. Unbounded, a lease read queued behind a long
+// statement on the store's one writer connection could spend the client's
+// whole second here, and the hook then failed open before it began.
+//
+// The reads go through the store's read pool (store.ActiveAccessLeasesFor,
+// store.ReachProjects), so only a pool that cannot serve them reaches the
+// bound. A read that runs out answers as a failed read does, closed: no lease,
+// so every locked project stays locked for that request (leasedView); a 503
+// for a restricted account, rather than a reach it would misread as no
+// projects; family_fences off (storeLeasesWith). Nothing is remembered: the
+// next request reads again.
+const peerReadBound = hooks.ToolRulesHookTimeout / 2
+
+// edgeReadBound is the bound storeLeasesWith gives the edge: peerReadBound.
+// This package's tests raise it (TestMain), as their hook rigs raise the
+// hooks' bound (paHookTimeout), so a race run on a loaded machine never spends
+// it; a test of the bound itself sets peerLeases.bound.
+var edgeReadBound = peerReadBound
+
 // peerLeases is how peerHandler opens locked projects: it loads the live
 // leases of a process chain (store.ActiveAccessLeasesFor) at now. The zero
 // value loads none, so every locked project stays locked.
@@ -577,6 +602,19 @@ type peerLeases struct {
 	// family-shaped restricted entry needs to reach anything. Nil reads it
 	// off: such an entry then reaches nothing.
 	familyFences func(ctx context.Context) bool
+	// bound bounds the reads above for one request, together (peerReadBound,
+	// through storeLeasesWith). Zero leaves them to the request's context.
+	bound time.Duration
+}
+
+// edgeContext is the context the edge's reads for one request share: ctx
+// bounded at l.bound, or ctx itself when l.bound is zero. The route is served
+// with the request's own context, never this one.
+func (l peerLeases) edgeContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if l.bound <= 0 {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, l.bound)
 }
 
 // storeLeases is the daemon's peerLeases: rows from the database, judged
@@ -587,6 +625,7 @@ func storeLeases(db *sql.DB) peerLeases { return storeLeasesWith(db, config.Feat
 // storeLeasesWith is storeLeases with the file/env optional-features base the
 // console's override is layered over: serve passes cfg.Features. A feature
 // state that cannot be read is off, so a family-shaped entry fails closed.
+// The edge's reads share edgeReadBound (peerReadBound).
 //
 // This is the one live features read that does not keep the last good
 // override (store.LiveFeaturesConfig, liveFeatures): family_fences on is what
@@ -610,6 +649,7 @@ func storeLeasesWith(db *sql.DB, base config.Features) peerLeases {
 		reach: func(ctx context.Context) (store.RestrictedReachStates, error) {
 			return store.ReachProjects(ctx, db)
 		},
+		bound: edgeReadBound,
 	}
 }
 
@@ -617,7 +657,8 @@ func storeLeasesWith(db *sql.DB, base config.Features) peerLeases {
 // policy knows, and serves it with that peer's View. Everyone else gets 403
 // before any route runs. For the owner, while the policy locks a project, the
 // View also carries the connection's process chain and the leases live on it
-// (leasedView).
+// (leasedView). The store reads that build the View share leases.bound
+// (peerReadBound), and each answers closed when it runs out.
 func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cred, ok := r.Context().Value(peerCredKey{}).(peerCred)
@@ -652,8 +693,10 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 				"list the task reads of those projects)", http.StatusForbidden)
 			return
 		}
-		if view.Principal().Kind == access.KindOwner && (policy.HasLocked() || (leases.chains != nil && leases.chains(r.Context()))) {
-			view = leasedView(r.Context(), policy, cred, leases, logger, view)
+		edge, cancel := leases.edgeContext(r.Context())
+		defer cancel()
+		if view.Principal().Kind == access.KindOwner && (policy.HasLocked() || (leases.chains != nil && leases.chains(edge))) {
+			view = leasedView(edge, policy, cred, leases, logger, view)
 		}
 		if view.Principal().Kind == access.KindRestricted {
 			// A restricted account's reach is drawn from the projects' states
@@ -663,7 +706,7 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 			var states store.RestrictedReachStates
 			if leases.reach != nil {
 				var err error
-				if states, err = leases.reach(r.Context()); err != nil {
+				if states, err = leases.reach(edge); err != nil {
 					logger.Warn("peer_auth: open projects unavailable; refusing a restricted account's request", "uid", cred.uid, "error", err)
 					http.Error(w, "service unavailable: the project list could not be read", http.StatusServiceUnavailable)
 					return
@@ -674,7 +717,7 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 				// A family-shaped entry's conversations are held by their
 				// process chain (the clearance rule), so its view carries it.
 				view = restrictedChainView(policy, cred, logger, view)
-				family = leases.familyFences != nil && leases.familyFences(r.Context())
+				family = leases.familyFences != nil && leases.familyFences(edge)
 			}
 			view = view.WithReachStates(states.States(family))
 		}
@@ -714,8 +757,9 @@ func chainHasAgent(cred peerCred) bool {
 // leasedView is the owner's socket view with the connection's process chain
 // and its live leases attached. It fails closed: a connection whose process
 // the kernel did not name, a chain that cannot be walked (the process that
-// connected is gone), or a lease lookup that fails leaves the plain view, on
-// which every locked project stays locked.
+// connected is gone), or a lease lookup that fails or runs out of the edge's
+// bound (ctx, peerReadBound) leaves the view without a lease, on which every
+// locked project stays locked.
 func leasedView(ctx context.Context, policy *access.Policy, cred peerCred, leases peerLeases, logger *slog.Logger, plain access.View) access.View {
 	if cred.chain == nil {
 		logger.Debug("peer_auth: no process for this connection; locked projects stay locked", "error", cred.chainErr)
