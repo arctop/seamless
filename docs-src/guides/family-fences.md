@@ -114,13 +114,16 @@ to or from a compartment, and a member is not split by `gardener_split`.
 
 ## Fence a family
 
-The **Families** screen (`/console/families`) is in the sidebar's Server
-group once the switch is on, and Settings > Features and Settings > Workspaces
-both link it. On it, every open family of Settings > Workspaces has
-**Fence it at** a level, and **Fence a new family** makes one of the
-projects you pick. An open project joins as a plain member, a confidential or
-sealed one as a compartment at its own level; to make a plain member a
-compartment later, change its role.
+The **Families** screen (`/console/families`) holds every family, open and
+fenced; it is in the sidebar's Server group (at every level once the switch is
+on), and Settings > Features and Settings > Workspaces both link it. Each
+family is drawn as its fence: a dashed line for an open family, a solid one
+for confidential, a doubled one for sealed. An open family's card has a
+**Fence** menu, and its page **Fence it** tiles, that fence it at a level;
+**New family** at confidential or sealed fences a new one of the projects you
+pick. An open project joins as a plain member, a confidential or sealed one as
+a compartment at its own level; to make a plain member a compartment later,
+change its role.
 
 Fencing shows its preview first, like every change below. From a shell,
 `seamlessd family preview` prints the same preview and changes nothing, and

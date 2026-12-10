@@ -14,7 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/store/storetest"
 )
 
 // UX 39 (plan:console-ux-pass): Settings > Workspaces finds a project and
@@ -42,13 +44,13 @@ func wrSeed(t *testing.T, db *sql.DB, routed, unrouted int) {
 }
 
 // wrDirectory cuts the directory panel out of a rendered Workspaces page:
-// from the panel's opening tag to the first family dialog.
+// from the panel's opening tag to its close (it holds no section of its own).
 func wrDirectory(t *testing.T, page string) string {
 	t.Helper()
 	start := strings.Index(page, `<section class="registry-panel workspace-panel`)
 	require.NotEqual(t, -1, start, "the directory panel renders")
 	dir := page[start:]
-	end := strings.Index(dir, `<dialog`)
+	end := strings.Index(dir, `</section>`)
 	require.NotEqual(t, -1, end)
 	return dir[:end]
 }
@@ -137,7 +139,7 @@ func TestWrDirectory_PageDrawsTheToggleFromTheCounts(t *testing.T) {
 
 // Without script nothing is hidden: the server draws every row with no hidden
 // attribute and keeps the bar (the filter and the switch) hidden, for the page
-// script to reveal. The bar is kept off the redraw that follows a family save.
+// script to reveal. The bar is kept off a live redraw.
 // Each row carries what the filter matches (slug, name, every route's path)
 // and whether it has a route.
 func TestWrDirectory_EveryRowShowsAndCarriesWhatTheFilterMatches(t *testing.T) {
@@ -219,7 +221,20 @@ func TestWrDirectory_FamilyColumnOnlyWhenSet(t *testing.T) {
 		require.Contains(t, dir, `<section class="registry-panel workspace-panel" data-workspace-directory>`)
 		require.Contains(t, dir, "<span>Project</span><span>Repo route</span><span>Family</span>")
 		require.Equal(t, 3, strings.Count(dir, `<div class="workspace-cell workspace-lineage">`), "one lineage cell per row")
-		require.Equal(t, 2, strings.Count(dir, `class="workspace-tag family"`))
+		require.Equal(t, 2, strings.Count(dir, `<a class="workspace-tag family" href="/console/families/example-suite"`),
+			"each member's tag opens its family on the Families screen")
+	})
+	t.Run("a fenced family", func(t *testing.T) {
+		db, mux := newConsoleFeatures(t, config.Features{FamilyFences: true})
+		wrSeed(t, db, 1, 2)
+		storetest.FenceFamily(t, db, "example-vault", core.IsolationConfidential, map[string]core.Isolation{
+			"example-plain-00": core.IsolationOpen, "example-plain-01": core.IsolationSealed})
+		dir := wrDirectory(t, getHTMLBody(t, mux, "/console/settings?s=workspaces"))
+		require.NotContains(t, dir, "is-no-family", "a fenced family draws the column too")
+		// A plain member wears its family's level; a compartment its own.
+		require.Contains(t, dir, `<a class="workspace-tag fenced lv-confidential" href="/console/families/example-vault" title="plain member of the confidential family example-vault">`)
+		require.Contains(t, dir, `<a class="workspace-tag fenced lv-sealed" href="/console/families/example-vault" title="sealed compartment of the confidential family example-vault">`)
+		require.NotContains(t, dir, `class="workspace-tag family"`, "a fenced family's member is in no open family")
 	})
 	t.Run("a parent", func(t *testing.T) {
 		db, mux := newConsole(t)
@@ -246,7 +261,7 @@ func TestWrHeads_PlainWords(t *testing.T) {
 	require.NoError(t, store.SetSetting(context.Background(), db, store.SettingRepoProjectMap, `{"/work/loose": ""}`))
 	page := getHTMLBody(t, mux, "/console/settings?s=workspaces")
 	section := page[strings.Index(page, `id="workspace-registry"`):]
-	section = section[:strings.Index(section, `<dialog`)]
+	section = section[:strings.Index(section, `<script`)]
 	source := settingsPageSource(t)
 	for _, gone := range []string{"Routing directory", "intentionally compact", "arrival route"} {
 		require.NotContains(t, section, gone)

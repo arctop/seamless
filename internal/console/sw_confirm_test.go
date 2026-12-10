@@ -57,8 +57,8 @@ func TestSwConfirmsMovedOntoTheirButtons(t *testing.T) {
 		"settings_updates.html": {
 			"Install {{.Target}} now? The daemon restarts to finish, so agent sessions lose Seamless for a moment. This skips the soak and does not wait for agents to go idle.",
 		},
-		"settings_workspaces.html": {
-			"Delete this project family? Projects and their knowledge will not be deleted.",
+		"families.html": {
+			"Delete the family {{.Name}}? Its projects and their knowledge stay.",
 		},
 		"settings_engine.html": {
 			"Switch embeddings off? Recall and search degrade to lexical-only after the next restart.",

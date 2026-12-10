@@ -124,8 +124,8 @@ nothing, and their rows say so.
 | Restore a backup | `POST /console/settings/backups/restore` | `ref=` and `mode=replace` or `merge`. Verifies the backup and prepares the restore while Seamless serves, then restarts to finish it. A replace saves today's data as a backup first. Refused while a backup, another restore or an update is under way. Under the passkey gate it also needs the ceremony's `id` and `response`, and the file's digest must still match. |
 | Cancel a staged restore | `POST /console/settings/backups/restore/cancel` | Drops a restore that is waiting for its restart. Nothing changes. |
 | Dismiss a restore's result | `POST /console/settings/backups/restore/dismiss` | Hides the last restore's result card. Changes no data. |
-| Save a project family | `POST /console/settings/families/save` | Creates a family or replaces one family's name and member set - the same `project_families` setting `seamlessd family` manages. Members come from a closed picker of registered projects, so a typo cannot create an inert member. |
-| Delete a project family | `POST /console/settings/families/delete` | Removes the whole family. Its projects lose the sibling-findings channel; nothing else about them changes. |
+| Save a project family | `POST /console/families/save` | Creates an open family or replaces one family's name and member set - the same `project_families` setting `seamlessd family` manages. Members come from a closed picker of registered projects, so a typo cannot create an inert member; a project a fenced family holds, or one that is itself confidential or sealed, is refused. With `level=confidential` or `level=sealed` (a new family, with [family fences](#family-fences) on) it saves nothing and answers with that fence's preview. Lands back on the Families screen, or on the family's page when the form was there (`return=`). |
+| Delete a project family | `POST /console/families/delete` | Removes a whole open family, after a confirm. Its projects lose what the family shared; nothing else about them changes. A fenced family is dissolved by its **Unfence**, never here. |
 | Change a fenced family | `POST /console/families/{name}/change` | Only with [family fences](#family-fences) on. The change the family page previewed - `kind=` `fence`, `attach`, `detach`, `role`, `level`, `flow_add`, `flow_end` or `unfence`, its fields, `hash=` the preview's hash and `confirm=1`, the in-page confirm - applied by `store.ApplyFamilyChange`, which reads the change again and refuses a hash that moved (409, or back to a fresh preview with a notice) and a change something blocks. A pure tightening takes the confirm, from you or from your agent's process. A release - anything that opens a fence or lets more through - takes, without peer_auth, the proof bringing a project's fence down takes - refused from an agent's process and from a paired device, then your confirm - and under peer_auth your passkey (the two routes below; this route refuses it). Records a `family.changed` event (item: the change; payload: its `kind`, `preview_hash`, `release`, `proof` and `by`, never the family or its members). |
 | Begin a family release's passkey ceremony | `POST /console/families/{name}/change/begin` | Only under peer_auth, from a signed-in browser, with family fences on, for a change that is a release: the change's fields and `hash=`. Returns a WebAuthn challenge that is the change's canonical hash, bound to it for five minutes. A hash that moved is refused (409) with a fresh preview. Writes nothing. Refused from an agent's process and from a paired device. |
 | Release a fenced family with your passkey | `POST /console/families/{name}/change/finish` | Verifies the assertion for that ceremony over the same change and hash, records the passkey's use, and applies the change as the confirm route does, with `proof: passkey` and the passkey's credential in the change record and the `family.changed` event. |
@@ -2187,29 +2187,71 @@ also why plan totals must never be summed across plans.
 
 ## Families {#family-fences}
 
-[Fence a family of projects](/guides/family-fences/) is the guide: the
-layout, releases and tightenings, standing flows, restricted accounts and the
-clearance rule. `/console/families` is the Families screen, shown only while
-[family fences](#optional-features) are on or a fenced family exists: switched
-off with none, it answers as a switched-off screen, and nothing links it.
-While it shows it is in the sidebar's Server group at every
-[level](#choose-how-much-you-see), and `g` then `z` opens it; the Family
-fences row of [Settings > Features](#optional-features) and the **Fenced
-families** panel of [Settings > Workspaces](#workspaces) open it too. It lists
-each fenced family - its level, how many members, compartments and standing
-flows it has, and its members as chips, a compartment in its level's color -
-and the open families of Settings > Workspaces, each with **Fence it at** a
-level, over **Fence a new family**: a name, a level and the registered
-projects to pick, with a filter once there are many.
-`/console/families/{name}` is one fenced family: its members with their roles,
-its level, its standing flows and its change record. Each member's **Change**
-menu makes it a plain member or a confidential or sealed compartment, or
-detaches it; **Attach a project** is under the members (by default at the
-project's own level: an open project as a plain member, a confidential or
-sealed one as a compartment at that level; joining at a looser level is chosen
-by name and is a release); the level, **Open a flow into** a project outside
-the family (for tasks, notes, board messages or warrants), a flow's **End** and
-**Unfence** are beside them.
+`/console/families` is the Families screen: every family, open and fenced, on
+one page. An open family's projects see each other's recent findings in their
+briefings, and their memories too when [Settings >
+Briefing](#briefing) includes sibling memories. With [family
+fences](#optional-features) on, a family can also be fenced: isolated as one
+unit, at confidential or sealed. [Fence a family of
+projects](/guides/family-fences/) is the guide to fences: the layout, releases
+and tightenings, standing flows, restricted accounts and the clearance rule.
+
+The screen is in the sidebar's Server group from
+[Standard](#choose-how-much-you-see) up, and at every level while family
+fences are on or a fenced family exists; `g` then `z` opens it. [Settings >
+Workspaces](#workspaces) links it from its head, from its count of families
+and from each family its Family column names; the Family fences row of
+[Settings > Features](#optional-features) opens it too, and the Context
+view's family cards link their family.
+
+**Each family is drawn as its fence.** A card's border is the family's level,
+in the colors the isolation pill gives a level everywhere: open is a dashed
+neutral line (no fence), confidential a solid line in the brand color, sealed
+a doubled line in the warning color. A fenced family's card lists its plain
+members, each compartment boxed in its own level's line, and underneath, each
+standing flow (an arrow into the project it reaches, and what it carries) or
+**nothing leaves**; **Manage** opens its page. An open family's card lists its
+projects and what they share, as the briefing settings in force have it
+(findings, memories, both, or nothing while both are off), with **Edit** and,
+while family fences are on, a **Fence** menu that opens the preview of fencing
+it at confidential or sealed. While fences show, a key above the cards gives
+each level its line and three marks - whether it reads in, whether it writes
+in, and how anything leaves (freely, or only through a standing flow) - and
+the compartment's box.
+
+**New family** opens a dialog: a name, the projects to pick (with a filter)
+and, while family fences are on, the level as three tiles that carry those
+marks. An open family is saved at once, to the same `project_families`
+setting [`seamlessd family`](/reference/cli-seamlessd/#seamlessd_family)
+manages, so a change on either surface shows up on the other. Members come
+from a closed picker of registered projects; the CLI is the route for
+pre-registering a slug that does not exist yet. A confidential or sealed
+family is not saved there: the dialog's button reads **Preview the fence**,
+and the answer is that fence's preview, which fences nothing until you confirm
+it. A project that is itself confidential or sealed is offered only at those
+levels, where it joins as a compartment at its own level, and a project a
+fenced family holds is offered to no other family. An open family's **Edit**
+dialog renames it or changes its projects (its members listed first) and holds
+**Delete family**, which asks first and leaves the projects and their
+knowledge as they are.
+
+`/console/families/{name}` is one family's page. A fenced family's page draws
+its fence as a map: the plain members inside it, each compartment boxed below
+them, the level's marks at its foot, and on the right its standing flows, each
+a wire leaving the fence into its project with the kinds it carries, since
+when, and an **x** that ends it. Each member's chip is a menu: open the
+project, make it a plain member or a confidential or sealed compartment, or
+detach it. **Attach** sits with the members (by default at the project's own
+level: an open project as a plain member, a confidential or sealed one as a
+compartment at that level; joining at a looser level is chosen by name and is
+a release), and **Open a flow** under the flows (into a project outside the
+family, for tasks, notes, board messages or warrants). Below the map are the
+level as tiles (the one in force marked **Now**, the other a **Preview** of
+the change), **Unfence**, and the family's **History**: each change, whether
+it was a tightening or a release, who confirmed it and its hash. An open
+family's page draws the same map with a dashed line, its projects and **Add or
+remove** (its Edit dialog), and, while family fences are on, **Fence it**: the
+three levels as tiles, open marked **Now**.
 
 **Every change shows its preview first.** Each of those opens
 `/console/families/{name}/change` (a change that fences a new family,
@@ -2227,8 +2269,10 @@ sign in to the console with; without peer_auth it is refused from an agent's
 process and from a paired device, then takes your confirm. Each applied change
 records a `family.changed` event with ids and hashes only.
 
-With the switch off, a fence that exists keeps holding, and the page still
-shows it, read-only: nothing on it can be pressed until the switch is on again.
+With the switch off, a fence that exists keeps holding, and the screen still
+shows it, read-only, under a notice: its card opens with **View**, and nothing
+on its page can be pressed until the switch is on again. The open families
+stay editable either way.
 
 **Proposed tasks.** A task a restricted account files through a control view
 is proposed: not ready and not claimable until you approve it. Its plan's page
@@ -3319,19 +3363,13 @@ how the blended order behaves once active.
 
 `/console/settings?s=workspaces`
 
-Which project each repository resolves to, and which projects share context.
-**Project families** are editable here: create, rename, edit, or delete the named
-groupings that [`seamlessd family`](/reference/cli-seamlessd/#seamlessd_family)
-manages from the CLI - the same `project_families` setting, so a change on either
-surface shows up on the other. Members are chosen from a closed picker of
-registered projects; the CLI is the route for pre-registering a slug that does
-not exist yet. While the [Families](#family-fences) screen shows, a **Fenced
-families** panel follows: each fenced family with its level, its members and a
-way into its page, and **Manage fences**, which opens the screen (**View
-fences** while family fences are off and a fence still holds). Below it, one
-bounded directory lists every project with its repo
-routes, plus a Family column when any project has a family or a parent. A repo
-route ties a repository folder to a project: an agent that starts in that folder,
+Which project each repository resolves to. Families are made and changed on
+the [Families](#family-fences) screen, which the section's head opens
+(**Families**), as do its count of families and each family the directory
+names. One bounded directory lists every project with its repo
+routes, plus a Family column when any project has a family or a parent: its
+open families, its fenced family in its level's color (a compartment in its
+own), and its parent, each a link to where it is managed. A repo route ties a repository folder to a project: an agent that starts in that folder,
 or anywhere under it, works in that project. **Find a project** narrows the rows
 as you type, matching a slug, a name, or a route's path, and **With repo routes**
 keeps only the projects that have one. The switch is offered when some projects

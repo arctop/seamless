@@ -453,7 +453,7 @@ func TestProjectIsolation_LoosenFilesNoProposals(t *testing.T) {
 	require.Empty(t, pending)
 }
 
-func TestSettingsFamilySave_RefusesIsolatedMembers(t *testing.T) {
+func TestOpenFamilySave_RefusesIsolatedMembers(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
 	for _, slug := range []string{"acme", "sibling"} {
@@ -461,7 +461,7 @@ func TestSettingsFamilySave_RefusesIsolatedMembers(t *testing.T) {
 	}
 	require.NoError(t, store.SetProjectIsolation(ctx, db, "acme", core.IsolationConfidential))
 
-	rr := postForm(mux, "/console/settings/families/save", url.Values{
+	rr := postForm(mux, "/console/families/save", url.Values{
 		"name":    {"product"},
 		"members": {"acme", "sibling"},
 	}.Encode())
@@ -475,7 +475,7 @@ func TestSettingsFamilySave_RefusesIsolatedMembers(t *testing.T) {
 
 	// Open members still save, and removing the fenced one from an existing
 	// family is never blocked -- the guard is about joining, not leaving.
-	rr = postForm(mux, "/console/settings/families/save", url.Values{
+	rr = postForm(mux, "/console/families/save", url.Values{
 		"name":    {"product"},
 		"members": {"sibling"},
 	}.Encode())

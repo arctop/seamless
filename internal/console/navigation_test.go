@@ -377,21 +377,21 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 	standard := []string{"/console/", "/console/now", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
 		"/console/memories", "/console/notes", "/console/gardener",
-		"/console/system", "/console/privacy", "/console/settings"}
+		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
 	standardResearch := []string{"/console/", "/console/now", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
 		"/console/memories", "/console/notes", "/console/gardener",
 		"/console/labs", "/console/trials",
-		"/console/system", "/console/privacy", "/console/settings"}
+		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
 	advanced := []string{"/console/", "/console/now", "/console/interactions", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
 		"/console/memories", "/console/notes", "/console/retrieval", "/console/gardener",
-		"/console/system", "/console/privacy", "/console/settings"}
+		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
 	advancedResearch := []string{"/console/", "/console/now", "/console/interactions", "/console/mishaps",
 		"/console/projects", "/console/plans", "/console/tasks", "/console/sessions",
 		"/console/memories", "/console/notes", "/console/retrieval", "/console/gardener",
 		"/console/labs", "/console/trials",
-		"/console/system", "/console/privacy", "/console/settings"}
+		"/console/system", "/console/privacy", "/console/families", "/console/settings"}
 
 	navRe := regexp.MustCompile(`<nav class="nav".*?</nav>`)
 	linkRe := regexp.MustCompile(`<a href="(/console/[^"]*)" data-key="([^"]*)" data-tip="([^"]*)"`)
@@ -427,8 +427,11 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 
 			lvl, err := parseLevel(tc.level)
 			require.NoError(t, err)
+			// The registry's screens, and the open families' screen from
+			// Standard up (offeredScreens places it; with fences off and none
+			// fenced it is the only Families entry).
 			var derived []string
-			for _, sc := range visibleScreens(feats, lvl) {
+			for _, sc := range placeFamiliesScreen(visibleScreens(feats, lvl), familiesCoreScreen, lvl >= familiesCoreScreen.Min) {
 				if sc.NavRow {
 					derived = append(derived, sc.Href)
 				}

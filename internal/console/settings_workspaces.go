@@ -1,17 +1,16 @@
 package console
 
-// The project directory and the families (Settings > Workspaces).
+// The project directory (Settings > Workspaces): which project each repository
+// resolves to, and the family each project belongs to. The families themselves
+// live on the Families screen (families.go, families_open.go), which shares
+// this file's family models: the open families' groups and their editors.
 
 import (
-	"errors"
-	"fmt"
-	"net/http"
 	"sort"
 	"strings"
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
-	"github.com/arctop/seamless/internal/validate"
 )
 
 // repoMapping is one (host, path) -> project route, read from the repo_map
@@ -49,6 +48,9 @@ type workspaceFamily struct {
 	MemberCount int    `json:"memberCount"`
 }
 
+// Href is the open family's page on the Families screen.
+func (f workspaceFamily) Href() string { return familyHref(f.Name) }
+
 type familyProjectOption struct {
 	Slug       string `json:"slug"`
 	Name       string `json:"name,omitempty"`
@@ -78,6 +80,48 @@ type workspaceScope struct {
 	ParentRegistered bool              `json:"parentRegistered"`
 	Repos            []repoRoute       `json:"repos"`
 	Families         []workspaceFamily `json:"families"`
+	// Isolation is the project's own fence (open for a slug no project row
+	// has): an isolated project joins no open family. Fence is the fenced
+	// family it belongs to, nil for none. Page state only, so ?format=json
+	// keeps exactly the fields it had.
+	Isolation core.Isolation  `json:"-"`
+	Fence     *workspaceFence `json:"-"`
+}
+
+// workspaceFence is a project's place in a fenced family, as the directory's
+// Family column draws it: the family and its level, and the member's own
+// level when it is a compartment.
+type workspaceFence struct {
+	Family      string
+	Level       core.Isolation
+	Compartment bool
+	Own         core.Isolation
+}
+
+// Href is the fenced family's page.
+func (f workspaceFence) Href() string { return familyHref(f.Family) }
+
+// Title says the member's place in words, for the tag's tooltip.
+func (f workspaceFence) Title() string {
+	if f.Compartment {
+		return string(f.Own) + " compartment of the " + string(f.Level) + " family " + f.Family
+	}
+	return "plain member of the " + string(f.Level) + " family " + f.Family
+}
+
+// withFencedFamilies marks each directory row that is a member of a fenced
+// family, so the Family column names it beside the open families.
+func withFencedFamilies(rows []workspaceScope, fenced []store.FencedFamily) []workspaceScope {
+	at := make(map[string]*workspaceFence)
+	for _, f := range fenced {
+		for _, m := range f.Members {
+			at[m.Project] = &workspaceFence{Family: f.Name, Level: f.Isolation, Compartment: m.Compartment, Own: m.Inner}
+		}
+	}
+	for i := range rows {
+		rows[i].Fence = at[rows[i].Slug]
+	}
+	return rows
 }
 
 // FindText is what the directory's filter matches a row against: its slug,
@@ -131,155 +175,13 @@ func newWorkspaceDirectory(rows []workspaceScope) workspaceDirectory {
 		} else {
 			dir.Unrouted++
 		}
-		if row.ParentSlug != "" || len(row.Families) > 0 {
+		if row.ParentSlug != "" || len(row.Families) > 0 || row.Fence != nil {
 			dir.Family = true
 		}
 	}
 	dir.Toggle = dir.Routed > 0 && dir.Unrouted > 0
 	dir.RoutedOnly = dir.Toggle && dir.Unrouted > workspaceRoutedOnlyAfter
 	return dir
-}
-
-// settingsFamilySave creates a family or replaces one family's name and member
-// set. The picker submits a closed list of known project slugs; accepting an
-// arbitrary slug here would let a typo create a plausible but inert family
-// member that never contributes context.
-func (s *Service) settingsFamilySave(w http.ResponseWriter, r *http.Request) {
-	names, ok := r.PostForm["name"]
-	if !ok || len(names) != 1 {
-		settingsRegistryFlash(w, r, "Enter one family name.")
-		return
-	}
-	name := strings.TrimSpace(names[0])
-	if err := validate.Name(name); err != nil {
-		settingsRegistryFlash(w, r, "Family name: "+err.Error())
-		return
-	}
-
-	previousName := ""
-	if previous, present := r.PostForm["original_name"]; present {
-		if len(previous) != 1 || strings.TrimSpace(previous[0]) == "" {
-			settingsRegistryFlash(w, r, "The family being edited is missing.")
-			return
-		}
-		previousName = strings.TrimSpace(previous[0])
-		if err := validate.Name(previousName); err != nil {
-			settingsRegistryFlash(w, r, "Original family name: "+err.Error())
-			return
-		}
-	}
-
-	members := uniqueNonEmpty(r.PostForm["members"])
-	if len(members) == 0 {
-		settingsRegistryFlash(w, r, "Choose at least one project for the family.")
-		return
-	}
-	projects, err := store.ListProjects(r.Context(), s.db(r.Context()))
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	families, err := store.ProjectFamilies(r.Context(), s.db(r.Context()))
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	allowed := make(map[string]bool, len(projects)+len(members))
-	for _, project := range projects {
-		allowed[project.Slug] = true
-	}
-	if previousName != "" {
-		currentMembers, exists := families[previousName]
-		if !exists {
-			settingsRegistryFlash(w, r, fmt.Sprintf("Family %q no longer exists.", previousName))
-			return
-		}
-		for _, member := range currentMembers {
-			allowed[member] = true
-		}
-	}
-	for _, member := range members {
-		if err := validate.Name(member); err != nil {
-			settingsRegistryFlash(w, r, "Project slug: "+err.Error())
-			return
-		}
-		if !allowed[member] {
-			settingsRegistryFlash(w, r, fmt.Sprintf("Unknown project %q.", member))
-			return
-		}
-	}
-
-	// Isolation requires a standalone project, so a fenced slug may not join a
-	// family. The guard lives here rather than inside SaveProjectFamily on
-	// purpose: gardener.Apply calls AddFamilyMembers during a split, and a new
-	// error out of the store would land in serverError's 500 branch instead of
-	// this flash. The owner's other route into a family -- tightening a project
-	// that is already in one -- is handled by TightenProjectIsolation, which
-	// detaches it as part of the tighten.
-	fenced, err := store.IsolatedSlugs(r.Context(), s.db(r.Context()), members)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	if len(fenced) > 0 {
-		labels := make([]string, len(fenced))
-		for i, f := range fenced {
-			labels[i] = fmt.Sprintf("%s (%s)", f.Slug, f.State)
-		}
-		settingsRegistryFlash(w, r, fmt.Sprintf(
-			"Isolated projects cannot join a family: %s. Set them back to open first.",
-			strings.Join(labels, ", ")))
-		return
-	}
-
-	_, err = store.SaveProjectFamily(r.Context(), s.writeDB(), previousName, name, members)
-	switch {
-	case errors.Is(err, store.ErrFamilyExists):
-		settingsRegistryFlash(w, r, fmt.Sprintf("A family named %q already exists.", name))
-		return
-	case errors.Is(err, store.ErrFamilyNotFound):
-		settingsRegistryFlash(w, r, fmt.Sprintf("Family %q no longer exists.", previousName))
-		return
-	case err != nil:
-		s.serverError(w, r, err)
-		return
-	}
-	verb := "created"
-	if previousName != "" {
-		verb = "updated"
-	}
-	settingsRegistryNotice(w, r, fmt.Sprintf("Family %q %s.", name, verb))
-}
-
-func (s *Service) settingsFamilyDelete(w http.ResponseWriter, r *http.Request) {
-	names, ok := r.PostForm["original_name"]
-	if !ok || len(names) != 1 {
-		settingsRegistryFlash(w, r, "Choose one family to delete.")
-		return
-	}
-	name := strings.TrimSpace(names[0])
-	if err := validate.Name(name); err != nil {
-		settingsRegistryFlash(w, r, "Family name: "+err.Error())
-		return
-	}
-	_, err := store.RemoveFamilyMembers(r.Context(), s.writeDB(), name, nil)
-	switch {
-	case errors.Is(err, store.ErrFamilyNotFound):
-		settingsRegistryFlash(w, r, fmt.Sprintf("Family %q no longer exists.", name))
-		return
-	case err != nil:
-		s.serverError(w, r, err)
-		return
-	}
-	settingsRegistryNotice(w, r, fmt.Sprintf("Family %q deleted.", name))
-}
-
-func settingsRegistryFlash(w http.ResponseWriter, r *http.Request, msg string) {
-	settingsBack(w, r, "workspaces", "error", msg, "workspace-registry")
-}
-
-func settingsRegistryNotice(w http.ResponseWriter, r *http.Request, msg string) {
-	settingsBack(w, r, "workspaces", "notice", msg, "workspace-registry")
 }
 
 // sortedRepoMap projects the repo_map rows for display. store.RepoMapRows
@@ -339,6 +241,7 @@ func buildWorkspaceRegistry(projects []core.Project, repoRows []store.RepoMapRow
 		scope.ParentSlug = strings.TrimSpace(project.ParentSlug)
 		scope.Registered = true
 		scope.Retired = project.Retired()
+		scope.Isolation = isolationOf(project)
 	}
 	for _, project := range projects {
 		if parent := strings.TrimSpace(project.ParentSlug); parent != "" {
@@ -395,12 +298,17 @@ func buildWorkspaceRegistry(projects []core.Project, repoRows []store.RepoMapRow
 	return out, unboundRepos
 }
 
+// buildFamilyEditors draws each open family as its edit dialog does: its
+// members, and the projects its picker offers (the registered, live ones,
+// plus whatever it holds now). A project whose own isolation fences it is
+// never offered: an isolated project joins no open family (a fenced family
+// takes it, on the Families screen, as a compartment).
 func buildFamilyEditors(workspaces []workspaceScope, families map[string][]string) ([]familyEditor, []familyProjectOption) {
 	bySlug := make(map[string]workspaceScope, len(workspaces))
 	createOptions := make([]familyProjectOption, 0, len(workspaces))
 	for _, workspace := range workspaces {
 		bySlug[workspace.Slug] = workspace
-		if workspace.Registered && !workspace.Retired {
+		if workspace.Registered && !workspace.Retired && !workspace.Isolation.FencesOutbound() {
 			createOptions = append(createOptions, familyProjectOption{
 				Slug:       workspace.Slug,
 				Name:       workspace.Name,
@@ -426,7 +334,7 @@ func buildFamilyEditors(workspaces []workspaceScope, families map[string][]strin
 			})
 		}
 		for _, workspace := range workspaces {
-			if (!workspace.Registered || workspace.Retired) && !selected[workspace.Slug] {
+			if (!workspace.Registered || workspace.Retired || workspace.Isolation.FencesOutbound()) && !selected[workspace.Slug] {
 				continue
 			}
 			editor.Options = append(editor.Options, familyProjectOption{

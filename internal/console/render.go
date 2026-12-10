@@ -360,13 +360,18 @@ var funcs = template.FuncMap{
 	"coverageTrend":  coverageTrend,
 	"evtLabel":       evtLabel,
 	"about":          pageAbout,
-	"sameHost":       sameHost,
-	"sortLabel":      sortLabel,
+	// famGates is what crosses a family's fence at a level: the Families
+	// screen's three marks (families_open.go).
+	"famGates": famGates,
+	// familyMemberMenu is a fenced family's member as its chip and change
+	// menu draw it (families.go).
+	"familyMemberMenu": familyMemberMenu,
+	"sameHost":         sameHost,
+	"sortLabel":        sortLabel,
 	// The shared parts of Settings and the lock screens (kit.go): an (i)
 	// hint, a named one, a lease's time left, and the source chip's model.
 	"hint":       hint,
 	"hintFor":    hintFor,
-	"levelPick":  levelPick,
 	"timeLeft":   timeLeft,
 	"sourceChip": sourceChip,
 	// static is a static file's link, its version included, and build this
