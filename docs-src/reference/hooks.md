@@ -597,7 +597,10 @@ account's fence and isolation hold here as they hold for recall.
 - **No match**, the feature off, a tool other than Bash, or a Codex request:
   the plain ack, and the command runs as it would have.
 - **A warn**: one `<seam-rule>` block per matched memory, at most two, as
-  `additionalContext`. A warn never stops the command, but Claude Code runs
+  `additionalContext`. A block names the memory and its kind, then the
+  matching trigger's `message`, or the memory's description when the trigger
+  has none (of several matching triggers, a refusing one's message first).
+  A warn never stops the command, but Claude Code runs
   every PreToolUse hook on the call, so another hook may refuse it. The agent
   reads the rule with what came of the command: its result when it ran, or
   the other hook's refusal when it was blocked. The text ends with a line that
@@ -617,6 +620,13 @@ account's fence and isolation hold here as they hold for recall.
 ```text
 <seam-rule>This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push</seam-rule>
 Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.
+```
+
+A warn whose trigger carries a message shows it in place of the description:
+
+```text
+<seam-rule>This Bash command matched release-runbook (runbook): make install replaces the live daemon: run make build instead. -- memory_read name=release-runbook</seam-rule>
+If the command ran, check its result against the rule above before you go on; if it was blocked, rewrite it with the rule in mind.
 ```
 
 An unconfirmed refuse rule's block ends `[a refuse rule the owner has not
@@ -658,8 +668,8 @@ superseded or edited memory stops applying at once.
 **Where triggers come from.** An agent writes them (`memory_write`,
 `memory_edit`), the owner edits a memory's file, or the gardener proposes one:
 while the feature is on, its [mishap-trigger
-pass](/concepts/gardener/#what-it-looks-for) drafts a warn trigger for a
-memory with none that agents' mishap reports keep naming
+pass](/concepts/gardener/#what-it-looks-for) drafts a warn trigger, with
+its message, for a memory with none that agents' mishap reports keep naming
 (`gardener.trigger_mishaps` reports in `gardener.trigger_mishap_days` days,
 3 and 30 by default), and applying the **add_trigger** proposal adds it.
 

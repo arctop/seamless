@@ -16,6 +16,7 @@ import (
 //	    - tool: Bash
 //	      command: '(^|\s)==(\s|$)'
 //	      mode: warn
+//	      message: 'A bare == is an equals expansion in zsh: quote it.'
 //
 // Parsing is tolerant by design. A file edited by hand with a bad trigger
 // must keep its memory indexed, so nothing here refuses a file:
@@ -78,7 +79,7 @@ func triggerEntriesOf(value *yaml.Node) ([]core.MemoryTrigger, bool) {
 				return nil, false
 			}
 			switch k.Value {
-			case "tool", "command", "mode":
+			case "tool", "command", "mode", "message":
 				if v.Kind != yaml.ScalarNode {
 					return nil, false
 				}
@@ -91,8 +92,10 @@ func triggerEntriesOf(value *yaml.Node) ([]core.MemoryTrigger, bool) {
 					t.Tool = text
 				case "command":
 					t.Command = text
-				default:
+				case "mode":
 					t.Mode = text
+				default:
+					t.Message = text
 				}
 			default:
 				var x any
@@ -112,8 +115,11 @@ func triggerEntriesOf(value *yaml.Node) ([]core.MemoryTrigger, bool) {
 
 // putTriggers appends triggers when there is any entry: a file with none
 // renders exactly as it did before the key existed. Each entry writes tool,
-// command, the mode when one was written, then its unknown keys in sorted
-// order, so a re-render is stable.
+// command, the mode when one was written, the message when there is one,
+// then its unknown keys in sorted order, so a re-render is stable. An entry
+// without a message renders as it did before the message existed, which is
+// what keeps such a file readable by a release before it (one that reads a
+// message as an unknown key and skips that trigger).
 func (b *mapBuilder) putTriggers(ts []core.MemoryTrigger) error {
 	if len(ts) == 0 {
 		return nil
@@ -126,9 +132,12 @@ func (b *mapBuilder) putTriggers(ts []core.MemoryTrigger) error {
 		if t.Mode != "" {
 			e.put("mode", stringNode(t.Mode))
 		}
+		if t.Message != "" {
+			e.put("message", stringNode(t.Message))
+		}
 		keys := make([]string, 0, len(t.Extra))
 		for k := range t.Extra {
-			if k == "tool" || k == "command" || k == "mode" {
+			if k == "tool" || k == "command" || k == "mode" || k == "message" {
 				continue
 			}
 			keys = append(keys, k)

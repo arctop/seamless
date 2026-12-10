@@ -239,7 +239,7 @@
       {{- with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
       {{- with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
       {{- range .Tags}} <span class="badge">{{.}}</span>{{end}}
-      {{- range .Triggers}} <span class="kind faint mono" data-trigger{{if .Skipped}} data-trigger-skipped title="Skipped: {{.Skipped}}"{{else}} title="Tool-time rule: a Bash command this pattern matches shows the agent this memory (warn), or is refused (refuse, on a memory the owner confirmed)"{{end}}>{{.Label}}</span>{{end}}
+      {{- range .Triggers}} <span class="kind faint mono" data-trigger{{if .Skipped}} data-trigger-skipped title="Skipped: {{.Skipped}}"{{else if .Message}} data-trigger-message title="Tool-time rule: a Bash command this pattern matches shows the agent this line (warn), or is refused (refuse, on a memory the owner confirmed): {{.Message}}"{{else}} title="Tool-time rule: a Bash command this pattern matches shows the agent this memory (warn), or is refused (refuse, on a memory the owner confirmed)"{{end}}>{{.Label}}</span>{{end}}
       {{- if .Source}}
       <span class="item-fact item-source">written in {{if .SourceID}}<a href="/console/sessions/{{.SourceID}}">{{.Source}}</a>{{else}}<span>{{.Source}}</span>{{end}}</span>{{end}}
       <span class="item-fact">updated {{agoTime .Updated}}</span>

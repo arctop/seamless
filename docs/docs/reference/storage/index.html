@@ -417,7 +417,7 @@ the file lands in <code>memory/_global/</code>. Notes work the same way, under
 <tr>
 <td><code>triggers</code></td>
 <td>author</td>
-<td><a href="../../reference/hooks/#tool-time-rules">Tool-time rules</a>: a block list of entries, each <code>tool: Bash</code>, <code>command:</code> an RE2 pattern over the command (at most 512 bytes), and <code>mode: warn</code> or <code>refuse</code> (warn when omitted); at most 8. Omitted when empty. <code>memory_write</code> and <code>memory_edit</code> set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and <code>seamlessd doctor</code> names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See <a href="../../concepts/memory/#triggers">triggers</a>.</td>
+<td><a href="../../reference/hooks/#tool-time-rules">Tool-time rules</a>: a block list of entries, each <code>tool: Bash</code>, <code>command:</code> an RE2 pattern over the command (at most 512 bytes), <code>mode: warn</code> or <code>refuse</code> (warn when omitted), and an optional <code>message:</code>, the one line (at most 200 bytes) the agent is shown when it matches, in place of the description; at most 8. A release before <code>message</code> reads an entry carrying one as an unknown key and skips that trigger, never the memory. Omitted when empty. <code>memory_write</code> and <code>memory_edit</code> set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and <code>seamlessd doctor</code> names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See <a href="../../concepts/memory/#triggers">triggers</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -520,9 +520,9 @@ and body. Self-contained, managed directly by the files layer.</li>
 <li><code>embeddings</code> - one float32 BLOB vector per item (little-endian), with its model
 and dims. Brute-force cosine; there is no vector database.</li>
 <li><code>memory_triggers</code> - each memory's <a href="../../concepts/memory/#triggers">triggers</a> as
-the index read them: tool, pattern and effective mode for an entry the
-<a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> matcher applies, and
-the reason for one it skips. Written whether or not the feature is on.</li>
+the index read them: tool, pattern, effective mode and message for an entry
+the <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> matcher applies,
+and the reason for one it skips. Written whether or not the feature is on.</li>
 </ul>
 <p><strong>DB-of-record state that exists nowhere else.</strong> These have no file behind them,
 so losing <code>seam.db</code> loses them:</p>

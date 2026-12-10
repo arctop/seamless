@@ -1,6 +1,8 @@
 package core
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -56,4 +58,40 @@ func TestMemoryDigestMatches_ToleratesOneFinalNewline(t *testing.T) {
 	triggered.Triggers = []MemoryTrigger{{Tool: TriggerToolBash, Command: `make\s+install`, Mode: TriggerModeWarn}}
 	require.False(t, MemoryDigestMatches(triggered, digest), "a trigger is part of what the memory says")
 	require.False(t, MemoryDigestMatches(given, ""))
+}
+
+// A trigger's message is part of what the memory says, so it is part of the
+// digest; a trigger without one digests exactly as before messages existed,
+// so no confirmation stamped then lapses; and the message's mark keeps text
+// from shifting between entries into the same digest.
+func TestMemoryDigest_TriggerMessage(t *testing.T) {
+	base := Memory{Kind: KindGotcha, Project: "app", Name: "flaky-boot", Description: "the boot races", Body: "Wait.\n",
+		Triggers: []MemoryTrigger{{Tool: TriggerToolBash, Command: `make\s+install`}}}
+
+	// The encoding a release before messages digested, written out.
+	old := "6:gotcha|3:app|10:flaky-boot|14:the boot races|6:Wait.\n|" +
+		"triggers1|4:Bash|14:make\\s+install|4:warn|"
+	require.Equal(t, fmt.Sprintf("%x", sha256.Sum256([]byte(old))), MemoryDigest(base),
+		"a trigger without a message digests as it always did")
+
+	withMessage := base
+	withMessage.Triggers = []MemoryTrigger{{Tool: TriggerToolBash, Command: `make\s+install`,
+		Message: "make install replaces the live daemon"}}
+	require.NotEqual(t, MemoryDigest(base), MemoryDigest(withMessage), "adding a message lapses a confirmation")
+	reworded := withMessage
+	reworded.Triggers = []MemoryTrigger{{Tool: TriggerToolBash, Command: `make\s+install`,
+		Message: "make install is fine here"}}
+	require.NotEqual(t, MemoryDigest(withMessage), MemoryDigest(reworded), "and so does rewording one")
+	require.True(t, MemoryDigestMatches(withMessage, MemoryDigest(withMessage)))
+
+	// Two lists whose fields line up once the marks are taken away.
+	a := Memory{Triggers: []MemoryTrigger{
+		{Tool: TriggerToolBash, Command: "c1", Message: "Bash"},
+		{Tool: TriggerToolBash, Command: "warn"},
+	}}
+	b := Memory{Triggers: []MemoryTrigger{
+		{Tool: TriggerToolBash, Command: "c1"},
+		{Tool: TriggerToolBash, Command: "Bash", Message: "warn"},
+	}}
+	require.NotEqual(t, MemoryDigest(a), MemoryDigest(b))
 }

@@ -1672,10 +1672,21 @@ docs-src/concepts/memory.md#triggers.
   report counts for nothing), and keeps a draft only when
   `core.ValidateTrigger` passes, neither the empty command nor a bare `ls` or
   `pwd` matches (`ordinaryCommands`), and, when the reports quote commands,
-  one of them does. Apply writes that one trigger
-  as `warn` whatever the payload says; the owner's apply or undo re-stamps a
+  one of them that is no Seamless MCP tool call does (`mcpToolCall` over
+  `core.MCPToolNames`, a leaf list `TestMCPToolNames_MatchTheCatalog` pins to
+  `mcp.Catalog` and the warrant tools; `seam call` runs in the shell). Apply
+  writes that one trigger as `warn` whatever the payload says, with the
+  payload's `why` as its `message`; the owner's apply or undo re-stamps a
   confirmation the memory still read as (`store.ConfirmedViaGardener`), and an
-  agent's lets it lapse.
+  agent's lets it lapse. A recorded removal of a memory's triggers (the
+  `memory.written` mark of `memory_edit`'s `triggers_clear` or of the undo,
+  `store.TriggerRemovals`) holds the memory like a dismissal made at the
+  removal, and lifts an applied add_trigger's hard block once it came after
+  the apply (`triggerBlocked`); a hand edit records none.
+- **A trigger's message is part of what the owner confirmed.**
+  `core.MemoryDigest` digests an entry's `message` after its other fields,
+  marked so no text shifts between entries, and only when it has one: a
+  trigger without a message digests as it did before messages existed.
 
 ### FTS5 and LIKE escaping (`internal/store`)
 

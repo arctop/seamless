@@ -90,7 +90,7 @@ Field by field:
 | `favorite` | author | `true` when starred (console, `seam fav`, or `favorite_set`). A starred memory is pinned within its section of its project's briefings and boosted in recall. Omitted when false; hand-editing it works - the watcher reindexes. Starring never bumps `updated`. |
 | `tags` | author | Flow-style list. Omitted when empty. Also the `plan:<slug>` composition key. |
 | `may_contain` | system | [Provenance stamps](https://thereisnospoon.org/docs/concepts/project-isolation/#provenance-stamps): one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in (`grant:` or `move:` and its id), or the conversation's own session in a fenced home (`session:`). A write a [fenced family's standing flow](https://thereisnospoon.org/docs/guides/family-fences/#standing-flows) carried out of the family names the family's label and the flow instead (`project: family:example-co`, `flow:` its id). Written only with `isolation.requests` on, or for a family-shaped restricted account, and no write removes one. |
-| `triggers` | author | [Tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules): a block list of entries, each `tool: Bash`, `command:` an RE2 pattern over the command (at most 512 bytes), and `mode: warn` or `refuse` (warn when omitted); at most 8. Omitted when empty. `memory_write` and `memory_edit` set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and `seamlessd doctor` names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers). |
+| `triggers` | author | [Tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules): a block list of entries, each `tool: Bash`, `command:` an RE2 pattern over the command (at most 512 bytes), `mode: warn` or `refuse` (warn when omitted), and an optional `message:`, the one line (at most 200 bytes) the agent is shown when it matches, in place of the description; at most 8. A release before `message` reads an entry carrying one as an unknown key and skips that trigger, never the memory. Omitted when empty. `memory_write` and `memory_edit` set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and `seamlessd doctor` names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers). |
 
 Timestamps are RFC3339 strings on disk. Any key not in that set is preserved
 verbatim through a parse/render round-trip (Obsidian plugin fields and the like
@@ -166,9 +166,9 @@ losslessly, same as memories.
 - `embeddings` - one float32 BLOB vector per item (little-endian), with its model
   and dims. Brute-force cosine; there is no vector database.
 - `memory_triggers` - each memory's [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers) as
-  the index read them: tool, pattern and effective mode for an entry the
-  [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) matcher applies, and
-  the reason for one it skips. Written whether or not the feature is on.
+  the index read them: tool, pattern, effective mode and message for an entry
+  the [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) matcher applies,
+  and the reason for one it skips. Written whether or not the feature is on.
 
 **DB-of-record state that exists nowhere else.** These have no file behind them,
 so losing `seam.db` loses them:

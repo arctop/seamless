@@ -1,6 +1,7 @@
 package retrieve
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -73,6 +74,11 @@ type ToolRuleHit struct {
 	// confirmation against the memory's content, its triggers included). On
 	// any other memory a refuse trigger acts as warn.
 	Refuses bool
+	// Message is the matching trigger's own line, which the block shows in
+	// place of Description; "" when no matching trigger carries one. Of a
+	// memory's matching triggers, the one that set Mode speaks first (a refuse
+	// before a warn), then the others in list order.
+	Message string
 }
 
 // ToolRulesAnswer is what a call matched: the memories an answer names, at
@@ -201,7 +207,8 @@ func (s *Service) toolRulesIn(ctx context.Context, scope promptScope, call ToolC
 // the memory still active and in one of scopes, within the caller's reach,
 // and one of its triggers -- read afresh -- still matching input. A refuse
 // takes effect only on a memory the owner confirmed (MemoryProvenance), and
-// any doubt there leaves it a warn.
+// any doubt there leaves it a warn. The hit carries a matching trigger's
+// message: a refuse trigger's first, since a refuse sets the hit's mode.
 func (s *Service) currentToolRuleHit(ctx context.Context, id string, scopes []string, tool, input string) (ToolRuleHit, bool, error) {
 	m, found, err := store.MemoryByID(ctx, s.db, id)
 	if err != nil {
@@ -216,6 +223,7 @@ func (s *Service) currentToolRuleHit(ctx context.Context, id string, scopes []st
 	}
 	hit := ToolRuleHit{MemoryID: m.ID, Name: m.Name, Kind: m.Kind, Description: m.Description, Project: m.Project,
 		Account: m.Account}
+	var refuseMessage, warnMessage string
 	for _, r := range rows {
 		if r.Problem != "" || r.Tool != tool {
 			continue
@@ -227,10 +235,20 @@ func (s *Service) currentToolRuleHit(ctx context.Context, id string, scopes []st
 		if hit.Mode == "" || r.Mode == core.TriggerModeRefuse {
 			hit.Mode = r.Mode
 		}
+		msg := strings.TrimSpace(r.Message)
+		switch {
+		case msg == "":
+			continue
+		case r.Mode == core.TriggerModeRefuse:
+			refuseMessage = cmp.Or(refuseMessage, msg)
+		default:
+			warnMessage = cmp.Or(warnMessage, msg)
+		}
 	}
 	if hit.Mode == "" {
 		return ToolRuleHit{}, false, nil
 	}
+	hit.Message = cmp.Or(refuseMessage, warnMessage)
 	if hit.Mode == core.TriggerModeRefuse {
 		hit.Refuses = s.MemoryProvenance(ctx, []core.Memory{m})[m.ID].OwnerConfirmed
 	}
@@ -278,12 +296,16 @@ func toolRulesWarnLine(rules int) string {
 }
 
 // renderToolRules is the answer's text: one <seam-rule> block per hit -- the
-// memory's name, kind and description, and the call that reads it in full --
-// and the line that says what to do: refused, rewrite the command; warned,
-// check the command's result, or rewrite it if another hook blocked it. The same blocks are a
-// warn's context and a refusal's reason. Names render verbatim
-// (sanitizeName), the description as prose (sanitizeField), and a restricted
-// account's memory carries its label (accountMark) as every other line does.
+// memory's name and kind, the matching trigger's message or else the
+// memory's description, and the call that reads it in full -- and the line
+// that says what to do: refused, rewrite the command; warned, check the
+// command's result, or rewrite it if another hook blocked it. The same blocks
+// are a warn's context and a refusal's reason. Names render verbatim
+// (sanitizeName), the message and the description as prose (sanitizeField; a
+// message the scrub leaves empty falls back to the description), and a
+// restricted account's memory carries its label (accountMark) as every other
+// line does. Without a message a block reads as it did before messages
+// existed.
 func renderToolRules(tool string, hits []ToolRuleHit, refused bool) string {
 	if len(hits) == 0 {
 		return ""
@@ -294,8 +316,11 @@ func renderToolRules(tool string, hits []ToolRuleHit, refused bool) string {
 			b.WriteByte('\n')
 		}
 		name := sanitizeName(h.Name, 80)
-		fmt.Fprintf(&b, "<seam-rule>This %s command matched %s (%s): %s", sanitizeName(tool, 20), name, h.Kind,
-			sanitizeField(h.Description, 160))
+		said := sanitizeField(h.Message, core.MaxTriggerMessageBytes)
+		if said == "" {
+			said = sanitizeField(h.Description, 160)
+		}
+		fmt.Fprintf(&b, "<seam-rule>This %s command matched %s (%s): %s", sanitizeName(tool, 20), name, h.Kind, said)
 		if h.Mode == core.TriggerModeRefuse && !h.Refuses {
 			b.WriteString(" [a refuse rule the owner has not confirmed, so it warns]")
 		}

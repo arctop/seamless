@@ -135,6 +135,9 @@ func toolRulesDataKept(counts store.TriggerCounts) (line, chip string) {
 type memoryTriggerFact struct {
 	// Label is the trigger in a few words: "Bash: make install (refuse)".
 	Label string
+	// Message is the line the agent is shown when it matches, "" when the
+	// memory's description is shown instead.
+	Message string
 	// Skipped is why the index does not apply it, "" when it does.
 	Skipped string
 }
@@ -160,6 +163,7 @@ func (s *Service) fillToolRules(ctx context.Context, item *memoryItem, id string
 			fact.Label = fmt.Sprintf("trigger %d: skipped", r.Position+1)
 		default:
 			fact.Label = fmt.Sprintf("%s: %s (%s)", r.Tool, snippet(r.Command, 60), r.Mode)
+			fact.Message = r.Message
 		}
 		item.Triggers = append(item.Triggers, fact)
 	}

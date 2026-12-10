@@ -106,7 +106,8 @@ func TestMtGardenerApply_AddTriggerFromTheConsole(t *testing.T) {
 	require.NoError(t, err)
 	full, err := f.mgr.Store().ReadMemory(idx.FilePath)
 	require.NoError(t, err)
-	require.Equal(t, []core.MemoryTrigger{{Tool: "Bash", Command: `\bmake\s+install\b`, Mode: "warn"}}, full.Triggers)
+	require.Equal(t, []core.MemoryTrigger{{Tool: "Bash", Command: `\bmake\s+install\b`, Mode: "warn",
+		Message: "catches make install on any host"}}, full.Triggers, "the card's why is the trigger's message")
 
 	recent := getPeek(t, f.mux, "/console/gardener").Body.String()
 	require.Contains(t, recent, "Add a warn trigger", "the decision history names it")

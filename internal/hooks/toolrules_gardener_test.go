@@ -25,8 +25,8 @@ func (c triggerChat) Complete(context.Context, string, string) (string, error) {
 
 // The mishap-trigger pass end to end: a memory three mishap reports named
 // gets a warn trigger proposed; once the owner applies it, the PreToolUse hook
-// shows the memory beside a Bash command the pattern matches, and stays quiet
-// for one it does not.
+// shows the memory, with the proposal's why as the trigger's message, beside a
+// Bash command the pattern matches, and stays quiet for one it does not.
 func TestPreToolUse_AGardenerTriggerWarns(t *testing.T) {
 	e := newToolRulesEnv(t, true)
 	ctx := context.Background()
@@ -41,7 +41,7 @@ func TestPreToolUse_AGardenerTriggerWarns(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	g := gardener.New(e.db, e.mgr, nil, triggerChat{out: `{"pattern": "\\bmake\\s+install\\b", "why": "make install"}`}, rec,
+	g := gardener.New(e.db, e.mgr, nil, triggerChat{out: `{"pattern": "\\bmake\\s+install\\b", "why": "make install replaces the live daemon: run make build."}`}, rec,
 		gardener.Config{TriggerMishaps: 3, TriggerMishapDays: 30, Features: config.Features{ToolRules: true}}, slog.Default())
 	res, err := g.Propose(ctx)
 	require.NoError(t, err)
@@ -53,7 +53,7 @@ func TestPreToolUse_AGardenerTriggerWarns(t *testing.T) {
 	require.NoError(t, err)
 
 	out := decision(t, e.bash("", "ops-1", "/work/ops", "sudo make install"))
-	require.Equal(t, "<seam-rule>This Bash command matched no-make-install (gotcha): no-make-install applies here"+
+	require.Equal(t, "<seam-rule>This Bash command matched no-make-install (gotcha): make install replaces the live daemon: run make build."+
 		" -- memory_read name=no-make-install</seam-rule>"+
 		"\nIf the command ran, check its result against the rule above before you go on; if it was blocked, rewrite it with the rule in mind.", out.AdditionalContext)
 	require.Empty(t, out.PermissionDecision, "a gardener trigger warns, never refuses")
