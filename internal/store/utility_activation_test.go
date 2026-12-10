@@ -63,6 +63,44 @@ func TestUtilityActivation_RoundTrip(t *testing.T) {
 	require.Equal(t, "off", got.Projects["quiet"].Forced)
 }
 
+// The gardener's count round-trips, the global scope's entry and a scope
+// with no demand yet included; an absent row is no count, not an empty one.
+func TestUtilityDemand_RoundTrip(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+
+	_, found, err := GetUtilityDemand(ctx, db)
+	require.NoError(t, err)
+	require.False(t, found, "absent row is no count")
+
+	at := time.Date(2026, 12, 10, 9, 30, 0, 0, time.UTC)
+	first := time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC)
+	want := UtilityDemandCount{CountedAt: at, Projects: map[string]UtilityProjectDemand{
+		"seamless": {Earliest: first, RecentEvents: 25, RecentMemories: 12},
+		"":         {Earliest: first, RecentEvents: 1, RecentMemories: 1},
+		"quiet":    {},
+	}}
+	require.NoError(t, SetUtilityDemand(ctx, db, want))
+	got, found, err := GetUtilityDemand(ctx, db)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.True(t, at.Equal(got.CountedAt))
+	require.Len(t, got.Projects, 3)
+	for slug, d := range want.Projects {
+		require.True(t, d.Earliest.Equal(got.Projects[slug].Earliest), slug)
+		require.Equal(t, d.RecentEvents, got.Projects[slug].RecentEvents, slug)
+		require.Equal(t, d.RecentMemories, got.Projects[slug].RecentMemories, slug)
+	}
+	require.True(t, got.Projects["quiet"].Earliest.IsZero(), "no demand yet stays zero")
+
+	// A later count replaces the last one whole.
+	require.NoError(t, SetUtilityDemand(ctx, db, UtilityDemandCount{CountedAt: at.Add(time.Hour)}))
+	got, found, err = GetUtilityDemand(ctx, db)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Empty(t, got.Projects)
+}
+
 // Demand grouping: query-gated events roll up per project slug with session
 // dedup; briefing injections contribute nothing; the window bounds the counts
 // while Earliest is all-time.

@@ -618,8 +618,15 @@ func PairDevice(ctx context.Context, db *sql.DB, code string, d NewDevice, now t
 }
 
 // DeviceByID returns the device id names, ErrDeviceNotFound for none.
+//
+// DeviceByID, DeviceBySecret and DeviceByKey read through the read pool
+// (readHandle): the TCP edge reads a paired device's row on every request it
+// makes, a relay's hooks included, and once more after the request is
+// registered (devices.Service.Edge), and must not wait for a write on the
+// writer. A pairing, an approval or a revocation committed is seen by the
+// next read.
 func DeviceByID(ctx context.Context, db *sql.DB, id string) (Device, error) {
-	d, err := deviceWhere(ctx, db, `id = ?`, id)
+	d, err := deviceWhere(ctx, readHandle(db), `id = ?`, id)
 	if err != nil {
 		return Device{}, fmt.Errorf("store.DeviceByID: %w", err)
 	}
@@ -632,7 +639,7 @@ func DeviceBySecret(ctx context.Context, db *sql.DB, secretHash string) (Device,
 	if !validHexHash(secretHash) {
 		return Device{}, fmt.Errorf("store.DeviceBySecret: %w", ErrDeviceNotFound)
 	}
-	d, err := deviceWhere(ctx, db, `secret_hash = ?`, secretHash)
+	d, err := deviceWhere(ctx, readHandle(db), `secret_hash = ?`, secretHash)
 	if err != nil {
 		return Device{}, fmt.Errorf("store.DeviceBySecret: %w", err)
 	}
@@ -648,7 +655,7 @@ func DeviceByKey(ctx context.Context, db *sql.DB, kind, keyHash string) (Device,
 	if validDeviceKind(kind) != nil || !validHexHash(keyHash) {
 		return Device{}, fmt.Errorf("%s: %w", op, ErrDeviceNotFound)
 	}
-	d, err := deviceWhere(ctx, db, `kind = ? AND key_hash = ?
+	d, err := deviceWhere(ctx, readHandle(db), `kind = ? AND key_hash = ?
 		ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, created_at DESC, id DESC LIMIT 1`,
 		kind, keyHash)
 	if err != nil {
@@ -967,6 +974,20 @@ func RevokeAllDevices(ctx context.Context, db *sql.DB, by string, now time.Time)
 	return n, nil
 }
 
+// TouchDue reports whether TouchDevice at now would record d's use: d is
+// active, and its last use is unrecorded or deviceTouchEvery old. The edge
+// asks it of the row it read first, so a request with nothing to record never
+// waits for the writer.
+func (d Device) TouchDue(now time.Time) bool {
+	return d.Status == DeviceActive && touchDue(d.LastUsedAt, now)
+}
+
+// touchDue is TouchDevice's and RecordDeviceBuilds' condition on a stamp: never
+// written, or written at or before deviceTouchEvery ago.
+func touchDue(stamp *time.Time, now time.Time) bool {
+	return stamp == nil || !stamp.After(now.Add(-deviceTouchEvery))
+}
+
 // TouchDevice records the active device id's use at now, at most once every
 // deviceTouchEvery: a request that finds the last use recent writes nothing.
 func TouchDevice(ctx context.Context, db *sql.DB, id string, now time.Time) error {
@@ -1023,6 +1044,12 @@ type DeviceBuilds struct {
 	Relay    string
 	HasSeam  bool
 	Seam     string
+}
+
+// BuildsDue reports whether RecordDeviceBuilds(b) at now would record one of
+// d's builds, as TouchDue does for its use.
+func (d Device) BuildsDue(b DeviceBuilds, now time.Time) bool {
+	return d.Status == DeviceActive && ((b.HasRelay && touchDue(d.RelayBuildSeenAt, now)) || (b.HasSeam && touchDue(d.SeamBuildSeenAt, now)))
 }
 
 // RecordDeviceBuilds records the builds the active device id's request

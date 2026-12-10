@@ -623,7 +623,10 @@ seamlessd devices revoke <id or name>
 ```
 
 The computer's credential is refused from its next request, and the requests
-it is making end: at once from the page, within 30 seconds from the terminal. A
+it is making end: at once from the page, within 30 seconds from the terminal.
+(The Server checks a paired computer's credential on every request, beside its
+database's writer; a check that cannot finish in 125ms refuses that request
+with 503 rather than let it through, and the next request checks again.) A
 relay's leases, read grants and waiting access requests end with it. A pairing
 that waits is denied instead.
 

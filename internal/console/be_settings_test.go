@@ -277,7 +277,7 @@ func TestBeUtilityRankingOf(t *testing.T) {
 		{Project: "e", Status: "building"},
 		{Project: "", Status: "building"},
 	}
-	u := utilityRankingOf(rows, "")
+	u := utilityRankingOf(rows, "", nil)
 	require.Equal(t, "auto", u.Mode)
 	require.Equal(t, 2, u.Ranking)
 	require.Equal(t, 1, u.Ready)
@@ -287,7 +287,7 @@ func TestBeUtilityRankingOf(t *testing.T) {
 	require.Equal(t, "projects", u.BuildingNoun())
 
 	rows[5].RecentEvents = 3
-	u = utilityRankingOf(rows, "off")
+	u = utilityRankingOf(rows, "off", nil)
 	require.Len(t, u.Building, 2)
 	require.Equal(t, "scopes", u.BuildingNoun())
 	require.Equal(t, "off", u.Mode)

@@ -34,20 +34,24 @@ type settingsData struct {
 	// row is in force (the console save or the grandfather migration wrote it).
 	// This trio is the contract `seam doctor` reads to compute how many MCP
 	// tools a daemon should be exposing.
-	Features           []featureCard         `json:"features"`
-	FeaturesConfig     config.Features       `json:"featuresConfig"`
-	FeaturesOverridden bool                  `json:"featuresOverridden"`
-	Embeddings         embeddingsPanel       `json:"embeddings"`
-	Database           databasePanel         `json:"database"`
-	UtilityRows        []utilityProjectRow   `json:"utilityRows"`
-	UtilityReady       [3]int                `json:"utilityReady"` // thresholds: events, memories, age days
-	Projects           []core.Project        `json:"projects"`
-	RepoMap            []repoMapping         `json:"repoMap"`
-	Families           []familyGroup         `json:"families"`
-	Workspaces         []workspaceScope      `json:"workspaces"`
-	UnboundRepos       []repoRoute           `json:"unboundRepos"`
-	FamilyEditors      []familyEditor        `json:"familyEditors"`
-	FamilyOptions      []familyProjectOption `json:"familyOptions"`
+	Features           []featureCard       `json:"features"`
+	FeaturesConfig     config.Features     `json:"featuresConfig"`
+	FeaturesOverridden bool                `json:"featuresOverridden"`
+	Embeddings         embeddingsPanel     `json:"embeddings"`
+	Database           databasePanel       `json:"database"`
+	UtilityRows        []utilityProjectRow `json:"utilityRows"`
+	UtilityReady       [3]int              `json:"utilityReady"` // thresholds: events, memories, age days
+	// UtilityCountedAt is when UtilityRows' demand was counted: the
+	// gardener's last upkeep pass (store.GetUtilityDemand). Absent while the
+	// gardener has not counted, when this request counted it itself.
+	UtilityCountedAt *time.Time            `json:"utilityCountedAt,omitempty"`
+	Projects         []core.Project        `json:"projects"`
+	RepoMap          []repoMapping         `json:"repoMap"`
+	Families         []familyGroup         `json:"families"`
+	Workspaces       []workspaceScope      `json:"workspaces"`
+	UnboundRepos     []repoRoute           `json:"unboundRepos"`
+	FamilyEditors    []familyEditor        `json:"familyEditors"`
+	FamilyOptions    []familyProjectOption `json:"familyOptions"`
 	// FamiliesPage says the family page shows (families.go: family fences
 	// on, or a fenced family that still holds): Workspaces draws its Fenced
 	// families panel, which opens it. Fenced are that panel's families
@@ -154,7 +158,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	utilityRows, err := s.utilityActivationRows(ctx, projects)
+	utilityRows, utilityCountedAt, err := s.utilityActivationRows(ctx, projects)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -219,6 +223,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		FeaturesOverridden: featuresOverridden,
 		UtilityRows:        utilityRows,
 		UtilityReady:       [3]int{store.UtilityReadyMinEvents, store.UtilityReadyMinMemories, store.UtilityReadyMinAgeDays},
+		UtilityCountedAt:   utilityCountedAt,
 		Projects:           projects,
 		RepoMap:            sortedRepoMap(repoRows),
 		Families:           sortedFamilies(families),
@@ -238,7 +243,7 @@ func (s *Service) settings(w http.ResponseWriter, r *http.Request) {
 		LevelCards:             levelCards(featuresCfg, lvl.Level),
 		BriefingPresets:        briefingPresetCards(briefing),
 		BriefingGroups:         briefingGroups(briefing),
-		Ranking:                utilityRankingOf(utilityRows, briefing.UtilityMode),
+		Ranking:                utilityRankingOf(utilityRows, briefing.UtilityMode, utilityCountedAt),
 		Setup:                  s.setupData(ctx),
 		Updates:                updates,
 		Backups:                backups,

@@ -647,7 +647,9 @@ naming what confirms it.
 Each named memory is recorded as a `rule.matched` event: the memory, the tool,
 the trigger's mode and the outcome (`warned` or `refused`), never the command,
 which can hold a secret. The text is recorded as an injection with no utility
-weight: a rule shown at a command is exposure, not demand.
+weight: a rule shown at a command is exposure, not demand. The answer goes
+out first and the records follow it, so a database busy with a long write
+delays the records, never the warning or the refusal.
 
 **The cost, and why the hook follows the feature.** The hook fires before
 every Bash call, and starting `seam` for one costs tens of milliseconds of
@@ -672,8 +674,9 @@ also names the memories whose triggers the index skips (`triggers`).
 **Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
 gives up after 1s; the daemon gives the matcher 500ms. Under
 [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/#leases-and-the-process-tree) the socket first
-reads the leases on the caller's process tree, for at most 250ms. The
-matcher's reads and that one run beside the database's writer, so a long
+reads the leases on the caller's process tree, for at most 250ms, and through
+a relay the Server checks the relay's pairing first, for at most 125ms. The
+matcher's reads and those run beside the database's writer, so a long
 statement elsewhere in the daemon, such as the gardener's pass, does not hold
 them up. A daemon that is down, slow or unreachable lets the command run
 unchecked, with an exit 0 and nothing on stdout. A scope's triggers are

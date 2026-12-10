@@ -213,9 +213,9 @@ Always go through them.
   SQL. One `seam.db` at `{data_dir}/seam.db`, with `SetMaxOpenConns(1)`. Reads
   that must not wait for that connection go through `readHandle(db)`: a
   read-only pool beside the writer, opened on first use and closed with the
-  handle (`internal/store/hookread.go`). They are the event-log walks and every
+  handle (`internal/store/hookread.go`). They are the event-log walks, every
   lookup Bash's pre-tool-use hook makes within its 500ms, from the peer_auth
-  edge on. Only a store function that takes the `*sql.DB` and runs outside any
+  edge on, and the TCP edge's reads of a paired device's row. Only a store function that takes the `*sql.DB` and runs outside any
   transaction may use it: it sees the last commit, never an open transaction.
 - **Migrations are numbered SQL files** under `internal/store/migrations/`,
   embedded with `go:embed` and registered in the `Migrations()` list. Each runs

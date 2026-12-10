@@ -80,9 +80,11 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   in migration SQL). Single `seam.db` at `{data_dir}/seam.db`. `SetMaxOpenConns(1)`.
   Reads that must not wait for that connection go through `readHandle(db)`: a
   read-only pool beside the writer, opened on first use and closed with the
-  handle (internal/store/hookread.go). They are the event-log walks and every
+  handle (internal/store/hookread.go). They are the event-log walks, every
   lookup Bash's pre-tool-use makes within its 500 ms, from the peer_auth edge
-  on (hookread.go lists them). Only a store function that takes the `*sql.DB`
+  on (hookread.go lists them), and the TCP edge's reads of a paired device's
+  row (`devices.Config.ReadBound` bounds them, and one that runs out refuses
+  the request). Only a store function that takes the `*sql.DB`
   and runs outside any transaction may use it: it sees the last commit, never
   a caller's open transaction. A new read on that hook's path goes through it,
   and `TestReadHandle_PreToolUseLookupsDoNotWaitForTheWriter` and

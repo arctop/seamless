@@ -127,9 +127,12 @@ func decision(t *testing.T, raw string) hookSpecificOutput {
 	return resp.Out
 }
 
-// matchedEvents returns the rule.matched events' item ids and payloads.
+// matchedEvents returns the rule.matched events' item ids and payloads,
+// once the writes under way have landed: a matched call answers first and
+// records behind its answer (answerMatch).
 func (e *toolRulesEnv) matchedEvents() []map[string]any {
 	e.t.Helper()
+	e.h.Wait()
 	rows, err := e.db.Query(`SELECT item_id, payload FROM events WHERE kind = ? ORDER BY id`, string(core.EventRuleMatched))
 	require.NoError(e.t, err)
 	defer func() { _ = rows.Close() }()
@@ -149,6 +152,7 @@ func (e *toolRulesEnv) matchedEvents() []map[string]any {
 
 func (e *toolRulesEnv) preToolInjections() int {
 	e.t.Helper()
+	e.h.Wait()
 	var n int
 	require.NoError(e.t, e.db.QueryRow(`SELECT COUNT(*) FROM events WHERE kind = ? AND json_extract(payload, '$.hook') = 'pre-tool-use'`,
 		string(core.EventInjected)).Scan(&n))

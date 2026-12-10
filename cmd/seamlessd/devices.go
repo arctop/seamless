@@ -96,6 +96,13 @@ func pairingFacts(cfg config.Config) (devices.ServerFacts, error) {
 	return facts, nil
 }
 
+// deviceEdgeBound is the device edge's bound on one request's reads
+// (devices.Config.ReadBound): half the peer_auth edge's (edgeReadBound), so a
+// relayed pre-tool-use's two edges and the hook's budget fit inside the seam
+// client's second, 125 + 250 + 500 ms. It follows edgeReadBound, which the
+// test rigs raise (TestMain).
+func deviceEdgeBound() time.Duration { return edgeReadBound / 2 }
+
 // newPairing builds serve's device pairing, or nil when pairingOn says it is
 // off. Under peer_auth a pairing waits for the owner's passkey, approved
 // through svc's relying party, and a relay its one-time code alone paired
@@ -110,7 +117,7 @@ func newPairing(cfg config.Config, db *sql.DB, rec *events.Recorder, svc *approv
 		return nil, fmt.Errorf("device pairing: %w", err)
 	}
 	dc := devices.Config{DB: db, Events: rec, PeerAuth: cfg.PeerAuth.Enabled, LocalHost: config.Hostname(),
-		Server: facts, Logger: logger}
+		Server: facts, Logger: logger, ReadBound: deviceEdgeBound()}
 	if cfg.PeerAuth.Enabled {
 		approvals, err := approval.NewDeviceApprovals(svc)
 		if err != nil {

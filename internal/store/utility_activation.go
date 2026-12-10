@@ -100,9 +100,63 @@ const (
 // the readiness decision: when demand first appeared, and how much of it -- in
 // session-deduped events and distinct memories -- the trailing window holds.
 type UtilityProjectDemand struct {
-	Earliest       time.Time // first query-gated demand event ever (zero = none)
-	RecentEvents   int       // session-deduped demand events within the window
-	RecentMemories int       // distinct memories those recent events surfaced
+	Earliest       time.Time `json:"earliest,omitzero"` // first query-gated demand event ever (zero = none)
+	RecentEvents   int       `json:"recent_events"`     // session-deduped demand events within the window
+	RecentMemories int       `json:"recent_memories"`   // distinct memories those recent events surfaced
+}
+
+// SettingUtilityDemand is the settings key holding the gardener's last count of
+// every scope's demand (UtilityDemandCount): the walk its upkeep makes to latch
+// utility ranking, kept so the console's Settings shows each scope's progress
+// without walking the event log per request. UtilityDemandByProject reads every
+// demand event: over a second for each request on a database of about 190,000
+// events, and past the seam client's 5 seconds when a few run at once.
+//
+// Like the activation state beside it, it is per-scope counts and slugs, no
+// corpus content: the settings table is exempt from the console's filtered
+// views for that reason. It is counted over the whole event log, so a reader
+// that must not see a locked project's work leaves that project's entry out
+// (the console's utilityActivationRows does).
+const SettingUtilityDemand = "utility_demand"
+
+// UtilityDemandCount is the stored count: every scope's demand as of
+// CountedAt, the now the gardener's walk took (its window ends there).
+type UtilityDemandCount struct {
+	CountedAt time.Time                       `json:"counted_at"`
+	Projects  map[string]UtilityProjectDemand `json:"projects"`
+}
+
+// GetUtilityDemand loads the gardener's last count. found is false while there
+// is none: a database whose gardener has not finished an upkeep pass since the
+// count was first kept.
+func GetUtilityDemand(ctx context.Context, db *sql.DB) (UtilityDemandCount, bool, error) {
+	raw, found, err := GetSetting(ctx, db, SettingUtilityDemand)
+	if err != nil {
+		return UtilityDemandCount{}, false, fmt.Errorf("store.GetUtilityDemand: %w", err)
+	}
+	if !found || strings.TrimSpace(raw) == "" {
+		return UtilityDemandCount{}, false, nil
+	}
+	var out UtilityDemandCount
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return UtilityDemandCount{}, false, fmt.Errorf("store.GetUtilityDemand: decode: %w", err)
+	}
+	if out.Projects == nil {
+		out.Projects = map[string]UtilityProjectDemand{}
+	}
+	return out, true, nil
+}
+
+// SetUtilityDemand stores the gardener's count in place of the last one.
+func SetUtilityDemand(ctx context.Context, db *sql.DB, c UtilityDemandCount) error {
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return fmt.Errorf("store.SetUtilityDemand: %w", err)
+	}
+	if err := SetSetting(ctx, db, SettingUtilityDemand, string(raw)); err != nil {
+		return fmt.Errorf("store.SetUtilityDemand: %w", err)
+	}
+	return nil
 }
 
 // Ready reports whether this demand history satisfies every readiness

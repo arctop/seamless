@@ -764,6 +764,9 @@ normally takes a millisecond or so. A read that cannot finish in time is
 treated as one that failed: the request gets no lease, so every locked
 project stays locked for it (a restricted account's request is refused with
 503), and the next request reads again. A wait never opens a project.
+Through a relay, the Server first reads the relay's own pairing, for at most
+125ms and beside the writer too; a relay it cannot check in time is refused
+with 503, never let through.
 
 A lease ends at its expiry, when its session ends (`session_end`, or the client's
 own session-end hook), when you Revoke it on `/console/access`, when you run

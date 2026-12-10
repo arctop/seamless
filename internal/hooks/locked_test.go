@@ -163,6 +163,10 @@ func newLockHooksOn(t *testing.T, db *sql.DB, approvals bool, configure func(db 
 	}
 	h := NewHandler(cfg)
 	e.h = h
+	// The event writes a hook left under way land before the store closes,
+	// as serve's WaitFor has them do: registered before the server's close,
+	// so it runs after it.
+	t.Cleanup(h.Wait)
 	mux := http.NewServeMux()
 	h.Register(mux)
 	e.view = e.socketView
