@@ -228,6 +228,15 @@ Four more proposal types come from an action rather than the timer:
   proposal an owner action files rather than a request or the timer; the
   copy-relocate pass above files the same kind on the timer.
 
+A memory's kind and project are part of what an [owner
+confirmation](/guides/write-screening/#refuse-triggers-need-your-confirmation)
+covers. Applied or undone by you on the console, a rekind, reproject or
+relocate of a memory that read as owner-confirmed keeps it confirmed; an
+agent's apply lets the confirmation lapse, and its answer says so
+(`confirmation_lapsed`). With write screening and tool-time rules both on, an
+agent's apply of one on a memory with a refuse trigger is held for you
+instead, and your release confirms the memory it leaves.
+
 ## Constraints and stages are exempt from staleness
 
 Age-filtering and staleness-archiving never touch `constraint` or `stage`

@@ -221,7 +221,8 @@ func (s *Service) undoDigest(ctx context.Context, p store.Proposal) error {
 }
 
 // undoReproject moves the memory back to the project it came from, reusing
-// applyReproject's name-clash guard in the opposite direction.
+// applyReproject's name-clash guard in the opposite direction. The owner's
+// undo carries a confirmation over as the owner's apply does.
 func (s *Service) undoReproject(ctx context.Context, p store.Proposal, now time.Time) error {
 	if payloadBool(p.Result, "noop") {
 		return nil // the apply moved nothing (already at the target)
@@ -251,8 +252,10 @@ func (s *Service) undoReproject(ctx context.Context, p store.Proposal, now time.
 		} else if found && clash.ID != mem.ID {
 			return fmt.Errorf("project %q already has an active memory named %q", from, mem.Name)
 		}
-		mem.Updated = now
-		m, merr := s.files.MoveMemory(ctx, mem, from)
+		m, _, merr := s.rewriteMemory(ctx, mem, now, func(mem core.Memory) (core.Memory, error) {
+			mem.Updated = now
+			return s.files.MoveMemory(ctx, mem, from)
+		})
 		if merr != nil {
 			return merr
 		}
@@ -269,7 +272,8 @@ func (s *Service) undoReproject(ctx context.Context, p store.Proposal, now time.
 
 // undoRekind writes the memory's original kind back. It refuses a memory whose
 // kind has changed again since, so a later reclassification is not silently
-// reverted to a kind nobody chose.
+// reverted to a kind nobody chose. The owner's undo carries a confirmation
+// over as the owner's apply does.
 func (s *Service) undoRekind(ctx context.Context, p store.Proposal, now time.Time) error {
 	if payloadBool(p.Result, "noop") {
 		return nil // the apply changed nothing (already at the target kind)
@@ -286,9 +290,11 @@ func (s *Service) undoRekind(ctx context.Context, p store.Proposal, now time.Tim
 		if mem.Kind != to {
 			return fmt.Errorf("memory %q is now a %s, not the %s this proposal set", mem.Name, mem.Kind, to)
 		}
-		mem.Kind = from
-		mem.Updated = now
-		w, werr := s.files.WriteMemory(ctx, mem)
+		w, _, werr := s.rewriteMemory(ctx, mem, now, func(mem core.Memory) (core.Memory, error) {
+			mem.Kind = from
+			mem.Updated = now
+			return s.files.WriteMemory(ctx, mem)
+		})
 		if werr != nil {
 			return werr
 		}

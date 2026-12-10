@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/mark3labs/mcp-go/mcp"
 
@@ -225,14 +226,24 @@ func (s *Server) judgeNoteWrite(ctx context.Context, tool string, note, replaced
 // judgeGardenerApply judges an agent's gardener_apply of proposal p: whether
 // applying it retires a constraint (archive, merge, consolidate, rekind away
 // from constraint), touches a briefing-injected kind from a session marked as
-// having read outside text, or lands text that fails a screen (a digest, a
-// consolidated body). A held apply leaves the proposal pending; releasing the
-// hold applies it. screened reports whether the apply lands text the screens
-// read, which is when a memory.screened event is due.
+// having read outside text, lands text that fails a screen (a digest, a
+// consolidated body), or, with tool-time rules on, leaves a memory carrying a
+// refuse trigger with content its owner confirmation would not cover (a
+// rekind, a reproject or a relocate: the kind and the project are part of
+// what is confirmed). A held apply leaves the proposal pending; releasing the
+// hold applies it, and for a refuse trigger confirms what it writes.
+// screened reports whether the apply lands text the screens read, which is
+// when a memory.screened event is due.
 func (s *Server) judgeGardenerApply(ctx context.Context, p store.Proposal, sessionID string, tainted bool) (
 	hold *store.HeldWrite, jd judged, screened bool, err error) {
 	var reasons []screening.Code
 	var target core.Memory
+	// rewrite is the change the apply makes to target's content, for a kind
+	// that leaves it active and rewritten; nil for one that retires it
+	// (archive, merge, consolidate: a retired memory's triggers act no more)
+	// or writes no memory. add_trigger is neither: it adds one warn trigger
+	// to a memory with none, so it never leaves a refuse.
+	var rewrite func(core.Memory) core.Memory
 	itemKind := core.ItemKindMemory
 	project, name := payloadText(p.Payload, "project"), payloadText(p.Payload, "name")
 	var writesKind core.MemoryKind
@@ -308,6 +319,20 @@ func (s *Server) judgeGardenerApply(ctx context.Context, p store.Proposal, sessi
 			if lockdown && (screening.IsBriefingKind(to) || screening.IsBriefingKind(m.Kind)) {
 				reasons = append(reasons, screening.ReasonLockdown)
 			}
+			if slices.Contains(core.MemoryKinds, to) { // the apply refuses any other
+				rewrite = func(m core.Memory) core.Memory { m.Kind = to; return m }
+			}
+		}
+	case store.ProposalReproject, store.ProposalRelocate:
+		// A move lands no text and changes no kind, so only a refuse trigger
+		// can hold it: the project is part of what is confirmed.
+		m, ok, lerr := lookup(payloadText(p.Payload, "id"))
+		if lerr != nil {
+			return nil, judged{}, false, lerr
+		}
+		if to := payloadText(p.Payload, "to"); ok && to != "" {
+			target = m
+			rewrite = func(m core.Memory) core.Memory { m.Project = to; return m }
 		}
 	case store.ProposalDigest:
 		itemKind = core.ItemKindNote
@@ -335,6 +360,24 @@ func (s *Server) judgeGardenerApply(ctx context.Context, p store.Proposal, sessi
 	if target.ID != "" {
 		project, name, writesKind = target.Project, target.Name, target.Kind
 	}
+	// A refuse trigger acts only on content the owner confirmed, as
+	// judgeMemoryWrite holds for: judged on the file, since the index holds
+	// neither body nor triggers. The release confirms what the apply writes
+	// while the memory still reads as judged here (DetailRefuseBase), never a
+	// file in drift quarantine, which the owner has not read.
+	var refuseBase string
+	if rewrite != nil && s.toolRulesOn(ctx) {
+		before, rerr := s.cfg.Files.Store().ReadMemory(target.FilePath)
+		if rerr != nil {
+			return nil, judged{}, false, rerr
+		}
+		if screening.LeavesRefuseTrigger(rewrite(before), before) {
+			reasons = append(reasons, screening.ReasonRefuseTrigger)
+			if !s.drifted(ctx, target.FilePath) {
+				refuseBase = core.MemoryDigest(before)
+			}
+		}
+	}
 	screened = text != ""
 	if screened {
 		jd.verdict = screening.Judge(text, "", s.cfg.Screening.Rules(), reasons...)
@@ -345,11 +388,14 @@ func (s *Server) judgeGardenerApply(ctx context.Context, p store.Proposal, sessi
 	if !jd.verdict.Held() {
 		return nil, jd, screened, nil
 	}
+	detail := map[string]string{"proposal": p.ID, "proposal_kind": p.Kind}
+	if refuseBase != "" {
+		detail[screening.DetailRefuseBase] = refuseBase
+	}
 	h, err := s.cfg.Screening.Hold(ctx, store.HeldWrite{
 		Op: store.HeldOpGardener, Tool: "gardener_apply", ItemKind: itemKind, ItemID: target.ID,
 		Project: project, Name: name, MemoryKind: writesKind, SessionID: sessionID,
-		Reasons: screening.Strings(jd.verdict.Reasons),
-		Detail:  map[string]string{"proposal": p.ID, "proposal_kind": p.Kind},
+		Reasons: screening.Strings(jd.verdict.Reasons), Detail: detail,
 	})
 	if err != nil {
 		return nil, judged{}, false, err

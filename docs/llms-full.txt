@@ -6485,6 +6485,15 @@ Four more proposal types come from an action rather than the timer:
   proposal an owner action files rather than a request or the timer; the
   copy-relocate pass above files the same kind on the timer.
 
+A memory's kind and project are part of what an [owner
+confirmation](/guides/write-screening/#refuse-triggers-need-your-confirmation)
+covers. Applied or undone by you on the console, a rekind, reproject or
+relocate of a memory that read as owner-confirmed keeps it confirmed; an
+agent's apply lets the confirmation lapse, and its answer says so
+(`confirmation_lapsed`). With write screening and tool-time rules both on, an
+agent's apply of one on a memory with a refuse trigger is held for you
+instead, and your release confirms the memory it leaves.
+
 ## Constraints and stages are exempt from staleness
 
 Age-filtering and staleness-archiving never touch `constraint` or `stage`
@@ -13327,7 +13336,7 @@ A write is held when any of these is true:
 | `constraint.supersede` | The write supersedes a constraint, from any session. |
 | `constraint.delete` | `memory_delete`, or an agent's gardener archive, of a constraint, from any session. |
 | `constraint.demote` | The write turns a constraint into another kind, which drops it from every briefing's binding section. |
-| `trigger.refuse` | With [tool-time rules](/reference/hooks/#tool-time-rules) on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through `memory_write`, `memory_edit`, `memory_append` or a supersede, from any session. A change to tags alone, and one that leaves no refuse trigger, lands. See [Refuse triggers need your confirmation](#refuse-triggers-need-your-confirmation). |
+| `trigger.refuse` | With [tool-time rules](/reference/hooks/#tool-time-rules) on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through `memory_write`, `memory_edit`, `memory_append` or a supersede, from any session; or an agent's gardener apply reclassifies or moves a memory with one (`rekind`, `reproject`, `relocate`). A change to tags alone, and one that leaves no refuse trigger, lands. See [Refuse triggers need your confirmation](#refuse-triggers-need-your-confirmation). |
 
 A held call is held **whole**: a `memory_write` that supersedes a constraint
 writes nothing - neither the replacement nor the supersede - so the old
@@ -13383,6 +13392,15 @@ screen: **Release** lands it and confirms it, and the rule refuses from then
 on; **Discard** leaves the memory as it was, still confirmed if it was.
 Without the hold, the change would land and lapse your confirmation
 silently, and the rule would go on only warning.
+
+A memory's kind and project are part of what you confirm, so the gardener is
+held the same way: an agent's `gardener_apply` of a `rekind`, `reproject` or
+`relocate` on a memory with a refuse trigger waits on Held, and the proposal
+stays pending. **Release** applies it and confirms the memory as the apply
+leaves it; if the memory changed after the apply was held, the release
+confirms nothing, and **Confirm this content** on its page does. Your own
+apply or undo on the Gardener screen is never held: it keeps a confirmation
+the memory had, and gives none it did not have.
 
 A memory with a refuse trigger and nothing held for it - one changed before
 these writes were held, or while this feature was off - reads unconfirmed. Its
@@ -17877,9 +17895,13 @@ or closed since it was raised is moot: `gardener_apply` settles it as dismissed
 and says why under `settled`. Each applied close adds one line to the task's
 body naming the proposal, and Undo on the console reopens it. So is an
 `add_trigger` whose memory gained a trigger by another route. An agent's apply
-of an `add_trigger` lets an owner confirmation of the memory lapse, as any
-change does, and its answer says so (`confirmation_lapsed`); while tool-time
-rules are off, the apply is refused and the proposal waits.
+of an `add_trigger`, a `rekind`, a `reproject` or a `relocate` lets an owner
+confirmation of the memory lapse, as any change does, and its answer says so
+(`confirmation_lapsed`). With write screening and tool-time rules both on, a
+`rekind`, `reproject` or `relocate` of a memory with a refuse trigger is held
+for the owner instead (`trigger.refuse`), and the proposal waits. While
+tool-time rules are off, an `add_trigger` apply is refused and the proposal
+waits.
 
 Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.
@@ -23676,8 +23698,9 @@ account's fence and isolation hold here as they hold for recall.
 - **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
   shows the agent the blocks and what to do. A refuse takes effect only on a
   memory the owner confirmed as it reads now, a confirmation that lapses when
-  the memory or its triggers change (the owner's own apply or undo of a
-  gardener **add_trigger** on the console carries it over). Only [write
+  the memory or its triggers change (the owner's own apply or undo, on the
+  console, of a gardener **add_trigger**, **rekind**, **reproject** or
+  **relocate** carries it over). Only [write
   screening](/guides/write-screening/#refuse-triggers-need-your-confirmation)
   records one, so a refuse needs that feature on: there an agent's write that
   leaves a refuse trigger is held until the owner releases it, which confirms
@@ -27329,9 +27352,10 @@ its text alone.
   memory reads `[owner-confirmed]` in briefings from then on; a refuse trigger
   it carries stops the commands it matches. A held supersede
   releases both halves together; a held delete removes the memory; a held
-  gardener apply applies the proposal. When the target changed after the write
-  was held, only **Discard** is offered: a release would silently undo that
-  later change.
+  gardener apply applies the proposal, and one held for `trigger.refuse`
+  confirms the memory it rewrites, unless the memory changed after the hold.
+  When the target changed after the write was held, only **Discard** is
+  offered: a release would silently undo that later change.
 - **Discard** lands nothing and erases the held text.
 
 At the top, **Lockdown** says whether lockdown is on and what holds it, with

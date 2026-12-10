@@ -513,7 +513,7 @@ is <code>hidden.instruction</code>, which holds.</p>
 </tr>
 <tr>
 <td><code>trigger.refuse</code></td>
-<td>With <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through <code>memory_write</code>, <code>memory_edit</code>, <code>memory_append</code> or a supersede, from any session. A change to tags alone, and one that leaves no refuse trigger, lands. See <a href="#refuse-triggers-need-your-confirmation">Refuse triggers need your confirmation</a>.</td>
+<td>With <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through <code>memory_write</code>, <code>memory_edit</code>, <code>memory_append</code> or a supersede, from any session; or an agent's gardener apply reclassifies or moves a memory with one (<code>rekind</code>, <code>reproject</code>, <code>relocate</code>). A change to tags alone, and one that leaves no refuse trigger, lands. See <a href="#refuse-triggers-need-your-confirmation">Refuse triggers need your confirmation</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -566,6 +566,14 @@ screen: <strong>Release</strong> lands it and confirms it, and the rule refuses 
 on; <strong>Discard</strong> leaves the memory as it was, still confirmed if it was.
 Without the hold, the change would land and lapse your confirmation
 silently, and the rule would go on only warning.</p>
+<p>A memory's kind and project are part of what you confirm, so the gardener is
+held the same way: an agent's <code>gardener_apply</code> of a <code>rekind</code>, <code>reproject</code> or
+<code>relocate</code> on a memory with a refuse trigger waits on Held, and the proposal
+stays pending. <strong>Release</strong> applies it and confirms the memory as the apply
+leaves it; if the memory changed after the apply was held, the release
+confirms nothing, and <strong>Confirm this content</strong> on its page does. Your own
+apply or undo on the Gardener screen is never held: it keeps a confirmation
+the memory had, and gives none it did not have.</p>
 <p>A memory with a refuse trigger and nothing held for it - one changed before
 these writes were held, or while this feature was off - reads unconfirmed. Its
 console page offers <strong>Confirm this content</strong>: it confirms the memory exactly as

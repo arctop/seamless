@@ -244,18 +244,20 @@ func nonNilStrings(s []string) []string {
 // screening's release, its Mark safe and its Accept are three ways
 // (ConfirmedViaRelease here; screening.ConfirmedViaReview and
 // ConfirmedViaDrift); the owner's apply or undo of a gardener proposal that
-// adds or removes a trigger is a fourth (ConfirmedViaGardener). The column
+// rewrites a confirmed memory is a fourth (ConfirmedViaGardener). The column
 // leaves room for others.
 const (
 	// ConfirmedViaRelease is a confirmation the owner gave by releasing a held
-	// write of the content.
+	// write of the content, or a held gardener apply that write screening held
+	// for the refuse trigger it leaves on a memory.
 	ConfirmedViaRelease = "release"
 	// ConfirmedViaGardener carries a confirmation over a change the owner
-	// approved in exactly that form: applying, or undoing, a gardener
-	// add_trigger proposal on the console, while the memory still read as
-	// confirmed. The memory's content is what was confirmed plus (or minus)
-	// that one trigger, so the confirmation is stamped anew for it rather
-	// than left to lapse. An agent's apply lets it lapse.
+	// approved in exactly that form: applying, or undoing, on the console, a
+	// gardener proposal that rewrites a memory (add_trigger, rekind,
+	// reproject, relocate), while the memory still read as confirmed. The
+	// memory's content is what was confirmed plus (or minus) that one change,
+	// so the confirmation is stamped anew for it rather than left to lapse. An
+	// agent's apply lets it lapse.
 	ConfirmedViaGardener = "gardener"
 )
 

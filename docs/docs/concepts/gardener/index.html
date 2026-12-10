@@ -555,6 +555,14 @@ moving each one behind the fence. Dismiss to leave it global. This is the only
 proposal an owner action files rather than a request or the timer; the
 copy-relocate pass above files the same kind on the timer.</li>
 </ul>
+<p>A memory's kind and project are part of what an <a href="../../guides/write-screening/#refuse-triggers-need-your-confirmation">owner
+confirmation</a>
+covers. Applied or undone by you on the console, a rekind, reproject or
+relocate of a memory that read as owner-confirmed keeps it confirmed; an
+agent's apply lets the confirmation lapse, and its answer says so
+(<code>confirmation_lapsed</code>). With write screening and tool-time rules both on, an
+agent's apply of one on a memory with a refuse trigger is held for you
+instead, and your release confirms the memory it leaves.</p>
 <h2 id="constraints-and-stages-are-exempt-from-staleness">Constraints and stages are exempt from staleness</h2>
 <p>Age-filtering and staleness-archiving never touch <code>constraint</code> or <code>stage</code>
 memories.</p>

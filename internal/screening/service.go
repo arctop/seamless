@@ -414,8 +414,14 @@ func (s *Service) releaseGardener(ctx context.Context, h store.HeldWrite) (Relea
 		return Released{}, ErrNoApplier
 	}
 	// The owner releases a hold, so the apply is the owner's decision
-	// (gardener_proposals.resolved_by), whoever asked for it.
-	res, err := s.cfg.Gardener.Apply(gardener.WithActor(ctx, gardener.ByOwner), h.DetailValue("proposal"))
+	// (gardener_proposals.resolved_by), whoever asked for it. One held for the
+	// refuse trigger it leaves confirms what it writes, as a held write's
+	// release does, while the memory reads as it was judged.
+	ctx = gardener.WithActor(ctx, gardener.ByOwner)
+	if base := h.DetailValue(DetailRefuseBase); base != "" {
+		ctx = gardener.WithConfirmation(ctx, store.ConfirmedViaRelease, base)
+	}
+	res, err := s.cfg.Gardener.Apply(ctx, h.DetailValue("proposal"))
 	if err != nil {
 		return Released{}, fmt.Errorf("screening.Release: %w", err)
 	}

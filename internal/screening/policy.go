@@ -32,16 +32,26 @@ const (
 	ReasonRestrictedAccount Code = "account.restricted"
 	// ReasonRefuseTrigger: with tool-time rules on, the write leaves a memory
 	// carrying a refuse trigger with content other than what it replaces: it
-	// adds a refuse trigger, or changes a memory that keeps one. A refuse takes
-	// effect only on content the owner confirmed, so the change would lapse
-	// the confirmation and leave the rule warning; held, the owner's release
-	// confirms the new content, and the rule refuses from then on.
+	// adds a refuse trigger, or changes a memory that keeps one, a gardener
+	// apply's rekind or move among them. A refuse takes effect only on content
+	// the owner confirmed, so the change would lapse the confirmation and
+	// leave the rule warning; held, the owner's release confirms the new
+	// content, and the rule refuses from then on.
 	ReasonRefuseTrigger Code = "trigger.refuse"
 )
 
 // DetailAccount is the held write's Detail key naming the restricted account
 // whose proposal it is (ReasonRestrictedAccount).
 const DetailAccount = "account"
+
+// DetailRefuseBase is a held gardener apply's Detail key, set when it was
+// held for a refuse trigger (ReasonRefuseTrigger): the core.MemoryDigest of
+// the memory it was judged against. Its release confirms the memory the
+// apply leaves only while the memory still reads that way
+// (gardener.WithConfirmation): a memory that changed after the hold is not
+// what the owner released. Unset when the memory was in drift quarantine,
+// whose content only the owner's Accept confirms.
+const DetailRefuseBase = "refuse_base"
 
 // Reasons lists the non-verdict hold reasons.
 var Reasons = []Code{ReasonTaintedSession, ReasonConstraintSupersede, ReasonConstraintDelete, ReasonConstraintDemote, ReasonLockdown,

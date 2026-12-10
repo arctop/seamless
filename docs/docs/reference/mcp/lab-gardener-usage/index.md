@@ -55,9 +55,13 @@ or closed since it was raised is moot: `gardener_apply` settles it as dismissed
 and says why under `settled`. Each applied close adds one line to the task's
 body naming the proposal, and Undo on the console reopens it. So is an
 `add_trigger` whose memory gained a trigger by another route. An agent's apply
-of an `add_trigger` lets an owner confirmation of the memory lapse, as any
-change does, and its answer says so (`confirmation_lapsed`); while tool-time
-rules are off, the apply is refused and the proposal waits.
+of an `add_trigger`, a `rekind`, a `reproject` or a `relocate` lets an owner
+confirmation of the memory lapse, as any change does, and its answer says so
+(`confirmation_lapsed`). With write screening and tool-time rules both on, a
+`rekind`, `reproject` or `relocate` of a memory with a refuse trigger is held
+for the owner instead (`trigger.refuse`), and the proposal waits. While
+tool-time rules are off, an `add_trigger` apply is refused and the proposal
+waits.
 
 Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.

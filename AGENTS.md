@@ -1662,6 +1662,19 @@ docs-src/concepts/memory.md#triggers.
   against the digest the page showed, never a re-read. With screening off a
   refuse trigger never gains a confirmation and only warns: say so in any
   text that tells the owner how to make one refuse.
+- **A gardener rewrite settles the confirmation.** Every apply or undo that
+  rewrites a memory (add_trigger, rekind, reproject, relocate) writes
+  through `rewriteMemory` (`internal/gardener/confirmation.go`) inside the
+  file's lock: the owner's decision re-stamps a confirmation the memory
+  still read as (`store.ConfirmedViaGardener`), any other decider's lets it
+  lapse, and none gives one, except the owner's release of an agent's apply
+  that `judgeGardenerApply` held for `trigger.refuse` (judged on the file,
+  since the index holds no body or triggers). That hold pins the memory's
+  digest (`screening.DetailRefuseBase`, unset for a file in drift
+  quarantine), and its release confirms what the apply wrote
+  (`ConfirmedViaRelease`, through `gardener.WithConfirmation`) only while
+  the memory still read that way. A new kind that rewrites a memory goes
+  through both.
 - **A match is re-checked at match time.** The per-scope rule cache
   (`toolRulesTTL`) only decides what may match; every hit is re-read from the
   index (active, in scope, its trigger still there) and checked against

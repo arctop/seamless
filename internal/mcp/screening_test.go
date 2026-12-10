@@ -14,6 +14,7 @@ import (
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/files"
+	"github.com/arctop/seamless/internal/gardener"
 	mcpserver "github.com/arctop/seamless/internal/mcp"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/screening"
@@ -33,6 +34,7 @@ type screenFixture struct {
 	dir string
 	scr *screening.Service
 	ret *retrieve.Service
+	gar *gardener.Service
 }
 
 // newScreenServer builds the shared MCP fixture with the screening service

@@ -3630,9 +3630,10 @@ its text alone.</p>
 memory reads <code>[owner-confirmed]</code> in briefings from then on; a refuse trigger
 it carries stops the commands it matches. A held supersede
 releases both halves together; a held delete removes the memory; a held
-gardener apply applies the proposal. When the target changed after the write
-was held, only <strong>Discard</strong> is offered: a release would silently undo that
-later change.</li>
+gardener apply applies the proposal, and one held for <code>trigger.refuse</code>
+confirms the memory it rewrites, unless the memory changed after the hold.
+When the target changed after the write was held, only <strong>Discard</strong> is
+offered: a release would silently undo that later change.</li>
 <li><strong>Discard</strong> lands nothing and erases the held text.</li>
 </ul>
 <p>At the top, <strong>Lockdown</strong> says whether lockdown is on and what holds it, with

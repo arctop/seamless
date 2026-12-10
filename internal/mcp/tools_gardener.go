@@ -219,7 +219,8 @@ func (s *Server) handleGardenerApply(ctx context.Context, req mcp.CallToolReques
 	case gardener.DecisionApply:
 		// Write screening, when on: an agent's apply that retires a constraint,
 		// changes a briefing-injected kind from a session marked as having read
-		// outside text, or lands text that fails a screen is held, and the
+		// outside text, lands text that fails a screen, or (tool-time rules on
+		// too) changes a memory that carries a refuse trigger is held, and the
 		// proposal stays pending until the owner releases it. The owner applying
 		// it on the console's Gardener screen is the other way through.
 		var jd judged

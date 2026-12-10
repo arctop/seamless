@@ -357,9 +357,13 @@ or closed since it was raised is moot: <code>gardener_apply</code> settles it as
 and says why under <code>settled</code>. Each applied close adds one line to the task's
 body naming the proposal, and Undo on the console reopens it. So is an
 <code>add_trigger</code> whose memory gained a trigger by another route. An agent's apply
-of an <code>add_trigger</code> lets an owner confirmation of the memory lapse, as any
-change does, and its answer says so (<code>confirmation_lapsed</code>); while tool-time
-rules are off, the apply is refused and the proposal waits.</p>
+of an <code>add_trigger</code>, a <code>rekind</code>, a <code>reproject</code> or a <code>relocate</code> lets an owner
+confirmation of the memory lapse, as any change does, and its answer says so
+(<code>confirmation_lapsed</code>). With write screening and tool-time rules both on, a
+<code>rekind</code>, <code>reproject</code> or <code>relocate</code> of a memory with a refuse trigger is held
+for the owner instead (<code>trigger.refuse</code>), and the proposal waits. While
+tool-time rules are off, an <code>add_trigger</code> apply is refused and the proposal
+waits.</p>
 <p>Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.</p>
 <p><code>gardener_request</code> takes a request in natural language (&quot;fold the two console
