@@ -26,6 +26,7 @@ nothing, and their rows say so.
 |---|---|---|
 | Archive a memory | `POST /console/memories/{id}/archive` | Routes through `lifecycle.Archive`: the memory is stamped invalid and leaves briefings, recall and every index. Its file stays on disk with a line saying when it was archived, its history stays readable here, and **Restore a memory** brings it back. Records `memory.archived` with `by: console`. Returns to the Memories list or the memory's own page `next=` names, its filters kept; any other `next` returns to the plain list. An archived memory is left as it is. |
 | Restore a memory | `POST /console/memories/{id}/restore` | Routes through `lifecycle.Restore`, under the file's lock: an archived memory, or a superseded one that nothing active replaced, comes back into briefings, recall and the indexes, and the line its retirement added to the body comes off. Refused (409), with nothing written, while a memory that replaced it is still active (the answer names that memory when you can read it), and while [Held](#held) holds it: with write screening on, its file is quarantined or the review flagged it, and, whenever the held queue is served, an agent's change to it waits there. An active memory is left as it is. Records `memory.written` with `restored`. Returns to the memory's own page `next=` names, its filters kept. |
+| Confirm a memory's content | `POST /console/held/memories/{id}/confirm` | Only with [write screening](#held) on: **Confirm this content** on a memory's own page, offered while [tool-time rules](#optional-features) are on too for an active memory with a refuse trigger whose content you have not confirmed. `digest=` the fingerprint of the content the page showed. Under the file's lock, stamps the memory owner-confirmed as it reads now (`owner_confirmations.via` `page`) and marks it safe, as **Mark safe** does, so its refuse triggers refuse; records `corpus.confirmed` with `via: page`. Refused (409, nothing recorded) when the memory changed after the page showed it, is no longer active, or is quarantined as changed outside Seamless (**Accept** on Held confirms that). Refused from an agent's process and from a paired device. Returns to the memory's own page `next=` names. |
 | Delete a note | `POST /console/notes/{id}/delete` | What `notes_delete` does, under the file's lock: the note's file and its index rows go for good, and `note.written` records it with `deleted`. A plan's narrative (the note a `plan:<slug>` composition leads with) also needs `narrative=<slug>` for each plan it narrates, the box beside **Delete**; without it the delete is refused (409), since a form posts on its first press without script. Refused too while [Held](#held) holds the note: its file is quarantined, or an agent's change to it waits there. Returns to the Notes list `next=` names, its filters kept. |
 | Force-release a task claim | `POST /console/tasks/{id}/release` | The owner override, **Release claim** on a task in progress, which asks in the page first on a task's own page, the reading panel and the Tasks list (a lapsed claim's strip on a plan card, Now's loose ends and the Overview's card for one lapsed or claimless claim release at once: no live holder is interrupted): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records `task.transition` with `released` and `by: console`. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools. |
 | Mark a task done, drop it, or reopen it | `POST /console/tasks/{id}/status` | **Mark done**, **Drop** (which asks in the page first) or **Reopen** on a task: `to=done`, `dropped` or `open`, through the update `tasks_update status=` makes, so a closed task unblocks the tasks that depend on it, and the last step of a plan closed as done settles the plan as an agent's close does. Records `task.transition` with `by: console`. Refused, naming the holder, while a live claim holds the task: release the claim first. Reopen is for a done or dropped task (one in progress reopens through **Release claim**); a move to the status the task has writes nothing. |
@@ -1740,7 +1741,14 @@ Every item reads the same way:
 While [tool-time rules](#optional-features) are on, a memory's facts also
 show its triggers (`Bash: make\s+install (refuse)`, or `trigger 2: skipped`
 with the reason in its tooltip), and its **In use** card says how many times
-they matched ("matched 3 times").
+they matched ("matched 3 times"). With [write screening](#held) on too, an
+active memory with a refuse trigger whose content you have not confirmed
+offers **Confirm this content** beside **Edit in editor**, after an in-page
+confirm: a refuse trigger stops a command only on content you confirmed, and
+an agent's change to such a memory waits on [Held](#held), whose release
+confirms it. This is for a memory with nothing held for it - one changed
+before those changes were held. It confirms the memory as the page shows it,
+and refuses if it changed since.
 
 An archived or superseded memory keeps its banner and **Restore** at the top
 of the page, and a note [Held](#held) keeps says so there. A locked project's
@@ -2465,7 +2473,8 @@ link to their pages), and why it was held - each
 reason code with its meaning in words, the most serious first, each in its
 kind's color (a secret red, an injection marker orange, hidden text violet,
 hidden characters pink, an unlisted link indigo, an encoded blob teal, a
-binding-rule policy amber, a restricted account's proposal blue); the card's
+binding-rule policy amber - a refuse trigger's hold, `trigger.refuse`, among
+them - a restricted account's proposal blue); the card's
 edge takes its most serious reason's color. Below that is the write exactly
 as an agent would read it: every hidden character spelled out as `[U+XXXX]`,
 and secrets redacted, so the page can be reviewed and captured without the
@@ -2479,11 +2488,15 @@ A held update of an existing memory or note opens on **What releasing
 changes** instead: a line diff of the write against the file as it stands
 now, each removed line marked `-` and each added line `+`, unchanged lines
 beyond three either side of a change folded into a count, with the same
-treatment and marks. The whole write follows, folded. A write that matches
-the current file line for line says so. A held new item shows its text alone.
+treatment and marks. The diff covers the whole file, frontmatter included, so
+a held change of a memory's [triggers](/concepts/memory/#triggers) shows the
+trigger lines it removes and adds. The whole write follows, folded. A write
+that matches the current file line for line says so. A held new item shows
+its text alone.
 
 - **Release** lands it through the files layer as the agent wrote it, and the
-  memory reads `[owner-confirmed]` in briefings from then on. A held supersede
+  memory reads `[owner-confirmed]` in briefings from then on; a refuse trigger
+  it carries stops the commands it matches. A held supersede
   releases both halves together; a held delete removes the memory; a held
   gardener apply applies the proposal. When the target changed after the write
   was held, only **Discard** is offered: a release would silently undo that
@@ -2881,7 +2894,9 @@ patterns over the Bash commands agents run. While it is on, Claude Code's
 `PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash
 command against them and shows the agent the memory a command matched
 (warn), or refuses the command when the memory's trigger says refuse and the
-owner confirmed the memory. It owns the `triggers` argument of `memory_write`
+owner confirmed the memory, which takes write screening on too (an agent's
+write that leaves a refuse trigger waits on [Held](#held), and a memory's page
+offers **Confirm this content**). It owns the `triggers` argument of `memory_write`
 and `memory_edit`, a memory's triggers on its [own page](#item-page), and the
 hook itself, which `seamlessd install-hooks` writes only while the feature is
 on: turning it on takes effect once the next install (or update) adds the

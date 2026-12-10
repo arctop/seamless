@@ -222,8 +222,15 @@
      this page, the list's query kept. */}}
 {{define "item-banner"}}{{template "memory-status-banner" .Memory}}{{end}}
 
-{{define "item-actions"}}{{with .Memory}}
+{{define "item-actions"}}{{with .Memory}}{{$m := .}}
         <a class="ract" href="{{.EditURL}}" title="Open {{.AbsPath}}">{{icon "pencil"}}Edit in editor</a>
+        {{- with .Confirm}}
+        <form method="post" action="/console/held/memories/{{$m.ID}}/confirm">
+          <input type="hidden" name="digest" value="{{.Digest}}">
+          <input type="hidden" name="next" value="/console/memories/{{$m.ID}}{{$m.QS}}">
+          <button class="ract" type="submit" title="Its refuse trigger warns until you confirm its content: confirming records this content as yours, and any later change lapses it" data-confirm="Confirm {{$m.Name}} as it reads on this page, its triggers included? Its refuse triggers then refuse the commands they match, until anything in it changes." data-confirm-label="Confirm it">{{icon "shield-check"}}Confirm this content</button>
+        </form>
+        {{- end}}
         {{- if .CanArchive}}
         <form method="post" action="/console/memories/{{.ID}}/archive">
           <input type="hidden" name="next" value="/console/memories/{{.ID}}{{.QS}}">

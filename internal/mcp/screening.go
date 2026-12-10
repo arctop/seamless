@@ -19,11 +19,13 @@ import (
 // off -- the default, or no screening service wired -- the tool runs exactly
 // as it always has. On, the tool builds the item it would write as usual, and
 // right before the files layer is called the write is judged: the screens
-// (screening.Judge), the session's outside-text mark, and the constraint
-// rules. A held write never reaches the files layer: it goes to the owner's
-// queue instead (screening.Service.Hold), which keeps it out of every
-// briefing, recall, injection and gardener pass by construction, because
-// those only ever read the memory/ and notes/ trees.
+// (screening.Judge), the session's outside-text mark, the constraint rules,
+// and, with tool-time rules on, a refuse trigger the write leaves on a memory
+// (an owner's confirmation of the new content is what makes it refuse, so the
+// owner's release gives it one). A held write never reaches the files layer:
+// it goes to the owner's queue instead (screening.Service.Hold), which keeps
+// it out of every briefing, recall, injection and gardener pass by
+// construction, because those only ever read the memory/ and notes/ trees.
 
 // screeningOn reports whether writes on this request are screened.
 func (s *Server) screeningOn(ctx context.Context) bool {
@@ -98,10 +100,11 @@ func (s *Server) recordScreened(ctx context.Context, tool, itemKind, itemID, pro
 // judgeMemoryWrite judges a memory write about to land (mem) against the file
 // it replaces (replaced; zero for a create) and, when the call also
 // supersedes, the memory it retires. Two things can hold it: write screening
-// (when on), and -- whether or not screening is on -- a restricted account
-// touching a briefing-injected kind, which makes the write a proposal (see
-// proposals.go). Both fold into ONE hold. A held write is stored in the owner's
-// queue and returned as a heldError; nil means write it.
+// (when on; its reasons include a refuse trigger the write leaves, while
+// tool-time rules are on too), and -- whether or not screening is on -- a
+// restricted account touching a briefing-injected kind, which makes the write
+// a proposal (see proposals.go). Both fold into ONE hold. A held write is
+// stored in the owner's queue and returned as a heldError; nil means write it.
 func (s *Server) judgeMemoryWrite(ctx context.Context, j *memoryJudge, mem, replaced, supersedes core.Memory) error {
 	retires := supersedes.ID != "" && supersedes.ID != mem.ID
 	var retiredKind core.MemoryKind
@@ -127,6 +130,13 @@ func (s *Server) judgeMemoryWrite(ctx context.Context, j *memoryJudge, mem, repl
 		lockdown := s.cfg.Screening.LockdownOn(ctx)
 		if lockdown && (screening.IsBriefingKind(mem.Kind) || screening.IsBriefingKind(replaced.Kind)) {
 			extra = append(extra, screening.ReasonLockdown)
+		}
+		// A refuse trigger acts only on content the owner confirmed, and only
+		// write screening records a confirmation: held, this write's release is
+		// that confirmation, where landing it would lapse one (or never earn
+		// one) and leave the rule warning. Tool-time rules off, no trigger acts.
+		if s.toolRulesOn(ctx) && screening.LeavesRefuseTrigger(mem, replaced) {
+			extra = append(extra, screening.ReasonRefuseTrigger)
 		}
 		if retires {
 			if supersedes.Kind == core.KindConstraint {

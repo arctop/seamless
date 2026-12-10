@@ -1651,6 +1651,17 @@ docs-src/concepts/memory.md#triggers.
   screening's state; `core.MemoryDigest` covers the triggers, so an edit to
   one lapses the confirmation. Anything else warns and says so. An
   agent-written memory never refuses a command.
+- **Only write screening records a confirmation, so it holds what would
+  lapse one.** With screening and tool rules both on, `judgeMemoryWrite`
+  holds a write that leaves a memory carrying a refuse trigger with a
+  digest other than the file it replaces (`screening.LeavesRefuseTrigger`,
+  reason `trigger.refuse`); the owner's release stamps `ConfirmedViaRelease`.
+  A write that removes the refuse, or changes only what the digest leaves
+  out (tags, the star), lands. A memory with nothing held for it is
+  confirmed on its console page (`screening.ConfirmContent`, via `page`),
+  against the digest the page showed, never a re-read. With screening off a
+  refuse trigger never gains a confirmation and only warns: say so in any
+  text that tells the owner how to make one refuse.
 - **A match is re-checked at match time.** The per-scope rule cache
   (`toolRulesTTL`) only decides what may match; every hit is re-read from the
   index (active, in scope, its trigger still there) and checked against

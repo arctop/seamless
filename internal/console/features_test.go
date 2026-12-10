@@ -764,14 +764,15 @@ func TestFeatureCards_RenderOnePerRegistryEntry(t *testing.T) {
 // names only the screen's screening parts and says the screen stays. No other
 // card changes in either install.
 func TestFeatureCards_ScreeningLineWithRestrictedAccounts(t *testing.T) {
-	const marks = "the owner-confirmed and agent-written marks on briefing and recall lines"
+	const marks = "the owner-confirmed and agent-written marks on briefing and recall lines, " +
+		"the Confirm this content button on a memory with a refuse trigger"
 	for _, tc := range []struct {
 		name       string
 		restricted bool
 		want       string
 	}{
-		{"no restricted accounts", false, "Turning this off hides " + marks + " and the Held screen."},
-		{"restricted accounts keep the Held screen", true, "Turning this off hides " + marks + " and the Held screen's screening parts " +
+		{"no restricted accounts", false, "Turning this off hides " + marks + ", and the Held screen."},
+		{"restricted accounts keep the Held screen", true, "Turning this off hides " + marks + ", and the Held screen's screening parts " +
 			"(lockdown, the corpus review, drift, session marks, and the writes screening held). " +
 			"The Held screen stays, for restricted accounts' proposals."},
 	} {
@@ -801,7 +802,7 @@ func TestFeatureCards_ScreeningLineWithRestrictedAccounts(t *testing.T) {
 	require.Equal(t, featureCards(config.Features{}, navCounts{Held: 2}), featureCardsFor(config.Features{}, navCounts{Held: 2}, false))
 	f, ok := features.Get(features.Screening)
 	require.True(t, ok)
-	require.Equal(t, "Turning this off hides "+marks+" and the Held screen.", featureWhenOff(f))
+	require.Equal(t, "Turning this off hides "+marks+", and the Held screen.", featureWhenOff(f))
 }
 
 // The surfaces mechanism: a feature whose surfaces live inside existing pages

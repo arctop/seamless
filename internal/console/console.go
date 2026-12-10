@@ -517,6 +517,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	post("POST /console/held/review", formBodySmall, gated(features.Screening, s.heldReview))
 	post("POST /console/held/corpus/safe", formBodySmall, ownerHands(gated(features.Screening, s.heldMarkSafe)))
 	post("POST /console/held/corpus/accept", formBodySmall, ownerHands(gated(features.Screening, s.heldAcceptDrift)))
+	// Confirm this content, on a memory's own page (toolrules.go): an owner
+	// confirmation like Mark safe's, so it is screening's, and the owner's own.
+	post("POST /console/held/memories/{id}/confirm", formBodySmall, ownerHands(gated(features.Screening, s.memoryConfirm)))
 	post("POST /console/favorites/{kind}/{id}", formBodySmall, s.favoriteToggle)
 	handle("GET /console/settings", s.auth(s.settings))
 	post("POST /console/settings/briefing", formBodyStandard, s.settingsBriefingSave)

@@ -170,9 +170,13 @@ triggers:
 - `mode` is `warn` (the default) or `refuse`. A warn never stops the
   command: it shows the agent the memory with what came of it, its result, or
   another hook's refusal when one blocked it. A refuse stops
-  the command, but only on a memory the owner confirmed (write screening's
-  release, **Mark safe** or **Accept**) as it reads now; on an agent-written
-  memory it warns, and says so.
+  the command, but only on a memory the owner confirmed as it reads now; on
+  any other memory it warns, and says so. Only
+  [write screening](/guides/write-screening/#refuse-triggers-need-your-confirmation)
+  records a confirmation, so a refuse needs it on: there an agent's write that
+  leaves a refuse trigger is held until the owner releases it, which confirms
+  it, and a memory with nothing held for it has **Confirm this content** on
+  its console page. With write screening off, a refuse trigger warns.
 - `message` (optional) is the one line the agent is shown when that trigger
   matches, in place of the memory's description: what is wrong with the
   command and what to do instead. At most 200 bytes, with no line break. A

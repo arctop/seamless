@@ -4252,9 +4252,13 @@ triggers:
 - `mode` is `warn` (the default) or `refuse`. A warn never stops the
   command: it shows the agent the memory with what came of it, its result, or
   another hook's refusal when one blocked it. A refuse stops
-  the command, but only on a memory the owner confirmed (write screening's
-  release, **Mark safe** or **Accept**) as it reads now; on an agent-written
-  memory it warns, and says so.
+  the command, but only on a memory the owner confirmed as it reads now; on
+  any other memory it warns, and says so. Only
+  [write screening](/guides/write-screening/#refuse-triggers-need-your-confirmation)
+  records a confirmation, so a refuse needs it on: there an agent's write that
+  leaves a refuse trigger is held until the owner releases it, which confirms
+  it, and a memory with nothing held for it has **Confirm this content** on
+  its console page. With write screening off, a refuse trigger warns.
 - `message` (optional) is the one line the agent is shown when that trigger
   matches, in place of the memory's description: what is wrong with the
   command and what to do instead. At most 200 bytes, with no line break. A
@@ -13195,8 +13199,10 @@ these things:
    event.
 2. **Holds the suspicious ones.** A write that fails a screen, a change to a
    briefing-injected kind (constraint, convention, protocol, stage) by a
-   session an agent guard marked as having read outside text, and any
-   supersede or delete of a constraint are kept out of the corpus - out of
+   session an agent guard marked as having read outside text, any
+   supersede or delete of a constraint, and, with
+   [tool-time rules](/reference/hooks/#tool-time-rules) on, a change that
+   leaves a memory with a refuse trigger are kept out of the corpus - out of
    briefings, recall, prompt injection and the gardener - until you release
    them on the console's **Held** screen.
 3. **Marks provenance** on what agents read: every injected memory line says
@@ -13321,6 +13327,7 @@ A write is held when any of these is true:
 | `constraint.supersede` | The write supersedes a constraint, from any session. |
 | `constraint.delete` | `memory_delete`, or an agent's gardener archive, of a constraint, from any session. |
 | `constraint.demote` | The write turns a constraint into another kind, which drops it from every briefing's binding section. |
+| `trigger.refuse` | With [tool-time rules](/reference/hooks/#tool-time-rules) on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through `memory_write`, `memory_edit`, `memory_append` or a supersede, from any session. A change to tags alone, and one that leaves no refuse trigger, lands. See [Refuse triggers need your confirmation](#refuse-triggers-need-your-confirmation). |
 
 A held call is held **whole**: a `memory_write` that supersedes a constraint
 writes nothing - neither the replacement nor the supersede - so the old
@@ -13361,6 +13368,28 @@ the same color, so the issues read at first sight.
 
 Turning the feature off stops screening new writes but releases nothing: held
 writes stay out of the corpus, and the queue comes back when you turn it on.
+
+## Refuse triggers need your confirmation
+
+A memory's [trigger](/concepts/memory/#triggers) in `mode: refuse` stops
+the Bash command it matches only while you have confirmed the memory's
+content as it reads now. Only this feature records a confirmation (and,
+under peer_auth, your promotion of a [restricted account's
+proposal](/guides/peer-auth/#restricted-local-accounts), which the same Held
+queue serves), so with write screening off a refuse trigger only ever warns.
+With it on, an agent's write that leaves a refuse trigger is held
+(`trigger.refuse`), with the change - triggers included - on the Held
+screen: **Release** lands it and confirms it, and the rule refuses from then
+on; **Discard** leaves the memory as it was, still confirmed if it was.
+Without the hold, the change would land and lapse your confirmation
+silently, and the rule would go on only warning.
+
+A memory with a refuse trigger and nothing held for it - one changed before
+these writes were held, or while this feature was off - reads unconfirmed. Its
+console page offers **Confirm this content**: it confirms the memory exactly as
+the page shows it, and refuses if the memory changed since the page was drawn,
+or if it is quarantined as changed outside Seamless (**Accept** on Held is the
+way out of that, and confirms it too).
 
 ## The outside-text mark
 
@@ -13404,7 +13433,8 @@ other tools ran. The guard is a hook of your own.
 While the feature is on, every memory line in a briefing and in the
 prompt-matched `seam-recall` block ends with a mark:
 
-- `[owner-confirmed]` - you released a held write of exactly this content (the
+- `[owner-confirmed]` - you released a held write of exactly this content, or
+  confirmed it on its page (the
   console stores a fingerprint of its kind, scope, name, description, body
   and any [triggers](/concepts/memory/#triggers)). Any later change - an
   agent's edit, an append, a hand edit of the file - no longer matches, and
@@ -13553,7 +13583,7 @@ screen shows them beside each flagged or quarantined memory.
 | `access.refused` | An access was refused (rate-limited). | `reason`, `surface`, `tool`, `target`, `suppressed` |
 | `corpus.reviewed` | The review read the corpus. | `items`, `safe`, `flagged`, `by`, `baseline` |
 | `corpus.drift` | A file changed, appeared or went missing outside Seamless. | `change`, `item_kind`, `verdicts`, `quarantined` |
-| `corpus.confirmed` | You marked a flagged item safe or accepted a quarantined one. | `item_kind`, `via`, `by` |
+| `corpus.confirmed` | You marked a flagged item safe, accepted a quarantined one, or confirmed a memory on its page (`via: page`). | `item_kind`, `via`, `by` |
 | `lockdown.changed` | Lockdown went on or off. | `on`, `source`, `by` |
 
 Each carries the session, project and item ids in the event's own columns.
@@ -16490,8 +16520,14 @@ take `triggers`: a list of `{"tool": "Bash", "command": <RE2 pattern>,
 refused naming its field, and nothing is written. A `memory_write` that does
 not pass `triggers` keeps the memory's. `memory_read` returns them, with
 `triggers_skipped` naming an entry written by hand that the index skips, and
-a write of a refuse trigger the owner has not confirmed answers with a
-`triggers_note` saying it warns until then. Off, the arguments do not exist.
+a write that lands a refuse trigger the owner has not confirmed answers with
+a `triggers_note` saying it warns, and why: write screening is off, so
+nothing can confirm it, or the owner has not confirmed this content yet
+(**Confirm this content** on the memory's console page). With write screening
+on, a write that leaves a refuse trigger and changes what a confirmation
+covers is held for the owner instead (`status: "held"`, reason
+`trigger.refuse`), and the owner's release confirms it. Off, the arguments do
+not exist.
 See [triggers](/concepts/memory/#triggers).
 
 ## Concurrency: content_hash and expect_hash
@@ -22420,10 +22456,12 @@ features:
   # Claude Code's PreToolUse hook matches every Bash call against the triggers
   # in the session's scope: a match shows the agent that memory beside the
   # command's result, or refuses the command when the trigger says refuse and
-  # you confirmed the memory under write screening. seamlessd install-hooks
-  # wires the hook only while this is on, so run it (or let an update run it)
-  # after turning it on or off; doctor warns while the two disagree. Off, no
-  # trigger is deleted.
+  # you confirmed the memory under write screening (which holds an agent's
+  # write that leaves a refuse trigger until you release it, the release
+  # confirming it; without screening a refuse only warns). seamlessd
+  # install-hooks wires the hook only while this is on, so run it (or let an
+  # update run it) after turning it on or off; doctor warns while the two
+  # disagree. Off, no trigger is deleted.
   # env: SEAMLESS_FEATURES_TOOL_RULES
   tool_rules: false
   # Message board: the board_post, board_read and board_channel MCP tools and
@@ -23637,12 +23675,17 @@ account's fence and isolation hold here as they hold for recall.
   command, not a guard on this one.
 - **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
   shows the agent the blocks and what to do. A refuse takes effect only on a
-  memory the owner confirmed as it reads now - [write
-  screening](/guides/write-screening/)'s release, **Mark safe** or **Accept**,
-  a confirmation that lapses when the memory or its triggers change (the
-  owner's own apply or undo of a gardener **add_trigger** on the console
-  carries it over). On any other memory a refuse trigger warns, and its block
-  says so. A refuse wins over a warn, and a refusing memory is named first.
+  memory the owner confirmed as it reads now, a confirmation that lapses when
+  the memory or its triggers change (the owner's own apply or undo of a
+  gardener **add_trigger** on the console carries it over). Only [write
+  screening](/guides/write-screening/#refuse-triggers-need-your-confirmation)
+  records one, so a refuse needs that feature on: there an agent's write that
+  leaves a refuse trigger is held until the owner releases it, which confirms
+  the new content, and a memory with nothing held for it has **Confirm this
+  content** on its console page (as well as **Mark safe** and **Accept** on
+  Held, for an item the review flagged or a file changed outside Seamless). On
+  any other memory a refuse trigger warns, and its block says so. A refuse
+  wins over a warn, and a refusing memory is named first.
 
 ```text
 <seam-rule>This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push</seam-rule>
@@ -23657,8 +23700,9 @@ If the command ran, check its result against the rule above before you go on; if
 ```
 
 An unconfirmed refuse rule's block ends `[a refuse rule the owner has not
-confirmed, so it warns]` before its `memory_read` pointer, and
-`memory_write`'s answer says the same when an agent writes one.
+confirmed, so it warns]` before its `memory_read` pointer, and the answer of
+a `memory_write` or `memory_edit` that lands one unconfirmed says the same,
+naming what confirms it.
 
 Each named memory is recorded as a `rule.matched` event: the memory, the tool,
 the trigger's mode and the outcome (`warned` or `refused`), never the command,
@@ -24745,6 +24789,7 @@ nothing, and their rows say so.
 |---|---|---|
 | Archive a memory | `POST /console/memories/{id}/archive` | Routes through `lifecycle.Archive`: the memory is stamped invalid and leaves briefings, recall and every index. Its file stays on disk with a line saying when it was archived, its history stays readable here, and **Restore a memory** brings it back. Records `memory.archived` with `by: console`. Returns to the Memories list or the memory's own page `next=` names, its filters kept; any other `next` returns to the plain list. An archived memory is left as it is. |
 | Restore a memory | `POST /console/memories/{id}/restore` | Routes through `lifecycle.Restore`, under the file's lock: an archived memory, or a superseded one that nothing active replaced, comes back into briefings, recall and the indexes, and the line its retirement added to the body comes off. Refused (409), with nothing written, while a memory that replaced it is still active (the answer names that memory when you can read it), and while [Held](#held) holds it: with write screening on, its file is quarantined or the review flagged it, and, whenever the held queue is served, an agent's change to it waits there. An active memory is left as it is. Records `memory.written` with `restored`. Returns to the memory's own page `next=` names, its filters kept. |
+| Confirm a memory's content | `POST /console/held/memories/{id}/confirm` | Only with [write screening](#held) on: **Confirm this content** on a memory's own page, offered while [tool-time rules](#optional-features) are on too for an active memory with a refuse trigger whose content you have not confirmed. `digest=` the fingerprint of the content the page showed. Under the file's lock, stamps the memory owner-confirmed as it reads now (`owner_confirmations.via` `page`) and marks it safe, as **Mark safe** does, so its refuse triggers refuse; records `corpus.confirmed` with `via: page`. Refused (409, nothing recorded) when the memory changed after the page showed it, is no longer active, or is quarantined as changed outside Seamless (**Accept** on Held confirms that). Refused from an agent's process and from a paired device. Returns to the memory's own page `next=` names. |
 | Delete a note | `POST /console/notes/{id}/delete` | What `notes_delete` does, under the file's lock: the note's file and its index rows go for good, and `note.written` records it with `deleted`. A plan's narrative (the note a `plan:<slug>` composition leads with) also needs `narrative=<slug>` for each plan it narrates, the box beside **Delete**; without it the delete is refused (409), since a form posts on its first press without script. Refused too while [Held](#held) holds the note: its file is quarantined, or an agent's change to it waits there. Returns to the Notes list `next=` names, its filters kept. |
 | Force-release a task claim | `POST /console/tasks/{id}/release` | The owner override, **Release claim** on a task in progress, which asks in the page first on a task's own page, the reading panel and the Tasks list (a lapsed claim's strip on a plan card, Now's loose ends and the Overview's card for one lapsed or claimless claim release at once: no live holder is interrupted): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records `task.transition` with `released` and `by: console`. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools. |
 | Mark a task done, drop it, or reopen it | `POST /console/tasks/{id}/status` | **Mark done**, **Drop** (which asks in the page first) or **Reopen** on a task: `to=done`, `dropped` or `open`, through the update `tasks_update status=` makes, so a closed task unblocks the tasks that depend on it, and the last step of a plan closed as done settles the plan as an agent's close does. Records `task.transition` with `by: console`. Refused, naming the holder, while a live claim holds the task: release the claim first. Reopen is for a done or dropped task (one in progress reopens through **Release claim**); a move to the status the task has writes nothing. |
@@ -26527,7 +26572,14 @@ Every item reads the same way:
 While [tool-time rules](#optional-features) are on, a memory's facts also
 show its triggers (`Bash: make\s+install (refuse)`, or `trigger 2: skipped`
 with the reason in its tooltip), and its **In use** card says how many times
-they matched ("matched 3 times").
+they matched ("matched 3 times"). With [write screening](#held) on too, an
+active memory with a refuse trigger whose content you have not confirmed
+offers **Confirm this content** beside **Edit in editor**, after an in-page
+confirm: a refuse trigger stops a command only on content you confirmed, and
+an agent's change to such a memory waits on [Held](#held), whose release
+confirms it. This is for a memory with nothing held for it - one changed
+before those changes were held. It confirms the memory as the page shows it,
+and refuses if it changed since.
 
 An archived or superseded memory keeps its banner and **Restore** at the top
 of the page, and a note [Held](#held) keeps says so there. A locked project's
@@ -27252,7 +27304,8 @@ link to their pages), and why it was held - each
 reason code with its meaning in words, the most serious first, each in its
 kind's color (a secret red, an injection marker orange, hidden text violet,
 hidden characters pink, an unlisted link indigo, an encoded blob teal, a
-binding-rule policy amber, a restricted account's proposal blue); the card's
+binding-rule policy amber - a refuse trigger's hold, `trigger.refuse`, among
+them - a restricted account's proposal blue); the card's
 edge takes its most serious reason's color. Below that is the write exactly
 as an agent would read it: every hidden character spelled out as `[U+XXXX]`,
 and secrets redacted, so the page can be reviewed and captured without the
@@ -27266,11 +27319,15 @@ A held update of an existing memory or note opens on **What releasing
 changes** instead: a line diff of the write against the file as it stands
 now, each removed line marked `-` and each added line `+`, unchanged lines
 beyond three either side of a change folded into a count, with the same
-treatment and marks. The whole write follows, folded. A write that matches
-the current file line for line says so. A held new item shows its text alone.
+treatment and marks. The diff covers the whole file, frontmatter included, so
+a held change of a memory's [triggers](/concepts/memory/#triggers) shows the
+trigger lines it removes and adds. The whole write follows, folded. A write
+that matches the current file line for line says so. A held new item shows
+its text alone.
 
 - **Release** lands it through the files layer as the agent wrote it, and the
-  memory reads `[owner-confirmed]` in briefings from then on. A held supersede
+  memory reads `[owner-confirmed]` in briefings from then on; a refuse trigger
+  it carries stops the commands it matches. A held supersede
   releases both halves together; a held delete removes the memory; a held
   gardener apply applies the proposal. When the target changed after the write
   was held, only **Discard** is offered: a release would silently undo that
@@ -27668,7 +27725,9 @@ patterns over the Bash commands agents run. While it is on, Claude Code's
 `PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash
 command against them and shows the agent the memory a command matched
 (warn), or refuses the command when the memory's trigger says refuse and the
-owner confirmed the memory. It owns the `triggers` argument of `memory_write`
+owner confirmed the memory, which takes write screening on too (an agent's
+write that leaves a refuse trigger waits on [Held](#held), and a memory's page
+offers **Confirm this content**). It owns the `triggers` argument of `memory_write`
 and `memory_edit`, a memory's triggers on its [own page](#item-page), and the
 hook itself, which `seamlessd install-hooks` writes only while the feature is
 on: turning it on takes effect once the next install (or update) adds the

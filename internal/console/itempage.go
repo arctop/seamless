@@ -176,9 +176,13 @@ type memoryItem struct {
 	MishapReports int
 
 	// Tool-time rules, while the feature is on (toolrules.go): the memory's
-	// triggers, and how many times one matched an agent's command.
+	// triggers, and how many times one matched an agent's command. Confirm
+	// is the owner's Confirm this content, offered while write screening is
+	// on too, on an active memory with a refuse trigger whose content the
+	// owner has not confirmed; nil otherwise.
 	Triggers    []memoryTriggerFact
 	RuleMatches int
+	Confirm     *memoryConfirmOffer
 }
 
 // memoryNoun is what a list of n memories of kind calls them.
@@ -285,7 +289,7 @@ func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memor
 		item.MishapReports = n
 	}
 
-	s.fillToolRules(ctx, item, d.ID)
+	s.fillToolRules(ctx, item, d)
 	page.Memory = item
 	s.render(w, r, "memories", pageData{Title: "Memory " + d.Name, Active: "memories", Data: memoriesData{Item: page}})
 }

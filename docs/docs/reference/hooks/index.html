@@ -977,12 +977,17 @@ holds either way: <code>If the command ran, check its result against the rule ab
 command, not a guard on this one.</li>
 <li><strong>A refuse</strong>: Claude Code refuses the call (<code>permissionDecision: deny</code>) and
 shows the agent the blocks and what to do. A refuse takes effect only on a
-memory the owner confirmed as it reads now - <a href="../../guides/write-screening/">write
-screening</a>'s release, <strong>Mark safe</strong> or <strong>Accept</strong>,
-a confirmation that lapses when the memory or its triggers change (the
-owner's own apply or undo of a gardener <strong>add_trigger</strong> on the console
-carries it over). On any other memory a refuse trigger warns, and its block
-says so. A refuse wins over a warn, and a refusing memory is named first.</li>
+memory the owner confirmed as it reads now, a confirmation that lapses when
+the memory or its triggers change (the owner's own apply or undo of a
+gardener <strong>add_trigger</strong> on the console carries it over). Only <a href="../../guides/write-screening/#refuse-triggers-need-your-confirmation">write
+screening</a>
+records one, so a refuse needs that feature on: there an agent's write that
+leaves a refuse trigger is held until the owner releases it, which confirms
+the new content, and a memory with nothing held for it has <strong>Confirm this
+content</strong> on its console page (as well as <strong>Mark safe</strong> and <strong>Accept</strong> on
+Held, for an item the review flagged or a file changed outside Seamless). On
+any other memory a refuse trigger warns, and its block says so. A refuse
+wins over a warn, and a refusing memory is named first.</li>
 </ul>
 <div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">&lt;seam-rule&gt;This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push&lt;/seam-rule&gt;
 </span></span><span class="line"><span class="cl">Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.
@@ -991,8 +996,9 @@ says so. A refuse wins over a warn, and a refusing memory is named first.</li>
 <div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">&lt;seam-rule&gt;This Bash command matched release-runbook (runbook): make install replaces the live daemon: run make build instead. -- memory_read name=release-runbook&lt;/seam-rule&gt;
 </span></span><span class="line"><span class="cl">If the command ran, check its result against the rule above before you go on; if it was blocked, rewrite it with the rule in mind.
 </span></span></code></pre></div>
-<p>An unconfirmed refuse rule's block ends <code>[a refuse rule the owner has not confirmed, so it warns]</code> before its <code>memory_read</code> pointer, and
-<code>memory_write</code>'s answer says the same when an agent writes one.</p>
+<p>An unconfirmed refuse rule's block ends <code>[a refuse rule the owner has not confirmed, so it warns]</code> before its <code>memory_read</code> pointer, and the answer of
+a <code>memory_write</code> or <code>memory_edit</code> that lands one unconfirmed says the same,
+naming what confirms it.</p>
 <p>Each named memory is recorded as a <code>rule.matched</code> event: the memory, the tool,
 the trigger's mode and the outcome (<code>warned</code> or <code>refused</code>), never the command,
 which can hold a secret. The text is recorded as an injection with no utility
