@@ -317,15 +317,20 @@ func (h *Handler) refreshUsage(ctx context.Context, client Client, externalID st
 	return got, true
 }
 
-// Wait blocks until every mid-session read the daemon started has finished.
-func (h *Handler) Wait() { h.live.wg.Wait() }
+// Wait blocks until every mid-session read the daemon started has finished,
+// and every event write a hook left running (record.go). The reads go first:
+// a read that fails records it as it ends.
+func (h *Handler) Wait() {
+	h.live.wg.Wait()
+	h.writes.Wait()
+}
 
 // WaitFor is Wait for at most d, reporting whether they all finished: serve
-// gives the reads under way this long before the database closes.
+// gives the reads and writes under way this long before the database closes.
 func (h *Handler) WaitFor(d time.Duration) bool {
 	done := make(chan struct{})
 	go func() {
-		h.live.wg.Wait()
+		h.Wait()
 		close(done)
 	}()
 	t := time.NewTimer(d)
@@ -334,7 +339,7 @@ func (h *Handler) WaitFor(d time.Duration) bool {
 	case <-done:
 		return true
 	case <-t.C:
-		h.logger.Warn("hooks: a mid-session usage read was still running at shutdown", "waited", d)
+		h.logger.Warn("hooks: a mid-session usage read or an event write was still running at shutdown", "waited", d)
 		return false
 	}
 }

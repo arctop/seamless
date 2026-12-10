@@ -306,10 +306,13 @@ func (h *Handler) planCaptureContext(ctx context.Context, p toolPayload, note co
 	// attribute, and recording an injection anyway would add an event to the
 	// injected-then-read funnel that surfaced nothing to read. When there ARE
 	// hits, telemetry and response consume the same prepared value, so the two
-	// cannot drift apart.
+	// cannot drift apart. The lookup and the write outlive the hook (record).
 	if len(ids) > 0 && h.events != nil {
-		sessionID, project := h.captureRef(ctx, ClientClaudeCode, p.SessionID, p.Route)
-		h.recordInjectionIn(ctx, "post-tool-use", ClientClaudeCode, p.SessionID, "", prepared, ids, sessionID, project)
+		claudeSessionID, route := p.SessionID, p.Route
+		h.record(ctx, func(ctx context.Context) {
+			sessionID, project := h.captureRef(ctx, ClientClaudeCode, claudeSessionID, route)
+			h.recordInjectionIn(ctx, "post-tool-use", ClientClaudeCode, claudeSessionID, "", prepared, ids, sessionID, project)
+		})
 	}
 	return prepared
 }
@@ -355,18 +358,20 @@ func (h *Handler) relatedPlanKnowledge(ctx context.Context, note core.Note) (str
 // recordPlanEvent appends a plan-capture event, attributed to the ambient
 // session (best-effort) -- or, for a capture routed to an isolated session,
 // to that session (captureRef) -- with the Claude session id riding in the
-// payload.
+// payload. The lookup and the write outlive the hook's deadline (record).
 func (h *Handler) recordPlanEvent(ctx context.Context, kind core.EventKind, claudeSessionID string, route captureRoute, itemID string, payload map[string]any) {
 	if h.events == nil {
 		return
 	}
-	// Plan capture is Claude Code-only (Codex registers no plan-capture hooks).
-	sessionID, project := h.captureRef(ctx, ClientClaudeCode, claudeSessionID, route)
 	payload["claude_session_id"] = claudeSessionID
 	payload["external_client"] = ClientClaudeCode.externalIdentity()
-	if _, err := h.events.Record(ctx, core.Event{
-		Kind: kind, SessionID: sessionID, ProjectSlug: project, ItemID: itemID, Payload: payload,
-	}); err != nil {
-		h.logger.Warn("hooks: record plan event", "kind", kind, "error", err)
-	}
+	h.record(ctx, func(ctx context.Context) {
+		// Plan capture is Claude Code-only (Codex registers no plan-capture hooks).
+		sessionID, project := h.captureRef(ctx, ClientClaudeCode, claudeSessionID, route)
+		if _, err := h.events.Record(ctx, core.Event{
+			Kind: kind, SessionID: sessionID, ProjectSlug: project, ItemID: itemID, Payload: payload,
+		}); err != nil {
+			h.logger.Warn("hooks: record plan event", "kind", kind, "error", err)
+		}
+	})
 }
