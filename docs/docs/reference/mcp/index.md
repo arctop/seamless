@@ -77,7 +77,7 @@ whatever the call is bound to ([home versus binding](https://thereisnospoon.org/
 
 ## The tool surface
 
-Seamless registers **40 tools**, and a 41st, `access_request`, on a daemon whose
+Seamless registers **41 tools**, and a 42nd, `access_request`, on a daemon whose
 `peer_auth` locks a project, or on any daemon without `peer_auth`, which lists
 it only while access requests are on (`isolation.requests`, or the
 `family_fences` feature). They are documented in groups:
@@ -88,7 +88,7 @@ it only while access requests are on (`isolation.requests`, or the
 | Notes, projects, and capture | `notes_create`, `notes_read`, `notes_update`, `notes_edit`, `notes_append`, `notes_delete`, `project_list`, `project_create`, `capture_url`, `access_request` (locked projects, or access requests without `peer_auth`) |
 | [Tasks](https://thereisnospoon.org/docs/reference/mcp/tasks/) | `tasks_add`, `tasks_update`, `tasks_ready`, `tasks_list`, `tasks_claim`, `tasks_release` |
 | Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_apply`, `usage_summary`, `favorite_set` |
-| [Repo locks](https://thereisnospoon.org/docs/reference/mcp/locks/) | `locks_list`, `locks_declare`, `locks_acquire`, `locks_release` (an optional feature) |
+| [Repo locks](https://thereisnospoon.org/docs/reference/mcp/locks/) | `locks_list`, `locks_declare`, `locks_acquire`, `locks_release`, `locks_land` (an optional feature) |
 | [Message board](https://thereisnospoon.org/docs/reference/mcp/board/) | `board_post`, `board_read`, `board_channel` (an optional feature) |
 
 That is the count the server **registers**; what a client is offered can be

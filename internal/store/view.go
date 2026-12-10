@@ -219,6 +219,10 @@ var viewExempt = map[string]string{
 	// A host lock's holds (migration 070): a holder is a session id, as a repo
 	// lock's is, resolved by the console through the filtered sessions view.
 	"repo_lock_holds": "the sessions holding a host lock: a lock id, a session id and two times; no project column and no free text, about no project",
+	// The landing queue (migration 071): an entry's submitter and taker are
+	// session ids, resolved by the console through the filtered sessions
+	// view; its task id is shown only where the filtered tasks view reads it.
+	"repo_lock_entries": "a repo lock's landing queue: a lock id, a ref name, commit ids, a task id, session ids, a state, a reason code and times; no project column and no free text, about no project",
 	// Warrants (migration 066): a catalog is an executor's declaration, about
 	// no project; a batch lists warrant hashes (no fields of any warrant), and
 	// a batch's proof rides warrant_proofs with its warrant column empty.

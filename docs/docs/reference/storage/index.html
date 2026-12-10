@@ -560,14 +560,16 @@ was asked for; a merge leaves it out.</li>
 <code>task_body_revisions</code> keeps the bodies a <code>tasks_update</code> replaced or appended
 to, at most 20 for a task; a merge carries them only with a task it adds.</li>
 <li><code>repo_locks</code>, <code>repo_lock_aliases</code>, <code>repo_lock_projects</code>,
-<code>repo_lock_waiters</code> and <code>repo_lock_holds</code> - the <a href="../../concepts/repo-locks/">repo locks</a>:
+<code>repo_lock_waiters</code>, <code>repo_lock_holds</code> and <code>repo_lock_entries</code> - the <a href="../../concepts/repo-locks/">repo locks</a>:
 each lock's kind (<code>repo</code>, or <code>host</code> with its machine and slots), name,
 guarded refs, state, holder, since and until; the repository identities that
 resolve to it (a normalized origin URL, or a host and a checkout root); the
 projects whose restricted accounts may hold it; its queue, one row per
 waiting session with when it joined and when its place lapses unless it asks
-again; and a host lock's holds, one row per holding session with since and
-until. An archive carries them, but a merge into
+again; a host lock's holds, one row per holding session with since and
+until; and a repo lock's landing queue, one row per submitted change with its
+ref, commit ids, task, submitting and taking sessions, state, reason code and
+times (a settled one is deleted a week after it settled). An archive carries them, but a merge into
 another instance does not: a lock is that server's declaration, and its
 holder and its waiters that server's sessions.</li>
 <li><code>trials</code> - research lab records with queryable JSON metrics.</li>

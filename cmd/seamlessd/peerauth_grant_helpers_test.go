@@ -762,6 +762,11 @@ func gmWriteProbes(it gmItems) map[string][]map[string]any {
 		"locks_declare": {{"repo_root": "/work/" + p, "session": it.sessName}},
 		"locks_acquire": {{"repo_root": "/work/" + p, "session": it.sessName}},
 		"locks_release": {{"repo_root": "/work/" + p, "session": it.sessName}},
+		// The landing queue: a change submitted for the target's task, and a
+		// take as its session.
+		"locks_land": {{"action": "submit", "repo_root": "/work/" + p, "ref": "refs/heads/land/" + it.taskID,
+			"tip": strings.Repeat("ab", 20), "base": strings.Repeat("ab", 20), "task": it.taskID},
+			{"action": "take", "repo_root": "/work/" + p, "session": it.sessName}},
 		"favorite_set": {
 			{"kind": "memory", "id": it.memID, "favorite": true}, {"kind": "note", "id": it.noteID, "favorite": true},
 			{"kind": "task", "id": it.taskID, "favorite": true}, {"kind": "trial", "id": it.trialID, "favorite": true},

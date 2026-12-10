@@ -394,6 +394,9 @@ func lkLocks(ctx context.Context, q lkQuerier, now time.Time, query string, args
 	if err := lhAttachHolds(ctx, q, out, ids, in); err != nil {
 		return nil, err
 	}
+	if err := llAttachLanding(ctx, q, out, ids, in); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -1156,7 +1159,8 @@ func DiscardRepoLock(ctx context.Context, db *sql.DB, id string) (core.RepoLock,
 		return cur, fmt.Errorf("store.DiscardRepoLock: %w: lock %q is %s", ErrRepoLockNotRequested, id, cur.State)
 	}
 	for _, q := range []string{`DELETE FROM repo_lock_aliases WHERE lock_id = ?`, `DELETE FROM repo_lock_projects WHERE lock_id = ?`,
-		`DELETE FROM repo_lock_waiters WHERE lock_id = ?`, `DELETE FROM repo_lock_holds WHERE lock_id = ?`} {
+		`DELETE FROM repo_lock_waiters WHERE lock_id = ?`, `DELETE FROM repo_lock_holds WHERE lock_id = ?`,
+		`DELETE FROM repo_lock_entries WHERE lock_id = ?`} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return core.RepoLock{}, fmt.Errorf("store.DiscardRepoLock: %w", err)
 		}

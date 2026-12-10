@@ -73,6 +73,33 @@ type lkRow struct {
 	Slots     int         `json:"slots,omitempty"`
 	HeldSlots int         `json:"held_slots,omitempty"`
 	Holds     []lkHoldRow `json:"holds,omitempty"`
+	// A repo lock's landing queue: its counts, and its open entries (the
+	// batch, then the queued ones in order).
+	Landing core.RepoLockLanding `json:"landing"`
+	Entries []lkEntryRow         `json:"entries,omitempty"`
+}
+
+// lkEntryRow is one open landing-queue entry as the page shows it: its ref
+// and tip always, its submitter and task only where this request's handle
+// shows them.
+type lkEntryRow struct {
+	ID              string `json:"id"`
+	State           string `json:"state"`
+	Position        int    `json:"position,omitempty"`
+	Ref             string `json:"ref"`
+	Tip             string `json:"tip"`
+	Submitter       string `json:"submitter,omitempty"`
+	SubmitterName   string `json:"submitter_session,omitempty"`
+	SubmitterHidden bool   `json:"submitter_hidden,omitempty"`
+	Task            string `json:"task,omitempty"`
+}
+
+// ShortTip is the entry's tip as a line shows it.
+func (e lkEntryRow) ShortTip() string {
+	if len(e.Tip) > 12 {
+		return e.Tip[:12]
+	}
+	return e.Tip
 }
 
 // IsHost reports whether the row is a host lock's.
@@ -143,6 +170,12 @@ func (s *Service) lkRowFor(ctx context.Context, l core.RepoLock, now time.Time) 
 			row.Holds = append(row.Holds, hr)
 		}
 		row.Lapsed = !row.Held && len(row.Holds) > 0
+	} else if row.Landing = l.Landing; l.Landing.Queued+l.Landing.InBatch > 0 {
+		entries, err := s.lkEntries(ctx, l.ID)
+		if err != nil {
+			return lkRow{}, err
+		}
+		row.Entries = entries
 	}
 	if l.Holder != "" {
 		row.Holder, row.Since, row.Until, row.Lapsed = l.Holder, l.HeldSince, l.LeaseExpiresAt, !row.Held
@@ -168,6 +201,36 @@ func (s *Service) lkRowFor(ctx context.Context, l core.RepoLock, now time.Time) 
 		row.CreatedByName = name
 	}
 	return row, nil
+}
+
+// lkEntries reads a lock's open landing-queue entries for the page.
+func (s *Service) lkEntries(ctx context.Context, lockID string) ([]lkEntryRow, error) {
+	es, err := store.RepoLockEntries(ctx, s.db(ctx), lockID, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]lkEntryRow, 0, len(es))
+	for _, e := range es {
+		row := lkEntryRow{ID: e.ID, State: string(e.State), Position: e.Position, Ref: e.Ref, Tip: e.Tip}
+		sess, ok, err := s.lkSession(ctx, e.Session)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			row.Submitter, row.SubmitterName = e.Session, sess.Name
+		}
+		row.SubmitterHidden = !ok
+		if e.Task != "" {
+			// The filtered handle reads no task of a project it hides.
+			if _, err := store.TaskByID(ctx, s.db(ctx), e.Task); err == nil {
+				row.Task = e.Task
+			} else if !errors.Is(err, store.ErrTaskNotFound) {
+				return nil, err
+			}
+		}
+		out = append(out, row)
+	}
+	return out, nil
 }
 
 // lkData reads the page through this request's handle.

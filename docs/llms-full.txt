@@ -6759,15 +6759,17 @@ changes one at a time. An agent declares a repository's lock once, takes it
 before it lands, and lets it go when the refs have landed. While one agent
 holds the lock, another agent's attempt to take it is refused, naming the
 holder (when the asker may see that session), since when it has held it and
-until when. A [host lock](#host-locks) is the same mechanism for one machine
-instead of one repository, and [`seam lock run`](#running-a-command-under-a-lock)
-holds either kind for exactly as long as a command runs.
+until when. A repo lock's [landing queue](#the-landing-queue) lets one lander
+land many agents' changes in a batch. A [host lock](#host-locks) is the same
+mechanism for one machine instead of one repository, and
+[`seam lock run`](#running-a-command-under-a-lock) holds either kind for exactly
+as long as a command runs.
 
 Repo locks are an [optional feature](/reference/console/#optional-features),
 off by default. Turn them on in the console under **Settings → Features**
 (**Repo locks**), or in the configuration file with `features.repo_locks:
 true`, or with `SEAMLESS_FEATURES_REPO_LOCKS=true`. While the feature is off,
-the four `locks_*` tools are neither listed nor callable, the Locks screen is
+the five `locks_*` tools are neither listed nor callable, the Locks screen is
 gone, and `seam lock` says the feature is off. Turning it off deletes no lock.
 
 ## A lock belongs to a repository
@@ -6875,6 +6877,50 @@ prints its place on stderr when the place changes, and exits 0 once the
 session holds the lock, so the agent is re-invoked then. `seam lock list` and
 the console's Locks page show each lock's queue: how many sessions wait, and
 which is next (named where the reader may see that session).
+
+## The landing queue {#the-landing-queue}
+
+When every tree on a branch must have passed the full gate exactly as it is,
+agents that finish together pay for it: each one that loses the race for the
+lock rebases onto the winner's commit and runs the gate again, so with N agents
+the last may gate N times. A lock's landing queue has them hand their changes to
+one lander instead, which stacks them, gates the stack once and lands it:
+
+- **Submit.** An agent whose change is gated pushes it to a ref of its own
+  (`refs/heads/land/<task>`) and submits it to the lock:
+  `seam lock submit --task <id> --base <sha>`, with the ref, its tip (the
+  checkout's HEAD by default) and the base it was gated on, all full commit ids.
+  The entry joins the back of the queue. A lock holds one open entry per ref,
+  and one per task: a resubmit of the same ref by its submitter updates its tip
+  and base in its place, and is refused while the entry is in a batch.
+- **Take.** The lander, holding the lock (or running under
+  `seam lock run --name land`), takes a batch: `seam lock take --max 8` moves
+  that many queued entries, in queue order, into its batch, after any batch a
+  holder before it took and never settled.
+- **Settle.** Having landed what it could, the lander settles each entry of its
+  batch: `--landed <sha>` with the commit it landed as, `--ejected <reason>`
+  (`conflict`, `gate_failed`, `ref_missing`, `tip_moved` or `other`), or
+  `--requeue`, back to its place in the queue.
+- **The submitter is told.** A landed or ejected entry's submitter is told once,
+  at its next prompt or Seamless call (`Landed: your entry ... landed as ...`),
+  as for a [lost claim](/reference/hooks/#claim-notices), and
+  `seam lock wait-entry <entry>` waits for it in the background: exit 0 landed,
+  1 ejected, 124 when `--timeout` runs out. Settling writes nothing else: it
+  clears no gate and closes no task.
+- **Withdraw.** The submitter takes a queued entry back out with
+  `seam lock withdraw <entry>`.
+
+Seamless runs no code of the repository and pushes nothing: the lander does
+the stacking, the gate and the push. The queue belongs to whichever lock the
+change is submitted to, `main` by default; a deployment whose landers must not
+hold `main` while they gate declares a lock of its own (`--name land`) and
+submits there. An entry carries a ref, commit ids, a task id, sessions and a
+reason code, never free text. Its ref and commits are shown to everyone who
+reaches the lock, since they are in the shared repository; its submitter and
+task only to a reader who may see them. A conversation that may not write the
+global scope (bound to a confidential project) submits only
+`refs/heads/land/<task id>` with that task: a ref made of ids. A settled entry
+stays readable for a week.
 
 ## Host locks {#host-locks}
 
@@ -8536,6 +8582,27 @@ seam lock run --host-lock gate -- make check  # waits its turn, holds it while t
 failed and the gate never ran, so a script tells one from the other. Leave
 targeted test runs outside it: only the jobs that saturate the machine need to
 take turns. Repo locks must be on in the server.
+
+## Land in batches {#land-in-batches}
+
+When a branch takes only trees that passed the full gate as they are, agents
+that finish together each rebase and gate again whenever another lands first.
+A repo lock's [landing queue](/concepts/repo-locks/#the-landing-queue) has them
+hand their changes to one lander instead:
+
+```sh
+# each agent, once its change is gated on BASE and pushed to refs/heads/land/<task>
+seam lock submit --task <task> --base BASE
+seam lock wait-entry <entry>                   # exit 0 landed, 1 ejected
+
+# the lander, holding the lock
+seam lock take --max 8 --json                  # the batch: each entry's ref, tip and base
+seam lock settle <entry> --landed <sha>        # or --ejected conflict, or --requeue
+```
+
+The lander stacks the batch on the branch, gates the stack once, pushes it, and
+settles each entry; its submitter is told. Seamless runs and pushes nothing
+itself.
 
 ## Commit-time lock checks {#commit-time-lock-checks}
 
@@ -16279,7 +16346,7 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 
 ## The tool surface
 
-Seamless registers **40 tools**, and a 41st, `access_request`, on a daemon whose
+Seamless registers **41 tools**, and a 42nd, `access_request`, on a daemon whose
 `peer_auth` locks a project, or on any daemon without `peer_auth`, which lists
 it only while access requests are on (`isolation.requests`, or the
 `family_fences` feature). They are documented in groups:
@@ -16290,7 +16357,7 @@ it only while access requests are on (`isolation.requests`, or the
 | Notes, projects, and capture | `notes_create`, `notes_read`, `notes_update`, `notes_edit`, `notes_append`, `notes_delete`, `project_list`, `project_create`, `capture_url`, `access_request` (locked projects, or access requests without `peer_auth`) |
 | [Tasks](/reference/mcp/tasks/) | `tasks_add`, `tasks_update`, `tasks_ready`, `tasks_list`, `tasks_claim`, `tasks_release` |
 | Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_apply`, `usage_summary`, `favorite_set` |
-| [Repo locks](/reference/mcp/locks/) | `locks_list`, `locks_declare`, `locks_acquire`, `locks_release` (an optional feature) |
+| [Repo locks](/reference/mcp/locks/) | `locks_list`, `locks_declare`, `locks_acquire`, `locks_release`, `locks_land` (an optional feature) |
 | [Message board](/reference/mcp/board/) | `board_post`, `board_read`, `board_channel` (an optional feature) |
 
 That is the count the server **registers**; what a client is offered can be
@@ -17277,6 +17344,9 @@ Every lock also answers with:
 - `next_waiter_session` - the session first in the queue, only where the caller
   may read that session (as for the holder).
 
+A repo lock also answers with `landing`: how many entries of its [landing
+queue](#the-landing-queue) are `queued`, and how many are `in_batch`.
+
 A host lock also answers with `host`, `slots`, `held_slots` (live holds),
 `free_slots`, `full`, and `holds`: each hold's `since`, `until` and `yours`,
 with its `holder` and `holder_session` where the caller may read that session.
@@ -17307,6 +17377,35 @@ A declaration from a conversation that may not write the global scope (bound
 to a confidential project, or confined by `isolation.requests`) is refused in
 the fence's own words, and such a conversation's `locks_acquire` records no new
 repository identity on the lock.
+
+## The landing queue {#the-landing-queue}
+
+`locks_land` is a repo lock's [landing queue](/concepts/repo-locks/#the-landing-queue),
+one tool with five actions; it names its lock as `locks_acquire` does, and
+`withdraw`, `settle` and `show` of an entry find the entry's lock themselves.
+
+- `submit` - `ref` (a full ref, never a pattern), `tip` and `base` (full commit
+  ids, 40 or 64 hex digits), and optionally `task`, a task you may read. It
+  answers the `entry` and `resubmitted`, true when it updated your queued entry
+  of the same ref in its place.
+- `withdraw` - your queued `entry`, which becomes `ejected` with reason
+  `withdrawn`.
+- `take` - for the lock's live holder: fills your batch up to `max` entries
+  (default and at most 256) and answers the whole `batch`, in queue order, and
+  `taken`, how many this call moved into it.
+- `settle` - for the holder, on `entries` of its batch, all or none: `outcome`
+  `landed` with `landed_sha`, `ejected` with `reason` (`conflict`,
+  `gate_failed`, `ref_missing`, `tip_moved` or `other`), or `requeue`.
+- `show` - one `entry`, or the lock's queue as `entries`: the batch, the queued
+  entries with their `position`, then up to `settled` (default 10) settled
+  entries, the most recent first.
+
+An entry answers with its `id`, `lock`, `state` (`queued`, `in_batch`,
+`landed`, `ejected`), `position` while queued, `ref`, `tip`, `base`,
+`landed_sha` or `reason`, its times, and `yours`. Its `session` and
+`submitter_session`, its `taken_by` and `taken_by_session`, and its `task` are
+named only where you may read them. A conversation that may not write the
+global scope submits only `ref` `refs/heads/land/<task id>` with that `task`.
 
 ## locks_list {#locks_list}
 
@@ -17384,6 +17483,36 @@ Release a repo lock the current session holds, live or lapsed, so another sessio
 | `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
 | `session` | string | no | the acting agent's session: the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, another session name, or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- then a sole active ambient. Pass it when a call reports the agent as ambiguous: the bare call then fails rather than guesses. |
 | `session_id` | string | no | the acting agent's session ULID; takes precedence over session and the bound session |
+
+## locks_land {#locks_land}
+
+A repo lock's landing queue: changes waiting to land on the refs it guards, so one lander stacks and gates many of them once instead of each agent rebasing and gating again whenever another lands first. action=submit adds your gated change: the ref holding it (refs/heads/land/&lt;task&gt;), its tip and the base it was gated on, all full commit ids, and optionally its task; a resubmit of the same ref updates it in its place, refused while it is in a batch. action=withdraw takes your queued entry back out. action=take is for the lock's live holder (locks_acquire first): it fills your batch, at most max entries, first with a batch a holder before you never settled, then in queue order, and answers the whole batch. action=settle is the holder's too, on entries of its batch: outcome landed (landed_sha, the commit each landed as), ejected (reason) or requeue (back to its place); each landed or ejected submitter is told once, at its next Seamless call. action=show reads one entry, or the lock's queue. Seamless runs nothing and pushes nothing: the lander does. Name the lock by id, or by the checkout and name (default main); withdraw, settle and show of an entry find its lock themselves.
+
+**Optional** - part of *Repo locks*, hidden when the `repo_locks` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `action` | string | **yes** | submit, withdraw, take, settle or show. One of: `submit`, `withdraw`, `take`, `settle`, `show`. |
+| `base` | string | no | submit: the full commit id the change was gated on |
+| `cwd` | string | no | Absolute working directory inside the repository's checkout. The daemon reads the checkout's git identity from it only on its own machine with peer_auth off; otherwise pass repo_root (and main_worktree_root, repo_origin) resolved on your machine. `seam lock` sends all of them |
+| `entries` | array | no | entry ids to settle, all in your batch |
+| `entry` | string | no | entry id: the one to withdraw, or to show |
+| `host` | string | no | Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host |
+| `id` | string | no | lock id (from locks_list); or name the checkout instead |
+| `landed_sha` | string | no | settle landed: the full commit id the entries landed as |
+| `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
+| `max` | number | no | take: the most entries the batch holds (default and at most 256) |
+| `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate |
+| `outcome` | string | no | settle: landed, ejected or requeue. One of: `landed`, `ejected`, `requeue`. |
+| `reason` | string | no | settle ejected: why it did not land: conflict, gate_failed, ref_missing, tip_moved or other. One of: `conflict`, `gate_failed`, `ref_missing`, `tip_moved`, `other`. |
+| `ref` | string | no | submit: the full ref holding the change, refs/heads/land/&lt;task&gt;; a conversation that may not write the global scope submits only refs/heads/land/&lt;task id&gt; with that task |
+| `repo_origin` | string | no | The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path |
+| `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
+| `session` | string | no | the acting agent's session: the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, another session name, or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- then a sole active ambient. Pass it when a call reports the agent as ambiguous: the bare call then fails rather than guesses. |
+| `session_id` | string | no | the acting agent's session ULID; takes precedence over session and the bound session |
+| `settled` | number | no | show of a lock: how many settled entries follow the open ones, the most recent first (default 10) |
+| `task` | string | no | submit: the task the change is for (optional); one open entry per task |
+| `tip` | string | no | submit: the full commit id the ref points at |
 
 ---
 
@@ -18406,7 +18535,9 @@ it, how many and which is next (`2 waiting, next cc/...`, the name only when you
 may see that session). `--here` (or `--cwd`) lists only the locks of the
 repository the directory is in. A host lock's line reads `HOST <machine>
 <name>`, `free 0/2`, `held 1/2` or `busy 2/2` (its live holds and slots), and
-the holders you may see. `--host` lists only this machine's host locks.
+the holders you may see. `--host` lists only this machine's host locks. A
+repo lock with entries in its landing queue adds `landing: N queued, M in
+batch`.
 
 ### seam lock declare {#seam_lock_declare}
 
@@ -18488,6 +18619,72 @@ The command's environment carries `SEAMLESS_LOCK_HELD` (`<lock id>:<pid>:<sessio
 comma-separated for nested runs). A run, acquire or release of the same lock
 inside the command passes through instead of waiting for itself. With no agent
 session to act as (a terminal), the run starts a session of its own.
+
+### seam lock submit {#seam_lock_submit}
+
+```bash
+seam lock submit [--base SHA] [--cwd DIR] [--id ID] [--json] [--name NAME] [--ref REF] [--session NAME] [--task ID] [--tip SHA]
+```
+
+Submits a gated change to the [landing queue](/concepts/repo-locks/#the-landing-queue)
+of this repository's lock (`--name`, default `main`): `--ref` the full ref
+holding it (default `refs/heads/land/<task>`, so name `--ref` or `--task`),
+`--tip` the commit it points at (default the checkout's HEAD), and `--base`, the
+commit it was gated on (required), each a full commit id. It prints the entry's
+id and its place. A resubmit of a queued entry's ref updates it in its place.
+
+### seam lock take {#seam_lock_take}
+
+```bash
+seam lock take [--cwd DIR] [--id ID] [--json] [--max N] [--name NAME] [--session NAME]
+```
+
+For the lock's holder: fills your batch, at most `--max` entries, and prints
+one line per entry of it, in queue order: its id, ref, tip and base. Inside a
+`seam lock run` that started a session of its own, it acts as that session.
+
+### seam lock settle {#seam_lock_settle}
+
+```bash
+seam lock settle [--ejected REASON] [--json] [--landed SHA] [--requeue] [--session NAME] <entry>...
+```
+
+For the holder: settles entries of its batch, all or none, with exactly one of
+`--landed SHA` (the commit they landed as), `--ejected REASON` (`conflict`,
+`gate_failed`, `ref_missing`, `tip_moved` or `other`) or `--requeue` (back to
+their places). Each landed or ejected submitter is told once. Inside a
+`seam lock run` that started a session of its own, it acts as that session.
+
+### seam lock withdraw {#seam_lock_withdraw}
+
+```bash
+seam lock withdraw [--json] [--session NAME] <entry>
+```
+
+Takes your queued entry back out of its queue. An entry in a batch is being
+landed, and is refused.
+
+### seam lock wait-entry {#seam_lock_wait_entry}
+
+```bash
+seam lock wait-entry [--json] [--timeout D] <entry>
+```
+
+Waits until the entry settles, asking every few seconds and saying on stderr
+when its place changes, then prints its line. It exits 0 when it landed, 1 when
+it was ejected, 124 when `--timeout` ran out, and 75, with one
+`seam lock wait-entry:` line, when the queue itself failed (no such entry, repo
+locks off, a daemon that does not answer). Made for an agent's background mode.
+
+### seam lock queue {#seam_lock_queue}
+
+```bash
+seam lock queue [--cwd DIR] [--id ID] [--json] [--name NAME] [--settled N]
+```
+
+Prints the lock's landing queue: the batch, the queued entries in order, then
+the `--settled N` most recently settled entries (default 10), one line each
+with its state, ref and tip, and its submitter and task where you may see them.
 
 ### seam lock check {#seam_lock_check}
 
@@ -19554,7 +19751,7 @@ Client-side checks, each reported `ok` or `FAIL`, exiting non-zero if any failed
 3. **mcp_tools** - `tools/list` returns the tool count this CLI was built to
    expect, minus the tools of any [optional
    feature](/reference/console/#optional-features) that is switched off (the
-   line reads `40 registered, 30 exposed (research, repo_locks, message_board
+   line reads `41 registered, 30 exposed (research, repo_locks, message_board
    disabled)`), and judged against one more registered tool when the list
    carries `access_request`. A mismatch that feature state does not explain
    means the running daemon is a different build.
@@ -23098,7 +23295,11 @@ clearing its own gate tells it nothing. It carries no word of the task or its
 gate. A tell an earlier release recorded and never delivered (the tell
 feature, which the [message board](#board-messages) replaced) is still carried
 once, as `Message: session <name> left a message for you in note <id> ...`,
-naming the sender only when this session may see it. A session waiting with
+naming the sender only when this session may see it. A change it submitted to a
+lock's [landing queue](/concepts/repo-locks/#the-landing-queue) that the lander
+settled is told once too: `Landed: your entry <id> in the landing queue of LOCK
+<repo> <name> landed as <commit> at <time>.`, or `Ejected: ...` with the reason,
+unless the session settled it itself. A session waiting with
 [`seam task wait`](/reference/cli-seam/#seam_task_wait) is woken by any of these
 notices, and by a board message (`notice`), and its next tool call carries
 them.
@@ -26627,7 +26828,10 @@ queue while sessions wait for it (how many, and the next one, with its account
 when it is a restricted account's), the repository identities that resolve to
 it, and the projects whose restricted accounts may hold it. A host lock
 (**HOST example-host gate**) shows its machine, how many of its slots are held,
-and each hold, live or lapsed, with its session, since and until. A lock belongs
+and each hold, live or lapsed, with its session, since and until. A repo lock
+with changes in its [landing queue](/concepts/repo-locks/#the-landing-queue)
+lists them: the batch, then the queued ones in order, each with its ref, its
+tip, the session that submitted it and its task. A lock belongs
 to no project, so the page lists every one; a holder or a next waiter in a
 project this browser has not unlocked reads "a session this console does not
 show", and such a listed project is left out.
@@ -28188,14 +28392,16 @@ so losing `seam.db` loses them:
   `task_body_revisions` keeps the bodies a `tasks_update` replaced or appended
   to, at most 20 for a task; a merge carries them only with a task it adds.
 - `repo_locks`, `repo_lock_aliases`, `repo_lock_projects`,
-  `repo_lock_waiters` and `repo_lock_holds` - the [repo locks](/concepts/repo-locks/):
+  `repo_lock_waiters`, `repo_lock_holds` and `repo_lock_entries` - the [repo locks](/concepts/repo-locks/):
   each lock's kind (`repo`, or `host` with its machine and slots), name,
   guarded refs, state, holder, since and until; the repository identities that
   resolve to it (a normalized origin URL, or a host and a checkout root); the
   projects whose restricted accounts may hold it; its queue, one row per
   waiting session with when it joined and when its place lapses unless it asks
-  again; and a host lock's holds, one row per holding session with since and
-  until. An archive carries them, but a merge into
+  again; a host lock's holds, one row per holding session with since and
+  until; and a repo lock's landing queue, one row per submitted change with its
+  ref, commit ids, task, submitting and taking sessions, state, reason code and
+  times (a settled one is deleted a week after it settled). An archive carries them, but a merge into
   another instance does not: a lock is that server's declaration, and its
   holder and its waiters that server's sessions.
 - `trials` - research lab records with queryable JSON metrics.
@@ -28521,6 +28727,12 @@ optional slots (several holders at once), so jobs that saturate the machine,
 such as full test gates, take turns. `seam lock run --host-lock gate -- make
 check` holds it for as long as the command runs. See [Host
 locks](/concepts/repo-locks/#host-locks).
+
+**Landing queue** - a Seamless *repo lock*'s queue of changes waiting to land:
+agents submit their gated changes (`seam lock submit`), and the lock's holder
+takes a batch, gates it once, lands it and settles each entry, landed or
+ejected, which tells its submitter. See [The landing
+queue](/concepts/repo-locks/#the-landing-queue).
 
 **Isolation** - a Seamless project's fence: `open` (the default),
 *confidential* (nothing leaves) or *sealed* (nothing enters or leaves). It
@@ -29308,8 +29520,8 @@ Two places outside `internal/mcp` also track the surface:
   doctor` reports registered against exposed: it reads the effective feature
   state from `GET /console/settings?format=json` and subtracts the tools of the
   features that are off, derived from the registry rather than from a second
-  number to keep current (`40 registered, 30 exposed (research, repo_locks,
-  message_board disabled)`; `40 tools (expected 40)` when everything is on). With that state
+  number to keep current (`41 registered, 30 exposed (research, repo_locks,
+  message_board disabled)`; `41 tools (expected 41)` when everything is on). With that state
   unreadable - an
   unreachable endpoint, or a pre-features daemon whose settings JSON carries no
   `featuresConfig` - it judges a **range** instead of a number and says why,

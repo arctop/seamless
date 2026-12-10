@@ -525,7 +525,9 @@ it, how many and which is next (`2 waiting, next cc/...`, the name only when you
 may see that session). `--here` (or `--cwd`) lists only the locks of the
 repository the directory is in. A host lock's line reads `HOST <machine>
 <name>`, `free 0/2`, `held 1/2` or `busy 2/2` (its live holds and slots), and
-the holders you may see. `--host` lists only this machine's host locks.
+the holders you may see. `--host` lists only this machine's host locks. A
+repo lock with entries in its landing queue adds `landing: N queued, M in
+batch`.
 
 ### seam lock declare {#seam_lock_declare}
 
@@ -607,6 +609,72 @@ The command's environment carries `SEAMLESS_LOCK_HELD` (`<lock id>:<pid>:<sessio
 comma-separated for nested runs). A run, acquire or release of the same lock
 inside the command passes through instead of waiting for itself. With no agent
 session to act as (a terminal), the run starts a session of its own.
+
+### seam lock submit {#seam_lock_submit}
+
+```bash
+seam lock submit [--base SHA] [--cwd DIR] [--id ID] [--json] [--name NAME] [--ref REF] [--session NAME] [--task ID] [--tip SHA]
+```
+
+Submits a gated change to the [landing queue](/concepts/repo-locks/#the-landing-queue)
+of this repository's lock (`--name`, default `main`): `--ref` the full ref
+holding it (default `refs/heads/land/<task>`, so name `--ref` or `--task`),
+`--tip` the commit it points at (default the checkout's HEAD), and `--base`, the
+commit it was gated on (required), each a full commit id. It prints the entry's
+id and its place. A resubmit of a queued entry's ref updates it in its place.
+
+### seam lock take {#seam_lock_take}
+
+```bash
+seam lock take [--cwd DIR] [--id ID] [--json] [--max N] [--name NAME] [--session NAME]
+```
+
+For the lock's holder: fills your batch, at most `--max` entries, and prints
+one line per entry of it, in queue order: its id, ref, tip and base. Inside a
+`seam lock run` that started a session of its own, it acts as that session.
+
+### seam lock settle {#seam_lock_settle}
+
+```bash
+seam lock settle [--ejected REASON] [--json] [--landed SHA] [--requeue] [--session NAME] <entry>...
+```
+
+For the holder: settles entries of its batch, all or none, with exactly one of
+`--landed SHA` (the commit they landed as), `--ejected REASON` (`conflict`,
+`gate_failed`, `ref_missing`, `tip_moved` or `other`) or `--requeue` (back to
+their places). Each landed or ejected submitter is told once. Inside a
+`seam lock run` that started a session of its own, it acts as that session.
+
+### seam lock withdraw {#seam_lock_withdraw}
+
+```bash
+seam lock withdraw [--json] [--session NAME] <entry>
+```
+
+Takes your queued entry back out of its queue. An entry in a batch is being
+landed, and is refused.
+
+### seam lock wait-entry {#seam_lock_wait_entry}
+
+```bash
+seam lock wait-entry [--json] [--timeout D] <entry>
+```
+
+Waits until the entry settles, asking every few seconds and saying on stderr
+when its place changes, then prints its line. It exits 0 when it landed, 1 when
+it was ejected, 124 when `--timeout` ran out, and 75, with one
+`seam lock wait-entry:` line, when the queue itself failed (no such entry, repo
+locks off, a daemon that does not answer). Made for an agent's background mode.
+
+### seam lock queue {#seam_lock_queue}
+
+```bash
+seam lock queue [--cwd DIR] [--id ID] [--json] [--name NAME] [--settled N]
+```
+
+Prints the lock's landing queue: the batch, the queued entries in order, then
+the `--settled N` most recently settled entries (default 10), one line each
+with its state, ref and tip, and its submitter and task where you may see them.
 
 ### seam lock check {#seam_lock_check}
 
@@ -1673,7 +1741,7 @@ Client-side checks, each reported `ok` or `FAIL`, exiting non-zero if any failed
 3. **mcp_tools** - `tools/list` returns the tool count this CLI was built to
    expect, minus the tools of any [optional
    feature](/reference/console/#optional-features) that is switched off (the
-   line reads `40 registered, 30 exposed (research, repo_locks, message_board
+   line reads `41 registered, 30 exposed (research, repo_locks, message_board
    disabled)`), and judged against one more registered tool when the list
    carries `access_request`. A mismatch that feature state does not explain
    means the running daemon is a different build.

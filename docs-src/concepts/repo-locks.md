@@ -1,6 +1,6 @@
 ---
 title: Repo locks
-description: A lock on a repository's refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time; and host locks, for jobs that saturate one machine.
+description: A lock on a repository's refs - its main branch, or a tag pattern - that agents on several machines declare once and hold while they land changes, so landings happen one at a time; a landing queue, so one lander lands many changes in a batch; and host locks, for jobs that saturate one machine.
 ---
 
 A repo lock guards a repository's refs - its main branch, or a pattern such
@@ -9,15 +9,17 @@ changes one at a time. An agent declares a repository's lock once, takes it
 before it lands, and lets it go when the refs have landed. While one agent
 holds the lock, another agent's attempt to take it is refused, naming the
 holder (when the asker may see that session), since when it has held it and
-until when. A [host lock](#host-locks) is the same mechanism for one machine
-instead of one repository, and [`seam lock run`](#running-a-command-under-a-lock)
-holds either kind for exactly as long as a command runs.
+until when. A repo lock's [landing queue](#the-landing-queue) lets one lander
+land many agents' changes in a batch. A [host lock](#host-locks) is the same
+mechanism for one machine instead of one repository, and
+[`seam lock run`](#running-a-command-under-a-lock) holds either kind for exactly
+as long as a command runs.
 
 Repo locks are an [optional feature](/reference/console/#optional-features),
 off by default. Turn them on in the console under **Settings → Features**
 (**Repo locks**), or in the configuration file with `features.repo_locks:
 true`, or with `SEAMLESS_FEATURES_REPO_LOCKS=true`. While the feature is off,
-the four `locks_*` tools are neither listed nor callable, the Locks screen is
+the five `locks_*` tools are neither listed nor callable, the Locks screen is
 gone, and `seam lock` says the feature is off. Turning it off deletes no lock.
 
 ## A lock belongs to a repository
@@ -125,6 +127,50 @@ prints its place on stderr when the place changes, and exits 0 once the
 session holds the lock, so the agent is re-invoked then. `seam lock list` and
 the console's Locks page show each lock's queue: how many sessions wait, and
 which is next (named where the reader may see that session).
+
+## The landing queue {#the-landing-queue}
+
+When every tree on a branch must have passed the full gate exactly as it is,
+agents that finish together pay for it: each one that loses the race for the
+lock rebases onto the winner's commit and runs the gate again, so with N agents
+the last may gate N times. A lock's landing queue has them hand their changes to
+one lander instead, which stacks them, gates the stack once and lands it:
+
+- **Submit.** An agent whose change is gated pushes it to a ref of its own
+  (`refs/heads/land/<task>`) and submits it to the lock:
+  `seam lock submit --task <id> --base <sha>`, with the ref, its tip (the
+  checkout's HEAD by default) and the base it was gated on, all full commit ids.
+  The entry joins the back of the queue. A lock holds one open entry per ref,
+  and one per task: a resubmit of the same ref by its submitter updates its tip
+  and base in its place, and is refused while the entry is in a batch.
+- **Take.** The lander, holding the lock (or running under
+  `seam lock run --name land`), takes a batch: `seam lock take --max 8` moves
+  that many queued entries, in queue order, into its batch, after any batch a
+  holder before it took and never settled.
+- **Settle.** Having landed what it could, the lander settles each entry of its
+  batch: `--landed <sha>` with the commit it landed as, `--ejected <reason>`
+  (`conflict`, `gate_failed`, `ref_missing`, `tip_moved` or `other`), or
+  `--requeue`, back to its place in the queue.
+- **The submitter is told.** A landed or ejected entry's submitter is told once,
+  at its next prompt or Seamless call (`Landed: your entry ... landed as ...`),
+  as for a [lost claim](/reference/hooks/#claim-notices), and
+  `seam lock wait-entry <entry>` waits for it in the background: exit 0 landed,
+  1 ejected, 124 when `--timeout` runs out. Settling writes nothing else: it
+  clears no gate and closes no task.
+- **Withdraw.** The submitter takes a queued entry back out with
+  `seam lock withdraw <entry>`.
+
+Seamless runs no code of the repository and pushes nothing: the lander does
+the stacking, the gate and the push. The queue belongs to whichever lock the
+change is submitted to, `main` by default; a deployment whose landers must not
+hold `main` while they gate declares a lock of its own (`--name land`) and
+submits there. An entry carries a ref, commit ids, a task id, sessions and a
+reason code, never free text. Its ref and commits are shown to everyone who
+reaches the lock, since they are in the shared repository; its submitter and
+task only to a reader who may see them. A conversation that may not write the
+global scope (bound to a confidential project) submits only
+`refs/heads/land/<task id>` with that task: a ref made of ids. A settled entry
+stays readable for a week.
 
 ## Host locks {#host-locks}
 

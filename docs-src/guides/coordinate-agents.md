@@ -227,6 +227,27 @@ failed and the gate never ran, so a script tells one from the other. Leave
 targeted test runs outside it: only the jobs that saturate the machine need to
 take turns. Repo locks must be on in the server.
 
+## Land in batches {#land-in-batches}
+
+When a branch takes only trees that passed the full gate as they are, agents
+that finish together each rebase and gate again whenever another lands first.
+A repo lock's [landing queue](/concepts/repo-locks/#the-landing-queue) has them
+hand their changes to one lander instead:
+
+```sh
+# each agent, once its change is gated on BASE and pushed to refs/heads/land/<task>
+seam lock submit --task <task> --base BASE
+seam lock wait-entry <entry>                   # exit 0 landed, 1 ejected
+
+# the lander, holding the lock
+seam lock take --max 8 --json                  # the batch: each entry's ref, tip and base
+seam lock settle <entry> --landed <sha>        # or --ejected conflict, or --requeue
+```
+
+The lander stacks the batch on the branch, gates the stack once, pushes it, and
+settles each entry; its submitter is told. Seamless runs and pushes nothing
+itself.
+
 ## Commit-time lock checks {#commit-time-lock-checks}
 
 A [repo lock](/concepts/repo-locks/) tells cooperating agents that a

@@ -388,13 +388,13 @@ func TestLocksTools_HolderNamedOnlyWhereItsSessionIsReadable(t *testing.T) {
 	require.NotContains(t, text, "cc/lk-owner")
 }
 
-// With the feature off -- the default -- the four tools are neither listed
+// With the feature off -- the default -- the five tools are neither listed
 // nor callable; on, they are back, live, from the next call.
 func TestLocksTools_FollowTheFeature(t *testing.T) {
 	ctx := context.Background()
 	f, ok := features.Get(features.RepoLocks)
 	require.True(t, ok)
-	require.Equal(t, []string{"locks_list", "locks_declare", "locks_acquire", "locks_release"}, f.Tools)
+	require.Equal(t, []string{"locks_list", "locks_declare", "locks_acquire", "locks_release", "locks_land"}, f.Tools)
 
 	url, db := newServerCfg(t, defaultFeatures)
 	cli := dialClient(t, ctx, url, testKey)

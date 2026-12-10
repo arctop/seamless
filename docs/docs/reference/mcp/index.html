@@ -326,7 +326,7 @@ session ULID.</li>
 transport failures.</li>
 </ul>
 <h2 id="the-tool-surface">The tool surface</h2>
-<p>Seamless registers <strong>40 tools</strong>, and a 41st, <code>access_request</code>, on a daemon whose
+<p>Seamless registers <strong>41 tools</strong>, and a 42nd, <code>access_request</code>, on a daemon whose
 <code>peer_auth</code> locks a project, or on any daemon without <code>peer_auth</code>, which lists
 it only while access requests are on (<code>isolation.requests</code>, or the
 <code>family_fences</code> feature). They are documented in groups:</p>
@@ -357,7 +357,7 @@ it only while access requests are on (<code>isolation.requests</code>, or the
 </tr>
 <tr>
 <td><a href="../../reference/mcp/locks/">Repo locks</a></td>
-<td><code>locks_list</code>, <code>locks_declare</code>, <code>locks_acquire</code>, <code>locks_release</code> (an optional feature)</td>
+<td><code>locks_list</code>, <code>locks_declare</code>, <code>locks_acquire</code>, <code>locks_release</code>, <code>locks_land</code> (an optional feature)</td>
 </tr>
 <tr>
 <td><a href="../../reference/mcp/board/">Message board</a></td>

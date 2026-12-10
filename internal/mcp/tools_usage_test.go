@@ -290,5 +290,5 @@ func TestUsageSummaryDescriptionRecordsTotalsDecision(t *testing.T) {
 func TestToolCountMatchesRegistered(t *testing.T) {
 	srv := mcpserver.New(mcpserver.Config{})
 	require.Equal(t, mcpserver.ToolCount, srv.NumTools())
-	require.Equal(t, 40, mcpserver.ToolCount)
+	require.Equal(t, 41, mcpserver.ToolCount)
 }

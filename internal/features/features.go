@@ -65,7 +65,7 @@ const Screening Key = "screening"
 // RepoLocks covers the repo locks: locks on a repository's refs (its main
 // branch, a tag pattern) that agents declare once and hold while they land
 // changes, so landings happen one at a time across machines -- the Locks
-// console screen, the four locks_* MCP tools, and `seam lock`. They are one
+// console screen, the five locks_* MCP tools, and `seam lock`. They are one
 // feature because a lock nobody can see or hold means nothing, and a screen
 // with no tools to fill it would stay empty. Turning it off deletes no lock.
 const RepoLocks Key = "repo_locks"
@@ -256,9 +256,9 @@ var registry = []Feature{
 	{
 		Key:           RepoLocks,
 		Label:         "Repo locks",
-		Blurb:         "Locks on a repository's refs (its main branch, or a tag pattern) that agents declare once and hold while they land changes, so landings happen one at a time across machines.",
+		Blurb:         "Locks on a repository's refs (its main branch, or a tag pattern) that agents declare once and hold while they land changes, so landings happen one at a time across machines; a landing queue a lander lands in batches; and host locks, so jobs that saturate one machine take turns.",
 		Line:          "Agents take turns landing on a repository branch.",
-		Tools:         []string{"locks_list", "locks_declare", "locks_acquire", "locks_release"},
+		Tools:         []string{"locks_list", "locks_declare", "locks_acquire", "locks_release", "locks_land"},
 		NavIDs:        []string{"locks"},
 		RoutePrefixes: []string{"/console/locks"},
 		Surfaces: []string{

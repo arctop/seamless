@@ -25,6 +25,8 @@ package store
 //	reason        resource_kind  resource_id  new_holder       lease_expires_at  lost_at
 //	gate_cleared  task           the step's   ""               NULL              when the gate was cleared
 //	message       note           the note's   the sender's id  NULL              when the tell was sent
+//	landed        landing        the entry's  the commit       NULL              when it settled
+//	ejected       landing        the entry's  the reason code  NULL              when it settled
 //
 // A gate cleared on a step a session holds (ClaimGateCleared) is told to the
 // holder unless the holder cleared it (recordGateCleared, in UpdateTask's
@@ -93,9 +95,10 @@ const (
 // claimResourceKinds and claimLostReasons are the kinds and reasons
 // RecordClaimNotice accepts.
 var (
-	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceHostLock, ClaimResourceWarrant}
-	claimLostReasons   = append([]string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped, ClaimGateCleared},
-		warrantNoticeStates...)
+	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceHostLock, ClaimResourceWarrant,
+		ClaimResourceLanding}
+	claimLostReasons = append([]string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped, ClaimGateCleared,
+		ClaimLanded, ClaimEjected}, warrantNoticeStates...)
 )
 
 // ErrInvalidClaimNotice is a notice RecordClaimNotice refuses: one nobody could
@@ -175,7 +178,8 @@ func (n *ClaimNotice) prepare() error {
 		return fmt.Errorf("%w: reason %q: valid values are %s", ErrInvalidClaimNotice,
 			n.Reason, strings.Join(claimLostReasons, ", "))
 	case n.Reason == ClaimGateCleared && n.Kind != ClaimResourceTask,
-		(n.Kind == ClaimResourceWarrant) != warrantNoticeReason(n.Reason):
+		(n.Kind == ClaimResourceWarrant) != warrantNoticeReason(n.Reason),
+		(n.Kind == ClaimResourceLanding) != (n.Reason == ClaimLanded || n.Reason == ClaimEjected):
 		return fmt.Errorf("%w: reason %q does not fit resource kind %q", ErrInvalidClaimNotice, n.Reason, n.Kind)
 	case n.LostAt.IsZero():
 		return fmt.Errorf("%w: no time of loss", ErrInvalidClaimNotice)
@@ -355,8 +359,9 @@ func scanClaimNotices(rows *sql.Rows) ([]ClaimNotice, error) {
 func ClaimNoticeTexts(ctx context.Context, db *sql.DB, notices []ClaimNotice) []string {
 	out := make([]string, 0, len(notices))
 	for _, n := range notices {
-		if n.Kind == ClaimResourceWarrant {
-			// A warrant's new_holder is the warrant that replaced it, no session.
+		if n.Kind == ClaimResourceWarrant || n.Kind == ClaimResourceLanding {
+			// A warrant's new_holder is the warrant that replaced it, and a
+			// landing entry's the commit it landed as or its reason: no session.
 			out = append(out, n.Text(""))
 			continue
 		}
@@ -395,6 +400,8 @@ func (n ClaimNotice) Text(newHolder string) string {
 	switch {
 	case n.Kind == ClaimResourceWarrant:
 		return n.warrantText()
+	case n.Kind == ClaimResourceLanding:
+		return n.landingText()
 	case n.Reason == ClaimGateCleared:
 		return n.gateClearedText()
 	case n.Kind == legacyTellKind && n.Reason == legacyTellReason:
@@ -458,6 +465,22 @@ func (n ClaimNotice) where() string {
 func (n ClaimNotice) gateClearedText() string {
 	return "Gate cleared: the gate on task " + n.ResourceID + " " + n.where() + " was cleared at " +
 		access.Clock(n.LostAt) + ". Read it with tasks_list id=" + n.ResourceID + "."
+}
+
+// landingText is the notice of a landing-queue entry that settled: landed as
+// the commit new_holder names, or ejected for the reason it names. It names
+// the entry and its lock, never the change's text.
+func (n ClaimNotice) landingText() string {
+	what := "your entry " + n.ResourceID
+	if n.Label != "" {
+		what += " in the landing queue of LOCK " + n.Label
+	}
+	at := access.Clock(n.LostAt)
+	if n.Reason == ClaimLanded {
+		return "Landed: " + what + " landed as " + n.NewHolder + " at " + at + "."
+	}
+	return "Ejected: " + what + " was ejected at " + at + " (" + n.NewHolder + "): it did not land. Fix the change, " +
+		"then submit it again (locks_land action=submit, or `seam lock submit`)."
 }
 
 // legacyTellText is the notice of a tell an earlier release recorded: who

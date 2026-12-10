@@ -2107,7 +2107,10 @@ queue while sessions wait for it (how many, and the next one, with its account
 when it is a restricted account's), the repository identities that resolve to
 it, and the projects whose restricted accounts may hold it. A host lock
 (**HOST example-host gate**) shows its machine, how many of its slots are held,
-and each hold, live or lapsed, with its session, since and until. A lock belongs
+and each hold, live or lapsed, with its session, since and until. A repo lock
+with changes in its [landing queue](https://thereisnospoon.org/docs/concepts/repo-locks/#the-landing-queue)
+lists them: the batch, then the queued ones in order, each with its ref, its
+tip, the session that submitted it and its task. A lock belongs
 to no project, so the page lists every one; a holder or a next waiter in a
 project this browser has not unlocked reads "a session this console does not
 show", and such a listed project is left out.

@@ -51,7 +51,7 @@ func TestRegistry_RepoLocksEntry(t *testing.T) {
 	require.Equal(t, Key("repo_locks"), f.Key)
 	require.Equal(t, "Repo locks", f.Label)
 	require.NotEmpty(t, f.Blurb)
-	require.Equal(t, []string{"locks_list", "locks_declare", "locks_acquire", "locks_release"}, f.Tools)
+	require.Equal(t, []string{"locks_list", "locks_declare", "locks_acquire", "locks_release", "locks_land"}, f.Tools)
 	require.Equal(t, []string{"locks"}, f.NavIDs)
 	require.Equal(t, []string{"/console/locks"}, f.RoutePrefixes)
 	require.Empty(t, f.Skill)
@@ -155,9 +155,9 @@ func TestDefaults_MatchConfigDefaults(t *testing.T) {
 func TestHiddenTools(t *testing.T) {
 	hidden := HiddenTools(config.Features{Research: false})
 	require.Equal(t, map[string]bool{"lab_open": true, "trial_record": true, "trial_query": true,
-		"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true,
+		"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true, "locks_land": true,
 		"board_post": true, "board_read": true, "board_channel": true}, hidden)
-	require.Equal(t, map[string]bool{"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true,
+	require.Equal(t, map[string]bool{"locks_list": true, "locks_declare": true, "locks_acquire": true, "locks_release": true, "locks_land": true,
 		"board_post": true, "board_read": true, "board_channel": true},
 		HiddenTools(config.Features{Research: true}), "repo locks stay hidden until they are on")
 
@@ -175,7 +175,7 @@ func TestToolOwners(t *testing.T) {
 	require.Equal(t, RepoLocks, owners["locks_acquire"])
 	require.Equal(t, MessageBoard, owners["board_post"])
 	require.NotContains(t, owners, "session_tell", "retired with the tell feature")
-	require.Len(t, owners, 10)
+	require.Len(t, owners, 11)
 }
 
 func TestRegistry_MessageBoardEntry(t *testing.T) {

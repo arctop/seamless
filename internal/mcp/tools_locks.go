@@ -1,7 +1,8 @@
 package mcp
 
-// Repo locks (plan repo-locks): the four tools an agent declares, lists, holds
-// and releases a lock on a repository's refs with. A lock has no project
+// Repo locks (plan repo-locks): the tools an agent declares, lists, holds
+// and releases a lock on a repository's refs with (the landing queue's
+// locks_land is tools_locks_land.go). A lock has no project
 // (internal/core/locks.go), so these tools take none and pass through no
 // project fence: what they must never do instead is echo another project's
 // content, so an answer names a project only where the caller may list it
@@ -78,6 +79,7 @@ var lkTools = []lkToolSpec{
 	{lkDeclareTool, func(s *Server) mcpserver.ToolHandlerFunc { return s.lkHandleDeclare }},
 	{lkAcquireTool, func(s *Server) mcpserver.ToolHandlerFunc { return s.lkHandleAcquire }},
 	{lkReleaseTool, func(s *Server) mcpserver.ToolHandlerFunc { return s.lkHandleRelease }},
+	{lkLandTool, func(s *Server) mcpserver.ToolHandlerFunc { return s.llHandle }},
 }
 
 // lkCatalog is the lock tools' definitions, for Catalog.
@@ -575,6 +577,10 @@ func (v *lkSeer) lkJSON(l core.RepoLock, now time.Time) (map[string]any, error) 
 		if err := v.lhHoldsJSON(j, l, now); err != nil {
 			return nil, err
 		}
+	} else {
+		// The landing queue's counts: how many entries wait, and how many are
+		// in the holder's batch (locks_land).
+		j["landing"] = map[string]any{"queued": l.Landing.Queued, "in_batch": l.Landing.InBatch}
 	}
 	if next := l.NextWaiter(); next != "" {
 		who, err := v.session(next)
