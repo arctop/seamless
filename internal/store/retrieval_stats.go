@@ -106,7 +106,9 @@ func RebuildRetrievalStats(ctx context.Context, db *sql.DB) error {
 // rebuildRetrievalStats is RebuildRetrievalStats with an injectable decay
 // anchor, so tests can pin `now` instead of sleeping.
 func rebuildRetrievalStats(ctx context.Context, db *sql.DB, now time.Time) error {
-	rows, err := db.QueryContext(ctx, `
+	// The walk replays every injection and read ever recorded: it reads beside
+	// the writer (readHandle), and only the swap below takes the writer.
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT ts, kind, session_id, item_id, payload FROM events
 		WHERE kind IN (?, ?, ?)
 		ORDER BY ts ASC, id ASC`,

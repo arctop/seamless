@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
@@ -181,6 +182,9 @@ type Handler struct {
 	now     func() time.Time
 	timeout time.Duration
 	logger  *slog.Logger
+	// lastFeatures is the last effective features read (effectiveFeatures),
+	// kept for a request whose read fails.
+	lastFeatures atomic.Pointer[config.Features]
 }
 
 // NewHandler builds a hook Handler from cfg.
@@ -1806,14 +1810,22 @@ func (h *Handler) featureOn(ctx context.Context, key features.Key) bool {
 }
 
 // effectiveFeatures is the optional features featureOn reads: the file/env
-// base with the console's stored override over it, failure-soft to the base.
+// base with the console's stored override over it. A read that fails keeps
+// the last one that did not: falling back to the file/env config would turn
+// off, for that request, a feature the owner turned on only in the console.
+// With no read yet, it falls back to the base.
 func (h *Handler) effectiveFeatures(ctx context.Context) config.Features {
 	cfg, _, err := store.FeaturesConfig(ctx, h.db, h.features)
-	if err != nil {
-		h.logger.Warn("hooks: features override unreadable; using the file/env config", "error", err)
-		cfg = h.features
+	if err == nil {
+		h.lastFeatures.Store(&cfg)
+		return cfg
 	}
-	return cfg
+	if last := h.lastFeatures.Load(); last != nil {
+		h.logger.Warn("hooks: features override unreadable; using the last one read", "error", err)
+		return *last
+	}
+	h.logger.Warn("hooks: features override unreadable; using the file/env config", "error", err)
+	return h.features
 }
 
 // readGrantsOn reports whether access requests are on for this hook: the

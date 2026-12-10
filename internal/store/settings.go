@@ -424,8 +424,12 @@ const SettingFeaturesConfig = "features_config"
 // Callers resolve this LIVE (per request or per assembly, like the briefing
 // override) and must be failure-soft: on error, log and fall back to base rather
 // than failing an agent call or a console page over a corrupt row.
+//
+// The row is read through the read pool (readHandle): a hook asks on every
+// call, and behind a long statement on the writer the read ran out of the
+// hook's time, so a feature on only in the override read as off.
 func FeaturesConfig(ctx context.Context, db *sql.DB, base config.Features) (cfg config.Features, overridden bool, err error) {
-	raw, found, err := GetSetting(ctx, db, SettingFeaturesConfig)
+	raw, found, err := GetSetting(ctx, readHandle(db), SettingFeaturesConfig)
 	if err != nil {
 		return base, false, err
 	}

@@ -50,7 +50,8 @@ func isBusy(err error) bool {
 
 // Open opens (creating if needed) the SQLite database at dbPath, applies PRAGMAs
 // via the DSN so every pooled connection inherits them, runs migrations, and
-// returns the handle. The caller is responsible for closing the *sql.DB.
+// returns the handle. The caller is responsible for closing the *sql.DB, which
+// also closes the read pool that goes with it (hookread.go).
 func Open(dbPath string) (*sql.DB, error) {
 	// 0700: the data dir holds the corpus and the DB (sessions, events, tool
 	// bodies, embeddings). Owner-only, so a traversable home does not hand
@@ -61,13 +62,16 @@ func Open(dbPath string) (*sql.DB, error) {
 		}
 	}
 
-	db, err := sql.Open("sqlite", dsn(dbPath))
+	conn, err := newWriterConnector(dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("store.Open: %w", err)
 	}
+	db := sql.OpenDB(conn)
 
 	// modernc SQLite is a single-writer embedded engine; capping to one
-	// connection serializes writes and avoids SQLITE_BUSY at our scale.
+	// connection serializes writes and avoids SQLITE_BUSY at our scale. A read
+	// that would hold that connection for long goes to the read pool instead
+	// (readHandle).
 	db.SetMaxOpenConns(1)
 
 	if err := migrate(db, migrationList()); err != nil {

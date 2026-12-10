@@ -120,7 +120,9 @@ func (d UtilityProjectDemand) Ready(now time.Time) bool {
 // count, mirroring the score. The window bounds the Recent* counters; Earliest
 // is all-time.
 func UtilityDemandByProject(ctx context.Context, db *sql.DB, now time.Time, window time.Duration) (map[string]UtilityProjectDemand, error) {
-	rows, err := db.QueryContext(ctx, `
+	// A walk over every demand event ever recorded: beside the writer
+	// (readHandle), never holding it.
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT ts, kind, session_id, project_slug, item_id, payload FROM events
 		WHERE kind IN (?, ?)
 		ORDER BY ts ASC, id ASC`,

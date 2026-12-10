@@ -30,14 +30,22 @@ func RecentMishapItemIDs(ctx context.Context, db *sql.DB, project string, window
 	return recentMishapItemIDs(ctx, db, project, window, time.Now().UTC())
 }
 
+// recentMishapsSQL reads a project's mishaps in the window. The unary + keeps
+// the planner off idx_events_project, which it otherwise picks with no
+// statistics to go on: that walks every event of the project in the window
+// (the briefings' payloads included, kilobytes each) to find the few mishaps,
+// 30 ms to 1 s a briefing at 95,000 events. On idx_events_kind it reads the
+// mishaps alone.
+const recentMishapsSQL = `
+		SELECT ts, payload FROM events
+		WHERE kind = ? AND +project_slug = ? AND ts >= ?
+		ORDER BY ts ASC, id ASC`
+
 // recentMishapItemIDs is RecentMishapItemIDs with an injectable clock, so tests
 // pin the window edge instead of sleeping. The cutoff comparison is a string
 // >= on the fixed-width core.TimeFormat, which matches chronological order.
 func recentMishapItemIDs(ctx context.Context, db *sql.DB, project string, window time.Duration, now time.Time) (map[string]time.Time, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT ts, payload FROM events
-		WHERE kind = ? AND project_slug = ? AND ts >= ?
-		ORDER BY ts ASC, id ASC`,
+	rows, err := readHandle(db).QueryContext(ctx, recentMishapsSQL,
 		string(core.EventAgentMishap), project, core.FormatTime(now.Add(-window)))
 	if err != nil {
 		return nil, fmt.Errorf("store.RecentMishapItemIDs: query: %w", err)
