@@ -148,7 +148,7 @@ A write is held when any of these is true:
 | `constraint.supersede` | The write supersedes a constraint, from any session. |
 | `constraint.delete` | `memory_delete`, or an agent's gardener archive, of a constraint, from any session. |
 | `constraint.demote` | The write turns a constraint into another kind, which drops it from every briefing's binding section. |
-| `trigger.refuse` | With [tool-time rules](/reference/hooks/#tool-time-rules) on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through `memory_write`, `memory_edit`, `memory_append` or a supersede, from any session. A change to tags alone, and one that leaves no refuse trigger, lands. See [Refuse triggers need your confirmation](#refuse-triggers-need-your-confirmation). |
+| `trigger.refuse` | With [tool-time rules](/reference/hooks/#tool-time-rules) on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through `memory_write`, `memory_edit`, `memory_append` or a supersede, from any session; or an agent's gardener apply reclassifies or moves a memory with one (`rekind`, `reproject`, `relocate`). A change to tags alone, and one that leaves no refuse trigger, lands. See [Refuse triggers need your confirmation](#refuse-triggers-need-your-confirmation). |
 
 A held call is held **whole**: a `memory_write` that supersedes a constraint
 writes nothing - neither the replacement nor the supersede - so the old
@@ -204,6 +204,15 @@ screen: **Release** lands it and confirms it, and the rule refuses from then
 on; **Discard** leaves the memory as it was, still confirmed if it was.
 Without the hold, the change would land and lapse your confirmation
 silently, and the rule would go on only warning.
+
+A memory's kind and project are part of what you confirm, so the gardener is
+held the same way: an agent's `gardener_apply` of a `rekind`, `reproject` or
+`relocate` on a memory with a refuse trigger waits on Held, and the proposal
+stays pending. **Release** applies it and confirms the memory as the apply
+leaves it; if the memory changed after the apply was held, the release
+confirms nothing, and **Confirm this content** on its page does. Your own
+apply or undo on the Gardener screen is never held: it keeps a confirmation
+the memory had, and gives none it did not have.
 
 A memory with a refuse trigger and nothing held for it - one changed before
 these writes were held, or while this feature was off - reads unconfirmed. Its

@@ -642,7 +642,7 @@ var errToolRulesOff = errors.New("tool-time rules are off; turn them on in Setti
 // it moot. Applied by the owner, a confirmation the memory still read as
 // carries over to the memory with the trigger (store.ConfirmedViaGardener):
 // the owner approved exactly this change. Any other decider's apply lets it
-// lapse, as any change does, and the result says so.
+// lapse, as any change does, and the result says so (rewriteMemory).
 func (s *Service) applyAddTrigger(ctx context.Context, p store.Proposal, now time.Time) (map[string]any, error) {
 	if !s.toolRulesOn(ctx) {
 		return nil, errToolRulesOff
@@ -666,22 +666,19 @@ func (s *Service) applyAddTrigger(ctx context.Context, p store.Proposal, now tim
 		if hasAnyTrigger(mem) {
 			return errWentMoot{reason: fmt.Sprintf("memory %s has a trigger now", lifecycle.MemoryRef(mem.Project, mem.Name))}
 		}
-		confirmed, err := s.confirmedAsRead(ctx, mem)
+		w, c, err := s.rewriteMemory(ctx, mem, now, func(mem core.Memory) (core.Memory, error) {
+			mem.Triggers = []core.MemoryTrigger{trigger}
+			if err := core.ValidateTriggers(mem.Triggers); err != nil {
+				return core.Memory{}, err
+			}
+			mem.MayContain, _ = core.MergeStamps(mem.MayContain, stamps, mem.Project)
+			mem.Updated = now
+			return s.files.WriteMemory(ctx, mem)
+		})
 		if err != nil {
 			return err
 		}
-		mem.Triggers = []core.MemoryTrigger{trigger}
-		if err := core.ValidateTriggers(mem.Triggers); err != nil {
-			return err
-		}
-		mem.MayContain, _ = core.MergeStamps(mem.MayContain, stamps, mem.Project)
-		mem.Updated = now
-		w, err := s.files.WriteMemory(ctx, mem)
-		if err != nil {
-			return err
-		}
-		written = w
-		confirmation = s.carryConfirmation(ctx, w, confirmed, now)
+		written, confirmation = w, c
 		return nil
 	}); err != nil {
 		return nil, err
@@ -697,12 +694,7 @@ func (s *Service) applyAddTrigger(ctx context.Context, p store.Proposal, now tim
 		"memory":  lifecycle.MemoryRef(written.Project, written.Name),
 		"trigger": added,
 	}
-	switch confirmation {
-	case confirmationCarried:
-		out["confirmation_carried"] = true
-	case confirmationLapsed:
-		out["confirmation_lapsed"] = true
-	}
+	noteConfirmation(out, confirmation)
 	return out, nil
 }
 
@@ -731,18 +723,15 @@ func (s *Service) undoAddTrigger(ctx context.Context, p store.Proposal, now time
 			return fmt.Errorf("memory %s no longer carries the trigger this proposal added -- change its triggers by hand",
 				lifecycle.MemoryRef(mem.Project, mem.Name))
 		}
-		confirmed, err := s.confirmedAsRead(ctx, mem)
-		if err != nil {
-			return err
-		}
-		mem.Triggers = slices.Delete(slices.Clone(mem.Triggers), i, i+1)
-		mem.Updated = now
-		w, err := s.files.WriteMemory(ctx, mem)
+		w, _, err := s.rewriteMemory(ctx, mem, now, func(mem core.Memory) (core.Memory, error) {
+			mem.Triggers = slices.Delete(slices.Clone(mem.Triggers), i, i+1)
+			mem.Updated = now
+			return s.files.WriteMemory(ctx, mem)
+		})
 		if err != nil {
 			return err
 		}
 		written = w
-		s.carryConfirmation(ctx, w, confirmed, now)
 		return nil
 	}); err != nil {
 		return err
@@ -767,42 +756,6 @@ func triggerMessage(why string) string {
 		return r
 	}, strings.ToValidUTF8(line, ""))
 	return clipBytes(strings.Join(strings.Fields(line), " "), core.MaxTriggerMessageBytes)
-}
-
-// What a trigger write did to the owner's confirmation of the memory.
-const (
-	confirmationNone    = ""        // the memory read as no confirmed content
-	confirmationCarried = "carried" // stamped anew for the written content
-	confirmationLapsed  = "lapsed"  // left to lapse
-)
-
-// confirmedAsRead reports whether the owner's confirmation matches mem as
-// read under its file's lock.
-func (s *Service) confirmedAsRead(ctx context.Context, mem core.Memory) (bool, error) {
-	conf, err := store.OwnerConfirmations(ctx, s.db, []string{mem.ID})
-	if err != nil {
-		return false, err
-	}
-	digest, ok := conf[mem.ID]
-	return ok && core.MemoryDigestMatches(mem, digest), nil
-}
-
-// carryConfirmation settles the owner's confirmation of a memory a trigger
-// apply or undo just wrote as w. Only the owner's own decision carries it
-// over, and only when the memory read as confirmed before the write; a
-// failed re-stamp is logged and lets it lapse.
-func (s *Service) carryConfirmation(ctx context.Context, w core.Memory, confirmed bool, now time.Time) string {
-	if !confirmed {
-		return confirmationNone
-	}
-	if ActorOf(ctx) != ByOwner {
-		return confirmationLapsed
-	}
-	if err := store.UpsertOwnerConfirmation(ctx, s.db, w.ID, core.MemoryDigest(w), store.ConfirmedViaGardener, now); err != nil {
-		s.logger.Warn("gardener: owner confirmation not carried over; it lapses", "id", w.ID, "error", err)
-		return confirmationLapsed
-	}
-	return confirmationCarried
 }
 
 // addTriggerMoot is an add_trigger proposal's moot reason past the shared

@@ -11,6 +11,7 @@ import (
 
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/gardener"
 	mcpserver "github.com/arctop/seamless/internal/mcp"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/screening"
@@ -35,6 +36,7 @@ func newRefuseServer(t *testing.T, feats config.Features) screenFixture {
 		c.Retrieve.SetFeaturesConfig(c.Features)
 		c.Retrieve.SetBodyReader(c.Files.Store())
 		f.ret = c.Retrieve
+		f.gar = c.Gardener
 	})
 	f.url, f.db, f.mgr, f.dir = url, db, mgr, dir
 	return f
@@ -46,7 +48,13 @@ var refuseOnly = []any{map[string]any{"tool": "Bash", "command": `\bmake\s+insta
 // that a rule matched it at all.
 func (f screenFixture) refuses(t *testing.T) bool {
 	t.Helper()
-	got, err := f.ret.ProjectToolRules(context.Background(), "demo", nil, retrieve.ToolCall{Tool: "Bash", Input: "make install"})
+	return f.refusesIn(t, "demo")
+}
+
+// refusesIn is refuses in project.
+func (f screenFixture) refusesIn(t *testing.T, project string) bool {
+	t.Helper()
+	got, err := f.ret.ProjectToolRules(context.Background(), project, nil, retrieve.ToolCall{Tool: "Bash", Input: "make install"})
 	require.NoError(t, err)
 	require.Len(t, got.Hits, 1, "the rule matches the command")
 	require.Equal(t, core.TriggerModeRefuse, got.Hits[0].Mode)
@@ -267,4 +275,210 @@ func mustNewID(t *testing.T) string {
 	id, err := core.NewID()
 	require.NoError(t, err)
 	return id
+}
+
+// An agent's gardener apply that changes what a confirmation of a memory
+// with a refuse trigger covers -- a rekind's kind, a move's project -- would
+// lapse it as an edit would, so with write screening and tool-time rules on
+// it is held the same way: the proposal stays pending and the file as it
+// was, and the owner's release applies it and confirms what it wrote. The
+// owner's own apply carries a confirmation the memory had, and gives none it
+// had not.
+
+// seedRefuse writes a gotcha with a refuse trigger in demo straight through
+// the files layer, as a write from before such writes were held, and returns
+// it as its file holds it. Nothing confirms it unless confirmed.
+func (f screenFixture) seedRefuse(t *testing.T, confirmed bool) core.Memory {
+	t.Helper()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	w, err := f.mgr.WriteMemory(ctx, core.Memory{ID: mustNewID(t), Kind: core.KindGotcha, Name: "no-make-install",
+		Description: "never make install here", Project: "demo", Body: "Use make build.\n",
+		Created: now, Updated: now, ValidFrom: now,
+		Triggers: []core.MemoryTrigger{{Tool: "Bash", Command: `\bmake\s+install\b`, Mode: core.TriggerModeRefuse}}})
+	require.NoError(t, err)
+	full, err := f.mgr.Store().ReadMemory(w.FilePath)
+	require.NoError(t, err)
+	if confirmed {
+		require.NoError(t, store.UpsertOwnerConfirmation(ctx, f.db, full.ID, core.MemoryDigest(full), store.ConfirmedViaRelease, now))
+	}
+	return full
+}
+
+// gardenerRewrites are the proposals that rewrite a memory in place or move
+// it: each with its payload for m, and the project m's rule acts in once the
+// proposal is applied.
+var gardenerRewrites = []struct {
+	kind    string
+	payload func(m core.Memory) map[string]any
+	project string
+}{
+	{store.ProposalRekind, func(m core.Memory) map[string]any {
+		return map[string]any{"id": m.ID, "name": m.Name, "project": m.Project, "from": string(m.Kind), "to": string(core.KindReference)}
+	}, "demo"},
+	{store.ProposalReproject, func(m core.Memory) map[string]any {
+		return map[string]any{"id": m.ID, "name": m.Name, "from": m.Project, "to": "other"}
+	}, "other"},
+	{store.ProposalRelocate, func(m core.Memory) map[string]any {
+		return map[string]any{"id": m.ID, "name": m.Name, "from": m.Project, "to": "other"}
+	}, "other"},
+}
+
+func TestRefuseTriggerHold_AnAgentsGardenerApplyIsHeld(t *testing.T) {
+	ctx := context.Background()
+	for _, gr := range gardenerRewrites {
+		t.Run(gr.kind, func(t *testing.T) {
+			f := newRefuseServer(t, config.Features{Screening: true, ToolRules: true})
+			m := f.seedRefuse(t, false)
+			seeded := f.ruleFile(t, m.Name)
+			cli, _ := f.client(t, ctx)
+			p, err := store.CreateProposal(ctx, f.db, gr.kind, gr.payload(m))
+			require.NoError(t, err)
+
+			r := callJSON(t, ctx, cli, "gardener_apply", map[string]any{"id": p.ID})
+			hold := heldFor(t, r, string(screening.ReasonRefuseTrigger))
+			require.Equal(t, seeded, f.ruleFile(t, m.Name), "the file is unchanged while held")
+			got, _, err := store.ProposalByID(ctx, f.db, p.ID)
+			require.NoError(t, err)
+			require.Equal(t, store.ProposalPending, got.Status, "the proposal waits for the release")
+			held := pendingHolds(t, f.db)
+			require.Len(t, held, 1)
+			require.Equal(t, m.ID, held[0].ItemID)
+			require.Equal(t, core.MemoryDigest(m), held[0].DetailValue(screening.DetailRefuseBase), "the hold pins what it judged")
+			require.False(t, f.refuses(t), "nothing confirmed it yet: the rule warns")
+
+			_, err = f.scr.Release(ctx, hold)
+			require.NoError(t, err)
+			got, _, err = store.ProposalByID(ctx, f.db, p.ID)
+			require.NoError(t, err)
+			require.Equal(t, store.ProposalApplied, got.Status)
+			after, _, err := store.MemoryByID(ctx, f.db, m.ID)
+			require.NoError(t, err)
+			require.True(t, after.Kind != m.Kind || after.Project != m.Project, "the release applied it")
+			require.Equal(t, store.ConfirmedViaRelease, f.confirmedVia(t, m.ID))
+			require.True(t, f.refusesIn(t, gr.project), "the release confirmed what it wrote: the rule refuses")
+		})
+	}
+}
+
+// The release confirms the memory the hold judged: one that changed after
+// the hold, by a route that held nothing, is applied unconfirmed.
+func TestRefuseTriggerHold_AGardenerReleaseConfirmsOnlyWhatItJudged(t *testing.T) {
+	ctx := context.Background()
+	f := newRefuseServer(t, config.Features{Screening: true, ToolRules: true})
+	m := f.seedRefuse(t, false)
+	cli, _ := f.client(t, ctx)
+	p, err := store.CreateProposal(ctx, f.db, store.ProposalRekind, gardenerRewrites[0].payload(m))
+	require.NoError(t, err)
+	hold := heldFor(t, callJSON(t, ctx, cli, "gardener_apply", map[string]any{"id": p.ID}), string(screening.ReasonRefuseTrigger))
+
+	changed := m
+	changed.Body = "Use make build, or nothing.\n"
+	_, err = f.mgr.WriteMemory(ctx, changed)
+	require.NoError(t, err)
+
+	_, err = f.scr.Release(ctx, hold)
+	require.NoError(t, err)
+	require.Contains(t, f.ruleFile(t, m.Name), "kind: reference", "the release applied it")
+	require.Contains(t, f.ruleFile(t, m.Name), "or nothing.")
+	require.Empty(t, f.confirmedVia(t, m.ID), "content the hold never judged is not confirmed by its release")
+	require.False(t, f.refuses(t))
+}
+
+// Write screening or tool-time rules off, an agent's apply lands as it always
+// did, and lets the confirmation lapse.
+func TestRefuseTriggerHold_AGardenerApplyLandsWithoutBothFeatures(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name  string
+		feats config.Features
+	}{
+		{"screening off", config.Features{ToolRules: true}},
+		{"tool rules off", config.Features{Screening: true}},
+	} {
+		for _, gr := range gardenerRewrites {
+			t.Run(tc.name+"/"+gr.kind, func(t *testing.T) {
+				f := newRefuseServer(t, tc.feats)
+				m := f.seedRefuse(t, true)
+				cli, _ := f.client(t, ctx)
+				p, err := store.CreateProposal(ctx, f.db, gr.kind, gr.payload(m))
+				require.NoError(t, err)
+
+				r := callJSON(t, ctx, cli, "gardener_apply", map[string]any{"id": p.ID})
+				require.Equal(t, "applied", r["status"], "%v", r)
+				require.Equal(t, true, r["confirmation_lapsed"], "an agent's apply lets the confirmation lapse")
+				require.Empty(t, pendingHolds(t, f.db))
+				if tc.feats.ToolRules {
+					require.False(t, f.refusesIn(t, gr.project), "lapsed, the rule warns")
+				}
+			})
+		}
+	}
+}
+
+// The owner's own apply is never held: it carries a confirmation the memory
+// read as over to what it wrote, so the rule still refuses, and confirms
+// nothing the owner had not.
+func TestRefuseTriggerHold_TheOwnersGardenerApplyKeepsAConfirmation(t *testing.T) {
+	ctx := context.Background()
+	for _, gr := range gardenerRewrites {
+		for _, confirmed := range []bool{true, false} {
+			name := gr.kind + "/unconfirmed"
+			if confirmed {
+				name = gr.kind + "/confirmed"
+			}
+			t.Run(name, func(t *testing.T) {
+				f := newRefuseServer(t, config.Features{Screening: true, ToolRules: true})
+				m := f.seedRefuse(t, confirmed)
+				require.Equal(t, confirmed, f.refuses(t))
+				p, err := store.CreateProposal(ctx, f.db, gr.kind, gr.payload(m))
+				require.NoError(t, err)
+
+				res, err := f.gar.Apply(gardener.WithActor(ctx, gardener.ByOwner), p.ID)
+				require.NoError(t, err)
+				require.Equal(t, "applied", res["status"])
+				require.Empty(t, pendingHolds(t, f.db), "the owner's apply is not held")
+				require.Equal(t, confirmed, f.refusesIn(t, gr.project))
+				if confirmed {
+					require.Equal(t, true, res["confirmation_carried"])
+					require.Equal(t, store.ConfirmedViaGardener, f.confirmedVia(t, m.ID))
+					return
+				}
+				require.NotContains(t, res, "confirmation_carried")
+				require.Empty(t, f.confirmedVia(t, m.ID), "an apply never confirms content the owner did not")
+			})
+		}
+	}
+}
+
+// An add_trigger adds one warn trigger to a memory with none, so it never
+// leaves a refuse: an agent's apply is not held for one, and lets a
+// confirmation lapse, as before.
+func TestRefuseTriggerHold_AnAgentsAddTriggerIsNotHeldForARefuse(t *testing.T) {
+	ctx := context.Background()
+	feats := config.Features{Screening: true, ToolRules: true}
+	f := newRefuseServer(t, feats)
+	// The fixture's gardener reads the stored switch, not the server's config.
+	require.NoError(t, store.SetFeaturesConfig(ctx, f.db, feats))
+	now := time.Now().UTC()
+	w, err := f.mgr.WriteMemory(ctx, core.Memory{ID: mustNewID(t), Kind: core.KindGotcha, Name: "no-make-install",
+		Description: "never make install here", Project: "demo", Body: "Use make build.\n",
+		Created: now, Updated: now, ValidFrom: now})
+	require.NoError(t, err)
+	full, err := f.mgr.Store().ReadMemory(w.FilePath)
+	require.NoError(t, err)
+	require.NoError(t, store.UpsertOwnerConfirmation(ctx, f.db, full.ID, core.MemoryDigest(full), store.ConfirmedViaRelease, now))
+	p, err := store.CreateProposal(ctx, f.db, store.ProposalAddTrigger, map[string]any{
+		"id": full.ID, "name": full.Name, "project": "demo", "why": "catches make install",
+		"trigger": map[string]any{"tool": "Bash", "command": `\bmake\s+install\b`, "mode": "warn"},
+		"reports": []any{map[string]any{"project": "demo", "description": "ran make install"}},
+	})
+	require.NoError(t, err)
+	cli, _ := f.client(t, ctx)
+
+	r := callJSON(t, ctx, cli, "gardener_apply", map[string]any{"id": p.ID})
+	require.Equal(t, "applied", r["status"], "%v", r)
+	require.Equal(t, true, r["confirmation_lapsed"])
+	require.Empty(t, pendingHolds(t, f.db))
+	require.Contains(t, f.ruleFile(t, full.Name), "mode: warn")
 }

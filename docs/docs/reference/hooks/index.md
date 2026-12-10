@@ -615,8 +615,9 @@ account's fence and isolation hold here as they hold for recall.
 - **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
   shows the agent the blocks and what to do. A refuse takes effect only on a
   memory the owner confirmed as it reads now, a confirmation that lapses when
-  the memory or its triggers change (the owner's own apply or undo of a
-  gardener **add_trigger** on the console carries it over). Only [write
+  the memory or its triggers change (the owner's own apply or undo, on the
+  console, of a gardener **add_trigger**, **rekind**, **reproject** or
+  **relocate** carries it over). Only [write
   screening](https://thereisnospoon.org/docs/guides/write-screening/#refuse-triggers-need-your-confirmation)
   records one, so a refuse needs that feature on: there an agent's write that
   leaves a refuse trigger is held until the owner releases it, which confirms

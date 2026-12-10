@@ -447,7 +447,9 @@ func (s *Service) sourcesAccount(ctx context.Context, sources []map[string]any) 
 // hard error (the proposal stays pending) so the owner resolves the clash.
 //
 // It also carries the relocate kind (the isolation provenance audit), whose
-// payload names the same "id" and "to".
+// payload names the same "id" and "to". Applied by the owner, a confirmation
+// the memory still read as carries over to it in its new project; any other
+// decider's apply lets it lapse, and the result says so (rewriteMemory).
 func (s *Service) applyReproject(ctx context.Context, p store.Proposal, now time.Time) (map[string]any, error) {
 	to := payloadString(p.Payload, "to")
 	if to == "" {
@@ -463,7 +465,7 @@ func (s *Service) applyReproject(ctx context.Context, p store.Proposal, now time
 	// target path, and holding that path's lock is what stops a second writer from
 	// taking the name between the check and the move.
 	var moved core.Memory
-	var from string
+	var from, confirmation string
 	noop := false
 	if err := s.files.MutatePaths(ctx, []string{idx.FilePath, files.MemoryRelPath(to, idx.Name)}, func(ctx context.Context) error {
 		mem, rerr := s.loadActiveMemory(ctx, payloadString(p.Payload, "id"))
@@ -480,12 +482,16 @@ func (s *Service) applyReproject(ctx context.Context, p store.Proposal, now time
 		} else if found && clash.ID != mem.ID {
 			return fmt.Errorf("target project %q already has an active memory named %q", to, mem.Name)
 		}
-		mem.Updated = now
-		m, merr := s.files.MoveMemory(ctx, mem, to)
+		// The project is part of what an owner confirmation covers, so the move
+		// settles it (rewriteMemory).
+		m, c, merr := s.rewriteMemory(ctx, mem, now, func(mem core.Memory) (core.Memory, error) {
+			mem.Updated = now
+			return s.files.MoveMemory(ctx, mem, to)
+		})
 		if merr != nil {
 			return merr
 		}
-		moved = m
+		moved, confirmation = m, c
 		return nil
 	}); err != nil {
 		return nil, err
@@ -496,7 +502,9 @@ func (s *Service) applyReproject(ctx context.Context, p store.Proposal, now time
 	s.recordMemory(ctx, core.EventMemoryMoved, moved, map[string]any{
 		"name": moved.Name, "from": from, "to": to, "by": "gardener",
 	})
-	return map[string]any{"moved": lifecycle.MemoryRef(to, moved.Name), "from": from, "to": to}, nil
+	out := map[string]any{"moved": lifecycle.MemoryRef(to, moved.Name), "from": from, "to": to}
+	noteConfirmation(out, confirmation)
+	return out, nil
 }
 
 // applyRekind reclassifies a memory in place: same ULID, same project, same
@@ -505,6 +513,9 @@ func (s *Service) applyReproject(ctx context.Context, p store.Proposal, now time
 // at the target kind is a no-op success, so a retry after a partial apply
 // converges. An unknown target kind is a hard error (the proposal stays pending)
 // rather than a silent default -- the owner approved a specific classification.
+// Applied by the owner, a confirmation the memory still read as carries over
+// to it under its new kind; any other decider's apply lets it lapse, and the
+// result says so (rewriteMemory).
 func (s *Service) applyRekind(ctx context.Context, p store.Proposal, now time.Time) (map[string]any, error) {
 	to := core.MemoryKind(payloadString(p.Payload, "to"))
 	if !slices.Contains(core.MemoryKinds, to) {
@@ -514,7 +525,7 @@ func (s *Service) applyRekind(ctx context.Context, p store.Proposal, now time.Ti
 	// the whole file, so the read that supplies the body has to be under the lock.
 	var written core.Memory
 	var from core.MemoryKind
-	var ref string
+	var ref, confirmation string
 	noop := false
 	if err := s.mutateActiveMemory(ctx, payloadString(p.Payload, "id"), func(ctx context.Context, mem core.Memory) error {
 		from = mem.Kind
@@ -523,13 +534,17 @@ func (s *Service) applyRekind(ctx context.Context, p store.Proposal, now time.Ti
 			noop = true
 			return nil
 		}
-		mem.Kind = to
-		mem.Updated = now
-		w, werr := s.files.WriteMemory(ctx, mem)
+		// The kind is part of what an owner confirmation covers, so the write
+		// settles it (rewriteMemory).
+		w, c, werr := s.rewriteMemory(ctx, mem, now, func(mem core.Memory) (core.Memory, error) {
+			mem.Kind = to
+			mem.Updated = now
+			return s.files.WriteMemory(ctx, mem)
+		})
 		if werr != nil {
 			return werr
 		}
-		written = w
+		written, confirmation = w, c
 		return nil
 	}); err != nil {
 		return nil, err
@@ -540,7 +555,9 @@ func (s *Service) applyRekind(ctx context.Context, p store.Proposal, now time.Ti
 	s.recordMemory(ctx, core.EventMemoryWritten, written, map[string]any{
 		"name": written.Name, "kind_from": string(from), "kind_to": string(to), "by": "gardener",
 	})
-	return map[string]any{"rekinded": ref, "from": string(from), "to": string(to)}, nil
+	out := map[string]any{"rekinded": ref, "from": string(from), "to": string(to)}
+	noteConfirmation(out, confirmation)
+	return out, nil
 }
 
 // applySplit sets up the topology for a project split: it creates the child and

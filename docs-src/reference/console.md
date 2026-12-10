@@ -2498,9 +2498,10 @@ its text alone.
   memory reads `[owner-confirmed]` in briefings from then on; a refuse trigger
   it carries stops the commands it matches. A held supersede
   releases both halves together; a held delete removes the memory; a held
-  gardener apply applies the proposal. When the target changed after the write
-  was held, only **Discard** is offered: a release would silently undo that
-  later change.
+  gardener apply applies the proposal, and one held for `trigger.refuse`
+  confirms the memory it rewrites, unless the memory changed after the hold.
+  When the target changed after the write was held, only **Discard** is
+  offered: a release would silently undo that later change.
 - **Discard** lands nothing and erases the held text.
 
 At the top, **Lockdown** says whether lockdown is on and what holds it, with
