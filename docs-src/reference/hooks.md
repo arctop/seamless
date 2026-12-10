@@ -185,6 +185,14 @@ The consequence is that **hook failure is silent**. A stopped daemon, a bad key,
 a `seam` binary that moved - none of these produce an error an agent or the user
 will see. Work simply proceeds without a briefing, and nothing announces it.
 
+Most failures the daemon swallows are still recorded, each as a `hook.error`
+event (the stage that failed, the first line of its error, and the client):
+the console's System page counts them as hook errors today, and the gardener's
+tool-error pass reads them. That holds when the failure is the hook's own
+deadline or a client that gave up: a hook's event writes outlive its deadline,
+with a bound of their own, so they land once the store answers, and the hook
+answers no later for them.
+
 So troubleshooting starts with the doctor checks, not with looking for an error:
 
 ```bash

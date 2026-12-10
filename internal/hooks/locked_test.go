@@ -93,6 +93,9 @@ type lockHooks struct {
 	svc    *approval.Service
 	policy *access.Policy
 	url    string
+	// h is the handler the server serves, for a test that calls it directly
+	// or waits for its background work (Wait).
+	h *Handler
 
 	mu   sync.Mutex
 	now  time.Time
@@ -152,6 +155,7 @@ func newLockHooksWith(t *testing.T, approvals bool, configure func(db *sql.DB, c
 		configure(db, &cfg)
 	}
 	h := NewHandler(cfg)
+	e.h = h
 	mux := http.NewServeMux()
 	h.Register(mux)
 	e.view = e.socketView

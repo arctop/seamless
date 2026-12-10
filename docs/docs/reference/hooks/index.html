@@ -572,6 +572,13 @@ is logged and the hook still acks 200.</p>
 <p>The consequence is that <strong>hook failure is silent</strong>. A stopped daemon, a bad key,
 a <code>seam</code> binary that moved - none of these produce an error an agent or the user
 will see. Work simply proceeds without a briefing, and nothing announces it.</p>
+<p>Most failures the daemon swallows are still recorded, each as a <code>hook.error</code>
+event (the stage that failed, the first line of its error, and the client):
+the console's System page counts them as hook errors today, and the gardener's
+tool-error pass reads them. That holds when the failure is the hook's own
+deadline or a client that gave up: a hook's event writes outlive its deadline,
+with a bound of their own, so they land once the store answers, and the hook
+answers no later for them.</p>
 <p>So troubleshooting starts with the doctor checks, not with looking for an error:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd doctor   <span class="c1"># desired definitions, Codex trust/activity, and MCP state</span>
 </span></span><span class="line"><span class="cl">seam doctor        <span class="c1"># server reachable, key accepted, tools/list count</span>

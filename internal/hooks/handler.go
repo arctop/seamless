@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
@@ -166,6 +167,9 @@ type Handler struct {
 	// live is the Diary's mid-session usage harvest: its throttle, its open
 	// asks and its reads under way (usage_live.go).
 	live *liveUsage
+	// writes are the event writes under way, some past their hook's
+	// deadline (record.go).
+	writes sync.WaitGroup
 	// sniffSkips holds the conversations whose model sniff was skipped as
 	// another machine's, so that skip is recorded once a conversation rather
 	// than once a prompt or a turn (modelSniffOK, model_sniff.go).
@@ -1579,18 +1583,23 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 // goes (eventRef), and where that is nowhere it keeps the ids and sizes of what
 // was injected and none of the text: no prompt, an empty content, and
 // text_withheld.
+//
+// The lookup and the write outlive the hook's deadline (record).
 func (h *Handler) recordInjection(ctx context.Context, hook string, client Client, claudeSessionID, prompt string, prepared preparedHookContext, itemIDs []string) {
 	if h.events == nil {
 		return
 	}
-	sessionID, project, bare := h.eventRef(ctx, client, claudeSessionID)
-	h.recordInjectionAt(ctx, hook, client, claudeSessionID, prompt, prepared, itemIDs, sessionID, project, bare)
+	h.record(ctx, func(ctx context.Context) {
+		sessionID, project, bare := h.eventRef(ctx, client, claudeSessionID)
+		h.recordInjectionAt(ctx, hook, client, claudeSessionID, prompt, prepared, itemIDs, sessionID, project, bare)
+	})
 }
 
 // recordInjectionIn is recordInjection filed under the given session and
 // project: a routed plan capture's injection (planCaptureContext) carries what
 // the isolated project's recall surfaced, so it is filed under the session
-// there (captureRef), never under the ambient row.
+// there (captureRef), never under the ambient row. Its caller runs it, and
+// the lookup that names the session, in record.
 func (h *Handler) recordInjectionIn(ctx context.Context, hook string, client Client, claudeSessionID, prompt string, prepared preparedHookContext, itemIDs []string, sessionID, project string) {
 	h.recordInjectionAt(ctx, hook, client, claudeSessionID, prompt, prepared, itemIDs, sessionID, project, false)
 }
@@ -1647,26 +1656,29 @@ func (h *Handler) recordInjectionAt(ctx context.Context, hook string, client Cli
 // rows) is unaffected. Session stamping mirrors recordInjection; a prompt
 // whose conversation's record goes nowhere (isolation.requests, eventRef) is
 // not recorded at all, as the event would be the prompt and nothing else.
+// The lookup and the write outlive the hook's deadline (record).
 func (h *Handler) recordHookPrompt(ctx context.Context, client Client, claudeSessionID, prompt string) {
 	if h.events == nil || prompt == "" {
 		return
 	}
-	sessionID, project, bare := h.eventRef(ctx, client, claudeSessionID)
-	if bare {
-		return
-	}
-	if _, err := h.events.Record(ctx, core.Event{
-		Kind:        core.EventHookPrompt,
-		SessionID:   sessionID,
-		ProjectSlug: project,
-		Payload: map[string]any{
-			"hook": "user-prompt-submit", "claude_session_id": claudeSessionID,
-			"external_client": client.externalIdentity(),
-			"prompt":          events.Truncate(prompt, h.maxEventChars), "matched": false,
-		},
-	}); err != nil {
-		h.recordHookError(ctx, "record-hook-prompt", client, err)
-	}
+	h.record(ctx, func(ctx context.Context) {
+		sessionID, project, bare := h.eventRef(ctx, client, claudeSessionID)
+		if bare {
+			return
+		}
+		if _, err := h.events.Record(ctx, core.Event{
+			Kind:        core.EventHookPrompt,
+			SessionID:   sessionID,
+			ProjectSlug: project,
+			Payload: map[string]any{
+				"hook": "user-prompt-submit", "claude_session_id": claudeSessionID,
+				"external_client": client.externalIdentity(),
+				"prompt":          events.Truncate(prompt, h.maxEventChars), "matched": false,
+			},
+		}); err != nil {
+			h.recordHookError(ctx, "record-hook-prompt", client, err)
+		}
+	})
 }
 
 // touchAmbient heartbeats the ambient session for a client's full external
@@ -1882,11 +1894,13 @@ func (h *Handler) recordRemoteSkip(ctx context.Context, what string, client Clie
 	if client != "" {
 		payload["client"] = client.externalIdentity()
 	}
-	if _, err := h.events.Record(ctx, core.Event{
-		Kind: core.EventHookError, Payload: payload,
-	}); err != nil {
-		h.logger.Debug("hooks: record remote-host skip", "what", what, "error", err)
-	}
+	h.record(ctx, func(ctx context.Context) {
+		if _, err := h.events.Record(ctx, core.Event{
+			Kind: core.EventHookError, Payload: payload,
+		}); err != nil {
+			h.logger.Debug("hooks: record remote-host skip", "what", what, "error", err)
+		}
+	})
 }
 
 // gitHead is the capture stamp's commit hash, gated on the agent's machine. A
@@ -1930,14 +1944,6 @@ func (h *Handler) ambientRow(ctx context.Context, client Client, claudeSessionID
 	return sess, true
 }
 
-// recordHookError logs a swallowed hook-stage failure (the package's fail-open
-// contract: warn and continue) and, best-effort, emits a hook.error event so
-// the gardener's tool-error pass can notice failures that recur. stage is a
-// stable curated label -- it is the aggregation key, so it must never embed
-// per-request values; those ride in attrs (log only) and the payload's error
-// text. Emission never affects fail-open: with no recorder, or a recorder
-// failure, the log line is all that happens. client may be zero (an internal
-// caller with no request client in scope); the payload then omits it.
 // recordRepoMoved surfaces the automatic remap RegisterProjectForCWD performs
 // when a moved repo's new location adopts its existing project: an INFO log for
 // the daemon and a repo.moved event for the console's activity feed, so the
@@ -1948,17 +1954,31 @@ func (h *Handler) recordRepoMoved(ctx context.Context, client Client, moved *sto
 	if h.events == nil {
 		return
 	}
-	if _, err := h.events.Record(ctx, core.Event{
-		Kind:        core.EventRepoMoved,
-		ProjectSlug: moved.Slug,
-		Payload: map[string]any{
-			"slug": moved.Slug, "new_path": moved.NewPath, "old_paths": moved.OldPaths,
-		},
-	}); err != nil {
-		h.recordHookError(ctx, "record-repo-moved", client, err)
-	}
+	h.record(ctx, func(ctx context.Context) {
+		if _, err := h.events.Record(ctx, core.Event{
+			Kind:        core.EventRepoMoved,
+			ProjectSlug: moved.Slug,
+			Payload: map[string]any{
+				"slug": moved.Slug, "new_path": moved.NewPath, "old_paths": moved.OldPaths,
+			},
+		}); err != nil {
+			h.recordHookError(ctx, "record-repo-moved", client, err)
+		}
+	})
 }
 
+// recordHookError logs a swallowed hook-stage failure (the package's fail-open
+// contract: warn and continue) and, best-effort, emits a hook.error event so
+// the gardener's tool-error pass can notice failures that recur. stage is a
+// stable curated label -- it is the aggregation key, so it must never embed
+// per-request values; those ride in attrs (log only) and the payload's error
+// text. Emission never affects fail-open: with no recorder, or a recorder
+// failure, the log line is all that happens. client may be zero (an internal
+// caller with no request client in scope); the payload then omits it.
+//
+// The event outlives ctx (record): the most common failure is ctx itself
+// ending, the hook's deadline spent or its client gone, and a write on ctx
+// would fail with it.
 func (h *Handler) recordHookError(ctx context.Context, stage string, client Client, err error, attrs ...any) {
 	h.logger.Warn("hooks: "+stage, append(attrs, "error", err)...)
 	if h.events == nil {
@@ -1968,11 +1988,13 @@ func (h *Handler) recordHookError(ctx context.Context, stage string, client Clie
 	if client != "" {
 		payload["client"] = client.externalIdentity()
 	}
-	if _, rerr := h.events.Record(ctx, core.Event{
-		Kind: core.EventHookError, Payload: payload,
-	}); rerr != nil {
-		h.logger.Debug("hooks: record hook error", "stage", stage, "error", rerr)
-	}
+	h.record(ctx, func(ctx context.Context) {
+		if _, rerr := h.events.Record(ctx, core.Event{
+			Kind: core.EventHookError, Payload: payload,
+		}); rerr != nil {
+			h.logger.Debug("hooks: record hook error", "stage", stage, "error", rerr)
+		}
+	})
 }
 
 // firstLine returns the first line of s, trimmed -- the compact error text a
@@ -1986,15 +2008,18 @@ func firstLine(s string) string {
 }
 
 // recordSession appends a session lifecycle event for an ambient session.
+// The write outlives the hook's deadline (record).
 func (h *Handler) recordSession(ctx context.Context, kind core.EventKind, sess core.Session, payload map[string]any) {
 	if h.events == nil {
 		return
 	}
-	if _, err := h.events.Record(ctx, core.Event{
-		Kind: kind, SessionID: sess.ID, ProjectSlug: sess.ProjectSlug, Payload: payload,
-	}); err != nil {
-		h.recordHookError(ctx, "record-session-event", "", err, "kind", kind)
-	}
+	h.record(ctx, func(ctx context.Context) {
+		if _, err := h.events.Record(ctx, core.Event{
+			Kind: kind, SessionID: sess.ID, ProjectSlug: sess.ProjectSlug, Payload: payload,
+		}); err != nil {
+			h.recordHookError(ctx, "record-session-event", "", err, "kind", kind)
+		}
+	})
 }
 
 func writePreparedHookResponse(w http.ResponseWriter, event string, prepared preparedHookContext) {
