@@ -643,6 +643,10 @@ func expiredAgentSessions(ctx context.Context, db *sql.DB, host, proc, account s
 // cc/* or cx/* plus any explicit session_start that linked to it -- stamped with
 // the same full external id and client discriminator, ambient first. A graceful
 // SessionEnd uses it to close only the issuing client's session family.
+//
+// It reads through the read pool (readHandle), as AmbientSessionByExternalIdentity
+// does: under peer_auth every hook judges the sessions its id names, Bash's
+// pre-tool-use within its 500 ms, and must not wait for a write on the writer.
 func ActiveSessionsByExternalIdentity(
 	ctx context.Context,
 	db *sql.DB,
@@ -651,7 +655,7 @@ func ActiveSessionsByExternalIdentity(
 	if externalClient == "" || externalSessionID == "" {
 		return nil, nil
 	}
-	rows, err := db.QueryContext(ctx, `SELECT `+sessionCols+`
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+sessionCols+`
 		FROM sessions
 		WHERE status = 'active' AND external_client = ? AND claude_session_id = ?
 		ORDER BY ambient DESC, updated_at DESC, id DESC`, externalClient, externalSessionID)
@@ -694,6 +698,11 @@ func SessionByName(ctx context.Context, db *sql.DB, name string) (core.Session, 
 // AmbientSessionByExternalIdentity resolves the authoritative ambient row for
 // a client-issued session id. Display names are deliberately absent from the
 // predicate so legacy and digest-suffixed names behave identically.
+//
+// It reads through the read pool (readHandle): every hook looks its
+// conversation's row up, Bash's pre-tool-use within its 500 ms, and must not
+// wait for a write on the writer. A caller that just created or changed the
+// row committed it first, so the read sees it.
 func AmbientSessionByExternalIdentity(
 	ctx context.Context,
 	db *sql.DB,
@@ -702,7 +711,7 @@ func AmbientSessionByExternalIdentity(
 	if externalClient == "" || externalSessionID == "" {
 		return core.Session{}, false, nil
 	}
-	sess, found, err := sessionOne(ctx, db, `SELECT `+sessionCols+` FROM sessions
+	sess, found, err := sessionOne(ctx, readHandle(db), `SELECT `+sessionCols+` FROM sessions
 		WHERE ambient = 1 AND external_client = ? AND claude_session_id = ? LIMIT 1`,
 		externalClient, externalSessionID)
 	if err != nil {

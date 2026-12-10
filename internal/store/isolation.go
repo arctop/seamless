@@ -136,6 +136,10 @@ func isolationOfTx(ctx context.Context, q rowQuerier, slug string) (core.Isolati
 // never opens a sealed target, and a sealed caller still reads nothing outside
 // itself. With isolation.requests off no request carries grants and this is a
 // no-op too.
+//
+// The fences are read through the read pool (readHandle): Bash's pre-tool-use
+// judges the global scope's on every match, within its 500 ms. A topology
+// mutator judges inside its own transaction instead (isolationOfTx).
 func CanRead(ctx context.Context, db *sql.DB, callerProject, targetProject string) (bool, error) {
 	if !access.Visible(ctx, targetProject) || !access.Visible(ctx, callerProject) {
 		return false, nil
@@ -143,7 +147,7 @@ func CanRead(ctx context.Context, db *sql.DB, callerProject, targetProject strin
 	if callerProject == targetProject {
 		return true, nil
 	}
-	caller, target, err := fencePair(ctx, db, callerProject, targetProject)
+	caller, target, err := fencePair(ctx, readHandle(db), callerProject, targetProject)
 	if err != nil {
 		return false, fmt.Errorf("store.CanRead: %w", err)
 	}

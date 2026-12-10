@@ -211,10 +211,12 @@ Always go through them.
 
 - **WAL and foreign keys are set by Go on connection open**, never in migration
   SQL. One `seam.db` at `{data_dir}/seam.db`, with `SetMaxOpenConns(1)`. Reads
-  that must not hold that connection (the event-log walks, the hooks' features
-  and repo-map lookups) go through `readHandle(db)`: a read-only pool beside
-  the writer, opened on first use and closed with the handle
-  (`internal/store/hookread.go`).
+  that must not wait for that connection go through `readHandle(db)`: a
+  read-only pool beside the writer, opened on first use and closed with the
+  handle (`internal/store/hookread.go`). They are the event-log walks and every
+  lookup Bash's pre-tool-use hook makes within its 500ms, from the peer_auth
+  edge on. Only a store function that takes the `*sql.DB` and runs outside any
+  transaction may use it: it sees the last commit, never an open transaction.
 - **Migrations are numbered SQL files** under `internal/store/migrations/`,
   embedded with `go:embed` and registered in the `Migrations()` list. Each runs
   once, inside a transaction, tracked in `schema_migrations`.

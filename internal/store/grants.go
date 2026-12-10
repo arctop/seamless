@@ -611,9 +611,11 @@ func HolderGrants(ctx context.Context, db *sql.DB, sessionID string, now time.Ti
 }
 
 // LiveAccessGrants returns every grant live at now, soonest to end first: the
-// access page's list, each with Revoke.
+// access page's list, each with Revoke. It reads through the read pool
+// (readHandle): under peer_auth every hook asks whether the session it names
+// holds one.
 func LiveAccessGrants(ctx context.Context, db *sql.DB, now time.Time) ([]AccessGrant, error) {
-	rows, err := db.QueryContext(ctx, `SELECT `+grantCols+` FROM access_grants
+	rows, err := readHandle(db).QueryContext(ctx, `SELECT `+grantCols+` FROM access_grants
 		WHERE revoked_at IS NULL AND expires_at > ? ORDER BY expires_at, id`, core.FormatTime(now))
 	if err != nil {
 		return nil, fmt.Errorf("store.LiveAccessGrants: %w", err)

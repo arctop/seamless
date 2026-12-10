@@ -57,9 +57,13 @@ func (s RestrictedReachStates) States(familyFences bool) access.ReachStates {
 }
 
 // ReachProjects loads RestrictedReachStates: the projects' states in one
-// query, then the fence topology (FenceTopology).
+// query, then the fence topology (FenceTopology). It reads through the read
+// pool (readHandle): under peer_auth the socket's edge loads a restricted
+// account's reach on every request before the route runs, and must not wait
+// for a write on the writer.
 func ReachProjects(ctx context.Context, db *sql.DB) (RestrictedReachStates, error) {
 	const op = "store.ReachProjects"
+	db = readHandle(db)
 	out, err := reachStates(ctx, db)
 	if err != nil {
 		return RestrictedReachStates{}, fmt.Errorf("%s: %w", op, err)

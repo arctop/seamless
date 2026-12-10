@@ -670,11 +670,16 @@ not this one, or a copy beside a managed one (twice for every Bash call). It
 also names the memories whose triggers the index skips (`triggers`).
 
 **Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
-gives up after 1s; the daemon gives the matcher 500ms. A daemon that is down,
-slow or unreachable lets the command run unchecked, with an exit 0 and
-nothing on stdout. A scope's triggers are compiled once and cached for ten
-seconds, so a new trigger applies within ten seconds, while an archived,
-superseded or edited memory stops applying at once.
+gives up after 1s; the daemon gives the matcher 500ms. Under
+[peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/#leases-and-the-process-tree) the socket first
+reads the leases on the caller's process tree, for at most 250ms. The
+matcher's reads and that one run beside the database's writer, so a long
+statement elsewhere in the daemon, such as the gardener's pass, does not hold
+them up. A daemon that is down, slow or unreachable lets the command run
+unchecked, with an exit 0 and nothing on stdout. A scope's triggers are
+compiled once and cached for ten seconds, so a new trigger applies within ten
+seconds, while an archived, superseded or edited memory stops applying at
+once.
 
 **Where triggers come from.** An agent writes them (`memory_write`,
 `memory_edit`), the owner edits a memory's file, or the gardener proposes one:

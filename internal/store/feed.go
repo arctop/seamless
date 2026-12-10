@@ -20,9 +20,12 @@ type SessionProcess struct {
 }
 
 // SessionAgentProcesses maps session ids to their display names, agent
-// processes and accounts. Unknown ids are absent.
+// processes and accounts. Unknown ids are absent. It reads through the read
+// pool (readHandle): under peer_auth a hook asks it whether a session is its
+// own tree's.
 func SessionAgentProcesses(ctx context.Context, db *sql.DB, ids []string) (map[string]SessionProcess, error) {
 	out := make(map[string]SessionProcess)
+	db = readHandle(db)
 	for chunk := range chunked(ids, sqlInChunk) {
 		err := eachRow(ctx, db, `SELECT id, name, agent_process, account FROM sessions
 			WHERE id IN (`+placeholders(len(chunk))+`)`, anySlice(chunk), func(rows *sql.Rows) error {
