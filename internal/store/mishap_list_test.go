@@ -105,6 +105,13 @@ func TestListMishaps_FiltersAndOrder(t *testing.T) {
 			[]string{id("03")}},
 		{"a limit", MishapFilter{Limit: 2}, []string{id("01"), id("02")}},
 		{"no such project", MishapFilter{Project: "nowhere", ByProject: true}, nil},
+		{"a hazard", MishapFilter{Hazard: "high"}, []string{id("03"), id("12")}},
+		{"the critical hazard", MishapFilter{Hazard: "critical"}, []string{id("04")}},
+		{"a hazard no report has", MishapFilter{Hazard: "moderate"}, nil},
+		{"unrated", MishapFilter{Hazard: core.MishapUnrated}, []string{id("05"), id("06"), id("07"), id("08"), id("09"), id("10"), id("11")}},
+		{"a hazard and its type", MishapFilter{Hazard: "low", Type: "shell-trap"}, []string{id("01"), id("02")}},
+		{"a hazard and another's type", MishapFilter{Hazard: "high", Type: "shell-trap"}, nil},
+		{"until, exclusive", MishapFilter{Since: now.Add(-6 * time.Hour), Until: now.Add(-4 * time.Hour)}, []string{id("05"), id("06")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := ListMishaps(ctx, db, tc.f)
@@ -115,6 +122,68 @@ func TestListMishaps_FiltersAndOrder(t *testing.T) {
 
 	_, err = ListMishaps(ctx, db, MishapFilter{Type: "shell_trap"})
 	require.ErrorContains(t, err, `invalid mishap type "shell_trap"`, "a filter takes the slug, never a spelling of it")
+	_, err = ListMishaps(ctx, db, MishapFilter{Hazard: "severe"})
+	require.ErrorContains(t, err, `invalid mishap hazard "severe"`)
+}
+
+// The stamps are every report the filter selects, oldest first, past any
+// limit, each with its scope and its type as the listing reads it.
+func TestListMishapStamps(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	mishapFleet(t, db, now)
+
+	got, err := ListMishapStamps(ctx, db, MishapFilter{Limit: 1})
+	require.NoError(t, err)
+	require.Len(t, got, 12, "the stamps ignore the limit")
+	require.Equal(t, MishapStamp{At: now.AddDate(0, 0, -8), Project: "demo", Type: core.MishapFabricated}, got[0], "oldest first")
+	require.Equal(t, MishapStamp{At: now.Add(-time.Hour), Project: "demo", Type: core.MishapShellTrap}, got[11])
+	types := map[core.MishapType]int{}
+	for _, st := range got {
+		types[st.Type]++
+	}
+	require.Equal(t, map[core.MishapType]int{"shell-trap": 2, "wrong-target": 1, "live-state": 1, "fabricated": 1, "": 7}, types,
+		"a type outside the vocabulary, a non-string one and none at all read as none")
+
+	got, err = ListMishapStamps(ctx, db, MishapFilter{Hazard: "high", Since: now.AddDate(0, 0, -7)})
+	require.NoError(t, err)
+	require.Equal(t, []MishapStamp{{At: now.Add(-3 * time.Hour), Project: "demo", Type: core.MishapWrongTarget}}, got)
+
+	_, err = ListMishapStamps(ctx, db, MishapFilter{Type: "bogus"})
+	require.ErrorContains(t, err, "store.ListMishapStamps")
+}
+
+// The first report is the scope's oldest, whatever the window and kind.
+func TestFirstMishapAt(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	_, ok, err := FirstMishapAt(ctx, db, MishapFilter{})
+	require.NoError(t, err)
+	require.False(t, ok, "no report, no first one")
+
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	mishapFleet(t, db, now)
+	for _, tc := range []struct {
+		name string
+		f    MishapFilter
+		want time.Time
+	}{
+		{"every scope", MishapFilter{}, now.AddDate(0, 0, -8)},
+		{"the window and kind aside", MishapFilter{Since: now.Add(-time.Hour), Type: "shell-trap", Hazard: "low"}, now.AddDate(0, 0, -8)},
+		{"one project", MishapFilter{Project: "other", ByProject: true}, now.Add(-11 * time.Hour)},
+		{"the global scope", MishapFilter{ByProject: true}, now.Add(-4 * time.Hour)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok, err := FirstMishapAt(ctx, db, tc.f)
+			require.NoError(t, err)
+			require.True(t, ok)
+			require.Equal(t, tc.want, got)
+		})
+	}
+	_, ok, err = FirstMishapAt(ctx, db, MishapFilter{Project: "nowhere", ByProject: true})
+	require.NoError(t, err)
+	require.False(t, ok)
 }
 
 func TestCountMishaps_ByTypeAndByMemory(t *testing.T) {
@@ -146,6 +215,18 @@ func TestCountMishaps_ByTypeAndByMemory(t *testing.T) {
 
 	_, err = CountMishaps(ctx, db, MishapFilter{Type: "bogus"})
 	require.Error(t, err)
+
+	// The hazard filter narrows the memories block, never the chips, as the
+	// type filter does.
+	got, err = CountMishaps(ctx, db, MishapFilter{Hazard: "high"})
+	require.NoError(t, err)
+	require.Equal(t, map[core.MishapType]int{"shell-trap": 2, "wrong-target": 1, "live-state": 1, "fabricated": 1, "": 7}, got.ByType)
+	require.Equal(t, map[string]int{"MEM2": 2}, got.ByMemory)
+
+	// A prior window: Since and Until together, the kind filters aside.
+	byType, err := CountMishapTypes(ctx, db, MishapFilter{Since: now.AddDate(0, 0, -14), Until: now.AddDate(0, 0, -7), Type: "shell-trap"})
+	require.NoError(t, err)
+	require.Equal(t, map[core.MishapType]int{"fabricated": 1}, byType)
 }
 
 // Through the console's filtered handle a hidden project's reports are simply

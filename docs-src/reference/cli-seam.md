@@ -1533,15 +1533,23 @@ transcribed here, so the console and the CLI cannot drift apart.
 ### seam mishaps {#seam_mishaps}
 
 ```
-seam mishaps [--days N] [--json] [--project SLUG] [--type TYPE]
+seam mishaps [--days N] [--hazard HAZARD] [--json] [--project SLUG] [--type TYPE]
 ```
 
-Lists the mishaps agents reported at `session_end`, newest first, under a table
-of how many there are of each type and of the memories the reports named. All
-time unless `--days` narrows it; `--type` keeps one type's reports (`untyped`:
-those that named none) and `--project` one project's (`global`: the global
-scope's). The type table always counts every type in the scope and window. It
-reads `/console/mishaps?format=json`; `--json` prints that answer as-is.
+Lists the mishaps agents reported at `session_end`, newest first, under tables
+of how many there are of each hazard and each type (each type with its hazard)
+and of the memories the reports named. Hazard is how much harm a kind of
+mishap can do, read from its type alone: `low`, `moderate`, `high` or
+`critical`; `other` and untyped reports are `unrated`
+([the console's Mishaps screen](/reference/console/#mishaps) says which type
+has which). All time unless `--days` narrows it; `--type` keeps one type's
+reports (`untyped`: those that named none), `--hazard` one hazard's (`unrated`:
+`other` and untyped), never both, and `--project` one project's (`global`: the
+global scope's). The hazard and type tables always count every report in the
+scope and window; with `--days`, once the reports reach back far enough, the
+total and each hazard also say how many the window of the same length before
+it held (`(was 4)`). It reads `/console/mishaps?format=json`; `--json` prints
+that answer as-is, the reports over time and by project included.
 Each memory's line reads "named in 3 reports, surfaced 41 times": the reports
 that named it, and the times it surfaced to agents in the window. All time,
 that is the retrieval statistics as of their last rebuild, the count the

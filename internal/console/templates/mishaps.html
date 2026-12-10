@@ -2,9 +2,9 @@
 {{with .Data}}
 <div class="ops-page" data-ops="mishaps">
 <header class="mv2-bar">
-  <h1>{{icon "triangle-alert"}}Mishaps</h1>{{about "What agents reported going wrong at session end, newest first and counted by type. A report names its type as a prefix (shell-trap: ...); one from before types reads untyped. A report relayed for a subagent names it in parentheses before the colon (shell-trap (agent x): ...). A memory many reports name is one that is not preventing its mishap: surfaced often, agents saw it and did not heed it; surfaced rarely, it is not reaching them."}}
+  <h1>{{icon "triangle-alert"}}Mishaps</h1>{{about "What agents reported going wrong at session end, counted by hazard and type, over time and by project, then listed newest first. A report names its type as a prefix (shell-trap: ...); one from before types reads untyped. Hazard is how much harm a kind of mishap can do, read from its type alone: low, moderate, high or critical; the other type and untyped reports are unrated. It rates the kind, not what one report cost. A report relayed for a subagent names it in parentheses before the colon (shell-trap (agent x): ...). A memory many reports name is one that is not preventing its mishap: surfaced often, agents saw it and did not heed it; surfaced rarely, it is not reaching them."}}
   <span class="mv2-count" aria-label="{{.Total}} mishaps reported, {{.WindowLabel}}">
-    <strong>{{.Total}}</strong>reported<small>{{.WindowLabel}}</small>
+    <strong>{{.Total}}</strong>reported<small>{{.WindowLabel}}</small>{{deltaChip .TotalDelta}}
   </span>
   {{with .Project}}<span class="lib-active-filter">{{icon "folder-tree"}}<span>Project <strong class="mono">{{.}}</strong></span><a href="{{$.Data.ClearProject}}" data-seam-query>Clear</a></span>{{end}}
   <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
@@ -19,8 +19,25 @@
   </div>
 </header>
 
+{{/* The hazard strip: the scope and window split by hazard, whatever the
+     type or hazard filter, each tile against the prior window of the same
+     length (none for all time, or a window reaching back before the scope's
+     first report), and each a filter; the selected tile clears it. */}}
+<section class="mishap-hazards" aria-labelledby="mishap-hazards-h">
+  <header class="mishap-hazards-head">
+    <h2 id="mishap-hazards-h">By hazard</h2>
+    <span class="mishap-hazards-note">rated by type{{with .ComparedLabel}}; change against {{.}}{{end}}</span>
+  </header>
+  {{.HazardBar}}
+  <nav class="mishap-hazard-tiles" aria-label="Filter by hazard" data-seam-query>
+    {{with .AllHazards}}<a class="mishap-hazard-tile is-all{{if .Active}} on{{end}}" href="{{.Href}}" data-hazard="" title="Every report, whatever its hazard"{{if .Active}} aria-current="true"{{end}}><span class="mishap-hazard-name">All</span><span class="mishap-hazard-fig"><strong>{{.Count}}</strong></span>{{deltaChip $.Data.TotalDelta}}<span class="mishap-hazard-types">every type</span></a>{{end}}
+    {{range .Hazards}}<a class="mishap-hazard-tile {{.Tone}}{{if .Active}} on{{end}}" href="{{.Href}}" data-hazard="{{.Hazard}}" title="{{.Meaning}}"{{if .Active}} aria-current="true"{{end}}><span class="mishap-hazard-name"><i class="chart-swatch" aria-hidden="true"></i>{{.Name}}</span><span class="mishap-hazard-fig"><strong>{{.Count}}</strong>{{with .Share}}<small>{{.}}</small>{{end}}</span>{{deltaChip .Delta}}<span class="mishap-hazard-types">{{joinAnd .Types}}</span></a>
+    {{end}}
+  </nav>
+</section>
+
 <nav class="mishap-chips" aria-label="Filter by type" data-seam-query>
-  {{range .Chips}}<a class="mishap-chip{{if .Active}} on{{end}}" href="{{.Href}}" data-mishap-type="{{.Key}}" title="{{.Title}}"{{if .Active}} aria-current="true"{{end}}><span>{{.Label}}</span><strong>{{.Count}}</strong></a>{{end}}
+  {{range .Chips}}<a class="mishap-chip{{if .Active}} on{{end}}" href="{{.Href}}" data-mishap-type="{{.Key}}" title="{{.Title}}"{{if .Active}} aria-current="true"{{end}}>{{with .Tone}}<i class="chart-swatch {{.}}" aria-hidden="true"></i>{{end}}<span>{{.Label}}</span><strong>{{.Count}}</strong></a>{{end}}
 </nav>
 {{with .Locked}}<p class="mishap-locked">{{icon "lock"}}Mishaps in locked projects are not shown: {{joinAnd .}}</p>{{end}}
 {{/* The review: what came in since the owner last marked the reports
@@ -44,21 +61,54 @@
 </section>
 {{end}}
 
+{{/* The analysis: the reports the filters select over time, and where the
+     type or hazard filter's reports happen across every project this page
+     reads, so a project filter still shows where its project stands. */}}
+{{if .TimelineChart}}
+<div class="mishap-analysis">
+<section class="ops-stage mishap-over-time" aria-labelledby="mishaps-time-h">
+  <header class="ops-stage-head">
+    <div class="ops-stage-title">
+      <span class="ops-stage-eyebrow">Over time</span>
+      <strong id="mishaps-time-h">{{with .FilterPhrase}}{{.}} {{end}}mishaps by {{.Bucket}}{{with .Project}} in {{.}}{{end}}</strong>
+    </div>
+    <div class="ops-stage-meta">stacked by hazard, the most hazardous at the base; {{.WindowLabel}}</div>
+  </header>
+  {{.TimelineChart}}
+  {{with .TimelineTable}}<details class="chart-tables"><summary>{{icon "table-2"}}Show as table</summary>{{.}}</details>{{end}}
+</section>
+{{if .ProjectChart}}
+<section class="ops-stage mishap-by-project" aria-labelledby="mishaps-proj-h">
+  <header class="ops-stage-head">
+    <div class="ops-stage-title">
+      <span class="ops-stage-eyebrow">Where</span>
+      <strong id="mishaps-proj-h">By project</strong>
+    </div>
+    <div class="ops-stage-meta">{{if .Project}}every project, to compare{{else}}split by hazard{{end}}</div>
+  </header>
+  <div data-seam-query>{{.ProjectChart}}</div>
+  {{with .ProjectFolded}}<p class="mishap-none">{{.}}</p>{{end}}
+  {{with .ProjectTable}}<details class="chart-tables"><summary>{{icon "table-2"}}Show as table</summary>{{.}}</details>{{end}}
+</section>
+{{end}}
+</div>
+{{end}}
+
 <div class="ops-list">
 <section class="ops-stage sessions-stage" aria-labelledby="mishaps-list-h">
   <header class="ops-stage-head">
     <div class="ops-stage-title">
       <span class="ops-stage-eyebrow">Reports</span>
-      <strong id="mishaps-list-h">{{.ShownLabel}}{{with .TypeLabel}} <span class="badge mishap-type" data-mishap-type="{{.}}">{{.}}</span>{{end}}</strong>
+      <strong id="mishaps-list-h">{{.ShownLabel}}{{with .TypeLabel}} <span class="badge mishap-type" data-mishap-type="{{.}}">{{.}}</span>{{end}}{{with .HazardLabel}} <span class="badge mishap-hazard {{$.Data.HazardTone}}" data-hazard="{{$.Data.Hazard}}"><i class="chart-swatch" aria-hidden="true"></i>{{.}}</span>{{end}}</strong>
     </div>
     <div class="ops-stage-meta">{{if .Limited}}newest {{len .Mishaps}} shown{{else}}newest first{{end}}</div>
   </header>
 {{if .Mishaps}}
   <div class="sess-list mishap-list">
     {{range .Mishaps}}
-    <div id="{{.ID}}" class="sess-row row-link mishap-row" data-href="/console/events/{{.ID}}" data-peek>
+    <div id="{{.ID}}" class="sess-row row-link mishap-row {{.Tone}}" data-href="/console/events/{{.ID}}" data-hazard="{{.Hazard}}" data-peek>
       <div class="sess-main">
-        {{if .Type}}<span class="badge mishap-type" data-mishap-type="{{.Type}}" title="{{.Meaning}}">{{.Type}}</span>{{else}}<span class="badge mishap-type is-untyped" data-mishap-type="untyped" title="This report named no type">untyped</span>{{end}}{{if .New}}<span class="badge warn mishap-new" title="Reported after you last marked the reports reviewed">new</span>{{end}}
+        {{if .Type}}<span class="badge mishap-type" data-mishap-type="{{.Type}}" title="{{with .Hazard}}{{.}} hazard. {{end}}{{.Meaning}}"><i class="chart-swatch {{.Tone}}" aria-hidden="true"></i>{{.Type}}</span>{{else}}<span class="badge mishap-type is-untyped" data-mishap-type="untyped" title="This report named no type">untyped</span>{{end}}{{if .New}}<span class="badge warn mishap-new" title="Reported after you last marked the reports reviewed">new</span>{{end}}
         <div class="sess-copy">
           <a class="mishap-text" href="/console/events/{{.ID}}" data-peek>{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}</a>
           <div class="mishap-meta">{{if .SessionID}}<a class="mono-id" href="/console/sessions/{{.SessionID}}" data-peek title="The session that reported it">{{if .Session}}{{.Session}}{{else}}{{shortID .SessionID}}{{end}}</a>{{agentPill .Harness .Model}}{{end}}{{with .Attribution}}<span class="mishap-attribution" title="Relayed for another agent: who the report named in parentheses before its colon">for {{.}}</span>{{end}}{{range .Memories}}<span class="mishap-named">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek title="A memory this report named">{{.Name}}</a>{{end}}</span>{{end}}</div>
@@ -70,7 +120,7 @@
     {{end}}
   </div>
 {{else}}
-  <div class="empty dotgrid"><span class="empty-ico">{{icon "check"}}</span><div>No {{with .TypeLabel}}{{.}} {{end}}mishaps reported{{with .Project}} in {{.}}{{end}}{{if .Since.IsZero}} yet{{else}} in the {{.WindowLabel}}{{end}}. Agents self-report them at session end, one entry per incident.</div></div>
+  <div class="empty dotgrid"><span class="empty-ico">{{icon "check"}}</span><div>No {{with .FilterPhrase}}{{.}} {{end}}mishaps reported{{with .Project}} in {{.}}{{end}}{{if .Since.IsZero}} yet{{else}} in the {{.WindowLabel}}{{end}}. Agents self-report them at session end, one entry per incident.</div></div>
 {{end}}
 </section>
 

@@ -2387,6 +2387,13 @@ never striped. The slots are the `--series-1..5` tokens, declared in all three
 theme blocks and checked with the dataviz palette validator on both surfaces:
 change one only by re-running it. No series wears a status color, the single-hue
 charts wear brand or ink and never a series color, and text is always ink.
+The one ordinal ramp besides ink is the mishap hazard's, `--hazard-1..4` (low
+to critical, `hazardTone`), checked with the palette validator's `--ordinal`
+on both surfaces of each theme: a level keeps its step on every chart, tile,
+chip and row of the Mishaps screen, and the unrated reports wear Other's
+neutral. A readout key takes only the tones `static/charts.js`'s `TONE`
+allows, so a new tone class is added there too
+(`TestMishapsCharts_ReadoutKeysTakeTheHazardTones`).
 Every href a chart primitive renders goes through `safeHref` (a same-origin
 path or an in-page `#anchor`, escaped; anything else renders as text).
 

@@ -201,14 +201,17 @@ func TestMishapsPage_JSONListsByType(t *testing.T) {
 func TestMishapsPage_RefusesWhatItCannotRead(t *testing.T) {
 	_, mux := newConsole(t)
 	for path, want := range map[string]string{
-		"/console/mishaps?type=bogus":       "valid values are shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal, other, untyped",
-		"/console/mishaps?type=shell_trap":  `invalid type "shell_trap"`,
-		"/console/mishaps?w=1y":             `invalid w "1y"`,
-		"/console/mishaps?days=0":           `invalid days "0"`,
-		"/console/mishaps?days=three":       `invalid days "three"`,
-		"/console/mishaps?w=7d&days=3":      "name two windows",
-		"/console/mishaps?project=all":      `invalid project "all"`,
-		"/console/mishaps?project=..%2Fetc": `invalid project "../etc"`,
+		"/console/mishaps?type=bogus":                 "valid values are shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal, other, untyped",
+		"/console/mishaps?type=shell_trap":            `invalid type "shell_trap"`,
+		"/console/mishaps?w=1y":                       `invalid w "1y"`,
+		"/console/mishaps?days=0":                     `invalid days "0"`,
+		"/console/mishaps?days=three":                 `invalid days "three"`,
+		"/console/mishaps?w=7d&days=3":                "name two windows",
+		"/console/mishaps?project=all":                `invalid project "all"`,
+		"/console/mishaps?project=..%2Fetc":           `invalid project "../etc"`,
+		"/console/mishaps?hazard=severe":              "valid values are low, moderate, high, critical, unrated",
+		"/console/mishaps?hazard=High":                `invalid hazard "High"`,
+		"/console/mishaps?hazard=low&type=shell-trap": "two filters of one kind: pass one",
 	} {
 		req := httptest.NewRequest(http.MethodGet, path+"&format=json", nil)
 		req.Header.Set("Authorization", "Bearer "+testKey)
@@ -235,11 +238,16 @@ func TestMishapsPage_RendersChipsRowsAndMemories(t *testing.T) {
 	// Chips: all, each type with its count, untyped; in place, no reload.
 	require.Contains(t, body, `<nav class="mishap-chips" aria-label="Filter by type" data-seam-query>`)
 	require.Contains(t, body, `<a class="mishap-chip on" href="/console/mishaps" data-mishap-type="" title="Every report, whatever its type" aria-current="true"><span>All</span><strong>6</strong></a>`)
-	require.Contains(t, body, `href="/console/mishaps?type=shell-trap" data-mishap-type="shell-trap" title="`+core.MishapShellTrap.Meaning()+`"><span>shell-trap</span><strong>2</strong></a>`)
-	require.Contains(t, body, `href="/console/mishaps?type=untyped" data-mishap-type="untyped"`)
+	require.Contains(t, body, `href="/console/mishaps?type=shell-trap" data-mishap-type="shell-trap" title="low hazard. `+core.MishapShellTrap.Meaning()+
+		`"><i class="chart-swatch hazard-1" aria-hidden="true"></i><span>shell-trap</span><strong>2</strong></a>`)
+	require.Contains(t, body, `href="/console/mishaps?type=untyped" data-mishap-type="untyped" title="`+mishapUntypedMeaning+
+		`"><i class="chart-swatch series-other" aria-hidden="true"></i><span>untyped</span>`, "an unrated chip wears the neutral")
 	// Rows: a typed report's chip and its text without the prefix; an old
 	// report reads untyped, as written.
-	require.Contains(t, body, `<span class="badge mishap-type" data-mishap-type="shell-trap" title="`+core.MishapShellTrap.Meaning()+`">shell-trap</span>`)
+	require.Contains(t, body, `<span class="badge mishap-type" data-mishap-type="shell-trap" title="low hazard. `+core.MishapShellTrap.Meaning()+
+		`"><i class="chart-swatch hazard-1" aria-hidden="true"></i>shell-trap</span>`)
+	require.Contains(t, body, `class="sess-row row-link mishap-row hazard-1" data-href="/console/events/`+f.trap+`" data-hazard="low" data-peek>`)
+	require.Contains(t, body, `class="sess-row row-link mishap-row series-other" data-href="/console/events/`+f.plain+`" data-hazard="" data-peek>`)
 	require.Contains(t, body, `<a class="mishap-text" href="/console/events/`+f.trap+`" data-peek>a bare == in zsh died</a>`)
 	require.Contains(t, body, `<span class="badge mishap-type is-untyped" data-mishap-type="untyped" title="This report named no type">untyped</span>`)
 	require.Contains(t, body, `<a class="mishap-text" href="/console/events/`+f.plain+`" data-peek>pkill matched the live daemon</a>`)
@@ -254,7 +262,8 @@ func TestMishapsPage_RendersChipsRowsAndMemories(t *testing.T) {
 	require.Contains(t, body, "how many of these reports named each memory, and how often it surfaced to agents (all time)")
 	for _, typ := range []core.MishapType{core.MishapStrayFile, core.MishapSkippedStep, core.MishapGuardRefusal} {
 		require.Contains(t, body, `href="/console/mishaps?type=`+string(typ)+`" data-mishap-type="`+string(typ)+`" title="`+
-			typ.Meaning()+`"><span>`+string(typ)+`</span><strong>0</strong></a>`, "every type has its chip")
+			string(typ.Hazard())+` hazard. `+typ.Meaning()+`"><i class="chart-swatch `+hazardTone(typ.Hazard())+
+			`" aria-hidden="true"></i><span>`+string(typ)+`</span><strong>0</strong></a>`, "every type has its chip")
 	}
 	require.NotContains(t, body, `class="mishap-attribution"`, "no report here names whom it is about")
 	// The window links keep the type and project.

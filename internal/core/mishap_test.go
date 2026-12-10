@@ -157,6 +157,43 @@ func TestMishapTypes_Vocabulary(t *testing.T) {
 	require.Empty(t, MishapType("note").Meaning())
 }
 
+// Every type but other has one hazard, the levels run low to critical, each
+// level rates at least one type, and nothing else is rated.
+func TestMishapHazard_RatesEveryTypeButOther(t *testing.T) {
+	want := map[MishapType]MishapHazard{
+		MishapShellTrap: HazardLow, MishapGuardRefusal: HazardLow,
+		MishapStrayFile: HazardModerate, MishapSkippedStep: HazardModerate,
+		MishapWrongTarget: HazardHigh, MishapIgnoredWarning: HazardHigh, MishapFabricated: HazardHigh,
+		MishapLiveState: HazardCritical, MishapOther: "",
+	}
+	require.Len(t, want, len(MishapTypes))
+	for _, typ := range MishapTypes {
+		require.Equal(t, want[typ], typ.Hazard(), typ)
+	}
+	require.Equal(t, []MishapHazard{"low", "moderate", "high", "critical"}, MishapHazards)
+	rated := 0
+	for i, h := range MishapHazards {
+		require.True(t, h.Valid(), h)
+		require.Equal(t, i+1, h.Rank(), h)
+		require.True(t, strings.HasSuffix(h.Meaning(), "."), "%s: a meaning is a sentence", h)
+		require.NotEmpty(t, h.Types(), "%s rates a type", h)
+		for _, typ := range h.Types() {
+			require.Equal(t, h, typ.Hazard())
+		}
+		rated += len(h.Types())
+	}
+	require.Equal(t, len(MishapTypes)-1, rated, "every type but other is rated once")
+
+	for _, h := range []MishapHazard{"", MishapUnrated, "severe"} {
+		require.False(t, h.Valid(), h)
+		require.Zero(t, h.Rank(), h)
+		require.Empty(t, h.Meaning(), h)
+		require.Empty(t, h.Types(), h)
+	}
+	require.Empty(t, MishapType(MishapUntyped).Hazard())
+	require.Empty(t, MishapType("note").Hazard())
+}
+
 func TestMishapText(t *testing.T) {
 	require.Equal(t, "a bare == died", MishapText("shell-trap: a bare == died", MishapShellTrap))
 	require.Equal(t, "a bare == died", MishapText("Shell trap: a bare == died", MishapShellTrap))
@@ -186,4 +223,6 @@ func TestMishapTypes_AReaderWithoutATypeReadsItUntyped(t *testing.T) {
 	typ, who, rest := ParseMishapEntry("stray-file (agent x): left a dump")
 	require.Equal(t, []string{"", "", "stray-file (agent x): left a dump"}, []string{string(typ), who, rest})
 	require.Equal(t, "stray-file (agent x): left a dump", MishapText("stray-file (agent x): left a dump", MishapStrayFile))
+	require.Empty(t, MishapStrayFile.Hazard(), "a type the reader lacks is rated by no level")
+	require.Equal(t, []MishapType{MishapShellTrap}, HazardLow.Types())
 }

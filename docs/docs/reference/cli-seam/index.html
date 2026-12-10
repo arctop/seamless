@@ -1461,15 +1461,23 @@ status is unchanged: an unconfirmed tighten still exits non-zero.</p>
 refusal names them. Promise text is echoed from the server rather than
 transcribed here, so the console and the CLI cannot drift apart.</p>
 <h3 id="seam_mishaps">seam mishaps</h3>
-<div class="code-block"><pre><code>seam mishaps [--days N] [--json] [--project SLUG] [--type TYPE]
+<div class="code-block"><pre><code>seam mishaps [--days N] [--hazard HAZARD] [--json] [--project SLUG] [--type TYPE]
 </code></pre>
 </div>
-<p>Lists the mishaps agents reported at <code>session_end</code>, newest first, under a table
-of how many there are of each type and of the memories the reports named. All
-time unless <code>--days</code> narrows it; <code>--type</code> keeps one type's reports (<code>untyped</code>:
-those that named none) and <code>--project</code> one project's (<code>global</code>: the global
-scope's). The type table always counts every type in the scope and window. It
-reads <code>/console/mishaps?format=json</code>; <code>--json</code> prints that answer as-is.
+<p>Lists the mishaps agents reported at <code>session_end</code>, newest first, under tables
+of how many there are of each hazard and each type (each type with its hazard)
+and of the memories the reports named. Hazard is how much harm a kind of
+mishap can do, read from its type alone: <code>low</code>, <code>moderate</code>, <code>high</code> or
+<code>critical</code>; <code>other</code> and untyped reports are <code>unrated</code>
+(<a href="../../reference/console/#mishaps">the console's Mishaps screen</a> says which type
+has which). All time unless <code>--days</code> narrows it; <code>--type</code> keeps one type's
+reports (<code>untyped</code>: those that named none), <code>--hazard</code> one hazard's (<code>unrated</code>:
+<code>other</code> and untyped), never both, and <code>--project</code> one project's (<code>global</code>: the
+global scope's). The hazard and type tables always count every report in the
+scope and window; with <code>--days</code>, once the reports reach back far enough, the
+total and each hazard also say how many the window of the same length before
+it held (<code>(was 4)</code>). It reads <code>/console/mishaps?format=json</code>; <code>--json</code> prints
+that answer as-is, the reports over time and by project included.
 Each memory's line reads &quot;named in 3 reports, surfaced 41 times&quot;: the reports
 that named it, and the times it surfaced to agents in the window. All time,
 that is the retrieval statistics as of their last rebuild, the count the

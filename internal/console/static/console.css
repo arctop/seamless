@@ -88,6 +88,15 @@
   --series-4:     #0f97dc; /* sky, the --k-stage hue */
   --series-5:     #a81f7a; /* magenta, the --k-convention hue */
   --series-other: #aeb0bb; /* neutral, the --k-refuted hue */
+  /* mishap hazard -- the Mishaps screen's ordinal ramp (core.MishapHazards),
+     low to critical: one warm hue (OKLCH h 42), lightness stepped down, never
+     a status or series hue. Checked as an ordinal ramp with the dataviz
+     palette validator on --surface and --surface-2 (the light end 2.4:1 and
+     2.1:1). The unrated reports wear --series-other. */
+  --hazard-1: #ed8c65;
+  --hazard-2: #d46739;
+  --hazard-3: #b54710;
+  --hazard-4: #8b3100;
 
   /* the aurora behind everything, and the Seam's light */
   --aurora-a: rgba(108, 99, 255, 0.10);
@@ -198,6 +207,13 @@
   --series-4:      #109ed8;
   --series-5:      #a23b84;
   --series-other:  #464750;
+  /* hazard, flipped for the dark surface: critical the brightest and most
+     saturated (OKLCH h 46), checked on --surface-solid and --surface-2 (the
+     dim end 2.7:1 and 2.5:1) */
+  --hazard-1:      #884725;
+  --hazard-2:      #b15829;
+  --hazard-3:      #dd6b2d;
+  --hazard-4:      #ff8c52;
   --aurora-a:      rgba(118, 100, 255, 0.34);
   --aurora-b:      rgba(40, 200, 230, 0.20);
   --aurora-c:      rgba(255, 110, 150, 0.12);
@@ -226,6 +242,7 @@
     --k-gotcha:#ff8a66; --k-constraint:#8e96ff; --k-convention:#f07acb; --k-reference:#45d8c4; --k-decision:#b99bff;
     --k-runbook:#f7c065; --k-protocol:#ff7c8c; --k-stage:#5ec8ff; --k-refuted:#8b91ad;
     --series-1:#0fa291; --series-2:#8460cd; --series-3:#d75d35; --series-4:#109ed8; --series-5:#a23b84; --series-other:#464750;
+    --hazard-1:#884725; --hazard-2:#b15829; --hazard-3:#dd6b2d; --hazard-4:#ff8c52;
     --aurora-a:rgba(118,100,255,0.34); --aurora-b:rgba(40,200,230,0.20); --aurora-c:rgba(255,110,150,0.12);
     --seam:linear-gradient(to bottom, transparent, rgba(142,150,255,0.55) 18%, rgba(95,227,246,0.5) 55%, rgba(185,155,255,0.4) 85%, transparent);
     --grain-opacity:0.05; --stars-opacity:0.32; --scrim:rgba(2,3,8,0.62);
@@ -6836,6 +6853,12 @@ a.pv-fnode:focus-visible { outline: none; }
 .mix-2 { --chart-c: color-mix(in oklab, var(--ink) 64%, var(--surface-solid)); }
 .mix-3 { --chart-c: color-mix(in oklab, var(--ink) 46%, var(--surface-solid)); }
 .mix-4 { --chart-c: color-mix(in oklab, var(--ink) 30%, var(--surface-solid)); }
+/* The mishap hazard ramp, low to critical (the tokens above): an ordinal, so
+   a level keeps its step on every chart, tile, chip and row. */
+.hazard-1 { --chart-c: var(--hazard-1); }
+.hazard-2 { --chart-c: var(--hazard-2); }
+.hazard-3 { --chart-c: var(--hazard-3); }
+.hazard-4 { --chart-c: var(--hazard-4); }
 
 .chart { position: relative; min-width: 0; }
 .chart-walk:focus { outline: none; }
@@ -6942,6 +6965,12 @@ a.chart-rank-name:hover { color: var(--brand); text-decoration: underline; text-
 .chart-rank-track { display: block; min-width: 0; }
 .chart-rank-bar { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4px 0; background: color-mix(in oklab, var(--ink) 46%, var(--surface-solid)); }
 .chart-rank-row.chart-on .chart-rank-bar { background: color-mix(in oklab, var(--ink) 62%, var(--surface-solid)); }
+/* A split bar (rankRow.Segs): its parts in their own tones, a 2px surface
+   gap between them, the data end rounded on the last. */
+.chart-rank-bar.is-split, .chart-rank-row.chart-on .chart-rank-bar.is-split { display: flex; gap: 2px; background: none; }
+.chart-rank-seg { display: block; flex: 1 1 0; min-width: 2px; height: 100%; background: var(--chart-c); }
+.chart-rank-seg:last-child { border-radius: 0 4px 4px 0; }
+.chart-rank-list:has(.chart-on) .chart-rank-row:not(.chart-on) .chart-rank-seg { opacity: .55; }
 .chart-rank-fig { text-align: right; font-size: var(--text-xs); font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 
 /* Thin segmented bar: 8px, fully rounded ends, a 2px surface gap, no text. */
@@ -7420,6 +7449,50 @@ body:has(.build-notice-card:not([hidden])) .main { padding-bottom: calc(112px + 
    reports, and the memories they named. A type chip is data, so it reads
    mono and lowercase wherever it appears (the Diary's moments too). */
 .ops-page[data-ops="mishaps"] { --lib-accent: var(--danger); }
+/* On the Mishaps screen a type badge is ink, its swatch its hazard's step:
+   the hazard ramp carries the color, so the badge does not shout in red. */
+.ops-page[data-ops="mishaps"] .badge.mishap-type:not(.is-untyped) { color: var(--ink-2); background: var(--surface-2); border-color: var(--border); }
+.badge.mishap-type, .badge.mishap-hazard { display: inline-flex; align-items: center; gap: 5px; }
+.badge.mishap-type .chart-swatch, .badge.mishap-hazard .chart-swatch, .mishap-chip .chart-swatch { width: 8px; height: 8px; border-radius: 2px; }
+.badge.mishap-hazard { font-family: var(--font-mono); font-weight: 600; color: var(--ink-2); background: var(--surface-2); border-color: var(--border); }
+/* A report's row wears its hazard's step on its left edge; an unrated one
+   keeps the plain edge. */
+.mishap-row.hazard-1, .mishap-row.hazard-2, .mishap-row.hazard-3, .mishap-row.hazard-4 { border-left-color: var(--chart-c); }
+/* The hazard strip: the split bar over a tile per level (and All), each a
+   filter with its count, share, change against the prior window and the
+   types it rates. */
+.mishap-hazards { margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.mishap-hazards-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.mishap-hazards-head h2 { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
+.mishap-hazards-note { color: var(--muted); font-size: var(--text-xs); }
+.mishap-hazards .chart-split-bar { margin-bottom: 12px; }
+.mishap-hazard-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.mishap-hazard-tile {
+  position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px 10px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); color: var(--text-secondary);
+}
+.mishap-hazard-tile::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--chart-c, transparent); }
+.mishap-hazard-tile.is-all::before { display: none; }
+.mishap-hazard-tile:hover { text-decoration: none; border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 50%, var(--border)); }
+.mishap-hazard-tile.on { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 70%, var(--border)); background: color-mix(in oklab, var(--chart-c, var(--ink)) 9%, var(--surface-solid)); }
+.mishap-hazard-name { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); font-weight: 600; color: var(--text-primary); }
+.mishap-hazard-name .chart-swatch { width: 8px; height: 8px; border-radius: 2px; }
+.mishap-hazard-fig { display: flex; align-items: baseline; gap: 6px; }
+.mishap-hazard-fig strong { font-family: var(--font-display); font-size: var(--text-lg); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.mishap-hazard-fig small { color: var(--muted); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; }
+.mishap-hazard-tile .delta { align-self: flex-start; }
+.mishap-hazard-types { color: var(--muted); font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.4; overflow-wrap: anywhere; }
+/* The analysis: the timeline beside the project bars, stacked on a narrow screen. */
+.mishap-analysis { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.mishap-analysis > .ops-stage { min-width: 0; margin: 0; }
+.mishap-analysis .chart-rhythm { margin-top: 8px; }
+@media (max-width: 1100px) {
+  .mishap-hazard-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mishap-analysis { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .mishap-hazard-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .badge.mishap-type { font-family: var(--font-mono); font-weight: 600; color: var(--danger); background: var(--danger-soft); border-color: color-mix(in oklab, var(--danger) 30%, transparent); }
 .badge.mishap-type.is-untyped { color: var(--muted); background: var(--surface-2); border-color: var(--border); }
 .dy-item-main .badge.mishap-type { margin-left: 6px; }

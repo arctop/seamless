@@ -92,8 +92,16 @@ type MishapFilter struct {
 	// or "" for the global scope's.
 	Project   string
 	ByProject bool
+	// Hazard keeps the reports of one hazard: a core.MishapHazards level (the
+	// reports of the types it rates), core.MishapUnrated for the reports no
+	// level rates (other and untyped), or "" for every report. With Type it
+	// narrows Type's reports further.
+	Hazard string
 	// Since keeps the reports recorded at or after it; zero is all time.
 	Since time.Time
+	// Until keeps the reports recorded before it; zero is no upper bound. A
+	// prior window's comparison is Since and Until together.
+	Until time.Time
 	// Limit caps the rows ListMishaps returns (default 200). The tally ignores it.
 	Limit int
 }
@@ -139,8 +147,8 @@ type MishapTally struct {
 const mishapTypeSQL = `COALESCE(CASE WHEN json_valid(payload) THEN json_extract(payload, '$.type') END, '')`
 
 // mishapWhere builds the WHERE clause (without the keyword) and its arguments
-// for f. withType false leaves f.Type out, for the counts by type.
-func mishapWhere(f MishapFilter, withType bool) (string, []any, error) {
+// for f. withKind false leaves f.Type and f.Hazard out, for the counts by type.
+func mishapWhere(f MishapFilter, withKind bool) (string, []any, error) {
 	where := `kind = ?`
 	args := []any{string(core.EventAgentMishap)}
 	if f.ByProject {
@@ -151,22 +159,60 @@ func mishapWhere(f MishapFilter, withType bool) (string, []any, error) {
 		where += ` AND ts >= ?`
 		args = append(args, core.FormatTime(f.Since))
 	}
-	if !withType || f.Type == "" {
+	if !f.Until.IsZero() {
+		where += ` AND ts < ?`
+		args = append(args, core.FormatTime(f.Until))
+	}
+	if !withKind {
 		return where, args, nil
 	}
-	switch typ := core.MishapType(f.Type); {
-	case typ.Valid():
-		where += ` AND ` + mishapTypeSQL + ` = ?`
-		args = append(args, string(typ))
-	case f.Type == core.MishapUntyped:
-		where += ` AND ` + mishapTypeSQL + ` NOT IN (` + placeholders(len(core.MishapTypes)) + `)`
-		for _, t := range core.MishapTypes {
-			args = append(args, string(t))
+	if f.Type != "" {
+		switch typ := core.MishapType(f.Type); {
+		case typ.Valid():
+			where += ` AND ` + mishapTypeSQL + ` = ?`
+			args = append(args, string(typ))
+		case f.Type == core.MishapUntyped:
+			where, args = mishapTypeIn(where, args, false, core.MishapTypes)
+		default:
+			return "", nil, fmt.Errorf("invalid mishap type %q", f.Type)
 		}
-	default:
-		return "", nil, fmt.Errorf("invalid mishap type %q", f.Type)
+	}
+	if f.Hazard != "" {
+		switch h := core.MishapHazard(f.Hazard); {
+		case h.Valid():
+			where, args = mishapTypeIn(where, args, true, h.Types())
+		case f.Hazard == core.MishapUnrated:
+			var rated []core.MishapType
+			for _, lvl := range core.MishapHazards {
+				rated = append(rated, lvl.Types()...)
+			}
+			where, args = mishapTypeIn(where, args, false, rated)
+		default:
+			return "", nil, fmt.Errorf("invalid mishap hazard %q", f.Hazard)
+		}
 	}
 	return where, args, nil
+}
+
+// mishapTypeIn adds to where a clause keeping the reports whose recorded type
+// is one of types (in true) or none of them (in false). An empty list keeps
+// nothing (in) or everything (not in), as SQL's IN () would.
+func mishapTypeIn(where string, args []any, in bool, types []core.MishapType) (string, []any) {
+	if len(types) == 0 {
+		if in {
+			return where + ` AND 0`, args
+		}
+		return where, args
+	}
+	op := ` NOT IN (`
+	if in {
+		op = ` IN (`
+	}
+	where += ` AND ` + mishapTypeSQL + op + placeholders(len(types)) + `)`
+	for _, t := range types {
+		args = append(args, string(t))
+	}
+	return where, args
 }
 
 // ListMishaps returns the agent.mishap events f selects, newest first (ties
@@ -249,7 +295,19 @@ func CountMishaps(ctx context.Context, db *sql.DB, f MishapFilter) (MishapTally,
 	return MishapTally{ByType: byType, ByMemory: byMemory}, nil
 }
 
-// countMishapTypes counts f's scope and window by type, f.Type aside.
+// CountMishapTypes counts the reports of f's scope and window by type, f.Type
+// and f.Hazard aside ("" counts the untyped ones): MishapTally.ByType alone,
+// for a window whose reports the page does not list (the prior window a
+// comparison reads).
+func CountMishapTypes(ctx context.Context, db *sql.DB, f MishapFilter) (map[core.MishapType]int, error) {
+	out, err := countMishapTypes(ctx, db, f)
+	if err != nil {
+		return nil, fmt.Errorf("store.CountMishapTypes: %w", err)
+	}
+	return out, nil
+}
+
+// countMishapTypes counts f's scope and window by type, f.Type and f.Hazard aside.
 func countMishapTypes(ctx context.Context, db *sql.DB, f MishapFilter) (map[core.MishapType]int, error) {
 	where, args, err := mishapWhere(f, false)
 	if err != nil {
@@ -313,4 +371,72 @@ func countMishapMemories(ctx context.Context, db *sql.DB, f MishapFilter) (map[s
 		return nil, fmt.Errorf("by memory: %w", err)
 	}
 	return out, nil
+}
+
+// MishapStamp is one report as the charts read it: when, where and of what
+// type ("" for none, as MishapReport.Type).
+type MishapStamp struct {
+	At      time.Time
+	Project string
+	Type    core.MishapType
+}
+
+// ListMishapStamps returns every report f selects, oldest first (ties by id),
+// f.Limit aside: the time, scope and type of each, which is all a chart over
+// the reports needs. Like ListMishaps it reads the handle it is given.
+func ListMishapStamps(ctx context.Context, db *sql.DB, f MishapFilter) ([]MishapStamp, error) {
+	where, args, err := mishapWhere(f, true)
+	if err != nil {
+		return nil, fmt.Errorf("store.ListMishapStamps: %w", err)
+	}
+	rows, err := db.QueryContext(ctx, `SELECT ts, project_slug, `+mishapTypeSQL+` FROM events
+		WHERE `+where+` ORDER BY ts ASC, id ASC`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store.ListMishapStamps: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []MishapStamp
+	for rows.Next() {
+		var (
+			ts  string
+			typ sql.NullString
+			st  MishapStamp
+		)
+		if err := rows.Scan(&ts, &st.Project, &typ); err != nil {
+			return nil, fmt.Errorf("store.ListMishapStamps: scan: %w", err)
+		}
+		if st.At, err = core.ParseTime(ts); err != nil {
+			return nil, fmt.Errorf("store.ListMishapStamps: %w", err)
+		}
+		if t := core.MishapType(typ.String); t.Valid() {
+			st.Type = t
+		}
+		out = append(out, st)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store.ListMishapStamps: %w", err)
+	}
+	return out, nil
+}
+
+// FirstMishapAt returns when the oldest report of f's scope was recorded, f's
+// window and kind filters aside, and false when the scope has none: the edge
+// before which there is nothing to compare a window with.
+func FirstMishapAt(ctx context.Context, db *sql.DB, f MishapFilter) (time.Time, bool, error) {
+	where, args, err := mishapWhere(MishapFilter{Project: f.Project, ByProject: f.ByProject}, false)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("store.FirstMishapAt: %w", err)
+	}
+	var ts sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT MIN(ts) FROM events WHERE `+where, args...).Scan(&ts); err != nil {
+		return time.Time{}, false, fmt.Errorf("store.FirstMishapAt: %w", err)
+	}
+	if !ts.Valid || ts.String == "" {
+		return time.Time{}, false, nil
+	}
+	at, err := core.ParseTime(ts.String)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("store.FirstMishapAt: %w", err)
+	}
+	return at, true, nil
 }
