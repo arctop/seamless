@@ -4233,8 +4233,9 @@ triggers:
   [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere
   in the command (anchor it with `^` and `$` to match the whole), at most 512
   bytes. A memory carries at most 8.
-- `mode` is `warn` (the default) or `refuse`. A warn shows the agent the
-  memory beside the command's result, after the command ran. A refuse stops
+- `mode` is `warn` (the default) or `refuse`. A warn never stops the
+  command: it shows the agent the memory with what came of it, its result, or
+  another hook's refusal when one blocked it. A refuse stops
   the command, but only on a memory the owner confirmed (write screening's
   release, **Mark safe** or **Accept**) as it reads now; on an agent-written
   memory it warns, and says so.
@@ -16449,7 +16450,7 @@ Create or update a durable memory -- the compact knowledge a future session must
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `supersedes` | string | no | name of an existing memory this one replaces; that memory is marked superseded (invalid) and pointed here |
 | `tags` | array | no | tags, replacing all (a comma-separated string is also accepted); omit to leave an existing memory's tags untouched, and note an empty list reads as absent, not as a clear |
-| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) with what came of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
 
 ## memory_append {#memory_append}
 
@@ -16476,7 +16477,7 @@ Edit an existing memory in place with exact search/replace, instead of resending
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `tags_add` | array | no | tags to add, leaving the rest in place (a comma-separated string is also accepted) |
 | `tags_remove` | array | no | tags to remove, leaving the rest in place; this is how a tag gets cleared (a comma-separated string is also accepted) |
-| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) with what came of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
 | `triggers_clear` | boolean | no | true removes every trigger the memory has: the only way to clear them, since an empty triggers list reads as absent. Offered only while tool-time rules are on |
 
 ## memory_read {#memory_read}
@@ -23221,11 +23222,14 @@ account's fence and isolation hold here as they hold for recall.
 - **No match**, the feature off, a tool other than Bash, or a Codex request:
   the plain ack, and the command runs as it would have.
 - **A warn**: one `<seam-rule>` block per matched memory, at most two, as
-  `additionalContext`. Claude Code hands it to the agent beside the command's
-  result: **the command has already run** when the agent reads the rule, and
-  the text ends by saying so: `The command has already run: check its result
-  against the rule above before you go on.` A warn is a check on what just
-  happened and a reminder for the next command, not a guard on this one.
+  `additionalContext`. A warn never stops the command, but Claude Code runs
+  every PreToolUse hook on the call, so another hook may refuse it. The agent
+  reads the rule with what came of the command: its result when it ran, or
+  the other hook's refusal when it was blocked. The text ends with a line that
+  holds either way: `If the command ran, check its result against the rule
+  above before you go on; if it was blocked, rewrite it with the rule in
+  mind.` A warn is a check on what just happened and a reminder for the next
+  command, not a guard on this one.
 - **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
   shows the agent the blocks and what to do. A refuse takes effect only on a
   memory the owner confirmed as it reads now - [write

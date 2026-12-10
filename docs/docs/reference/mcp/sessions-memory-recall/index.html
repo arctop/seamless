@@ -730,7 +730,7 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 <td><code>triggers</code></td>
 <td>array</td>
 <td>no</td>
-<td>Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on</td>
+<td>Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) with what came of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on</td>
 </tr>
 </tbody>
 </table>
@@ -840,7 +840,7 @@ is surfaced instead of hidden - the two cases are deliberately not treated alike
 <td><code>triggers</code></td>
 <td>array</td>
 <td>no</td>
-<td>Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on</td>
+<td>Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) with what came of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on</td>
 </tr>
 <tr>
 <td><code>triggers_clear</code></td>

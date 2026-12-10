@@ -261,23 +261,26 @@ func sortToolRuleHits(hits []ToolRuleHit) {
 // toolRulesRefusalLine ends a refusal's text: what the agent does next.
 const toolRulesRefusalLine = "Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here."
 
-// toolRulesWarnLine ends a warn's text, for that many blocks: Claude Code hands a PreToolUse
-// hook's context to the agent beside the command's result, so the command
-// has already run by the time the agent reads the rule, and an agent that
-// takes the block for a refusal, or for advice about the next command only,
-// leaves a mistake in place.
+// toolRulesWarnLine ends a warn's text, for that many blocks. Claude Code
+// hands a PreToolUse hook's context to the agent with what came of the
+// command: its result when it ran, or another PreToolUse hook's refusal when
+// one blocked it (Claude Code runs every PreToolUse hook on the call, and a
+// warn never stops the command itself). So the line holds either way: an
+// agent that takes the block for a refusal, or for advice about the next
+// command only, leaves a mistake in place, and one told a blocked command ran
+// would check a result that does not exist.
 func toolRulesWarnLine(rules int) string {
-	what := "the rule above"
+	rule := "the rule"
 	if rules > 1 {
-		what = "the rules above"
+		rule = "the rules"
 	}
-	return "The command has already run: check its result against " + what + " before you go on."
+	return "If the command ran, check its result against " + rule + " above before you go on; if it was blocked, rewrite it with " + rule + " in mind."
 }
 
 // renderToolRules is the answer's text: one <seam-rule> block per hit -- the
 // memory's name, kind and description, and the call that reads it in full --
 // and the line that says what to do: refused, rewrite the command; warned,
-// check the result of the command that already ran. The same blocks are a
+// check the command's result, or rewrite it if another hook blocked it. The same blocks are a
 // warn's context and a refusal's reason. Names render verbatim
 // (sanitizeName), the description as prose (sanitizeField), and a restricted
 // account's memory carries its label (accountMark) as every other line does.
