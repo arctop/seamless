@@ -504,3 +504,35 @@ func TestStHeldLineMarks_SpanLines(t *testing.T) {
 	require.NotContains(t, string(lines[2]), "<script>")
 	require.Equal(t, []template.HTML{"plain"}, f.cs.heldLineMarks("plain", nil))
 }
+
+// A release's notice says when a gardener apply held for its refuse trigger
+// landed unconfirmed (the memory read otherwise than when it was held), and
+// says nothing more for one it confirmed or for any other release.
+func TestReleasedNotice_SaysWhenARefuseTriggerStaysUnconfirmed(t *testing.T) {
+	refuse := []string{string(screening.ReasonRefuseTrigger)}
+	const warns = " Its refuse trigger still only warns"
+	for _, c := range []struct {
+		name   string
+		h      store.HeldWrite
+		rel    screening.Released
+		caveat bool
+	}{
+		{"a held memory write (always confirmed)", store.HeldWrite{Name: "m", Reasons: refuse}, screening.Released{}, false},
+		{"a gardener apply confirmed", store.HeldWrite{Name: "m", Reasons: refuse},
+			screening.Released{Result: map[string]any{"confirmation_given": true}}, false},
+		{"a gardener apply carried", store.HeldWrite{Name: "m", Reasons: refuse},
+			screening.Released{Result: map[string]any{"confirmation_carried": true}}, false},
+		{"a gardener apply left unconfirmed", store.HeldWrite{Name: "m", Reasons: refuse},
+			screening.Released{Result: map[string]any{"confirmation_lapsed": true}}, true},
+		{"a gardener apply with no word on confirmation", store.HeldWrite{Name: "m", Reasons: refuse},
+			screening.Released{Result: map[string]any{}}, true},
+		{"a gardener apply held for another reason", store.HeldWrite{Name: "m",
+			Reasons: []string{string(screening.ReasonConstraintDemote)}}, screening.Released{Result: map[string]any{}}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := releasedNotice(c.h, c.rel)
+			require.True(t, strings.HasPrefix(got, "Released: m landed as written."), got)
+			require.Equal(t, c.caveat, strings.Contains(got, warns), got)
+		})
+	}
+}

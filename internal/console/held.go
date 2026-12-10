@@ -491,6 +491,14 @@ func (s *Service) heldRelease(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"id": h.ID, "status": store.HeldStatusReleased, "item": rel.ItemID})
 		return
 	}
+	heldNotice(w, r, releasedNotice(h, rel))
+}
+
+// releasedNotice is the notice after a release lands h. A gardener apply held
+// for the refuse trigger it leaves is confirmed by its release only while the
+// memory reads as it was judged; when the release could not confirm it, the
+// notice says the rule still only warns, and where to confirm it.
+func releasedNotice(h store.HeldWrite, rel screening.Released) string {
 	msg := "Released: " + h.Name + " landed as written."
 	if screening.IsProposal(h.Reasons) {
 		msg = "Promoted: " + h.Name + " landed as " + proposerOf(h) + " wrote it."
@@ -498,7 +506,12 @@ func (s *Service) heldRelease(w http.ResponseWriter, r *http.Request) {
 	if rel.Superseded != "" {
 		msg += " " + rel.Superseded + " is now superseded."
 	}
-	heldNotice(w, r, msg)
+	if rel.Result != nil && slices.Contains(h.Reasons, string(screening.ReasonRefuseTrigger)) &&
+		rel.Result["confirmation_given"] != true && rel.Result["confirmation_carried"] != true {
+		msg += " Its refuse trigger still only warns: the memory did not read as it did when this was held, so the " +
+			"release could not confirm it. Read it on its page and confirm it there."
+	}
+	return msg
 }
 
 func (s *Service) heldDiscard(w http.ResponseWriter, r *http.Request) {
