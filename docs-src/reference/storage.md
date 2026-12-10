@@ -234,8 +234,9 @@ so losing `seam.db` loses them:
   abandon-plan, ship-plan, merge-plans, memory-wanted, tool-error).
 - `settings` - `repo_project_map`, project families, the runtime briefing
   overrides the console writes, the console's update override (checks and
-  automatic updates), the per-scope utility-activation latch, and the embedder
-  on/off switch.
+  automatic updates), the per-scope utility-activation latch with the
+  gardener's last count of each scope's demand (the progress Settings shows),
+  and the embedder on/off switch.
 - `jobs` - the small queue for embeds and LLM digests.
 
 The split is deliberate: durable knowledge is yours in plain markdown, and

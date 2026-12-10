@@ -64,6 +64,9 @@ var restoredSettings = []string{
 	SettingGamificationRecords,
 	SettingProjectStages,
 	SettingCaptureStreak,
+	// The gardener's count of each scope's demand: a cache of the event log
+	// being restored, counted again at the next upkeep pass.
+	SettingUtilityDemand,
 	SettingCorpusArmed,
 	SettingCorpusBaseline,
 	SettingCorpusReviewed,

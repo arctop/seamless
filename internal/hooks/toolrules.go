@@ -105,21 +105,31 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 	h.answerMatch(ctx, w, client, p.SessionID, call.Tool, answer)
 }
 
-// answerMatch answers a matched call and records it: a rule.matched event for
-// each memory named, and the injection. The match may have spent the budget,
-// or `seam hook` may have given up on the call: ctx can end before the
-// records are written or while they are, and they still land (record), while
-// the answer goes out no later than ctx's end.
+// answerMatch answers a matched call, then records it: a rule.matched event
+// for each memory named, and the injection. The answer goes out first, so the
+// warning or the refusal reaches the agent at once, whatever the store's
+// writer is doing; the records are written behind it (recordBehind), on a
+// context detached from ctx's end, so they still land when the match spent
+// the budget or `seam hook` gave up on the call, and a write that fails is a
+// hook.error. They are writes under way that serve waits for before the
+// database closes.
 func (h *Handler) answerMatch(ctx context.Context, w http.ResponseWriter, client Client, externalSessionID, tool string, answer retrieve.ToolRulesAnswer) {
 	prepared := prepareHookContext(client, answer.Text)
-	h.recordRuleMatches(ctx, client, externalSessionID, tool, answer)
-	// The text reaches the agent either way -- beside the result, or as the
-	// refusal's reason -- so it is recorded as an injection like every other
-	// surface's: injected-token totals stay true. Hook pre-tool-use carries no
-	// utility weight (closed-loop-utility-signal-contract): a rule shown at a
-	// command is exposure, not a query.
-	h.recordInjection(ctx, "pre-tool-use", client, externalSessionID, "", prepared, ruleHitIDs(answer.Hits))
 	writeToolRulesResponse(w, prepared, answer.Refused)
+	if h.events == nil {
+		return
+	}
+	h.recordBehind(ctx, func(ctx context.Context) {
+		sessionID, project, bare := h.eventRef(ctx, client, externalSessionID)
+		h.recordRuleMatches(ctx, client, tool, answer, sessionID, project)
+		// The text reaches the agent either way -- beside the result, or as
+		// the refusal's reason -- so it is recorded as an injection like every
+		// other surface's: injected-token totals stay true. Hook pre-tool-use
+		// carries no utility weight (closed-loop-utility-signal-contract): a
+		// rule shown at a command is exposure, not a query.
+		h.recordInjectionAt(ctx, "pre-tool-use", client, externalSessionID, "", prepared, ruleHitIDs(answer.Hits),
+			sessionID, project, bare)
+	})
 }
 
 // writeToolRulesResponse writes a matched call's answer: the blocks as
@@ -137,31 +147,25 @@ func writeToolRulesResponse(w http.ResponseWriter, prepared preparedHookContext,
 }
 
 // recordRuleMatches records one rule.matched event per memory the answer
-// named: the tool, the trigger's mode, and what came of it. Never the
-// command: it can hold a secret. The lookup and the writes outlive the
-// hook's deadline (record).
-func (h *Handler) recordRuleMatches(ctx context.Context, client Client, externalSessionID, tool string, answer retrieve.ToolRulesAnswer) {
-	if h.events == nil {
-		return
-	}
-	h.record(ctx, func(ctx context.Context) {
-		sessionID, project, _ := h.eventRef(ctx, client, externalSessionID)
-		for _, hit := range answer.Hits {
-			outcome := "warned"
-			if answer.Refused && hit.Refuses {
-				outcome = "refused"
-			}
-			if _, err := h.events.Record(ctx, core.Event{
-				Kind: core.EventRuleMatched, SessionID: sessionID, ProjectSlug: project, ItemID: hit.MemoryID,
-				Payload: map[string]any{
-					"item_ids": []string{hit.MemoryID}, "tool": strings.ToLower(tool),
-					"mode": hit.Mode, "outcome": outcome,
-				},
-			}); err != nil {
-				h.recordHookError(ctx, "record-rule-matched", client, err)
-			}
+// named, filed under sessionID and project: the tool, the trigger's mode, and
+// what came of it. Never the command: it can hold a secret. It runs inside
+// answerMatch's write, on that write's context.
+func (h *Handler) recordRuleMatches(ctx context.Context, client Client, tool string, answer retrieve.ToolRulesAnswer, sessionID, project string) {
+	for _, hit := range answer.Hits {
+		outcome := "warned"
+		if answer.Refused && hit.Refuses {
+			outcome = "refused"
 		}
-	})
+		if _, err := h.events.Record(ctx, core.Event{
+			Kind: core.EventRuleMatched, SessionID: sessionID, ProjectSlug: project, ItemID: hit.MemoryID,
+			Payload: map[string]any{
+				"item_ids": []string{hit.MemoryID}, "tool": strings.ToLower(tool),
+				"mode": hit.Mode, "outcome": outcome,
+			},
+		}); err != nil {
+			h.recordHookError(ctx, "record-rule-matched", client, err)
+		}
+	}
 }
 
 // ruleHitIDs are the named memories' ids, in the answer's order.

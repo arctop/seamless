@@ -112,6 +112,15 @@ func TestPeerReadBound_LeavesTheHookItsBudget(t *testing.T) {
 	require.Equal(t, edgeReadBound, storeLeases(nil).bound)
 }
 
+// The device edge (devices.Config.ReadBound) takes half the peer_auth edge's
+// bound, so a relayed pre-tool-use's two edges and the hook's budget fit
+// inside the seam client's deadline too.
+func TestDeviceEdgeBound_LeavesTheHookItsBudget(t *testing.T) {
+	require.Equal(t, edgeReadBound/2, deviceEdgeBound(), "it follows the edge's bound, the rigs' raise included")
+	require.Positive(t, peerReadBound/2)
+	require.Less(t, peerReadBound/2+peerReadBound+hooks.ToolRulesHookTimeout, 2*hooks.ToolRulesHookTimeout)
+}
+
 // A lease read that runs out of the edge's bound fails closed: the owner's
 // view keeps its chain and holds no lease, so the locked project stays
 // locked, and the route still runs, with the request's own context.

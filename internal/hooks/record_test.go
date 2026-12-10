@@ -294,9 +294,13 @@ func TestPreToolUse_AHeldWriterDoesNotHoldTheMatch(t *testing.T) {
 			e.h.Wait()
 			evs := e.matchedEvents()
 			require.Len(t, evs, 2, "the records waited for the writer, and landed")
-			require.Equal(t, warn.ID, evs[0]["_item_id"])
-			require.Equal(t, refuse.ID, evs[1]["_item_id"])
-			require.Equal(t, "refused", evs[1]["outcome"])
+			// Both calls' records waited behind their answers for the one
+			// connection, so either may have landed first.
+			outcomes := map[any]any{}
+			for _, ev := range evs {
+				outcomes[ev["_item_id"]] = ev["outcome"]
+			}
+			require.Equal(t, map[any]any{warn.ID: "warned", refuse.ID: "refused"}, outcomes)
 			require.Equal(t, 2, e.preToolInjections())
 			require.Empty(t, heHookErrors(t, e.db, time.Time{}), "no read failed")
 		})
@@ -306,7 +310,8 @@ func TestPreToolUse_AHeldWriterDoesNotHoldTheMatch(t *testing.T) {
 // A match whose budget ends right after matching -- spent, or the call given
 // up by `seam hook` -- still records its rule.matched event and the
 // injection, filed under the conversation's session, and the answer does not
-// wait for them: it goes out while the store is still held.
+// wait for them: it goes out while the store is still held. Nor does it wait
+// while its budget lasts: it goes out first, and the records follow it.
 func TestPreToolUse_AMatchPastItsBudgetIsStillRecorded(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -322,6 +327,9 @@ func TestPreToolUse_AMatchPastItsBudgetIsStillRecorded(t *testing.T) {
 		}},
 		{"the budget ending while the records wait", func(ctx context.Context) (context.Context, context.CancelFunc) {
 			return context.WithTimeout(ctx, 50*time.Millisecond)
+		}},
+		{"a budget that outlasts the held store", func(ctx context.Context) (context.Context, context.CancelFunc) {
+			return context.WithTimeout(ctx, time.Hour)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

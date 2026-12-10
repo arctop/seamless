@@ -674,8 +674,9 @@ what brings the pattern back, and if it has stopped recurring, nothing does.</li
 their claims, reads the token usage Claude Code conversations still owe -
 those it reaps, and those whose agent ended them with <code>session_end</code> - where
 the daemon may read their transcripts (<a href="../../reference/hooks/#owed-usage">owed usage</a>),
-prunes old transport events, refreshes the retrieval stats, latches utility
-ranking where a project's demand history has matured, and settles proposals
+prunes old transport events, refreshes the retrieval stats, counts each
+project's demand (the progress the console's Settings shows) and latches utility
+ranking where it has matured, and settles proposals
 whose memory is gone. Then, when <code>gardener.enabled</code> is on, the
 <strong>proposal passes</strong> above.</p>
 <p><code>gardener.enabled: false</code> turns off only the proposal passes: no background

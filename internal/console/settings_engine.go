@@ -133,6 +133,9 @@ type utilityRanking struct {
 	// Mode is briefing.utility_mode. Anything but auto decides for every
 	// project, and the per-project states wait until it is auto again.
 	Mode string
+	// CountedAt is when the rows' demand was counted, the gardener's last
+	// upkeep pass; nil when the page counted it itself.
+	CountedAt *time.Time
 }
 
 // utilityRankingRow is a row as the Ranking card draws it. A latched row's
@@ -148,7 +151,16 @@ func (u utilityRanking) Hint() string {
 		"its memories %d times, %d different memories, within 30 days, with %d days of history. The gardener turns "+
 		"it on at its next pass; On and Off here override that, until set back to Auto. Uses are reads and recall "+
 		"hits that agents asked for, never what a briefing handed them.",
-		store.UtilityReadyMinEvents, store.UtilityReadyMinMemories, store.UtilityReadyMinAgeDays)
+		store.UtilityReadyMinEvents, store.UtilityReadyMinMemories, store.UtilityReadyMinAgeDays) + u.countedNote(time.Now())
+}
+
+// countedNote is the hint's last sentence: when the gardener counted the uses
+// shown, "" when the page counted them itself.
+func (u utilityRanking) countedNote(now time.Time) string {
+	if u.CountedAt == nil {
+		return ""
+	}
+	return " The gardener counted these uses at its last pass, " + agoPhraseAt(*u.CountedAt, now) + "."
 }
 
 // BuildingNoun names what the fold holds: projects, or scopes when the
@@ -167,11 +179,11 @@ func (u utilityRanking) BuildingNoun() string {
 // global scope is folded only when it has some history: with none it can
 // neither rank nor need anything, and every project's briefing already
 // carries its memories.
-func utilityRankingOf(rows []utilityProjectRow, mode string) utilityRanking {
+func utilityRankingOf(rows []utilityProjectRow, mode string, countedAt *time.Time) utilityRanking {
 	if mode == "" {
 		mode = "auto"
 	}
-	u := utilityRanking{Mode: mode}
+	u := utilityRanking{Mode: mode, CountedAt: countedAt}
 	for _, row := range rows {
 		r := utilityRankingRow{utilityProjectRow: row}
 		if r.Forced != "" {
@@ -320,16 +332,17 @@ type databasePanel struct {
 // utilityActivationRows joins the activation state with each scope's demand
 // progress so the Settings table can say WHY a project is or is not ranked by
 // utility yet. Every registered project appears, plus the global scope and any
-// slug that exists only in the demand or activation maps.
-func (s *Service) utilityActivationRows(ctx context.Context, projects []core.Project) ([]utilityProjectRow, error) {
+// slug that exists only in the demand or activation maps. countedAt is when
+// the demand was counted (utilityDemand), nil when this request counted it.
+func (s *Service) utilityActivationRows(ctx context.Context, projects []core.Project) ([]utilityProjectRow, *time.Time, error) {
 	now := time.Now().UTC()
 	activation, err := store.GetUtilityActivation(ctx, s.db(ctx))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	demand, err := store.UtilityDemandByProject(ctx, s.db(ctx), now, store.UtilityReadyWindow)
+	demand, countedAt, err := s.utilityDemand(ctx, now)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	slugs := map[string]struct{}{"": {}}
@@ -382,7 +395,31 @@ func (s *Service) utilityActivationRows(ctx context.Context, projects []core.Pro
 		}
 		return rows[i].Project < rows[j].Project
 	})
-	return rows, nil
+	return rows, countedAt, nil
+}
+
+// utilityDemand is each scope's demand for the Settings table at now: the
+// gardener's last count (store.GetUtilityDemand), read through the request's
+// handle, and when it was counted. The count is over the whole event log, so
+// a locked project this request does not read is left out, as its events are
+// absent from the request's handle: its row, if it has one, shows no demand,
+// as a walk through that handle would. Until the gardener has counted once (a
+// new database, or the first upkeep pass after an upgrade), the request walks
+// the event log through its handle itself, as every request did before the
+// count was kept, and the time is nil.
+func (s *Service) utilityDemand(ctx context.Context, now time.Time) (map[string]store.UtilityProjectDemand, *time.Time, error) {
+	count, found, err := store.GetUtilityDemand(ctx, s.db(ctx))
+	if err != nil {
+		return nil, nil, err
+	}
+	if !found {
+		demand, err := store.UtilityDemandByProject(ctx, s.db(ctx), now, store.UtilityReadyWindow)
+		return demand, nil, err
+	}
+	for _, slug := range lockedProjects(ctx) {
+		delete(count.Projects, slug)
+	}
+	return count.Projects, &count.CountedAt, nil
 }
 
 // utilityRemaining phrases the unmet readiness gates for a building scope. A

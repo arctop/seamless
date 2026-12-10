@@ -125,12 +125,23 @@ func TestEvaluateUtilityActivation(t *testing.T) {
 	}
 
 	g := New(db, nil, nil, nil, events.NewRecorder(db), Config{}, slog.Default())
+	g.now = func() time.Time { return now }
 	g.evaluateUtilityActivation(ctx)
 
 	a, err := store.GetUtilityActivation(ctx, db)
 	require.NoError(t, err)
 	require.NotNil(t, a.Projects["ready"].ReadyAt, "mature demand history latches")
 	require.Nil(t, a.Projects["young"].ReadyAt, "yesterday's burst does not")
+
+	// The walk's count is kept for the console's Settings, the young
+	// project's included: the latch decides nothing about what is kept.
+	count, found, err := store.GetUtilityDemand(ctx, db)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.True(t, now.Equal(count.CountedAt))
+	require.Equal(t, store.UtilityReadyMinEvents+1, count.Projects["ready"].RecentEvents)
+	require.Equal(t, store.UtilityReadyMinMemories, count.Projects["ready"].RecentMemories)
+	require.Equal(t, store.UtilityReadyMinEvents, count.Projects["young"].RecentEvents)
 
 	// Latching is one-way and idempotent.
 	first := *a.Projects["ready"].ReadyAt

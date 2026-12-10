@@ -4718,7 +4718,7 @@ least 14 days old and it has shown 20+ demand events and 10+ memories touched
 in 30 days - a young project keeps the recency order, because a utility signal
 with no history behind it is noise. `on`/`off` force it everywhere, and the
 console's Settings → Knowledge engine shows each scope's progress toward the
-latch, with a per-scope force.
+latch, as the gardener counted it at its last pass, with a per-scope force.
 
 Every knob is tunable in [Configuration](/reference/configuration/), and the
 `briefing:` block is also editable live in the console. Those runtime edits are
@@ -6596,8 +6596,9 @@ Every `gardener.interval_minutes` (60) the gardener does two things. First the
 their claims, reads the token usage Claude Code conversations still owe -
 those it reaps, and those whose agent ended them with `session_end` - where
 the daemon may read their transcripts ([owed usage](/reference/hooks/#owed-usage)),
-prunes old transport events, refreshes the retrieval stats, latches utility
-ranking where a project's demand history has matured, and settles proposals
+prunes old transport events, refreshes the retrieval stats, counts each
+project's demand (the progress the console's Settings shows) and latches utility
+ranking where it has matured, and settles proposals
 whose memory is gone. Then, when `gardener.enabled` is on, the
 **proposal passes** above.
 
@@ -10268,7 +10269,10 @@ seamlessd devices revoke <id or name>
 ```
 
 The computer's credential is refused from its next request, and the requests
-it is making end: at once from the page, within 30 seconds from the terminal. A
+it is making end: at once from the page, within 30 seconds from the terminal.
+(The Server checks a paired computer's credential on every request, beside its
+database's writer; a check that cannot finish in 125ms refuses that request
+with 503 rather than let it through, and the next request checks again.) A
 relay's leases, read grants and waiting access requests end with it. A pairing
 that waits is denied instead.
 
@@ -11594,6 +11598,9 @@ normally takes a millisecond or so. A read that cannot finish in time is
 treated as one that failed: the request gets no lease, so every locked
 project stays locked for it (a restricted account's request is refused with
 503), and the next request reads again. A wait never opens a project.
+Through a relay, the Server first reads the relay's own pairing, for at most
+125ms and beside the writer too; a relay it cannot check in time is refused
+with 503, never let through.
 
 A lease ends at its expiry, when its session ends (`session_end`, or the client's
 own session-end hook), when you Revoke it on `/console/access`, when you run
@@ -23739,7 +23746,9 @@ naming what confirms it.
 Each named memory is recorded as a `rule.matched` event: the memory, the tool,
 the trigger's mode and the outcome (`warned` or `refused`), never the command,
 which can hold a secret. The text is recorded as an injection with no utility
-weight: a rule shown at a command is exposure, not demand.
+weight: a rule shown at a command is exposure, not demand. The answer goes
+out first and the records follow it, so a database busy with a long write
+delays the records, never the warning or the refusal.
 
 **The cost, and why the hook follows the feature.** The hook fires before
 every Bash call, and starting `seam` for one costs tens of milliseconds of
@@ -23764,8 +23773,9 @@ also names the memories whose triggers the index skips (`triggers`).
 **Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
 gives up after 1s; the daemon gives the matcher 500ms. Under
 [peer_auth](/guides/peer-auth/#leases-and-the-process-tree) the socket first
-reads the leases on the caller's process tree, for at most 250ms. The
-matcher's reads and that one run beside the database's writer, so a long
+reads the leases on the caller's process tree, for at most 250ms, and through
+a relay the Server checks the relay's pairing first, for at most 125ms. The
+matcher's reads and those run beside the database's writer, so a long
 statement elsewhere in the daemon, such as the gardener's pass, does not hold
 them up. A daemon that is down, slow or unreachable lets the command run
 unchecked, with an exit 0 and nothing on stdout. A scope's triggers are
@@ -28523,8 +28533,9 @@ so losing `seam.db` loses them:
   abandon-plan, ship-plan, merge-plans, memory-wanted, tool-error).
 - `settings` - `repo_project_map`, project families, the runtime briefing
   overrides the console writes, the console's update override (checks and
-  automatic updates), the per-scope utility-activation latch, and the embedder
-  on/off switch.
+  automatic updates), the per-scope utility-activation latch with the
+  gardener's last count of each scope's demand (the progress Settings shows),
+  and the embedder on/off switch.
 - `jobs` - the small queue for embeds and LLM digests.
 
 The split is deliberate: durable knowledge is yours in plain markdown, and
@@ -29489,9 +29500,9 @@ Always go through them.
   SQL. One `seam.db` at `{data_dir}/seam.db`, with `SetMaxOpenConns(1)`. Reads
   that must not wait for that connection go through `readHandle(db)`: a
   read-only pool beside the writer, opened on first use and closed with the
-  handle (`internal/store/hookread.go`). They are the event-log walks and every
+  handle (`internal/store/hookread.go`). They are the event-log walks, every
   lookup Bash's pre-tool-use hook makes within its 500ms, from the peer_auth
-  edge on. Only a store function that takes the `*sql.DB` and runs outside any
+  edge on, and the TCP edge's reads of a paired device's row. Only a store function that takes the `*sql.DB` and runs outside any
   transaction may use it: it sees the last commit, never an open transaction.
 - **Migrations are numbered SQL files** under `internal/store/migrations/`,
   embedded with `go:embed` and registered in the `Migrations()` list. Each runs

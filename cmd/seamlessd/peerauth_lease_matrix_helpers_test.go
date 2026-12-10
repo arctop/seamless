@@ -219,6 +219,10 @@ type lmDaemon struct {
 	clock  *lmClock
 	owner  *httptest.Server // TCP, the bearer key
 	logger *slog.Logger
+	// hooks is the rig's hook handler: a test that counts the events a hook
+	// records waits for its writes under way first (a matched pre-tool-use
+	// call records behind its answer).
+	hooks *hooks.Handler
 
 	items map[string]lmItems
 }
@@ -320,7 +324,8 @@ func newLMDaemon(t *testing.T) *lmDaemon {
 	}.mux()
 
 	d := &lmDaemon{db: db, dir: dir, mgr: mgr, rec: rec, policy: policy, svc: svc, mux: mux, clock: clock, logger: logger,
-		items: map[string]lmItems{}}
+		hooks: hooksH, items: map[string]lmItems{}}
+	t.Cleanup(hooksH.Wait)
 	d.owner = httptest.NewServer(ownerHandler(policy, mux))
 	t.Cleanup(func() { closeServer(d.owner) })
 	return d

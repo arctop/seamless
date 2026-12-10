@@ -116,6 +116,14 @@ func clearPairing(r *http.Request) bool {
 //     finds the request registered and ends it, or is seen by that read and
 //     refuses it (review I1). One from another process (the terminal) ends
 //     it at the next sweep (Run).
+//   - The reads that judge a paired credential, the device's row and its
+//     status once more after the request is registered, go through the
+//     store's read pool and share one bound (Config.ReadBound): one that
+//     fails or runs out refuses the request (503), so a device the edge
+//     could not check never reaches a route. The device's use and builds are
+//     recorded at most once a minute each, asked of the row first
+//     (store.Device.TouchDue, BuildsDue), so a request with nothing to record
+//     never waits for the store's writer.
 //
 // A request with no client certificate and no device key passes untouched
 // but for the stripped headers, so the shared key is judged by the routes
@@ -144,7 +152,11 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 			pair.ServeHTTP(w, r)
 			return
 		}
-		cred, ok, err := s.authenticate(r)
+		// The reads that judge the credential share one bound (ReadBound);
+		// the route is served with the request's own context.
+		reads, cancelReads := s.bounded(r.Context())
+		defer cancelReads()
+		cred, dev, ok, err := s.authenticate(reads, r)
 		if err != nil {
 			StripRelayAttributes(r.Header)
 			StripRelayBuild(r.Header)
@@ -173,9 +185,6 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 			next.ServeHTTP(w, r)
 			return
 		}
-		if err := store.TouchDevice(r.Context(), s.cfg.DB, cred.DeviceID, s.cfg.Now()); err != nil {
-			s.cfg.Logger.Warn("devices: record a device's use", "device", cred.DeviceID, "error", err)
-		}
 		if lookedUp != nil {
 			lookedUp(cred)
 		}
@@ -185,7 +194,7 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 		// ended the device's requests before this one was registered, did not
 		// end this one. Registered now, it is ended by any revocation to come;
 		// one that came already is in the device's status (review I1).
-		switch active, err := s.stillActive(r.Context(), cred.DeviceID); {
+		switch active, err := s.stillActive(reads, cred.DeviceID); {
 		case err != nil:
 			s.refuse(w, r, err)
 			return
@@ -198,12 +207,24 @@ func (s *Service) edge(next http.Handler, lookedUp func(Credential)) http.Handle
 			next.ServeHTTP(w, r)
 			return
 		}
+		// The bookkeeping writes, after the reads, each due at most once a
+		// minute: asked of the row authenticate read, so a request with
+		// nothing to record never waits for the writer, and one that has
+		// waits no longer than the bound.
+		writes, cancelWrites := s.bounded(r.Context())
+		defer cancelWrites()
+		if dev.TouchDue(s.cfg.Now()) {
+			if err := store.TouchDevice(writes, s.cfg.DB, cred.DeviceID, s.cfg.Now()); err != nil {
+				s.cfg.Logger.Warn("devices: record a device's use", "device", cred.DeviceID, "error", err)
+			}
+		}
 		if s.refusedNotOwner(w, r, cred, attrs, forwarded) {
 			return
 		}
-		builds := requestBuilds(r, cred, relayBuild, forwarded)
-		if err := store.RecordDeviceBuilds(r.Context(), s.cfg.DB, cred.DeviceID, builds, s.cfg.Now()); err != nil {
-			s.cfg.Logger.Warn("devices: record a device's builds", "device", cred.DeviceID, "error", err)
+		if builds := requestBuilds(r, cred, relayBuild, forwarded); dev.BuildsDue(builds, s.cfg.Now()) {
+			if err := store.RecordDeviceBuilds(writes, s.cfg.DB, cred.DeviceID, builds, s.cfg.Now()); err != nil {
+				s.cfg.Logger.Warn("devices: record a device's builds", "device", cred.DeviceID, "error", err)
+			}
 		}
 		ctx = WithCredential(ctx, cred)
 		if forwarded {
@@ -265,48 +286,56 @@ func NotOwnerRefusal(relay string, uid, ownerUID uint32) string {
 		"then restart the server", uid, relay, ownerUID, relay, ownerUID, uid)
 }
 
-// authenticate matches r's own paired credential: ok is false for a request
-// that presents none (no client certificate, no device key), or a device key
-// no active device holds. An error refuses the request.
-func (s *Service) authenticate(r *http.Request) (Credential, bool, error) {
-	ctx := r.Context()
+// bounded is ctx bounded at ReadBound, or ctx itself when that is zero.
+func (s *Service) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
+	if s.cfg.ReadBound <= 0 {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, s.cfg.ReadBound)
+}
+
+// authenticate matches r's own paired credential, reading on ctx, and returns
+// the device row it matched: ok is false for a request that presents none (no
+// client certificate, no device key), or a device key no active device holds.
+// An error refuses the request: a read that failed or ran out of ctx is one.
+func (s *Service) authenticate(ctx context.Context, r *http.Request) (Credential, store.Device, bool, error) {
 	spki, presented, err := RelayKeyOf(r.TLS)
 	if presented {
 		if err != nil {
-			return Credential{}, false, err
+			return Credential{}, store.Device{}, false, err
 		}
 		d, err := store.DeviceByKey(ctx, s.cfg.DB, KindRelay, PublicKeyHash(spki))
 		switch {
 		case errors.Is(err, store.ErrDeviceNotFound):
-			return Credential{}, false, ErrRelayNotPaired
+			return Credential{}, store.Device{}, false, ErrRelayNotPaired
 		case err != nil:
-			return Credential{}, false, err
+			return Credential{}, store.Device{}, false, err
 		}
 		switch d.Status {
 		case store.DeviceActive:
-			return Credential{DeviceID: d.ID, Kind: d.Kind, Name: d.Name, Approved: d.ApprovedBy != "", OwnerUID: d.OwnerUID}, true, nil
+			return Credential{DeviceID: d.ID, Kind: d.Kind, Name: d.Name, Approved: d.ApprovedBy != "", OwnerUID: d.OwnerUID}, d, true, nil
 		case store.DevicePending:
-			return Credential{}, false, ErrRelayPending
+			return Credential{}, store.Device{}, false, ErrRelayPending
 		case store.DeviceRevoked:
-			return Credential{}, false, ErrRelayRevoked
+			return Credential{}, store.Device{}, false, ErrRelayRevoked
 		}
-		return Credential{}, false, ErrRelayNotPaired
+		return Credential{}, store.Device{}, false, ErrRelayNotPaired
 	}
 	token, ok := bearerToken(r)
 	if !ok || !IsKey(token) {
-		return Credential{}, false, nil
+		return Credential{}, store.Device{}, false, nil
 	}
 	d, err := store.DeviceByKey(ctx, s.cfg.DB, KindKey, KeyHash(token))
 	switch {
 	case errors.Is(err, store.ErrDeviceNotFound):
-		return Credential{}, false, nil
+		return Credential{}, store.Device{}, false, nil
 	case err != nil:
-		return Credential{}, false, err
+		return Credential{}, store.Device{}, false, err
 	}
 	if d.Status != store.DeviceActive {
-		return Credential{}, false, nil
+		return Credential{}, store.Device{}, false, nil
 	}
-	return Credential{DeviceID: d.ID, Kind: d.Kind, Name: d.Name, Approved: d.ApprovedBy != ""}, true, nil
+	return Credential{DeviceID: d.ID, Kind: d.Kind, Name: d.Name, Approved: d.ApprovedBy != ""}, d, true, nil
 }
 
 // stillActive reports whether the device id is active, read now: after the

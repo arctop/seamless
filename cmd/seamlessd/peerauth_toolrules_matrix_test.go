@@ -130,6 +130,8 @@ func TestPeerAuthMatrix_ToolRules(t *testing.T) {
 	// The events: a closed project's rule matched only for the callers that
 	// read it -- A in finance, P in legal; the sealed project's for every
 	// owner's caller in its repository (A, P, U twice, the owner over TCP).
+	// A match records behind its answer: wait for those writes first.
+	d.hooks.Wait()
 	require.Equal(t, before[lmFin]+1, matched(lmFin))
 	require.Equal(t, before[lmLegal]+1, matched(lmLegal))
 	require.Equal(t, before[lmSealed]+5, matched(lmSealed))

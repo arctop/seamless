@@ -27,16 +27,23 @@ const (
 // built from. Once latched a project stays active (no flapping); the owner's
 // per-project force and the global utility_mode knob are resolved at briefing
 // time, not here. Best-effort -- a failure is logged and retried next pass.
+//
+// The walk's count is kept (store.SetUtilityDemand) whatever the latch does:
+// it is what the console's Settings shows as each scope's progress, so a page
+// never walks the event log itself.
 func (s *Service) evaluateUtilityActivation(ctx context.Context) {
 	now := s.now().UTC()
-	activation, err := store.GetUtilityActivation(ctx, s.db)
-	if err != nil {
-		s.logger.Warn("gardener: utility activation state", "error", err)
-		return
-	}
 	demand, err := store.UtilityDemandByProject(ctx, s.db, now, store.UtilityReadyWindow)
 	if err != nil {
 		s.logger.Warn("gardener: utility demand summary", "error", err)
+		return
+	}
+	if err := store.SetUtilityDemand(ctx, s.db, store.UtilityDemandCount{CountedAt: now, Projects: demand}); err != nil {
+		s.logger.Warn("gardener: save utility demand", "error", err)
+	}
+	activation, err := store.GetUtilityActivation(ctx, s.db)
+	if err != nil {
+		s.logger.Warn("gardener: utility activation state", "error", err)
 		return
 	}
 

@@ -114,6 +114,17 @@ type Config struct {
 	// Now is the clock; nil means time.Now.
 	Now    func() time.Time
 	Logger *slog.Logger
+	// ReadBound bounds the edge's store reads for one request, together: the
+	// paired credential's device row, and its status read once more after
+	// the request is registered (Edge). They read through the store's read
+	// pool, so only a pool that cannot serve them reaches it, and a read that
+	// runs out refuses the request (503) as a failed read does: a device the
+	// edge could not check is never let through. The device's bookkeeping
+	// writes (its last use, the builds it reported), due at most once a
+	// minute, share a bound of the same length: one that runs out is logged
+	// and tried again by the device's next request. Zero leaves both to the
+	// request's context.
+	ReadBound time.Duration
 }
 
 // Service is device pairing on a networked server: the codes, the pairings,
