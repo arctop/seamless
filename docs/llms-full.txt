@@ -2336,6 +2336,24 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.12.4 {#v0-12-4}
+
+Released 2026-12-10 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.4)
+
+### Features
+
+- feat(tool-rules): hold an agent's write that leaves a refuse trigger, so the owner's release confirms it
+- feat(locks): a repo lock's landing queue -- submit, take, settle (#76)
+- feat(locks): host locks, a lock on one machine with slots, and seam lock run (#75)
+
+### Fixes
+
+- fix(console): Settings shows the gardener's demand count, not a walk of the event log per request
+- fix(store): pre-tool-use's lookups and peer_auth's lease reads use the read pool, bounded at the edge
+- fix(features): every live caller keeps the last good features override
+- fix(console): a release that could not confirm a refuse trigger says so
+- fix(tool-rules): a gardener rekind or move of a refuse-trigger memory no longer lapses its confirmation
+
 ## v0.12.3 {#v0-12-3}
 
 Released 2026-12-10 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.3)
