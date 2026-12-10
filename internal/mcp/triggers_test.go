@@ -86,8 +86,8 @@ func TestTriggers_OffTheArgumentsDoNotExist(t *testing.T) {
 
 // On: written, read back with the effective mode, kept by a rewrite that
 // names none, replaced by memory_edit, and cleared by triggers_clear. A
-// refuse trigger written by an agent is answered with the note that it warns
-// until the owner confirms the memory.
+// refuse trigger written by an agent is answered with the note that it warns:
+// with write screening off, as here, nothing can confirm the memory.
 func TestTriggers_OnWriteReadEditClear(t *testing.T) {
 	ctx := context.Background()
 	url, file := toolRulesServer(t, true)
@@ -98,7 +98,7 @@ func TestTriggers_OnWriteReadEditClear(t *testing.T) {
 		"name": "no-make-install", "kind": "constraint", "description": "never make install here",
 		"body": "Use make build.", "triggers": refuseInstallArg,
 	})
-	require.Contains(t, w["triggers_note"], "until the owner confirms this one, it warns")
+	require.Contains(t, w["triggers_note"], "only write screening records a confirmation: it is off here, so this one warns")
 	require.Contains(t, file(), "triggers:\n    - tool: Bash\n      command: \\bmake\\s+install\\b\n      mode: refuse\n")
 
 	read := callJSON(t, ctx, cli, "memory_read", map[string]any{"name": "no-make-install"})

@@ -36,10 +36,23 @@ var ErrNotDrifted = errors.New("the file is not in drift quarantine")
 // ErrNotCorpus: the path names no memory or note file Seamless can read.
 var ErrNotCorpus = errors.New("not a memory or note file")
 
+// ErrContentMoved: a confirmation was asked of a memory as its console page
+// showed it, and the memory no longer reads that way.
+var ErrContentMoved = errors.New("the memory changed after its page showed it")
+
+// ErrInQuarantine: a confirmation was asked on a memory's page of a file in
+// drift quarantine, whose way out is Accept on the Held screen.
+var ErrInQuarantine = errors.New("the file is in drift quarantine")
+
 // Owner-confirmation sources added by part 2.
 const (
 	ConfirmedViaReview = "review" // the owner marked a flagged item safe
 	ConfirmedViaDrift  = "drift"  // the owner accepted a file changed outside Seamless
+	// ConfirmedViaPage: the owner confirmed a memory's content on its console
+	// page (Confirm this content), with nothing held for it: a memory changed
+	// before holds of refuse triggers existed, say. Its own value, so the
+	// record says the confirmation came from no hold, review or drift.
+	ConfirmedViaPage = "page"
 )
 
 // On reports whether the screening feature is on for this request.
@@ -412,17 +425,41 @@ func (s *Service) dropMissing(ctx context.Context, paths []string, report bool) 
 // content. A memory is also stamped owner-confirmed (via review), so its
 // provenance mark says so and lockdown injects it.
 func (s *Service) MarkSafe(ctx context.Context, path string) error {
-	return s.confirm(ctx, path, ConfirmedViaReview, false)
+	return s.confirm(ctx, path, ConfirmedViaReview, false, "")
 }
 
 // AcceptDrift is the owner accepting a file changed outside Seamless as it
 // stands: its hash is recorded as Seamless's, the quarantine lifts, and a
 // memory is stamped owner-confirmed (via drift).
 func (s *Service) AcceptDrift(ctx context.Context, path string) error {
-	return s.confirm(ctx, path, ConfirmedViaDrift, true)
+	return s.confirm(ctx, path, ConfirmedViaDrift, true, "")
 }
 
-func (s *Service) confirm(ctx context.Context, path, via string, drift bool) error {
+// ConfirmContent is the owner's Confirm this content on a memory's console
+// page: the memory at path, as the page showed it (shown is the
+// core.MemoryDigest the page rendered), is marked safe and stamped
+// owner-confirmed (via page), as Mark safe does. It is how a memory with
+// nothing held for it -- one changed before such writes were held -- gains
+// the confirmation a refuse trigger needs. A memory that reads otherwise now
+// is refused (ErrContentMoved), as is an empty shown: the owner confirms
+// only what they read. So is a file in drift quarantine (ErrInQuarantine),
+// which Accept lifts, and a note (ErrNotCorpus): an owner confirmation is a
+// memory's.
+func (s *Service) ConfirmContent(ctx context.Context, path, shown string) error {
+	if !isMemoryPath(path) {
+		return fmt.Errorf("screening.ConfirmContent: %s: %w", path, ErrNotCorpus)
+	}
+	if shown == "" {
+		return fmt.Errorf("screening.ConfirmContent: %s: no content shown: %w", path, ErrContentMoved)
+	}
+	return s.confirm(ctx, path, ConfirmedViaPage, false, shown)
+}
+
+// confirm marks path safe as it reads now and stamps a memory
+// owner-confirmed (via). drift: the file must be in drift quarantine, which
+// lifts. shown, when set, is the digest the owner was shown: the item must
+// still read that way, and must not be in drift quarantine.
+func (s *Service) confirm(ctx context.Context, path, via string, drift bool, shown string) error {
 	var it corpusItem
 	if err := s.cfg.Files.Mutate(ctx, path, func(ctx context.Context) error {
 		read, ok, err := s.readItem(path)
@@ -433,9 +470,15 @@ func (s *Service) confirm(ctx context.Context, path, via string, drift bool) err
 			return fmt.Errorf("%s: %w", path, ErrNotCorpus)
 		}
 		it = read
+		if shown != "" && (it.itemKind != core.ItemKindMemory || it.digest != shown) {
+			return fmt.Errorf("%s: %w", path, ErrContentMoved)
+		}
 		rec, found, err := store.CorpusRecordByPath(ctx, s.cfg.DB, path)
 		if err != nil {
 			return err
+		}
+		if shown != "" && found && rec.Drifted() {
+			return fmt.Errorf("%s: %w", path, ErrInQuarantine)
 		}
 		if drift {
 			if !found || !rec.Drifted() {

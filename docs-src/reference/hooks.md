@@ -615,12 +615,17 @@ account's fence and isolation hold here as they hold for recall.
   command, not a guard on this one.
 - **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
   shows the agent the blocks and what to do. A refuse takes effect only on a
-  memory the owner confirmed as it reads now - [write
-  screening](/guides/write-screening/)'s release, **Mark safe** or **Accept**,
-  a confirmation that lapses when the memory or its triggers change (the
-  owner's own apply or undo of a gardener **add_trigger** on the console
-  carries it over). On any other memory a refuse trigger warns, and its block
-  says so. A refuse wins over a warn, and a refusing memory is named first.
+  memory the owner confirmed as it reads now, a confirmation that lapses when
+  the memory or its triggers change (the owner's own apply or undo of a
+  gardener **add_trigger** on the console carries it over). Only [write
+  screening](/guides/write-screening/#refuse-triggers-need-your-confirmation)
+  records one, so a refuse needs that feature on: there an agent's write that
+  leaves a refuse trigger is held until the owner releases it, which confirms
+  the new content, and a memory with nothing held for it has **Confirm this
+  content** on its console page (as well as **Mark safe** and **Accept** on
+  Held, for an item the review flagged or a file changed outside Seamless). On
+  any other memory a refuse trigger warns, and its block says so. A refuse
+  wins over a warn, and a refusing memory is named first.
 
 ```text
 <seam-rule>This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push</seam-rule>
@@ -635,8 +640,9 @@ If the command ran, check its result against the rule above before you go on; if
 ```
 
 An unconfirmed refuse rule's block ends `[a refuse rule the owner has not
-confirmed, so it warns]` before its `memory_read` pointer, and
-`memory_write`'s answer says the same when an agent writes one.
+confirmed, so it warns]` before its `memory_read` pointer, and the answer of
+a `memory_write` or `memory_edit` that lands one unconfirmed says the same,
+naming what confirms it.
 
 Each named memory is recorded as a `rule.matched` event: the memory, the tool,
 the trigger's mode and the outcome (`warned` or `refused`), never the command,

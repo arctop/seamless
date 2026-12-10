@@ -26,7 +26,8 @@ type Segment struct {
 
 // Family groups a code for color coding: secret, injection, hidden, unicode,
 // blob, url, proposal, or rule (the binding-rule policies: a session that
-// read outside text, a constraint superseded, deleted or demoted, lockdown).
+// read outside text, a constraint superseded, deleted or demoted, lockdown,
+// a memory left with a refuse trigger).
 func Family(c Code) string {
 	s := string(c)
 	switch {

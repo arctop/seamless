@@ -90,6 +90,9 @@ type memoryDetail struct {
 	// Restore is the inactive banner's restore control (restoreViewOf,
 	// memories.go). Presentation only.
 	Restore restoreView `json:"-"`
+	// file is the memory as its file was read for Body (zero when it was
+	// not): what Confirm this content confirms (toolrules.go).
+	file core.Memory
 }
 
 // memoryDetailData projects an index row into the full detail payload: body
@@ -122,6 +125,7 @@ func (s *Service) memoryDetailData(ctx context.Context, m core.Memory) (memoryDe
 		} else {
 			d.BodyText = full.Body
 			d.BodyLoaded = true
+			d.file = full
 			d.Body = s.renderBody(ctx, full.Body, m.Project)
 			d.MayContain = core.StampsShown(full.MayContain, m.Project)
 		}

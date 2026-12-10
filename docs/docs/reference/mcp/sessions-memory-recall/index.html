@@ -383,8 +383,14 @@ take <code>triggers</code>: a list of <code>{&quot;tool&quot;: &quot;Bash&quot;,
 refused naming its field, and nothing is written. A <code>memory_write</code> that does
 not pass <code>triggers</code> keeps the memory's. <code>memory_read</code> returns them, with
 <code>triggers_skipped</code> naming an entry written by hand that the index skips, and
-a write of a refuse trigger the owner has not confirmed answers with a
-<code>triggers_note</code> saying it warns until then. Off, the arguments do not exist.
+a write that lands a refuse trigger the owner has not confirmed answers with
+a <code>triggers_note</code> saying it warns, and why: write screening is off, so
+nothing can confirm it, or the owner has not confirmed this content yet
+(<strong>Confirm this content</strong> on the memory's console page). With write screening
+on, a write that leaves a refuse trigger and changes what a confirmation
+covers is held for the owner instead (<code>status: &quot;held&quot;</code>, reason
+<code>trigger.refuse</code>), and the owner's release confirms it. Off, the arguments do
+not exist.
 See <a href="../../../concepts/memory/#triggers">triggers</a>.</p>
 <h2 id="concurrency-content-hash-and-expect-hash">Concurrency: content_hash and expect_hash</h2>
 <p><code>memory_read</code> and <code>notes_read</code> return a <code>content_hash</code> - the SHA-256 of the whole

@@ -3,6 +3,7 @@ package console
 // Tool-time rules (the tool_rules optional feature) in the console: the
 // Settings row's data-kept line and chip and its prompt for an agent, a
 // memory's triggers and match count on its own page while the feature is on,
+// the owner's Confirm this content there while write screening is on too,
 // and the rule.matched event's sentence (the Home welcome card's opt-in is
 // welcomeOptInFeatures'). The triggers themselves are written by agents
 // (memory_write, memory_edit) or by hand in the memory's file; the console
@@ -10,10 +11,14 @@ package console
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"slices"
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/features"
+	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -143,16 +148,22 @@ type memoryTriggerFact struct {
 }
 
 // fillToolRules adds a memory's triggers and match count to its page while
-// tool-time rules are on. Off, the page is what it was before triggers
-// existed. A failed read leaves both out, with a warning.
-func (s *Service) fillToolRules(ctx context.Context, item *memoryItem, id string) {
-	if !features.Enabled(s.effectiveFeatures(ctx), features.ToolRules) {
+// tool-time rules are on, and the owner's Confirm this content when it
+// applies (confirmOffer). Off, the page is what it was before triggers
+// existed. A failed read leaves them out, with a warning.
+func (s *Service) fillToolRules(ctx context.Context, item *memoryItem, d memoryDetail) {
+	fs := s.effectiveFeatures(ctx)
+	if !features.Enabled(fs, features.ToolRules) {
 		return
 	}
+	id := d.ID
 	rows, err := store.MemoryTriggerRows(ctx, s.db(ctx), id)
 	if err != nil {
 		s.logger.Warn("console: memory triggers", "id", id, "error", err)
 		return
+	}
+	if features.Enabled(fs, features.Screening) {
+		item.Confirm = s.confirmOffer(ctx, d, rows)
 	}
 	for _, r := range rows {
 		fact := memoryTriggerFact{Skipped: r.Problem}
@@ -173,6 +184,100 @@ func (s *Service) fillToolRules(ctx context.Context, item *memoryItem, id string
 		return
 	}
 	item.RuleMatches = n
+}
+
+// memoryConfirmOffer is Confirm this content on a memory's page: the digest
+// of the content the page shows, which the form sends back, so the owner
+// confirms exactly what they read (screening.ConfirmContent).
+type memoryConfirmOffer struct {
+	Digest string
+}
+
+// confirmOffer is a memory page's Confirm this content, or nil. A refuse
+// trigger takes effect only on content the owner confirmed, and an agent's
+// write that leaves one is held for the owner's release, which confirms it.
+// This covers a memory with nothing held: one changed before such writes
+// were held. It is offered on an active memory whose file was read for the
+// page, with a refuse trigger the index applies, whose content the owner has
+// not confirmed, and that is not in drift quarantine (Accept on Held lifts
+// that, and confirms it).
+func (s *Service) confirmOffer(ctx context.Context, d memoryDetail, rows []store.TriggerRow) *memoryConfirmOffer {
+	if s.cfg.Screening == nil || d.Status != "active" || d.file.ID != d.ID {
+		return nil
+	}
+	if !slices.ContainsFunc(rows, func(r store.TriggerRow) bool { return r.Problem == "" && r.Mode == core.TriggerModeRefuse }) {
+		return nil
+	}
+	confirmed, err := store.OwnerConfirmations(ctx, s.db(ctx), []string{d.ID})
+	if err != nil {
+		s.logger.Warn("console: memory owner confirmation", "id", d.ID, "error", err)
+		return nil
+	}
+	if digest, ok := confirmed[d.ID]; ok && core.MemoryDigestMatches(d.file, digest) {
+		return nil
+	}
+	if rec, ok, err := store.CorpusRecordByPath(ctx, s.db(ctx), d.FilePath); err != nil {
+		s.logger.Warn("console: memory corpus record", "id", d.ID, "error", err)
+		return nil
+	} else if ok && rec.Drifted() {
+		return nil
+	}
+	return &memoryConfirmOffer{Digest: core.MemoryDigest(d.file)}
+}
+
+// memoryConfirm is the owner's Confirm this content: the memory's content,
+// as its page showed it (digest=), stamped owner-confirmed, so a refuse
+// trigger it carries refuses from then on. A memory that changed since, or
+// went into drift quarantine, is refused with why, and nothing is recorded.
+func (s *Service) memoryConfirm(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if s.cfg.Screening == nil || s.cfg.Files == nil {
+		s.serverError(w, r, errors.New("console: write screening is not wired on this daemon"))
+		return
+	}
+	id := r.PathValue("id")
+	back := libBack(r.PostFormValue("next"), memoriesListPath+"/"+id)
+	idx, ok, err := store.MemoryByID(ctx, s.db(ctx), id)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if !ok {
+		s.notFound(w, r, "No memory with id "+id+".")
+		return
+	}
+	if !idx.Active() {
+		libRefuse(w, r, back, &libRefusal{msg: "Not confirmed: " + idx.Name + " is no longer active."})
+		return
+	}
+	digest := r.PostFormValue("digest")
+	if digest == "" {
+		libRefuse(w, r, back, &libRefusal{msg: "Not confirmed: digest= names no content. Confirm from the memory's own page."})
+		return
+	}
+	err = s.cfg.Screening.ConfirmContent(ctx, idx.FilePath, digest)
+	switch {
+	case errors.Is(err, screening.ErrContentMoved):
+		libRefuse(w, r, back, &libRefusal{msg: "Not confirmed: " + idx.Name +
+			" changed after this page showed it. Read it again, then confirm what it says now."})
+		return
+	case errors.Is(err, screening.ErrInQuarantine):
+		libRefuse(w, r, back, &libRefusal{msg: "Not confirmed: " + idx.Name +
+			" changed outside Seamless. Accept it on the Held screen, which confirms it."})
+		return
+	case errors.Is(err, screening.ErrNotCorpus):
+		s.notFound(w, r, "No memory file for "+id+".")
+		return
+	case err != nil:
+		s.serverError(w, r, fmt.Errorf("console: confirm memory: %w", err))
+		return
+	}
+	if wantsJSON(r) {
+		writeJSON(w, http.StatusOK, map[string]any{"id": idx.ID, "name": idx.Name, "confirmed": true})
+		return
+	}
+	http.Redirect(w, r, withNotice(back, "Confirmed: "+idx.Name+" as it reads now. Its refuse triggers refuse; any later change lapses the confirmation."),
+		http.StatusSeeOther)
 }
 
 // ruleMatchedSummary is a rule.matched event's sentence: what the rule did at

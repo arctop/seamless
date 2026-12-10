@@ -20,8 +20,10 @@ these things:
    event.
 2. **Holds the suspicious ones.** A write that fails a screen, a change to a
    briefing-injected kind (constraint, convention, protocol, stage) by a
-   session an agent guard marked as having read outside text, and any
-   supersede or delete of a constraint are kept out of the corpus - out of
+   session an agent guard marked as having read outside text, any
+   supersede or delete of a constraint, and, with
+   [tool-time rules](/reference/hooks/#tool-time-rules) on, a change that
+   leaves a memory with a refuse trigger are kept out of the corpus - out of
    briefings, recall, prompt injection and the gardener - until you release
    them on the console's **Held** screen.
 3. **Marks provenance** on what agents read: every injected memory line says
@@ -146,6 +148,7 @@ A write is held when any of these is true:
 | `constraint.supersede` | The write supersedes a constraint, from any session. |
 | `constraint.delete` | `memory_delete`, or an agent's gardener archive, of a constraint, from any session. |
 | `constraint.demote` | The write turns a constraint into another kind, which drops it from every briefing's binding section. |
+| `trigger.refuse` | With [tool-time rules](/reference/hooks/#tool-time-rules) on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through `memory_write`, `memory_edit`, `memory_append` or a supersede, from any session. A change to tags alone, and one that leaves no refuse trigger, lands. See [Refuse triggers need your confirmation](#refuse-triggers-need-your-confirmation). |
 
 A held call is held **whole**: a `memory_write` that supersedes a constraint
 writes nothing - neither the replacement nor the supersede - so the old
@@ -186,6 +189,28 @@ the same color, so the issues read at first sight.
 
 Turning the feature off stops screening new writes but releases nothing: held
 writes stay out of the corpus, and the queue comes back when you turn it on.
+
+## Refuse triggers need your confirmation
+
+A memory's [trigger](/concepts/memory/#triggers) in `mode: refuse` stops
+the Bash command it matches only while you have confirmed the memory's
+content as it reads now. Only this feature records a confirmation (and,
+under peer_auth, your promotion of a [restricted account's
+proposal](/guides/peer-auth/#restricted-local-accounts), which the same Held
+queue serves), so with write screening off a refuse trigger only ever warns.
+With it on, an agent's write that leaves a refuse trigger is held
+(`trigger.refuse`), with the change - triggers included - on the Held
+screen: **Release** lands it and confirms it, and the rule refuses from then
+on; **Discard** leaves the memory as it was, still confirmed if it was.
+Without the hold, the change would land and lapse your confirmation
+silently, and the rule would go on only warning.
+
+A memory with a refuse trigger and nothing held for it - one changed before
+these writes were held, or while this feature was off - reads unconfirmed. Its
+console page offers **Confirm this content**: it confirms the memory exactly as
+the page shows it, and refuses if the memory changed since the page was drawn,
+or if it is quarantined as changed outside Seamless (**Accept** on Held is the
+way out of that, and confirms it too).
 
 ## The outside-text mark
 
@@ -229,7 +254,8 @@ other tools ran. The guard is a hook of your own.
 While the feature is on, every memory line in a briefing and in the
 prompt-matched `seam-recall` block ends with a mark:
 
-- `[owner-confirmed]` - you released a held write of exactly this content (the
+- `[owner-confirmed]` - you released a held write of exactly this content, or
+  confirmed it on its page (the
   console stores a fingerprint of its kind, scope, name, description, body
   and any [triggers](/concepts/memory/#triggers)). Any later change - an
   agent's edit, an append, a hand edit of the file - no longer matches, and
@@ -378,7 +404,7 @@ screen shows them beside each flagged or quarantined memory.
 | `access.refused` | An access was refused (rate-limited). | `reason`, `surface`, `tool`, `target`, `suppressed` |
 | `corpus.reviewed` | The review read the corpus. | `items`, `safe`, `flagged`, `by`, `baseline` |
 | `corpus.drift` | A file changed, appeared or went missing outside Seamless. | `change`, `item_kind`, `verdicts`, `quarantined` |
-| `corpus.confirmed` | You marked a flagged item safe or accepted a quarantined one. | `item_kind`, `via`, `by` |
+| `corpus.confirmed` | You marked a flagged item safe, accepted a quarantined one, or confirmed a memory on its page (`via: page`). | `item_kind`, `via`, `by` |
 | `lockdown.changed` | Lockdown went on or off. | `on`, `source`, `by` |
 
 Each carries the session, project and item ids in the event's own columns.

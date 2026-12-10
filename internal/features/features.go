@@ -248,6 +248,7 @@ var registry = []Feature{
 		RoutePrefixes: []string{"/console/held"},
 		Surfaces: []string{
 			"the owner-confirmed and agent-written marks on briefing and recall lines",
+			"the Confirm this content button on a memory with a refuse trigger",
 		},
 		Default: false,
 		get:     func(c config.Features) bool { return c.Screening },
@@ -287,7 +288,9 @@ var registry = []Feature{
 		Label: "Tool-time rules",
 		Blurb: "Memories can carry triggers, patterns over the Bash commands agents run. When a command matches one, " +
 			"Claude Code shows the agent that memory beside the command's result, or refuses the command when the rule " +
-			"says refuse and you confirmed the memory (write screening's release, mark safe or accept). Claude Code runs the check " +
+			"says refuse and you confirmed the memory as it reads now. Confirming takes write screening: with it on, an " +
+			"agent's write that leaves a refuse trigger is held until you release it, which confirms it, and a memory's " +
+			"page offers Confirm this content. Claude Code runs the check " +
 			"once seamlessd install-hooks has added its hook, which it does only while this is on; an update does it too.",
 		Line: "Shows an agent the memory its Bash command matched, as it runs it.",
 		Surfaces: []string{

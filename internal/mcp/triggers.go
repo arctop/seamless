@@ -192,11 +192,15 @@ func (s *Server) triggersClearArg(ctx context.Context, req mcp.CallToolRequest) 
 // errTriggersAndClear refuses a memory_edit that both sets and clears.
 var errTriggersAndClear = errors.New("pass triggers or triggers_clear, not both: triggers replaces every trigger, triggers_clear removes them all")
 
-// triggersNote is the write's answer about a refuse trigger it wrote: one
-// takes effect only on a memory the owner confirmed, and an agent's write
-// leaves this memory unconfirmed, so until the owner confirms it the refuse
-// warns. "" when the memory carries no refuse trigger, or the owner's
-// confirmation of exactly this content stands.
+// triggersNote is the write's answer about a refuse trigger on the memory it
+// landed: one takes effect only on content the owner confirmed, which this
+// memory's is not, so the refuse warns. Only write screening records a
+// confirmation: on, an agent's write that leaves a refuse trigger is held and
+// the owner's release confirms it (judgeMemoryWrite), so a write that lands
+// unconfirmed here changed nothing a confirmation covers, and the owner
+// confirms the memory on its console page; off, nothing can confirm it. ""
+// when the memory carries no refuse trigger, or the owner's confirmation of
+// exactly this content stands.
 func (s *Server) triggersNote(ctx context.Context, mem core.Memory) string {
 	if !core.HasRefuseTrigger(mem.Triggers) || !s.toolRulesOn(ctx) {
 		return ""
@@ -204,8 +208,12 @@ func (s *Server) triggersNote(ctx context.Context, mem core.Memory) string {
 	if s.cfg.Retrieve != nil && s.cfg.Retrieve.MemoryProvenance(ctx, []core.Memory{mem})[mem.ID].OwnerConfirmed {
 		return ""
 	}
-	return "a refuse trigger takes effect only on a memory the owner confirmed (write screening's release, mark " +
-		"safe or accept); until the owner confirms this one, it warns"
+	if !s.screeningOn(ctx) {
+		return "a refuse trigger takes effect only on content the owner confirmed, and only write screening " +
+			"records a confirmation: it is off here, so this one warns"
+	}
+	return "a refuse trigger takes effect only on content the owner confirmed, and this memory's is not: it warns " +
+		"until the owner confirms it with Confirm this content on its console page"
 }
 
 // putTriggers adds a memory's triggers to memory_read's answer while

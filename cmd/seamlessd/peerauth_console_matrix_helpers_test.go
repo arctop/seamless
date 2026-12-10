@@ -665,6 +665,8 @@ func (d *cmDaemon) cmFill(pattern string, it cmItems, pendingID string) string {
 		p = strings.Replace(strings.Replace(p, "{kind}", "memory", 1), "{id}", it.memID, 1)
 	case strings.HasPrefix(p, "/console/held/sessions/"):
 		p = strings.Replace(p, "{id}", it.sessID, 1)
+	case strings.HasPrefix(p, "/console/held/memories/"):
+		p = strings.Replace(p, "{id}", it.memID, 1)
 	case strings.HasPrefix(p, "/console/held/"):
 		p = strings.Replace(p, "{id}", it.holdID, 1)
 	case strings.HasPrefix(p, "/console/access/leases/"), strings.HasPrefix(p, "/console/access/unlocks/"),

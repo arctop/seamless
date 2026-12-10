@@ -30,6 +30,13 @@ const (
 	// release) whether or not write screening is on, and its Detail["account"]
 	// names the account that proposed it (DetailAccount).
 	ReasonRestrictedAccount Code = "account.restricted"
+	// ReasonRefuseTrigger: with tool-time rules on, the write leaves a memory
+	// carrying a refuse trigger with content other than what it replaces: it
+	// adds a refuse trigger, or changes a memory that keeps one. A refuse takes
+	// effect only on content the owner confirmed, so the change would lapse
+	// the confirmation and leave the rule warning; held, the owner's release
+	// confirms the new content, and the rule refuses from then on.
+	ReasonRefuseTrigger Code = "trigger.refuse"
 )
 
 // DetailAccount is the held write's Detail key naming the restricted account
@@ -38,7 +45,7 @@ const DetailAccount = "account"
 
 // Reasons lists the non-verdict hold reasons.
 var Reasons = []Code{ReasonTaintedSession, ReasonConstraintSupersede, ReasonConstraintDelete, ReasonConstraintDemote, ReasonLockdown,
-	ReasonRestrictedAccount}
+	ReasonRestrictedAccount, ReasonRefuseTrigger}
 
 // IsProposal reports whether a held write's reasons make it a restricted
 // account's proposal (ReasonRestrictedAccount): the owner promotes it rather
@@ -121,4 +128,21 @@ func MemoryReasons(tainted bool, newKind, oldKind core.MemoryKind) []Code {
 		out = append(out, ReasonConstraintDemote)
 	}
 	return out
+}
+
+// LeavesRefuseTrigger reports whether a write that lands mem over replaced
+// (zero for a create) leaves a memory carrying a refuse trigger with content
+// an owner confirmation of replaced would not cover: mem carries one, and its
+// core.MemoryDigest -- what a confirmation is stamped with -- differs from
+// replaced's. A write that removes every refuse trigger leaves none, so it
+// is not held for this; one that changes only what the digest leaves out
+// (tags, a star) keeps any confirmation, so neither is it.
+func LeavesRefuseTrigger(mem, replaced core.Memory) bool {
+	if !core.HasRefuseTrigger(mem.Triggers) {
+		return false
+	}
+	if replaced.ID == "" {
+		return true
+	}
+	return !core.MemoryDigestMatches(replaced, core.MemoryDigest(mem))
 }

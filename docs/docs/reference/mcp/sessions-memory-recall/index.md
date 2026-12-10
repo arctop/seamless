@@ -112,8 +112,14 @@ take `triggers`: a list of `{"tool": "Bash", "command": <RE2 pattern>,
 refused naming its field, and nothing is written. A `memory_write` that does
 not pass `triggers` keeps the memory's. `memory_read` returns them, with
 `triggers_skipped` naming an entry written by hand that the index skips, and
-a write of a refuse trigger the owner has not confirmed answers with a
-`triggers_note` saying it warns until then. Off, the arguments do not exist.
+a write that lands a refuse trigger the owner has not confirmed answers with
+a `triggers_note` saying it warns, and why: write screening is off, so
+nothing can confirm it, or the owner has not confirmed this content yet
+(**Confirm this content** on the memory's console page). With write screening
+on, a write that leaves a refuse trigger and changes what a confirmation
+covers is held for the owner instead (`status: "held"`, reason
+`trigger.refuse`), and the owner's release confirms it. Off, the arguments do
+not exist.
 See [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers).
 
 ## Concurrency: content_hash and expect_hash

@@ -623,6 +623,7 @@ var codeWords = map[Code]string{
 	ReasonConstraintDemote:    "turns a constraint into another kind",
 	ReasonLockdown:            "changes a binding rule while lockdown is on",
 	ReasonRestrictedAccount:   "a restricted account proposed a binding rule; it waits for your promotion",
+	ReasonRefuseTrigger:       "leaves a memory with a refuse trigger; releasing confirms it, so the rule refuses",
 }
 
 // Describe returns a code's owner-facing description ("" for an unknown one).

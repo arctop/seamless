@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#what-is-screened">What is screened</a></li><li class="lvl-2"><a href="#what-is-held">What is held</a></li><li class="lvl-2"><a href="#review-on-the-held-screen">Review on the Held screen</a></li><li class="lvl-2"><a href="#the-outside-text-mark">The outside-text mark</a></li><li class="lvl-2"><a href="#provenance-on-injected-memories">Provenance on injected memories</a></li><li class="lvl-2"><a href="#the-review-and-the-safe-mark">The review and the safe mark</a></li><li class="lvl-2"><a href="#changed-outside-seamless">Changed outside Seamless</a></li><li class="lvl-2"><a href="#lockdown">Lockdown</a></li><li class="lvl-2"><a href="#refusals">Refusals</a></li><li class="lvl-2"><a href="#the-metadata-feed">The metadata feed</a></li><li class="lvl-2"><a href="#forensics">Forensics</a></li><li class="lvl-2"><a href="#events">Events</a></li><li class="lvl-2"><a href="#calibrate-before-you-turn-it-on">Calibrate before you turn it on</a></li><li class="lvl-2"><a href="#what-it-does-not-cover">What it does not cover</a></li>
+      <li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#what-is-screened">What is screened</a></li><li class="lvl-2"><a href="#what-is-held">What is held</a></li><li class="lvl-2"><a href="#review-on-the-held-screen">Review on the Held screen</a></li><li class="lvl-2"><a href="#refuse-triggers-need-your-confirmation">Refuse triggers need your confirmation</a></li><li class="lvl-2"><a href="#the-outside-text-mark">The outside-text mark</a></li><li class="lvl-2"><a href="#provenance-on-injected-memories">Provenance on injected memories</a></li><li class="lvl-2"><a href="#the-review-and-the-safe-mark">The review and the safe mark</a></li><li class="lvl-2"><a href="#changed-outside-seamless">Changed outside Seamless</a></li><li class="lvl-2"><a href="#lockdown">Lockdown</a></li><li class="lvl-2"><a href="#refusals">Refusals</a></li><li class="lvl-2"><a href="#the-metadata-feed">The metadata feed</a></li><li class="lvl-2"><a href="#forensics">Forensics</a></li><li class="lvl-2"><a href="#events">Events</a></li><li class="lvl-2"><a href="#calibrate-before-you-turn-it-on">Calibrate before you turn it on</a></li><li class="lvl-2"><a href="#what-it-does-not-cover">What it does not cover</a></li>
     </ul>
   </details>
   <p>Seamless injects its constraints and conventions into every session's
@@ -279,8 +279,10 @@ and records the verdict codes - never the text - as a <code>memory.screened</cod
 event.</li>
 <li><strong>Holds the suspicious ones.</strong> A write that fails a screen, a change to a
 briefing-injected kind (constraint, convention, protocol, stage) by a
-session an agent guard marked as having read outside text, and any
-supersede or delete of a constraint are kept out of the corpus - out of
+session an agent guard marked as having read outside text, any
+supersede or delete of a constraint, and, with
+<a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> on, a change that
+leaves a memory with a refuse trigger are kept out of the corpus - out of
 briefings, recall, prompt injection and the gardener - until you release
 them on the console's <strong>Held</strong> screen.</li>
 <li><strong>Marks provenance</strong> on what agents read: every injected memory line says
@@ -509,6 +511,10 @@ is <code>hidden.instruction</code>, which holds.</p>
 <td><code>constraint.demote</code></td>
 <td>The write turns a constraint into another kind, which drops it from every briefing's binding section.</td>
 </tr>
+<tr>
+<td><code>trigger.refuse</code></td>
+<td>With <a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> on too, the write leaves a memory carrying a refuse trigger and changes what your confirmation covers: it adds a refuse trigger (a new memory with one included), or changes the body, description, kind or triggers of a memory that keeps one, through <code>memory_write</code>, <code>memory_edit</code>, <code>memory_append</code> or a supersede, from any session. A change to tags alone, and one that leaves no refuse trigger, lands. See <a href="#refuse-triggers-need-your-confirmation">Refuse triggers need your confirmation</a>.</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -547,6 +553,25 @@ record of what was refused.</li>
 </ul>
 <p>Turning the feature off stops screening new writes but releases nothing: held
 writes stay out of the corpus, and the queue comes back when you turn it on.</p>
+<h2 id="refuse-triggers-need-your-confirmation">Refuse triggers need your confirmation</h2>
+<p>A memory's <a href="../../concepts/memory/#triggers">trigger</a> in <code>mode: refuse</code> stops
+the Bash command it matches only while you have confirmed the memory's
+content as it reads now. Only this feature records a confirmation (and,
+under peer_auth, your promotion of a <a href="../../guides/peer-auth/#restricted-local-accounts">restricted account's
+proposal</a>, which the same Held
+queue serves), so with write screening off a refuse trigger only ever warns.
+With it on, an agent's write that leaves a refuse trigger is held
+(<code>trigger.refuse</code>), with the change - triggers included - on the Held
+screen: <strong>Release</strong> lands it and confirms it, and the rule refuses from then
+on; <strong>Discard</strong> leaves the memory as it was, still confirmed if it was.
+Without the hold, the change would land and lapse your confirmation
+silently, and the rule would go on only warning.</p>
+<p>A memory with a refuse trigger and nothing held for it - one changed before
+these writes were held, or while this feature was off - reads unconfirmed. Its
+console page offers <strong>Confirm this content</strong>: it confirms the memory exactly as
+the page shows it, and refuses if the memory changed since the page was drawn,
+or if it is quarantined as changed outside Seamless (<strong>Accept</strong> on Held is the
+way out of that, and confirms it too).</p>
 <h2 id="the-outside-text-mark">The outside-text mark</h2>
 <p>An agent guard - a client hook that knows which tools bring outside text into
 a session, such as a web fetch, a search or a mail reader - marks the session
@@ -580,7 +605,8 @@ other tools ran. The guard is a hook of your own.</p>
 <p>While the feature is on, every memory line in a briefing and in the
 prompt-matched <code>seam-recall</code> block ends with a mark:</p>
 <ul>
-<li><code>[owner-confirmed]</code> - you released a held write of exactly this content (the
+<li><code>[owner-confirmed]</code> - you released a held write of exactly this content, or
+confirmed it on its page (the
 console stores a fingerprint of its kind, scope, name, description, body
 and any <a href="../../concepts/memory/#triggers">triggers</a>). Any later change - an
 agent's edit, an append, a hand edit of the file - no longer matches, and
@@ -784,7 +810,7 @@ screen shows them beside each flagged or quarantined memory.</p>
 </tr>
 <tr>
 <td><code>corpus.confirmed</code></td>
-<td>You marked a flagged item safe or accepted a quarantined one.</td>
+<td>You marked a flagged item safe, accepted a quarantined one, or confirmed a memory on its page (<code>via: page</code>).</td>
 <td><code>item_kind</code>, <code>via</code>, <code>by</code></td>
 </tr>
 <tr>
@@ -833,7 +859,7 @@ injected; <code>recall</code> and <code>memory_read</code> still answer an agent
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#what-is-screened">What is screened</a></li><li class="lvl-2"><a href="#what-is-held">What is held</a></li><li class="lvl-2"><a href="#review-on-the-held-screen">Review on the Held screen</a></li><li class="lvl-2"><a href="#the-outside-text-mark">The outside-text mark</a></li><li class="lvl-2"><a href="#provenance-on-injected-memories">Provenance on injected memories</a></li><li class="lvl-2"><a href="#the-review-and-the-safe-mark">The review and the safe mark</a></li><li class="lvl-2"><a href="#changed-outside-seamless">Changed outside Seamless</a></li><li class="lvl-2"><a href="#lockdown">Lockdown</a></li><li class="lvl-2"><a href="#refusals">Refusals</a></li><li class="lvl-2"><a href="#the-metadata-feed">The metadata feed</a></li><li class="lvl-2"><a href="#forensics">Forensics</a></li><li class="lvl-2"><a href="#events">Events</a></li><li class="lvl-2"><a href="#calibrate-before-you-turn-it-on">Calibrate before you turn it on</a></li><li class="lvl-2"><a href="#what-it-does-not-cover">What it does not cover</a></li>
+      <li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#what-is-screened">What is screened</a></li><li class="lvl-2"><a href="#what-is-held">What is held</a></li><li class="lvl-2"><a href="#review-on-the-held-screen">Review on the Held screen</a></li><li class="lvl-2"><a href="#refuse-triggers-need-your-confirmation">Refuse triggers need your confirmation</a></li><li class="lvl-2"><a href="#the-outside-text-mark">The outside-text mark</a></li><li class="lvl-2"><a href="#provenance-on-injected-memories">Provenance on injected memories</a></li><li class="lvl-2"><a href="#the-review-and-the-safe-mark">The review and the safe mark</a></li><li class="lvl-2"><a href="#changed-outside-seamless">Changed outside Seamless</a></li><li class="lvl-2"><a href="#lockdown">Lockdown</a></li><li class="lvl-2"><a href="#refusals">Refusals</a></li><li class="lvl-2"><a href="#the-metadata-feed">The metadata feed</a></li><li class="lvl-2"><a href="#forensics">Forensics</a></li><li class="lvl-2"><a href="#events">Events</a></li><li class="lvl-2"><a href="#calibrate-before-you-turn-it-on">Calibrate before you turn it on</a></li><li class="lvl-2"><a href="#what-it-does-not-cover">What it does not cover</a></li>
     </ul>
   </aside>
   
