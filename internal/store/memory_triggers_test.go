@@ -97,3 +97,33 @@ func TestInjectedUtilityWeight_PreToolUseIsExposure(t *testing.T) {
 	w, _ = injectedUtilityWeight(injectedPayload{Hook: "user-prompt-submit"})
 	require.Positive(t, w, "the control: a prompt's recall is demand")
 }
+
+// Each read of the mirror carries an entry's message (migration 069): the
+// item page's rows, the scope read the matcher compiles, and doctor's
+// problems.
+func TestMemoryTriggers_MessageReadsBack(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	const stamp = "2026-12-05T09:00:00Z"
+	insertMemory(t, db, "01OPS", "gotcha", "ops-rule", "ops", "example-ops", "b", stamp, "")
+	require.NoError(t, MirrorMemoryTriggers(ctx, db, "01OPS", []TriggerRow{
+		{Position: 0, Tool: "Bash", Command: `git\s+push`, Mode: "warn", Message: "push through the release script"},
+		{Position: 1, Tool: "Bash", Command: "x", Mode: "warn", Message: "a\nb", Problem: "triggers[1].message: one line: no line break"},
+	}))
+
+	rows, err := MemoryTriggerRows(ctx, db, "01OPS")
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	require.Equal(t, "push through the release script", rows[0].Message)
+	require.Equal(t, "a\nb", rows[1].Message)
+
+	active, err := ActiveTriggersForScopes(ctx, db, []string{"example-ops"})
+	require.NoError(t, err)
+	require.Len(t, active, 1)
+	require.Equal(t, "push through the release script", active[0].Message)
+
+	problems, err := MemoryTriggerProblems(ctx, db)
+	require.NoError(t, err)
+	require.Len(t, problems, 1)
+	require.Equal(t, "a\nb", problems[0].Message)
+}

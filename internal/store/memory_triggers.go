@@ -9,7 +9,7 @@ import (
 )
 
 // Tool-time rules (the tool_rules optional feature): memory_triggers mirrors
-// each memory's triggers (migration 062). The file is the source of truth and
+// each memory's triggers (migration 062; each entry's message since 069). The file is the source of truth and
 // this table its rebuildable mirror, written in the transaction that indexes
 // the memory (files.Indexer.IndexMemory), so memoryCols and scanMemory never
 // carry them.
@@ -25,6 +25,9 @@ type TriggerRow struct {
 	// Mode is the effective mode (warn or refuse) for an entry the indexer
 	// applies, and the mode as written for one it skipped.
 	Mode string
+	// Message is the entry's message as written: the line the agent is shown
+	// when it matches, in place of the memory's description; "" for none.
+	Message string
 	// Problem is why the entry is skipped ("triggers[1].command: ..."), ""
 	// for an entry the matcher applies.
 	Problem string
@@ -50,8 +53,8 @@ func MirrorMemoryTriggers(ctx context.Context, ex triggerExecutor, id string, ro
 	}
 	for _, r := range rows {
 		if _, err := ex.ExecContext(ctx, `INSERT INTO memory_triggers
-			(memory_id, position, tool, command, mode, problem) VALUES (?, ?, ?, ?, ?, ?)`,
-			id, r.Position, r.Tool, r.Command, r.Mode, r.Problem); err != nil {
+			(memory_id, position, tool, command, mode, problem, message) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			id, r.Position, r.Tool, r.Command, r.Mode, r.Problem, r.Message); err != nil {
 			return fmt.Errorf("%s: %w", op, err)
 		}
 	}
@@ -70,7 +73,7 @@ func ForgetMemoryTriggers(ctx context.Context, ex triggerExecutor, id string) er
 // MemoryTriggerRows returns one memory's rows in list order, the skipped ones
 // included (the console's item page, memory_read's note).
 func MemoryTriggerRows(ctx context.Context, db *sql.DB, id string) ([]TriggerRow, error) {
-	rows, err := db.QueryContext(ctx, `SELECT memory_id, position, tool, command, mode, problem
+	rows, err := db.QueryContext(ctx, `SELECT memory_id, position, tool, command, mode, problem, message
 		FROM memory_triggers WHERE memory_id = ? ORDER BY position`, id)
 	if err != nil {
 		return nil, fmt.Errorf("store.MemoryTriggerRows: %w", err)
@@ -103,7 +106,7 @@ func ActiveTriggersForScopes(ctx context.Context, db *sql.DB, scopes []string) (
 	for i, s := range scopes {
 		args[i] = s
 	}
-	rows, err := db.QueryContext(ctx, `SELECT t.memory_id, t.position, t.tool, t.command, t.mode, t.problem,
+	rows, err := db.QueryContext(ctx, `SELECT t.memory_id, t.position, t.tool, t.command, t.mode, t.problem, t.message,
 		    m.name, m.kind, m.description, m.project, m.file_path, m.account
 		FROM memory_triggers t JOIN memories_index m ON m.id = t.memory_id
 		WHERE t.problem = '' AND m.invalid_at IS NULL AND m.project IN (`+placeholders(len(scopes))+`)
@@ -116,7 +119,7 @@ func ActiveTriggersForScopes(ctx context.Context, db *sql.DB, scopes []string) (
 	for rows.Next() {
 		var st ScopedTrigger
 		var kind string
-		if err := rows.Scan(&st.MemoryID, &st.Position, &st.Tool, &st.Command, &st.Mode, &st.Problem,
+		if err := rows.Scan(&st.MemoryID, &st.Position, &st.Tool, &st.Command, &st.Mode, &st.Problem, &st.Message,
 			&st.Name, &kind, &st.Description, &st.Project, &st.FilePath, &st.Account); err != nil {
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
@@ -141,7 +144,7 @@ type TriggerProblem struct {
 // project beside it, by project, name and position.
 func MemoryTriggerProblems(ctx context.Context, db *sql.DB) ([]TriggerProblem, error) {
 	const op = "store.MemoryTriggerProblems"
-	rows, err := db.QueryContext(ctx, `SELECT t.memory_id, t.position, t.tool, t.command, t.mode, t.problem,
+	rows, err := db.QueryContext(ctx, `SELECT t.memory_id, t.position, t.tool, t.command, t.mode, t.problem, t.message,
 		    m.name, m.project, m.invalid_at IS NULL
 		FROM memory_triggers t JOIN memories_index m ON m.id = t.memory_id
 		WHERE t.problem != ''
@@ -153,7 +156,7 @@ func MemoryTriggerProblems(ctx context.Context, db *sql.DB) ([]TriggerProblem, e
 	var out []TriggerProblem
 	for rows.Next() {
 		var p TriggerProblem
-		if err := rows.Scan(&p.MemoryID, &p.Position, &p.Tool, &p.Command, &p.Mode, &p.Problem,
+		if err := rows.Scan(&p.MemoryID, &p.Position, &p.Tool, &p.Command, &p.Mode, &p.Problem, &p.Message,
 			&p.Name, &p.Project, &p.Active); err != nil {
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
@@ -201,7 +204,7 @@ func scanTriggerRows(rows *sql.Rows, op string) ([]TriggerRow, error) {
 	var out []TriggerRow
 	for rows.Next() {
 		var r TriggerRow
-		if err := rows.Scan(&r.MemoryID, &r.Position, &r.Tool, &r.Command, &r.Mode, &r.Problem); err != nil {
+		if err := rows.Scan(&r.MemoryID, &r.Position, &r.Tool, &r.Command, &r.Mode, &r.Problem, &r.Message); err != nil {
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		out = append(out, r)

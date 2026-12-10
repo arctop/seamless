@@ -110,6 +110,21 @@ func TestToolRules_MemoryPageShowsTriggersAndMatches(t *testing.T) {
 	require.Contains(t, on, "matched 2 times")
 }
 
+// A trigger's message is named on the memory's page, in its chip's title:
+// the line the agent is shown in place of the description. A trigger without
+// one keeps the title it had.
+func TestToolRules_MemoryPageNamesATriggersMessage(t *testing.T) {
+	f := newHeldConsole(t, config.Features{ToolRules: true}, "advanced")
+	m := writeTriggered(t, f, "no-make-install",
+		core.MemoryTrigger{Tool: "Bash", Command: `make\s+install`, Message: "make install replaces the live daemon: run <make build>"},
+		core.MemoryTrigger{Tool: "Bash", Command: `make\s+check`})
+	page := getPeek(t, f.mux, "/console/memories/"+m.ID).Body.String()
+	require.Equal(t, 1, strings.Count(page, "data-trigger-message"))
+	require.Contains(t, page, `shows the agent this line (warn), or is refused (refuse, on a memory the owner confirmed): `+
+		`make install replaces the live daemon: run &lt;make build&gt;"`, "escaped in the attribute")
+	require.Contains(t, page, `title="Tool-time rule: a Bash command this pattern matches shows the agent this memory (warn)`)
+}
+
 func TestToolRules_RuleMatchedSentence(t *testing.T) {
 	for want, p := range map[string]map[string]any{
 		"rule warned at a bash command":                    {"tool": "bash", "mode": "warn", "outcome": "warned"},

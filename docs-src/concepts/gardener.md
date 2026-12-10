@@ -124,7 +124,7 @@ and a proposal you undo comes back to you, never to automatic apply.
 | **copy-relocate** | A stamped memory that cites at least one item, whose stamps and [source references](/concepts/project-isolation/#source-references) all name one other project | **relocate** into that project, the one the copy is about |
 | **stalled-plan** | A composed plan nothing moved in for `gardener.stalled_plan_days` (30): open steps, none claimed, starred or waiting on people; or a plan note with no steps | **settle_plan**: a stalled plan's open steps are dropped (a drop never counts as shipping it); an empty plan's note is marked abandoned, which takes it off the active board |
 | **stale-task** | An open, ready step (no unfinished blocker, no open gate, not starred) untouched for `gardener.stale_task_days` (60) | **stale_task**: dropped, or marked done when commits recorded on the task, or a commit subject in one of this computer's mapped repositories, name it |
-| **mishap-trigger** | Only while [tool-time rules](/concepts/memory/#triggers) are on: an active memory with no trigger that `gardener.trigger_mishaps` (3) mishap reports of the last `gardener.trigger_mishap_days` (30) named | **add_trigger**: one warn trigger whose pattern the chat model drafted from the memory and the reports |
+| **mishap-trigger** | Only while [tool-time rules](/concepts/memory/#triggers) are on: an active memory with no trigger that `gardener.trigger_mishaps` (3) mishap reports of the last `gardener.trigger_mishap_days` (30) named | **add_trigger**: one warn trigger whose pattern, and the line the agent is shown when it matches, the chat model drafted from the memory and the reports |
 
 The memory-wanted pass is the one place the gardener asks *for* knowledge
 instead of curating what exists: recurring zero-hit `recall` queries are demand
@@ -159,20 +159,27 @@ A memory named in report after report is one that did not prevent what it
 warns about: it was in the briefing, or a recall away, and the agent ran the
 command anyway. A [tool-time rule](/concepts/memory/#triggers) puts the memory
 in front of the agent when it runs that command, so the pass asks the chat
-model for one RE2 pattern over the Bash command line, from the memory and up to
-ten of the newest reports, and checks it before proposing anything: it must be
-a valid trigger, must match neither an empty command nor a bare `ls` or `pwd`
-(one that did would match nearly every command), and must match at least one
-of the commands the reports quote in backticks, when they quote any. The card
-shows the pattern, the model's line on what it catches, how often the memory
-was named and how often briefings and recall surfaced it in the same window,
-the reports, and each quoted command with whether the pattern matches it.
+model for one RE2 pattern over the Bash command line, and one line written to
+the agent who runs a matching command (what is wrong with it and what to do
+instead), from the memory and up to ten of the newest reports. It checks the
+pattern before proposing anything: it must be a valid trigger, must match
+neither an empty command nor a bare `ls` or `pwd` (one that did would match
+nearly every command), and must match at least one of the shell commands
+the reports quote in backticks, when they quote any. A quote whose first word
+is one of Seamless's MCP tools (`tasks_update commits=[...]`) is a tool call,
+which the Bash hook never sees, so a pattern that matches only such quotes is
+dropped; `seam call tasks_update ...` runs in the shell and counts. The card
+shows the pattern, the model's line, how often the memory was named and how
+often briefings and recall surfaced it in the same window, the reports, and
+each quoted command with whether the pattern matches it.
 
 - Applying adds the trigger with mode `warn`, whatever the proposal says: a
   `refuse` takes effect only on a memory you confirmed, and stays yours to
-  write. Undo removes exactly that trigger and leaves any other; once that
-  trigger was removed or changed by another route, Undo refuses and leaves
-  the memory as it is.
+  write. The model's line becomes the trigger's `message`, which the agent
+  sees in place of the memory's description. Undo removes exactly that
+  trigger (its message may have been reworded since) and leaves any other;
+  once that trigger was removed or its pattern or mode changed by another
+  route, Undo refuses and leaves the memory as it is.
 - Applied or undone by you on the console, a memory that read as
   [owner-confirmed](/guides/write-screening/) stays confirmed; an agent's
   apply lets the confirmation lapse, as any change does, and its answer says so.
@@ -188,6 +195,14 @@ the reports, and each quoted command with whether the pattern matches it.
   A dismissal holds until a newer report names the memory, and so does a
   draft that came to nothing usable (or until the daemon restarts); a hide
   holds for good.
+- A trigger removed with `memory_edit`'s `triggers_clear` holds its memory
+  back as a dismissal made at the removal does: the reports from before it
+  propose nothing, and a newer report, from a session other than the one that
+  removed it, proposes again. That holds for a trigger an applied proposal
+  added too, whose applied proposal otherwise holds the memory for good. A
+  trigger removed by editing the memory's file leaves no record: an applied
+  proposal then keeps holding the memory, and the older reports can propose
+  again for a trigger no proposal added.
 
 The pass exists only while tool-time rules are on (off, it neither runs nor
 shows as skipped), and runs only with a chat model; `0` in either key turns it

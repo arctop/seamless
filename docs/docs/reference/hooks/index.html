@@ -962,7 +962,10 @@ account's fence and isolation hold here as they hold for recall.</p>
 <li><strong>No match</strong>, the feature off, a tool other than Bash, or a Codex request:
 the plain ack, and the command runs as it would have.</li>
 <li><strong>A warn</strong>: one <code>&lt;seam-rule&gt;</code> block per matched memory, at most two, as
-<code>additionalContext</code>. A warn never stops the command, but Claude Code runs
+<code>additionalContext</code>. A block names the memory and its kind, then the
+matching trigger's <code>message</code>, or the memory's description when the trigger
+has none (of several matching triggers, a refusing one's message first).
+A warn never stops the command, but Claude Code runs
 every PreToolUse hook on the call, so another hook may refuse it. The agent
 reads the rule with what came of the command: its result when it ran, or
 the other hook's refusal when it was blocked. The text ends with a line that
@@ -979,6 +982,10 @@ says so. A refuse wins over a warn, and a refusing memory is named first.</li>
 </ul>
 <div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">&lt;seam-rule&gt;This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push&lt;/seam-rule&gt;
 </span></span><span class="line"><span class="cl">Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.
+</span></span></code></pre></div>
+<p>A warn whose trigger carries a message shows it in place of the description:</p>
+<div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">&lt;seam-rule&gt;This Bash command matched release-runbook (runbook): make install replaces the live daemon: run make build instead. -- memory_read name=release-runbook&lt;/seam-rule&gt;
+</span></span><span class="line"><span class="cl">If the command ran, check its result against the rule above before you go on; if it was blocked, rewrite it with the rule in mind.
 </span></span></code></pre></div>
 <p>An unconfirmed refuse rule's block ends <code>[a refuse rule the owner has not confirmed, so it warns]</code> before its <code>memory_read</code> pointer, and
 <code>memory_write</code>'s answer says the same when an agent writes one.</p>
@@ -1014,8 +1021,8 @@ superseded or edited memory stops applying at once.</p>
 <p><strong>Where triggers come from.</strong> An agent writes them (<code>memory_write</code>,
 <code>memory_edit</code>), the owner edits a memory's file, or the gardener proposes one:
 while the feature is on, its <a href="../../concepts/gardener/#what-it-looks-for">mishap-trigger
-pass</a> drafts a warn trigger for a
-memory with none that agents' mishap reports keep naming
+pass</a> drafts a warn trigger, with
+its message, for a memory with none that agents' mishap reports keep naming
 (<code>gardener.trigger_mishaps</code> reports in <code>gardener.trigger_mishap_days</code> days,
 3 and 30 by default), and applying the <strong>add_trigger</strong> proposal adds it.</p>
 <h2 id="what-rides-on-the-query-string">What rides on the query string</h2>

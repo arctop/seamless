@@ -19,10 +19,10 @@ func triggerRows(m core.Memory) []store.TriggerRow {
 	var rows []store.TriggerRow
 	if TriggersKeptRaw(m) {
 		rows = append(rows, store.TriggerRow{Position: -1,
-			Problem: "triggers: not a list of entries (each a mapping with tool, command and an optional mode)"})
+			Problem: "triggers: not a list of entries (each a mapping with tool, command, an optional mode and an optional message)"})
 	}
 	for i, t := range m.Triggers {
-		row := store.TriggerRow{Position: i, Tool: t.Tool, Command: t.Command, Mode: t.Mode}
+		row := store.TriggerRow{Position: i, Tool: t.Tool, Command: t.Command, Mode: t.Mode, Message: t.Message}
 		switch _, err := core.ValidateTrigger(i, t); {
 		case i >= core.MaxMemoryTriggers:
 			row.Problem = "triggers: more than " + strconv.Itoa(core.MaxMemoryTriggers) +

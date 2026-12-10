@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Tool-time rules (the tool_rules optional feature): a memory may carry
@@ -17,8 +19,11 @@ import (
 //	    - tool: Bash
 //	      command: '(^|\s)==(\s|$)'
 //	      mode: warn
+//	      message: 'A bare == is an equals expansion in zsh: quote it.'
 //
-// This release matches Bash commands only (tool Bash, an RE2 regular
+// The optional message is the one line the agent is shown when that trigger
+// matches, in place of the memory's description: what is wrong with the
+// command and what to do instead. This release matches Bash commands only (tool Bash, an RE2 regular
 // expression over tool_input.command). The tool field stays so path triggers
 // for the file tools can follow.
 
@@ -41,6 +46,8 @@ const (
 	MaxMemoryTriggers = 8
 	// MaxTriggerPatternBytes is the longest pattern a trigger may carry.
 	MaxTriggerPatternBytes = 512
+	// MaxTriggerMessageBytes is the longest message a trigger may carry.
+	MaxTriggerMessageBytes = 200
 )
 
 // TriggerTools are the tools a trigger may name, in this release.
@@ -50,7 +57,7 @@ var TriggerTools = []string{TriggerToolBash}
 var TriggerModes = []string{TriggerModeWarn, TriggerModeRefuse}
 
 // triggerKeys are the keys a trigger entry may carry.
-var triggerKeys = []string{"tool", "command", "mode"}
+var triggerKeys = []string{"tool", "command", "mode", "message"}
 
 // MemoryTrigger is one entry of a memory's triggers list.
 type MemoryTrigger struct {
@@ -61,6 +68,9 @@ type MemoryTrigger struct {
 	Command string `json:"command"`
 	// Mode is warn or refuse as written; "" is warn (EffectiveMode).
 	Mode string `json:"mode,omitempty"`
+	// Message is the one line the agent is shown when this trigger matches,
+	// in place of the memory's description; "" shows the description.
+	Message string `json:"message,omitempty"`
 	// Extra keeps the keys of an entry this release does not know, so a
 	// rewrite loses none of them. An entry carrying any is invalid: the
 	// indexer skips it, and a write naming one is refused.
@@ -96,7 +106,8 @@ func triggerField(i int, key string) string {
 
 // ValidateTrigger checks entry i of a memory's triggers: a known tool, a
 // pattern that compiles as RE2 and fits MaxTriggerPatternBytes, a known mode,
-// and no unknown key. It returns the compiled pattern.
+// a message of one line within MaxTriggerMessageBytes (or none), and no
+// unknown key. It returns the compiled pattern.
 func ValidateTrigger(i int, t MemoryTrigger) (*regexp.Regexp, error) {
 	if len(t.Extra) > 0 {
 		keys := make([]string, 0, len(t.Extra))
@@ -129,7 +140,29 @@ func ValidateTrigger(i int, t MemoryTrigger) (*regexp.Regexp, error) {
 	if err != nil {
 		return nil, &TriggerError{triggerField(i, "command"), "not a valid RE2 regular expression: " + err.Error()}
 	}
+	if err := validateTriggerMessage(i, t.Message); err != nil {
+		return nil, err
+	}
 	return re, nil
+}
+
+// validateTriggerMessage checks entry i's message: one line of text, no
+// longer than MaxTriggerMessageBytes. An empty message is none.
+func validateTriggerMessage(i int, msg string) error {
+	switch {
+	case msg == "":
+		return nil
+	case len(msg) > MaxTriggerMessageBytes:
+		return &TriggerError{triggerField(i, "message"), fmt.Sprintf("the message is %d bytes; at most %d",
+			len(msg), MaxTriggerMessageBytes)}
+	case strings.ContainsAny(msg, "\r\n"):
+		return &TriggerError{triggerField(i, "message"), "one line: no line break"}
+	case !utf8.ValidString(msg):
+		return &TriggerError{triggerField(i, "message"), "not valid UTF-8"}
+	case strings.ContainsFunc(msg, func(r rune) bool { return unicode.IsControl(r) && r != '\t' }):
+		return &TriggerError{triggerField(i, "message"), "no control characters"}
+	}
+	return nil
 }
 
 // ValidateTriggers checks a whole triggers list as a write must: at most
@@ -154,8 +187,13 @@ func HasRefuseTrigger(ts []MemoryTrigger) bool {
 // triggersDigest is the triggers' part of MemoryDigest: each entry's tool,
 // pattern and effective mode, length-prefixed like every other field, so a
 // changed rule lapses an owner's confirmation the way a changed body does.
-// The unknown keys of an entry (Extra) take no part: such an entry is never
-// applied.
+// An entry's message is text the agent is shown, so it is part of what the
+// owner confirmed too: it follows the entry's other fields marked with an m
+// ("m<len>:<text>|"), a mark no length prefix starts with, so no shift of text
+// between entries can make two lists digest alike. An entry without a
+// message digests exactly as it did before messages existed, so no
+// confirmation stamped then lapses. The unknown keys of an entry (Extra) take
+// no part: such an entry is never applied.
 func triggersDigest(ts []MemoryTrigger) string {
 	var b strings.Builder
 	b.WriteString("triggers")
@@ -166,6 +204,13 @@ func triggersDigest(ts []MemoryTrigger) string {
 			b.WriteString(strconv.Itoa(len(field)))
 			b.WriteByte(':')
 			b.WriteString(field)
+			b.WriteByte('|')
+		}
+		if t.Message != "" {
+			b.WriteByte('m')
+			b.WriteString(strconv.Itoa(len(t.Message)))
+			b.WriteByte(':')
+			b.WriteString(t.Message)
 			b.WriteByte('|')
 		}
 	}

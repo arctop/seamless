@@ -10,6 +10,7 @@ import (
 
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/files"
+	"github.com/arctop/seamless/internal/store"
 )
 
 // editVsSupersede is the lifecycle boundary both edit tools police, in one place
@@ -136,6 +137,10 @@ func (s *Server) handleMemoryEdit(ctx context.Context, req mcp.CallToolRequest) 
 	now := time.Now().UTC()
 	judge := s.newMemoryJudge(ctx, "memory_edit")
 	var oldBody, newBody string
+	// clearedTriggers is a triggers_clear that removed at least one trigger:
+	// its event says so (store.PayloadTriggersCleared), which the gardener's
+	// mishap-trigger pass reads as a decision on the reports so far.
+	var clearedTriggers bool
 	// MutateMemory hands over the memory as the FILE carries it and writes back
 	// whatever this returns, so the edit mutates `cur` in place. That is what
 	// preserves everything the tool has no argument for -- the favorite star, the
@@ -190,6 +195,7 @@ func (s *Server) handleMemoryEdit(ctx context.Context, req mcp.CallToolRequest) 
 			cur.Triggers = triggers
 		}
 		if clearTriggers {
+			clearedTriggers = len(cur.Triggers) > 0 || files.TriggersKeptRaw(cur)
 			files.ClearTriggers(&cur)
 		}
 		cur.Updated = now
@@ -245,8 +251,11 @@ func (s *Server) handleMemoryEdit(ctx context.Context, req mcp.CallToolRequest) 
 	diff := unifiedDiff(oldBody, newBody)
 	// The diff rides in the payload so the console can render edit history later
 	// from the event log alone, without re-reading a file that has since moved on.
-	s.record(ctx, core.EventMemoryWritten, s.boundSession(ctx), mem.Project, mem.ID,
-		map[string]any{"name": name, "edited": true, "diff": diff})
+	payload := map[string]any{"name": name, "edited": true, "diff": diff}
+	if clearedTriggers {
+		payload[store.PayloadTriggersCleared] = true
+	}
+	s.record(ctx, core.EventMemoryWritten, s.boundSession(ctx), mem.Project, mem.ID, payload)
 
 	// project names the scope the memory actually lives in: the lookup falls back
 	// to global, so an edit aimed at a project can land on a global memory and the

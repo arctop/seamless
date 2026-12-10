@@ -158,7 +158,7 @@ func TestTriggers_InvalidTriggerNamesTheField(t *testing.T) {
 	require.Contains(t, write(map[string]any{"tool": "Bash", "command": "x", "mode": "block"}),
 		`triggers[0].mode: unknown mode "block": valid values are warn, refuse`)
 	require.Contains(t, write(map[string]any{"tool": "Bash", "command": "x", "path": "src"}),
-		`triggers[0]: unknown key "path": a trigger takes tool, command, mode`)
+		`triggers[0]: unknown key "path": a trigger takes tool, command, mode, message`)
 	require.Contains(t, write(map[string]any{"tool": "Bash", "command": strings.Repeat("a", 513)}),
 		"triggers[0].command: the pattern is 513 bytes; at most 512")
 	isErr, txt := callErr(t, ctx, cli, "memory_read", map[string]any{"name": "bad-rule"})
@@ -223,4 +223,74 @@ func TestTriggers_ReadNamesASkippedTrigger(t *testing.T) {
 	require.True(t, ok, "%v", read)
 	require.Len(t, skipped, 1)
 	require.Contains(t, skipped[0], "triggers[0].command: not a valid RE2 regular expression")
+}
+
+// A trigger's message is written to the file after its mode, read back by
+// memory_read, and refused naming its field when it is not one line within
+// the bound or not text; nothing is written then.
+func TestTriggers_AMessageIsWrittenAndRead(t *testing.T) {
+	ctx := context.Background()
+	url, file := toolRulesServer(t, true)
+	cli := dialClient(t, ctx, url, testKey)
+	callJSON(t, ctx, cli, "session_start", map[string]any{"cwd": "/work/demo"})
+
+	msg := "make install replaces the live daemon: run make build instead."
+	callJSON(t, ctx, cli, "memory_write", map[string]any{
+		"name": "no-make-install", "kind": "gotcha", "description": "never make install here", "body": "Use make build.",
+		"triggers": []any{
+			map[string]any{"tool": "Bash", "command": `make\s+install`, "message": msg},
+			map[string]any{"tool": "Bash", "command": `make\s+check`},
+		},
+	})
+	require.Contains(t, file(), "      command: make\\s+install\n      message: '"+msg+"'\n")
+	read := callJSON(t, ctx, cli, "memory_read", map[string]any{"name": "no-make-install"})
+	require.Equal(t, []any{
+		map[string]any{"tool": "Bash", "command": `make\s+install`, "mode": "warn", "message": msg},
+		map[string]any{"tool": "Bash", "command": `make\s+check`, "mode": "warn"},
+	}, read["triggers"], "a trigger without a message reads as before")
+
+	for _, tc := range []struct {
+		message any
+		want    string
+	}{
+		{strings.Repeat("a", core.MaxTriggerMessageBytes+1), "invalid triggers: triggers[0].message: the message is 201 bytes; at most 200"},
+		{"one\ntwo", "invalid triggers: triggers[0].message: one line: no line break"},
+		{42, "invalid triggers: triggers[0].message: expected a string, got number"},
+	} {
+		isErr, txt := callErr(t, ctx, cli, "memory_edit", map[string]any{"name": "no-make-install",
+			"triggers": []any{map[string]any{"tool": "Bash", "command": "x", "message": tc.message}}})
+		require.True(t, isErr)
+		require.Contains(t, txt, tc.want)
+		require.Contains(t, txt, "nothing was written")
+	}
+	require.Contains(t, file(), "message: '"+msg+"'", "the refused edits wrote nothing")
+}
+
+// A triggers_clear that removed triggers says so in its memory.written
+// event (store.PayloadTriggersCleared), with the clearing session, which the
+// gardener's mishap-trigger pass reads as a decision on the reports so far.
+// A clear on a memory with no trigger removed nothing and says nothing.
+func TestTriggers_AClearIsRecorded(t *testing.T) {
+	ctx := context.Background()
+	url, db, _, _ := newServerFiles(t, func(c *mcpserver.Config) { c.Features = config.Features{ToolRules: true} })
+	cli := dialClient(t, ctx, url, testKey)
+	sess := callJSON(t, ctx, cli, "session_start", map[string]any{"cwd": "/work/demo"})
+	w := callJSON(t, ctx, cli, "memory_write", map[string]any{
+		"name": "no-make-install", "kind": "gotcha", "description": "d", "body": "b", "triggers": refuseInstallArg,
+	})
+	id, _ := w["id"].(string)
+	plain := callJSON(t, ctx, cli, "memory_write", map[string]any{"name": "plain-rule", "kind": "gotcha", "description": "d", "body": "b"})
+	plainID, _ := plain["id"].(string)
+
+	removals, err := store.TriggerRemovals(ctx, db, []string{id, plainID})
+	require.NoError(t, err)
+	require.Empty(t, removals, "writing triggers removes none")
+
+	callJSON(t, ctx, cli, "memory_edit", map[string]any{"name": "no-make-install", "triggers_clear": true})
+	callJSON(t, ctx, cli, "memory_edit", map[string]any{"name": "plain-rule", "triggers_clear": true})
+	removals, err = store.TriggerRemovals(ctx, db, []string{id, plainID})
+	require.NoError(t, err)
+	require.Len(t, removals, 1, "the plain memory had nothing to remove")
+	require.Equal(t, sess["session_id"], removals[id].SessionID)
+	require.WithinDuration(t, time.Now(), removals[id].At, time.Minute)
 }

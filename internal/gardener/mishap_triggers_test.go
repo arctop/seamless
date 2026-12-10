@@ -569,17 +569,20 @@ func TestMishapTrigger_ApplyWritesAWarnTrigger(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "applied", res["status"])
 		require.Equal(t, mtOps+"/no-make-install", res["memory"])
-		require.Equal(t, map[string]any{"tool": "Bash", "command": mtPattern, "mode": "warn"}, res["trigger"])
+		require.Equal(t, map[string]any{"tool": "Bash", "command": mtPattern, "mode": "warn",
+			"message": "catches make install"}, res["trigger"], "the why is the trigger's message")
 		_, lapsed := res["confirmation_lapsed"]
 		require.False(t, lapsed, "nothing was confirmed")
 
 		full := e.read(t, m.ID)
-		require.Equal(t, []core.MemoryTrigger{{Tool: "Bash", Command: mtPattern, Mode: "warn"}}, full.Triggers)
+		require.Equal(t, []core.MemoryTrigger{{Tool: "Bash", Command: mtPattern, Mode: "warn", Message: "catches make install"}},
+			full.Triggers)
 		require.Equal(t, m.Body, full.Body, "the body is untouched")
 		rows, err := store.MemoryTriggerRows(e.ctx, e.db, m.ID)
 		require.NoError(t, err)
 		require.Len(t, rows, 1)
 		require.Equal(t, "warn", rows[0].Mode)
+		require.Equal(t, "catches make install", rows[0].Message)
 		require.Empty(t, rows[0].Problem)
 		active, err := store.ActiveTriggersForScopes(e.ctx, e.db, []string{mtOps})
 		require.NoError(t, err)
@@ -829,4 +832,231 @@ func TestMishapTrigger_QuotedCommands(t *testing.T) {
 		r("a fence:\n```\nrm -rf /\n```\n"),
 	})
 	require.Equal(t, []string{"make install", "a b", "git push --force"}, got)
+}
+
+// A proposal's why becomes the trigger's message as one valid line: its
+// first line, control characters read as spaces, cut to the bound. A draft's
+// why already fits; a payload from before messages, or one edited by hand,
+// may not.
+func TestMishapTrigger_TriggerMessage(t *testing.T) {
+	for why, want := range map[string]string{
+		"":                                       "",
+		"Piping it hides the exit: run it bare.": "Piping it hides the exit: run it bare.",
+		"first line\nsecond line":                "first line",
+		"  spaced \t out\x07bell  ":              "spaced out bell",
+		"caf\xe9 au lait":                        "caf au lait",
+	} {
+		got := triggerMessage(why)
+		require.Equal(t, want, got, "%q", why)
+	}
+	long := triggerMessage(strings.Repeat("word ", 60))
+	require.LessOrEqual(t, len(long), core.MaxTriggerMessageBytes)
+	require.True(t, strings.HasSuffix(long, core.Ellipsis))
+	for _, msg := range []string{long, triggerMessage("a\x00b\x1bc")} {
+		_, err := core.ValidateTrigger(0, core.MemoryTrigger{Tool: core.TriggerToolBash, Command: "x", Message: msg})
+		require.NoError(t, err, "%q", msg)
+	}
+
+	// The apply cuts an old payload's longer why the same way.
+	e := newMtEnv(t, false, nil)
+	m := e.memory(t, mtOps, "no-make-install")
+	p := e.proposeOne(t, m)
+	_, err := e.db.ExecContext(e.ctx, `UPDATE gardener_proposals SET payload = json_set(payload, '$.why', ?) WHERE id = ?`,
+		strings.Repeat("w", 300), p.ID)
+	require.NoError(t, err)
+	_, err = e.g.Apply(WithActor(e.ctx, ByOwner), p.ID)
+	require.NoError(t, err)
+	got := e.read(t, m.ID).Triggers
+	require.Len(t, got, 1)
+	require.LessOrEqual(t, len(got[0].Message), core.MaxTriggerMessageBytes)
+	rows, err := store.MemoryTriggerRows(e.ctx, e.db, m.ID)
+	require.NoError(t, err)
+	require.Empty(t, rows[0].Problem, "the index applies it")
+}
+
+// The draft prompt asks for the line the agent is shown, and names every
+// Seamless MCP tool as no shell command, seam call excepted.
+func TestMishapTrigger_ThePromptNamesTheMCPTools(t *testing.T) {
+	require.Contains(t, triggerSystemPrompt, "what is wrong with the command and what to do instead")
+	for _, name := range core.MCPToolNames {
+		require.Contains(t, triggerSystemPrompt, name)
+	}
+	require.Contains(t, triggerSystemPrompt, "`seam call <tool>` runs in the shell")
+}
+
+// A quoted command is a Seamless tool call when its first word names one,
+// bare, prefixed by its client, or with a ( or : glued on; seam call runs in
+// the shell.
+func TestMishapTrigger_MCPToolCall(t *testing.T) {
+	for _, q := range []string{
+		`tasks_update commits=["0123abc"]`, `mcp__seamless__notes_append body=...`, `tasks_update(id=x, body_append=y)`,
+		`session_end: commits ...`,
+	} {
+		require.True(t, mcpToolCall(q), q)
+	}
+	for _, q := range []string{
+		`seam call tasks_update {"commits":["0123abc"]}`, `git rev-parse HEAD`, `./tasks_update.sh now`, ``, `   `,
+	} {
+		require.False(t, mcpToolCall(q), q)
+	}
+}
+
+// A draft whose pattern matches only the Seamless tool calls the reports
+// quote is never proposed: the hook sees Bash commands alone, so it would
+// never fire. It is a draft that came to nothing (logged as no usable
+// pattern, drafted again only after a newer report). A pattern that matches a
+// quoted shell command too, or a seam call, is proposed.
+func TestMishapTrigger_ADraftOverMCPCallsIsRejected(t *testing.T) {
+	for _, tc := range []struct {
+		name, quote, also, pattern string
+		proposed                   bool
+	}{
+		{name: "an MCP call", quote: `tasks_update commits=["0123456789abcdef0123456789abcdef01234567"]`,
+			pattern: `\btasks_update\b.*\bcommits\b`},
+		{name: "a prefixed MCP call", quote: `mcp__seamless__notes_append body="10:42 by hand"`, pattern: `notes_append`},
+		{name: "seam call", quote: `seam call tasks_update {"commits":["0123abc"]}`, pattern: `seam\s+call\s+tasks_update`,
+			proposed: true},
+		{name: "an MCP call and a shell command", quote: `tasks_update commits=["0123abc"]`, also: `git rev-parse HEAD`,
+			pattern: `tasks_update|git\s+rev-parse`, proposed: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newMtEnv(t, false, nil)
+			e.chat.outs = []string{draftJSON(t, tc.pattern, "Type the hash from git rev-parse, never by hand.")}
+			m := e.memory(t, mtOps, "commits-from-rev-parse")
+			for i := range 3 {
+				text := "fabricated: recorded `" + tc.quote + "` by hand"
+				if tc.also != "" {
+					text += " instead of `" + tc.also + "`"
+				}
+				e.mishap(t, mtOps, e.days(1+i), text, m.ID)
+			}
+			if tc.proposed {
+				require.Equal(t, 1, e.run(t))
+				return
+			}
+			require.Zero(t, e.run(t))
+			require.Equal(t, 1, e.chat.count())
+			require.Empty(t, e.proposals(t))
+			require.Zero(t, e.run(t))
+			require.Equal(t, 1, e.chat.count(), "the same evidence is not drafted twice")
+		})
+	}
+	d, err := checkTriggerPattern(`tasks_update`, []string{`tasks_update commits=[x]`, `git log -1`})
+	require.EqualError(t, err, "the pattern matches only MCP tool calls the reports quote, which no Bash command runs")
+	require.Nil(t, d)
+}
+
+// mtClear removes every trigger of m from its file, as memory_edit's
+// triggers_clear does, and records the write's event as memory_edit does,
+// from session at at. byHand removes them as a hand edit does: the file
+// alone, no event.
+func mtClear(t *testing.T, e *mtEnv, m core.Memory, session string, at time.Time, byHand bool) {
+	t.Helper()
+	full := e.read(t, m.ID)
+	require.True(t, hasAnyTrigger(full), "the memory has a trigger to remove")
+	files.ClearTriggers(&full)
+	_, err := e.mgr.WriteMemory(e.ctx, full)
+	require.NoError(t, err)
+	if byHand {
+		return
+	}
+	_, err = e.rec.Record(e.ctx, core.Event{Kind: core.EventMemoryWritten, TS: at, SessionID: session, ProjectSlug: m.Project,
+		ItemID: m.ID, Payload: map[string]any{"name": m.Name, "edited": true, store.PayloadTriggersCleared: true}})
+	require.NoError(t, err)
+}
+
+// mtSessionReport records a report from session at at naming m.
+func mtSessionReport(t *testing.T, e *mtEnv, m core.Memory, session string, at time.Time) {
+	t.Helper()
+	_, err := e.rec.Record(e.ctx, core.Event{Kind: core.EventAgentMishap, TS: at, SessionID: session, ProjectSlug: mtOps,
+		Payload: map[string]any{"description": "shell-trap: `make install` again", "item_ids": []string{m.ID}, "type": "shell-trap"}})
+	require.NoError(t, err)
+}
+
+// A removed trigger holds its memory back as a dismissal does, from the
+// moment of the removal: the reports from before it raise nothing and ask
+// the model nothing, a report from the session that removed it is no news,
+// and a newer report from any other session raises a proposal again. That
+// holds for a trigger an agent wrote and for one the owner applied from a
+// proposal (whose applied row no longer holds the key once its trigger is
+// gone). A removal by hand edit is recorded nowhere: an applied proposal
+// keeps holding the key, and an agent's trigger's old reports raise a
+// proposal again, as before removals were read.
+func TestMishapTrigger_ARemovedTriggerHoldsUntilANewerReport(t *testing.T) {
+	agentTrigger := func(m *core.Memory) {
+		m.Triggers = []core.MemoryTrigger{{Tool: core.TriggerToolBash, Command: `make\s+install`}}
+	}
+	const remover = "01M9REMOVERSESSIONAAAAAAAA"
+
+	t.Run("an agent's trigger, cleared", func(t *testing.T) {
+		e := newMtEnv(t, false, nil)
+		m := e.memory(t, mtOps, "no-make-install", agentTrigger)
+		e.reports(t, mtOps, 3, m)
+		require.Zero(t, e.run(t), "a memory with a trigger is no candidate")
+
+		mtClear(t, e, m, remover, e.now.Add(-time.Hour), false)
+		require.Zero(t, e.run(t), "the reports from before the clear raise nothing")
+		require.Zero(t, e.chat.count(), "and ask nothing")
+
+		mtSessionReport(t, e, m, remover, e.now.Add(-time.Minute))
+		require.Zero(t, e.run(t), "the clearing session's own report is no news")
+		require.Zero(t, e.chat.count())
+
+		e.now = e.now.Add(time.Hour)
+		e.mishap(t, mtOps, e.now.Add(-time.Minute), "shell-trap: `make install` after the clear", m.ID)
+		require.Equal(t, 1, e.run(t), "a newer report from another session raises it")
+		require.Len(t, payloadList(e.proposals(t)[0].Payload, "reports"), 5, "with every report in the window")
+	})
+
+	t.Run("an applied gardener trigger, cleared", func(t *testing.T) {
+		e := newMtEnv(t, false, nil)
+		m := e.memory(t, mtOps, "no-make-install")
+		p := e.proposeOne(t, m)
+		_, err := e.g.Apply(WithActor(e.ctx, ByOwner), p.ID)
+		require.NoError(t, err)
+		e.now = e.now.Add(time.Hour)
+		mtClear(t, e, m, remover, e.now, false)
+		require.Zero(t, e.run(t))
+		require.Equal(t, 1, e.chat.count(), "the first draft only")
+
+		e.now = e.now.Add(time.Hour)
+		e.mishap(t, mtOps, e.now.Add(-time.Minute), "shell-trap: `make install` after the clear", m.ID)
+		require.Equal(t, 1, e.run(t), "the applied proposal no longer holds the key")
+		require.Equal(t, 2, e.chat.count())
+		require.Len(t, e.proposals(t), 1)
+	})
+
+	t.Run("an applied gardener trigger, removed by hand", func(t *testing.T) {
+		e := newMtEnv(t, false, nil)
+		m := e.memory(t, mtOps, "no-make-install")
+		p := e.proposeOne(t, m)
+		_, err := e.g.Apply(WithActor(e.ctx, ByOwner), p.ID)
+		require.NoError(t, err)
+		mtClear(t, e, m, "", time.Time{}, true)
+		e.now = e.now.Add(time.Hour)
+		e.mishap(t, mtOps, e.now.Add(-time.Minute), "shell-trap: `make install` after the edit", m.ID)
+		require.Zero(t, e.run(t), "no removal is recorded: the applied proposal holds")
+		require.Equal(t, 1, e.chat.count())
+	})
+
+	t.Run("a clear from before the apply", func(t *testing.T) {
+		e := newMtEnv(t, false, nil)
+		m := e.memory(t, mtOps, "no-make-install", agentTrigger)
+		mtClear(t, e, m, remover, e.days(5), false)
+		p := e.proposeOne(t, m)
+		_, err := e.g.Apply(WithActor(e.ctx, ByOwner), p.ID)
+		require.NoError(t, err)
+		mtClear(t, e, m, "", time.Time{}, true)
+		e.now = e.now.Add(time.Hour)
+		e.mishap(t, mtOps, e.now.Add(-time.Minute), "shell-trap: `make install` after the edit", m.ID)
+		require.Zero(t, e.run(t), "the apply came after the recorded clear, so it holds")
+	})
+
+	t.Run("an agent's trigger, removed by hand", func(t *testing.T) {
+		e := newMtEnv(t, false, nil)
+		m := e.memory(t, mtOps, "no-make-install", agentTrigger)
+		e.reports(t, mtOps, 3, m)
+		mtClear(t, e, m, "", time.Time{}, true)
+		require.Equal(t, 1, e.run(t), "recorded nowhere: the old reports qualify it, as before")
+	})
 }

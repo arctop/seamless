@@ -42,12 +42,14 @@ var triggerParams = map[string][]string{
 
 // triggersArgDesc documents the triggers argument on both tools.
 var triggersArgDesc = fmt.Sprintf("Tool-time rules: patterns over the Bash commands agents run. When a Bash "+
-	"command matches one, Claude Code shows the agent this memory (its name, kind and description) with what came "+
-	"of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, "+
-	"refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: "+
-	"an RE2 regular expression of at most %d bytes, mode: warn|refuse (default warn)}; at most %d. Replaces every "+
-	"trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while "+
-	"tool-time rules are on", core.MaxTriggerPatternBytes, core.MaxMemoryTriggers)
+	"command matches one, Claude Code shows the agent this memory (its name, kind, and the trigger's message, else "+
+	"the memory's description) with what came of the command -- its result, or another hook's refusal -- or, for "+
+	"mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse "+
+	"acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most %d bytes, mode: warn|refuse "+
+	"(default warn), message: one line of at most %d bytes saying what is wrong with the command and what to do "+
+	"instead (optional)}; at most %d. Replaces every trigger the memory has; omit to leave them untouched (an empty "+
+	"list reads as absent). Offered only while tool-time rules are on", core.MaxTriggerPatternBytes,
+	core.MaxTriggerMessageBytes, core.MaxMemoryTriggers)
 
 // triggersClearArgDesc documents memory_edit's triggers_clear argument.
 const triggersClearArgDesc = "true removes every trigger the memory has: the only way to clear them, since an " +
@@ -69,6 +71,12 @@ func triggersItemSchema() map[string]any {
 			"mode": map[string]any{
 				"type": "string", "enum": core.TriggerModes,
 				"description": "warn (the default) shows the memory beside the result; refuse refuses the command, on a memory the owner confirmed only",
+			},
+			"message": map[string]any{
+				"type": "string",
+				"description": fmt.Sprintf("optional: the one line, at most %d bytes, the agent is shown when this trigger "+
+					"matches, in place of the memory's description: what is wrong with the command and what to do instead",
+					core.MaxTriggerMessageBytes),
 			},
 		},
 		"required": []string{"tool", "command"},
@@ -140,7 +148,7 @@ func (s *Server) triggersArg(ctx context.Context, req mcp.CallToolRequest) (trig
 		for key, v := range m {
 			str, ok := v.(string)
 			switch key {
-			case "tool", "command", "mode":
+			case "tool", "command", "mode", "message":
 				if !ok {
 					return nil, true, fmt.Errorf("invalid triggers: triggers[%d].%s: expected a string, got %s; nothing was written",
 						i, key, jsonTypeName(v))
@@ -153,6 +161,8 @@ func (s *Server) triggersArg(ctx context.Context, req mcp.CallToolRequest) (trig
 				t.Command = str
 			case "mode":
 				t.Mode = str
+			case "message":
+				t.Message = str
 			default:
 				if t.Extra == nil {
 					t.Extra = map[string]any{}
@@ -199,8 +209,8 @@ func (s *Server) triggersNote(ctx context.Context, mem core.Memory) string {
 }
 
 // putTriggers adds a memory's triggers to memory_read's answer while
-// tool-time rules are on: the list as the file holds it, and each entry the
-// index skipped with why.
+// tool-time rules are on: the list as the file holds it (an entry's message
+// when it has one), and each entry the index skipped with why.
 func (s *Server) putTriggers(ctx context.Context, out map[string]any, mem core.Memory) {
 	// No triggers in the file, so none in the index either: nothing to say,
 	// and nothing to look up.
@@ -214,6 +224,9 @@ func (s *Server) putTriggers(ctx context.Context, out map[string]any, mem core.M
 		list := make([]map[string]any, 0, len(mem.Triggers))
 		for _, t := range mem.Triggers {
 			entry := map[string]any{"tool": t.Tool, "command": t.Command, "mode": t.EffectiveMode()}
+			if t.Message != "" {
+				entry["message"] = t.Message
+			}
 			list = append(list, entry)
 		}
 		out[triggersParam] = list

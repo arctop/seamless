@@ -4227,6 +4227,7 @@ triggers:
     mode: refuse
   - tool: Bash
     command: 'make\s+install'
+    message: 'make install replaces the live daemon: run make build instead.'
 ```
 
 - `tool` is `Bash`, the one tool a trigger reads today, and `command` an
@@ -4239,6 +4240,13 @@ triggers:
   the command, but only on a memory the owner confirmed (write screening's
   release, **Mark safe** or **Accept**) as it reads now; on an agent-written
   memory it warns, and says so.
+- `message` (optional) is the one line the agent is shown when that trigger
+  matches, in place of the memory's description: what is wrong with the
+  command and what to do instead. At most 200 bytes, with no line break. A
+  broad memory (a protocol, a runbook) needs one most: its description says
+  what the memory covers, not what is wrong with this command. A message is
+  part of what the owner confirms, so changing it lapses a confirmation as
+  changing the pattern does.
 
 Agents set them with `memory_write` and `memory_edit` (`triggers`, and
 `triggers_clear` to remove them all), arguments that exist only while the
@@ -4253,9 +4261,11 @@ survivor's, so a retired memory's rules stop with it.
 The gardener proposes triggers too. While the feature is on, its
 [mishap-trigger pass](/concepts/gardener/#what-it-looks-for) finds a memory
 with no trigger that agents' mishap reports keep naming, has the chat model
-draft one pattern from the memory and the reports, and proposes it as an
-**add_trigger**. Applying it adds that one trigger, always as `warn`; Undo
-removes it.
+draft one pattern and the line the agent is shown from the memory and the
+reports, and proposes it as an **add_trigger**. Applying it adds that one
+trigger, always as `warn`, with that line as its `message`; Undo removes it.
+Once `triggers_clear` removes a memory's triggers, the reports from before
+the removal propose none for it again; a newer report can.
 
 ## Memory or note?
 
@@ -6352,7 +6362,7 @@ and a proposal you undo comes back to you, never to automatic apply.
 | **copy-relocate** | A stamped memory that cites at least one item, whose stamps and [source references](/concepts/project-isolation/#source-references) all name one other project | **relocate** into that project, the one the copy is about |
 | **stalled-plan** | A composed plan nothing moved in for `gardener.stalled_plan_days` (30): open steps, none claimed, starred or waiting on people; or a plan note with no steps | **settle_plan**: a stalled plan's open steps are dropped (a drop never counts as shipping it); an empty plan's note is marked abandoned, which takes it off the active board |
 | **stale-task** | An open, ready step (no unfinished blocker, no open gate, not starred) untouched for `gardener.stale_task_days` (60) | **stale_task**: dropped, or marked done when commits recorded on the task, or a commit subject in one of this computer's mapped repositories, name it |
-| **mishap-trigger** | Only while [tool-time rules](/concepts/memory/#triggers) are on: an active memory with no trigger that `gardener.trigger_mishaps` (3) mishap reports of the last `gardener.trigger_mishap_days` (30) named | **add_trigger**: one warn trigger whose pattern the chat model drafted from the memory and the reports |
+| **mishap-trigger** | Only while [tool-time rules](/concepts/memory/#triggers) are on: an active memory with no trigger that `gardener.trigger_mishaps` (3) mishap reports of the last `gardener.trigger_mishap_days` (30) named | **add_trigger**: one warn trigger whose pattern, and the line the agent is shown when it matches, the chat model drafted from the memory and the reports |
 
 The memory-wanted pass is the one place the gardener asks *for* knowledge
 instead of curating what exists: recurring zero-hit `recall` queries are demand
@@ -6387,20 +6397,27 @@ A memory named in report after report is one that did not prevent what it
 warns about: it was in the briefing, or a recall away, and the agent ran the
 command anyway. A [tool-time rule](/concepts/memory/#triggers) puts the memory
 in front of the agent when it runs that command, so the pass asks the chat
-model for one RE2 pattern over the Bash command line, from the memory and up to
-ten of the newest reports, and checks it before proposing anything: it must be
-a valid trigger, must match neither an empty command nor a bare `ls` or `pwd`
-(one that did would match nearly every command), and must match at least one
-of the commands the reports quote in backticks, when they quote any. The card
-shows the pattern, the model's line on what it catches, how often the memory
-was named and how often briefings and recall surfaced it in the same window,
-the reports, and each quoted command with whether the pattern matches it.
+model for one RE2 pattern over the Bash command line, and one line written to
+the agent who runs a matching command (what is wrong with it and what to do
+instead), from the memory and up to ten of the newest reports. It checks the
+pattern before proposing anything: it must be a valid trigger, must match
+neither an empty command nor a bare `ls` or `pwd` (one that did would match
+nearly every command), and must match at least one of the shell commands
+the reports quote in backticks, when they quote any. A quote whose first word
+is one of Seamless's MCP tools (`tasks_update commits=[...]`) is a tool call,
+which the Bash hook never sees, so a pattern that matches only such quotes is
+dropped; `seam call tasks_update ...` runs in the shell and counts. The card
+shows the pattern, the model's line, how often the memory was named and how
+often briefings and recall surfaced it in the same window, the reports, and
+each quoted command with whether the pattern matches it.
 
 - Applying adds the trigger with mode `warn`, whatever the proposal says: a
   `refuse` takes effect only on a memory you confirmed, and stays yours to
-  write. Undo removes exactly that trigger and leaves any other; once that
-  trigger was removed or changed by another route, Undo refuses and leaves
-  the memory as it is.
+  write. The model's line becomes the trigger's `message`, which the agent
+  sees in place of the memory's description. Undo removes exactly that
+  trigger (its message may have been reworded since) and leaves any other;
+  once that trigger was removed or its pattern or mode changed by another
+  route, Undo refuses and leaves the memory as it is.
 - Applied or undone by you on the console, a memory that read as
   [owner-confirmed](/guides/write-screening/) stays confirmed; an agent's
   apply lets the confirmation lapse, as any change does, and its answer says so.
@@ -6416,6 +6433,14 @@ the reports, and each quoted command with whether the pattern matches it.
   A dismissal holds until a newer report names the memory, and so does a
   draft that came to nothing usable (or until the daemon restarts); a hide
   holds for good.
+- A trigger removed with `memory_edit`'s `triggers_clear` holds its memory
+  back as a dismissal made at the removal does: the reports from before it
+  propose nothing, and a newer report, from a session other than the one that
+  removed it, proposes again. That holds for a trigger an applied proposal
+  added too, whose applied proposal otherwise holds the memory for good. A
+  trigger removed by editing the memory's file leaves no record: an applied
+  proposal then keeps holding the memory, and the older reports can propose
+  again for a trigger no proposal added.
 
 The pass exists only while tool-time rules are on (off, it neither runs nor
 shows as skipped), and runs only with a chat model; `0` in either key turns it
@@ -16450,7 +16475,7 @@ Create or update a durable memory -- the compact knowledge a future session must
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `supersedes` | string | no | name of an existing memory this one replaces; that memory is marked superseded (invalid) and pointed here |
 | `tags` | array | no | tags, replacing all (a comma-separated string is also accepted); omit to leave an existing memory's tags untouched, and note an empty list reads as absent, not as a clear |
-| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) with what came of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind, and the trigger's message, else the memory's description) with what came of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn), message: one line of at most 200 bytes saying what is wrong with the command and what to do instead (optional)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
 
 ## memory_append {#memory_append}
 
@@ -16477,7 +16502,7 @@ Edit an existing memory in place with exact search/replace, instead of resending
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `tags_add` | array | no | tags to add, leaving the rest in place (a comma-separated string is also accepted) |
 | `tags_remove` | array | no | tags to remove, leaving the rest in place; this is how a tag gets cleared (a comma-separated string is also accepted) |
-| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind and description) with what came of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
+| `triggers` | array | no | Tool-time rules: patterns over the Bash commands agents run. When a Bash command matches one, Claude Code shows the agent this memory (its name, kind, and the trigger's message, else the memory's description) with what came of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: an RE2 regular expression of at most 512 bytes, mode: warn\|refuse (default warn), message: one line of at most 200 bytes saying what is wrong with the command and what to do instead (optional)}; at most 8. Replaces every trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while tool-time rules are on |
 | `triggers_clear` | boolean | no | true removes every trigger the memory has: the only way to clear them, since an empty triggers list reads as absent. Offered only while tool-time rules are on |
 
 ## memory_read {#memory_read}
@@ -23230,7 +23255,10 @@ account's fence and isolation hold here as they hold for recall.
 - **No match**, the feature off, a tool other than Bash, or a Codex request:
   the plain ack, and the command runs as it would have.
 - **A warn**: one `<seam-rule>` block per matched memory, at most two, as
-  `additionalContext`. A warn never stops the command, but Claude Code runs
+  `additionalContext`. A block names the memory and its kind, then the
+  matching trigger's `message`, or the memory's description when the trigger
+  has none (of several matching triggers, a refusing one's message first).
+  A warn never stops the command, but Claude Code runs
   every PreToolUse hook on the call, so another hook may refuse it. The agent
   reads the rule with what came of the command: its result when it ran, or
   the other hook's refusal when it was blocked. The text ends with a line that
@@ -23250,6 +23278,13 @@ account's fence and isolation hold here as they hold for recall.
 ```text
 <seam-rule>This Bash command matched no-force-push (constraint): never force push to main -- memory_read name=no-force-push</seam-rule>
 Refused by a rule the owner confirmed: rewrite the command, or tell the owner if the rule is wrong here.
+```
+
+A warn whose trigger carries a message shows it in place of the description:
+
+```text
+<seam-rule>This Bash command matched release-runbook (runbook): make install replaces the live daemon: run make build instead. -- memory_read name=release-runbook</seam-rule>
+If the command ran, check its result against the rule above before you go on; if it was blocked, rewrite it with the rule in mind.
 ```
 
 An unconfirmed refuse rule's block ends `[a refuse rule the owner has not
@@ -23291,8 +23326,8 @@ superseded or edited memory stops applying at once.
 **Where triggers come from.** An agent writes them (`memory_write`,
 `memory_edit`), the owner edits a memory's file, or the gardener proposes one:
 while the feature is on, its [mishap-trigger
-pass](/concepts/gardener/#what-it-looks-for) drafts a warn trigger for a
-memory with none that agents' mishap reports keep naming
+pass](/concepts/gardener/#what-it-looks-for) drafts a warn trigger, with
+its message, for a memory with none that agents' mishap reports keep naming
 (`gardener.trigger_mishaps` reports in `gardener.trigger_mishap_days` days,
 3 and 30 by default), and applying the **add_trigger** proposal adds it.
 
@@ -27866,7 +27901,7 @@ Field by field:
 | `favorite` | author | `true` when starred (console, `seam fav`, or `favorite_set`). A starred memory is pinned within its section of its project's briefings and boosted in recall. Omitted when false; hand-editing it works - the watcher reindexes. Starring never bumps `updated`. |
 | `tags` | author | Flow-style list. Omitted when empty. Also the `plan:<slug>` composition key. |
 | `may_contain` | system | [Provenance stamps](/concepts/project-isolation/#provenance-stamps): one entry per confidential or sealed project whose content the writing conversation held, naming the grant or move that let it in (`grant:` or `move:` and its id), or the conversation's own session in a fenced home (`session:`). A write a [fenced family's standing flow](/guides/family-fences/#standing-flows) carried out of the family names the family's label and the flow instead (`project: family:example-co`, `flow:` its id). Written only with `isolation.requests` on, or for a family-shaped restricted account, and no write removes one. |
-| `triggers` | author | [Tool-time rules](/reference/hooks/#tool-time-rules): a block list of entries, each `tool: Bash`, `command:` an RE2 pattern over the command (at most 512 bytes), and `mode: warn` or `refuse` (warn when omitted); at most 8. Omitted when empty. `memory_write` and `memory_edit` set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and `seamlessd doctor` names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See [triggers](/concepts/memory/#triggers). |
+| `triggers` | author | [Tool-time rules](/reference/hooks/#tool-time-rules): a block list of entries, each `tool: Bash`, `command:` an RE2 pattern over the command (at most 512 bytes), `mode: warn` or `refuse` (warn when omitted), and an optional `message:`, the one line (at most 200 bytes) the agent is shown when it matches, in place of the description; at most 8. A release before `message` reads an entry carrying one as an unknown key and skips that trigger, never the memory. Omitted when empty. `memory_write` and `memory_edit` set it while the feature is on, and refuse an invalid entry naming its field; a hand-edited entry the index cannot apply is skipped, the memory stays indexed, and `seamlessd doctor` names it. A rewrite that does not name them keeps them; a supersede copies none, and a gardener merge keeps the survivor's. See [triggers](/concepts/memory/#triggers). |
 
 Timestamps are RFC3339 strings on disk. Any key not in that set is preserved
 verbatim through a parse/render round-trip (Obsidian plugin fields and the like
@@ -27942,9 +27977,9 @@ losslessly, same as memories.
 - `embeddings` - one float32 BLOB vector per item (little-endian), with its model
   and dims. Brute-force cosine; there is no vector database.
 - `memory_triggers` - each memory's [triggers](/concepts/memory/#triggers) as
-  the index read them: tool, pattern and effective mode for an entry the
-  [tool-time rules](/reference/hooks/#tool-time-rules) matcher applies, and
-  the reason for one it skips. Written whether or not the feature is on.
+  the index read them: tool, pattern, effective mode and message for an entry
+  the [tool-time rules](/reference/hooks/#tool-time-rules) matcher applies,
+  and the reason for one it skips. Written whether or not the feature is on.
 
 **DB-of-record state that exists nowhere else.** These have no file behind them,
 so losing `seam.db` loses them:

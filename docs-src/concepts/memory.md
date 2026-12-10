@@ -160,6 +160,7 @@ triggers:
     mode: refuse
   - tool: Bash
     command: 'make\s+install'
+    message: 'make install replaces the live daemon: run make build instead.'
 ```
 
 - `tool` is `Bash`, the one tool a trigger reads today, and `command` an
@@ -172,6 +173,13 @@ triggers:
   the command, but only on a memory the owner confirmed (write screening's
   release, **Mark safe** or **Accept**) as it reads now; on an agent-written
   memory it warns, and says so.
+- `message` (optional) is the one line the agent is shown when that trigger
+  matches, in place of the memory's description: what is wrong with the
+  command and what to do instead. At most 200 bytes, with no line break. A
+  broad memory (a protocol, a runbook) needs one most: its description says
+  what the memory covers, not what is wrong with this command. A message is
+  part of what the owner confirms, so changing it lapses a confirmation as
+  changing the pattern does.
 
 Agents set them with `memory_write` and `memory_edit` (`triggers`, and
 `triggers_clear` to remove them all), arguments that exist only while the
@@ -186,9 +194,11 @@ survivor's, so a retired memory's rules stop with it.
 The gardener proposes triggers too. While the feature is on, its
 [mishap-trigger pass](/concepts/gardener/#what-it-looks-for) finds a memory
 with no trigger that agents' mishap reports keep naming, has the chat model
-draft one pattern from the memory and the reports, and proposes it as an
-**add_trigger**. Applying it adds that one trigger, always as `warn`; Undo
-removes it.
+draft one pattern and the line the agent is shown from the memory and the
+reports, and proposes it as an **add_trigger**. Applying it adds that one
+trigger, always as `warn`, with that line as its `message`; Undo removes it.
+Once `triggers_clear` removes a memory's triggers, the reports from before
+the removal propose none for it again; a newer report can.
 
 ## Memory or note?
 

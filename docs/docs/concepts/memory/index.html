@@ -465,6 +465,7 @@ agents run.</p>
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l">refuse</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span>- <span class="nt">tool</span><span class="p">:</span><span class="w"> </span><span class="l">Bash</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s1">&#39;make\s+install&#39;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="nt">&#39;make install replaces the live daemon</span><span class="p">:</span><span class="w"> </span><span class="l">run make build instead.&#39;</span><span class="w">
 </span></span></span></code></pre></div>
 <ul>
 <li><code>tool</code> is <code>Bash</code>, the one tool a trigger reads today, and <code>command</code> an
@@ -477,6 +478,13 @@ another hook's refusal when one blocked it. A refuse stops
 the command, but only on a memory the owner confirmed (write screening's
 release, <strong>Mark safe</strong> or <strong>Accept</strong>) as it reads now; on an agent-written
 memory it warns, and says so.</li>
+<li><code>message</code> (optional) is the one line the agent is shown when that trigger
+matches, in place of the memory's description: what is wrong with the
+command and what to do instead. At most 200 bytes, with no line break. A
+broad memory (a protocol, a runbook) needs one most: its description says
+what the memory covers, not what is wrong with this command. A message is
+part of what the owner confirms, so changing it lapses a confirmation as
+changing the pattern does.</li>
 </ul>
 <p>Agents set them with <code>memory_write</code> and <code>memory_edit</code> (<code>triggers</code>, and
 <code>triggers_clear</code> to remove them all), arguments that exist only while the
@@ -490,9 +498,11 @@ survivor's, so a retired memory's rules stop with it.</p>
 <p>The gardener proposes triggers too. While the feature is on, its
 <a href="../../concepts/gardener/#what-it-looks-for">mishap-trigger pass</a> finds a memory
 with no trigger that agents' mishap reports keep naming, has the chat model
-draft one pattern from the memory and the reports, and proposes it as an
-<strong>add_trigger</strong>. Applying it adds that one trigger, always as <code>warn</code>; Undo
-removes it.</p>
+draft one pattern and the line the agent is shown from the memory and the
+reports, and proposes it as an <strong>add_trigger</strong>. Applying it adds that one
+trigger, always as <code>warn</code>, with that line as its <code>message</code>; Undo removes it.
+Once <code>triggers_clear</code> removes a memory's triggers, the reports from before
+the removal propose none for it again; a newer report can.</p>
 <h2 id="memory-or-note">Memory or note?</h2>
 <p>The single most common confusion:</p>
 <div class="table-wrap">

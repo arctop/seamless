@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -28,10 +29,17 @@ import (
 // memory with no trigger at all that at least gardener.trigger_mishaps
 // reports of the last gardener.trigger_mishap_days days named, has the chat
 // model draft one RE2 pattern over the Bash command line from the memory and
-// the reports, and proposes adding it as a warn trigger (add_trigger).
-// Applying writes the trigger with mode warn whatever the payload says: a
-// refuse takes effect only on a memory the owner confirmed, and is the
-// owner's to write.
+// the reports, and proposes adding it as a warn trigger (add_trigger), with
+// the model's one line to the agent (why) as the trigger's message. Applying
+// writes the trigger with mode warn whatever the payload says: a refuse takes
+// effect only on a memory the owner confirmed, and is the owner's to write.
+//
+// Two kinds of draft are never proposed. A pattern that matches only the
+// Seamless tool calls the reports quote (tasks_update ..., never seam call
+// tasks_update ...) would never fire: the hook sees Bash commands alone. And
+// a memory whose trigger was removed is not drafted again from the reports
+// that came before the removal: like a dismissal, the removal holds until a
+// newer report names the memory (triggerBlocked).
 //
 // The pass exists only while tool-time rules are on, and runs only with a
 // chat model and both knobs above 0; otherwise it reads no report and asks
@@ -61,8 +69,9 @@ const (
 	// list, newest first; mishapTriggerReportBytes bounds each one's text.
 	mishapTriggerReports     = 10
 	mishapTriggerReportBytes = 600
-	// mishapTriggerWhyBytes bounds the model's one-line why.
-	mishapTriggerWhyBytes = 300
+	// mishapTriggerWhyBytes bounds the model's one-line why, which the apply
+	// writes as the trigger's message: no longer than a message may be.
+	mishapTriggerWhyBytes = core.MaxTriggerMessageBytes
 	// Quoted commands: the backtick spans of the listed reports' text that
 	// hold a space, trimmed to quotedCommandMinBytes..quotedCommandMaxBytes,
 	// at most quotedCommandMax of them; a payload lists payloadCommandsMax.
@@ -72,14 +81,21 @@ const (
 	payloadCommandsMax    = 10
 )
 
-// triggerSystemPrompt asks for one pattern, as JSON.
-const triggerSystemPrompt = "You write one tool-time rule for a coding agent's memory. A rule is an RE2 regular " +
+// triggerSystemPrompt asks for one pattern and the line the agent is shown,
+// as JSON. It names Seamless's MCP tools (core.MCPToolNames), whose calls are
+// no shell commands.
+var triggerSystemPrompt = "You write one tool-time rule for a coding agent's memory. A rule is an RE2 regular " +
 	"expression matched against the full command line of every Bash command an agent runs; when a command matches, " +
-	"the agent is shown the memory. Write a pattern that matches the commands this memory warns against, as the " +
-	"mishap reports below show agents running them, and that does not match ordinary commands. Prefer a short " +
-	"pattern built from the command's distinctive words, with \\s+ between words. Answer with JSON only, no prose: " +
-	"{\"pattern\": \"<the RE2 regular expression>\", \"why\": \"<one line: what the pattern catches>\"}. If the " +
-	"memory is not about a shell command, answer {\"pattern\": \"\"}."
+	"the agent is shown the rule's message and the memory's name. Write a pattern that matches the commands this " +
+	"memory warns against, as the mishap reports below show agents running them, and that does not match ordinary " +
+	"commands. Prefer a short pattern built from the command's distinctive words, with \\s+ between words. Write the " +
+	"message to the agent who just ran a matching command, in one line of at most " +
+	strconv.Itoa(core.MaxTriggerMessageBytes) + " bytes: what is wrong with the command and what to do instead, for " +
+	"example \"Piping `seam lock acquire` hides a failed acquire: run it bare, then check `seam lock list --here`.\" " +
+	"Answer with JSON only, no prose: {\"pattern\": \"<the RE2 regular expression>\", \"why\": \"<the message>\"}. " +
+	"Seamless's MCP tool calls (" + strings.Join(core.MCPToolNames, ", ") + ") are not shell commands, and a rule " +
+	"never sees them; `seam call <tool>` runs in the shell and is one. If the reports' mistakes happened in MCP tool " +
+	"calls, or the memory is not about a shell command, answer {\"pattern\": \"\"}."
 
 // quotedSpanRe is one inline code span: text between two backticks on one
 // line. backtickRunRe is a run of them, read as one: the two that open a span
@@ -143,12 +159,28 @@ func (s *Service) proposeMishapTriggers(ctx context.Context, seen seenKeys) (int
 	if err != nil {
 		return 0, err
 	}
-	// A decision on the evidence so far, or a draft that already failed on
-	// it, holds until a newer report names the memory.
+	if len(cands) == 0 {
+		return 0, nil
+	}
+	candIDs := make([]string, 0, len(cands))
+	for _, c := range cands {
+		candIDs = append(candIDs, c.mem.ID)
+	}
+	removals, err := store.TriggerRemovals(ctx, s.db, candIDs)
+	if err != nil {
+		return 0, err
+	}
+	appliedOnly, err := store.AppliedOnlyProposalKeys(ctx, s.db, store.ProposalAddTrigger)
+	if err != nil {
+		return 0, err
+	}
+	// A decision on the evidence so far -- a proposal's, or a removal of the
+	// memory's triggers -- or a draft that already failed on it, holds until a
+	// newer report names the memory.
 	open := cands[:0]
 	for _, c := range cands {
-		newest := c.reports[0].At
-		if seen.blockedSince(addTriggerKey(c.mem.ID), newest) || s.draftHeld(c.mem.ID, newest) {
+		removal, removed := removals[c.mem.ID]
+		if triggerBlocked(seen, appliedOnly, c, removal, removed) || s.draftHeld(c.mem.ID, c.reports[0].At) {
 			continue
 		}
 		open = append(open, c)
@@ -297,6 +329,41 @@ func (s *Service) triggerCandidates(ctx context.Context, reports []store.MishapR
 	return out, nil
 }
 
+// triggerBlocked reports whether a decision holds c's memory back. The key's
+// own block holds as for any pass with an evidence clock (seenKeys.
+// blockedSince): a pending or hidden proposal always, a dismissal until a
+// newer report. A recorded removal of the memory's triggers (store.
+// TriggerRemovals) holds like a dismissal made at the removal: until a report
+// newer than it names the memory, from a session other than the one that
+// removed them -- that session's own report at its end is no news about the
+// removal. And it lifts an applied proposal's block once it came after the
+// apply: the trigger the apply added is gone, and the removal is now the
+// decision to beat. A removal by hand edit is recorded nowhere, so an applied
+// proposal keeps holding the key then, as before removals were read.
+func triggerBlocked(seen seenKeys, appliedOnly map[string]time.Time, c triggerCandidate, removal store.TriggerRemoval,
+	removed bool) bool {
+	key := addTriggerKey(c.mem.ID)
+	newest := c.reports[0].At
+	if !removed {
+		return seen.blockedSince(key, newest)
+	}
+	if b, ok := seen[key]; ok {
+		if !b.Hard {
+			if !newest.After(b.DismissedAt) {
+				return true
+			}
+		} else if appliedAt, applied := appliedOnly[key]; !applied || !removal.At.After(appliedAt) {
+			return true
+		}
+	}
+	for _, r := range c.reports {
+		if removal.SessionID == "" || r.SessionID != removal.SessionID {
+			return !r.At.After(removal.At)
+		}
+	}
+	return true
+}
+
 // hasAnyTrigger reports whether m carries a trigger, as its file holds it:
 // any entry, or a triggers value that is not a list at all.
 func hasAnyTrigger(m core.Memory) bool {
@@ -419,8 +486,10 @@ var ordinaryCommands = []string{"ls", "pwd"}
 // (core.ValidateTrigger: RE2, at most MaxTriggerPatternBytes), one that
 // matches neither every command (an empty command line) nor nearly every one
 // (ordinaryCommands), and, when the reports quote commands, one that matches
-// at least one of them. It returns each quoted command with whether the
-// pattern matches it.
+// at least one of them that is a shell command: a pattern that matches only
+// quoted calls of Seamless's MCP tools (mcpToolCall) would never fire, since
+// the hook sees Bash commands alone. It returns each quoted command with
+// whether the pattern matches it.
 func checkTriggerPattern(pattern string, quoted []string) ([]quotedCommand, error) {
 	if pattern == "" {
 		return nil, errors.New("the model found no shell command the memory is about")
@@ -438,16 +507,36 @@ func checkTriggerPattern(pattern string, quoted []string) ([]quotedCommand, erro
 		}
 	}
 	out := make([]quotedCommand, 0, len(quoted))
-	hit := false
+	hit, shellHit := false, false
 	for _, q := range quoted {
 		m := re.MatchString(q)
 		hit = hit || m
+		shellHit = shellHit || (m && !mcpToolCall(q))
 		out = append(out, quotedCommand{command: q, matches: m})
 	}
-	if len(quoted) > 0 && !hit {
+	switch {
+	case len(quoted) > 0 && !hit:
 		return nil, errors.New("the pattern matches none of the commands the reports quote")
+	case hit && !shellHit:
+		return nil, errors.New("the pattern matches only MCP tool calls the reports quote, which no Bash command runs")
 	}
 	return out, nil
+}
+
+// mcpToolCall reports whether a quoted command is a call of one of
+// Seamless's MCP tools rather than a shell command: its first word names one
+// (core.IsMCPToolName, bare or with its client's mcp__<server>__ prefix),
+// read up to a ( or a : glued to it (tasks_update(...), notes_append:). A
+// quote that starts with seam (seam call tasks_update ...) is the CLI, which
+// runs in the shell.
+func mcpToolCall(quote string) bool {
+	fields := strings.Fields(quote)
+	if len(fields) == 0 {
+		return false
+	}
+	word, _, _ := strings.Cut(fields[0], "(")
+	word = strings.TrimRight(word, ":")
+	return core.IsMCPToolName(word)
 }
 
 // quotedCommands are the commands the listed reports quote: each inline code
@@ -546,7 +635,9 @@ func clipBytes(s string, n int) string {
 var errToolRulesOff = errors.New("tool-time rules are off; turn them on in Settings to apply this")
 
 // applyAddTrigger adds the proposal's trigger to the memory, always as warn:
-// a refuse is the owner's to write, on a memory the owner confirmed. A memory
+// a refuse is the owner's to write, on a memory the owner confirmed. The
+// proposal's why becomes the trigger's message (triggerMessage), the line the
+// agent is shown in place of the memory's description. A memory
 // that gained a trigger by another route since the proposal was raised makes
 // it moot. Applied by the owner, a confirmation the memory still read as
 // carries over to the memory with the trigger (store.ConfirmedViaGardener):
@@ -560,6 +651,7 @@ func (s *Service) applyAddTrigger(ctx context.Context, p store.Proposal, now tim
 		Tool:    core.TriggerToolBash,
 		Command: payloadString(payloadMap(p.Payload, "trigger"), "command"),
 		Mode:    core.TriggerModeWarn,
+		Message: triggerMessage(payloadString(p.Payload, "why")),
 	}
 	if _, err := core.ValidateTrigger(0, trigger); err != nil {
 		return nil, fmt.Errorf("add_trigger proposal carries no usable pattern: %w", err)
@@ -597,11 +689,13 @@ func (s *Service) applyAddTrigger(ctx context.Context, p store.Proposal, now tim
 	s.recordMemory(ctx, core.EventMemoryWritten, written, map[string]any{
 		"name": written.Name, "trigger_added": true, "by": "gardener",
 	})
+	added := map[string]any{"tool": trigger.Tool, "command": trigger.Command, "mode": trigger.Mode}
+	if trigger.Message != "" {
+		added["message"] = trigger.Message
+	}
 	out := map[string]any{
-		"memory": lifecycle.MemoryRef(written.Project, written.Name),
-		"trigger": map[string]any{
-			"tool": trigger.Tool, "command": trigger.Command, "mode": trigger.Mode,
-		},
+		"memory":  lifecycle.MemoryRef(written.Project, written.Name),
+		"trigger": added,
 	}
 	switch confirmation {
 	case confirmationCarried:
@@ -613,7 +707,8 @@ func (s *Service) applyAddTrigger(ctx context.Context, p store.Proposal, now tim
 }
 
 // undoAddTrigger removes the trigger the apply added, when the memory still
-// carries it exactly (tool, pattern, warn); every other trigger stays. A
+// carries it exactly (tool, pattern, warn; its message may have been reworded
+// since, and goes with it); every other trigger stays. A
 // trigger removed or changed since (by hand, or by an agent) is the world
 // having moved on: the undo refuses and the proposal stays applied, as every
 // inverse does (Undo). The owner's undo carries a confirmation over as the
@@ -653,9 +748,25 @@ func (s *Service) undoAddTrigger(ctx context.Context, p store.Proposal, now time
 		return err
 	}
 	s.recordMemory(ctx, core.EventMemoryWritten, written, map[string]any{
-		"name": written.Name, "trigger_removed": true, "restored": store.ProposalAddTrigger, "by": "gardener",
+		"name": written.Name, store.PayloadTriggerRemoved: true, "restored": store.ProposalAddTrigger, "by": "gardener",
 	})
 	return nil
+}
+
+// triggerMessage is a proposal's why as a trigger's message: its first line,
+// control characters read as spaces, runs of space as one, cut to
+// core.MaxTriggerMessageBytes. A draft's why already fits; this also holds a
+// payload from before messages, whose why could run to 300 bytes, and one
+// edited by hand.
+func triggerMessage(why string) string {
+	line, _, _ := strings.Cut(why, "\n")
+	line = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(line, ""))
+	return clipBytes(strings.Join(strings.Fields(line), " "), core.MaxTriggerMessageBytes)
 }
 
 // What a trigger write did to the owner's confirmation of the memory.

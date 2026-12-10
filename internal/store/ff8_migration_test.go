@@ -192,7 +192,7 @@ func TestFF8Migration_RowsUpgradeUnchanged(t *testing.T) {
 	for _, m := range all[cut:] {
 		versions = append(versions, m.Version)
 	}
-	require.Equal(t, []int{64, 65, 66, 67, 68}, versions, "the wave's migrations")
+	require.Equal(t, []int{64, 65, 66, 67, 68}, versions[:min(5, len(versions))], "the wave's migrations, then any later ones")
 
 	for _, table := range tables {
 		require.Subset(t, ff8Columns(t, db, table), cols[table], "%s keeps every column", table)

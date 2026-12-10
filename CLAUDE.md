@@ -414,6 +414,7 @@ triggers:                  # tool-time rules (features.tool_rules); at most 8
   - tool: Bash             # the one tool a trigger reads
     command: 'make\s+install'  # RE2 over the command, <= 512 bytes
     mode: warn             # warn (default) | refuse (owner-confirmed memories only)
+    message: 'run make build'  # optional, one line <= 200 bytes, shown instead of the description
 ---
 body markdown
 ```

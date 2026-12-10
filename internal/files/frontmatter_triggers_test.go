@@ -136,3 +136,49 @@ func TestTriggers_PreviousReleaseRewriteReadsBack(t *testing.T) {
 	require.Equal(t, []core.MemoryTrigger{{Tool: "Bash", Command: "make install", Mode: "refuse"}}, back.Triggers)
 	require.False(t, TriggersKeptRaw(back))
 }
+
+// A trigger's message is written after its mode, and only when it has one;
+// text YAML would read as something else (a colon and space, a #, quotes,
+// backticks) reads back as written.
+func TestTriggers_MessageRoundTrip(t *testing.T) {
+	m := sampleMemory()
+	m.Triggers = []core.MemoryTrigger{
+		{Tool: core.TriggerToolBash, Command: `seam\s+lock\s+acquire[^|]*\|`, Mode: core.TriggerModeWarn,
+			Message: "Piping `seam lock acquire` hides a failed acquire: run it bare # then check 'the list'"},
+		{Tool: core.TriggerToolBash, Command: `make\s+install`},
+		{Tool: core.TriggerToolBash, Command: `git\s+push`, Message: "- true"},
+	}
+	content, err := RenderMemory(m)
+	require.NoError(t, err)
+	require.Contains(t, content, "      mode: warn\n      message: ")
+	require.Contains(t, content, "    - tool: Bash\n      command: make\\s+install\n    - tool: Bash\n",
+		"an entry without a message has no message key")
+	back, err := ParseMemory(content, MemoryRelPath(m.Project, m.Name))
+	require.NoError(t, err)
+	require.Equal(t, m.Triggers, back.Triggers)
+	for _, tr := range back.Triggers {
+		require.Empty(t, tr.Extra, "message is a known key")
+	}
+	again, err := RenderMemory(back)
+	require.NoError(t, err)
+	require.Equal(t, content, again, "the rendering is stable")
+}
+
+// A hand-written message reads tolerantly: null is none, and a value that is
+// not text makes the whole value unreadable, as any other key's would, so it
+// stays as written in Extra.
+func TestTriggers_HandWrittenMessage(t *testing.T) {
+	head := "---\nid: 01RULES\nkind: gotcha\nname: shell-equals\ndescription: d\nproject: example-data\n" +
+		"created: 2026-12-05T08:00:00Z\nupdated: 2026-12-05T08:00:00Z\nvalid_from: 2026-12-05T08:00:00Z\n" +
+		"invalid_at: null\nsuperseded_by: null\n"
+	m, err := ParseMemory(head+"triggers:\n    - tool: Bash\n      command: x\n      message: null\n---\nbody\n",
+		"memory/example-data/shell-equals.md")
+	require.NoError(t, err)
+	require.Equal(t, []core.MemoryTrigger{{Tool: "Bash", Command: "x"}}, m.Triggers)
+
+	m, err = ParseMemory(head+"triggers:\n    - tool: Bash\n      command: x\n      message: [a, b]\n---\nbody\n",
+		"memory/example-data/shell-equals.md")
+	require.NoError(t, err, "the memory parses whatever its triggers hold")
+	require.Empty(t, m.Triggers)
+	require.True(t, TriggersKeptRaw(m))
+}

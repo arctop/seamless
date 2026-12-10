@@ -1,0 +1,14 @@
+-- Tool-time rules (the tool_rules optional feature): a trigger's own message,
+-- the one line the agent is shown when that trigger matches, in place of the
+-- memory's description (frontmatter triggers[i].message). The indexer mirrors
+-- it from the file with the rest of the entry (migration 062).
+--
+--   message  the entry's message as written, "" for an entry without one.
+--
+-- Additive only: one new column with a default, which the previous release
+-- never reads (its statements name their columns), so it runs on this schema
+-- and leaves the column "" for the rows it writes. A release before this one
+-- reads a file's message as an unknown key and skips that trigger, never the
+-- memory. ADD COLUMN cannot run twice: a database whose migration record was
+-- cut back below this one finds the column there (Present) and moves on.
+ALTER TABLE memory_triggers ADD COLUMN message TEXT NOT NULL DEFAULT '';
