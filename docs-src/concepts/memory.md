@@ -166,8 +166,9 @@ triggers:
   [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere
   in the command (anchor it with `^` and `$` to match the whole), at most 512
   bytes. A memory carries at most 8.
-- `mode` is `warn` (the default) or `refuse`. A warn shows the agent the
-  memory beside the command's result, after the command ran. A refuse stops
+- `mode` is `warn` (the default) or `refuse`. A warn never stops the
+  command: it shows the agent the memory with what came of it, its result, or
+  another hook's refusal when one blocked it. A refuse stops
   the command, but only on a memory the owner confirmed (write screening's
   release, **Mark safe** or **Accept**) as it reads now; on an agent-written
   memory it warns, and says so.

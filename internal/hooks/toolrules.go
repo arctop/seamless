@@ -22,8 +22,8 @@ import (
 //     call as it would have;
 //   - a warn: additionalContext with one <seam-rule> block per matched memory
 //     (at most retrieve.ToolRulesMaxShown), which Claude Code hands the agent
-//     beside the command's result -- the command has already run when the
-//     agent reads it;
+//     with what came of the command: its result when it ran, or another
+//     PreToolUse hook's refusal when one blocked it;
 //   - a refuse on a memory the owner confirmed: permissionDecision
 //     deny, the same blocks and what to do as the reason. A refuse wins over a
 //     warn.

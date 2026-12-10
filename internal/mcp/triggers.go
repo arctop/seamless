@@ -42,8 +42,8 @@ var triggerParams = map[string][]string{
 
 // triggersArgDesc documents the triggers argument on both tools.
 var triggersArgDesc = fmt.Sprintf("Tool-time rules: patterns over the Bash commands agents run. When a Bash "+
-	"command matches one, Claude Code shows the agent this memory (its name, kind and description) beside the "+
-	"command's result -- the command has already run -- or, for mode refuse on a memory the owner confirmed, "+
+	"command matches one, Claude Code shows the agent this memory (its name, kind and description) with what came "+
+	"of the command -- its result, or another hook's refusal -- or, for mode refuse on a memory the owner confirmed, "+
 	"refuses the command before it runs; on any other memory refuse acts as warn. Each is {tool: Bash, command: "+
 	"an RE2 regular expression of at most %d bytes, mode: warn|refuse (default warn)}; at most %d. Replaces every "+
 	"trigger the memory has; omit to leave them untouched (an empty list reads as absent). Offered only while "+

@@ -589,11 +589,14 @@ account's fence and isolation hold here as they hold for recall.
 - **No match**, the feature off, a tool other than Bash, or a Codex request:
   the plain ack, and the command runs as it would have.
 - **A warn**: one `<seam-rule>` block per matched memory, at most two, as
-  `additionalContext`. Claude Code hands it to the agent beside the command's
-  result: **the command has already run** when the agent reads the rule, and
-  the text ends by saying so: `The command has already run: check its result
-  against the rule above before you go on.` A warn is a check on what just
-  happened and a reminder for the next command, not a guard on this one.
+  `additionalContext`. A warn never stops the command, but Claude Code runs
+  every PreToolUse hook on the call, so another hook may refuse it. The agent
+  reads the rule with what came of the command: its result when it ran, or
+  the other hook's refusal when it was blocked. The text ends with a line that
+  holds either way: `If the command ran, check its result against the rule
+  above before you go on; if it was blocked, rewrite it with the rule in
+  mind.` A warn is a check on what just happened and a reminder for the next
+  command, not a guard on this one.
 - **A refuse**: Claude Code refuses the call (`permissionDecision: deny`) and
   shows the agent the blocks and what to do. A refuse takes effect only on a
   memory the owner confirmed as it reads now - [write

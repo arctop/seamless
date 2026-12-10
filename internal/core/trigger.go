@@ -28,8 +28,9 @@ const (
 	// command.
 	TriggerToolBash = "Bash"
 
-	// TriggerModeWarn puts the memory in front of the agent beside the
-	// command's result: the command has already run when the agent reads it.
+	// TriggerModeWarn puts the memory in front of the agent with what came
+	// of the command: its result when it ran (a warn never stops it), or
+	// another PreToolUse hook's refusal when one blocked it.
 	TriggerModeWarn = "warn"
 	// TriggerModeRefuse refuses the command before it runs. It takes effect
 	// only on a memory the owner confirmed as it reads now; on any other it

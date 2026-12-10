@@ -471,8 +471,9 @@ agents run.</p>
 <a href="https://github.com/google/re2/wiki/Syntax">RE2</a> pattern matched anywhere
 in the command (anchor it with <code>^</code> and <code>$</code> to match the whole), at most 512
 bytes. A memory carries at most 8.</li>
-<li><code>mode</code> is <code>warn</code> (the default) or <code>refuse</code>. A warn shows the agent the
-memory beside the command's result, after the command ran. A refuse stops
+<li><code>mode</code> is <code>warn</code> (the default) or <code>refuse</code>. A warn never stops the
+command: it shows the agent the memory with what came of it, its result, or
+another hook's refusal when one blocked it. A refuse stops
 the command, but only on a memory the owner confirmed (write screening's
 release, <strong>Mark safe</strong> or <strong>Accept</strong>) as it reads now; on an agent-written
 memory it warns, and says so.</li>
