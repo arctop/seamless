@@ -587,6 +587,12 @@ func storeLeases(db *sql.DB) peerLeases { return storeLeasesWith(db, config.Feat
 // storeLeasesWith is storeLeases with the file/env optional-features base the
 // console's override is layered over: serve passes cfg.Features. A feature
 // state that cannot be read is off, so a family-shaped entry fails closed.
+//
+// This is the one live features read that does not keep the last good
+// override (store.LiveFeaturesConfig, liveFeatures): family_fences on is what
+// lets a family-shaped restricted account reach any project, so a failed read
+// must close that reach, never open it on a remembered on. Its reads that
+// succeed still refresh the handle's last good for the other callers.
 func storeLeasesWith(db *sql.DB, base config.Features) peerLeases {
 	return peerLeases{
 		familyFences: func(ctx context.Context) bool {

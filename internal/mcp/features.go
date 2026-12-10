@@ -27,18 +27,20 @@ var errResearchDisabled = errors.New("the research feature is disabled, so trial
 // Resolution is LIVE -- read at the point of use rather than frozen at
 // construction -- so a toggle in the console applies from the very next tool call
 // without restarting the daemon. The cost is one single-row primary-key lookup on
-// a single-connection pool.
+// the read pool.
 //
-// It is failure-soft by contract: a store error logs and falls back to the base
-// config. A corrupt override row must never fail an agent's tool call.
+// It is failure-soft by contract: a store error logs and keeps the handle's
+// last good override (store.LiveFeaturesConfig), or the base with nothing read
+// yet. A corrupt override row must never fail an agent's tool call, and a read
+// that fails must not turn off a feature the owner turned on only in the
+// console.
 func (s *Server) effectiveFeatures(ctx context.Context) config.Features {
 	if s.cfg.DB == nil {
 		return s.cfg.Features
 	}
-	cfg, _, err := store.FeaturesConfig(ctx, s.cfg.DB, s.cfg.Features)
+	cfg, _, err := store.LiveFeaturesConfig(ctx, s.cfg.DB, s.cfg.Features)
 	if err != nil {
-		s.logger.Warn("features config unreadable; falling back to file/env config", "error", err)
-		return s.cfg.Features
+		s.logger.Warn("mcp: features override unreadable", "error", err)
 	}
 	return cfg
 }

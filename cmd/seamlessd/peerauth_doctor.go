@@ -213,7 +213,8 @@ func (rt *peerAuthRuntime) restrictedReachWarnings() []string {
 
 // familyFencesOn reports the family_fences feature as serve resolves it: the
 // file and its environment, then the console's stored override when the
-// database is at hand. One that cannot be read is off.
+// database is at hand. One that cannot be read is off, as serve's own check
+// fails closed (storeLeasesWith), never the last good override.
 func familyFencesOn(ctx context.Context, cfg config.Config, db *sql.DB) bool {
 	feats := cfg.Features
 	if db != nil {

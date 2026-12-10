@@ -537,12 +537,7 @@ func runServe(args []string) error {
 	// every surface asks the effective features before calling in, so the
 	// console toggle applies without a restart.
 	screeningOn := func(ctx context.Context) bool {
-		fc, _, ferr := store.FeaturesConfig(ctx, db, cfg.Features)
-		if ferr != nil {
-			slog.Warn("features override unreadable; using the file/env config", "error", ferr)
-			fc = cfg.Features
-		}
-		return features.Enabled(fc, features.Screening)
+		return features.Enabled(liveFeatures(ctx, cfg, db, logger), features.Screening)
 	}
 	screen := screening.New(screening.Config{
 		DB: db, Files: mgr, Events: rec, Gardener: garden, Logger: logger,

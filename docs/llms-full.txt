@@ -13112,7 +13112,8 @@ Turning family fences off deletes nothing and loosens nothing:
   in the sidebar while a fence holds; nothing on it can be pressed, and every
   change route answers that the feature is off.
 - **A family-shaped restricted entry reaches nothing**, and `family_change` is
-  not offered.
+  not offered. The daemon reads the switch at each such request, and a read
+  that fails counts as off, even if the switch was on at the last read.
 - **Proposed tasks still show, marked proposed,** with nothing to press, and
   stay unclaimable.
 - `seamlessd doctor` warns that the feature is off while fences still hold.
@@ -27837,6 +27838,15 @@ Each save writes a **stored override** row in the database - the same layer the
 briefing form uses. It wins over file and env, never touches your config file,
 and holds until **Reset** on the source chip clears it; reset means back to
 the file/env configuration, which unless you set `features:` there is off.
+
+Every surface reads that row live, at each request, briefing or gardener pass.
+When one read of it fails - a hook that ran out of time behind a long statement, a
+row that does not decode - that surface keeps the state it last read or saved
+rather than falling back to the file/env configuration, so a feature you
+turned on here is never off for that request alone. A save or a reset still
+reaches the agents' surfaces at once. One read fails closed instead: under
+peer_auth, a family-shaped restricted account reaches nothing while the family
+fences switch cannot be read, whatever it last read.
 
 One override can be in force without you having set it. Upgrading an
 installation that already holds trial data seeds the override with research on,

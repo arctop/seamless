@@ -34,11 +34,7 @@ const warrantSweepInterval = time.Minute
 // feature is on.
 func newWarrants(ctx context.Context, cfg config.Config, db *sql.DB, rec *events.Recorder, logger *slog.Logger) (*warrants.Service, error) {
 	enabled := func(ctx context.Context) bool {
-		fc, _, err := store.FeaturesConfig(ctx, db, cfg.Features)
-		if err != nil {
-			fc = cfg.Features
-		}
-		return features.Enabled(fc, features.Warrants)
+		return features.Enabled(liveFeatures(ctx, cfg, db, logger), features.Warrants)
 	}
 	svc, err := warrants.New(warrants.Config{DB: db, Events: rec, Warrants: cfg.Warrants, ConsoleURL: consoleBase(cfg),
 		Enabled: enabled, Logger: logger})
@@ -91,11 +87,7 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 	}
 	var out []check
 	if db != nil {
-		fc, _, err := store.FeaturesConfig(ctx, db, cfg.Features)
-		if err != nil {
-			fc = cfg.Features
-		}
-		if features.Enabled(fc, features.Warrants) {
+		if features.Enabled(liveFeatures(ctx, cfg, db, nil), features.Warrants) {
 			out = append(out, check{statusOK, warrantCheckName, "on: the warrant tools answer the requesters and executors below"})
 		} else {
 			out = append(out, check{statusInfo, warrantCheckName, "configured, but the feature is off: turn it on under Settings -> Features " +

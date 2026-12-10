@@ -41,13 +41,14 @@ import (
 // breadcrumb key off).
 //
 // It returns no error on purpose: failure-soft is the contract, so the decision
-// is made once, here, rather than at every call site. A corrupt row is logged
-// and degrades to the base config.
+// is made once, here, rather than at every call site. A failed read (a corrupt
+// row among them) is logged and keeps the request handle's last good override
+// (store.LiveFeaturesConfig), so a page does not drop a feature the owner
+// turned on here; with nothing read yet, the base config.
 func (s *Service) featuresConfig(ctx context.Context) (config.Features, bool) {
-	cfg, overridden, err := store.FeaturesConfig(ctx, s.db(ctx), s.cfg.Features)
+	cfg, overridden, err := store.LiveFeaturesConfig(ctx, s.db(ctx), s.cfg.Features)
 	if err != nil {
-		s.logger.Warn("console: features config", "error", err)
-		return s.cfg.Features, false
+		s.logger.Warn("console: features override unreadable", "error", err)
 	}
 	return cfg, overridden
 }

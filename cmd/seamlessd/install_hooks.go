@@ -264,9 +264,11 @@ var installEUID = os.Geteuid
 // seam-research from an installation the new daemon is about to keep research
 // on for.
 //
-// It is failure-soft by contract, like every other reader of this row: an
-// unreadable database or a corrupt row warns and falls back to the file/env base
-// rather than costing the user their install.
+// It is failure-soft by contract: an unreadable database or a corrupt row warns
+// and falls back to the file/env base rather than costing the user their
+// install. (The daemon's live readers keep their handle's last good override
+// instead, store.LiveFeaturesConfig; this one-shot handle has read nothing
+// before.)
 func effectiveFeatures(cfg config.Config) config.Features {
 	dbPath := cfg.DBPath()
 	if _, err := os.Lstat(dbPath); err != nil {

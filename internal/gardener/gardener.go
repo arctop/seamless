@@ -91,7 +91,7 @@ type Config struct {
 	TriggerMishapDays int
 	// Features is the file/env optional-features config (features:), the BASE
 	// the stored console override is layered over each time a pass asks
-	// (store.FeaturesConfig). The mishap-trigger pass exists only while
+	// (store.LiveFeaturesConfig). The mishap-trigger pass exists only while
 	// tool-time rules are on.
 	Features config.Features
 	// SessionIdle is the no-activity age past which the reaper expires an

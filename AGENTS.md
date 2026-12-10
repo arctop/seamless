@@ -82,6 +82,16 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   features and repo-map lookups) go through `readHandle(db)`: a read-only pool
   beside the writer, opened on first use and closed with the handle
   (internal/store/hookread.go).
+- A live caller (per request, per assembly, per pass) reads the optional
+  features through `store.LiveFeaturesConfig`, never `store.FeaturesConfig`
+  with its own fall back to the file/env base: a failed read keeps the
+  handle's last good override (the last read that succeeded, or the last save
+  through the handle), so it never turns off a feature the owner turned on only
+  in the console (internal/store/features_live.go). The one exception fails
+  closed: peer_auth's family_fences check (`storeLeasesWith`), where on opens a
+  family-shaped restricted account's reach, reads `FeaturesConfig` and takes an
+  error as off. A new caller where a remembered on would open a fence does the
+  same, and says so at the call.
 - Migrations: numbered SQL files under `internal/store/migrations/`, embedded via
   `go:embed` and registered in the `Migrations()` list. Each runs once, inside a
   transaction, tracked in `schema_migrations`. NEVER edit an applied migration;

@@ -337,14 +337,15 @@ func (s *Service) effectiveBriefing(ctx context.Context) config.Briefing {
 }
 
 // effectiveFeatures resolves the optional-features state for one assembly the
-// same way: file/env base, console override row on top, failure-soft. The
+// same way: file/env base, console override row on top, failure-soft to the
+// handle's last good override (store.LiveFeaturesConfig), so a read that fails
+// leaves in the lock lines and marks of a feature on only in the console. The
 // briefing checks the same effective config the console gates on, so a
 // feature switched off is off everywhere at once.
 func (s *Service) effectiveFeatures(ctx context.Context) config.Features {
-	cfg, _, err := store.FeaturesConfig(ctx, s.db, s.features)
+	cfg, _, err := store.LiveFeaturesConfig(ctx, s.db, s.features)
 	if err != nil {
-		s.logger.Warn("retrieve: features override unavailable, using base config", "error", err)
-		return s.features
+		s.logger.Warn("retrieve: features override unreadable", "error", err)
 	}
 	return cfg
 }
