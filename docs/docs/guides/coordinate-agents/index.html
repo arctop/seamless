@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#fan-out-over-the-ready-queue">Fan-out over the ready queue</a></li><li class="lvl-3"><a href="#what-the-loser-of-a-race-sees">What the loser of a race sees</a></li><li class="lvl-2"><a href="#planner-and-executor-split-by-plan-composition">Planner and executor, split by plan composition</a></li><li class="lvl-2"><a href="#shared-lab-investigation">Shared-lab investigation</a></li><li class="lvl-2"><a href="#leases-crashes-and-reclaiming">Leases, crashes, and reclaiming</a></li><li class="lvl-2"><a href="#commit-time-lock-checks">Commit-time lock checks</a></li><li class="lvl-3"><a href="#add-the-hooks-to-a-repository">Add the hooks to a repository</a></li><li class="lvl-3"><a href="#keep-a-branch-on-its-upstream">Keep a branch on its upstream</a></li><li class="lvl-3"><a href="#what-a-refusal-means">What a refusal means</a></li><li class="lvl-3"><a href="#what-is-never-checked">What is never checked</a></li><li class="lvl-3"><a href="#hooks-off">Hooks off</a></li><li class="lvl-2"><a href="#what-you-see-while-it-runs">What you see while it runs</a></li><li class="lvl-2"><a href="#one-more-collision-to-know-about">One more collision to know about</a></li>
+      <li class="lvl-2"><a href="#fan-out-over-the-ready-queue">Fan-out over the ready queue</a></li><li class="lvl-3"><a href="#what-the-loser-of-a-race-sees">What the loser of a race sees</a></li><li class="lvl-2"><a href="#planner-and-executor-split-by-plan-composition">Planner and executor, split by plan composition</a></li><li class="lvl-2"><a href="#shared-lab-investigation">Shared-lab investigation</a></li><li class="lvl-2"><a href="#leases-crashes-and-reclaiming">Leases, crashes, and reclaiming</a></li><li class="lvl-2"><a href="#take-turns-on-one-machine">Take turns on one machine</a></li><li class="lvl-2"><a href="#commit-time-lock-checks">Commit-time lock checks</a></li><li class="lvl-3"><a href="#add-the-hooks-to-a-repository">Add the hooks to a repository</a></li><li class="lvl-3"><a href="#keep-a-branch-on-its-upstream">Keep a branch on its upstream</a></li><li class="lvl-3"><a href="#what-a-refusal-means">What a refusal means</a></li><li class="lvl-3"><a href="#what-is-never-checked">What is never checked</a></li><li class="lvl-3"><a href="#hooks-off">Hooks off</a></li><li class="lvl-2"><a href="#what-you-see-while-it-runs">What you see while it runs</a></li><li class="lvl-2"><a href="#one-more-collision-to-know-about">One more collision to know about</a></li>
     </ul>
   </details>
   <p>To run several coding agents on one backlog without relaying between them
@@ -458,6 +458,19 @@ turns off the gardener's suggestions, never the reaping. See
 override - the console's <strong>Release claim</strong> button, or <code>seam task release --force &lt;id&gt;</code>. It force-releases any holder's claim regardless of the lease, and it is
 deliberately <strong>not on the MCP surface</strong>: agents get the cooperative protocol, you
 get the override.</p>
+<h2 id="take-turns-on-one-machine">Take turns on one machine</h2>
+<p>Agents that each run a full test gate when they finish compete for the same
+cores: seven gates at once on one machine can each take ten times as long as
+one alone. A <a href="../../concepts/repo-locks/#host-locks">host lock</a> makes them take
+turns, whatever repository each works in. Declare it once on the machine, then
+wrap the gate in it:</p>
+<div class="code-block" data-lang="sh"><pre class="chroma"><code><span class="line"><span class="cl">seam lock <span class="nb">declare</span> --host-lock gate            <span class="c1"># once; --slots 2 lets two run at once</span>
+</span></span><span class="line"><span class="cl">seam lock run --host-lock gate -- make check  <span class="c1"># waits its turn, holds it while the gate runs</span>
+</span></span></code></pre></div>
+<p><code>seam lock run</code> exits with the gate's own status, or 75 when the lock itself
+failed and the gate never ran, so a script tells one from the other. Leave
+targeted test runs outside it: only the jobs that saturate the machine need to
+take turns. Repo locks must be on in the server.</p>
 <h2 id="commit-time-lock-checks">Commit-time lock checks</h2>
 <p>A <a href="../../concepts/repo-locks/">repo lock</a> tells cooperating agents that a
 repository's main branch, or its release tags, are being landed. Two git hooks
@@ -766,7 +779,7 @@ explicitly. See <a href="../../concepts/projects/">Projects &amp; scope</a>.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#fan-out-over-the-ready-queue">Fan-out over the ready queue</a></li><li class="lvl-3"><a href="#what-the-loser-of-a-race-sees">What the loser of a race sees</a></li><li class="lvl-2"><a href="#planner-and-executor-split-by-plan-composition">Planner and executor, split by plan composition</a></li><li class="lvl-2"><a href="#shared-lab-investigation">Shared-lab investigation</a></li><li class="lvl-2"><a href="#leases-crashes-and-reclaiming">Leases, crashes, and reclaiming</a></li><li class="lvl-2"><a href="#commit-time-lock-checks">Commit-time lock checks</a></li><li class="lvl-3"><a href="#add-the-hooks-to-a-repository">Add the hooks to a repository</a></li><li class="lvl-3"><a href="#keep-a-branch-on-its-upstream">Keep a branch on its upstream</a></li><li class="lvl-3"><a href="#what-a-refusal-means">What a refusal means</a></li><li class="lvl-3"><a href="#what-is-never-checked">What is never checked</a></li><li class="lvl-3"><a href="#hooks-off">Hooks off</a></li><li class="lvl-2"><a href="#what-you-see-while-it-runs">What you see while it runs</a></li><li class="lvl-2"><a href="#one-more-collision-to-know-about">One more collision to know about</a></li>
+      <li class="lvl-2"><a href="#fan-out-over-the-ready-queue">Fan-out over the ready queue</a></li><li class="lvl-3"><a href="#what-the-loser-of-a-race-sees">What the loser of a race sees</a></li><li class="lvl-2"><a href="#planner-and-executor-split-by-plan-composition">Planner and executor, split by plan composition</a></li><li class="lvl-2"><a href="#shared-lab-investigation">Shared-lab investigation</a></li><li class="lvl-2"><a href="#leases-crashes-and-reclaiming">Leases, crashes, and reclaiming</a></li><li class="lvl-2"><a href="#take-turns-on-one-machine">Take turns on one machine</a></li><li class="lvl-2"><a href="#commit-time-lock-checks">Commit-time lock checks</a></li><li class="lvl-3"><a href="#add-the-hooks-to-a-repository">Add the hooks to a repository</a></li><li class="lvl-3"><a href="#keep-a-branch-on-its-upstream">Keep a branch on its upstream</a></li><li class="lvl-3"><a href="#what-a-refusal-means">What a refusal means</a></li><li class="lvl-3"><a href="#what-is-never-checked">What is never checked</a></li><li class="lvl-3"><a href="#hooks-off">Hooks off</a></li><li class="lvl-2"><a href="#what-you-see-while-it-runs">What you see while it runs</a></li><li class="lvl-2"><a href="#one-more-collision-to-know-about">One more collision to know about</a></li>
     </ul>
   </aside>
   

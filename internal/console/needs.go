@@ -281,7 +281,7 @@ func (s *Service) needLockDeclarations(ctx context.Context, next string) []attnC
 		return []attnCard{card}
 	}
 	l := waiting[0]
-	card.Sub = "LOCK " + l.Label()
+	card.Sub = l.Title()
 	if l.Account != "" {
 		card.Sub += " · declared by " + l.Account
 	}

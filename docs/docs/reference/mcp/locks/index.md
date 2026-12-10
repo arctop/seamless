@@ -1,6 +1,6 @@
 # Repo locks
 
-> The four repo lock tools - declare a lock on a repository's refs once, then hold it with a lease while landing changes, so landings happen one at a time.
+> The four repo lock tools - declare a lock on a repository's refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.
 
 A repo lock guards a repository's refs, so agents on several machines land
 changes one at a time ([how repo locks work](https://thereisnospoon.org/docs/concepts/repo-locks/)). These
@@ -19,10 +19,24 @@ resolved on the checkout's own machine. `seam lock` always does.
 `locks_acquire` and `locks_release` also take a lock's `id` (from `locks_list`
 or `locks_declare`) in place of the checkout and the name.
 
+## Host locks
+
+`kind: host` names a [host lock](https://thereisnospoon.org/docs/concepts/repo-locks/#host-locks) instead: a
+lock on one machine, keyed by the machine and the `name` (required). The
+machine is the caller's own - the `host` its connection names, else the
+daemon's - unless `host` names another; any form of the host name works
+(`Example-Host.local` is `example-host`). A host lock takes no checkout and no
+`refs`, and `locks_declare` takes `slots`, how many sessions may hold it at
+once (1 by default, at most 64). `locks_acquire` takes a host lock only from
+the machine it names. `locks_list` with `kind: host` lists one machine's host
+locks (the caller's, or `host`'s), with `kind: repo` repository locks only, and
+with neither, every lock the caller may reach.
+
 ## What an answer shows
 
-A lock answers with its `label` (the repository and the name), its `refs`, its
-`state` (`active`, or `requested` for a declaration waiting for the owner),
+A lock answers with its `kind` (`repo` or `host`), its `title` (`LOCK seamless
+main`, `HOST example-host gate`), its `label` (the repository or machine, and
+the name), its `refs`, its `state` (`active`, or `requested` for a declaration waiting for the owner),
 whether it is `held`, `since` and `until` for a hold, its `aliases` and its
 `projects`. A holder is named (`holder`, `holder_session`) only to a caller who
 may read that session; a project is listed only where the caller may list it.
@@ -36,6 +50,11 @@ Every lock also answers with:
 - `waiting` - how many sessions wait for the lock.
 - `next_waiter_session` - the session first in the queue, only where the caller
   may read that session (as for the holder).
+
+A host lock also answers with `host`, `slots`, `held_slots` (live holds),
+`free_slots`, `full`, and `holds`: each hold's `since`, `until` and `yours`,
+with its `holder` and `holder_session` where the caller may read that session.
+`holds_hidden` counts the holds it does not name.
 
 `locks_list` adds `caller_bound` beside `locks`: whether this connection is
 bound to an active session at all, the same binding `held_by_caller` reads.
@@ -65,7 +84,7 @@ repository identity on the lock.
 
 ## locks_list {#locks_list}
 
-List repo locks: each lock's repository and name, the refs it guards, whether it is held, by which session (when you may see that session), since and until when, whether you hold it, how many sessions wait for it and which is next, the repository identities that resolve to it, and the projects whose restricted accounts the declaration lists. Pass a checkout's identity (cwd, or repo_root and repo_origin) to list only that repository's locks. A declaration waiting for the owner's approval is listed with state requested. Read-only.
+List repo locks: each lock's repository and name, the refs it guards, whether it is held, by which session (when you may see that session), since and until when, whether you hold it, how many sessions wait for it and which is next, the repository identities that resolve to it, and the projects whose restricted accounts the declaration lists. Pass a checkout's identity (cwd, or repo_root and repo_origin) to list only that repository's locks, or kind=host for this machine's host locks (host= for another machine's): each with its slots, how many are held, and the holders you may see. A declaration waiting for the owner's approval is listed with state requested. Read-only.
 
 **Optional** - part of *Repo locks*, hidden when the `repo_locks` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 
@@ -73,6 +92,7 @@ List repo locks: each lock's repository and name, the refs it guards, whether it
 |---|---|---|---|
 | `cwd` | string | no | Absolute working directory inside the repository's checkout. The daemon reads the checkout's git identity from it only on its own machine with peer_auth off; otherwise pass repo_root (and main_worktree_root, repo_origin) resolved on your machine. `seam lock` sends all of them |
 | `host` | string | no | Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host |
+| `kind` | string | no | repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: `repo`, `host`. |
 | `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
 | `repo_origin` | string | no | The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path |
 | `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
@@ -80,7 +100,7 @@ List repo locks: each lock's repository and name, the refs it guards, whether it
 
 ## locks_declare {#locks_declare}
 
-Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to.
+Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to. With kind=host it declares a lock on your machine instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one.
 
 **Optional** - part of *Repo locks*, hidden when the `repo_locks` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 
@@ -88,18 +108,20 @@ Declare a lock on a repository's refs, once per repository and name: the lock ag
 |---|---|---|---|
 | `cwd` | string | no | Absolute working directory inside the repository's checkout. The daemon reads the checkout's git identity from it only on its own machine with peer_auth off; otherwise pass repo_root (and main_worktree_root, repo_origin) resolved on your machine. `seam lock` sends all of them |
 | `host` | string | no | Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host |
+| `kind` | string | no | repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: `repo`, `host`. |
 | `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
-| `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main |
+| `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate |
 | `projects` | array | no | Project slugs whose restricted accounts may hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to |
 | `refs` | array | no | The guarded refs: full ref names (refs/heads/main) or patterns with one '*' (refs/tags/v*), at most 16 (a comma-separated string is also accepted). Defaults to refs/heads/&lt;name&gt; |
 | `repo_origin` | string | no | The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path |
 | `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
 | `session` | string | no | the acting agent's session: the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, another session name, or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- then a sole active ambient. Pass it when a call reports the agent as ambiguous: the bare call then fails rather than guesses. |
 | `session_id` | string | no | the acting agent's session ULID; takes precedence over session and the bound session |
+| `slots` | number | no | kind=host only: how many sessions may hold the lock at once, 1 to 64 (default 1) |
 
 ## locks_acquire {#locks_acquire}
 
-Take a repo lock for the current session, with a lease, before landing changes on the refs it guards. Re-acquiring a lock you hold refreshes the lease: the heartbeat for a long landing. A lock another session holds under a live lease is refused, naming the holder when you may see that session, since and until; a lapsed lease is taken over. Sessions waiting for a lock take it first come, first served: while any wait, only the next one may take it, and anyone else is refused with the next waiter and their own place. With wait, a refusal joins the queue instead (or keeps your place) and answers queued, with your position; ask again within two minutes to keep the place, or run `seam lock acquire --wait` in the background, which asks every few seconds and returns once you hold the lock. A declaration still waiting for the owner cannot be held. Name the lock by id, or by the checkout and name (default main). Release it with locks_release once the refs have landed; a hold also lapses at the end of its lease.
+Take a repo lock for the current session, with a lease, before landing changes on the refs it guards. Re-acquiring a lock you hold refreshes the lease: the heartbeat for a long landing. A lock another session holds under a live lease is refused, naming the holder when you may see that session, since and until; a lapsed lease is taken over. Sessions waiting for a lock take it first come, first served: while any wait, only the next one may take it, and anyone else is refused with the next waiter and their own place. With wait, a refusal joins the queue instead (or keeps your place) and answers queued, with your position; ask again within two minutes to keep the place, or run `seam lock acquire --wait` in the background, which asks every few seconds and returns once you hold the lock. A declaration still waiting for the owner cannot be held. Name the lock by id, or by the checkout and name (default main). Release it with locks_release once the refs have landed; a hold also lapses at the end of its lease. A host lock (kind=host and its name) is taken the same way, from its own machine only, while one of its slots is free; `seam lock run` holds one around a command, refreshing the lease while it runs.
 
 **Optional** - part of *Repo locks*, hidden when the `repo_locks` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 
@@ -108,9 +130,10 @@ Take a repo lock for the current session, with a lease, before landing changes o
 | `cwd` | string | no | Absolute working directory inside the repository's checkout. The daemon reads the checkout's git identity from it only on its own machine with peer_auth off; otherwise pass repo_root (and main_worktree_root, repo_origin) resolved on your machine. `seam lock` sends all of them |
 | `host` | string | no | Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host |
 | `id` | string | no | lock id (from locks_list or locks_declare); or name the checkout instead |
+| `kind` | string | no | repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: `repo`, `host`. |
 | `lease_seconds` | number | no | lease duration in seconds before the hold lapses (default 900, at most 14400) |
 | `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
-| `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main |
+| `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate |
 | `repo_origin` | string | no | The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path |
 | `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
 | `session` | string | no | the acting agent's session: the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, another session name, or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- then a sole active ambient. Pass it when a call reports the agent as ambiguous: the bare call then fails rather than guesses. |
@@ -119,7 +142,7 @@ Take a repo lock for the current session, with a lease, before landing changes o
 
 ## locks_release {#locks_release}
 
-Release a repo lock the current session holds, live or lapsed, so another session can take it: the next waiter, when sessions wait for it. A session that waits for the lock and does not hold it leaves the queue instead. Only the holder may release; the owner can force-release any hold from the console. Name the lock by id, or by the checkout and name (default main).
+Release a repo lock the current session holds, live or lapsed, so another session can take it: the next waiter, when sessions wait for it. A session that waits for the lock and does not hold it leaves the queue instead. Only the holder may release; the owner can force-release any hold from the console. Name the lock by id, or by the checkout and name (default main), or a host lock by kind=host and its name.
 
 **Optional** - part of *Repo locks*, hidden when the `repo_locks` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 
@@ -128,8 +151,9 @@ Release a repo lock the current session holds, live or lapsed, so another sessio
 | `cwd` | string | no | Absolute working directory inside the repository's checkout. The daemon reads the checkout's git identity from it only on its own machine with peer_auth off; otherwise pass repo_root (and main_worktree_root, repo_origin) resolved on your machine. `seam lock` sends all of them |
 | `host` | string | no | Machine the checkout is on (hostname). Defaults to the X-Seamless-Host header, then to the daemon's own host |
 | `id` | string | no | lock id (from locks_list or locks_acquire); or name the checkout instead |
+| `kind` | string | no | repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: `repo`, `host`. |
 | `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
-| `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main |
+| `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate |
 | `repo_origin` | string | no | The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path |
 | `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
 | `session` | string | no | the acting agent's session: the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, another session name, or a session ULID. Defaults to this connection's session -- bound automatically for Claude Code and Codex agents -- then a sole active ambient. Pass it when a call reports the agent as ambiguous: the bare call then fails rather than guesses. |

@@ -191,6 +191,10 @@ func TestArgsEnumsDeriveFromCanonicalSets(t *testing.T) {
 		{"recall.scope", recallTool, "scope", retrieve.RecallScopes},
 		{"session_update.verdict", sessionUpdateTool, "verdict", asStrings(core.SessionVerdicts)},
 		{"session_end.verdict", sessionEndTool, "verdict", asStrings(core.SessionVerdicts)},
+		{"locks_list.kind", lkListTool, "kind", asStrings(core.RepoLockKinds)},
+		{"locks_declare.kind", lkDeclareTool, "kind", asStrings(core.RepoLockKinds)},
+		{"locks_acquire.kind", lkAcquireTool, "kind", asStrings(core.RepoLockKinds)},
+		{"locks_release.kind", lkReleaseTool, "kind", asStrings(core.RepoLockKinds)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			prop, err := propSchema(tc.tool().InputSchema, tc.param)

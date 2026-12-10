@@ -89,7 +89,7 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 			return err
 		}
 		l, _ := out["lock"].(map[string]any)
-		label = str(l["label"])
+		label = lkTitle(l)
 		if out["queued"] != true {
 			if asJSON {
 				return writeRaw(e.stdout, []byte(text))
@@ -107,11 +107,11 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 		case <-deadline:
 			next.Stop()
 			lqLeave(ctx, e, cli, args, position)
-			return fmt.Errorf("timed out after %s waiting for LOCK %s (number %d in its queue): left the queue", timeout, label, position)
+			return fmt.Errorf("timed out after %s waiting for %s (number %d in its queue): left the queue", timeout, label, position)
 		case <-ctx.Done():
 			next.Stop()
 			lqLeave(ctx, e, cli, args, position)
-			return fmt.Errorf("the wait for LOCK %s was interrupted (number %d in its queue): left the queue", label, position)
+			return fmt.Errorf("the wait for %s was interrupted (number %d in its queue): left the queue", label, position)
 		}
 	}
 }
@@ -119,9 +119,15 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 // lqQueuedLine is the progress line a wait prints when its place changes:
 // the lock, the place, and the next waiter where the server named it.
 func lqQueuedLine(l map[string]any, position int) string {
-	line := fmt.Sprintf("queued for LOCK %s: number %d of %d", str(l["label"]), position, int(num(l["waiting"])))
+	line := fmt.Sprintf("queued for %s: number %d of %d", lkTitle(l), position, int(num(l["waiting"])))
 	if next := str(l["next_waiter_session"]); next != "" && position > 1 {
 		line += ", next " + next
+	}
+	if str(l["kind"]) == "host" {
+		if who := lhHolderWords(l); who != "" {
+			line += fmt.Sprintf("; %d of %d slots held by %s", int(num(l["held_slots"])), max(int(num(l["slots"])), 1), who)
+		}
+		return line
 	}
 	if who := str(l["holder_session"]); who != "" && l["held"] == true {
 		line += "; held by " + who

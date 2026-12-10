@@ -358,6 +358,11 @@ one that failed a screen, a change to a binding rule from a session that read
 outside text, or a supersede, delete or demotion of a constraint. It waits in a
 queue in the database, never under <code>memory/</code> or <code>notes/</code>, until you release or
 discard it on the console's <strong>Held</strong> screen. The agent is told it is held.</p>
+<p><strong>Host lock</strong> - a Seamless <em>repo lock</em>'s kind for one machine instead of one
+repository: <code>HOST example-host gate</code>, declared once per machine and name, with
+optional slots (several holders at once), so jobs that saturate the machine,
+such as full test gates, take turns. <code>seam lock run --host-lock gate -- make check</code> holds it for as long as the command runs. See <a href="../../concepts/repo-locks/#host-locks">Host
+locks</a>.</p>
 <p><strong>Isolation</strong> - a Seamless project's fence: <code>open</code> (the default),
 <em>confidential</em> (nothing leaves) or <em>sealed</em> (nothing enters or leaves). It
 governs what flows in and out of a project; whether even its own agents need

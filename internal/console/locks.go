@@ -5,8 +5,10 @@ package console
 // -- with its holder (and the restricted account it belongs to, if any), since
 // and until, its queue (how many sessions wait, and which is next), the
 // repository identities that resolve to it, and the projects its declaration
-// lists; the declarations restricted accounts filed, waiting for the owner;
-// and the owner's three decisions, force-release, approve and discard.
+// lists; every host lock -- a lock on one machine that a job saturating it
+// holds, with its slots and every hold; the declarations restricted accounts
+// filed, waiting for the owner; and the owner's three decisions,
+// force-release, approve and discard.
 //
 // A lock belongs to no project, so the page reads every lock whatever this
 // request's handle hides (store.viewExempt); what the handle hides it hides
@@ -16,6 +18,7 @@ package console
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"time"
@@ -26,7 +29,11 @@ import (
 
 // lkRow is one lock as the page shows it.
 type lkRow struct {
-	ID     string   `json:"id"`
+	ID string `json:"id"`
+	// Kind is repo or host; Title is the lock as a line names it ("LOCK
+	// seamless main", "HOST example-host gate").
+	Kind   string   `json:"kind"`
+	Title  string   `json:"title"`
 	Label  string   `json:"label"`
 	Repo   string   `json:"repo"`
 	Name   string   `json:"name"`
@@ -59,6 +66,32 @@ type lkRow struct {
 	CreatedBy         string               `json:"created_by,omitempty"`
 	CreatedByName     string               `json:"created_by_session,omitempty"`
 	CreatedAt         time.Time            `json:"created_at"`
+	// A host lock's machine, its slots, how many of them are held live, and
+	// every hold, live or lapsed, oldest first; Holder and its fields stay
+	// empty for one.
+	Host      string      `json:"host,omitempty"`
+	Slots     int         `json:"slots,omitempty"`
+	HeldSlots int         `json:"held_slots,omitempty"`
+	Holds     []lkHoldRow `json:"holds,omitempty"`
+}
+
+// IsHost reports whether the row is a host lock's.
+func (r lkRow) IsHost() bool { return r.Kind == string(core.RepoLockKindHost) }
+
+// SlotsLabel is a host lock's slots in words ("1 slot", "4 slots").
+func (r lkRow) SlotsLabel() string { return plural(r.Slots, "slot", "slots") }
+
+// lkHoldRow is one hold of a host lock as the page shows it, its session named
+// only where this request's handle shows it.
+type lkHoldRow struct {
+	Holder        string    `json:"holder,omitempty"`
+	HolderName    string    `json:"holder_session,omitempty"`
+	HolderProject string    `json:"holder_project,omitempty"`
+	HolderAccount string    `json:"holder_account,omitempty"`
+	HolderHidden  bool      `json:"holder_hidden,omitempty"`
+	Since         time.Time `json:"since"`
+	Until         time.Time `json:"until"`
+	Lapsed        bool      `json:"lapsed,omitempty"`
 }
 
 // lkPageData is the Locks page's payload, and its JSON.
@@ -89,9 +122,27 @@ func (s *Service) lkSession(ctx context.Context, id string) (core.Session, bool,
 // lkRowFor renders one lock for the page.
 func (s *Service) lkRowFor(ctx context.Context, l core.RepoLock, now time.Time) (lkRow, error) {
 	row := lkRow{
-		ID: l.ID, Label: l.Label(), Repo: l.Repo(), Name: l.Name, Refs: l.Refs, State: string(l.State),
-		Held: l.HoldLive(now), Aliases: l.Aliases, Projects: l.Projects, Account: l.Account,
-		CreatedBy: l.CreatedBy, CreatedAt: l.CreatedAt, Waiting: len(l.Waiters),
+		ID: l.ID, Kind: string(l.Kind), Title: l.Title(), Label: l.Label(), Repo: l.Repo(), Name: l.Name,
+		Refs: l.Refs, State: string(l.State), Held: l.HoldLive(now), Aliases: l.Aliases, Projects: l.Projects,
+		Account: l.Account, CreatedBy: l.CreatedBy, CreatedAt: l.CreatedAt, Waiting: len(l.Waiters),
+	}
+	if row.Kind == "" {
+		row.Kind = string(core.RepoLockKindRepo)
+	}
+	if l.IsHost() {
+		row.Host, row.Slots, row.HeldSlots = l.Host, max(l.Slots, 1), len(l.LiveHolds(now))
+		for _, h := range l.Holds {
+			sess, ok, err := s.lkSession(ctx, h.Session)
+			if err != nil {
+				return lkRow{}, err
+			}
+			hr := lkHoldRow{Since: h.HeldSince, Until: h.LeaseExpiresAt, Lapsed: !h.Live(now), HolderHidden: !ok}
+			if ok {
+				hr.Holder, hr.HolderName, hr.HolderProject, hr.HolderAccount = h.Session, sess.Name, sess.ProjectSlug, sess.Account
+			}
+			row.Holds = append(row.Holds, hr)
+		}
+		row.Lapsed = !row.Held && len(row.Holds) > 0
 	}
 	if l.Holder != "" {
 		row.Holder, row.Since, row.Until, row.Lapsed = l.Holder, l.HeldSince, l.LeaseExpiresAt, !row.Held
@@ -177,7 +228,7 @@ func (s *Service) lockDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Focus = l.ID
-	s.render(w, r, "locks", pageData{Title: "LOCK " + l.Label(), Active: "locks", Data: d})
+	s.render(w, r, "locks", pageData{Title: l.Title(), Active: "locks", Data: d})
 }
 
 // lkTarget reads the lock a decision names through this request's handle, and
@@ -200,14 +251,7 @@ func (s *Service) lkTarget(w http.ResponseWriter, r *http.Request) (core.RepoLoc
 // it now stands for a JSON caller, else back to the page with a notice.
 func (s *Service) lkDecided(w http.ResponseWriter, r *http.Request, l core.RepoLock, action, session, notice string, extra map[string]any) {
 	ctx := r.Context()
-	if s.cfg.Events != nil {
-		if _, err := s.eventLog(ctx).Record(ctx, core.Event{
-			Kind: core.EventRepoLockChanged, SessionID: session, ItemID: l.ID,
-			Payload: map[string]any{"action": action, "name": l.Name, "by": "console"},
-		}); err != nil {
-			s.logger.Warn("console: record lock decision", "action", action, "error", err)
-		}
-	}
+	s.lkRecord(ctx, l, action, session)
 	if wantsJSON(r) {
 		row, err := s.lkRowFor(ctx, l, time.Now().UTC())
 		if err != nil {
@@ -226,8 +270,22 @@ func (s *Service) lkDecided(w http.ResponseWriter, r *http.Request, l core.RepoL
 	http.Redirect(w, r, ownerNext(r.PostFormValue("next"), "/console/locks?notice="+url.QueryEscape(notice), "notice", notice), http.StatusSeeOther)
 }
 
+// lkRecord records one of the owner's decisions on l, naming session (the
+// freed holder of a force-release, "" otherwise).
+func (s *Service) lkRecord(ctx context.Context, l core.RepoLock, action, session string) {
+	if s.cfg.Events == nil {
+		return
+	}
+	if _, err := s.eventLog(ctx).Record(ctx, core.Event{
+		Kind: core.EventRepoLockChanged, SessionID: session, ItemID: l.ID,
+		Payload: map[string]any{"action": action, "name": l.Name, "by": "console"},
+	}); err != nil {
+		s.logger.Warn("console: record lock decision", "action", action, "error", err)
+	}
+}
+
 // lockRelease is POST /console/locks/{id}/release: the owner's force-release
-// of whatever hold the lock carries.
+// of whatever hold the lock carries -- every hold of a host lock.
 func (s *Service) lockRelease(w http.ResponseWriter, r *http.Request) {
 	l, ok := s.lkTarget(w, r)
 	if !ok {
@@ -236,20 +294,30 @@ func (s *Service) lockRelease(w http.ResponseWriter, r *http.Request) {
 	got, err := store.ForceReleaseRepoLock(r.Context(), s.writeDB(), l.ID, time.Now().UTC())
 	switch {
 	case errors.Is(err, store.ErrRepoLockFree):
-		s.formError(w, r, http.StatusConflict, "LOCK "+l.Label()+" is not held: there is nothing to release")
+		s.formError(w, r, http.StatusConflict, l.Title()+" is not held: there is nothing to release")
 		return
 	case err != nil:
 		s.serverError(w, r, err)
 		return
 	}
-	extra := map[string]any{}
+	prior := got.PriorHolders
+	if len(prior) == 0 && got.PriorHolder != "" {
+		prior = []string{got.PriorHolder}
+	}
+	extra := map[string]any{"prior_holders": len(prior)}
 	if name, _, shown, err := s.lkSessionName(r.Context(), got.PriorHolder); err == nil && shown {
 		extra["prior_holder"], extra["prior_holder_session"] = got.PriorHolder, name
 	}
-	// The event names the freed session, so a holder in a project this
-	// console hides keeps the event hidden with it.
-	s.lkDecided(w, r, got.Lock, core.RepoLockActionForceReleased, got.PriorHolder,
-		"Released LOCK "+got.Lock.Label()+".", extra)
+	// Each event names one freed session, so a holder in a project this
+	// console hides keeps its event hidden with it.
+	for _, p := range prior[min(1, len(prior)):] {
+		s.lkRecord(r.Context(), got.Lock, core.RepoLockActionForceReleased, p)
+	}
+	notice := "Released " + got.Lock.Title() + "."
+	if len(prior) > 1 {
+		notice = fmt.Sprintf("Released %s: ended its %d holds.", got.Lock.Title(), len(prior))
+	}
+	s.lkDecided(w, r, got.Lock, core.RepoLockActionForceReleased, got.PriorHolder, notice, extra)
 }
 
 // lockApprove is POST /console/locks/{id}/approve: a restricted account's
@@ -262,13 +330,13 @@ func (s *Service) lockApprove(w http.ResponseWriter, r *http.Request) {
 	got, err := store.ApproveRepoLock(r.Context(), s.writeDB(), l.ID, time.Now().UTC())
 	switch {
 	case errors.Is(err, store.ErrRepoLockNotRequested):
-		s.formError(w, r, http.StatusConflict, "LOCK "+l.Label()+" is already active")
+		s.formError(w, r, http.StatusConflict, l.Title()+" is already active")
 		return
 	case err != nil:
 		s.serverError(w, r, err)
 		return
 	}
-	s.lkDecided(w, r, got, core.RepoLockActionApproved, "", "Approved LOCK "+got.Label()+": agents may hold it now.", nil)
+	s.lkDecided(w, r, got, core.RepoLockActionApproved, "", "Approved "+got.Title()+": agents may hold it now.", nil)
 }
 
 // lockDiscard is POST /console/locks/{id}/discard: a restricted account's
@@ -281,12 +349,12 @@ func (s *Service) lockDiscard(w http.ResponseWriter, r *http.Request) {
 	got, err := store.DiscardRepoLock(r.Context(), s.writeDB(), l.ID)
 	switch {
 	case errors.Is(err, store.ErrRepoLockNotRequested):
-		s.formError(w, r, http.StatusConflict, "LOCK "+l.Label()+" is active: only a declaration waiting for you is discarded")
+		s.formError(w, r, http.StatusConflict, l.Title()+" is active: only a declaration waiting for you is discarded")
 		return
 	case err != nil:
 		s.serverError(w, r, err)
 		return
 	}
 	got.Aliases, got.Projects = nil, nil
-	s.lkDecided(w, r, got, core.RepoLockActionDiscarded, "", "Discarded the declaration of LOCK "+l.Label()+".", nil)
+	s.lkDecided(w, r, got, core.RepoLockActionDiscarded, "", "Discarded the declaration of "+l.Title()+".", nil)
 }

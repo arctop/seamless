@@ -127,6 +127,13 @@ outside text, or a supersede, delete or demotion of a constraint. It waits in a
 queue in the database, never under `memory/` or `notes/`, until you release or
 discard it on the console's **Held** screen. The agent is told it is held.
 
+**Host lock** - a Seamless *repo lock*'s kind for one machine instead of one
+repository: `HOST example-host gate`, declared once per machine and name, with
+optional slots (several holders at once), so jobs that saturate the machine,
+such as full test gates, take turns. `seam lock run --host-lock gate -- make
+check` holds it for as long as the command runs. See [Host
+locks](https://thereisnospoon.org/docs/concepts/repo-locks/#host-locks).
+
 **Isolation** - a Seamless project's fence: `open` (the default),
 *confidential* (nothing leaves) or *sealed* (nothing enters or leaves). It
 governs what flows in and out of a project; whether even its own agents need

@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="access-page" data-locks>
 <header class="mv2-bar">
-  <h1>{{icon "git-branch"}}Locks</h1>{{about "A repo lock guards a repository's refs, such as its main branch, so agents on several machines land changes one at a time. Agents declare a repository's lock once and hold it while they land; a hold lapses at the end of its lease. A lock belongs to its repository, never to a project."}}
+  <h1>{{icon "git-branch"}}Locks</h1>{{about "A repo lock guards a repository's refs, such as its main branch, so agents on several machines land changes one at a time. A host lock guards one machine, so jobs that would saturate it, such as full test gates, take turns; it may have several slots. Agents declare a lock once and hold it while they work; a hold lapses at the end of its lease. A lock belongs to its repository or its machine, never to a project."}}
   <span class="mv2-count" aria-label="{{len .Locks}} locks"><strong>{{len .Locks}}</strong>{{if eq (len .Locks) 1}}lock{{else}}locks{{end}}</span>
 </header>
 
@@ -14,8 +14,8 @@
     {{range .Requested}}
     <li class="access-item" id="lock-{{.ID}}" data-lock="{{.ID}}"{{if eq .ID $.Data.Focus}} aria-current="true"{{end}}>
       <span class="badge">requested</span>
-      <strong>LOCK {{.Label}}</strong>
-      <small>guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{with .Account}} &middot; declared by account {{.}}{{end}}{{with .CreatedByName}} in session {{.}}{{end}} &middot; {{clockDate .CreatedAt}}</small>
+      <strong>{{.Title}}</strong>
+      <small>{{if .IsHost}}{{.SlotsLabel}}{{else}}guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{end}}{{with .Account}} &middot; declared by account {{.}}{{end}}{{with .CreatedByName}} in session {{.}}{{end}} &middot; {{clockDate .CreatedAt}}</small>
       {{template "lock-identity" .}}
       <form method="post" action="/console/locks/{{.ID}}/approve">
         <button class="btn primary" type="submit">Approve</button>
@@ -36,20 +36,27 @@
     {{range .Locks}}
     <li class="access-item" id="lock-{{.ID}}" data-lock="{{.ID}}"{{if eq .ID $.Data.Focus}} aria-current="true"{{end}}>
       {{if .Held}}<span class="badge accent">held</span>{{else if .Lapsed}}<span class="badge warn">lapsed</span>{{else}}<span class="badge">free</span>{{end}}
-      <strong>LOCK {{.Label}}</strong>
+      <strong>{{.Title}}</strong>
+      {{if .IsHost}}
+      <small>{{.HeldSlots}} of {{.SlotsLabel}} held{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</small>
+      {{if .Holds}}<ul class="lock-holds">{{range .Holds}}
+        <li data-lock-hold><small>{{if .Lapsed}}last held{{else}}held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}} since {{clockDate .Since}}, {{if .Lapsed}}lapsed{{else}}until{{end}} {{clockDate .Until}}</small></li>{{end}}
+      </ul>{{end}}
+      {{else}}
       <small>guards <code>{{range $i, $r := .Refs}}{{if $i}}, {{end}}{{$r}}{{end}}</code>{{if .Holder}} &middot; {{if .Held}}held{{else}}last held{{end}} by {{if .HolderHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.Holder}}">{{.HolderName}}</a>{{with .HolderAccount}} (account {{.}}){{end}}{{end}}{{with .Since}} since {{clockDate .}}{{end}}{{if .Until}}{{if .Held}}, until {{clockDate .Until}}{{else}}, lapsed {{clockDate .Until}}{{end}}{{end}}{{end}}{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</small>
+      {{end}}
       {{template "lock-identity" .}}
-      {{if .Holder}}
+      {{if or .Holder .Holds}}
       <form method="post" action="/console/locks/{{.ID}}/release">
-        <button class="btn" type="submit"{{if .Held}} data-confirm="End this live hold? Its holder is not told, and may be landing a change right now." data-confirm-label="Release it"{{end}}>Force release</button>
+        <button class="btn" type="submit"{{if .Held}} data-confirm="{{if .IsHost}}End every hold of this lock? Its holders hear of it only at their next Seamless call, and may be running a job right now.{{else}}End this live hold? Its holder hears of it only at its next Seamless call, and may be landing a change right now.{{end}}" data-confirm-label="Release it"{{end}}>Force release</button>
       </form>
       {{end}}
     </li>
     {{end}}
   </ul>
-  <p class="held-sub">Force release ends a hold whoever holds it, live or lapsed. The agent that held it is not told: release a lock only when its holder is gone or stuck.</p>
+  <p class="held-sub">Force release ends a hold whoever holds it, live or lapsed, and every hold of a host lock. The agent that held it hears of it only at its next Seamless call, and may be in the middle of its work: release a lock only when its holder is gone or stuck.</p>
   {{else}}
-  <p class="held-sub">No lock is declared yet. From inside a repository, an agent runs <code>seam lock declare</code> (or calls <code>locks_declare</code>), and then holds the lock with <code>seam lock acquire</code> while it lands.</p>
+  <p class="held-sub">No lock is declared yet. From inside a repository, an agent runs <code>seam lock declare</code> (or calls <code>locks_declare</code>), and then holds the lock with <code>seam lock acquire</code> while it lands. A host lock is declared with <code>seam lock declare --host-lock gate</code>, and <code>seam lock run --host-lock gate</code> holds it for as long as a job runs.</p>
   {{end}}
 </section>
 </div>
@@ -57,5 +64,5 @@
 {{end}}
 
 {{define "lock-identity"}}
-<small class="lock-identity">answers to {{range $i, $a := .Aliases}}{{if $i}}, {{end}}<code>{{$a.Alias}}</code>{{else}}no repository identity{{end}}{{if .Projects}} &middot; restricted accounts of {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/console/projects/{{$p}}">{{$p}}</a>{{end}} may hold it{{end}}</small>
+<small class="lock-identity">{{if .IsHost}}a host lock on machine <code>{{.Host}}</code>{{else}}answers to {{range $i, $a := .Aliases}}{{if $i}}, {{end}}<code>{{$a.Alias}}</code>{{else}}no repository identity{{end}}{{end}}{{if .Projects}} &middot; restricted accounts of {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/console/projects/{{$p}}">{{$p}}</a>{{end}} may hold it{{end}}</small>
 {{end}}

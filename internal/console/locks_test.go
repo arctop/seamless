@@ -318,3 +318,91 @@ func TestLocksPage_ShowsTheQueueAndTheAccount(t *testing.T) {
 	one := lkGet(t, mux, "/console/locks/"+free.ID)
 	require.Equal(t, 1, strings.Count(one, "data-lock-queue"), "only the lock with a queue shows one")
 }
+
+// A host lock shows its machine, its slots and every hold, a hold in a
+// project the handle hides as a session it does not show; force-release ends
+// every hold, records one event per freed session, and counts them.
+func TestLocksPage_HostLockShowsItsSlotsAndHolds(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "seam.db")
+	db, err := storetest.OpenFresh(t, path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := context.Background()
+	for _, slug := range []string{"example-finance", "example-ops"} {
+		_, err := store.EnsureProject(ctx, db, slug, slug)
+		require.NoError(t, err)
+	}
+	now := time.Now().UTC()
+	got, err := store.DeclareHostLock(ctx, db, store.HostLockDeclaration{
+		Name: "gate", Host: "Example-Host.local", Slots: 2, Projects: []string{"example-finance", "example-ops"},
+		State: core.RepoLockActive,
+	}, now)
+	require.NoError(t, err)
+	l := got.Lock
+	shown := lkSeedSession(t, db, "cc/lk-gate-shown", "example-ops")
+	hidden := lkSeedSession(t, db, "cc/lk-gate-hidden", "example-finance")
+	for _, sess := range []string{shown, hidden} {
+		res, err := store.AcquireRepoLock(ctx, db, l.ID, sess, time.Minute, now)
+		require.NoError(t, err)
+		require.False(t, res.Queued)
+	}
+
+	view, err := store.OpenView(path, []string{"example-finance"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = view.Close() })
+	svc, err := New(Config{DB: view, WriteDB: db, Events: events.NewRecorder(db), APIKey: testKey,
+		Retrieve: retrieve.New(view, nil, config.Defaults().Budgets, nil), Level: "advanced",
+		Features: config.Features{RepoLocks: true}})
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	svc.Register(mux)
+
+	page := lkGet(t, mux, "/console/locks")
+	require.Contains(t, page, "<strong>HOST example-host gate</strong>")
+	require.Contains(t, page, "2 of 2 slots held")
+	require.Contains(t, page, `a host lock on machine <code>example-host</code>`)
+	require.Contains(t, page, `<a href="/console/sessions/`+shown+`">cc/lk-gate-shown</a>`)
+	require.Contains(t, page, "held by a session this console does not show since")
+	require.NotContains(t, page, hidden)
+	require.NotContains(t, page, "cc/lk-gate-hidden")
+	require.NotContains(t, page, "guards <code></code>", "a host lock guards no refs")
+	require.NotContains(t, page, "example-finance")
+	require.Contains(t, page, "End every hold of this lock?")
+
+	var d lkPageData
+	getJSON(t, mux, "/console/locks", &d)
+	require.Len(t, d.Locks, 1)
+	row := d.Locks[0]
+	require.Equal(t, "host", row.Kind)
+	require.Equal(t, "HOST example-host gate", row.Title)
+	require.Equal(t, "example-host", row.Host)
+	require.Equal(t, 2, row.Slots)
+	require.Equal(t, 2, row.HeldSlots)
+	require.True(t, row.Held)
+	require.Len(t, row.Holds, 2)
+	require.Equal(t, shown, row.Holds[0].Holder)
+	require.True(t, row.Holds[1].HolderHidden)
+	require.Empty(t, row.Holds[1].Holder, "a hidden holder's id is not handed out")
+
+	rr := lkPost(mux, "/console/locks/"+l.ID+"/release", true)
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	require.NotContains(t, rr.Body.String(), hidden)
+	var out struct {
+		Lock         lkRow  `json:"lock"`
+		PriorHolders int    `json:"prior_holders"`
+		PriorHolder  string `json:"prior_holder"`
+	}
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &out))
+	require.Equal(t, 2, out.PriorHolders)
+	require.Equal(t, shown, out.PriorHolder)
+	require.False(t, out.Lock.Held)
+	require.Empty(t, out.Lock.Holds)
+	var n int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE kind = ? AND item_id = ?`,
+		string(core.EventRepoLockChanged), l.ID).Scan(&n))
+	require.Equal(t, 2, n, "one force_released event per freed session")
+
+	rr = lkPost(mux, "/console/locks/"+l.ID+"/release", false)
+	require.Equal(t, http.StatusConflict, rr.Code)
+	require.Contains(t, rr.Body.String(), "HOST example-host gate is not held")
+}

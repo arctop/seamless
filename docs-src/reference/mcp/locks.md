@@ -1,6 +1,6 @@
 ---
 title: Repo locks
-description: The four repo lock tools - declare a lock on a repository's refs once, then hold it with a lease while landing changes, so landings happen one at a time.
+description: The four repo lock tools - declare a lock on a repository's refs (or a host lock on one machine) once, then hold it with a lease while landing changes, so landings happen one at a time.
 generate: mcp-tools
 tools:
   - locks_list
@@ -26,10 +26,24 @@ resolved on the checkout's own machine. `seam lock` always does.
 `locks_acquire` and `locks_release` also take a lock's `id` (from `locks_list`
 or `locks_declare`) in place of the checkout and the name.
 
+## Host locks
+
+`kind: host` names a [host lock](/concepts/repo-locks/#host-locks) instead: a
+lock on one machine, keyed by the machine and the `name` (required). The
+machine is the caller's own - the `host` its connection names, else the
+daemon's - unless `host` names another; any form of the host name works
+(`Example-Host.local` is `example-host`). A host lock takes no checkout and no
+`refs`, and `locks_declare` takes `slots`, how many sessions may hold it at
+once (1 by default, at most 64). `locks_acquire` takes a host lock only from
+the machine it names. `locks_list` with `kind: host` lists one machine's host
+locks (the caller's, or `host`'s), with `kind: repo` repository locks only, and
+with neither, every lock the caller may reach.
+
 ## What an answer shows
 
-A lock answers with its `label` (the repository and the name), its `refs`, its
-`state` (`active`, or `requested` for a declaration waiting for the owner),
+A lock answers with its `kind` (`repo` or `host`), its `title` (`LOCK seamless
+main`, `HOST example-host gate`), its `label` (the repository or machine, and
+the name), its `refs`, its `state` (`active`, or `requested` for a declaration waiting for the owner),
 whether it is `held`, `since` and `until` for a hold, its `aliases` and its
 `projects`. A holder is named (`holder`, `holder_session`) only to a caller who
 may read that session; a project is listed only where the caller may list it.
@@ -43,6 +57,11 @@ Every lock also answers with:
 - `waiting` - how many sessions wait for the lock.
 - `next_waiter_session` - the session first in the queue, only where the caller
   may read that session (as for the holder).
+
+A host lock also answers with `host`, `slots`, `held_slots` (live holds),
+`free_slots`, `full`, and `holds`: each hold's `since`, `until` and `yours`,
+with its `holder` and `holder_session` where the caller may read that session.
+`holds_hidden` counts the holds it does not name.
 
 `locks_list` adds `caller_bound` beside `locks`: whether this connection is
 bound to an active session at all, the same binding `held_by_caller` reads.

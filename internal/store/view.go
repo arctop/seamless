@@ -216,6 +216,9 @@ var viewExempt = map[string]string{
 	// resolves through the filtered sessions view, which names no hidden
 	// session, and it is judged by its place alone (store.lqLapsedWaiter).
 	"repo_lock_waiters": "the sessions queued for a repo lock: a lock id, a session id and two times; no project column and no free text, about no project",
+	// A host lock's holds (migration 070): a holder is a session id, as a repo
+	// lock's is, resolved by the console through the filtered sessions view.
+	"repo_lock_holds": "the sessions holding a host lock: a lock id, a session id and two times; no project column and no free text, about no project",
 	// Warrants (migration 066): a catalog is an executor's declaration, about
 	// no project; a batch lists warrant hashes (no fields of any warrant), and
 	// a batch's proof rides warrant_proofs with its warrant column empty.

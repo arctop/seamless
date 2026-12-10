@@ -439,7 +439,8 @@ by its globally-unique id, and `tasks_update` adds and removes blockers with
 for atomic lease-based claiming), research lab (`lab_open`, `trial_record`,
 `trial_query`), repo locks (`locks_list/declare/acquire/release` -- an optional
 feature, off by default: a lock on a repository's refs, keyed by its origin URL,
-held with a lease as a claim is), gardener (`gardener_proposals`, `gardener_apply`, plus the
+held with a lease as a claim is; `kind=host` is a host lock, one machine's, with
+slots, which `seam lock run` holds around a command), gardener (`gardener_proposals`, `gardener_apply`, plus the
 natural-language `gardener_request` and the project-split planner
 `gardener_split` -- both LLM-backed, and both only ever propose), utility
 (`capture_url`, `usage_summary`, `favorite_set` -- star/unstar any entity;

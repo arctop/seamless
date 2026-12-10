@@ -205,13 +205,15 @@ so losing `seam.db` loses them:
 - `tasks` and `task_deps` - the ready-queue, plan slugs, claims, and leases.
   `task_body_revisions` keeps the bodies a `tasks_update` replaced or appended
   to, at most 20 for a task; a merge carries them only with a task it adds.
-- `repo_locks`, `repo_lock_aliases`, `repo_lock_projects` and
-  `repo_lock_waiters` - the [repo locks](https://thereisnospoon.org/docs/concepts/repo-locks/): each lock's
-  name, guarded refs, state, holder, since and until; the repository
-  identities that resolve to it (a normalized origin URL, or a host and a
-  checkout root); the projects whose restricted accounts may hold it; and its
-  queue, one row per waiting session with when it joined and when its place
-  lapses unless it asks again. An archive carries them, but a merge into
+- `repo_locks`, `repo_lock_aliases`, `repo_lock_projects`,
+  `repo_lock_waiters` and `repo_lock_holds` - the [repo locks](https://thereisnospoon.org/docs/concepts/repo-locks/):
+  each lock's kind (`repo`, or `host` with its machine and slots), name,
+  guarded refs, state, holder, since and until; the repository identities that
+  resolve to it (a normalized origin URL, or a host and a checkout root); the
+  projects whose restricted accounts may hold it; its queue, one row per
+  waiting session with when it joined and when its place lapses unless it asks
+  again; and a host lock's holds, one row per holding session with since and
+  until. An archive carries them, but a merge into
   another instance does not: a lock is that server's declaration, and its
   holder and its waiters that server's sessions.
 - `trials` - research lab records with queryable JSON metrics.

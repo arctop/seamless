@@ -60,6 +60,11 @@ const ClaimResourceTask = "task"
 // project.
 const ClaimResourceLock = "lock"
 
+// ClaimResourceHostLock is the kind of a host lock's hold (locks_acquire with
+// kind host): its notice's resource id is the lock's, its label the lock's
+// machine and name ("example-host gate"), and it has no project.
+const ClaimResourceHostLock = "host_lock"
+
 // How a claim was lost (ClaimNotice.Reason).
 const (
 	// ClaimLostReclaimed: another session claimed it after its lease lapsed.
@@ -88,7 +93,7 @@ const (
 // claimResourceKinds and claimLostReasons are the kinds and reasons
 // RecordClaimNotice accepts.
 var (
-	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceWarrant}
+	claimResourceKinds = []string{ClaimResourceTask, ClaimResourceLock, ClaimResourceHostLock, ClaimResourceWarrant}
 	claimLostReasons   = append([]string{ClaimLostReclaimed, ClaimLostReleased, ClaimLostReaped, ClaimGateCleared},
 		warrantNoticeStates...)
 )
@@ -397,15 +402,19 @@ func (n ClaimNotice) Text(newHolder string) string {
 	}
 	w := n.words()
 	what := n.Kind + " " + n.ResourceID
-	if n.Kind == ClaimResourceLock {
+	switch n.Kind {
+	case ClaimResourceLock:
 		what = "repo lock " + n.ResourceID
+	case ClaimResourceHostLock:
+		what = "host lock " + n.ResourceID
 	}
 	if n.Label != "" {
 		what += " (" + n.Label + ")"
 	}
 	switch {
-	case n.Kind == ClaimResourceLock:
-		// A repo lock is no project's: it guards a repository's refs.
+	case n.Kind == ClaimResourceLock, n.Kind == ClaimResourceHostLock:
+		// A repo lock is no project's: it guards a repository's refs. A host
+		// lock is a machine's.
 	case n.Project != "":
 		what += " in project " + n.Project
 	default:
@@ -482,6 +491,11 @@ func (n ClaimNotice) words() claimNoticeWords {
 	if n.Kind == ClaimResourceLock {
 		return claimNoticeWords{title: "Lock lost", hold: "hold", took: "acquired", take: "acquire", Take: "Acquire",
 			how: " with locks_acquire", keep: " To keep a lock through a long landing, acquire it again before its lease lapses."}
+	}
+	if n.Kind == ClaimResourceHostLock {
+		return claimNoticeWords{title: "Lock lost", hold: "hold", took: "acquired", take: "acquire", Take: "Acquire",
+			how: " with locks_acquire kind=host", keep: " To keep a host lock through a long job, acquire it again " +
+				"before its lease lapses, or run the job under `seam lock run`, which does."}
 	}
 	w := claimNoticeWords{title: "Claim lost", hold: "claim", took: "claimed", take: "claim", Take: "Claim",
 		keep: " To keep a claim through long work, re-claim it before its lease lapses."}

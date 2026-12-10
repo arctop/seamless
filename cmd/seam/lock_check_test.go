@@ -686,7 +686,7 @@ func TestLockCheck_Parse(t *testing.T) {
 
 	e, _, errb = stubEnv()
 	require.Equal(t, 2, dispatch(context.Background(), e, []string{"lock"}))
-	require.Contains(t, errb.String(), "lock release, lock check")
+	require.Contains(t, errb.String(), "lock run, lock check")
 }
 
 // dispatch exits with the refusal's own code, and only a refusal's: the hook

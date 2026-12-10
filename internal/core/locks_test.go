@@ -1,7 +1,9 @@
 package core
 
 import (
+	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -141,4 +143,67 @@ func TestRepoLock_RepoAndLabel(t *testing.T) {
 	}
 	require.True(t, RepoLockActive.Valid())
 	require.False(t, RepoLockState("held").Valid())
+}
+
+// A host lock's machine is its host name lower-cased and cut at the first dot,
+// so every account and every form of the name reaches one lock; anything that
+// is not a DNS label is refused.
+func TestLockHost(t *testing.T) {
+	for in, want := range map[string]string{
+		"example-host":          "example-host",
+		"Example-Host.local":    "example-host",
+		" EXAMPLE-HOST.lan. ":   "example-host",
+		"build7.example.com":    "build7",
+		"7":                     "7",
+		strings.Repeat("a", 63): strings.Repeat("a", 63),
+	} {
+		got, err := LockHost(in)
+		require.NoError(t, err, in)
+		require.Equal(t, want, got, in)
+	}
+	for _, in := range []string{"", "   ", ".local", "-host", "host-", "ex_ample", "ex ample", "höst", strings.Repeat("a", 64)} {
+		_, err := LockHost(in)
+		require.Error(t, err, in)
+		require.True(t, errors.Is(err, ErrLockHost), in)
+	}
+}
+
+// A host lock is named by its machine ("HOST example-host gate"), a repo lock
+// by its repository ("LOCK app main"); a host lock answers to no repository.
+func TestRepoLock_Title(t *testing.T) {
+	repo := RepoLock{Name: "main", Aliases: []RepoLockAlias{{Kind: RepoLockAliasOrigin, Alias: "github.com/example/app"}}}
+	require.Equal(t, "LOCK app main", repo.Title())
+	require.False(t, repo.IsHost())
+	host := RepoLock{Kind: RepoLockKindHost, Host: "example-host", Name: "gate", Slots: 2}
+	require.Equal(t, "example-host gate", host.Label())
+	require.Equal(t, "HOST example-host gate", host.Title())
+	require.Equal(t, "", host.Repo())
+	require.True(t, host.IsHost())
+}
+
+// A host lock is held while any hold is live and full while every slot is; a
+// lapsed hold counts for neither, and is still its session's (HoldOf) but no
+// live hold (HeldBy).
+func TestRepoLock_HostHolds(t *testing.T) {
+	now := time.Date(2026, 12, 10, 4, 0, 0, 0, time.UTC)
+	live, lapsed := now.Add(time.Minute), now
+	l := RepoLock{Kind: RepoLockKindHost, Host: "example-host", Name: "gate", Slots: 2, State: RepoLockActive,
+		Holds: []RepoLockHold{{Session: "a", LeaseExpiresAt: live}, {Session: "b", LeaseExpiresAt: lapsed}}}
+	require.True(t, l.HoldLive(now))
+	require.False(t, l.Full(now))
+	require.Len(t, l.LiveHolds(now), 1)
+	require.True(t, l.HeldBy("a", now))
+	_, ok := l.HoldOf("b")
+	require.True(t, ok)
+	require.False(t, l.HeldBy("b", now), "a lease ending exactly now is already dead")
+	require.False(t, l.HeldBy("", now))
+
+	l.Holds[1].LeaseExpiresAt = live
+	require.True(t, l.Full(now))
+	l.State = RepoLockRequested
+	require.False(t, l.HoldLive(now), "a declaration waiting for the owner is held by nobody")
+	require.False(t, l.HeldBy("a", now))
+
+	one := RepoLock{Kind: RepoLockKindHost, State: RepoLockActive, Holds: []RepoLockHold{{Session: "a", LeaseExpiresAt: live}}}
+	require.True(t, one.Full(now), "no slots means one")
 }

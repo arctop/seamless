@@ -253,10 +253,11 @@ on the console's Held screen.
 A session that loses a task claim it held - another session claims the task
 after its lease lapsed, the owner releases the claim, or the idle reaper
 releases a lapsed one - is told once, and so is one that loses a
-[repo lock](https://thereisnospoon.org/docs/concepts/repo-locks/) it held the same three ways. The next
+[repo lock](https://thereisnospoon.org/docs/concepts/repo-locks/) or a [host lock](https://thereisnospoon.org/docs/concepts/repo-locks/#host-locks)
+it held the same three ways. The next
 `SessionStart` (not a subagent's) or `UserPromptSubmit` of its conversation
 leads its injection with a `Seamless: Claim lost: ...` line (`Lock lost: ...`
-for a lock) naming the task or lock, when, the session that took it when this
+for a lock, naming `repo lock <id>` or `host lock <id>`) naming the task or lock, when, the session that took it when this
 one may see it, and what to do; a Seamless tool result may carry
 it first instead, and whichever does carries it alone. The conversation's
 sessions are its ambient session and every explicit session `session_start`

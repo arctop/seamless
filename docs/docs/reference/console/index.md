@@ -2105,18 +2105,21 @@ that holds it with since and until, or when it lapsed, each with its date (and
 the restricted account that session belongs to, when it is one), the lock's
 queue while sessions wait for it (how many, and the next one, with its account
 when it is a restricted account's), the repository identities that resolve to
-it, and the projects whose restricted accounts may hold it. A lock belongs to
-no project, so the page lists every one; a holder or a next waiter in a project
-this browser has not unlocked reads "a session this console does not show",
-and such a listed project is left out.
+it, and the projects whose restricted accounts may hold it. A host lock
+(**HOST example-host gate**) shows its machine, how many of its slots are held,
+and each hold, live or lapsed, with its session, since and until. A lock belongs
+to no project, so the page lists every one; a holder or a next waiter in a
+project this browser has not unlocked reads "a session this console does not
+show", and such a listed project is left out.
 
 - **Waiting for your approval** - the declarations restricted accounts filed:
   nobody can hold one until you **Approve** it, and **Discard** leaves the
   repository free to be declared again. The sidebar badge counts them.
-- **Force release** - on a held or lapsed lock: ends the hold whoever holds it.
-  The agent that held it is not told, so release a lock only when its holder is
-  gone or stuck. On a live hold it asks in the page first; a lapsed one is
-  released at once.
+- **Force release** - on a held or lapsed lock: ends the hold whoever holds it,
+  and every hold of a host lock. The agent that held it hears of it only at its
+  next Seamless call, and may be in the middle of its work, so release a lock
+  only when its holder is gone or stuck. On a live hold it asks in the page
+  first; a lapsed one is released at once.
 
 `/console/locks/{id}` is the same page with that lock marked; with
 `?format=json`, the lock alone.
