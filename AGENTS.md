@@ -78,6 +78,10 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
 
 - SQLite with WAL mode and foreign keys ON, set by Go on connection open (never
   in migration SQL). Single `seam.db` at `{data_dir}/seam.db`. `SetMaxOpenConns(1)`.
+  Reads that must not hold that connection (the event-log walks, the hooks'
+  features and repo-map lookups) go through `readHandle(db)`: a read-only pool
+  beside the writer, opened on first use and closed with the handle
+  (internal/store/hookread.go).
 - Migrations: numbered SQL files under `internal/store/migrations/`, embedded via
   `go:embed` and registered in the `Migrations()` list. Each runs once, inside a
   transaction, tracked in `schema_migrations`. NEVER edit an applied migration;

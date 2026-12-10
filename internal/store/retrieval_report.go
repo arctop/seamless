@@ -138,6 +138,9 @@ type memMeta struct {
 // toward the volume total and the trend, but drop out of the by-kind and
 // most-injected breakdowns (scoped to active memories).
 func BuildRetrievalReport(ctx context.Context, db *sql.DB, w RetrievalWindow, topN int) (RetrievalReport, error) {
+	// Every read here walks a window of the event log or the index: beside
+	// the writer (readHandle), never holding it.
+	db = readHandle(db)
 	if topN <= 0 {
 		topN = 12
 	}
@@ -439,6 +442,7 @@ func countEventsSince(ctx context.Context, db *sql.DB, kind core.EventKind, sinc
 // beside it. Injections of archived/unknown ids -- which have no active project --
 // are excluded (unlike the global trend, they cannot be attributed to a slice).
 func ProjectRetrievalTrend(ctx context.Context, db *sql.DB, w RetrievalWindow, project string) ([]TrendBucket, error) {
+	db = readHandle(db) // as BuildRetrievalReport's reads
 	meta, err := activeMemoryMeta(ctx, db)
 	if err != nil {
 		return nil, err
@@ -702,7 +706,7 @@ func activeMemoryMeta(ctx context.Context, db *sql.DB) (map[string]memMeta, erro
 // recall hit, a prompt-recall match, or an explicit read -- since the cutoff.
 // Passive briefing injections do not count, mirroring the utility score.
 func DemandItemIDsSince(ctx context.Context, db *sql.DB, since time.Time) (map[string]struct{}, error) {
-	rows, err := db.QueryContext(ctx, `
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT kind, item_id, payload FROM events
 		WHERE kind IN (?, ?) AND ts >= ?`,
 		string(core.EventInjected), string(core.EventMemoryRead), core.FormatTime(since))
@@ -754,7 +758,7 @@ type RecallMiss struct {
 // oldest first. Rows whose payload carries no query text are unusable for
 // clustering and are skipped.
 func RecallMissesSince(ctx context.Context, db *sql.DB, since time.Time) ([]RecallMiss, error) {
-	rows, err := db.QueryContext(ctx, `
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT ts, session_id, project_slug, payload FROM events
 		WHERE kind = ? AND ts >= ? ORDER BY ts`,
 		string(core.EventRecallMiss), core.FormatTime(since))
@@ -804,7 +808,7 @@ type AgentError struct {
 // oldest first. Rows without an error or tool name are unusable for clustering
 // and are skipped.
 func ToolErrorsSince(ctx context.Context, db *sql.DB, since time.Time) ([]AgentError, error) {
-	rows, err := db.QueryContext(ctx, `
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT ts, session_id, project_slug, payload FROM events
 		WHERE kind = ? AND ts >= ? ORDER BY ts`,
 		string(core.EventToolCall), core.FormatTime(since))
@@ -846,7 +850,7 @@ func ToolErrorsSince(ctx context.Context, db *sql.DB, since time.Time) ([]AgentE
 // HookErrorsSince returns the hook.error events at or after the cutoff, oldest
 // first. Rows without a stage or error are skipped.
 func HookErrorsSince(ctx context.Context, db *sql.DB, since time.Time) ([]AgentError, error) {
-	rows, err := db.QueryContext(ctx, `
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT ts, session_id, project_slug, payload FROM events
 		WHERE kind = ? AND ts >= ? ORDER BY ts`,
 		string(core.EventHookError), core.FormatTime(since))
@@ -894,7 +898,7 @@ type RecallHitQuery struct {
 // miss groups whose query also succeeds sometimes -- an intermittent miss is a
 // ranking problem, not a knowledge gap.
 func RecallHitQueriesSince(ctx context.Context, db *sql.DB, since time.Time) ([]RecallHitQuery, error) {
-	rows, err := db.QueryContext(ctx, `
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT project_slug, payload FROM events WHERE kind = ? AND ts >= ?`,
 		string(core.EventInjected), core.FormatTime(since))
 	if err != nil {
@@ -928,7 +932,7 @@ func RecallHitQueriesSince(ctx context.Context, db *sql.DB, since time.Time) ([]
 // BriefingExposureSince counts, per item id, session-start briefing injections
 // since the cutoff -- the exposure denominator for dead-weight detection.
 func BriefingExposureSince(ctx context.Context, db *sql.DB, since time.Time) (map[string]int, error) {
-	rows, err := db.QueryContext(ctx, `
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT item_id, payload FROM events WHERE kind = ? AND ts >= ?`,
 		string(core.EventInjected), core.FormatTime(since))
 	if err != nil {

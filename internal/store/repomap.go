@@ -212,7 +212,7 @@ func reshapeMangledPOSIXRows(ctx context.Context, tx *sql.Tx, localHost string) 
 // mirror is folded into the unnamed ("") host bucket, so a database that has not
 // been adopted yet still reports its mappings.
 func RepoMapRows(ctx context.Context, db *sql.DB) ([]RepoMapRow, error) {
-	rows, err := repoMapSnapshot(ctx, db)
+	rows, err := repoMapSnapshot(ctx, readHandle(db))
 	if err != nil {
 		return nil, err
 	}
@@ -235,8 +235,12 @@ func RepoMapRows(ctx context.Context, db *sql.DB) ([]RepoMapRow, error) {
 // An empty host resolves against the unnamed bucket, which carries the legacy
 // JSON mirror -- so a caller that does not know its own machine still sees this
 // daemon's own map, exactly as before host scoping.
+//
+// It reads through the read pool (readHandle), as RepoMapRows and
+// RepoRootsForProject do: the hooks resolve a cwd on every call, and must not
+// wait for a long statement on the writer.
 func ResolveProjectForCWD(ctx context.Context, db *sql.DB, host, cwd string) (string, error) {
-	rows, err := repoMapSnapshot(ctx, db)
+	rows, err := repoMapSnapshot(ctx, readHandle(db))
 	if err != nil {
 		return "", err
 	}
@@ -248,7 +252,7 @@ func ResolveProjectForCWD(ctx context.Context, db *sql.DB, host, cwd string) (st
 // out-of-tree worktrees). The gardener's ship-evidence pass reads it with the
 // LOCAL host, because it goes on to open those paths on this machine.
 func RepoRootsForProject(ctx context.Context, db *sql.DB, host string) (map[string][]string, error) {
-	rows, err := repoMapSnapshot(ctx, db)
+	rows, err := repoMapSnapshot(ctx, readHandle(db))
 	if err != nil {
 		return nil, err
 	}

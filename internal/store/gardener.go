@@ -488,9 +488,11 @@ type MemoryVector struct {
 // ActiveMemoryVectors returns the vectors of all active memories embedded under
 // model, oldest-created first (stable ordering for deterministic pairing). It
 // joins the embeddings table, so a memory with no vector for that model is
-// omitted (the gardener simply cannot dedup it semantically).
+// omitted (the gardener simply cannot dedup it semantically). The scan reads
+// every vector (kilobytes each): beside the writer (readHandle), never holding
+// it.
 func ActiveMemoryVectors(ctx context.Context, db *sql.DB, model string) ([]MemoryVector, error) {
-	rows, err := db.QueryContext(ctx, `
+	rows, err := readHandle(db).QueryContext(ctx, `
 		SELECT m.id, m.project, m.name, m.description, m.kind, m.updated_at, e.vec
 		FROM memories_index m
 		JOIN embeddings e ON e.item_id = m.id

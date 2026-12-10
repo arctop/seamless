@@ -28988,7 +28988,11 @@ Always go through them.
 ## Database rules
 
 - **WAL and foreign keys are set by Go on connection open**, never in migration
-  SQL. One `seam.db` at `{data_dir}/seam.db`, with `SetMaxOpenConns(1)`.
+  SQL. One `seam.db` at `{data_dir}/seam.db`, with `SetMaxOpenConns(1)`. Reads
+  that must not hold that connection (the event-log walks, the hooks' features
+  and repo-map lookups) go through `readHandle(db)`: a read-only pool beside
+  the writer, opened on first use and closed with the handle
+  (`internal/store/hookread.go`).
 - **Migrations are numbered SQL files** under `internal/store/migrations/`,
   embedded with `go:embed` and registered in the `Migrations()` list. Each runs
   once, inside a transaction, tracked in `schema_migrations`.
