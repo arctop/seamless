@@ -2336,6 +2336,21 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.12.3 {#v0-12-3}
+
+Released 2026-12-10 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.3)
+
+### Features
+
+- feat(tool-rules): a trigger's own message; no drafts for MCP calls or after a removal
+- feat(console): mishaps by hazard, over time and by project (#71)
+
+### Fixes
+
+- fix(store): hook reads and long walks use a read pool beside the writer
+- fix(hooks): record hook errors and rule matches past a hook's deadline
+- fix(hooks): a tool-rule warning no longer claims the command ran
+
 ## v0.12.2 {#v0-12-2}
 
 Released 2026-12-09 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.2)
