@@ -32,6 +32,7 @@ var publishedKnobs = []string{
 var inheritedKnobs = map[string]func(agentskills.Options) bool{
 	"SEAMLESS_NO_ONBOARD_SKILL":  func(o agentskills.Options) bool { return o.SkipOnboard },
 	"SEAMLESS_NO_RESEARCH_SKILL": func(o agentskills.Options) bool { return o.SkipResearch },
+	"SEAMLESS_NO_MISHAPS_SKILL":  func(o agentskills.Options) bool { return o.SkipMishaps },
 }
 
 // installerCode returns an installer's code lines: everything but comments, so

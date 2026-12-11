@@ -60,6 +60,7 @@
 #                                     would pick them
 #   $env:SEAMLESS_NO_ONBOARD_SKILL=1  skip the one-shot seam-onboard skill
 #   $env:SEAMLESS_NO_RESEARCH_SKILL=1 skip the recurring seam-research skill
+#   $env:SEAMLESS_NO_MISHAPS_SKILL=1  skip the recurring seam-mishaps skill
 #   $env:SEAMLESS_NO_SERVICE=1        skip the service; install the binaries and stop
 #   $env:SEAMLESS_SETUP               the answer to `seamlessd setup`'s question,
 #                                     how this computer uses Seamless, for a

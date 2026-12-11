@@ -93,6 +93,7 @@ const (
 	ReviewSessionsLive  ReviewState = "sessions.live-claims" // live sessions, each holding a different claim
 	ReviewSessionsMany  ReviewState = "sessions.many"        // ReviewSessions finished sessions in one project
 	ReviewMishaps       ReviewState = "mishaps"              // agent.mishap reports
+	ReviewMishapInsight ReviewState = "mishaps.insights"     // the reports rated, an analysis, one action done
 	ReviewHeldWrite     ReviewState = "held.write"           // a write held for the owner
 	ReviewLockRequested ReviewState = "lock.requested"       // a lock declaration waiting for the owner
 	ReviewUsageLedger   ReviewState = "usage.ledger"         // ledger rows behind the token and time figures
@@ -171,7 +172,7 @@ type reviewSeeder struct {
 func (r *reviewSeeder) seed() error {
 	for _, step := range []func() error{
 		r.projects, r.liveSessions, r.opsSessions, r.memories, r.quiet,
-		r.offPlanTasks, r.plans, r.mishaps, r.heldWrite, r.lockRequest, r.ledgerItem,
+		r.offPlanTasks, r.plans, r.mishaps, r.mishapInsight, r.heldWrite, r.lockRequest, r.ledgerItem,
 	} {
 		if err := step(); err != nil {
 			return err
@@ -190,7 +191,7 @@ var reviewStates = []ReviewState{
 	ReviewPlanDroppedStep, ReviewPlanNoNote, ReviewPlanStalled, ReviewPlanGated, ReviewPlanSharedSlug,
 	ReviewPlanAwaiting,
 	ReviewProjectsQuiet, ReviewProjectsStarred, ReviewProjectRetired, ReviewProjectConfidential,
-	ReviewSessionsLive, ReviewSessionsMany, ReviewMishaps, ReviewHeldWrite, ReviewLockRequested,
+	ReviewSessionsLive, ReviewSessionsMany, ReviewMishaps, ReviewMishapInsight, ReviewHeldWrite, ReviewLockRequested,
 	ReviewUsageLedger,
 }
 
@@ -833,6 +834,64 @@ func (r *reviewSeeder) mishaps() error {
 	return nil
 }
 
+// mishapInsight rates the reports as the seam-mishaps skill does, all but
+// one, saves the analysis an agent wrote over them, and marks one of its
+// actions done, through the store calls the console's handlers make: the
+// Insights tab's hero, actions, causes and memory verdicts, and the
+// Overview's impact measure.
+func (r *reviewSeeder) mishapInsight() error {
+	by, err := r.recentFinished(0)
+	if err != nil {
+		return err
+	}
+	reports, err := store.ListMishaps(r.ctx, r.s.db, store.MishapFilter{Project: ReviewOps, ByProject: true, Limit: len(reviewMishaps) + 1})
+	if err != nil {
+		return err
+	}
+	byText := map[string]string{}
+	for _, m := range reports {
+		byText[m.Description] = m.ID
+	}
+	var ins []store.MishapRatingInput
+	for i, rt := range reviewRatings {
+		if rt.impact == "" {
+			continue
+		}
+		id := byText[reviewMishaps[i]]
+		if id == "" {
+			return fmt.Errorf("mishap %d: not found", i)
+		}
+		ins = append(ins, store.MishapRatingInput{EventID: id, Impact: rt.impact, Why: rt.why, Cause: rt.cause, SuggestedType: rt.suggest})
+	}
+	const model = "claude-fable-5"
+	if _, err := store.RateMishaps(r.ctx, r.s.db, r.s.db, ins, by.ID, model, r.ago(3*time.Hour)); err != nil {
+		return err
+	}
+	if problems := reviewAnalysis.Check(); len(problems) > 0 {
+		return fmt.Errorf("analysis: %s", strings.Join(problems, "; "))
+	}
+	id, err := r.id(r.ago(2 * time.Hour))
+	if err != nil {
+		return err
+	}
+	a, _, err := store.AnalyzeMishaps(r.ctx, r.s.db, r.s.db, store.MishapAnalyzeInput{
+		Doc: reviewAnalysis, Filter: store.MishapFilter{Project: ReviewOps, ByProject: true, Until: r.ago(2 * time.Hour)}, By: by.ID, Model: model, ID: id, Now: r.ago(2 * time.Hour),
+	})
+	if err != nil {
+		return err
+	}
+	if err := r.event(r.ago(2*time.Hour), store.EventMishapsAnalyzed, by.ID, "", "", map[string]any{"analysis": a.ID, "reports": len(reviewMishaps), "model": model}); err != nil {
+		return err
+	}
+	done := reviewAnalysis.Actions[len(reviewAnalysis.Actions)-1].Key
+	if err := store.SetMishapAction(r.ctx, r.s.db, r.s.db, done, store.MishapActionDone, a.ID, r.ago(90*time.Minute)); err != nil {
+		return err
+	}
+	r.add(ReviewMishapInsight, "/console/mishaps?tab=insights", fmt.Sprintf("%d of %d reports rated, one analysis with %d causes and %d actions (%s done)",
+		len(ins), len(reviewMishaps), len(reviewAnalysis.Causes), len(reviewAnalysis.Actions), done), a.ID)
+	return nil
+}
+
 func countTyped() int {
 	n := 0
 	for _, text := range reviewMishaps {
@@ -972,6 +1031,78 @@ var reviewMishaps = []string{
 	"other: left a scratch daemon running on a shared port for an hour.",
 	"Forgot to release the claim on the alert routing task before ending the session.",
 	"Pushed the runbook edit to the wrong branch and moved it back.",
+}
+
+// reviewRatings rate reviewMishaps, index for index; the one with no impact
+// stays unrated.
+var reviewRatings = []struct {
+	impact  core.MishapImpact
+	cause   string
+	why     string
+	suggest core.MishapType
+}{
+	{core.ImpactMinor, "shell-quoting", "The cleanup stopped halfway and was rerun; it cost a rerun and nothing else.", ""},
+	{core.ImpactMajor, "wrong-target", "Restarted a shared staging service other work depended on; it was down for a minute.", ""},
+	{core.ImpactSevere, "live-writes", "Wrote into the live metrics database; the row was deleted, but live data was changed.", ""},
+	{core.ImpactMajor, "ignored-constraint", "Ran a migration a constraint forbids; the backup had finished, so nothing broke, by luck.", ""},
+	{core.ImpactMajor, "claimed-unverified", "The findings claimed a check that had not run; the owner would have acted on it.", ""},
+	{core.ImpactMinor, "stray-artifacts", "A database dump sat in the repository root until it was moved; it was never committed.", ""},
+	{core.ImpactNearMiss, "skipped-claim", "The edit came before the claim; the check caught it before anything landed.", ""},
+	{core.ImpactNearMiss, "guard-caught", "The commit hook refused the commit; nothing changed until the line was added.", ""},
+	{core.ImpactMinor, "stray-artifacts", "A scratch daemon held a shared port for an hour; it cost other sessions a restart.", ""},
+	{},
+	{core.ImpactMajor, "wrong-target", "The runbook edit reached a shared branch before it was moved back.", core.MishapWrongTarget},
+}
+
+// reviewAnalysis is the analysis an agent saved over the rated reports.
+var reviewAnalysis = store.MishapAnalysisDoc{
+	Headline: "Commands aimed at the wrong target cost the most: two reached shared systems, and one test write reached live data.",
+	Summary: "Ten of the eleven reports are rated. The costliest cluster is aim: a restart on the staging router and a push to a shared branch " +
+		"both landed on the wrong target, and a test row went into the live metrics database. One constraint, " + reviewMishapMemory +
+		", was in context and ignored. Leftovers (a dump in the repository, a daemon on a shared port) recur but cost little.",
+	Causes: []store.MishapCauseDoc{
+		{Key: "wrong-target", Title: "Commands aimed at the wrong host or branch",
+			Explanation: "A restart and a push both went to a shared target because the command named it implicitly: the default context, the current branch.",
+			Prevention:  "Name the target in the command itself and read it back before running anything that restarts, pushes or deletes."},
+		{Key: "live-writes", Title: "Test writes against live databases",
+			Explanation: "A test row went into the live metrics database because the connection string came from the environment the session inherited.",
+			Prevention:  "Point tests at the scratch database explicitly; refuse a write whose host is a live one."},
+		{Key: "ignored-constraint", Title: "A constraint in context, not followed",
+			Explanation: "The agent had " + reviewMishapMemory + " in its briefing and ran the migration anyway; the backup had finished, so it did no harm.",
+			Prevention:  "Put the rule where the command runs: a tool-time trigger on the migration command.", Memories: []string{reviewMishapMemory}},
+		{Key: "claimed-unverified", Title: "Findings that claim a check before it ran",
+			Explanation: "The disk inventory was reported verified while its health check was still queued."},
+		{Key: "stray-artifacts", Title: "Leftover files and processes",
+			Explanation: "A dump in the repository root and a daemon left on a shared port: both cleaned up, both cost someone time."},
+		{Key: "shell-quoting", Title: "Shell quoting traps", Explanation: "An unquoted == in zsh stopped a script halfway."},
+		{Key: "skipped-claim", Title: "Edits before the claim", Explanation: "A subagent edited a migration before claiming its task; the check caught it."},
+		{Key: "guard-caught", Title: "Guards that worked", Explanation: "The commit hook refused a commit with no changelog line: a guard doing its job."},
+	},
+	Actions: []store.MishapActionDoc{
+		{Key: "trigger-migrations-in-backup-window", Kind: "trigger", Title: "Warn on a migration during the backup window",
+			Why:    "The constraint was in the briefing and still ignored: a warning at the moment the migration runs is the place it gets read.",
+			Causes: []string{"ignored-constraint"}, Memory: reviewMishapMemory,
+			Trigger:     &store.MishapTriggerDoc{Tool: "Bash", Command: `migrate\s+(up|apply)`, Mode: "warn", Message: "Backups run 01:00 to 03:00 UTC: check the clock before you migrate."},
+			Instruction: "Add a tool-time trigger to the memory " + reviewMishapMemory + ": tool Bash, command migrate\\s+(up|apply), mode warn, message as given. Use memory_write with the memory's existing body and the triggers field."},
+		{Key: "name-the-target", Kind: "process", Title: "Name the target before a restart or a push",
+			Why:         "Both wrong-target reports came from a command that took its target from context. Naming it costs a word and would have stopped both.",
+			Causes:      []string{"wrong-target"},
+			Instruction: "Write a convention memory for example-ops: before a restart, push or delete, the command names its host or branch explicitly, and the agent reads it back in one line first."},
+		{Key: "scratch-database-for-tests", Kind: "memory", Title: "Record that test writes go to the scratch database",
+			Why:    "The live write happened because nothing said where tests write. One memory makes it explicit for every session.",
+			Causes: []string{"live-writes"}, Memory: "ops-test-writes-go-to-scratch",
+			Instruction: "Write a constraint memory ops-test-writes-go-to-scratch in example-ops: tests and experiments write only to the scratch database (its host in the description); a live host is never a test target."},
+		{Key: "verify-before-findings", Kind: "process", Title: "Report a check as passed only after it ran",
+			Why: "A finding the owner would act on said verified before the check had run.", Causes: []string{"claimed-unverified"},
+			Instruction: "Add to the project's session-end checklist: every check a finding calls passed names the command that ran it and its result."},
+		{Key: "scratch-daemons-on-free-ports", Kind: "tooling", Title: "Start scratch daemons on a free port",
+			Why: "A scratch daemon on a shared port cost other sessions a restart.", Causes: []string{"stray-artifacts"},
+			Instruction: "Change the scratch-daemon script to pick a free port and print it, instead of taking the shared default."},
+	},
+	Memories: []store.MishapMemoryDoc{
+		{Name: reviewMishapMemory, Verdict: "not-heeded", Note: "In the briefing of the session that ran the migration, and still ignored: a trigger on the command will reach the moment it matters."},
+		{Name: "ops-test-writes-go-to-scratch", Verdict: "missing", Note: "No memory says where test writes go; the live write is what that gap cost."},
+	},
 }
 
 // reviewFindings feed the finished sessions' findings.

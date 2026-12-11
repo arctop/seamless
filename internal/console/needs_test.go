@@ -513,10 +513,10 @@ func TestNdMishaps_MarkReviewedClearsTheItem(t *testing.T) {
 	require.Equal(t, "1 mishap to review", card.Title)
 	require.Contains(t, card.Sub, "latest live-state ")
 	require.Contains(t, card.Sub, "since you marked them reviewed")
-	html = getHTMLBody(t, c.mux, "/console/mishaps")
-	require.Contains(t, html, `<span class="badge warn mishap-new"`, "the new report is marked")
-	require.Equal(t, 1, strings.Count(html, "mishap-new\""), "only the new one")
-	require.Contains(t, html, "new since the last one you marked reviewed, from ")
+	html = getHTMLBody(t, c.mux, "/console/mishaps?tab=reports")
+	require.Contains(t, html, `<span class="ms-new">new</span>`, "the new report is marked")
+	require.Equal(t, 1, strings.Count(html, `class="ms-new"`), "only the new one")
+	require.Contains(t, html, "new report since the last one you marked reviewed, from ")
 	_ = newID
 
 	// A stale page's mark through an older report changes nothing.

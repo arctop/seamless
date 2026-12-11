@@ -149,5 +149,5 @@ func TestMishapsParse_RefusesBadFlags(t *testing.T) {
 // seam mishaps sits with the other observability commands.
 func TestMishaps_InTheObservabilityGroup(t *testing.T) {
 	require.Equal(t, groupObservability, mishapsCmd.group)
-	require.Contains(t, helpText(), "seam mishaps [--days N] [--hazard HAZARD] [--json] [--project SLUG] [--type TYPE]")
+	require.Contains(t, helpText(), "seam mishaps [--days N] [--hazard HAZARD] [--impact IMPACT] [--json] [--project SLUG] [--type TYPE]")
 }

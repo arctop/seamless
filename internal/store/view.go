@@ -131,6 +131,16 @@ var viewTables = []struct {
 	// A drop record (migration 068) is about one member and one channel's
 	// post: hidden with the session or the channel's home.
 	{"board_drops", "session_id NOT IN %[2]s AND channel_id NOT IN " + hiddenBoardChannelsSQL},
+	// Mishap impact (migration 072). A rating is about one report: hidden
+	// with the report's project and session (copied from its event), and
+	// with the rating session, whose words its why is. An analysis reads
+	// many projects' reports and names each one in its payload: any hidden
+	// slug or item there hides it, as a proposal's payload does, and so does
+	// its session. An action's decision is hidden with the analysis it was
+	// made from.
+	{"mishap_ratings", "project_slug NOT IN %[1]s AND session_id NOT IN %[2]s AND rated_by NOT IN %[2]s"},
+	{"mishap_analyses", payloadVisible + " AND session_id NOT IN %[2]s"},
+	{"mishap_actions", "analysis_id NOT IN " + hiddenMishapAnalysesSQL},
 	// Warrants (migration 066): a warrant is filed from its requesting
 	// session's home project, and is hidden with it; its proofs, transitions,
 	// receipt and prechecks are hidden with the warrant.
@@ -144,6 +154,11 @@ var viewTables = []struct {
 // hiddenBoardChannelsSQL is the channels homed in a hidden project, for the
 // board's views (a fmt verb, filled with the hidden-slug set).
 const hiddenBoardChannelsSQL = `(SELECT id FROM main.board_channels WHERE home_project IN %[1]s AND id IS NOT NULL)`
+
+// hiddenMishapAnalysesSQL is the mishap analyses the mishap_analyses view
+// hides, by id: the complement of its predicate, over the main table.
+const hiddenMishapAnalysesSQL = `(SELECT id FROM main.mishap_analyses WHERE id IS NOT NULL AND NOT (` +
+	payloadVisible + ` AND session_id NOT IN %[2]s))`
 
 // hiddenWarrantsSQL is the warrants filed from a hidden project, by id.
 const hiddenWarrantsSQL = `(SELECT id FROM main.warrants WHERE project IN %[1]s AND id IS NOT NULL)`

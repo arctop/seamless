@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -105,6 +106,16 @@ type MishapFilter struct {
 	// level rates (other and untyped), or "" for every report. With Type it
 	// narrows Type's reports further.
 	Hazard string
+	// Impact keeps the reports of one impact: a core.MishapImpacts level (the
+	// reports an agent rated so), core.MishapNotRated for the reports no agent
+	// has rated, or "" for every report.
+	Impact string
+	// Cause keeps the reports a rating grouped under one recurring cause (a
+	// slug), "" for every report.
+	Cause string
+	// Query keeps the reports whose text holds it, case-insensitively for
+	// ASCII letters (LIKE); "" for every report.
+	Query string
 	// Since keeps the reports recorded at or after it; zero is all time.
 	Since time.Time
 	// Until keeps the reports recorded before it; zero is no upper bound. A
@@ -112,6 +123,9 @@ type MishapFilter struct {
 	Until time.Time
 	// Limit caps the rows ListMishaps returns (default 200). The tally ignores it.
 	Limit int
+	// Offset skips that many of the rows f selects before ListMishaps returns
+	// any: a page of the list. Zero is the first page.
+	Offset int
 }
 
 // MishapReport is one agent.mishap event as the listing reads it.
@@ -135,6 +149,9 @@ type MishapReport struct {
 	Description string
 	// ItemIDs are the memories the report named, matched once at ingestion.
 	ItemIDs []string
+	// Rating is what an agent judged the report cost (mishap_impact.go), nil
+	// while no agent has rated it.
+	Rating *MishapRating
 }
 
 // MishapTally counts mishap reports for the listing's chips and its memories
@@ -152,27 +169,51 @@ type MishapTally struct {
 
 // mishapTypeSQL is a mishap event's recorded type in SQL: its payload's type,
 // or the empty string for a payload with none or one that is not JSON.
-const mishapTypeSQL = `COALESCE(CASE WHEN json_valid(payload) THEN json_extract(payload, '$.type') END, '')`
+const mishapTypeSQL = `COALESCE(CASE WHEN json_valid(e.payload) THEN json_extract(e.payload, '$.type') END, '')`
+
+// mishapFrom is the FROM clause every listing and count reads: the mishap
+// events (alias e) beside their ratings (alias r, NULL while unrated).
+const mishapFrom = ` FROM events e LEFT JOIN mishap_ratings r ON r.event_id = e.id `
 
 // mishapWhere builds the WHERE clause (without the keyword) and its arguments
-// for f. withKind false leaves f.Type and f.Hazard out, for the counts by type.
+// for f, over mishapFrom's aliases. withKind false leaves out every filter
+// that narrows which reports of the scope and window are meant (Type, Hazard,
+// Impact, Cause and Query), for the counts that cover them all.
 func mishapWhere(f MishapFilter, withKind bool) (string, []any, error) {
-	where := `kind = ?`
+	where := `e.kind = ?`
 	args := []any{string(core.EventAgentMishap)}
 	if f.ByProject {
-		where += ` AND project_slug = ?`
+		where += ` AND e.project_slug = ?`
 		args = append(args, f.Project)
 	}
 	if !f.Since.IsZero() {
-		where += ` AND ts >= ?`
+		where += ` AND e.ts >= ?`
 		args = append(args, core.FormatTime(f.Since))
 	}
 	if !f.Until.IsZero() {
-		where += ` AND ts < ?`
+		where += ` AND e.ts < ?`
 		args = append(args, core.FormatTime(f.Until))
 	}
 	if !withKind {
 		return where, args, nil
+	}
+	switch imp := core.MishapImpact(f.Impact); {
+	case f.Impact == "":
+	case imp.Valid():
+		where += ` AND r.impact = ?`
+		args = append(args, string(imp))
+	case f.Impact == core.MishapNotRated:
+		where += ` AND r.event_id IS NULL`
+	default:
+		return "", nil, fmt.Errorf("invalid mishap impact %q", f.Impact)
+	}
+	if f.Cause != "" {
+		where += ` AND r.cause = ?`
+		args = append(args, f.Cause)
+	}
+	if q := strings.TrimSpace(f.Query); q != "" {
+		where += ` AND CASE WHEN json_valid(e.payload) THEN json_extract(e.payload, '$.description') END LIKE ? ESCAPE '\'`
+		args = append(args, "%"+escapeLikePrefix(q)+"%")
 	}
 	if f.Type != "" {
 		switch typ := core.MishapType(f.Type); {
@@ -237,8 +278,8 @@ func ListMishaps(ctx context.Context, db *sql.DB, f MishapFilter) ([]MishapRepor
 	if limit <= 0 {
 		limit = mishapListLimit
 	}
-	rows, err := db.QueryContext(ctx, `SELECT id, ts, session_id, project_slug, payload FROM events
-		WHERE `+where+` ORDER BY ts DESC, id DESC LIMIT ?`, append(args, limit)...)
+	rows, err := db.QueryContext(ctx, `SELECT e.id, e.ts, e.session_id, e.project_slug, e.payload, `+ratingColumns+
+		mishapFrom+`WHERE `+where+` ORDER BY e.ts DESC, e.id DESC LIMIT ? OFFSET ?`, append(args, limit, max(f.Offset, 0))...)
 	if err != nil {
 		return nil, fmt.Errorf("store.ListMishaps: %w", err)
 	}
@@ -248,14 +289,18 @@ func ListMishaps(ctx context.Context, db *sql.DB, f MishapFilter) ([]MishapRepor
 		var (
 			r           MishapReport
 			ts, payload string
+			rc          ratingCols
 		)
-		if err := rows.Scan(&r.ID, &ts, &r.SessionID, &r.Project, &payload); err != nil {
+		if err := rows.Scan(append([]any{&r.ID, &ts, &r.SessionID, &r.Project, &payload}, rc.dest()...)...); err != nil {
 			return nil, fmt.Errorf("store.ListMishaps: scan: %w", err)
 		}
 		if r.At, err = core.ParseTime(ts); err != nil {
 			return nil, fmt.Errorf("store.ListMishaps: event %s: %w", r.ID, err)
 		}
 		decodeMishap(payload, &r)
+		if r.Rating, err = rc.rating(r.ID, r.Project, r.SessionID); err != nil {
+			return nil, fmt.Errorf("store.ListMishaps: %w", err)
+		}
 		out = append(out, r)
 	}
 	if err := rows.Err(); err != nil {
@@ -321,8 +366,8 @@ func countMishapTypes(ctx context.Context, db *sql.DB, f MishapFilter) (map[core
 	if err != nil {
 		return nil, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT `+mishapTypeSQL+` AS t, COUNT(*) FROM events
-		WHERE `+where+` GROUP BY t`, args...)
+	rows, err := db.QueryContext(ctx, `SELECT `+mishapTypeSQL+` AS t, COUNT(*)`+mishapFrom+
+		`WHERE `+where+` GROUP BY t`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("by type: %w", err)
 	}
@@ -356,9 +401,9 @@ func countMishapMemories(ctx context.Context, db *sql.DB, f MishapFilter) (map[s
 	if err != nil {
 		return nil, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT j.value, COUNT(DISTINCT events.id) FROM events,
-		json_each(CASE WHEN json_valid(events.payload) AND json_type(events.payload, '$.item_ids') = 'array'
-			THEN json_extract(events.payload, '$.item_ids') ELSE '[]' END) j
+	rows, err := db.QueryContext(ctx, `SELECT j.value, COUNT(DISTINCT e.id)`+mishapFrom+`,
+		json_each(CASE WHEN json_valid(e.payload) AND json_type(e.payload, '$.item_ids') = 'array'
+			THEN json_extract(e.payload, '$.item_ids') ELSE '[]' END) j
 		WHERE `+where+` AND j.type = 'text' AND j.value != '' GROUP BY j.value`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("by memory: %w", err)
@@ -381,12 +426,16 @@ func countMishapMemories(ctx context.Context, db *sql.DB, f MishapFilter) (map[s
 	return out, nil
 }
 
-// MishapStamp is one report as the charts read it: when, where and of what
-// type ("" for none, as MishapReport.Type).
+// MishapStamp is one report as the charts read it: when, where, of what type
+// ("" for none, as MishapReport.Type), and, once an agent rated it, its
+// impact and the recurring cause it was grouped under ("" while unrated).
 type MishapStamp struct {
+	ID      string
 	At      time.Time
 	Project string
 	Type    core.MishapType
+	Impact  core.MishapImpact
+	Cause   string
 }
 
 // ListMishapStamps returns every report f selects, oldest first (ties by id),
@@ -397,8 +446,8 @@ func ListMishapStamps(ctx context.Context, db *sql.DB, f MishapFilter) ([]Mishap
 	if err != nil {
 		return nil, fmt.Errorf("store.ListMishapStamps: %w", err)
 	}
-	rows, err := db.QueryContext(ctx, `SELECT ts, project_slug, `+mishapTypeSQL+` FROM events
-		WHERE `+where+` ORDER BY ts ASC, id ASC`, args...)
+	rows, err := db.QueryContext(ctx, `SELECT e.id, e.ts, e.project_slug, `+mishapTypeSQL+`, COALESCE(r.impact, ''), COALESCE(r.cause, '')`+
+		mishapFrom+`WHERE `+where+` ORDER BY e.ts ASC, e.id ASC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store.ListMishapStamps: %w", err)
 	}
@@ -406,11 +455,11 @@ func ListMishapStamps(ctx context.Context, db *sql.DB, f MishapFilter) ([]Mishap
 	var out []MishapStamp
 	for rows.Next() {
 		var (
-			ts  string
-			typ sql.NullString
-			st  MishapStamp
+			ts, impact string
+			typ        sql.NullString
+			st         MishapStamp
 		)
-		if err := rows.Scan(&ts, &st.Project, &typ); err != nil {
+		if err := rows.Scan(&st.ID, &ts, &st.Project, &typ, &impact, &st.Cause); err != nil {
 			return nil, fmt.Errorf("store.ListMishapStamps: scan: %w", err)
 		}
 		if st.At, err = core.ParseTime(ts); err != nil {
@@ -418,6 +467,9 @@ func ListMishapStamps(ctx context.Context, db *sql.DB, f MishapFilter) ([]Mishap
 		}
 		if t := core.MishapType(typ.String); t.Valid() {
 			st.Type = t
+		}
+		if i := core.MishapImpact(impact); i.Valid() {
+			st.Impact = i
 		}
 		out = append(out, st)
 	}
@@ -436,7 +488,7 @@ func FirstMishapAt(ctx context.Context, db *sql.DB, f MishapFilter) (time.Time, 
 		return time.Time{}, false, fmt.Errorf("store.FirstMishapAt: %w", err)
 	}
 	var ts sql.NullString
-	if err := db.QueryRowContext(ctx, `SELECT MIN(ts) FROM events WHERE `+where, args...).Scan(&ts); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT MIN(e.ts)`+mishapFrom+`WHERE `+where, args...).Scan(&ts); err != nil {
 		return time.Time{}, false, fmt.Errorf("store.FirstMishapAt: %w", err)
 	}
 	if !ts.Valid || ts.String == "" {

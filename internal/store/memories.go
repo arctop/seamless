@@ -193,6 +193,25 @@ func MemoryByName(ctx context.Context, db *sql.DB, project, name string) (core.M
 	return mems[0], true, nil
 }
 
+// MemoriesByName returns every active memory with an exact name, whatever its
+// project: the global one first, then by project. A name resolves to more
+// than one where several projects hold it.
+func MemoriesByName(ctx context.Context, db *sql.DB, name string) ([]core.Memory, error) {
+	rows, err := db.QueryContext(ctx, `SELECT `+memoryCols+`
+		FROM memories_index
+		WHERE name = ? AND invalid_at IS NULL
+		ORDER BY project <> '', project ASC, updated_at DESC, id DESC`, name)
+	if err != nil {
+		return nil, fmt.Errorf("store.MemoriesByName: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	mems, err := scanMemories(rows)
+	if err != nil {
+		return nil, fmt.Errorf("store.MemoriesByName: %w", err)
+	}
+	return mems, nil
+}
+
 // MemoryByNameIncludingInvalid returns the most recently updated memory with an
 // exact (project, name), whether or not it is still valid. It backs memory_read's
 // warning path: a superseded memory (which MemoryByName excludes) is still

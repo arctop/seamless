@@ -23,6 +23,7 @@ import (
 const (
 	OnboardName  = "seam-onboard"
 	ResearchName = "seam-research"
+	MishapsName  = "seam-mishaps"
 
 	OnboardMarker = ".seam-onboard-delivered"
 )
@@ -56,11 +57,13 @@ const (
 type Options struct {
 	HomeDir   string
 	CodexHome string
-	// SkipOnboard and SkipResearch are the owner's explicit per-skill opt-outs
-	// (SEAMLESS_NO_ONBOARD_SKILL / SEAMLESS_NO_RESEARCH_SKILL): that package is
-	// neither installed nor removed, because the owner has taken it over.
+	// SkipOnboard, SkipResearch and SkipMishaps are the owner's explicit
+	// per-skill opt-outs (SEAMLESS_NO_ONBOARD_SKILL, SEAMLESS_NO_RESEARCH_SKILL,
+	// SEAMLESS_NO_MISHAPS_SKILL): that package is neither installed nor
+	// removed, because the owner has taken it over.
 	SkipOnboard  bool
 	SkipResearch bool
+	SkipMishaps  bool
 	// DisabledSkills names the skills whose OPTIONAL feature is switched off --
 	// built by the caller from features.Registry() (Feature.Skill), so a future
 	// optional feature gates its skill by being registered rather than by a
@@ -84,6 +87,7 @@ type Result struct {
 	Root     string
 	Onboard  Action
 	Research Action
+	Mishaps  Action
 }
 
 // Removal reports what Remove found for one client. Skills lists package
@@ -108,6 +112,7 @@ func OptionsFromEnvironment() (Options, error) {
 		CodexHome:    strings.TrimSpace(os.Getenv("CODEX_HOME")),
 		SkipOnboard:  strings.TrimSpace(os.Getenv("SEAMLESS_NO_ONBOARD_SKILL")) != "",
 		SkipResearch: strings.TrimSpace(os.Getenv("SEAMLESS_NO_RESEARCH_SKILL")) != "",
+		SkipMishaps:  strings.TrimSpace(os.Getenv("SEAMLESS_NO_MISHAPS_SKILL")) != "",
 	}, nil
 }
 
@@ -132,7 +137,7 @@ func Root(client Client, opts Options) (string, error) {
 	}
 }
 
-// Install delivers both Seamless skills for client. The one-shot onboarding
+// Install delivers the Seamless skills for client. The one-shot onboarding
 // marker lives in each client root independently: using the Claude copy never
 // suppresses first delivery to Codex, and vice versa.
 //
@@ -143,7 +148,7 @@ func Install(client Client, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	result := Result{Root: root, Onboard: ActionSkipped, Research: ActionSkipped}
+	result := Result{Root: root, Onboard: ActionSkipped, Research: ActionSkipped, Mishaps: ActionSkipped}
 
 	if !opts.SkipOnboard {
 		result.Onboard, err = installOnboard(root)
@@ -155,6 +160,12 @@ func Install(client Client, opts Options) (Result, error) {
 		result.Research, err = syncRecurring(root, ResearchName, opts.disabled(ResearchName))
 		if err != nil {
 			return Result{}, fmt.Errorf("skills.Install %s: research: %w", client, err)
+		}
+	}
+	if !opts.SkipMishaps {
+		result.Mishaps, err = syncRecurring(root, MishapsName, opts.disabled(MishapsName))
+		if err != nil {
+			return Result{}, fmt.Errorf("skills.Install %s: mishaps: %w", client, err)
 		}
 	}
 	return result, nil
@@ -232,7 +243,7 @@ func Remove(client Client, opts Options, dryRun bool) (Removal, error) {
 		return Removal{}, err
 	}
 	result := Removal{Root: root}
-	for _, name := range []string{OnboardName, ResearchName} {
+	for _, name := range Published() {
 		target := filepath.Join(root, name)
 		present, err := exists(target)
 		if err != nil {

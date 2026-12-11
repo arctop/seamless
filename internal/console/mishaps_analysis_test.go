@@ -2,10 +2,10 @@ package console
 
 import (
 	"context"
+	"html/template"
 	"os"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -119,8 +119,8 @@ func TestMishapsPage_AnalysisByHazardOverTimeAndProject(t *testing.T) {
 		}
 		return ids
 	}())
-	require.Equal(t, 2, high.timelineTotal(), "the timeline draws what the filters select")
-	require.Len(t, high.Projects, 2, "demo's and the global scope's high-hazard reports")
+	require.Equal(t, 6, high.timelineTotal(), "the Overview's charts count the scope and window; a filter narrows the reports")
+	require.Len(t, high.Projects, 3)
 
 	var unrated msAnalysisJSON
 	getJSON(t, mux, "/console/mishaps?format=json&hazard=unrated", &unrated)
@@ -138,12 +138,18 @@ func TestMishapsPage_AnalysisByHazardOverTimeAndProject(t *testing.T) {
 	require.Equal(t, "hour", day.Bucket)
 	require.Equal(t, 5, day.timelineTotal())
 
-	// Nothing selected, nothing drawn.
+	// A filter that selects nothing empties the list, not the charts.
 	var none msAnalysisJSON
 	getJSON(t, mux, "/console/mishaps?format=json&hazard=critical", &none)
-	require.Empty(t, none.Timeline)
-	require.Empty(t, none.Bucket)
-	require.Empty(t, none.Projects)
+	require.Zero(t, none.Shown)
+	require.Empty(t, none.Mishaps)
+	require.Equal(t, 6, none.timelineTotal())
+
+	// No report in the scope, nothing drawn.
+	var empty msAnalysisJSON
+	getJSON(t, mux, "/console/mishaps?format=json&project=nowhere", &empty)
+	require.Empty(t, empty.Timeline)
+	require.Empty(t, empty.Bucket)
 }
 
 // A window compares with the one before it only when the scope's reports
@@ -158,7 +164,7 @@ func TestMishapsPage_ComparesWithThePriorWindow(t *testing.T) {
 	getJSON(t, mux, "/console/mishaps?format=json&w=7d", &week)
 	require.False(t, week.Compared)
 	body := getHTMLBody(t, mux, "/console/mishaps?w=7d")
-	require.NotContains(t, msSection(t, body, `<section class="mishap-hazards"`, `</section>`), `class="delta"`,
+	require.NotContains(t, msSection(t, body, `<section class="ms-card ms-sev"`, `</section>`), `class="delta"`,
 		"no comparison renders no delta")
 
 	// A report thirty days old makes the five days before the last five
@@ -181,53 +187,64 @@ func TestMishapsPage_ComparesWithThePriorWindow(t *testing.T) {
 		require.Equal(t, want, *h.Prior, h.Hazard)
 	}
 	body = getHTMLBody(t, mux, "/console/mishaps?days=5")
-	strip := msSection(t, body, `<section class="mishap-hazards"`, `</section>`)
+	strip := msSection(t, body, `<section class="ms-card ms-sev"`, `</section>`)
 	require.Contains(t, strip, "change against the 5 days before")
-	require.Contains(t, strip, `<span class="delta" data-good="no"><span aria-hidden="true">&uarr;</span>400%</span>`,
-		"five against one is a rise, and a rise in mishaps is bad")
+	require.Contains(t, msSection(t, body, `<span class="mv2-count"`, `</header>`), `<span class="delta" data-good="no"><span aria-hidden="true">&uarr;</span>400%</span>`,
+		"the header's total: five against one is a rise, and a rise in mishaps is bad")
 	require.Contains(t, strip, `<span class="delta" data-good="neutral">flat</span>`, "high: one against one")
 	require.Contains(t, strip, `<span class="delta" data-good="no">new</span>`, "low: two against none")
 }
 
-// The page draws the strip as filters, the charts, and the reports in their
-// hazard's tone; every filter link morphs in place.
+// The Overview draws the severity strip as tiles that open each level's
+// reports, the charts over the scope and window, and, before any analysis,
+// the invitation to run one; the tabs and the measure switch morph in place.
 func TestMishapsPage_RendersTheAnalysis(t *testing.T) {
 	db, mux := newConsole(t)
 	seedMishapFleet(t, db)
 
 	body := getHTMLBody(t, mux, "/console/mishaps")
-	strip := msSection(t, body, `<section class="mishap-hazards"`, `</section>`)
+	tabs := msSection(t, body, `<nav class="tabs ms-tabs"`, `</nav>`)
+	require.Contains(t, tabs, `data-seam-query`)
+	require.Contains(t, tabs, `<a data-tab="overview" href="/console/mishaps" class="on"`)
+	require.Contains(t, tabs, `<a data-tab="reports" href="/console/mishaps?tab=reports" class=""`)
+	require.Contains(t, tabs, `<a data-tab="insights" href="/console/mishaps?tab=insights" class=""`)
+	require.Contains(t, body, `<a class="ms-teaser" href="/console/mishaps?tab=insights#mishap-run" data-seam-query>`, "no analysis yet: the invitation")
+
+	strip := msSection(t, body, `<section class="ms-card ms-sev"`, `</section>`)
+	require.Contains(t, strip, `<h2 id="ms-sev-h">By hazard</h2>`, "nothing rated: hazard is the measure")
+	require.Contains(t, strip, `<a class="on" href="/console/mishaps?measure=hazard"`)
+	require.Contains(t, strip, `<a class="" href="/console/mishaps?measure=impact"`)
 	require.Contains(t, strip, `<div class="chart-mix-bar chart-split-bar" role="img" aria-label="Mishaps by hazard: 6 in total. Critical 0%, High 33%, Moderate 0%, Low 33%, Unrated 33%.">`)
-	require.Contains(t, strip, `<nav class="mishap-hazard-tiles" aria-label="Filter by hazard" data-seam-query>`)
-	require.Contains(t, strip, `<a class="mishap-hazard-tile is-all on" href="/console/mishaps" data-hazard="" title="Every report, whatever its hazard" aria-current="true">`)
-	require.Contains(t, strip, `<a class="mishap-hazard-tile hazard-3" href="/console/mishaps?hazard=high" data-hazard="high" title="`+
-		core.HazardHigh.Meaning()+`"><span class="mishap-hazard-name"><i class="chart-swatch" aria-hidden="true"></i>High</span>`+
-		`<span class="mishap-hazard-fig"><strong>2</strong><small>33%</small></span><span class="mishap-hazard-types">wrong-target, ignored-warning and fabricated</span></a>`)
-	require.Contains(t, strip, `<a class="mishap-hazard-tile series-other" href="/console/mishaps?hazard=unrated" data-hazard="unrated"`)
-	require.Contains(t, strip, "rated by type</span>", "all time compares with nothing")
+	require.Contains(t, strip, `<a class="ms-tile sev-3" href="/console/mishaps?hazard=high&amp;tab=reports" title="`+template.HTMLEscapeString(core.HazardHigh.Meaning())+`">`)
+	require.Contains(t, strip, `<span class="ms-tile-fig"><strong>2</strong><small>33%</small></span>`)
+	require.Contains(t, strip, `<span class="ms-tile-sub">wrong-target, ignored-warning and fabricated</span>`)
+	require.Contains(t, strip, `<a class="ms-tile sev-4 is-zero" href="/console/mishaps?hazard=critical&amp;tab=reports"`)
+	require.Contains(t, strip, `<a class="ms-tile series-other" href="/console/mishaps?hazard=unrated&amp;tab=reports"`)
+	require.NotContains(t, strip, `class="delta"`, "all time compares with nothing")
 
-	analysis := msSection(t, body, `<div class="mishap-analysis">`, `<div class="ops-list">`)
-	require.Contains(t, analysis, `<strong id="mishaps-time-h">mishaps by day</strong>`)
-	require.Contains(t, analysis, `<div class="chart chart-rhythm mishap-timeline"`)
-	require.Contains(t, analysis, `class="chart-seg hazard-3"`)
-	require.Contains(t, analysis, `<li class="series-other"><i class="chart-swatch" aria-hidden="true"></i>Unrated</li>`, "the key names each layer drawn")
-	require.NotContains(t, analysis, `>Critical</li>`, "a layer with nothing in it is not drawn")
-	require.Contains(t, analysis, `<div data-seam-query><div class="chart chart-rank"`)
-	require.Contains(t, analysis, `<a class="chart-rank-name" href="/console/mishaps?project=demo" title="Only demo&#39;s mishaps">demo</a>`)
-	require.Contains(t, analysis, `<a class="chart-rank-name" href="/console/mishaps?project=global" title="Only the global scope&#39;s mishaps">global</a>`)
-	require.Contains(t, analysis, `<span class="chart-rank-bar is-split" style="width:100.00%"><i class="chart-rank-seg hazard-3"`)
-	require.Equal(t, 2, strings.Count(analysis, `<summary>`), "each chart can be read as a table")
+	time := msSection(t, body, `<section class="ms-card ms-time"`, `</section>`)
+	require.Contains(t, time, `<div class="chart chart-rhythm mishap-timeline"`)
+	require.Contains(t, time, `class="chart-seg sev-3"`)
+	require.Contains(t, time, `<li class="series-other"><i class="chart-swatch" aria-hidden="true"></i>Unrated</li>`, "the key names each layer drawn")
+	require.NotContains(t, time, `>Critical</li>`, "a layer with nothing in it is not drawn")
+	where := msSection(t, body, `<section class="ms-card ms-where"`, `</section>`)
+	require.Contains(t, where, `<a class="chart-rank-name" href="/console/mishaps?project=demo" title="Only demo&#39;s mishaps">demo</a>`)
+	require.Contains(t, where, `<span class="chart-rank-bar is-split" style="width:100.00%"><i class="chart-rank-seg sev-3"`)
+	kinds := msSection(t, body, `<section class="ms-card ms-kinds"`, `</section>`)
+	require.Contains(t, kinds, `href="/console/mishaps?tab=reports&amp;type=shell-trap"`, "a type's bar opens its reports")
 
-	// A selected hazard: its tile is on and clears it, the type chips leave
-	// it, the reports' head names it, and the empty state says it.
-	high := getHTMLBody(t, mux, "/console/mishaps?hazard=high&w=7d")
-	require.Contains(t, high, `<a class="mishap-hazard-tile hazard-3 on" href="/console/mishaps?w=7d" data-hazard="high"`)
-	require.Contains(t, high, `href="/console/mishaps?type=shell-trap&amp;w=7d" data-mishap-type="shell-trap"`, "a type chip replaces the hazard")
-	require.Contains(t, high, `<span class="badge mishap-hazard hazard-3" data-hazard="high"><i class="chart-swatch" aria-hidden="true"></i>high hazard</span>`)
-	require.Contains(t, high, `<strong id="mishaps-time-h">high-hazard mishaps by day</strong>`)
-	empty := getHTMLBody(t, mux, "/console/mishaps?hazard=critical")
-	require.Contains(t, empty, "No critical-hazard mishaps reported yet.")
-	require.NotContains(t, empty, `<div class="mishap-analysis">`, "nothing selected draws no chart")
+	// The impact measure, before any rating: every report is not rated, and
+	// the strip asks for the review.
+	impact := msSection(t, getHTMLBody(t, mux, "/console/mishaps?measure=impact"), `<section class="ms-card ms-sev"`, `</section>`)
+	require.Contains(t, impact, `<h2 id="ms-sev-h">By impact</h2>`)
+	require.Contains(t, impact, `<a class="ms-tile series-other" href="/console/mishaps?impact=unrated&amp;tab=reports"`)
+	require.Contains(t, impact, `<p class="ms-ask">`)
+	require.Contains(t, impact, `<strong>6</strong> of 6 reports are not rated yet.`)
+
+	// A scope with no report draws no chart.
+	empty := getHTMLBody(t, mux, "/console/mishaps?project=nowhere")
+	require.Contains(t, empty, "No mishaps reported in nowhere yet.")
+	require.NotContains(t, empty, `<section class="ms-card ms-time"`)
 }
 
 // Every tone a chart's readout rows carry is one charts.js lets through to
@@ -241,5 +258,10 @@ func TestMishapsCharts_ReadoutKeysTakeTheHazardTones(t *testing.T) {
 	for _, h := range append(slices.Clone(core.MishapHazards), "") {
 		require.True(t, tone.MatchString(hazardTone(h)), "%q: %s", h, hazardTone(h))
 	}
-	require.False(t, tone.MatchString("hazard-5"))
+	for _, i := range append(slices.Clone(core.MishapImpacts), "") {
+		require.True(t, tone.MatchString(impactTone(i)), "%q: %s", i, impactTone(i))
+	}
+	require.Equal(t, hazardTone(core.HazardCritical), impactTone(core.ImpactSevere), "both measures share the four hues")
+	require.False(t, tone.MatchString("sev-5"))
+	require.False(t, tone.MatchString("hazard-1"), "the ramp's old names are gone")
 }

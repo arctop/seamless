@@ -156,6 +156,63 @@ func (h MishapHazard) Meaning() string {
 	return ""
 }
 
+// MishapImpact is what one report actually cost, as an agent rated it after
+// reading the report (the seam-mishaps skill): a judgment of one report,
+// where MishapHazard is a fixed property of its type. A rating lives beside
+// the report (store.MishapRating), never in it: the event log keeps the
+// report's words as the agent wrote them.
+type MishapImpact string
+
+// The impact levels. The slugs are frozen: ratings keep them and a listing
+// filters by these words.
+const (
+	ImpactNearMiss MishapImpact = "near-miss"
+	ImpactMinor    MishapImpact = "minor"
+	ImpactMajor    MishapImpact = "major"
+	ImpactSevere   MishapImpact = "severe"
+)
+
+// MishapImpacts lists the levels from the least costly to the most, the order
+// Rank counts in.
+var MishapImpacts = []MishapImpact{ImpactNearMiss, ImpactMinor, ImpactMajor, ImpactSevere}
+
+// MishapNotRated is the listing filter for the reports no agent has rated
+// yet. Like MishapUnrated it is a filter word, never a level.
+const MishapNotRated = "unrated"
+
+// Valid reports whether i is one of MishapImpacts.
+func (i MishapImpact) Valid() bool { return slices.Contains(MishapImpacts, i) }
+
+// Rank is i's place in MishapImpacts counted from 1 (near-miss) to 4
+// (severe), and 0 for a value that is not a level: the severity step it is
+// drawn in, the step the hazard of the same rank wears.
+func (i MishapImpact) Rank() int { return slices.Index(MishapImpacts, i) + 1 }
+
+// Meaning is the level's one-line meaning, as the owner reads it and as the
+// rating agent is told to judge it; "" for a value that is not a level.
+func (i MishapImpact) Meaning() string {
+	switch i {
+	case ImpactNearMiss:
+		return "Caught before it changed anything: a command failed or was refused, or the mistake was seen before it landed."
+	case ImpactMinor:
+		return "Changed something the session itself undid: it cost time, and nothing outside the session noticed."
+	case ImpactMajor:
+		return "Reached shared state, another agent's work or the owner's time: a pushed commit, a broken gate, a wrong record others read."
+	case ImpactSevere:
+		return "Harmed live state, the owner's data or published output, or crossed a fence between projects."
+	}
+	return ""
+}
+
+// Label is the level as a heading ("Near-miss", "Severe"); "" for a value
+// that is not a level.
+func (i MishapImpact) Label() string {
+	if !i.Valid() {
+		return ""
+	}
+	return strings.ToUpper(string(i[:1])) + string(i[1:])
+}
+
 // ParseMishap reads a mishap entry's type prefix and returns the type and the
 // text after the prefix: ParseMishapEntry without the attribution.
 func ParseMishap(text string) (typ MishapType, rest string) {

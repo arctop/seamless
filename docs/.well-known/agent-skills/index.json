@@ -14,6 +14,13 @@
       "description": "Run a systematic engineering investigation as a shared Seamless research lab. Use for repeated experiments whose expected and actual results must be compared or outlive the session, including flaky races, firmware bring-up, configuration sweeps, and performance tuning. Do not use for ordinary debugging where one fix ends the investigation.",
       "url": "https://thereisnospoon.org/.well-known/agent-skills/seam-research/SKILL.md",
       "digest": "sha256:18a3a025ea86bfa69b833f500a08b0b710a6be683ad0bbb3ac0a17823763c584"
+    },
+    {
+      "name": "seam-mishaps",
+      "type": "skill-md",
+      "description": "Review the mishaps agents reported to Seamless: rate what each report actually cost (near-miss, minor, major, severe), find the causes that keep coming back, and save an analysis whose actions the owner can hand to an agent. Use when the owner asks to review, rate, triage or analyze mishaps, or when a scheduled task runs it. Do not use to report a new mishap: that goes in session_end's mishaps field.",
+      "url": "https://thereisnospoon.org/.well-known/agent-skills/seam-mishaps/SKILL.md",
+      "digest": "sha256:ec4226f163e35cc0bb1a24f556037c33288d3bc5ab74ffb8aac7c386b4244028"
     }
   ]
 }

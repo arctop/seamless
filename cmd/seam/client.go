@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/config"
@@ -57,9 +59,23 @@ func consoleRawRequest(cfg config.Config, method, path string) ([]byte, error) {
 // body of a 200. Every other answer is an error: a 404 is "not found", and any
 // other status carries the handler's own message when it sent one.
 func consoleRequest(cfg config.Config, method, path string) ([]byte, error) {
-	req, err := http.NewRequest(method, cfg.ServerURL()+path, nil)
+	return consoleFormRequest(cfg, method, path, nil)
+}
+
+// consoleFormRequest is consoleRequest with a form body (nil for none), sent
+// as application/x-www-form-urlencoded, the one body the console's POST
+// routes take.
+func consoleFormRequest(cfg config.Config, method, path string, form url.Values) ([]byte, error) {
+	var reqBody io.Reader
+	if form != nil {
+		reqBody = strings.NewReader(form.Encode())
+	}
+	req, err := http.NewRequest(method, cfg.ServerURL()+path, reqBody)
 	if err != nil {
 		return nil, err
+	}
+	if form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.MCP.APIKey)
 	req.Header.Set("Accept", "application/json")
@@ -126,4 +142,20 @@ func consolePOST(cfg config.Config, path string, v any) error {
 		return nil
 	}
 	return decodeConsole(path, body, v)
+}
+
+// consolePOSTForm is consolePOST with a form body; raw is the response as
+// the daemon sent it, for --json, and v (when not nil) its decoding.
+func consolePOSTForm(cfg config.Config, path string, form url.Values, v any) (raw []byte, err error) {
+	body, err := consoleFormRequest(cfg, http.MethodPost, path, form)
+	if err != nil {
+		return nil, err
+	}
+	if !json.Valid(body) {
+		return nil, fmt.Errorf("unreadable console response from %s: not JSON", path)
+	}
+	if v == nil {
+		return body, nil
+	}
+	return body, decodeConsole(path, body, v)
 }

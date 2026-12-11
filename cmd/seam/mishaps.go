@@ -34,15 +34,21 @@ with --days, from the event log. A report names its type as a prefix
 untyped. A report relayed for a subagent names it in parentheses before the
 colon ("shell-trap (agent x): ..."), and its line says who it is for.
 
+Each report line says its impact when an impact review rated it (the
+seam-mishaps skill; seam mishaps pending --help): near-miss, minor, major or
+severe, what that one report actually cost.
+
 All time unless --days narrows it. --type keeps one type's reports (untyped:
-those that named none), --hazard one hazard's (unrated: other and untyped; pass
---type or --hazard, not both) and --project one project's (global: the global
-scope's); the hazard and type tables always count every report in the scope and
-window. --json adds the reports over time and by project.`)
+those that named none), --hazard one hazard's (unrated: other and untyped),
+--impact one impact's (unrated: the reports no review rated yet) and --project
+one project's (global: the global scope's); the filters combine, and the hazard
+and type tables always count every report in the scope and window. --json adds
+the reports over time and by project.`)
 
 type mishapsOpts struct {
 	typ     *string
 	hazard  *string
+	impact  *string
 	project *string
 	days    *int
 	asJSON  *bool
@@ -54,6 +60,8 @@ func bindMishaps(fs *flag.FlagSet) *mishapsOpts {
 			append(enumOf(core.MishapTypes), core.MishapUntyped)),
 		hazard: enumFlag(fs, "hazard", "", "list only the reports of `HAZARD` (unrated: other and untyped)",
 			append(enumOf(core.MishapHazards), core.MishapUnrated)),
+		impact: enumFlag(fs, "impact", "", "list only the reports an impact review rated `IMPACT` (unrated: the ones not rated yet)",
+			append(enumOf(core.MishapImpacts), core.MishapNotRated)),
 		project: fs.String("project", "", "list only the reports from project `SLUG` (global: the global scope)"),
 		days:    posIntFlag(fs, "days", 0, "list only the last `N` days (default: all time)"),
 		asJSON:  jsonFlag(fs, jsonUsage),
@@ -86,6 +94,9 @@ type mishapsAnswer struct {
 		Project     string    `json:"project"`
 		SessionID   string    `json:"sessionId"`
 		Session     string    `json:"session"`
+		Rating      *struct {
+			Impact string `json:"impact"`
+		} `json:"rating"`
 	} `json:"mishaps"`
 	Memories []struct {
 		ID       string `json:"id"`
@@ -107,6 +118,9 @@ func mishapsPath(o *mishapsOpts) string {
 	}
 	if *o.hazard != "" {
 		v.Set("hazard", *o.hazard)
+	}
+	if *o.impact != "" {
+		v.Set("impact", *o.impact)
 	}
 	if *o.project != "" {
 		v.Set("project", *o.project)
@@ -130,7 +144,7 @@ func runMishaps(_ context.Context, e *env, o *mishapsOpts, _ []string) error {
 	if err := consoleJSON(cfg, path, &data); err != nil {
 		return err
 	}
-	printMishaps(e.stdout, data, cmp.Or(*o.typ, hazardFilterWords(*o.hazard)))
+	printMishaps(e.stdout, data, cmp.Or(*o.typ, hazardFilterWords(*o.hazard), impactFilterWords(*o.impact)))
 	if line := lockedSkipped(data.Locked, *o.project); line != "" {
 		fmt.Fprintln(e.stdout, line)
 	}
@@ -144,6 +158,15 @@ func hazardFilterWords(h string) string {
 		return h
 	}
 	return h + "-hazard"
+}
+
+// impactFilterWords is an --impact value as the words before "reports"
+// ("major-impact", "unrated"), "" for none.
+func impactFilterWords(i string) string {
+	if i == "" || i == core.MishapNotRated {
+		return i
+	}
+	return i + "-impact"
 }
 
 // printMishaps renders the answer: the count by hazard (against the window
@@ -192,6 +215,11 @@ func printMishaps(out io.Writer, d mishapsAnswer, filter string) {
 	} else if len(d.Mishaps) > 0 {
 		fmt.Fprintln(out)
 	}
+	// The impact column shows once a review rated any listed report.
+	rated := false
+	for _, m := range d.Mishaps {
+		rated = rated || m.Rating != nil
+	}
 	for _, m := range d.Mishaps {
 		t := m.Type
 		if t == "" {
@@ -202,6 +230,13 @@ func printMishaps(out io.Writer, d mishapsAnswer, filter string) {
 			project = "global"
 		}
 		line := fmt.Sprintf("  %-5s %-16s %-14s %s", agoShort(m.When), t, printable(project), printable(m.Text))
+		if rated {
+			impact := "-"
+			if m.Rating != nil {
+				impact = m.Rating.Impact
+			}
+			line = fmt.Sprintf("  %-5s %-9s %-16s %-14s %s", agoShort(m.When), impact, t, printable(project), printable(m.Text))
+		}
 		var by []string
 		if m.Session != "" {
 			by = append(by, printable(m.Session))

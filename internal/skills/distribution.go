@@ -8,7 +8,7 @@ import (
 // Published lists the maintained skills in distribution order -- the order
 // Install delivers them and the site's Agent Skills discovery index
 // (cmd/docsgen) publishes them.
-func Published() []string { return []string{OnboardName, ResearchName} }
+func Published() []string { return []string{OnboardName, ResearchName, MishapsName} }
 
 // SkillMD returns the embedded SKILL.md for one maintained skill: the exact
 // bytes Install writes into a client's skill home. The site's discovery index

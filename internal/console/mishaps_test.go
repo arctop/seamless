@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -165,14 +166,15 @@ func TestMishapsPage_JSONListsByType(t *testing.T) {
 	}{
 		{"/console/mishaps?format=json&type=shell-trap", []string{f.trap, f.trapLinked}, 1},
 		{"/console/mishaps?format=json&type=untyped", []string{f.plain, f.linked}, 1},
-		{"/console/mishaps?format=json&type=live-state", []string{}, 0},
+		{"/console/mishaps?format=json&type=live-state", []string{}, 1},
 		{"/console/mishaps?format=json&project=demo", []string{f.trap, f.trapLinked, f.target, f.plain}, 1},
 		{"/console/mishaps?format=json&project=global", []string{f.oldFab}, 0},
 		{"/console/mishaps?format=json&w=7d", []string{f.trap, f.trapLinked, f.target, f.plain, f.linked}, 1},
 		{"/console/mishaps?format=json&days=10", []string{f.trap, f.trapLinked, f.target, f.plain, f.linked, f.oldFab}, 1},
-		{"/console/mishaps?format=json&type=wrong-target&project=demo&w=24h", []string{f.target}, 0},
+		{"/console/mishaps?format=json&type=wrong-target&project=demo&w=24h", []string{f.target}, 1},
 		{"/console/mishaps?format=json&type=&project=", []string{f.trap, f.trapLinked, f.target, f.plain, f.linked, f.oldFab}, 1},
 	} {
+		// The memories count the scope and window, whatever the filters.
 		t.Run(tc.path, func(t *testing.T) {
 			var got msJSON
 			getJSON(t, mux, tc.path, &got)
@@ -201,17 +203,23 @@ func TestMishapsPage_JSONListsByType(t *testing.T) {
 func TestMishapsPage_RefusesWhatItCannotRead(t *testing.T) {
 	_, mux := newConsole(t)
 	for path, want := range map[string]string{
-		"/console/mishaps?type=bogus":                 "valid values are shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal, other, untyped",
-		"/console/mishaps?type=shell_trap":            `invalid type "shell_trap"`,
-		"/console/mishaps?w=1y":                       `invalid w "1y"`,
-		"/console/mishaps?days=0":                     `invalid days "0"`,
-		"/console/mishaps?days=three":                 `invalid days "three"`,
-		"/console/mishaps?w=7d&days=3":                "name two windows",
-		"/console/mishaps?project=all":                `invalid project "all"`,
-		"/console/mishaps?project=..%2Fetc":           `invalid project "../etc"`,
-		"/console/mishaps?hazard=severe":              "valid values are low, moderate, high, critical, unrated",
-		"/console/mishaps?hazard=High":                `invalid hazard "High"`,
-		"/console/mishaps?hazard=low&type=shell-trap": "two filters of one kind: pass one",
+		"/console/mishaps?type=bogus":       "valid values are shell-trap, wrong-target, live-state, ignored-warning, fabricated, stray-file, skipped-step, guard-refusal, other, untyped",
+		"/console/mishaps?type=shell_trap":  `invalid type "shell_trap"`,
+		"/console/mishaps?w=1y":             `invalid w "1y"`,
+		"/console/mishaps?days=0":           `invalid days "0"`,
+		"/console/mishaps?days=three":       `invalid days "three"`,
+		"/console/mishaps?w=7d&days=3":      "name two windows",
+		"/console/mishaps?project=all":      `invalid project "all"`,
+		"/console/mishaps?project=..%2Fetc": `invalid project "../etc"`,
+		"/console/mishaps?hazard=severe":    "valid values are low, moderate, high, critical, unrated",
+		"/console/mishaps?hazard=High":      `invalid hazard "High"`,
+		"/console/mishaps?impact=bad":       "valid values are near-miss, minor, major, severe, unrated",
+		"/console/mishaps?tab=list":         "valid values are overview, reports, insights",
+		"/console/mishaps?measure=cost":     "valid values are hazard, impact",
+		"/console/mishaps?cause=Not_A_Key":  `invalid cause "Not_A_Key"`,
+		"/console/mishaps?per=7":            "valid values are 25, 50, 100, 200",
+		"/console/mishaps?page=0":           `invalid page "0"`,
+		"/console/mishaps?analysis=nope":    `invalid analysis "nope"`,
 	} {
 		req := httptest.NewRequest(http.MethodGet, path+"&format=json", nil)
 		req.Header.Set("Authorization", "Bearer "+testKey)
@@ -232,48 +240,66 @@ func TestMishapsPage_RendersChipsRowsAndMemories(t *testing.T) {
 	db, mux := newConsole(t)
 	f := seedMishapFleet(t, db)
 
-	body := getHTMLBody(t, mux, "/console/mishaps")
+	body := getHTMLBody(t, mux, "/console/mishaps?tab=reports")
 	require.Contains(t, body, `<h1>`)
 	require.Contains(t, body, "Mishaps")
-	// Chips: all, each type with its count, untyped; in place, no reload.
-	require.Contains(t, body, `<nav class="mishap-chips" aria-label="Filter by type" data-seam-query>`)
-	require.Contains(t, body, `<a class="mishap-chip on" href="/console/mishaps" data-mishap-type="" title="Every report, whatever its type" aria-current="true"><span>All</span><strong>6</strong></a>`)
-	require.Contains(t, body, `href="/console/mishaps?type=shell-trap" data-mishap-type="shell-trap" title="low hazard. `+core.MishapShellTrap.Meaning()+
-		`"><i class="chart-swatch hazard-1" aria-hidden="true"></i><span>shell-trap</span><strong>2</strong></a>`)
-	require.Contains(t, body, `href="/console/mishaps?type=untyped" data-mishap-type="untyped" title="`+mishapUntypedMeaning+
-		`"><i class="chart-swatch series-other" aria-hidden="true"></i><span>untyped</span>`, "an unrated chip wears the neutral")
-	// Rows: a typed report's chip and its text without the prefix; an old
-	// report reads untyped, as written.
-	require.Contains(t, body, `<span class="badge mishap-type" data-mishap-type="shell-trap" title="low hazard. `+core.MishapShellTrap.Meaning()+
-		`"><i class="chart-swatch hazard-1" aria-hidden="true"></i>shell-trap</span>`)
-	require.Contains(t, body, `class="sess-row row-link mishap-row hazard-1" data-href="/console/events/`+f.trap+`" data-hazard="low" data-peek>`)
-	require.Contains(t, body, `class="sess-row row-link mishap-row series-other" data-href="/console/events/`+f.plain+`" data-hazard="" data-peek>`)
-	require.Contains(t, body, `<a class="mishap-text" href="/console/events/`+f.trap+`" data-peek>a bare == in zsh died</a>`)
-	require.Contains(t, body, `<span class="badge mishap-type is-untyped" data-mishap-type="untyped" title="This report named no type">untyped</span>`)
-	require.Contains(t, body, `<a class="mishap-text" href="/console/events/`+f.plain+`" data-peek>pkill matched the live daemon</a>`)
-	require.Contains(t, body, `href="/console/sessions/`+f.sess+`" data-peek`)
-	require.Contains(t, body, `<a href="/console/mishaps?project=demo" data-seam-query title="Only this scope's mishaps">`)
-	require.Contains(t, body, `<a href="/console/mishaps?project=global" data-seam-query`)
-	// The memories block links the memory, counts its reports and says how
-	// often it surfaced in the window.
-	require.Contains(t, body, `<a href="/console/memories/`+f.memID+`" data-peek>zsh-equals-expansion</a>`)
-	require.Contains(t, body, `<span class="mishap-mem-recur">named in <strong title="Reports that named it">2</strong> reports, surfaced <strong title="`)
-	require.Contains(t, body, `">0</strong> times</span></li>`)
-	require.Contains(t, body, "how many of these reports named each memory, and how often it surfaced to agents (all time)")
-	for _, typ := range []core.MishapType{core.MishapStrayFile, core.MishapSkippedStep, core.MishapGuardRefusal} {
-		require.Contains(t, body, `href="/console/mishaps?type=`+string(typ)+`" data-mishap-type="`+string(typ)+`" title="`+
-			string(typ.Hazard())+` hazard. `+typ.Meaning()+`"><i class="chart-swatch `+hazardTone(typ.Hazard())+
-			`" aria-hidden="true"></i><span>`+string(typ)+`</span><strong>0</strong></a>`, "every type has its chip")
-	}
+	// The filter bar: a GET form that submits on change and morphs in place,
+	// each choice with its count in the scope and window.
+	form := msSection(t, body, `<form class="ms-filters"`, `</form>`)
+	require.Contains(t, form, `method="get" action="/console/mishaps" data-seam-query data-seam-auto-submit role="search"`)
+	require.Contains(t, form, `<input type="hidden" name="tab" value="reports">`)
+	require.Contains(t, form, `<option value="shell-trap">shell-trap (2)</option>`)
+	require.Contains(t, form, `<option value="untyped">untyped (2)</option>`)
+	require.Contains(t, form, `<option value="high">High (2)</option>`)
+	require.Contains(t, form, `<option value="unrated">Not rated yet (6)</option>`)
+	require.Contains(t, form, `<option value="50" selected>50 a page</option>`)
+	require.NotContains(t, body, `<div class="ms-active"`, "no filter set, no pills")
+
+	// Rows: impact, the type with its hazard's swatch, the text without its
+	// prefix, the project, the age; a row opens in place to the rest.
+	list := msSection(t, body, `<ol class="ms-list">`, "</ol>")
+	require.Equal(t, 6, strings.Count(list, `<li class="ms-row`))
+	trap := msSection(t, list, `<li class="ms-row" id="`+f.trap+`">`, "</li>")
+	require.Contains(t, trap, `<span class="ms-impact is-none" title="Not rated yet">not rated</span>`)
+	require.Contains(t, trap, `<span class="ms-type" title="Low hazard. `+template.HTMLEscapeString(core.MishapShellTrap.Meaning())+
+		`"><i class="chart-swatch sev-1" aria-hidden="true"></i>shell-trap</span>`)
+	require.Contains(t, trap, `<span class="ms-text">a bare == in zsh died</span>`)
+	require.Contains(t, trap, `<span class="ms-proj">demo</span>`)
+	require.Contains(t, trap, `href="/console/sessions/`+f.sess+`" data-peek`)
+	require.Contains(t, trap, `<a href="/console/events/`+f.trap+`" data-peek>`)
+	require.Contains(t, trap, `<a href="/console/mishaps?project=demo&amp;tab=reports" data-seam-query title="Only this scope's reports">`)
+	plain := msSection(t, list, `<li class="ms-row" id="`+f.plain+`">`, "</li>")
+	require.Contains(t, plain, `<span class="ms-type" title="`+mishapUntypedMeaning+`">untyped</span>`)
+	require.Contains(t, plain, `<span class="ms-text">pkill matched the live daemon</span>`)
+	linked := msSection(t, list, `<li class="ms-row" id="`+f.linked+`">`, "</li>")
+	require.Contains(t, linked, `<a href="/console/memories/`+f.memID+`" data-peek title="A memory this report named">zsh-equals-expansion</a>`)
+	global := msSection(t, list, `<li class="ms-row" id="`+f.oldFab+`">`, "</li>")
+	require.Contains(t, global, `<span class="ms-proj">global</span>`)
 	require.NotContains(t, body, `class="mishap-attribution"`, "no report here names whom it is about")
-	// The window links keep the type and project.
+	require.NotContains(t, body, `<nav class="ms-pager"`, "one page needs no pager")
+
+	// A filter: its pill clears it, the window links keep it, and the list
+	// holds only its reports.
 	typed := getHTMLBody(t, mux, "/console/mishaps?type=shell-trap&project=demo")
-	require.Contains(t, typed, `href="/console/mishaps?project=demo&amp;type=shell-trap&amp;w=7d"`)
-	require.Contains(t, typed, `<a href="/console/mishaps?type=shell-trap" data-seam-query>Clear</a>`)
+	require.Contains(t, typed, `data-tab="reports"`, "a filter with no tab opens Reports")
+	require.Contains(t, typed, `<a class="ms-pill" href="/console/mishaps?project=demo&amp;tab=reports" title="Remove this filter">`)
+	require.Contains(t, typed, `href="/console/mishaps?project=demo&amp;tab=reports&amp;type=shell-trap&amp;w=7d"`)
+	require.Contains(t, typed, `<a href="/console/mishaps?tab=reports&amp;type=shell-trap" data-seam-query>Clear</a>`)
 	require.NotContains(t, typed, f.plain, "the untyped reports are filtered out")
+	require.Contains(t, typed, "2 reports match")
+
+	// Words in the text narrow the list too.
+	found := getHTMLBody(t, mux, "/console/mishaps?q=pkill")
+	require.Contains(t, found, `id="`+f.plain+`"`)
+	require.NotContains(t, found, `id="`+f.trap+`"`)
+
+	// A page past the last shows the last.
+	var paged msJSON
+	getJSON(t, mux, "/console/mishaps?format=json&tab=reports&per=25&page=2", &paged)
+	require.Len(t, paged.Mishaps, 6)
 
 	empty := getHTMLBody(t, mux, "/console/mishaps?type=live-state")
-	require.Contains(t, empty, "No live-state mishaps reported yet.")
+	require.Contains(t, empty, "No report matches these filters.")
 }
 
 // The Overview's mishap card counts every report not yet reviewed, at its
@@ -497,22 +523,21 @@ func TestMishapsPage_AttributionAndSurfacedCounts(t *testing.T) {
 	require.Equal(t, 2, *week.Memories[0].Surfaced, "the window's injections only")
 	var typed msJSON
 	getJSON(t, mux, "/console/mishaps?format=json&w=7d&type=skipped-step", &typed)
-	require.Equal(t, 1, typed.Memories[0].Count, "the type filter narrows the reports")
-	require.Equal(t, 2, *typed.Memories[0].Surfaced, "and never the surfaced count")
+	require.Equal(t, 3, typed.Memories[0].Count, "the memories count the scope and window, whatever the filter")
+	require.Equal(t, 2, *typed.Memories[0].Surfaced)
+	require.Len(t, typed.Mishaps, 1, "the filter narrows the reports")
 
-	body := getHTMLBody(t, mux, "/console/mishaps?w=7d")
-	require.Contains(t, body, `<span class="mishap-attribution" title="Relayed for another agent: who the report named in parentheses before its colon">for agent rg2</span>`)
-	require.Contains(t, body, `<a class="mishap-text" href="/console/events/`+relayed+`" data-peek>committed before the gate</a>`)
+	body := getHTMLBody(t, mux, "/console/mishaps?w=7d&tab=reports")
+	require.Contains(t, body, `<span class="mishap-attribution" title="Relayed for another agent">for agent rg2</span>`)
+	require.Contains(t, msSection(t, body, `id="`+relayed+`">`, "</summary>"), `committed before the gate</span>`)
 	require.Equal(t, 1, strings.Count(body, `class="mishap-attribution"`), "only the relayed report names whom it is about")
-	mem := msSection(t, body, `<ol class="mishap-mem-list">`, `</ol>`)
-	require.Contains(t, mem, `named in <strong title="Reports that named it">3</strong> reports, surfaced <strong title="`)
-	require.Contains(t, mem, `">2</strong> times</span></li>`)
+	mem := msSection(t, getHTMLBody(t, mux, "/console/mishaps?w=7d"), `<ol class="ms-mem-list">`, `</ol>`)
+	require.Contains(t, mem, `<strong>3</strong> reports</a>`)
+	require.Contains(t, mem, `surfaced <strong>2</strong>&times;`)
 	require.NotContains(t, mem, `class="delta"`, "a count with no target carries no delta")
-	require.NotContains(t, mem, `class="band`, "and no band")
-	require.Contains(t, body, "how often it surfaced to agents (last 7d)")
-	require.Contains(t, mem, `title="Times it entered an agent's context in this window: briefings, prompt-matched recall, recall answers">2</strong>`)
-	allTime := msSection(t, getHTMLBody(t, mux, "/console/mishaps"), `<ol class="mishap-mem-list">`, `</ol>`)
-	require.Contains(t, allTime, `title="Times it entered an agent's context, as the retrieval statistics counted them at their last rebuild (the count on its own page): briefings, prompt-matched recall, recall answers">3</strong> times`)
+	require.Contains(t, mem, `<span class="ms-verdict">Not reaching agents</span>`, "surfaced fewer times than the reports that named it")
+	allTime := msSection(t, getHTMLBody(t, mux, "/console/mishaps"), `<ol class="ms-mem-list">`, `</ol>`)
+	require.Contains(t, allTime, `surfaced <strong>3</strong>&times;`, "all time: the retrieval statistics' count")
 
 	// An injection recorded since the rebuild: the window counts it at once,
 	// all time once the statistics are next rebuilt.
@@ -590,14 +615,15 @@ func TestMishapsItemPage_NamedInMishapReports(t *testing.T) {
 		return msSection(t, itFrame(t, getHTMLBody(t, mux, "/console/memories/"+m.ID)),
 			`<section class="item-card" data-item-card="in-use">`, `</section>`)
 	}
-	line := func(n, noun string) string {
+	line := func(m core.Memory, n, noun string) string {
 		return `<h2 class="item-card-hd">In use</h2>
-        <p class="item-card-sub item-in-use-mishaps" data-in-use="mishaps"><a href="/console/mishaps" title="Mishap reports that named this memory by its exact name: one many reports name is not preventing its mishap">named in ` +
+        <p class="item-card-sub item-in-use-mishaps" data-in-use="mishaps"><a href="/console/mishaps?tab=reports&amp;q=` + m.Name +
+			`" title="The mishap reports that named this memory by its exact name: one many reports name is not preventing its mishap">named in ` +
 			n + ` mishap ` + noun + `</a></p>`
 	}
-	require.Contains(t, card(open, shared), line("3", "reports"), "first in the card, a report naming it twice counted once")
-	require.Contains(t, card(locked, shared), line("2", "reports"), "the locked project's report is absent")
-	require.Contains(t, card(open, once), line("1", "report"))
+	require.Contains(t, card(open, shared), line(shared, "3", "reports"), "first in the card, a report naming it twice counted once; it opens those reports")
+	require.Contains(t, card(locked, shared), line(shared, "2", "reports"), "the locked project's report is absent")
+	require.Contains(t, card(open, once), line(once, "1", "report"))
 	require.NotContains(t, card(open, never), `data-in-use="mishaps"`, "a memory never named shows nothing")
 	require.NotContains(t, card(open, shared), `class="delta"`)
 	require.NotContains(t, card(open, shared), `class="band`)

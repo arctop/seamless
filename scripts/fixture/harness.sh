@@ -200,7 +200,7 @@ seed_scenes() {
 wire_claude_side() {
   local home="$1" ccdir="$2" cfg="$3" p="$4"
   rm -rf "$ccdir" && mkdir -p "$ccdir"
-  HOME="$home" SEAMLESS_NO_ONBOARD_SKILL= SEAMLESS_NO_RESEARCH_SKILL= \
+  HOME="$home" SEAMLESS_NO_ONBOARD_SKILL= SEAMLESS_NO_RESEARCH_SKILL= SEAMLESS_NO_MISHAPS_SKILL= \
     SEAMLESS_CONFIG="$cfg" CLAUDE_CONFIG_DIR="$ccdir" \
     "$seamlessd" install-hooks --client claude --settings "$ccdir/settings.json" \
       --url "http://127.0.0.1:$p" --seam "$seam" | sed 's/^/    /'

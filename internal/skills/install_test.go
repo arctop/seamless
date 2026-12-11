@@ -47,6 +47,9 @@ func TestInstall_ClientMarkersAreIndependent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ActionInstalled, claude.Onboard)
 	require.Equal(t, ActionInstalled, claude.Research)
+	require.Equal(t, ActionInstalled, claude.Mishaps)
+	require.FileExists(t, filepath.Join(claude.Root, MishapsName, "SKILL.md"))
+	require.FileExists(t, filepath.Join(claude.Root, MishapsName, "agents", "openai.yaml"))
 	require.FileExists(t, filepath.Join(claude.Root, OnboardName, "SKILL.md"))
 	require.FileExists(t, filepath.Join(claude.Root, OnboardName, "agents", "openai.yaml"))
 	require.FileExists(t, filepath.Join(claude.Root, ResearchName, "SKILL.md"))
@@ -61,6 +64,7 @@ func TestInstall_ClientMarkersAreIndependent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ActionUnchanged, claudeAgain.Onboard)
 	require.Equal(t, ActionUnchanged, claudeAgain.Research)
+	require.Equal(t, ActionUnchanged, claudeAgain.Mishaps)
 	researchAfter, err := os.Stat(research)
 	require.NoError(t, err)
 	require.True(t, os.SameFile(researchBefore, researchAfter))
@@ -105,6 +109,13 @@ func TestInstall_RecurringSkillRefreshesAndOptOutsStayLocal(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ActionSkipped, result.Onboard)
 	require.Equal(t, ActionSkipped, result.Research)
+	require.Equal(t, ActionUnchanged, result.Mishaps, "each opt-out skips its own skill alone")
+
+	result, err = Install(ClientCodex, Options{HomeDir: home, SkipOnboard: true, SkipMishaps: true})
+	require.NoError(t, err)
+	require.Equal(t, ActionSkipped, result.Mishaps)
+	require.Equal(t, ActionUnchanged, result.Research)
+	require.FileExists(t, filepath.Join(result.Root, MishapsName, "SKILL.md"), "an opted-out skill is left as it is")
 }
 
 // A skill whose optional feature is off must not be installed, and a copy left
@@ -201,7 +212,7 @@ func TestRemove_DryRunAndSelectedClientIsolation(t *testing.T) {
 
 	preview, err := Remove(ClientCodex, opts, true)
 	require.NoError(t, err)
-	require.Equal(t, []string{OnboardName, ResearchName}, preview.Skills)
+	require.Equal(t, []string{OnboardName, ResearchName, MishapsName}, preview.Skills)
 	require.True(t, preview.Marker)
 	require.DirExists(t, filepath.Join(codex.Root, OnboardName))
 	require.FileExists(t, filepath.Join(codex.Root, OnboardMarker))
@@ -211,6 +222,7 @@ func TestRemove_DryRunAndSelectedClientIsolation(t *testing.T) {
 	require.Equal(t, preview, removed)
 	require.NoDirExists(t, filepath.Join(codex.Root, OnboardName))
 	require.NoDirExists(t, filepath.Join(codex.Root, ResearchName))
+	require.NoDirExists(t, filepath.Join(codex.Root, MishapsName))
 	require.NoFileExists(t, filepath.Join(codex.Root, OnboardMarker))
 
 	// Removing Codex must not touch the coexisting Claude packages or marker.

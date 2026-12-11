@@ -540,7 +540,7 @@ func TestImport_Merge(t *testing.T) {
 	require.Equal(t, map[string]int{
 		"projects": 1, "sessions": 1, "session_usage": 2, "session_run": 0, "tasks": 2, "task_deps": 1,
 		"task_body_revisions": 1, "trials": 1, "events": 1, "gardener_proposals": 0, "commit_records": 1,
-		"item_provenance": 0,
+		"item_provenance": 0, "mishap_ratings": 0, "mishap_analyses": 0, "mishap_actions": 0,
 	}, rep.Rows)
 	require.Zero(t, rep.Projects, "the archive's own projects row carried the slug")
 	requireLedgerSums(t, dst)

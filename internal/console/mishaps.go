@@ -1,20 +1,27 @@
 package console
 
 // The Mishaps screen (/console/mishaps): every mishap agents reported at
-// session_end, newest first, filtered by type or hazard, project and window,
-// with the count of each type and of each memory the reports named, beside how
-// often that memory surfaced to agents in the window -- a recurrence review's
-// two questions: which kinds keep happening, and which memories fail to
-// prevent their mishap. Over the list sits the analysis (mishaps_analysis.go):
-// the reports by hazard against the prior window, over time, and by project.
-// seam mishaps reads its JSON.
+// session_end, in three tabs over one header (the window, the project, the
+// owner's review):
+//
+//   - Overview (mishaps_analysis.go): the reports by severity -- hazard, a
+//     fixed property of each type, or impact, what each one cost as an agent
+//     rated it -- over time, by project and by type, and the memories the
+//     reports named that are not preventing their mishap;
+//   - Reports: the reports themselves, a compact list filtered by type,
+//     hazard, impact, cause, project and text, a page at a time;
+//   - Insights (mishaps_insights.go): the analyses agents saved with the
+//     seam-mishaps skill -- the headline, the actions to take, the recurring
+//     causes -- and how to run or schedule that skill.
+//
+// seam mishaps reads the page's JSON; the skill's routes are in
+// mishaps_impact.go.
 
 import (
 	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
-	"html/template"
 	"maps"
 	"net/http"
 	"net/url"
@@ -31,22 +38,56 @@ import (
 // mishapsPath is the screen's route.
 const mishapsPath = "/console/mishaps"
 
-// mishapsListLimit caps the rows the page lists; the counts cover every report
-// in view.
-const mishapsListLimit = 200
+// The screen's tabs.
+const (
+	mishapsTabOverview = "overview"
+	mishapsTabReports  = "reports"
+	mishapsTabInsights = "insights"
+)
+
+// mishapsTabKeys are the values ?tab= takes, in the order the tab bar draws them.
+var mishapsTabKeys = []string{mishapsTabOverview, mishapsTabReports, mishapsTabInsights}
+
+// The severity measures the Overview draws: hazard (by type) or impact (as rated).
+const (
+	mishapsMeasureHazard = "hazard"
+	mishapsMeasureImpact = "impact"
+)
+
+var mishapsMeasureKeys = []string{mishapsMeasureHazard, mishapsMeasureImpact}
+
+// mishapsPerDefault is the Reports list's page when the request names none,
+// mishapsPerChoices the sizes it offers.
+const mishapsPerDefault = 50
+
+var mishapsPerChoices = []int{25, 50, 100, 200}
 
 // mishapsDefaultWindow is the page's window when the request names none: all
 // time, because mishaps are rare and a review counts them across weeks.
 const mishapsDefaultWindow = "all"
 
+// mishapsQueryMax bounds the Reports list's text search.
+const mishapsQueryMax = 200
+
 // mishapsData is the Mishaps page and its JSON answer.
 type mishapsData struct {
+	// Tab is the tab the page draws (its JSON answers every tab's data but
+	// the Insights tab's).
+	Tab string `json:"tab"`
 	// Type is the ?type= filter: a core.MishapTypes slug, "untyped", or ""
 	// for every report.
 	Type string `json:"type,omitempty"`
 	// Hazard is the ?hazard= filter: a core.MishapHazards level, "unrated",
-	// or "" for every report. A request names Type or Hazard, never both.
+	// or "" for every report.
 	Hazard string `json:"hazard,omitempty"`
+	// Impact is the ?impact= filter: a core.MishapImpacts level, "unrated"
+	// (no agent has rated it), or "" for every report.
+	Impact string `json:"impact,omitempty"`
+	// Cause is the ?cause= filter: the recurring cause a rating grouped the
+	// report under, "" for every report.
+	Cause string `json:"cause,omitempty"`
+	// Query is the ?q= filter: text the report holds.
+	Query string `json:"q,omitempty"`
 	// Project is the ?project= filter as the request named it ("global" for
 	// the global scope's reports), "" for every scope.
 	Project string `json:"project,omitempty"`
@@ -59,32 +100,44 @@ type mishapsData struct {
 	Since       time.Time `json:"since,omitzero"`
 	// Total is every report in the scope and window, whatever its type.
 	Total int `json:"total"`
+	// Rated is how many of them an agent has rated.
+	Rated int `json:"rated"`
 	// Compared reports whether the window has a prior one of its length to
 	// compare with (every window but all time); PriorTotal is that window's
-	// Total, and each hazard's Prior its count.
+	// Total, and each level's Prior its count.
 	Compared   bool `json:"compared"`
 	PriorTotal int  `json:"priorTotal,omitempty"`
-	// Hazards counts the scope and window by hazard, the most hazardous first
-	// and then the unrated reports, zeros included, whatever the filters.
-	Hazards []mishapHazardCount `json:"hazards"`
-	// Bucket is the timeline's column ("hour", "day" or "week") and Timeline
-	// its columns, oldest first: the reports the filters select, by hazard.
-	// Both are empty while the filters select none.
+	// Measure is the severity the Overview draws ("hazard" or "impact").
+	Measure string `json:"measure"`
+	// Hazards and Impacts count the scope and window by level, the most
+	// severe first and then the reports no level rates, zeros included,
+	// whatever the filters.
+	Hazards []mishapLevelCount `json:"hazards"`
+	Impacts []mishapLevelCount `json:"impacts"`
+	// Bucket is the timeline's column ("hour", "day", "week" or "month") and
+	// Timeline its columns, oldest first, by the Measure's levels. Both are
+	// empty while the scope and window hold no report.
 	Bucket   string         `json:"bucket,omitempty"`
 	Timeline []mishapBucket `json:"timeline"`
-	// Projects counts the reports the type or hazard filter and the window
-	// select in every scope the request reads, the project filter aside, most
-	// first: where they happen.
+	// Projects counts the window's reports in every scope the request reads,
+	// the project filter aside, most first: where they happen.
 	Projects []mishapProjectCount `json:"projects"`
 	// Types counts the scope and window by type, every type in order and then
 	// the untyped reports, zeros included.
 	Types []mishapTypeCount `json:"types"`
-	// Mishaps are the reports the filters select, newest first, at most
-	// mishapsListLimit; Shown is how many the filters select in all.
+	// Mishaps are a page of the reports the filters select, newest first;
+	// Shown is how many the filters select in all. Page counts from 1, Per
+	// is the page's size and Pages how many pages there are.
 	Mishaps []mishapListRow `json:"mishaps"`
 	Shown   int             `json:"shown"`
-	// Memories are the memories the selected reports named, most named first.
+	Page    int             `json:"page"`
+	Per     int             `json:"per"`
+	Pages   int             `json:"pages"`
+	// Memories are the memories the scope and window's reports named, most
+	// named first, each with how often it surfaced and what that says.
 	Memories []mishapMemoryCount `json:"memories"`
+	// Latest is the newest saved analysis, in brief; nil before the first.
+	Latest *mishapAnalysisBrief `json:"latest,omitempty"`
 	// Locked names the locked projects this request does not read, whose
 	// reports the page leaves out: names only. nil while nothing is locked.
 	Locked []string `json:"locked,omitempty"`
@@ -93,60 +146,27 @@ type mishapsData struct {
 	// while no report exists at all.
 	Review *mishapsReview `json:"review,omitempty"`
 
-	Chips        []mishapLink `json:"-"`
+	Tabs         []mishapTab  `json:"-"`
 	Windows      []mishapLink `json:"-"`
+	Measures     []mishapLink `json:"-"`
 	ClearProject string       `json:"-"`
 	// TotalDelta compares Total with PriorTotal: absent while not Compared.
 	TotalDelta delta `json:"-"`
-	// AllHazards is the hazard strip's "every report" link; HazardBar the
-	// strip's split bar.
-	AllHazards mishapLink    `json:"-"`
-	HazardBar  template.HTML `json:"-"`
-	// The analysis charts and the tables each can be read as.
-	TimelineChart, TimelineTable template.HTML `json:"-"`
-	ProjectChart, ProjectTable   template.HTML `json:"-"`
-	// ProjectFolded counts the scopes the project bars leave out ("and 3
-	// more projects with 5 mishaps"); "" when they draw every one.
-	ProjectFolded string `json:"-"`
+	// Overview: the measure's tiles and bar, the charts and their tables.
+	Overview *mishapsOverview `json:"-"`
+	// Reports: the filter bar and the pager.
+	Filters *mishapsFilters `json:"-"`
+	Pager   *mishapsPager   `json:"-"`
+	// Insights: the selected analysis, the earlier ones, and the run card.
+	Insights *mishapsInsights `json:"-"`
 }
 
-// Limited reports whether the list stops short of what the filters select.
-func (d mishapsData) Limited() bool { return d.Shown > len(d.Mishaps) }
+// ShownLabel counts what the filters select ("3 reports").
+func (d mishapsData) ShownLabel() string { return plural(d.Shown, "report", "reports") }
 
-// ShownLabel counts what the filters select ("3 mishaps").
-func (d mishapsData) ShownLabel() string { return plural(d.Shown, "mishap", "mishaps") }
-
-// TypeLabel is the selected type filter as a phrase, "" for every report.
-func (d mishapsData) TypeLabel() string { return d.Type }
-
-// HazardLabel is the selected hazard filter as a phrase ("high hazard",
-// "unrated"), "" for every report.
-func (d mishapsData) HazardLabel() string {
-	switch d.Hazard {
-	case "", core.MishapUnrated:
-		return d.Hazard
-	}
-	return d.Hazard + " hazard"
-}
-
-// HazardTone is the selected hazard filter's tone, "" for none.
-func (d mishapsData) HazardTone() string {
-	if d.Hazard == "" {
-		return ""
-	}
-	return hazardTone(core.MishapHazard(d.Hazard))
-}
-
-// FilterPhrase is the type or hazard filter as the words before "mishaps"
-// ("shell-trap", "high-hazard", "unrated"), "" for every report.
-func (d mishapsData) FilterPhrase() string {
-	switch {
-	case d.Type != "":
-		return d.Type
-	case d.Hazard == "" || d.Hazard == core.MishapUnrated:
-		return d.Hazard
-	}
-	return d.Hazard + "-hazard"
+// Filtered reports whether any of the Reports tab's filters is set.
+func (d mishapsData) Filtered() bool {
+	return d.Type != "" || d.Hazard != "" || d.Impact != "" || d.Cause != "" || d.Query != ""
 }
 
 // ComparedLabel names the window the deltas compare with ("the prior 7d"),
@@ -159,6 +179,21 @@ func (d mishapsData) ComparedLabel() string {
 		return "the " + plural(d.Days, "day", "days") + " before"
 	}
 	return "the prior " + strings.TrimPrefix(d.WindowLabel, "last ")
+}
+
+// RatedShare is the rated reports' share of the window's ("42%"), "" for none.
+func (d mishapsData) RatedShare() string { return chartShare(int64(d.Rated), int64(d.Total)) }
+
+// mishapTab is one tab of the tab bar.
+type mishapTab struct {
+	Key, Label, Icon, Href string
+	Count                  int
+	HasCount               bool
+	Active                 bool
+	// Dot marks a tab with something waiting: an Insights tab whose analysis
+	// suggests open actions.
+	Dot   bool
+	Title string
 }
 
 // mishapsReview is the review strip: the stamp (nil before the first review),
@@ -184,14 +219,12 @@ type mishapTypeCount struct {
 // mishapListRow is one report: its text with the type prefix taken off (Text)
 // and as recorded (Description), its type, who it is about when the session
 // relayed it for another agent (Attribution), where it was reported and by
-// which session, and the memories it named.
+// which session, the memories it named, and its rating once an agent rated it.
 type mishapListRow struct {
 	ID          string            `json:"id"`
 	When        time.Time         `json:"ts"`
 	Type        string            `json:"type,omitempty"`
 	Hazard      string            `json:"hazard,omitempty"`
-	Tone        string            `json:"-"`
-	Meaning     string            `json:"-"`
 	Attribution string            `json:"attribution,omitempty"`
 	Text        string            `json:"text"`
 	Description string            `json:"description"`
@@ -201,11 +234,29 @@ type mishapListRow struct {
 	Harness     string            `json:"harness,omitempty"`
 	Model       string            `json:"model,omitempty"`
 	Memories    []mishapMemoryRef `json:"memories,omitempty"`
+	Rating      *mishapRatingView `json:"rating,omitempty"`
 	// New marks a report recorded after the owner last marked the reports
 	// reviewed (never before the first review).
 	New bool `json:"new,omitempty"`
-	// ProjectHref filters the page to the row's scope, keeping the other filters.
+
+	HazardTone  string `json:"-"`
+	Meaning     string `json:"-"`
 	ProjectHref string `json:"-"`
+}
+
+// mishapRatingView is a report's rating as the page and its JSON show it.
+type mishapRatingView struct {
+	Impact        string    `json:"impact"`
+	Why           string    `json:"why"`
+	Cause         string    `json:"cause,omitempty"`
+	SuggestedType string    `json:"suggestedType,omitempty"`
+	Model         string    `json:"model,omitempty"`
+	RatedBy       string    `json:"ratedBy,omitempty"`
+	RatedAt       time.Time `json:"ratedAt"`
+
+	Label     string `json:"-"`
+	Tone      string `json:"-"`
+	CauseHref string `json:"-"`
 }
 
 // mishapMemoryRef is a memory a report named: its name and scope while the
@@ -218,22 +269,8 @@ type mishapMemoryRef struct {
 	Missing bool   `json:"missing,omitempty"`
 }
 
-// mishapMemoryCount is a memory, the number of selected reports naming it,
-// and how many times it surfaced to agents in the page's window (all time:
-// store.InjectCounts, the retrieval statistics as of their last rebuild; a
-// window: store.CountInjections over the event log): named often and
-// surfaced often, agents saw it and did not heed it; surfaced rarely, it is
-// not reaching them. Neither number has a target, so the page judges
-// neither: no band, no delta.
-type mishapMemoryCount struct {
-	mishapMemoryRef
-	Count    int `json:"count"`
-	Surfaced int `json:"surfaced"`
-}
-
-// mishapLink is one chip or window choice: its label, its count where it has
-// one, and the page with it applied. Tone is the hazard ramp's class a type
-// chip's swatch wears ("hazard-3", "series-other"), "" for none.
+// mishapLink is one choice: its label, its count where it has one, and the
+// page with it applied. Tone is the class a severity swatch wears, "" for none.
 type mishapLink struct {
 	Key, Label, Title string
 	Count             int
@@ -242,22 +279,42 @@ type mishapLink struct {
 	Tone              string
 }
 
-// mishapsQuery is the page's parsed filters. project is the ?project= value
-// as the page links it ("global" for the global scope); slug is the scope it
-// names ("" for the global scope).
+// mishapsQuery is the page's parsed parameters. project is the ?project=
+// value as the page links it ("global" for the global scope); slug is the
+// scope it names ("" for the global scope).
 type mishapsQuery struct {
-	typ, hazard, project, slug, window string
-	days                               int
+	tab, measure, analysis                       string
+	typ, hazard, impact, cause, q, project, slug string
+	window                                       string
+	days, page, per                              int
 }
 
-// href is the page with these filters, omitting each one at its default.
+// href is the page with these parameters, omitting each one at its default.
 func (q mishapsQuery) href() string {
 	v := url.Values{}
+	if q.tab != "" && q.tab != mishapsTabOverview {
+		v.Set("tab", q.tab)
+	}
+	if q.measure != "" {
+		v.Set("measure", q.measure)
+	}
+	if q.analysis != "" {
+		v.Set("analysis", q.analysis)
+	}
 	if q.typ != "" {
 		v.Set("type", q.typ)
 	}
 	if q.hazard != "" {
 		v.Set("hazard", q.hazard)
+	}
+	if q.impact != "" {
+		v.Set("impact", q.impact)
+	}
+	if q.cause != "" {
+		v.Set("cause", q.cause)
+	}
+	if q.q != "" {
+		v.Set("q", q.q)
 	}
 	if q.project != "" {
 		v.Set("project", q.project)
@@ -268,10 +325,35 @@ func (q mishapsQuery) href() string {
 	case q.window != "" && q.window != mishapsDefaultWindow:
 		v.Set("w", q.window)
 	}
+	if q.per != 0 && q.per != mishapsPerDefault {
+		v.Set("per", strconv.Itoa(q.per))
+	}
+	if q.page > 1 {
+		v.Set("page", strconv.Itoa(q.page))
+	}
 	if len(v) == 0 {
 		return mishapsPath
 	}
 	return mishapsPath + "?" + v.Encode()
+}
+
+// scope is q's window and project alone, on tab: a link that keeps where the
+// owner is looking and drops what they were filtering.
+func (q mishapsQuery) scope(tab string) mishapsQuery {
+	return mishapsQuery{tab: tab, project: q.project, slug: q.slug, window: q.window, days: q.days}
+}
+
+// reports is q's scope on the Reports tab with set applied.
+func (q mishapsQuery) reports(set func(*mishapsQuery)) string {
+	r := q.scope(mishapsTabReports)
+	set(&r)
+	return r.href()
+}
+
+// filter is the store filter for q's scope, window and filters.
+func (q mishapsQuery) filter(since time.Time) store.MishapFilter {
+	return store.MishapFilter{Type: q.typ, Hazard: q.hazard, Impact: q.impact, Cause: q.cause, Query: q.q,
+		Project: q.slug, ByProject: q.project != "", Since: since}
 }
 
 // mishapHazardFilters are the values ?hazard= takes.
@@ -283,6 +365,15 @@ func mishapHazardFilters() []string {
 	return append(out, core.MishapUnrated)
 }
 
+// mishapImpactFilters are the values ?impact= takes.
+func mishapImpactFilters() []string {
+	out := make([]string, 0, len(core.MishapImpacts)+1)
+	for _, i := range core.MishapImpacts {
+		out = append(out, string(i))
+	}
+	return append(out, core.MishapNotRated)
+}
+
 // mishapTypeFilters are the values ?type= takes.
 func mishapTypeFilters() []string {
 	out := make([]string, 0, len(core.MishapTypes)+1)
@@ -292,20 +383,38 @@ func mishapTypeFilters() []string {
 	return append(out, core.MishapUntyped)
 }
 
-// parseMishapsQuery reads the page's filters. A filter absent (or empty, as a
-// form sends it) is its default; one present that the page cannot read is an
-// error naming the values it takes, never a quiet default.
+// parseMishapsQuery reads the page's parameters. A parameter absent (or
+// empty, as a form sends it) is its default; one present that the page cannot
+// read is an error naming the values it takes, never a quiet default. A
+// request that filters the reports and names no tab is on the Reports tab,
+// where the filters show.
 func parseMishapsQuery(v url.Values) (mishapsQuery, error) {
-	q := mishapsQuery{typ: strings.TrimSpace(v.Get("type")), hazard: strings.TrimSpace(v.Get("hazard")),
-		project: strings.TrimSpace(v.Get("project"))}
+	get := func(k string) string { return strings.TrimSpace(v.Get(k)) }
+	q := mishapsQuery{tab: get("tab"), measure: get("measure"), analysis: get("analysis"), typ: get("type"),
+		hazard: get("hazard"), impact: get("impact"), cause: get("cause"), q: get("q"), project: get("project")}
+	if q.tab != "" && !slices.Contains(mishapsTabKeys, q.tab) {
+		return q, fmt.Errorf("invalid tab %q: valid values are %s", q.tab, strings.Join(mishapsTabKeys, ", "))
+	}
+	if q.measure != "" && !slices.Contains(mishapsMeasureKeys, q.measure) {
+		return q, fmt.Errorf("invalid measure %q: valid values are %s", q.measure, strings.Join(mishapsMeasureKeys, ", "))
+	}
 	if q.typ != "" && !slices.Contains(mishapTypeFilters(), q.typ) {
 		return q, fmt.Errorf("invalid type %q: valid values are %s", q.typ, strings.Join(mishapTypeFilters(), ", "))
 	}
 	if q.hazard != "" && !slices.Contains(mishapHazardFilters(), q.hazard) {
 		return q, fmt.Errorf("invalid hazard %q: valid values are %s", q.hazard, strings.Join(mishapHazardFilters(), ", "))
 	}
-	if q.typ != "" && q.hazard != "" {
-		return q, fmt.Errorf("type %q and hazard %q are two filters of one kind: pass one", q.typ, q.hazard)
+	if q.impact != "" && !slices.Contains(mishapImpactFilters(), q.impact) {
+		return q, fmt.Errorf("invalid impact %q: valid values are %s", q.impact, strings.Join(mishapImpactFilters(), ", "))
+	}
+	if q.cause != "" && !store.ValidMishapCause(q.cause) {
+		return q, fmt.Errorf("invalid cause %q: a cause key (lowercase letters, digits and single hyphens)", q.cause)
+	}
+	if len(q.q) > mishapsQueryMax {
+		return q, fmt.Errorf("q is %d bytes: at most %d", len(q.q), mishapsQueryMax)
+	}
+	if q.analysis != "" && !validMishapAnalysisID(q.analysis) {
+		return q, fmt.Errorf("invalid analysis %q: an analysis id", q.analysis)
 	}
 	if q.project != "" {
 		slug, err := validate.Project(q.project)
@@ -317,11 +426,11 @@ func parseMishapsQuery(v url.Values) (mishapsQuery, error) {
 			q.project = validate.GlobalProject
 		}
 	}
-	q.window = strings.TrimSpace(v.Get("w"))
+	q.window = get("w")
 	if q.window != "" && !slices.Contains(store.RetrievalWindowKeys, q.window) {
 		return q, fmt.Errorf("invalid w %q: valid values are %s", q.window, strings.Join(store.RetrievalWindowKeys, ", "))
 	}
-	if days := strings.TrimSpace(v.Get("days")); days != "" {
+	if days := get("days"); days != "" {
 		n, err := strconv.Atoi(days)
 		if err != nil || n <= 0 {
 			return q, fmt.Errorf("invalid days %q: a positive number of days", days)
@@ -331,7 +440,38 @@ func parseMishapsQuery(v url.Values) (mishapsQuery, error) {
 		}
 		q.days = n
 	}
+	q.per = mishapsPerDefault
+	if per := get("per"); per != "" {
+		n, err := strconv.Atoi(per)
+		if err != nil || !slices.Contains(mishapsPerChoices, n) {
+			return q, fmt.Errorf("invalid per %q: valid values are %s", per, joinInts(mishapsPerChoices))
+		}
+		q.per = n
+	}
+	q.page = 1
+	if page := get("page"); page != "" {
+		n, err := strconv.Atoi(page)
+		if err != nil || n < 1 {
+			return q, fmt.Errorf("invalid page %q: a page number from 1", page)
+		}
+		q.page = n
+	}
+	if q.tab == "" && (q.typ != "" || q.hazard != "" || q.impact != "" || q.cause != "" || q.q != "" || q.page > 1) {
+		q.tab = mishapsTabReports
+	}
+	if q.tab == "" {
+		q.tab = mishapsTabOverview
+	}
 	return q, nil
+}
+
+// joinInts is ns as "25, 50, 100".
+func joinInts(ns []int) string {
+	out := make([]string, len(ns))
+	for i, n := range ns {
+		out[i] = strconv.Itoa(n)
+	}
+	return strings.Join(out, ", ")
 }
 
 func (s *Service) mishapsPage(w http.ResponseWriter, r *http.Request) {
@@ -342,7 +482,8 @@ func (s *Service) mishapsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	data := mishapsData{Type: q.typ, Hazard: q.hazard, Project: q.project, Locked: lockedProjects(ctx)}
+	data := mishapsData{Tab: q.tab, Type: q.typ, Hazard: q.hazard, Impact: q.impact, Cause: q.cause, Query: q.q,
+		Project: q.project, Locked: lockedProjects(ctx)}
 	if q.days > 0 {
 		data.Days, data.Since = q.days, now.AddDate(0, 0, -q.days)
 		data.WindowLabel = "last " + plural(q.days, "day", "days")
@@ -354,74 +495,142 @@ func (s *Service) mishapsPage(w http.ResponseWriter, r *http.Request) {
 			data.WindowLabel = "last " + win.Label
 		}
 	}
-	filter := store.MishapFilter{Type: q.typ, Hazard: q.hazard, Project: q.slug, ByProject: q.project != "",
-		Since: data.Since, Limit: mishapsListLimit}
-	reports, err := store.ListMishaps(ctx, s.db(ctx), filter)
+	db := s.db(ctx)
+	scope := store.MishapFilter{Project: q.slug, ByProject: q.project != "", Since: data.Since}
+	byType, err := store.CountMishapTypes(ctx, db, scope)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	tally, err := store.CountMishaps(ctx, s.db(ctx), filter)
+	byImpact, err := store.CountMishapImpacts(ctx, db, scope)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	mems, err := s.mishapMemories(ctx, reports, tally.ByMemory)
+	data.Types, data.Total = mishapTypeCounts(byType)
+	data.Rated = data.Total - byImpact[""]
+	data.Measure = q.measure
+	if data.Measure == "" {
+		// Impact once any report here is rated: it is what the reports cost;
+		// hazard until then, which rates every typed report from the start.
+		data.Measure = mishapsMeasureHazard
+		if data.Rated > 0 {
+			data.Measure = mishapsMeasureImpact
+		}
+	}
+	if data.Review, err = s.mishapsReviewOf(ctx, r); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	analyses, err := store.ListMishapAnalyses(ctx, db, mishapsAnalysesListed)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	// How often each memory named surfaced to agents in the page's window,
-	// whatever the type and project filters: a memory reaches every scope it
-	// is visible to, and the count reads the request's handle. All time is the
-	// retrieval statistics as of their last rebuild (store.InjectCounts), the
-	// memory pages' surfaced count, never rebuilt here: replaying every
-	// injection ever recorded costs about a second on a large log, and the
-	// page re-renders on each one. A window counts its own events.
-	named := slices.Collect(maps.Keys(tally.ByMemory))
-	var surfaced map[string]int
-	if data.Since.IsZero() {
-		surfaced, err = store.InjectCounts(ctx, s.db(ctx), named)
-	} else {
-		surfaced, err = store.CountInjections(ctx, s.db(ctx), named, data.Since)
-	}
+	decisions, err := store.MishapActionDecisions(ctx, db)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	if len(analyses) > 0 {
+		brief, err := briefOf(analyses[0], decisions)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		data.Latest = &brief
 	}
 
-	data.Types, data.Total = mishapTypeCounts(tally.ByType)
-	data.Shown = data.Total
-	if q.typ != "" {
-		key := core.MishapType(q.typ)
-		if q.typ == core.MishapUntyped {
-			key = ""
+	asJSON := wantsJSON(r)
+	if asJSON || q.tab == mishapsTabOverview {
+		if err := s.mishapsOverview(ctx, q, &data, byType, byImpact, now); err != nil {
+			s.serverError(w, r, err)
+			return
 		}
-		data.Shown = tally.ByType[key]
 	}
-	if q.hazard != "" {
-		data.Shown = mishapHazardTotal(tally.ByType, q.hazard)
+	if asJSON || q.tab == mishapsTabReports {
+		if err := s.mishapsReports(ctx, q, &data, byType, byImpact); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 	}
-	if err := s.mishapsAnalysis(ctx, q, &data, tally.ByType, now); err != nil {
-		s.serverError(w, r, err)
-		return
+	if !asJSON && q.tab == mishapsTabInsights {
+		if err := s.mishapsInsights(ctx, q, &data, analyses, decisions, now); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 	}
-	review, err := s.mishapsReviewOf(ctx, r)
+	data.Tabs = mishapTabs(q, data)
+	data.Windows = mishapWindows(q)
+	if q.project != "" {
+		c := q
+		c.project, c.slug, c.page = "", "", 1
+		data.ClearProject = c.href()
+	}
+	s.render(w, r, "mishaps", pageData{Title: "Mishaps", Active: "mishaps", Data: data})
+}
+
+// mishapTabs is the tab bar: each tab keeps the window and the project, and
+// the Reports tab keeps its filters.
+func mishapTabs(q mishapsQuery, d mishapsData) []mishapTab {
+	reports := q
+	reports.tab = mishapsTabReports
+	if q.tab != mishapsTabReports {
+		reports = q.scope(mishapsTabReports)
+	}
+	tabs := []mishapTab{
+		{Key: mishapsTabOverview, Label: "Overview", Icon: "chart-column", Href: q.scope(mishapsTabOverview).href(),
+			Title: "What the reports cost, over time, where and of what kind"},
+		{Key: mishapsTabReports, Label: "Reports", Icon: "list", Href: reports.href(), Count: d.Total, HasCount: true,
+			Title: "Every report, filtered and a page at a time"},
+		{Key: mishapsTabInsights, Label: "Insights", Icon: "lightbulb", Href: q.scope(mishapsTabInsights).href(),
+			Title: "What agents found when they rated the reports: what to fix first"},
+	}
+	if d.Latest != nil && d.Latest.Open > 0 {
+		tabs[2].Count, tabs[2].HasCount, tabs[2].Dot = d.Latest.Open, true, true
+		tabs[2].Title = plural(d.Latest.Open, "suggested action is", "suggested actions are") + " open"
+	}
+	for i := range tabs {
+		tabs[i].Active = tabs[i].Key == q.tab
+	}
+	return tabs
+}
+
+// mishapsReports fills the Reports tab: a page of the reports the filters
+// select, the filter bar's choices with their counts, and the pager.
+func (s *Service) mishapsReports(ctx context.Context, q mishapsQuery, data *mishapsData,
+	byType map[core.MishapType]int, byImpact map[core.MishapImpact]int) error {
+	db := s.db(ctx)
+	f := q.filter(data.Since)
+	shown, err := store.CountMishapsSelected(ctx, db, f)
 	if err != nil {
-		s.serverError(w, r, err)
-		return
+		return err
 	}
-	data.Review = review
+	data.Shown, data.Per = shown, q.per
+	data.Pages = max(1, (shown+q.per-1)/q.per)
+	data.Page = min(q.page, data.Pages)
+	f.Limit, f.Offset = q.per, (data.Page-1)*q.per
+	reports, err := store.ListMishaps(ctx, db, f)
+	if err != nil {
+		return err
+	}
+	mems, err := s.mishapMemories(ctx, reports, nil)
+	if err != nil {
+		return err
+	}
+	review := data.Review
 	sessOf := s.sourceSessionResolver(ctx)
 	data.Mishaps = make([]mishapListRow, 0, len(reports))
 	for _, rep := range reports {
+		in := q
+		in.project, in.page = cmp.Or(rep.Project, validate.GlobalProject), 1
+		in.tab = mishapsTabReports
 		row := mishapListRow{
-			ID: rep.ID, When: rep.At, Type: string(rep.Type), Hazard: string(rep.Type.Hazard()), Tone: hazardTone(rep.Type.Hazard()),
-			Meaning:     rep.Type.Meaning(),
+			ID: rep.ID, When: rep.At, Type: string(rep.Type), Hazard: string(rep.Type.Hazard()),
+			HazardTone: hazardTone(rep.Type.Hazard()), Meaning: cmp.Or(rep.Type.Meaning(), mishapUntypedMeaning),
 			Attribution: rep.Attribution, Text: core.MishapText(rep.Description, rep.Type),
 			Description: rep.Description, Project: rep.Project, SessionID: rep.SessionID,
-			ProjectHref: mishapsQuery{typ: q.typ, hazard: q.hazard, project: cmp.Or(rep.Project, validate.GlobalProject),
-				window: q.window, days: q.days}.href(),
+			ProjectHref: in.href(),
 		}
 		if rep.SessionID != "" {
 			sess := sessOf(rep.SessionID)
@@ -430,23 +639,165 @@ func (s *Service) mishapsPage(w http.ResponseWriter, r *http.Request) {
 		for _, id := range uniqueIDs(rep.ItemIDs) {
 			row.Memories = append(row.Memories, mems[id])
 		}
+		if rt := rep.Rating; rt != nil {
+			row.Rating = &mishapRatingView{Impact: string(rt.Impact), Why: rt.Why, Cause: rt.Cause,
+				SuggestedType: string(rt.SuggestedType), Model: rt.Model, RatedAt: rt.RatedAt,
+				Label: rt.Impact.Label(), Tone: impactTone(rt.Impact)}
+			if rt.RatedBy != "" {
+				row.Rating.RatedBy = cmp.Or(sessOf(rt.RatedBy).Name, rt.RatedBy)
+			}
+			if rt.Cause != "" {
+				cause := rt.Cause
+				row.Rating.CauseHref = q.reports(func(r *mishapsQuery) { r.cause = cause })
+			}
+		}
 		row.New = review != nil && review.At != nil && rep.At.After(*review.At)
 		data.Mishaps = append(data.Mishaps, row)
 	}
-	data.Memories = make([]mishapMemoryCount, 0, len(tally.ByMemory))
-	for id, n := range tally.ByMemory {
-		data.Memories = append(data.Memories, mishapMemoryCount{mishapMemoryRef: mems[id], Count: n, Surfaced: surfaced[id]})
-	}
-	slices.SortFunc(data.Memories, func(a, b mishapMemoryCount) int {
-		return cmp.Or(b.Count-a.Count, cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
-	})
+	data.Filters = mishapFilterBar(q, data, byType, byImpact)
+	data.Pager = mishapPager(q, data)
+	return nil
+}
 
-	data.Chips = mishapChips(q, data.Types, data.Total)
-	data.Windows = mishapWindows(q)
-	if q.project != "" {
-		data.ClearProject = mishapsQuery{typ: q.typ, hazard: q.hazard, window: q.window, days: q.days}.href()
+// mishapsFilters is the Reports tab's filter bar: a select per filter with
+// its counts over the scope and window, the text search, the page size, and
+// a removable pill per filter set.
+type mishapsFilters struct {
+	Types, Hazards, Impacts, Pers []mishapOption
+	Active                        []mishapLink
+	Clear                         string
+	// Hidden are the parameters the form carries unchanged (tab, window,
+	// project, cause), as name and value.
+	Hidden [][2]string
+}
+
+// mishapOption is one choice of a filter's select.
+type mishapOption struct {
+	Value, Label string
+	Selected     bool
+}
+
+func mishapFilterBar(q mishapsQuery, d *mishapsData, byType map[core.MishapType]int, byImpact map[core.MishapImpact]int) *mishapsFilters {
+	f := &mishapsFilters{}
+	opt := func(value, label string, n int, sel string) mishapOption {
+		return mishapOption{Value: value, Label: label + " (" + strconv.Itoa(n) + ")", Selected: value == sel}
 	}
-	s.render(w, r, "mishaps", pageData{Title: "Mishaps", Active: "mishaps", Data: data})
+	for _, tc := range d.Types {
+		f.Types = append(f.Types, opt(tc.Type, tc.Type, tc.Count, q.typ))
+	}
+	hazards := map[string]int{}
+	for t, n := range byType {
+		hazards[hazardKey(t)] += n
+	}
+	for _, key := range mishapHazardKeys() {
+		label := hazardName(key)
+		if key == core.MishapUnrated {
+			label = "Unrated (other, untyped)"
+		}
+		f.Hazards = append(f.Hazards, opt(key, label, hazards[key], q.hazard))
+	}
+	for i := len(core.MishapImpacts) - 1; i >= 0; i-- {
+		lvl := core.MishapImpacts[i]
+		f.Impacts = append(f.Impacts, opt(string(lvl), lvl.Label(), byImpact[lvl], q.impact))
+	}
+	f.Impacts = append(f.Impacts, opt(core.MishapNotRated, "Not rated yet", byImpact[""], q.impact))
+	for _, n := range mishapsPerChoices {
+		f.Pers = append(f.Pers, mishapOption{Value: strconv.Itoa(n), Label: strconv.Itoa(n) + " a page", Selected: n == q.per})
+	}
+	f.Hidden = append(f.Hidden, [2]string{"tab", mishapsTabReports})
+	if q.project != "" {
+		f.Hidden = append(f.Hidden, [2]string{"project", q.project})
+	}
+	if q.days > 0 {
+		f.Hidden = append(f.Hidden, [2]string{"days", strconv.Itoa(q.days)})
+	} else if q.window != "" {
+		f.Hidden = append(f.Hidden, [2]string{"w", q.window})
+	}
+	if q.cause != "" {
+		f.Hidden = append(f.Hidden, [2]string{"cause", q.cause})
+	}
+	drop := func(label, tone string, clear func(*mishapsQuery)) {
+		c := q
+		c.page = 1
+		clear(&c)
+		f.Active = append(f.Active, mishapLink{Label: label, Href: c.href(), Tone: tone})
+	}
+	if q.q != "" {
+		drop("“"+q.q+"”", "", func(c *mishapsQuery) { c.q = "" })
+	}
+	if q.typ != "" {
+		drop("type "+q.typ, hazardTone(core.MishapType(q.typ).Hazard()), func(c *mishapsQuery) { c.typ = "" })
+	}
+	if q.hazard != "" {
+		drop(hazardName(q.hazard)+" hazard", hazardTone(core.MishapHazard(q.hazard)), func(c *mishapsQuery) { c.hazard = "" })
+	}
+	if q.impact != "" {
+		label := core.MishapImpact(q.impact).Label() + " impact"
+		if q.impact == core.MishapNotRated {
+			label = "not rated yet"
+		}
+		drop(label, impactTone(core.MishapImpact(q.impact)), func(c *mishapsQuery) { c.impact = "" })
+	}
+	if q.cause != "" {
+		drop("cause "+q.cause, "", func(c *mishapsQuery) { c.cause = "" })
+	}
+	if len(f.Active) > 0 {
+		c := q.scope(mishapsTabReports)
+		c.per = q.per
+		f.Clear = c.href()
+	}
+	return f
+}
+
+// mishapsPager is the Reports tab's pager: where this page sits in the list,
+// the pages either side (with gaps), and the previous and next pages.
+type mishapsPager struct {
+	From, To   int
+	Prev, Next string
+	Pages      []mishapPageLink
+}
+
+// mishapPageLink is one page number, or a gap where Gap is set.
+type mishapPageLink struct {
+	Label  string
+	Href   string
+	Active bool
+	Gap    bool
+}
+
+func mishapPager(q mishapsQuery, d *mishapsData) *mishapsPager {
+	p := &mishapsPager{}
+	if d.Shown == 0 {
+		return p
+	}
+	p.From = (d.Page-1)*d.Per + 1
+	p.To = min(d.Page*d.Per, d.Shown)
+	at := func(n int) string {
+		c := q
+		c.tab, c.page = mishapsTabReports, n
+		return c.href()
+	}
+	if d.Page > 1 {
+		p.Prev = at(d.Page - 1)
+	}
+	if d.Page < d.Pages {
+		p.Next = at(d.Page + 1)
+	}
+	if d.Pages <= 1 {
+		return p
+	}
+	last := 0
+	for n := 1; n <= d.Pages; n++ {
+		if n != 1 && n != d.Pages && (n < d.Page-2 || n > d.Page+2) {
+			continue
+		}
+		if last != 0 && n > last+1 {
+			p.Pages = append(p.Pages, mishapPageLink{Label: "…", Gap: true})
+		}
+		p.Pages = append(p.Pages, mishapPageLink{Label: strconv.Itoa(n), Href: at(n), Active: n == d.Page})
+		last = n
+	}
+	return p
 }
 
 // unreviewedMishaps counts the agent-reported mishaps recorded after the
@@ -511,17 +862,6 @@ func (s *Service) mishapsReviewed(w http.ResponseWriter, r *http.Request) {
 			through = t
 		}
 	}
-	back := func(msg string) string {
-		dest := safeNext(strings.TrimSpace(r.PostFormValue("return")))
-		if dest == "/console/" {
-			dest = mishapsPath
-		}
-		target, err := url.Parse(dest)
-		if err != nil {
-			target = &url.URL{Path: mishapsPath}
-		}
-		return withNotice(target, msg)
-	}
 	db := s.db(ctx)
 	before, prev, _, err := s.unreviewedMishaps(ctx, db)
 	if err != nil {
@@ -556,10 +896,25 @@ func (s *Service) mishapsReviewed(w http.ResponseWriter, r *http.Request) {
 	if !moved {
 		msg = "Already reviewed through that report."
 	}
-	http.Redirect(w, r, back(msg), http.StatusSeeOther)
+	http.Redirect(w, r, mishapsBack(r, msg), http.StatusSeeOther)
 }
 
-// mishapMemories resolves every memory the reports and the tally name, by
+// mishapsBack is where a Mishaps form returns: its return field (the page it
+// was posted from), the Mishaps screen when it names none, with msg as the
+// page's notice.
+func mishapsBack(r *http.Request, msg string) string {
+	dest := safeNext(strings.TrimSpace(r.PostFormValue("return")))
+	if dest == "/console/" {
+		dest = mishapsPath
+	}
+	target, err := url.Parse(dest)
+	if err != nil {
+		target = &url.URL{Path: mishapsPath}
+	}
+	return withNotice(target, msg)
+}
+
+// mishapMemories resolves every memory the reports and byMemory name, by
 // id, through the request's handle. One the index no longer holds is kept,
 // marked Missing.
 func (s *Service) mishapMemories(ctx context.Context, reports []store.MishapReport, byMemory map[string]int) (map[string]mishapMemoryRef, error) {
@@ -567,9 +922,7 @@ func (s *Service) mishapMemories(ctx context.Context, reports []store.MishapRepo
 	for _, rep := range reports {
 		ids = append(ids, rep.ItemIDs...)
 	}
-	for id := range byMemory {
-		ids = append(ids, id)
-	}
+	ids = append(ids, slices.Collect(maps.Keys(byMemory))...)
 	ids = uniqueIDs(ids)
 	found, err := store.MemoriesByIDs(ctx, s.db(ctx), ids)
 	if err != nil {
@@ -612,39 +965,18 @@ func mishapTypeCounts(byType map[core.MishapType]int) ([]mishapTypeCount, int) {
 	return out, total + byType[""]
 }
 
-// mishapUntypedMeaning is the untyped chip's meaning.
+// mishapUntypedMeaning is the untyped reports' meaning.
 const mishapUntypedMeaning = "Reports that named no type, among them every report written before types existed."
 
-// mishapChips are the type filter's choices: every report, each type, and
-// the untyped reports, each with its count and its hazard's tone. A type
-// chip replaces a hazard filter (the two are one kind of filter); All clears
-// the type filter alone.
-func mishapChips(q mishapsQuery, types []mishapTypeCount, total int) []mishapLink {
-	all := q
-	all.typ, all.hazard = "", ""
-	out := []mishapLink{{Key: "", Label: "All", Title: "Every report, whatever its type", Count: total,
-		Active: q.typ == "" && q.hazard == "", Href: all.href()}}
-	for _, tc := range types {
-		sel := q
-		sel.typ, sel.hazard = tc.Type, ""
-		title := tc.Meaning
-		if tc.Hazard != "" {
-			title = tc.Hazard + " hazard. " + title
-		}
-		out = append(out, mishapLink{Key: tc.Type, Label: tc.Type, Title: title, Count: tc.Count,
-			Active: q.typ == tc.Type, Href: sel.href(), Tone: hazardTone(core.MishapHazard(tc.Hazard))})
-	}
-	return out
-}
-
-// mishapWindows are the window choices, keeping the other filters. A ?days=
+// mishapWindows are the window choices, keeping the tab, the filters and the
+// project (a page of the list does not survive a new window). A ?days=
 // window marks none of them.
 func mishapWindows(q mishapsQuery) []mishapLink {
 	active := cmp.Or(q.window, mishapsDefaultWindow)
 	out := make([]mishapLink, 0, len(store.RetrievalWindowKeys))
 	for _, key := range store.RetrievalWindowKeys {
 		sel := q
-		sel.window, sel.days = key, 0
+		sel.window, sel.days, sel.page = key, 0, 1
 		out = append(out, mishapLink{Key: key, Label: windowLabels[key], Active: q.days == 0 && key == active, Href: sel.href()})
 	}
 	return out

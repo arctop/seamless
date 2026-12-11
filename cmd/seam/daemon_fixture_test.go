@@ -16,6 +16,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -64,6 +65,8 @@ type daemonFixture struct {
 	// a 404, which is how the console answers an unknown slug.
 	console map[string]string
 	healthz string
+	// forms holds each console POST's form, by "METHOD /path?query".
+	forms map[string]url.Values
 }
 
 // newDaemonFixture serves tools at /api/mcp, console at /console/..., and
@@ -123,6 +126,16 @@ func newDaemonFixture(t *testing.T, tools map[string]toolFunc, console map[strin
 		_, _ = io.WriteString(w, fx.healthz)
 	})
 	mux.HandleFunc("/console/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.ContentLength > 0 {
+			if err := r.ParseForm(); err == nil {
+				fx.mu.Lock()
+				if fx.forms == nil {
+					fx.forms = map[string]url.Values{}
+				}
+				fx.forms[r.Method+" "+r.URL.RequestURI()] = r.PostForm
+				fx.mu.Unlock()
+			}
+		}
 		body, ok := fx.console[r.Method+" "+r.URL.RequestURI()]
 		if !ok {
 			http.Error(w, `{"error":"no such route in the fixture"}`, http.StatusNotFound)
@@ -193,4 +206,11 @@ func (fx *daemonFixture) callCount() int {
 	fx.mu.Lock()
 	defer fx.mu.Unlock()
 	return len(fx.calls)
+}
+
+// form returns the form the fixture's console received on route, nil for none.
+func (fx *daemonFixture) form(route string) url.Values {
+	fx.mu.Lock()
+	defer fx.mu.Unlock()
+	return fx.forms[route]
 }

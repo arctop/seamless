@@ -137,8 +137,8 @@ func TestListMishapStamps(t *testing.T) {
 	got, err := ListMishapStamps(ctx, db, MishapFilter{Limit: 1})
 	require.NoError(t, err)
 	require.Len(t, got, 12, "the stamps ignore the limit")
-	require.Equal(t, MishapStamp{At: now.AddDate(0, 0, -8), Project: "demo", Type: core.MishapFabricated}, got[0], "oldest first")
-	require.Equal(t, MishapStamp{At: now.Add(-time.Hour), Project: "demo", Type: core.MishapShellTrap}, got[11])
+	require.Equal(t, MishapStamp{ID: "01MS0000000000000000000012", At: now.AddDate(0, 0, -8), Project: "demo", Type: core.MishapFabricated}, got[0], "oldest first")
+	require.Equal(t, MishapStamp{ID: "01MS0000000000000000000001", At: now.Add(-time.Hour), Project: "demo", Type: core.MishapShellTrap}, got[11])
 	types := map[core.MishapType]int{}
 	for _, st := range got {
 		types[st.Type]++
@@ -148,7 +148,7 @@ func TestListMishapStamps(t *testing.T) {
 
 	got, err = ListMishapStamps(ctx, db, MishapFilter{Hazard: "high", Since: now.AddDate(0, 0, -7)})
 	require.NoError(t, err)
-	require.Equal(t, []MishapStamp{{At: now.Add(-3 * time.Hour), Project: "demo", Type: core.MishapWrongTarget}}, got)
+	require.Equal(t, []MishapStamp{{ID: "01MS0000000000000000000003", At: now.Add(-3 * time.Hour), Project: "demo", Type: core.MishapWrongTarget}}, got)
 
 	_, err = ListMishapStamps(ctx, db, MishapFilter{Type: "bogus"})
 	require.ErrorContains(t, err, "store.ListMishapStamps")

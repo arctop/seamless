@@ -62,6 +62,9 @@ nothing, and their rows say so.
 | Accept a file changed outside Seamless | `POST /console/held/corpus/accept` | `path=` the file. Records it as it stands, lifts its quarantine, and stamps a memory owner-confirmed. |
 | Set a project's isolation | `POST /console/projects/{slug}/isolation` | Changes how far a project's knowledge travels. A tightening that would cut existing context first renders a confirmation step; nothing is written until it is confirmed. |
 | Mark the mishaps reviewed | `POST /console/mishaps/reviewed` | [Mishaps](#mishaps): **Mark reviewed** stores when you reviewed the reports, through the newest one the page drew (`through=` its time; now when absent, never later than now). The Overview's mishap card then counts only the reports after it, and is gone until one arrives. The stamp never moves back: a mark through an older report writes nothing and says so. Records `mishaps.reviewed` with `by: console`. Refused from an agent's process on the peer_auth socket, and from a paired device. |
+| Rate mishap reports | `POST /console/mishaps/ratings` | `seam mishaps rate`'s route, for the [impact review](#mishaps), never a form: `doc=` a JSON document of ratings, each a report's `impact` (`near-miss`, `minor`, `major` or `severe`), a one-line `why`, its `cause` key and, for an untyped report, a `suggestedType`, with the rating `session` and `model`. Every rating is checked first and every problem answered at once; nothing is written unless all pass, and only a report the caller can read is rated. Writes one row per report beside its `agent.mishap` event, replacing an earlier rating; the event itself is never changed. Records `mishaps.rated`. |
+| Save a mishap analysis | `POST /console/mishaps/analyses` | `seam mishaps analysis`'s route, never a form: `doc=` the analysis an agent wrote over the rated reports of a window (`since`, `until`, an optional `project`): a headline, a summary, the recurring causes, the suggested actions and the memory verdicts, each checked (a trigger as a memory's `triggers` entry is). The server adds the counts from the ratings in the window and stores the whole as a new analysis that the Insights tab draws; nothing else changes. Refused (400) when the window holds no report. Records `mishaps.analyzed`. |
+| Decide a suggested action | `POST /console/mishaps/actions` | **Mark done**, **Dismiss** and **Open again** on an Insights action, and `seam mishaps action`: `key=` the action, `state=` `done`, `dismissed` or `open`, `analysis=` the analysis that suggested it. Stores the decision by key (open removes it), so a later analysis that suggests the same key shows it again marked **Back after done**. Writes nothing else. Returns to the page it came from. |
 | Mark the board's inbox read | `POST /console/board/inbox/read` | [Board](#board): **Mark read** moves your read mark on the inbox through the newest status the page drew (`through=` its number, never past the newest one this browser may see). The sidebar's Board badge and the Overview's board card then count only the statuses after it. The mark never moves back, and it writes your own read mark alone: no message, channel or member. Records nothing. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Begin a lock change | `POST /console/lock/{project}/begin` | Only under [peer_auth](/guides/peer-auth/#lock-from-the-console-or-force-lock-in-the-file), and only from a signed-in browser. `action=lock` or `remove`. Refuses first a change that could not apply - a force-locked project, a lock already on, no console lock to remove, a project that is not confidential or sealed, no passkey enrolled - then returns a WebAuthn challenge naming this ceremony, the project and the direction. Writes nothing. A begin never waits for room: at most 4 ceremonies wait at once for one project and direction, and 32 in all, so a begin past 4 displaces the oldest of its project and direction, and one past 32 the oldest of the project and direction holding the most. A displaced ceremony's finish says it expired. |
 | Lock a project, or remove its lock | `POST /console/lock/{project}/finish` | Verifies the passkey assertion for that ceremony, then stores the lock or removes it. Turning a lock on ends, in the same transaction, the project's agent leases, read grants and console unlocks, so every agent and browser asks again. It removes only a lock the console set: one `peer_auth.force_locked` holds stays. Seamless then restarts to apply the change. A finish for a ceremony that began and then failed records `access.console_lock_failed` under the ceremony's own project and direction, with why: the finish named another project or direction, the passkey's answer did not verify, the passkey is not enrolled, its counter did not increase, another use of it was recorded first, or the project changed since. A finish naming no waiting ceremony records nothing. |
@@ -1589,99 +1592,133 @@ no card.
 
 `/console/mishaps`
 
-Every mishap agents reported at `session_end`, for a recurrence review: which
-kinds keep happening, how hazardous they are, when and where, and which
-memories fail to prevent them. The analysis comes first, then the reports,
-newest first. Its sidebar row is under Live, at every level, with a count of
-the reports since you last marked them reviewed (nothing at zero), and `g` then
-`f` opens it; the Overview's mishap card and the check-in's mishap count open
-it too.
+Every mishap agents reported at `session_end`, and what to do about them. Its
+sidebar row is under Live, at every level, with a count of the reports since
+you last marked them reviewed (nothing at zero), and `g` then `f` opens it; the
+Overview's mishap card and the check-in's mishap count open it too. The header
+holds the count, the project in view and the window (24 hours, 7 days, 30 days
+or all time); three tabs sit under it.
 
-Hazard is how much harm a kind of mishap can do, read from its type alone
-([the types](/concepts/sessions/#mishaps)): **critical** (`live-state`),
-**high** (`wrong-target`, `ignored-warning`, `fabricated`), **moderate**
-(`stray-file`, `skipped-step`) and **low** (`shell-trap`, `guard-refusal`).
-`other` and untyped reports are **unrated**. It rates the kind, never one
-report: a harmless `wrong-target` and a costly one share it. Each level keeps
-one step of a warm ramp everywhere on the page, light to dark on the light
-theme and dim to bright on the dark one, and unrated reports wear the neutral.
+Two measures rate the reports, and both use the same four colors, blue for the
+least to magenta for the most, chosen to stay apart for every kind of color
+vision rather than to step through one hue; a label always goes with the color.
 
-- **By hazard** - a bar split by hazard over a tile for each level, the most
-  hazardous first, then the unrated reports, beside **All**. Each tile shows
-  its count, its share and the types it rates; click one to keep only its
-  reports, and click it again to clear that. The counts cover the project and
-  window in view whatever is selected. A window other than all time compares
-  each count with the window of the same length before it, and a rise is
-  judged bad. There is no comparison while that earlier window reaches back
-  before the project's first report, since a rise from nothing would be made
-  up.
-- **Type chips** - All, then each type with its count and its hazard's
-  swatch - `shell-trap`, `wrong-target`, `live-state`, `ignored-warning`,
-  `fabricated`, `stray-file`, `skipped-step`, `guard-refusal`, `other` - and
-  **untyped**: reports that named no type, among them every report written
-  before types existed. The counts cover the project and window in view
-  whatever type is selected; point at a chip for its hazard and what its type
-  means. A type chip replaces a hazard filter, and a hazard tile a type filter.
-- **Over time** - the reports the filters select as columns stacked by hazard,
-  the most hazardous at the base: an hour a column for the last 24 hours, a
-  day for windows up to about three months (all time starts at the oldest
-  report), then a week, then a month. Point at a column for its counts by
-  hazard; **Show as table** reads the same numbers.
-- **By project** - where the type or hazard filter's reports in the window
-  happen, a bar per project split by hazard, the busiest eight drawn and the
-  rest counted under them (the table lists every one). A project filter
-  leaves it whole, so you can see where that project stands. Click a project
-  to keep only its reports.
-- **Your review** - how many reports arrived since you last marked them
-  reviewed, whatever the filters, with **Mark reviewed**, and a **new** mark
-  on each of those reports. Marking them reviewed clears the Overview's
-  mishap card until another report arrives; it marks through the newest
-  report the page drew, so one that arrives while you read stays new.
-- **Reports** - each with its type (or `untyped`) and its hazard's swatch,
-  its left edge in its hazard's step (an unrated report keeps the plain edge),
-  its text with the type prefix taken off, its project (click it to keep only
-  that scope's reports),
-  the session that reported it with its agent, and the memories it named.
-  A report relayed for a subagent says who it is for (**for agent x**): the
-  name its prefix gave in parentheses before the colon
-  ([attribution](/concepts/sessions/#mishaps)). A report recorded before
-  attributions existed keeps the type it was recorded with, so one written
-  `shell-trap (agent x): ...` then still reads untyped.
-  Click a row to read its event in the [reading panel](#read-in-place).
-- **Memories named** - every memory the reports in view named: "named in 3
-  reports, surfaced 41 times", how many of the reports in view named it, and
-  how many times it surfaced to agents in the window, whatever the type and
-  project. All time, that is the retrieval statistics as of their last
-  rebuild, the count the memory's own page shows: the daemon's upkeep
-  rebuilds them on its schedule, and the Overview, the Memories screen, a
-  memory's page and the Retrieval screen as they open, but this screen never
-  does, so its live updates stay quick. A narrower window is counted from the
-  event log. A memory many reports name is one that is not preventing its
-  mishap: surfaced often, agents saw it and did not heed it; surfaced rarely,
-  it is not reaching them. Neither number has a target, so neither is judged.
-  While [tool-time rules](/reference/hooks/#tool-time-rules) are on, the
-  gardener proposes a warn trigger for such a memory, to put it in front of
-  the agent at the command itself ([Gardener](#gardener)).
+- **Hazard** is how much harm a kind of mishap can do, read from its type
+  alone ([the types](/concepts/sessions/#mishaps)): **critical**
+  (`live-state`), **high** (`wrong-target`, `ignored-warning`, `fabricated`),
+  **moderate** (`stray-file`, `skipped-step`) and **low** (`shell-trap`,
+  `guard-refusal`). `other` and untyped reports are unrated.
+- **Impact** is what one report actually cost, as an agent rated it in an
+  impact review (below): **near-miss** (caught before it changed anything),
+  **minor** (it changed something the session undid; it cost time only),
+  **major** (it reached shared state, another agent's work or your time) and
+  **severe** (it harmed live state, your data or published output, or crossed
+  a fence). A report no review rated is **not rated**.
 
-Filters: `?type=` (a type, or `untyped`) or `?hazard=` (`low`, `moderate`,
-`high`, `critical`, or `unrated`), never both; `?project=` (a slug, or
-`global`); and the window `?w=24h|7d|30d|all` (all time by default) or
-`?days=N`. A value the page cannot read is a 400 naming what it takes.
-`?format=json` answers `total`, `compared` and `priorTotal` (whether the window
-is compared with the one before it, and that window's total), `hazards` (each
-with its `count`, `meaning`, the `types` it rates, and `prior` while compared),
-`types` (each with its `count`, `meaning` and `hazard`), `bucket` and
-`timeline` (the columns, each with its `start`, `total` and `counts` by
-hazard), `projects` (each with its `count` and `counts` by hazard), `shown` (the
-reports the filters select), `mishaps` (each with `type`, `hazard`,
-`attribution` when it names one,
-`text`, the recorded `description`, `project`, `sessionId`, `session` and
-`memories`), `memories` (each with its `count`, and `surfaced`, the times it
-surfaced in the window, all time from the retrieval statistics and a narrower
-window from the event log), `review` (`at`, when you last marked the reports
-reviewed, and `new`, how many arrived since; absent while no report exists),
-each report's `new`, and `locked` while peer_auth leaves locked projects
-out. The list holds the newest 200.
+**Your review**, above the tabs on Overview and Reports, counts the reports
+that arrived since you last marked them reviewed, whatever the filters, with
+**Mark reviewed**, and a **new** mark on each. Marking them reviewed clears
+the Overview's mishap card until another report arrives; it marks through the
+newest report the page drew, so one that arrives while you read stays new.
+
+### Overview
+
+- **The latest analysis**, at the top: its headline and how many of its
+  actions are open, opening Insights. Before the first analysis, the
+  invitation to run one.
+- **By impact** or **by hazard** - the switch picks the measure (impact once
+  any report is rated, hazard before). A bar split by level over a tile per
+  level, the most severe first: its count, its share, and, for a window other
+  than all time, the change against the window of the same length before it
+  (a rise is judged bad; there is no comparison while that window reaches
+  back before the first report). A tile opens that level's reports. While
+  reports are not rated, a line says how many and opens the impact review.
+- **Over time** - the reports as columns stacked by the measure, the most
+  severe at the base: an hour a column for the last 24 hours, a day for
+  windows up to about three months, then a week, then a month. **Show as
+  table** reads the same numbers.
+- **By project** - a bar per project split by the measure, the busiest eight
+  drawn and the rest counted under them; a bar opens that project's reports.
+- **By type** - a bar per type in its hazard's color; a bar opens its reports.
+- **Memories that did not prevent it** - every memory the reports named, how
+  many reports named it, and how many times it surfaced to agents in the
+  window (all time from the retrieval statistics as of their last rebuild; a
+  narrower window from the event log). A verdict reads the two together:
+  **Seen, not heeded** when it surfaced five times or more per report naming
+  it (a [tool-time trigger](/reference/hooks/#tool-time-rules) puts it in front
+  of the agent at the command itself), **Not reaching agents** when it
+  surfaced fewer times than the reports that named it. The eight most named
+  show, the rest fold away; each count opens the reports that named it.
+
+### Reports
+
+The reports, newest first, a page at a time (25, 50, 100 or 200), as a
+compact list: each row its impact, its type with its hazard's swatch, its text
+with the type prefix taken off, its project and its age. A row opens in place
+to the full text, the rating (its impact, why, cause, suggested type, and who
+rated it and when), the session that reported it with its agent, the memories
+it named, who it is for when it was relayed for a subagent
+([attribution](/concepts/sessions/#mishaps)), and its event. The filter bar
+searches the text and picks an impact, a hazard and a type, each with its
+count; the filters combine, and each set one shows as a pill that clears it.
+
+### Insights
+
+What an impact review found: the newest analysis, or the one `?analysis=`
+names.
+
+- **The headline** and summary, in the agent's words, over the window's
+  reports by impact, against the analysis before it, and how many reports
+  arrived since its window ended.
+- **Do these next** - the suggested actions, the costliest first: what to do
+  and why, the reports behind it by impact, the causes it addresses, the
+  memory it concerns and, for a trigger, the tool, pattern and message.
+  **Copy for your agent** copies the action as an instruction your agent can
+  follow; it ends by recording the action done. **Mark done** and
+  **Dismiss** take it off the list. A done action shows its causes' reports
+  since against the same span before. One an analysis suggests again after
+  you marked it done says **Back after done**.
+- **Recurring causes** - each cause the ratings name, the costliest first,
+  its bar as long as its count and split by impact; it opens to the agent's
+  explanation, what prevents it, the projects and memories it involves, three
+  of its reports and a link to all of them.
+- **Memories** - the analysis's verdict on each memory the mishaps concern:
+  seen and not heeded, not reaching agents, unclear, or missing.
+- **Handled** - the actions done or dismissed.
+- **Run it** - the instruction that has your own agent run the impact review
+  (the `seam-mishaps` skill, which Seamless installs beside its other
+  skills): pick how far back to rate, with the count and a token estimate for
+  each window, and copy it. **Keep it running** copies the instruction that
+  has your agent schedule the review in its own harness on this computer,
+  daily, weekly or monthly, each run rating what arrived since the last.
+- **Every analysis** - the earlier analyses, each opening as this tab.
+
+The impact review runs on your agent's model and tokens; Seamless calls no
+model for it. The agent lists the reports with `seam mishaps pending`, sends
+its ratings with `seam mishaps rate` and its analysis with `seam mishaps
+analysis` ([the commands](/reference/cli-seam/)). A rating sits beside its
+report and never changes it.
+
+Filters: `?tab=overview|reports|insights` (a filter with no tab opens
+Reports), `?measure=impact|hazard`, `?type=` (a type, or `untyped`),
+`?hazard=` (`low`, `moderate`, `high`, `critical`, or `unrated`), `?impact=`
+(`near-miss`, `minor`, `major`, `severe`, or `unrated`), `?cause=` (a cause
+key), `?q=` (words in the text), `?project=` (a slug, or `global`), the window
+`?w=24h|7d|30d|all` (all time by default) or `?days=N`, `?per=` and `?page=`,
+and `?analysis=` (an analysis id). A value the page cannot read is a 400
+naming what it takes. `?format=json` answers `total`, `compared` and
+`priorTotal`, `hazards` and `impacts` (each level with its `count`, `meaning`
+and `prior` while compared), `types` (each with its `count`, `meaning` and
+`hazard`), `bucket` and `timeline`, `projects`, `shown` (the reports the
+filters select), `page`, `per` and `pages`, `mishaps` (each with `type`,
+`hazard`, `attribution` when it names one, `text`, the recorded
+`description`, `project`, `sessionId`, `session`, `memories`, `new`, and
+`rating` once rated), `memories` (each with its `count` and `surfaced`),
+`review`, `latest` (the newest analysis's `id`, `at`, `headline`, `reports`
+and `openActions`), and `locked` while peer_auth leaves locked projects out.
+`/console/mishaps/pending` is the review's JSON: the window's reports not
+rated yet, oldest first, with the counts, the token estimate, the cause keys
+and actions earlier reviews used, and the scale.
 
 ## An item's own page {#item-page}
 
@@ -1726,7 +1763,8 @@ Every item reads the same way:
     replaces, up to five more of its kind in its project with a link to all,
     and its file path. Once a [mishap report](#mishaps) has named the
     memory, **In use** opens with how many have ("named in 3 mishap
-    reports", the Mishaps page's count for it), with no band and no change;
+    reports", the Mishaps page's count for it), with no band and no change,
+    and opens those reports;
   - a note: **On this page** (its h2 and h3 headings as links, once there are
     two), the plans it is **part of** with their progress, more notes in its
     project (its working copies left out, as on the list), and its file path;
