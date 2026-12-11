@@ -22,11 +22,12 @@ package store
 // messages (TakeBoardMessages) moves each stream's cursor past what it took,
 // in the same transaction, so of two concurrent takers one gets each message.
 //
-// The owner's inbox. The owner does not post in this version, and is a
-// recipient only of a status that asks for the owner (needs_owner, which only
-// a typed status carries): the console's board view lists those messages, and
-// keeps its read position in board_cursors' row for session '' (no session
-// has that id), which the owner's Mark read moves (board_inbox.go).
+// The owner. The owner does not post in this version and is no recipient:
+// the console reads the board (board_inbox.go) and writes nothing to it. A
+// status marked needs_owner (only a typed status carries it) says its work
+// waits on the owner, who answers on the task's gate. A database whose
+// console once kept the owner's read mark holds it in board_cursors, as the
+// row for session ''; nothing reads it now.
 
 import (
 	"context"
@@ -151,8 +152,8 @@ type BoardMessage struct {
 	Refs []string
 	// ReplyTo is the earlier message this one answers or corrects, "".
 	ReplyTo string
-	// NeedsOwner is a status asking for the owner: it also reaches the
-	// console's inbox. Only a status carries it.
+	// NeedsOwner is a status whose work waits on the owner. Only a status
+	// carries it.
 	NeedsOwner bool
 	// Size is the body's length in bytes.
 	Size int

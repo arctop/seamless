@@ -513,10 +513,7 @@ func TestFxScale(t *testing.T) {
 			n++
 		}
 		require.NoError(t, rows.Err())
-		require.Equal(t, bd.Messages+35, n, "the layer's messages and the review's")
-		unread, err := store.BoardInboxUnread(ctx, db)
-		require.NoError(t, err)
-		require.Equal(t, 2, unread, "the owner read past the layer's asks; the review's two wait")
+		require.Equal(t, bd.Messages+38, n, "the layer's messages and the review's")
 	})
 	t.Run("the summary prints the counts and seven pages to measure", func(t *testing.T) {
 		sum := a.scale.Summary()

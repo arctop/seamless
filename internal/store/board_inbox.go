@@ -1,11 +1,10 @@
 package store
 
 // The owner's view of the message board (plan family-fences-board-warrants,
-// MB5): the owner's inbox -- the statuses that ask for the owner
-// (needs_owner), read through board_cursors' row for session '' -- and the
-// console's reads of every message and channel. The owner posts nothing in
-// this version; the one thing the owner writes is how far the inbox is read
-// (MarkBoardInboxRead).
+// MB5): the console's reads of every message and channel. The owner posts
+// nothing in this version and writes nothing here: the board is the agents'
+// channel, and a status that asks for the owner (needs_owner) is read where
+// it was posted, beside the gate on its task that the owner acts on.
 //
 // Every read here takes the handle it is given: the console passes the
 // request's (a store.OpenView under peer_auth), so a message whose sender or
@@ -17,59 +16,9 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/arctop/seamless/internal/core"
 )
-
-// boardOwnerReader is the board_cursors session id of the owner's inbox: no
-// session has it.
-const boardOwnerReader = ""
-
-// BoardInboxRead is how far the owner has read the inbox: the seq of the
-// newest status it marked read, 0 for none.
-func BoardInboxRead(ctx context.Context, db *sql.DB) (int64, error) {
-	seq, err := BoardCursor(ctx, db, boardOwnerReader, "")
-	if err != nil {
-		return 0, fmt.Errorf("store.BoardInboxRead: %w", err)
-	}
-	return seq, nil
-}
-
-// BoardInboxUnread counts the statuses that ask for the owner past the
-// owner's read mark: the console's queue badge and its Overview card.
-func BoardInboxUnread(ctx context.Context, db *sql.DB) (int, error) {
-	var n int
-	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM board_messages m WHERE m.needs_owner = 1
-		AND m.seq > COALESCE((SELECT c.last_seq FROM board_cursors c WHERE c.session_id = '' AND c.channel_id = ''), 0)`).Scan(&n)
-	if err != nil {
-		return 0, fmt.Errorf("store.BoardInboxUnread: %w", err)
-	}
-	return n, nil
-}
-
-// MarkBoardInboxRead moves the owner's read mark forward to through (the seq
-// of the newest status the page drew; past the newest status there is, it
-// stops there), never back, and reports whether it moved.
-func MarkBoardInboxRead(ctx context.Context, db *sql.DB, through int64, now time.Time) (bool, error) {
-	const op = "store.MarkBoardInboxRead"
-	if through <= 0 {
-		return false, nil
-	}
-	res, err := db.ExecContext(ctx, `INSERT INTO board_cursors (session_id, channel_id, last_seq, updated_at)
-		SELECT '', '', MIN(?, COALESCE((SELECT MAX(seq) FROM board_messages WHERE needs_owner = 1), 0)), ?
-		WHERE MIN(?, COALESCE((SELECT MAX(seq) FROM board_messages WHERE needs_owner = 1), 0)) > 0
-		ON CONFLICT (session_id, channel_id) DO UPDATE SET last_seq = excluded.last_seq, updated_at = excluded.updated_at
-		WHERE excluded.last_seq > board_cursors.last_seq`, through, core.FormatTime(now), through)
-	if err != nil {
-		return false, fmt.Errorf("%s: %w", op, err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, fmt.Errorf("%s: rows affected: %w", op, err)
-	}
-	return n > 0, nil
-}
 
 // BoardListQuery picks messages for the console's board view, newest first.
 // Every filter is optional and they combine.

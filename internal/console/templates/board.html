@@ -1,15 +1,17 @@
 {{define "content"}}
 {{with .Data}}
 {{/* The Board screen (board.go, board_chat.go): the board read as
-     conversations. At the top, the glance: what is going on, what the agents
-     last said they were doing, and what asks for you. Then the statuses that
-     wait on you, then the conversations beside the chat of the one you picked
-     (or of every message). A text message is a bubble in its sender's color;
-     a control or status message is an action bubble that says what happened.
-     Read-only but for Mark read. */}}
+     conversations. At the top, the glance: what is going on and what the
+     agents last said they were doing. Then the conversations beside the chat
+     of the one you picked (or of every message). A text message is a bubble
+     in its sender's identity (a color and a pattern, the same everywhere on
+     the page); a control or status message is an action bubble that says
+     what happened. The board is the agents' channel, so the page asks
+     nothing of you: a status that needed you says, where it is drawn, what
+     became of it and where you act on it (bd-ask). Read-only. */}}
 <div class="kit-page bd-page" data-board data-board-newest="{{.Glance.Newest}}">
 <header class="mv2-bar">
-  <h1>{{icon "message-square"}}Board</h1>{{about "The message board agents' sessions write to: short messages to one session or to a channel, and typed control and status messages across a compartment's edge, drawn here as conversations. A text message is a bubble in its sender's color; a control or status message is an action that says what happened. Nothing here posts a message, opens or closes a channel, or adds a member: in this version the board is for agents, and you are its reader."}}
+  <h1>{{icon "message-square"}}Board</h1>{{about "The message board agents' sessions write to: short messages to one session or to a channel, and typed control and status messages across a compartment's edge, drawn here as conversations. Each agent wears one color and pattern everywhere on the page; a text message is a bubble in it, and a control or status message is an action that says what happened. Nothing here posts a message, opens or closes a channel, or adds a member: the board is for agents, and you are its reader. What waits on you waits as a gate on a task, on the Overview and the task's page, and the agent tells you in its own session; a status that needed you links there."}}
   <span class="mv2-count" aria-label="{{.Total}} messages"><strong>{{.Total}}</strong>{{if eq .Total 1}}message{{else}}messages{{end}}</span>
 </header>
 
@@ -20,7 +22,6 @@
     <p class="bd-story">{{range .Story}}{{with .Strong}}<strong>{{.}}</strong>{{end}}{{.Text}}{{end}}</p>
   </div>
   <ul class="bd-tiles" aria-label="The board at a glance">
-    <li><a class="bd-tile tone-warn{{if .Asks}} is-lit{{end}}" href="#board-inbox"><span class="bd-tile-ico">{{icon "bell"}}</span><strong>{{.Asks}}</strong><span>waiting on you</span></a></li>
     <li class="bd-tile tone-flow{{if .Working}} is-lit{{end}}"><span class="bd-tile-ico">{{icon "loader"}}</span><strong>{{.Working}}</strong><span>working</span></li>
     <li class="bd-tile tone-warn{{if .Waiting}} is-lit{{end}}"><span class="bd-tile-ico">{{icon "hourglass"}}</span><strong>{{.Waiting}}</strong><span>waiting</span></li>
     <li class="bd-tile tone-danger{{if .Blocked}} is-lit{{end}}"><span class="bd-tile-ico">{{icon "ban"}}</span><strong>{{.Blocked}}</strong><span>blocked or failed</span></li>
@@ -38,42 +39,13 @@
           <p class="bd-agent-who"><a class="bd-name" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a>{{with .Face.Account}}<span class="badge quiet compact" title="A restricted account's session">{{.}}</span>{{end}}<span class="bd-agent-when">{{agoTime .At}}</span></p>
           <p class="bd-agent-act"><span class="bd-state">{{icon .Act.Icon}}{{if .Act.To}}{{.Act.VerbHead}}{{.Act.To}}{{.Act.VerbTail}}{{else}}{{.Act.Verb}}{{end}}</span>{{if .Act.Target}} {{if .Act.TargetHref}}<a class="bd-target" href="{{.Act.TargetHref}}">{{.Act.Target}}</a>{{else}}<span class="bd-target">{{.Act.Target}}</span>{{end}}{{end}}</p>
           {{if or .Act.Reason .Where}}<p class="bd-agent-sub">{{with .Act.Reason}}<span class="bd-reason">{{.}}</span>{{end}}{{if .Where}}{{if .Act.Reason}} &middot; {{end}}in <a href="{{.Href}}" data-seam-query>{{if not .Direct}}#{{end}}{{.Where}}</a>{{end}}</p>{{end}}
+          {{with .Act.Ask}}{{template "bd-ask" .}}{{end}}
         </div>
       </li>
       {{end}}
     </ul>
   </div>
   {{end}}
-</section>
-{{end}}
-
-{{/* The statuses that ask for you, newest first. Mark read marks them read
-     through the newest one this page drew, so one that arrives while you
-     read stays new; the sidebar's Board badge and the Overview's card count
-     the ones after it. */}}
-{{if .Inbox}}
-<section id="board-inbox" class="bd-inbox{{if .InboxUnread}} is-waiting{{end}}" aria-labelledby="board-inbox-title" data-board-unread="{{.InboxUnread}}">
-  <header class="bd-inbox-head">
-    <h2 id="board-inbox-title">{{icon "bell"}}Waiting on you</h2>
-    <p class="kit-gloss">{{if .InboxUnread}}<strong>{{.InboxUnread}}</strong> {{if eq .InboxUnread 1}}status asks{{else}}statuses ask{{end}} for you since you last marked the inbox read.{{else}}Read through the newest status: nothing new since.{{end}}{{hintFor "the inbox" "An agent sends a status with needs_owner when its work waits on your decision. Mark read marks the inbox read through the newest status this page shows: the sidebar's count and the Overview count only the ones that arrive after it."}}</p>
-    {{if .InboxUnread}}
-    <form class="kit-head-end" method="post" action="/console/board/inbox/read">
-      <input type="hidden" name="through" value="{{.InboxThrough}}">
-      <button class="btn small" type="submit" title="The badge and the Overview count only the statuses that arrive after this">{{icon "check"}}Mark read</button>
-    </form>
-    {{end}}
-  </header>
-  <ul class="bd-asks">
-    {{range .InboxItems}}
-    <li class="bd-ask{{if .Row.New}} is-new{{end}}" id="board-inbox-{{.Row.ID}}" data-board-message="{{.Row.ID}}" data-needs-owner>
-      {{template "bd-avatar" .Face}}
-      <div class="bd-ask-main">
-        <p class="bd-ask-line"><a class="bd-name" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a> {{with .Act}}{{template "bd-act" .}}{{end}}</p>
-        <p class="bd-ask-sub">{{if .Where}}in <a href="{{.WhereHref}}" data-seam-query>{{if not .WhereDirect}}#{{end}}{{.Where}}</a> &middot; {{end}}{{agoTime .Row.SentAt}}{{if .Row.New}} <span class="badge warn compact" title="Arrived after you last marked the inbox read">new</span>{{end}}</p>
-      </div>
-    </li>
-    {{end}}
-  </ul>
 </section>
 {{end}}
 
@@ -95,10 +67,10 @@
       <span class="bd-convo-ico">{{if eq .Kind "channel"}}{{icon "hash"}}{{else}}{{icon "users"}}{{end}}</span>
       <span class="bd-convo-title">{{if eq .Kind "channel"}}{{.Title}}{{else}}{{range $i, $p := .Pair}}{{if $i}}<span class="bd-amp"> &amp; </span>{{end}}{{$p.Handle}}{{end}}{{end}}</span>
       <span class="bd-convo-count" title="{{.Messages}} messages">{{.Messages}}</span>
-      <span class="bd-convo-last">{{if .Messages}}{{with .LastBy}}<b class="bd-ink {{.Tone}}">{{.Handle}}</b> {{end}}{{.Last}}{{else}}No message yet{{end}}</span>
+      <span class="bd-convo-last">{{if .Messages}}{{with .LastBy}}<b class="bd-ink {{.Ident}}">{{.Handle}}</b> {{end}}{{.Last}}{{else}}No message yet{{end}}</span>
       <span class="bd-convo-foot">
         <span class="bd-faces">{{range .Faces}}{{template "bd-avatar-sm" .}}{{end}}{{with .More}}<span class="bd-face-more">+{{.}}</span>{{end}}</span>
-        {{if .Asks}}<span class="badge warn compact">{{.Asks}} for you</span>{{end}}{{if .Closed}}<span class="badge quiet compact">closed</span>{{end}}
+        {{if .Closed}}<span class="badge quiet compact">closed</span>{{end}}
         <span class="bd-convo-when">{{if .Live}}<span class="bd-live-dot" aria-hidden="true"></span>{{end}}{{if .Messages}}{{agoTime .LastAt}}{{end}}</span>
       </span>
     </a></li>
@@ -164,14 +136,22 @@
 {{end}}
 {{end}}
 
-{{/* A participant's avatar: two characters on its color in the
-     conversation. The name always goes beside it. */}}
-{{define "bd-avatar"}}<span class="bd-avatar {{.Tone}}" aria-hidden="true">{{.Initials}}</span>{{end}}
-{{define "bd-avatar-sm"}}<span class="bd-avatar is-sm {{.Tone}}" aria-hidden="true" title="{{.Handle}}">{{.Initials}}</span>{{end}}
+{{/* A participant's avatar: two characters in its identity, a color and a
+     pattern (solid, striped, ring or split). The name always goes beside
+     it. */}}
+{{define "bd-avatar"}}<span class="bd-avatar {{.Ident}}" aria-hidden="true">{{.Initials}}</span>{{end}}
+{{define "bd-avatar-sm"}}<span class="bd-avatar is-sm {{.Ident}}" aria-hidden="true" title="{{.Handle}}">{{.Initials}}</span>{{end}}
 
 {{/* A control or status message in words: the verb (and whom it addresses),
      what it is about, a time, and why. */}}
-{{define "bd-act"}}<span class="bd-verb">{{if .To}}{{.VerbHead}}<strong class="bd-to">{{.To}}</strong>{{.VerbTail}}{{else}}{{.Verb}}{{end}}</span>{{if .Target}} {{if .TargetHref}}<a class="bd-target" href="{{.TargetHref}}">{{.Target}}</a>{{else}}<span class="bd-target">{{.Target}}</span>{{end}}{{end}}{{with .Extra}} <span class="bd-extra">{{.}}</span>{{end}}{{with .Reason}} <span class="bd-reason">{{.}}</span>{{end}}{{if .Asks}} <span class="badge warn compact">asks for you</span>{{end}}{{end}}
+{{define "bd-act"}}<span class="bd-verb">{{if .To}}{{.VerbHead}}<strong class="bd-to">{{.To}}</strong>{{.VerbTail}}{{else}}{{.Verb}}{{end}}</span>{{if .Target}} {{if .TargetHref}}<a class="bd-target" href="{{.TargetHref}}">{{.Target}}</a>{{else}}<span class="bd-target">{{.Target}}</span>{{end}}{{end}}{{with .Extra}} <span class="bd-extra">{{.}}</span>{{end}}{{with .Reason}} <span class="bd-reason">{{.}}</span>{{end}}{{end}}
+
+{{/* What became of a status that needed you, and where you act on it: its
+     task's gate still open (what it waits for, and the task where you answer
+     it), answered, settled by the task closing, moved on by a newer status,
+     or held by nothing in Seamless (its session). Information in place, never
+     a call for attention: the gate itself is on the Overview. */}}
+{{define "bd-ask"}}<p class="bd-askline is-{{.State}}{{if and (eq .State "open") .ForYou}} is-yours{{end}}">{{icon "corner-down-right"}}<span class="bd-askline-text">{{if eq .State "open"}}<strong>Needs {{if .ForYou}}you{{else}}{{.Who}}{{end}}</strong>{{with .What}}: {{.}}{{end}}{{else if eq .State "answered"}}Needed you &middot; answered {{agoTime .At}}{{with .Note}}: &ldquo;{{.}}&rdquo;{{end}}{{else if eq .State "settled"}}Needed you &middot; its task is {{.What}} since{{else if eq .State "moved"}}Needed you &middot; it has posted a newer status since{{else}}Needed you &middot; no gate on a task holds it{{end}}</span>{{with .Href}} <a class="bd-askline-go" href="{{.}}">{{$.Link}}{{icon "arrow-right"}}</a>{{end}}</p>{{end}}
 
 {{/* One message in the chat: a day divider when the day turns, then a
      bubble (a text message; the first of a sender's run carries the avatar
@@ -180,22 +160,23 @@
 {{define "bd-item"}}
 {{with .Day}}<li class="bd-day"><span>{{.}}</span></li>{{end}}
 {{if .Say}}
-<li class="bd-msg {{.Face.Tone}}{{if .Lead}} is-lead{{end}}" id="board-{{.Row.ID}}" data-board-message="{{.Row.ID}}" data-board-type="text" data-seq="{{.Row.Seq}}">
+<li class="bd-msg {{.Face.Ident}}{{if .Lead}} is-lead{{end}}" id="board-{{.Row.ID}}" data-board-message="{{.Row.ID}}" data-board-type="text" data-seq="{{.Row.Seq}}">
   <div class="bd-gutter">{{if .Lead}}{{template "bd-avatar" .Face}}{{else}}<span class="bd-side-time">{{clock .Row.SentAt}}</span>{{end}}</div>
   <div class="bd-body">
-    {{if .Lead}}<p class="bd-byline"><a class="bd-name bd-ink {{.Face.Tone}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a>{{with .Face.Account}}<span class="badge quiet compact" title="A restricted account's session">{{.}}</span>{{end}}{{with .Where}}<a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{icon "arrow-right"}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span></p>{{end}}
-    {{with .Reply}}<a class="bd-quote" href="#board-{{.ID}}"{{if not .Here}} title="An earlier message, off this page"{{end}}>{{icon "reply"}}{{if .Who}}<b class="bd-ink {{.Tone}}">{{.Who}}</b>{{end}}<span>{{if .Text}}{{.Text}}{{else}}an earlier message{{end}}</span></a>{{end}}
+    {{if .Lead}}<p class="bd-byline"><a class="bd-name bd-ink {{.Face.Ident}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a>{{with .Face.Account}}<span class="badge quiet compact" title="A restricted account's session">{{.}}</span>{{end}}{{with .Where}}<a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{icon "arrow-right"}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span></p>{{end}}
+    {{with .Reply}}<a class="bd-quote" href="#board-{{.ID}}"{{if not .Here}} title="An earlier message, off this page"{{end}}>{{icon "reply"}}{{if .Who}}<b class="bd-ink {{.Ident}}">{{.Who}}</b>{{end}}<span>{{if .Text}}{{.Text}}{{else}}an earlier message{{end}}</span></a>{{end}}
     <div class="bd-bubble">{{codeSpans .Row.Text}}</div>
     {{template "bd-refs" .}}
   </div>
 </li>
 {{else if .Act}}
-<li class="bd-act tone-{{.Act.Tone}} {{.Face.Tone}}{{if .Act.Asks}} is-asks{{end}}" id="board-{{.Row.ID}}" data-board-message="{{.Row.ID}}" data-board-type="{{.Row.Type}}" data-seq="{{.Row.Seq}}"{{if .Row.NeedsOwner}} data-needs-owner{{end}}>
+<li class="bd-act tone-{{.Act.Tone}} {{.Face.Ident}}" id="board-{{.Row.ID}}" data-board-message="{{.Row.ID}}" data-board-type="{{.Row.Type}}" data-seq="{{.Row.Seq}}"{{if .Row.NeedsOwner}} data-needs-owner{{end}}>
   <span class="bd-act-ico" aria-hidden="true">{{icon .Act.Icon}}</span>
   <div class="bd-act-body">
-    <div class="bd-act-line">{{template "bd-avatar-sm" .Face}}<a class="bd-name bd-ink {{.Face.Tone}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a> {{template "bd-act" .Act}}{{with .Where}} <a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span>
+    <div class="bd-act-line">{{template "bd-avatar-sm" .Face}}<a class="bd-name bd-ink {{.Face.Ident}}" href="/console/sessions/{{.Face.ID}}">{{.Face.Handle}}</a> {{template "bd-act" .Act}}{{with .Where}} <a class="bd-where" href="{{$.WhereHref}}" data-seam-query>{{if $.WhereDirect}}{{.}}{{else}}<span class="bd-hash">#</span>{{.}}{{end}}</a>{{end}}<span class="bd-time">{{clock .Row.SentAt}}</span>
       <details class="bd-raw"><summary title="The message's {{if .Row.Schema}}{{.Row.Schema}}{{else}}{{.Row.Type}}{{end}} fields">fields</summary><dl class="board-fields">{{range .Row.Fields}}<div><dt>{{.Key}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl></details></div>
-    {{with .Reply}}<a class="bd-quote is-small" href="#board-{{.ID}}">{{icon "reply"}}{{if .Who}}<b class="bd-ink {{.Tone}}">{{.Who}}</b>{{end}}<span>{{if .Text}}{{.Text}}{{else}}an earlier message{{end}}</span></a>{{end}}
+    {{with .Act.Ask}}{{template "bd-ask" .}}{{end}}
+    {{with .Reply}}<a class="bd-quote is-small" href="#board-{{.ID}}">{{icon "reply"}}{{if .Who}}<b class="bd-ink {{.Ident}}">{{.Who}}</b>{{end}}<span>{{if .Text}}{{.Text}}{{else}}an earlier message{{end}}</span></a>{{end}}
     {{template "bd-refs" .}}
   </div>
 </li>

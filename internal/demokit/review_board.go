@@ -131,6 +131,11 @@ func (r *reviewSeeder) board() error {
 		}
 		return f
 	}
+	asks := func(state, reason, task string) map[string]any {
+		f := status(state, reason, task)
+		f["needs_owner"] = true
+		return f
+	}
 	posts := []rBoardPost{
 		// #storage-migration: the benchmark, the runbook and the key rotation.
 		{from: L, at: m(71), channel: "storage", text: "Opening this for the storage migration: the benchmark, the restore runbook and the key rotation all touch the new pool."},
@@ -178,8 +183,32 @@ func (r *reviewSeeder) board() error {
 		{from: C1, at: within(C1, m(21*60+3)), channel: "oncall", text: "Drafting the on-call handoff checklist. What do you check first when you take the pager?"},
 		{from: C2, at: within(C2, m(20*60+40)), channel: "oncall", text: "The open incidents, then anything paused on the deploy queue, then the certificates that expire this week.", replyTo: 32},
 		{from: C1, at: within(C1, m(20*60+30)), channel: "oncall", text: "Added all three, in that order. The checklist is linked from the rotation calendar.", refs: []string{t("done-3")}},
+		{from: C1, at: within(C1, m(20*60+25)), channel: "oncall", kind: board.KindStatus, fields: asks("waiting", "needs_review", t("done-3"))},
 		{from: C1, at: within(C1, m(20*60+20)), channel: "oncall", kind: board.KindStatus, fields: status("done", "none", t("done-3"))},
+
+		// Two more statuses that needed the owner, beside the checklist's
+		// review (settled by its task closing), for the Board to draw what
+		// became of each: the key rotation's question, answered on its
+		// task's gate (below), and the web baseline's review, moved past by
+		// the agent's newer statuses.
+		{from: O, at: m(34), channel: "storage", kind: board.KindStatus, fields: asks("waiting", "needs_decision", t("claim-live"))},
+		{from: W, at: m(14), channel: "web", kind: board.KindStatus, fields: asks("waiting", "needs_review", t("shared-web-1"))},
 	}
+
+	// The key rotation's question, as an agent asks the owner: a gate on its
+	// own claimed task, set before its status and cleared, with a note, a
+	// minute after.
+	rotate := r.tasks["claim-live"]
+	who, what := "owner", "say whether the backup key rotates before or after the restore test"
+	if _, err := store.UpdateTask(r.ctx, r.s.db, rotate.ID, store.TaskPatch{Gate: &store.TaskGatePatch{Who: &who, What: &what}}, O.ID, m(35)); err != nil {
+		return fmt.Errorf("gate %s: %w", rotate.Title, err)
+	}
+	rotate, err := store.UpdateTask(r.ctx, r.s.db, rotate.ID, store.TaskPatch{ClearGate: &store.TaskGateClear{By: "owner",
+		Note: "Rotate it now; the restore test waits for the new key."}}, "", m(33))
+	if err != nil {
+		return fmt.Errorf("clear %s: %w", rotate.Title, err)
+	}
+	r.tasks["claim-live"] = rotate
 
 	// The channels, opened and joined at their times.
 	ids := map[string]string{}
@@ -198,10 +227,16 @@ func (r *reviewSeeder) board() error {
 		ids[c.key], members[c.key] = ch.ID, 1
 		chanIDs = append(chanIDs, ch.ID)
 		for _, j := range c.joins {
-			first := slices.IndexFunc(posts, func(p rBoardPost) bool { return p.channel == c.key && p.from.ID == j.ID })
+			// Just before its first post there, by time, not by the list.
+			var first time.Time
+			for _, p := range posts {
+				if p.channel == c.key && p.from.ID == j.ID && (first.IsZero() || p.at.Before(first)) {
+					first = p.at
+				}
+			}
 			at := c.at.Add(time.Minute)
-			if first >= 0 {
-				at = posts[first].at.Add(-30 * time.Second)
+			if !first.IsZero() {
+				at = first.Add(-30 * time.Second)
 			}
 			if _, err := store.JoinBoardChannel(r.ctx, r.s.db, ch.ID, j.ID, store.BoardAddedSelf, at); err != nil {
 				return fmt.Errorf("join %s: %w", c.name, err)
@@ -217,7 +252,7 @@ func (r *reviewSeeder) board() error {
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return posts[a].at.Compare(posts[b].at) })
 	posted := make([]store.BoardMessage, len(posts))
-	asks := 0
+	asked := 0
 	for _, i := range order {
 		p := posts[i]
 		msg := store.BoardMessage{CreatedAt: p.at, Sender: store.BoardSender{Session: p.from.ID, Account: p.from.Account,
@@ -248,7 +283,7 @@ func (r *reviewSeeder) board() error {
 		}
 		posted[i] = out
 		if out.NeedsOwner {
-			asks++
+			asked++
 		}
 		recipients := 1
 		if p.channel != "" {
@@ -270,8 +305,8 @@ func (r *reviewSeeder) board() error {
 			return err
 		}
 	}
-	r.add(ReviewBoard, "/console/board", fmt.Sprintf("message_board on: %d channels and 2 direct pairs, %d messages from %d sessions, %d statuses asking for you",
-		len(channels), len(posts), boardSenders(posts), asks), chanIDs...)
+	r.add(ReviewBoard, "/console/board", fmt.Sprintf("message_board on: %d channels and 2 direct pairs, %d messages from %d sessions, %d statuses that needed you",
+		len(channels), len(posts), boardSenders(posts), asked), chanIDs...)
 	return nil
 }
 

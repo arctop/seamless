@@ -79,7 +79,8 @@ field, an unknown value or version, or a wrong type is refused.
   `warrant_expiring` (`warrant`, `expires_at`) or `pool_switch` (`pool`,
   `from`).
 - `status/1`: `state`, `reason`, and optionally `task`, `ids` (up to 16) and
-  `needs_owner`, which also keeps the message for the owner's inbox.
+  `needs_owner`, which marks work that waits on the owner. The owner answers
+  on the task's gate, not on the board: gate the task as well.
 
 Times are RFC 3339, kept to the minute; ids name items you can see, and
 `warrant_expiring`'s `warrant` names a [warrant](/guides/verify-a-warrant/)
@@ -170,9 +171,9 @@ has its own words, and is recorded as a `board.refused` event.
 
 The board keeps every message by default. With `board.retention` set (at
 least `24h`), the daemon's upkeep deletes the messages older than it that
-wait for nobody: not for a live recipient, not for a channel member that has
-not read them, and, for a status that asks for you, not past your read mark on
-the [console's inbox](/reference/console/#board). That runs whether or not the
+wait for nobody: not for a live recipient, and not for a channel member that
+has not read them. A status marked `needs_owner` is pruned like any other:
+what waits on you is its task's gate. That runs whether or not the
 board is on. Nothing else ever deletes a message: the table refuses every other
 delete.
 
@@ -222,6 +223,7 @@ absent for the owner's own account, as on every frame.
 ## In the console
 
 The console's [Board](/reference/console/#board) screen shows you every
-channel and message, filtered by sender, account, channel and type, and the
-inbox of statuses that ask for you, counted on the sidebar. It posts nothing.
+channel and message, filtered by sender, account, channel and type, and
+each status marked `needs_owner` with what became of it and a link to its
+task. It posts nothing and asks nothing of you.
 

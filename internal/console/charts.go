@@ -85,6 +85,7 @@ var lucidePaths = map[string]string{
 	"timer":                 `<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>`,
 	"arrow-right":           `<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>`,
 	"arrow-down":            `<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>`,
+	"corner-down-right":     `<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>`,
 	"chevron-left":          `<path d="m15 18-6-6 6-6"/>`,
 	"chevron-right":         `<path d="m9 18 6-6-6-6"/>`,
 	"arrow-up-down":         `<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>`,

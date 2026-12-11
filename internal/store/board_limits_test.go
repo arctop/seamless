@@ -135,48 +135,28 @@ func TestBoardLimits_PendingRefusesDirectAndDropsAFullChannelMember(t *testing.T
 	require.Empty(t, dropped)
 }
 
-// The owner's inbox counts the statuses that ask for the owner past the
-// owner's read mark; the mark moves forward only, never past the newest
-// status there is.
-func TestBoardInbox_UnreadAndMarkRead(t *testing.T) {
+// BoardSeqSince is where "recently" begins: the first message posted at or
+// after a time, 0 when none was.
+func TestBoardSeqSince(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
-	status := func(needsOwner bool) BoardMessage {
-		m, err := PostBoardMessage(ctx, db, BoardMessage{CreatedAt: bdClock, Sender: BoardSender{Session: "s-a"},
-			ToKind: BoardToSession, ToSession: "s-r", Type: BoardStatus, Schema: "status/1",
-			Body: `{"reason":"needs_decision","schema":"status/1","state":"blocked"}`, NeedsOwner: needsOwner})
+	at := func(when time.Time) BoardMessage {
+		m, err := PostBoardMessage(ctx, db, BoardMessage{CreatedAt: when, Sender: BoardSender{Session: "s-a"},
+			ToKind: BoardToSession, ToSession: "s-r", Type: BoardText, Body: "hello"})
 		require.NoError(t, err)
 		return m
 	}
-	unread := func() int {
-		n, err := BoardInboxUnread(ctx, db)
+	since := func(when time.Time) int64 {
+		seq, err := BoardSeqSince(ctx, db, when)
 		require.NoError(t, err)
-		return n
+		return seq
 	}
-	require.Zero(t, unread())
-	first := status(true)
-	status(false)
-	second := status(true)
-	require.Equal(t, 2, unread())
-
-	moved, err := MarkBoardInboxRead(ctx, db, first.Seq, bdClock)
-	require.NoError(t, err)
-	require.True(t, moved)
-	require.Equal(t, 1, unread())
-	moved, err = MarkBoardInboxRead(ctx, db, first.Seq, bdClock)
-	require.NoError(t, err)
-	require.False(t, moved, "the same mark again moves nothing")
-	moved, err = MarkBoardInboxRead(ctx, db, second.Seq+100, bdClock)
-	require.NoError(t, err)
-	require.True(t, moved)
-	read, err := BoardInboxRead(ctx, db)
-	require.NoError(t, err)
-	require.Equal(t, second.Seq, read, "never past the newest status")
-	moved, err = MarkBoardInboxRead(ctx, db, first.Seq, bdClock)
-	require.NoError(t, err)
-	require.False(t, moved, "never back")
-	require.Zero(t, unread())
-	require.Zero(t, blCount(t, db, `SELECT COUNT(*) FROM board_messages WHERE needs_owner = 0 AND type = 'status'`)-1)
+	require.Zero(t, since(bdClock), "an empty board")
+	at(bdClock.Add(-72 * time.Hour))
+	recent := at(bdClock.Add(-time.Hour))
+	at(bdClock)
+	require.Equal(t, recent.Seq, since(bdClock.Add(-24*time.Hour)))
+	require.Zero(t, since(bdClock.Add(time.Hour)), "nothing posted since")
 }
 
 // The console's list filters by sender, account, channel (or direct) and
@@ -290,17 +270,11 @@ func TestBoardRetention_PrunesOnlyOldMessagesWaitingForNobody(t *testing.T) {
 	require.False(t, kept(dropped.ID), "old, read by one member and dropped for the other")
 	require.True(t, kept(waiting.ID), "still waiting for a live recipient")
 	require.True(t, kept(recent.ID), "newer than the retention")
-	require.True(t, kept(ask.ID), "the owner has not marked it read")
-	require.Equal(t, 3, n)
+	require.False(t, kept(ask.ID), "a status that asked for the owner goes like any other: its gate is what lasts")
+	require.Equal(t, 4, n)
 	require.Zero(t, blCount(t, db, `SELECT COUNT(*) FROM board_drops`), "the drop record goes with its message")
 	require.Zero(t, blCount(t, db, `SELECT COUNT(*) FROM board_retention`), "the pass leaves no cutoff behind")
 
-	_, err = MarkBoardInboxRead(ctx, db, ask.Seq, bdClock)
-	require.NoError(t, err)
-	n, err = PruneBoardMessages(ctx, db, bdClock.Add(-24*time.Hour))
-	require.NoError(t, err)
-	require.Equal(t, 1, n)
-	require.False(t, kept(ask.ID), "read by the owner, it goes")
 	_, err = db.ExecContext(ctx, `DELETE FROM board_messages WHERE id = ?`, recent.ID)
 	require.Error(t, err, "outside the pass every delete is still refused")
 	require.False(t, errors.Is(err, sql.ErrNoRows))

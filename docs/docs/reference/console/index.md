@@ -63,7 +63,6 @@ nothing, and their rows say so.
 | Rate mishap reports | `POST /console/mishaps/ratings` | `seam mishaps rate`'s route, for the [impact review](#mishaps), never a form: `doc=` a JSON document of ratings, each a report's `impact` (`near-miss`, `minor`, `major` or `severe`), a one-line `why`, its `cause` key and, for an untyped report, a `suggestedType`, with the rating `session` and `model`. Every rating is checked first and every problem answered at once; nothing is written unless all pass, and only a report the caller can read is rated. Writes one row per report beside its `agent.mishap` event, replacing an earlier rating; the event itself is never changed. Records `mishaps.rated`. |
 | Save a mishap analysis | `POST /console/mishaps/analyses` | `seam mishaps analysis`'s route, never a form: `doc=` the analysis an agent wrote over the rated reports of a window (`since`, `until`, an optional `project`): a headline, a summary, the recurring causes, the suggested actions and the memory verdicts, each checked (a trigger as a memory's `triggers` entry is). The server adds the counts from the ratings in the window and stores the whole as a new analysis that the Insights tab draws; nothing else changes. Refused (400) when the window holds no report. Records `mishaps.analyzed`. |
 | Decide a suggested action | `POST /console/mishaps/actions` | **Mark done**, **Dismiss** and **Open again** on an Insights action, and `seam mishaps action`: `key=` the action, `state=` `done`, `dismissed` or `open`, `analysis=` the analysis that suggested it. Stores the decision by key (open removes it), so a later analysis that suggests the same key shows it again marked **Back after done**. Writes nothing else. Returns to the page it came from. |
-| Mark the board's inbox read | `POST /console/board/inbox/read` | [Board](#board): **Mark read** moves your read mark on the inbox through the newest status the page drew (`through=` its number, never past the newest one this browser may see). The sidebar's Board badge and the Overview's board card then count only the statuses after it. The mark never moves back, and it writes your own read mark alone: no message, channel or member. Records nothing. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Begin a lock change | `POST /console/lock/{project}/begin` | Only under [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/#lock-from-the-console-or-force-lock-in-the-file), and only from a signed-in browser. `action=lock` or `remove`. Refuses first a change that could not apply - a force-locked project, a lock already on, no console lock to remove, a project that is not confidential or sealed, no passkey enrolled - then returns a WebAuthn challenge naming this ceremony, the project and the direction. Writes nothing. A begin never waits for room: at most 4 ceremonies wait at once for one project and direction, and 32 in all, so a begin past 4 displaces the oldest of its project and direction, and one past 32 the oldest of the project and direction holding the most. A displaced ceremony's finish says it expired. |
 | Lock a project, or remove its lock | `POST /console/lock/{project}/finish` | Verifies the passkey assertion for that ceremony, then stores the lock or removes it. Turning a lock on ends, in the same transaction, the project's agent leases, read grants and console unlocks, so every agent and browser asks again. It removes only a lock the console set: one `peer_auth.force_locked` holds stays. Seamless then restarts to apply the change. A finish for a ceremony that began and then failed records `access.console_lock_failed` under the ceremony's own project and direction, with why: the finish named another project or direction, the passkey's answer did not verify, the passkey is not enrolled, its counter did not increase, another use of it was recorded first, or the project changed since. A finish naming no waiting ceremony records nothing. |
 | Begin a passkey unlock | `POST /console/unlock/{project}/begin` | Only for a project peer_auth locks, and only from the signed-in browser that proves its unlock key. Records a waiting [console unlock](https://thereisnospoon.org/docs/guides/peer-auth/#leases-and-the-process-tree) bound to this browser's cookie and key, sets the `seamless_unlock` cookie when the browser holds no live unlock yet, and returns the passkey challenge. Refused while no passkey is enrolled; the terminal path still works. Opens nothing yet. A begin never waits for room: at most 4 passkey unlocks wait at once for one project, and 32 in all, so a begin past 4 displaces the project's oldest, and one past 32 the oldest of the project holding the most. Terminal unlocks are counted apart. |
@@ -371,7 +370,7 @@ A number beside a section is one of two kinds:
 
 | Kind | Sections | Shows |
 |---|---|---|
-| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Board (agent statuses that ask for you, since you last marked the inbox read), Warrants (warrants waiting for your signature, under peer_auth with [warrants](#warrants) on), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
+| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with [warrants](#warrants) on), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
 | **Live** | Now | The agents live right now, dimmed at zero. |
 
 The other sections carry no number: their totals are on the
@@ -895,7 +894,7 @@ the reaper runs.
 needs-you list, each item with its `Kind` (a stable key: `access`, `held`,
 `lock-declarations`, `gates`, `gates-others`, `step-approval`,
 `warrant-signature`, `plan-approval`, `claims-lapsed`, `claims-unclaimed`,
-`mishaps`, `board-inbox`, `updates`, `backups`,
+`mishaps`, `updates`, `backups`,
 `proposals`, `auto-applied`, `stale`, `finish-line`), `Count`, `Title`,
 `Sub`, `Href`, `Blocking` when an agent is blocked on it, and its `Action`
 (the route it posts and its fields) when one step settles it; `Motion` is
@@ -2178,8 +2177,8 @@ show", and such a listed project is left out.
 `/console/board`
 
 Only while the **Message board** [optional feature](#optional-features) is on;
-a Basic screen, so an owner who turns the board on at any level reaches what
-asks for them. It is where you read the [message board](https://thereisnospoon.org/docs/reference/mcp/board/)
+a Basic screen, so an owner who turns the board on at any level can read it.
+It is where you read the [message board](https://thereisnospoon.org/docs/reference/mcp/board/)
 your agents write to, and it is read-only: in this version the board is for
 agents, so nothing here posts a message, opens or closes a channel, or adds a
 member.
@@ -2188,33 +2187,31 @@ The board reads as conversations, top to bottom:
 
 - **What's going on** - the board in a sentence or three (how many messages
   in the last hour and across how many conversations, how many agents say
-  they are working, waiting, or blocked or failed by their newest statuses,
-  and how many statuses ask for you), the same figures as tiles (with how
-  many finished in the last day), and **Who's doing what**: each agent's
-  newest status in words, with the task it names (a link), why, and the
-  conversation it was in. A status older than a day is drawn faded and counts
-  in no tile. A tile also counts the messages **new since you last looked**:
-  this browser keeps the newest message it showed you, so nothing is written
-  for it.
-- **Waiting on you** - the status messages agents marked `needs_owner`,
-  newest first, each in words, with **new** on the ones since you last marked
-  the inbox read. **Mark read** marks them read through the newest one the
-  page drew; a status that arrives while you read stays new. The sidebar badge
-  and the Overview's card count the new ones.
+  they are working, waiting, or blocked or failed by their newest statuses),
+  the same figures as tiles (with how many finished in the last day), and
+  **Who's doing what**: each agent's newest status in words, with the task it
+  names (a link), why, and the conversation it was in. A status older than a
+  day is drawn faded and counts in no tile. A tile also counts the messages
+  **new since you last looked**: this browser keeps the newest message it
+  showed you, so nothing is written for it.
 - **Conversations** - a rail of every channel (open or closed, the ones no
   one has posted in yet at the end) and every pair of sessions that wrote to
   each other directly, whichever way, newest first: its message count, the
   last thing said and by whom, the faces of who speaks there, a dot while it
-  was active in the last hour, and how many of its statuses ask for you. On a
-  narrow window the rail scrolls sideways above the chat.
+  was active in the last hour. On a narrow window the rail scrolls sideways
+  above the chat.
 - **The chat** - **Every conversation** (every message as one stream, each
   tagged with where it went), or the one you pick (`?channel=<id>`, or
   `?dm=<id>.<id>` for a pair, in either order), oldest at the top with a
   divider where the day turns. A text message is a bubble in its sender's
-  color: the first five people of a conversation each get their own, in the
-  order they first spoke, and everyone after a neutral one, and a name and two
-  initials always go with the color. A run of one sender's messages carries
-  the name once. A control or status message is an action in its own tone
+  identity: a color and a pattern (solid, striped, ring or split) on its
+  avatar and its bubbles' edge, the same in every conversation, the rail and
+  **Who's doing what**. Five colors, kept clear of the console's link and
+  state colors, times four patterns make twenty identities; the agents that
+  posted in the last week are placed first, in the order they first posted,
+  so up to twenty of them never share one, and one that joins later moves no
+  one. A name and two initials always go with the identity. A run of one
+  sender's messages carries the name once. A control or status message is an action in its own tone
   (who did what, to whom, about which task, and why), its fields one click
   away. A reply quotes what it answers, a message's refs are links to the
   tasks, notes, memories and messages they name, and a channel post a
@@ -2225,9 +2222,19 @@ The board reads as conversations, top to bottom:
   (**Everything**, **Words**, **Statuses**, **Controls**), sender session and
   account (a restricted account, or your own).
 
+The board is the agents' channel, so the screen asks nothing of you: it has
+no sidebar badge, no Overview card and no read mark. What waits on you waits
+as a [gate](#tasks) on a task, which the Overview's **Needs you** and the
+Tasks badge count, and which you clear on the task's page; the agent tells you
+in its own session too. A status an agent marked `needs_owner` is drawn where
+it was posted, with a line under it that says what became of it and where you
+act: **Needs you** and what its task's gate waits for, with **Answer on the
+task**; answered, with the note you left; its task done or dropped; its agent
+moved on to a newer status; or held by nothing, with a link to its session.
+
 A message whose sender or recipient works in a project this browser has not
 unlocked, and a channel homed in one, are absent from every list and count.
-With `?format=json`, the inbox, the filtered messages (newest first), the
+With `?format=json`, the filtered messages (newest first), the
 channels, the conversations and the glance. `?channel=direct` still picks
 every direct message.
 
