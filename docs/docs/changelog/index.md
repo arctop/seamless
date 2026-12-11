@@ -10,6 +10,22 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](https://thereisnospoon.org/docs/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.12.6 {#v0-12-6}
+
+Released 2026-12-11 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.6)
+
+### Features
+
+- feat(locks): warn at acquire when the hooks will not honor the hold, and explain a half-moved checkout (#90)
+- feat(console): the Board asks nothing of the owner; one identity per agent (#89)
+
+### Fixes
+
+- fix(mcp): judge the session session_start bound, and undo a refused one
+- fix(mcp): a family-shaped account's hookless job may start its session in a family member
+- fix(test,ci): four load flakes at their causes, and fewer repeated gate runs (#91)
+- fix(release): ship the seam-mishaps skill in the release archives (#88)
+
 ## v0.12.5 {#v0-12-5}
 
 Released 2026-12-11 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.5)
