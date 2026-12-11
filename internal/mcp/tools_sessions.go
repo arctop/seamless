@@ -314,6 +314,15 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 	if err := store.CreateSession(ctx, s.cfg.DB, sess); err != nil {
 		return errResult("session_start", err)
 	}
+	// No conversation holds it: a family-shaped restricted account's label
+	// counts it through the process tree that started it (treeProcess).
+	if externalSessionID == "" {
+		if proc := treeProcess(ctx); proc != "" {
+			if err := store.SetSessionTreeProcess(ctx, s.cfg.DB, id, proc); err != nil {
+				return errResult("session_start", err)
+			}
+		}
+	}
 	s.setBinding(ctx, id, project)
 	s.record(ctx, core.EventSessionStarted, id, project, "", nil)
 	return jsonResult(s.withStatelessHint(ctx, withWarning(withAccount(map[string]any{

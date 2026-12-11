@@ -525,6 +525,27 @@ func SetSessionAgentProcess(ctx context.Context, db *sql.DB, id, proc string) er
 	return nil
 }
 
+// SetSessionTreeProcess records the process tree an explicit session belongs
+// to when no conversation holds it (migration 073): the agentproc identity
+// session_start found in its connection's kernel-verified chain. It is the
+// session's place in a family-shaped restricted account's label
+// (restrictedTreeProjects) and nothing more: unlike agent_process it binds no
+// connection and anchors no approval.
+func SetSessionTreeProcess(ctx context.Context, db *sql.DB, id, proc string) error {
+	res, err := db.ExecContext(ctx, `UPDATE sessions SET tree_process = ? WHERE id = ?`, proc, id)
+	if err != nil {
+		return fmt.Errorf("store.SetSessionTreeProcess: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store.SetSessionTreeProcess: rows affected: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("store.SetSessionTreeProcess: no session with id %q", id)
+	}
+	return nil
+}
+
 // ActiveAmbientByAgentProcess returns the active ambient (cc/* or cx/*) sessions
 // on one host that the given agent process owns, most recent first. It is how an
 // MCP connection finds the session its own agent's SessionStart hook created:

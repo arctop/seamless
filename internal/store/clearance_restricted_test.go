@@ -162,6 +162,46 @@ func TestRestrictedClearance_FamilyShapedTree(t *testing.T) {
 	require.True(t, rcCanWrite(t, fctx, db, ffOpen, ffOpen))
 }
 
+// A hookless job's tree -- no ambient row, its session recorded against the
+// job's process (SetSessionTreeProcess) -- holds that session's project
+// through every hop that is the job: a later call's chain runs through it.
+// A tree the job did not head, and another account's session recorded
+// against the same process, add nothing.
+func TestRestrictedClearance_TreeProcessSession(t *testing.T) {
+	db := ffDB(t)
+	p := rcPolicy(t)
+	fam := access.FamilyLabel(ffCo)
+	job := access.ProcessToken{PID: 80, Version: 800, Boot: rcBoot}
+	call := access.ProcessToken{PID: 81, Version: 810, Boot: rcBoot}
+	other := access.ProcessToken{PID: 90, Version: 900, Boot: rcBoot}
+
+	_, g := rcJudged(t, db, rcRequest(t, db, p, rcAgent, call, job))
+	require.Empty(t, g.Label(), "no session yet: the tree holds nothing")
+
+	s := core.Session{ID: crID(t), Name: "sess/job", ProjectSlug: ffVault, Status: core.SessionActive, Host: "laptop",
+		Account: rcAgent, CWD: "/", CreatedAt: crNow, UpdatedAt: crNow}
+	require.NoError(t, CreateSession(context.Background(), db, s))
+	require.NoError(t, SetSessionTreeProcess(context.Background(), db, s.ID, job.AgentID()))
+
+	later := access.ProcessToken{PID: 82, Version: 820, Boot: rcBoot}
+	ctx, g := rcJudged(t, db, rcRequest(t, db, p, rcAgent, later, job))
+	require.Equal(t, []string{ffVault, fam}, g.Label())
+	require.False(t, rcCanWrite(t, ctx, db, ffVault, ffCoA), "read the compartment, then write a plain member: refused")
+	require.True(t, rcCanWrite(t, ctx, db, ffVault, ffVault))
+
+	_, g = rcJudged(t, db, rcRequest(t, db, p, rcAgent, call, other))
+	require.Empty(t, g.Label(), "another job's tree never started it")
+
+	b := core.Session{ID: crID(t), Name: "sess/bare-job", ProjectSlug: ffConf, Status: core.SessionActive, Host: "laptop",
+		Account: rcBare, CWD: "/", CreatedAt: crNow, UpdatedAt: crNow}
+	require.NoError(t, CreateSession(context.Background(), db, b))
+	require.NoError(t, SetSessionTreeProcess(context.Background(), db, b.ID, job.AgentID()))
+	_, g = rcJudged(t, db, rcRequest(t, db, p, rcAgent, later, job))
+	require.Equal(t, []string{ffVault, fam}, g.Label(), "the account scopes the rows")
+
+	require.Error(t, SetSessionTreeProcess(context.Background(), db, "01NOSUCHSESSION0000000000", job.AgentID()))
+}
+
 // mustAmbient returns the id of account's ambient row of conversation ext.
 func mustAmbient(t *testing.T, db *sql.DB, account, ext string) string {
 	t.Helper()

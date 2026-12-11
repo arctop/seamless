@@ -707,6 +707,15 @@ plain members writes across them. The label is taken over the whole process
 chain, so an agent a tree starts inherits what its ancestors read; a request
 without a kernel-reported chain reaches the plain members alone. With the
 feature off, a family-shaped entry reaches nothing.</p>
+<p>A tree works in a compartment through a session it started there. An agent's
+sessions belong to its tree through the conversation its SessionStart hook
+recorded. A job with no hook, such as a scheduled script that runs one
+<code>seam call</code> per tool call, has no conversation: its <code>session_start</code> records
+the new session against the process the <code>seam</code> client names as its agent,
+once the kernel's chain for that connection runs through it. Every later
+<code>seam call</code> the job runs names the session (<code>session: &lt;name&gt;</code>) and counts it,
+and a tree that the job's process does not head is refused it, as it is any
+session it did not start.</p>
 <p>Its refusals point the account at the projects <code>project_list</code> shows, as every
 shaped entry's do. <code>seamlessd doctor</code> prints a <code>peer_auth.restricted</code> row per
 entry with the family, its level and what each list reaches now, and fails
