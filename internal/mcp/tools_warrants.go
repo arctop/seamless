@@ -157,9 +157,12 @@ func warrantListTool() mcp.Tool {
 			"warrant with its receipt, prechecks and transitions. A requester also sees the scope warrants of the actions "+
 			"it is listed for. With chain, the validity read of a scope warrant's renewal chain instead: its newest signed "+
 			"warrant with canonical bytes and proof, valid_until, and status valid, expired, revoked or none -- verify the "+
-			"proof yourself, and stop on revoked, which needs no proof."),
+			"proof yourself, and stop on revoked, which needs no proof. With chain and pending=true, it also answers request: "+
+			"what became of the chain's newest request that was never signed and is newer than its newest signed warrant "+
+			"(requested, declined, withdrawn, expired, superseded, or none), and request_id unless none."),
 		mcp.WithString("id", mcp.Description("optional: one warrant's id")),
 		mcp.WithString("chain", mcp.Description("optional: a renewal chain's id (its first warrant's): answer its validity read instead of a list")),
+		mcp.WithBoolean("pending", mcp.Description("optional, with chain: add request and request_id, the state and id of the chain's newest unsigned request")),
 		mcp.WithString("state", mcp.Description("optional: only warrants in this state"), mcp.Enum(store.WarrantStates...)),
 		mcp.WithInteger("limit", mcp.Min(1), mcp.Max(store.MaxWarrantList), mcp.Description(fmt.Sprintf("optional: at most this many, newest first (default %d)", store.DefaultWarrantList))),
 	)
@@ -281,12 +284,16 @@ func (s *Server) handleWarrantList(ctx context.Context, req mcp.CallToolRequest)
 	if access.ExecutorOf(ctx) == "" {
 		sessionID, _, _ = s.resolveActor(ctx, req) //nolint:errcheck // the session only labels a refusal's event, and scopes a fence
 	}
+	pending := argBool(req, "pending", false)
 	if chain := argString(req, "chain"); chain != "" {
-		v, err := s.cfg.Warrants.Validity(ctx, warrants.ValidityRequest{SessionID: sessionID, Chain: chain})
+		v, err := s.cfg.Warrants.Validity(ctx, warrants.ValidityRequest{SessionID: sessionID, Chain: chain, Pending: pending})
 		if err != nil {
 			return errResult(tool, err)
 		}
 		return jsonResult(validityJSON(v))
+	}
+	if pending {
+		return errResult(tool, errors.New("pending goes with chain: it adds the chain's unsigned request to its validity read"))
 	}
 	views, err := s.cfg.Warrants.List(ctx, warrants.ListRequest{SessionID: sessionID, ID: argString(req, "id"),
 		State: argString(req, "state"), Limit: argInt(req, "limit", 0)})
@@ -488,9 +495,16 @@ func warrantJSON(v warrants.View, detail bool) map[string]any {
 // the chain, its status and valid_until, and -- for valid and expired -- the
 // newest signed warrant's id, hash, canonical bytes (base64url) and proof
 // record, which the caller verifies itself; for revoked, the revoked
-// warrant's id alone.
+// warrant's id alone. Asked with pending, it adds request, and request_id
+// unless request is none; without it, nothing else.
 func validityJSON(v warrants.Validity) map[string]any {
 	m := map[string]any{"chain": v.Chain, "status": v.Status}
+	if v.Request != "" {
+		m["request"] = v.Request
+		if v.RequestID != "" {
+			m["request_id"] = v.RequestID
+		}
+	}
 	if v.ValidUntil != nil {
 		m["valid_until"] = *v.ValidUntil
 	}

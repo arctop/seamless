@@ -316,7 +316,11 @@ yourself.
 [`seam warrant list --chain <id>`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_warrant_list), open
 to the chain's executor and the requesters listed for its catalog. It answers
 `valid` with `valid_until` and the newest signed warrant's bytes and proof,
-`expired`, `revoked` or `none`. The program verifies the bytes and proof
+`expired`, `revoked` or `none`. Asked with `pending=true` (`--pending`), it
+also says what became of the chain's newest unsigned request: `requested`,
+`declined`, `withdrawn`, `expired`, `superseded` or `none`, so a program that
+told someone a request waits for you learns you declined it without anyone
+reporting it. The program verifies the bytes and proof
 itself; Seamless's `valid` is only a claim until they verify. A revocation it
 honors on Seamless's word alone, since that can only stop work. The result is
 a dead man's switch: with no verifiable, unexpired scope warrant, no new work

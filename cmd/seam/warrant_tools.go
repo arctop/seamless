@@ -212,26 +212,39 @@ that it may claim or claimed, and the requested ones its cleared_for covers.
 
 --chain is the validity read of a scope warrant's renewal chain instead: its
 status (valid, expired, revoked or none), valid_until, and the newest signed
-warrant, whose canonical bytes and proof --json prints for verifying.`)
+warrant, whose canonical bytes and proof --json prints for verifying. With
+--pending it also says what became of the chain's newest request that was
+never signed and is newer than its newest signed warrant: requested,
+declined, withdrawn, expired, superseded or none (request, and request_id
+unless none, in --json).`)
 
 type warrantListOpts struct {
 	state, chain *string
 	limit        *int
+	pending      *bool
 	asJSON       *bool
 }
 
 func bindWarrantList(fs *flag.FlagSet) *warrantListOpts {
 	return &warrantListOpts{
-		state:  fs.String("state", "", "only warrants in `STATE` (requested, signed, claimed, executed, refused, ...)"),
-		chain:  fs.String("chain", "", "the validity read of renewal chain `ID` instead of a list"),
-		limit:  fs.Int("limit", 0, "at most `N`, newest first"),
-		asJSON: jsonFlag(fs, jsonUsage),
+		state:   fs.String("state", "", "only warrants in `STATE` (requested, signed, claimed, executed, refused, ...)"),
+		chain:   fs.String("chain", "", "the validity read of renewal chain `ID` instead of a list"),
+		limit:   fs.Int("limit", 0, "at most `N`, newest first"),
+		pending: fs.Bool("pending", false, "with --chain: also what became of the chain's newest unsigned request"),
+		asJSON:  jsonFlag(fs, jsonUsage),
 	}
 }
 
 func runWarrantList(ctx context.Context, e *env, o *warrantListOpts, _ []string) error {
+	if *o.pending && *o.chain == "" {
+		return fmt.Errorf("--pending goes with --chain: it adds the chain's unsigned request to its validity read")
+	}
 	if *o.chain != "" {
-		out, err := callWarrantTool(ctx, e, "warrant_list", map[string]any{"chain": *o.chain}, *o.asJSON)
+		args := map[string]any{"chain": *o.chain}
+		if *o.pending {
+			args["pending"] = true
+		}
+		out, err := callWarrantTool(ctx, e, "warrant_list", args, *o.asJSON)
 		if err != nil || out == nil {
 			return err
 		}
@@ -243,6 +256,13 @@ func runWarrantList(ctx context.Context, e *env, o *warrantListOpts, _ []string)
 			fmt.Fprintf(e.stdout, " (warrant %s)", str(w["id"]))
 		}
 		fmt.Fprintln(e.stdout)
+		if req := str(out["request"]); req != "" {
+			fmt.Fprintf(e.stdout, "  newest unsigned request: %s", req)
+			if id := str(out["request_id"]); id != "" {
+				fmt.Fprintf(e.stdout, " (warrant %s)", id)
+			}
+			fmt.Fprintln(e.stdout)
+		}
 		return nil
 	}
 	args := map[string]any{}

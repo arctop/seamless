@@ -414,6 +414,30 @@ catalog. It answers the chain's newest signed warrant:
 | `revoked` | The owner revoked its newest signed warrant: stop at once. No bytes come, and a revoked chain is never renewed |
 | `none` | No signed warrant in a chain this caller may read, or no such chain |
 
+**What became of a request.** With `pending=true` (`seam warrant list --chain
+<id> --pending`), the read also answers `request`: what became of the chain's
+newest request that was never signed and is newer than its newest signed
+warrant, a first request or a renewal, and `request_id`, that warrant's id,
+unless `request` is `none`. A program that tells someone a request waits for
+the owner can stop telling them once it no longer does. Nothing else is added:
+no bytes, no proof, no requester and no reason. Without `pending` the answer
+has exactly the keys above.
+
+```json
+{"chain": "01M9...", "status": "none", "request": "declined", "request_id": "01M9..."}
+```
+
+| `request` | Meaning |
+|---|---|
+| `requested` | It waits for the owner |
+| `declined` | The owner declined it |
+| `withdrawn` | Its requester withdrew it |
+| `expired` | Its expiry passed before the owner signed it |
+| `superseded` | It was replaced before the owner acted: changed by a requester (a changed first request starts a chain of its own, under the new warrant's id) or dropped when the executor's catalog changed |
+| `none` | No such request: the chain's newest warrant is signed, the caller may not read the request (a requester is held to the fence on the request's project, as for the signed warrant), or the chain reads `none` to this caller |
+
+The executor the chain is addressed to reads it whatever its `cleared_for`.
+
 A revocation cannot be proven offline: honor `revoked` on Seamless's word
 alone. A `valid` answer, though, is only Seamless's claim until its proof
 verifies against your pinned keys, and a warrant whose `expires_at` has passed

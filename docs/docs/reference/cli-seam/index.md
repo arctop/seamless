@@ -1348,7 +1348,7 @@ second is refused: change the waiting one with `--replaces`.
 
 ```bash
 seam warrant list [--state STATE] [--limit N] [--json]
-seam warrant list --chain ID [--json]
+seam warrant list --chain ID [--pending] [--json]
 ```
 
 Calls `warrant_list`: a requester's own warrants, or an executor's, the ones
@@ -1361,7 +1361,11 @@ actions it is listed for, in projects its session may read.
 to the chain's executor and the requesters listed for its catalog: `valid` (until
 `valid_until`), `expired`, `revoked` or `none`, and the chain's newest signed
 warrant, whose canonical bytes and proof `--json` prints for verifying
-([how](https://thereisnospoon.org/docs/guides/verify-a-warrant/#scope-warrants)).
+([how](https://thereisnospoon.org/docs/guides/verify-a-warrant/#scope-warrants)). `--pending` adds what became
+of the chain's newest request that was never signed and is newer than its
+newest signed warrant: `requested`, `declined`, `withdrawn`, `expired`,
+`superseded` or `none` (`request`, and `request_id` unless `none`, in
+`--json`). Without it the answer is exactly the plain read.
 
 ### seam warrant show {#seam_warrant_show}
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/passkey/passkeytest"
@@ -37,9 +38,9 @@ type wrRig struct {
 	cred []byte
 }
 
-func newWRRig(t *testing.T) *wrRig {
+func newWRRig(t *testing.T, mutate ...func(*config.Warrants)) *wrRig {
 	t.Helper()
-	r := newRig(t)
+	r := newRig(t, mutate...)
 	_, err := r.svc.DeclareCatalog(r.as(rigExecAcct), wrCatalogDoc())
 	require.NoError(t, err)
 	mgr, err := files.NewManager(t.TempDir(), r.db, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -466,6 +467,107 @@ func TestValidity_RevokedChain(t *testing.T) {
 	info, err := r2.svc.Chain(r2.ctx, a.ID)
 	require.NoError(t, err)
 	require.Nil(t, info.Renewable)
+}
+
+// The pending read (warrant_list chain=<id> pending=true): what became of the
+// chain's newest request that was never signed and is newer than its newest
+// signed warrant -- requested, declined, withdrawn, expired, superseded or
+// none -- with its id, read by the executor whatever its cleared_for (here
+// empty) and by a requester as the fence allows; without pending the answer
+// carries none of it.
+func TestValidity_Pending(t *testing.T) {
+	r := newWRRig(t, func(c *config.Warrants) { c.Executors[0].ClearedFor = nil })
+	read := func(ctx context.Context, session, chain string) Validity {
+		t.Helper()
+		v, err := r.svc.Validity(ctx, ValidityRequest{SessionID: session, Chain: chain, Pending: true})
+		require.NoError(t, err)
+		return v
+	}
+	exec := func(chain string) Validity { t.Helper(); return read(r.as(rigExecAcct), "", chain) }
+	requireRequest := func(v Validity, status, request, id string) {
+		t.Helper()
+		require.Equal(t, status, v.Status)
+		require.Equal(t, request, v.Request)
+		require.Equal(t, id, v.RequestID)
+	}
+
+	// Waiting for the owner: requested, to the executor and the requester.
+	require.Empty(t, r.cfg.Executors[0].ClearedFor)
+	first := r.request(r.scope(wrBaseScope()))
+	requireRequest(exec(first.ID), ValidityNone, store.WarrantRequested, first.ID)
+	requireRequest(read(r.as(rigDispatcher), r.session, first.ID), ValidityNone, store.WarrantRequested, first.ID)
+	plain, err := r.svc.Validity(r.as(rigExecAcct), ValidityRequest{Chain: first.ID})
+	require.NoError(t, err)
+	require.Equal(t, Validity{Chain: first.ID, Status: ValidityNone}, plain, "without pending, nothing is added")
+
+	// The owner declines it, and nothing else reports it.
+	_, err = r.svc.Decline(r.ctx, first.ID, "console")
+	require.NoError(t, err)
+	requireRequest(exec(first.ID), ValidityNone, store.WarrantDeclined, first.ID)
+
+	// The requester withdraws one.
+	second := r.request(r.scope(wrBaseScope()))
+	_, err = r.svc.Withdraw(r.as(rigDispatcher), r.session, second.ID)
+	require.NoError(t, err)
+	requireRequest(exec(second.ID), ValidityNone, store.WarrantWithdrawn, second.ID)
+
+	// A changed first request starts a chain of its own: the old chain's
+	// request reads superseded, the new chain's requested.
+	third := r.request(r.scope(wrBaseScope()))
+	narrower := wrBaseScope()
+	narrower.SessionBudget = 3
+	change := r.scope(narrower)
+	change.Replaces = third.ID
+	changed := r.request(change)
+	require.Equal(t, changed.ID, r.warrant(changed.ID).Chain)
+	requireRequest(exec(third.ID), ValidityNone, store.WarrantSuperseded, third.ID)
+	requireRequest(exec(changed.ID), ValidityNone, store.WarrantRequested, changed.ID)
+
+	// Signed: no request newer than the warrant in force. A renewal waits
+	// beside the valid warrant, and reads none again once signed.
+	r.mustSign(changed.ID)
+	requireRequest(exec(changed.ID), ValidityValid, ValidityNone, "")
+	ren := r.request(Request{SessionID: r.session, Renews: changed.ID})
+	v := exec(changed.ID)
+	requireRequest(v, ValidityValid, store.WarrantRequested, ren.ID)
+	require.Equal(t, changed.ID, v.Warrant.ID)
+	r.mustSign(ren.ID)
+	requireRequest(exec(changed.ID), ValidityValid, ValidityNone, "")
+
+	// A renewal the owner never acts on expires.
+	late := r.request(Request{SessionID: r.session, Renews: ren.ID})
+	r.clock.advance(r.warrant(late.ID).ExpiresAt.Sub(r.clock.Now()) + time.Second)
+	requireRequest(exec(changed.ID), ValidityExpired, store.WarrantExpired, late.ID)
+
+	// An unknown chain reads none.
+	requireRequest(exec("01M99AG755W5MAGJSTJA26GZT6"), ValidityNone, ValidityNone, "")
+
+	// A request filed from a confidential project reads none to a requester
+	// whose session may not read it, and requested to one working in it and
+	// to the executor; once signed, its renewal from there is fenced the same
+	// way, as is the whole chain.
+	ownerFenced := r.newSession(r.as("owner"), rigFenced)
+	fenced := r.scope(wrBaseScope())
+	fenced.SessionID = ownerFenced
+	f, err := r.svc.Request(r.as("owner"), fenced)
+	require.NoError(t, err)
+	requireRequest(read(r.as(rigDispatcher), r.session, f.ID), ValidityNone, ValidityNone, "")
+	requireRequest(read(r.as("owner"), r.owner, f.ID), ValidityNone, ValidityNone, "")
+	requireRequest(read(r.as(rigDispatcher), "", f.ID), ValidityNone, ValidityNone, "")
+	requireRequest(read(r.as("owner"), ownerFenced, f.ID), ValidityNone, store.WarrantRequested, f.ID)
+	requireRequest(exec(f.ID), ValidityNone, store.WarrantRequested, f.ID)
+	r.mustSign(f.ID)
+	fr, err := r.svc.Request(r.as("owner"), Request{SessionID: ownerFenced, Renews: f.ID})
+	require.NoError(t, err)
+	v = read(r.as(rigDispatcher), r.session, f.ID)
+	requireRequest(v, ValidityNone, ValidityNone, "")
+	require.Nil(t, v.Warrant)
+	requireRequest(read(r.as("owner"), ownerFenced, f.ID), ValidityValid, store.WarrantRequested, fr.ID)
+	requireRequest(exec(f.ID), ValidityValid, store.WarrantRequested, fr.ID)
+
+	// An unlisted account is still refused.
+	_, err = r.svc.Validity(r.as(rigOther), ValidityRequest{Chain: first.ID, Pending: true})
+	require.ErrorIs(t, err, ErrNotRequester)
 }
 
 // The change rule: while a scope warrant waits for the owner, any requester

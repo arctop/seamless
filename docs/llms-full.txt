@@ -14783,7 +14783,11 @@ yourself.
 [`seam warrant list --chain <id>`](/reference/cli-seam/#seam_warrant_list), open
 to the chain's executor and the requesters listed for its catalog. It answers
 `valid` with `valid_until` and the newest signed warrant's bytes and proof,
-`expired`, `revoked` or `none`. The program verifies the bytes and proof
+`expired`, `revoked` or `none`. Asked with `pending=true` (`--pending`), it
+also says what became of the chain's newest unsigned request: `requested`,
+`declined`, `withdrawn`, `expired`, `superseded` or `none`, so a program that
+told someone a request waits for you learns you declined it without anyone
+reporting it. The program verifies the bytes and proof
 itself; Seamless's `valid` is only a claim until they verify. A revocation it
 honors on Seamless's word alone, since that can only stop work. The result is
 a dead man's switch: with no verifiable, unexpired scope warrant, no new work
@@ -15309,6 +15313,30 @@ catalog. It answers the chain's newest signed warrant:
 | `expired` | Its newest signed warrant expired and no renewal was signed in time. The bytes and proof still come, for the record |
 | `revoked` | The owner revoked its newest signed warrant: stop at once. No bytes come, and a revoked chain is never renewed |
 | `none` | No signed warrant in a chain this caller may read, or no such chain |
+
+**What became of a request.** With `pending=true` (`seam warrant list --chain
+<id> --pending`), the read also answers `request`: what became of the chain's
+newest request that was never signed and is newer than its newest signed
+warrant, a first request or a renewal, and `request_id`, that warrant's id,
+unless `request` is `none`. A program that tells someone a request waits for
+the owner can stop telling them once it no longer does. Nothing else is added:
+no bytes, no proof, no requester and no reason. Without `pending` the answer
+has exactly the keys above.
+
+```json
+{"chain": "01M9...", "status": "none", "request": "declined", "request_id": "01M9..."}
+```
+
+| `request` | Meaning |
+|---|---|
+| `requested` | It waits for the owner |
+| `declined` | The owner declined it |
+| `withdrawn` | Its requester withdrew it |
+| `expired` | Its expiry passed before the owner signed it |
+| `superseded` | It was replaced before the owner acted: changed by a requester (a changed first request starts a chain of its own, under the new warrant's id) or dropped when the executor's catalog changed |
+| `none` | No such request: the chain's newest warrant is signed, the caller may not read the request (a requester is held to the fence on the request's project, as for the signed warrant), or the chain reads `none` to this caller |
+
+The executor the chain is addressed to reads it whatever its `cleared_for`.
 
 A revocation cannot be proven offline: honor `revoked` on Seamless's word
 alone. A `valid` answer, though, is only Seamless's claim until its proof
@@ -19473,7 +19501,7 @@ second is refused: change the waiting one with `--replaces`.
 
 ```bash
 seam warrant list [--state STATE] [--limit N] [--json]
-seam warrant list --chain ID [--json]
+seam warrant list --chain ID [--pending] [--json]
 ```
 
 Calls `warrant_list`: a requester's own warrants, or an executor's, the ones
@@ -19486,7 +19514,11 @@ actions it is listed for, in projects its session may read.
 to the chain's executor and the requesters listed for its catalog: `valid` (until
 `valid_until`), `expired`, `revoked` or `none`, and the chain's newest signed
 warrant, whose canonical bytes and proof `--json` prints for verifying
-([how](/guides/verify-a-warrant/#scope-warrants)).
+([how](/guides/verify-a-warrant/#scope-warrants)). `--pending` adds what became
+of the chain's newest request that was never signed and is newer than its
+newest signed warrant: `requested`, `declined`, `withdrawn`, `expired`,
+`superseded` or `none` (`request`, and `request_id` unless `none`, in
+`--json`). Without it the answer is exactly the plain read.
 
 ### seam warrant show {#seam_warrant_show}
 
