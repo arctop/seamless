@@ -29749,13 +29749,23 @@ record (a red `main`, or no code change in 7 days) runs the full gate.
 
 A tree passes the gate once. A green run that ran the jobs leaves a record of
 the tree it tested (an artifact named `ci-green-<tree>`, kept 7 days), and a
-later run with the same tree skips every job. The usual case is the push to
-`main` that squash-merges a pull request: its commit has the tree the pull
-request's last run tested, unless `main` moved in between. A pull request that
-lands on a moved `main` has a tree no run has tested, so that push runs every
-job. So do a re-run, a push to `main` that changes a workflow, and a push to
-`main` that finds `main` without its Go caches: only a push to `main` saves
-them, because a pull request's cache can be read by that pull request alone.
+later run with the same tree skips every job.
+
+`main` takes pull requests through a merge queue, which rebases them: queue
+one with `gh pr merge <number>` or the pull request's merge button once its
+checks pass. The queue runs CI once more on a merge group, the pull request's
+commits on `main`'s head and the entries ahead of it, and lands them only if
+that run passes, so a change is tested against the `main` it joins before it
+lands. When `main` has not moved since the pull request's own run, the
+group's tree is the one that run passed, so the group is skipped in seconds,
+and so is the push to `main` that follows. The queue lands the branch's
+commits as they are: fold fix-ups into the commits you mean to land before
+queueing.
+
+A re-run runs every job, and so do a push to `main` that changes a workflow
+and a push to `main` that finds `main` without its Go caches: only a push to
+`main` saves them, because a pull request's cache can be read by that pull
+request alone.
 A new push to a pull request cancels its run in progress; a push to `main`
 never cancels another's, so each saves its caches and leaves its record.
 The last job, **`gate`**, is the run's one result: green when every other job

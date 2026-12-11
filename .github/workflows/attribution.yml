@@ -6,13 +6,15 @@ name: Attribution
 # and .githooks/commit-msg on each message. This workflow is the part only
 # GitHub can see: a pull request's own title and body, again whenever they
 # are edited (CI's workflow does not run on an edit), plus the commits a run
-# adds, a push to main included. It is one cheap job, so an edit does not
-# rerun the whole gate.
+# adds, a push to main included. In main's merge queue (rebase) those are
+# the commits a merge group puts on main's head: exactly what will land. It
+# is one cheap job, so an edit does not rerun the whole gate.
 on:
   push:
     branches: [main]
   pull_request:
     types: [opened, edited, reopened, synchronize]
+  merge_group:
 
 permissions:
   contents: read
@@ -36,7 +38,7 @@ jobs:
       # into the script: text a pull request's author wrote is data here.
       - name: attribution check
         env:
-          ATTRIBUTION_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          ATTRIBUTION_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
         run: |
           scripts/attribution-check.sh
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
