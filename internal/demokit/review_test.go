@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -341,6 +342,60 @@ func TestSeedReview(t *testing.T) {
 		inWindow, err := store.ListSessionsForProject(ctx, db, ReviewOps, "", now.AddDate(0, 0, -30), 1000)
 		require.NoError(t, err)
 		require.Greater(t, len(inWindow), 200, "more than the sessions list shows in its 30-day window")
+	})
+	t.Run("the message board's conversations, the feature on", func(t *testing.T) {
+		on, _, err := store.FeaturesConfig(ctx, db, config.Features{})
+		require.NoError(t, err)
+		require.True(t, on.MessageBoard, "the seed turns the board on")
+		require.False(t, on.ToolRules, "and nothing else")
+		it := reviewItem(t, fx, ReviewBoard)
+		require.Len(t, it.IDs, 3, "three channels")
+		convos, err := store.BoardConversations(ctx, db)
+		require.NoError(t, err)
+		require.Len(t, convos, 5, "three channels and two direct pairs")
+		msgs, _, err := store.ListBoardMessages(ctx, db, store.BoardListQuery{Limit: store.BoardReadMax})
+		require.NoError(t, err)
+		require.Len(t, msgs, 35)
+		bySeq := map[string]int64{}
+		types := map[store.BoardMessageType]int{}
+		asks := 0
+		for i, m := range msgs {
+			bySeq[m.ID] = m.Seq
+			types[m.Type]++
+			if m.NeedsOwner {
+				asks++
+			}
+			if i > 0 {
+				require.False(t, m.CreatedAt.After(msgs[i-1].CreatedAt), "seq follows time")
+			}
+			sess, found, err := store.SessionByID(ctx, db, m.Sender.Session)
+			require.NoError(t, err)
+			require.True(t, found)
+			require.False(t, m.CreatedAt.Before(sess.CreatedAt), "%s posts after its start", sess.Name)
+			require.False(t, m.CreatedAt.After(sess.UpdatedAt), "%s posts before its last activity", sess.Name)
+			require.Equal(t, sess.Account, m.Sender.Account)
+		}
+		for _, m := range msgs {
+			if m.ReplyTo != "" {
+				require.Less(t, bySeq[m.ReplyTo], m.Seq, "a reply follows what it answers")
+			}
+		}
+		require.Equal(t, 2, asks, "one gate and the restricted account ask for the owner")
+		require.Positive(t, types[store.BoardControl])
+		require.Greater(t, types[store.BoardStatus], types[store.BoardControl])
+		require.Greater(t, types[store.BoardText], types[store.BoardStatus])
+		live := 0
+		for _, id := range it.IDs {
+			members, err := store.BoardChannelMembers(ctx, db, id)
+			require.NoError(t, err)
+			for _, mem := range members {
+				sess, _, err := store.SessionByID(ctx, db, mem.SessionID)
+				require.NoError(t, err)
+				require.Equal(t, core.SessionActive, sess.Status, "a finished session left its channels")
+				live++
+			}
+		}
+		require.Equal(t, 4, live, "the live sessions stay in their channels")
 	})
 	t.Run("usage-ledger rows make token and time figures non-zero", func(t *testing.T) {
 		rows, err := store.UsageBetween(ctx, db, now.AddDate(0, 0, -DiaryLedgerDays), now)

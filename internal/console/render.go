@@ -95,6 +95,12 @@ var buildJS []byte
 //go:embed static/diary.js
 var diaryJS []byte
 
+// boardJS is the Board's page script (board.html): the chat held at its
+// newest message and the marks for what is new since the owner last looked.
+//
+//go:embed static/board.js
+var boardJS []byte
+
 // pageNames are the page templates; each is parsed together with the shared
 // layout so it can supply the "content" (and optional "scripts") blocks. Pages
 // are added here as their handlers land, phase by phase.

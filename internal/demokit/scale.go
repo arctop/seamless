@@ -74,6 +74,9 @@ type ScaleFixture struct {
 	// Mishaps counts the mishap reports, ratings and analyses the layer
 	// wrote.
 	Mishaps ScaleMishaps
+	// Board counts the message board's channels, direct pairs and messages
+	// the layer wrote.
+	Board ScaleBoard
 	// Pages are the console paths to measure, relative to the console's
 	// origin.
 	Pages []ScalePage
@@ -128,6 +131,9 @@ func (fx ScaleFixture) Summary() string {
 	m := fx.Mishaps
 	fmt.Fprintf(&b, "mishaps: +%d reports (%d typed, %d naming a memory), %d rated (every one older than two weeks), %d analyses\n",
 		m.Reports, m.Typed, m.Named, m.Rated, m.Analyses)
+	bd := fx.Board
+	fmt.Fprintf(&b, "board: +%d channels, +%d direct pairs, +%d messages from %d sessions (%d statuses asked for the owner, read since)\n",
+		bd.Channels, bd.Pairs, bd.Messages, bd.Senders, bd.Asks)
 	fmt.Fprintf(&b, "locked: %s is confidential and locks only under peer_auth, from the daemon's config: %s\n", fx.Locked, fx.LockConfig)
 	b.WriteString("measure (paths under the console, any port):\n")
 	for _, p := range fx.Pages {
@@ -147,7 +153,7 @@ func (s *Seeder) SeedReviewScale() (ReviewFixture, ScaleFixture, error) {
 // counts at volume percent of the owner's scale; the tests that only need the
 // layer's code paths seed less of it.
 func (s *Seeder) seedReviewScale(volume int) (ReviewFixture, ScaleFixture, error) {
-	fx, err := s.SeedReview()
+	r, err := s.seedReview()
 	if err != nil {
 		return ReviewFixture{}, ScaleFixture{}, err
 	}
@@ -157,7 +163,10 @@ func (s *Seeder) seedReviewScale(volume int) (ReviewFixture, ScaleFixture, error
 	if err := sc.seed(); err != nil {
 		return ReviewFixture{}, ScaleFixture{}, fmt.Errorf("demokit: scale: %w", err)
 	}
-	return fx, sc.fx, nil
+	if err := r.boardLast(); err != nil {
+		return ReviewFixture{}, ScaleFixture{}, err
+	}
+	return r.fx, sc.fx, nil
 }
 
 // scaleSeeder is one scale layer run.
@@ -237,7 +246,7 @@ func (sc *scaleSeeder) seed() error {
 			return err
 		}
 	}
-	for _, step := range []func() error{sc.writeProjects, sc.writeSessions, sc.writeMemories, sc.writeOlds, sc.writeNotes, sc.writeTasks, sc.marks, sc.mishaps} {
+	for _, step := range []func() error{sc.writeProjects, sc.writeSessions, sc.writeMemories, sc.writeOlds, sc.writeNotes, sc.writeTasks, sc.marks, sc.mishaps, sc.board} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -1450,6 +1459,7 @@ func (sc *scaleSeeder) pages() error {
 		{"notes list", "/console/notes"},
 		{"tasks list", "/console/tasks"},
 		{"mishaps", "/console/mishaps?w=all"},
+		{"board", "/console/board"},
 	}
 	return nil
 }

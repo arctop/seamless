@@ -82,6 +82,9 @@ type BoardListQuery struct {
 	// Channel is a channel id: the posts to it. BoardDirectFilter picks the
 	// direct messages (to one session) instead.
 	Channel string
+	// Pair, when both are set, picks the direct conversation between two
+	// sessions: each one's messages to the other.
+	Pair [2]string
 	// Type is text, control or status.
 	Type BoardMessageType
 	// NeedsOwner keeps only the statuses that ask for the owner.
@@ -122,6 +125,10 @@ func ListBoardMessages(ctx context.Context, db *sql.DB, q BoardListQuery) ([]Boa
 		where = append(where, `m.to_kind = 'session'`)
 	default:
 		where, args = append(where, `m.to_kind = 'channel' AND m.to_channel = ?`), append(args, q.Channel)
+	}
+	if q.Pair[0] != "" && q.Pair[1] != "" {
+		where = append(where, `m.to_kind = 'session' AND ((m.sender_session = ? AND m.to_session = ?) OR (m.sender_session = ? AND m.to_session = ?))`)
+		args = append(args, q.Pair[0], q.Pair[1], q.Pair[1], q.Pair[0])
 	}
 	if q.Type != "" {
 		where, args = append(where, `m.type = ?`), append(args, string(q.Type))

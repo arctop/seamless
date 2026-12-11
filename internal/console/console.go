@@ -341,6 +341,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/passkey.js", staticFiles.serve)
 	handle("GET /console/static/backups.js", staticFiles.serve)
 	handle("GET /console/static/diary.js", staticFiles.serve)
+	handle("GET /console/static/board.js", staticFiles.serve)
 	handle("GET /console/sw.js", s.serveServiceWorker)
 	handle("GET /console/login", s.loginForm)
 	handle("POST /console/login", s.parseForm(formBodySmall, s.loginSubmit))

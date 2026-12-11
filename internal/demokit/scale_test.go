@@ -136,6 +136,12 @@ var fxRowQueries = []string{
 	`SELECT * FROM notes_index`,
 	`SELECT * FROM session_usage`,
 	`SELECT ts, kind, session_id, project_slug, item_id, payload FROM events WHERE kind NOT IN (` + strings.Join(fxUnstableEvents, ", ") + `)`,
+	`SELECT * FROM board_channels`,
+	`SELECT * FROM board_members`,
+	// A message's seq is its place in the order of posting, which the
+	// review layer's conversations take after the scale layer's traffic.
+	`SELECT id, created_at, sender_session, sender_account, sender_project, to_kind, to_session, to_channel, type, schema,
+		body, refs, reply_to, needs_owner FROM board_messages`,
 }
 
 // fxCorpus reads every file under dir's memory and notes trees, by path.
@@ -482,13 +488,43 @@ func TestFxScale(t *testing.T) {
 		require.NoError(t, fresh.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM memories_index) + (SELECT COUNT(*) FROM notes_index)`).Scan(&indexed))
 		require.Equal(t, len(corpus), indexed, "one index row per file")
 	})
-	t.Run("the summary prints the counts and six pages to measure", func(t *testing.T) {
+	t.Run("two weeks of board traffic before the review's conversations", func(t *testing.T) {
+		bd := a.scale.Board
+		require.Positive(t, bd.Channels)
+		require.LessOrEqual(t, bd.Channels, scaleBoardChannels)
+		require.Positive(t, bd.Pairs)
+		require.Positive(t, bd.Messages)
+		require.LessOrEqual(t, bd.Messages, scaleBoardPerVolume*fxShapeVolume)
+		require.Greater(t, bd.Senders, bd.Channels*2, "several sessions talk in each channel")
+		rows, err := db.QueryContext(ctx, `SELECT m.seq, m.created_at, m.sender_session, s.created_at, s.updated_at
+			FROM board_messages m JOIN sessions s ON s.id = m.sender_session ORDER BY m.seq`)
+		require.NoError(t, err)
+		defer func() { require.NoError(t, rows.Close()) }()
+		var last time.Time
+		n := 0
+		for rows.Next() {
+			var seq int64
+			var at, sender, began, ended string
+			require.NoError(t, rows.Scan(&seq, &at, &sender, &began, &ended))
+			posted, start, end := fxTime(t, at), fxTime(t, began), fxTime(t, ended)
+			require.False(t, posted.Before(last), "message %d: the order of posting is the order in time", seq)
+			require.False(t, posted.Before(start) || posted.After(end), "message %d falls in its sender's session", seq)
+			last = posted
+			n++
+		}
+		require.NoError(t, rows.Err())
+		require.Equal(t, bd.Messages+35, n, "the layer's messages and the review's")
+		unread, err := store.BoardInboxUnread(ctx, db)
+		require.NoError(t, err)
+		require.Equal(t, 2, unread, "the owner read past the layer's asks; the review's two wait")
+	})
+	t.Run("the summary prints the counts and seven pages to measure", func(t *testing.T) {
 		sum := a.scale.Summary()
-		for _, want := range []string{"scale: +9 projects", "totals: 55 projects", "kinds: gotcha=", "updated: ", "locked: " + ScaleLocked, "mishaps: +"} {
+		for _, want := range []string{"scale: +9 projects", "totals: 55 projects", "kinds: gotcha=", "updated: ", "locked: " + ScaleLocked, "mishaps: +", "board: +"} {
 			require.Contains(t, sum, want)
 		}
 		pages := a.scale.Pages
-		require.Len(t, pages, 6)
+		require.Len(t, pages, 7)
 		for _, p := range pages {
 			require.True(t, strings.HasPrefix(p.Path, "/console/"), p.Path)
 			require.Contains(t, sum, "  "+p.Name+" ")
@@ -506,8 +542,8 @@ func TestFxScale(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, found)
 		require.NotEmpty(t, plans.SlugFromTags(n.Tags), "the note page is a plan's narrative")
-		require.Equal(t, []string{"/console/memories", "/console/notes", "/console/tasks", "/console/mishaps?w=all"},
-			[]string{pages[2].Path, pages[3].Path, pages[4].Path, pages[5].Path})
+		require.Equal(t, []string{"/console/memories", "/console/notes", "/console/tasks", "/console/mishaps?w=all", "/console/board"},
+			[]string{pages[2].Path, pages[3].Path, pages[4].Path, pages[5].Path, pages[6].Path})
 	})
 }
 
@@ -525,4 +561,12 @@ func fxFile(t *testing.T, dir, rel string) string {
 	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
 	require.NoError(t, err)
 	return string(raw)
+}
+
+// fxTime parses a stored time.
+func fxTime(t *testing.T, s string) time.Time {
+	t.Helper()
+	at, err := core.ParseTime(s)
+	require.NoError(t, err)
+	return at
 }
