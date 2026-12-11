@@ -88,15 +88,19 @@
   --series-4:     #0f97dc; /* sky, the --k-stage hue */
   --series-5:     #a81f7a; /* magenta, the --k-convention hue */
   --series-other: #aeb0bb; /* neutral, the --k-refuted hue */
-  /* mishap hazard -- the Mishaps screen's ordinal ramp (core.MishapHazards),
-     low to critical: one warm hue (OKLCH h 42), lightness stepped down, never
-     a status or series hue. Checked as an ordinal ramp with the dataviz
-     palette validator on --surface and --surface-2 (the light end 2.4:1 and
-     2.1:1). The unrated reports wear --series-other. */
-  --hazard-1: #ed8c65;
-  --hazard-2: #d46739;
-  --hazard-3: #b54710;
-  --hazard-4: #8b3100;
+  /* mishap severity -- the Mishaps screen's four levels, shared by hazard
+     (core.MishapHazards, low to critical) and impact (core.MishapImpacts,
+     near-miss to severe): four distinct hues, blue, gold, orange and
+     magenta, so a level reads at a glance without comparing shades. Never a
+     status or series hue. Checked with the dataviz palette validator as a
+     categorical set over all pairs on --surface and --surface-2 (worst
+     CVD dE 12.7, normal-vision dE 17.9); gold sits under 3:1, so every
+     severity mark is labeled (tiles, chips, readouts, tables). The reports
+     no level covers wear --series-other. */
+  --sev-1: #3284d0;
+  --sev-2: #dba400;
+  --sev-3: #db5612;
+  --sev-4: #ab1d72;
 
   /* the aurora behind everything, and the Seam's light */
   --aurora-a: rgba(108, 99, 255, 0.10);
@@ -207,13 +211,13 @@
   --series-4:      #109ed8;
   --series-5:      #a23b84;
   --series-other:  #464750;
-  /* hazard, flipped for the dark surface: critical the brightest and most
-     saturated (OKLCH h 46), checked on --surface-solid and --surface-2 (the
-     dim end 2.7:1 and 2.5:1) */
-  --hazard-1:      #884725;
-  --hazard-2:      #b15829;
-  --hazard-3:      #dd6b2d;
-  --hazard-4:      #ff8c52;
+  /* severity, the same four hues stepped for the dark surface (OKLCH L
+     0.56-0.70), checked over all pairs on --surface-solid and --surface-2
+     (worst CVD dE 11.0, normal-vision dE 17.0, every step over 3:1) */
+  --sev-1:         #3c8dda;
+  --sev-2:         #c09910;
+  --sev-3:         #cd4c13;
+  --sev-4:         #bc378d;
   --aurora-a:      rgba(118, 100, 255, 0.34);
   --aurora-b:      rgba(40, 200, 230, 0.20);
   --aurora-c:      rgba(255, 110, 150, 0.12);
@@ -242,7 +246,7 @@
     --k-gotcha:#ff8a66; --k-constraint:#8e96ff; --k-convention:#f07acb; --k-reference:#45d8c4; --k-decision:#b99bff;
     --k-runbook:#f7c065; --k-protocol:#ff7c8c; --k-stage:#5ec8ff; --k-refuted:#8b91ad;
     --series-1:#0fa291; --series-2:#8460cd; --series-3:#d75d35; --series-4:#109ed8; --series-5:#a23b84; --series-other:#464750;
-    --hazard-1:#884725; --hazard-2:#b15829; --hazard-3:#dd6b2d; --hazard-4:#ff8c52;
+    --sev-1:#3c8dda; --sev-2:#c09910; --sev-3:#cd4c13; --sev-4:#bc378d;
     --aurora-a:rgba(118,100,255,0.34); --aurora-b:rgba(40,200,230,0.20); --aurora-c:rgba(255,110,150,0.12);
     --seam:linear-gradient(to bottom, transparent, rgba(142,150,255,0.55) 18%, rgba(95,227,246,0.5) 55%, rgba(185,155,255,0.4) 85%, transparent);
     --grain-opacity:0.05; --stars-opacity:0.32; --scrim:rgba(2,3,8,0.62);
@@ -6842,12 +6846,13 @@ a.pv-fnode:focus-visible { outline: none; }
 .mix-2 { --chart-c: color-mix(in oklab, var(--ink) 64%, var(--surface-solid)); }
 .mix-3 { --chart-c: color-mix(in oklab, var(--ink) 46%, var(--surface-solid)); }
 .mix-4 { --chart-c: color-mix(in oklab, var(--ink) 30%, var(--surface-solid)); }
-/* The mishap hazard ramp, low to critical (the tokens above): an ordinal, so
-   a level keeps its step on every chart, tile, chip and row. */
-.hazard-1 { --chart-c: var(--hazard-1); }
-.hazard-2 { --chart-c: var(--hazard-2); }
-.hazard-3 { --chart-c: var(--hazard-3); }
-.hazard-4 { --chart-c: var(--hazard-4); }
+/* The mishap severity levels, 1 (low hazard, near-miss) to 4 (critical
+   hazard, severe impact), the tokens above: a level keeps its hue on every
+   chart, tile, chip and row. */
+.sev-1 { --chart-c: var(--sev-1); }
+.sev-2 { --chart-c: var(--sev-2); }
+.sev-3 { --chart-c: var(--sev-3); }
+.sev-4 { --chart-c: var(--sev-4); }
 
 .chart { position: relative; min-width: 0; }
 .chart-walk:focus { outline: none; }
@@ -7434,102 +7439,384 @@ body:has(.build-notice-card:not([hidden])) .main { padding-bottom: calc(112px + 
   body:has(.build-notice-card:not([hidden])) .main { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 }
 
-/* The Mishaps screen (mishaps.html): type chips with their counts, the
-   reports, and the memories they named. A type chip is data, so it reads
-   mono and lowercase wherever it appears (the Diary's moments too). */
-.ops-page[data-ops="mishaps"] { --lib-accent: var(--danger); }
-/* On the Mishaps screen a type badge is ink, its swatch its hazard's step:
-   the hazard ramp carries the color, so the badge does not shout in red. */
-.ops-page[data-ops="mishaps"] .badge.mishap-type:not(.is-untyped) { color: var(--ink-2); background: var(--surface-2); border-color: var(--border); }
-.badge.mishap-type, .badge.mishap-hazard { display: inline-flex; align-items: center; gap: 5px; }
-.badge.mishap-type .chart-swatch, .badge.mishap-hazard .chart-swatch, .mishap-chip .chart-swatch { width: 8px; height: 8px; border-radius: 2px; }
-.badge.mishap-hazard { font-family: var(--font-mono); font-weight: 600; color: var(--ink-2); background: var(--surface-2); border-color: var(--border); }
-/* A report's row wears its hazard's step on its left edge; an unrated one
-   keeps the plain edge. */
-.mishap-row.hazard-1, .mishap-row.hazard-2, .mishap-row.hazard-3, .mishap-row.hazard-4 { border-left-color: var(--chart-c); }
-/* The hazard strip: the split bar over a tile per level (and All), each a
-   filter with its count, share, change against the prior window and the
-   types it rates. */
-.mishap-hazards { margin-top: 16px; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
-.mishap-hazards-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
-.mishap-hazards-head h2 { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
-.mishap-hazards-note { color: var(--muted); font-size: var(--text-xs); }
-.mishap-hazards .chart-split-bar { margin-bottom: 12px; }
-.mishap-hazard-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.mishap-hazard-tile {
-  position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px 10px 14px;
-  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); color: var(--text-secondary);
+/* The Mishaps screen (mishaps.html): one header (the window, the project,
+   the review) over three tabs. Overview counts the reports by severity, over
+   time, by project and by type, and names the memories that did not prevent
+   them; Reports lists them, filtered, a page at a time; Insights draws an
+   agent's analysis as what to do next, with the run card under it. Every
+   severity mark wears its level's hue (.sev-1..4) and a label beside it. */
+.ms-page { --lib-accent: var(--danger); display: flex; flex-direction: column; gap: 14px; }
+.ms-page > .mv2-bar { margin-bottom: 0; }
+.ms-page > .tabs { margin: -2px 0 2px; }
+.ms-page .tabs a .pill.is-due { background: color-mix(in oklab, var(--sev-3) 20%, transparent); color: var(--ink); }
+.ms-eyebrow {
+  display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: var(--text-2xs); font-weight: 700;
+  letter-spacing: var(--tracking-wide); line-height: 1.4; text-transform: uppercase;
 }
-.mishap-hazard-tile::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--chart-c, transparent); }
-.mishap-hazard-tile.is-all::before { display: none; }
-.mishap-hazard-tile:hover { text-decoration: none; border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 50%, var(--border)); }
-.mishap-hazard-tile.on { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 70%, var(--border)); background: color-mix(in oklab, var(--chart-c, var(--ink)) 9%, var(--surface-solid)); }
-.mishap-hazard-name { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); font-weight: 600; color: var(--text-primary); }
-.mishap-hazard-name .chart-swatch { width: 8px; height: 8px; border-radius: 2px; }
-.mishap-hazard-fig { display: flex; align-items: baseline; gap: 6px; }
-.mishap-hazard-fig strong { font-family: var(--font-display); font-size: var(--text-lg); color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.mishap-hazard-fig small { color: var(--muted); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; }
-.mishap-hazard-tile .delta { align-self: flex-start; }
-.mishap-hazard-types { color: var(--muted); font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.4; overflow-wrap: anywhere; }
-/* The analysis: the timeline beside the project bars, stacked on a narrow screen. */
-.mishap-analysis { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
-.mishap-analysis > .ops-stage { min-width: 0; margin: 0; }
-.mishap-analysis .chart-rhythm { margin-top: 8px; }
-@media (max-width: 1100px) {
-  .mishap-hazard-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .mishap-analysis { grid-template-columns: minmax(0, 1fr); }
+.ms-eyebrow .ico { width: 13px; height: 13px; color: var(--brand); }
+.ms-gloss { margin: 2px 0 0; color: var(--faint); font-size: var(--text-xs); line-height: 1.5; }
+.ms-gloss strong { color: var(--ink-2); }
+.ms-empty-line { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.ms-empty-line .ico { width: 15px; height: 15px; color: var(--ok); }
+.ms-foot { margin: 8px 2px 0; color: var(--muted); font-size: var(--text-xs); }
+.ms-card {
+  min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--ink) 2%, var(--surface)); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
 }
-@media (max-width: 560px) {
-  .mishap-hazard-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.badge.mishap-type { font-family: var(--font-mono); font-weight: 600; color: var(--danger); background: var(--danger-soft); border-color: color-mix(in oklab, var(--danger) 30%, transparent); }
+.ms-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; }
+.ms-card-head h2 { margin: 0; color: var(--ink); font-family: var(--font-display); font-size: var(--text-md); font-weight: 650; line-height: 1.3; }
+.ms-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; }
+.ms-grid > .ms-card .chart-rhythm { margin-top: 4px; }
+@media (max-width: 1100px) { .ms-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Shared with the Diary's mishap moments and the Overview: a type badge is
+   data, mono and lowercase; a relayed report names who it is for. */
+.badge.mishap-type { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-weight: 600; color: var(--danger); background: var(--danger-soft); border-color: color-mix(in oklab, var(--danger) 30%, transparent); }
 .badge.mishap-type.is-untyped { color: var(--muted); background: var(--surface-2); border-color: var(--border); }
 .dy-item-main .badge.mishap-type { margin-left: 6px; }
-.mishap-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.mishap-chip {
-  display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: var(--radius-pill);
-  border: 1px solid var(--border); background: var(--surface); color: var(--muted);
-  font-family: var(--font-mono); font-size: var(--text-xs); white-space: nowrap;
-}
-.mishap-chip strong { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.mishap-chip:hover { text-decoration: none; border-color: color-mix(in oklab, var(--lib-accent) 45%, var(--border)); }
-.mishap-chip.on { color: var(--lib-accent); border-color: color-mix(in oklab, var(--lib-accent) 55%, var(--border)); background: color-mix(in oklab, var(--lib-accent) 10%, var(--surface)); }
-.mishap-chip.on strong { color: var(--lib-accent); }
-.mishap-locked { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--muted); font-size: var(--text-xs); }
-.mishap-locked .ico { width: 13px; height: 13px; }
-.mishap-row .sess-main { align-items: baseline; }
-.mishap-row .badge.mishap-type { flex: none; }
-.mishap-text { display: block; color: var(--ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.mishap-text code { padding: 1px 5px; border-radius: var(--radius-xs); background: var(--surface-3); color: var(--ink); }
-.mishap-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; color: var(--muted); font-size: var(--text-xs); }
-.mishap-named { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); }
-.mishap-named .ico, .mishap-mem-name .ico { width: 12px; height: 12px; color: var(--faint); }
-.mishap-mem-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
-.mishap-mem-list li {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto 3.5em; gap: 12px; align-items: center;
-  padding: 9px 15px; border-bottom: 1px solid var(--border); font-size: var(--text-xs);
-}
-.mishap-mem-list li:last-child { border-bottom: none; }
-.mishap-mem-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
-.mishap-mem-scope { color: var(--muted); font-family: var(--font-mono); }
-.mishap-mem-list strong { justify-self: end; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.mishap-none { margin: 12px 4px 0; color: var(--muted); font-size: var(--text-xs); }
-/* A memory's last column reads "named in M reports, surfaced N times", and a
-   report relayed for a subagent names it ("for agent x") in its meta line, as
-   the Diary's mishap moment does after "reported by".
-   A memory's own page opens its In use card with "named in M mishap reports". */
-.mishap-mem-list li.mishap-mem-row { grid-template-columns: minmax(0, 1fr) auto auto; }
-.mishap-mem-recur { justify-self: end; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-.mishap-mem-recur strong { font-weight: 600; }
 .mishap-attribution { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.mishap-named { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-mono); }
+.mishap-named .ico { width: 12px; height: 12px; color: var(--faint); }
+.mishap-locked { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: var(--text-xs); }
+.mishap-locked .ico { width: 13px; height: 13px; }
 .item-card .item-in-use-mishaps { margin: 0 0 10px; }
-@media (max-width: 720px) {
-  .mishap-mem-list li.mishap-mem-row { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* The review notice: new reports since the owner last marked them reviewed. */
+.mishap-review {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0; padding: 8px 12px;
+  border: 1px solid color-mix(in oklab, var(--warn) 30%, var(--border)); border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--warn) 7%, var(--surface));
 }
-@media (max-width: 720px) {
-  .mishap-mem-list li { grid-template-columns: minmax(0, 1fr) 3em; }
-  .mishap-mem-scope { display: none; }
+.mishap-review-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--warn-soft); color: var(--warn); }
+.mishap-review-ico .ico { width: 14px; height: 14px; }
+.mishap-review p { flex: 1 1 240px; margin: 0; color: var(--ink-2); font-size: var(--text-sm); }
+.mishap-review p strong { font-family: var(--font-display); color: var(--ink); }
+.mishap-reviewed { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--faint); font-size: var(--text-xs); }
+.mishap-reviewed .ico { width: 13px; height: 13px; color: var(--ok); }
+.mishap-review form { margin: 0; }
+.mishap-review .btn .ico { width: 13px; height: 13px; }
+
+/* Overview: the teaser (the newest analysis, or the call to run one). */
+.ms-teaser {
+  display: flex; align-items: center; gap: 14px; min-width: 0; padding: 13px 16px; color: var(--ink);
+  border: 1px solid color-mix(in oklab, var(--brand) 32%, var(--border)); border-radius: var(--radius-lg);
+  background: linear-gradient(100deg, color-mix(in oklab, var(--brand) 13%, var(--surface)), var(--surface) 72%);
+  box-shadow: var(--shadow-sm); transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
+.ms-teaser:hover { border-color: var(--brand); text-decoration: none; transform: translateY(-1px); }
+.ms-teaser-ico { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: var(--radius-md); background: var(--brand-soft); color: var(--brand); }
+.ms-teaser-ico .ico { width: 19px; height: 19px; }
+.ms-teaser-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.ms-teaser-head { color: var(--ink); font-family: var(--font-display); font-size: var(--text-md); font-weight: 650; line-height: 1.35; }
+.ms-teaser-end { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--brand); font-size: var(--text-sm); font-weight: 650; white-space: nowrap; }
+.ms-teaser-end > .ico { width: 16px; height: 16px; }
+.ms-due {
+  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--sev-3) 18%, transparent); color: var(--ink); font-size: var(--text-xs); font-weight: 650;
+}
+.ms-done-all { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); font-size: var(--text-xs); }
+.ms-done-all .ico { width: 13px; height: 13px; }
+@media (max-width: 720px) { .ms-teaser { flex-wrap: wrap; } .ms-teaser-end { margin-left: 52px; } }
+
+/* Overview: the severity strip, a split bar over a tile per level, each tile
+   opening that level's reports. The measure switch picks hazard or impact. */
+.ms-measure { flex: none; }
+.ms-measure a { padding: 3px 12px; border-radius: var(--radius-xs); color: var(--muted); font-size: var(--text-xs); font-weight: 600; line-height: 1.5; }
+.ms-measure a:hover { color: var(--ink); text-decoration: none; }
+.ms-measure a.on { background: var(--surface-solid); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in oklab, var(--brand) 38%, transparent); }
+.ms-sev .chart-split-bar, .ms-hero .chart-split-bar { height: 10px; margin: 0 0 12px; }
+.ms-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.ms-tile {
+  position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 10px 12px 10px 16px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); color: var(--ink-2);
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+.ms-tile::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 4px; border-radius: 0 4px 4px 0; background: var(--chart-c, var(--border)); }
+a.ms-tile:hover { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 55%, var(--border)); background: color-mix(in oklab, var(--chart-c, var(--ink)) 7%, var(--surface-solid)); text-decoration: none; }
+.ms-tile.is-zero { opacity: 0.6; }
+.ms-tile-name { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: var(--text-xs); font-weight: 650; }
+.ms-tile-name .chart-swatch { width: 9px; height: 9px; border-radius: 2px; }
+.ms-tile-fig { display: flex; align-items: baseline; gap: 6px; }
+.ms-tile-fig strong { color: var(--ink); font-family: var(--font-display); font-size: var(--text-xl); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.ms-tile-fig small { color: var(--muted); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; }
+.ms-tile .delta { align-self: flex-start; }
+.ms-tile-sub { color: var(--muted); font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.4; overflow-wrap: anywhere; }
+.ms-tiles.is-compact { margin-top: 2px; }
+.ms-tiles.is-compact .ms-tile-fig strong { font-size: var(--text-lg); }
+@media (max-width: 1100px) { .ms-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ms-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ms-ask {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; padding: 9px 12px;
+  border-radius: var(--radius-md); background: color-mix(in oklab, var(--brand) 8%, transparent); color: var(--ink-2); font-size: var(--text-sm);
+}
+.ms-ask > .ico { width: 15px; height: 15px; color: var(--brand); }
+.ms-ask a { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; }
+.ms-ask a .ico { width: 13px; height: 13px; }
+
+/* Overview: the memories the reports named. A verdict says what the two
+   numbers mean, and the advice what to do about it. */
+.ms-mem-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ms-mem { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--border); }
+.ms-mem:first-child { border-top: 0; padding-top: 2px; }
+.ms-mem-main { flex: 1 1 auto; min-width: 0; }
+.ms-mem-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.ms-mem-name .ico { flex: none; width: 12px; height: 12px; color: var(--faint); }
+.ms-verdict {
+  display: inline-flex; align-items: center; margin-left: 6px; padding: 0 7px; border-radius: var(--radius-pill);
+  background: var(--surface-2); color: var(--muted); font-size: var(--text-2xs); font-weight: 700; line-height: 1.7; white-space: nowrap;
+}
+.is-not-heeded > * > .ms-verdict, .is-not-heeded > .ms-verdict, .ms-mem.is-not-heeded .ms-verdict { background: var(--warn-soft); color: var(--warn); }
+.ms-mem.is-not-reaching .ms-verdict, .ms-verdicts .is-not-reaching .ms-verdict { background: var(--brand-soft); color: var(--brand); }
+.ms-verdicts .is-missing .ms-verdict { background: var(--danger-soft); color: var(--danger); }
+.ms-mem-advice { margin: 4px 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+.ms-mem-figs { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 2px; color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ms-mem-figs strong { color: var(--ink-2); }
+.ms-more { margin-top: 6px; }
+.ms-more > summary { cursor: pointer; color: var(--brand); font-size: var(--text-xs); font-weight: 600; }
+.ms-more > .ms-mem-list { margin-top: 6px; }
+
+/* Reports: the filter bar, the pills of what is set, the compact list (a
+   row a line, opening in place), and the pager. */
+.ms-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 0 0 10px; }
+.ms-search { position: relative; display: flex; flex: 1 1 260px; align-items: center; min-width: 200px; }
+.ms-search > .ico { position: absolute; left: 10px; width: 14px; height: 14px; color: var(--faint); pointer-events: none; }
+.ms-search .kit-input { width: 100%; padding-left: 31px; }
+.ms-filters .kit-filter { flex: 0 1 180px; }
+.ms-filters .kit-filter.ms-per { flex-basis: 120px; }
+.ms-filters .kit-select { width: 100%; }
+.ms-active { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.ms-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px 2px 9px; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill); background: var(--surface-2); color: var(--ink-2); font-size: var(--text-xs); line-height: 1.6;
+}
+.ms-pill:hover { border-color: var(--brand); color: var(--ink); text-decoration: none; }
+.ms-pill > .ico { width: 12px; height: 12px; color: var(--faint); }
+.ms-pill .chart-swatch { width: 8px; height: 8px; border-radius: 2px; }
+.ms-clear { color: var(--muted); font-size: var(--text-xs); }
+.ms-list { margin: 0; padding: 0; overflow: hidden; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); }
+.ms-row + .ms-row { border-top: 1px solid var(--border); }
+.ms-row > details > summary {
+  display: grid; grid-template-columns: 96px 132px minmax(0, 1fr) minmax(0, 15ch) 58px; align-items: center; gap: 12px;
+  padding: 8px 12px; cursor: pointer; list-style: none; transition: background var(--dur-fast) var(--ease-out);
+}
+.ms-row > details > summary::-webkit-details-marker { display: none; }
+.ms-row > details > summary:hover { background: color-mix(in oklab, var(--ink) 3%, transparent); }
+.ms-row > details > summary:focus-visible { outline: none; box-shadow: inset var(--shadow-focus); }
+.ms-row > details[open] > summary { background: color-mix(in oklab, var(--brand) 7%, transparent); }
+.ms-row.is-new > details > summary { box-shadow: inset 3px 0 0 var(--warn); }
+.ms-impact { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: var(--text-2xs); font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
+.ms-impact .chart-swatch { width: 9px; height: 9px; border-radius: 2px; }
+.ms-impact.is-none { color: var(--faint); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.ms-type { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.ms-type .chart-swatch { width: 8px; height: 8px; border-radius: 2px; }
+.ms-text { min-width: 0; overflow: hidden; color: var(--ink); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.ms-text code, .ms-full code, .ms-action code, .ms-cause-body code, .ms-verdicts code, .ms-summary code { padding: 0 4px; border-radius: var(--radius-xs); background: var(--surface-3); color: var(--ink); font-family: var(--font-mono); font-size: 0.9em; }
+.ms-new { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--warn-soft); color: var(--warn); font-size: var(--text-2xs); font-weight: 700; text-transform: uppercase; vertical-align: 1px; }
+.ms-proj { min-width: 0; overflow: hidden; color: var(--muted); font-family: var(--font-mono); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.ms-when { color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.ms-detail { padding: 4px 14px 14px; border-top: 1px dashed var(--border); background: color-mix(in oklab, var(--brand) 3%, transparent); }
+.ms-full { max-width: 110ch; margin: 8px 0 10px; color: var(--ink); font-size: var(--text-sm); line-height: 1.6; overflow-wrap: anywhere; }
+.ms-rating {
+  display: flex; flex-direction: column; gap: 2px; max-width: 110ch; margin: 0 0 10px; padding: 8px 12px;
+  border-left: 3px solid var(--chart-c); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: color-mix(in oklab, var(--chart-c) 8%, transparent);
+}
+.ms-rating-head { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: var(--text-xs); }
+.ms-rating-head .chart-swatch { width: 9px; height: 9px; border-radius: 2px; }
+.ms-rating-why { color: var(--ink); font-size: var(--text-sm); line-height: 1.5; }
+.ms-rating-meta { color: var(--muted); font-size: var(--text-xs); }
+.ms-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--muted); font-size: var(--text-xs); }
+.ms-meta > a { display: inline-flex; align-items: center; gap: 4px; }
+.ms-meta .ico { width: 12px; height: 12px; }
+@media (max-width: 860px) {
+  .ms-row > details > summary { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "impact type when" "text text text"; row-gap: 4px; }
+  .ms-row .ms-impact { grid-area: impact; } .ms-row .ms-type { grid-area: type; } .ms-row .ms-when { grid-area: when; }
+  .ms-row .ms-text { grid-area: text; display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .ms-row .ms-proj { display: none; }
+}
+.ms-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.ms-pager-pages { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ms-pager-pages > a, .ms-pager-pages > span {
+  display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--ink-2); font-weight: 600;
+}
+.ms-pager-pages > a:hover { border-color: var(--brand); color: var(--ink); text-decoration: none; }
+.ms-pager-pages > a.on { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+.ms-pager-pages > .is-off { opacity: 0.4; }
+.ms-pager-pages > .is-gap { border-color: transparent; color: var(--faint); }
+.ms-pager .ico { width: 14px; height: 14px; }
+
+/* Insights: the hero (the headline and the impact mix), the actions to take
+   in order, the recurring causes, the memory verdicts, what was handled, the
+   run card and the history. */
+.ms-hero {
+  padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: radial-gradient(120% 160% at 0% 0%, color-mix(in oklab, var(--brand) 15%, transparent), transparent 62%), color-mix(in oklab, var(--ink) 2%, var(--surface));
+  box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
+}
+.ms-hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.ms-hero-by { color: var(--faint); font-size: var(--text-xs); }
+.ms-old { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--warn-soft); color: var(--ink-2); font-size: var(--text-xs); }
+.ms-old .ico { width: 13px; height: 13px; color: var(--warn); }
+.ms-headline { max-width: 62ch; margin: 10px 0 6px; color: var(--ink); font-family: var(--font-display); font-size: clamp(20px, 1.1rem + 0.7vw, 27px); font-weight: 650; line-height: 1.25; }
+.ms-summary { max-width: 95ch; margin: 0 0 14px; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.65; }
+.ms-since { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; color: var(--muted); font-size: var(--text-xs); }
+.ms-since > .ico { width: 13px; height: 13px; }
+.ms-sec { min-width: 0; }
+.ms-sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 4px 2px 10px; }
+.ms-sec-head h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-family: var(--font-display); font-size: var(--text-lg); font-weight: 650; }
+.ms-sec-head h2 .ico { width: 17px; height: 17px; color: var(--brand); }
+.ms-sec-head .ms-gloss { flex: 1 1 300px; margin: 0; }
+.ms-actions { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ms-action {
+  display: flex; gap: 14px; min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface-solid); box-shadow: var(--shadow-sm);
+}
+.ms-action.is-again { border-color: color-mix(in oklab, var(--warn) 45%, var(--border)); }
+.ms-action-rank { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-family: var(--font-display); font-weight: 700; }
+.ms-actions.is-handled .ms-action { box-shadow: none; }
+.ms-actions.is-handled .ms-action-rank { background: var(--surface-2); color: var(--muted); }
+.ms-action-body { flex: 1 1 auto; min-width: 0; }
+.ms-action-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ms-kind, .ms-again, .ms-state {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--surface-2); color: var(--ink-2); font-size: var(--text-2xs); font-weight: 700; letter-spacing: 0.04em; line-height: 1.7; text-transform: uppercase;
+}
+.ms-kind .ico, .ms-again .ico, .ms-state .ico { width: 12px; height: 12px; color: var(--brand); }
+.ms-again { border-color: color-mix(in oklab, var(--warn) 40%, transparent); background: var(--warn-soft); }
+.ms-again .ico { color: var(--warn); }
+.ms-state.is-done .ico { color: var(--ok); }
+.ms-action-title { margin: 8px 0 4px; color: var(--ink); font-size: var(--text-md); font-weight: 700; line-height: 1.35; }
+.ms-action-why { max-width: 100ch; margin: 0 0 10px; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.55; }
+.ms-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; color: var(--muted); font-size: var(--text-xs); }
+.ms-ev-n { color: var(--ink-2); font-weight: 700; }
+.ms-ev-mix { display: inline-block; width: 120px; }
+.ms-ev-mix .chart-split-bar, .ms-cause-mix .chart-split-bar { height: 8px; margin: 0; }
+.ms-ev-words { color: var(--muted); }
+@media (max-width: 720px) { .ms-ev-words { display: none; } }
+.ms-cause-chip { padding: 0 8px; border: 1px dashed var(--border-strong); border-radius: var(--radius-pill); color: var(--ink-2); font-size: var(--text-2xs); line-height: 1.8; }
+.ms-cause-chip:hover { border-color: var(--brand); color: var(--brand); text-decoration: none; }
+.ms-spec {
+  display: grid; gap: 5px; max-width: 100ch; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-md); background: color-mix(in oklab, var(--ink) 4%, var(--surface-2));
+}
+.ms-spec-row { display: flex; align-items: baseline; gap: 10px; min-width: 0; color: var(--ink-2); font-size: var(--text-xs); }
+.ms-spec-k { flex: none; width: 64px; color: var(--faint); font-size: var(--text-2xs); font-weight: 700; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.ms-regex { padding: 1px 6px; border-radius: var(--radius-xs); background: var(--surface-3); color: var(--ink); font-family: var(--font-mono); overflow-wrap: anywhere; }
+.ms-spec-note { padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-3); color: var(--muted); font-size: var(--text-2xs); }
+.ms-instr { margin: 0 0 10px; }
+.ms-instr > summary { width: fit-content; cursor: pointer; color: var(--muted); font-size: var(--text-xs); }
+.ms-instr > summary:hover { color: var(--ink); }
+.ms-instr p { max-width: 100ch; margin: 6px 0 0; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; }
+.ms-effect { display: flex; align-items: flex-start; gap: 8px; max-width: 100ch; margin: 0 0 10px; padding: 8px 12px; border-radius: var(--radius-md); color: var(--ink-2); font-size: var(--text-xs); line-height: 1.5; }
+.ms-effect .ico { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.ms-effect.is-ok { background: var(--ok-soft); }
+.ms-effect.is-ok .ico { color: var(--ok); }
+.ms-effect.is-warn { background: var(--warn-soft); }
+.ms-effect.is-warn .ico { color: var(--warn); }
+.ms-action-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ms-decide { display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.ms-decide .btn[value="dismissed"], .ms-decide .btn[value="open"] { border-color: transparent; background: none; color: var(--muted); }
+.ms-decide .btn[value="dismissed"]:hover, .ms-decide .btn[value="open"]:hover { color: var(--ink); background: var(--surface-2); }
+
+/* The copy buttons: a labeled button on the global .copy-btn handler, which
+   copies data-copy and flashes .copied. */
+.copy-btn.ms-copy {
+  gap: 7px; margin: 0; padding: 5px 12px; border: 1px solid color-mix(in oklab, var(--brand) 55%, var(--border)); border-radius: var(--radius-sm);
+  background: var(--brand-soft); color: var(--brand); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 650; line-height: 1.4; opacity: 1;
+}
+.copy-btn.ms-copy .ico { width: 14px; height: 14px; }
+.copy-btn.ms-copy:hover { border-color: var(--brand); background: color-mix(in oklab, var(--brand) 20%, transparent); color: var(--brand); }
+.copy-btn.ms-copy.is-primary { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+.copy-btn.ms-copy.is-primary:hover { border-color: var(--brand-strong); background: var(--brand-strong); color: var(--brand-ink); }
+.copy-btn.ms-copy .ms-copy-done { display: none; }
+.copy-btn.ms-copy.copied { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.copy-btn.ms-copy.copied .ms-copy-l { display: none; }
+.copy-btn.ms-copy.copied .ms-copy-done { display: inline; }
+
+.ms-causes { margin: 0; padding: 0; overflow: hidden; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-solid); }
+.ms-cause + .ms-cause { border-top: 1px solid var(--border); }
+.ms-cause > details > summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) 150px auto auto; align-items: center; gap: 14px;
+  padding: 12px 16px; cursor: pointer; list-style: none;
+}
+.ms-cause > details > summary::-webkit-details-marker { display: none; }
+.ms-cause > details > summary:hover { background: color-mix(in oklab, var(--ink) 3%, transparent); }
+.ms-cause > details[open] > summary { background: color-mix(in oklab, var(--brand) 6%, transparent); }
+.ms-cause-mix { display: block; min-width: 0; }
+.ms-cause-mix-in { display: block; }
+.ms-cause-title { color: var(--ink); font-size: var(--text-sm); font-weight: 650; }
+.ms-cause-n { color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ms-cause-n strong { color: var(--ink-2); }
+.ms-still { padding: 0 7px; border-radius: var(--radius-pill); background: var(--warn-soft); color: var(--warn); font-size: var(--text-2xs); font-weight: 700; white-space: nowrap; }
+.ms-cause-body { padding: 4px 16px 14px; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.6; }
+.ms-cause-body > p { max-width: 100ch; margin: 0 0 8px; }
+.ms-prevent strong { color: var(--ink); }
+.ms-cause-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-xs); }
+.ms-cause-meta .ico { width: 12px; height: 12px; color: var(--faint); }
+.ms-examples { display: grid; gap: 6px; margin: 10px 0; padding: 0; list-style: none; }
+.ms-examples li { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: baseline; gap: 10px; font-size: var(--text-xs); }
+.ms-examples li a { color: var(--ink-2); overflow-wrap: anywhere; }
+.ms-link { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-xs); font-weight: 650; }
+.ms-link .ico { width: 12px; height: 12px; }
+@media (max-width: 720px) {
+  .ms-cause > details > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .ms-cause-mix { display: none; }
+}
+.ms-verdicts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ms-verdicts li { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-xs); }
+.ms-verdicts li .ms-verdict { margin: 0 8px 0 0; }
+.ms-verdicts li .mono { overflow-wrap: anywhere; }
+.ms-verdicts li p { margin: 6px 0 0; color: var(--ink-2); line-height: 1.55; }
+.ms-handled > details > summary { cursor: pointer; list-style: none; }
+.ms-handled > details > summary::-webkit-details-marker { display: none; }
+.ms-handled > details[open] > summary { margin-bottom: 10px; }
+
+.ms-run { scroll-margin-top: 80px; }
+.ms-run .ms-sec-head .ms-gloss { max-width: 110ch; flex-basis: 100%; }
+.ms-promise { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.ms-promise li { display: flex; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-solid); color: var(--ink-2); font-size: var(--text-sm); line-height: 1.5; }
+.ms-promise .ico { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--brand); }
+.ms-promise strong { color: var(--ink); }
+.ms-run-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1000px) { .ms-run-grid, .ms-promise { grid-template-columns: minmax(0, 1fr); } }
+.ms-run-box { min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-solid); box-shadow: var(--shadow-sm); }
+.ms-run-box h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: var(--text-base); font-weight: 700; }
+.ms-run-box h3 .ico { width: 16px; height: 16px; color: var(--brand); }
+.ms-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ms-choices > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.ms-choices > label {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 7px 11px; border: 1px solid var(--border);
+  border-radius: var(--radius-md); background: var(--surface-2); cursor: pointer; transition: border-color var(--dur-fast) var(--ease-out);
+}
+.ms-choices > label:hover { border-color: var(--border-strong); }
+.ms-choices > label strong { color: var(--ink-2); font-size: var(--text-xs); }
+.ms-choices > label small { color: var(--faint); font-size: var(--text-2xs); }
+.ms-choices > input:checked + label { border-color: var(--brand); background: var(--brand-soft); }
+.ms-choices > input:checked + label strong { color: var(--brand); }
+.ms-choices > input:focus-visible + label { box-shadow: var(--shadow-focus); }
+.ms-choice-outs { flex-basis: 100%; min-width: 0; }
+.ms-choice-out { display: none; margin-top: 6px; }
+#ms-run-w-24h:checked ~ .ms-choice-outs [data-for="ms-run-w-24h"],
+#ms-run-w-7d:checked ~ .ms-choice-outs [data-for="ms-run-w-7d"],
+#ms-run-w-30d:checked ~ .ms-choice-outs [data-for="ms-run-w-30d"],
+#ms-run-w-90d:checked ~ .ms-choice-outs [data-for="ms-run-w-90d"],
+#ms-run-w-all:checked ~ .ms-choice-outs [data-for="ms-run-w-all"],
+#ms-run-c-daily:checked ~ .ms-choice-outs [data-for="ms-run-c-daily"],
+#ms-run-c-weekly:checked ~ .ms-choice-outs [data-for="ms-run-c-weekly"],
+#ms-run-c-monthly:checked ~ .ms-choice-outs [data-for="ms-run-c-monthly"] { display: block; }
+.ms-copytext {
+  max-height: 210px; margin: 0 0 10px; padding: 10px 12px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--ink) 4%, var(--surface-2)); color: var(--ink-2); font-family: var(--font-mono); font-size: var(--text-2xs);
+  line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ms-history { margin: 0; padding: 0; overflow: hidden; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-solid); }
+.ms-history li + li { border-top: 1px solid var(--border); }
+.ms-history a { display: grid; grid-template-columns: 56px minmax(0, 290px) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; color: var(--ink-2); font-size: var(--text-xs); }
+.ms-history a:hover { background: color-mix(in oklab, var(--ink) 3%, transparent); text-decoration: none; }
+.ms-history li.on a { background: var(--brand-soft); }
+.ms-hist-when { color: var(--faint); }
+.ms-hist-head { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) { .ms-history a { grid-template-columns: minmax(0, 1fr) auto; } .ms-hist-win, .ms-hist-when { display: none; } }
 
 /* UX 21: gardener status and history */
 .gardener-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); color: var(--muted); font-size: var(--text-xs); }
@@ -8065,17 +8352,6 @@ a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
 :root[data-sky="folded"] .sky-fold-hide { display: none; }
 :root[data-sky="folded"] .sky-fold-show { display: inline; }
 
-.mishap-review {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 14px; padding: 9px 12px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
-}
-.mishap-review-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--surface-2); color: var(--ok); }
-.mishap-review-ico .ico { width: 14px; height: 14px; }
-.mishap-review p { flex: 1 1 240px; margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
-.mishap-review p strong { font-family: var(--font-display); color: var(--text-primary); }
-.mishap-review form { margin: 0; }
-.mishap-review .btn .ico { width: 13px; height: 13px; }
-.badge.mishap-new { margin-left: 6px; }
 
 @media (max-width: 960px) {
   .ov2-motion-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }

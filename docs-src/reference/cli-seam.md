@@ -1640,7 +1640,7 @@ transcribed here, so the console and the CLI cannot drift apart.
 ### seam mishaps {#seam_mishaps}
 
 ```
-seam mishaps [--days N] [--hazard HAZARD] [--json] [--project SLUG] [--type TYPE]
+seam mishaps [--days N] [--hazard HAZARD] [--impact IMPACT] [--json] [--project SLUG] [--type TYPE]
 ```
 
 Lists the mishaps agents reported at `session_end`, newest first, under tables
@@ -1651,8 +1651,11 @@ mishap can do, read from its type alone: `low`, `moderate`, `high` or
 ([the console's Mishaps screen](/reference/console/#mishaps) says which type
 has which). All time unless `--days` narrows it; `--type` keeps one type's
 reports (`untyped`: those that named none), `--hazard` one hazard's (`unrated`:
-`other` and untyped), never both, and `--project` one project's (`global`: the
-global scope's). The hazard and type tables always count every report in the
+`other` and untyped), `--impact` one impact's (`near-miss`, `minor`, `major`,
+`severe`, or `unrated`: the reports no impact review rated yet) and
+`--project` one project's (`global`: the global scope's); the filters combine.
+Once an impact review rated any listed report, each report's line says its
+impact (`-` for one not rated). The hazard and type tables always count every report in the
 scope and window; with `--days`, once the reports reach back far enough, the
 total and each hazard also say how many the window of the same length before
 it held (`(was 4)`). It reads `/console/mishaps?format=json`; `--json` prints
@@ -1664,6 +1667,67 @@ memory's console page shows; with `--days`, it is counted from the event log.
 A report relayed for a subagent ends with who it is for,
 `(cc/quiet-otter, for agent x)`: the name its prefix gave in parentheses before
 the colon ([attribution](/concepts/sessions/#mishaps)).
+
+### seam mishaps pending {#seam_mishaps_pending}
+
+```
+seam mishaps pending [--all] [--json] [--limit N] [--project SLUG] [--since WHEN] [--until TIME]
+```
+
+The first step of an impact review (the `seam-mishaps` skill): the mishap
+reports not rated yet in a window, oldest first, each with the id a rating
+names, and how many the window holds, how many are rated, and a rough count of
+the model tokens rating the rest and writing the analysis takes. It also lists
+the cause keys earlier ratings used and the actions earlier analyses
+suggested, with your decision on each. `--since` takes a span (`24h`, `7d`,
+`4w`, `3m`), a date, an RFC 3339 time, `all`, or `last` (since the newest
+analysis's window ended: a scheduled run's choice); `--until` ends the window
+(now by default). Pass the window the first call answered to every later call
+of the same review, so it does not move. `--all` lists rated reports too,
+`--limit` caps the list (50 by default, at most 200), and `--project` keeps
+one project's reports. It reads `/console/mishaps/pending`; `--json` prints
+that answer, with the impact scale and the document formats' vocabulary. Its
+`--help` walks through the whole review.
+
+### seam mishaps rate {#seam_mishaps_rate}
+
+```
+seam mishaps rate [--file PATH] [--json]
+```
+
+Sends ratings from `--file` (`-` reads stdin): a JSON document
+`{"session", "model", "ratings": [{"id", "impact", "why", "cause",
+"suggestedType"}]}`. Impact is `near-miss`, `minor`, `major` or `severe`;
+`why` is one line; `cause` a kebab-case key shared by the reports the same fix
+would stop. Every rating is checked and every problem answered at once, and
+nothing is written unless all pass. A report rated before is rated again; the
+report itself never changes. Prints how many it rated.
+
+### seam mishaps analysis {#seam_mishaps_analysis}
+
+```
+seam mishaps analysis [--file PATH] [--json]
+```
+
+Saves an analysis from `--file` (`-` reads stdin): the window it read (`since`
+and `until` as `pending` answered them, and `project` when scoped), a
+`headline`, a `summary`, the recurring `causes`, the suggested `actions` (each
+a `trigger`, `memory`, `memory-edit`, `process` or `tooling` action with the
+instruction an agent follows to carry it out) and the `memories` verdicts.
+The daemon counts the window's reports, impacts and causes from the ratings.
+Prints the analysis's id and its console path, the Mishaps screen's
+[Insights tab](/reference/console/#mishaps).
+
+### seam mishaps action {#seam_mishaps_action}
+
+```
+seam mishaps action [--analysis ID] [--json] <KEY> <STATE>
+```
+
+Records your decision on an action an analysis suggested: `done`, `dismissed`,
+or `open` to undo either, by the action's key, with `--analysis` the analysis
+that suggested it. The instruction **Copy for your agent** copies ends with
+this command, so the agent that carries an action out marks it done.
 
 ### seam usage {#seam_usage}
 

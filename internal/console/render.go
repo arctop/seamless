@@ -320,6 +320,8 @@ var funcs = template.FuncMap{
 	"shortID":        shortID,
 	"pct":            func(n, d int) int { return percent(n, d) },
 	"add":            func(a, b int) int { return a + b },
+	"plural":         plural,
+	"capitalize":     capitalize,
 	"sub":            func(a, b int) int { return a - b },
 	"hasPrefix":      strings.HasPrefix,
 	"copyBtn":        copyBtn,
@@ -604,6 +606,10 @@ func evtIcon(kind string) string {
 		return "search"
 	case kind == "mishaps.reviewed":
 		return "check"
+	case kind == "mishaps.rated":
+		return "gauge"
+	case kind == "mishaps.analyzed":
+		return "lightbulb"
 	case kind == "rule.matched":
 		return "shield-check"
 	default:

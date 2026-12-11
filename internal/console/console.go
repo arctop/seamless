@@ -376,6 +376,15 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// Marking the mishaps reviewed clears the Overview's mishap item: the
 	// owner's acknowledgement, never an agent's (mishaps.go).
 	post("POST /console/mishaps/reviewed", formBodySmall, ownerHands(s.mishapsReviewed))
+	// The impact review (mishaps_impact.go): the reports a rating pass rates,
+	// an agent's ratings and its analysis (seam mishaps pending, rate and
+	// analysis, which the seam-mishaps skill runs), and the decision on a
+	// suggested action, which the owner makes on the Insights tab and an
+	// agent that carried the action out may record (seam mishaps action).
+	handle("GET /console/mishaps/pending", s.auth(s.mishapsPending))
+	post("POST /console/mishaps/ratings", formBodyMishapDoc, s.mishapsRate)
+	post("POST /console/mishaps/analyses", formBodyMishapDoc, s.mishapsAnalyze)
+	post("POST /console/mishaps/actions", formBodySmall, s.mishapsAction)
 	handle("GET /console/sessions/{id}", s.auth(s.sessionDetail))
 	handle("GET /console/sessions/{id}/transcript", s.auth(s.sessionTranscript))
 	handle("GET /console/memories", s.auth(s.memoriesList))

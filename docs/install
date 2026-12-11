@@ -54,6 +54,7 @@
 #                               and the client detection that would pick them
 #   SEAMLESS_NO_ONBOARD_SKILL=1 skip the one-shot seam-onboard skill
 #   SEAMLESS_NO_RESEARCH_SKILL=1 skip the recurring seam-research skill
+#   SEAMLESS_NO_MISHAPS_SKILL=1 skip the recurring seam-mishaps skill
 #   SEAMLESS_NO_SERVICE=1       skip the service; install the binaries and stop
 #   SEAMLESS_ALLOW_ROOT=1       permit running as root (containers)
 #   SEAMLESS_SETUP              the answer to `seamlessd setup`'s question, how

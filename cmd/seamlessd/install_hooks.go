@@ -199,7 +199,7 @@ func runInstallHooks(args []string) error {
 			// their daemon, nor stop a later client in the --client all loop.
 			if err := installClientSkills(client, skillOpts); err != nil {
 				fmt.Printf("%s skills for %s: %v\n%s%s\n", yellow("warning:"), client, err,
-					fieldCont, dim("set SEAMLESS_NO_ONBOARD_SKILL=1 / SEAMLESS_NO_RESEARCH_SKILL=1 to skip, or rerun install-hooks --skills"))
+					fieldCont, dim("set SEAMLESS_NO_ONBOARD_SKILL=1 / SEAMLESS_NO_RESEARCH_SKILL=1 / SEAMLESS_NO_MISHAPS_SKILL=1 to skip, or rerun install-hooks --skills"))
 			}
 		}
 	}
@@ -356,6 +356,8 @@ func installClientSkills(client hooks.Client, opts agentskills.Options) error {
 		"SEAMLESS_NO_ONBOARD_SKILL")
 	printSkillAction("research", agentskills.ResearchName, result.Root, result.Research,
 		"SEAMLESS_NO_RESEARCH_SKILL")
+	printSkillAction("mishaps", agentskills.MishapsName, result.Root, result.Mishaps,
+		"SEAMLESS_NO_MISHAPS_SKILL")
 	return nil
 }
 

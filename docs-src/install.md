@@ -148,6 +148,7 @@ script](https://thereisnospoon.org/install) with no dependencies to audit.
 | `SEAMLESS_NO_HOOKS=1` | skip agent hooks, MCP registration, and skills, and the client detection that would choose them |
 | `SEAMLESS_NO_ONBOARD_SKILL=1` | skip the selected client(s)' one-shot onboarding skill |
 | `SEAMLESS_NO_RESEARCH_SKILL=1` | skip the selected client(s)' recurring research skill |
+| `SEAMLESS_NO_MISHAPS_SKILL=1` | skip the selected client(s)' recurring mishap impact review skill |
 | `SEAMLESS_NO_SERVICE=1` | install the binaries only; run `seamlessd serve` yourself |
 | `SEAMLESS_ALLOW_ROOT=1` | permit running as root (single-user containers) |
 

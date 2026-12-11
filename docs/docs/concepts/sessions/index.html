@@ -770,7 +770,14 @@ release that does not know a newer type counts that type's reports as untyped.</
 <a href="../../reference/cli-seam/#seam_mishaps"><code>seam mishaps</code></a> count reports by hazard,
 by type and by the memories they named (the screen also over time and by
 project), with how many times each of those memories surfaced
-to agents in the same window. A memory's own page says how many reports named
+to agents in the same window.</p>
+<p>Hazard rates a kind of mishap; what one report actually cost is its impact:
+<code>near-miss</code>, <code>minor</code>, <code>major</code> or <code>severe</code>. An agent rates it in an impact
+review, the <code>seam-mishaps</code> skill, which also groups the reports by cause and
+saves an analysis of what would stop them. The rating sits beside the report
+and never changes it. Run the review from the screen's Insights tab, which
+copies the instruction for your agent, once or on a schedule in your agent's
+own harness. A memory's own page says how many reports named
 it, once one has (<a href="../../reference/console/#item-page">its page</a>).</p>
 <h2 id="flag">Flagging a session</h2>
 <p>A session that stands out as a whole - a big win, a bad failure, a run worth

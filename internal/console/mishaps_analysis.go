@@ -1,18 +1,24 @@
 package console
 
-// The Mishaps screen's analysis, over its list: the reports by hazard (a
-// fixed property of each type, core.MishapType.Hazard) against the prior
-// window of the same length, over time as stacked columns, and by project as
-// split bars. Hazard rates a kind of mishap, never one report: what a report
-// actually cost is its impact, which nothing here measures. The strip counts
-// the scope and window whatever the type or hazard filter, as the type chips
-// do; the timeline draws what the filters select; the project bars draw what
-// the type or hazard filter and the window select in every scope the request
-// reads, so a project filter still shows where its project stands.
+// The Mishaps screen's Overview tab: the scope and window's reports by
+// severity, against the prior window of the same length, over time as
+// stacked columns, by project as split bars and by type as ranked bars, and
+// the memories the reports named with what their numbers say.
+//
+// Severity is drawn by one of two measures. Hazard is a fixed property of a
+// report's type (core.MishapType.Hazard): it rates the kind, never the
+// report, and leaves the other type and the untyped reports unrated. Impact
+// is what one report cost, as an agent rated it (the seam-mishaps skill,
+// store.MishapRating): it leaves only the reports no agent has rated yet.
+// Both draw in the four severity steps (--sev-1..4), distinct hues, so a
+// level keeps its color on every chart, tile, chip and row; the reports no
+// level covers wear Other's neutral.
 
 import (
 	"cmp"
 	"context"
+	"html/template"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,42 +33,111 @@ import (
 // more are left over; a line under them counts the rest.
 const mishapProjectRows = 8
 
-// mishapHazardCount is one hazard tile: a level, or "unrated" for the reports
-// no level rates, with its count in the window and, while the page compares,
-// in the prior one.
-type mishapHazardCount struct {
-	Hazard  string   `json:"hazard"`
+// mishapMemoryRows is how many memories the Overview draws before the rest
+// fold into a list behind a toggle.
+const mishapMemoryRows = 8
+
+// mishapLevelCount is one severity tile: a level of the measure, or the
+// reports no level covers ("unrated"), with its count in the window and,
+// while the page compares, in the prior one.
+type mishapLevelCount struct {
+	Key     string   `json:"hazard,omitempty"`
+	Impact  string   `json:"impact,omitempty"`
 	Meaning string   `json:"meaning"`
-	Types   []string `json:"types"`
+	Types   []string `json:"types,omitempty"`
 	Count   int      `json:"count"`
 	Prior   *int     `json:"prior,omitempty"`
 
-	Name   string `json:"-"`
-	Tone   string `json:"-"`
-	Share  string `json:"-"`
-	Delta  delta  `json:"-"`
-	Href   string `json:"-"`
-	Active bool   `json:"-"`
+	Name  string `json:"-"`
+	Tone  string `json:"-"`
+	Share string `json:"-"`
+	Delta delta  `json:"-"`
+	Href  string `json:"-"`
+	// Ask is an unrated tile's call to rate (impact only): the Insights tab.
+	Ask string `json:"-"`
 }
 
 // mishapBucket is one column of the timeline: where it starts (local time)
-// and its reports, in all and by hazard (zeros left out).
+// and its reports, in all and by the measure's level (zeros left out).
 type mishapBucket struct {
 	Start  time.Time      `json:"start"`
 	Total  int            `json:"total"`
 	Counts map[string]int `json:"counts,omitempty"`
 }
 
-// mishapProjectCount is one scope's reports, in all and by hazard (zeros left
-// out). Project "" is the global scope.
+// mishapProjectCount is one scope's reports, in all and by the measure's
+// level (zeros left out). Project "" is the global scope.
 type mishapProjectCount struct {
 	Project string         `json:"project,omitempty"`
 	Count   int            `json:"count"`
 	Counts  map[string]int `json:"counts,omitempty"`
 }
 
-// mishapHazardKeys are the hazard strip's keys in the order every surface
-// draws them: the most hazardous first, then the unrated reports.
+// mishapMemoryCount is a memory, the number of the window's reports naming
+// it, and how many times it surfaced to agents in the window (all time:
+// store.InjectCounts, the retrieval statistics as of their last rebuild; a
+// window: store.CountInjections over the event log). Verdict reads the two
+// together: surfaced many times for each report that named it, agents saw it
+// and did not heed it ("not-heeded"); surfaced fewer times than the reports
+// that named it, it is not reaching them ("not-reaching"); "" otherwise.
+type mishapMemoryCount struct {
+	mishapMemoryRef
+	Count    int    `json:"count"`
+	Surfaced int    `json:"surfaced"`
+	Verdict  string `json:"verdict,omitempty"`
+
+	VerdictLabel string `json:"-"`
+	Advice       string `json:"-"`
+	ReportsHref  string `json:"-"`
+}
+
+// The memory verdicts.
+const (
+	mishapMemoryNotHeeded   = "not-heeded"
+	mishapMemoryNotReaching = "not-reaching"
+)
+
+// mishapNotHeededRatio is how many times a memory must have surfaced for each
+// report that named it before the Overview calls it seen and not heeded.
+const mishapNotHeededRatio = 5
+
+// mishapsOverview is the Overview tab's drawing.
+type mishapsOverview struct {
+	Levels []mishapLevelCount
+	Bar    template.HTML
+	// All is the tiles' "every report" figure and its link.
+	All mishapLink
+	// MeasureNote says what the measure rates, in a line.
+	MeasureNote string
+	// TimelineChart and its table, ProjectChart and its table (with the
+	// folded remainder), TypeChart and its table.
+	TimelineChart, TimelineTable template.HTML
+	ProjectChart, ProjectTable   template.HTML
+	ProjectFolded                string
+	TypeChart, TypeTable         template.HTML
+	// Memories are the first memories drawn, Rest the ones behind the toggle.
+	Memories, Rest []mishapMemoryCount
+	// NotHeeded counts the memories seen and not heeded, for the heading.
+	NotHeeded int
+}
+
+// sevTone is the class a severity step's marks and swatches wear: sev-1 (the
+// least severe) to sev-4, or the neutral for rank 0, which no level covers.
+func sevTone(rank int) string {
+	if rank > 0 {
+		return "sev-" + strconv.Itoa(rank)
+	}
+	return seriesClass(0)
+}
+
+// hazardTone is a hazard level's tone; the neutral for anything no level rates.
+func hazardTone(h core.MishapHazard) string { return sevTone(h.Rank()) }
+
+// impactTone is an impact level's tone; the neutral for an unrated report.
+func impactTone(i core.MishapImpact) string { return sevTone(i.Rank()) }
+
+// mishapHazardKeys are the hazard levels in the order every surface draws
+// them: the most hazardous first, then the unrated reports.
 func mishapHazardKeys() []string {
 	out := make([]string, 0, len(core.MishapHazards)+1)
 	for i := len(core.MishapHazards) - 1; i >= 0; i-- {
@@ -71,7 +146,17 @@ func mishapHazardKeys() []string {
 	return append(out, core.MishapUnrated)
 }
 
-// hazardKey is a type's key in the strip: its level, or "unrated".
+// mishapImpactKeys are the impact levels in the same order: the most costly
+// first, then the reports not rated yet.
+func mishapImpactKeys() []string {
+	out := make([]string, 0, len(core.MishapImpacts)+1)
+	for i := len(core.MishapImpacts) - 1; i >= 0; i-- {
+		out = append(out, string(core.MishapImpacts[i]))
+	}
+	return append(out, core.MishapNotRated)
+}
+
+// hazardKey is a type's key in the hazard strip: its level, or "unrated".
 func hazardKey(t core.MishapType) string {
 	if h := t.Hazard(); h != "" {
 		return string(h)
@@ -79,14 +164,12 @@ func hazardKey(t core.MishapType) string {
 	return core.MishapUnrated
 }
 
-// hazardTone is the class a level's marks and swatches wear: its step of the
-// hazard ramp (hazard-1 for low to hazard-4 for critical), or the neutral for
-// anything no level rates.
-func hazardTone(h core.MishapHazard) string {
-	if r := h.Rank(); r > 0 {
-		return "hazard-" + strconv.Itoa(r)
+// impactKey is a rating's key in the impact strip: its level, or "unrated".
+func impactKey(i core.MishapImpact) string {
+	if i.Valid() {
+		return string(i)
 	}
-	return seriesClass(0)
+	return core.MishapNotRated
 }
 
 // hazardName is a strip key as a heading ("Critical", "Unrated").
@@ -97,8 +180,39 @@ func hazardName(key string) string {
 	return strings.ToUpper(key[:1]) + key[1:]
 }
 
-// mishapUnratedMeaning is the unrated tile's meaning.
-const mishapUnratedMeaning = "Reports no hazard rates: the other type's, and the untyped ones, among them every report written before types existed."
+// levelName is a key of the measure as a heading ("Near-miss", "Not rated").
+func levelName(measure, key string) string {
+	if measure == mishapsMeasureImpact {
+		if key == core.MishapNotRated {
+			return "Not rated"
+		}
+		return core.MishapImpact(key).Label()
+	}
+	return hazardName(key)
+}
+
+// levelTone is a key of the measure's tone.
+func levelTone(measure, key string) string {
+	if measure == mishapsMeasureImpact {
+		return impactTone(core.MishapImpact(key))
+	}
+	return hazardTone(core.MishapHazard(key))
+}
+
+// stampKey is a report's key in the measure.
+func stampKey(measure string, st store.MishapStamp) string {
+	if measure == mishapsMeasureImpact {
+		return impactKey(st.Impact)
+	}
+	return hazardKey(st.Type)
+}
+
+// mishapUnratedMeaning is the hazard strip's unrated tile's meaning, and
+// mishapNotRatedMeaning the impact strip's.
+const (
+	mishapUnratedMeaning  = "Reports no hazard rates: the other type's, and the untyped ones, among them every report written before types existed."
+	mishapNotRatedMeaning = "Reports no agent has rated yet. Run the impact review (the seam-mishaps skill) to rate them."
+)
 
 // mishapHazardTotal is how many of byType's reports key selects.
 func mishapHazardTotal(byType map[core.MishapType]int, key string) int {
@@ -111,17 +225,33 @@ func mishapHazardTotal(byType map[core.MishapType]int, key string) int {
 	return n
 }
 
-// mishapsAnalysis fills the analysis: the hazard strip (byType is the scope
-// and window's count by type) with the prior window's counts, the timeline,
-// and the project bars, each read through the request's handle.
-func (s *Service) mishapsAnalysis(ctx context.Context, q mishapsQuery, data *mishapsData, byType map[core.MishapType]int, now time.Time) error {
+// mishapImpactTotal is how many of byImpact's reports key selects.
+func mishapImpactTotal(byImpact map[core.MishapImpact]int, key string) int {
+	n := 0
+	for i, c := range byImpact {
+		if impactKey(i) == key {
+			n += c
+		}
+	}
+	return n
+}
+
+// mishapsOverview fills the Overview tab: both measures' counts (byType and
+// byImpact are the scope and window's) with the prior window's, the measure's
+// strip, the timeline, the project and type bars, and the memories named,
+// each read through the request's handle.
+func (s *Service) mishapsOverview(ctx context.Context, q mishapsQuery, data *mishapsData,
+	byType map[core.MishapType]int, byImpact map[core.MishapImpact]int, now time.Time) error {
 	db := s.db(ctx)
 	scope := store.MishapFilter{Project: q.slug, ByProject: q.project != ""}
 
 	// The prior window of the same length, when the scope's reports reach
 	// back over all of it: before the scope's first report there is nothing
 	// to compare with, and "new" would claim a rise that never happened.
-	var prior map[core.MishapType]int
+	var (
+		priorType   map[core.MishapType]int
+		priorImpact map[core.MishapImpact]int
+	)
 	if !data.Since.IsZero() {
 		pSince, pUntil, ok := store.PriorWindow(store.RetrievalWindow{Since: data.Since}, now)
 		first, has, err := store.FirstMishapAt(ctx, db, scope)
@@ -131,54 +261,87 @@ func (s *Service) mishapsAnalysis(ctx context.Context, q mishapsQuery, data *mis
 		if ok && has && !first.After(pSince) {
 			pf := scope
 			pf.Since, pf.Until = pSince, pUntil
-			if prior, err = store.CountMishapTypes(ctx, db, pf); err != nil {
+			if priorType, err = store.CountMishapTypes(ctx, db, pf); err != nil {
+				return err
+			}
+			if priorImpact, err = store.CountMishapImpacts(ctx, db, pf); err != nil {
 				return err
 			}
 			data.Compared = true
 		}
 	}
 	if data.Compared {
-		for _, n := range prior {
+		for _, n := range priorType {
 			data.PriorTotal += n
 		}
 		data.TotalDelta = volumeDelta(data.Total, data.PriorTotal, true, riseBad)
 	}
 
-	data.Hazards = make([]mishapHazardCount, 0, len(core.MishapHazards)+1)
-	var split []rankSeg
+	ov := &mishapsOverview{}
+	data.Overview = ov
+	data.Hazards = make([]mishapLevelCount, 0, len(core.MishapHazards)+1)
 	for _, key := range mishapHazardKeys() {
-		h := mishapHazardCount{Hazard: key, Name: hazardName(key), Count: mishapHazardTotal(byType, key),
-			Active: q.hazard == key}
+		lc := mishapLevelCount{Key: key, Name: hazardName(key), Count: mishapHazardTotal(byType, key), Tone: hazardTone(core.MishapHazard(key)),
+			Href: q.reports(func(r *mishapsQuery) { r.hazard = key })}
 		if lvl := core.MishapHazard(key); lvl.Valid() {
-			h.Meaning, h.Tone = lvl.Meaning(), hazardTone(lvl)
+			lc.Meaning = lvl.Meaning()
 			for _, t := range lvl.Types() {
-				h.Types = append(h.Types, string(t))
+				lc.Types = append(lc.Types, string(t))
 			}
 		} else {
-			h.Meaning, h.Tone = mishapUnratedMeaning, hazardTone("")
-			h.Types = []string{string(core.MishapOther), core.MishapUntyped}
+			lc.Meaning = mishapUnratedMeaning
+			lc.Types = []string{string(core.MishapOther), core.MishapUntyped}
 		}
-		h.Share = chartShare(int64(h.Count), int64(data.Total))
 		if data.Compared {
-			p := mishapHazardTotal(prior, key)
-			h.Prior = &p
-			h.Delta = volumeDelta(h.Count, p, true, riseBad)
+			p := mishapHazardTotal(priorType, key)
+			lc.Prior, lc.Delta = &p, volumeDelta(lc.Count, p, true, riseBad)
 		}
-		sel := q
-		sel.typ, sel.hazard = "", key
-		if h.Active {
-			sel.hazard = "" // the selected tile clears its filter
-		}
-		h.Href = sel.href()
-		data.Hazards = append(data.Hazards, h)
-		split = append(split, rankSeg{Name: h.Name, Tone: h.Tone, Value: int64(h.Count)})
+		lc.Share = chartShare(int64(lc.Count), int64(data.Total))
+		data.Hazards = append(data.Hazards, lc)
 	}
-	all := q
-	all.typ, all.hazard = "", ""
-	data.AllHazards = mishapLink{Label: "All", Count: data.Total, Active: q.typ == "" && q.hazard == "", Href: all.href()}
-	data.HazardBar = splitBar("Mishaps by hazard", split)
+	data.Impacts = make([]mishapLevelCount, 0, len(core.MishapImpacts)+1)
+	for _, key := range mishapImpactKeys() {
+		lc := mishapLevelCount{Impact: key, Name: levelName(mishapsMeasureImpact, key), Count: mishapImpactTotal(byImpact, key),
+			Tone: impactTone(core.MishapImpact(key)), Href: q.reports(func(r *mishapsQuery) { r.impact = key })}
+		if lvl := core.MishapImpact(key); lvl.Valid() {
+			lc.Meaning = lvl.Meaning()
+		} else {
+			lc.Meaning = mishapNotRatedMeaning
+			if lc.Count > 0 {
+				lc.Ask = q.scope(mishapsTabInsights).href() + "#mishap-run"
+			}
+		}
+		if data.Compared {
+			p := mishapImpactTotal(priorImpact, key)
+			lc.Prior, lc.Delta = &p, volumeDelta(lc.Count, p, true, riseBad)
+		}
+		lc.Share = chartShare(int64(lc.Count), int64(data.Total))
+		data.Impacts = append(data.Impacts, lc)
+	}
+	ov.Levels = data.Hazards
+	ov.MeasureNote = "rated by type: what a kind of mishap can do"
+	if data.Measure == mishapsMeasureImpact {
+		ov.Levels = data.Impacts
+		ov.MeasureNote = "rated by an agent: what each report cost"
+		if data.Rated < data.Total {
+			ov.MeasureNote += " (" + strconv.Itoa(data.Rated) + " of " + strconv.Itoa(data.Total) + " rated)"
+		}
+	}
+	var split []rankSeg
+	for _, lc := range ov.Levels {
+		split = append(split, rankSeg{Name: lc.Name, Tone: lc.Tone, Value: int64(lc.Count)})
+	}
+	ov.Bar = splitBar("Mishaps by "+data.Measure, split)
+	ov.All = mishapLink{Label: "All", Count: data.Total, Href: q.scope(mishapsTabReports).href()}
+	for _, m := range mishapsMeasureKeys {
+		sel := q
+		sel.measure = m
+		data.Measures = append(data.Measures, mishapLink{Key: m, Label: hazardName(m), Active: data.Measure == m, Href: sel.href(),
+			Title: map[string]string{mishapsMeasureHazard: "By type: what a kind of mishap can do",
+				mishapsMeasureImpact: "As rated: what each report cost"}[m]})
+	}
 
-	stamps, err := store.ListMishapStamps(ctx, db, store.MishapFilter{Type: q.typ, Hazard: q.hazard, Since: data.Since})
+	stamps, err := store.ListMishapStamps(ctx, db, store.MishapFilter{Since: data.Since})
 	if err != nil {
 		return err
 	}
@@ -190,6 +353,73 @@ func (s *Service) mishapsAnalysis(ctx context.Context, q mishapsQuery, data *mis
 	}
 	mishapTimeline(data, mine, now)
 	mishapProjects(q, data, stamps)
+	mishapTypeBars(q, data)
+	return s.mishapMemoryVerdicts(ctx, q, data)
+}
+
+// mishapMemoryVerdicts counts the memories the scope and window's reports
+// named, beside how often each surfaced to agents in the window, whatever
+// the project: a memory reaches every scope it is visible to, and the count
+// reads the request's handle. All time is the retrieval statistics as of
+// their last rebuild (store.InjectCounts), the memory pages' surfaced count,
+// never rebuilt here: replaying every injection ever recorded costs about a
+// second on a large log, and the page re-renders on each one. A window counts
+// its own events.
+func (s *Service) mishapMemoryVerdicts(ctx context.Context, q mishapsQuery, data *mishapsData) error {
+	db := s.db(ctx)
+	tally, err := store.CountMishaps(ctx, db, store.MishapFilter{Project: q.slug, ByProject: q.project != "", Since: data.Since})
+	if err != nil {
+		return err
+	}
+	mems, err := s.mishapMemories(ctx, nil, tally.ByMemory)
+	if err != nil {
+		return err
+	}
+	named := slices.Collect(maps.Keys(tally.ByMemory))
+	var surfaced map[string]int
+	if data.Since.IsZero() {
+		surfaced, err = store.InjectCounts(ctx, db, named)
+	} else {
+		surfaced, err = store.CountInjections(ctx, db, named, data.Since)
+	}
+	if err != nil {
+		return err
+	}
+	data.Memories = make([]mishapMemoryCount, 0, len(tally.ByMemory))
+	for id, n := range tally.ByMemory {
+		mc := mishapMemoryCount{mishapMemoryRef: mems[id], Count: n, Surfaced: surfaced[id]}
+		switch {
+		case mc.Count >= 2 && mc.Surfaced >= mishapNotHeededRatio*mc.Count:
+			mc.Verdict, mc.VerdictLabel = mishapMemoryNotHeeded, "Seen, not heeded"
+			mc.Advice = "Agents read it and made the mistake anyway: a tool-time trigger on it warns at the moment of the command."
+		case mc.Surfaced < mc.Count:
+			mc.Verdict, mc.VerdictLabel = mishapMemoryNotReaching, "Not reaching agents"
+			mc.Advice = "It surfaced fewer times than the reports that named it: sharpen its description, or widen its scope, so briefings and recall bring it up."
+		}
+		if mc.Name != "" {
+			name := mc.Name
+			mc.ReportsHref = q.reports(func(r *mishapsQuery) { r.q = name })
+		}
+		data.Memories = append(data.Memories, mc)
+	}
+	slices.SortFunc(data.Memories, func(a, b mishapMemoryCount) int {
+		return cmp.Or(b.Count-a.Count, cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
+	})
+	ov := data.Overview
+	// A verdict's advice shows on its first row alone: said once, it reads
+	// as the verdict's meaning rather than as the same line down the list.
+	advised := map[string]bool{}
+	for i, m := range data.Memories {
+		if m.Verdict == mishapMemoryNotHeeded {
+			ov.NotHeeded++
+		}
+		if advised[m.Verdict] {
+			data.Memories[i].Advice = ""
+		}
+		advised[m.Verdict] = true
+	}
+	ov.Memories = data.Memories[:min(len(data.Memories), mishapMemoryRows)]
+	ov.Rest = data.Memories[len(ov.Memories):]
 	return nil
 }
 
@@ -273,10 +503,10 @@ func bucketCol(unit string, start, prev time.Time, first bool, n int) stackCol {
 	return c
 }
 
-// mishapTimeline lays the selected reports out as the timeline's columns,
-// from the window's start (all time: the oldest report's) through now, in the
-// server's local time, and draws them stacked by hazard, the most hazardous
-// at the baseline. No report draws nothing.
+// mishapTimeline lays the scope's reports out as the timeline's columns, from
+// the window's start (all time: the oldest report's) through now, in the
+// server's local time, and draws them stacked by the measure's level, the
+// most severe at the baseline. No report draws nothing.
 func mishapTimeline(data *mishapsData, stamps []store.MishapStamp, now time.Time) {
 	data.Timeline = []mishapBucket{}
 	if len(stamps) == 0 {
@@ -294,6 +524,9 @@ func mishapTimeline(data *mishapsData, stamps []store.MishapStamp, now time.Time
 		starts = append(starts, t)
 	}
 	keys := mishapHazardKeys()
+	if data.Measure == mishapsMeasureImpact {
+		keys = mishapImpactKeys()
+	}
 	values := make(map[string][]int64, len(keys))
 	for _, k := range keys {
 		values[k] = make([]int64, len(starts))
@@ -311,7 +544,7 @@ func mishapTimeline(data *mishapsData, stamps []store.MishapStamp, now time.Time
 		if i < 0 || i >= len(starts) {
 			continue
 		}
-		k := hazardKey(st.Type)
+		k := stampKey(data.Measure, st)
 		values[k][i]++
 		b := &data.Timeline[i]
 		b.Total++
@@ -336,16 +569,18 @@ func mishapTimeline(data *mishapsData, stamps []store.MishapStamp, now time.Time
 			sum += v
 		}
 		if sum > 0 {
-			spec.Layers = append(spec.Layers, stackLayer{name: hazardName(k), tone: hazardTone(core.MishapHazard(k)), values: values[k]})
+			spec.Layers = append(spec.Layers, stackLayer{name: levelName(data.Measure, k), tone: levelTone(data.Measure, k), values: values[k]})
 		}
 	}
-	data.TimelineChart = stackedColumns(spec)
-	data.TimelineTable = stackTable(spec, hazardName(unit))
+	if data.Overview != nil {
+		data.Overview.TimelineChart = stackedColumns(spec)
+		data.Overview.TimelineTable = stackTable(spec, hazardName(unit))
+	}
 }
 
 // mishapProjects counts stamps by scope and draws the busiest as bars split
-// by hazard, each linking the page filtered to that scope, the rest folded
-// into one row.
+// by the measure's level, each linking the page filtered to that scope, the
+// rest folded into one row.
 func mishapProjects(q mishapsQuery, data *mishapsData, stamps []store.MishapStamp) {
 	by := map[string]*mishapProjectCount{}
 	for _, st := range stamps {
@@ -355,7 +590,7 @@ func mishapProjects(q mishapsQuery, data *mishapsData, stamps []store.MishapStam
 			by[st.Project] = p
 		}
 		p.Count++
-		p.Counts[hazardKey(st.Type)]++
+		p.Counts[stampKey(data.Measure, st)]++
 	}
 	data.Projects = make([]mishapProjectCount, 0, len(by))
 	for _, p := range by {
@@ -364,15 +599,18 @@ func mishapProjects(q mishapsQuery, data *mishapsData, stamps []store.MishapStam
 	slices.SortFunc(data.Projects, func(a, b mishapProjectCount) int {
 		return cmp.Or(b.Count-a.Count, cmp.Compare(a.Project, b.Project))
 	})
-	if len(data.Projects) == 0 {
+	if len(data.Projects) == 0 || data.Overview == nil {
 		return
 	}
 	keys := mishapHazardKeys()
+	if data.Measure == mishapsMeasureImpact {
+		keys = mishapImpactKeys()
+	}
 	segs := func(counts map[string]int) []rankSeg {
 		out := make([]rankSeg, 0, len(keys))
 		for _, k := range keys {
 			if n := counts[k]; n > 0 {
-				out = append(out, rankSeg{Name: hazardName(k), Tone: hazardTone(core.MishapHazard(k)), Value: int64(n)})
+				out = append(out, rankSeg{Name: levelName(data.Measure, k), Tone: levelTone(data.Measure, k), Value: int64(n)})
 			}
 		}
 		return out
@@ -381,23 +619,46 @@ func mishapProjects(q mishapsQuery, data *mishapsData, stamps []store.MishapStam
 	for _, p := range data.Projects {
 		name := cmp.Or(p.Project, validate.GlobalProject)
 		sel := q
-		sel.project = name
+		sel.project, sel.page = name, 1
 		title := "Only " + name + "'s mishaps"
 		if p.Project == "" {
 			title = "Only the global scope's mishaps"
 		}
 		spec.Rows = append(spec.Rows, rankRow{Name: name, Value: int64(p.Count), Href: sel.href(), Title: title, Segs: segs(p.Counts)})
 	}
+	ov := data.Overview
 	// The table lists every scope; the bars the busiest, and a line counts
 	// the rest when there are two or more of them (one more is drawn).
-	data.ProjectTable = rankTable(spec)
+	ov.ProjectTable = rankTable(spec)
 	if n := len(spec.Rows) - mishapProjectRows; n > 1 {
 		rest := 0
 		for _, p := range data.Projects[mishapProjectRows:] {
 			rest += p.Count
 		}
-		data.ProjectFolded = "and " + plural(n, "more project", "more projects") + " with " + plural(rest, "mishap", "mishaps")
+		ov.ProjectFolded = "and " + plural(n, "more project", "more projects") + " with " + plural(rest, "mishap", "mishaps")
 		spec.Rows = spec.Rows[:mishapProjectRows]
 	}
-	data.ProjectChart = rankBars(spec)
+	ov.ProjectChart = rankBars(spec)
+}
+
+// mishapTypeBars ranks the scope and window's types, each bar in its hazard's
+// step, each linking the Reports tab filtered to it.
+func mishapTypeBars(q mishapsQuery, data *mishapsData) {
+	spec := rankSpec{Label: "Mishaps by type", Unit: unitCount}
+	for _, tc := range data.Types {
+		if tc.Count == 0 {
+			continue
+		}
+		typ := tc.Type
+		title := tc.Meaning
+		if tc.Hazard != "" {
+			title = hazardName(tc.Hazard) + " hazard. " + title
+		}
+		spec.Rows = append(spec.Rows, rankRow{Name: typ, Value: int64(tc.Count), Title: title,
+			Href: q.reports(func(r *mishapsQuery) { r.typ = typ }),
+			Segs: []rankSeg{{Name: hazardName(cmp.Or(tc.Hazard, core.MishapUnrated)) + " hazard",
+				Tone: hazardTone(core.MishapHazard(tc.Hazard)), Value: int64(tc.Count)}}})
+	}
+	data.Overview.TypeChart = rankBars(spec)
+	data.Overview.TypeTable = rankTable(spec)
 }

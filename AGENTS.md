@@ -2430,7 +2430,11 @@ The writes are the owner's overrides and curation actions:
   peer_auth locks a project -- cancel a staged restore or dismiss its result);
 - sign-in: the key's login and logout, passkey sign-in, adding a passkey, a
   terminal sign-in;
-- the mishaps: mark the agents' reported mishaps reviewed.
+- the mishaps: mark the agents' reported mishaps reviewed; take the impact
+  review's ratings and analysis (`seam mishaps rate|analysis`, a JSON
+  document in the form's `doc` field: the agent side of the `seam-mishaps`
+  skill, which rates beside each `agent.mishap` event and never rewrites
+  it); decide an analysis's suggested action (done, dismissed, open).
 
 Keep pages self-contained and dependency-free so an agent can edit
 them without a toolchain.
@@ -2448,12 +2452,15 @@ never striped. The slots are the `--series-1..5` tokens, declared in all three
 theme blocks and checked with the dataviz palette validator on both surfaces:
 change one only by re-running it. No series wears a status color, the single-hue
 charts wear brand or ink and never a series color, and text is always ink.
-The one ordinal ramp besides ink is the mishap hazard's, `--hazard-1..4` (low
-to critical, `hazardTone`), checked with the palette validator's `--ordinal`
-on both surfaces of each theme: a level keeps its step on every chart, tile,
-chip and row of the Mishaps screen, and the unrated reports wear Other's
-neutral. A readout key takes only the tones `static/charts.js`'s `TONE`
-allows, so a new tone class is added there too
+The mishap severities (hazard low to critical, impact near-miss to severe)
+share four distinct hues, `--sev-1..4` (blue, gold, orange, magenta; `sevTone`,
+through `hazardTone` and `impactTone`), never a one-hue ramp: the owner asked
+for levels told apart at a glance. They are checked as a categorical set with
+the palette validator (`--pairs all`) on both surfaces of each theme, every
+mark carries its level's label beside the color, a level keeps its hue on
+every chart, tile, filter and row of the Mishaps screen, and the unrated
+reports wear Other's neutral. A readout key takes only the tones
+`static/charts.js`'s `TONE` allows, so a new tone class is added there too
 (`TestMishapsCharts_ReadoutKeysTakeTheHazardTones`).
 Every href a chart primitive renders goes through `safeHref` (a same-origin
 path or an in-page `#anchor`, escaped; anything else renders as text).

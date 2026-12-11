@@ -523,7 +523,15 @@ The [Mishaps](https://thereisnospoon.org/docs/reference/console/#mishaps) screen
 [`seam mishaps`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_mishaps) count reports by hazard,
 by type and by the memories they named (the screen also over time and by
 project), with how many times each of those memories surfaced
-to agents in the same window. A memory's own page says how many reports named
+to agents in the same window.
+
+Hazard rates a kind of mishap; what one report actually cost is its impact:
+`near-miss`, `minor`, `major` or `severe`. An agent rates it in an impact
+review, the `seam-mishaps` skill, which also groups the reports by cause and
+saves an analysis of what would stop them. The rating sits beside the report
+and never changes it. Run the review from the screen's Insights tab, which
+copies the instruction for your agent, once or on a schedule in your agent's
+own harness. A memory's own page says how many reports named
 it, once one has ([its page](https://thereisnospoon.org/docs/reference/console/#item-page)).
 
 ## Flagging a session {#flag}

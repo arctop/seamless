@@ -1,149 +1,455 @@
 {{define "content"}}
 {{with .Data}}
-<div class="ops-page" data-ops="mishaps">
-<header class="mv2-bar">
-  <h1>{{icon "triangle-alert"}}Mishaps</h1>{{about "What agents reported going wrong at session end, counted by hazard and type, over time and by project, then listed newest first. A report names its type as a prefix (shell-trap: ...); one from before types reads untyped. Hazard is how much harm a kind of mishap can do, read from its type alone: low, moderate, high or critical; the other type and untyped reports are unrated. It rates the kind, not what one report cost. A report relayed for a subagent names it in parentheses before the colon (shell-trap (agent x): ...). A memory many reports name is one that is not preventing its mishap: surfaced often, agents saw it and did not heed it; surfaced rarely, it is not reaching them."}}
+<div class="ops-page ms-page" data-ops="mishaps" data-tab="{{.Tab}}">
+<header class="mv2-bar ms-bar">
+  <h1>{{icon "triangle-alert"}}Mishaps</h1>{{about "What agents reported going wrong at session end, what each report cost, and what to change so it stops. Overview counts the reports by severity, over time, by project and by type. Reports lists them, filtered and a page at a time. Insights is what an agent found when it rated them with the seam-mishaps skill: the actions to take first. Hazard rates a kind of mishap by its type alone (low, moderate, high, critical); impact is what one report actually cost, as an agent rated it (near-miss, minor, major, severe). Both use the same four colors, from blue (least) to magenta (most)."}}
   <span class="mv2-count" aria-label="{{.Total}} mishaps reported, {{.WindowLabel}}">
-    <strong>{{.Total}}</strong>reported<small>{{.WindowLabel}}</small>{{deltaChip .TotalDelta}}
+    <strong>{{digits .Total}}</strong>reported<small>{{.WindowLabel}}</small>{{deltaChip .TotalDelta}}
   </span>
   {{with .Project}}<span class="lib-active-filter">{{icon "folder-tree"}}<span>Project <strong class="mono">{{.}}</strong></span><a href="{{$.Data.ClearProject}}" data-seam-query>Clear</a></span>{{end}}
-  <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
   <span class="mv2-spacer"></span>
-  <div class="mv2-controls" id="mv2-controls">
-  <div class="mv2-sort">
-    <span class="mv2-sort-label">Reported</span>
+  <div class="mv2-sort ms-window">
+    <span class="mv2-sort-label">Window</span>
     <div class="seg" data-seam-query>
       {{range .Windows}}<a class="{{if .Active}}on{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}
     </div>
   </div>
-  </div>
 </header>
 
-{{/* The hazard strip: the scope and window split by hazard, whatever the
-     type or hazard filter, each tile against the prior window of the same
-     length (none for all time, or a window reaching back before the scope's
-     first report), and each a filter; the selected tile clears it. */}}
-<section class="mishap-hazards" aria-labelledby="mishap-hazards-h">
-  <header class="mishap-hazards-head">
-    <h2 id="mishap-hazards-h">By hazard</h2>
-    <span class="mishap-hazards-note">rated by type{{with .ComparedLabel}}; change against {{.}}{{end}}</span>
-  </header>
-  {{.HazardBar}}
-  <nav class="mishap-hazard-tiles" aria-label="Filter by hazard" data-seam-query>
-    {{with .AllHazards}}<a class="mishap-hazard-tile is-all{{if .Active}} on{{end}}" href="{{.Href}}" data-hazard="" title="Every report, whatever its hazard"{{if .Active}} aria-current="true"{{end}}><span class="mishap-hazard-name">All</span><span class="mishap-hazard-fig"><strong>{{.Count}}</strong></span>{{deltaChip $.Data.TotalDelta}}<span class="mishap-hazard-types">every type</span></a>{{end}}
-    {{range .Hazards}}<a class="mishap-hazard-tile {{.Tone}}{{if .Active}} on{{end}}" href="{{.Href}}" data-hazard="{{.Hazard}}" title="{{.Meaning}}"{{if .Active}} aria-current="true"{{end}}><span class="mishap-hazard-name"><i class="chart-swatch" aria-hidden="true"></i>{{.Name}}</span><span class="mishap-hazard-fig"><strong>{{.Count}}</strong>{{with .Share}}<small>{{.}}</small>{{end}}</span>{{deltaChip .Delta}}<span class="mishap-hazard-types">{{joinAnd .Types}}</span></a>
-    {{end}}
-  </nav>
-</section>
-
-<nav class="mishap-chips" aria-label="Filter by type" data-seam-query>
-  {{range .Chips}}<a class="mishap-chip{{if .Active}} on{{end}}" href="{{.Href}}" data-mishap-type="{{.Key}}" title="{{.Title}}"{{if .Active}} aria-current="true"{{end}}>{{with .Tone}}<i class="chart-swatch {{.}}" aria-hidden="true"></i>{{end}}<span>{{.Label}}</span><strong>{{.Count}}</strong></a>{{end}}
+<nav class="tabs ms-tabs" aria-label="Mishaps views" data-seam-query>
+  {{range .Tabs}}<a data-tab="{{.Key}}" href="{{.Href}}" class="{{if .Active}}on{{end}}" title="{{.Title}}"{{if .Active}} aria-current="page"{{end}}>{{icon .Icon}}{{.Label}}{{if .HasCount}} <span class="pill{{if .Dot}} is-due{{end}}">{{digits .Count}}</span>{{end}}</a>{{end}}
 </nav>
+
 {{with .Locked}}<p class="mishap-locked">{{icon "lock"}}Mishaps in locked projects are not shown: {{joinAnd .}}</p>{{end}}
+
 {{/* The review: what came in since the owner last marked the reports
      reviewed, whatever the filters. Mark reviewed clears the Overview's
      mishap item until a new report arrives; it marks through the newest
      report this page drew, so one that arrives while you read stays new.
      The stamp is that report's time, not when the mark was made, so the
-     line dates the report ("Marked reviewed 3h ago" once followed a mark
-     made a minute before). */}}
-{{with .Review}}
+     line dates the report. Drawn on Overview and Reports. */}}
+{{if ne .Tab "insights"}}{{with .Review}}{{if .New}}
 <section class="mishap-review" id="mishap-review" data-review-new="{{.New}}" aria-label="Your review">
-  <span class="mishap-review-ico">{{icon "check"}}</span>
-  <p>{{if .New}}<strong>{{.New}}</strong> {{if eq .New 1}}report{{else}}reports{{end}} {{with .At}}new since the last one you marked reviewed, from {{timeAs . (agoPhrase .)}}{{else}}not reviewed yet{{end}}{{else}}{{with .At}}Reviewed through the newest report, from {{timeAs . (agoPhrase .)}}: nothing new since.{{end}}{{end}}</p>
-  {{if .New}}
+  <span class="mishap-review-ico">{{icon "inbox"}}</span>
+  <p><strong>{{.New}}</strong> new {{if eq .New 1}}report{{else}}reports{{end}} {{with .At}}since the last one you marked reviewed, from {{timeAs . (agoPhrase .)}}{{else}}not reviewed yet{{end}}.</p>
   <form method="post" action="/console/mishaps/reviewed">
     <input type="hidden" name="through" value="{{.Through}}">
     <input type="hidden" name="return" value="{{.Return}}">
     <button class="btn small" type="submit" title="The Overview counts only the reports that arrive after this">{{icon "check"}}Mark reviewed</button>
   </form>
-  {{end}}
 </section>
+{{else}}{{with .At}}
+<p class="mishap-reviewed" id="mishap-review" data-review-new="0">{{icon "check"}}<span>Reviewed through the newest report, from {{timeAs . (agoPhrase .)}}: nothing new since.</span></p>
+{{end}}{{end}}{{end}}{{end}}
+
+{{if eq .Tab "overview"}}{{template "ms-overview" .}}{{end}}
+{{if eq .Tab "reports"}}{{template "ms-reports" .}}{{end}}
+{{if eq .Tab "insights"}}{{template "ms-insights" .}}{{end}}
+</div>
+{{end}}
 {{end}}
 
-{{/* The analysis: the reports the filters select over time, and where the
-     type or hazard filter's reports happen across every project this page
-     reads, so a project filter still shows where its project stands. */}}
-{{if .TimelineChart}}
-<div class="mishap-analysis">
-<section class="ops-stage mishap-over-time" aria-labelledby="mishaps-time-h">
-  <header class="ops-stage-head">
-    <div class="ops-stage-title">
-      <span class="ops-stage-eyebrow">Over time</span>
-      <strong id="mishaps-time-h">{{with .FilterPhrase}}{{.}} {{end}}mishaps by {{.Bucket}}{{with .Project}} in {{.}}{{end}}</strong>
+{{/* ===================================================================
+     Overview: the severity strip, the teaser, the charts, the memories.
+     =================================================================== */}}
+{{define "ms-overview"}}
+{{- $d := . -}}
+{{with .Overview}}
+{{/* What the skill found last, or the invitation to run it: the reason to
+     open Insights, at the top of the page the owner lands on. */}}
+{{with $d.Latest}}
+<a class="ms-teaser has-analysis" href="{{.Href}}" data-seam-query>
+  <span class="ms-teaser-ico">{{icon "lightbulb"}}</span>
+  <span class="ms-teaser-body">
+    <span class="ms-eyebrow">Latest analysis &middot; {{with .Scope}}{{.}} &middot; {{end}}{{.Window}} &middot; {{plural .Reports "report" "reports"}}</span>
+    <strong class="ms-teaser-head">{{.Headline}}</strong>
+  </span>
+  <span class="ms-teaser-end">{{if .Open}}<span class="ms-due">{{plural .Open "action" "actions"}} to take</span>{{else}}<span class="ms-done-all">{{icon "check"}}every action handled</span>{{end}}{{icon "arrow-right"}}</span>
+</a>
+{{else}}{{if $d.Total}}
+<a class="ms-teaser" href="/console/mishaps?tab=insights#mishap-run" data-seam-query>
+  <span class="ms-teaser-ico">{{icon "sparkles"}}</span>
+  <span class="ms-teaser-body">
+    <span class="ms-eyebrow">Turn these reports into fixes</span>
+    <strong class="ms-teaser-head">Have an agent rate what each mishap cost and find the causes that keep coming back.</strong>
+  </span>
+  <span class="ms-teaser-end"><span class="ms-due">Run the impact review</span>{{icon "arrow-right"}}</span>
+</a>
+{{end}}{{end}}
+
+<section class="ms-card ms-sev" aria-labelledby="ms-sev-h">
+  <header class="ms-card-head">
+    <div>
+      <h2 id="ms-sev-h">By {{$d.Measure}}</h2>
+      <p class="ms-gloss">{{.MeasureNote}}{{with $d.ComparedLabel}}; change against {{.}}{{end}}</p>
     </div>
-    <div class="ops-stage-meta">stacked by hazard, the most hazardous at the base; {{.WindowLabel}}</div>
+    <div class="set-seg ms-measure" role="group" aria-label="Severity measure" data-seam-query>
+      {{range $d.Measures}}<a class="{{if .Active}}on{{end}}" href="{{.Href}}" title="{{.Title}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+    </div>
+  </header>
+  {{.Bar}}
+  <nav class="ms-tiles" aria-label="Open the reports of one level" data-seam-query>
+    {{range .Levels}}<a class="ms-tile {{.Tone}}{{if not .Count}} is-zero{{end}}" href="{{.Href}}" title="{{.Meaning}}">
+      <span class="ms-tile-name"><i class="chart-swatch" aria-hidden="true"></i>{{.Name}}</span>
+      <span class="ms-tile-fig"><strong>{{digits .Count}}</strong>{{with .Share}}<small>{{.}}</small>{{end}}</span>
+      {{deltaChip .Delta}}
+      {{with .Types}}<span class="ms-tile-sub">{{joinAnd .}}</span>{{end}}
+    </a>{{end}}
+  </nav>
+  {{range .Levels}}{{with .Ask}}<p class="ms-ask">{{icon "sparkles"}}<span><strong>{{digits (sub $d.Total $d.Rated)}}</strong> of {{digits $d.Total}} reports are not rated yet.</span> <a href="{{.}}" data-seam-query>Rate them with the impact review {{icon "arrow-right"}}</a></p>{{end}}{{end}}
+</section>
+
+{{if .TimelineChart}}
+<div class="ms-grid">
+<section class="ms-card ms-time" aria-labelledby="ms-time-h">
+  <header class="ms-card-head">
+    <div><h2 id="ms-time-h">Over time</h2><p class="ms-gloss">reports a {{$d.Bucket}}, stacked by {{$d.Measure}}, the most severe at the base</p></div>
   </header>
   {{.TimelineChart}}
   {{with .TimelineTable}}<details class="chart-tables"><summary>{{icon "table-2"}}Show as table</summary>{{.}}</details>{{end}}
 </section>
-{{if .ProjectChart}}
-<section class="ops-stage mishap-by-project" aria-labelledby="mishaps-proj-h">
-  <header class="ops-stage-head">
-    <div class="ops-stage-title">
-      <span class="ops-stage-eyebrow">Where</span>
-      <strong id="mishaps-proj-h">By project</strong>
-    </div>
-    <div class="ops-stage-meta">{{if .Project}}every project, to compare{{else}}split by hazard{{end}}</div>
+<section class="ms-card ms-where" aria-labelledby="ms-proj-h">
+  <header class="ms-card-head">
+    <div><h2 id="ms-proj-h">By project</h2><p class="ms-gloss">{{if $d.Project}}every project, to compare{{else}}a bar opens that project's mishaps{{end}}</p></div>
   </header>
   <div data-seam-query>{{.ProjectChart}}</div>
-  {{with .ProjectFolded}}<p class="mishap-none">{{.}}</p>{{end}}
+  {{with .ProjectFolded}}<p class="ms-foot">{{.}}</p>{{end}}
   {{with .ProjectTable}}<details class="chart-tables"><summary>{{icon "table-2"}}Show as table</summary>{{.}}</details>{{end}}
 </section>
-{{end}}
 </div>
-{{end}}
 
-<div class="ops-list">
-<section class="ops-stage sessions-stage" aria-labelledby="mishaps-list-h">
-  <header class="ops-stage-head">
-    <div class="ops-stage-title">
-      <span class="ops-stage-eyebrow">Reports</span>
-      <strong id="mishaps-list-h">{{.ShownLabel}}{{with .TypeLabel}} <span class="badge mishap-type" data-mishap-type="{{.}}">{{.}}</span>{{end}}{{with .HazardLabel}} <span class="badge mishap-hazard {{$.Data.HazardTone}}" data-hazard="{{$.Data.Hazard}}"><i class="chart-swatch" aria-hidden="true"></i>{{.}}</span>{{end}}</strong>
-    </div>
-    <div class="ops-stage-meta">{{if .Limited}}newest {{len .Mishaps}} shown{{else}}newest first{{end}}</div>
+<div class="ms-grid">
+<section class="ms-card ms-kinds" aria-labelledby="ms-type-h">
+  <header class="ms-card-head">
+    <div><h2 id="ms-type-h">By type</h2><p class="ms-gloss">each in its hazard's color; a bar opens its reports</p></div>
   </header>
-{{if .Mishaps}}
-  <div class="sess-list mishap-list">
-    {{range .Mishaps}}
-    <div id="{{.ID}}" class="sess-row row-link mishap-row {{.Tone}}" data-href="/console/events/{{.ID}}" data-hazard="{{.Hazard}}" data-peek>
-      <div class="sess-main">
-        {{if .Type}}<span class="badge mishap-type" data-mishap-type="{{.Type}}" title="{{with .Hazard}}{{.}} hazard. {{end}}{{.Meaning}}"><i class="chart-swatch {{.Tone}}" aria-hidden="true"></i>{{.Type}}</span>{{else}}<span class="badge mishap-type is-untyped" data-mishap-type="untyped" title="This report named no type">untyped</span>{{end}}{{if .New}}<span class="badge warn mishap-new" title="Reported after you last marked the reports reviewed">new</span>{{end}}
-        <div class="sess-copy">
-          <a class="mishap-text" href="/console/events/{{.ID}}" data-peek>{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}</a>
-          <div class="mishap-meta">{{if .SessionID}}<a class="mono-id" href="/console/sessions/{{.SessionID}}" data-peek title="The session that reported it">{{if .Session}}{{.Session}}{{else}}{{shortID .SessionID}}{{end}}</a>{{agentPill .Harness .Model}}{{end}}{{with .Attribution}}<span class="mishap-attribution" title="Relayed for another agent: who the report named in parentheses before its colon">for {{.}}</span>{{end}}{{range .Memories}}<span class="mishap-named">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek title="A memory this report named">{{.Name}}</a>{{end}}</span>{{end}}</div>
-        </div>
-      </div>
-      <span class="proj"><a href="{{.ProjectHref}}" data-seam-query title="Only this scope's mishaps">{{icon "folder-tree"}}{{if .Project}}{{.Project}}{{else}}global{{end}}</a></span>
-      <span class="when">{{agoTime .When}}</span>
-    </div>
-    {{end}}
-  </div>
-{{else}}
-  <div class="empty dotgrid"><span class="empty-ico">{{icon "check"}}</span><div>No {{with .FilterPhrase}}{{.}} {{end}}mishaps reported{{with .Project}} in {{.}}{{end}}{{if .Since.IsZero}} yet{{else}} in the {{.WindowLabel}}{{end}}. Agents self-report them at session end, one entry per incident.</div></div>
-{{end}}
+  <div data-seam-query>{{.TypeChart}}</div>
+  {{with .TypeTable}}<details class="chart-tables"><summary>{{icon "table-2"}}Show as table</summary>{{.}}</details>{{end}}
 </section>
 
-<section class="ops-stage mishap-memories" aria-labelledby="mishaps-mem-h">
-  <header class="ops-stage-head">
-    <div class="ops-stage-title">
-      <span class="ops-stage-eyebrow">Recurrence</span>
-      <strong id="mishaps-mem-h">Memories named</strong>
-    </div>
-    <div class="ops-stage-meta">how many of these reports named each memory, and how often it surfaced to agents ({{.WindowLabel}})</div>
+<section class="ms-card ms-mems" aria-labelledby="ms-mem-h">
+  <header class="ms-card-head">
+    <div><h2 id="ms-mem-h">Memories that did not prevent it</h2>
+    <p class="ms-gloss">named in the reports, against how often each surfaced to agents ({{$d.WindowLabel}}){{if .NotHeeded}}: <strong>{{.NotHeeded}}</strong> seen and not heeded{{end}}</p></div>
   </header>
   {{if .Memories}}
-  {{- $allTime := .Since.IsZero}}
-  <ol class="mishap-mem-list">
-    {{range .Memories}}
-    <li class="mishap-mem-row"><span class="mishap-mem-name">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a>{{with .Kind}}<span class="kind faint">{{.}}</span>{{end}}{{end}}</span><span class="mishap-mem-scope">{{if .Missing}}removed{{else if .Project}}{{.Project}}{{else}}global{{end}}</span><span class="mishap-mem-recur">named in <strong title="Reports that named it">{{.Count}}</strong> {{if eq .Count 1}}report{{else}}reports{{end}}, surfaced <strong title="{{if $allTime}}Times it entered an agent's context, as the retrieval statistics counted them at their last rebuild (the count on its own page){{else}}Times it entered an agent's context in this window{{end}}: briefings, prompt-matched recall, recall answers">{{.Surfaced}}</strong> {{if eq .Surfaced 1}}time{{else}}times{{end}}</span></li>
-    {{end}}
+  <ol class="ms-mem-list">
+    {{range .Memories}}{{template "ms-mem-row" .}}{{end}}
   </ol>
+  {{with .Rest}}<details class="ms-more"><summary>{{plural (len .) "more memory" "more memories"}}</summary><ol class="ms-mem-list">{{range .}}{{template "ms-mem-row" .}}{{end}}</ol></details>{{end}}
   {{else}}
-  <p class="mishap-none">No report here named a memory. A report that names the memory it violated, by its exact name, is counted here.</p>
+  <p class="ms-empty-line">No report here named a memory. A report that names the memory it violated, by its exact name, is counted here.</p>
   {{end}}
 </section>
-</div><!-- .ops-list -->
-</div><!-- .ops-page -->
+</div>
+{{else}}
+<div class="empty dotgrid"><span class="empty-ico">{{icon "check"}}</span><div>No mishaps reported{{with $d.Project}} in {{.}}{{end}}{{if $d.Since.IsZero}} yet{{else}} in the {{$d.WindowLabel}}{{end}}. Agents self-report them at session end, one entry per incident.</div></div>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "ms-mem-row"}}
+<li class="ms-mem{{with .Verdict}} is-{{.}}{{end}}">
+  <div class="ms-mem-main">
+    <span class="ms-mem-name">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a>{{end}}</span>
+    {{with .VerdictLabel}}<span class="ms-verdict">{{.}}</span>{{end}}
+    {{with .Advice}}<p class="ms-mem-advice">{{.}}</p>{{end}}
+  </div>
+  <div class="ms-mem-figs">
+    {{if .ReportsHref}}<a href="{{.ReportsHref}}" data-seam-query title="The reports that named it"><strong>{{.Count}}</strong> {{if eq .Count 1}}report{{else}}reports{{end}}</a>{{else}}<span><strong>{{.Count}}</strong> {{if eq .Count 1}}report{{else}}reports{{end}}</span>{{end}}
+    <span title="Times it entered an agent's context: briefings, prompt-matched recall, recall answers">surfaced <strong>{{digits .Surfaced}}</strong>&times;</span>
+  </div>
+</li>
+{{end}}
+
+{{/* ===================================================================
+     Reports: the filter bar, the compact list, the pager.
+     =================================================================== */}}
+{{define "ms-reports"}}
+{{- $d := . -}}
+<section class="ms-card ms-reports" aria-labelledby="ms-list-h">
+  <header class="ms-card-head">
+    <div><h2 id="ms-list-h">{{if .Filtered}}{{.ShownLabel}} match{{if eq .Shown 1}}es{{end}}{{else}}{{.ShownLabel}}{{end}}</h2>
+    <p class="ms-gloss">newest first, {{.WindowLabel}}{{if .Rated}}; {{.RatedShare}} rated{{end}}</p></div>
+  </header>
+  {{with .Filters}}
+  <form class="ms-filters" method="get" action="/console/mishaps" data-seam-query data-seam-auto-submit role="search">
+    {{range .Hidden}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}
+    <label class="ms-search">{{icon "search"}}<input class="kit-input" type="search" name="q" value="{{$d.Query}}" placeholder="Search the reports" maxlength="200" aria-label="Search the reports"></label>
+    <label class="kit-filter"><span>Impact</span>
+      <select class="kit-select" name="impact"><option value="">Any impact</option>{{range .Impacts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+    <label class="kit-filter"><span>Hazard</span>
+      <select class="kit-select" name="hazard"><option value="">Any hazard</option>{{range .Hazards}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+    <label class="kit-filter"><span>Type</span>
+      <select class="kit-select" name="type"><option value="">Any type</option>{{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+    <label class="kit-filter ms-per"><span>Show</span>
+      <select class="kit-select" name="per">{{range .Pers}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </label>
+    <noscript><button class="btn small" type="submit">Filter</button></noscript>
+  </form>
+  {{if .Active}}
+  <div class="ms-active" data-seam-query>
+    {{range .Active}}<a class="ms-pill" href="{{.Href}}" title="Remove this filter">{{with .Tone}}<i class="chart-swatch {{.}}" aria-hidden="true"></i>{{end}}{{.Label}}{{icon "x"}}</a>{{end}}
+    <a class="ms-clear" href="{{.Clear}}">Clear all</a>
+  </div>
+  {{end}}
+  {{end}}
+
+  {{if .Mishaps}}
+  <ol class="ms-list">
+    {{range .Mishaps}}
+    <li class="ms-row{{if .New}} is-new{{end}}" id="{{.ID}}">
+      <details>
+        <summary>
+          <span class="ms-impact{{with .Rating}} {{.Tone}}{{else}} is-none{{end}}" title="{{with .Rating}}{{.Label}} impact: {{.Why}}{{else}}Not rated yet{{end}}">{{with .Rating}}<i class="chart-swatch" aria-hidden="true"></i>{{.Label}}{{else}}not rated{{end}}</span>
+          <span class="ms-type" title="{{with .Hazard}}{{capitalize .}} hazard. {{end}}{{.Meaning}}">{{if .Type}}<i class="chart-swatch {{.HazardTone}}" aria-hidden="true"></i>{{.Type}}{{else}}untyped{{end}}</span>
+          <span class="ms-text">{{if .New}}<span class="ms-new">new</span>{{end}}{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}</span>
+          <span class="ms-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
+          <span class="ms-when">{{agoTime .When}}</span>
+        </summary>
+        <div class="ms-detail">
+          <p class="ms-full">{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}</p>
+          {{with .Rating}}
+          <div class="ms-rating {{.Tone}}">
+            <span class="ms-rating-head"><i class="chart-swatch" aria-hidden="true"></i><strong>{{.Label}}</strong> impact</span>
+            <span class="ms-rating-why">{{.Why}}</span>
+            <span class="ms-rating-meta">{{if .Cause}}cause <a href="{{.CauseHref}}" data-seam-query class="mono">{{.Cause}}</a> &middot; {{end}}{{with .SuggestedType}}suggested type <span class="mono">{{.}}</span> &middot; {{end}}rated {{agoTime .RatedAt}}{{with .RatedBy}} by {{.}}{{end}}{{with .Model}} ({{.}}){{end}}</span>
+          </div>
+          {{end}}
+          <div class="ms-meta">
+            {{if .SessionID}}<a class="mono-id" href="/console/sessions/{{.SessionID}}" data-peek title="The session that reported it">{{if .Session}}{{.Session}}{{else}}{{shortID .SessionID}}{{end}}</a>{{agentPill .Harness .Model}}{{end}}
+            {{with .Attribution}}<span class="mishap-attribution" title="Relayed for another agent">for {{.}}</span>{{end}}
+            {{range .Memories}}<span class="mishap-named">{{icon "database"}}{{if .Missing}}<span title="This memory is no longer in the index">{{shortID .ID}}</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek title="A memory this report named">{{.Name}}</a>{{end}}</span>{{end}}
+            <a href="{{.ProjectHref}}" data-seam-query title="Only this scope's reports">{{icon "folder-tree"}}{{if .Project}}{{.Project}}{{else}}global{{end}}</a>
+            <a href="/console/events/{{.ID}}" data-peek>{{icon "external-link"}}Event</a>
+          </div>
+        </div>
+      </details>
+    </li>
+    {{end}}
+  </ol>
+  {{with .Pager}}{{if gt $d.Pages 1}}
+  <nav class="ms-pager" aria-label="Pages" data-seam-query>
+    <span class="ms-pager-at">{{digits .From}} to {{digits .To}} of {{digits $d.Shown}}</span>
+    <span class="ms-pager-pages">
+      {{if .Prev}}<a href="{{.Prev}}" rel="prev" aria-label="Previous page">{{icon "chevron-left"}}</a>{{else}}<span class="is-off">{{icon "chevron-left"}}</span>{{end}}
+      {{range .Pages}}{{if .Gap}}<span class="is-gap">{{.Label}}</span>{{else}}<a href="{{.Href}}" class="{{if .Active}}on{{end}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}{{end}}
+      {{if .Next}}<a href="{{.Next}}" rel="next" aria-label="Next page">{{icon "chevron-right"}}</a>{{else}}<span class="is-off">{{icon "chevron-right"}}</span>{{end}}
+    </span>
+  </nav>
+  {{end}}{{end}}
+  {{else}}
+  <div class="empty dotgrid"><span class="empty-ico">{{icon "search"}}</span><div>{{if .Filtered}}No report matches these filters. {{with .Filters}}<a href="{{.Clear}}" data-seam-query>Clear them</a>{{end}}{{else}}No mishaps reported{{with .Project}} in {{.}}{{end}}{{if .Since.IsZero}} yet{{else}} in the {{.WindowLabel}}{{end}}. Agents self-report them at session end, one entry per incident.{{end}}</div></div>
+  {{end}}
+</section>
+{{end}}
+
+{{/* ===================================================================
+     Insights: the analysis as what to do next, and the run card.
+     =================================================================== */}}
+{{define "ms-insights"}}
+{{- $d := . -}}
+{{with .Insights}}
+{{with .Analysis}}
+{{- $a := . -}}
+<section class="ms-hero" aria-labelledby="ms-hero-h">
+  <div class="ms-hero-top">
+    <span class="ms-eyebrow">{{icon "lightbulb"}}Analysis of {{.Window}} &middot; {{plural .Reports "report" "reports"}} &middot; {{.Scope}}</span>
+    <span class="ms-hero-by">saved {{agoTime .CreatedAt}}{{with .Session}} by {{if $a.SessionID}}<a href="/console/sessions/{{$a.SessionID}}" data-peek class="mono">{{.}}</a>{{else}}{{.}}{{end}}{{end}}{{with .Model}} &middot; {{.}}{{end}}</span>
+  </div>
+  {{if not .IsLatest}}<p class="ms-old">{{icon "history"}}An earlier analysis. <a href="{{.Latest}}" data-seam-query>See the latest</a></p>{{end}}
+  <h2 id="ms-hero-h" class="ms-headline">{{.Headline}}</h2>
+  <p class="ms-summary">{{codeSpans .Summary}}</p>
+  {{.Bar}}
+  <div class="ms-tiles is-compact">
+    {{range .Tiles}}<div class="ms-tile {{.Tone}}{{if not .Count}} is-zero{{end}}" title="{{.Meaning}}">
+      <span class="ms-tile-name"><i class="chart-swatch" aria-hidden="true"></i>{{.Name}}</span>
+      <span class="ms-tile-fig"><strong>{{digits .Count}}</strong>{{with .Share}}<small>{{.}}</small>{{end}}</span>
+      {{if .Prior}}{{deltaChip .Delta}}{{end}}
+    </div>{{end}}
+  </div>
+  {{if .After}}<p class="ms-since">{{icon "clock"}}<span><strong>{{.After}}</strong> {{if eq .After 1}}report has{{else}}reports have{{end}} come in since this window ended{{if .AfterUnrated}}, {{.AfterUnrated}} not rated yet{{end}}.</span> {{with .AfterHref}}<a href="{{.}}" data-seam-query>See them</a>{{end}}</p>{{end}}
+</section>
+
+<section class="ms-sec" aria-labelledby="ms-do-h">
+  <header class="ms-sec-head">
+    <h2 id="ms-do-h">{{icon "target"}}Do these next</h2>
+    <p class="ms-gloss">{{if .Open}}the costliest first; copy one to hand it to your agent, then mark it done{{else}}every suggested action is handled{{end}}</p>
+  </header>
+  {{if .Open}}
+  <ol class="ms-actions">
+    {{range .Open}}{{template "ms-action" .}}{{end}}
+  </ol>
+  {{else}}
+  <p class="ms-empty-line">{{icon "check"}}Nothing open. The next analysis suggests more if the causes keep recurring.</p>
+  {{end}}
+</section>
+
+{{if .Causes}}
+<section class="ms-sec" aria-labelledby="ms-cause-h">
+  <header class="ms-sec-head">
+    <h2 id="ms-cause-h">{{icon "repeat"}}Recurring causes</h2>
+    <p class="ms-gloss">what keeps going wrong, the costliest first; the counts are the ratings', not the agent's words</p>
+  </header>
+  <ol class="ms-causes">
+    {{range .Causes}}
+    <li class="ms-cause">
+      <details>
+        <summary>
+          <span class="ms-cause-title">{{.Title}}</span>
+          <span class="ms-cause-mix">{{if .MixWidth}}<span class="ms-cause-mix-in" style="width: {{.MixWidth}}%">{{.Mix}}</span>{{end}}</span>
+          <span class="ms-cause-n"><strong>{{.Count}}</strong> {{if eq .Count 1}}report{{else}}reports{{end}}{{with .Share}} &middot; {{.}}{{end}}</span>
+          {{if .After}}<span class="ms-still" title="Rated reports with this cause since the analysis's window ended">{{.After}} since</span>{{end}}
+        </summary>
+        <div class="ms-cause-body">
+          <p>{{codeSpans .Explanation}}</p>
+          {{with .Prevention}}<p class="ms-prevent"><strong>What prevents it:</strong> {{codeSpans .}}</p>{{end}}
+          {{with .MixLabel}}<p class="ms-cause-meta">{{icon "gauge"}}{{.}}</p>{{end}}
+          {{with .Projects}}<p class="ms-cause-meta">{{icon "folder-tree"}}{{joinAnd .}}</p>{{end}}
+          {{with .Memories}}<p class="ms-cause-meta">{{icon "database"}}{{range $i, $m := .}}{{if $i}}, {{end}}{{if $m.Href}}<a href="{{$m.Href}}" data-peek class="mono">{{$m.Label}}</a>{{else}}<span class="mono">{{$m.Label}}</span>{{end}}{{end}}</p>{{end}}
+          {{with .Examples}}
+          <ul class="ms-examples">
+            {{range .}}<li><span class="ms-impact {{.Tone}}"><i class="chart-swatch" aria-hidden="true"></i>{{.Label}}</span><a href="/console/events/{{.ID}}" data-peek>{{codeSpans .Text}}</a></li>{{end}}
+          </ul>
+          {{end}}
+          <a class="ms-link" href="{{.Href}}" data-seam-query>Every report of this cause {{icon "arrow-right"}}</a>
+        </div>
+      </details>
+    </li>
+    {{end}}
+  </ol>
+</section>
+{{end}}
+
+{{if .Memories}}
+<section class="ms-sec" aria-labelledby="ms-verdict-h">
+  <header class="ms-sec-head">
+    <h2 id="ms-verdict-h">{{icon "database"}}Memories</h2>
+    <p class="ms-gloss">the analysis's verdict on the memories these mishaps concern</p>
+  </header>
+  <ul class="ms-verdicts">
+    {{range .Memories}}<li class="is-{{.Verdict}}"><span class="ms-verdict">{{.Label}}</span>{{if .Href}}<a href="{{.Href}}" data-peek class="mono">{{.Name}}</a>{{else}}<span class="mono">{{.Name}}</span>{{end}}<p>{{codeSpans .Note}}</p></li>{{end}}
+  </ul>
+</section>
+{{end}}
+
+{{if .Handled}}
+<section class="ms-sec ms-handled" aria-labelledby="ms-handled-h">
+  <details>
+    <summary class="ms-sec-head"><h2 id="ms-handled-h">{{icon "check"}}Handled</h2><p class="ms-gloss">{{plural (len .Handled) "action" "actions"}} done or dismissed, with what happened since</p></summary>
+    <ol class="ms-actions is-handled">
+      {{range .Handled}}{{template "ms-action" .}}{{end}}
+    </ol>
+  </details>
+</section>
+{{end}}
+{{end}}
+
+{{template "ms-run" .}}
+
+{{with .History}}{{if gt (len .) 1}}
+<section class="ms-sec" aria-labelledby="ms-hist-h">
+  <header class="ms-sec-head"><h2 id="ms-hist-h">{{icon "history"}}Every analysis</h2></header>
+  <ol class="ms-history" data-seam-query>
+    {{range .}}<li class="{{if and $d.Insights.Analysis (eq .ID $d.Insights.Analysis.ID)}}on{{end}}"><a href="{{.Href}}"><span class="ms-hist-when">{{agoTime .At}}</span><span class="ms-hist-win">{{with .Scope}}{{.}} &middot; {{end}}{{.Window}} &middot; {{plural .Reports "report" "reports"}}</span><span class="ms-hist-head">{{.Headline}}</span>{{if .Open}}<span class="ms-due">{{.Open}} open</span>{{end}}</a></li>{{end}}
+  </ol>
+</section>
+{{end}}{{end}}
+{{end}}
+{{end}}
+
+{{define "ms-action"}}
+{{- $c := . -}}
+<li class="ms-action is-{{$c.State}}{{if $c.Again}} is-again{{end}}" id="action-{{$c.Key}}">
+  <div class="ms-action-rank" aria-hidden="true">{{$c.Rank}}</div>
+  <div class="ms-action-body">
+    <div class="ms-action-top">
+      <span class="ms-kind">{{icon $c.KindIcon}}{{$c.KindLabel}}</span>
+      {{if $c.Again}}<span class="ms-again" title="You marked it done {{ago $c.StateAt}}, and the analysis suggests it again: what was done did not hold">{{icon "refresh-cw"}}Back after done</span>{{end}}
+      {{if eq $c.State "done"}}{{if not $c.Again}}<span class="ms-state is-done">{{icon "check"}}Done {{agoTime $c.StateAt}}</span>{{end}}{{end}}
+      {{if eq $c.State "dismissed"}}<span class="ms-state">Dismissed {{agoTime $c.StateAt}}</span>{{end}}
+    </div>
+    <h3 class="ms-action-title">{{$c.Title}}</h3>
+    <p class="ms-action-why">{{codeSpans $c.Why}}</p>
+    <div class="ms-evidence">
+      {{if $c.Evidence}}<span class="ms-ev-n">{{if $c.EvidenceHref}}<a href="{{$c.EvidenceHref}}" data-seam-query>{{plural $c.Evidence "report" "reports"}}</a>{{else}}{{plural $c.Evidence "report" "reports"}}{{end}}</span><span class="ms-ev-mix" title="{{$c.MixLabel}}">{{$c.Mix}}</span><span class="ms-ev-words">{{$c.MixLabel}}</span>{{end}}
+      {{range $c.Causes}}<a class="ms-cause-chip" href="{{.Href}}" data-seam-query title="The reports of this cause">{{.Label}}</a>{{end}}
+    </div>
+    {{if or $c.Memory $c.Trigger}}
+    <div class="ms-spec">
+      {{with $c.Memory}}<div class="ms-spec-row"><span class="ms-spec-k">Memory</span>{{if $c.MemoryHref}}<a href="{{$c.MemoryHref}}" data-peek class="mono">{{.}}</a>{{else}}<span class="mono">{{.}}</span> <span class="ms-spec-note" title="{{if eq $c.Kind "memory"}}The action writes it{{else}}No memory by this name is in the index{{end}}">{{if eq $c.Kind "memory"}}new{{else}}not found{{end}}</span>{{end}}</div>{{end}}
+      {{with $c.Trigger}}
+      <div class="ms-spec-row"><span class="ms-spec-k">Trigger</span><span class="mono">{{.Tool}}</span><span class="ms-spec-note">{{$c.TriggerMode}}</span></div>
+      <div class="ms-spec-row"><span class="ms-spec-k">Matches</span><code class="ms-regex">{{.Command}}</code></div>
+      {{with .Message}}<div class="ms-spec-row"><span class="ms-spec-k">Says</span><span>{{.}}</span></div>{{end}}
+      {{end}}
+    </div>
+    {{end}}
+    <details class="ms-instr"><summary>What the agent will do</summary><p>{{codeSpans $c.Instruction}}</p></details>
+    {{with $c.Effect}}
+    <p class="ms-effect is-{{.Tone}}">{{icon "trending-up"}}<span>Since you marked it done: <strong>{{.After}}</strong> {{if eq .After 1}}report{{else}}reports{{end}} of its causes in {{.Span}}, against <strong>{{.Before}}</strong> in the {{.Span}} before{{if .Unrated}} ({{.Unrated}} newer {{if eq .Unrated 1}}report{{else}}reports{{end}} not rated yet){{end}}.</span></p>
+    {{end}}
+    <div class="ms-action-do">
+      {{if eq $c.State "open"}}<button type="button" class="copy-btn ms-copy" data-copy="{{$c.Copy}}" aria-label="Copy" title="Copy this action as an instruction for your agent">{{icon "copy"}}{{icon "check"}}<span class="ms-copy-l">Copy for your agent</span><span class="ms-copy-done">Copied</span></button>{{else}}{{if $c.Again}}<button type="button" class="copy-btn ms-copy" data-copy="{{$c.Copy}}" aria-label="Copy" title="Copy this action as an instruction for your agent">{{icon "copy"}}{{icon "check"}}<span class="ms-copy-l">Copy for your agent</span><span class="ms-copy-done">Copied</span></button>{{end}}{{end}}
+      <form method="post" action="/console/mishaps/actions" class="ms-decide">
+        <input type="hidden" name="key" value="{{$c.Key}}"><input type="hidden" name="analysis" value="{{$c.AnalysisID}}"><input type="hidden" name="return" value="{{$c.Return}}">
+        {{if or (eq $c.State "open") $c.Again}}
+        <button class="btn small" type="submit" name="state" value="done">{{icon "check"}}Mark done</button>
+        <button class="btn small ghost" type="submit" name="state" value="dismissed" title="Not worth doing: it leaves the list, and the next analysis knows">Dismiss</button>
+        {{else}}
+        <button class="btn small ghost" type="submit" name="state" value="open">{{icon "undo-2"}}Open again</button>
+        {{end}}
+      </form>
+    </div>
+  </div>
+</li>
+{{end}}
+
+{{define "ms-run"}}
+{{with .Run}}
+<section class="ms-sec ms-run" id="mishap-run" aria-labelledby="ms-run-h">
+  <header class="ms-sec-head">
+    <h2 id="ms-run-h">{{icon "play"}}{{if $.Analysis}}Run it again{{else}}Turn your mishaps into fixes{{end}}</h2>
+    <p class="ms-gloss">The <span class="mono">{{.Skill}}</span> skill has your own agent read the reports, rate what each one cost, find the causes that keep coming back, and save the actions that would stop them here. It runs on your agent's model and tokens; nothing leaves this computer but the prompts your agent already sends.</p>
+  </header>
+  {{if not $.Analysis}}
+  <ul class="ms-promise">
+    <li>{{icon "gauge"}}<span><strong>Impact on every report</strong>: near-miss, minor, major or severe, with a one-line why.</span></li>
+    <li>{{icon "repeat"}}<span><strong>The causes that recur</strong>, ranked by what they cost, with the reports behind each.</span></li>
+    <li>{{icon "target"}}<span><strong>Actions with the exact fix</strong>: a trigger, a memory, a process change, ready to copy to your agent.</span></li>
+  </ul>
+  {{end}}
+  <div class="ms-run-grid">
+    <div class="ms-run-box">
+      <h3>{{icon "play"}}Run it now</h3>
+      <p class="ms-gloss">Pick how far back to rate, then paste the instruction into your agent.</p>
+      <div class="ms-choices" role="radiogroup" aria-label="Window to rate">
+        {{range .Windows}}<input type="radio" name="ms-run-w" id="ms-run-w-{{.Key}}" value="{{.Key}}"{{if .Checked}} checked{{end}}><label for="ms-run-w-{{.Key}}"><strong>{{.Label}}</strong><small>{{.Detail}}</small></label>{{end}}
+        <div class="ms-choice-outs">
+          {{range .Windows}}<div class="ms-choice-out" data-for="ms-run-w-{{.Key}}">
+            <pre class="ms-copytext">{{.Copy}}</pre>
+            <button type="button" class="copy-btn ms-copy is-primary" data-copy="{{.Copy}}" aria-label="Copy" title="Copy the instruction">{{icon "copy"}}{{icon "check"}}<span class="ms-copy-l">Copy instruction</span><span class="ms-copy-done">Copied</span></button>
+          </div>{{end}}
+        </div>
+      </div>
+    </div>
+    <div class="ms-run-box">
+      <h3>{{icon "calendar-clock"}}Keep it running</h3>
+      <p class="ms-gloss">Like it? Have your agent schedule it in its own harness, on this computer: each run rates what came in since the last.</p>
+      <div class="ms-choices" role="radiogroup" aria-label="How often">
+        {{range .Cadences}}<input type="radio" name="ms-run-c" id="ms-run-c-{{.Key}}" value="{{.Key}}"{{if .Checked}} checked{{end}}><label for="ms-run-c-{{.Key}}"><strong>{{.Label}}</strong><small>{{.Detail}}</small></label>{{end}}
+        <div class="ms-choice-outs">
+          {{range .Cadences}}<div class="ms-choice-out" data-for="ms-run-c-{{.Key}}">
+            <pre class="ms-copytext">{{.Copy}}</pre>
+            <button type="button" class="copy-btn ms-copy is-primary" data-copy="{{.Copy}}" aria-label="Copy" title="Copy the scheduling instruction">{{icon "copy"}}{{icon "check"}}<span class="ms-copy-l">Copy scheduling instruction</span><span class="ms-copy-done">Copied</span></button>
+          </div>{{end}}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 {{end}}
 {{end}}

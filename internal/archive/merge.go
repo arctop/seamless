@@ -123,6 +123,12 @@ import (
 // belong here either: its rows describe the exporting machine's filesystem, and
 // merging them would hand this instance paths it cannot stat.
 //
+// mishap_ratings, mishap_analyses and mishap_actions (migration 072) are the
+// owner's record of what the agents' reported mishaps cost and what was done
+// about them: a rating is keyed by the id of the agent.mishap event it rates,
+// which the events pass carries with the same id, an analysis by its own id,
+// and a decision by its action's key. First writer wins, as for every row.
+//
 // commit_records rides with the sessions and tasks it hangs off, as task_deps
 // does: it holds commit ids, no path, and a merged session or task without its
 // recorded commits would read as work that recorded none.
@@ -176,6 +182,7 @@ import (
 var mergeTables = []string{
 	"projects", "sessions", ledgerTable, runTable, "tasks", "task_deps", revisionsTable, "trials", "events",
 	"gardener_proposals", "commit_records", "item_provenance",
+	"mishap_ratings", "mishap_analyses", "mishap_actions",
 }
 
 // ledgerTable is the usage ledger, runTable the sessions' run time, and

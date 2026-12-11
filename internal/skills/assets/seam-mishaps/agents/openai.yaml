@@ -1,0 +1,11 @@
+interface:
+  display_name: "Seamless Mishap Review"
+  short_description: "Rate what agents' mishaps cost and find the fixes"
+  default_prompt: "Use $seam-mishaps to rate the Seamless mishap reports since the last analysis and save what they show."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "seamless"
+      description: "Seamless memories, sessions, and the mishap reports agents recorded"
+policy:
+  allow_implicit_invocation: true

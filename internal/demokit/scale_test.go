@@ -482,13 +482,13 @@ func TestFxScale(t *testing.T) {
 		require.NoError(t, fresh.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM memories_index) + (SELECT COUNT(*) FROM notes_index)`).Scan(&indexed))
 		require.Equal(t, len(corpus), indexed, "one index row per file")
 	})
-	t.Run("the summary prints the counts and five pages to measure", func(t *testing.T) {
+	t.Run("the summary prints the counts and six pages to measure", func(t *testing.T) {
 		sum := a.scale.Summary()
-		for _, want := range []string{"scale: +9 projects", "totals: 55 projects", "kinds: gotcha=", "updated: ", "locked: " + ScaleLocked} {
+		for _, want := range []string{"scale: +9 projects", "totals: 55 projects", "kinds: gotcha=", "updated: ", "locked: " + ScaleLocked, "mishaps: +"} {
 			require.Contains(t, sum, want)
 		}
 		pages := a.scale.Pages
-		require.Len(t, pages, 5)
+		require.Len(t, pages, 6)
 		for _, p := range pages {
 			require.True(t, strings.HasPrefix(p.Path, "/console/"), p.Path)
 			require.Contains(t, sum, "  "+p.Name+" ")
@@ -506,8 +506,8 @@ func TestFxScale(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, found)
 		require.NotEmpty(t, plans.SlugFromTags(n.Tags), "the note page is a plan's narrative")
-		require.Equal(t, []string{"/console/memories", "/console/notes", "/console/tasks"},
-			[]string{pages[2].Path, pages[3].Path, pages[4].Path})
+		require.Equal(t, []string{"/console/memories", "/console/notes", "/console/tasks", "/console/mishaps?w=all"},
+			[]string{pages[2].Path, pages[3].Path, pages[4].Path, pages[5].Path})
 	})
 }
 

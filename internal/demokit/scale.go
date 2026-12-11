@@ -71,6 +71,9 @@ type ScaleFixture struct {
 	Starred []string
 	// Locked is the confidential project LockConfig locks under peer_auth.
 	Locked, LockConfig string
+	// Mishaps counts the mishap reports, ratings and analyses the layer
+	// wrote.
+	Mishaps ScaleMishaps
 	// Pages are the console paths to measure, relative to the console's
 	// origin.
 	Pages []ScalePage
@@ -122,6 +125,9 @@ func (fx ScaleFixture) Summary() string {
 	fmt.Fprintf(&b, "kinds: %s\n", strings.Join(kinds, " "))
 	fmt.Fprintf(&b, "updated: %d active memories in the last day, %d in the last 7 days, %d in the last 30 days, the oldest %d days back\n",
 		fx.Today, fx.Week, fx.Month, fx.Oldest)
+	m := fx.Mishaps
+	fmt.Fprintf(&b, "mishaps: +%d reports (%d typed, %d naming a memory), %d rated (every one older than two weeks), %d analyses\n",
+		m.Reports, m.Typed, m.Named, m.Rated, m.Analyses)
 	fmt.Fprintf(&b, "locked: %s is confidential and locks only under peer_auth, from the daemon's config: %s\n", fx.Locked, fx.LockConfig)
 	b.WriteString("measure (paths under the console, any port):\n")
 	for _, p := range fx.Pages {
@@ -231,7 +237,7 @@ func (sc *scaleSeeder) seed() error {
 			return err
 		}
 	}
-	for _, step := range []func() error{sc.writeProjects, sc.writeSessions, sc.writeMemories, sc.writeOlds, sc.writeNotes, sc.writeTasks, sc.marks} {
+	for _, step := range []func() error{sc.writeProjects, sc.writeSessions, sc.writeMemories, sc.writeOlds, sc.writeNotes, sc.writeTasks, sc.marks, sc.mishaps} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -1443,6 +1449,7 @@ func (sc *scaleSeeder) pages() error {
 		{"memories list", "/console/memories"},
 		{"notes list", "/console/notes"},
 		{"tasks list", "/console/tasks"},
+		{"mishaps", "/console/mishaps?w=all"},
 	}
 	return nil
 }

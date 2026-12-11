@@ -263,8 +263,20 @@ func pnEveryFragmentFits(t *testing.T, mux *http.ServeMux) {
 
 // Sessions, Search and Mishaps read in the panel now: their lists stay full
 // width, with no pane of their own. The Diary and Interactions keep theirs.
+// The Mishaps reports open in place instead, each row to its full text and
+// rating, and the links in an open row read in the panel.
 func pnScreensLeaveTheSplit(t *testing.T, mux *http.ServeMux) {
-	for _, page := range []string{"/console/sessions", "/console/search?q=ops", "/console/mishaps"} {
+	body := pnGet(t, mux, "/console/mishaps?tab=reports")
+	main := body[strings.Index(body, `<main class="main"`):strings.Index(body, "</main>")]
+	require.NotContains(t, main, `id="detail-pane"`)
+	require.NotContains(t, main, "list-detail-split")
+	require.Contains(t, main, `<ol class="ms-list">`)
+	events := regexp.MustCompile(`<a href="(/console/events/[0-9A-Z]{26})" data-peek>`).FindAllStringSubmatch(main, -1)
+	require.NotEmpty(t, events, "an open report's event reads in the panel")
+	for _, m := range events {
+		require.True(t, pnItem(t).MatchString(m[1]), m[1])
+	}
+	for _, page := range []string{"/console/sessions", "/console/search?q=ops"} {
 		body := pnGet(t, mux, page)
 		main := body[strings.Index(body, `<main class="main"`):strings.Index(body, "</main>")]
 		require.NotContains(t, main, `id="detail-pane"`, page)
