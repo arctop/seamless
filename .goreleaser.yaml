@@ -109,6 +109,12 @@ archives:
       - src: internal/skills/assets/seam-research/agents/openai.yaml
         dst: seam-research/agents
         strip_parent: true
+      - src: internal/skills/assets/seam-mishaps/SKILL.md
+        dst: seam-mishaps
+        strip_parent: true
+      - src: internal/skills/assets/seam-mishaps/agents/openai.yaml
+        dst: seam-mishaps/agents
+        strip_parent: true
 
 checksum:
   name_template: checksums.txt

@@ -244,10 +244,13 @@ func TestDarwinArchive_IsLaidOutAsV082(t *testing.T) {
 		require.True(t, e.mtime.Equal(r.CommitTime), e.name)
 		require.Zero(t, e.uid, e.name)
 	}
-	// `tar -tzf seamless_0.8.2_darwin_arm64.tar.gz`, in its order.
+	// `tar -tzf seamless_0.8.2_darwin_arm64.tar.gz`, in its order, plus the
+	// skills published since (seam-mishaps).
 	require.Equal(t, []string{
 		"LICENSE",
 		"README.md",
+		"seam-mishaps/SKILL.md",
+		"seam-mishaps/agents/openai.yaml",
 		"seam-onboard/SKILL.md",
 		"seam-onboard/agents/openai.yaml",
 		"seam-research/SKILL.md",
@@ -256,9 +259,9 @@ func TestDarwinArchive_IsLaidOutAsV082(t *testing.T) {
 		"seamlessd",
 		"seam",
 	}, names)
-	require.Equal(t, "seamlessd arm64", entries[7].body)
-	require.Equal(t, "seam arm64", entries[8].body)
-	require.Equal(t, int64(0o755), entries[7].mode)
+	require.Equal(t, "seamlessd arm64", entries[9].body)
+	require.Equal(t, "seam arm64", entries[10].body)
+	require.Equal(t, int64(0o755), entries[9].mode)
 	require.Equal(t, int64(0o644), entries[0].mode)
 	license, err := os.ReadFile(filepath.Join(repoRoot, "LICENSE"))
 	require.NoError(t, err)

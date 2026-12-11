@@ -61,14 +61,16 @@ func TestGuidanceConceptsStayPresentAcrossServerAndOnboarding(t *testing.T) {
 
 func TestDistributionSurfacesCarryBothClientPackages(t *testing.T) {
 	repo := filepath.Join("..", "..")
+	// Every published skill rides in the release archive, both client
+	// packages of it: install-live and a manual install read the archive's
+	// skill folders, so a skill missing there is one they never see.
 	goreleaser := readRepoFile(t, repo, ".goreleaser.yaml")
-	for _, asset := range []string{
-		"internal/skills/assets/seam-onboard/SKILL.md",
-		"internal/skills/assets/seam-onboard/agents/openai.yaml",
-		"internal/skills/assets/seam-research/SKILL.md",
-		"internal/skills/assets/seam-research/agents/openai.yaml",
-	} {
-		require.Contains(t, goreleaser, asset)
+	for _, name := range Published() {
+		for _, asset := range []string{name + "/SKILL.md", name + "/agents/openai.yaml"} {
+			require.Contains(t, goreleaser, "src: internal/skills/assets/"+asset, name)
+		}
+		require.Contains(t, goreleaser, "dst: "+name+"\n", name)
+		require.Contains(t, goreleaser, "dst: "+name+"/agents\n", name)
 	}
 
 	installer := readRepoFile(t, repo, "docs", "install")
