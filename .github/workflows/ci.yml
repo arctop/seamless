@@ -68,7 +68,7 @@ jobs:
           fetch-depth: 0
 
       # go-version-file reads go.mod's `toolchain` line, so the security
-      # toolchain floor (go1.27.4, audit M1) is set in exactly one place.
+      # toolchain floor (go1.27.5, audit M1) is set in exactly one place.
       # cache: false -- the step after keeps this job's cache.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
