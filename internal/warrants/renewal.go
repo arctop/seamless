@@ -25,7 +25,11 @@ package warrants
 // newest signed warrant with its bytes and proof, its valid_until and a
 // status: valid, expired, revoked or none. The broker verifies the proof
 // itself; Seamless's "valid" is advisory, but its "revoked" is honored on its
-// word alone, since a revocation can only stop work.
+// word alone, since a revocation can only stop work. Asked with pending
+// (warrant_list chain=<id> pending=true), it also answers what became of the
+// chain's newest request the owner never signed, by its state alone, so a
+// broker holding a "waiting on the owner" message learns the request was
+// declined, withdrawn or expired without anyone reporting it.
 
 import (
 	"context"
@@ -570,6 +574,30 @@ type Validity struct {
 	// Proof is the proof that signed it (its batch's for a batch), for the
 	// broker to verify; nil for revoked and none.
 	Proof *store.WarrantProof `json:"-"`
+	// Request is set only when the read asked for it (ValidityRequest.Pending):
+	// the state of the chain's newest request that was never signed and is
+	// newer than its newest signed warrant -- requested, declined, withdrawn,
+	// expired or superseded -- or none when there is none the caller may see.
+	Request string `json:"request,omitempty"`
+	// RequestID is that request's id, "" when Request is none.
+	RequestID string `json:"request_id,omitempty"`
+}
+
+// pendingRequest is the chain's newest request that was never signed and is
+// newer than its newest signed warrant -- its newest link, unless that one was
+// signed -- false when there is none. The states it answers are the ones a
+// request leaves the owner's queue by without a signature; a scope warrant is
+// never claimed, so no other state is one.
+func pendingRequest(links []store.WarrantChainLink) (store.Warrant, bool) {
+	if len(links) == 0 || links[len(links)-1].Signed {
+		return store.Warrant{}, false
+	}
+	switch w := links[len(links)-1].Warrant; w.State {
+	case store.WarrantRequested, store.WarrantDeclined, store.WarrantWithdrawn, store.WarrantExpired,
+		store.WarrantSuperseded:
+		return w, true
+	}
+	return store.Warrant{}, false
 }
 
 // validityOf reads a chain's links at now.
@@ -615,6 +643,9 @@ func (s *Service) withProof(ctx context.Context, v Validity) (Validity, error) {
 type ValidityRequest struct {
 	SessionID string
 	Chain     string
+	// Pending adds Validity.Request and RequestID (pending=true); without it
+	// the answer is the plain read.
+	Pending bool
 }
 
 // Validity is the validity read (WR1 section 6, as G1 answered it): for a
@@ -623,6 +654,12 @@ type ValidityRequest struct {
 // its session may read. Anything the caller may not see -- an unknown chain,
 // another executor's, a fenced one -- reads exactly as a chain with no signed
 // warrant: status none. Anyone else is refused (access.refused).
+//
+// With r.Pending it adds the chain's unsigned request (pendingRequest), by
+// state and id alone, to whoever may read the chain: the executor whatever
+// its cleared_for, a requester only when its session may read the request's
+// project, as for the signed warrant. A request the caller may not see, and
+// every chain that reads none for being unseen, reads request none.
 func (s *Service) Validity(ctx context.Context, r ValidityRequest) (Validity, error) {
 	exec, isExec := s.executor(ctx)
 	var entry config.WarrantRequester
@@ -638,6 +675,9 @@ func (s *Service) Validity(ctx context.Context, r ValidityRequest) (Validity, er
 	}
 	s.Sweep(ctx)
 	none := Validity{Chain: r.Chain, Status: ValidityNone}
+	if r.Pending {
+		none.Request = ValidityNone
+	}
 	links, err := store.WarrantChain(ctx, s.cfg.DB, r.Chain)
 	if err != nil {
 		return Validity{}, err
@@ -650,6 +690,10 @@ func (s *Service) Validity(ctx context.Context, r ValidityRequest) (Validity, er
 		return none, nil
 	}
 	v := validityOf(r.Chain, links, s.now())
+	// sees says whether the caller may see a warrant of this chain: the
+	// executor it is addressed to, any; a requester, one of a project its
+	// session may read.
+	sees := func(store.Warrant) (bool, error) { return true, nil }
 	switch {
 	case isExec:
 		if first.Executor != exec.Name {
@@ -659,18 +703,10 @@ func (s *Service) Validity(ctx context.Context, r ValidityRequest) (Validity, er
 		if !entry.Allows(first.Catalog, first.Action) {
 			return none, nil
 		}
+		reads := s.readerOf(ctx, r.SessionID)
+		sees = func(w store.Warrant) (bool, error) { return reads(w.Project) }
 		if v.Warrant != nil {
-			caller := ""
-			if r.SessionID != "" {
-				sess, found, err := store.SessionByID(ctx, s.cfg.DB, r.SessionID)
-				if err != nil {
-					return Validity{}, err
-				}
-				if found {
-					caller = sess.ProjectSlug
-				}
-			}
-			ok, err := store.CanRead(ctx, s.cfg.DB, caller, v.Warrant.Project)
+			ok, err := sees(*v.Warrant)
 			if err != nil {
 				return Validity{}, err
 			}
@@ -679,7 +715,39 @@ func (s *Service) Validity(ctx context.Context, r ValidityRequest) (Validity, er
 			}
 		}
 	}
+	if r.Pending {
+		v.Request = ValidityNone
+		if p, ok := pendingRequest(links); ok {
+			seen, err := sees(p)
+			if err != nil {
+				return Validity{}, err
+			}
+			if seen {
+				v.Request, v.RequestID = p.State, p.ID
+			}
+		}
+	}
 	return s.withProof(ctx, v)
+}
+
+// readerOf answers whether session sessionID may read a project: store.CanRead
+// from its home project, or from none when there is no such session. It looks
+// the session up once, at the first question.
+func (s *Service) readerOf(ctx context.Context, sessionID string) func(project string) (bool, error) {
+	caller, looked := "", false
+	return func(project string) (bool, error) {
+		if !looked && sessionID != "" {
+			sess, found, err := store.SessionByID(ctx, s.cfg.DB, sessionID)
+			if err != nil {
+				return false, err
+			}
+			if found {
+				caller = sess.ProjectSlug
+			}
+		}
+		looked = true
+		return store.CanRead(ctx, s.cfg.DB, caller, project)
+	}
 }
 
 // ChainInfo is a scope warrant's chain as the owner's console shows it.
@@ -774,7 +842,7 @@ func (s *Service) Renewal(ctx context.Context, id string) (RenewalInfo, error) {
 // requester's scope warrant of an action its entry allows whose project its
 // session may read.
 func (s *Service) sharedScope(ctx context.Context, entry config.WarrantRequester, name, sessionID string) func(store.Warrant) (bool, error) {
-	caller, looked := "", false
+	reads := s.readerOf(ctx, sessionID)
 	return func(w store.Warrant) (bool, error) {
 		if w.RequesterAccount == name {
 			return true, nil
@@ -782,16 +850,6 @@ func (s *Service) sharedScope(ctx context.Context, entry config.WarrantRequester
 		if w.Kind != warrant.KindScope || !entry.Allows(w.Catalog, w.Action) {
 			return false, nil
 		}
-		if !looked && sessionID != "" {
-			sess, found, err := store.SessionByID(ctx, s.cfg.DB, sessionID)
-			if err != nil {
-				return false, err
-			}
-			if found {
-				caller = sess.ProjectSlug
-			}
-		}
-		looked = true
-		return store.CanRead(ctx, s.cfg.DB, caller, w.Project)
+		return reads(w.Project)
 	}
 }

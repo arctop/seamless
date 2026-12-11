@@ -1006,6 +1006,52 @@ catalog. It answers the chain's newest signed warrant:</p>
 </tbody>
 </table>
 </div>
+<p><strong>What became of a request.</strong> With <code>pending=true</code> (<code>seam warrant list --chain &lt;id&gt; --pending</code>), the read also answers <code>request</code>: what became of the chain's
+newest request that was never signed and is newer than its newest signed
+warrant, a first request or a renewal, and <code>request_id</code>, that warrant's id,
+unless <code>request</code> is <code>none</code>. A program that tells someone a request waits for
+the owner can stop telling them once it no longer does. Nothing else is added:
+no bytes, no proof, no requester and no reason. Without <code>pending</code> the answer
+has exactly the keys above.</p>
+<div class="code-block" data-lang="json"><pre class="chroma"><code><span class="line"><span class="cl"><span class="p">{</span><span class="nt">&#34;chain&#34;</span><span class="p">:</span> <span class="s2">&#34;01M9...&#34;</span><span class="p">,</span> <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="s2">&#34;none&#34;</span><span class="p">,</span> <span class="nt">&#34;request&#34;</span><span class="p">:</span> <span class="s2">&#34;declined&#34;</span><span class="p">,</span> <span class="nt">&#34;request_id&#34;</span><span class="p">:</span> <span class="s2">&#34;01M9...&#34;</span><span class="p">}</span>
+</span></span></code></pre></div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th><code>request</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>requested</code></td>
+<td>It waits for the owner</td>
+</tr>
+<tr>
+<td><code>declined</code></td>
+<td>The owner declined it</td>
+</tr>
+<tr>
+<td><code>withdrawn</code></td>
+<td>Its requester withdrew it</td>
+</tr>
+<tr>
+<td><code>expired</code></td>
+<td>Its expiry passed before the owner signed it</td>
+</tr>
+<tr>
+<td><code>superseded</code></td>
+<td>It was replaced before the owner acted: changed by a requester (a changed first request starts a chain of its own, under the new warrant's id) or dropped when the executor's catalog changed</td>
+</tr>
+<tr>
+<td><code>none</code></td>
+<td>No such request: the chain's newest warrant is signed, the caller may not read the request (a requester is held to the fence on the request's project, as for the signed warrant), or the chain reads <code>none</code> to this caller</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The executor the chain is addressed to reads it whatever its <code>cleared_for</code>.</p>
 <p>A revocation cannot be proven offline: honor <code>revoked</code> on Seamless's word
 alone. A <code>valid</code> answer, though, is only Seamless's claim until its proof
 verifies against your pinned keys, and a warrant whose <code>expires_at</code> has passed

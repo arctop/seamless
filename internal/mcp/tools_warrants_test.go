@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -41,6 +42,12 @@ const wrCatalog = `{"type":"seamless.warrant-catalog/1","name":"example-code-hos
  "params":{"type":"object","additionalProperties":false,"properties":{"title":{"type":"string","maxLength":200}},"required":["title"]},
  "target":["repo"],"objects":["head"],"preconditions":[],"tiers":["automatic","passkey"],"batchable":true,"max_ttl_s":86400}]}`
 
+// wrScopeCatalog is wrCatalog with a scope action, for the validity read.
+var wrScopeCatalog = wrCatalog[:len(wrCatalog)-len("]}")] + `,
+{"name":"work_scope","kind":"scope","title":"Work in a scope","description":"Lets accounts start sessions.",
+ "params":{"type":"object","additionalProperties":false,"properties":{}},
+ "target":[],"objects":[],"preconditions":[],"tiers":["passkey"],"batchable":false,"max_ttl_s":172800}]}`
+
 type wrRig struct {
 	t          *testing.T
 	ctx        context.Context
@@ -53,8 +60,9 @@ type wrRig struct {
 
 // newWarrantRig serves MCP with a warrants service (peer_auth on) and the
 // feature as given, to the dispatcher, the executor and the owner, each
-// with the view the socket's door builds for its uid.
-func newWarrantRig(t *testing.T, on bool) *wrRig {
+// with the view the socket's door builds for its uid; mutate edits the
+// warrants config first.
+func newWarrantRig(t *testing.T, on bool, mutate ...func(*config.Warrants)) *wrRig {
 	t.Helper()
 	ctx := context.Background()
 	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
@@ -83,6 +91,9 @@ func newWarrantRig(t *testing.T, on bool) *wrRig {
 		Tiers:    map[string]string{wrExecutor + "/create_change": config.WarrantTierAutomatic},
 		MaxBatch: 20, PendingPerRequester: 20, RequestsPerHour: 60,
 		DefaultTTL: config.Duration(24 * time.Hour), ExpiringLead: config.Duration(6 * time.Hour),
+	}
+	for _, m := range mutate {
+		m(&wc)
 	}
 	policy, err = policy.WithExecutors(wc.Executors, resolve)
 	require.NoError(t, err)
@@ -254,4 +265,46 @@ func TestWarrantTools_EndToEnd(t *testing.T) {
 	require.NoError(t, r.db.QueryRowContext(r.ctx, `SELECT COUNT(*) FROM events WHERE kind = ? AND session_id <> '' AND payload LIKE '%warrant_claim%'`,
 		string(core.EventToolCall)).Scan(&sessions))
 	require.Zero(t, sessions, "an executor's call is credited to no session")
+}
+
+// warrant_list chain=<id> answers the plain validity read, key for key, and
+// with pending=true adds request and request_id -- to an executor whose
+// cleared_for is empty, too; pending goes with chain alone.
+func TestWarrantTools_ValidityPending(t *testing.T) {
+	r := newWarrantRig(t, true, func(c *config.Warrants) { c.Executors[0].ClearedFor = nil })
+	callJSON(t, r.ctx, r.executor, mcpserver.WarrantCatalogTool, map[string]any{"catalog": wrScopeCatalog})
+	res := callJSON(t, r.ctx, r.dispatcher, mcpserver.WarrantRequestTool, map[string]any{
+		"catalog": wrExecutor, "action": "work_scope", "params": map[string]any{},
+		"scope": map[string]any{"accounts": []any{wrDispatcher}, "projects": []any{wrProject}, "plans": []any{"example-plan"},
+			"session_budget": 4, "renewal_period_s": 86400},
+		"justification": "a night's work", "session": r.session,
+	})
+	id, _ := res["id"].(string)
+	require.Equal(t, id, res["chain"], "a first scope warrant is its own chain")
+
+	for _, who := range []struct {
+		name string
+		cli  *mcpclient.Client
+		args map[string]any
+	}{{"executor", r.executor, map[string]any{}}, {"requester", r.dispatcher, map[string]any{"session": r.session}}} {
+		plain := map[string]any{"chain": id}
+		pending := map[string]any{"chain": id, "pending": true}
+		maps.Copy(plain, who.args)
+		maps.Copy(pending, who.args)
+		require.Equal(t, map[string]any{"chain": id, "status": "none"},
+			callJSON(t, r.ctx, who.cli, mcpserver.WarrantListTool, plain), who.name)
+		require.Equal(t, map[string]any{"chain": id, "status": "none", "request": "requested", "request_id": id},
+			callJSON(t, r.ctx, who.cli, mcpserver.WarrantListTool, pending), who.name)
+	}
+
+	callJSON(t, r.ctx, r.dispatcher, mcpserver.WarrantWithdrawTool, map[string]any{"id": id, "session": r.session})
+	require.Equal(t, map[string]any{"chain": id, "status": "none", "request": "withdrawn", "request_id": id},
+		callJSON(t, r.ctx, r.executor, mcpserver.WarrantListTool, map[string]any{"chain": id, "pending": true}))
+	unknown := "01M99AG755W5MAGJSTJA26GZT6"
+	require.Equal(t, map[string]any{"chain": unknown, "status": "none", "request": "none"},
+		callJSON(t, r.ctx, r.executor, mcpserver.WarrantListTool, map[string]any{"chain": unknown, "pending": true}))
+
+	isErr, text := callErr(t, r.ctx, r.executor, mcpserver.WarrantListTool, map[string]any{"pending": true})
+	require.True(t, isErr)
+	require.Contains(t, text, "pending goes with chain")
 }

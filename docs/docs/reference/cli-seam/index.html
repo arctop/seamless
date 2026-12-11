@@ -1317,7 +1317,7 @@ A revoked chain is not renewed, and while one renewal waits for the owner a
 second is refused: change the waiting one with <code>--replaces</code>.</p>
 <h3 id="seam_warrant_list">seam warrant list</h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam warrant list <span class="o">[</span>--state STATE<span class="o">]</span> <span class="o">[</span>--limit N<span class="o">]</span> <span class="o">[</span>--json<span class="o">]</span>
-</span></span><span class="line"><span class="cl">seam warrant list --chain ID <span class="o">[</span>--json<span class="o">]</span>
+</span></span><span class="line"><span class="cl">seam warrant list --chain ID <span class="o">[</span>--pending<span class="o">]</span> <span class="o">[</span>--json<span class="o">]</span>
 </span></span></code></pre></div>
 <p>Calls <code>warrant_list</code>: a requester's own warrants, or an executor's, the ones
 addressed to it that it may claim or claimed plus the requested ones its
@@ -1328,7 +1328,11 @@ actions it is listed for, in projects its session may read.</p>
 to the chain's executor and the requesters listed for its catalog: <code>valid</code> (until
 <code>valid_until</code>), <code>expired</code>, <code>revoked</code> or <code>none</code>, and the chain's newest signed
 warrant, whose canonical bytes and proof <code>--json</code> prints for verifying
-(<a href="../../guides/verify-a-warrant/#scope-warrants">how</a>).</p>
+(<a href="../../guides/verify-a-warrant/#scope-warrants">how</a>). <code>--pending</code> adds what became
+of the chain's newest request that was never signed and is newer than its
+newest signed warrant: <code>requested</code>, <code>declined</code>, <code>withdrawn</code>, <code>expired</code>,
+<code>superseded</code> or <code>none</code> (<code>request</code>, and <code>request_id</code> unless <code>none</code>, in
+<code>--json</code>). Without it the answer is exactly the plain read.</p>
 <h3 id="seam_warrant_show">seam warrant show</h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam warrant show &lt;id&gt; <span class="o">[</span>--canonical FILE<span class="o">]</span> <span class="o">[</span>--proof FILE<span class="o">]</span> <span class="o">[</span>--json<span class="o">]</span>
 </span></span></code></pre></div>
