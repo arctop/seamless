@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/retrieve"
@@ -60,7 +61,7 @@ func bdSeed(t *testing.T, db *sql.DB) bdFixture {
 	t.Helper()
 	ctx := context.Background()
 	f := bdFixture{app: lkSeedSession(t, db, "cc/bd-app", "example-app"),
-		agent: lkSeedSession(t, db, "_example_agent:cc/bd-agent", "example-ops"), reader: lkSeedSession(t, db, "cc/bd-reader", "example-app")}
+		agent: bdSeedAccountSession(t, db, "_example_agent", "cc/bd-agent", "example-ops"), reader: lkSeedSession(t, db, "cc/bd-reader", "example-app")}
 	ch, err := store.OpenBoardChannel(ctx, db, store.BoardChannel{Name: "mission-42", HomeProject: "example-app",
 		CreatedSession: f.app, CreatedAt: time.Now().UTC().Add(-time.Hour)})
 	require.NoError(t, err)
@@ -76,6 +77,18 @@ func bdSeed(t *testing.T, db *sql.DB) bdFixture {
 	f.inChannel = bdPost(t, db, store.BoardMessage{Sender: app, ToKind: store.BoardToChannel, ToChannel: ch.ID,
 		Body: "standup in five"}, 10)
 	return f
+}
+
+// bdSeedAccountSession is a restricted account's session, named as its
+// sessions are: "<account>:<name>".
+func bdSeedAccountSession(t *testing.T, db *sql.DB, account, name, project string) string {
+	t.Helper()
+	id, err := core.NewID()
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	require.NoError(t, store.CreateSession(context.Background(), db, core.Session{ID: id, Name: account + ":" + name,
+		ProjectSlug: project, Account: account, Status: core.SessionActive, CreatedAt: now, UpdatedAt: now}))
+	return id
 }
 
 func bdIDs(rows []bdRow) []string {
@@ -127,9 +140,9 @@ func TestBoardPage_ListsAndFilters(t *testing.T) {
 	}
 
 	html := lkGet(t, mux, "/console/board?type=control")
-	require.Contains(t, html, `<form class="board-filters" method="get" action="/console/board" data-seam-query data-seam-auto-submit>`)
-	require.Contains(t, html, `<option value="control" selected>control</option>`)
-	require.Contains(t, html, `<option value="direct">direct messages (3)</option>`)
+	require.Contains(t, html, `<form class="board-filters bd-filters" method="get" action="/console/board" data-seam-query data-seam-auto-submit>`)
+	require.Contains(t, html, `<input type="radio" name="type" value="control" checked><span>Controls</span>`)
+	require.Contains(t, html, `<input type="radio" name="type" value=""><span>Everything</span>`)
 	require.Contains(t, html, `<option value="_example_agent">account _example_agent (2)</option>`)
 	require.Contains(t, html, `id="board-`+f.control.ID+`"`, "id-keyed rows for the morph")
 	require.NotContains(t, html, `id="board-`+f.direct.ID+`"`)
@@ -171,7 +184,7 @@ func TestBoardPage_IsReadOnly(t *testing.T) {
 	db, mux := newConsoleFeatures(t, bdOn)
 	bdSeed(t, db)
 	html := lkGet(t, mux, "/console/board")
-	page := html[strings.Index(html, "data-board>"):]
+	page := html[strings.Index(html, "data-board "):]
 	posts := regexp.MustCompile(`<form[^>]*method="post"[^>]*>`).FindAllString(page, -1)
 	require.Equal(t, []string{`<form class="kit-head-end" method="post" action="/console/board/inbox/read">`}, posts)
 	for _, word := range []string{"board_post</code> as", "name=\"text\"", "Open a channel", "Add member", "Close channel"} {

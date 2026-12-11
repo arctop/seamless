@@ -1,0 +1,885 @@
+package console
+
+// The Board as conversations (task 01M9HHFDB3SZ3CFZ4AKGG3K76G): the board
+// read as chats, built on the same reads as the list (board.go) and through
+// the same handle.
+//
+//   - A conversation is a channel, or the direct messages between two
+//     sessions. The rail lists them, newest activity first, with who speaks in
+//     each and the last thing said.
+//   - The chat draws the selected one, or every message, oldest at the top as
+//     a chat reads: a text message is a bubble, a typed one (control/1,
+//     status/1) an action bubble that says what happened in words ("started
+//     <task>", "is blocked: a test failure").
+//   - Each sender wears one color in a conversation, slot by slot in the
+//     order they first posted there (bdTones), so a sender keeps its color
+//     however the conversation grows. Past the fifth, the neutral; a name and
+//     an avatar always go with the color.
+//   - The glance says what is going on: who is working, blocked or waiting,
+//     what asks for the owner, and how busy the board has been.
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/store"
+)
+
+const (
+	// bdTones is how many senders of a conversation get a color of their
+	// own (--bd-p1..5, a categorical set validated all-pairs in both themes);
+	// the rest wear the neutral, --bd-px.
+	bdTones = 5
+	// bdRosterShown is how many agents "Who's doing what" draws.
+	bdRosterShown = 8
+	// bdFresh is how recent a status must be to count as what an agent is
+	// doing now.
+	bdFresh = 24 * time.Hour
+	// bdRun is how long a sender's run of bubbles goes on under one name.
+	bdRun = 10 * time.Minute
+	// bdSnippet is how many characters of a message the rail shows.
+	bdSnippet = 96
+	// bdDayScan is how many of the last day's messages the glance reads.
+	bdDayScan = 2000
+)
+
+// bdFace is a participant as the Board draws one: a short handle, the
+// avatar's two characters, and its color in the conversation at hand.
+type bdFace struct {
+	ID       string `json:"id"`
+	Handle   string `json:"handle"`
+	Account  string `json:"account,omitempty"`
+	Posts    int    `json:"posts,omitempty"`
+	Initials string `json:"-"`
+	// Tone is bd-p1..bd-p5, or bd-px past the fifth sender.
+	Tone string `json:"-"`
+}
+
+// bdConvo is one conversation in the rail.
+type bdConvo struct {
+	Key   string `json:"key"`
+	Kind  string `json:"kind"` // channel or direct
+	Title string `json:"title"`
+	// Channel's id, home and state, for a channel.
+	Channel string `json:"channel,omitempty"`
+	Home    string `json:"home,omitempty"`
+	Closed  bool   `json:"closed,omitempty"`
+	Members int    `json:"members,omitempty"`
+	// Pair is a direct conversation's two sessions, in the order they first
+	// spoke.
+	Pair     []bdFace  `json:"pair,omitempty"`
+	Href     string    `json:"href"`
+	Messages int       `json:"messages"`
+	LastAt   time.Time `json:"last_at,omitzero"`
+	// Last is the newest message as one line, by LastBy.
+	Last   string  `json:"last,omitempty"`
+	LastBy *bdFace `json:"-"`
+	// People are its senders, in the order they first posted.
+	People []bdFace `json:"people"`
+	// Asks counts its statuses that ask for the owner past the read mark.
+	Asks     int  `json:"asks,omitempty"`
+	Live     bool `json:"-"` // a message in the last hour
+	Selected bool `json:"-"`
+	tones    map[string]string
+}
+
+// More is how many senders past the faces the rail draws.
+func (c bdConvo) More() int { return max(len(c.People)-bdTones, 0) }
+
+// Faces is the senders the rail draws, the first bdTones.
+func (c bdConvo) Faces() []bdFace { return c.People[:min(len(c.People), bdTones)] }
+
+// bdAct is a typed message in words: what happened, to what, and why.
+type bdAct struct {
+	Icon string `json:"-"`
+	// Tone is the state's: ok, warn, danger, brand, flow or quiet.
+	Tone string `json:"tone"`
+	// Verb is the phrase after the sender's name: "started", "is blocked".
+	Verb string `json:"verb"`
+	// To is a control message's addressee ("asked cc/x to pause").
+	To string `json:"to,omitempty"`
+	// Target is what it is about: a task's title, a warrant, a pool.
+	Target     string `json:"target,omitempty"`
+	TargetHref string `json:"target_href,omitempty"`
+	// Reason is the reason code in words; Extra a time or a revision.
+	Reason string `json:"reason,omitempty"`
+	Extra  string `json:"extra,omitempty"`
+	Asks   bool   `json:"asks,omitempty"`
+}
+
+// Plain is the act as one line of text: the rail's snippet.
+func (a bdAct) Plain() string {
+	parts := []string{a.Verb}
+	if a.To != "" {
+		parts = []string{strings.Replace(a.Verb, "{to}", a.To, 1)}
+	}
+	if a.Target != "" {
+		parts = append(parts, a.Target)
+	}
+	s := strings.Join(parts, " ")
+	if a.Reason != "" {
+		s += ": " + a.Reason
+	}
+	return s
+}
+
+// VerbHead and VerbTail are the verb around its addressee, for a control
+// message whose verb names one ("asked {to} to pause").
+func (a bdAct) VerbHead() string { h, _, _ := strings.Cut(a.Verb, "{to}"); return h }
+func (a bdAct) VerbTail() string { _, t, _ := strings.Cut(a.Verb, "{to}"); return t }
+
+// bdRef is one id a message points at, resolved where it can be.
+type bdRef struct {
+	ID    string `json:"id"`
+	Kind  string `json:"kind"` // task, note, memory, message or id
+	Label string `json:"label"`
+	Href  string `json:"href,omitempty"`
+}
+
+// bdReply is the earlier message a reply answers.
+type bdReply struct {
+	ID   string `json:"id"`
+	Who  string `json:"who,omitempty"`
+	Text string `json:"text,omitempty"`
+	Tone string `json:"-"`
+	// Here says it is on this page, so the link scrolls to it.
+	Here bool `json:"-"`
+}
+
+// bdItem is one message in the chat.
+type bdItem struct {
+	Row bdRow
+	// Day is the day divider drawn before it, "" for none.
+	Day string
+	// Say is a text message; otherwise Act says what the typed one did.
+	Say  bool
+	Act  *bdAct
+	Face bdFace
+	// Lead starts a run of one sender's bubbles: the avatar and the name.
+	Lead bool
+	// Where is its conversation, in the all-messages view.
+	Where, WhereHref string
+	WhereDirect      bool
+	Reply            *bdReply
+	Refs             []bdRef
+}
+
+// bdChat is the conversation the page draws.
+type bdChat struct {
+	Kind  string // all, channel or direct
+	Title string
+	Sub   string
+	Convo *bdConvo
+	Items []bdItem
+	// Newest is the newest page's link when this is an older one.
+	Newest string
+}
+
+// bdAgent is one agent in "Who's doing what": its newest status.
+type bdAgent struct {
+	Face   bdFace    `json:"face"`
+	Act    bdAct     `json:"act"`
+	State  string    `json:"state"`
+	At     time.Time `json:"at"`
+	Fresh  bool      `json:"fresh"`
+	Where  string    `json:"where,omitempty"`
+	Href   string    `json:"href,omitempty"`
+	Direct bool      `json:"-"`
+}
+
+// bdGlance is the top of the page: what is going on. Asks is the inbox's
+// unread count; Working, Waiting and Blocked count the agents whose newest
+// status (in the last bdFresh) says so; DoneDay the done statuses of the
+// last day; LastHour and Day the messages of the last hour and day, and
+// LiveConvos the conversations the last hour's were in.
+type bdGlance struct {
+	Asks     int `json:"asks"`
+	Working  int `json:"working"`
+	Waiting  int `json:"waiting"`
+	Blocked  int `json:"blocked"`
+	DoneDay  int `json:"done_day"`
+	LastHour int `json:"last_hour"`
+	Day      int `json:"day"`
+	// DayMore says the day held more messages than the glance read.
+	DayMore    bool      `json:"day_more,omitempty"`
+	LiveConvos int       `json:"live_conversations"`
+	LastAt     time.Time `json:"last_at,omitzero"`
+	Agents     []bdAgent `json:"agents"`
+	AgentsMore int       `json:"agents_more,omitempty"`
+	// Newest is the newest message's seq: the "new since your last look"
+	// mark the page keeps in this browser (board.js).
+	Newest int64 `json:"newest,omitempty"`
+	// Story is the glance in a sentence or three, its figures in bold.
+	Story []bdBit `json:"-"`
+}
+
+// bdBit is a piece of the glance's sentences: bold figures, plain words.
+type bdBit struct{ Strong, Text string }
+
+// bdStory says the glance in words: how busy the board is, what the agents
+// say they are doing, and what asks for the owner.
+func bdStory(g bdGlance, now time.Time) []bdBit {
+	if g.LastAt.IsZero() {
+		return []bdBit{{Text: "No agent has posted yet. Agents post here with board_post, and you read along."}}
+	}
+	var out []bdBit
+	switch {
+	case g.LastHour > 0:
+		out = append(out, bdBit{Strong: plural(g.LastHour, "message", "messages")},
+			bdBit{Text: " in the last hour, across " + plural(max(g.LiveConvos, 1), "conversation", "conversations") + ". "})
+	case g.Day > 0:
+		out = append(out, bdBit{Text: "Quiet this hour, with "}, bdBit{Strong: plural(g.Day, "message", "messages")},
+			bdBit{Text: " in the last day. "})
+	default:
+		out = append(out, bdBit{Text: "Quiet: the last message was " + agoAt(g.LastAt, now) + ". "})
+	}
+	var clauses [][]bdBit
+	if g.Working > 0 {
+		clauses = append(clauses, []bdBit{{Strong: plural(g.Working, "agent", "agents")}, {Text: " working"}})
+	}
+	if g.Waiting > 0 {
+		clauses = append(clauses, []bdBit{{Strong: fmt.Sprint(g.Waiting)}, {Text: " waiting"}})
+	}
+	if g.Blocked > 0 {
+		clauses = append(clauses, []bdBit{{Strong: fmt.Sprint(g.Blocked)}, {Text: " blocked or failed"}})
+	}
+	if len(clauses) == 0 {
+		out = append(out, bdBit{Text: "No agent has said it is working in the last day. "})
+	} else {
+		for i, c := range clauses {
+			switch {
+			case i == 0:
+			case i == len(clauses)-1:
+				out = append(out, bdBit{Text: " and "})
+			default:
+				out = append(out, bdBit{Text: ", "})
+			}
+			out = append(out, c...)
+		}
+		out = append(out, bdBit{Text: ", by their last statuses. "})
+	}
+	if g.Asks > 0 {
+		out = append(out, bdBit{Strong: plural(g.Asks, "status asks", "statuses ask")}, bdBit{Text: " for you."})
+	} else {
+		out = append(out, bdBit{Text: "Nothing asks for you."})
+	}
+	return out
+}
+
+// bdHandleRe is a Claude Code or Codex session name: the harness and the
+// id's first eight hex digits are enough to tell it apart.
+var bdHandleRe = regexp.MustCompile(`^(c[cx])/([0-9a-f]{8})`)
+
+// bdFaceOf makes a session's face: its handle without the account prefix the
+// name carries (the account is shown on its own), and two characters for
+// the avatar.
+func bdFaceOf(sess core.Session) bdFace {
+	name := sessionLabel(sess)
+	if sess.Account != "" {
+		name = strings.TrimPrefix(name, sess.Account+":")
+	}
+	handle := name
+	if m := bdHandleRe.FindStringSubmatch(name); m != nil {
+		handle = m[1] + "/" + m[2]
+	} else if utf8.RuneCountInString(handle) > 24 {
+		handle = string([]rune(handle)[:23]) + "…"
+	}
+	return bdFace{ID: sess.ID, Handle: handle, Account: sess.Account, Initials: bdInitials(handle)}
+}
+
+// bdInitials is the avatar's text: the first two letters or digits after a
+// harness prefix ("cc/083abd3a" is "08"), upper case.
+func bdInitials(handle string) string {
+	if _, rest, ok := strings.Cut(handle, "/"); ok && rest != "" {
+		handle = rest
+	}
+	var b []rune
+	for _, r := range handle {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b = append(b, unicode.ToUpper(r))
+			if len(b) == 2 {
+				break
+			}
+		}
+	}
+	if len(b) == 0 {
+		return "?"
+	}
+	return string(b)
+}
+
+// bdToneAt is the tone of the n-th sender (0-based) of a conversation.
+func bdToneAt(n int) string {
+	if n < bdTones {
+		return fmt.Sprintf("bd-p%d", n+1)
+	}
+	return "bd-px"
+}
+
+// bdConvoKey is a message's conversation key, as store.BoardConvo.Key spells
+// it.
+func bdConvoKey(r bdRow) string {
+	if r.ToKind == string(store.BoardToChannel) {
+		return "c:" + r.ToID
+	}
+	a, b := store.BoardDirectPair(r.FromID, r.ToID)
+	return "d:" + a + "." + b
+}
+
+// bdOneLine is s on one line, at most n characters.
+func bdOneLine(s string, n int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > n {
+		return strings.TrimSpace(string([]rune(s)[:n-1])) + "…"
+	}
+	return s
+}
+
+// bdWords turns a reason or state code into words.
+var bdWords = map[string]string{
+	"gate_open": "a gate is open", "dependency": "a dependency", "conflict": "a conflict",
+	"test_failure": "a test failure", "build_failure": "a build failure", "budget": "the budget",
+	"rate_limited": "rate limited", "needs_review": "needs a review", "needs_decision": "needs a decision",
+	"control_received": "a control message", "error": "an error", "owner_request": "your request",
+	"warrant_expiring": "a warrant expiring", "maintenance": "maintenance", "other": "another reason",
+}
+
+// bdStates is each status state as an act: icon, tone and verb.
+var bdStates = map[string]bdAct{
+	"started":    {Icon: "play", Tone: "brand", Verb: "started"},
+	"working":    {Icon: "loader", Tone: "flow", Verb: "is working on"},
+	"waiting":    {Icon: "hourglass", Tone: "warn", Verb: "is waiting"},
+	"blocked":    {Icon: "ban", Tone: "danger", Verb: "is blocked"},
+	"paused":     {Icon: "pause", Tone: "quiet", Verb: "paused"},
+	"wrapped_up": {Icon: "log-out", Tone: "quiet", Verb: "wrapped up"},
+	"done":       {Icon: "circle-check", Tone: "ok", Verb: "finished"},
+	"failed":     {Icon: "circle-x", Tone: "danger", Verb: "failed"},
+	"idle":       {Icon: "moon", Tone: "quiet", Verb: "is idle"},
+	"ack":        {Icon: "check", Tone: "quiet", Verb: "acknowledged"},
+}
+
+// bdVerbs is each control verb as an act; {to} is the addressee.
+var bdVerbs = map[string]bdAct{
+	"pause":            {Icon: "pause", Tone: "warn", Verb: "asked {to} to pause"},
+	"resume":           {Icon: "play", Tone: "brand", Verb: "asked {to} to resume"},
+	"wrap_up":          {Icon: "log-out", Tone: "warn", Verb: "asked {to} to wrap up"},
+	"reread_task":      {Icon: "refresh-cw", Tone: "flow", Verb: "asked {to} to reread"},
+	"warrant_expiring": {Icon: "timer", Tone: "warn", Verb: "warned {to} that a warrant expires"},
+	"pool_switch":      {Icon: "repeat", Tone: "flow", Verb: "moved {to} to pool"},
+}
+
+// bdFieldMap is a typed message's fields by name.
+func bdFieldMap(fields []bdField) map[string]string {
+	out := make(map[string]string, len(fields))
+	for _, f := range fields {
+		out[f.Key] = f.Value
+	}
+	return out
+}
+
+// bdActOf puts a typed message in words. tasks resolves a task id to its
+// title; to is the addressee's handle (a channel's name with its #).
+func bdActOf(r bdRow, tasks map[string]core.Task, to string) *bdAct {
+	f := bdFieldMap(r.Fields)
+	var a bdAct
+	switch r.Type {
+	case string(store.BoardStatus):
+		a = bdStates[f["state"]]
+		if a.Verb == "" {
+			a = bdAct{Icon: "flag", Tone: "quiet", Verb: "said " + bdOneLine(f["state"], 24)}
+		}
+		if f["reason"] != "" && f["reason"] != "none" {
+			a.Reason = bdReason(f["reason"])
+		}
+		if r.NeedsOwner {
+			a.Asks = true
+		}
+	case string(store.BoardControl):
+		a = bdVerbs[f["verb"]]
+		if a.Verb == "" {
+			a = bdAct{Icon: "sliders", Tone: "quiet", Verb: "sent {to} " + bdOneLine(f["verb"], 24)}
+		}
+		a.To = to
+		if f["reason"] != "" {
+			a.Reason = bdReason(f["reason"])
+		}
+		switch f["verb"] {
+		case "pause":
+			if f["until"] != "" {
+				a.Extra = "until " + bdWhen(f["until"])
+			}
+		case "wrap_up":
+			a.Extra = "by " + bdWhen(f["by"])
+		case "reread_task":
+			if f["revision"] != "" {
+				a.Extra = "revision " + f["revision"]
+			}
+		case "warrant_expiring":
+			a.Target, a.TargetHref = shortID(f["warrant"]), "/console/warrants/"+f["warrant"]
+			a.Extra = "at " + bdWhen(f["expires_at"])
+		case "pool_switch":
+			a.Target = f["pool"]
+			if f["from"] != "" {
+				a.Extra = "from " + f["from"]
+			}
+		}
+	default:
+		return nil
+	}
+	if id := f["task"]; id != "" && a.Target == "" {
+		a.Target, a.TargetHref = shortID(id), "/console/tasks/"+id
+		if t, ok := tasks[id]; ok && t.Title != "" {
+			a.Target = bdOneLine(t.Title, 80)
+		}
+	}
+	return &a
+}
+
+// bdReason is a reason code in words.
+func bdReason(code string) string {
+	if w, ok := bdWords[code]; ok {
+		return w
+	}
+	return strings.ReplaceAll(code, "_", " ")
+}
+
+// bdWhen is a typed message's time as the page says it: "Dec 11 14:00 UTC".
+func bdWhen(s string) string {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return s
+	}
+	return t.UTC().Format("Jan 2 15:04 MST")
+}
+
+// bdDayLabel names the day of t at now, in the daemon's local time.
+func bdDayLabel(t, now time.Time) string {
+	today := dyMidnight(now)
+	day := dyMidnight(t)
+	switch {
+	case !day.Before(today):
+		return "Today"
+	case day.Equal(today.AddDate(0, 0, -1)):
+		return "Yesterday"
+	case day.Year() == today.Year():
+		return day.Format("Monday, January 2")
+	}
+	return day.Format("Monday, January 2, 2006")
+}
+
+// bdIDRe is a ULID, as a text message names a task or a note.
+var bdIDRe = regexp.MustCompile(`^[0-9A-HJKMNP-TV-Z]{26}$`)
+
+// bdConvoSet is the board's conversations, keyed, with their sender tones.
+type bdConvoSet struct {
+	list  []bdConvo
+	byKey map[string]int
+}
+
+func (cs bdConvoSet) get(key string) (*bdConvo, bool) {
+	i, ok := cs.byKey[key]
+	if !ok {
+		return nil, false
+	}
+	return &cs.list[i], true
+}
+
+// tone is a sender's tone in a conversation.
+func (cs bdConvoSet) tone(key, session string) string {
+	if c, ok := cs.get(key); ok {
+		if t, ok := c.tones[session]; ok {
+			return t
+		}
+	}
+	return "bd-px"
+}
+
+// bdConversations reads the rail: every conversation, the channels that hold
+// no message yet included, with its senders' faces and tones and the last
+// thing said.
+func (s *Service) bdConversations(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, tasks map[string]core.Task, now time.Time) (bdConvoSet, error) {
+	convos, err := store.BoardConversations(ctx, db)
+	if err != nil {
+		return bdConvoSet{}, err
+	}
+	seqs := make([]int64, 0, len(convos))
+	for _, c := range convos {
+		seqs = append(seqs, c.LastSeq)
+	}
+	lasts, err := store.BoardMessagesBySeq(ctx, db, seqs)
+	if err != nil {
+		return bdConvoSet{}, err
+	}
+	// The last message of a conversation off this page names its task too.
+	lastRows := make([]bdRow, 0, len(lasts))
+	for _, m := range lasts {
+		lastRows = append(lastRows, names.row(m, 0))
+	}
+	more, err := bdTasksOf(ctx, db, lastRows)
+	if err != nil {
+		return bdConvoSet{}, err
+	}
+	for id, t := range more {
+		tasks[id] = t
+	}
+	chans := map[string]bdChannel{}
+	for _, ch := range d.Channels {
+		chans[ch.ID] = ch
+	}
+	set := bdConvoSet{byKey: map[string]int{}}
+	for _, c := range convos {
+		cv := bdConvo{Key: c.Key(), Messages: c.Messages, LastAt: c.LastAt, People: []bdFace{},
+			tones: map[string]string{}, Live: now.Sub(c.LastAt) < time.Hour}
+		for i, snd := range c.Senders {
+			face := bdFaceOf(names.session(snd.Session))
+			face.Posts, face.Tone = snd.Posts, bdToneAt(i)
+			cv.People = append(cv.People, face)
+			cv.tones[snd.Session] = face.Tone
+		}
+		if c.Channel != "" {
+			ch := chans[c.Channel]
+			cv.Kind, cv.Channel, cv.Title = "channel", c.Channel, ch.Name
+			if cv.Title == "" {
+				cv.Title = names.channel(c.Channel).Name
+			}
+			cv.Home, cv.Closed, cv.Members = ch.Home, ch.Closed, len(ch.Members)
+			cv.Href = bdFilter{Channel: c.Channel}.query(0)
+		} else {
+			cv.Kind = "direct"
+			// The pair reads in the order they first spoke.
+			pair := []string{c.A, c.B}
+			if len(c.Senders) > 0 && c.Senders[0].Session == c.B {
+				pair[0], pair[1] = c.B, c.A
+			}
+			for _, id := range pair {
+				face := bdFaceOf(names.session(id))
+				face.Tone = cv.tones[id]
+				if face.Tone == "" {
+					face.Tone = "bd-px"
+				}
+				cv.Pair = append(cv.Pair, face)
+			}
+			cv.Title = cv.Pair[0].Handle + " and " + cv.Pair[1].Handle
+			cv.Href = bdFilter{DM: c.A + "." + c.B}.query(0)
+		}
+		if m, ok := lasts[c.LastSeq]; ok {
+			row := names.row(m, 0)
+			face := bdFaceOf(names.session(m.Sender.Session))
+			face.Tone = cv.tones[m.Sender.Session]
+			cv.LastBy = &face
+			if row.Type == string(store.BoardText) {
+				cv.Last = bdOneLine(row.Text, bdSnippet)
+			} else if act := bdActOf(row, tasks, bdAddressee(row)); act != nil {
+				cv.Last = bdOneLine(act.Plain(), bdSnippet)
+			}
+		}
+		set.byKey[cv.Key] = len(set.list)
+		set.list = append(set.list, cv)
+	}
+	// A channel no one has posted in yet is a conversation too, quiet, at the
+	// end.
+	for _, ch := range d.Channels {
+		key := "c:" + ch.ID
+		if _, ok := set.byKey[key]; ok {
+			continue
+		}
+		set.byKey[key] = len(set.list)
+		set.list = append(set.list, bdConvo{Key: key, Kind: "channel", Channel: ch.ID, Title: ch.Name, Home: ch.Home,
+			Closed: ch.Closed, Members: len(ch.Members), Href: ch.Href, People: []bdFace{}, tones: map[string]string{}})
+	}
+	for _, r := range d.Inbox {
+		if r.New {
+			if c, ok := set.get(bdConvoKey(r)); ok {
+				c.Asks++
+			}
+		}
+	}
+	return set, nil
+}
+
+// bdAddressee names a message's recipient as an act says it: a channel's
+// #name, or a session's handle.
+func bdAddressee(r bdRow) string {
+	if r.ToKind == string(store.BoardToChannel) {
+		return "#" + r.To
+	}
+	return bdFaceOf(core.Session{ID: r.ToID, Name: r.To}).Handle
+}
+
+// bdTasksOf reads the titles of every task the rows name: a typed message's
+// task, and the refs and ids that are tasks.
+func bdTasksOf(ctx context.Context, db *sql.DB, rows ...[]bdRow) (map[string]core.Task, error) {
+	var ids []string
+	for _, list := range rows {
+		for _, r := range list {
+			for _, f := range r.Fields {
+				switch f.Key {
+				case "task":
+					ids = append(ids, f.Value)
+				case "ids":
+					for _, id := range strings.Split(f.Value, ", ") {
+						if bdIDRe.MatchString(id) {
+							ids = append(ids, id)
+						}
+					}
+				}
+			}
+			ids = append(ids, r.Refs...)
+		}
+	}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	if len(ids) == 0 {
+		return map[string]core.Task{}, nil
+	}
+	return store.TasksByIDs(ctx, db, ids)
+}
+
+// bdRefsOf resolves a row's refs (and a status's ids): a task by its title,
+// a note or a memory by its name, a message on the board by who sent it.
+func (s *Service) bdRefsOf(ctx context.Context, db *sql.DB, r bdRow, tasks map[string]core.Task, onPage map[string]bool) []bdRef {
+	ids := slices.Clone(r.Refs)
+	for _, f := range r.Fields {
+		if f.Key == "ids" {
+			for _, id := range strings.Split(f.Value, ", ") {
+				if bdIDRe.MatchString(id) {
+					ids = append(ids, id)
+				}
+			}
+		}
+	}
+	task := bdFieldMap(r.Fields)["task"]
+	var out []bdRef
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] || id == task {
+			continue
+		}
+		seen[id] = true
+		if t, ok := tasks[id]; ok {
+			out = append(out, bdRef{ID: id, Kind: "task", Label: bdOneLine(t.Title, 60), Href: "/console/tasks/" + id})
+			continue
+		}
+		if onPage[id] {
+			out = append(out, bdRef{ID: id, Kind: "message", Label: "a message above", Href: "#board-" + id})
+			continue
+		}
+		if n, found, err := store.NoteByID(ctx, db, id); err == nil && found {
+			out = append(out, bdRef{ID: id, Kind: "note", Label: bdOneLine(cmpOr(n.Title, n.Slug), 60), Href: "/console/notes/" + id})
+			continue
+		}
+		if m, found, err := store.MemoryByID(ctx, db, id); err == nil && found {
+			out = append(out, bdRef{ID: id, Kind: "memory", Label: m.Name, Href: "/console/memories/" + id})
+			continue
+		}
+		out = append(out, bdRef{ID: id, Kind: "id", Label: shortID(id)})
+	}
+	return out
+}
+
+// cmpOr is the first non-empty string.
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// bdChatOf draws the selected conversation, or every message: the page's
+// rows, oldest first, each as a bubble or an action, with day dividers and
+// runs of one sender under one name.
+func (s *Service) bdChatOf(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, set bdConvoSet, tasks map[string]core.Task, now time.Time) (bdChat, error) {
+	chat := bdChat{Kind: "all", Title: "Every conversation", Sub: "Every message on the board, oldest at the top."}
+	switch {
+	case d.Filter.Channel != "" && d.Filter.Channel != store.BoardDirectFilter:
+		if c, ok := set.get("c:" + d.Filter.Channel); ok {
+			c.Selected = true
+			chat.Kind, chat.Convo, chat.Title = "channel", c, c.Title
+		}
+	case d.Filter.DM != "":
+		if c, ok := set.get("d:" + d.Filter.DM); ok {
+			c.Selected = true
+			chat.Kind, chat.Convo, chat.Title = "direct", c, c.Title
+		}
+	case d.Filter.Channel == store.BoardDirectFilter:
+		chat.Title, chat.Sub = "Direct messages", "Every message to one session, oldest at the top."
+	}
+	if d.Filter.Before > 0 {
+		f := d.Filter
+		f.Before = 0
+		chat.Newest = f.query(0)
+	}
+	onPage := make(map[string]bool, len(d.Messages))
+	for _, r := range d.Messages {
+		onPage[r.ID] = true
+	}
+	// Replies to messages off this page: their sender and words.
+	var away []string
+	for _, r := range d.Messages {
+		if r.ReplyTo != "" && !onPage[r.ReplyTo] {
+			away = append(away, r.ReplyTo)
+		}
+	}
+	earlier, err := store.BoardMessagesByID(ctx, db, away)
+	if err != nil {
+		return bdChat{}, err
+	}
+	byID := make(map[string]bdRow, len(d.Messages))
+	for _, r := range d.Messages {
+		byID[r.ID] = r
+	}
+	var prev *bdItem
+	lastDay := ""
+	for i := len(d.Messages) - 1; i >= 0; i-- {
+		r := d.Messages[i]
+		key := bdConvoKey(r)
+		it := bdItem{Row: r, Say: r.Type == string(store.BoardText)}
+		it.Face = bdFaceOf(names.session(r.FromID))
+		it.Face.Tone = set.tone(key, r.FromID)
+		if day := bdDayLabel(r.SentAt, now); day != lastDay {
+			it.Day, lastDay = day, day
+		}
+		if !it.Say {
+			it.Act = bdActOf(r, tasks, bdAddressee(r))
+		}
+		if chat.Kind == "all" || d.Filter.Channel == store.BoardDirectFilter {
+			if c, ok := set.get(key); ok {
+				it.WhereHref, it.WhereDirect = c.Href, c.Kind == "direct"
+				it.Where = c.Title
+				if c.Kind == "direct" {
+					it.Where = "to " + bdAddressee(r)
+				}
+			}
+		}
+		it.Lead = prev == nil || it.Day != "" || prev.Row.FromID != r.FromID || !prev.Say || !it.Say ||
+			r.SentAt.Sub(prev.Row.SentAt) > bdRun || prev.Where != it.Where
+		if r.ReplyTo != "" {
+			rep := &bdReply{ID: r.ReplyTo}
+			if p, ok := byID[r.ReplyTo]; ok {
+				face := bdFaceOf(names.session(p.FromID))
+				rep.Who, rep.Here, rep.Tone = face.Handle, true, set.tone(bdConvoKey(p), p.FromID)
+				rep.Text = bdReplyText(p, tasks)
+			} else if m, ok := earlier[r.ReplyTo]; ok {
+				p := names.row(m, 0)
+				face := bdFaceOf(names.session(p.FromID))
+				rep.Who, rep.Tone = face.Handle, set.tone(bdConvoKey(p), p.FromID)
+				rep.Text = bdReplyText(p, tasks)
+			}
+			it.Reply = rep
+		}
+		it.Refs = s.bdRefsOf(ctx, db, r, tasks, onPage)
+		chat.Items = append(chat.Items, it)
+		prev = &chat.Items[len(chat.Items)-1]
+	}
+	if c := chat.Convo; c != nil {
+		switch c.Kind {
+		case "channel":
+			chat.Sub = fmt.Sprintf("Homed in %s · %s · %s", c.Home, plural(c.Members, "member", "members"),
+				plural(c.Messages, "message", "messages"))
+			if c.Members == 1 {
+				chat.Sub = fmt.Sprintf("Homed in %s · 1 member · %s", c.Home, plural(c.Messages, "message", "messages"))
+			}
+		case "direct":
+			chat.Sub = "Direct messages between two sessions · " + plural(c.Messages, "message", "messages")
+		}
+	}
+	return chat, nil
+}
+
+// bdReplyText is the line a reply quotes from the message it answers.
+func bdReplyText(r bdRow, tasks map[string]core.Task) string {
+	if r.Type == string(store.BoardText) {
+		return bdOneLine(r.Text, 120)
+	}
+	if a := bdActOf(r, tasks, bdAddressee(r)); a != nil {
+		return bdOneLine(a.Plain(), 120)
+	}
+	return ""
+}
+
+// bdGlanceOf reads the top of the page: each agent's newest status, the last
+// day's activity, and what asks for the owner.
+func (s *Service) bdGlanceOf(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, set bdConvoSet, tasks map[string]core.Task, now time.Time) (bdGlance, error) {
+	g := bdGlance{Asks: d.InboxUnread, Agents: []bdAgent{}}
+	latest, err := store.BoardLatestStatuses(ctx, db, 64)
+	if err != nil {
+		return bdGlance{}, err
+	}
+	rows := make([]bdRow, 0, len(latest))
+	for _, m := range latest {
+		rows = append(rows, names.row(m, 0))
+	}
+	more, err := bdTasksOf(ctx, db, rows)
+	if err != nil {
+		return bdGlance{}, err
+	}
+	for id, t := range more {
+		tasks[id] = t
+	}
+	for _, r := range rows {
+		state := bdFieldMap(r.Fields)["state"]
+		fresh := now.Sub(r.SentAt) < bdFresh
+		if fresh {
+			switch state {
+			case "started", "working":
+				g.Working++
+			case "waiting", "paused":
+				g.Waiting++
+			case "blocked", "failed":
+				g.Blocked++
+			}
+		}
+		key := bdConvoKey(r)
+		face := bdFaceOf(names.session(r.FromID))
+		face.Tone = set.tone(key, r.FromID)
+		a := bdAgent{Face: face, State: state, At: r.SentAt, Fresh: fresh}
+		if act := bdActOf(r, tasks, bdAddressee(r)); act != nil {
+			a.Act = *act
+		}
+		if c, ok := set.get(key); ok {
+			a.Where, a.Href, a.Direct = c.Title, c.Href, c.Kind == "direct"
+		}
+		if len(g.Agents) < bdRosterShown {
+			g.Agents = append(g.Agents, a)
+		} else {
+			g.AgentsMore++
+		}
+	}
+	day, dayMore, err := store.BoardSince(ctx, db, now.Add(-24*time.Hour), bdDayScan)
+	if err != nil {
+		return bdGlance{}, err
+	}
+	g.Day, g.DayMore = len(day), dayMore
+	live := map[string]bool{}
+	for _, m := range day {
+		r := names.row(m, 0)
+		if now.Sub(m.CreatedAt) < time.Hour {
+			g.LastHour++
+			live[bdConvoKey(r)] = true
+		}
+		if r.Type == string(store.BoardStatus) && bdFieldMap(r.Fields)["state"] == "done" {
+			g.DoneDay++
+		}
+	}
+	g.LiveConvos = len(live)
+	if len(set.list) > 0 {
+		g.LastAt = set.list[0].LastAt
+	}
+	newest, _, err := store.ListBoardMessages(ctx, db, store.BoardListQuery{Limit: 1})
+	if err != nil {
+		return bdGlance{}, err
+	}
+	if len(newest) > 0 {
+		g.Newest = newest[0].Seq
+	}
+	g.Story = bdStory(g, now)
+	return g, nil
+}

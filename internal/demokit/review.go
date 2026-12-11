@@ -112,7 +112,8 @@ type ReviewItem struct {
 // is its map, for the demoseed summary and the tests.
 type ReviewFixture struct {
 	// Fleet is the console-fleet seed's summary, counted after the review
-	// layer: the same two lines the default mode prints.
+	// layer and before its board: the same two lines the default mode
+	// prints.
 	Fleet string
 	// Items is every state, in the order of the ReviewState constants.
 	Items []ReviewItem
@@ -143,16 +144,40 @@ func (fx ReviewFixture) Summary() string {
 // returns the map of what the layer seeded. Like SeedConsoleFleet it stops the
 // process on a broken fleet; a failure in the layer is returned.
 func (s *Seeder) SeedReview() (ReviewFixture, error) {
+	r, err := s.seedReview()
+	if err != nil {
+		return ReviewFixture{}, err
+	}
+	if err := r.boardLast(); err != nil {
+		return ReviewFixture{}, err
+	}
+	return r.fx, nil
+}
+
+// seedReview seeds the console fleet and the review layer but its board,
+// which goes in after every other layer (boardLast).
+func (s *Seeder) seedReview() (*reviewSeeder, error) {
 	s.consoleFleet()
 	r := &reviewSeeder{
 		s: s, ctx: s.ctx, rng: rand.New(rand.NewSource(reviewSeed)), now: s.now,
 		sessions: map[string]core.Session{}, tasks: map[string]core.Task{}, mems: map[string]core.Memory{},
 	}
 	if err := r.seed(); err != nil {
-		return ReviewFixture{}, fmt.Errorf("demokit: review: %w", err)
+		return nil, fmt.Errorf("demokit: review: %w", err)
 	}
 	r.fx.Fleet = s.fleetSummary()
-	return r.fx, nil
+	return r, nil
+}
+
+// boardLast seeds the review layer's board conversations. They are the
+// board's newest messages, and the board orders messages as they were
+// posted, so they go in last: after the scale layer's older traffic too.
+func (r *reviewSeeder) boardLast() error {
+	if err := r.board(); err != nil {
+		return fmt.Errorf("demokit: review: %w", err)
+	}
+	r.sortItems()
+	return nil
 }
 
 // reviewSeeder is one SeedReview run.
@@ -178,10 +203,15 @@ func (r *reviewSeeder) seed() error {
 			return err
 		}
 	}
+	r.sortItems()
+	return nil
+}
+
+// sortItems puts the items in Summary's order.
+func (r *reviewSeeder) sortItems() {
 	slices.SortStableFunc(r.fx.Items, func(a, b ReviewItem) int {
 		return cmp.Compare(slices.Index(reviewStates, a.State), slices.Index(reviewStates, b.State))
 	})
-	return nil
 }
 
 // reviewStates is every state, in Summary's order.
@@ -192,7 +222,7 @@ var reviewStates = []ReviewState{
 	ReviewPlanAwaiting,
 	ReviewProjectsQuiet, ReviewProjectsStarred, ReviewProjectRetired, ReviewProjectConfidential,
 	ReviewSessionsLive, ReviewSessionsMany, ReviewMishaps, ReviewMishapInsight, ReviewHeldWrite, ReviewLockRequested,
-	ReviewUsageLedger,
+	ReviewUsageLedger, ReviewBoard,
 }
 
 func (r *reviewSeeder) add(state ReviewState, page, detail string, ids ...string) {

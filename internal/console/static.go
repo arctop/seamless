@@ -97,12 +97,14 @@ var staticFiles = staticSet{
 	"shell.js":        newStaticFile(jsType, shellJS),
 	"panel.js":        newStaticFile(jsType, panelJS),
 	// One page's script each: the Overview's knowledge sky, the System
-	// page's orrery, the Privacy page, Settings > Backups and the Diary.
+	// page's orrery, the Privacy page, Settings > Backups, the Diary and
+	// the Board.
 	"sky.js":     newStaticFile(jsType, skyJS),
 	"orrery.js":  newStaticFile(jsType, orreryJS),
 	"privacy.js": newStaticFile(jsType, privacyJS),
 	"backups.js": newStaticFile(jsType, backupsJS),
 	"diary.js":   newStaticFile(jsType, diaryJS),
+	"board.js":   newStaticFile(jsType, boardJS),
 	// The WebAuthn helpers the passkey ceremonies share, and the browser
 	// key's script (browserproof), which a page loads while an unlock or a
 	// sign-in needs it and the service worker imports unversioned.

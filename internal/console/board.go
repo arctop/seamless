@@ -106,13 +106,25 @@ type bdFilter struct {
 	Sender  string `json:"sender,omitempty"`
 	Account string `json:"account,omitempty"`
 	Channel string `json:"channel,omitempty"`
-	Type    string `json:"type,omitempty"`
-	Before  int64  `json:"before,omitempty"`
+	// DM is a direct conversation, its two sessions' ids joined by a dot,
+	// the lesser first.
+	DM     string `json:"dm,omitempty"`
+	Type   string `json:"type,omitempty"`
+	Before int64  `json:"before,omitempty"`
 }
 
 // active reports whether any filter is set.
 func (f bdFilter) active() bool {
-	return f.Sender != "" || f.Account != "" || f.Channel != "" || f.Type != ""
+	return f.Sender != "" || f.Account != "" || f.Channel != "" || f.DM != "" || f.Type != ""
+}
+
+// pair is DM's two sessions, empty for none.
+func (f bdFilter) pair() [2]string {
+	a, b, ok := strings.Cut(f.DM, ".")
+	if !ok {
+		return [2]string{}
+	}
+	return [2]string{a, b}
 }
 
 // bdPageData is the Board screen's payload, and its JSON.
@@ -132,13 +144,23 @@ type bdPageData struct {
 	// Total counts every message the board holds that this browser may see.
 	Total    int         `json:"total"`
 	Channels []bdChannel `json:"channels"`
-	Filter   bdFilter    `json:"filter"`
-	Filtered bool        `json:"filtered,omitempty"`
-	Senders  []bdOption  `json:"-"`
-	Accounts []bdOption  `json:"-"`
-	ChanOpts []bdOption  `json:"-"`
-	Types    []bdOption  `json:"-"`
-	Clear    string      `json:"-"`
+	// Conversations are the board as chats (board_chat.go): every channel
+	// and every direct pair, newest activity first; Glance says what is going
+	// on. Chat is the selected conversation, oldest first, for the page.
+	Conversations []bdConvo `json:"conversations"`
+	Glance        bdGlance  `json:"glance"`
+	Chat          bdChat    `json:"-"`
+	// InboxItems are Inbox as the page draws them: each status in words.
+	InboxItems []bdItem   `json:"-"`
+	Filter     bdFilter   `json:"filter"`
+	Filtered   bool       `json:"filtered,omitempty"`
+	Senders    []bdOption `json:"-"`
+	Accounts   []bdOption `json:"-"`
+	Types      []bdOption `json:"-"`
+	// Narrowed is a type, sender or account filter set; Clear drops those
+	// and keeps the conversation picked.
+	Narrowed bool   `json:"-"`
+	Clear    string `json:"-"`
 }
 
 // bdTypes are the message types the type filter takes.
@@ -147,9 +169,20 @@ var bdTypes = []string{string(store.BoardText), string(store.BoardControl), stri
 // boardFilterOf reads and checks the page's query.
 func boardFilterOf(q url.Values) (bdFilter, error) {
 	f := bdFilter{Sender: strings.TrimSpace(q.Get("sender")), Account: strings.TrimSpace(q.Get("account")),
-		Channel: strings.TrimSpace(q.Get("channel")), Type: strings.TrimSpace(q.Get("type"))}
+		Channel: strings.TrimSpace(q.Get("channel")), DM: strings.TrimSpace(q.Get("dm")), Type: strings.TrimSpace(q.Get("type"))}
 	if f.Type != "" && !slices.Contains(bdTypes, f.Type) {
 		return bdFilter{}, fmt.Errorf("type must be one of %s, got %q", strings.Join(bdTypes, ", "), f.Type)
+	}
+	if f.DM != "" {
+		a, b, ok := strings.Cut(f.DM, ".")
+		if !ok || a == "" || b == "" || a == b || strings.Contains(b, ".") {
+			return bdFilter{}, fmt.Errorf("dm must be two sessions' ids joined by a dot, got %q", f.DM)
+		}
+		if f.Channel != "" {
+			return bdFilter{}, fmt.Errorf("dm and channel pick a conversation each: send one")
+		}
+		a, b = store.BoardDirectPair(a, b)
+		f.DM = a + "." + b
 	}
 	if raw := strings.TrimSpace(q.Get("before")); raw != "" {
 		n, err := strconv.ParseInt(raw, 10, 64)
@@ -165,7 +198,7 @@ func boardFilterOf(q url.Values) (bdFilter, error) {
 // none).
 func (f bdFilter) query(before int64) string {
 	v := url.Values{}
-	for k, val := range map[string]string{"sender": f.Sender, "account": f.Account, "channel": f.Channel, "type": f.Type} {
+	for k, val := range map[string]string{"sender": f.Sender, "account": f.Account, "channel": f.Channel, "dm": f.DM, "type": f.Type} {
 		if val != "" {
 			v.Set(k, val)
 		}
@@ -318,7 +351,7 @@ func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 		return bdPageData{}, err
 	}
 	d := bdPageData{Inbox: []bdRow{}, Messages: []bdRow{}, Channels: []bdChannel{}, Filter: f, Filtered: f.active(),
-		Clear: boardPath}
+		Narrowed: f.Sender != "" || f.Account != "" || f.Type != "", Clear: bdFilter{Channel: f.Channel, DM: f.DM}.query(0)}
 	inbox, _, err := store.ListBoardMessages(ctx, db, store.BoardListQuery{NeedsOwner: true, Limit: boardInboxShown})
 	if err != nil {
 		return bdPageData{}, err
@@ -335,7 +368,7 @@ func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 		return bdPageData{}, err
 	}
 	msgs, more, err := store.ListBoardMessages(ctx, db, store.BoardListQuery{Sender: f.Sender, Account: f.Account,
-		Channel: f.Channel, Type: store.BoardMessageType(f.Type), Before: f.Before, Limit: boardPageSize})
+		Channel: f.Channel, Pair: f.pair(), Type: store.BoardMessageType(f.Type), Before: f.Before, Limit: boardPageSize})
 	if err != nil {
 		return bdPageData{}, err
 	}
@@ -381,24 +414,53 @@ func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 	if err != nil {
 		return bdPageData{}, err
 	}
-	direct := d.Total
 	for _, t := range tallies {
-		direct -= t.Messages
 		members := make([]string, 0, len(t.MemberIDs))
 		for _, id := range t.MemberIDs {
 			members = append(members, sessionLabel(names.session(id)))
 		}
 		d.Channels = append(d.Channels, bdChannel{ID: t.ID, Name: t.Name, Home: t.HomeProject, Members: members,
 			Messages: t.Messages, Closed: t.ClosedAt != nil, Href: bdFilter{Channel: t.ID}.query(0)})
-		d.ChanOpts = append(d.ChanOpts, bdOption{Value: t.ID, Label: t.Name + " (" + t.HomeProject + ")",
-			Count: t.Messages, Selected: t.ID == f.Channel})
 	}
-	d.ChanOpts = append([]bdOption{{Value: store.BoardDirectFilter, Label: "direct messages", Count: max(direct, 0),
-		Selected: f.Channel == store.BoardDirectFilter}}, d.ChanOpts...)
 	for _, typ := range bdTypes {
 		d.Types = append(d.Types, bdOption{Value: typ, Label: typ, Selected: typ == f.Type})
 	}
+	if err := s.bdChats(ctx, db, names, &d, time.Now()); err != nil {
+		return bdPageData{}, err
+	}
 	return d, nil
+}
+
+// bdChats fills the page's conversations, chat and glance (board_chat.go).
+func (s *Service) bdChats(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, now time.Time) error {
+	tasks, err := bdTasksOf(ctx, db, d.Messages, d.Inbox)
+	if err != nil {
+		return err
+	}
+	set, err := s.bdConversations(ctx, db, names, d, tasks, now)
+	if err != nil {
+		return err
+	}
+	if d.Glance, err = s.bdGlanceOf(ctx, db, names, d, set, tasks, now); err != nil {
+		return err
+	}
+	if d.Chat, err = s.bdChatOf(ctx, db, names, d, set, tasks, now); err != nil {
+		return err
+	}
+	for _, r := range d.Inbox {
+		key := bdConvoKey(r)
+		it := bdItem{Row: r, Act: bdActOf(r, tasks, bdAddressee(r)), Face: bdFaceOf(names.session(r.FromID))}
+		if it.Act != nil {
+			it.Act.Asks = false // every status here asks for the owner: the section says so
+		}
+		it.Face.Tone = set.tone(key, r.FromID)
+		if c, ok := set.get(key); ok {
+			it.Where, it.WhereHref, it.WhereDirect = c.Title, c.Href, c.Kind == "direct"
+		}
+		d.InboxItems = append(d.InboxItems, it)
+	}
+	d.Conversations = set.list
+	return nil
 }
 
 // boardPage is GET /console/board.
