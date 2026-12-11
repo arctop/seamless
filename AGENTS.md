@@ -2356,8 +2356,15 @@ lands), and `config-lint` runs actionlint and `goreleaser check` with the
 release workflow's goreleaser range. A tree passes the gate once: `changes`
 skips every job of a run whose exact tree (`HEAD^{tree}`) an earlier green
 run of this repository already passed (`gate` leaves a `ci-green-<tree>`
-artifact, kept 7 days). That is what the push to `main` of a squash-merged
-pull request usually is, so it no longer runs the gate twice. A re-run, a
+artifact, kept 7 days). `main` takes pull requests through a merge queue
+(since 2026-12-11; it rebases): a queued pull request runs once more as a
+merge group, its commits on `main`'s head and the entries ahead of it, and
+lands only if that run's `gate` passes. When `main` has not moved since the
+pull request's own run, the group's tree is the one that run passed, so the
+group is skipped in seconds, and so is the push to `main` that follows.
+Queue with `gh pr merge N` (no method flag; never `--admin`, which skips the
+queue). The queue lands the branch's commits as they are, so fold fix-ups
+into the commits you mean to land before queueing. A re-run, a
 push to `main` that changes a workflow, and a push that finds `main` without
 its Go caches run every job (only a push to `main` saves those caches: a pull
 request's cache is that pull request's alone). A run that changes only

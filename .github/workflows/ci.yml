@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # main's merge queue (since 2026-12-11): a queued pull request runs again
+  # as a merge group, on main's head plus the entries ahead of it, and lands
+  # only when `gate` passes there. See the top of `jobs`.
+  merge_group:
 
 permissions:
   contents: read
@@ -15,7 +19,8 @@ permissions:
 # that moved go.sum (Go 1.27.5) before it saved the caches, so the next two
 # main pushes each ran every job to save them (`changes`: "main has no Go
 # cache"), 17 minutes apiece. So each main push is its own group, and none
-# waits for another.
+# waits for another. A merge group's ref (gh-readonly-queue/main/...) is its
+# own too; the queue discards a group's result itself when it rebuilds one.
 concurrency:
   group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -48,6 +53,15 @@ jobs:
   # finds one, every job between `changes` and `gate` is skipped and `gate`
   # passes. Anything that lands on a moved main has a tree no run has
   # tested, so it runs every job.
+  #
+  # Since 2026-12-11 main takes pull requests through a merge queue, which
+  # rebases them. A queued pull request runs once more as a merge group: its
+  # commits on main's head and the entries ahead of it. When main has not
+  # moved since the pull request's last run and nothing is ahead of it, the
+  # group's tree is the one that run passed, so the group is skipped in
+  # seconds. Otherwise the group runs every job, and a tree that fails never
+  # reaches main. The push to main that follows has the group's tree and is
+  # skipped too (unless it changes a workflow or finds no Go cache).
 
   # The gate's first stage, or its docs lane when `changes` finds a docs-only
   # run. !cancelled() runs it even when `changes` failed: a missing output
@@ -391,7 +405,7 @@ jobs:
       # docs_only is the path half of `code`; `gated` adds the base's record.
       - id: diff
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
         run: |
           approver=true
           docs_only=false
