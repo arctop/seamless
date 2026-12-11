@@ -18,6 +18,13 @@ package mcp
 //     tree started, a resumed session pinned elsewhere, or a session
 //     session_start could not link to the tree would read without the label
 //     growing;
+//   - a session session_start creates with no conversation to link it to --
+//     a job that runs seam with no hook, one `seam call` per tool call -- is
+//     recorded against the process the connection names, once that process
+//     is a hop of the connection's kernel-verified chain (treeProcess,
+//     store.SetSessionTreeProcess), so it is a session the tree started: the
+//     label of every later call from that process's tree counts it, and no
+//     other tree's does;
 //   - session_start is judged after it binds, against the clearance read
 //     again, and its answer (which carries the project's briefing) is
 //     replaced by the refusal when the new binding is not covered.
@@ -107,6 +114,35 @@ func (s *Server) familyBindingCovered(ctx context.Context, g access.Grants) erro
 		}
 	}
 	return nil
+}
+
+// treeProcess is the process a session session_start creates with no
+// conversation to link it to is recorded against
+// (store.SetSessionTreeProcess), or "" for none: the agent process the
+// connection named (callerAgentProcess), for a family-shaped restricted
+// account, and only when the kernel's chain for this connection has that
+// process as one of its hops. The header is the client's own claim; the chain
+// is the kernel's, so a process named from outside its own tree records
+// nothing, and the post-bind check refuses the session as before.
+func treeProcess(ctx context.Context) string {
+	proc := callerAgentProcess(ctx)
+	if proc == "" {
+		return ""
+	}
+	v, ok := access.FromContext(ctx)
+	if !ok || !v.ChainHolds() {
+		return ""
+	}
+	p := v.Principal()
+	if p.Kind != access.KindRestricted {
+		return ""
+	}
+	for _, t := range p.Chain {
+		if t.AgentID() == proc {
+			return proc
+		}
+	}
+	return ""
 }
 
 // restrictedClearanceRefusal is clearanceRefusal for a restricted account: the

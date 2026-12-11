@@ -203,6 +203,50 @@ func TestFamilyRestricted_ClearanceAtTheEdge(t *testing.T) {
 	callJSON(t, r.ctx, other, "notes_create", map[string]any{"title": "still web", "body": "Web.", "project": frmApp})
 }
 
+// A family-shaped account's job that no agent client runs -- a scheduled job
+// that runs one `seam call` per tool call, so no SessionStart hook ever left
+// a conversation for its tree -- starts its session in its compartment with
+// session_start, as the refusal tells it to, and names that session from the
+// sibling seam processes its later calls run in. The session counts in the
+// label of every tree the job's process heads: the job writes the compartment
+// and ends the session, is refused a plain member, and another job's tree may
+// not borrow the session. A process the connection names outside its own
+// chain starts nothing there.
+func TestFamilyRestricted_OneShotClientSession(t *testing.T) {
+	r := newFRMRig(t, true)
+	job := access.ProcessToken{PID: 50, Version: 500, Boot: frmBoot}
+	first := access.ProcessToken{PID: 51, Version: 510, Boot: frmBoot}
+	cli := r.dial("_example_agent", []access.ProcessToken{first, job}, job.AgentID())
+	start := callJSON(t, r.ctx, cli, "session_start", map[string]any{"project": frmVault})
+	require.Equal(t, frmVault, start["project"])
+	name, _ := start["name"].(string)
+	require.NotEmpty(t, name)
+
+	second := access.ProcessToken{PID: 52, Version: 520, Boot: frmBoot}
+	sibling := r.dial("_example_agent", []access.ProcessToken{second, job}, job.AgentID())
+	callJSON(t, r.ctx, sibling, "notes_create", map[string]any{"session": name, "title": "vault digest",
+		"body": "Vault content.", "project": frmVault})
+	text := r.refused(sibling, "notes_create", map[string]any{"session": name, "title": "leak", "body": "Vault content.",
+		"project": frmApp})
+	require.Contains(t, text, "only into "+frmVault, "the compartment is in the job's label")
+	callJSON(t, r.ctx, sibling, "session_end", map[string]any{"session": name, "findings": "Digest written."})
+
+	// Another job's tree never started it.
+	otherJob := access.ProcessToken{PID: 60, Version: 600, Boot: frmBoot}
+	otherCall := access.ProcessToken{PID: 61, Version: 610, Boot: frmBoot}
+	other := r.dial("_example_agent", []access.ProcessToken{otherCall, otherJob}, otherJob.AgentID())
+	text = r.refused(other, "memory_read", map[string]any{"name": "vault-rule", "session": name})
+	require.Contains(t, text, "process tree did not start there")
+	callJSON(t, r.ctx, other, "notes_create", map[string]any{"title": "app note", "body": "From app.", "project": frmApp})
+
+	// A connection naming the job's process from outside the job's tree.
+	outsider := access.ProcessToken{PID: 70, Version: 700, Boot: frmBoot}
+	forged := r.dial("_example_agent", []access.ProcessToken{outsider}, job.AgentID())
+	text = r.refused(forged, "session_start", map[string]any{"project": frmVault})
+	require.Contains(t, text, "process tree did not start there")
+	callJSON(t, r.ctx, forged, "notes_create", map[string]any{"title": "app note 2", "body": "From app.", "project": frmApp})
+}
+
 // family_change: a tighten: true account previews and confirms a pure
 // tightening of its family; a release is refused, and so is another family.
 // An account without tighten, the owner, and everyone while family_fences is
