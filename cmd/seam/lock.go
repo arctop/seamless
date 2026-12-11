@@ -457,18 +457,24 @@ func runLockAcquire(ctx context.Context, e *env, o *lockAcquireOpts, _ []string)
 		fmt.Fprintf(e.stdout, "%s is held by the enclosing seam lock run (pid %d): nothing to acquire\n", held.title, held.pid)
 		return nil
 	}
+	var out map[string]any
 	if *o.wait {
-		return lqWait(ctx, e, cli, args, *o.timeout, *o.asJSON)
+		if out, err = lqWait(ctx, e, cli, args, *o.timeout, *o.asJSON); err != nil {
+			return err
+		}
+	} else {
+		var text string
+		if out, text, err = lkCall(ctx, cli, "locks_acquire", args); err != nil {
+			return err
+		}
+		if *o.asJSON {
+			err = writeRaw(e.stdout, []byte(text))
+		} else {
+			fmt.Fprintln(e.stdout, lkAcquiredLine(out))
+		}
 	}
-	out, text, err := lkCall(ctx, cli, "locks_acquire", args)
-	if err != nil {
-		return err
-	}
-	if *o.asJSON {
-		return writeRaw(e.stdout, []byte(text))
-	}
-	fmt.Fprintln(e.stdout, lkAcquiredLine(out))
-	return nil
+	lkWarnUnhonored(ctx, e, cli, args, out, lkReleaseCommand(*o.cwd, *o.name))
+	return err
 }
 
 // lkAcquiredLine is the line an acquire that holds the lock prints.

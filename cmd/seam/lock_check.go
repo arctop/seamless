@@ -361,25 +361,81 @@ func lcCheck(ctx context.Context, e *env, hook, remote, dir string, candidates [
 	agent := bound || unbound != ""
 	locks, _ := out["locks"].([]any)
 	var refusals []string
+	var refused []lcUpdate
 	for _, item := range locks {
 		l, _ := item.(map[string]any)
 		if l == nil || str(l["state"]) != string(core.RepoLockActive) {
 			continue // a declaration waiting for the owner guards nothing yet
 		}
 		var moved []string
+		var updates []lcUpdate
 		for _, u := range candidates {
 			if !slices.Contains(moved, u.ref) && slices.ContainsFunc(strs(l["refs"]), func(p string) bool { return lcGuards(p, u.ref) }) {
 				moved = append(moved, u.ref)
+				updates = append(updates, u)
 			}
 		}
 		if len(moved) > 0 && !lcAllowed(l, agent) {
 			refusals = append(refusals, lcRefusal(hook, remote, unbound, l, moved))
+			refused = append(refused, updates...)
 		}
 	}
 	if len(refusals) == 0 {
 		return nil
 	}
-	return &lcRefusedError{msg: strings.Join(refusals, "\n"+hintIndent) + "\n" + hintIndent + lcOverride}
+	msg := strings.Join(refusals, "\n"+hintIndent)
+	if note := lcHalfMoved(hook, dir, refused); note != "" {
+		msg += "\n" + hintIndent + note
+	}
+	return &lcRefusedError{msg: msg + "\n" + hintIndent + lcOverride}
+}
+
+// lcHalfMoved is what a refusal adds when git has already rewritten the
+// checkout before asking. A merge or a pull writes the new tree into the index
+// and the files first and moves the branch last, so a refused move of the
+// branch the checkout has checked out leaves HEAD where it was with the new
+// tree staged on it: a shared checkout half-moved until someone notices
+// (01M9HTHR92PH583GBRM24C85G8). The note names the ways out, each checked
+// against git 2.54: finish it once the lock is held (rerun a fast-forward, or
+// `git commit` the merge git left in progress), or put the checkout back with
+// `git merge --abort` or `git reset --merge`, neither of which moves the
+// branch, so this check lets them through (lcCandidates). `--merge`, not
+// `--hard`: it keeps the caller's unstaged edits to other files.
+//
+// "" for every other case: another git command -- a refused commit leaves the
+// caller's own staged work, which a reset would destroy -- a ref the checkout
+// has not checked out, pre-push, or a git this cannot name.
+func lcHalfMoved(hook, dir string, refused []lcUpdate) string {
+	if hook != lcHookRefTx {
+		return ""
+	}
+	cmd, known := lcHookGit()
+	if !known || (cmd != "merge" && cmd != "pull") {
+		return ""
+	}
+	head := gitread.HeadRef(gitread.RepoRoot(dir))
+	if head == "" {
+		return ""
+	}
+	for _, u := range refused {
+		if u.ref != head || lcZero(u.new) {
+			continue
+		}
+		return fmt.Sprintf("git %s has already written %s's tree into this checkout's index and files, while HEAD stays at %s. "+
+			"Once you hold the lock, finish it: rerun the same command, or git commit if git status shows a merge in progress. "+
+			"Or put the checkout back: git merge --abort for a merge in progress, else git reset --merge "+
+			"(which keeps your unstaged edits to other files).",
+			cmd, lcShort(u.new), lcShort(u.old))
+	}
+	return ""
+}
+
+// lcShort is an object name as a line shows it: its first 12 characters.
+func lcShort(oid string) string {
+	if len(oid) > 12 {
+		return oid[:12]
+	}
+	return oid
 }
 
 // lcList asks for the checkout's locks as the agent that ran git. The nearest

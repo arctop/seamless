@@ -8710,6 +8710,12 @@ take the lock. A caller with no marker is treated as anyone else. The markers
 are a convention between cooperating agents, not a security boundary: an agent
 can unset them.
 
+`seam lock acquire` applies the same rule once it holds the lock. When git run
+from its shell would be refused anyway, because the hold went to another
+session (`--session`) or the shell's own agent has no live session, it keeps
+the hold and warns on stderr: why the hooks will not honor it, and the
+`seam lock release` command that frees it.
+
 The lock is found the way `seam lock` finds it: by the checkout's origin first,
 then its host and path. A second clone of the repository, on another machine,
 is checked against the same lock. A push is checked against the lock of the
@@ -8848,7 +8854,10 @@ fatal: in 'prepared' phase, update aborted by the reference-transaction hook
 - **A refused push** prints the same, then `error: failed to push some refs`.
 - **After a refused `git merge --ff-only`**, or the merge step of `git pull`,
   git has already updated the index and the working tree but leaves the branch
-  where it was. `git reset --merge` puts the files back.
+  where it was. The refusal says so, with both commits. Once you hold the
+  lock, rerun the command (or `git commit` a merge in progress), or put the
+  checkout back: `git merge --abort` for a merge in progress, else
+  `git reset --merge`, which keeps your unstaged edits to other files.
 
 `--no-verify` does not skip reference-transaction. The owner's override is a
 force-release, on the console's Locks page or with `seam lock release --force`.

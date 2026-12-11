@@ -554,6 +554,11 @@ refusal says to resume the session, with <code>session_start</code> and the
 take the lock. A caller with no marker is treated as anyone else. The markers
 are a convention between cooperating agents, not a security boundary: an agent
 can unset them.</p>
+<p><code>seam lock acquire</code> applies the same rule once it holds the lock. When git run
+from its shell would be refused anyway, because the hold went to another
+session (<code>--session</code>) or the shell's own agent has no live session, it keeps
+the hold and warns on stderr: why the hooks will not honor it, and the
+<code>seam lock release</code> command that frees it.</p>
 <p>The lock is found the way <code>seam lock</code> finds it: by the checkout's origin first,
 then its host and path. A second clone of the repository, on another machine,
 is checked against the same lock. A push is checked against the lock of the
@@ -676,7 +681,10 @@ acquire it before you land.</li>
 <li><strong>A refused push</strong> prints the same, then <code>error: failed to push some refs</code>.</li>
 <li><strong>After a refused <code>git merge --ff-only</code></strong>, or the merge step of <code>git pull</code>,
 git has already updated the index and the working tree but leaves the branch
-where it was. <code>git reset --merge</code> puts the files back.</li>
+where it was. The refusal says so, with both commits. Once you hold the
+lock, rerun the command (or <code>git commit</code> a merge in progress), or put the
+checkout back: <code>git merge --abort</code> for a merge in progress, else
+<code>git reset --merge</code>, which keeps your unstaged edits to other files.</li>
 </ul>
 <p><code>--no-verify</code> does not skip reference-transaction. The owner's override is a
 force-release, on the console's Locks page or with <code>seam lock release --force</code>.

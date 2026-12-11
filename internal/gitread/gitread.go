@@ -51,6 +51,30 @@ func Head(cwd string) string {
 	return ""
 }
 
+// HeadRef names the branch the checkout at cwd has checked out: the ref its
+// HEAD points at ("refs/heads/main"), following a worktree's gitdir pointer to
+// the worktree's own HEAD. "" for a detached HEAD, a HEAD that names no ref
+// under refs/, or any failure.
+func HeadRef(cwd string) string {
+	gitDir := resolveGitDir(cwd)
+	if gitDir == "" {
+		return ""
+	}
+	head, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
+	if err != nil {
+		return ""
+	}
+	after, ok := strings.CutPrefix(strings.TrimSpace(string(head)), "ref:")
+	if !ok {
+		return ""
+	}
+	ref := strings.TrimSpace(after)
+	if !strings.HasPrefix(ref, "refs/") || strings.Contains(ref, "..") {
+		return ""
+	}
+	return ref
+}
+
 // ReflogEntry is one HEAD reflog line: HEAD moved from Old to New, and Message
 // says why ("commit: <subject>", "merge <branch>: Fast-forward", "checkout:
 // moving from a to b", ...).
