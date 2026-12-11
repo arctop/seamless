@@ -2326,7 +2326,8 @@ months. Workflow and flags: `cmd/seambench/README.md`. (`make seambench`, not
    `./cmd/seamlessd ./cmd/seam` when you change console words, a hook or a
    tool's text, which their tests pin. Then push and let CI run the whole
    gate. Do not run the full `make check` and then wait for CI to repeat it
-   (the owner's rule, 2026-11-10): the wait doubles, and on a shared machine
+   (the owner's rule for releases since 2026-11-10, for every pull request
+   since 2026-12-11): the wait doubles, and on a shared machine
    its 3,000 CPU-seconds slow every other agent's tests -- the load under
    which this repository's timing flakes have shown up.
    **`make check`** is the same gate on this machine: build, vet,
