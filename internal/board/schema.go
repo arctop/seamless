@@ -158,8 +158,9 @@ type Message struct {
 	// database.
 	Task, Warrant string
 	IDs           []string
-	// NeedsOwner is a status that asks for the owner: it also reaches the
-	// console's inbox.
+	// NeedsOwner is a status whose work waits on the owner. The owner
+	// answers on the task's gate; the console draws the status with what
+	// became of it.
 	NeedsOwner bool
 }
 

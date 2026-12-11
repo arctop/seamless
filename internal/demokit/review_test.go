@@ -355,7 +355,7 @@ func TestSeedReview(t *testing.T) {
 		require.Len(t, convos, 5, "three channels and two direct pairs")
 		msgs, _, err := store.ListBoardMessages(ctx, db, store.BoardListQuery{Limit: store.BoardReadMax})
 		require.NoError(t, err)
-		require.Len(t, msgs, 35)
+		require.Len(t, msgs, 38)
 		bySeq := map[string]int64{}
 		types := map[store.BoardMessageType]int{}
 		asks := 0
@@ -380,7 +380,7 @@ func TestSeedReview(t *testing.T) {
 				require.Less(t, bySeq[m.ReplyTo], m.Seq, "a reply follows what it answers")
 			}
 		}
-		require.Equal(t, 2, asks, "one gate and the restricted account ask for the owner")
+		require.Equal(t, 5, asks, "an open gate, an answered one, a closed task, a newer status and the restricted account")
 		require.Positive(t, types[store.BoardControl])
 		require.Greater(t, types[store.BoardStatus], types[store.BoardControl])
 		require.Greater(t, types[store.BoardText], types[store.BoardStatus])

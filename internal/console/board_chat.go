@@ -11,17 +11,22 @@ package console
 //     a chat reads: a text message is a bubble, a typed one (control/1,
 //     status/1) an action bubble that says what happened in words ("started
 //     <task>", "is blocked: a test failure").
-//   - Each sender wears one color in a conversation, slot by slot in the
-//     order they first posted there (bdTones), so a sender keeps its color
-//     however the conversation grows. Past the fifth, the neutral; a name and
-//     an avatar always go with the color.
+//   - Each agent wears one identity on the whole page -- in every
+//     conversation, the rail, the chat and "Who's doing what" -- a color and
+//     a pattern (bdIdentities): five colors kept clear of the brand and the
+//     state colors, times four patterns, twenty in all. A name and initials
+//     always go with them.
 //   - The glance says what is going on: who is working, blocked or waiting,
-//     what asks for the owner, and how busy the board has been.
+//     and how busy the board has been. It asks nothing of the owner: a status
+//     that asked for the owner says, where it is drawn, what became of it
+//     and where the owner acts on it (bdAskOf).
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
+	"hash/fnv"
 	"regexp"
 	"slices"
 	"strings"
@@ -34,10 +39,18 @@ import (
 )
 
 const (
-	// bdTones is how many senders of a conversation get a color of their
-	// own (--bd-p1..5, a categorical set validated all-pairs in both themes);
-	// the rest wear the neutral, --bd-px.
-	bdTones = 5
+	// bdHues and bdPatterns make the agents' identities: a color
+	// (--bd-i1..5, a categorical set validated all-pairs in both themes and
+	// kept clear of the brand and state colors) and a pattern on the avatar
+	// and the bubble's edge (bd-k0..3: solid, striped, ring, split).
+	bdHues     = 5
+	bdPatterns = 4
+	// bdActiveFor is how recently an agent must have posted to be placed
+	// first: the agents active this week never share an identity while
+	// there are bdHues*bdPatterns or fewer of them.
+	bdActiveFor = 7 * 24 * time.Hour
+	// bdFacesShown is how many senders' avatars a rail entry draws.
+	bdFacesShown = 5
 	// bdRosterShown is how many agents "Who's doing what" draws.
 	bdRosterShown = 8
 	// bdFresh is how recent a status must be to count as what an agent is
@@ -52,15 +65,16 @@ const (
 )
 
 // bdFace is a participant as the Board draws one: a short handle, the
-// avatar's two characters, and its color in the conversation at hand.
+// avatar's two characters, and its identity on the page.
 type bdFace struct {
 	ID       string `json:"id"`
 	Handle   string `json:"handle"`
 	Account  string `json:"account,omitempty"`
 	Posts    int    `json:"posts,omitempty"`
 	Initials string `json:"-"`
-	// Tone is bd-p1..bd-p5, or bd-px past the fifth sender.
-	Tone string `json:"-"`
+	// Ident is the identity's classes: its color (bd-i1..5) and its pattern
+	// (bd-k0..3), or bd-ix, the neutral, for a sender the page never placed.
+	Ident string `json:"-"`
 }
 
 // bdConvo is one conversation in the rail.
@@ -83,19 +97,16 @@ type bdConvo struct {
 	Last   string  `json:"last,omitempty"`
 	LastBy *bdFace `json:"-"`
 	// People are its senders, in the order they first posted.
-	People []bdFace `json:"people"`
-	// Asks counts its statuses that ask for the owner past the read mark.
-	Asks     int  `json:"asks,omitempty"`
-	Live     bool `json:"-"` // a message in the last hour
-	Selected bool `json:"-"`
-	tones    map[string]string
+	People   []bdFace `json:"people"`
+	Live     bool     `json:"-"` // a message in the last hour
+	Selected bool     `json:"-"`
 }
 
 // More is how many senders past the faces the rail draws.
-func (c bdConvo) More() int { return max(len(c.People)-bdTones, 0) }
+func (c bdConvo) More() int { return max(len(c.People)-bdFacesShown, 0) }
 
-// Faces is the senders the rail draws, the first bdTones.
-func (c bdConvo) Faces() []bdFace { return c.People[:min(len(c.People), bdTones)] }
+// Faces is the senders the rail draws, the first bdFacesShown.
+func (c bdConvo) Faces() []bdFace { return c.People[:min(len(c.People), bdFacesShown)] }
 
 // bdAct is a typed message in words: what happened, to what, and why.
 type bdAct struct {
@@ -112,7 +123,72 @@ type bdAct struct {
 	// Reason is the reason code in words; Extra a time or a revision.
 	Reason string `json:"reason,omitempty"`
 	Extra  string `json:"extra,omitempty"`
-	Asks   bool   `json:"asks,omitempty"`
+	// Ask is what became of a status that asked for the owner, where the
+	// page draws one (the chat and "Who's doing what"); nil otherwise.
+	Ask *bdAsk `json:"ask,omitempty"`
+}
+
+// bdAsk is what became of a status that asked for the owner (needs_owner).
+// The board is the agents' channel and keeps no inbox: what waits on the
+// owner waits as a gate on a task, which the owner clears on the task's page
+// or the Overview, and the agent says so in its own session. So an ask is
+// drawn as what it is -- something an agent told the others -- with where it
+// stands now and where to act, not as a call for attention.
+type bdAsk struct {
+	// State is open (a gate on its task still waits), answered (the gate
+	// was cleared after the ask), settled (its task is done or dropped),
+	// moved (the agent has posted a newer status since) or loose (nothing in
+	// Seamless holds it: no task, or no gate on the task).
+	State string `json:"state"`
+	// Who is an open gate's who and What what it waits for (the gate's own
+	// words, which say more than the status's reason), or a settled task's
+	// status. Note is an answered gate's note, At when it was cleared.
+	Who  string     `json:"who,omitempty"`
+	What string     `json:"what,omitempty"`
+	Note string     `json:"note,omitempty"`
+	At   *time.Time `json:"at,omitempty"`
+	// Href and Link are where the owner goes from it, "" for nowhere.
+	Href string `json:"href,omitempty"`
+	Link string `json:"link,omitempty"`
+}
+
+// ForYou says an open gate waits on the owner, rather than on someone else.
+func (a bdAsk) ForYou() bool { return core.GateWhoMatches(a.Who, gateClearedByOwner) }
+
+// bdAskOf is what became of r, a status that asked for the owner: by its
+// task's state, then its gate, then whether its sender has posted a newer
+// status (newest, that sender's newest status's seq; 0 when unknown). Nil
+// for any other message.
+func bdAskOf(r bdRow, tasks map[string]core.Task, newest int64) *bdAsk {
+	if !r.NeedsOwner {
+		return nil
+	}
+	loose := &bdAsk{State: "loose", Href: "/console/sessions/" + r.FromID, Link: "Open its session"}
+	moved := newest > r.Seq
+	id := bdFieldMap(r.Fields)["task"]
+	t, ok := tasks[id]
+	if id == "" || !ok {
+		if moved {
+			return &bdAsk{State: "moved"}
+		}
+		return loose
+	}
+	href := "/console/tasks/" + id
+	switch {
+	case t.Status == core.TaskDone || t.Status == core.TaskDropped:
+		return &bdAsk{State: "settled", What: string(t.Status), Href: href, Link: "Open the task"}
+	case t.Gate.Open():
+		a := &bdAsk{State: "open", Who: t.Gate.Who, What: bdOneLine(t.Gate.What, 160), Href: href, Link: "Open the task"}
+		if a.ForYou() {
+			a.Link = "Answer on the task"
+		}
+		return a
+	case t.Gate.ClearedAt != nil && !t.Gate.ClearedAt.Before(r.SentAt):
+		return &bdAsk{State: "answered", Note: bdOneLine(t.Gate.Note, 160), At: t.Gate.ClearedAt, Href: href, Link: "Open the task"}
+	case moved:
+		return &bdAsk{State: "moved", Href: href, Link: "Open the task"}
+	}
+	return loose
 }
 
 // Plain is the act as one line of text: the rail's snippet.
@@ -146,10 +222,10 @@ type bdRef struct {
 
 // bdReply is the earlier message a reply answers.
 type bdReply struct {
-	ID   string `json:"id"`
-	Who  string `json:"who,omitempty"`
-	Text string `json:"text,omitempty"`
-	Tone string `json:"-"`
+	ID    string `json:"id"`
+	Who   string `json:"who,omitempty"`
+	Text  string `json:"text,omitempty"`
+	Ident string `json:"-"`
 	// Here says it is on this page, so the link scrolls to it.
 	Here bool `json:"-"`
 }
@@ -195,13 +271,12 @@ type bdAgent struct {
 	Direct bool      `json:"-"`
 }
 
-// bdGlance is the top of the page: what is going on. Asks is the inbox's
-// unread count; Working, Waiting and Blocked count the agents whose newest
-// status (in the last bdFresh) says so; DoneDay the done statuses of the
-// last day; LastHour and Day the messages of the last hour and day, and
-// LiveConvos the conversations the last hour's were in.
+// bdGlance is the top of the page: what is going on. Working, Waiting and
+// Blocked count the agents whose newest status (in the last bdFresh) says
+// so; DoneDay the done statuses of the last day; LastHour and Day the
+// messages of the last hour and day, and LiveConvos the conversations the
+// last hour's were in.
 type bdGlance struct {
-	Asks     int `json:"asks"`
 	Working  int `json:"working"`
 	Waiting  int `json:"waiting"`
 	Blocked  int `json:"blocked"`
@@ -224,8 +299,8 @@ type bdGlance struct {
 // bdBit is a piece of the glance's sentences: bold figures, plain words.
 type bdBit struct{ Strong, Text string }
 
-// bdStory says the glance in words: how busy the board is, what the agents
-// say they are doing, and what asks for the owner.
+// bdStory says the glance in words: how busy the board is, and what the
+// agents say they are doing.
 func bdStory(g bdGlance, now time.Time) []bdBit {
 	if g.LastAt.IsZero() {
 		return []bdBit{{Text: "No agent has posted yet. Agents post here with board_post, and you read along."}}
@@ -264,12 +339,7 @@ func bdStory(g bdGlance, now time.Time) []bdBit {
 			}
 			out = append(out, c...)
 		}
-		out = append(out, bdBit{Text: ", by their last statuses. "})
-	}
-	if g.Asks > 0 {
-		out = append(out, bdBit{Strong: plural(g.Asks, "status asks", "statuses ask")}, bdBit{Text: " for you."})
-	} else {
-		out = append(out, bdBit{Text: "Nothing asks for you."})
+		out = append(out, bdBit{Text: ", by their last statuses."})
 	}
 	return out
 }
@@ -316,13 +386,72 @@ func bdInitials(handle string) string {
 	return string(b)
 }
 
-// bdToneAt is the tone of the n-th sender (0-based) of a conversation.
-func bdToneAt(n int) string {
-	if n < bdTones {
-		return fmt.Sprintf("bd-p%d", n+1)
+// bdIdentities gives every sender on the board one identity for the whole
+// page (bdFace.Ident): the same color and pattern in every conversation, the
+// rail and "Who's doing what". The agents that posted at or after activeFrom
+// (a seq: the first message of the last bdActiveFor; 0 for none) are placed
+// first, then the rest, each group in the order of its first post anywhere.
+// Each takes the first identity no one placed before it wears, trying every
+// color at one pattern before the next pattern, starting from its home color
+// (a hash of its session id). So the first five agents differ in color and
+// twenty never share an identity; past twenty, an agent shares the identity
+// its hash picks. An agent placed later never moves one placed before it, so
+// an active agent keeps its identity until an earlier one goes quiet for a
+// week.
+func bdIdentities(convos []store.BoardConvo, activeFrom int64) map[string]string {
+	type sender struct {
+		id          string
+		first, last int64
 	}
-	return "bd-px"
+	byID := map[string]*sender{}
+	for _, c := range convos {
+		for _, s := range c.Senders {
+			x, ok := byID[s.Session]
+			if !ok {
+				byID[s.Session] = &sender{id: s.Session, first: s.FirstSeq, last: s.LastSeq}
+				continue
+			}
+			x.first, x.last = min(x.first, s.FirstSeq), max(x.last, s.LastSeq)
+		}
+	}
+	list := make([]*sender, 0, len(byID))
+	for _, s := range byID {
+		list = append(list, s)
+	}
+	active := func(s *sender) bool { return activeFrom > 0 && s.last >= activeFrom }
+	slices.SortFunc(list, func(a, b *sender) int {
+		if x, y := active(a), active(b); x != y {
+			if x {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(cmp.Compare(a.first, b.first), strings.Compare(a.id, b.id))
+	})
+	var worn [bdPatterns][bdHues]bool
+	out := make(map[string]string, len(list))
+	for _, s := range list {
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(s.id))
+		sum := h.Sum32()
+		home := int(sum % bdHues)
+		out[s.id] = bdIdent(home, int(sum/bdHues%bdPatterns))
+	place:
+		for p := range bdPatterns {
+			for k := range bdHues {
+				if hue := (home + k) % bdHues; !worn[p][hue] {
+					worn[p][hue] = true
+					out[s.id] = bdIdent(hue, p)
+					break place
+				}
+			}
+		}
+	}
+	return out
 }
+
+// bdIdent is an identity's classes: its color (hue, 0-based) and pattern p.
+func bdIdent(hue, p int) string { return fmt.Sprintf("bd-i%d bd-k%d", hue+1, p) }
 
 // bdConvoKey is a message's conversation key, as store.BoardConvo.Key spells
 // it.
@@ -398,9 +527,6 @@ func bdActOf(r bdRow, tasks map[string]core.Task, to string) *bdAct {
 		}
 		if f["reason"] != "" && f["reason"] != "none" {
 			a.Reason = bdReason(f["reason"])
-		}
-		if r.NeedsOwner {
-			a.Asks = true
 		}
 	case string(store.BoardControl):
 		a = bdVerbs[f["verb"]]
@@ -478,10 +604,14 @@ func bdDayLabel(t, now time.Time) string {
 // bdIDRe is a ULID, as a text message names a task or a note.
 var bdIDRe = regexp.MustCompile(`^[0-9A-HJKMNP-TV-Z]{26}$`)
 
-// bdConvoSet is the board's conversations, keyed, with their sender tones.
+// bdConvoSet is the board's conversations, keyed, with every sender's
+// identity (idents) and each sender's newest status's seq (newest, which the
+// glance fills: what tells an ask whose agent has moved on).
 type bdConvoSet struct {
-	list  []bdConvo
-	byKey map[string]int
+	list   []bdConvo
+	byKey  map[string]int
+	idents map[string]string
+	newest map[string]int64
 }
 
 func (cs bdConvoSet) get(key string) (*bdConvo, bool) {
@@ -492,21 +622,31 @@ func (cs bdConvoSet) get(key string) (*bdConvo, bool) {
 	return &cs.list[i], true
 }
 
-// tone is a sender's tone in a conversation.
-func (cs bdConvoSet) tone(key, session string) string {
-	if c, ok := cs.get(key); ok {
-		if t, ok := c.tones[session]; ok {
-			return t
-		}
+// ident is a sender's identity on the page; the neutral for one the board's
+// conversations do not name.
+func (cs bdConvoSet) ident(session string) string {
+	if id, ok := cs.idents[session]; ok {
+		return id
 	}
-	return "bd-px"
+	return "bd-ix bd-k0"
+}
+
+// face is a session's face, wearing its identity.
+func (cs bdConvoSet) face(names *bdNames, session string) bdFace {
+	f := bdFaceOf(names.session(session))
+	f.Ident = cs.ident(session)
+	return f
 }
 
 // bdConversations reads the rail: every conversation, the channels that hold
-// no message yet included, with its senders' faces and tones and the last
+// no message yet included, with its senders' faces and the last
 // thing said.
 func (s *Service) bdConversations(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, tasks map[string]core.Task, now time.Time) (bdConvoSet, error) {
 	convos, err := store.BoardConversations(ctx, db)
+	if err != nil {
+		return bdConvoSet{}, err
+	}
+	activeFrom, err := store.BoardSeqSince(ctx, db, now.Add(-bdActiveFor))
 	if err != nil {
 		return bdConvoSet{}, err
 	}
@@ -521,7 +661,7 @@ func (s *Service) bdConversations(ctx context.Context, db *sql.DB, names *bdName
 	// The last message of a conversation off this page names its task too.
 	lastRows := make([]bdRow, 0, len(lasts))
 	for _, m := range lasts {
-		lastRows = append(lastRows, names.row(m, 0))
+		lastRows = append(lastRows, names.row(m))
 	}
 	more, err := bdTasksOf(ctx, db, lastRows)
 	if err != nil {
@@ -534,15 +674,14 @@ func (s *Service) bdConversations(ctx context.Context, db *sql.DB, names *bdName
 	for _, ch := range d.Channels {
 		chans[ch.ID] = ch
 	}
-	set := bdConvoSet{byKey: map[string]int{}}
+	set := bdConvoSet{byKey: map[string]int{}, idents: bdIdentities(convos, activeFrom), newest: map[string]int64{}}
 	for _, c := range convos {
 		cv := bdConvo{Key: c.Key(), Messages: c.Messages, LastAt: c.LastAt, People: []bdFace{},
-			tones: map[string]string{}, Live: now.Sub(c.LastAt) < time.Hour}
-		for i, snd := range c.Senders {
-			face := bdFaceOf(names.session(snd.Session))
-			face.Posts, face.Tone = snd.Posts, bdToneAt(i)
+			Live: now.Sub(c.LastAt) < time.Hour}
+		for _, snd := range c.Senders {
+			face := set.face(names, snd.Session)
+			face.Posts = snd.Posts
 			cv.People = append(cv.People, face)
-			cv.tones[snd.Session] = face.Tone
 		}
 		if c.Channel != "" {
 			ch := chans[c.Channel]
@@ -560,20 +699,14 @@ func (s *Service) bdConversations(ctx context.Context, db *sql.DB, names *bdName
 				pair[0], pair[1] = c.B, c.A
 			}
 			for _, id := range pair {
-				face := bdFaceOf(names.session(id))
-				face.Tone = cv.tones[id]
-				if face.Tone == "" {
-					face.Tone = "bd-px"
-				}
-				cv.Pair = append(cv.Pair, face)
+				cv.Pair = append(cv.Pair, set.face(names, id))
 			}
 			cv.Title = cv.Pair[0].Handle + " and " + cv.Pair[1].Handle
 			cv.Href = bdFilter{DM: c.A + "." + c.B}.query(0)
 		}
 		if m, ok := lasts[c.LastSeq]; ok {
-			row := names.row(m, 0)
-			face := bdFaceOf(names.session(m.Sender.Session))
-			face.Tone = cv.tones[m.Sender.Session]
+			row := names.row(m)
+			face := set.face(names, m.Sender.Session)
 			cv.LastBy = &face
 			if row.Type == string(store.BoardText) {
 				cv.Last = bdOneLine(row.Text, bdSnippet)
@@ -593,14 +726,7 @@ func (s *Service) bdConversations(ctx context.Context, db *sql.DB, names *bdName
 		}
 		set.byKey[key] = len(set.list)
 		set.list = append(set.list, bdConvo{Key: key, Kind: "channel", Channel: ch.ID, Title: ch.Name, Home: ch.Home,
-			Closed: ch.Closed, Members: len(ch.Members), Href: ch.Href, People: []bdFace{}, tones: map[string]string{}})
-	}
-	for _, r := range d.Inbox {
-		if r.New {
-			if c, ok := set.get(bdConvoKey(r)); ok {
-				c.Asks++
-			}
-		}
+			Closed: ch.Closed, Members: len(ch.Members), Href: ch.Href, People: []bdFace{}})
 	}
 	return set, nil
 }
@@ -741,14 +867,14 @@ func (s *Service) bdChatOf(ctx context.Context, db *sql.DB, names *bdNames, d *b
 	for i := len(d.Messages) - 1; i >= 0; i-- {
 		r := d.Messages[i]
 		key := bdConvoKey(r)
-		it := bdItem{Row: r, Say: r.Type == string(store.BoardText)}
-		it.Face = bdFaceOf(names.session(r.FromID))
-		it.Face.Tone = set.tone(key, r.FromID)
+		it := bdItem{Row: r, Say: r.Type == string(store.BoardText), Face: set.face(names, r.FromID)}
 		if day := bdDayLabel(r.SentAt, now); day != lastDay {
 			it.Day, lastDay = day, day
 		}
 		if !it.Say {
-			it.Act = bdActOf(r, tasks, bdAddressee(r))
+			if it.Act = bdActOf(r, tasks, bdAddressee(r)); it.Act != nil {
+				it.Act.Ask = bdAskOf(r, tasks, set.newest[r.FromID])
+			}
 		}
 		if chat.Kind == "all" || d.Filter.Channel == store.BoardDirectFilter {
 			if c, ok := set.get(key); ok {
@@ -764,13 +890,13 @@ func (s *Service) bdChatOf(ctx context.Context, db *sql.DB, names *bdNames, d *b
 		if r.ReplyTo != "" {
 			rep := &bdReply{ID: r.ReplyTo}
 			if p, ok := byID[r.ReplyTo]; ok {
-				face := bdFaceOf(names.session(p.FromID))
-				rep.Who, rep.Here, rep.Tone = face.Handle, true, set.tone(bdConvoKey(p), p.FromID)
+				face := set.face(names, p.FromID)
+				rep.Who, rep.Here, rep.Ident = face.Handle, true, face.Ident
 				rep.Text = bdReplyText(p, tasks)
 			} else if m, ok := earlier[r.ReplyTo]; ok {
-				p := names.row(m, 0)
-				face := bdFaceOf(names.session(p.FromID))
-				rep.Who, rep.Tone = face.Handle, set.tone(bdConvoKey(p), p.FromID)
+				p := names.row(m)
+				face := set.face(names, p.FromID)
+				rep.Who, rep.Ident = face.Handle, face.Ident
 				rep.Text = bdReplyText(p, tasks)
 			}
 			it.Reply = rep
@@ -805,17 +931,17 @@ func bdReplyText(r bdRow, tasks map[string]core.Task) string {
 	return ""
 }
 
-// bdGlanceOf reads the top of the page: each agent's newest status, the last
-// day's activity, and what asks for the owner.
+// bdGlanceOf reads the top of the page: each agent's newest status (and,
+// into set.newest, its seq) and the last day's activity.
 func (s *Service) bdGlanceOf(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, set bdConvoSet, tasks map[string]core.Task, now time.Time) (bdGlance, error) {
-	g := bdGlance{Asks: d.InboxUnread, Agents: []bdAgent{}}
+	g := bdGlance{Agents: []bdAgent{}}
 	latest, err := store.BoardLatestStatuses(ctx, db, 64)
 	if err != nil {
 		return bdGlance{}, err
 	}
 	rows := make([]bdRow, 0, len(latest))
 	for _, m := range latest {
-		rows = append(rows, names.row(m, 0))
+		rows = append(rows, names.row(m))
 	}
 	more, err := bdTasksOf(ctx, db, rows)
 	if err != nil {
@@ -825,6 +951,7 @@ func (s *Service) bdGlanceOf(ctx context.Context, db *sql.DB, names *bdNames, d 
 		tasks[id] = t
 	}
 	for _, r := range rows {
+		set.newest[r.FromID] = r.Seq
 		state := bdFieldMap(r.Fields)["state"]
 		fresh := now.Sub(r.SentAt) < bdFresh
 		if fresh {
@@ -838,11 +965,10 @@ func (s *Service) bdGlanceOf(ctx context.Context, db *sql.DB, names *bdNames, d 
 			}
 		}
 		key := bdConvoKey(r)
-		face := bdFaceOf(names.session(r.FromID))
-		face.Tone = set.tone(key, r.FromID)
-		a := bdAgent{Face: face, State: state, At: r.SentAt, Fresh: fresh}
+		a := bdAgent{Face: set.face(names, r.FromID), State: state, At: r.SentAt, Fresh: fresh}
 		if act := bdActOf(r, tasks, bdAddressee(r)); act != nil {
 			a.Act = *act
+			a.Act.Ask = bdAskOf(r, tasks, r.Seq)
 		}
 		if c, ok := set.get(key); ok {
 			a.Where, a.Href, a.Direct = c.Title, c.Href, c.Kind == "direct"
@@ -860,7 +986,7 @@ func (s *Service) bdGlanceOf(ctx context.Context, db *sql.DB, names *bdNames, d 
 	g.Day, g.DayMore = len(day), dayMore
 	live := map[string]bool{}
 	for _, m := range day {
-		r := names.row(m, 0)
+		r := names.row(m)
 		if now.Sub(m.CreatedAt) < time.Hour {
 			g.LastHour++
 			live[bdConvoKey(r)] = true

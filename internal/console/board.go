@@ -2,13 +2,17 @@ package console
 
 // The Board screen (the message_board optional feature; plan
 // family-fences-board-warrants, MB5): the owner reads the message board --
-// every channel and every message, filtered by sender, channel and type --
-// and the inbox, the statuses agents marked needs_owner. It is read-only: the
-// owner posts nothing in this version (the owner's G1 answer M5), opens or
-// closes no channel and adds no member. Its one write is the owner's own read
-// mark on the inbox (Mark read, as the Mishaps screen's Mark reviewed), which
-// moves only the owner's cursor row (board_cursors session ''), never a
-// message.
+// every channel and every message, filtered by sender, channel and type. It
+// is read-only: the owner posts nothing in this version (the owner's G1
+// answer M5), opens or closes no channel and adds no member.
+//
+// The board is the agents' channel, not the owner's inbox (task
+// 01M9HSP7CMP8YCYXSN7GZ1B23G): the screen asks for no attention -- no badge,
+// no Needs you card, no read mark. What waits on the owner waits as a gate on
+// a task, where the owner can act (the task's page, the Overview), and the
+// agent says so in its own session; a status that asked for the owner
+// (needs_owner) is drawn where it was posted, with what became of it
+// (bdAskOf).
 //
 // Every read goes through the request's handle (s.db): under peer_auth a
 // message whose sender or recipient works in a project locked to this
@@ -29,24 +33,18 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
-	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/store"
 )
 
 const (
 	boardPath = "/console/board"
-	// boardInboxShown is how many inbox statuses the page draws.
-	boardInboxShown = 20
 	// boardPageSize is how many messages one page of the list draws.
 	boardPageSize = 50
 )
 
 // bdRow is one message as the Board screen shows it.
 type bdRow struct {
-	ID string `json:"id"`
-	// Anchor is the row's element id: the inbox and the list each draw a
-	// status that asks for the owner, under their own ids.
-	Anchor string    `json:"-"`
+	ID     string    `json:"id"`
 	Seq    int64     `json:"seq"`
 	SentAt time.Time `json:"sent_at"`
 	// From is the sender session's name, FromID its id; Account its
@@ -72,7 +70,6 @@ type bdRow struct {
 	NeedsOwner bool      `json:"needs_owner,omitempty"`
 	Size       int       `json:"size"`
 	Dropped    int       `json:"dropped,omitempty"`
-	New        bool      `json:"new,omitempty"`
 	Position   string    `json:"position,omitempty"`
 }
 
@@ -129,13 +126,6 @@ func (f bdFilter) pair() [2]string {
 
 // bdPageData is the Board screen's payload, and its JSON.
 type bdPageData struct {
-	// Inbox is the statuses that ask for the owner, newest first;
-	// InboxUnread how many of them are past the owner's read mark (the
-	// sidebar's queue), InboxThrough the newest one's seq, which Mark read
-	// marks the inbox read through.
-	Inbox        []bdRow `json:"inbox"`
-	InboxUnread  int     `json:"inbox_unread"`
-	InboxThrough int64   `json:"inbox_through,omitempty"`
 	// Messages is the filtered list, newest first; More says older ones lie
 	// past it, at Older.
 	Messages []bdRow `json:"messages"`
@@ -147,16 +137,14 @@ type bdPageData struct {
 	// Conversations are the board as chats (board_chat.go): every channel
 	// and every direct pair, newest activity first; Glance says what is going
 	// on. Chat is the selected conversation, oldest first, for the page.
-	Conversations []bdConvo `json:"conversations"`
-	Glance        bdGlance  `json:"glance"`
-	Chat          bdChat    `json:"-"`
-	// InboxItems are Inbox as the page draws them: each status in words.
-	InboxItems []bdItem   `json:"-"`
-	Filter     bdFilter   `json:"filter"`
-	Filtered   bool       `json:"filtered,omitempty"`
-	Senders    []bdOption `json:"-"`
-	Accounts   []bdOption `json:"-"`
-	Types      []bdOption `json:"-"`
+	Conversations []bdConvo  `json:"conversations"`
+	Glance        bdGlance   `json:"glance"`
+	Chat          bdChat     `json:"-"`
+	Filter        bdFilter   `json:"filter"`
+	Filtered      bool       `json:"filtered,omitempty"`
+	Senders       []bdOption `json:"-"`
+	Accounts      []bdOption `json:"-"`
+	Types         []bdOption `json:"-"`
 	// Narrowed is a type, sender or account filter set; Clear drops those
 	// and keeps the conversation picked.
 	Narrowed bool   `json:"-"`
@@ -246,7 +234,7 @@ func (n *bdNames) channel(id string) store.BoardChannel {
 }
 
 // row renders one message.
-func (n *bdNames) row(m store.BoardMessage, readThrough int64) bdRow {
+func (n *bdNames) row(m store.BoardMessage) bdRow {
 	sender := n.session(m.Sender.Session)
 	r := bdRow{ID: m.ID, Seq: m.Seq, SentAt: m.CreatedAt, From: sessionLabel(sender), FromID: m.Sender.Session,
 		Account: m.Sender.Account, ToKind: string(m.ToKind), Project: m.Sender.Project, Type: string(m.Type),
@@ -266,7 +254,6 @@ func (n *bdNames) row(m store.BoardMessage, readThrough int64) bdRow {
 	} else {
 		r.Fields = boardFields(m.Body)
 	}
-	r.New = m.NeedsOwner && m.Seq > readThrough
 	return r
 }
 
@@ -335,38 +322,12 @@ func boardValue(v any) string {
 	return string(raw)
 }
 
-// boardInboxUnread counts the statuses that ask for the owner past the
-// owner's read mark, through db: the sidebar's Board badge and the
-// Overview's card, one read for both (console-sidebar-badges-queue-or-pulse).
-func boardInboxUnread(ctx context.Context, db *sql.DB) (int, error) {
-	return store.BoardInboxUnread(ctx, db)
-}
-
 // bdData reads the page through this request's handle.
 func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 	db := s.db(ctx)
 	names := &bdNames{ctx: ctx, db: db, sessions: map[string]core.Session{}, channels: map[string]store.BoardChannel{}}
-	read, err := store.BoardInboxRead(ctx, db)
-	if err != nil {
-		return bdPageData{}, err
-	}
-	d := bdPageData{Inbox: []bdRow{}, Messages: []bdRow{}, Channels: []bdChannel{}, Filter: f, Filtered: f.active(),
+	d := bdPageData{Messages: []bdRow{}, Channels: []bdChannel{}, Filter: f, Filtered: f.active(),
 		Narrowed: f.Sender != "" || f.Account != "" || f.Type != "", Clear: bdFilter{Channel: f.Channel, DM: f.DM}.query(0)}
-	inbox, _, err := store.ListBoardMessages(ctx, db, store.BoardListQuery{NeedsOwner: true, Limit: boardInboxShown})
-	if err != nil {
-		return bdPageData{}, err
-	}
-	for _, m := range inbox {
-		row := names.row(m, read)
-		row.Anchor = "board-inbox-" + m.ID
-		d.Inbox = append(d.Inbox, row)
-	}
-	if len(inbox) > 0 {
-		d.InboxThrough = inbox[0].Seq
-	}
-	if d.InboxUnread, err = boardInboxUnread(ctx, db); err != nil {
-		return bdPageData{}, err
-	}
 	msgs, more, err := store.ListBoardMessages(ctx, db, store.BoardListQuery{Sender: f.Sender, Account: f.Account,
 		Channel: f.Channel, Pair: f.pair(), Type: store.BoardMessageType(f.Type), Before: f.Before, Limit: boardPageSize})
 	if err != nil {
@@ -381,8 +342,8 @@ func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 		return bdPageData{}, err
 	}
 	for _, m := range msgs {
-		row := names.row(m, read)
-		row.Anchor, row.Dropped = "board-"+m.ID, len(drops[m.ID])
+		row := names.row(m)
+		row.Dropped = len(drops[m.ID])
 		d.Messages = append(d.Messages, row)
 	}
 	if more && len(msgs) > 0 {
@@ -433,7 +394,7 @@ func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 
 // bdChats fills the page's conversations, chat and glance (board_chat.go).
 func (s *Service) bdChats(ctx context.Context, db *sql.DB, names *bdNames, d *bdPageData, now time.Time) error {
-	tasks, err := bdTasksOf(ctx, db, d.Messages, d.Inbox)
+	tasks, err := bdTasksOf(ctx, db, d.Messages)
 	if err != nil {
 		return err
 	}
@@ -446,18 +407,6 @@ func (s *Service) bdChats(ctx context.Context, db *sql.DB, names *bdNames, d *bd
 	}
 	if d.Chat, err = s.bdChatOf(ctx, db, names, d, set, tasks, now); err != nil {
 		return err
-	}
-	for _, r := range d.Inbox {
-		key := bdConvoKey(r)
-		it := bdItem{Row: r, Act: bdActOf(r, tasks, bdAddressee(r)), Face: bdFaceOf(names.session(r.FromID))}
-		if it.Act != nil {
-			it.Act.Asks = false // every status here asks for the owner: the section says so
-		}
-		it.Face.Tone = set.tone(key, r.FromID)
-		if c, ok := set.get(key); ok {
-			it.Where, it.WhereHref, it.WhereDirect = c.Title, c.Href, c.Kind == "direct"
-		}
-		d.InboxItems = append(d.InboxItems, it)
 	}
 	d.Conversations = set.list
 	return nil
@@ -481,75 +430,3 @@ func (s *Service) boardPage(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, r, "board", pageData{Title: "Board", Active: "board", Data: d})
 }
-
-// boardInboxMarkRead is POST /console/board/inbox/read: the owner marks the
-// inbox read through the newest status the page drew (through, its number),
-// and the sidebar's Board badge and the Overview's card count only the
-// statuses after it. The mark never moves back. It writes the owner's cursor
-// row alone, and no message. Wrapped in ownerHands in Register: clearing the
-// owner's queue is the owner's acknowledgement, never an agent's.
-func (s *Service) boardInboxMarkRead(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	through, err := strconv.ParseInt(strings.TrimSpace(r.PostFormValue("through")), 10, 64)
-	if err != nil || through <= 0 {
-		s.formError(w, r, http.StatusBadRequest, "through must be a status's number, as the Board page sends it")
-		return
-	}
-	// Only a status this browser may see is marked through: a seq past the
-	// newest one its handle shows is cut back to that one.
-	shown, _, err := store.ListBoardMessages(ctx, s.db(ctx), store.BoardListQuery{NeedsOwner: true, Limit: 1})
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	if len(shown) == 0 {
-		through = 0
-	} else {
-		through = min(through, shown[0].Seq)
-	}
-	moved, err := store.MarkBoardInboxRead(ctx, s.writeDB(), through, time.Now().UTC())
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	unread, err := boardInboxUnread(ctx, s.db(ctx))
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	if wantsJSON(r) {
-		writeJSON(w, http.StatusOK, map[string]any{"moved": moved, "unread": unread})
-		return
-	}
-	msg := "Marked the inbox read."
-	if !moved {
-		msg = "Already read through that status."
-	}
-	http.Redirect(w, r, withNotice(&url.URL{Path: boardPath}, msg), http.StatusSeeOther)
-}
-
-// needBoardInbox is the statuses that ask for the owner past the owner's read
-// mark, while the board is on: the Overview's card, counted as the sidebar's
-// Board badge counts it.
-func (s *Service) needBoardInbox(ctx context.Context) []attnCard {
-	if !features.Enabled(s.effectiveFeatures(ctx), features.MessageBoard) {
-		return nil
-	}
-	n, err := boardInboxUnread(ctx, s.db(ctx))
-	if err != nil {
-		s.logger.Warn("console: board inbox for the needs strip", "error", err)
-		return nil
-	}
-	if n == 0 {
-		return nil
-	}
-	return []attnCard{{
-		Kind: needBoard, Sev: "warn", Icon: "inbox", Count: n,
-		Title: plural(n, "agent status asks for you", "agent statuses ask for you"),
-		Sub:   "on the message board · read them, then mark them read",
-		Href:  boardPath + "#board-inbox",
-	}}
-}
-
-// needBoard is the Board inbox's card kind, beside needs.go's list.
-const needBoard = "board-inbox"

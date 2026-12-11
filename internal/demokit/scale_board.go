@@ -290,7 +290,6 @@ func (sc *scaleSeeder) board() error {
 	joined := map[string]string{} // session -> the channel key it joined
 	posted := make([]store.BoardMessage, len(posts)+1)
 	senders := map[string]bool{}
-	var lastAsk int64
 	for _, o := range ops {
 		switch {
 		case o.join != "":
@@ -354,7 +353,6 @@ func (sc *scaleSeeder) board() error {
 			sc.fx.Board.Messages++
 			if out.NeedsOwner {
 				sc.fx.Board.Asks++
-				lastAsk = out.Seq
 			}
 			if err := sc.event(out.CreatedAt, core.EventBoardPosted, out.Sender.Session, out.Sender.Project, out.ID,
 				boardPostedPayload(out, recipients)); err != nil {
@@ -363,12 +361,6 @@ func (sc *scaleSeeder) board() error {
 		}
 	}
 	sc.fx.Board.Pairs, sc.fx.Board.Senders = pairs, len(senders)
-	// The owner read the inbox the morning after its last ask.
-	if lastAsk > 0 {
-		if _, err := store.MarkBoardInboxRead(sc.ctx, sc.s.db, lastAsk, until); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 

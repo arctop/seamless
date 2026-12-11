@@ -431,7 +431,6 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// read mark on the inbox, which clears the Board badge: the owner's
 	// acknowledgement, never an agent's.
 	handle("GET /console/board", s.auth(gated(features.MessageBoard, s.boardPage)))
-	post("POST /console/board/inbox/read", formBodySmall, ownerHands(gated(features.MessageBoard, s.boardInboxMarkRead)))
 	handle("GET /console/labs", s.auth(gated(features.Research, s.labsList)))
 	handle("GET /console/labs/{name...}", s.auth(gated(features.Research, s.labDetail)))
 	handle("GET /console/trials", s.auth(gated(features.Research, s.trialsList)))
@@ -1789,12 +1788,6 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 			return waiting, err
 		})
 	}
-	// The Board badge counts the statuses that ask for the owner since the
-	// inbox was last marked read, only while its screen is offered: the
-	// Overview's board card's own read (boardInboxUnread).
-	if features.Enabled(feats, features.MessageBoard) {
-		read("board inbox", &counts.Board, func() (int, error) { return boardInboxUnread(ctx, db) })
-	}
 	// The Now badge is the live agent count: the sidebar's one pulse.
 	ttl := s.cfg.SessionIdleTTL
 	if ttl <= 0 {
@@ -1856,7 +1849,6 @@ type navCounts struct {
 	Access    int // queue: access requests waiting (only while a project is locked or read grants are on)
 	Warrants  int // queue: warrants waiting for the owner's signature (only under peer_auth, with the feature on)
 	Locks     int // queue: repo lock declarations waiting for the owner
-	Board     int // queue: board statuses that ask for the owner since the inbox was last marked read
 	Mishaps   int // queue: agent-reported mishaps since the owner last marked them reviewed
 	Labs      int // the Settings feature card's data line only
 	Trials    int // the Settings feature card's data line only

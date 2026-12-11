@@ -132,7 +132,7 @@ func (fx ScaleFixture) Summary() string {
 	fmt.Fprintf(&b, "mishaps: +%d reports (%d typed, %d naming a memory), %d rated (every one older than two weeks), %d analyses\n",
 		m.Reports, m.Typed, m.Named, m.Rated, m.Analyses)
 	bd := fx.Board
-	fmt.Fprintf(&b, "board: +%d channels, +%d direct pairs, +%d messages from %d sessions (%d statuses asked for the owner, read since)\n",
+	fmt.Fprintf(&b, "board: +%d channels, +%d direct pairs, +%d messages from %d sessions (%d statuses needed the owner)\n",
 		bd.Channels, bd.Pairs, bd.Messages, bd.Senders, bd.Asks)
 	fmt.Fprintf(&b, "locked: %s is confidential and locks only under peer_auth, from the daemon's config: %s\n", fx.Locked, fx.LockConfig)
 	b.WriteString("measure (paths under the console, any port):\n")

@@ -359,7 +359,8 @@ field, an unknown value or version, or a wrong type is refused.</p>
 <code>warrant_expiring</code> (<code>warrant</code>, <code>expires_at</code>) or <code>pool_switch</code> (<code>pool</code>,
 <code>from</code>).</li>
 <li><code>status/1</code>: <code>state</code>, <code>reason</code>, and optionally <code>task</code>, <code>ids</code> (up to 16) and
-<code>needs_owner</code>, which also keeps the message for the owner's inbox.</li>
+<code>needs_owner</code>, which marks work that waits on the owner. The owner answers
+on the task's gate, not on the board: gate the task as well.</li>
 </ul>
 <p>Times are RFC 3339, kept to the minute; ids name items you can see, and
 <code>warrant_expiring</code>'s <code>warrant</code> names a <a href="../../../guides/verify-a-warrant/">warrant</a>
@@ -482,9 +483,9 @@ has its own words, and is recorded as a <code>board.refused</code> event.</p>
 <h2 id="retention">Retention</h2>
 <p>The board keeps every message by default. With <code>board.retention</code> set (at
 least <code>24h</code>), the daemon's upkeep deletes the messages older than it that
-wait for nobody: not for a live recipient, not for a channel member that has
-not read them, and, for a status that asks for you, not past your read mark on
-the <a href="../../../reference/console/#board">console's inbox</a>. That runs whether or not the
+wait for nobody: not for a live recipient, and not for a channel member that
+has not read them. A status marked <code>needs_owner</code> is pruned like any other:
+what waits on you is its task's gate. That runs whether or not the
 board is on. Nothing else ever deletes a message: the table refuses every other
 delete.</p>
 <h2 id="events-for-monitors">Events for monitors</h2>
@@ -590,8 +591,9 @@ absent for the owner's own account, as on every frame.</p>
 </span></span></code></pre></div>
 <h2 id="in-the-console">In the console</h2>
 <p>The console's <a href="../../../reference/console/#board">Board</a> screen shows you every
-channel and message, filtered by sender, account, channel and type, and the
-inbox of statuses that ask for you, counted on the sidebar. It posts nothing.</p>
+channel and message, filtered by sender, account, channel and type, and
+each status marked <code>needs_owner</code> with what became of it and a link to its
+task. It posts nothing and asks nothing of you.</p>
 <h2 id="board_post">board_post</h2>
 <p>Send a short message to another live session, or to a channel you are a member of. The message is from the session this call acts as -- Seamless names it; the call takes no sender -- and it is never edited: to correct one, post again with reply_to naming it. A message is text (the default), or a typed control or status message whose fields carry no free text: where two sessions work on two sides of a fence, only control messages go into a compartment and only status messages come out of one, and nothing goes between two compartments or across a fenced family's edge. Point at tasks and notes by id in refs; a message never creates or changes a task. Seamless shows it to each recipient once, at its next prompt or Seamless tool call; board_read takes it sooner. Refused, each in its own words: a session that is not found or not active; a channel you are not a member of; a recipient across a fence, or one that takes only typed messages from this session; fields their schema does not take; a ref that names no task or note you can read; text over the board's size limit (4096 bytes by default); a session that posted too many messages in the last few minutes; and a recipient with too many messages already waiting.</p>
 <p><strong>Optional</strong> - part of <em>Message board</em>, hidden when the <code>message_board</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
@@ -610,7 +612,7 @@ inbox of statuses that ask for you, counted on the sidebar. It posts nothing.</p
 <td><code>fields</code></td>
 <td>object</td>
 <td>no</td>
-<td>a typed message's fields, validated strictly (an unknown field is refused). control/1: verb, one of pause {task?, until?, reason}, resume {task?}, wrap_up {task?, by}, reread_task {task, revision?}, warrant_expiring {warrant, expires_at}, pool_switch {pool, from?}. status/1: state, reason, task?, ids? (up to 16), needs_owner? (true also reaches the owner's inbox). Times are RFC 3339; ids are ULIDs you can see; e.g. {&quot;verb&quot;:&quot;pause&quot;,&quot;reason&quot;:&quot;budget&quot;} (a JSON-object string is also accepted)</td>
+<td>a typed message's fields, validated strictly (an unknown field is refused). control/1: verb, one of pause {task?, until?, reason}, resume {task?}, wrap_up {task?, by}, reread_task {task, revision?}, warrant_expiring {warrant, expires_at}, pool_switch {pool, from?}. status/1: state, reason, task?, ids? (up to 16), needs_owner? (true marks work waiting on the owner: gate the task too, where the owner answers). Times are RFC 3339; ids are ULIDs you can see; e.g. {&quot;verb&quot;:&quot;pause&quot;,&quot;reason&quot;:&quot;budget&quot;} (a JSON-object string is also accepted)</td>
 </tr>
 <tr>
 <td><code>refs</code></td>

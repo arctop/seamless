@@ -13,8 +13,10 @@ package mcp
 // transport named (access: the restricted account, the kernel uid, the relay
 // that forwarded it). A call whose session cannot be told from another
 // agent's is refused, never sent anonymously: a message says who sent it. The
-// owner does not post in this version; a status that asks for the owner
-// (needs_owner) is kept for the console's inbox.
+// owner does not post in this version, and the board asks nothing of the
+// owner: a status marked needs_owner says the work waits on the owner, who
+// answers on the task's gate (the console draws the status with what became
+// of it).
 //
 // What may go from one session to another is one function, boardEdge
 // (tools_board_edge.go, over store.BoardEdge), which every post, join,
@@ -97,8 +99,8 @@ func boardPostTool() mcp.Tool {
 		mcp.WithObject("fields", mcp.Description("a typed message's fields, validated strictly (an unknown field is "+
 			"refused). "+board.SchemaControl+": verb, one of pause {task?, until?, reason}, resume {task?}, wrap_up "+
 			"{task?, by}, reread_task {task, revision?}, warrant_expiring {warrant, expires_at}, pool_switch {pool, "+
-			"from?}. "+board.SchemaStatus+": state, reason, task?, ids? (up to 16), needs_owner? (true also reaches "+
-			`the owner's inbox). Times are RFC 3339; ids are ULIDs you can see; e.g. {"verb":"pause","reason":"budget"} `+
+			"from?}. "+board.SchemaStatus+": state, reason, task?, ids? (up to 16), needs_owner? (true marks work "+
+			`waiting on the owner: gate the task too, where the owner answers). Times are RFC 3339; ids are ULIDs you can see; e.g. {"verb":"pause","reason":"budget"} `+
 			"(a JSON-object string is also accepted)")),
 		mcp.WithArray("refs", mcp.WithStringItems(), mcp.Description(fmt.Sprintf("ids of up to %d tasks and notes the "+
 			"message points at, each one you can read (a comma-separated string is also accepted)", store.BoardMaxRefs))),

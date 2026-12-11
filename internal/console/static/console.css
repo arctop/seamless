@@ -101,19 +101,20 @@
   --sev-2: #dba400;
   --sev-3: #db5612;
   --sev-4: #ab1d72;
-  /* board participants -- the Board's chat gives each conversation's first
-     five senders a color, in the order they first spoke: blue, pink, ochre,
-     green and plum, then the neutral for everyone after. Never alone: a name
-     and initials always go with the color. Checked with the dataviz palette
-     validator as a categorical set over all pairs on --surface (worst CVD dE
-     10.8, normal-vision dE 19.7, every slot over 3:1); five is the most
-     hues that pass, so the sixth sender on is the neutral. */
-  --bd-p1: #738bee;
-  --bd-p2: #e26292;
-  --bd-p3: #b08d1a;
-  --bd-p4: #287804;
-  --bd-p5: #7e3d87;
-  --bd-px: #8b8e9e;
+  /* board identities -- each agent on the Board wears one of five colors
+     (orange, teal, azure, purple, orchid) times four patterns (.bd-k0..3),
+     the same on the whole page; --bd-ix is the neutral for one never placed.
+     Never alone: a name and initials always go with them. Checked with the
+     dataviz palette validator as a categorical set over all pairs on
+     --surface-solid (worst CVD dE 9.3, normal-vision dE 18.8, every slot over
+     3:1), and kept clear of the brand and the state colors (nearest, dE
+     14.6): the identities must not read as a link, an error or a warning. */
+  --bd-i1: #db6506;
+  --bd-i2: #039580;
+  --bd-i3: #1d8ef5;
+  --bd-i4: #772393;
+  --bd-i5: #e064b5;
+  --bd-ix: #8b8e9e;
 
   /* the aurora behind everything, and the Seam's light */
   --aurora-a: rgba(108, 99, 255, 0.10);
@@ -231,14 +232,15 @@
   --sev-2:         #c09910;
   --sev-3:         #cd4c13;
   --sev-4:         #bc378d;
-  /* board participants, the same five hues stepped for the dark surface
-     (all pairs on --surface-solid: worst CVD dE 10.8, normal-vision dE 19.8) */
-  --bd-p1:         #758df0;
-  --bd-p2:         #e96898;
-  --bd-p3:         #b69222;
-  --bd-p4:         #2e7d0e;
-  --bd-p5:         #8a4993;
-  --bd-px:         #5d6072;
+  /* board identities, the same five hues stepped for the dark surface (all
+     pairs on --surface-solid: worst CVD dE 8.4, normal-vision dE 15.1;
+     nearest brand or state color dE 14.0) */
+  --bd-i1:         #b23301;
+  --bd-i2:         #0baa92;
+  --bd-i3:         #1086d3;
+  --bd-i4:         #7d42b8;
+  --bd-i5:         #bf3e88;
+  --bd-ix:         #5d6072;
   --aurora-a:      rgba(118, 100, 255, 0.34);
   --aurora-b:      rgba(40, 200, 230, 0.20);
   --aurora-c:      rgba(255, 110, 150, 0.12);
@@ -268,7 +270,7 @@
     --k-runbook:#f7c065; --k-protocol:#ff7c8c; --k-stage:#5ec8ff; --k-refuted:#8b91ad;
     --series-1:#0fa291; --series-2:#8460cd; --series-3:#d75d35; --series-4:#109ed8; --series-5:#a23b84; --series-other:#464750;
     --sev-1:#3c8dda; --sev-2:#c09910; --sev-3:#cd4c13; --sev-4:#bc378d;
-    --bd-p1:#758df0; --bd-p2:#e96898; --bd-p3:#b69222; --bd-p4:#2e7d0e; --bd-p5:#8a4993; --bd-px:#5d6072;
+    --bd-i1:#b23301; --bd-i2:#0baa92; --bd-i3:#1086d3; --bd-i4:#7d42b8; --bd-i5:#bf3e88; --bd-ix:#5d6072;
     --aurora-a:rgba(118,100,255,0.34); --aurora-b:rgba(40,200,230,0.20); --aurora-c:rgba(255,110,150,0.12);
     --seam:linear-gradient(to bottom, transparent, rgba(142,150,255,0.55) 18%, rgba(95,227,246,0.5) 55%, rgba(185,155,255,0.4) 85%, transparent);
     --grain-opacity:0.05; --stars-opacity:0.32; --scrim:rgba(2,3,8,0.62);
@@ -10418,20 +10420,25 @@ a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--bor
 }
 
 /* The Board (templates/board.html, static/board.js): the board read as
-   conversations. The glance on top says what is going on and what waits on
-   the owner; the statuses that ask for the owner follow; then the
-   conversations in a rail beside the chat of the one picked. A text message
-   is a bubble tinted with its sender's color (--bd-p1..5, --bd-px), the
-   first of a run with the avatar and the name; a control or status message
-   is an action bubble in its verb's tone. The rail stacks over the chat,
-   scrolling sideways, on a narrow window. */
+   conversations. The glance on top says what is going on; then the
+   conversations in a rail beside the chat of the one picked. Each agent
+   wears one identity on the page, a color (.bd-i1..5, .bd-ix) and a pattern
+   (.bd-k0..3: solid, striped, ring, split) on its avatar and its bubbles'
+   leading edge. A text message is a bubble tinted with its sender's color,
+   the first of a run with the avatar and the name; a control or status
+   message is an action bubble in its verb's tone. The rail stacks over the
+   chat, scrolling sideways, on a narrow window. */
 .bd-page { display: grid; gap: 18px; min-width: 0; }
-.bd-p1 { --bd-c: var(--bd-p1); }
-.bd-p2 { --bd-c: var(--bd-p2); }
-.bd-p3 { --bd-c: var(--bd-p3); }
-.bd-p4 { --bd-c: var(--bd-p4); }
-.bd-p5 { --bd-c: var(--bd-p5); }
-.bd-px { --bd-c: var(--bd-px); }
+.bd-i1 { --bd-c: var(--bd-i1); }
+.bd-i2 { --bd-c: var(--bd-i2); }
+.bd-i3 { --bd-c: var(--bd-i3); }
+.bd-i4 { --bd-c: var(--bd-i4); }
+.bd-i5 { --bd-c: var(--bd-i5); }
+.bd-ix { --bd-c: var(--bd-ix); }
+.bd-k0 { --bd-edge: solid; }
+.bd-k1 { --bd-edge: dashed; }
+.bd-k2 { --bd-edge: double; }
+.bd-k3 { --bd-edge: dotted; }
 .bd-ink { color: color-mix(in oklab, var(--bd-c, var(--ink)) 74%, var(--ink)); }
 .tone-brand { --bd-t: var(--brand); }
 .tone-flow { --bd-t: var(--flow); }
@@ -10449,15 +10456,28 @@ a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--bor
 a.bd-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 .bd-hash { margin-right: 1px; color: var(--faint); font-weight: 500; }
 
-/* The avatar: initials on the participant's color, lit from the top left. */
+/* The avatar: initials in the participant's identity. Solid (k0) is lit
+   from the top left; striped (k1) runs dark bands across the color; ring
+   (k2) is the color's outline round a pale fill, initials in the color;
+   split (k3) is the color beside its own deep shade. */
 .bd-avatar {
+  --bd-a: var(--bd-c, var(--bd-ix)); --bd-deep: color-mix(in oklab, var(--bd-a) 52%, #10121a);
   display: inline-grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%;
-  background: linear-gradient(140deg, color-mix(in oklab, var(--bd-c, var(--bd-px)) 72%, white), var(--bd-c, var(--bd-px)) 58%, color-mix(in oklab, var(--bd-c, var(--bd-px)) 82%, black));
-  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 3px color-mix(in oklab, var(--bd-c, var(--bd-px)) 40%, transparent);
+  background: linear-gradient(140deg, color-mix(in oklab, var(--bd-a) 72%, white), var(--bd-a) 58%, color-mix(in oklab, var(--bd-a) 82%, black));
+  box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 3px color-mix(in oklab, var(--bd-a) 40%, transparent);
   color: #fff; font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28); user-select: none;
 }
+.bd-avatar.bd-k1 { background: repeating-linear-gradient(135deg, var(--bd-a) 0 3.5px, var(--bd-deep) 3.5px 7px); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+.bd-avatar.bd-k2 {
+  background: color-mix(in oklab, var(--bd-a) 13%, var(--surface-solid));
+  box-shadow: inset 0 0 0 2.5px var(--bd-a), 0 0 0 2px var(--surface-solid);
+  color: color-mix(in oklab, var(--bd-a) 78%, var(--ink)); text-shadow: none;
+}
+.bd-avatar.bd-k3 { background: linear-gradient(90deg, var(--bd-a) 50%, var(--bd-deep) 50%); }
 .bd-avatar.is-sm { width: 20px; height: 20px; font-size: 8.5px; box-shadow: 0 0 0 1.5px var(--surface-solid); }
+.bd-avatar.is-sm.bd-k1 { background: repeating-linear-gradient(135deg, var(--bd-a) 0 2.5px, var(--bd-deep) 2.5px 5px); }
+.bd-avatar.is-sm.bd-k2 { box-shadow: inset 0 0 0 1.75px var(--bd-a), 0 0 0 1.5px var(--surface-solid); }
 
 /* The glance: the story in a sentence or three, the tiles, who is doing what. */
 .bd-glance {
@@ -10479,8 +10499,6 @@ a.bd-name:hover { text-decoration: underline; text-underline-offset: 2px; }
   background: color-mix(in oklab, var(--surface-2) 70%, transparent); color: var(--muted);
 }
 .bd-tiles > li.bd-tile[hidden] { display: none; }
-a.bd-tile { text-decoration: none; transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-a.bd-tile:hover { border-color: color-mix(in oklab, var(--bd-t) 45%, var(--border)); text-decoration: none; transform: translateY(-1px); }
 .bd-tile-ico {
   display: grid; grid-row: 1 / span 2; place-items: center; width: 34px; height: 34px; border-radius: 10px;
   background: color-mix(in oklab, var(--ink) 5%, transparent); color: var(--faint);
@@ -10514,32 +10532,20 @@ a.bd-target { color: var(--brand); }
 .bd-agent-sub .bd-reason::before { content: none; }
 .bd-extra { color: var(--muted); }
 
-/* What waits on the owner. */
-.bd-inbox {
-  display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: var(--surface-solid); box-shadow: var(--shadow-sm); scroll-margin-top: 14px;
+/* What became of a status that needed the owner, under it: information in
+   place, never a call for attention (the gate it waits on is on the
+   Overview), with a link to where the owner acts. */
+.bd-askline {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0;
+  color: var(--muted); font-size: var(--text-xs); line-height: 1.45; overflow-wrap: anywhere;
 }
-.bd-inbox.is-waiting {
-  border-color: color-mix(in oklab, var(--warn) 40%, var(--border));
-  background: linear-gradient(180deg, color-mix(in oklab, var(--warn) 7%, var(--surface-solid)), var(--surface-solid) 70%);
-}
-.bd-inbox-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.bd-inbox-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-md); }
-.bd-inbox-head h2 .ico { width: 16px; height: 16px; color: var(--warn); }
-.bd-inbox-head .kit-gloss { flex: 1 1 260px; margin: 0; }
-.bd-asks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.bd-ask {
-  display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
-  background: color-mix(in oklab, var(--surface-2) 55%, var(--surface-solid));
-}
-.bd-ask.is-new { border-color: color-mix(in oklab, var(--warn) 45%, var(--border)); box-shadow: inset 3px 0 0 var(--warn); }
-.bd-ask:not(.is-new) { background: transparent; }
-.bd-ask:not(.is-new) .bd-ask-main { opacity: 0.78; }
-.bd-ask-main { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.bd-ask-main p { margin: 0; }
-.bd-ask-line { color: var(--ink-2); font-size: var(--text-sm); line-height: 1.45; overflow-wrap: anywhere; }
-.bd-ask-line .bd-name { color: var(--ink); }
-.bd-ask-sub { color: var(--faint); font-size: var(--text-xs); }
+.bd-askline > .ico { flex: none; align-self: center; width: 12px; height: 12px; color: var(--faint); }
+.bd-askline strong { color: var(--ink-2); font-weight: 650; }
+.bd-askline.is-yours { color: var(--ink-2); }
+.bd-askline.is-yours > .ico { color: var(--brand); }
+.bd-askline-go { display: inline-flex; align-items: center; gap: 3px; color: var(--brand); font-weight: 600; white-space: nowrap; }
+.bd-askline-go .ico { width: 12px; height: 12px; }
+.bd-askline-go:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 /* The conversations beside the chat. */
 .bd-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
@@ -10661,6 +10667,7 @@ a.bd-target { color: var(--brand); }
 .bd-time { color: var(--faint); font-size: var(--text-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bd-bubble {
   max-width: min(78ch, 100%); padding: 8px 13px; border: 1px solid color-mix(in oklab, var(--bd-c) 26%, var(--border));
+  border-left: 3px var(--bd-edge, solid) color-mix(in oklab, var(--bd-c) 70%, var(--border));
   border-radius: 6px 16px 16px 16px; background: color-mix(in oklab, var(--bd-c) 11%, var(--surface-solid));
   box-shadow: 0 1px 0 color-mix(in oklab, var(--bd-c) 10%, transparent);
   color: var(--ink); font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -10703,7 +10710,6 @@ a.bd-ref:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--borde
 .bd-verb { color: var(--ink-2); }
 .bd-to { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 650; }
 .bd-act-line .bd-time { margin-left: auto; }
-.bd-act.is-asks .bd-act-body { border-style: solid; border-color: color-mix(in oklab, var(--warn) 55%, var(--border)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--warn) 14%, transparent); }
 .bd-raw { font-size: var(--text-2xs); }
 .bd-raw summary {
   width: max-content; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-pill);

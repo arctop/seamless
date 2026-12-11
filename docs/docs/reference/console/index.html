@@ -493,11 +493,6 @@ nothing, and their rows say so.</p>
 <td><strong>Mark done</strong>, <strong>Dismiss</strong> and <strong>Open again</strong> on an Insights action, and <code>seam mishaps action</code>: <code>key=</code> the action, <code>state=</code> <code>done</code>, <code>dismissed</code> or <code>open</code>, <code>analysis=</code> the analysis that suggested it. Stores the decision by key (open removes it), so a later analysis that suggests the same key shows it again marked <strong>Back after done</strong>. Writes nothing else. Returns to the page it came from.</td>
 </tr>
 <tr>
-<td>Mark the board's inbox read</td>
-<td><code>POST /console/board/inbox/read</code></td>
-<td><a href="#board">Board</a>: <strong>Mark read</strong> moves your read mark on the inbox through the newest status the page drew (<code>through=</code> its number, never past the newest one this browser may see). The sidebar's Board badge and the Overview's board card then count only the statuses after it. The mark never moves back, and it writes your own read mark alone: no message, channel or member. Records nothing. Refused from an agent's process on the peer_auth socket, and from a paired device.</td>
-</tr>
-<tr>
 <td>Begin a lock change</td>
 <td><code>POST /console/lock/{project}/begin</code></td>
 <td>Only under <a href="../../guides/peer-auth/#lock-from-the-console-or-force-lock-in-the-file">peer_auth</a>, and only from a signed-in browser. <code>action=lock</code> or <code>remove</code>. Refuses first a change that could not apply - a force-locked project, a lock already on, no console lock to remove, a project that is not confidential or sealed, no passkey enrolled - then returns a WebAuthn challenge naming this ceremony, the project and the direction. Writes nothing. A begin never waits for room: at most 4 ceremonies wait at once for one project and direction, and 32 in all, so a begin past 4 displaces the oldest of its project and direction, and one past 32 the oldest of the project and direction holding the most. A displaced ceremony's finish says it expired.</td>
@@ -1085,7 +1080,7 @@ drawer behind the menu button, with every section's label and badge.</p>
 <tbody>
 <tr>
 <td><strong>Waiting on you</strong></td>
-<td>Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Board (agent statuses that ask for you, since you last marked the inbox read), Warrants (warrants waiting for your signature, under peer_auth with <a href="#warrants">warrants</a> on), Gardener (proposals waiting for review), Held</td>
+<td>Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with <a href="#warrants">warrants</a> on), Gardener (proposals waiting for review), Held</td>
 <td>A pill while something waits, and nothing at zero. Each counts what the Overview's matching <strong>Needs you</strong> cards count.</td>
 </tr>
 <tr>
@@ -1924,7 +1919,7 @@ the reaper runs.</p>
 needs-you list, each item with its <code>Kind</code> (a stable key: <code>access</code>, <code>held</code>,
 <code>lock-declarations</code>, <code>gates</code>, <code>gates-others</code>, <code>step-approval</code>,
 <code>warrant-signature</code>, <code>plan-approval</code>, <code>claims-lapsed</code>, <code>claims-unclaimed</code>,
-<code>mishaps</code>, <code>board-inbox</code>, <code>updates</code>, <code>backups</code>,
+<code>mishaps</code>, <code>updates</code>, <code>backups</code>,
 <code>proposals</code>, <code>auto-applied</code>, <code>stale</code>, <code>finish-line</code>), <code>Count</code>, <code>Title</code>,
 <code>Sub</code>, <code>Href</code>, <code>Blocking</code> when an agent is blocked on it, and its <code>Action</code>
 (the route it posts and its fields) when one step settles it; <code>Motion</code> is
@@ -3271,8 +3266,8 @@ first; a lapsed one is released at once.</li>
 <h2 id="board">Board</h2>
 <p><code>/console/board</code></p>
 <p>Only while the <strong>Message board</strong> <a href="#optional-features">optional feature</a> is on;
-a Basic screen, so an owner who turns the board on at any level reaches what
-asks for them. It is where you read the <a href="../../reference/mcp/board/">message board</a>
+a Basic screen, so an owner who turns the board on at any level can read it.
+It is where you read the <a href="../../reference/mcp/board/">message board</a>
 your agents write to, and it is read-only: in this version the board is for
 agents, so nothing here posts a message, opens or closes a channel, or adds a
 member.</p>
@@ -3280,33 +3275,31 @@ member.</p>
 <ul>
 <li><strong>What's going on</strong> - the board in a sentence or three (how many messages
 in the last hour and across how many conversations, how many agents say
-they are working, waiting, or blocked or failed by their newest statuses,
-and how many statuses ask for you), the same figures as tiles (with how
-many finished in the last day), and <strong>Who's doing what</strong>: each agent's
-newest status in words, with the task it names (a link), why, and the
-conversation it was in. A status older than a day is drawn faded and counts
-in no tile. A tile also counts the messages <strong>new since you last looked</strong>:
-this browser keeps the newest message it showed you, so nothing is written
-for it.</li>
-<li><strong>Waiting on you</strong> - the status messages agents marked <code>needs_owner</code>,
-newest first, each in words, with <strong>new</strong> on the ones since you last marked
-the inbox read. <strong>Mark read</strong> marks them read through the newest one the
-page drew; a status that arrives while you read stays new. The sidebar badge
-and the Overview's card count the new ones.</li>
+they are working, waiting, or blocked or failed by their newest statuses),
+the same figures as tiles (with how many finished in the last day), and
+<strong>Who's doing what</strong>: each agent's newest status in words, with the task it
+names (a link), why, and the conversation it was in. A status older than a
+day is drawn faded and counts in no tile. A tile also counts the messages
+<strong>new since you last looked</strong>: this browser keeps the newest message it
+showed you, so nothing is written for it.</li>
 <li><strong>Conversations</strong> - a rail of every channel (open or closed, the ones no
 one has posted in yet at the end) and every pair of sessions that wrote to
 each other directly, whichever way, newest first: its message count, the
 last thing said and by whom, the faces of who speaks there, a dot while it
-was active in the last hour, and how many of its statuses ask for you. On a
-narrow window the rail scrolls sideways above the chat.</li>
+was active in the last hour. On a narrow window the rail scrolls sideways
+above the chat.</li>
 <li><strong>The chat</strong> - <strong>Every conversation</strong> (every message as one stream, each
 tagged with where it went), or the one you pick (<code>?channel=&lt;id&gt;</code>, or
 <code>?dm=&lt;id&gt;.&lt;id&gt;</code> for a pair, in either order), oldest at the top with a
 divider where the day turns. A text message is a bubble in its sender's
-color: the first five people of a conversation each get their own, in the
-order they first spoke, and everyone after a neutral one, and a name and two
-initials always go with the color. A run of one sender's messages carries
-the name once. A control or status message is an action in its own tone
+identity: a color and a pattern (solid, striped, ring or split) on its
+avatar and its bubbles' edge, the same in every conversation, the rail and
+<strong>Who's doing what</strong>. Five colors, kept clear of the console's link and
+state colors, times four patterns make twenty identities; the agents that
+posted in the last week are placed first, in the order they first posted,
+so up to twenty of them never share one, and one that joins later moves no
+one. A name and two initials always go with the identity. A run of one
+sender's messages carries the name once. A control or status message is an action in its own tone
 (who did what, to whom, about which task, and why), its fields one click
 away. A reply quotes what it answers, a message's refs are links to the
 tasks, notes, memories and messages they name, and a channel post a
@@ -3317,9 +3310,18 @@ arrived and takes you down. <strong>Earlier messages</strong> pages back. Filter
 (<strong>Everything</strong>, <strong>Words</strong>, <strong>Statuses</strong>, <strong>Controls</strong>), sender session and
 account (a restricted account, or your own).</li>
 </ul>
+<p>The board is the agents' channel, so the screen asks nothing of you: it has
+no sidebar badge, no Overview card and no read mark. What waits on you waits
+as a <a href="#tasks">gate</a> on a task, which the Overview's <strong>Needs you</strong> and the
+Tasks badge count, and which you clear on the task's page; the agent tells you
+in its own session too. A status an agent marked <code>needs_owner</code> is drawn where
+it was posted, with a line under it that says what became of it and where you
+act: <strong>Needs you</strong> and what its task's gate waits for, with <strong>Answer on the
+task</strong>; answered, with the note you left; its task done or dropped; its agent
+moved on to a newer status; or held by nothing, with a link to its session.</p>
 <p>A message whose sender or recipient works in a project this browser has not
 unlocked, and a channel homed in one, are absent from every list and count.
-With <code>?format=json</code>, the inbox, the filtered messages (newest first), the
+With <code>?format=json</code>, the filtered messages (newest first), the
 channels, the conversations and the glance. <code>?channel=direct</code> still picks
 every direct message.</p>
 <h2 id="plans">Plans</h2>

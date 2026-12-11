@@ -18,8 +18,9 @@ import (
 
 // The rail lists every conversation, newest first: the channel, and each
 // pair of sessions that wrote to each other, whichever way. A direct
-// conversation's link names the pair with the lesser id first, and a
-// conversation counts its statuses that ask for the owner.
+// conversation's link names the pair with the lesser id first. A status
+// that asked for the owner marks nothing in the rail: the board asks nothing
+// of the owner.
 func TestBoardConversations_TheRail(t *testing.T) {
 	db, mux := newConsoleFeatures(t, bdOn)
 	f := bdSeed(t, db)
@@ -27,7 +28,7 @@ func TestBoardConversations_TheRail(t *testing.T) {
 	getJSON(t, mux, "/console/board", &d)
 	require.Len(t, d.Conversations, 3)
 
-	channel, asks, direct := d.Conversations[0], d.Conversations[1], d.Conversations[2]
+	channel, pair, direct := d.Conversations[0], d.Conversations[1], d.Conversations[2]
 	require.Equal(t, "channel", channel.Kind)
 	require.Equal(t, "mission-42", channel.Title)
 	require.Equal(t, "/console/board?channel="+f.channel.ID, channel.Href)
@@ -35,13 +36,12 @@ func TestBoardConversations_TheRail(t *testing.T) {
 	require.Equal(t, "standup in five", channel.Last)
 
 	a, b := store.BoardDirectPair(f.agent, f.reader)
-	require.Equal(t, "direct", asks.Kind)
-	require.Equal(t, "/console/board?dm="+a+"."+b, asks.Href)
-	require.Equal(t, 2, asks.Messages)
-	require.Equal(t, 1, asks.Asks, "its status that asks for the owner, unread")
-	require.Equal(t, []string{"cc/bd-agent"}, bdHandles(asks.People), "the account prefix is shown on its own")
-	require.Equal(t, "_example_agent", asks.People[0].Account)
-	require.Len(t, asks.Pair, 2)
+	require.Equal(t, "direct", pair.Kind)
+	require.Equal(t, "/console/board?dm="+a+"."+b, pair.Href)
+	require.Equal(t, 2, pair.Messages)
+	require.Equal(t, []string{"cc/bd-agent"}, bdHandles(pair.People), "the account prefix is shown on its own")
+	require.Equal(t, "_example_agent", pair.People[0].Account)
+	require.Len(t, pair.Pair, 2)
 
 	require.Equal(t, "direct", direct.Kind)
 	require.Equal(t, "the build is green", direct.Last)
@@ -50,7 +50,7 @@ func TestBoardConversations_TheRail(t *testing.T) {
 	html := lkGet(t, mux, "/console/board")
 	require.Contains(t, html, `href="/console/board" data-seam-query aria-current="page">`, "every conversation is the default")
 	require.Contains(t, html, `href="/console/board?dm=`+a+`.`+b+`" data-seam-query data-bd-convo="d:`+a+`.`+b+`">`)
-	require.Contains(t, html, `<span class="badge warn compact">1 for you</span>`)
+	require.NotContains(t, html, `for you</span>`)
 }
 
 // dm picks one direct conversation, both ways round, and the page draws it
@@ -121,14 +121,23 @@ func TestBoardChat_OrderColorsAndRuns(t *testing.T) {
 		require.Greater(t, next, at, "message %d comes after the one before it", i)
 		at = next
 	}
+	// Six agents, six identities: the first five each in a color of its
+	// own, the sixth in a second pattern.
+	worn := map[string]bool{}
+	var last string
 	for i, m := range posted {
-		tone := "bd-px"
-		if i < bdTones {
-			tone = fmt.Sprintf("bd-p%d", i+1)
+		got := regexp.MustCompile(`<li class="bd-msg (bd-i[1-5] bd-k[0-3]) is-lead" id="board-` + m.ID + `"`).FindStringSubmatch(html)
+		require.Len(t, got, 2, "sender %d leads its run in an identity", i)
+		require.False(t, worn[got[1]], "sender %d wears an identity of its own", i)
+		worn[got[1]] = true
+		want := "bd-k0"
+		if i == 5 {
+			want = "bd-k1"
 		}
-		require.Contains(t, html, `<li class="bd-msg `+tone+` is-lead" id="board-`+m.ID+`"`, "sender %d", i)
+		require.True(t, strings.HasSuffix(got[1], want), "sender %d: %s", i, got[1])
+		last = got[1]
 	}
-	require.Contains(t, html, `<li class="bd-msg bd-px" id="board-`+again.ID+`"`, "the run's second message has no name")
+	require.Contains(t, html, `<li class="bd-msg `+last+`" id="board-`+again.ID+`"`, "the run's second message has no name, and the same identity")
 	require.Contains(t, html, `<a class="bd-quote" href="#board-`+posted[0].ID+`">`, "a reply quotes what it answers")
 	require.Contains(t, html, `<li class="bd-day"><span>Today</span></li>`)
 	require.Equal(t, 1, strings.Count(html, `class="bd-day"`), "one day, one divider")
@@ -162,11 +171,104 @@ func TestBoardChat_ActionsInWords(t *testing.T) {
 	require.Contains(t, item, `<li class="bd-act tone-flow `)
 	require.Contains(t, item, `is working on</span> <a class="bd-target" href="/console/tasks/`+task.ID+`">`)
 
+	// The status that asked for the owner says what became of it, in place
+	// and without alarm: its agent has posted a newer status since, and no
+	// task holds it, so there is nowhere to go.
 	item = bdItemHTML(t, html, f.ask.ID)
-	require.Contains(t, item, ` is-asks"`)
-	require.Contains(t, item, `is blocked</span> <span class="bd-reason">needs a decision</span> <span class="badge warn compact">asks for you</span>`)
-	inbox := regexp.MustCompile(`(?s)<li class="bd-ask[^"]*" id="board-inbox-` + f.ask.ID + `".*?</li>`).FindString(html)
-	require.Contains(t, inbox, `is blocked</span> <span class="bd-reason">needs a decision</span></p>`, "the inbox needs no badge to say it asks")
+	require.Contains(t, item, `is blocked</span> <span class="bd-reason">needs a decision</span>`)
+	require.Contains(t, item, `<p class="bd-askline is-moved">`)
+	require.Contains(t, item, `Needed you &middot; it has posted a newer status since</span></p>`)
+	require.NotContains(t, item, "badge warn")
+}
+
+// A status that asked for the owner is drawn with what became of it and
+// where the owner acts: the gate on its task (still open, answered, or the
+// task closed), a newer status from its agent, or nothing that holds it.
+func TestBdAskOf_WhatBecameOfIt(t *testing.T) {
+	sent := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	cleared := sent.Add(time.Hour)
+	const id = "01M9CCCCCCCCCCCCCCCCCCCCCC"
+	ask := bdRow{Seq: 10, SentAt: sent, FromID: "01M9SESSION0000000000000000", NeedsOwner: true,
+		Fields: []bdField{{Key: "state", Value: "blocked"}, {Key: "task", Value: id}}}
+	task := func(mut func(*core.Task)) map[string]core.Task {
+		tk := core.Task{ID: id, Status: core.TaskInProgress}
+		mut(&tk)
+		return map[string]core.Task{id: tk}
+	}
+	gate := func(who string) func(*core.Task) {
+		return func(tk *core.Task) { tk.Gate = core.TaskGate{Who: who, What: "pick the change window"} }
+	}
+	for _, c := range []struct {
+		name   string
+		row    bdRow
+		tasks  map[string]core.Task
+		newest int64
+		want   bdAsk
+	}{
+		{"open, on the owner", ask, task(gate("owner")), 10,
+			bdAsk{State: "open", Who: "owner", What: "pick the change window", Href: "/console/tasks/" + id, Link: "Answer on the task"}},
+		{"open, on someone else", ask, task(gate("human:legal")), 10,
+			bdAsk{State: "open", Who: "human:legal", What: "pick the change window", Href: "/console/tasks/" + id, Link: "Open the task"}},
+		{"answered after it asked", ask, task(func(tk *core.Task) {
+			tk.Gate = core.TaskGate{Who: "owner", What: "pick", ClearedAt: &cleared, ClearedBy: "owner", Note: "Tuesday night"}
+		}), 10, bdAsk{State: "answered", Note: "Tuesday night", At: &cleared, Href: "/console/tasks/" + id, Link: "Open the task"}},
+		{"its task closed", ask, task(func(tk *core.Task) { tk.Status = core.TaskDone }), 10,
+			bdAsk{State: "settled", What: "done", Href: "/console/tasks/" + id, Link: "Open the task"}},
+		{"moved on, its task ungated", ask, task(func(*core.Task) {}), 12,
+			bdAsk{State: "moved", Href: "/console/tasks/" + id, Link: "Open the task"}},
+		{"held by nothing", ask, task(func(*core.Task) {}), 10,
+			bdAsk{State: "loose", Href: "/console/sessions/01M9SESSION0000000000000000", Link: "Open its session"}},
+		{"no task, moved on", bdRow{Seq: 10, SentAt: sent, FromID: "s", NeedsOwner: true}, nil, 11, bdAsk{State: "moved"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := bdAskOf(c.row, c.tasks, c.newest)
+			require.NotNil(t, got)
+			require.Equal(t, c.want, *got)
+		})
+	}
+	require.Nil(t, bdAskOf(bdRow{Seq: 1}, nil, 0), "a status that asked nothing")
+	earlier := sent.Add(-time.Hour)
+	got := bdAskOf(ask, task(func(tk *core.Task) {
+		tk.Gate = core.TaskGate{Who: "owner", What: "an older question", ClearedAt: &earlier}
+	}), 10)
+	require.Equal(t, "loose", got.State, "a gate cleared before the status asked did not answer it")
+}
+
+// Every sender wears one identity on the page. The agents active this week
+// are placed first, in the order of their first post: up to twenty never
+// share one, the first five differ in color, and an agent that joins later
+// moves no one. A quiet agent is placed after them.
+func TestBdIdentities_OnePerAgent(t *testing.T) {
+	var senders []store.BoardConvoSender
+	for i := range 22 {
+		senders = append(senders, store.BoardConvoSender{Session: fmt.Sprintf("s%02d", i), FirstSeq: int64(100 + i), LastSeq: int64(200 + i)})
+	}
+	quiet := store.BoardConvoSender{Session: "quiet", FirstSeq: 1, LastSeq: 2}
+	convos := []store.BoardConvo{{Senders: append([]store.BoardConvoSender{quiet}, senders[:11]...)}, {Senders: senders[11:20]}}
+	got := bdIdentities(convos, 150)
+	require.Len(t, got, 21)
+	worn := map[string]string{}
+	for _, s := range senders[:20] {
+		id := got[s.Session]
+		require.Regexp(t, `^bd-i[1-5] bd-k[0-3]$`, id)
+		require.Empty(t, worn[id], "%s shares %s with %s", s.Session, id, worn[id])
+		worn[id] = s.Session
+	}
+	colors := map[string]bool{}
+	for _, s := range senders[:5] {
+		require.True(t, strings.HasSuffix(got[s.Session], " bd-k0"))
+		colors[got[s.Session]] = true
+	}
+	require.Len(t, colors, 5, "the first five each in a color of its own")
+	require.Regexp(t, `^bd-i[1-5] bd-k[0-3]$`, got["quiet"], "a quiet agent past twenty shares one")
+
+	// One more agent, posting later, moves no one placed before it.
+	more := bdIdentities(append(convos, store.BoardConvo{Senders: senders[20:21]}), 150)
+	for _, s := range senders[:20] {
+		require.Equal(t, got[s.Session], more[s.Session], s.Session)
+	}
+	// With no one active, the first post decides: the quiet agent is first.
+	require.True(t, strings.HasSuffix(bdIdentities(convos, 0)["quiet"], " bd-k0"))
 }
 
 // Picking a conversation is no filter to clear: Clear drops the type, sender
@@ -192,8 +294,9 @@ func TestBoardChat_ClearKeepsTheConversation(t *testing.T) {
 }
 
 // The glance says what is going on in words and figures: how busy the board
-// is, what the agents last said, and what asks for the owner; the roster
-// shows each agent's newest status.
+// is and what the agents last said; the roster shows each agent's newest
+// status, and what became of one that asked for the owner. It asks nothing of
+// the owner itself.
 func TestBoardGlance_SaysWhatIsGoingOn(t *testing.T) {
 	db, mux := newConsoleFeatures(t, bdOn)
 	bdSeed(t, db)
@@ -202,7 +305,6 @@ func TestBoardGlance_SaysWhatIsGoingOn(t *testing.T) {
 	g := d.Glance
 	require.Equal(t, 4, g.LastHour)
 	require.Equal(t, 3, g.LiveConvos)
-	require.Equal(t, 1, g.Asks)
 	require.Equal(t, 1, g.Blocked, "the agent's newest status says it is blocked")
 	require.Zero(t, g.Working)
 	require.Len(t, g.Agents, 1)
@@ -211,17 +313,17 @@ func TestBoardGlance_SaysWhatIsGoingOn(t *testing.T) {
 
 	html := lkGet(t, mux, "/console/board")
 	require.Contains(t, html, `<p class="bd-story"><strong>4 messages</strong> in the last hour, across 3 conversations`+
-		`. <strong>1</strong> blocked or failed, by their last statuses. <strong>1 status asks</strong> for you.</p>`)
+		`. <strong>1</strong> blocked or failed, by their last statuses.</p>`)
 	require.Contains(t, html, `data-board-newest="`+fmt.Sprint(g.Newest)+`"`, "the page names its newest message for board.js")
 	require.Contains(t, html, `<li class="bd-agent tone-danger" data-state="blocked">`)
+	require.Equal(t, "loose", g.Agents[0].Act.Ask.State, "its newest status, on no task")
+	require.Contains(t, html, `Needed you &middot; no gate on a task holds it</span> <a class="bd-askline-go" href="/console/sessions/`)
+	require.NotContains(t, html, "waiting on you")
 
-	// Read, the inbox asks nothing; a quiet board says when it last spoke.
-	rr := ndPost(mux, "/console/board/inbox/read", map[string][]string{"through": {fmt.Sprint(d.InboxThrough)}}, true)
-	require.Equal(t, http.StatusNoContent, rr.Code, rr.Body.String())
-	require.Contains(t, lkGet(t, mux, "/console/board"), "Nothing asks for you.")
+	// A quiet board says when it last spoke.
 	now := time.Now()
 	require.Equal(t, []bdBit{{Text: "Quiet: the last message was " + agoAt(now.Add(-3*time.Hour), now) + ". "},
-		{Text: "No agent has said it is working in the last day. "}, {Text: "Nothing asks for you."}},
+		{Text: "No agent has said it is working in the last day. "}},
 		bdStory(bdGlance{LastAt: now.Add(-3 * time.Hour)}, now))
 }
 

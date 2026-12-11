@@ -29,8 +29,8 @@ type BoardConvo struct {
 	FirstSeq, LastSeq int64
 	LastAt            time.Time
 	// Senders are the sessions that posted in it, in the order of their
-	// first post: the order the console colors them in, so a sender keeps
-	// its color however the conversation grows.
+	// first post, each with its first and last post here: what the console
+	// places every sender's one identity on the page from.
 	Senders []BoardConvoSender
 }
 
@@ -268,4 +268,15 @@ func BoardSince(ctx context.Context, db *sql.DB, since time.Time, limit int) ([]
 		msgs = msgs[:limit]
 	}
 	return msgs, more, nil
+}
+
+// BoardSeqSince is the number of the first message the handle shows posted at
+// or after since, 0 when none was: where "recently" begins, in seq.
+func BoardSeqSince(ctx context.Context, db *sql.DB, since time.Time) (int64, error) {
+	var seq sql.NullInt64
+	if err := db.QueryRowContext(ctx, `SELECT MIN(m.seq) FROM board_messages m WHERE m.created_at >= ?`,
+		core.FormatTime(since)).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("store.BoardSeqSince: %w", err)
+	}
+	return seq.Int64, nil
 }
