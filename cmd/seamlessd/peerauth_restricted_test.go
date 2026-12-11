@@ -163,7 +163,7 @@ func newRADaemonFor(t *testing.T, cfg config.PeerAuth) *raDaemon {
 	hooksH := hooks.NewHandler(hooks.Config{
 		DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: raKey, LocalHost: paHost,
 		PlanCapture: config.PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
-		Features:    feats, Screening: screen, Timeout: paHookTimeout,
+		Features:    feats, Screening: screen, Timeout: paHookTimeout, ToolRulesTimeout: paHookTimeout,
 	})
 	viewDB, err := store.OpenView(dbPath, policy.ConsoleHidden())
 	require.NoError(t, err)

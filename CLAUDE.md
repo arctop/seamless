@@ -237,7 +237,9 @@ make check      # the full gate: build, vet, cross-check (darwin/linux/windows
                 # Every go command builds with -trimpath, so a fresh
                 # worktree reuses the build cache of the trees before it.
                 # CI runs its two stages as jobs: check-static, and
-                # test-race in three parts on runners of their own
+                # test-race in three parts on runners of their own.
+                # CI's gate decides: before a push run check-fast and the
+                # changed packages' tests, not this (AGENTS.md)
 make check-fast # the pre-commit subset (no build/vulncheck/test-race);
                 # .githooks/pre-commit runs it
 make lint       # golangci-lint

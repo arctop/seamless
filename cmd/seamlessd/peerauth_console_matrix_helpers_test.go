@@ -227,7 +227,7 @@ func cmNewDaemon(t *testing.T, owner access.Account, restricted *access.Account,
 		DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: cmKey, LocalHost: host,
 		PlanCapture: config.PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
 		Features:    feats, Screening: screen, Approvals: svc, RevokeSessionLeases: svc.RevokeSession,
-		Transcripts: copies, Timeout: paHookTimeout,
+		Transcripts: copies, Timeout: paHookTimeout, ToolRulesTimeout: paHookTimeout,
 	})
 	// serve's wiring while projects are locked: a pool of filtered handles,
 	// the base one hiding every locked project.

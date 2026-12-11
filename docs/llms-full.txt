@@ -29654,8 +29654,8 @@ which makes a stale running daemon invisible.
 make check
 ```
 
-That is the one command that must be green before work is done. It runs in two
-stages. The nine static steps run at the same time, so the stage takes as long as
+That is the gate: it must be green before work is done, and CI runs it on every
+pull request (below). It runs in two stages. The nine static steps run at the same time, so the stage takes as long as
 its slowest step and reports every red step rather than only the first; then,
 once all of them are green, `test-race`:
 
@@ -29673,8 +29673,13 @@ once all of them are green, `test-race`:
 | 1 | `vulncheck` | A known vulnerability in code this repo actually calls (govulncheck). |
 | 2 | `test-race` | Everything, under the race detector, with `-count=1`: every test runs, and none is answered from the test cache. |
 
-The individual targets exist for iterating; `check` is the thing you run before
-you claim to be done.
+The individual targets exist for iterating. Since CI runs the whole gate on
+every pull request, run `make check-fast` (the subset the pre-commit hook runs:
+no build, vulncheck or test-race) and the tests of the packages you changed
+before you push, then let CI run the rest; running the full `check` first and
+then waiting for CI to repeat it only doubles the wait. Run `check` itself on a
+tree no CI run will test as it stands: each commit of a stack that lands as
+several commits, since CI tests a pull request's head.
 
 `test` and `test-race` run through `cmd/testshard`. Go runs packages in parallel
 but the tests inside one package one after another, so a plain `go test ./...`
@@ -29731,10 +29736,16 @@ a `site-*` tag only the site's deploy.
   unsigned build, only when a change touches `macos/`, `scripts/approver/` or
   a workflow.
 
-A run whose every change is under `docs-src/` or is a file `make docs`
-generates from it (the changelog refresh after a release, say) runs the docs
-lane instead: `static` runs `docs-check`, `site-check` and the tests that read
-docs files, and the other jobs are skipped.
+A run whose every change is under `docs-src/`, is a file `make docs`
+generates (including the discovery cards under `docs/.well-known/`), or is
+`server.json`, which those cards are made from and no binary embeds, runs the
+docs lane instead, when the tree it starts from has passed the gate: `static`
+runs `docs-check`, `site-check`, `vulncheck` and the tests that read those
+files, and the other jobs are skipped. The changelog refresh after a release
+and the release's prep commit (`server.json`'s version and the two cards) are
+such runs: their code is the base's, which the full gate passed, and
+`vulncheck` still reads the vulnerability database on the day. A base with no
+record (a red `main`, or no code change in 7 days) runs the full gate.
 
 A tree passes the gate once. A green run that ran the jobs leaves a record of
 the tree it tested (an artifact named `ci-green-<tree>`, kept 7 days), and a
@@ -29745,6 +29756,8 @@ lands on a moved `main` has a tree no run has tested, so that push runs every
 job. So do a re-run, a push to `main` that changes a workflow, and a push to
 `main` that finds `main` without its Go caches: only a push to `main` saves
 them, because a pull request's cache can be read by that pull request alone.
+A new push to a pull request cancels its run in progress; a push to `main`
+never cancels another's, so each saves its caches and leaves its record.
 The last job, **`gate`**, is the run's one result: green when every other job
 passed or was skipped by design.
 

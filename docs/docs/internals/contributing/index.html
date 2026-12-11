@@ -307,8 +307,8 @@ which makes a stale running daemon invisible.</p>
 <h2 id="the-check-gate">The <code>check</code> gate</h2>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">make check
 </span></span></code></pre></div>
-<p>That is the one command that must be green before work is done. It runs in two
-stages. The nine static steps run at the same time, so the stage takes as long as
+<p>That is the gate: it must be green before work is done, and CI runs it on every
+pull request (below). It runs in two stages. The nine static steps run at the same time, so the stage takes as long as
 its slowest step and reports every red step rather than only the first; then,
 once all of them are green, <code>test-race</code>:</p>
 <div class="table-wrap">
@@ -379,8 +379,13 @@ once all of them are green, <code>test-race</code>:</p>
 </tbody>
 </table>
 </div>
-<p>The individual targets exist for iterating; <code>check</code> is the thing you run before
-you claim to be done.</p>
+<p>The individual targets exist for iterating. Since CI runs the whole gate on
+every pull request, run <code>make check-fast</code> (the subset the pre-commit hook runs:
+no build, vulncheck or test-race) and the tests of the packages you changed
+before you push, then let CI run the rest; running the full <code>check</code> first and
+then waiting for CI to repeat it only doubles the wait. Run <code>check</code> itself on a
+tree no CI run will test as it stands: each commit of a stack that lands as
+several commits, since CI tests a pull request's head.</p>
 <p><code>test</code> and <code>test-race</code> run through <code>cmd/testshard</code>. Go runs packages in parallel
 but the tests inside one package one after another, so a plain <code>go test ./...</code>
 ends with a few big packages each grinding on one core. The runner splits each
@@ -432,10 +437,16 @@ uses. Without it, a broken release config would first fail on a pushed tag.</li>
 unsigned build, only when a change touches <code>macos/</code>, <code>scripts/approver/</code> or
 a workflow.</li>
 </ul>
-<p>A run whose every change is under <code>docs-src/</code> or is a file <code>make docs</code>
-generates from it (the changelog refresh after a release, say) runs the docs
-lane instead: <code>static</code> runs <code>docs-check</code>, <code>site-check</code> and the tests that read
-docs files, and the other jobs are skipped.</p>
+<p>A run whose every change is under <code>docs-src/</code>, is a file <code>make docs</code>
+generates (including the discovery cards under <code>docs/.well-known/</code>), or is
+<code>server.json</code>, which those cards are made from and no binary embeds, runs the
+docs lane instead, when the tree it starts from has passed the gate: <code>static</code>
+runs <code>docs-check</code>, <code>site-check</code>, <code>vulncheck</code> and the tests that read those
+files, and the other jobs are skipped. The changelog refresh after a release
+and the release's prep commit (<code>server.json</code>'s version and the two cards) are
+such runs: their code is the base's, which the full gate passed, and
+<code>vulncheck</code> still reads the vulnerability database on the day. A base with no
+record (a red <code>main</code>, or no code change in 7 days) runs the full gate.</p>
 <p>A tree passes the gate once. A green run that ran the jobs leaves a record of
 the tree it tested (an artifact named <code>ci-green-&lt;tree&gt;</code>, kept 7 days), and a
 later run with the same tree skips every job. The usual case is the push to
@@ -445,6 +456,8 @@ lands on a moved <code>main</code> has a tree no run has tested, so that push ru
 job. So do a re-run, a push to <code>main</code> that changes a workflow, and a push to
 <code>main</code> that finds <code>main</code> without its Go caches: only a push to <code>main</code> saves
 them, because a pull request's cache can be read by that pull request alone.
+A new push to a pull request cancels its run in progress; a push to <code>main</code>
+never cancels another's, so each saves its caches and leaves its record.
 The last job, <strong><code>gate</code></strong>, is the run's one result: green when every other job
 passed or was skipped by design.</p>
 <p>Since those packages' tests run on Windows, write them to pass there:</p>

@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"time"
 )
 
@@ -369,12 +370,22 @@ func LatestSchemaVersion() int {
 // dropped -- add it back only if a future migration needs pre-transaction DDL.
 //
 // The version read here is only a fast path that keeps the common case (nothing
-// pending) lock-free: applyMigration re-reads it under the write lock, because
-// this one is a snapshot that a concurrent process can invalidate.
+// pending) lock-free: applyNext re-reads it under the write lock, because this
+// one is a snapshot that a concurrent process can invalidate. ms is in version
+// order, as migrationList is.
 func migrate(db *sql.DB, ms []Migration) error {
 	ctx := context.Background()
 
+	// Looked for before it is created: CREATE TABLE needs the write lock, and
+	// on a new database the peer that created the table takes that lock again
+	// the moment it lets it go, through every migration after it (below), so
+	// a waiter's retry finds the table rather than waiting all of them out.
 	if err := retryBusy(ctx, func() error {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master
+			WHERE type = 'table' AND name = 'schema_migrations'`).Scan(&n); err != nil || n > 0 {
+			return err
+		}
 		_, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
 			version    INTEGER PRIMARY KEY,
 			applied_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -386,25 +397,56 @@ func migrate(db *sql.DB, ms []Migration) error {
 
 	var current int
 	if err := retryBusy(ctx, func() error {
-		const q = "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
-		return db.QueryRow(q).Scan(&current)
+		return db.QueryRow(versionQuery).Scan(&current)
 	}); err != nil {
 		return fmt.Errorf("store.migrate: read current version: %w", err)
 	}
 
-	for _, m := range ms {
-		if m.Version <= current {
+	for slices.ContainsFunc(ms, func(m Migration) bool { return m.Version > current }) {
+		err := retryBusy(ctx, func() error {
+			reached, err := applyNext(ctx, db, ms)
+			if err == nil {
+				current = reached
+			}
+			return err
+		})
+		if err == nil {
 			continue
 		}
-		if err := retryBusy(ctx, func() error { return applyMigration(ctx, db, m) }); err != nil {
+		// BUSY for a whole window: a peer held the write lock throughout. One
+		// that is migrating takes it again the moment it commits each
+		// migration, so a waiter in the busy handler gets in only once the
+		// peer is done -- the whole migration's time, which under the race
+		// detector on a loaded CI runner passed the window
+		// (TestMigrate_ConcurrentFirstEverOpen, "begin v1: database is
+		// locked"). So a wait in which the version moved is waited again, and
+		// only one in which nothing moved fails the open.
+		if !isBusy(err) || !advanced(db, &current) {
 			return err
 		}
 	}
 	return nil
 }
 
+// versionQuery reads the newest migration a database records.
+const versionQuery = "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
+
+// advanced reports whether the newest version the database records has moved
+// past *current, and moves *current to it. It reads without the write lock:
+// WAL lets the read run beside a peer's write transaction.
+func advanced(db *sql.DB, current *int) bool {
+	var v int
+	if err := db.QueryRow(versionQuery).Scan(&v); err != nil || v <= *current {
+		return false
+	}
+	*current = v
+	return true
+}
+
 // busyRetryWindow bounds how long an opener waits out a peer holding the
-// database in a state SQLite's own busy handler does not cover. Generous
+// database in a state SQLite's own busy handler does not cover, or a peer
+// holding the write lock in which nothing moves (migrate waits again while
+// the version advances). Generous
 // because losing this race costs an install real behavior (install-hooks falls
 // back to the file/env features config and silently skips the skills of every
 // feature enabled only in the database), and free in the common case, which
@@ -424,8 +466,9 @@ const busyRetryWindow = 10 * time.Second
 //
 // That transition happens once in a database's lifetime, so this loop can only
 // spin on a first-ever open; every later one takes the fast path on the first
-// try. fn must be idempotent, which both callers are: CREATE TABLE IF NOT
-// EXISTS, and a migration that re-reads its own version under the write lock.
+// try. fn must be idempotent, which every caller is: CREATE TABLE IF NOT
+// EXISTS, a read, and applyNext, which re-reads the version under the write
+// lock.
 func retryBusy(ctx context.Context, fn func() error) error {
 	const (
 		baseDelay = 2 * time.Millisecond
@@ -458,31 +501,39 @@ func retryBusy(ctx context.Context, fn func() error) error {
 	}
 }
 
-// applyMigration applies one migration under SQLite's write lock, skipping it
-// when another process got there first.
+// applyNext applies, under SQLite's write lock, the first migration of ms past
+// the newest version the database records, and reports the newest version
+// recorded when it lets the lock go: the one it applied, or, when another
+// process applied the rest while it waited, the one it found.
 //
 // Two things make this safe to run from several processes at once, and both are
 // load-bearing. BEGIN IMMEDIATE takes the write lock at the start of the
 // transaction rather than at its first write, so competing migrators serialize
 // here instead of interleaving (the busy_timeout on the DSN makes the loser wait
-// rather than fail). Re-reading the applied version INSIDE that lock is what
-// turns the wait into a skip: the snapshot migrate took before the lock can be
-// stale by the time we hold it.
+// rather than fail). Reading the applied version INSIDE that lock is what
+// picks the migration: the snapshot migrate took before the lock can be stale
+// by the time we hold it.
 //
 // Without the pair, `make install` -- which restarts the daemon and then runs
 // install-hooks -- had both processes replay the same pending migration, and the
 // loser died on "duplicate column name". It is a dedicated connection rather
 // than db.Begin so the raw BEGIN/COMMIT cannot be interleaved with another
 // caller's statements on a pooled one.
-func applyMigration(ctx context.Context, db *sql.DB, m Migration) error {
+//
+// Each hold applies whichever migration is next, so a process that waited
+// while a peer migrated goes on from the peer's version, rather than taking
+// the lock once more for each migration its own snapshot listed only to find
+// it applied: twelve openers of one new database under the race detector made
+// 670 to 860 holds a round that way, and make about 80.
+func applyNext(ctx context.Context, db *sql.DB, ms []Migration) (int, error) {
 	conn, err := db.Conn(ctx)
 	if err != nil {
-		return fmt.Errorf("store.migrate: connection for v%d: %w", m.Version, err)
+		return 0, fmt.Errorf("store.migrate: connection: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
 
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
-		return fmt.Errorf("store.migrate: begin v%d: %w", m.Version, err)
+		return 0, fmt.Errorf("store.migrate: begin: %w", err)
 	}
 	committed := false
 	defer func() {
@@ -497,29 +548,31 @@ func applyMigration(ctx context.Context, db *sql.DB, m Migration) error {
 	var applied int
 	const q = "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
 	if err := conn.QueryRowContext(ctx, q).Scan(&applied); err != nil {
-		return fmt.Errorf("store.migrate: re-read version for v%d: %w", m.Version, err)
+		return 0, fmt.Errorf("store.migrate: re-read version: %w", err)
 	}
-	if m.Version <= applied {
-		return nil // another process applied it while we waited for the lock
+	next := slices.IndexFunc(ms, func(m Migration) bool { return m.Version > applied })
+	if next < 0 {
+		return applied, nil // another process applied the rest while we waited for the lock
 	}
+	m := ms[next]
 
 	present := false
 	if m.Present != nil {
 		if present, err = m.Present(ctx, conn); err != nil {
-			return fmt.Errorf("store.migrate: v%d: %w", m.Version, err)
+			return 0, fmt.Errorf("store.migrate: v%d: %w", m.Version, err)
 		}
 	}
 	if !present {
 		if _, err := conn.ExecContext(ctx, m.SQL); err != nil {
-			return fmt.Errorf("store.migrate: apply v%d: %w", m.Version, err)
+			return 0, fmt.Errorf("store.migrate: apply v%d: %w", m.Version, err)
 		}
 	}
 	if _, err := conn.ExecContext(ctx, "INSERT INTO schema_migrations (version) VALUES (?)", m.Version); err != nil {
-		return fmt.Errorf("store.migrate: record v%d: %w", m.Version, err)
+		return 0, fmt.Errorf("store.migrate: record v%d: %w", m.Version, err)
 	}
 	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
-		return fmt.Errorf("store.migrate: commit v%d: %w", m.Version, err)
+		return 0, fmt.Errorf("store.migrate: commit v%d: %w", m.Version, err)
 	}
 	committed = true
-	return nil
+	return m.Version, nil
 }

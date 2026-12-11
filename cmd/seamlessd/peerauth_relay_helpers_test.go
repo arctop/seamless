@@ -276,7 +276,7 @@ func newRelayvDaemon(t *testing.T, tweaks ...func(*config.PeerAuth)) *relayvDaem
 	require.NoError(t, err)
 	hooksH := hooks.NewHandler(hooks.Config{DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: relayvKey,
 		LocalHost: relayvHost, Logger: logger, Screening: screen, RevokeSessionLeases: svc.RevokeSession, Approvals: svc,
-		Timeout: paHookTimeout})
+		Timeout: paHookTimeout, ToolRulesTimeout: paHookTimeout})
 	views, err := store.OpenViews(dbPath, policy.OwnerLocked())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = views.Close() })

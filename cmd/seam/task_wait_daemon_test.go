@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -165,7 +166,9 @@ func TestTaskWait_ANoticeWakesItsSessionAgainstTheDaemon(t *testing.T) {
 
 	r = <-twdWait(cfg, twdOuter, "--session", sess.Name, "--interval", "5ms", "--timeout", "1m")
 	require.Equal(t, "0", r[0], r[2])
-	require.Equal(t, "seam task wait: task "+twdOuter+": notice; status open; 0s\n", r[1])
+	// The wait runs on the real clock against a real daemon, so its elapsed
+	// seconds are whatever the machine took: 2s under make check's race load.
+	require.Regexp(t, `^`+regexp.QuoteMeta("seam task wait: task "+twdOuter+": notice; status open; ")+`\d+s\n$`, r[1])
 	require.NotContains(t, r[1]+r[2], "01KTWD0000000000000GATE01", "the wake names no notice")
 	pending, err := store.PendingClaimNoticeCount(ctx, db, sess.ID)
 	require.NoError(t, err)

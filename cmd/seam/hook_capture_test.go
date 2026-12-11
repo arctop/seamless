@@ -447,6 +447,9 @@ func captureDaemon(t *testing.T, f captureFixture) captureDB {
 		DB: db, Retrieve: retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
 		Events: events.NewRecorder(db), Files: mgr, APIKey: "k",
 		PlanCapture: config.PlanCapture{Enabled: true}, PlansDir: f.plans, LocalHost: config.Hostname(),
+		// A bound no hook here reaches, in place of the daemon's 2 seconds and
+		// half second: what a hook captures is pinned, not how fast.
+		Timeout: time.Minute, ToolRulesTimeout: time.Minute,
 	})
 	mux := http.NewServeMux()
 	h.Register(mux)

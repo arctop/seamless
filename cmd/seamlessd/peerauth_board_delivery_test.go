@@ -80,7 +80,7 @@ func newBDDaemon(t *testing.T) *bdDaemon {
 	mcpSrv := mcp.New(mcp.Config{DB: db, Files: mgr, Retrieve: ret, Events: rec, APIKey: raKey, LocalHost: paHost,
 		Features: feats})
 	hooksH := hooks.NewHandler(hooks.Config{DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: raKey,
-		LocalHost: paHost, Features: feats, Timeout: paHookTimeout, BoardMessages: mcpSrv.BoardHookDelivery})
+		LocalHost: paHost, Features: feats, Timeout: paHookTimeout, ToolRulesTimeout: paHookTimeout, BoardMessages: mcpSrv.BoardHookDelivery})
 	mux := daemonRoutes{healthz: http.NotFoundHandler(), mcp: mcpSrv.Handler(), a2a: http.NotFoundHandler(),
 		agentCard: http.NotFoundHandler(), hooks: hooksH, console: bdNoRoutes{}}.mux()
 	socket := func(uid uint32) *httptest.Server {

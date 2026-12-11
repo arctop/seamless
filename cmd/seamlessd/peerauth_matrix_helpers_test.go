@@ -100,9 +100,12 @@ func paClientHeaders(t *testing.T, base, key string, extra map[string]string) *m
 }
 
 // paHookTimeout bounds the hooks' work in the peer_auth rigs in place of the
-// daemon's 2 seconds: a bound no hook reaches, so a machine loaded by parallel
-// race suites cannot spend it before a SessionStart has filed its access
-// request (the lease matrix's notice then lost its short id).
+// daemon's 2 seconds (hooks.Config.Timeout) and pre-tool-use's half second
+// (hooks.Config.ToolRulesTimeout): a bound no hook reaches, so a machine
+// loaded by parallel race suites cannot spend it before a SessionStart has
+// filed its access request (the lease matrix's notice then lost its short id)
+// or a Bash call's rules are matched (TestPeerAuthMatrix_ToolRules then got
+// the plain ack where a rule was due). A rig sets both.
 const paHookTimeout = time.Minute
 
 // paCall calls a tool and returns its text and whether it was an error result.

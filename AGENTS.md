@@ -135,6 +135,13 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   hit a real network service in a unit test.
 - No `time.Sleep` for synchronization. Use channels, `sync.WaitGroup`, or polling
   with a deadline.
+- A latency bound of the daemon's is never a test's pass condition: under
+  `make check`'s parallel race suites anything can take seconds. A hook past
+  its budget (2 seconds; pre-tool-use's half second) answers fail-open, so
+  `internal/hooks`' TestMain raises both defaults and a rig elsewhere sets
+  `hooks.Config.Timeout` and `ToolRulesTimeout` (`cmd/seamlessd`'s
+  `paHookTimeout`); a test of a bound sets its own. A real-clock duration
+  a command prints is matched loosely (`\d+s`), never as `0s`.
 - `make test` and `make test-race` shard each package's top-level tests across
   several processes (`cmd/testshard`), so two tests of one package can run at
   the same moment. Each still has its own process, globals and environment,
@@ -2312,13 +2319,26 @@ months. Workflow and flags: `cmd/seambench/README.md`. (`make seambench`, not
 
 ## Verification before declaring done
 
-1. **`make check`** -- build, vet, cross-check, fmt-check, docs-check,
-   installer-check, site-check, attribution-check, lint and vulncheck, all at
-   once, then (once they are green) test-race with `-count=1`, its packages' tests sharded
-   across processes by `cmd/testshard`. This is the gate;
-   the individual targets exist for iterating. `make seambench` is NOT part of
-   it and must never be added: it spends real API tokens (see the benchmark
-   section above).
+1. **CI's `gate` decides**: the required check on every pull request into
+   main, which runs `make check` on Linux (below) and more. Before you push,
+   run `make check-fast` (the pre-commit hook runs it on every commit) and
+   `go test -race -count=1` over the packages you changed -- with
+   `./cmd/seamlessd ./cmd/seam` when you change console words, a hook or a
+   tool's text, which their tests pin. Then push and let CI run the whole
+   gate. Do not run the full `make check` and then wait for CI to repeat it
+   (the owner's rule for releases since 2026-11-10, for every pull request
+   since 2026-12-11): the wait doubles, and on a shared machine
+   its 3,000 CPU-seconds slow every other agent's tests -- the load under
+   which this repository's timing flakes have shown up.
+   **`make check`** is the same gate on this machine: build, vet,
+   cross-check, fmt-check, docs-check, installer-check, site-check,
+   attribution-check, lint and vulncheck, all at once, then (once they are
+   green) test-race with `-count=1`, its packages' tests sharded across
+   processes by `cmd/testshard`. Run it for a tree no CI run will test as it
+   stands: each commit of a stack that lands as several commits (CI tests a
+   pull request's head), or work you cannot push. The individual targets
+   exist for iterating. `make seambench` is NOT part of it and must never be
+   added: it spends real API tokens (see the benchmark section above).
 2. Update `*_test.go` in the same change if a signature changed.
 3. For any change touching a recurring pattern above, grep for siblings and fix
    them together.
@@ -2340,16 +2360,22 @@ artifact, kept 7 days). That is what the push to `main` of a squash-merged
 pull request usually is, so it no longer runs the gate twice. A re-run, a
 push to `main` that changes a workflow, and a push that finds `main` without
 its Go caches run every job (only a push to `main` saves those caches: a pull
-request's cache is that pull request's alone). `gate` is the run's one
-result, the check to require.
+request's cache is that pull request's alone). A run that changes only
+`docs-src/`, the files docsgen generates (`docs/docs/`, `docs/llms*.txt`,
+`docs/.well-known/`) and `server.json`, on a base whose tree has a
+`ci-green` record, runs `static`'s docs lane alone (docs-check, site-check,
+vulncheck and the tests that read those files): the release's prep commit
+and the changelog refresh after it carry the base's code, which the full
+gate passed. A push to `main` is never cancelled by the next one. `gate` is
+the run's one result, the check to require.
 
 `make install-git-hooks` (once per clone) enables `.githooks/pre-commit`, which
 runs **`make check-fast`** -- `check` minus build, vulncheck, and test-race
 (seconds against minutes). It is a
 convenience, not the gate: git runs hooks against the working tree rather than
 the index, so under partial staging it describes the tree you are in and not the
-commit you are making. It catches gofmt/docs/lint drift early; `make check` and
-CI still decide whether the work is done. Bypass with `git commit --no-verify`.
+commit you are making. It catches gofmt/docs/lint drift early; CI's `gate`
+still decides whether the work is done. Bypass with `git commit --no-verify`.
 
 The same target enables `.githooks/reference-transaction` and
 `.githooks/pre-push`, which run `seam lock check` (repo locks, plan

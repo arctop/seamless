@@ -125,7 +125,8 @@ func bfNewDaemon(t *testing.T) *bfDaemon {
 		APIKey: bfKey, LocalHost: bfHost, Approvals: svc, OfferAccessRequest: true})
 	a2aSrv, err := a2a.New(a2a.Config{Retrieve: ret, Events: rec, APIKey: bfKey, Version: "test", Endpoint: "http://127.0.0.1:8081/api/a2a"})
 	require.NoError(t, err)
-	hooksH := hooks.NewHandler(hooks.Config{DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: bfKey, LocalHost: bfHost})
+	hooksH := hooks.NewHandler(hooks.Config{DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: bfKey, LocalHost: bfHost,
+		Timeout: paHookTimeout, ToolRulesTimeout: paHookTimeout})
 	// The console's handles as serve opens them while a project is locked.
 	views, err := store.OpenViews(dbPath, policy.OwnerLocked())
 	require.NoError(t, err)
