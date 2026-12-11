@@ -2337,6 +2337,22 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.12.5 {#v0-12-5}
+
+Released 2026-12-11 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.5)
+
+### Features
+
+- feat(console): the Board as conversations, with chat bubbles and action bubbles (#85)
+- feat(warrants): warrant_list chain=&lt;id&gt; pending=true says what became of the chain's newest unsigned request (#84)
+- feat(release): try a release before its tag: macos.sh --local and seamlessd backups pre-update (#83)
+- feat(mishaps): the impact review: ratings, analyses and the seam-mishaps skill, on a redesigned Mishaps screen (#82)
+- feat(console): one Families screen for every family, drawn as its fence (#80)
+
+### Other
+
+- build: Go 1.27.5 and x/net v0.64.0 for six Go advisories (#81)
+
 ## v0.12.4 {#v0-12-4}
 
 Released 2026-12-10 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.4)
