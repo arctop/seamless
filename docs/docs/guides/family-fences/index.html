@@ -715,7 +715,8 @@ the new session against the process the <code>seam</code> client names as its ag
 once the kernel's chain for that connection runs through it. Every later
 <code>seam call</code> the job runs names the session (<code>session: &lt;name&gt;</code>) and counts it,
 and a tree that the job's process does not head is refused it, as it is any
-session it did not start.</p>
+session it did not start. A <code>session_start</code> refused this way starts nothing:
+a session it created is ended at once, and one it resumed is left as it was.</p>
 <p>Its refusals point the account at the projects <code>project_list</code> shows, as every
 shaped entry's do. <code>seamlessd doctor</code> prints a <code>peer_auth.restricted</code> row per
 entry with the family, its level and what each list reaches now, and fails

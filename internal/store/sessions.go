@@ -526,8 +526,9 @@ func SetSessionAgentProcess(ctx context.Context, db *sql.DB, id, proc string) er
 }
 
 // SetSessionTreeProcess records the process tree an explicit session belongs
-// to when no conversation holds it (migration 073): the agentproc identity
-// session_start found in its connection's kernel-verified chain. It is the
+// to when no conversation holds it (migration 073): the key
+// (access.ProcessToken.Key) of the hop of its connection's kernel-verified
+// chain that the connection named as its agent process. It is the
 // session's place in a family-shaped restricted account's label
 // (restrictedTreeProjects) and nothing more: unlike agent_process it binds no
 // connection and anchors no approval.

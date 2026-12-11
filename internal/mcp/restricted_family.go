@@ -26,8 +26,11 @@ package mcp
 //     label of every later call from that process's tree counts it, and no
 //     other tree's does;
 //   - session_start is judged after it binds, against the clearance read
-//     again, and its answer (which carries the project's briefing) is
-//     replaced by the refusal when the new binding is not covered.
+//     again: the session it bound (sessionStartSlot, on a connection that
+//     keeps no MCP session too) must be covered, or its answer (which carries
+//     the project's briefing) is replaced by the refusal and the call is
+//     undone -- a session it created is expired at once, and one it resumed
+//     or adopted is put back as it was.
 //
 // Every other restricted account -- bare, exclude, only -- carries no
 // clearance, as before: B-D3's invariant keeps its reach to one unit.
@@ -36,12 +39,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
 	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -65,19 +68,92 @@ func (s *Server) familyClearance(ctx context.Context, req mcp.CallToolRequest, n
 		}
 		return next(ctx, req)
 	}
+	start := &sessionStartSlot{}
+	ctx = context.WithValue(ctx, sessionStartSlotKey{}, start)
 	res, err := next(ctx, req)
 	if err != nil || res == nil || res.IsError {
 		return res, err
 	}
 	after, err := s.restrictedClearance(ctx, tool)
 	if err == nil {
-		err = s.familyBindingCovered(ctx, after)
+		err = s.sessionStartCovered(ctx, after, start)
 	}
 	if err != nil {
 		s.clearBinding(ctx)
+		s.undoSessionStart(ctx, start)
 		return errResult(tool, err)
 	}
 	return res, nil
+}
+
+// sessionStartSlotKey keys the slot familyClearance plants for session_start.
+type sessionStartSlotKey struct{}
+
+// sessionStartSlot is what session_start bound, for familyClearance's judgment
+// after it: the project it bound, and how to put back what it changed. It is
+// read from here rather than from the connection's binding, which a
+// connection that keeps no MCP session never records (setBinding). Filled
+// in place by the handler (noteSessionStart); same-goroutine, so no lock.
+type sessionStartSlot struct {
+	bound   bool
+	project string
+	// created is the session session_start created, when it created one.
+	created *core.Session
+	// prior is the row as it stood before session_start resumed or adopted
+	// it, when it changed it.
+	prior *core.Session
+}
+
+// noteSessionStart records what session_start bound in the slot
+// familyClearance planted; a no-op for every other caller. created is the
+// session it just created, prior the row it changed before the change; each
+// nil when none.
+func noteSessionStart(ctx context.Context, project string, created, prior *core.Session) {
+	if slot, ok := ctx.Value(sessionStartSlotKey{}).(*sessionStartSlot); ok {
+		*slot = sessionStartSlot{bound: true, project: project, created: created, prior: prior}
+	}
+}
+
+// sessionStartCovered is familyBindingCovered for the session session_start
+// just bound (start), with the refusal that fits it: a session it created
+// could not be tied to the caller's tree, so starting another the same way
+// would fail too.
+func (s *Server) sessionStartCovered(ctx context.Context, g access.Grants, start *sessionStartSlot) error {
+	if !start.bound {
+		return s.familyBindingCovered(ctx, g)
+	}
+	if familyCovers(ctx, g, start.project) {
+		return nil
+	}
+	if start.created != nil {
+		return fmt.Errorf("account %s: session_start could not tie a session in project %s to this agent's own process "+
+			"tree, so what it read there would not count against where it writes, and nothing was started -- call "+
+			"it through seam from the process that makes this agent's later calls, so the connection names that "+
+			"process, or work in the projects its sessions are in", access.AccountOf(ctx), start.project)
+	}
+	return familyBindingRefusal(ctx, start.project)
+}
+
+// undoSessionStart puts back what a refused session_start changed (start): a
+// session it created is expired, so no active row outlives the refusal, and a
+// row it resumed or adopted gets its status, project and recency back. Best
+// effort: the refusal stands whatever this manages, and the idle reaper
+// expires what it could not.
+func (s *Server) undoSessionStart(ctx context.Context, start *sessionStartSlot) {
+	switch {
+	case start.created != nil:
+		sess := *start.created
+		sess.Status = core.SessionExpired
+		if err := store.UpdateSession(ctx, s.cfg.DB, sess); err != nil {
+			s.logger.Warn("session_start: expire a refused session", "session", sess.ID, "error", err)
+			return
+		}
+		s.record(ctx, core.EventSessionEnded, sess.ID, sess.ProjectSlug, "", map[string]any{"reason": "refused"})
+	case start.prior != nil:
+		if err := store.UpdateSession(ctx, s.cfg.DB, *start.prior); err != nil {
+			s.logger.Warn("session_start: restore a refused session", "session", start.prior.ID, "error", err)
+		}
+	}
 }
 
 // restrictedClearance loads the clearance of the restricted request in ctx.
@@ -97,23 +173,32 @@ func (s *Server) restrictedClearance(ctx context.Context, tool string) (access.G
 // the View's and the matrix's to judge, as before.
 func (s *Server) familyBindingCovered(ctx context.Context, g access.Grants) error {
 	b, _, ok := s.bindingFrom(ctx)
-	if !ok || b.project == "" || !access.Visible(ctx, b.project) {
+	if !ok || familyCovers(ctx, g, b.project) {
 		return nil
 	}
-	topo := g.Topology()
-	if _, member := topo.PathOf(b.project); !member {
-		return nil
+	return familyBindingRefusal(ctx, b.project)
+}
+
+// familyCovers reports whether a binding to project is covered by the
+// clearance g: project is no fenced family's member reachable from ctx, or g's
+// label holds every entry it contributes (labelHolds).
+func familyCovers(ctx context.Context, g access.Grants, project string) bool {
+	if project == "" || !access.Visible(ctx, project) {
+		return true
 	}
-	label := g.Label()
-	for _, entry := range topo.LabelEntries(b.project) {
-		if !slices.Contains(label, entry) {
-			return fmt.Errorf("account %s: this call is bound to a session in project %s that this agent's own process "+
-				"tree did not start there, so what it reads would not count against where it writes -- start this "+
-				"agent's own session there with session_start (no name), or work in the projects its sessions are in",
-				access.AccountOf(ctx), b.project)
-		}
+	if _, member := g.Topology().PathOf(project); !member {
+		return true
 	}
-	return nil
+	return labelHolds(g, project)
+}
+
+// familyBindingRefusal refuses a call bound to a session in project that the
+// caller's tree did not start there.
+func familyBindingRefusal(ctx context.Context, project string) error {
+	return fmt.Errorf("account %s: this call is bound to a session in project %s that this agent's own process "+
+		"tree did not start there, so what it reads would not count against where it writes -- start this "+
+		"agent's own session there with session_start (no name), or work in the projects its sessions are in",
+		access.AccountOf(ctx), project)
 }
 
 // treeProcess is the process a session session_start creates with no
@@ -123,7 +208,11 @@ func (s *Server) familyBindingCovered(ctx context.Context, g access.Grants) erro
 // account, and only when the kernel's chain for this connection has that
 // process as one of its hops. The header is the client's own claim; the chain
 // is the kernel's, so a process named from outside its own tree records
-// nothing, and the post-bind check refuses the session as before.
+// nothing, and the post-bind check refuses the session as before. It is the
+// hop's whole key (access.ProcessToken.Key: boot, pid, start time, and the
+// relay that reported it), so no later process -- a reused pid, or one of
+// another boot whose start time, counted from that boot, happens to match --
+// ever names it.
 func treeProcess(ctx context.Context) string {
 	proc := callerAgentProcess(ctx)
 	if proc == "" {
@@ -139,7 +228,7 @@ func treeProcess(ctx context.Context) string {
 	}
 	for _, t := range p.Chain {
 		if t.AgentID() == proc {
-			return proc
+			return t.Key()
 		}
 	}
 	return ""

@@ -52,9 +52,17 @@ type frmRig struct {
 	srv    *mcpserver.Server
 	policy *access.Policy
 	on     bool
+	// stateless serves the stateless MCP revision too, and dials asking for
+	// it: a connection that keeps no MCP session.
+	stateless bool
 }
 
 func newFRMRig(t *testing.T, on bool) *frmRig {
+	t.Helper()
+	return newFRMRigWith(t, on, false)
+}
+
+func newFRMRigWith(t *testing.T, on, stateless bool) *frmRig {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -93,8 +101,9 @@ func newFRMRig(t *testing.T, on bool) *frmRig {
 	require.NoError(t, err)
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	srv := mcpserver.New(mcpserver.Config{DB: db, Files: mgr, Retrieve: ret, Events: events.NewRecorder(db), APIKey: testKey,
-		LocalHost: "laptop", Features: config.Features{FamilyFences: on}, OfferFamilyChange: policy.HasTighten()})
-	return &frmRig{t: t, ctx: ctx, db: db, srv: srv, policy: policy, on: on}
+		LocalHost: "laptop", Features: config.Features{FamilyFences: on}, OfferFamilyChange: policy.HasTighten(),
+		ServeStatelessMCP: stateless})
+	return &frmRig{t: t, ctx: ctx, db: db, srv: srv, policy: policy, on: on, stateless: stateless}
 }
 
 // dial serves account's requests the way peerHandler builds them -- the
@@ -118,7 +127,24 @@ func (r *frmRig) dial(account string, chain []access.ProcessToken, proc string) 
 		h.ServeHTTP(w, req.WithContext(access.WithView(req.Context(), v)))
 	}))
 	r.t.Cleanup(ts.Close)
+	if r.stateless {
+		return dialAgentAt(r.t, r.ctx, ts.URL, proc, mcp.LATEST_PROTOCOL_VERSION)
+	}
 	return dialAgent(r.t, r.ctx, ts.URL, proc)
+}
+
+// sessionStatus is the status of account's sessions in project, by name.
+func (r *frmRig) sessionStatus(account, project string) map[string]core.SessionStatus {
+	r.t.Helper()
+	all, err := store.ListSessionsWhere(r.ctx, r.db, store.SessionFilter{ByProject: true, Project: project, Limit: 500})
+	require.NoError(r.t, err)
+	out := map[string]core.SessionStatus{}
+	for _, s := range all {
+		if s.Account == account {
+			out[s.Name] = s.Status
+		}
+	}
+	return out
 }
 
 // ambient is account's agent's ambient row in project, stamped with agent's
@@ -231,20 +257,65 @@ func TestFamilyRestricted_OneShotClientSession(t *testing.T) {
 	require.Contains(t, text, "only into "+frmVault, "the compartment is in the job's label")
 	callJSON(t, r.ctx, sibling, "session_end", map[string]any{"session": name, "findings": "Digest written."})
 
-	// Another job's tree never started it.
+	// Another job's tree never started it: it may neither borrow the session
+	// nor resume it, and the refused resume leaves the ended session ended.
 	otherJob := access.ProcessToken{PID: 60, Version: 600, Boot: frmBoot}
 	otherCall := access.ProcessToken{PID: 61, Version: 610, Boot: frmBoot}
 	other := r.dial("_example_agent", []access.ProcessToken{otherCall, otherJob}, otherJob.AgentID())
 	text = r.refused(other, "memory_read", map[string]any{"name": "vault-rule", "session": name})
 	require.Contains(t, text, "process tree did not start there")
+	text = r.refused(other, "session_start", map[string]any{"name": name})
+	require.Contains(t, text, "process tree did not start there")
+	require.Contains(t, text, "session_start (no name)", "a resumed session's remedy is a session of its own")
+	require.Equal(t, map[string]core.SessionStatus{name: core.SessionCompleted}, r.sessionStatus("_example_agent", frmVault))
 	callJSON(t, r.ctx, other, "notes_create", map[string]any{"title": "app note", "body": "From app.", "project": frmApp})
 
-	// A connection naming the job's process from outside the job's tree.
+	// A connection naming the job's process from outside the job's tree: the
+	// session it would have started is expired at once, and the refusal does
+	// not send it back to session_start as it is.
 	outsider := access.ProcessToken{PID: 70, Version: 700, Boot: frmBoot}
 	forged := r.dial("_example_agent", []access.ProcessToken{outsider}, job.AgentID())
 	text = r.refused(forged, "session_start", map[string]any{"project": frmVault})
-	require.Contains(t, text, "process tree did not start there")
+	require.Contains(t, text, "could not tie a session in project "+frmVault)
+	require.Contains(t, text, "nothing was started")
+	require.NotContains(t, text, "session_start (no name)")
+	statuses := r.sessionStatus("_example_agent", frmVault)
+	require.Len(t, statuses, 2)
+	for n, st := range statuses {
+		if n != name {
+			require.Equal(t, core.SessionExpired, st, "the refused session_start leaves no active session")
+		}
+	}
 	callJSON(t, r.ctx, forged, "notes_create", map[string]any{"title": "app note 2", "body": "From app.", "project": frmApp})
+}
+
+// On a connection that keeps no MCP session (the stateless revision, which a
+// server may serve: Config.ServeStatelessMCP), session_start records no
+// connection binding, so its judgment after the bind reads the session it
+// bound instead: a session no conversation and no named process ties to the
+// tree is refused there too, while the hookless job's own session starts and
+// is threaded by name.
+func TestFamilyRestricted_StatelessSessionStartIsJudged(t *testing.T) {
+	r := newFRMRigWith(t, true, true)
+	call := access.ProcessToken{PID: 80, Version: 800, Boot: frmBoot}
+	bare := r.dial("_example_agent", []access.ProcessToken{call}, "")
+	text := r.refused(bare, "session_start", map[string]any{"project": frmVault})
+	require.Contains(t, text, "could not tie a session in project "+frmVault)
+	for _, st := range r.sessionStatus("_example_agent", frmVault) {
+		require.Equal(t, core.SessionExpired, st)
+	}
+
+	job := access.ProcessToken{PID: 90, Version: 900, Boot: frmBoot}
+	first := access.ProcessToken{PID: 91, Version: 910, Boot: frmBoot}
+	cli := r.dial("_example_agent", []access.ProcessToken{first, job}, job.AgentID())
+	start := callJSON(t, r.ctx, cli, "session_start", map[string]any{"project": frmVault})
+	name, _ := start["name"].(string)
+	require.Contains(t, start["stateless"], "session="+name)
+	callJSON(t, r.ctx, cli, "notes_create", map[string]any{"session": name, "title": "vault digest",
+		"body": "Vault content.", "project": frmVault})
+	text = r.refused(cli, "notes_create", map[string]any{"session": name, "title": "leak", "body": "Vault content.",
+		"project": frmApp})
+	require.Contains(t, text, "only into "+frmVault)
 }
 
 // family_change: a tighten: true account previews and confirms a pure

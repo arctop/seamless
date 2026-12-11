@@ -333,7 +333,8 @@ the new session against the process the `seam` client names as its agent,
 once the kernel's chain for that connection runs through it. Every later
 `seam call` the job runs names the session (`session: <name>`) and counts it,
 and a tree that the job's process does not head is refused it, as it is any
-session it did not start.
+session it did not start. A `session_start` refused this way starts nothing:
+a session it created is ended at once, and one it resumed is left as it was.
 
 Its refusals point the account at the projects `project_list` shows, as every
 shaped entry's do. `seamlessd doctor` prints a `peer_auth.restricted` row per

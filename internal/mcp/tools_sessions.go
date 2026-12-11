@@ -207,6 +207,7 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 			// completed/expired session stays terminal -- the per-call heartbeat
 			// (TouchSession) only touches active sessions, so the idle reaper and
 			// every active-session surface would treat the resumed agent as gone.
+			prior := existing
 			existing.Status = core.SessionActive
 			existing.UpdatedAt = time.Now().UTC()
 			if err := store.UpdateSession(ctx, s.cfg.DB, existing); err != nil {
@@ -214,6 +215,7 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 			}
 			s.stampSessionModel(ctx, existing.ID, model)
 			s.setBinding(ctx, existing.ID, project)
+			noteSessionStart(ctx, project, nil, &prior)
 			s.record(ctx, core.EventSessionStarted, existing.ID, project, "", map[string]any{"resumed": true})
 			return jsonResult(s.withStatelessHint(ctx, withWarning(withAccount(map[string]any{
 				"session_id": existing.ID, "name": existing.Name,
@@ -237,6 +239,7 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 		}
 		s.clearBinding(ctx)
 		stashAttribution(ctx, own.ID, own.ProjectSlug)
+		noteSessionStart(ctx, own.ProjectSlug, nil, nil)
 		s.stampSessionModel(ctx, own.ID, model)
 		s.record(ctx, core.EventSessionStarted, own.ID, own.ProjectSlug, "",
 			map[string]any{"resumed": true, "adopted": true, "agent_process": true})
@@ -263,6 +266,7 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 			if unplaced != nil && !access.Writable(ctx, project) {
 				return errResult("session_start", unplaced)
 			}
+			prior := ambient
 			ambient.ProjectSlug = project
 			ambient.UpdatedAt = time.Now().UTC()
 			if err := store.UpdateSession(ctx, s.cfg.DB, ambient); err != nil {
@@ -270,6 +274,7 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 			}
 			s.stampSessionModel(ctx, ambient.ID, model)
 			s.setBinding(ctx, ambient.ID, project)
+			noteSessionStart(ctx, project, nil, &prior)
 			s.record(ctx, core.EventSessionStarted, ambient.ID, project, "",
 				map[string]any{"resumed": true, "adopted": true})
 			return jsonResult(s.withStatelessHint(ctx, withWarning(withAccount(map[string]any{
@@ -324,6 +329,7 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 		}
 	}
 	s.setBinding(ctx, id, project)
+	noteSessionStart(ctx, project, &sess, nil)
 	s.record(ctx, core.EventSessionStarted, id, project, "", nil)
 	return jsonResult(s.withStatelessHint(ctx, withWarning(withAccount(map[string]any{
 		"session_id": id, "name": name, "project": project, "scope": scopeNote(project, how),
