@@ -337,6 +337,35 @@ that cannot be used says why. `--json` prints the same listing as JSON.
 It opens no database, so it answers whether or not the daemon runs. Under
 `role: client` it refuses: the backups are on the server.
 
+### seamlessd backups pre-update {#seamlessd_backups_pre_update}
+
+```bash
+seamlessd backups pre-update [--json]
+```
+
+Takes the backup the updater takes before it replaces a release, for an
+install whose binaries you replace by hand: one whose `seamlessd` the daemon's
+account cannot write, where the updater only tells you about a new release.
+Run it with the release you are about to replace, while it still serves, and
+replace the binaries only once it succeeds. The file is
+`pre-update-v<version>-<UTC time>.tar.gz` in `~/.seamless/backups`, beside the
+updater's, and the newest two are kept. `seamlessd backups` and the console's
+**Settings > Backups** list it as `before v<version> update`, and
+[`restore`](#seamlessd_restore) puts it back. It prints the file, its size and
+its schema; `--json` prints `path`, `bytes`, `schema`, `version` and `pruned`
+(false when an older backup could not be removed).
+
+It refuses a development build, whose version names no release; use
+[`export`](#seamlessd_export) there. It also refuses while an update runs (the
+update takes its own), while a restore waits to finish, with no database yet,
+and under `role: client`. Under [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/#updates), run it
+as the daemon's own account, never as root, so the daemon can prune and restore
+the file:
+
+```bash
+/usr/bin/sudo -u _seamless /usr/bin/env SEAMLESS_CONFIG=/opt/seamless/etc/seamless.yaml /opt/seamless/bin/seamlessd backups pre-update
+```
+
 ## seamlessd restore {#seamlessd_restore}
 
 ```bash
