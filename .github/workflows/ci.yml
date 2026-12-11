@@ -8,10 +8,17 @@ on:
 permissions:
   contents: read
 
-# One run per ref: a new push supersedes the in-flight check for the same branch.
+# One run per pull request: a new push supersedes the in-flight check for it.
+# A push to main is never cancelled: its run saves main's Go caches and
+# leaves the record `changes` reads, and a newer push's run does not make up
+# for either. On 2026-12-11 a push cancelled the 14-minute run of the commit
+# that moved go.sum (Go 1.27.5) before it saved the caches, so the next two
+# main pushes each ran every job to save them (`changes`: "main has no Go
+# cache"), 17 minutes apiece. So each main push is its own group, and none
+# waits for another.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The full gate is `make check` split over runners: `static` runs its first
@@ -107,9 +114,12 @@ jobs:
       # golangci-lint above; `pkg@version` resolves outside the module, so it
       # cannot touch go.mod/go.sum. Findings track the live vuln.go.dev DB, not
       # this pin, so a new advisory still turns CI red without a bump here.
+      # The docs lane runs it too, without the step above, so this one puts
+      # GOPATH/bin on PATH itself.
       - name: Install govulncheck
-        if: needs.changes.outputs.code != 'false'
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       # build, vet, cross-check, fmt-check, docs-check, installer-check,
       # site-check, lint and vulncheck, at once.
@@ -118,14 +128,20 @@ jobs:
         run: make check-static
 
       # The docs lane, for a run that changed only docs-src/ and the files
-      # docsgen generates from it (`changes` decides). Such a run changes no
-      # code, so build, vet, lint, vulncheck and the -race suite have nothing
-      # new to judge. What it can break is the generated site (docs-check,
-      # which also rebuilds the changelog from every tag, hence fetch-depth: 0
-      # above), the landing page's agreement with the docs (site-check), and
-      # the tests that read docs files. Those packages are found here, not
-      # listed: every package with a test naming docs-src, docs/docs or
-      # llms(-full).txt. A hand-kept list had already missed cmd/seamlessd,
+      # docsgen generates from it, or server.json, from which it generates
+      # docs/.well-known/'s cards (the release's prep commit), on a base whose
+      # tree has passed this gate (`changes` decides). Such a run changes no
+      # code: every Go file, embedded file and script is the base's, which the
+      # full gate passed. So build, vet, lint and the -race suite have nothing
+      # new to judge. vulncheck does: it reads the live vulnerability
+      # database, and a release is cut from the prep commit, so the lane runs
+      # it on the day. What the change can break is the generated site
+      # (docs-check, which also rebuilds the changelog from every tag, hence
+      # fetch-depth: 0 above, and the cards from server.json), the landing
+      # page's agreement with the docs (site-check), and the tests that read
+      # those files. Those packages are found here, not listed: every package
+      # with a test naming docs-src, docs/docs, llms(-full).txt, server.json
+      # or .well-known. A hand-kept list had already missed cmd/seamlessd,
       # whose tests hold the guides' service blocks to the install probe. A
       # false positive costs one package's test time; a missed one would let
       # a docs edit break a test the full gate runs. No -race: the change
@@ -133,8 +149,8 @@ jobs:
       - name: docs lane (docs-only change)
         if: needs.changes.outputs.code == 'false'
         run: |
-          make docs-check site-check
-          mapfile -t pkgs < <(git grep -l -E 'docs-src|docs/docs|"docs", "docs"|llms' -- '*_test.go' \
+          make docs-check site-check vulncheck
+          mapfile -t pkgs < <(git grep -l -E 'docs-src|docs/docs|"docs", "docs"|llms|server\.json|well-known' -- '*_test.go' \
             | xargs -n1 dirname | sort -u | sed 's|^|./|')
           if [ "${#pkgs[@]}" -eq 0 ]; then
             echo "docs lane: found no test that reads a docs file, so it refuses to pass on nothing" >&2
@@ -336,13 +352,19 @@ jobs:
   # - approver: the Touch ID approver's files, macos/, scripts/approver/ or a
   #   workflow (owner, 2026-11-06: the macOS job runs only then).
   # - code: false only when EVERY changed path is docs-src/ or a file docsgen
-  #   generates from it (docs/docs/, docs/llms.txt, docs/llms-full.txt), such
-  #   as the changelog refresh after a release. `static` then runs its docs
-  #   lane, and test-race, os-smoke and config-lint are skipped: none of
-  #   them reads a docs file. Any other path keeps the full gate: Go
-  #   code, a workflow, a script, .goreleaser.yaml, docs/install* (os-smoke
-  #   tests it), docs/index.html (site-check judges it against the installer
-  #   and the CLI), docs/scenarios/, the repo root.
+  #   generates from it (docs/docs/, docs/llms.txt, docs/llms-full.txt,
+  #   docs/.well-known/), or server.json, which docsgen's cards are made from
+  #   and no binary embeds -- the changelog refresh after a release, or the
+  #   release's prep commit (server.json's version and the two cards) -- AND
+  #   the base's tree has passed this gate (its ci-green record, as `gated`
+  #   reads it), so the code the run carries is code the full gate passed.
+  #   `static` then runs its docs lane, and test-race, os-smoke and
+  #   config-lint are skipped: none of them reads those files. Any other path
+  #   keeps the full gate: Go code, a workflow, a script, .goreleaser.yaml,
+  #   docs/install* (os-smoke tests it), docs/index.html (site-check judges
+  #   it against the installer and the CLI), docs/scenarios/, the rest of
+  #   the repo root. So does a base with no record: a red main, or one whose
+  #   last code change is more than 7 days old.
   # - gated: true when this run's tree (HEAD^{tree}, every file whatever the
   #   commit around it) already passed this gate: then every job but `gate`
   #   is skipped (see the top of `jobs`).
@@ -360,31 +382,35 @@ jobs:
       actions: read
     outputs:
       approver: ${{ steps.diff.outputs.approver }}
-      code: ${{ steps.diff.outputs.code }}
+      code: ${{ steps.gated.outputs.code }}
       tree: ${{ steps.diff.outputs.tree }}
       gated: ${{ steps.gated.outputs.gated }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # docs_only is the path half of `code`; `gated` adds the base's record.
       - id: diff
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           approver=true
-          code=true
+          docs_only=false
           workflows=true
+          base_tree=
           if [ -n "${BASE//0/}" ] && git fetch -q --no-tags --depth=1 origin "$BASE" \
             && files=$(git diff --name-only "$BASE" HEAD); then
             grep -qE '^(macos/|scripts/approver/|\.github/workflows/)' <<<"$files" || approver=false
             grep -qE '^\.github/workflows/' <<<"$files" || workflows=false
-            if [ -n "$files" ] && ! grep -qvE '^(docs-src/|docs/docs/|docs/llms(-full)?\.txt$)' <<<"$files"; then
-              code=false
+            if [ -n "$files" ] && ! grep -qvE '^(docs-src/|docs/docs/|docs/llms(-full)?\.txt$|docs/\.well-known/|server\.json$)' <<<"$files"; then
+              docs_only=true
+              base_tree=$(git rev-parse "$BASE^{tree}") || docs_only=false
             fi
           fi
           tree=$(git rev-parse 'HEAD^{tree}')
           {
             echo "approver=$approver"
-            echo "code=$code"
+            echo "docs_only=$docs_only"
+            echo "base_tree=$base_tree"
             echo "workflows=$workflows"
             echo "tree=$tree"
           } | tee -a "$GITHUB_OUTPUT"
@@ -426,13 +452,28 @@ jobs:
       #   cache saves, the lookups above) then run on the commit that
       #   changed them;
       # - a push to main finds main without the Go caches above.
+      #
+      # `code` reads the same record for the base's tree: a docs-only change
+      # (docs_only) takes the docs lane only on a base the gate passed.
       - id: gated
         env:
           GH_TOKEN: ${{ github.token }}
           TREE: ${{ steps.diff.outputs.tree }}
+          BASE_TREE: ${{ steps.diff.outputs.base_tree }}
+          DOCS_ONLY: ${{ steps.diff.outputs.docs_only }}
           WORKFLOWS: ${{ steps.diff.outputs.workflows }}
           CACHES: ${{ github.event_name != 'push' || (steps.static-cache.outputs.cache-hit == 'true' && steps.race-cache.outputs.cache-hit == 'true') }}
         run: |
+          # passed TREE: the id of a run of this repository whose ci-green
+          # record for TREE is unexpired, or nothing; fails when the lookup does.
+          passed() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-green-$1&per_page=100" \
+              --jq '[.artifacts[] | select((.expired | not)
+                      and .workflow_run.repository_id == (env.GITHUB_REPOSITORY_ID | tonumber)
+                      and .workflow_run.head_repository_id == .workflow_run.repository_id)
+                    | .workflow_run.id] | first // ""'
+          }
+
           gated=false
           if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
             why="attempt $GITHUB_RUN_ATTEMPT is a re-run"
@@ -440,11 +481,7 @@ jobs:
             why="this push changes a workflow"
           elif [ "$CACHES" != true ]; then
             why="main has no Go cache for this go.mod and go.sum yet"
-          elif ! found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-green-$TREE&per_page=100" \
-            --jq '[.artifacts[] | select((.expired | not)
-                    and .workflow_run.repository_id == (env.GITHUB_REPOSITORY_ID | tonumber)
-                    and .workflow_run.head_repository_id == .workflow_run.repository_id)
-                  | .workflow_run.id] | first // ""'); then
+          elif ! found=$(passed "$TREE"); then
             why="the artifact lookup failed"
           elif [ -n "$found" ]; then
             gated=true
@@ -453,7 +490,25 @@ jobs:
             why="no run has passed this tree"
           fi
           echo "gated=$gated: $why (tree $TREE)"
-          echo "gated=$gated" >> "$GITHUB_OUTPUT"
+
+          code=true
+          if [ "$DOCS_ONLY" != true ]; then
+            code_why="the run changes code"
+          elif [ -z "$BASE_TREE" ]; then
+            code_why="its base's tree is unknown"
+          elif ! base_found=$(passed "$BASE_TREE"); then
+            code_why="the base's artifact lookup failed"
+          elif [ -n "$base_found" ]; then
+            code=false
+            code_why="docs only, on a base run $base_found passed"
+          else
+            code_why="docs only, but no run has passed its base"
+          fi
+          echo "code=$code: $code_why (base tree ${BASE_TREE:-none})"
+          {
+            echo "gated=$gated"
+            echo "code=$code"
+          } >> "$GITHUB_OUTPUT"
 
   # The macOS Touch ID approver (macos/SeamApprove, Swift) is built only on a
   # release tag that carries its signing profile, so without this job it
