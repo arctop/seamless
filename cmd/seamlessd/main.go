@@ -7,6 +7,7 @@
 //	seamlessd export        write the whole instance to one archive (corpus + db snapshot + manifest)
 //	seamlessd import        import a Seam v1 data directory, or a seamlessd export archive
 //	seamlessd backups       list the backups in the backup folder and <data_dir>/backups
+//	                        (pre-update: take the updater's backup, for a hand install)
 //	seamlessd restore       put a backup back (replace everything, or --merge what is missing)
 //	seamlessd setup         ask how this computer uses Seamless, or offer to change it (the installers run it)
 //	seamlessd install-hooks install agent hooks, MCP, and maintained skills
@@ -218,7 +219,8 @@ usage:
                            (-o FILE, or -o - for stdout; --no-db for the markdown trees only)
   seamlessd import         import a Seam v1 data directory (--from ~/.seam), or a seamlessd export
                            archive (--from FILE|-; --dry-run previews, --force allows a live restore)
-  seamlessd backups        list the backups in the backup folder and in <data_dir>/backups (--json)
+  seamlessd backups        list the backups in the backup folder and in <data_dir>/backups (--json);
+                           pre-update takes the updater's backup, for binaries replaced by hand
   seamlessd restore        put a backup back: <file|name>; replaces all data, today's saved first so it
                            can be undone (--merge only brings back what is missing; --yes skips the prompt)
   seamlessd setup          ask how this computer uses Seamless, or offer to change it (the installers

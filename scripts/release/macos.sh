@@ -10,6 +10,20 @@
 #   scripts/release/macos.sh vX.Y.Z --adhoc     ad-hoc signed, not notarized, no approver:
 #                                               a fork's release, or a local test (on
 #                                               arctop/seamless only with --dry-run)
+#   scripts/release/macos.sh vX.Y.Z --local     the release's binaries, Developer ID-signed
+#                                               but not notarized, for this Mac: a build to
+#                                               install and try before the tag. No approver,
+#                                               draft or tag; its checks only warn, but for
+#                                               a clean tree. Output: dist/local-<version>-<commit>/
+#
+# A --local build carries the release's own version, so it runs exactly as the
+# release will: a version with a -suffix is a development build to the
+# updater, which then stops checking for updates and leaves automatic backups
+# off unless the config turns them on. Install it as you install a release by
+# hand, from its folder (assets/ and checksums.txt), taking the backup an
+# update takes first: seamlessd backups pre-update, run with the release it
+# replaces. Installing vX.Y.Z later must replace it even though the version
+# matches, so compare the binaries, not the version.
 #
 # The release, in order (scripts/release/README.md has the steps):
 #   1. this script: build, sign, notarize, package, draft, tag
@@ -58,18 +72,21 @@ say() {
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
 
-[ $# -ge 1 ] || die "usage: scripts/release/macos.sh vX.Y.Z [--dry-run] [--adhoc]"
+[ $# -ge 1 ] || die "usage: scripts/release/macos.sh vX.Y.Z [--dry-run] [--adhoc] [--local]"
 TAG=$1
 shift
 DRY=
 ADHOC=
+LOCAL=
 for arg in "$@"; do
 	case $arg in
 	--dry-run) DRY=1 ;;
 	--adhoc) ADHOC=1 ;;
+	--local) LOCAL=1 ;;
 	*) die "unknown option $arg" ;;
 	esac
 done
+[ -z "$LOCAL" ] || [ -z "$DRY" ] || die "--local uploads nothing and tags nothing already; drop --dry-run"
 case $TAG in
 *[!A-Za-z0-9.-]* | '') die "$TAG is not a release tag (vX.Y.Z or vX.Y.Z-pre)" ;;
 esac
@@ -88,14 +105,16 @@ for tool in git go gh codesign xcrun ditto security tar; do
 	command -v "$tool" >/dev/null 2>&1 || die "needs $tool"
 done
 REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-if [ "$REPO" = arctop/seamless ] && [ -n "$ADHOC" ] && [ -z "$DRY" ]; then
-	die "a release of arctop/seamless is Developer ID-signed and notarized; --adhoc only with --dry-run"
+if [ "$REPO" = arctop/seamless ] && [ -n "$ADHOC" ] && [ -z "$DRY" ] && [ -z "$LOCAL" ]; then
+	die "a release of arctop/seamless is Developer ID-signed and notarized; --adhoc only with --dry-run or --local"
 fi
 
-# check: an error for the release, a warning for a dry run.
+# check: an error for the release, a warning for a dry run or a local build.
 check() {
 	if [ -n "$DRY" ]; then
 		say "warning (dry run): $*"
+	elif [ -n "$LOCAL" ]; then
+		say "warning (local build): $*"
 	else
 		die "$*"
 	fi
@@ -110,7 +129,7 @@ HEAD=$(git rev-parse HEAD)
 # the owner's hardware key (its PIN, then a touch) and refuses an
 # environment that could choose what signs, hence /usr/bin/env -i.
 case $SIGNER in
-'') check "set SEAMLESS_RELEASE_SIGNER to the release signing helper's absolute path, or to none to sign the tag with git tag -s" ;;
+'') [ -n "$LOCAL" ] || check "set SEAMLESS_RELEASE_SIGNER to the release signing helper's absolute path, or to none to sign the tag with git tag -s" ;;
 none) ;;
 /*)
 	[ -f "$SIGNER" ] && [ -x "$SIGNER" ] ||
@@ -146,15 +165,22 @@ ci=$(gh run list --repo "$REPO" --workflow CI --branch main --limit 100 \
 	--json headSha,status,conclusion --jq ".[] | select(.headSha == \"$HEAD\") | .status + \" \" + .conclusion" | head -1)
 [ "$ci" = "completed success" ] || check "CI on HEAD ($HEAD) is ${ci:-not run}, not green"
 on_origin=$(git ls-remote --tags origin "refs/tags/$TAG")
-[ -z "$on_origin" ] || die "$TAG is already on origin"
-if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+if [ -n "$on_origin" ]; then
+	if [ -n "$LOCAL" ]; then
+		say "warning (local build): $TAG is already on origin, so this build shares the version of a published release"
+	else
+		die "$TAG is already on origin"
+	fi
+fi
+if [ -z "$LOCAL" ] && git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
 	check "a local tag $TAG exists; it is not on origin, so delete it (git tag -d $TAG) and run again"
 fi
 
 # The release for the tag: none yet, or this script's draft from an earlier
 # run, which is reused. goreleaser finds the draft by its title, the tag.
 DRAFT_ID=
-existing=$(gh api "repos/$REPO/releases" --paginate --jq '.[] | [.id, .tag_name, .draft, .name] | @tsv' |
+existing=
+[ -n "$LOCAL" ] || existing=$(gh api "repos/$REPO/releases" --paginate --jq '.[] | [.id, .tag_name, .draft, .name] | @tsv' |
 	awk -F '\t' -v t="$TAG" '$2 == t')
 case $(printf '%s' "$existing" | grep -c . || true) in
 0) ;;
@@ -167,6 +193,7 @@ case $(printf '%s' "$existing" | grep -c . || true) in
 esac
 
 OUT=$ROOT/dist/macos-$VERSION
+[ -z "$LOCAL" ] || OUT=$ROOT/dist/local-$VERSION-$(git rev-parse --short HEAD)
 rm -rf "$OUT"
 mkdir -p "$OUT/assets"
 
@@ -181,18 +208,25 @@ if [ -z "$ADHOC" ]; then
 			die "the keychain holds $n valid Developer ID Application identities; set SEAMLESS_SIGN_IDENTITY to the one to sign with (its SHA-1 hash)"
 		IDENTITY=$ids
 	fi
-	xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 ||
+	[ -n "$LOCAL" ] || xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 ||
 		die "notarytool has no working keychain profile $NOTARY_PROFILE (one-time setup: scripts/release/README.md)"
-	[ -f "$APPROVER_PROFILE_FILE" ] ||
+	# The team the binaries must carry, from the approver's profile. A local
+	# build without the profile skips that check, and builds no approver.
+	if [ -f "$APPROVER_PROFILE_FILE" ]; then
+		security cms -D -i "$APPROVER_PROFILE_FILE" >"$OUT/approver-profile.plist" 2>/dev/null ||
+			die "$APPROVER_PROFILE_FILE is not a provisioning profile"
+		TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$OUT/approver-profile.plist")
+		rm -f "$OUT/approver-profile.plist"
+		[ -n "$TEAM" ] || die "the approver profile names no team"
+	elif [ -z "$LOCAL" ]; then
 		die "no approver provisioning profile at $APPROVER_PROFILE_FILE (set SEAMLESS_APPROVER_PROFILE; scripts/release/README.md)"
-	security cms -D -i "$APPROVER_PROFILE_FILE" >"$OUT/approver-profile.plist" 2>/dev/null ||
-		die "$APPROVER_PROFILE_FILE is not a provisioning profile"
-	TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$OUT/approver-profile.plist")
-	rm -f "$OUT/approver-profile.plist"
-	[ -n "$TEAM" ] || die "the approver profile names no team"
+	fi
 fi
 
-say "$TAG from $HEAD ($([ -n "$ADHOC" ] && echo 'ad-hoc signed' || echo 'Developer ID, notarized'))$([ -n "$DRY" ] && echo ', dry run')"
+kind='Developer ID, notarized'
+[ -z "$LOCAL" ] || kind='Developer ID, not notarized: a local build'
+[ -z "$ADHOC" ] || kind='ad-hoc signed'
+say "$TAG from $HEAD ($kind)$([ -n "$DRY" ] && echo ', dry run')"
 go build -o "$OUT/releasekit" ./cmd/releasekit
 RK=$OUT/releasekit
 
@@ -216,7 +250,7 @@ sign() {
 verify_binary() {
 	codesign --verify --strict "$1" || die "$1 does not verify"
 	codesign -dv "$1" 2>&1 | grep -q '^CodeDirectory .*flags=.*runtime' || die "$1 lacks the hardened runtime"
-	if [ -z "$ADHOC" ]; then
+	if [ -n "$TEAM" ]; then
 		[ "$(codesign -dv "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p')" = "$TEAM" ] ||
 			die "$1 is not signed by the approver profile's team: SEAMLESS_SIGN_IDENTITY and SEAMLESS_APPROVER_PROFILE disagree"
 	fi
@@ -228,8 +262,10 @@ done <"$OUT/binaries.txt"
 say "signed $(grep -c . "$OUT/binaries.txt") binaries"
 
 # --- notarize: one submission for every binary. A bare Mach-O cannot carry
-# a stapled ticket; Gatekeeper finds the ticket online.
-if [ -z "$ADHOC" ]; then
+# a stapled ticket; Gatekeeper finds the ticket online. A local build skips
+# it: copied into place on this Mac, its binaries carry no quarantine for
+# Gatekeeper to assess.
+if [ -z "$ADHOC" ] && [ -z "$LOCAL" ]; then
 	ditto -c -k --keepParent "$OUT/bin" "$OUT/notarize.zip"
 	if ! xcrun notarytool submit "$OUT/notarize.zip" --keychain-profile "$NOTARY_PROFILE" \
 		--wait --timeout 30m --output-format json >"$OUT/notary.json"; then
@@ -252,7 +288,7 @@ fi
 
 # --- the Touch ID approver: built with the same identity, notarized and
 # stapled (scripts/approver/).
-if [ -z "$ADHOC" ]; then
+if [ -z "$ADHOC" ] && [ -z "$LOCAL" ]; then
 	APPROVER_SIGN_IDENTITY=$IDENTITY APPROVER_TEAM_ID=$TEAM APPROVER_PROFILE=$APPROVER_PROFILE_FILE \
 		APPROVER_VERSION=$VERSION APPROVER_OUT="$OUT/approver" \
 		scripts/approver/build.sh
@@ -275,6 +311,22 @@ rm -rf "$OUT/check"
 
 # --- the manifest, as the tag's message carries it --------------------------
 "$RK" manifest "$OUT"/assets/* >"$OUT/manifest.txt"
+
+# A local build ends here: its archives, and their checksums.txt in the
+# release's format, for the install to hold them to.
+if [ -n "$LOCAL" ]; then
+	cp "$OUT/manifest.txt" "$OUT/checksums.txt"
+	case $(uname -m) in
+	arm64) arch=arm64 ;;
+	*) arch=amd64 ;;
+	esac
+	say "local build done: $VERSION from $HEAD, not notarized, nothing uploaded and no tag made."
+	say "  $OUT/checksums.txt:"
+	sed 's/^/release:   /' "$OUT/checksums.txt" >&2
+	say "this Mac's archive: $OUT/assets/seamless_${VERSION}_darwin_${arch}.tar.gz"
+	say "install it as you install a release by hand, after seamlessd backups pre-update with the release it replaces"
+	exit 0
+fi
 {
 	printf '%s\n\n' "$TAG"
 	if [ -n "$ADHOC" ]; then

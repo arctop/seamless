@@ -172,6 +172,31 @@ the repository root, an OpenSSH allowed_signers file in the namespace
      environment, like the release's.
    - Then, once the site is live, `make indexnow`.
 
+## Try a release before its tag
+
+`scripts/release/macos.sh vX.Y.Z --local` builds the release's darwin
+binaries from HEAD and signs them with the Developer ID identity, as step 2
+does, and stops there: no notarization, approver, draft or tag. Its checks
+only warn (HEAD not on origin/main, CI not green, `server.json` at another
+version), except that the tree must be clean. The archives and their
+`checksums.txt` land in `dist/local-<version>-<commit>/`.
+
+- **Use the version you are about to tag.** The build then runs exactly as
+  the release will. A version with a `-suffix` is a development build to the
+  updater, which stops checking for updates and leaves automatic backups off
+  unless the config turns them on.
+- **Back up before you install it,** with the release it replaces, while that
+  release still serves:
+  `seamlessd backups pre-update` (under peer_auth, as the daemon's account:
+  `/usr/bin/sudo -u _seamless /usr/bin/env SEAMLESS_CONFIG=/opt/seamless/etc/seamless.yaml /opt/seamless/bin/seamlessd backups pre-update`).
+  It is the backup an update takes, so the newest two are kept.
+- **Install it as you install a release by hand:** check the archive against
+  `checksums.txt` and both binaries with `codesign --verify --strict`, keep the
+  binaries it replaces, put the new ones in place, and restart the daemon.
+- **When the release publishes, install it over the local build.** The two
+  share a version, so compare the binaries, not the version, to tell whether
+  the release is in.
+
 ## Which keys may sign: `release_signers`
 
 The publish job (`releasekit verify-owner -require`) reads `release_signers`

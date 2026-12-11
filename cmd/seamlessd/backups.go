@@ -160,7 +160,12 @@ func backupFolder(cfg config.Config) (dir, installID string) {
 
 // runBackups is `seamlessd backups [--json]`: the backups in the chosen folder
 // and in <data_dir>/backups, newest first. It opens no database.
+// `seamlessd backups pre-update` takes the updater's backup instead
+// (backups_preupdate.go).
 func runBackups(args []string) error {
+	if len(args) > 0 && args[0] == "pre-update" {
+		return runBackupsPreUpdate(args[1:])
+	}
 	fs := flag.NewFlagSet("backups", flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "print the listing as JSON")
 	if err := fs.Parse(args); err != nil {
@@ -495,16 +500,23 @@ func restoreCmd(ctx context.Context, args []string, d restoreDeps) error {
 // daemon's own account (the data dir's owner), never root: the account is
 // the proof, as for the terminal approval.
 func restoreAccountCheck(cfg config.Config, d restoreDeps) error {
-	if d.euid == 0 {
-		return errors.New("run it as the daemon's account (" + shellcmd.Sudo + " -u <account> seamlessd restore ...), never as root")
+	return daemonAccountCheck(cfg, d.euid, d.inspect, "restore")
+}
+
+// daemonAccountCheck refuses a command (cmd, as `seamlessd <cmd>` runs it)
+// that writes into a peer_auth data dir unless it runs as the daemon's own
+// account, the data dir's owner, never root.
+func daemonAccountCheck(cfg config.Config, euid int, inspect func(string) (fileFacts, error), cmd string) error {
+	if euid == 0 {
+		return errors.New("run it as the daemon's account (" + shellcmd.Sudo + " -u <account> seamlessd " + cmd + " ...), never as root")
 	}
-	facts, err := d.inspect(cfg.DataDir)
+	facts, err := inspect(cfg.DataDir)
 	if err != nil {
 		return fmt.Errorf("data_dir %s: %w (run this as the daemon's account)", cfg.DataDir, err)
 	}
-	if int(facts.uid) != d.euid {
-		return fmt.Errorf("this is not the daemon's account (data_dir %s belongs to uid %d): run it as the daemon's account (%s -u <account> seamlessd restore ...)",
-			cfg.DataDir, facts.uid, shellcmd.Sudo)
+	if int(facts.uid) != euid {
+		return fmt.Errorf("this is not the daemon's account (data_dir %s belongs to uid %d): run it as the daemon's account (%s -u <account> seamlessd %s ...)",
+			cfg.DataDir, facts.uid, shellcmd.Sudo, cmd)
 	}
 	return nil
 }

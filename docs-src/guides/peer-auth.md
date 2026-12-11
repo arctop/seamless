@@ -1486,7 +1486,13 @@ binary, so the boundary against your agents is unchanged. To keep the hooks'
 [root's copy](#client-copy). To keep both binaries out of the daemon's reach,
 leave `/opt/seamless/bin` root's (`sudo chown -R root /opt/seamless/bin`): the
 daemon then only tells you about a new release, and you replace the binaries
-with `sudo` and restart it.
+with `sudo` and restart it. Take the backup the updater would have taken
+first, with the release you are replacing
+([`seamlessd backups pre-update`](/reference/cli-seamlessd/#seamlessd_backups_pre_update)):
+
+```bash
+/usr/bin/sudo -u _seamless /usr/bin/env SEAMLESS_CONFIG=/opt/seamless/etc/seamless.yaml /opt/seamless/bin/seamlessd backups pre-update
+```
 
 #### Owner-signed releases {#owner-signed-releases}
 
