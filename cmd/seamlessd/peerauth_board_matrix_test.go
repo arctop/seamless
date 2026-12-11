@@ -140,7 +140,7 @@ func newBMRig(t *testing.T, feats config.Features, board config.Board) *bmRig {
 	mcpSrv := mcp.New(mcp.Config{DB: db, Files: mgr, Retrieve: ret, Events: rec, APIKey: raKey, LocalHost: paHost,
 		Features: feats, Board: board})
 	hooksH := hooks.NewHandler(hooks.Config{DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: raKey,
-		LocalHost: paHost, Features: feats, Timeout: paHookTimeout, BoardMessages: mcpSrv.BoardHookDelivery})
+		LocalHost: paHost, Features: feats, Timeout: paHookTimeout, ToolRulesTimeout: paHookTimeout, BoardMessages: mcpSrv.BoardHookDelivery})
 	mux := daemonRoutes{healthz: http.NotFoundHandler(), mcp: mcpSrv.Handler(), a2a: http.NotFoundHandler(),
 		agentCard: http.NotFoundHandler(), hooks: hooksH, console: bdNoRoutes{}}.mux()
 	leases := storeLeasesWith(db, feats)

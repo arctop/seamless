@@ -227,7 +227,7 @@ func newPMDaemon(t *testing.T, o pmOpts) *pmDaemon {
 	require.NoError(t, err)
 	hooksH := hooks.NewHandler(hooks.Config{
 		DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: pmKey, LocalHost: pmHost, Logger: logger,
-		Approvals: d.svc, RevokeSessionLeases: d.svc.RevokeSession, Timeout: paHookTimeout,
+		Approvals: d.svc, RevokeSessionLeases: d.svc.RevokeSession, Timeout: paHookTimeout, ToolRulesTimeout: paHookTimeout,
 	})
 	views, err := store.OpenViews(dbPath, policy.OwnerLocked())
 	require.NoError(t, err)

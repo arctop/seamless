@@ -34,7 +34,8 @@ import (
 // ToolRulesHookTimeout bounds the daemon's own work for one Bash call. It is
 // half the seam hook's deadline for the event (cmd/seam hook.go
 // hookToolDeadline, whose test pins the two): a call the matcher cannot answer
-// this fast runs unchecked rather than late.
+// this fast runs unchecked rather than late. It is the daemon's bound;
+// Config.ToolRulesTimeout replaces it.
 const ToolRulesHookTimeout = 500 * time.Millisecond
 
 // preToolPayload is the tolerant shape of the PreToolUse request body: the
@@ -59,7 +60,7 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := readHookBody(w, r)
-	ctx, cancel := context.WithTimeout(r.Context(), ToolRulesHookTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), h.toolRulesTimeout)
 	defer cancel()
 	// Off, the plain ack, before anything else is read or written. Codex has
 	// no PreToolUse hook in its pinned contract, and no installer wires one.

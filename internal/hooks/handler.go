@@ -45,6 +45,18 @@ import (
 // agent's turn (Config.Timeout replaces it).
 const hookTimeout = 2 * time.Second
 
+// defaultTimeout and defaultToolRulesTimeout are the bounds NewHandler gives a
+// Config that sets none: hookTimeout and ToolRulesHookTimeout. They are
+// variables for this package's TestMain alone, which raises both: a hook that
+// runs past its bound answers fail-open by design, so a test that pins what a
+// hook did would otherwise pass or fail by how loaded the machine is (under
+// make check's parallel race suites a session-end's write ran past 2 seconds).
+// A test of a bound sets its own (Config.Timeout, Config.ToolRulesTimeout).
+var (
+	defaultTimeout          = hookTimeout
+	defaultToolRulesTimeout = ToolRulesHookTimeout
+)
+
 // captureTimeout bounds the plan/subagent capture endpoints. They read files
 // and write notes (which may embed synchronously), so they get more headroom
 // than the briefing path; the installed hook timeout is 10s.
@@ -132,7 +144,11 @@ type Config struct {
 	// hook reaches, so the stall never spends it before the hook has done
 	// what they pin -- filing an access request, asking for owed usage.
 	Timeout time.Duration
-	Logger  *slog.Logger
+	// ToolRulesTimeout bounds pre-tool-use's work in Timeout's place
+	// (ToolRulesHookTimeout when zero): a Bash call waits on it, so it has
+	// the shorter bound. Such a test raises it beside Timeout.
+	ToolRulesTimeout time.Duration
+	Logger           *slog.Logger
 }
 
 // Approvals is what the hooks need of the daemon's approval service
@@ -176,11 +192,12 @@ type Handler struct {
 	sniffSkips onceSet
 	// build is this daemon's release version, and release whether it is one
 	// (Config.Build through update.ParseBuild): a source build has none.
-	build   update.Version
-	release bool
-	now     func() time.Time
-	timeout time.Duration
-	logger  *slog.Logger
+	build            update.Version
+	release          bool
+	now              func() time.Time
+	timeout          time.Duration
+	toolRulesTimeout time.Duration
+	logger           *slog.Logger
 }
 
 // NewHandler builds a hook Handler from cfg.
@@ -197,7 +214,10 @@ func NewHandler(cfg Config) *Handler {
 		cfg.Now = time.Now
 	}
 	if cfg.Timeout <= 0 {
-		cfg.Timeout = hookTimeout
+		cfg.Timeout = defaultTimeout
+	}
+	if cfg.ToolRulesTimeout <= 0 {
+		cfg.ToolRulesTimeout = defaultToolRulesTimeout
 	}
 	build, release := update.ParseBuild(cfg.Build)
 	return &Handler{
@@ -206,7 +226,7 @@ func NewHandler(cfg Config) *Handler {
 		apiKey: cfg.APIKey, maxEventChars: cfg.MaxEventChars,
 		planCapture: cfg.PlanCapture, plansDir: cfg.PlansDir,
 		localHost: strings.ToLower(strings.TrimSpace(cfg.LocalHost)),
-		features:  cfg.Features, screening: cfg.Screening, revokeLeases: cfg.RevokeSessionLeases, approvals: cfg.Approvals, readGrants: cfg.ReadGrants, transcripts: cfg.Transcripts, now: cfg.Now, timeout: cfg.Timeout, logger: cfg.Logger,
+		features:  cfg.Features, screening: cfg.Screening, revokeLeases: cfg.RevokeSessionLeases, approvals: cfg.Approvals, readGrants: cfg.ReadGrants, transcripts: cfg.Transcripts, now: cfg.Now, timeout: cfg.Timeout, toolRulesTimeout: cfg.ToolRulesTimeout, logger: cfg.Logger,
 		boardDeliver: cfg.BoardMessages,
 		live:         newLiveUsage(),
 	}

@@ -303,7 +303,7 @@ func newLMDaemon(t *testing.T) *lmDaemon {
 		DB: db, Retrieve: ret, Events: rec, Files: mgr, APIKey: lmKey, LocalHost: lmHost, Logger: logger,
 		PlanCapture: config.PlanCapture{Enabled: true, AutoTask: true, InjectRelated: true},
 		Features:    feats, Screening: screen, RevokeSessionLeases: svc.RevokeSession, Approvals: svc, Now: clock.now,
-		Timeout: paHookTimeout,
+		Timeout: paHookTimeout, ToolRulesTimeout: paHookTimeout,
 	})
 	// The console as serve wires it under locked projects: a view pool, the
 	// base handle for unleased reads, writes to the main handle.

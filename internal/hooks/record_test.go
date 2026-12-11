@@ -212,9 +212,10 @@ func heNoPoolStore(t *testing.T) *sql.DB {
 // the budget ends, and the matcher's failure -- "store: repo map: context
 // deadline exceeded", once logged and never recorded -- is a hook.error once
 // the store lets go. The daemon's own store reads beside a held writer
-// (TestPreToolUse_AHeldWriterDoesNotHoldTheMatch).
+// (TestPreToolUse_AHeldWriterDoesNotHoldTheMatch). The daemon's budget, not
+// the one TestMain gives this package's rigs.
 func TestPreToolUse_AStoreHeldPastTheBudgetIsAHookError(t *testing.T) {
-	e := newToolRulesEnvOn(t, heNoPoolStore(t), true, nil)
+	e := newToolRulesEnvOn(t, heNoPoolStore(t), true, func(cfg *Config) { cfg.ToolRulesTimeout = ToolRulesHookTimeout })
 	e.remember(lkOps, core.KindGotcha, "ops-push-force", warnPushForce)
 	e.heFixView()
 	since := time.Now().UTC().Add(-time.Minute)
