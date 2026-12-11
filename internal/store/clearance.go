@@ -222,6 +222,7 @@ func clearanceHoldersOf(ctx context.Context, db *sql.DB, ref ConversationRef) (c
 func restrictedClearanceHolders(ctx context.Context, db *sql.DB, p access.Principal) (clearanceHolders, bool, error) {
 	var c clearanceHolders
 	stamps := make([]string, 0, len(p.Chain))
+	keys := make([]string, 0, len(p.Chain))
 	for _, t := range p.Chain {
 		h, err := HolderOfProcess(t.Key())
 		if err != nil {
@@ -229,11 +230,12 @@ func restrictedClearanceHolders(ctx context.Context, db *sql.DB, p access.Princi
 		}
 		c.holders = append(c.holders, h)
 		stamps = append(stamps, t.AgentID())
+		keys = append(keys, t.Key())
 	}
 	if len(c.holders) == 0 {
 		return clearanceHolders{}, false, nil
 	}
-	tree, err := restrictedTreeProjects(ctx, db, p.User, stamps)
+	tree, err := restrictedTreeProjects(ctx, db, p.User, stamps, keys)
 	if err != nil {
 		return clearanceHolders{}, false, err
 	}
@@ -245,24 +247,27 @@ func restrictedClearanceHolders(ctx context.Context, db *sql.DB, p access.Princi
 // conversations whose ambient rows the restricted account labeled account
 // (core.Session.Account) stamped with one of stamps -- the agent processes of
 // its kernel-verified chain, every hop -- and of every session of that
-// account that no conversation holds and whose tree_process is one of stamps
-// (migration 073: a hookless job's session_start). A hop that is no agent
-// stamped no row and started no session, so asking for every hop asks for
-// every hop that did. The account, not the host, scopes the rows: a
-// restricted account's label names one computer's account (a relay's carries
-// the relay), so its rows are that computer's, and no other principal's row
-// is read.
-func restrictedTreeProjects(ctx context.Context, db *sql.DB, account string, stamps []string) ([]string, error) {
-	if account == "" || len(stamps) == 0 {
+// account that no conversation holds and whose tree_process is one of keys,
+// the same hops' whole keys (migration 073: a hookless job's session_start).
+// A hop that is no agent stamped no row and started no session, so asking for
+// every hop asks for every hop that did. The account, not the host, scopes
+// the rows: a restricted account's label names one computer's account (a
+// relay's carries the relay), so its rows are that computer's, and no other
+// principal's row is read.
+func restrictedTreeProjects(ctx context.Context, db *sql.DB, account string, stamps, keys []string) ([]string, error) {
+	if account == "" || len(stamps) == 0 || len(keys) == 0 {
 		return nil, nil
 	}
 	stamps = slices.Compact(slices.Sorted(slices.Values(stamps)))
-	args := make([]any, 0, 2*len(stamps)+2)
-	for range 2 {
-		args = append(args, account)
-		for _, st := range stamps {
-			args = append(args, st)
-		}
+	keys = slices.Compact(slices.Sorted(slices.Values(keys)))
+	args := make([]any, 0, len(stamps)+len(keys)+2)
+	args = append(args, account)
+	for _, st := range stamps {
+		args = append(args, st)
+	}
+	args = append(args, account)
+	for _, k := range keys {
+		args = append(args, k)
 	}
 	var out []string
 	err := eachRow(ctx, db, `SELECT DISTINCT s.project_slug FROM sessions s
@@ -270,7 +275,7 @@ func restrictedTreeProjects(ctx context.Context, db *sql.DB, account string, sta
 			SELECT a.external_client, a.claude_session_id FROM sessions a
 			WHERE a.ambient = 1 AND a.account = ? AND a.agent_process IN (`+placeholders(len(stamps))+`)
 			AND a.claude_session_id <> '')
-		OR (s.account = ? AND s.tree_process IN (`+placeholders(len(stamps))+`))
+		OR (s.account = ? AND s.tree_process IN (`+placeholders(len(keys))+`))
 		ORDER BY s.project_slug`, args, func(rows *sql.Rows) error {
 		var slug string
 		if err := rows.Scan(&slug); err != nil {
