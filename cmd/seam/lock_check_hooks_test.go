@@ -782,3 +782,99 @@ func TestLockCheckHooks_AnAgentWithNoSession(t *testing.T) {
 		require.Equal(t, 0, code, out)
 	})
 }
+
+// A refused merge or pull leaves the checkout half-moved: git writes the new
+// tree into the index and the files before the hook refuses the branch's move
+// (01M9HTHR92PH583GBRM24C85G8). End to end, with real git: the refusal names
+// the state, and each way out it names works under the real check -- the reset
+// and the abort move no branch, so they pass while another session still holds
+// the lock (and the reset keeps an unstaged edit), and the rerun finishes the
+// merge once the caller holds it.
+func TestLockCheckHooks_AHalfMovedCheckout(t *testing.T) {
+	h := lcNewHarness(t)
+	main := h.clone(t, "main")
+	refs := []string{"refs/heads/main"}
+	held := lcAnswer(lcAgent, lcLock(lcLockOpts{held: true, holder: "cc/lc-holder", refs: refs}))
+	mine := lcAnswer(lcAgent, lcLock(lcLockOpts{held: true, mine: true, holder: "cc/lc-me", refs: refs}))
+	write := func(name, body string) {
+		t.Helper()
+		require.NoError(t, os.WriteFile(filepath.Join(main, name), []byte(body), 0o644))
+	}
+	status := func() string {
+		t.Helper()
+		return h.mustGit(t, main, "status", "--porcelain", "--untracked-files=no")
+	}
+	h.setAnswer(mine)
+	write("notes.txt", "notes\n")
+	h.mustGit(t, main, "add", "notes.txt")
+	h.mustGit(t, main, "commit", "-q", "-m", "notes")
+	h.mustGit(t, main, "checkout", "-q", "-b", "topic")
+	write("feature.txt", "feature\n")
+	h.mustGit(t, main, "add", "feature.txt")
+	h.mustGit(t, main, "commit", "-q", "-m", "feature")
+	h.mustGit(t, main, "checkout", "-q", "main")
+	mainAt := h.rev(t, main, "refs/heads/main")
+	topicAt := h.rev(t, main, "refs/heads/topic")
+
+	t.Run("a refused fast-forward, put back", func(t *testing.T) {
+		h.setAnswer(held)
+		write("notes.txt", "an edit of the caller's own, not staged\n")
+		code, out := h.git(t, main, "merge", "--ff-only", "topic")
+		lcRequireRefused(t, code, out)
+		require.Contains(t, out, "git merge has already written "+topicAt[:12]+"'s tree into this checkout's index and files, "+
+			"while HEAD stays at "+mainAt[:12])
+		require.Contains(t, out, "else git reset --merge (which keeps your unstaged edits to other files)")
+		require.Equal(t, mainAt, h.rev(t, main, "refs/heads/main"), "main did not move")
+		require.Equal(t, "A  feature.txt\n M notes.txt", status(), "the control: git did stage the new tree before the refusal")
+
+		h.mustGit(t, main, "reset", "-q", "--merge")
+		require.Equal(t, "M notes.txt", status(), "git reset --merge put the checkout back past the check, and kept the edit")
+		require.NoFileExists(t, filepath.Join(main, "feature.txt"))
+		h.mustGit(t, main, "checkout", "--", "notes.txt")
+	})
+
+	t.Run("a refused fast-forward, finished under the lock", func(t *testing.T) {
+		h.setAnswer(held)
+		code, out := h.git(t, main, "merge", "--ff-only", "topic")
+		require.NotEqual(t, 0, code, out)
+		h.setAnswer(mine)
+		h.mustGit(t, main, "merge", "-q", "--ff-only", "topic")
+		require.Equal(t, topicAt, h.rev(t, main, "refs/heads/main"))
+		require.Empty(t, status(), "the rerun finished the merge")
+	})
+
+	t.Run("a refused merge, aborted", func(t *testing.T) {
+		h.setAnswer(mine)
+		write("main.txt", "main\n")
+		h.mustGit(t, main, "add", "main.txt")
+		h.mustGit(t, main, "commit", "-q", "-m", "main's own")
+		h.mustGit(t, main, "checkout", "-q", "topic")
+		write("more.txt", "more\n")
+		h.mustGit(t, main, "add", "more.txt")
+		h.mustGit(t, main, "commit", "-q", "-m", "more")
+		h.mustGit(t, main, "checkout", "-q", "main")
+		before := h.rev(t, main, "refs/heads/main")
+
+		h.setAnswer(held)
+		code, out := h.git(t, main, "merge", "--no-edit", "topic")
+		lcRequireRefused(t, code, out)
+		require.Contains(t, out, "git merge has already written")
+		require.Equal(t, before, h.rev(t, main, "refs/heads/main"))
+		require.FileExists(t, filepath.Join(main, ".git", "MERGE_HEAD"), "git left the merge in progress")
+
+		h.mustGit(t, main, "merge", "--abort")
+		require.Empty(t, status(), "git merge --abort put the checkout back past the check")
+		require.NoFileExists(t, filepath.Join(main, ".git", "MERGE_HEAD"))
+	})
+
+	t.Run("a refused commit keeps its words", func(t *testing.T) {
+		h.setAnswer(held)
+		write("work.txt", "work\n")
+		h.mustGit(t, main, "add", "work.txt")
+		code, out := h.git(t, main, "commit", "-m", "work")
+		lcRequireRefused(t, code, out)
+		require.NotContains(t, out, "has already written")
+		require.NotContains(t, out, "git reset", "a refused commit leaves the caller's own work staged")
+		require.Equal(t, "A  work.txt", status())
+	})
+}

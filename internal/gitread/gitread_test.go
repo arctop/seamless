@@ -37,6 +37,35 @@ func TestHead(t *testing.T) {
 	require.Equal(t, "", Head(""))
 }
 
+func TestHeadRef(t *testing.T) {
+	repo := t.TempDir()
+	gitDir := filepath.Join(repo, ".git")
+	writeFile(t, filepath.Join(gitDir, "HEAD"), "ref: refs/heads/main\n")
+	require.Equal(t, "refs/heads/main", HeadRef(repo))
+
+	// A branch with no commit yet is still the checked-out branch.
+	writeFile(t, filepath.Join(gitDir, "HEAD"), "ref: refs/heads/fresh\n")
+	require.Equal(t, "refs/heads/fresh", HeadRef(repo))
+
+	// Detached, outside refs/, or climbing out: no branch.
+	writeFile(t, filepath.Join(gitDir, "HEAD"), "aaaabbbbccccddddeeeeffff0000111122223333\n")
+	require.Equal(t, "", HeadRef(repo))
+	writeFile(t, filepath.Join(gitDir, "HEAD"), "ref: HEAD\n")
+	require.Equal(t, "", HeadRef(repo))
+	writeFile(t, filepath.Join(gitDir, "HEAD"), "ref: refs/heads/../../config\n")
+	require.Equal(t, "", HeadRef(repo))
+
+	// A linked worktree reads its own HEAD, not the main checkout's.
+	wtGitDir := filepath.Join(gitDir, "worktrees", "wt")
+	writeFile(t, filepath.Join(wtGitDir, "HEAD"), "ref: refs/heads/feature\n")
+	wt := t.TempDir()
+	writeFile(t, filepath.Join(wt, ".git"), "gitdir: "+wtGitDir+"\n")
+	require.Equal(t, "refs/heads/feature", HeadRef(wt))
+
+	require.Equal(t, "", HeadRef(t.TempDir()))
+	require.Equal(t, "", HeadRef(""))
+}
+
 func TestHeadFollowsWorktreeGitFile(t *testing.T) {
 	main := t.TempDir()
 	wtGitDir := filepath.Join(main, ".git", "worktrees", "wt")

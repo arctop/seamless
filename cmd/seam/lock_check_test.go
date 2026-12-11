@@ -789,3 +789,73 @@ func TestLockCheck_TheGuideShowsTheCommittedHook(t *testing.T) {
 	}
 	require.Equal(t, strings.TrimSpace(strings.Join(kept, "\n")), strings.TrimSpace(shown))
 }
+
+// A merge or a pull writes the new tree into the index and the files before it
+// moves the branch, so a refused move of the checked-out branch leaves the
+// checkout half-moved: HEAD where it was, the new tree staged on it
+// (01M9HTHR92PH583GBRM24C85G8). Its refusal says so and names the ways out.
+// Every other refusal keeps its words: a refused commit leaves the caller's
+// own staged work, which a reset would destroy.
+func TestLockCheck_AHalfMovedCheckout(t *testing.T) {
+	const note = "has already written"
+	held := lcLockOpts{held: true, holder: "cc/lc-holder", refs: []string{"refs/heads/main", "refs/heads/release"}}
+	for _, tc := range []struct {
+		name      string
+		git       string
+		known     bool
+		head      string // the checkout's HEAD file; "" keeps ref: refs/heads/main
+		stdin     string
+		prePush   bool
+		wantNote  []string // nil: no note
+		wantFirst string   // a word the note follows
+	}{
+		{name: "a fast-forward of main", git: "merge", known: true, stdin: lcCommitMain,
+			wantNote: []string{
+				"git merge has already written 222222222222's tree into this checkout's index and files, while HEAD stays at 111111111111.",
+				"Once you hold the lock, finish it: rerun the same command, or git commit if git status shows a merge in progress.",
+				"Or put the checkout back: git merge --abort for a merge in progress, else git reset --merge " +
+					"(which keeps your unstaged edits to other files)."},
+			wantFirst: "session cc/lc-holder holds the lock"},
+		{name: "a pull", git: "pull", known: true, stdin: lcCommitMain, wantNote: []string{"git pull has already written 222222222222's tree"}},
+		{name: "a commit", git: "commit", known: true, stdin: lcCommitMain},
+		{name: "a reset", git: "reset", known: true, stdin: lcCommitMain},
+		{name: "a git this cannot name", git: "", known: false, stdin: lcCommitMain},
+		{name: "a branch the checkout has not checked out", git: "merge", known: true,
+			stdin: lcOidA + " " + lcOidB + " refs/heads/release\n"},
+		{name: "a detached HEAD", git: "merge", known: true, head: lcOidA + "\n", stdin: lcCommitMain},
+		{name: "a deletion", git: "merge", known: true, stdin: lcOidA + " " + lcOidZero + " refs/heads/main\n"},
+		{name: "pre-push", git: "merge", known: true, prePush: true,
+			stdin: "refs/heads/main " + lcOidB + " refs/heads/main " + lcOidA + "\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lcStubGit(t, tc.git, tc.known)
+			repo := lcFakeRepo(t, lcOrigin)
+			if tc.head != "" {
+				require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "HEAD"), []byte(tc.head), 0o644))
+			}
+			fx := newDaemonFixture(t, map[string]toolFunc{
+				"locks_list": fixedReply(lcAnswer(lcAgent, lcLock(held))),
+			}, nil, "")
+			argv := lcRefTx(repo)
+			if tc.prePush {
+				argv = []string{"lock", "check", "--hook", "pre-push", "--cwd", repo, "--", "origin", lcOrigin}
+			}
+			_, err := lcRun(t, fx, tc.stdin, argv...)
+			require.Equal(t, lcExitRefused, lcRefusedCode(err), "every row is refused")
+			msg := err.Error()
+			if tc.wantNote == nil {
+				require.NotContains(t, msg, note)
+				require.NotContains(t, msg, "git reset")
+				return
+			}
+			for _, w := range tc.wantNote {
+				require.Contains(t, msg, w)
+			}
+			at := strings.Index(msg, note)
+			require.Less(t, at, strings.Index(msg, lcOverride), "the note comes before the owner's override")
+			if tc.wantFirst != "" {
+				require.Less(t, strings.Index(msg, tc.wantFirst), at, "the note follows the refusal it explains")
+			}
+		})
+	}
+}

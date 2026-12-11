@@ -60,12 +60,13 @@ func lqDurationFlag(fs *flag.FlagSet, name, usage string) *time.Duration {
 
 // lqWait asks for the lock with wait until this session holds it, the timeout
 // ends the wait (0: no limit), or the command is interrupted. Holding it, it
-// prints the acquire line (the answer itself with asJSON) and returns nil. A
-// refusal that is no place in the queue -- no such lock, a declaration the
-// owner has not approved -- ends the wait at once with that refusal. A wait
-// that ends unheld gives up its place (locks_release from a waiting session
-// leaves the queue) and returns an error, so the command exits 1.
-func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]any, timeout time.Duration, asJSON bool) error {
+// prints the acquire line (the answer itself with asJSON) and returns the
+// answer that holds it. A refusal that is no place in the queue -- no such
+// lock, a declaration the owner has not approved -- ends the wait at once with
+// that refusal. A wait that ends unheld gives up its place (locks_release from
+// a waiting session leaves the queue) and returns an error, so the command
+// exits 1.
+func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]any, timeout time.Duration, asJSON bool) (map[string]any, error) {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var deadline <-chan time.Time
@@ -84,18 +85,18 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 		if err != nil {
 			if ctx.Err() != nil {
 				lqLeave(ctx, e, cli, args, position)
-				return fmt.Errorf("the wait for the lock was interrupted: %w", ctx.Err())
+				return nil, fmt.Errorf("the wait for the lock was interrupted: %w", ctx.Err())
 			}
-			return err
+			return nil, err
 		}
 		l, _ := out["lock"].(map[string]any)
 		label = lkTitle(l)
 		if out["queued"] != true {
 			if asJSON {
-				return writeRaw(e.stdout, []byte(text))
+				return out, writeRaw(e.stdout, []byte(text))
 			}
 			fmt.Fprintln(e.stdout, lkAcquiredLine(out))
-			return nil
+			return out, nil
 		}
 		if p := int(num(out["position"])); p != position {
 			position = p
@@ -107,11 +108,11 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 		case <-deadline:
 			next.Stop()
 			lqLeave(ctx, e, cli, args, position)
-			return fmt.Errorf("timed out after %s waiting for %s (number %d in its queue): left the queue", timeout, label, position)
+			return nil, fmt.Errorf("timed out after %s waiting for %s (number %d in its queue): left the queue", timeout, label, position)
 		case <-ctx.Done():
 			next.Stop()
 			lqLeave(ctx, e, cli, args, position)
-			return fmt.Errorf("the wait for %s was interrupted (number %d in its queue): left the queue", label, position)
+			return nil, fmt.Errorf("the wait for %s was interrupted (number %d in its queue): left the queue", label, position)
 		}
 	}
 }
