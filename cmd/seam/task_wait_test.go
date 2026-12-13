@@ -38,10 +38,13 @@ const (
 var twT0 = time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 
 // The rows a canned tasks_list id answer is made of, title and body included
-// so a test can see the wait print neither.
+// so a test can see the wait print neither. twRowLive's lease ends a year
+// after twT0, past any clock a wait here reaches: each poll moves it 10s, and
+// a 1ms poll for a 500ms timeout without -race made more than 360 polls, so a
+// lease an hour out read as lapsed.
 const (
 	twRowOpen     = `,"status":"open"`
-	twRowLive     = `,"status":"in_progress","claimed_by":"cc/example-holder","lease_expires_at":"2026-11-20T11:00:00.000000000Z"`
+	twRowLive     = `,"status":"in_progress","claimed_by":"cc/example-holder","lease_expires_at":"2027-11-20T10:00:00.000000000Z"`
 	twRowLapsed   = `,"status":"in_progress","claimed_by":"cc/example-holder","lease_expires_at":"2026-11-20T09:59:00.000000000Z"`
 	twRowDone     = `,"status":"done"`
 	twRowDropped  = `,"status":"dropped"`
