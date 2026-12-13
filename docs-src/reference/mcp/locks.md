@@ -93,6 +93,18 @@ to a confidential project, or confined by `isolation.requests`) is refused in
 the fence's own words, and such a conversation's `locks_acquire` records no new
 repository identity on the lock.
 
+## Adding projects to a lock
+
+`locks_declare` on a lock that exists answers `declared: false`, and its
+`added_projects` lists the projects it added to the lock (an empty list when it
+added none). Only the owner principal's declaration adds, and only the slugs it
+names in `projects`, which must be existing projects: a declaration that names
+none adds nothing, not even the project the checkout maps to. A restricted
+account's declaration adds none, and its `note` says only the owner adds
+projects. No declaration removes a project, and the lock's refs, slots and
+state stay as they were. Each addition is recorded in the event log
+(`repo_lock.changed`, action `projects_added`, with the slugs).
+
 ## The landing queue {#the-landing-queue}
 
 `locks_land` is a repo lock's [landing queue](/concepts/repo-locks/#the-landing-queue),

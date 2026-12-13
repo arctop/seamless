@@ -1357,8 +1357,9 @@ who sees and holds one instead:
 - **A restricted account sees and holds a lock only through a listed project
   it may write.** The listed projects are yours to set: your declaration lists
   them, or an account's waiting declaration does once you approve it on the
-  console's Locks page. Nothing the account says about its checkout widens
-  them. It is judged on every request, as its reach is. A relay's restricted
+  console's Locks page, and declaring the lock again with `projects`
+  (`seam lock declare --projects`) adds the ones you name. Nothing the account says
+  about its checkout, or in its own declaration, widens them. It is judged on every request, as its reach is. A relay's restricted
   account is judged the same way, within the reach its entry there gives it.
 - **Outside that reach a lock does not exist for it.** It is not listed, and an
   acquire or a release by id or by checkout, or a declaration of the same

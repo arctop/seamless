@@ -72,8 +72,15 @@ type RepoLockDeclaration struct {
 	// Aliases are the declaring checkout's identities, in resolution order
 	// (RepoLockAliasesFor). At least one.
 	Aliases []core.RepoLockAlias
-	// Projects are the projects whose restricted accounts may hold the lock.
+	// Projects are the projects whose restricted accounts may hold the lock: a
+	// new lock lists them.
 	Projects []string
+	// AddProjects are the projects a declaration that resolves to an existing
+	// lock adds to the ones it lists: the owner principal's, naming them
+	// (projects=), so a lock can list a project created after it. A project the
+	// lock lists already is left as it is, and none is ever removed. Only an
+	// active declaration (the owner principal's) may carry them.
+	AddProjects []string
 	// State is active for the owner principal's declaration, requested for a
 	// restricted account's.
 	State core.RepoLockState
@@ -89,11 +96,14 @@ type RepoLockDeclaration struct {
 type RepoLockDeclared struct {
 	Lock core.RepoLock
 	// Created is true when the declaration stored a new lock (or request);
-	// false when it resolved to an existing one, whose refs and projects it
-	// left as they were.
+	// false when it resolved to an existing one, whose refs it left as they
+	// were and whose projects it only added to (AddedProjects).
 	Created bool
 	// Added are the aliases this declaration recorded.
 	Added []core.RepoLockAlias
+	// AddedProjects are the projects this declaration added to an existing
+	// lock (AddProjects it did not list yet), in the declaration's order.
+	AddedProjects []string
 }
 
 // RepoLockAcquired reports an AcquireRepoLock. Heartbeat is true when the
@@ -522,12 +532,49 @@ func lkCheckDeclaration(d RepoLockDeclaration) ([]string, error) {
 	if len(out) > core.MaxRepoLockRefs {
 		return nil, fmt.Errorf("%w: %d refs, and a lock guards at most %d", core.ErrRepoLockRef, len(out), core.MaxRepoLockRefs)
 	}
-	for _, p := range d.Projects {
-		if p == "" || strings.ContainsAny(p, "/\\\x00") {
-			return nil, fmt.Errorf("invalid project %q", p)
-		}
+	if err := lkCheckProjects(d.State, d.Projects, d.AddProjects); err != nil {
+		return nil, err
 	}
 	return out, nil
+}
+
+// errLkAddProjects is a declaration that would add projects to a lock without
+// being the owner principal's.
+var errLkAddProjects = errors.New("only the owner principal's declaration adds projects to a lock")
+
+// lkCheckProjects refuses a malformed project slug among a declaration's
+// projects and the ones it adds, and projects to add on a declaration that is
+// not the owner principal's (state active).
+func lkCheckProjects(state core.RepoLockState, projects, add []string) error {
+	for _, p := range slices.Concat(projects, add) {
+		if p == "" || strings.ContainsAny(p, "/\\\x00") {
+			return fmt.Errorf("invalid project %q", p)
+		}
+	}
+	if len(add) > 0 && state != core.RepoLockActive {
+		return errLkAddProjects
+	}
+	return nil
+}
+
+// lkAddProjects lists on the lock each of projects it does not list yet and
+// returns the ones it added, in order. It never removes a project.
+func lkAddProjects(ctx context.Context, q lkQuerier, lockID string, projects []string) ([]string, error) {
+	var added []string
+	for _, p := range projects {
+		res, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO repo_lock_projects (lock_id, project_slug) VALUES (?, ?)`, lockID, p)
+		if err != nil {
+			return nil, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return nil, fmt.Errorf("project rows affected: %w", err)
+		}
+		if n == 1 {
+			added = append(added, p)
+		}
+	}
+	return added, nil
 }
 
 // errLkRaced is a declaration whose new lock lost its primary alias to a
@@ -538,11 +585,12 @@ var errLkRaced = errors.New("store: a concurrent declaration took the alias")
 // DeclareRepoLock declares a lock on the repository the declaration's aliases
 // name, once per (repository, name) (owner decision D7). A declaration that
 // resolves to an existing lock -- from any project, any host -- changes none of
-// its refs, state or projects: it returns that lock and, for the owner
-// principal (RecordAliases), records the aliases it brings that no lock of this
-// name has yet, so a repository that gained or changed its origin keeps its
-// lock. One that resolves to nothing stores a new lock in the declaration's
-// state: active for the owner principal, requested for a restricted account.
+// its refs or state and removes none of its projects: it returns that lock
+// and, for the owner principal, records the aliases it brings that no lock of
+// this name has yet (RecordAliases), so a repository that gained or changed its
+// origin keeps its lock, and lists the projects it adds (AddProjects). One that
+// resolves to nothing stores a new lock in the declaration's state: active for
+// the owner principal, requested for a restricted account.
 //
 // The owner principal's declaration of a lock that still waits for the owner
 // is refused (ErrRepoLockRequested): the console's approve and discard are the
@@ -585,10 +633,14 @@ func lkDeclare(ctx context.Context, db *sql.DB, d RepoLockDeclaration, refs []st
 			if added, err = lkRecordAliases(ctx, tx, existing.ID, existing.Name, d.Aliases, nowStr); err != nil {
 				return RepoLockDeclared{}, err
 			}
-			if len(added) > 0 {
-				if _, err := tx.ExecContext(ctx, `UPDATE repo_locks SET updated_at = ? WHERE id = ?`, nowStr, existing.ID); err != nil {
-					return RepoLockDeclared{}, err
-				}
+		}
+		addedProjects, err := lkAddProjects(ctx, tx, existing.ID, d.AddProjects)
+		if err != nil {
+			return RepoLockDeclared{}, err
+		}
+		if len(added) > 0 || len(addedProjects) > 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE repo_locks SET updated_at = ? WHERE id = ?`, nowStr, existing.ID); err != nil {
+				return RepoLockDeclared{}, err
 			}
 		}
 		l, ok, err := lkLockByID(ctx, tx, existing.ID, now)
@@ -601,7 +653,7 @@ func lkDeclare(ctx context.Context, db *sql.DB, d RepoLockDeclaration, refs []st
 		if err := tx.Commit(); err != nil {
 			return RepoLockDeclared{}, err
 		}
-		return RepoLockDeclared{Lock: l, Added: added}, nil
+		return RepoLockDeclared{Lock: l, Added: added, AddedProjects: addedProjects}, nil
 	}
 
 	id, err := core.NewID()

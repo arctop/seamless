@@ -302,7 +302,7 @@ func bindLockDeclare(fs *flag.FlagSet) *lockDeclareOpts {
 		hostLock: hostLockFlag(fs),
 		slots:    posIntFlag(fs, "slots", 0, "with --host-lock, the number `N` of sessions that may hold it at once (default 1)"),
 		refs:     fs.String("refs", "", "comma-separated guarded `REFS`: full ref names or one-'*' patterns (default: refs/heads/<name>)"),
-		projects: fs.String("projects", "", "comma-separated `SLUGS` whose restricted accounts may hold it (default: the checkout's project)"),
+		projects: fs.String("projects", "", "comma-separated `SLUGS` whose restricted accounts may hold it (default: the checkout's project; the owner's declaration adds them to a lock that exists)"),
 		session:  actorSessionFlag(fs),
 		cwd:      fs.String("cwd", "", "the checkout `DIR` (default: the working directory)"),
 		asJSON:   jsonFlag(fs, jsonUsage),
@@ -365,8 +365,32 @@ func runLockDeclare(ctx context.Context, e *env, o *lockDeclareOpts, _ []string)
 		fmt.Fprintf(e.stdout, "declared %s (%s)\n", lkTitle(l), what)
 	default:
 		fmt.Fprintf(e.stdout, "%s was already declared (%s)\n", lkTitle(l), what)
+		if line := lkAddedProjectsLine(out, strings.TrimSpace(*o.projects) != ""); line != "" {
+			fmt.Fprintln(e.stdout, line)
+		}
 	}
 	return nil
+}
+
+// lkAddedProjectsLine is what a declaration of a lock that exists did to its
+// projects: the ones it added, or, when it named some (named) and added none,
+// why, in the server's own words (its note, less the "was already declared"
+// the line before says); "" when it named none and added none.
+func lkAddedProjectsLine(out map[string]any, named bool) string {
+	if added := strs(out["added_projects"]); len(added) > 0 {
+		return "added projects: " + strings.Join(added, ", ")
+	}
+	if !named {
+		return ""
+	}
+	why := str(out["note"])
+	if _, after, ok := strings.Cut(why, "already declared: "); ok {
+		why = after
+	}
+	if why == "" {
+		why = "the server added none"
+	}
+	return "added no project: " + why
 }
 
 // --- lock acquire ---

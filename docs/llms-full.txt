@@ -6878,14 +6878,22 @@ the repository's checkout. The repository is named by its git identity, which
   path is a checkout of the repository at that path.
 
 A second declaration of the same repository and name, from any project or any
-machine, returns the first lock unchanged and only records the new checkout's
-identity on it. Two locks on one repository and name cannot exist.
+machine, returns the first lock with its refs and state unchanged and records
+the new checkout's identity on it; the owner's may also add projects to it
+(below). Two locks on one repository and name cannot exist.
 
 A lock's name is a token (`main` by default, or `release`), and it guards
 `refs/heads/<name>` unless the declaration names other refs: full ref names
 under `refs/`, or patterns with one `*`, such as `refs/tags/v*`. A declaration
 also lists the projects whose restricted accounts may hold the lock (by
 default the project the checkout maps to).
+
+A lock's projects are not fixed when it is declared. The owner's declaration
+of a lock that exists adds the projects it names (`projects`, or
+`seam lock declare --projects`) to the ones the lock lists, and says which it
+added, so a lock can list a project created after it. It adds only the projects it names,
+never the checkout's default; a restricted account's declaration adds none;
+and no declaration removes a project. This holds for host locks too.
 
 A declaration from a [restricted account](/guides/peer-auth/) waits for the
 owner: it is stored as requested, nobody can hold it, and the owner approves
@@ -7095,7 +7103,8 @@ A lock has no project, so no project fence judges it:
 - **A [restricted account](/guides/peer-auth/#repo-locks)**, on this machine or
   through a relay, sees and holds (and waits for) a lock, of either kind, only when one of its
   listed projects is a project the account may write, judged on every request.
-  The owner alone sets the listed projects. Outside that reach the lock does not
+  The owner alone sets the listed projects: in the declaration, and by naming
+  more in a later one, which adds them. Outside that reach the lock does not
   exist for it: not listed, and refused in a missing lock's words.
 - **A holder or a waiter is named** only to a reader who may see that session;
   anyone else reads "another session". A restricted reader sees no repository
@@ -12263,8 +12272,9 @@ who sees and holds one instead:
 - **A restricted account sees and holds a lock only through a listed project
   it may write.** The listed projects are yours to set: your declaration lists
   them, or an account's waiting declaration does once you approve it on the
-  console's Locks page. Nothing the account says about its checkout widens
-  them. It is judged on every request, as its reach is. A relay's restricted
+  console's Locks page, and declaring the lock again with `projects`
+  (`seam lock declare --projects`) adds the ones you name. Nothing the account says
+  about its checkout, or in its own declaration, widens them. It is judged on every request, as its reach is. A relay's restricted
   account is judged the same way, within the reach its entry there gives it.
 - **Outside that reach a lock does not exist for it.** It is not listed, and an
   acquire or a release by id or by checkout, or a declaration of the same
@@ -17572,6 +17582,18 @@ to a confidential project, or confined by `isolation.requests`) is refused in
 the fence's own words, and such a conversation's `locks_acquire` records no new
 repository identity on the lock.
 
+## Adding projects to a lock
+
+`locks_declare` on a lock that exists answers `declared: false`, and its
+`added_projects` lists the projects it added to the lock (an empty list when it
+added none). Only the owner principal's declaration adds, and only the slugs it
+names in `projects`, which must be existing projects: a declaration that names
+none adds nothing, not even the project the checkout maps to. A restricted
+account's declaration adds none, and its `note` says only the owner adds
+projects. No declaration removes a project, and the lock's refs, slots and
+state stay as they were. Each addition is recorded in the event log
+(`repo_lock.changed`, action `projects_added`, with the slugs).
+
 ## The landing queue {#the-landing-queue}
 
 `locks_land` is a repo lock's [landing queue](/concepts/repo-locks/#the-landing-queue),
@@ -17619,7 +17641,7 @@ List repo locks: each lock's repository and name, the refs it guards, whether it
 
 ## locks_declare {#locks_declare}
 
-Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to. With kind=host it declares a lock on your machine instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one.
+Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock with its refs unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to. The owner's declaration of a lock that exists adds the projects it names (projects=) to the ones the lock lists, and answers them in added_projects; the default project is never added, a restricted account's declaration adds none, and no declaration removes one. With kind=host it declares a lock on your machine instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one.
 
 **Optional** - part of *Repo locks*, hidden when the `repo_locks` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](/reference/console/#optional-features).
 
@@ -17630,7 +17652,7 @@ Declare a lock on a repository's refs, once per repository and name: the lock ag
 | `kind` | string | no | repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: `repo`, `host`. |
 | `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
 | `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate |
-| `projects` | array | no | Project slugs whose restricted accounts may hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to |
+| `projects` | array | no | Project slugs whose restricted accounts may hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to. On a lock that exists, the owner's declaration adds the ones it names; none is removed |
 | `refs` | array | no | The guarded refs: full ref names (refs/heads/main) or patterns with one '*' (refs/tags/v*), at most 16 (a comma-separated string is also accepted). Defaults to refs/heads/&lt;name&gt; |
 | `repo_origin` | string | no | The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path |
 | `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |
@@ -18754,6 +18776,12 @@ owner's approval on the console's Locks page. `--host-lock NAME` declares a
 host lock on this machine instead, with `--slots N` sessions holding it at once
 (1 by default, at most 64), and no refs; `--projects` then lists only the
 projects you name.
+
+On a lock that exists, the owner's `--projects` adds the projects it names to
+the ones the lock lists, and a second line names them: `added projects:
+example-dev`. When it adds none, the line says why: `added no project:`, then
+the server's reason (the lock lists them already, or only the owner adds
+projects). Nothing removes a project from a lock.
 
 ### seam lock acquire {#seam_lock_acquire}
 

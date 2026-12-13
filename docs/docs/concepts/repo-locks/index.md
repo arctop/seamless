@@ -50,14 +50,22 @@ the repository's checkout. The repository is named by its git identity, which
   path is a checkout of the repository at that path.
 
 A second declaration of the same repository and name, from any project or any
-machine, returns the first lock unchanged and only records the new checkout's
-identity on it. Two locks on one repository and name cannot exist.
+machine, returns the first lock with its refs and state unchanged and records
+the new checkout's identity on it; the owner's may also add projects to it
+(below). Two locks on one repository and name cannot exist.
 
 A lock's name is a token (`main` by default, or `release`), and it guards
 `refs/heads/<name>` unless the declaration names other refs: full ref names
 under `refs/`, or patterns with one `*`, such as `refs/tags/v*`. A declaration
 also lists the projects whose restricted accounts may hold the lock (by
 default the project the checkout maps to).
+
+A lock's projects are not fixed when it is declared. The owner's declaration
+of a lock that exists adds the projects it names (`projects`, or
+`seam lock declare --projects`) to the ones the lock lists, and says which it
+added, so a lock can list a project created after it. It adds only the projects it names,
+never the checkout's default; a restricted account's declaration adds none;
+and no declaration removes a project. This holds for host locks too.
 
 A declaration from a [restricted account](https://thereisnospoon.org/docs/guides/peer-auth/) waits for the
 owner: it is stored as requested, nobody can hold it, and the owner approves
@@ -267,7 +275,8 @@ A lock has no project, so no project fence judges it:
 - **A [restricted account](https://thereisnospoon.org/docs/guides/peer-auth/#repo-locks)**, on this machine or
   through a relay, sees and holds (and waits for) a lock, of either kind, only when one of its
   listed projects is a project the account may write, judged on every request.
-  The owner alone sets the listed projects. Outside that reach the lock does not
+  The owner alone sets the listed projects: in the declaration, and by naming
+  more in a later one, which adds them. Outside that reach the lock does not
   exist for it: not listed, and refused in a missing lock's words.
 - **A holder or a waiter is named** only to a reader who may see that session;
   anyone else reads "another session". A restricted reader sees no repository
