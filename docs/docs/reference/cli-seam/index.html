@@ -702,6 +702,10 @@ owner's approval on the console's Locks page. <code>--host-lock NAME</code> decl
 host lock on this machine instead, with <code>--slots N</code> sessions holding it at once
 (1 by default, at most 64), and no refs; <code>--projects</code> then lists only the
 projects you name.</p>
+<p>On a lock that exists, the owner's <code>--projects</code> adds the projects it names to
+the ones the lock lists, and a second line names them: <code>added projects: example-dev</code>. When it adds none, the line says why: <code>added no project:</code>, then
+the server's reason (the lock lists them already, or only the owner adds
+projects). Nothing removes a project from a lock.</p>
 <h3 id="seam_lock_acquire">seam lock acquire</h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam lock acquire <span class="o">[</span>--cwd DIR<span class="o">]</span> <span class="o">[</span>--host-lock NAME<span class="o">]</span> <span class="o">[</span>--id ID<span class="o">]</span> <span class="o">[</span>--json<span class="o">]</span> <span class="o">[</span>--lease SECONDS<span class="o">]</span> <span class="o">[</span>--name NAME<span class="o">]</span> <span class="o">[</span>--session NAME<span class="o">]</span> <span class="o">[</span>--timeout D<span class="o">]</span> <span class="o">[</span>--wait<span class="o">]</span>
 </span></span></code></pre></div>

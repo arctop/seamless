@@ -85,6 +85,18 @@ to a confidential project, or confined by `isolation.requests`) is refused in
 the fence's own words, and such a conversation's `locks_acquire` records no new
 repository identity on the lock.
 
+## Adding projects to a lock
+
+`locks_declare` on a lock that exists answers `declared: false`, and its
+`added_projects` lists the projects it added to the lock (an empty list when it
+added none). Only the owner principal's declaration adds, and only the slugs it
+names in `projects`, which must be existing projects: a declaration that names
+none adds nothing, not even the project the checkout maps to. A restricted
+account's declaration adds none, and its `note` says only the owner adds
+projects. No declaration removes a project, and the lock's refs, slots and
+state stay as they were. Each addition is recorded in the event log
+(`repo_lock.changed`, action `projects_added`, with the slugs).
+
 ## The landing queue {#the-landing-queue}
 
 `locks_land` is a repo lock's [landing queue](https://thereisnospoon.org/docs/concepts/repo-locks/#the-landing-queue),
@@ -132,7 +144,7 @@ List repo locks: each lock's repository and name, the refs it guards, whether it
 
 ## locks_declare {#locks_declare}
 
-Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to. With kind=host it declares a lock on your machine instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one.
+Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock with its refs unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to. The owner's declaration of a lock that exists adds the projects it names (projects=) to the ones the lock lists, and answers them in added_projects; the default project is never added, a restricted account's declaration adds none, and no declaration removes one. With kind=host it declares a lock on your machine instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one.
 
 **Optional** - part of *Repo locks*, hidden when the `repo_locks` feature is disabled: the tool leaves `tools/list` and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See [Optional features](https://thereisnospoon.org/docs/reference/console/#optional-features).
 
@@ -143,7 +155,7 @@ Declare a lock on a repository's refs, once per repository and name: the lock ag
 | `kind` | string | no | repo (the default): a lock on a repository's refs, named by its checkout and name. host: a lock on a machine, for a job that saturates it whichever repository runs it (a full test gate), named by its name on your machine (host= names another machine's, for a list or a declaration); it guards no refs, may be held by several sessions at once (its slots), and is held only from its own machine. One of: `repo`, `host`. |
 | `main_worktree_root` | string | no | Absolute root of the repository's MAIN checkout when repo_root is a linked worktree; defaults to repo_root |
 | `name` | string | no | The lock's name on its repository, a token: main (the default), release. A line naming a lock shows its repository and its name: LOCK seamless main. A host lock's name (kind=host) has no default: gate, say, shown as HOST &lt;machine&gt; gate |
-| `projects` | array | no | Project slugs whose restricted accounts may hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to |
+| `projects` | array | no | Project slugs whose restricted accounts may hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to. On a lock that exists, the owner's declaration adds the ones it names; none is removed |
 | `refs` | array | no | The guarded refs: full ref names (refs/heads/main) or patterns with one '*' (refs/tags/v*), at most 16 (a comma-separated string is also accepted). Defaults to refs/heads/&lt;name&gt; |
 | `repo_origin` | string | no | The repository's origin remote URL: the key a lock is found by from every machine, so the ssh and https forms of one repository are one lock. A side clone whose origin is a local path is the repository at that path |
 | `repo_root` | string | no | Absolute root of the checkout, resolved on its own machine |

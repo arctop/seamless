@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#the-landing-queue">The landing queue</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li><li class="lvl-2"><a href="#locks_land">locks_land</a></li>
+      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#adding-projects-to-a-lock">Adding projects to a lock</a></li><li class="lvl-2"><a href="#the-landing-queue">The landing queue</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li><li class="lvl-2"><a href="#locks_land">locks_land</a></li>
     </ul>
   </details>
   <p>A repo lock guards a repository's refs, so agents on several machines land
@@ -330,6 +330,16 @@ session that waits and does not hold the lock leaves the queue and answers
 to a confidential project, or confined by <code>isolation.requests</code>) is refused in
 the fence's own words, and such a conversation's <code>locks_acquire</code> records no new
 repository identity on the lock.</p>
+<h2 id="adding-projects-to-a-lock">Adding projects to a lock</h2>
+<p><code>locks_declare</code> on a lock that exists answers <code>declared: false</code>, and its
+<code>added_projects</code> lists the projects it added to the lock (an empty list when it
+added none). Only the owner principal's declaration adds, and only the slugs it
+names in <code>projects</code>, which must be existing projects: a declaration that names
+none adds nothing, not even the project the checkout maps to. A restricted
+account's declaration adds none, and its <code>note</code> says only the owner adds
+projects. No declaration removes a project, and the lock's refs, slots and
+state stay as they were. Each addition is recorded in the event log
+(<code>repo_lock.changed</code>, action <code>projects_added</code>, with the slugs).</p>
 <h2 id="the-landing-queue">The landing queue</h2>
 <p><code>locks_land</code> is a repo lock's <a href="../../../concepts/repo-locks/#the-landing-queue">landing queue</a>,
 one tool with five actions; it names its lock as <code>locks_acquire</code> does, and
@@ -417,7 +427,7 @@ global scope submits only <code>ref</code> <code>refs/heads/land/&lt;task id&gt;
 </table>
 </div>
 <h2 id="locks_declare">locks_declare</h2>
-<p>Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to. With kind=host it declares a lock on your machine instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one.</p>
+<p>Declare a lock on a repository's refs, once per repository and name: the lock agents hold while they land changes, so landings happen one at a time across machines. Name the repository by its checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and https forms of one repository are one lock, and a repository with no origin is locked by host and path. Declaring again, from any project or machine, returns the existing lock with its refs unchanged and records this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/&lt;name&gt;; projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout maps to. The owner's declaration of a lock that exists adds the projects it names (projects=) to the ones the lock lists, and answers them in added_projects; the default project is never added, a restricted account's declaration adds none, and no declaration removes one. With kind=host it declares a lock on your machine instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one.</p>
 <p><strong>Optional</strong> - part of <em>Repo locks</em>, hidden when the <code>repo_locks</code> feature is disabled: the tool leaves <code>tools/list</code> and a call to it is refused as an unknown tool, while its stored data stays exactly where it was. See <a href="../../../reference/console/#optional-features">Optional features</a>.</p>
 <div class="table-wrap">
 <table>
@@ -464,7 +474,7 @@ global scope submits only <code>ref</code> <code>refs/heads/land/&lt;task id&gt;
 <td><code>projects</code></td>
 <td>array</td>
 <td>no</td>
-<td>Project slugs whose restricted accounts may hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to</td>
+<td>Project slugs whose restricted accounts may hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to. On a lock that exists, the owner's declaration adds the ones it names; none is removed</td>
 </tr>
 <tr>
 <td><code>refs</code></td>
@@ -831,7 +841,7 @@ global scope submits only <code>ref</code> <code>refs/heads/land/&lt;task id&gt;
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#the-landing-queue">The landing queue</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li><li class="lvl-2"><a href="#locks_land">locks_land</a></li>
+      <li class="lvl-2"><a href="#naming-the-repository">Naming the repository</a></li><li class="lvl-2"><a href="#host-locks">Host locks</a></li><li class="lvl-2"><a href="#what-an-answer-shows">What an answer shows</a></li><li class="lvl-2"><a href="#waiting-for-a-lock">Waiting for a lock</a></li><li class="lvl-2"><a href="#adding-projects-to-a-lock">Adding projects to a lock</a></li><li class="lvl-2"><a href="#the-landing-queue">The landing queue</a></li><li class="lvl-2"><a href="#locks_list">locks_list</a></li><li class="lvl-2"><a href="#locks_declare">locks_declare</a></li><li class="lvl-2"><a href="#locks_acquire">locks_acquire</a></li><li class="lvl-2"><a href="#locks_release">locks_release</a></li><li class="lvl-2"><a href="#locks_land">locks_land</a></li>
     </ul>
   </aside>
   

@@ -136,6 +136,52 @@ func TestLock_HumanLines(t *testing.T) {
 	require.Equal(t, "requested LOCK app release (refs/heads/release): it waits for the owner's approval on the console's Locks page\n", stdout)
 }
 
+// A declaration of a lock that exists says what it did to the lock's
+// projects: the ones it added, or, when it named some and added none, the
+// server's reason; one that named none says nothing more.
+func TestLock_DeclareOnAnExistingLockNamesTheAddedProjects(t *testing.T) {
+	repo := lkRepo(t, filepath.Join(t.TempDir(), "app"), "https://github.com/example/app")
+	var reply string
+	fx := newDaemonFixture(t, map[string]toolFunc{
+		"locks_declare": func(map[string]any) toolReply { return toolReply{text: reply} },
+	}, nil, "")
+	for _, tc := range []struct {
+		name  string
+		reply string
+		args  []string
+		want  string
+	}{
+		{"added", `{"lock":` + lkFreeJSON + `,"declared":false,"recorded_aliases":[],"added_projects":["example-dev","example-web"],` +
+			`"note":"this repository's lock was already declared: its refs are unchanged, and it now also lists example-dev, example-web"}`,
+			[]string{"--projects", "example-dev,example-web"},
+			"LOCK app main was already declared (refs/heads/main)\nadded projects: example-dev, example-web\n"},
+		{"named, none added", `{"lock":` + lkFreeJSON + `,"declared":false,"recorded_aliases":[],"added_projects":[],` +
+			`"note":"this repository's lock was already declared: its refs and projects are unchanged; only the owner adds projects to a lock"}`,
+			[]string{"--projects", "example-dev"},
+			"LOCK app main was already declared (refs/heads/main)\n" +
+				"added no project: its refs and projects are unchanged; only the owner adds projects to a lock\n"},
+		{"a server that predates added_projects", `{"lock":` + lkFreeJSON + `,"declared":false,"recorded_aliases":[],` +
+			`"note":"this repository's lock was already declared: its refs and projects are unchanged"}`,
+			[]string{"--projects", "example-dev"},
+			"LOCK app main was already declared (refs/heads/main)\nadded no project: its refs and projects are unchanged\n"},
+		{"none named", `{"lock":` + lkFreeJSON + `,"declared":false,"recorded_aliases":[],"added_projects":[],` +
+			`"note":"this repository's lock was already declared: its refs and projects are unchanged"}`,
+			nil, "LOCK app main was already declared (refs/heads/main)\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reply = tc.reply
+			stdout, stderr, code := fx.run(t, append([]string{"lock", "declare", "--cwd", repo}, tc.args...)...)
+			require.Equal(t, 0, code, stderr)
+			require.Equal(t, tc.want, stdout)
+			if len(tc.args) > 0 {
+				require.Equal(t, tc.args[1], fx.lastCall(t).args["projects"])
+			} else {
+				require.NotContains(t, fx.lastCall(t).args, "projects")
+			}
+		})
+	}
+}
+
 // A server that does not serve the lock tools -- repo locks switched off
 // there, or one that predates them -- is said in those words.
 func TestLock_AServerWithoutTheToolsSaysSo(t *testing.T) {

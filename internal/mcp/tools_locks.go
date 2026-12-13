@@ -22,10 +22,13 @@ package mcp
 // every caller reads, so they meet the clearance rule a write into the global
 // scope does (fenceWriteQuiet with the global target): an owner conversation
 // that may not write the global scope -- bound to a confidential project, or
-// confined by isolation.requests -- declares nothing and records no alias, and
-// still lists, acquires, heartbeats and releases. A restricted account is
-// never judged by clearance (its reach holds one fenced project alone, or open
-// ones): its declaration waits for the owner, and it records no alias.
+// confined by isolation.requests -- declares nothing, records no alias and
+// adds no project, and still lists, acquires, heartbeats and releases. A
+// restricted account is never judged by clearance (its reach holds one fenced
+// project alone, or open ones): its declaration waits for the owner, and it
+// records no alias and adds no project to a lock that exists. Only the owner
+// principal's declaration adds to an existing lock the projects it names
+// (projects=), and nothing removes one.
 //
 // A lock with waiters is taken first come, first served (store.
 // AcquireRepoLockWaiting): locks_acquire with wait joins the queue, or keeps
@@ -152,13 +155,15 @@ func lkDeclareTool() mcp.Tool {
 			"while they land changes, so landings happen one at a time across machines. Name the repository by its " +
 			"checkout (cwd, or repo_root, main_worktree_root and repo_origin): its origin URL is the key, so the ssh and " +
 			"https forms of one repository are one lock, and a repository with no origin is locked by host and path. " +
-			"Declaring again, from any project or machine, returns the existing lock unchanged and records this " +
-			"checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted " +
+			"Declaring again, from any project or machine, returns the existing lock with its refs unchanged and records " +
+			"this checkout's identity on it, so a repository that gains or changes its origin keeps its lock. A restricted " +
 			"account's declaration waits for the owner's approval on the console. refs defaults to refs/heads/<name>; " +
 			"projects, the projects whose restricted accounts may hold the lock, defaults to the project the checkout " +
-			"maps to. With kind=host it declares a lock on your machine instead, once per machine and name, named by " +
-			"name alone, with slots (default 1) sessions holding it at once and no refs; its projects default to none, " +
-			"so only the owner's sessions may hold it until it lists one."),
+			"maps to. The owner's declaration of a lock that exists adds the projects it names (projects=) to the ones the " +
+			"lock lists, and answers them in added_projects; the default project is never added, a restricted account's " +
+			"declaration adds none, and no declaration removes one. With kind=host it declares a lock on your machine " +
+			"instead, once per machine and name, named by name alone, with slots (default 1) sessions holding it at once " +
+			"and no refs; its projects default to none, so only the owner's sessions may hold it until it lists one."),
 		lkNameOpt(),
 		lkKindOpt(),
 		mcp.WithNumber("slots", mcp.Description(fmt.Sprintf("kind=host only: how many sessions may hold the lock at once, "+
@@ -167,7 +172,8 @@ func lkDeclareTool() mcp.Tool {
 			"or patterns with one '*' (refs/tags/v*), at most 16 (a comma-separated string is also accepted). "+
 			"Defaults to refs/heads/<name>")),
 		mcp.WithArray("projects", mcp.WithStringItems(), mcp.Description("Project slugs whose restricted accounts may "+
-			"hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to")),
+			"hold the lock (a comma-separated string is also accepted). Defaults to the project the checkout maps to. On a "+
+			"lock that exists, the owner's declaration adds the ones it names; none is removed")),
 		mcp.WithString("session", mcp.Description(actorSessionArgDesc)),
 		mcp.WithString("session_id", mcp.Description(actorSessionIDArgDesc)),
 	}
@@ -870,18 +876,19 @@ func (s *Server) lkDeclarer(ctx context.Context, req mcp.CallToolRequest) (strin
 	return "", nil
 }
 
-// lkProjects reads the projects a declaration lists: the named ones, or the
-// project the checkout maps to. A named one must exist and be writable by the
-// caller; a restricted account is refused a project it may not reach in the
-// one text that never tells an unreachable project from a missing one. The
-// mapped project is the repo map's own answer, never the caller's words: it is
-// listed only where the caller may write it, and otherwise nothing is -- a
-// refusal there would name a project the caller never named, and tell a
+// lkProjects reads the projects a declaration lists: the named ones (named
+// true), or the project the checkout maps to. A named one must exist and be
+// writable by the caller; a restricted account is refused a project it may not
+// reach in the one text that never tells an unreachable project from a missing
+// one. The mapped project is the repo map's own answer, never the caller's
+// words: it is listed only where the caller may write it, and otherwise nothing
+// is -- a refusal there would name a project the caller never named, and tell a
 // mapped path from an unmapped one. It is listed even where the map predates
-// its registry row.
-func (s *Server) lkProjects(ctx context.Context, req mcp.CallToolRequest, id store.CWDIdentity) ([]string, error) {
-	named := argStrings(req, "projects")
-	if len(named) == 0 {
+// its registry row. Only named projects are added to a lock that exists
+// (lkAddProjects): the mapped one lists a new lock alone.
+func (s *Server) lkProjects(ctx context.Context, req mcp.CallToolRequest, id store.CWDIdentity) (projects []string, named bool, err error) {
+	slugs := argStrings(req, "projects")
+	if len(slugs) == 0 {
 		where := id.CWD
 		if where == "" {
 			if where = id.MainRoot; where == "" {
@@ -889,38 +896,82 @@ func (s *Server) lkProjects(ctx context.Context, req mcp.CallToolRequest, id sto
 			}
 		}
 		if where == "" {
-			return nil, nil
+			return nil, false, nil
 		}
 		project, err := store.ResolveProjectForCWD(ctx, s.cfg.DB, id.Host, where)
 		if err != nil || project == "" || !access.Writable(ctx, project) {
-			return nil, err
+			return nil, false, err
 		}
-		return []string{project}, nil
+		return []string{project}, false, nil
 	}
-	out := make([]string, 0, len(named))
-	for _, raw := range named {
+	out := make([]string, 0, len(slugs))
+	for _, raw := range slugs {
 		slug, err := validate.Project(raw)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if slug == "" {
-			return nil, fmt.Errorf("projects lists projects whose restricted accounts may hold the lock: %q is not one", raw)
+			return nil, false, fmt.Errorf("projects lists projects whose restricted accounts may hold the lock: %q is not one", raw)
 		}
 		if !access.Writable(ctx, slug) {
-			return nil, access.Refusal(ctx, slug)
+			return nil, false, access.Refusal(ctx, slug)
 		}
 		_, ok, err := store.ProjectBySlug(ctx, s.cfg.DB, slug)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if !ok {
-			return nil, fmt.Errorf("no project %q: projects names existing projects (project_list)", slug)
+			return nil, false, fmt.Errorf("no project %q: projects names existing projects (project_list)", slug)
 		}
 		if !slices.Contains(out, slug) {
 			out = append(out, slug)
 		}
 	}
-	return out, nil
+	return out, true, nil
+}
+
+// lkAddProjects is the projects a declaration adds to a lock that exists: the
+// ones it names, from the owner principal alone. A restricted account adds
+// none, and neither does a declaration that names none, whose projects are the
+// checkout's mapped one (lkProjects). The clearance an owner conversation needs
+// to add one is a declaration's own (lkRegistryRefusal), judged before this.
+func lkAddProjects(owner, named bool, projects []string) []string {
+	if !owner || !named {
+		return nil
+	}
+	return projects
+}
+
+// lkUnchangedNote is the note on a declaration that resolved to a lock that
+// exists: what it added to the lock's projects, or that it changed none. what
+// is the lock's own description ("this repository's lock"), fixed is what a
+// declaration never changes ("refs", "slots").
+func lkUnchangedNote(what, fixed string, owner, named bool, added []string) string {
+	switch {
+	case len(added) > 0:
+		return fmt.Sprintf("%s was already declared: its %s are unchanged, and it now also lists %s", what, fixed,
+			strings.Join(added, ", "))
+	case !owner:
+		return fmt.Sprintf("%s was already declared: its %s and projects are unchanged; only the owner adds projects "+
+			"to a lock", what, fixed)
+	case named:
+		return fmt.Sprintf("%s was already declared: its %s are unchanged, and it already lists every project named, "+
+			"so nothing changed", what, fixed)
+	default:
+		return fmt.Sprintf("%s was already declared: its %s and projects are unchanged", what, fixed)
+	}
+}
+
+// lkAddedProjectsJSON is a declaration's added_projects: the projects it added
+// that the caller may list, never null.
+func (v *lkSeer) lkAddedProjectsJSON(added []string) []string {
+	out := make([]string, 0, len(added))
+	for _, p := range added {
+		if v.listed(p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func (s *Server) lkHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -946,7 +997,7 @@ func (s *Server) lkHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 		return errResult("locks_declare", errors.New("name the repository: cwd inside its checkout, or repo_root "+
 			"(and main_worktree_root, repo_origin) resolved on its own machine"))
 	}
-	projects, err := s.lkProjects(ctx, req, id)
+	projects, named, err := s.lkProjects(ctx, req, id)
 	if err != nil {
 		return errResult("locks_declare", err)
 	}
@@ -954,8 +1005,9 @@ func (s *Server) lkHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 	if err != nil {
 		return errResult("locks_declare", err)
 	}
-	// A declaration writes the caller's text (its refs and aliases) where every
-	// caller reads it: the clearance rule of a write into the global scope.
+	// A declaration writes the caller's text (its refs, aliases and projects)
+	// where every caller reads it: the clearance rule of a write into the
+	// global scope.
 	if err := s.lkRegistryRefusal(ctx); err != nil {
 		s.noteRefusal(ctx, err, "")
 		return errResult("locks_declare", err)
@@ -975,7 +1027,8 @@ func (s *Server) lkHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 		}
 	}
 	res, err := store.DeclareRepoLock(ctx, s.cfg.DB, store.RepoLockDeclaration{
-		Name: name, Refs: argStrings(req, "refs"), Aliases: aliases, Projects: projects, State: state,
+		Name: name, Refs: argStrings(req, "refs"), Aliases: aliases, Projects: projects,
+		AddProjects: lkAddProjects(owner, named, projects), State: state,
 		RecordAliases: owner, CreatedBy: declarer, Account: access.AccountOf(ctx),
 	}, time.Now().UTC())
 	if errors.Is(err, store.ErrRepoLockRequested) {
@@ -1003,23 +1056,30 @@ func (s *Server) lkHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 	if action != "" {
 		s.lkEvent(ctx, declarer, res.Lock.ID, map[string]any{"action": action, "name": res.Lock.Name, "aliases": len(res.Added)})
 	}
-	j, err := s.lkSeer(ctx).lkJSON(res.Lock, time.Now().UTC())
+	if len(res.AddedProjects) > 0 {
+		s.lkEvent(ctx, declarer, res.Lock.ID, map[string]any{"action": core.RepoLockActionProjectsAdded, "name": res.Lock.Name,
+			"projects": res.AddedProjects})
+	}
+	seer := s.lkSeer(ctx)
+	j, err := seer.lkJSON(res.Lock, time.Now().UTC())
 	if err != nil {
 		return errResult("locks_declare", err)
 	}
+	addedProjects := seer.lkAddedProjectsJSON(res.AddedProjects)
 	recorded := make([]map[string]any, 0, len(res.Added))
 	if lkShowsAliases(ctx, res.Lock) {
 		for _, a := range res.Added {
 			recorded = append(recorded, map[string]any{"kind": string(a.Kind), "alias": a.Alias})
 		}
 	}
-	out := map[string]any{"lock": j, "declared": res.Created, "recorded_aliases": recorded}
+	out := map[string]any{"lock": j, "declared": res.Created, "recorded_aliases": recorded,
+		"added_projects": addedProjects}
 	switch {
 	case res.Lock.State == core.RepoLockRequested:
 		out["note"] = "this declaration waits for the owner, who approves or discards it on the console's Locks page; " +
 			"nobody can hold it until then"
 	case !res.Created:
-		out["note"] = "this repository's lock was already declared: its refs and projects are unchanged"
+		out["note"] = lkUnchangedNote("this repository's lock", "refs", owner, named, addedProjects)
 	}
 	return jsonResult(out)
 }
@@ -1053,7 +1113,7 @@ func (s *Server) lhHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 				slots, core.MaxHostLockSlots))
 		}
 	}
-	projects, err := s.lkProjects(ctx, req, store.CWDIdentity{})
+	projects, named, err := s.lkProjects(ctx, req, store.CWDIdentity{})
 	if err != nil {
 		return errResult("locks_declare", err)
 	}
@@ -1074,7 +1134,8 @@ func (s *Server) lhHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 		}
 	}
 	res, err := store.DeclareHostLock(ctx, s.cfg.DB, store.HostLockDeclaration{
-		Name: name, Host: host, Slots: slots, Projects: projects, State: state, CreatedBy: declarer, Account: access.AccountOf(ctx),
+		Name: name, Host: host, Slots: slots, Projects: projects, AddProjects: lkAddProjects(owner, named, projects),
+		State: state, CreatedBy: declarer, Account: access.AccountOf(ctx),
 	}, time.Now().UTC())
 	if errors.Is(err, store.ErrRepoLockRequested) {
 		return errResult("locks_declare", fmt.Errorf("%w: %s is a restricted account's declaration; the owner "+
@@ -1093,17 +1154,24 @@ func (s *Server) lhHandleDeclare(ctx context.Context, req mcp.CallToolRequest) (
 		}
 		s.lkEvent(ctx, declarer, res.Lock.ID, map[string]any{"action": action, "name": res.Lock.Name, "kind": string(core.RepoLockKindHost)})
 	}
-	j, err := s.lkSeer(ctx).lkJSON(res.Lock, time.Now().UTC())
+	if len(res.AddedProjects) > 0 {
+		s.lkEvent(ctx, declarer, res.Lock.ID, map[string]any{"action": core.RepoLockActionProjectsAdded, "name": res.Lock.Name,
+			"kind": string(core.RepoLockKindHost), "projects": res.AddedProjects})
+	}
+	seer := s.lkSeer(ctx)
+	j, err := seer.lkJSON(res.Lock, time.Now().UTC())
 	if err != nil {
 		return errResult("locks_declare", err)
 	}
-	out := map[string]any{"lock": j, "declared": res.Created, "recorded_aliases": []map[string]any{}}
+	addedProjects := seer.lkAddedProjectsJSON(res.AddedProjects)
+	out := map[string]any{"lock": j, "declared": res.Created, "recorded_aliases": []map[string]any{},
+		"added_projects": addedProjects}
 	switch {
 	case res.Lock.State == core.RepoLockRequested:
 		out["note"] = "this declaration waits for the owner, who approves or discards it on the console's Locks page; " +
 			"nobody can hold it until then"
 	case !res.Created:
-		out["note"] = "this machine's host lock of that name was already declared: its slots and projects are unchanged"
+		out["note"] = lkUnchangedNote("this machine's host lock of that name", "slots", owner, named, addedProjects)
 	}
 	return jsonResult(out)
 }

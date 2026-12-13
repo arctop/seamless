@@ -492,7 +492,8 @@ func FollowLocalOrigin(origin, base string, read func(path string) (mainRoot, or
 // lock; session_id: the session that acted, or the holder a release freed;
 // payload: action -- one of the RepoLockAction words -- and name, plus
 // lease_seconds, reclaimed and prior_holder for a hold, aliases for an alias
-// record, position for a place in the queue, entry (and resubmit) for a
+// record, projects (the slugs added) for a projects addition, kind for a host
+// lock's declaration or addition, position for a place in the queue, entry (and resubmit) for a
 // submission or a withdrawal, entries for a take, entries and outcome for a
 // settle, and by for the console's own actions; account names the restricted account that acted, on an acquire, a
 // heartbeat, a release and a queue change, and is absent for the owner
@@ -504,6 +505,7 @@ const (
 	RepoLockActionDeclared      = "declared"       // the owner principal declared a lock
 	RepoLockActionRequested     = "requested"      // a restricted account's declaration waits for the owner
 	RepoLockActionAliased       = "aliased"        // a declaration or a hold recorded new aliases of an existing lock
+	RepoLockActionProjectsAdded = "projects_added" // the owner principal's declaration listed new projects on an existing lock
 	RepoLockActionAcquired      = "acquired"       // a session took the lock
 	RepoLockActionHeartbeat     = "heartbeat"      // its holder refreshed the lease
 	RepoLockActionReleased      = "released"       // its holder let it go

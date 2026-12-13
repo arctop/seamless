@@ -29,7 +29,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -49,8 +48,13 @@ type HostLockDeclaration struct {
 	Host string
 	// Slots is how many sessions may hold the lock at once; 0 means 1.
 	Slots int
-	// Projects are the projects whose restricted accounts may hold the lock.
+	// Projects are the projects whose restricted accounts may hold the lock: a
+	// new lock lists them.
 	Projects []string
+	// AddProjects are the projects a declaration of a lock that exists adds to
+	// the ones it lists, as RepoLockDeclaration's: the owner principal's alone,
+	// and none is ever removed.
+	AddProjects []string
 	// State is active for the owner principal's declaration, requested for a
 	// restricted account's.
 	State     core.RepoLockState
@@ -78,20 +82,19 @@ func lhCheckDeclaration(d HostLockDeclaration) (string, int, error) {
 	if slots < 1 || slots > core.MaxHostLockSlots {
 		return "", 0, fmt.Errorf("%w %d: a host lock has 1 to %d slots", ErrHostLockSlots, d.Slots, core.MaxHostLockSlots)
 	}
-	for _, p := range d.Projects {
-		if p == "" || strings.ContainsAny(p, "/\\\x00") {
-			return "", 0, fmt.Errorf("invalid project %q", p)
-		}
+	if err := lkCheckProjects(d.State, d.Projects, d.AddProjects); err != nil {
+		return "", 0, err
 	}
 	return host, slots, nil
 }
 
 // DeclareHostLock declares a lock on a machine, once per (machine, name). A
-// declaration of a lock that exists changes none of its slots, state or
-// projects and returns it (Created false); the owner principal's declaration of
-// one that still waits for the owner is refused (ErrRepoLockRequested), as
-// DeclareRepoLock refuses it. One that names none stores a new lock in the
-// declaration's state.
+// declaration of a lock that exists changes none of its slots or state, removes
+// none of its projects, lists the ones the owner principal's declaration adds
+// (AddProjects), and returns it (Created false); the owner principal's
+// declaration of one that still waits for the owner is refused
+// (ErrRepoLockRequested), as DeclareRepoLock refuses it. One that names none
+// stores a new lock in the declaration's state.
 func DeclareHostLock(ctx context.Context, db *sql.DB, d HostLockDeclaration, now time.Time) (RepoLockDeclared, error) {
 	const op = "store.DeclareHostLock"
 	host, slots, err := lhCheckDeclaration(d)
@@ -103,56 +106,69 @@ func DeclareHostLock(ctx context.Context, db *sql.DB, d HostLockDeclaration, now
 		return RepoLockDeclared{}, fmt.Errorf("%s: begin: %w", op, err)
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
-	existing, found, err := lhResolve(ctx, tx, host, d.Name, now)
-	if err != nil {
-		return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
-	}
-	if found {
-		if existing.State == core.RepoLockRequested && d.State == core.RepoLockActive {
-			return RepoLockDeclared{Lock: existing}, fmt.Errorf("%s: %w: lock %s (%s) is a restricted account's declaration: "+
-				"approve or discard it on the console's Locks page", op, ErrRepoLockRequested, existing.ID, existing.Title())
-		}
-		if err := tx.Commit(); err != nil {
-			return RepoLockDeclared{}, fmt.Errorf("%s: commit: %w", op, err)
-		}
-		return RepoLockDeclared{Lock: existing}, nil
-	}
-	id, err := core.NewID()
-	if err != nil {
-		return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
-	}
 	nowStr := core.FormatTime(now.UTC())
-	// idx_repo_locks_host makes (host, name) one lock: a declaration that
-	// committed after the look above is the lock this one resolves to.
-	res, err := tx.ExecContext(ctx, `INSERT INTO repo_locks (id, name, refs, state, created_by, account, created_at, updated_at,
-		kind, host, slots) VALUES (?, ?, '[]', ?, ?, ?, ?, ?, 'host', ?, ?) ON CONFLICT DO NOTHING`,
-		id, d.Name, string(d.State), d.CreatedBy, d.Account, nowStr, nowStr, host, slots)
+	l, found, err := lhResolve(ctx, tx, host, d.Name, now)
 	if err != nil {
 		return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return RepoLockDeclared{}, fmt.Errorf("%s: rows affected: %w", op, err)
-	}
-	created := n == 1
-	if created {
-		for _, p := range d.Projects {
-			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO repo_lock_projects (lock_id, project_slug) VALUES (?, ?)`, id, p); err != nil {
-				return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
+	created := false
+	if !found {
+		id, err := core.NewID()
+		if err != nil {
+			return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
+		}
+		// idx_repo_locks_host makes (host, name) one lock: a declaration that
+		// committed after the look above is the lock this one resolves to.
+		res, err := tx.ExecContext(ctx, `INSERT INTO repo_locks (id, name, refs, state, created_by, account, created_at, updated_at,
+			kind, host, slots) VALUES (?, ?, '[]', ?, ?, ?, ?, ?, 'host', ?, ?) ON CONFLICT DO NOTHING`,
+			id, d.Name, string(d.State), d.CreatedBy, d.Account, nowStr, nowStr, host, slots)
+		if err != nil {
+			return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return RepoLockDeclared{}, fmt.Errorf("%s: rows affected: %w", op, err)
+		}
+		if created = n == 1; created {
+			for _, p := range d.Projects {
+				if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO repo_lock_projects (lock_id, project_slug) VALUES (?, ?)`, id, p); err != nil {
+					return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
+				}
 			}
 		}
+		if l, found, err = lhResolve(ctx, tx, host, d.Name, now); err != nil {
+			return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
+		}
+		if !found {
+			return RepoLockDeclared{}, fmt.Errorf("%s: %w: host %s, name %s, just stored", op, ErrRepoLockNotFound, host, d.Name)
+		}
 	}
-	l, ok, err := lhResolve(ctx, tx, host, d.Name, now)
-	if err != nil {
-		return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
-	}
-	if !ok {
-		return RepoLockDeclared{}, fmt.Errorf("%s: %w: host %s, name %s, just stored", op, ErrRepoLockNotFound, host, d.Name)
+	var addedProjects []string
+	if !created {
+		if l.State == core.RepoLockRequested && d.State == core.RepoLockActive {
+			return RepoLockDeclared{Lock: l}, fmt.Errorf("%s: %w: lock %s (%s) is a restricted account's declaration: "+
+				"approve or discard it on the console's Locks page", op, ErrRepoLockRequested, l.ID, l.Title())
+		}
+		if addedProjects, err = lkAddProjects(ctx, tx, l.ID, d.AddProjects); err != nil {
+			return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
+		}
+		if len(addedProjects) > 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE repo_locks SET updated_at = ? WHERE id = ?`, nowStr, l.ID); err != nil {
+				return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
+			}
+			if l, found, err = lhResolve(ctx, tx, host, d.Name, now); err != nil {
+				return RepoLockDeclared{}, fmt.Errorf("%s: %w", op, err)
+			}
+			if !found {
+				return RepoLockDeclared{}, fmt.Errorf("%s: %w: host %s, name %s, vanished during the declaration", op,
+					ErrRepoLockNotFound, host, d.Name)
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return RepoLockDeclared{}, fmt.Errorf("%s: commit: %w", op, err)
 	}
-	return RepoLockDeclared{Lock: l, Created: created}, nil
+	return RepoLockDeclared{Lock: l, Created: created, AddedProjects: addedProjects}, nil
 }
 
 // ResolveHostLock returns the lock named name on host (any form core.LockHost

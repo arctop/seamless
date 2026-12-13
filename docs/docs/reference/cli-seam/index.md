@@ -544,6 +544,12 @@ host lock on this machine instead, with `--slots N` sessions holding it at once
 (1 by default, at most 64), and no refs; `--projects` then lists only the
 projects you name.
 
+On a lock that exists, the owner's `--projects` adds the projects it names to
+the ones the lock lists, and a second line names them: `added projects:
+example-dev`. When it adds none, the line says why: `added no project:`, then
+the server's reason (the lock lists them already, or only the owner adds
+projects). Nothing removes a project from a lock.
+
 ### seam lock acquire {#seam_lock_acquire}
 
 ```bash
