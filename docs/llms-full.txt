@@ -2337,6 +2337,14 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.12.7 {#v0-12-7}
+
+Released 2026-12-13 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.7)
+
+### Features
+
+- feat(locks): an owner's re-declaration adds the projects it names to an existing lock
+
 ## v0.12.6 {#v0-12-6}
 
 Released 2026-12-11 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.6)
