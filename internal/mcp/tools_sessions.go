@@ -383,6 +383,11 @@ func (s *Server) sessionProjectArg(ctx context.Context, raw, cwd, cwdProject str
 	// conflict check (which would name the cwd's project) and before
 	// EnsureProject (which would register a slug this account may not create).
 	if !access.Writable(ctx, project) {
+		// A tab that may ask for this project (DA-T3) files its request
+		// here, and the refusal names it.
+		if err, ok := s.tabStartRefusal(ctx, project); ok {
+			return "", false, err
+		}
 		return "", false, access.Refusal(ctx, project)
 	}
 	// A restricted account is never told the project a cwd maps to when it may

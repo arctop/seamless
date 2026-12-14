@@ -30,6 +30,7 @@ import (
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/hooks"
 	"github.com/arctop/seamless/internal/screening"
@@ -602,6 +603,17 @@ type peerLeases struct {
 	// family-shaped restricted entry needs to reach anything. Nil reads it
 	// off: such an entry then reaches nothing.
 	familyFences func(ctx context.Context) bool
+	// tabGrants loads the tab grants a family-shaped restricted account's
+	// process chain holds (store.TabGrantsFor; plan dispatcher-hub, DA-T3),
+	// live and ended: the View keeps the live ones that are its own
+	// (access.View.WithTabGrants). Nil loads none, so no grantable project is
+	// reached.
+	tabGrants func(ctx context.Context, processKeys []string) ([]store.AccessGrant, error)
+	// expired records access.expired for a tab grant whose end passed with no
+	// revocation and none recorded yet (store.TabGrantExpiryDue), at the first
+	// judgment after the end -- the gardener's sweep records the rest. Nil
+	// records nothing here.
+	expired func(ctx context.Context, g store.AccessGrant, now time.Time)
 	// bound bounds the reads above for one request, together (peerReadBound,
 	// through storeLeasesWith). Zero leaves them to the request's context.
 	bound time.Duration
@@ -646,6 +658,9 @@ func storeLeasesWith(db *sql.DB, base config.Features) peerLeases {
 			return store.AccessLeases(rows), nil
 		},
 		now: time.Now,
+		tabGrants: func(ctx context.Context, keys []string) ([]store.AccessGrant, error) {
+			return store.TabGrantsFor(ctx, db, keys)
+		},
 		reach: func(ctx context.Context) (store.RestrictedReachStates, error) {
 			return store.ReachProjects(ctx, db)
 		},
@@ -715,9 +730,11 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 			family := false
 			if _, shaped := view.FamilyShaped(); shaped {
 				// A family-shaped entry's conversations are held by their
-				// process chain (the clearance rule), so its view carries it.
+				// process chain (the clearance rule), so its view carries it,
+				// and the tab grants that chain holds (DA-T3).
 				view = restrictedChainView(policy, cred, logger, view)
 				family = leases.familyFences != nil && leases.familyFences(edge)
+				view = tabGrantedView(edge, r.Context(), leases, logger, view)
 			}
 			view = view.WithReachStates(states.States(family))
 		}
@@ -815,10 +832,63 @@ func restrictedChainView(policy *access.Policy, cred peerCred, logger *slog.Logg
 	return view
 }
 
+// tabGrantedView is a family-shaped restricted account's chained view with the
+// live tab grants its chain holds attached (access.View.WithTabGrants; plan
+// dispatcher-hub, DA-T3). It fails closed: a view that may ask for nothing
+// (access.View.TabAsks), or a lookup that fails or runs out of the edge's
+// bound (edge), leaves the view without a grant, which reaches no grantable
+// project. A grant on the chain whose end passed unrecorded is recorded as
+// access.expired here (leases.expired), with the request's own context (ctx):
+// the first judgment after its end.
+func tabGrantedView(edge, ctx context.Context, leases peerLeases, logger *slog.Logger, view access.View) access.View {
+	if leases.tabGrants == nil || !view.TabAsks() {
+		return view
+	}
+	rows, err := leases.tabGrants(edge, view.Principal().ChainKeys())
+	if err != nil {
+		logger.Warn("peer_auth: tab grant lookup failed; no grantable project is reached", "account", view.Account(),
+			"error", err)
+		return view
+	}
+	now := time.Now
+	if leases.now != nil {
+		now = leases.now
+	}
+	at := now()
+	if leases.expired != nil {
+		for _, g := range rows {
+			if store.TabGrantExpiryDue(g, at) {
+				leases.expired(ctx, g, at)
+			}
+		}
+	}
+	return view.WithTabGrants(at, store.AccessGrants(rows))
+}
+
+// tabExpiryRecorder is peerLeases.expired for the daemon: it marks the grant
+// (store.MarkTabGrantExpired) and, when this call is the one that marked it,
+// records access.expired (store.TabExpiredEvent). Best effort: a failure is
+// logged, and the gardener's sweep records the grant later.
+func tabExpiryRecorder(db *sql.DB, rec *events.Recorder, logger *slog.Logger) func(context.Context, store.AccessGrant, time.Time) {
+	return func(ctx context.Context, g store.AccessGrant, now time.Time) {
+		marked, err := store.MarkTabGrantExpired(ctx, db, g.ID, now)
+		if err != nil {
+			logger.Warn("peer_auth: record a tab grant's expiry", "grant", g.ID, "error", err)
+			return
+		}
+		if !marked || rec == nil {
+			return
+		}
+		if _, err := rec.Record(context.WithoutCancel(ctx), store.TabExpiredEvent(g)); err != nil {
+			logger.Warn("peer_auth: record access.expired", "grant", g.ID, "error", err)
+		}
+	}
+}
+
 // restrictedEntryAttrs are a restricted entry's shape as the startup log
 // writes it: exclude= and only=, and a family-shaped entry's family=,
-// compartments=, control=, open=, open_read= and tighten=, each only when
-// set.
+// compartments=, control=, open=, open_read=, grantable= and tighten=, each
+// only when set.
 func restrictedEntryAttrs(e access.RestrictedEntry) []any {
 	var attrs []any
 	for _, kv := range []struct {
@@ -836,7 +906,8 @@ func restrictedEntryAttrs(e access.RestrictedEntry) []any {
 	for _, kv := range []struct {
 		key   string
 		slugs []string
-	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}, {"open_read", e.OpenRead}} {
+	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}, {"open_read", e.OpenRead},
+		{"grantable", e.Grantable}} {
 		if len(kv.slugs) > 0 {
 			attrs = append(attrs, kv.key, strings.Join(kv.slugs, ","))
 		}

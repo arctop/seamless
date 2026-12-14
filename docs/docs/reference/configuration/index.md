@@ -223,8 +223,9 @@ behavior of every earlier release. The guide is
   when it loads, even while the block is disabled, with a message that says
   to list the projects under `force_locked` and remove `users`
   ([the guide](https://thereisnospoon.org/docs/guides/peer-auth/#configure-it) has it word for word).
-- `max_lease` caps every lease the owner approves on a locked project, "until
-  this session ends" included: at most `24h`, unset `10h`. File-only.
+- `max_lease` caps every lease the owner approves on a locked project, and
+  every grant to an agent tab of a restricted account (`grantable`, below),
+  "until this session ends" included: at most `24h`, unset `10h`. File-only.
 - `restricted` lists restricted local accounts, each an OS user name or a
   numeric uid: a second account on the machine whose agents work beside
   yours. It connects over the socket only - the kernel names it, and it never
@@ -251,14 +252,14 @@ behavior of every earlier release. The guide is
 
   With [family fences](https://thereisnospoon.org/docs/guides/family-fences/) on, a mapping may draw the
   reach from a fenced family instead: `family`, with `compartments`,
-  `control`, `open`, `open_read`, `exclude` and `tighten`
+  `control`, `open`, `open_read`, `grantable`, `exclude` and `tighten`
   ([Family shapes](https://thereisnospoon.org/docs/guides/family-fences/#restricted-accounts-family-shapes)).
   `open_read: [<slug>, ...]` lists open projects outside the family that the
   account reads and never writes, not even through a standing flow, and in
   which none of its sessions is placed
   ([read-only reach](https://thereisnospoon.org/docs/guides/family-fences/#read-only-reach-open_read)). It
   needs `family`, never appears with `only`, and names no project that
-  `open`, `compartments` or `control` names. New after v0.12.7: an earlier
+  `open`, `compartments`, `control` or `grantable` names. New after v0.12.7: an earlier
   release refuses `open_read` when it loads.
 - `relays` maps paired relays ([the guide](https://thereisnospoon.org/docs/guides/peer-auth/#agents-on-another-computer-relays)):
   each relay's name as the Devices page shows it, to `owner_uid`, your uid on
@@ -275,6 +276,17 @@ behavior of every earlier release. The guide is
   relay pair --owner-uid`): `owner_uid` here is what judges, and doctor warns
   when the two differ. Without peer_auth the recorded uid alone is served
   through the relay ([who a relay serves](https://thereisnospoon.org/docs/guides/network-install/#who-a-relay-serves-without-peer-auth)).
+- A family-shaped entry of `restricted`, or of a relay's `restricted`
+  ([Family shapes](https://thereisnospoon.org/docs/guides/family-fences/#restricted-accounts-family-shapes)),
+  may list `grantable: [<slug>, ...]`: compartments of its family, or
+  standalone confidential projects, that one of its agent tabs may ask for. A
+  tab reaches one, to read and write, only by your grant to that tab, approved
+  with a passkey or `seam approve`, until the tab's session ends or the grant's
+  length runs out, `max_lease` at most
+  ([tab grants](https://thereisnospoon.org/docs/guides/family-fences/#tab-grants)). It needs `family` and
+  names no project that `compartments`, `open` or `open_read` names; a sealed
+  project is never granted. New after v0.12.7: an earlier release refuses `grantable`
+  when it loads.
 - `passkeys.rp_id` and `passkeys.origins` name the WebAuthn relying party of
   the owner's approver passkeys ([seamlessd approvers](https://thereisnospoon.org/docs/reference/cli-seamlessd/#seamlessd_approvers)).
   Unset, a TLS install whose `server_url` names a host uses that exact host as
@@ -1274,8 +1286,9 @@ update:
 #   # locked project is normally confidential. File only (no env). The earlier
 #   # name, locked, still loads.
 #   force_locked: []
-#   # Caps every lease the owner approves on a locked project, "until this
-#   # session ends" included. At most 24h; unset means 10h. File only (no env).
+#   # Caps every lease the owner approves on a locked project, and every grant
+#   # to an agent tab (grantable, below), "until this session ends" included.
+#   # At most 24h; unset means 10h. File only (no env).
 #   max_lease: 10h
 #   # The WebAuthn relying party of the owner's approver passkeys (seamlessd
 #   # approvers). Unset: on a TLS install whose server_url names a host, rp_id
@@ -1310,6 +1323,14 @@ update:
 #   #     compartments: [example-co-vault] # and these compartments of it
 #   #     open: [example-tracker]          # and these open projects outside it
 #   #     exclude: [example-co-docs]       # but never these
+#   #   - account: _example_hub
+#   #     family: example-co
+#   #     grantable: [example-co-vault]    # reached only by your grant to one agent
+#   #                                      # tab (a passkey or seam approve), until
+#   #                                      # that tab's session ends or max_lease; it
+#   #                                      # then writes nowhere. Needs family; never
+#   #                                      # a project compartments, open or
+#   #                                      # open_read names, and never a sealed one
 #   #   - account: _example_dispatch
 #   #     family: example-co
 #   #     control: [example-co-vault]      # task metadata only, never content
@@ -1318,7 +1339,7 @@ update:
 #   # compartments, control, open, open_read and tighten need family; family
 #   # and open_read never appear with only; no project is under both
 #   # compartments and control, nor under open_read and any of open,
-#   # compartments and control. Each agent tree writes only where everything it
+#   # compartments, control and grantable. Each agent tree writes only where everything it
 #   # read is cleared to go; an open_read project takes no write, session or
 #   # message of the account's, a standing flow's included.
 #   restricted: []

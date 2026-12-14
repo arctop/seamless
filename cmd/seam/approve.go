@@ -671,10 +671,11 @@ func noPasskeyOnClient(e *env, one accessOne, accessChoice string) string {
 }
 
 // touchIDApproves reports whether the Touch ID helper can approve f with
-// accessChoice: on a Mac only, never a move, and a grant read-only (its
+// accessChoice: on a Mac only, never a move, never a restricted account's tab
+// request (its dialog is never offered there), and a grant read-only (its
 // dialog approves no other access).
 func touchIDApproves(e *env, f accessFacts, accessChoice string) bool {
-	return e.platform() == "darwin" && f.Kind != kindMove && accessChoice != accessReadWrite
+	return e.platform() == "darwin" && f.Kind != kindMove && f.Account == "" && accessChoice != accessReadWrite
 }
 
 // pickRequest lists the pending requests and returns the id of the one to

@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
+      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
     </ul>
   </details>
   <p><a href="../../concepts/project-isolation/">Project isolation</a> fences one project at a
@@ -702,7 +702,7 @@ whatever it becomes.</li>
 <p><code>compartments</code>, <code>control</code>, <code>open</code>, <code>open_read</code> and <code>tighten</code> need <code>family</code>;
 <code>only</code> never goes with <code>family</code> or <code>open_read</code>; a project is never under both
 <code>compartments</code> and <code>control</code>, and a project under <code>open_read</code> is under none
-of <code>open</code>, <code>compartments</code> and <code>control</code>; and an account listed as a warrant
+of <code>open</code>, <code>compartments</code>, <code>control</code> and <code>grantable</code>; and an account listed as a warrant
 executor cannot also be restricted. The file is refused at load otherwise. The reach is judged on
 every request, from the topology and the locks as they stand then. Each
 agent tree of the account is held to the rule: one that read a compartment
@@ -794,6 +794,56 @@ member made a compartment or a compartment made tighter, or the end of a
 standing flow. Call it with <code>action=preview</code> for the change's hash and what it
 moves, in counts, then with <code>action=confirm</code>, the same change and that hash.
 A release is refused there: releases are yours, on the console.</p>
+<h3 id="tab-grants">Tab grants: <code>grantable</code></h3>
+<p>A compartment the account's agents need only now and then goes under
+<code>grantable</code> instead of <code>compartments</code>. No tree of the account reaches it until
+you grant it to one agent tab, for a bounded time:</p>
+<div class="code-block" data-lang="yaml"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nt">peer_auth</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">restricted</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span>- <span class="nt">account</span><span class="p">:</span><span class="w"> </span><span class="l">_example_dispatch</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">family</span><span class="p">:</span><span class="w"> </span><span class="l">example-co</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">grantable</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-vault, example-ledger]  </span><span class="w"> </span><span class="c"># asked for by one tab at a time</span><span class="w">
+</span></span></span></code></pre></div>
+<ul>
+<li><strong>What it may name.</strong> A compartment of the family, or a standalone
+confidential project. <code>grantable</code> needs <code>family</code>, and never names a project
+<code>compartments</code>, <code>open</code> or <code>open_read</code> names. It may name one <code>control</code> names: the
+account then reads that project's tasks through the control view between
+grants.</li>
+<li><strong>The ask.</strong> A tab asks with <code>access_request project=example-vault</code>, and a
+<code>session_start project=example-vault</code> refused for want of a grant files the
+same request. Seamless states the facts itself: the account, the tab's
+session and its agent process, the project, read and write inside it, and
+the lengths you may choose (until the tab's session ends, 1 hour or
+4 hours), each capped by <code>peer_auth.max_lease</code>. The agent's reason, at most
+200 characters, is shown as its own words.</li>
+<li><strong>What is refused.</strong> A request for a project not under <code>grantable</code> files
+nothing, in the same neutral words as every shaped entry's refusals. So does
+a request for a sealed project: a sealed project is reached only by its own
+sessions.</li>
+<li><strong>Your approval.</strong> Your passkey on the request's console page, or
+<code>seam approve &lt;id&gt;</code> in your own terminal. The in-session Touch ID dialog is
+not offered for it, because its approver key lives in your account, not the
+agent's. The request's page and the agent's refusal both say so.</li>
+<li><strong>While it lasts.</strong> That tab alone (the agent the request named, and the
+processes it starts) reads and writes the project, and
+<code>session_start project=example-vault</code> binds there. Another tab of the same
+account does not. A locked grantable project needs no lease besides: the
+grant is the lock's approval for that tab, with the same end. The tab is held
+to the clearance rule like any tree, so once it has read the project it
+writes only inside it: not into the family's plain members, not into the
+open projects on its list, not into global.</li>
+<li><strong>The end.</strong> The grant ends at the tab's SessionEnd (<code>access.revoked</code>,
+reason <code>session_ended</code>) or when its length runs out, whichever comes first.
+It is never extended: a new request is a new approval. An end you did not cut
+short is recorded once as <code>access.expired</code>.</li>
+</ul>
+<p><strong>One tab per compartment visit.</strong> The label only grows: a tab that read the
+project keeps it after the grant ends, and with the project out of its reach
+it writes nowhere at all. Start a new tab for the next piece of work.</p>
+<p>Doctor's row for the entry adds <code>grantable [...]</code>, each project with its state
+now, and warns for one no grant can open (missing, sealed, a plain member, or
+not fenced). The startup log adds <code>grantable=</code>.</p>
 <h2 id="proposed-tasks-and-approval">Proposed tasks and approval</h2>
 <p>A proposed task is a real task in its plan, held: not ready, not claimable,
 and in no ready queue until you approve it. Your agents see it in the plan's
@@ -854,7 +904,10 @@ drop the proposed tasks, and take the family keys out of the config.</p>
 whether it was a release, the proof, the hash you approved - never a
 family's name, a member's project or a task's text. Their fields, and where
 they land in a <a href="../../guides/security-monitor/#what-a-frame-carries">metadata feed</a>,
-are in the security monitor guide; a release reads high severity.</p>
+are in the security monitor guide; a release reads high severity.
+A <a href="#tab-grants">tab grant</a> that runs its length records <code>access.expired</code>,
+once, beside the <code>access.requested</code>, <code>access.granted</code> and <code>access.revoked</code> of
+every grant.</p>
 <h2 id="doctor">Doctor</h2>
 <p><code>seamlessd doctor</code> has a <code>families</code> row per fenced family - its level, its
 plain members, its compartments with their levels, and its open standing
@@ -906,7 +959,7 @@ project.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
+      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
     </ul>
   </aside>
   

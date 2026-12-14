@@ -78,6 +78,9 @@ func (s *Server) exposedTools(ctx context.Context, tools []mcp.Tool) []mcp.Tool 
 	tools = s.offerRequests(ctx, tools)
 	if access.AccountOf(ctx) != "" {
 		tools = restrictedToolText(tools, access.ReachShaped(ctx))
+		if access.TabAsks(ctx) {
+			tools = tabToolText(tools)
+		}
 	}
 	// Tool-time rules' arguments exist only while the feature is on (triggers.go).
 	tools = s.offerTriggers(ctx, tools)

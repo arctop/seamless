@@ -153,6 +153,10 @@ func relayHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger,
 			family := false
 			if _, shaped := view.FamilyShaped(); shaped {
 				family = leases.familyFences != nil && leases.familyFences(edge)
+				// The tab grants the relay's chain holds (DA-T3): its keys
+				// name the relay, so only a grant to that relay's process
+				// matches.
+				view = tabGrantedView(edge, ctx, leases, logger, view)
 			}
 			ctx = access.WithView(ctx, view.WithReachStates(states.States(family)))
 		default:

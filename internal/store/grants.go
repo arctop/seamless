@@ -84,6 +84,10 @@ type GrantRequest struct {
 	// conversation, not SessionID, is the holder. SessionID still names the
 	// session that asked.
 	ConversationClient, ConversationID string
+	// Account is the restricted account a tab request asks for (migration
+	// 075; plan dispatcher-hub, DA-T3), "" for the owner's: then ProcessKey,
+	// the tab's agent process, is the holder.
+	Account string
 }
 
 func validGrantRequest(r GrantRequest) error {
@@ -103,11 +107,13 @@ func validGrantRequest(r GrantRequest) error {
 		return fmt.Errorf("%w: pid %d", ErrInvalidAccessRequest, r.PeerPID)
 	case r.ProcessKey == "" && r.SessionID == "":
 		return fmt.Errorf("%w: no holder: a grant is bound to the asking process or session", ErrInvalidAccessRequest)
+	case r.Account != "" && (r.ProcessKey == "" || r.ConversationClient != "" || r.ConversationID != ""):
+		return fmt.Errorf("%w: a tab request is bound to the asking agent process alone", ErrInvalidAccessRequest)
 	case utf8.RuneCountInString(r.Reason) > MaxAccessReasonRunes || !utf8.ValidString(r.Reason):
 		return fmt.Errorf("%w: the reason is limited to %d characters of valid UTF-8", ErrInvalidAccessRequest, MaxAccessReasonRunes)
 	}
 	for _, f := range []struct{ name, v string }{{"program", r.Program}, {"session_id", r.SessionID},
-		{"session_name", r.SessionName}, {"cwd", r.CWD}, {"repo", r.Repo}, {"model", r.Model}} {
+		{"session_name", r.SessionName}, {"cwd", r.CWD}, {"repo", r.Repo}, {"model", r.Model}, {"account", r.Account}} {
 		if len(f.v) > maxAccessFieldBytes || !utf8.ValidString(f.v) {
 			return fmt.Errorf("%w: %s is limited to %d bytes of valid UTF-8", ErrInvalidAccessRequest, f.name, maxAccessFieldBytes)
 		}
@@ -162,12 +168,12 @@ func CreateGrantRequest(ctx context.Context, db *sql.DB, req GrantRequest, now t
 	if _, err := db.ExecContext(ctx, `INSERT INTO access_approvals (id, project_slug, kind, challenge, status,
 		requested_at, expires_at, lease_seconds, peer_uid, peer_pid, process_key, program,
 		session_id, session_name, cwd, repo, model, reason, from_project,
-		requested_access, carry, conversation_client, conversation_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		requested_access, carry, conversation_client, conversation_id, account)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, req.Project, AccessKindGrant, challenge, ApprovalPending, core.FormatTime(now), core.FormatTime(now.Add(req.TTL)),
 		int64(req.Lease/time.Second), int64(req.PeerUID), int64(req.PeerPID), req.ProcessKey, req.Program,
 		req.SessionID, req.SessionName, req.CWD, req.Repo, req.Model, req.Reason, req.From,
-		asked, carry, req.ConversationClient, req.ConversationID); err != nil {
+		asked, carry, req.ConversationClient, req.ConversationID, req.Account); err != nil {
 		return AccessApproval{}, fmt.Errorf("store.CreateGrantRequest: %w", err)
 	}
 	stored, err := AccessApprovalByID(ctx, db, id)
@@ -289,6 +295,14 @@ type AccessGrant struct {
 	// processes and for every grant without peer_auth. The approve
 	// transaction writes it from the key.
 	RelayID string
+	// Account is the restricted account a tab grant was given to (migration
+	// 075; plan dispatcher-hub, DA-T3), copied from its request; "" for every
+	// other grant. A tab grant implies no flow (HolderFlows).
+	Account string
+	// ExpiryRecordedAt is when access.expired was recorded for a tab grant
+	// whose end passed with no revocation (ExpireTabGrants,
+	// MarkTabGrantExpired), nil until then.
+	ExpiryRecordedAt *time.Time
 }
 
 // Holder is who the grant belongs to: its process under peer_auth, else its
@@ -300,7 +314,7 @@ func (g AccessGrant) Holder() Holder {
 // Grant is the row as the access layer judges it.
 func (g AccessGrant) Grant() access.Grant {
 	return access.Grant{ID: g.ID, Project: g.Project, From: g.FromProject, Process: g.ProcessKey,
-		Session: sessionIfNoProcess(g), Expires: g.ExpiresAt, Ended: g.RevokedAt != nil}
+		Session: sessionIfNoProcess(g), Expires: g.ExpiresAt, Ended: g.RevokedAt != nil, Account: g.Account}
 }
 
 // sessionIfNoProcess is the session a grant is keyed on: only a grant with no
@@ -322,7 +336,8 @@ func AccessGrants(rows []AccessGrant) []access.Grant {
 }
 
 const grantCols = `id, project_slug, from_project, process_key, session_id, peer_uid, peer_pid, approval_id,
-	decided_by, granted_at, expires_at, revoked_at, revoked_reason, access, conversation_client, conversation_id, relay_id`
+	decided_by, granted_at, expires_at, revoked_at, revoked_reason, access, conversation_client, conversation_id, relay_id,
+	account, expiry_recorded_at`
 
 func scanGrants(rows *sql.Rows) ([]AccessGrant, error) {
 	var out []AccessGrant
@@ -338,15 +353,22 @@ func scanGrants(rows *sql.Rows) ([]AccessGrant, error) {
 
 func scanGrant(row interface{ Scan(...any) error }) (AccessGrant, error) {
 	var (
-		g                AccessGrant
-		granted, expires string
-		revoked          sql.NullString
-		uid, pid         int64
+		g                 AccessGrant
+		granted, expires  string
+		revoked, recorded sql.NullString
+		uid, pid          int64
 	)
 	if err := row.Scan(&g.ID, &g.Project, &g.FromProject, &g.ProcessKey, &g.SessionID, &uid, &pid, &g.ApprovalID,
 		&g.DecidedBy, &granted, &expires, &revoked, &g.RevokedReason, &g.Access,
-		&g.ConversationClient, &g.ConversationID, &g.RelayID); err != nil {
+		&g.ConversationClient, &g.ConversationID, &g.RelayID, &g.Account, &recorded); err != nil {
 		return AccessGrant{}, err
+	}
+	if recorded.Valid {
+		t, err := core.ParseTime(recorded.String)
+		if err != nil {
+			return AccessGrant{}, fmt.Errorf("grant %s expiry_recorded_at: %w", g.ID, err)
+		}
+		g.ExpiryRecordedAt = &t
 	}
 	var err error
 	if g.GrantedAt, err = core.ParseTime(granted); err != nil {
@@ -498,17 +520,18 @@ func grantAccessApprove(ctx context.Context, db *sql.DB, op string, d GrantDecis
 		ID: grantID, Project: a.Project, FromProject: a.FromProject, ProcessKey: a.ProcessKey, SessionID: a.SessionID,
 		PeerUID: a.PeerUID, PeerPID: a.PeerPID, ApprovalID: a.ID, DecidedBy: decidedBy, GrantedAt: now, ExpiresAt: now.Add(a.Lease),
 		Access: grantAccess, ConversationClient: a.ConversationClient, ConversationID: a.ConversationID,
-		RelayID: access.RelayOfKey(a.ProcessKey),
+		RelayID: access.RelayOfKey(a.ProcessKey), Account: a.Account,
 	}
 	if length > 0 {
 		g.ExpiresAt = now.Add(length)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO access_grants (id, project_slug, from_project, process_key, session_id,
-		peer_uid, peer_pid, approval_id, decided_by, granted_at, expires_at, access, conversation_client, conversation_id, relay_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		peer_uid, peer_pid, approval_id, decided_by, granted_at, expires_at, access, conversation_client, conversation_id, relay_id,
+		account)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		g.ID, g.Project, g.FromProject, g.ProcessKey, g.SessionID, int64(g.PeerUID), int64(g.PeerPID), g.ApprovalID,
 		g.DecidedBy, core.FormatTime(g.GrantedAt), core.FormatTime(g.ExpiresAt), g.Access,
-		g.ConversationClient, g.ConversationID, g.RelayID); err != nil {
+		g.ConversationClient, g.ConversationID, g.RelayID, g.Account); err != nil {
 		return AccessGrant{}, nil, fmt.Errorf("%s: %w", op, err)
 	}
 	if len(flows) > 0 {

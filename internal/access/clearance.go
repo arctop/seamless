@@ -109,10 +109,12 @@ type Conversation struct {
 //     hops' keys naming the relay;
 //   - a restricted account whose entry is family-shaped (View.FamilyShaped,
 //     FF1 section 4.1) is held by its socket view's chain as the owner is,
-//     its label read from its tree's sessions (store.ConversationClearance);
-//     it takes no grants, so none is ever kept. Every other restricted
-//     account -- a bare, exclude or only entry -- holds nothing, as before:
-//     B-D3's invariant keeps such a reach to one unit;
+//     its label read from its tree's sessions (store.ConversationClearance).
+//     The one grant it keeps is a tab grant (tabgrant.go): one that names the
+//     account and a process of that chain, for a project its entry lists under
+//     grantable now. Every other restricted account -- a bare, exclude or
+//     only entry -- holds nothing, as before: B-D3's invariant keeps such a
+//     reach to one unit;
 //   - without peer_auth, a grant is kept only when it names the conversation
 //     (Key), or -- naming neither a process nor a conversation -- one of its
 //     Sessions. A request no conversation and no session identifies holds
@@ -140,8 +142,14 @@ func JudgeConversation(ctx context.Context, now time.Time, c Conversation) Grant
 	restricted := hasView && v.who.Kind == KindRestricted
 	return judge(now, c, func(r Grant) bool {
 		if restricted {
-			// A restricted account takes no grants: a row that names one of
-			// its processes is never its approval.
+			// A restricted account takes no grant but its own tab's: one that
+			// names the account, a process of this chain and a project its
+			// entry lists under grantable now.
+			return v.holdsTabGrant(r, chain)
+		}
+		if r.Account != "" {
+			// A tab grant is a restricted account's alone: never the owner's,
+			// and never a conversation's or a session's.
 			return false
 		}
 		if hasView {

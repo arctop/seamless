@@ -274,7 +274,7 @@ type HolderFlow struct {
 // HolderFlows returns every flow cleared for any of holders, one per pair,
 // sorted by From then To: the ones approvals recorded, plus the ones the
 // holders' grants imply (live or ended -- a grant that ended does not unread
-// what it read) and their moves imply. Where several records clear the same
+// what it read; a tab grant implies none) and their moves imply. Where several records clear the same
 // pair the earliest is named. It is the second input to the one rule (with
 // HolderLabel); this function judges nothing.
 func HolderFlows(ctx context.Context, db *sql.DB, holders []Holder) ([]HolderFlow, error) {
@@ -308,6 +308,14 @@ func HolderFlows(ctx context.Context, db *sql.DB, holders []Holder) ([]HolderFlo
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	for _, g := range grants {
+		if g.Account != "" {
+			// A tab grant (DA-T3) opens its target to one restricted agent
+			// tab, which writes only inside it: it implies no flow out of the
+			// target into the project the tab asked from. The flows its
+			// approval cleared (each label entry into the target) are
+			// recorded rows (flowRecorded).
+			continue
+		}
 		add(HolderFlow{From: g.Project, To: g.FromProject, ApprovalID: g.ApprovalID, ApprovalKind: AccessKindGrant,
 			Via: HolderFlowGrant, At: g.GrantedAt})
 		if g.Access == GrantAccessWrite {

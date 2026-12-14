@@ -48,12 +48,16 @@ type RestrictedReachStates struct {
 	Open     []string
 	Fenced   []string
 	Topology access.Topology
+	// Sealed are the registered projects whose own isolation is sealed,
+	// sorted: no tab grant ever reaches one (plan dispatcher-hub, DA-T3).
+	Sealed []string
 }
 
 // States is s as the access layer draws a reach from it, with the
 // family_fences feature's state (familyFences).
 func (s RestrictedReachStates) States(familyFences bool) access.ReachStates {
-	return access.ReachStates{Open: s.Open, Fenced: s.Fenced, Topology: s.Topology, FamilyFences: familyFences}
+	return access.ReachStates{Open: s.Open, Fenced: s.Fenced, Topology: s.Topology, Sealed: s.Sealed,
+		FamilyFences: familyFences}
 }
 
 // ReachProjects loads RestrictedReachStates: the projects' states in one
@@ -96,6 +100,9 @@ func reachStates(ctx context.Context, db *sql.DB) (RestrictedReachStates, error)
 		if family != "" && !core.Isolation(level).FencesOutbound() {
 			// A member whose family row is gone: never read as open (fenceOfTx).
 			return RestrictedReachStates{}, fmt.Errorf("project %q is a member of fenced family %q, which has no level", slug, family)
+		}
+		if core.Isolation(own) == core.IsolationSealed {
+			out.Sealed = append(out.Sealed, slug)
 		}
 		if deriveFence(slug, core.Isolation(own), family, core.Isolation(level)).Outer == core.IsolationOpen {
 			out.Open = append(out.Open, slug)

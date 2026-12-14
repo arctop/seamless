@@ -76,6 +76,10 @@ type accessFacts struct {
 	AskedAccess   string       `json:"asked_access,omitempty"`
 	ReadWrite     string       `json:"read_write,omitempty"`
 	Locked        bool         `json:"locked,omitempty"`
+	// Account is the restricted account a tab request asks for (a
+	// family-shaped entry's grantable list): only a passkey or seam approve
+	// decides it, never the agent's Touch ID dialog.
+	Account string `json:"account,omitempty"`
 }
 
 // accessCarry mirrors approval.CarryFacts: the home a request leaves or asks

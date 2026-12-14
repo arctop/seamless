@@ -284,6 +284,16 @@ func (s *Service) kindFacts(ctx context.Context, a store.AccessApproval, targetI
 	warn := func(code, text string) { f.Warnings = append(f.Warnings, Warning{Code: code, Text: text}) }
 	switch a.Kind {
 	case store.AccessKindGrant:
+		if a.Account != "" {
+			// A tab request (tab.go): read and write inside the target, for
+			// one agent tab of the account, and nothing else to choose.
+			f.Account, f.Access = a.Account, accessReadWrite
+			if !a.Carry.IsZero() {
+				f.Carry = carryFacts(a.Carry, a.Project, true)
+			}
+			warn(WarnTab, TabLine(a.Account, a.Project))
+			break
+		}
 		if a.Carry.IsZero() {
 			warn(WarnCopyInto, CopyIntoLine(a.Project, a.FromProject))
 			break

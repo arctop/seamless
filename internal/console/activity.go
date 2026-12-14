@@ -208,6 +208,12 @@ func eventSummary(e core.Event) string {
 		return lockFailedSummary(p)
 	case core.EventAccessRevoked:
 		return accessRevokedSummary(p)
+	case core.EventAccessExpired:
+		line := "an agent tab's grant ran its length"
+		if account := payloadStr(p, "account"); account != "" {
+			line += " (" + account + ")"
+		}
+		return line
 	case core.EventProjectIsolationChanged:
 		line := "isolation " + payloadStr(p, "from") + " -> " + payloadStr(p, "to")
 		if parent := payloadStr(p, "parent"); parent != "" {

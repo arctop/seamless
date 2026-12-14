@@ -42,7 +42,9 @@
 //     alone; restricted.go). Its reach is loaded from the projects table for
 //     every request (View.WithReach). It files no access requests, gets no
 //     read grants and holds no leases, and every write it makes is labeled
-//     with its name (View.Account).
+//     with its name (View.Account). The one exception is a family-shaped
+//     entry's grantable list: the owner's grant opens such a project to the
+//     one agent tab that asked, for a limited time (tabgrant.go).
 //
 // Everything else -- the store's isolation fence (store.CanRead/CanWrite), the
 // MCP scope funnels, the hooks, the retrieval surfaces, the console's filtered
@@ -173,6 +175,14 @@ type View struct {
 	// list kept this request (WithReachStates): Visible, never Writable, and
 	// never a session's home (ReadOnly). Nil for every other view.
 	readOnly map[string]bool
+	// states are the projects' states WithReachStates drew reach from
+	// (statesSet), kept so WithTabGrants draws it again with the tab's
+	// grants. tabGrants are a family-shaped restricted entry's live tab
+	// grants on this request's chain, by project (WithTabGrants). Both zero
+	// for every other view.
+	states    ReachStates
+	statesSet bool
+	tabGrants map[string]Grant
 	// controls are the projects a family-shaped restricted entry's control
 	// list kept this request (WithReachStates): task metadata only, never in
 	// reach (Controls). Nil for every other view.
@@ -324,6 +334,9 @@ func (v View) Refusal(project string) error {
 	if v.who.Kind == KindRestricted {
 		if v.ReadOnly(project) {
 			return restrictedReadOnlyRefusal(v.who.User, project)
+		}
+		if v.Grantable(project) && v.ChainHolds() {
+			return tabRefusal(v.who.User, project)
 		}
 		return restrictedRefusal(v.who.User, project, v.ReachShaped())
 	}

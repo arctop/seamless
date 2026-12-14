@@ -175,8 +175,12 @@ type familyShapeFinding struct {
 // the fence topology now (FF1 section 4.2, B-D7 extended): an unknown family,
 // a compartments slug that is not a compartment of it, a control slug that is
 // neither one nor a standalone fenced project, an open or open_read slug that
-// does not present open, and a locked slug each only warn, because each fails
-// closed -- the account reaches less than its entry says.
+// does not present open, a grantable slug that no grant can open (missing,
+// sealed, or neither a compartment of the family nor a standalone fenced
+// project), and a locked slug each only warn, because each fails closed --
+// the account reaches less than its entry says. A locked grantable slug is no
+// finding: the owner's grant to one tab is the lock's lease for that tab
+// (DA-T3).
 func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEntry, locked map[string]bool) ([]familyShapeFinding, error) {
 	key := reachEntryKey(e)
 	var out []familyShapeFinding
@@ -198,7 +202,8 @@ func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEnt
 	for _, list := range []struct {
 		key   string
 		slugs []string
-	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}, {"open_read", e.OpenRead}} {
+	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}, {"open_read", e.OpenRead},
+		{"grantable", e.Grantable}} {
 		for _, slug := range list.slugs {
 			f, found, err := fenceOf(slug)
 			if err != nil {
@@ -208,6 +213,10 @@ func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEnt
 			case !found:
 				warn("names project %q under %s, which does not exist: the account reaches nothing there until the owner creates it",
 					slug, list.key)
+			case list.key == "grantable":
+				if why := grantableWhyNot(f, e.Family); why != "" {
+					warn("names project %q under grantable, which %s now: no grant opens it to the account's agents", slug, why)
+				}
 			case locked[slug]:
 				warn("names project %q under %s, which is locked: a lock closes a project to every restricted account", slug, list.key)
 			case list.key == "compartments" && (f.Family != e.Family || !f.Compartment):
@@ -226,6 +235,68 @@ func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEnt
 		}
 	}
 	return out, nil
+}
+
+// grantableWhyNot is why no tab grant can open a project whose fence is f to a
+// family-shaped entry of family: "" when one can -- a compartment of that
+// family, or a standalone confidential project, whose own isolation is not
+// sealed (approval.Grants.RequestTab's rule).
+func grantableWhyNot(f store.Fence, family string) string {
+	switch {
+	case f.Inner == core.IsolationSealed:
+		return "is sealed (a sealed project is reached only by its own sessions)"
+	case f.Compartment && f.Family == family:
+		return ""
+	case f.Family == "" && f.Outer.FencesOutbound():
+		return ""
+	case f.Family == family:
+		return "is a plain member of family " + family
+	case f.Family != "":
+		return "is a member of another family"
+	}
+	return "is " + isolationWord(f.Outer)
+}
+
+// grantableStates is doctor's statement of a family-shaped entry's grantable
+// list, each project with its state now: a compartment or a standalone
+// confidential project (and locked, where the grant also opens the lock), or
+// why no grant opens it. Without a database it is the list alone.
+func grantableStates(ctx context.Context, db *sql.DB, policy *access.Policy, e access.RestrictedEntry) (string, error) {
+	if db == nil {
+		return "[" + strings.Join(e.Grantable, ", ") + "]", nil
+	}
+	locked := map[string]bool{}
+	for _, slug := range policy.OwnerLocked() {
+		locked[slug] = true
+	}
+	parts := make([]string, 0, len(e.Grantable))
+	for _, slug := range e.Grantable {
+		state := ""
+		if _, found, err := store.ProjectBySlug(ctx, db, slug); err != nil {
+			return "", err
+		} else if !found {
+			state = "missing"
+		} else {
+			f, err := store.FenceOf(ctx, db, slug)
+			if err != nil {
+				return "", err
+			}
+			why := grantableWhyNot(f, e.Family)
+			switch {
+			case why != "":
+				state = "never granted: " + strings.TrimPrefix(why, "is ")
+			case f.Compartment:
+				state = "compartment"
+			default:
+				state = "standalone " + isolationWord(f.Outer)
+			}
+			if why == "" && locked[slug] {
+				state += ", locked: the grant opens the lock too"
+			}
+		}
+		parts = append(parts, slug+" ("+state+")")
+	}
+	return "[" + strings.Join(parts, ", ") + "]", nil
 }
 
 // applyRestrictedReach is serve's half: every finding is logged, and the
@@ -438,6 +509,14 @@ func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 			text += fmt.Sprintf(" (now %s)", strings.Join(readOnly, ", "))
 		}
 		text += ": reads them, never writes them, and starts no session in them"
+	}
+	if len(e.Grantable) > 0 {
+		states, err := grantableStates(ctx, db, policy, e)
+		if err != nil {
+			return check{}, err
+		}
+		text += fmt.Sprintf("; grantable %s -- each reached, read and write, only by the owner's grant to the one agent "+
+			"tab that asks (a passkey or seam approve), until that tab's session ends or the grant's end", states)
 	}
 	text += fmt.Sprintf("; excludes %s; reads global", list(e.Exclude))
 	text += "; each agent tree writes only where everything it read is cleared"

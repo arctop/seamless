@@ -657,8 +657,9 @@ update:
 #   # locked project is normally confidential. File only (no env). The earlier
 #   # name, locked, still loads.
 #   force_locked: []
-#   # Caps every lease the owner approves on a locked project, "until this
-#   # session ends" included. At most 24h; unset means 10h. File only (no env).
+#   # Caps every lease the owner approves on a locked project, and every grant
+#   # to an agent tab (grantable, below), "until this session ends" included.
+#   # At most 24h; unset means 10h. File only (no env).
 #   max_lease: 10h
 #   # The WebAuthn relying party of the owner's approver passkeys (seamlessd
 #   # approvers). Unset: on a TLS install whose server_url names a host, rp_id
@@ -693,6 +694,14 @@ update:
 #   #     compartments: [example-co-vault] # and these compartments of it
 #   #     open: [example-tracker]          # and these open projects outside it
 #   #     exclude: [example-co-docs]       # but never these
+#   #   - account: _example_hub
+#   #     family: example-co
+#   #     grantable: [example-co-vault]    # reached only by your grant to one agent
+#   #                                      # tab (a passkey or seam approve), until
+#   #                                      # that tab's session ends or max_lease; it
+#   #                                      # then writes nowhere. Needs family; never
+#   #                                      # a project compartments, open or
+#   #                                      # open_read names, and never a sealed one
 #   #   - account: _example_dispatch
 #   #     family: example-co
 #   #     control: [example-co-vault]      # task metadata only, never content
@@ -701,7 +710,7 @@ update:
 #   # compartments, control, open, open_read and tighten need family; family
 #   # and open_read never appear with only; no project is under both
 #   # compartments and control, nor under open_read and any of open,
-#   # compartments and control. Each agent tree writes only where everything it
+#   # compartments, control and grantable. Each agent tree writes only where everything it
 #   # read is cleared to go; an open_read project takes no write, session or
 #   # message of the account's, a standing flow's included.
 #   restricted: []
