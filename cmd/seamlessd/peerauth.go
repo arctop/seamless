@@ -817,7 +817,8 @@ func restrictedChainView(policy *access.Policy, cred peerCred, logger *slog.Logg
 
 // restrictedEntryAttrs are a restricted entry's shape as the startup log
 // writes it: exclude= and only=, and a family-shaped entry's family=,
-// compartments=, control=, open= and tighten=, each only when set.
+// compartments=, control=, open=, open_read= and tighten=, each only when
+// set.
 func restrictedEntryAttrs(e access.RestrictedEntry) []any {
 	var attrs []any
 	for _, kv := range []struct {
@@ -835,7 +836,7 @@ func restrictedEntryAttrs(e access.RestrictedEntry) []any {
 	for _, kv := range []struct {
 		key   string
 		slugs []string
-	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}} {
+	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}, {"open_read", e.OpenRead}} {
 		if len(kv.slugs) > 0 {
 			attrs = append(attrs, kv.key, strings.Join(kv.slugs, ","))
 		}

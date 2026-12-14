@@ -64,6 +64,17 @@ func newFRMRig(t *testing.T, on bool) *frmRig {
 
 func newFRMRigWith(t *testing.T, on, stateless bool) *frmRig {
 	t.Helper()
+	return newFRMRigEntries(t, on, stateless, []config.RestrictedAccount{
+		{Account: "_example_agent", Family: frmFamily, Compartments: []string{frmVault}, Open: []string{frmTracker}},
+		{Account: "_example_dispatch", Family: frmFamily, Control: []string{frmLedger}, Tighten: true},
+		{Account: "_example_member", Family: frmFamily},
+	})
+}
+
+// newFRMRigEntries is newFRMRigWith with the restricted entries given: each
+// account's name is one frmUIDs holds.
+func newFRMRigEntries(t *testing.T, on, stateless bool, entries []config.RestrictedAccount) *frmRig {
+	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
 	db, err := storetest.OpenFresh(t, filepath.Join(dir, "seam.db"))
@@ -88,11 +99,7 @@ func newFRMRigWith(t *testing.T, on, stateless bool) *frmRig {
 		DecidedBy: store.FamilyDecidedByOwner}, time.Now())
 	require.NoError(t, err)
 
-	policy, err := access.New(config.PeerAuth{Enabled: true, Owner: "owner", Restricted: []config.RestrictedAccount{
-		{Account: "_example_agent", Family: frmFamily, Compartments: []string{frmVault}, Open: []string{frmTracker}},
-		{Account: "_example_dispatch", Family: frmFamily, Control: []string{frmLedger}, Tighten: true},
-		{Account: "_example_member", Family: frmFamily},
-	}}, func(name string) (access.Account, error) {
+	policy, err := access.New(config.PeerAuth{Enabled: true, Owner: "owner", Restricted: entries}, func(name string) (access.Account, error) {
 		if uid, ok := frmUIDs[name]; ok {
 			return access.Account{UID: uid, Name: name}, nil
 		}

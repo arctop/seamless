@@ -248,6 +248,18 @@ behavior of every earlier release. The guide is
   fails the row). New after v0.8.5: an earlier release refuses the mapping
   form when it loads. A relay's restricted accounts take the same shapes
   (`relays` below).
+
+  With [family fences](https://thereisnospoon.org/docs/guides/family-fences/) on, a mapping may draw the
+  reach from a fenced family instead: `family`, with `compartments`,
+  `control`, `open`, `open_read`, `exclude` and `tighten`
+  ([Family shapes](https://thereisnospoon.org/docs/guides/family-fences/#restricted-accounts-family-shapes)).
+  `open_read: [<slug>, ...]` lists open projects outside the family that the
+  account reads and never writes, not even through a standing flow, and in
+  which none of its sessions is placed
+  ([read-only reach](https://thereisnospoon.org/docs/guides/family-fences/#read-only-reach-open_read)). It
+  needs `family`, never appears with `only`, and names no project that
+  `open`, `compartments` or `control` names. New after v0.12.7: an earlier
+  release refuses `open_read` when it loads.
 - `relays` maps paired relays ([the guide](https://thereisnospoon.org/docs/guides/peer-auth/#agents-on-another-computer-relays)):
   each relay's name as the Devices page shows it, to `owner_uid`, your uid on
   that computer. Through a mapped relay that uid is you, judged as the socket
@@ -832,7 +844,7 @@ features:
   # Family fences: a family of projects isolated as one unit, with
   # compartments inside it that keep their own fence, and the family-shaped
   # entries of peer_auth.restricted (family, compartments, control, open,
-  # tighten), which reach nothing while this is off. An account whose entry
+  # open_read, tighten), which reach nothing while this is off. An account whose entry
   # sets tighten gets the family_change MCP tool, with which it confirms its
   # family's pure tightenings, never a release, only while this is on. A fence
   # that exists keeps holding with this off, and turning it off deletes
@@ -1280,10 +1292,14 @@ update:
 #   #   - account: _example_dispatch
 #   #     family: example-co
 #   #     control: [example-co-vault]      # task metadata only, never content
+#   #     open_read: [example-tracker]     # open projects it reads, never writes
 #   #     tighten: true                    # confirms the family's pure tightenings
-#   # compartments, control, open and tighten need family; family never appears
-#   # with only; no project is under both compartments and control. Each agent
-#   # tree writes only where everything it read is cleared to go.
+#   # compartments, control, open, open_read and tighten need family; family
+#   # and open_read never appear with only; no project is under both
+#   # compartments and control, nor under open_read and any of open,
+#   # compartments and control. Each agent tree writes only where everything it
+#   # read is cleared to go; an open_read project takes no write, session or
+#   # message of the account's, a standing flow's included.
 #   restricted: []
 #   # Paired relays whose requests are judged as this socket's: each relay's
 #   # name (as the Devices page shows it) to your uid on that computer

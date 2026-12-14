@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
+      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
     </ul>
   </details>
   <p><a href="../../concepts/project-isolation/">Project isolation</a> fences one project at a
@@ -684,6 +684,7 @@ of naming projects (<a href="../../guides/peer-auth/#shaping-an-accounts-reach">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span>- <span class="nt">account</span><span class="p">:</span><span class="w"> </span><span class="l">_example_dispatch</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">family</span><span class="p">:</span><span class="w"> </span><span class="l">example-co</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">control</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-vault, example-client]  </span><span class="w"> </span><span class="c"># task metadata only</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">open_read</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-tracker]     </span><span class="w"> </span><span class="c"># open projects it reads and never writes</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">tighten</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">                     </span><span class="c"># may confirm the family&#39;s pure tightenings</span><span class="w">
 </span></span></span></code></pre></div>
 <ul>
@@ -692,14 +693,17 @@ of naming projects (<a href="../../guides/peer-auth/#shaping-an-accounts-reach">
 is a compartment of that family.</li>
 <li><strong><code>open</code></strong> adds open projects outside the family. The rule still keeps the
 family's content out of them except through a standing flow.</li>
+<li><strong><code>open_read</code></strong> adds open projects outside the family that the account
+<a href="#read-only-reach-open_read">reads and never writes</a>.</li>
 <li><strong><code>exclude</code></strong> still works: a project it names is reached in no list,
 whatever it becomes.</li>
 <li><strong><code>control</code></strong> and <strong><code>tighten</code></strong> are below.</li>
 </ul>
-<p><code>compartments</code>, <code>control</code>, <code>open</code> and <code>tighten</code> need <code>family</code>; <code>only</code> never
-goes with <code>family</code>; a project is never under both <code>compartments</code> and
-<code>control</code>; and an account listed as a warrant executor cannot also be
-restricted. The file is refused at load otherwise. The reach is judged on
+<p><code>compartments</code>, <code>control</code>, <code>open</code>, <code>open_read</code> and <code>tighten</code> need <code>family</code>;
+<code>only</code> never goes with <code>family</code> or <code>open_read</code>; a project is never under both
+<code>compartments</code> and <code>control</code>, and a project under <code>open_read</code> is under none
+of <code>open</code>, <code>compartments</code> and <code>control</code>; and an account listed as a warrant
+executor cannot also be restricted. The file is refused at load otherwise. The reach is judged on
 every request, from the topology and the locks as they stand then. Each
 agent tree of the account is held to the rule: one that read a compartment
 writes only where that compartment is cleared, while a tree that read only
@@ -721,7 +725,39 @@ a session it created is ended at once, and one it resumed is left as it was.</p>
 shaped entry's do. <code>seamlessd doctor</code> prints a <code>peer_auth.restricted</code> row per
 entry with the family, its level and what each list reaches now, and fails
 the row while the feature is off. The startup log adds <code>family=</code>,
-<code>compartments=</code>, <code>control=</code>, <code>open=</code> and <code>tighten=</code>.</p>
+<code>compartments=</code>, <code>control=</code>, <code>open=</code>, <code>open_read=</code> and <code>tighten=</code>.</p>
+<h3 id="read-only-reach-open_read">Read-only reach: <code>open_read</code></h3>
+<p>A project under <code>open_read</code> is read and never written. Use it for an account
+that should see open projects but send nothing out of its family by its own
+hand, such as a hub agent whose only outward channel is a separate, guarded
+writer. Seamless sees only what it served. The agent's chat and files can
+hold family content Seamless never saw, so an open project the account could
+write would be a way out, even for a tree whose Seamless label is empty.</p>
+<p>While the project is open and not locked, and the request carries a
+kernel-reported process chain, as <code>open</code> requires:</p>
+<ul>
+<li><strong>Reads work.</strong> <code>memory_read</code>, <code>notes_read</code>, <code>tasks_list</code>, <code>recall</code> and
+<code>seam task wait</code>, with <code>project=</code> from a session in the family, or from a
+job that has no session.</li>
+<li><strong>No write of any kind lands there.</strong> A standing flow from the family into
+the project, of any kind, does not open it for this account: the account's
+reach is judged before any flow. That covers tool writes, edits and claims
+of its items, and moves into it.</li>
+<li><strong>No session is placed there.</strong> <code>session_start project=</code> is refused, and a
+SessionStart in a clone the project maps records nothing and answers with a
+notice naming the read-only reach. So no hook capture lands there, and no
+board channel is opened there.</li>
+<li><strong>No board message goes there.</strong> The account's sessions may not join a
+channel homed there, and a standing flow of kind <code>board</code> does not open the
+edge for them.</li>
+</ul>
+<p>Its refusals name the read-only reach (&quot;account X reads project P and does
+not write it&quot;) and point at <code>project_list</code>, where the project's row carries
+<code>read_only: true</code>. Once the project is fenced or locked, it is no longer
+reached at all, judged on the next request; <code>exclude</code> still wins over it.
+<code>seamlessd doctor</code> lists it as <code>open (read only) [...]</code> with each project's
+state now, and warns about a project that does not exist, is locked or is not
+open.</p>
 <h3 id="the-control-view">The control view: <code>control</code></h3>
 <p>A project under <code>control</code> - a compartment of the family, or a standalone
 confidential or sealed project - is never readable or writable to the
@@ -870,7 +906,7 @@ project.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
+      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
     </ul>
   </aside>
   

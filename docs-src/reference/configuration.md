@@ -250,6 +250,18 @@ behavior of every earlier release. The guide is
   fails the row). New after v0.8.5: an earlier release refuses the mapping
   form when it loads. A relay's restricted accounts take the same shapes
   (`relays` below).
+
+  With [family fences](/guides/family-fences/) on, a mapping may draw the
+  reach from a fenced family instead: `family`, with `compartments`,
+  `control`, `open`, `open_read`, `exclude` and `tighten`
+  ([Family shapes](/guides/family-fences/#restricted-accounts-family-shapes)).
+  `open_read: [<slug>, ...]` lists open projects outside the family that the
+  account reads and never writes, not even through a standing flow, and in
+  which none of its sessions is placed
+  ([read-only reach](/guides/family-fences/#read-only-reach-open_read)). It
+  needs `family`, never appears with `only`, and names no project that
+  `open`, `compartments` or `control` names. New after v0.12.7: an earlier
+  release refuses `open_read` when it loads.
 - `relays` maps paired relays ([the guide](/guides/peer-auth/#agents-on-another-computer-relays)):
   each relay's name as the Devices page shows it, to `owner_uid`, your uid on
   that computer. Through a mapped relay that uid is you, judged as the socket

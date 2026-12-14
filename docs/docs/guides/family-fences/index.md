@@ -301,6 +301,7 @@ peer_auth:
     - account: _example_dispatch
       family: example-co
       control: [example-vault, example-client]   # task metadata only
+      open_read: [example-tracker]      # open projects it reads and never writes
       tighten: true                     # may confirm the family's pure tightenings
 ```
 
@@ -309,14 +310,17 @@ peer_auth:
   is a compartment of that family.
 - **`open`** adds open projects outside the family. The rule still keeps the
   family's content out of them except through a standing flow.
+- **`open_read`** adds open projects outside the family that the account
+  [reads and never writes](#read-only-reach-open_read).
 - **`exclude`** still works: a project it names is reached in no list,
   whatever it becomes.
 - **`control`** and **`tighten`** are below.
 
-`compartments`, `control`, `open` and `tighten` need `family`; `only` never
-goes with `family`; a project is never under both `compartments` and
-`control`; and an account listed as a warrant executor cannot also be
-restricted. The file is refused at load otherwise. The reach is judged on
+`compartments`, `control`, `open`, `open_read` and `tighten` need `family`;
+`only` never goes with `family` or `open_read`; a project is never under both
+`compartments` and `control`, and a project under `open_read` is under none
+of `open`, `compartments` and `control`; and an account listed as a warrant
+executor cannot also be restricted. The file is refused at load otherwise. The reach is judged on
 every request, from the topology and the locks as they stand then. Each
 agent tree of the account is held to the rule: one that read a compartment
 writes only where that compartment is cleared, while a tree that read only
@@ -340,7 +344,42 @@ Its refusals point the account at the projects `project_list` shows, as every
 shaped entry's do. `seamlessd doctor` prints a `peer_auth.restricted` row per
 entry with the family, its level and what each list reaches now, and fails
 the row while the feature is off. The startup log adds `family=`,
-`compartments=`, `control=`, `open=` and `tighten=`.
+`compartments=`, `control=`, `open=`, `open_read=` and `tighten=`.
+
+### Read-only reach: `open_read` {#read-only-reach-open_read}
+
+A project under `open_read` is read and never written. Use it for an account
+that should see open projects but send nothing out of its family by its own
+hand, such as a hub agent whose only outward channel is a separate, guarded
+writer. Seamless sees only what it served. The agent's chat and files can
+hold family content Seamless never saw, so an open project the account could
+write would be a way out, even for a tree whose Seamless label is empty.
+
+While the project is open and not locked, and the request carries a
+kernel-reported process chain, as `open` requires:
+
+- **Reads work.** `memory_read`, `notes_read`, `tasks_list`, `recall` and
+  `seam task wait`, with `project=` from a session in the family, or from a
+  job that has no session.
+- **No write of any kind lands there.** A standing flow from the family into
+  the project, of any kind, does not open it for this account: the account's
+  reach is judged before any flow. That covers tool writes, edits and claims
+  of its items, and moves into it.
+- **No session is placed there.** `session_start project=` is refused, and a
+  SessionStart in a clone the project maps records nothing and answers with a
+  notice naming the read-only reach. So no hook capture lands there, and no
+  board channel is opened there.
+- **No board message goes there.** The account's sessions may not join a
+  channel homed there, and a standing flow of kind `board` does not open the
+  edge for them.
+
+Its refusals name the read-only reach ("account X reads project P and does
+not write it") and point at `project_list`, where the project's row carries
+`read_only: true`. Once the project is fenced or locked, it is no longer
+reached at all, judged on the next request; `exclude` still wins over it.
+`seamlessd doctor` lists it as `open (read only) [...]` with each project's
+state now, and warns about a project that does not exist, is locked or is not
+open.
 
 ### The control view: `control` {#the-control-view}
 

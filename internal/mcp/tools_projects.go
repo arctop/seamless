@@ -62,6 +62,13 @@ func (s *Server) handleProjectList(ctx context.Context, _ mcp.CallToolRequest) (
 			"id": p.ID, "slug": p.Slug, "name": p.Name, "description": p.Description,
 			"isolation": string(state),
 		}
+		// peer_auth: a project this connection's OS account reads and never
+		// writes (a restricted entry's open_read list) says so. Only such an
+		// account's rows carry the key, so every other caller's list is as
+		// before.
+		if access.ReadOnly(ctx, p.Slug) {
+			row["read_only"] = true
+		}
 		if locked {
 			counts, err := store.GetProjectCounts(ctx, s.cfg.DB, p.Slug)
 			if err != nil {

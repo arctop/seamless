@@ -528,6 +528,17 @@ disables that entry alone (serve starts, refuses that account, and doctor
 fails the row). New after v0.8.5: an earlier release refuses the mapping
 form when it loads. A relay's restricted accounts take the same shapes
 (<code>relays</code> below).</p>
+<p>With <a href="../../guides/family-fences/">family fences</a> on, a mapping may draw the
+reach from a fenced family instead: <code>family</code>, with <code>compartments</code>,
+<code>control</code>, <code>open</code>, <code>open_read</code>, <code>exclude</code> and <code>tighten</code>
+(<a href="../../guides/family-fences/#restricted-accounts-family-shapes">Family shapes</a>).
+<code>open_read: [&lt;slug&gt;, ...]</code> lists open projects outside the family that the
+account reads and never writes, not even through a standing flow, and in
+which none of its sessions is placed
+(<a href="../../guides/family-fences/#read-only-reach-open_read">read-only reach</a>). It
+needs <code>family</code>, never appears with <code>only</code>, and names no project that
+<code>open</code>, <code>compartments</code> or <code>control</code> names. New after v0.12.7: an earlier
+release refuses <code>open_read</code> when it loads.</p>
 </li>
 <li>
 <p><code>relays</code> maps paired relays (<a href="../../guides/peer-auth/#agents-on-another-computer-relays">the guide</a>):
@@ -1618,7 +1629,7 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># Family fences: a family of projects isolated as one unit, with</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># compartments inside it that keep their own fence, and the family-shaped</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># entries of peer_auth.restricted (family, compartments, control, open,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># tighten), which reach nothing while this is off. An account whose entry</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># open_read, tighten), which reach nothing while this is off. An account whose entry</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># sets tighten gets the family_change MCP tool, with which it confirms its</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># family&#39;s pure tightenings, never a release, only while this is on. A fence</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="c"># that exists keeps holding with this off, and turning it off deletes</span><span class="w">
@@ -2066,10 +2077,14 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #   - account: _example_dispatch</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     family: example-co</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     control: [example-co-vault]      # task metadata only, never content</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     open_read: [example-tracker]     # open projects it reads, never writes</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     tighten: true                    # confirms the family&#39;s pure tightenings</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control, open and tighten need family; family never appears</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # with only; no project is under both compartments and control. Each agent</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # tree writes only where everything it read is cleared to go.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control, open, open_read and tighten need family; family</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # and open_read never appear with only; no project is under both</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments and control, nor under open_read and any of open,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments and control. Each agent tree writes only where everything it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # read is cleared to go; an open_read project takes no write, session or</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # message of the account&#39;s, a standing flow&#39;s included.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   restricted: []</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Paired relays whose requests are judged as this socket&#39;s: each relay&#39;s</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # name (as the Devices page shows it) to your uid on that computer</span><span class="w">

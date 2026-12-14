@@ -35,7 +35,10 @@ import (
 //
 // So a reach that holds a confidential or sealed project holds nothing else:
 // the account can carry nothing out of it, which is why clearance
-// (clearance.go) never has to judge a restricted account. A shaped account
+// (clearance.go) never has to judge a restricted account. (A family-shaped
+// entry is the exception, and its conversations are held to the clearance
+// rule instead; its open_read projects are read and never written:
+// WithReachStates, ReadOnly.) A shaped account
 // reads texts that point at project_list instead of saying "open" (ReachShaped),
 // and its refusals still read the same for every project outside its reach.
 //
@@ -70,25 +73,28 @@ type reachRule struct {
 	compartments []string
 	control      []string
 	open         []string
-	tighten      bool
+	// openRead is a family-shaped entry's open_read list, sorted: open
+	// projects it reads and never writes (WithReachStates).
+	openRead []string
+	tighten  bool
 }
 
 // shapeFields is an entry's shape as the config holds it, for newReachRule.
 type shapeFields struct {
-	exclude, only               []string
-	family                      string
-	compartments, control, open []string
-	tighten                     bool
+	exclude, only                         []string
+	family                                string
+	compartments, control, open, openRead []string
+	tighten                               bool
 }
 
 func restrictedShape(e config.RestrictedAccount) shapeFields {
 	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
-		control: e.Control, open: e.Open, tighten: e.Tighten}
+		control: e.Control, open: e.Open, openRead: e.OpenRead, tighten: e.Tighten}
 }
 
 func relayShape(e config.RelayRestricted) shapeFields {
 	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
-		control: e.Control, open: e.Open, tighten: e.Tighten}
+		control: e.Control, open: e.Open, openRead: e.OpenRead, tighten: e.Tighten}
 }
 
 func newReachRule(f shapeFields) reachRule {
@@ -102,6 +108,7 @@ func newReachRule(f shapeFields) reachRule {
 	r.only = sortedSlugs(f.only)
 	if r.family != "" {
 		r.compartments, r.control, r.open = sortedSlugs(f.compartments), sortedSlugs(f.control), sortedSlugs(f.open)
+		r.openRead = sortedSlugs(f.openRead)
 	}
 	return r
 }
@@ -197,22 +204,33 @@ func (v View) WithReachStates(s ReachStates) View {
 	rule, known := v.rule()
 	if !known {
 		// No entry to read a rule from: nothing is reached.
-		v.reach, v.controls = map[string]bool{}, nil
+		v.reach, v.readOnly, v.controls = map[string]bool{}, nil, nil
 		return v
 	}
-	v.reach, v.controls = rule.reachIn(s, keep, v.who.HasProcess)
+	v.reach, v.readOnly, v.controls = rule.reachIn(s, keep, v.who.HasProcess)
 	return v
 }
 
-// reachIn is the reach and the controlled projects rule draws from s, keep
-// deciding which slugs a restricted account may hold at all (not locked), and
-// chained whether the request carries a verified process chain.
-func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool) (reach, controls map[string]bool) {
+// reachIn is the reach, the projects reached for reading only and the
+// controlled projects rule draws from s, keep deciding which slugs a
+// restricted account may hold at all (not locked), and chained whether the
+// request carries a verified process chain.
+//
+// A family-shaped entry's open_read list (plan dispatcher-hub, DA-T1) is
+// reached like its open list -- each project while it is registered, open,
+// not locked and not excluded, and only with the chain -- but for reading
+// only: it lands in readOnly, never in reach, so it is Visible and never
+// Writable, and no session of the account is placed there (SessionScope).
+// Every write path judges Writable before anything else, a standing flow
+// included (store.CanWriteKind), so nothing the account writes can reach it.
+// A slug its open list names too (a code-built entry the config and New
+// refuse) fails closed: it is read only.
+func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool) (reach, readOnly, controls map[string]bool) {
 	reach = map[string]bool{}
 	switch {
 	case r.familyShaped():
 		if !s.FamilyFences {
-			return reach, nil
+			return reach, nil, nil
 		}
 		ok := func(slug string) bool { return keep(slug) && !r.exclude[slug] }
 		registered := map[string]bool{}
@@ -242,6 +260,12 @@ func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool) 
 					reach[slug] = true
 				}
 			}
+			for _, slug := range r.openRead {
+				if ok(slug) && slices.Contains(s.Open, slug) {
+					delete(reach, slug)
+					readOnly = setAdd(readOnly, slug)
+				}
+			}
 		}
 		for _, slug := range r.control {
 			if _, member := s.Topology.Members[slug]; !member && fenced[slug] && ok(slug) {
@@ -265,7 +289,7 @@ func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool) 
 			}
 		}
 	}
-	return reach, controls
+	return reach, readOnly, controls
 }
 
 func setAdd(m map[string]bool, k string) map[string]bool {
@@ -291,6 +315,21 @@ func (v View) Controls(project string) bool {
 		return v.executorControls(project)
 	}
 	return false
+}
+
+// ReadOnly reports whether v is a restricted account whose entry's open_read
+// list holds project and its reach this request (WithReachStates) kept it
+// for reading: the account reads it (Visible) and never writes it (Writable),
+// places no session there (SessionScope), and its refusals there say so
+// (Refusal). Every other view, and every other project, answers false.
+func (v View) ReadOnly(project string) bool {
+	return v.who.Kind == KindRestricted && project != "" && v.readOnly[project] && !v.reach[project]
+}
+
+// ReadOnly is View.ReadOnly for the View in ctx; no View reads anything only.
+func ReadOnly(ctx context.Context, project string) bool {
+	v, _ := FromContext(ctx)
+	return v.ReadOnly(project)
 }
 
 // Controls is View.Controls for the View in ctx; no View controls nothing.
@@ -551,6 +590,18 @@ func RestrictedNoRequestsFor(ctx context.Context, account string) string {
 	return RestrictedNoRequests(account)
 }
 
+// restrictedReadOnlyRefusal is a restricted account's refusal of a write, or a
+// session, into a project its entry gives it to read only (View.ReadOnly).
+// The account reads that project, so naming it tells it nothing new; the
+// words name the read-only reach, point at project_list, and say neither
+// "open" nor "request" (decision B-D9's neutral set).
+func restrictedReadOnlyRefusal(account, project string) error {
+	return &RefusalError{msg: fmt.Sprintf("account %s reads project %s and does not write it: the owner gives this "+
+		"account that project to read only, so no write, session or message of this account's goes there -- read "+
+		"it with project=%s from a session in a project this account writes (project_list shows them, a read-only "+
+		"one marked read_only)", account, project, project)}
+}
+
 // restrictedRefusal is a restricted account's refusal. It reads the same for a
 // confidential, sealed or locked project and for a slug nobody registered, so a
 // refusal never tells the account which projects exist beyond its reach. A
@@ -644,12 +695,13 @@ type RestrictedEntry struct {
 	Exclude []string // sorted
 	Only    []string // sorted
 	// Family is a family-shaped entry's fenced family ("" for every other
-	// entry); Compartments, Control and Open its lists, sorted, and Tighten
-	// whether it may confirm the family's pure tightenings.
+	// entry); Compartments, Control, Open and OpenRead its lists, sorted, and
+	// Tighten whether it may confirm the family's pure tightenings.
 	Family       string
 	Compartments []string
 	Control      []string
 	Open         []string
+	OpenRead     []string
 	Tighten      bool
 	Disabled     bool
 }
@@ -682,7 +734,7 @@ func (p *Policy) RestrictedEntries() []RestrictedEntry {
 func restrictedEntry(a Account, relay string, rule reachRule, disabled bool) RestrictedEntry {
 	e := RestrictedEntry{Account: a, Relay: relay, Only: slices.Clone(rule.only), Family: rule.family,
 		Compartments: slices.Clone(rule.compartments), Control: slices.Clone(rule.control), Open: slices.Clone(rule.open),
-		Tighten: rule.tighten, Disabled: disabled}
+		OpenRead: slices.Clone(rule.openRead), Tighten: rule.tighten, Disabled: disabled}
 	if len(rule.exclude) > 0 {
 		e.Exclude = slices.Sorted(maps.Keys(rule.exclude))
 	}
@@ -739,10 +791,27 @@ func (p *Policy) RelayReachOf(name string, uid uint32, open, fenced []string) []
 // process chain, each sorted: doctor's statement of what a family-shaped
 // entry reaches now. nil for an entry the policy does not hold.
 func (p *Policy) EntryReach(e RestrictedEntry, s ReachStates) (reach, controls []string) {
-	var (
-		rule  reachRule
-		known bool
-	)
+	r, _, c, _ := p.entryReach(e, s)
+	return slices.Sorted(maps.Keys(r)), slices.Sorted(maps.Keys(c))
+}
+
+// EntryReadOnly is the projects entry would read and never write under s
+// (its open_read list's, View.ReadOnly), as WithReachStates draws them for a
+// request that carries a verified process chain, sorted: doctor's statement
+// of what a family-shaped entry reads only now. nil for an entry the policy
+// does not hold, and for one that reads nothing only.
+func (p *Policy) EntryReadOnly(e RestrictedEntry, s ReachStates) []string {
+	_, ro, _, _ := p.entryReach(e, s)
+	if len(ro) == 0 {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(ro))
+}
+
+// entryReach is reachIn for entry under s with a verified chain, and whether
+// the policy holds the entry.
+func (p *Policy) entryReach(e RestrictedEntry, s ReachStates) (reach, readOnly, controls map[string]bool, known bool) {
+	var rule reachRule
 	if e.Relay == "" {
 		_, known = p.restricted[e.Account.UID]
 		rule = p.rules[e.Account.UID]
@@ -752,10 +821,10 @@ func (p *Policy) EntryReach(e RestrictedEntry, s ReachStates) (reach, controls [
 		known, rule = mapped && listed, r.rules[e.Account.UID]
 	}
 	if !known {
-		return nil, nil
+		return nil, nil, nil, false
 	}
-	r, c := rule.reachIn(s, func(slug string) bool { return slug != "" && !p.ownerLocked[slug] }, true)
-	return slices.Sorted(maps.Keys(r)), slices.Sorted(maps.Keys(c))
+	reach, readOnly, controls = rule.reachIn(s, func(slug string) bool { return slug != "" && !p.ownerLocked[slug] }, true)
+	return reach, readOnly, controls, true
 }
 
 // WithDisabled returns a copy of p that refuses the restricted accounts uids

@@ -169,6 +169,10 @@ type View struct {
 	// scope, read-only.
 	acct  Account
 	reach map[string]bool
+	// readOnly are the projects a family-shaped restricted entry's open_read
+	// list kept this request (WithReachStates): Visible, never Writable, and
+	// never a session's home (ReadOnly). Nil for every other view.
+	readOnly map[string]bool
 	// controls are the projects a family-shaped restricted entry's control
 	// list kept this request (WithReachStates): task metadata only, never in
 	// reach (Controls). Nil for every other view.
@@ -216,7 +220,7 @@ func (v View) Visible(project string) bool {
 		// Locked: readable only under a lease.
 		return !v.policy.ownerLocked[project] || v.leased(project)
 	case KindRestricted:
-		return v.reach[project]
+		return v.reach[project] || v.readOnly[project]
 	default:
 		return true
 	}
@@ -240,7 +244,8 @@ func (v View) SessionVisible(project string) bool {
 
 // Writable reports whether this view may write into project. The owner writes
 // wherever it reads; a restricted account writes only the projects it reaches,
-// never the global scope (see the package comment, rule 2).
+// never the global scope (see the package comment, rule 2), and never a
+// project its entry gives it to read only (ReadOnly).
 func (v View) Writable(project string) bool {
 	if v.who.Kind == KindExecutor {
 		return false
@@ -269,16 +274,22 @@ func (v View) Hidden() []string {
 	return out
 }
 
-// Allowed returns a restricted account's reach (the projects WithReach kept),
-// sorted, and true. Any other view returns false: it is not bounded by an
-// allow-list.
+// Allowed returns the projects a restricted account may read (the projects
+// WithReach kept, those it reads only included: ReadOnly), sorted, and true.
+// Any other view returns false: it is not bounded by an allow-list. It is a
+// read set: what the account may write is Writable's.
 func (v View) Allowed() ([]string, bool) {
 	if v.who.Kind != KindRestricted {
 		return nil, false
 	}
-	out := make([]string, 0, len(v.reach))
+	out := make([]string, 0, len(v.reach)+len(v.readOnly))
 	for p := range v.reach {
 		out = append(out, p)
+	}
+	for p := range v.readOnly {
+		if !v.reach[p] {
+			out = append(out, p)
+		}
 	}
 	slices.Sort(out)
 	return out, true
@@ -288,8 +299,8 @@ func (v View) Allowed() ([]string, bool) {
 // A project this view may write is kept. Anything else is refused: the owner
 // at a locked project it holds no lease on, and a restricted account anywhere
 // but an open project it reaches -- the global scope, an unmapped directory, a
-// project it may not reach -- in words that never tell a project it may not
-// reach from one that does not exist.
+// project it may not reach, a project it reads only -- in words that never
+// tell a project it may not reach from one that does not exist.
 func (v View) SessionScope(project string) (string, error) {
 	if v.Writable(project) {
 		return project, nil
@@ -306,6 +317,9 @@ func (v View) Refusal(project string) error {
 		return executorRefusal(v.executor, v.ExecutorControl())
 	}
 	if v.who.Kind == KindRestricted {
+		if v.ReadOnly(project) {
+			return restrictedReadOnlyRefusal(v.who.User, project)
+		}
 		return restrictedRefusal(v.who.User, project, v.ReachShaped())
 	}
 	if v.Locked(project) {

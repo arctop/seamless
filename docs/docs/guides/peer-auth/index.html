@@ -1512,9 +1512,11 @@ twice, is refused when the file loads, with its name and line, so a typo can
 never widen an account.</li>
 <li><strong><code>family</code></strong>, with <a href="../../guides/family-fences/">family fences</a> on, draws the
 reach from a fenced family instead: its plain members, plus the compartments
-<code>compartments</code> lists, the open projects <code>open</code> lists, and, under <code>control</code>,
-the task metadata of compartments and standalone fenced projects (the
-<a href="../../guides/family-fences/#the-control-view">control view</a>). Such an
+<code>compartments</code> lists, the open projects <code>open</code> lists, the open projects
+<code>open_read</code> lists for reading only (<a href="../../guides/family-fences/#read-only-reach-open_read">read-only reach</a>:
+never written, not even through a standing flow, and no session there), and,
+under <code>control</code>, the task metadata of compartments and standalone fenced
+projects (the <a href="../../guides/family-fences/#the-control-view">control view</a>). Such an
 account may hold a compartment's content beside the rest, because each of its
 agent trees is held to the clearance rule: one that read a compartment writes
 only where that compartment is cleared. <code>tighten: true</code> lets it confirm its

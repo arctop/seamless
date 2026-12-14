@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/arctop/seamless/internal/access"
@@ -173,9 +174,9 @@ type familyShapeFinding struct {
 // familyShapeFindings checks a family-shaped entry's family and lists against
 // the fence topology now (FF1 section 4.2, B-D7 extended): an unknown family,
 // a compartments slug that is not a compartment of it, a control slug that is
-// neither one nor a standalone fenced project, an open slug that does not
-// present open, and a locked slug each only warn, because each fails closed --
-// the account reaches less than its entry says.
+// neither one nor a standalone fenced project, an open or open_read slug that
+// does not present open, and a locked slug each only warn, because each fails
+// closed -- the account reaches less than its entry says.
 func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEntry, locked map[string]bool) ([]familyShapeFinding, error) {
 	key := reachEntryKey(e)
 	var out []familyShapeFinding
@@ -197,7 +198,7 @@ func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEnt
 	for _, list := range []struct {
 		key   string
 		slugs []string
-	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}} {
+	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}, {"open_read", e.OpenRead}} {
 		for _, slug := range list.slugs {
 			f, found, err := fenceOf(slug)
 			if err != nil {
@@ -218,6 +219,9 @@ func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEnt
 			case list.key == "open" && f.Outer.FencesOutbound():
 				warn("names project %q under open, which is %s now: the account reaches an open list's projects only while they "+
 					"are open", slug, isolationWord(f.Outer))
+			case list.key == "open_read" && f.Outer.FencesOutbound():
+				warn("names project %q under open_read, which is %s now: the account reads an open_read list's projects only "+
+					"while they are open", slug, isolationWord(f.Outer))
 			}
 		}
 	}
@@ -359,10 +363,11 @@ func shapedReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 // familyReachRow is doctor's row for one family-shaped restricted entry, on
 // this machine or on a relay's computer (FF1 section 4.2, B-D8 extended): the
 // family and its level, the plain members it reaches now, the compartments it
-// works in (content), the projects it controls (task metadata), its open list
-// and its exclusions, and whether it may confirm the family's pure
-// tightenings. It FAILs while family_fences is off: the entry then reaches
-// nothing.
+// works in (content), the projects it controls (task metadata), its open list,
+// its open_read list with each project's state now (only when it has one, so
+// every other entry's row is as before), its exclusions, and whether it may
+// confirm the family's pure tightenings. It FAILs while family_fences is off:
+// the entry then reaches nothing.
 func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e access.RestrictedEntry, familyFences bool) (check, error) {
 	a := e.Account
 	who, via := fmt.Sprintf("%s (uid %d)", a.Name, a.UID), "the socket only"
@@ -377,6 +382,7 @@ func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 	}
 	level := ""
 	var plain, compartments, open, controls []string
+	var readOnly []string // the open_read list, each with its state now
 	if db != nil {
 		fam, found, err := store.FencedFamilyByName(ctx, db, e.Family)
 		if err != nil {
@@ -403,6 +409,11 @@ func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 				open = append(open, slug)
 			}
 		}
+		if len(e.OpenRead) > 0 {
+			if readOnly, err = openReadStates(ctx, db, policy, e.OpenRead, policy.EntryReadOnly(e, states.States(true))); err != nil {
+				return check{}, err
+			}
+		}
 	}
 	text := fmt.Sprintf("%s: restricted, family %s%s -- %s; reads and writes its plain members that are not locked", who,
 		e.Family, level, via)
@@ -421,6 +432,13 @@ func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 	if db != nil && len(e.Open) > 0 {
 		text += fmt.Sprintf(" (now %s)", list(open))
 	}
+	if len(e.OpenRead) > 0 {
+		text += fmt.Sprintf("; open (read only) %s", list(e.OpenRead))
+		if db != nil {
+			text += fmt.Sprintf(" (now %s)", strings.Join(readOnly, ", "))
+		}
+		text += ": reads them, never writes them, and starts no session in them"
+	}
 	text += fmt.Sprintf("; excludes %s; reads global", list(e.Exclude))
 	text += "; each agent tree writes only where everything it read is cleared"
 	if e.Tighten {
@@ -432,4 +450,37 @@ func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 			"turn it on in the console (Settings > Features) or remove the entry"}, nil
 	}
 	return check{statusOK, reachCheckName(e.Relay), text}, nil
+}
+
+// openReadStates describes each slug of an open_read list as doctor's family
+// row states it: the project and the level it presents now ("does not exist"
+// for a slug no project has, "locked" for one the policy locks), with ", not
+// reached" when reached -- what the entry reads only now
+// (Policy.EntryReadOnly) -- does not hold it.
+func openReadStates(ctx context.Context, db *sql.DB, policy *access.Policy, slugs, reached []string) ([]string, error) {
+	locked := policy.OwnerLocked()
+	out := make([]string, 0, len(slugs))
+	for _, slug := range slugs {
+		var state string
+		_, found, err := store.ProjectBySlug(ctx, db, slug)
+		switch {
+		case err != nil:
+			return nil, err
+		case !found:
+			state = "does not exist"
+		case slices.Contains(locked, slug):
+			state = "locked"
+		default:
+			f, err := store.FenceOf(ctx, db, slug)
+			if err != nil {
+				return nil, err
+			}
+			state = isolationWord(f.Outer)
+		}
+		if !slices.Contains(reached, slug) {
+			state += ", not reached"
+		}
+		out = append(out, fmt.Sprintf("%s (%s)", slug, state))
+	}
+	return out, nil
 }

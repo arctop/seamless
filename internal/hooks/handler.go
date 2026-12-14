@@ -438,10 +438,19 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	// project's repository -- the session is not recorded and the notice says
 	// so in words that never name the project, so a closed project reads
 	// exactly like a directory nothing maps.
-	if acct := access.AccountOf(ctx); acct != "" && !h.restrictedReaches(ctx, host, p.CWD) {
-		h.writeContextResponse(ctx, w, "SessionStart", "session-start", client,
-			p.SessionID, "", restrictedNoticeFor(acct, access.ReachShaped(ctx)), false, nil)
-		return
+	if acct := access.AccountOf(ctx); acct != "" {
+		if project, ok := h.restrictedReaches(ctx, host, p.CWD); !ok {
+			notice := restrictedNoticeFor(acct, access.ReachShaped(ctx))
+			if access.ReadOnly(ctx, project) {
+				// A project its entry gives it to read only (open_read): it
+				// reads it, so naming it tells nothing new, and no session of
+				// its is placed there either.
+				notice = restrictedReadOnlyNotice(acct, project)
+			}
+			h.writeContextResponse(ctx, w, "SessionStart", "session-start", client,
+				p.SessionID, "", notice, false, nil)
+			return
+		}
 	}
 
 	// isolation.requests: a conversation whose home -- its ambient row's
@@ -1358,17 +1367,19 @@ func growsRepoMap(ctx context.Context) bool {
 // restrictedReaches reports whether a restricted account's cwd maps to a
 // project it may work in: an open, unlocked project the map already places the
 // cwd in (View.Writable). An unmapped cwd resolves to the global scope, which it
-// may only read, and a failed lookup fails closed.
-func (h *Handler) restrictedReaches(ctx context.Context, host, cwd string) bool {
+// may only read, a project its entry gives it to read only (View.ReadOnly) is
+// no place for its session either, and a failed lookup fails closed. project
+// is the project the cwd resolved to ("" when none did).
+func (h *Handler) restrictedReaches(ctx context.Context, host, cwd string) (project string, ok bool) {
 	if h.db == nil {
-		return false
+		return "", false
 	}
 	project, err := store.ResolveProjectForCWD(ctx, h.db, host, cwd)
 	if err != nil {
 		h.recordHookError(ctx, "ambient-project-resolve", "", err, "cwd", cwd)
-		return false
+		return "", false
 	}
-	return access.Writable(ctx, project)
+	return project, access.Writable(ctx, project)
 }
 
 // restrictedNotice is the SessionStart context for a restricted local account
@@ -1398,6 +1409,20 @@ func restrictedNoticeFor(account string, shaped bool) string {
 		"It works only in the projects the owner gives it (project_list shows them): to work here with Seamless, the " +
 		"owner maps this clone of one of them with `seamlessd map-repo --path <repo> --project <slug>`, and the next " +
 		"session started in it is recorded.\n</seam-briefing>"
+}
+
+// restrictedReadOnlyNotice is the SessionStart context for a restricted local
+// account whose cwd maps to a project its entry gives it to read only
+// (access.ReadOnly, the open_read list): it reads that project, so the notice
+// names it, and says the session is not recorded and nothing it writes goes
+// there. It reads like restrictedNoticeFor's shaped words otherwise: no
+// isolation state, and project_list for where it works.
+func restrictedReadOnlyNotice(account, project string) string {
+	return "<seam-briefing>\nSeamless: account " + account + " reads project " + project + " and does not write it, " +
+		"so this session is not recorded and Seamless refuses the writes it would place here; this account does not " +
+		"write the global scope either. Read " + project + " with project=" + project + " from a session in a project " +
+		"this account writes (project_list shows them): to work in one with Seamless, start the agent in a clone the " +
+		"owner maps to it.\n</seam-briefing>"
 }
 
 // lockedCWD reports the project a cwd resolves to when the owner has locked it
