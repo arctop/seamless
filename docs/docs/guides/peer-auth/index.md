@@ -1289,9 +1289,11 @@ peer_auth:
   never widen an account.
 - **`family`**, with [family fences](https://thereisnospoon.org/docs/guides/family-fences/) on, draws the
   reach from a fenced family instead: its plain members, plus the compartments
-  `compartments` lists, the open projects `open` lists, and, under `control`,
-  the task metadata of compartments and standalone fenced projects (the
-  [control view](https://thereisnospoon.org/docs/guides/family-fences/#the-control-view)). Such an
+  `compartments` lists, the open projects `open` lists, the open projects
+  `open_read` lists for reading only ([read-only reach](https://thereisnospoon.org/docs/guides/family-fences/#read-only-reach-open_read):
+  never written, not even through a standing flow, and no session there), and,
+  under `control`, the task metadata of compartments and standalone fenced
+  projects (the [control view](https://thereisnospoon.org/docs/guides/family-fences/#the-control-view)). Such an
   account may hold a compartment's content beside the rest, because each of its
   agent trees is held to the clearance rule: one that read a compartment writes
   only where that compartment is cleared. `tighten: true` lets it confirm its

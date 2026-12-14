@@ -248,7 +248,7 @@ features:
   # Family fences: a family of projects isolated as one unit, with
   # compartments inside it that keep their own fence, and the family-shaped
   # entries of peer_auth.restricted (family, compartments, control, open,
-  # tighten), which reach nothing while this is off. An account whose entry
+  # open_read, tighten), which reach nothing while this is off. An account whose entry
   # sets tighten gets the family_change MCP tool, with which it confirms its
   # family's pure tightenings, never a release, only while this is on. A fence
   # that exists keeps holding with this off, and turning it off deletes
@@ -696,10 +696,14 @@ update:
 #   #   - account: _example_dispatch
 #   #     family: example-co
 #   #     control: [example-co-vault]      # task metadata only, never content
+#   #     open_read: [example-tracker]     # open projects it reads, never writes
 #   #     tighten: true                    # confirms the family's pure tightenings
-#   # compartments, control, open and tighten need family; family never appears
-#   # with only; no project is under both compartments and control. Each agent
-#   # tree writes only where everything it read is cleared to go.
+#   # compartments, control, open, open_read and tighten need family; family
+#   # and open_read never appear with only; no project is under both
+#   # compartments and control, nor under open_read and any of open,
+#   # compartments and control. Each agent tree writes only where everything it
+#   # read is cleared to go; an open_read project takes no write, session or
+#   # message of the account's, a standing flow's included.
 #   restricted: []
 #   # Paired relays whose requests are judged as this socket's: each relay's
 #   # name (as the Devices page shows it) to your uid on that computer

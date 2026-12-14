@@ -126,9 +126,13 @@ type BoardEdgeResult struct {
 // too, when the post acts for another conversation's session). It reads the
 // two homes' relation (FenceRelation's: it reads the same two fences, and
 // their levels only to tell an open standalone project and a sealed side)
-// and the open standing flows of kind board (StandingFlowCovers); never the
+// and the open standing flows of kind board (StandingFlowCovers); of the
 // request's View, which decided long before whether the recipient may be
-// named at all.
+// named at all, only whether to is a project the requesting account reads
+// and never writes (access.ReadOnly, a restricted entry's open_read list):
+// nothing of its goes there, whatever flow covers the pair. At a post the
+// View is the sender's; at a delivery it is the recipient's, whose own home
+// is never one it reads only, so that judgment is the matrix's alone.
 //
 //   - One unit (the same project, or plain members of one fenced family):
 //     free text when the recipient's home is cleared for everything held,
@@ -154,6 +158,12 @@ func BoardEdge(ctx context.Context, db *sql.DB, from, to string, held ...access.
 	}
 	rel := relationOf(f, t)
 	out := BoardEdgeResult{Relation: rel}
+	if access.ReadOnly(ctx, to) {
+		// A project the sender's account reads only takes no message of its,
+		// as it takes no write: a standing flow of kind board never opens it.
+		out.Class, out.Why = BoardClassNone, BoardWhyFence
+		return out, nil
+	}
 	switch rel {
 	case RelationIntoCompartment:
 		out.Class, out.Why = BoardClassControl, BoardWhyCompartment
