@@ -83,6 +83,7 @@ func (s *Server) grantsMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.Tool
 			return errResult(req.Params.Name, errors.New("the read grants of this connection could not be checked: try again"))
 		}
 		ctx = withConversation(access.WithGrants(ctx, g), c)
+		noteCallClearance(ctx, g)
 		// The conversation speaks from its home: a session= handle or an
 		// earlier session_start binding acts as a session elsewhere only where
 		// the home may read and write (speakAs). session_start is how a

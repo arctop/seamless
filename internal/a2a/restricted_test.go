@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -108,11 +109,21 @@ func TestMessageSend_RestrictedAccountRecallsTheGlobalScope(t *testing.T) {
 	injected := eventRows(t, db, core.EventInjected)
 	require.Len(t, injected, 1)
 	require.Equal(t, "", injected[0]["_project"], "its recall's event keeps the global scope it recalled")
+	require.Equal(t, true, injected[0][core.RecallFiledAway],
+		"it may not write the global scope, so its words there are marked for the memory-wanted pass to leave alone")
 
 	// An open project it reaches: that project plus global.
 	result, rpcErr = rpc(t, ts.URL, "", sendBody("ledger reconcile", map[string]any{"project": "example-ops"}))
 	require.Nil(t, rpcErr)
 	require.ElementsMatch(t, []string{"global-ledger-note", "ops-ledger-note"}, names(result))
+	injected = eventRows(t, db, core.EventInjected)
+	require.Len(t, injected, 2)
+	for _, ev := range injected {
+		if ev["_project"] == "example-ops" {
+			require.NotContains(t, ev, core.RecallFiledAway, "a project it writes takes its recall's events, as before")
+		}
+	}
+	require.True(t, slices.ContainsFunc(injected, func(ev map[string]any) bool { return ev["_project"] == "example-ops" }))
 	// The account's own memory says who wrote it, in the text part and the
 	// data part; the owner's line carries no label.
 	var msg Message

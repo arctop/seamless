@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/store"
 )
 
 // missEvents reads the recall.miss rows straight off the event log.
@@ -251,4 +252,48 @@ func TestRecall_KindListingCountsTheRest(t *testing.T) {
 	require.NotContains(t, rec, "more", "a whole listing carries no more")
 	require.NotContains(t, rec, "note")
 
+}
+
+// A conversation homed in a fenced project writes nowhere else, so its recall
+// of an open project -- its query, its own words -- is filed at home, marked
+// filed away from the project it searched, as it would be under any fence
+// (here neither peer_auth nor access requests are on). A caller that may
+// write the searched project still files there, query and all, unmarked.
+func TestRecall_FiledWhereTheCallerMayWrite(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	for _, slug := range []string{"example-fenced", "example-open", "example-other"} {
+		_, err := store.EnsureProject(ctx, db, slug, slug)
+		require.NoError(t, err)
+	}
+	require.NoError(t, store.SetProjectIsolation(ctx, db, "example-fenced", core.IsolationConfidential))
+
+	fenced := dialClient(t, ctx, url, testKey)
+	start := callJSON(t, ctx, fenced, "session_start", map[string]any{"project": "example-fenced"})
+	fencedSess := start["session_id"].(string)
+	rec := callJSON(t, ctx, fenced, "recall", map[string]any{"query": "FENCEDWORD quarterly zebra", "project": "example-open"})
+	require.Empty(t, rec["hits"])
+	rec = callJSON(t, ctx, fenced, "recall", map[string]any{"query": "FENCEDWORD own zebra"})
+	require.Empty(t, rec["hits"])
+
+	open := dialClient(t, ctx, url, testKey)
+	callJSON(t, ctx, open, "session_start", map[string]any{"project": "example-open"})
+	rec = callJSON(t, ctx, open, "recall", map[string]any{"query": "OPENWORD quarterly zebra", "project": "example-other"})
+	require.Empty(t, rec["hits"])
+
+	byQuery := map[string]map[string]any{}
+	for _, m := range missEvents(t, db) {
+		byQuery[m["query"].(string)] = m
+	}
+	require.Len(t, byQuery, 3)
+	away := byQuery["FENCEDWORD quarterly zebra"]
+	require.Equal(t, "example-fenced", away["_project"], "filed at the fenced home, not the open project")
+	require.Equal(t, fencedSess, away["_session"])
+	require.Equal(t, true, away[core.RecallFiledAway])
+	own := byQuery["FENCEDWORD own zebra"]
+	require.Equal(t, "example-fenced", own["_project"], "its own project's recall is filed there, unmarked")
+	require.NotContains(t, own, core.RecallFiledAway)
+	plain := byQuery["OPENWORD quarterly zebra"]
+	require.Equal(t, "example-other", plain["_project"], "an open caller files under the project it searched")
+	require.NotContains(t, plain, core.RecallFiledAway)
 }

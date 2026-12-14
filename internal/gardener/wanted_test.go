@@ -185,6 +185,45 @@ func TestProposeMemoryWanted_HitSignatureSuppression(t *testing.T) {
 	require.Zero(t, n)
 }
 
+// A miss filed away from the project it searched (core.RecallFiledAway: the
+// caller could not write there, so its query was filed under its own home)
+// is a caller's words about another project: the pass proposes nothing from
+// it, however many sessions repeat it, and such a hit suppresses nothing.
+// The same misses unmarked still fire, so the mark is what holds them back.
+func TestProposeMemoryWanted_SkipsMissesFiledAway(t *testing.T) {
+	now := time.Date(2026, 7, 20, 12, 0, 0, 0, time.UTC)
+	g, _, rec := newWantedFixture(t, now)
+	ctx := context.Background()
+	away := func(ts time.Time, kind core.EventKind, session, query string) {
+		t.Helper()
+		payload := map[string]any{"query": query, "source": "recall", core.RecallFiledAway: true}
+		if kind == core.EventInjected {
+			payload["item_ids"] = []string{"01X"}
+		}
+		_, err := rec.Record(ctx, core.Event{TS: ts, Kind: kind, SessionID: session, ProjectSlug: "home", Payload: payload})
+		require.NoError(t, err)
+	}
+	for i, session := range []string{"S1", "S2", "S3"} {
+		away(now.Add(-time.Duration(48-i)*time.Hour), core.EventRecallMiss, session, "zeta protocol handshake")
+	}
+	n, err := g.proposeMemoryWanted(ctx, loadSeenKeys(t, ctx, g.db))
+	require.NoError(t, err)
+	require.Zero(t, n, "misses filed away from the project they searched propose nothing")
+	require.Empty(t, pendingWanted(t, g))
+
+	// A hit filed away does not stand for the home: the home's own misses on
+	// the same signature still fire.
+	away(now.Add(-12*time.Hour), core.EventInjected, "S4", "zeta protocol handshake")
+	recordMiss(t, rec, now.Add(-6*time.Hour), "S5", "home", "zeta protocol handshake")
+	recordMiss(t, rec, now.Add(-5*time.Hour), "S6", "home", "handshake zeta protocol")
+	n, err = g.proposeMemoryWanted(ctx, loadSeenKeys(t, ctx, g.db))
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	props := pendingWanted(t, g)
+	require.Len(t, props, 1)
+	require.Equal(t, float64(2), props[0].Payload["session_count"], "only the unmarked misses count")
+}
+
 func TestProposeMemoryWanted_LivenessGuard(t *testing.T) {
 	now := time.Date(2026, 7, 20, 12, 0, 0, 0, time.UTC)
 	g, mgr, rec := newWantedFixture(t, now)

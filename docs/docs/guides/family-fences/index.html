@@ -757,6 +757,12 @@ board channel is opened there.</li>
 <li><strong>No board message goes there.</strong> The account's sessions may not join a
 channel homed there, and a standing flow of kind <code>board</code> does not open the
 edge for them.</li>
+<li><strong>Its searches leave nothing there.</strong> A <code>recall</code> into the project records
+its <code>recall.miss</code> or <code>retrieval.injected</code>, which carry the query, under the
+caller's own project instead, marked <code>filed_away</code> (naming no project), and
+the gardener's memory-wanted pass leaves those alone. The same holds for
+every caller and every project it may not write: an <code>open</code> project its
+clearance does not clear, or any project outside a fenced home.</li>
 </ul>
 <p>Its refusals name the read-only reach (&quot;account X reads project P and does
 not write it&quot;) and point at <code>project_list</code>, where the project's row carries
@@ -839,7 +845,10 @@ account does not. A locked grantable project needs no lease besides: the
 grant is the lock's approval for that tab, with the same end. The tab is held
 to the clearance rule like any tree, so once it has read the project it
 writes only inside it: not into the family's plain members, not into the
-open projects on its list, not into global.</li>
+open projects on its list, not into global. Its event log follows the same
+rule: a tool call filed under a project the tab's label is not cleared for
+(its home in a plain member, say) is recorded there with its tool and
+outcome only, <code>withheld: true</code>, as a leased agent's calls are.</li>
 <li><strong>The end.</strong> The grant ends at the tab's SessionEnd (<code>access.revoked</code>,
 reason <code>session_ended</code>) or when its length runs out, whichever comes first.
 It is never extended: a new request is a new approval. An end you did not cut
