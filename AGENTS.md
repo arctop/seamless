@@ -2376,6 +2376,17 @@ and the changelog refresh after it carry the base's code, which the full
 gate passed. A push to `main` is never cancelled by the next one. `gate` is
 the run's one result, the check to require.
 
+`.github/CODEOWNERS` names the owner as the code owner of the fence paths:
+the code that decides who a caller is, what it reaches and writes, what
+approves an exception (grants, leases, passkeys, the Touch ID approver),
+warrants, and the release signatures and their checks, plus `.github/`
+itself. It has no catch-all rule, so where the main ruleset requires review
+from code owners, a pull request that touches one of those paths waits for
+the owner's approval, whoever opened it. When you add a file that makes such
+a decision, give it a line in CODEOWNERS in the same pull request: a file no
+pattern matches is unowned. Hub files that only wire it in (`server.go`,
+`tools_sessions.go`, the migrations) are left out on purpose.
+
 `make install-git-hooks` (once per clone) enables `.githooks/pre-commit`, which
 runs **`make check-fast`** -- `check` minus build, vulncheck, and test-race
 (seconds against minutes). It is a
