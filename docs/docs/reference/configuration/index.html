@@ -502,8 +502,9 @@ to list the projects under <code>force_locked</code> and remove <code>users</cod
 (<a href="../../guides/peer-auth/#configure-it">the guide</a> has it word for word).</p>
 </li>
 <li>
-<p><code>max_lease</code> caps every lease the owner approves on a locked project, &quot;until
-this session ends&quot; included: at most <code>24h</code>, unset <code>10h</code>. File-only.</p>
+<p><code>max_lease</code> caps every lease the owner approves on a locked project, and
+every grant to an agent tab of a restricted account (<code>grantable</code>, below),
+&quot;until this session ends&quot; included: at most <code>24h</code>, unset <code>10h</code>. File-only.</p>
 </li>
 <li>
 <p><code>restricted</code> lists restricted local accounts, each an OS user name or a
@@ -530,14 +531,14 @@ form when it loads. A relay's restricted accounts take the same shapes
 (<code>relays</code> below).</p>
 <p>With <a href="../../guides/family-fences/">family fences</a> on, a mapping may draw the
 reach from a fenced family instead: <code>family</code>, with <code>compartments</code>,
-<code>control</code>, <code>open</code>, <code>open_read</code>, <code>exclude</code> and <code>tighten</code>
+<code>control</code>, <code>open</code>, <code>open_read</code>, <code>grantable</code>, <code>exclude</code> and <code>tighten</code>
 (<a href="../../guides/family-fences/#restricted-accounts-family-shapes">Family shapes</a>).
 <code>open_read: [&lt;slug&gt;, ...]</code> lists open projects outside the family that the
 account reads and never writes, not even through a standing flow, and in
 which none of its sessions is placed
 (<a href="../../guides/family-fences/#read-only-reach-open_read">read-only reach</a>). It
 needs <code>family</code>, never appears with <code>only</code>, and names no project that
-<code>open</code>, <code>compartments</code> or <code>control</code> names. New after v0.12.7: an earlier
+<code>open</code>, <code>compartments</code>, <code>control</code> or <code>grantable</code> names. New after v0.12.7: an earlier
 release refuses <code>open_read</code> when it loads.</p>
 </li>
 <li>
@@ -555,6 +556,19 @@ request of an unmapped relay. Refused while <code>enabled</code> is false. File-
 A relay's pairing also records the uid it named as yours there (<code>seamlessd relay pair --owner-uid</code>): <code>owner_uid</code> here is what judges, and doctor warns
 when the two differ. Without peer_auth the recorded uid alone is served
 through the relay (<a href="../../guides/network-install/#who-a-relay-serves-without-peer-auth">who a relay serves</a>).</p>
+</li>
+<li>
+<p>A family-shaped entry of <code>restricted</code>, or of a relay's <code>restricted</code>
+(<a href="../../guides/family-fences/#restricted-accounts-family-shapes">Family shapes</a>),
+may list <code>grantable: [&lt;slug&gt;, ...]</code>: compartments of its family, or
+standalone confidential projects, that one of its agent tabs may ask for. A
+tab reaches one, to read and write, only by your grant to that tab, approved
+with a passkey or <code>seam approve</code>, until the tab's session ends or the grant's
+length runs out, <code>max_lease</code> at most
+(<a href="../../guides/family-fences/#tab-grants">tab grants</a>). It needs <code>family</code> and
+names no project that <code>compartments</code>, <code>open</code> or <code>open_read</code> names; a sealed
+project is never granted. New after v0.12.7: an earlier release refuses <code>grantable</code>
+when it loads.</p>
 </li>
 <li>
 <p><code>passkeys.rp_id</code> and <code>passkeys.origins</code> name the WebAuthn relying party of
@@ -2062,8 +2076,9 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # locked project is normally confidential. File only (no env). The earlier</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # name, locked, still loads.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   force_locked: []</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # Caps every lease the owner approves on a locked project, &#34;until this</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # session ends&#34; included. At most 24h; unset means 10h. File only (no env).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Caps every lease the owner approves on a locked project, and every grant</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # to an agent tab (grantable, below), &#34;until this session ends&#34; included.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # At most 24h; unset means 10h. File only (no env).</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   max_lease: 10h</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # The WebAuthn relying party of the owner&#39;s approver passkeys (seamlessd</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # approvers). Unset: on a TLS install whose server_url names a host, rp_id</span><span class="w">
@@ -2098,6 +2113,14 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     compartments: [example-co-vault] # and these compartments of it</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     open: [example-tracker]          # and these open projects outside it</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     exclude: [example-co-docs]       # but never these</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #   - account: _example_hub</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     family: example-co</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     grantable: [example-co-vault]    # reached only by your grant to one agent</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # tab (a passkey or seam approve), until</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # that tab&#39;s session ends or max_lease; it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # then writes nowhere. Needs family; never</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # a project compartments, open or</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # open_read names, and never a sealed one</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #   - account: _example_dispatch</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     family: example-co</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     control: [example-co-vault]      # task metadata only, never content</span><span class="w">
@@ -2106,7 +2129,7 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control, open, open_read and tighten need family; family</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # and open_read never appear with only; no project is under both</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments and control, nor under open_read and any of open,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments and control. Each agent tree writes only where everything it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control and grantable. Each agent tree writes only where everything it</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # read is cleared to go; an open_read project takes no write, session or</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # message of the account&#39;s, a standing flow&#39;s included.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   restricted: []</span><span class="w">

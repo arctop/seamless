@@ -720,7 +720,8 @@ func runServe(args []string) error {
 		// ask): the server registers it on every daemon without peer_auth and
 		// lists it only while they are on, so every other install's tool list
 		// is unchanged.
-		OfferAccessRequest: mcp.OffersAccessRequest(peer != nil && peer.policy.HasLocked(), peer != nil, cfg.Isolation.Requests),
+		OfferAccessRequest: mcp.OffersAccessRequest(peer != nil && (peer.policy.HasLocked() || peer.policy.HasGrantable()),
+			peer != nil, cfg.Isolation.Requests),
 		// family_change exists only while a family-shaped restricted entry may
 		// tighten its family (tighten: true); it is offered to that account
 		// alone, while family_fences is on.
@@ -905,7 +906,9 @@ func runServe(args []string) error {
 			// Under peer_auth a relay peer_auth.relays maps is judged by what
 			// it forwards of its local caller, as the socket judges a peer
 			// (relayHandler); every other request keeps the owner's view.
-			tcpRoutes = relayHandler(peer.policy, storeLeasesWith(db, cfg.Features), logger, tcpRoutes)
+			relayLeases := storeLeasesWith(db, cfg.Features)
+			relayLeases.expired = tabExpiryRecorder(db, rec, logger)
+			tcpRoutes = relayHandler(peer.policy, relayLeases, logger, tcpRoutes)
 		}
 		// A paired device's own credential is matched here, before any route:
 		// a relay's client certificate, a key device's key.
@@ -1004,6 +1007,7 @@ func runServe(args []string) error {
 		// asked per request, so family_fences turns the walk on and off live.
 		sockLeases := storeLeasesWith(db, cfg.Features)
 		sockLeases.chains = requestsChains(cfg, db)
+		sockLeases.expired = tabExpiryRecorder(db, rec, logger)
 		sockSrv = newHTTPServer(ctx, peer.cfg.Socket.Path, refusalWatch(screen, peerHandler(peer.policy, sockLeases, logger, activity.wrap(mux))))
 		sockSrv.ConnContext = peerConnContext
 	}

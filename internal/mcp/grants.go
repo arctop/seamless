@@ -53,6 +53,9 @@ import (
 // (*approval.Grants).
 type Grants interface {
 	RequestGrant(ctx context.Context, in approval.GrantInput) (store.AccessApproval, error)
+	// RequestTab files a restricted account's tab request (DA-T3,
+	// tab_grants.go).
+	RequestTab(ctx context.Context, in approval.TabInput) (store.AccessApproval, error)
 	Page(id string) string
 	Ways(ctx context.Context, id string) access.Ways
 	RevokeSession(ctx context.Context, sessionID string) (int64, error)

@@ -476,7 +476,7 @@ func stampVia(kind string) string {
 // access the owner approved.
 func clearanceGrant(g AccessGrant) access.Grant {
 	out := access.Grant{ID: g.ID, Project: g.Project, From: g.FromProject, Expires: g.ExpiresAt,
-		Ended: g.RevokedAt != nil, Write: g.Access == GrantAccessWrite}
+		Ended: g.RevokedAt != nil, Write: g.Access == GrantAccessWrite, Account: g.Account}
 	switch h := g.Holder(); h.Kind() {
 	case HolderProcess:
 		out.Process = h.ProcessKey()

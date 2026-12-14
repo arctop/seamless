@@ -333,6 +333,9 @@ var shapes = map[core.EventKind]eventShape{
 	// A warrant executor filed a task for a requester: content crossing out
 	// of the requester's reach through the owner's one guarded channel.
 	core.EventTaskFiled: {"agent", "medium", "success"},
+	// Tab grants (plan dispatcher-hub, DA-T3): a grant the owner gave one
+	// agent tab reached its end unrevoked -- the access it gave is over.
+	core.EventAccessExpired: {"auth", "low", "success"},
 }
 
 // labelRe is a file_tasks label as a frame carries it (config's
@@ -417,6 +420,17 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 		}
 		if a, ok := p["requester_account"].(string); ok && a != "" {
 			f.Fields["requester_account"] = accountRef(a)
+		}
+	case core.EventAccessExpired:
+		// The grant's id and when it ended; the account reaches the actor
+		// (events.PayloadAccount), never the fields.
+		if id, ok := fieldValue(p["grant"], tULID); ok {
+			f.Fields["grant_id"] = id
+		}
+		if at, ok := p["ended_at"].(string); ok {
+			if t, err := time.Parse(time.RFC3339Nano, at); err == nil {
+				f.Fields["ended_at"] = t.UTC().Format("2006-01-02T15:04:05.000Z")
+			}
 		}
 	case core.EventFeaturesChanged:
 		if fs, ok := p["features"].(map[string]any); ok {

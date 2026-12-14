@@ -864,6 +864,10 @@ per lease, even across a daemon restart.</li>
 daemon that locks a project) or <code>seam access request &lt;project&gt; --reason &quot;...&quot;</code>
 from its own shell. The reason is at most 200 characters, and you see it quoted
 and labeled as the agent's own words.</li>
+<li><strong>An agent tab of a restricted account</strong> asks the same way for a project its
+entry lists under <code>grantable</code>, and only for one
+(<a href="../../guides/family-fences/#tab-grants">tab grants</a>); it is refused, with
+nothing filed, for any other project and for every sealed one.</li>
 </ul>
 <p><code>access_request</code>, and <code>seam access request --json</code>, answer with <code>filed</code> (true
 when this call filed a new request, false when it found one waiting or the agent
@@ -1340,7 +1344,12 @@ repository - is not recorded.</p>
 <li>
 <p><strong>No approvals.</strong> It files no access requests, gets no grants, is never
 moved and holds no leases, so nothing it does can open a locked or
-confidential project.</p>
+confidential project. The one exception is a family-shaped entry's
+<code>grantable</code> list (<a href="../../guides/family-fences/#tab-grants">tab grants</a>): one of
+its agent tabs may ask for a project listed there, and only your passkey or
+<code>seam approve</code> in your own terminal grants it, to that tab alone and for a
+bounded time. The in-session Touch ID dialog is never offered for it: the
+approver key lives in your account, not the agent's.</p>
 </li>
 </ul>
 <p>It is known only through the socket. The kernel names it by its uid, exactly as

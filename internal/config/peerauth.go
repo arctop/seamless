@@ -211,10 +211,30 @@ func (s PeerSocket) SocketFileMode() (uint32, error) {
 	return uint32(n), nil
 }
 
+// HasGrantable reports whether any family-shaped restricted entry, on this
+// machine or on a relay's computer, lists a project under grantable (plan
+// dispatcher-hub, DA-T3): then serve registers access_request, through which
+// one agent tab of such an account asks the owner for one of them.
+func (p PeerAuth) HasGrantable() bool {
+	for _, e := range p.Restricted {
+		if e.Family != "" && len(e.Grantable) > 0 {
+			return true
+		}
+	}
+	for _, r := range p.Relays {
+		for _, e := range r.Restricted {
+			if e.Family != "" && len(e.Grantable) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // ReferencedProjects returns every project slug the block names -- the
 // force-locked projects and every restricted entry's exclude, only,
-// compartments, control, open and open_read, a relay's restricted accounts'
-// included -- sorted and de-duplicated. A family's name is not a project's.
+// compartments, control, open, open_read and grantable, a relay's restricted
+// accounts' included -- sorted and de-duplicated. A family's name is not a project's.
 func (p PeerAuth) ReferencedProjects() []string {
 	var out []string
 	add := func(slugs []string) {
@@ -232,6 +252,7 @@ func (p PeerAuth) ReferencedProjects() []string {
 		add(e.Control)
 		add(e.Open)
 		add(e.OpenRead)
+		add(e.Grantable)
 	}
 	for _, r := range p.Relays {
 		for _, e := range r.Restricted {
@@ -241,6 +262,7 @@ func (p PeerAuth) ReferencedProjects() []string {
 			add(e.Control)
 			add(e.Open)
 			add(e.OpenRead)
+			add(e.Grantable)
 		}
 	}
 	slices.Sort(out)

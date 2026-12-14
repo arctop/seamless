@@ -156,6 +156,7 @@ not:
 | `access.console_lock_changed` | `config` | `high` | `success` |
 | `access.console_lock_failed` | `auth` | `high` when the ceremony's approval was sent for another project or direction (`reason` `mismatch`), or its passkey's counter did not increase (`counter`); `medium` otherwise | `failure` |
 | `access.refused` | `auth` | `medium` | `blocked` |
+| `access.expired` | `auth` | `low` | `success` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
 | `family.changed` | `config` | `high` for a release, else `medium` | `success` |
@@ -196,6 +197,17 @@ project's always is. What its frames carry:
 |---|---|
 | `access.console_lock_changed` | `action` (`lock` or `remove`), `proof` (`passkey`, or `import` for an archive import), `by` `console` for a passkey's change, whose actor is then the owner, the approving passkey's id as `item_id`, and the `leases`, `grants` and `unlocks` a new lock ended |
 | `access.console_lock_failed` | `action` and `reason`: `mismatch` (the finish named another project or direction than its ceremony's), `assertion`, `credential` (a passkey that is not enrolled), `counter`, `race` (another use of the passkey came first), `state` (the project changed since the ceremony began) or `error`. Only a ceremony that began records one |
+
+The grant you give one agent tab of a restricted account
+([tab grants](https://thereisnospoon.org/docs/guides/family-fences/#tab-grants)) ends at the tab's session
+end, recorded as `access.revoked` with reason `session_ended`, or when its
+length runs out. That end is recorded as `access.expired`, once per grant:
+by the first judgment of the tab's requests after it or by the daemon's
+upkeep, whichever comes first. The tab's account is on the frame's actor:
+
+| Event | Fields |
+|---|---|
+| `access.expired` | `item_id` (the request), its project as the target (a keyed hash, as a fenced project's always is), `grant_id`, and `ended_at`, when the grant's length ran out |
 
 A change to a [fenced family](https://thereisnospoon.org/docs/guides/family-fences/) records
 `family.changed`, and approving a proposed task records `task.approved`, one

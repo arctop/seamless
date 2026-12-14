@@ -285,8 +285,11 @@ func (g *Grants) Approve(ctx context.Context, d Decision) (store.AccessGrant, er
 	if word == accessReadWrite {
 		grantAccess = store.GrantAccessWrite
 	}
+	// A tab grant (tab.go) writes no lease: the grant itself is the lock's
+	// lease for that tab (access.View.WithTabGrants), with the same end.
 	grant, lease, err := store.GrantAccessApproveWith(ctx, db, store.GrantDecision{ID: a.ID, Challenge: a.Challenge,
-		DecidedBy: decidedBy, Length: length, Access: grantAccess, Lease: !g.advisory && a.ProcessKey != "" && facts.Locked}, now)
+		DecidedBy: decidedBy, Length: length, Access: grantAccess,
+		Lease: !g.advisory && a.ProcessKey != "" && facts.Locked && a.Account == ""}, now)
 	if err != nil {
 		return store.AccessGrant{}, fmt.Errorf("%s: %w", op, err)
 	}
@@ -298,8 +301,16 @@ func (g *Grants) Approve(ctx context.Context, d Decision) (store.AccessGrant, er
 	if lease != nil {
 		payload["lease"] = lease.ID
 	}
+	if a.Account != "" {
+		payload["account"] = a.Account
+	}
 	g.svc.record(ctx, core.Event{Kind: core.EventAccessGranted, ItemID: a.ID, SessionID: a.SessionID, ProjectSlug: a.Project,
 		Payload: payload})
+	if a.Account != "" {
+		// A tab grant confines its tab to the target by the clearance rule;
+		// it is no write confinement of the project it asked from.
+		return grant, nil
+	}
 	if iso, err := store.IsolationOf(ctx, db, a.FromProject); err == nil && iso == core.IsolationOpen {
 		g.svc.record(ctx, core.Event{Kind: core.EventAccessConfined, ItemID: a.ID, SessionID: a.SessionID, ProjectSlug: a.FromProject,
 			Payload: map[string]any{"grant": grant.ID, "target_project": a.Project}})

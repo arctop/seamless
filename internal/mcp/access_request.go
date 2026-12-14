@@ -267,6 +267,20 @@ func (s *Server) handleAccessRequest(ctx context.Context, req mcp.CallToolReques
 	// open projects -- to such an account. Refused before the project is even
 	// read, so the answer is the same whatever it names.
 	if account := access.AccountOf(ctx); account != "" {
+		if access.TabAsks(ctx) {
+			// A tab of an account whose entry lists grantable projects
+			// (DA-T3) asks for one of them; anything else it names is
+			// refused there, in the same words for every project.
+			project, err := validateProjectArg(argString(req, "project"))
+			if err != nil {
+				return errResult(AccessRequestTool, err)
+			}
+			reason := argString(req, accessReasonParam)
+			if utf8.RuneCountInString(reason) > store.MaxAccessReasonRunes {
+				return errResult(AccessRequestTool, fmt.Errorf("the reason is limited to %d characters", store.MaxAccessReasonRunes))
+			}
+			return s.tabAccessRequest(ctx, normalizeProject(project), reason)
+		}
 		return errResult(AccessRequestTool, restrictedAccessRequestRefusal(ctx, account))
 	}
 	// Resolving the session may meet a refusal at the lock: it must not file

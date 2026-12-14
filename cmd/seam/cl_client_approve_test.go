@@ -212,8 +212,9 @@ func TestCLClientApprove_YesOpensThePasskeyPageAndBuildsNoSudo(t *testing.T) {
 	}
 }
 
-// A move is approved with a passkey only, and a grant approved read and write
-// is not the Touch ID dialog's either: neither is offered Touch ID.
+// A move is approved with a passkey only, and neither a grant approved read
+// and write nor a restricted account's tab request is the Touch ID dialog's:
+// none is offered Touch ID.
 func TestCLClientApprove_TouchIDOnlyWhereTheDialogApproves(t *testing.T) {
 	move := factsOf(reqA, "R-7F3K", "example-finance")
 	move.Kind = kindMove
@@ -223,6 +224,11 @@ func TestCLClientApprove_TouchIDOnlyWhereTheDialogApproves(t *testing.T) {
 	require.True(t, touchIDApproves(&env{goos: "darwin"}, grant, accessReadOnly))
 	require.False(t, touchIDApproves(&env{goos: "darwin"}, grant, accessReadWrite))
 	require.False(t, touchIDApproves(&env{goos: "linux"}, grant, accessReadOnly))
+	// A restricted account's tab request: never the dialog's.
+	tab := grant
+	tab.Account = "_example_dispatch"
+	require.False(t, touchIDApproves(&env{goos: "darwin"}, tab, ""))
+	require.False(t, touchIDApproves(&env{goos: "darwin"}, tab, accessReadOnly))
 }
 
 // A client whose server_url is no socket (a key device's https) is refused as

@@ -54,7 +54,10 @@ import (
 //
 // It files no access requests (View.Locked is the owner's alone), gets no read
 // grants (JudgeGrants keeps owner grants only) and holds no leases
-// (WithLeases), so nothing it does can open a project for it. Its writes are
+// (WithLeases), so nothing it does can open a project for it -- with one
+// exception: a family-shaped entry's grantable list names projects one agent
+// tab of the account may ask the owner for, and the owner's grant opens that
+// project to that tab alone, for a limited time (tabgrant.go). Its writes are
 // labeled with its account name (Account), and a constraint, convention or
 // stage it writes waits for the owner's promotion (the MCP write tools hold it
 // as a proposal).
@@ -76,25 +79,28 @@ type reachRule struct {
 	// openRead is a family-shaped entry's open_read list, sorted: open
 	// projects it reads and never writes (WithReachStates).
 	openRead []string
-	tighten  bool
+	// grantable are the projects one agent tab may ask the owner for
+	// (tabgrant.go), sorted.
+	grantable []string
+	tighten   bool
 }
 
 // shapeFields is an entry's shape as the config holds it, for newReachRule.
 type shapeFields struct {
-	exclude, only                         []string
-	family                                string
-	compartments, control, open, openRead []string
-	tighten                               bool
+	exclude, only                                    []string
+	family                                           string
+	compartments, control, open, openRead, grantable []string
+	tighten                                          bool
 }
 
 func restrictedShape(e config.RestrictedAccount) shapeFields {
 	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
-		control: e.Control, open: e.Open, openRead: e.OpenRead, tighten: e.Tighten}
+		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, tighten: e.Tighten}
 }
 
 func relayShape(e config.RelayRestricted) shapeFields {
 	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
-		control: e.Control, open: e.Open, openRead: e.OpenRead, tighten: e.Tighten}
+		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, tighten: e.Tighten}
 }
 
 func newReachRule(f shapeFields) reachRule {
@@ -109,6 +115,7 @@ func newReachRule(f shapeFields) reachRule {
 	if r.family != "" {
 		r.compartments, r.control, r.open = sortedSlugs(f.compartments), sortedSlugs(f.control), sortedSlugs(f.open)
 		r.openRead = sortedSlugs(f.openRead)
+		r.grantable = sortedSlugs(f.grantable)
 	}
 	return r
 }
@@ -167,6 +174,9 @@ type ReachStates struct {
 	Open     []string
 	Fenced   []string
 	Topology Topology
+	// Sealed are the registered projects whose own isolation is sealed: a tab
+	// grant never reaches one (tabgrant.go). Nil reads as none sealed.
+	Sealed []string
 	// FamilyFences reports the family_fences feature on: a family-shaped entry
 	// reaches nothing while it is off (fail closed).
 	FamilyFences bool
@@ -195,11 +205,15 @@ func (v View) WithReach(open, fenced []string) View {
 // the open list need the view's kernel-verified process chain, the holder of
 // the clearance that keeps their content apart (clearance.go): without one
 // the account reaches the family's plain members alone, one unit that needs
-// no clearance.
+// no clearance. A grantable project its view holds a live tab grant on
+// (WithTabGrants) is reached too, read and write, while it is a compartment of
+// the family or a standalone fenced project, not sealed and not excluded --
+// locked or not: the grant is the lock's lease for that tab (tabgrant.go).
 func (v View) WithReachStates(s ReachStates) View {
 	if v.who.Kind != KindRestricted {
 		return v
 	}
+	v.states, v.statesSet = s, true
 	keep := func(slug string) bool { return slug != "" && v.policy != nil && !v.policy.ownerLocked[slug] }
 	rule, known := v.rule()
 	if !known {
@@ -207,14 +221,15 @@ func (v View) WithReachStates(s ReachStates) View {
 		v.reach, v.readOnly, v.controls = map[string]bool{}, nil, nil
 		return v
 	}
-	v.reach, v.readOnly, v.controls = rule.reachIn(s, keep, v.who.HasProcess)
+	v.reach, v.readOnly, v.controls = rule.reachIn(s, keep, v.who.HasProcess, v.tabGranted())
 	return v
 }
 
 // reachIn is the reach, the projects reached for reading only and the
 // controlled projects rule draws from s, keep deciding which slugs a
-// restricted account may hold at all (not locked), and chained whether the
-// request carries a verified process chain.
+// restricted account may hold at all (not locked), chained whether the
+// request carries a verified process chain, and granted the grantable
+// projects the request's live tab grants name (tabgrant.go).
 //
 // A family-shaped entry's open_read list (plan dispatcher-hub, DA-T1) is
 // reached like its open list -- each project while it is registered, open,
@@ -225,7 +240,7 @@ func (v View) WithReachStates(s ReachStates) View {
 // included (store.CanWriteKind), so nothing the account writes can reach it.
 // A slug its open list names too (a code-built entry the config and New
 // refuse) fails closed: it is read only.
-func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool) (reach, readOnly, controls map[string]bool) {
+func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool, granted map[string]bool) (reach, readOnly, controls map[string]bool) {
 	reach = map[string]bool{}
 	switch {
 	case r.familyShaped():
@@ -264,6 +279,11 @@ func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool) 
 				if ok(slug) && slices.Contains(s.Open, slug) {
 					delete(reach, slug)
 					readOnly = setAdd(readOnly, slug)
+				}
+			}
+			for slug := range granted {
+				if r.tabReaches(s, fenced, slug) {
+					reach[slug] = true
 				}
 			}
 		}
@@ -695,13 +715,14 @@ type RestrictedEntry struct {
 	Exclude []string // sorted
 	Only    []string // sorted
 	// Family is a family-shaped entry's fenced family ("" for every other
-	// entry); Compartments, Control, Open and OpenRead its lists, sorted, and
+	// entry); Compartments, Control, Open, OpenRead and Grantable its lists, sorted, and
 	// Tighten whether it may confirm the family's pure tightenings.
 	Family       string
 	Compartments []string
 	Control      []string
 	Open         []string
 	OpenRead     []string
+	Grantable    []string
 	Tighten      bool
 	Disabled     bool
 }
@@ -734,7 +755,7 @@ func (p *Policy) RestrictedEntries() []RestrictedEntry {
 func restrictedEntry(a Account, relay string, rule reachRule, disabled bool) RestrictedEntry {
 	e := RestrictedEntry{Account: a, Relay: relay, Only: slices.Clone(rule.only), Family: rule.family,
 		Compartments: slices.Clone(rule.compartments), Control: slices.Clone(rule.control), Open: slices.Clone(rule.open),
-		OpenRead: slices.Clone(rule.openRead), Tighten: rule.tighten, Disabled: disabled}
+		OpenRead: slices.Clone(rule.openRead), Grantable: slices.Clone(rule.grantable), Tighten: rule.tighten, Disabled: disabled}
 	if len(rule.exclude) > 0 {
 		e.Exclude = slices.Sorted(maps.Keys(rule.exclude))
 	}
@@ -823,7 +844,7 @@ func (p *Policy) entryReach(e RestrictedEntry, s ReachStates) (reach, readOnly, 
 	if !known {
 		return nil, nil, nil, false
 	}
-	reach, readOnly, controls = rule.reachIn(s, func(slug string) bool { return slug != "" && !p.ownerLocked[slug] }, true)
+	reach, readOnly, controls = rule.reachIn(s, func(slug string) bool { return slug != "" && !p.ownerLocked[slug] }, true, nil)
 	return reach, readOnly, controls, true
 }
 

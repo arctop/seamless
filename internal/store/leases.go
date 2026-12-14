@@ -166,6 +166,11 @@ type AccessApproval struct {
 	// (migration 039): both "" (a process or a session asked) or both set.
 	// Holder derives the row's holder from them and the columns above.
 	ConversationClient, ConversationID string
+	// Account is the restricted account a tab request asks for (migration
+	// 075; plan dispatcher-hub, DA-T3): a grant request one agent tab of a
+	// family-shaped account filed for a project its entry lists under
+	// grantable. "" for every other request.
+	Account string
 
 	DecidedAt *time.Time
 	DecidedBy string
@@ -274,7 +279,8 @@ func CreateAccessApproval(ctx context.Context, db *sql.DB, req AccessRequest, no
 
 const approvalCols = `id, project_slug, kind, challenge, status, requested_at, expires_at, lease_seconds,
 	peer_uid, peer_pid, process_key, program, session_id, session_name, cwd, repo, model, reason,
-	decided_at, decided_by, lease_id, from_project, requested_access, carry, conversation_client, conversation_id`
+	decided_at, decided_by, lease_id, from_project, requested_access, carry, conversation_client, conversation_id,
+	account`
 
 func scanApproval(row interface{ Scan(...any) error }) (AccessApproval, error) {
 	var (
@@ -288,7 +294,7 @@ func scanApproval(row interface{ Scan(...any) error }) (AccessApproval, error) {
 	if err := row.Scan(&a.ID, &a.Project, &a.Kind, &a.Challenge, &a.Status, &requested, &expires, &leaseSecs,
 		&uid, &pid, &a.ProcessKey, &a.Program, &a.SessionID, &a.SessionName, &a.CWD, &a.Repo, &a.Model, &a.Reason,
 		&decided, &a.DecidedBy, &a.LeaseID, &a.FromProject, &a.RequestedAccess, &carry,
-		&a.ConversationClient, &a.ConversationID); err != nil {
+		&a.ConversationClient, &a.ConversationID, &a.Account); err != nil {
 		return AccessApproval{}, err
 	}
 	var err error

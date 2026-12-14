@@ -46,6 +46,9 @@ func TestEventSummary_ConsoleLocks(t *testing.T) {
 		{"no counts", core.EventAccessRevoked,
 			map[string]any{"reason": "other"},
 			"ended access early (other)"},
+		{"a tab's grant ran its length", core.EventAccessExpired,
+			map[string]any{"account": "_example_dispatch", "grant": "01KX0000000000000000000G01"},
+			"an agent tab's grant ran its length (_example_dispatch)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.want, eventSummary(core.Event{Kind: tc.kind, Payload: tc.payload}))

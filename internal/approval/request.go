@@ -304,6 +304,10 @@ type Facts struct {
 	// the duration chosen. Absent for a lock's own request, which is nothing
 	// else.
 	Locked bool `json:"locked,omitempty"`
+	// Account is the restricted account a tab request was filed for (plan
+	// dispatcher-hub, DA-T3; tab.go): the grant opens Project, read and
+	// write, to that account's one agent tab. Absent for every other request.
+	Account string `json:"account,omitempty"`
 }
 
 // SelfReportedNote says, on every approval surface that shows them, that the
@@ -343,6 +347,9 @@ const (
 	WarnRelay = "relay"
 )
 
+// WarnTab (tab.go) is a restricted account's tab request: the line says who
+// the grant opens the project to, until when, and which proofs approve it.
+
 // WarningOrder is the order the facts serve their warnings in, most serious
 // first: a surface that shows only the first few (the Touch ID prompt shows
 // three) shows these. Reach comes first, then whether the ask is the agent's
@@ -356,6 +363,8 @@ const (
 //   - relay: the agent runs on another computer, named here, whose relay
 //     reported the process and its program: every other fact about the asker
 //     is that computer's;
+//   - tab: a restricted account's agent tab asks to read and write inside the
+//     project, and only a passkey or the owner's terminal approves it;
 //   - move: an approved move takes the agent into the project for good, with
 //     everything it carries, and out of every place it could write before;
 //   - copy_into: an approved read lets the project's content leave, into
@@ -371,8 +380,8 @@ const (
 //   - refresh: the agent holds a lease on the project already; approving
 //     replaces it and adds no reach.
 var WarningOrder = []string{
-	WarnAnchorIsShell, WarnAnchorRuntime, WarnRelay, WarnMove, WarnCopyInto, WarnTainted, WarnOtherPending, WarnCWDOutside, WarnNoSession,
-	WarnRefreshOfLease,
+	WarnAnchorIsShell, WarnAnchorRuntime, WarnRelay, WarnTab, WarnMove, WarnCopyInto, WarnTainted, WarnOtherPending, WarnCWDOutside,
+	WarnNoSession, WarnRefreshOfLease,
 }
 
 // warningRank is a warning's place in WarningOrder; a code it does not list
@@ -1121,6 +1130,11 @@ func (s *Service) prove(ctx context.Context, a store.AccessApproval, facts Facts
 		}
 		return row.ID, nil
 	case ProofTouchID:
+		if a.Account != "" {
+			// A tab request (tab.go): the asking agent runs in a restricted
+			// account, so only the owner's own proofs approve it.
+			return "", ErrTouchIDTab
+		}
 		row, err := store.ApproverByID(ctx, s.cfg.DB, d.Proof.CredentialID)
 		if err != nil || row.Kind != store.ApproverTouchID {
 			return "", fmt.Errorf("%w: no such Touch ID key", ErrTouchIDKey)
@@ -1271,10 +1285,17 @@ func (s *Service) Page(id string) string {
 // "" (no request yet) Passkey says whether a page would be one. The owner's
 // own terminal is always a way and is not part of it. A lookup that fails
 // leaves its path out: a remedy may offer less, never a path that is not
-// there.
+// there. A restricted account's tab request (tab.go) is never offered Touch
+// ID: its key lives in the owner's account, and the asking agent runs in
+// another.
 func (s *Service) Ways(ctx context.Context, id string) access.Ways {
 	var w access.Ways
-	if keys, err := store.ApproverCredentials(ctx, s.cfg.DB, store.ApproverTouchID); err == nil && len(keys) > 0 {
+	tab := access.AccountOf(ctx) != ""
+	if id != "" && !tab {
+		a, err := store.AccessApprovalByID(ctx, s.cfg.DB, id)
+		tab = err != nil || a.Account != ""
+	}
+	if keys, err := store.ApproverCredentials(ctx, s.cfg.DB, store.ApproverTouchID); err == nil && len(keys) > 0 && !tab {
 		w.TouchID = true
 	}
 	if s.PasskeysOn() && len(s.cfg.Origins) > 0 {

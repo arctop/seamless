@@ -159,6 +159,7 @@ func TestOpenRead_NewRefusesWideningShapes(t *testing.T) {
 		{Account: "_example_dispatch", Only: []string{frApp}, OpenRead: []string{frOpen}},
 		{Account: "_example_dispatch", Family: frFamily, Open: []string{frOpen}, OpenRead: []string{frOpen}},
 		{Account: "_example_dispatch", Family: frFamily, Compartments: []string{frVault}, OpenRead: []string{frVault}},
+		{Account: "_example_dispatch", Family: frFamily, Grantable: []string{frOpen}, OpenRead: []string{frOpen}},
 		{Account: "_example_dispatch", Family: frFamily, Control: []string{frLedger}, OpenRead: []string{" " + frLedger}},
 	} {
 		_, err := New(config.PeerAuth{Enabled: true, Owner: "owner", Restricted: []config.RestrictedAccount{e}}, frResolve)
@@ -187,7 +188,7 @@ func TestOpenRead_NewRefusesWideningShapes(t *testing.T) {
 func TestOpenRead_OverlapWithOpenFailsClosed(t *testing.T) {
 	rule := newReachRule(shapeFields{family: frFamily, open: []string{frOpen}, openRead: []string{frOpen}})
 	keep := func(slug string) bool { return slug != "" }
-	reach, readOnly, _ := rule.reachIn(orStates(true), keep, true)
+	reach, readOnly, _ := rule.reachIn(orStates(true), keep, true, nil)
 	require.False(t, reach[frOpen], "never written")
 	require.True(t, readOnly[frOpen])
 }

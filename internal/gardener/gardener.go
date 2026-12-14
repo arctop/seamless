@@ -377,8 +377,8 @@ func (r PassResult) OK() bool { return len(r.Failed) == 0 }
 
 // Housekeep is the daemon's upkeep, run on the schedule whether or not the
 // proposal passes are on: it refreshes retrieval stats, latches utility
-// ranking, prunes old tool events, reaps idle sessions and settles the pending
-// proposals that went moot. Each step is best-effort: a failure is logged and
+// ranking, prunes old tool events, reaps idle sessions, records the tab
+// grants' expiries and settles the pending proposals that went moot. Each step is best-effort: a failure is logged and
 // the next step runs.
 func (s *Service) Housekeep(ctx context.Context) {
 	// Staleness reads last-injected/last-read from retrieval_stats, a projection
@@ -410,6 +410,10 @@ func (s *Service) Housekeep(ctx context.Context) {
 	// explicit session_starts whose agent never ended them). Keeps the "active" set
 	// honest -- the only reliable close for these, since no hook fires on a kill.
 	s.reapStaleSessions(ctx)
+
+	// Record access.expired for the tab grants whose end passed unrevoked
+	// and unjudged since (tab_grants.go).
+	s.recordTabExpiries(ctx)
 
 	// Read the usage of the Claude Code conversations whose sessions ended
 	// without their SessionEnd harvest, those just reaped among them, where

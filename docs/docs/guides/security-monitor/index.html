@@ -507,6 +507,12 @@ not:</p>
 <td><code>blocked</code></td>
 </tr>
 <tr>
+<td><code>access.expired</code></td>
+<td><code>auth</code></td>
+<td><code>low</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
 <td><code>memory.held</code></td>
 <td><code>agent</code></td>
 <td><code>medium</code></td>
@@ -671,6 +677,28 @@ project's always is. What its frames carry:</p>
 <tr>
 <td><code>access.console_lock_failed</code></td>
 <td><code>action</code> and <code>reason</code>: <code>mismatch</code> (the finish named another project or direction than its ceremony's), <code>assertion</code>, <code>credential</code> (a passkey that is not enrolled), <code>counter</code>, <code>race</code> (another use of the passkey came first), <code>state</code> (the project changed since the ceremony began) or <code>error</code>. Only a ceremony that began records one</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The grant you give one agent tab of a restricted account
+(<a href="../../guides/family-fences/#tab-grants">tab grants</a>) ends at the tab's session
+end, recorded as <code>access.revoked</code> with reason <code>session_ended</code>, or when its
+length runs out. That end is recorded as <code>access.expired</code>, once per grant:
+by the first judgment of the tab's requests after it or by the daemon's
+upkeep, whichever comes first. The tab's account is on the frame's actor:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>access.expired</code></td>
+<td><code>item_id</code> (the request), its project as the target (a keyed hash, as a fenced project's always is), <code>grant_id</code>, and <code>ended_at</code>, when the grant's length ran out</td>
 </tr>
 </tbody>
 </table>

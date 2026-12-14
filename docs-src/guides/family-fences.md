@@ -320,7 +320,7 @@ peer_auth:
 `compartments`, `control`, `open`, `open_read` and `tighten` need `family`;
 `only` never goes with `family` or `open_read`; a project is never under both
 `compartments` and `control`, and a project under `open_read` is under none
-of `open`, `compartments` and `control`; and an account listed as a warrant
+of `open`, `compartments`, `control` and `grantable`; and an account listed as a warrant
 executor cannot also be restricted. The file is refused at load otherwise. The reach is judged on
 every request, from the topology and the locks as they stand then. Each
 agent tree of the account is held to the rule: one that read a compartment
@@ -423,6 +423,61 @@ standing flow. Call it with `action=preview` for the change's hash and what it
 moves, in counts, then with `action=confirm`, the same change and that hash.
 A release is refused there: releases are yours, on the console.
 
+### Tab grants: `grantable` {#tab-grants}
+
+A compartment the account's agents need only now and then goes under
+`grantable` instead of `compartments`. No tree of the account reaches it until
+you grant it to one agent tab, for a bounded time:
+
+```yaml
+peer_auth:
+  restricted:
+    - account: _example_dispatch
+      family: example-co
+      grantable: [example-vault, example-ledger]   # asked for by one tab at a time
+```
+
+- **What it may name.** A compartment of the family, or a standalone
+  confidential project. `grantable` needs `family`, and never names a project
+  `compartments`, `open` or `open_read` names. It may name one `control` names: the
+  account then reads that project's tasks through the control view between
+  grants.
+- **The ask.** A tab asks with `access_request project=example-vault`, and a
+  `session_start project=example-vault` refused for want of a grant files the
+  same request. Seamless states the facts itself: the account, the tab's
+  session and its agent process, the project, read and write inside it, and
+  the lengths you may choose (until the tab's session ends, 1 hour or
+  4 hours), each capped by `peer_auth.max_lease`. The agent's reason, at most
+  200 characters, is shown as its own words.
+- **What is refused.** A request for a project not under `grantable` files
+  nothing, in the same neutral words as every shaped entry's refusals. So does
+  a request for a sealed project: a sealed project is reached only by its own
+  sessions.
+- **Your approval.** Your passkey on the request's console page, or
+  `seam approve <id>` in your own terminal. The in-session Touch ID dialog is
+  not offered for it, because its approver key lives in your account, not the
+  agent's. The request's page and the agent's refusal both say so.
+- **While it lasts.** That tab alone (the agent the request named, and the
+  processes it starts) reads and writes the project, and
+  `session_start project=example-vault` binds there. Another tab of the same
+  account does not. A locked grantable project needs no lease besides: the
+  grant is the lock's approval for that tab, with the same end. The tab is held
+  to the clearance rule like any tree, so once it has read the project it
+  writes only inside it: not into the family's plain members, not into the
+  open projects on its list, not into global.
+- **The end.** The grant ends at the tab's SessionEnd (`access.revoked`,
+  reason `session_ended`) or when its length runs out, whichever comes first.
+  It is never extended: a new request is a new approval. An end you did not cut
+  short is recorded once as `access.expired`.
+
+**One tab per compartment visit.** The label only grows: a tab that read the
+project keeps it after the grant ends, and with the project out of its reach
+it writes nowhere at all. Start a new tab for the next piece of work.
+
+Doctor's row for the entry adds `grantable [...]`, each project with its state
+now, and warns for one no grant can open (missing, sealed, a plain member, or
+not fenced). The startup log adds `grantable=`.
+
 ## Proposed tasks and approval
 
 A proposed task is a real task in its plan, held: not ready, not claimable,
@@ -495,6 +550,9 @@ whether it was a release, the proof, the hash you approved - never a
 family's name, a member's project or a task's text. Their fields, and where
 they land in a [metadata feed](/guides/security-monitor/#what-a-frame-carries),
 are in the security monitor guide; a release reads high severity.
+A [tab grant](#tab-grants) that runs its length records `access.expired`,
+once, beside the `access.requested`, `access.granted` and `access.revoked` of
+every grant.
 
 ## Doctor
 

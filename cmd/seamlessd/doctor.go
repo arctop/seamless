@@ -1508,7 +1508,9 @@ func missingEmbedCredential(cfg config.Config) (bool, string) {
 // warrant tools (mcp.WarrantTools; mcp.ToolCountFor). Every other install
 // reads exactly as before.
 func mcpToolsCheck(ctx context.Context, cfg config.Config, db *sql.DB) check {
-	locks := locksProjects(ctx, cfg, db)
+	// A grantable list (DA-T3) registers access_request as a lock does: a
+	// restricted account's agent tab asks through it.
+	locks := locksProjects(ctx, cfg, db) || (cfg.PeerAuth.Enabled && cfg.PeerAuth.HasGrantable())
 	mc := mcp.Config{OfferAccessRequest: mcp.OffersAccessRequest(locks, cfg.PeerAuth.Enabled, cfg.Isolation.Requests),
 		IsolationRequests: cfg.Isolation.Requests}
 	if cfg.PeerAuth.Enabled {

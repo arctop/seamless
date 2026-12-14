@@ -590,6 +590,10 @@ the agent, supplies the facts you will see.
   daemon that locks a project) or `seam access request <project> --reason "..."`
   from its own shell. The reason is at most 200 characters, and you see it quoted
   and labeled as the agent's own words.
+- **An agent tab of a restricted account** asks the same way for a project its
+  entry lists under `grantable`, and only for one
+  ([tab grants](https://thereisnospoon.org/docs/guides/family-fences/#tab-grants)); it is refused, with
+  nothing filed, for any other project and for every sealed one.
 
 `access_request`, and `seam access request --json`, answer with `filed` (true
 when this call filed a new request, false when it found one waiting or the agent
@@ -1081,7 +1085,12 @@ What such an account reaches:
   repository - is not recorded.
 - **No approvals.** It files no access requests, gets no grants, is never
   moved and holds no leases, so nothing it does can open a locked or
-  confidential project.
+  confidential project. The one exception is a family-shaped entry's
+  `grantable` list ([tab grants](https://thereisnospoon.org/docs/guides/family-fences/#tab-grants)): one of
+  its agent tabs may ask for a project listed there, and only your passkey or
+  `seam approve` in your own terminal grants it, to that tab alone and for a
+  bounded time. The in-session Touch ID dialog is never offered for it: the
+  approver key lives in your account, not the agent's.
 
 It is known only through the socket. The kernel names it by its uid, exactly as
 it names you; it never holds the bearer key, and a TCP request is always yours.

@@ -49,6 +49,9 @@ import (
 // hooks). Ended reports a grant revoked before its expiry. Write reports a
 // read-and-write grant (migration 039): it reads like any grant, and also
 // opens its holder's home's outbound fence for its target (WriteGranted).
+// Account names the restricted account a tab grant was given to (plan
+// dispatcher-hub, DA-T3; tabgrant.go), "" for every other grant: only that
+// account's family-shaped chain holds it, and never the owner's.
 type Grant struct {
 	ID           string
 	Project      string
@@ -59,6 +62,7 @@ type Grant struct {
 	Expires      time.Time
 	Ended        bool
 	Write        bool
+	Account      string
 }
 
 // Grants is one request's judged state: the live grants and the projects a
