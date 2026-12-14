@@ -86,6 +86,8 @@ func (s *Server) exposedTools(ctx context.Context, tools []mcp.Tool) []mcp.Tool 
 	tools = s.offerTriggers(ctx, tools)
 	// family_change is the tightening account's alone (tools_family.go).
 	tools = s.offerFamilyChange(ctx, tools)
+	// board_conversation follows the message board's switch (tools_board_conversation.go).
+	tools = s.offerBoardConversation(ctx, tools)
 	hidden := features.HiddenTools(s.effectiveFeatures(ctx))
 	if len(hidden) == 0 {
 		return tools

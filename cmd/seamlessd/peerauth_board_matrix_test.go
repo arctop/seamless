@@ -251,7 +251,7 @@ func (r *bmRig) edge(t *testing.T, from, to, channel string, pass ...string) {
 	t.Helper()
 	account := r.sess[from].Account
 	if account == "" {
-		account = "owner-account"
+		account = "an agent in the owner's account"
 	}
 	for _, typ := range bmTypes {
 		before := bmMessages(t, r.db)
@@ -382,7 +382,7 @@ func TestBoardMatrix_EveryEdgeAcrossAccounts(t *testing.T) {
 		"fields": map[string]any{"state": "ack", "reason": "control_received"}})
 	blocks := bdBlocks(t, r.as(t, "agent"), "project_list", nil)
 	require.Len(t, blocks, 1)
-	require.Contains(t, blocks[0], `account="owner-account" session="hidden" type="status/1" to="you"`)
+	require.Contains(t, blocks[0], `account="an agent in the owner's account" session="hidden" type="status/1" to="you"`)
 	require.Contains(t, blocks[0], "reply_to: "+id)
 	require.Contains(t, paRefusedText(t, r.as(t, "vault"), "board_post", map[string]any{"reply_to": id, "text": "done"}),
 		"takes only typed status messages")
@@ -393,7 +393,7 @@ func TestBoardMatrix_EveryEdgeAcrossAccounts(t *testing.T) {
 	bmOK(t, r.as(t, "web"), "board_post", bmPost("channel:m-co", "text"))
 	ac := r.prompt(t, r.agent.URL, bmAgentProc, "bm-agent", "/work/app")
 	require.Contains(t, ac, `<seam-message id="`)
-	require.Contains(t, ac, `account="owner-account" session="hidden" type="text" to="channel m-co"`)
+	require.Contains(t, ac, `account="an agent in the owner's account" session="hidden" type="text" to="channel m-co"`)
 	require.Empty(t, bdBlocks(t, r.as(t, "agent"), "project_list", nil))
 
 	for name, s := range r.sess {

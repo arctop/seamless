@@ -99,6 +99,15 @@ func boardLimitRefusal(err error, c boardContent, to string, kind store.BoardRec
 	case le.Reason == store.BoardLimitRate:
 		r.msg = fmt.Sprintf("this session posted %d messages in the last %s, the most the board takes: wait, or say "+
 			"more in one message", le.Count, window)
+	case le.Reason == store.BoardLimitConversation && le.Scope == "text":
+		r.msg = fmt.Sprintf("this message is %d bytes, and %s takes at most %d in one text message: say it in "+
+			"fewer words", le.Count, to, le.Limit)
+	case le.Reason == store.BoardLimitConversation && le.Scope == "bytes":
+		r.msg = fmt.Sprintf("%s has carried %d bytes, and takes at most %d in all: it carries nothing more; ask "+
+			"the owner for a new conversation if one is needed", to, le.Count, le.Limit)
+	case le.Reason == store.BoardLimitConversation:
+		r.msg = fmt.Sprintf("%s has carried %d messages, the most it takes: it carries nothing more; ask the owner "+
+			"for a new conversation if one is needed", to, le.Count)
 	default:
 		r.msg = fmt.Sprintf("%s already has %d messages waiting, the most the board holds for one session: wait for "+
 			"it to read them, or reach it another way", to, le.Count)
@@ -125,6 +134,9 @@ func (s *Server) recordBoardPosted(ctx context.Context, m store.BoardMessage, re
 	if m.NeedsOwner {
 		payload["needs_owner"] = true
 	}
+	if m.Conversation != "" {
+		payload["conversation"] = m.Conversation
+	}
 	s.record(ctx, core.EventBoardPosted, m.Sender.Session, m.Sender.Project, m.ID, payload)
 }
 
@@ -132,10 +144,14 @@ func (s *Server) recordBoardPosted(ctx context.Context, m store.BoardMessage, re
 // hook, a tool result or board_read, filed in the recipient's home: the
 // recipient acted, in its own call.
 func (s *Server) recordBoardDelivered(ctx context.Context, rec core.Session, m store.BoardMessage, via string) {
-	s.record(ctx, core.EventBoardDelivered, rec.ID, rec.ProjectSlug, m.ID, map[string]any{
+	payload := map[string]any{
 		"message": m.ID, "msg_type": string(m.Type), "to": string(m.ToKind), "to_session": rec.ID,
 		"from_session": m.Sender.Session, "via": via,
-	})
+	}
+	if m.Conversation != "" {
+		payload["conversation"] = m.Conversation
+	}
+	s.record(ctx, core.EventBoardDelivered, rec.ID, rec.ProjectSlug, m.ID, payload)
 }
 
 // recordBoardRefused records board.refused for r, filed under the sender
@@ -163,10 +179,13 @@ func (s *Server) recordBoardRefused(ctx context.Context, sender core.Session, r 
 	if r.toSession != "" {
 		payload["to_session"] = r.toSession
 	}
+	if r.conversation != "" {
+		payload["conversation"] = r.conversation
+	}
 	if suppressed > 0 {
 		payload["suppressed"] = suppressed
 	}
-	if r.reason == boardRefusedEdgeChanged {
+	if r.reason == boardRefusedEdgeChanged || (r.reason == boardRefusedConversationEnded && r.toSession != "") {
 		// Judged in the recipient's call: the event is the sender's, so the
 		// request's own principal (the recipient's) must not stamp it.
 		ctx = access.WithView(context.WithoutCancel(ctx), access.View{})

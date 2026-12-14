@@ -1161,6 +1161,8 @@ func (h *Handler) endedSession(ctx context.Context, client Client, sess core.Ses
 	if _, _, berr := store.EndBoardSession(ctx, h.db, sess.ID, now); berr != nil {
 		h.recordHookError(ctx, "session-end-board", client, berr, "session", sess.ID)
 	}
+	// Its board conversations end with it (session_ended), each recorded.
+	h.recordBoardConversationEnds(ctx, client, now)
 	if h.revokeLeases != nil {
 		if _, lerr := h.revokeLeases(ctx, sess.ID); lerr != nil {
 			h.recordHookError(ctx, "session-end-revoke-leases", client, lerr, "session", sess.ID)

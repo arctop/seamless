@@ -781,6 +781,8 @@ func (s *Server) handleSessionEnd(ctx context.Context, req mcp.CallToolRequest) 
 	if _, _, err := store.EndBoardSession(ctx, s.cfg.DB, sess.ID, now); err != nil {
 		return errResult("session_end", err)
 	}
+	// Its board conversations end with it (session_ended), each recorded.
+	s.settleBoardConversations(ctx)
 	// The session's leases on locked projects end with it, and its read
 	// grants.
 	s.revokeSessionLeases(ctx, sess.ID)
