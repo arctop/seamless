@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#two-settings-isolation-and-the-lock">Two settings: isolation and the lock</a></li><li class="lvl-3"><a href="#lock-from-the-console-or-force-lock-in-the-file">Lock from the console, or force lock in the file</a></li><li class="lvl-2"><a href="#how-it-decides">How it decides</a></li><li class="lvl-2"><a href="#configure-it">Configure it</a></li><li class="lvl-2"><a href="#deploy-it-the-daemon-runs-as-its-own-account">Deploy it: the daemon runs as its own account</a></li><li class="lvl-2"><a href="#connect-the-owner">Connect the owner</a></li><li class="lvl-2"><a href="#enroll-an-approver">Enroll an approver</a></li><li class="lvl-3"><a href="#the-passkey-origin">The passkey origin</a></li><li class="lvl-2"><a href="#requests">Requests</a></li><li class="lvl-2"><a href="#approve-three-paths-one-core">Approve: three paths, one core</a></li><li class="lvl-2"><a href="#leases-and-the-process-tree">Leases and the process tree</a></li><li class="lvl-3"><a href="#agents-on-another-computer-relays">Agents on another computer: relays</a></li><li class="lvl-2"><a href="#read-grants-and-the-advisory-tier">Read grants and the advisory tier</a></li><li class="lvl-3"><a href="#under-peer-auth">Under peer_auth</a></li><li class="lvl-3"><a href="#without-peer-auth-the-advisory-tier">Without peer_auth: the advisory tier</a></li><li class="lvl-3"><a href="#what-the-switch-changes-about-the-binding-limit">What the switch changes about the binding limit</a></li><li class="lvl-2"><a href="#restricted-local-accounts">Restricted local accounts</a></li><li class="lvl-3"><a href="#shaping-an-accounts-reach">Shaping an account&#39;s reach</a></li><li class="lvl-3"><a href="#repo-locks">Repo locks</a></li><li class="lvl-2"><a href="#verify">Verify</a></li><li class="lvl-2"><a href="#what-changes-with-peer-auth-on">What changes with peer_auth on</a></li><li class="lvl-3"><a href="#updates">Updates</a></li><li class="lvl-3"><a href="#restore">Backups and restore</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#move-an-existing-install-over">Move an existing install over</a></li><li class="lvl-3"><a href="#in-one-command">In one command</a></li><li class="lvl-3"><a href="#by-hand">By hand</a></li><li class="lvl-3"><a href="#roll-back">Roll back</a></li>
+      <li class="lvl-2"><a href="#two-settings-isolation-and-the-lock">Two settings: isolation and the lock</a></li><li class="lvl-3"><a href="#lock-from-the-console-or-force-lock-in-the-file">Lock from the console, or force lock in the file</a></li><li class="lvl-2"><a href="#how-it-decides">How it decides</a></li><li class="lvl-2"><a href="#configure-it">Configure it</a></li><li class="lvl-2"><a href="#deploy-it-the-daemon-runs-as-its-own-account">Deploy it: the daemon runs as its own account</a></li><li class="lvl-2"><a href="#connect-the-owner">Connect the owner</a></li><li class="lvl-2"><a href="#enroll-an-approver">Enroll an approver</a></li><li class="lvl-3"><a href="#the-passkey-origin">The passkey origin</a></li><li class="lvl-2"><a href="#requests">Requests</a></li><li class="lvl-2"><a href="#approve-three-paths-one-core">Approve: three paths, one core</a></li><li class="lvl-3"><a href="#a-board-conversation">A board conversation</a></li><li class="lvl-2"><a href="#leases-and-the-process-tree">Leases and the process tree</a></li><li class="lvl-3"><a href="#agents-on-another-computer-relays">Agents on another computer: relays</a></li><li class="lvl-2"><a href="#read-grants-and-the-advisory-tier">Read grants and the advisory tier</a></li><li class="lvl-3"><a href="#under-peer-auth">Under peer_auth</a></li><li class="lvl-3"><a href="#without-peer-auth-the-advisory-tier">Without peer_auth: the advisory tier</a></li><li class="lvl-3"><a href="#what-the-switch-changes-about-the-binding-limit">What the switch changes about the binding limit</a></li><li class="lvl-2"><a href="#restricted-local-accounts">Restricted local accounts</a></li><li class="lvl-3"><a href="#shaping-an-accounts-reach">Shaping an account&#39;s reach</a></li><li class="lvl-3"><a href="#repo-locks">Repo locks</a></li><li class="lvl-2"><a href="#verify">Verify</a></li><li class="lvl-2"><a href="#what-changes-with-peer-auth-on">What changes with peer_auth on</a></li><li class="lvl-3"><a href="#updates">Updates</a></li><li class="lvl-3"><a href="#restore">Backups and restore</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#move-an-existing-install-over">Move an existing install over</a></li><li class="lvl-3"><a href="#in-one-command">In one command</a></li><li class="lvl-3"><a href="#by-hand">By hand</a></li><li class="lvl-3"><a href="#roll-back">Roll back</a></li>
     </ul>
   </details>
   <p><a href="../../concepts/project-isolation/">Project isolation</a> keeps agents working on one
@@ -1046,6 +1046,46 @@ ends with the request still pending, the remedy says how it ended and which path
 are left.</p>
 <p>The durations are: until the session ends (the default, at most
 <code>peer_auth.max_lease</code>), 1 hour, or 4 hours, each capped by <code>max_lease</code>.</p>
+<h3 id="a-board-conversation">A board conversation</h3>
+<p>A <a href="../../guides/message-board/#conversations-across-a-fence">board conversation</a> is
+one agent session asking to send free text to, and hear from, one session in
+another project, across the fence between them (<code>board_conversation action=request</code>, offered under peer_auth while the message board is on). It
+waits as <code>C-XXXX</code>, and only two of the paths above open it:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>The proof</th>
+<th>What you choose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The conversation's page (<code>/console/board/conversations/&lt;id&gt;</code>, from the Board screen)</td>
+<td>a passkey</td>
+<td>the session, among the project's live ones; the duration; the release</td>
+</tr>
+<tr>
+<td><code>seam approve C-XXXX</code></td>
+<td><code>sudo -k</code> to the daemon's account</td>
+<td>the same, at the prompts</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The approval dialog and Touch ID never open one, and neither can an agent or a
+restricted account. The page shows the requester's session, account and home,
+its reason quoted as the agent's own words, and the project asked into with
+each of its live sessions; the session the agent named, if any, is only a
+suggestion. The <strong>release</strong> is unchecked unless you check it: with it, what the
+requester hears may also go into its own home's unit, each write stamped with
+the conversation. Your passkey (or the <code>seamlessd approve</code> that <code>seam approve</code>
+runs) signs the session, the duration and the release with the facts' digest,
+so a choice changed after you saw it is refused. Either path denies it too; the
+page closes an open one, with a passkey, and so can either of its two
+sessions. A request nobody decides lapses after 15 minutes, and nothing
+extends one that is open.</p>
 <h2 id="leases-and-the-process-tree">Leases and the process tree</h2>
 <p>An approval is a <strong>lease</strong> on one agent process. It covers that process and every
 process it started: the MCP bridge, <code>seam</code> commands, the hooks and the agent's own
@@ -2130,7 +2170,7 @@ wherever step 10 put it, is the fallback if anything in the move went wrong.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#two-settings-isolation-and-the-lock">Two settings: isolation and the lock</a></li><li class="lvl-3"><a href="#lock-from-the-console-or-force-lock-in-the-file">Lock from the console, or force lock in the file</a></li><li class="lvl-2"><a href="#how-it-decides">How it decides</a></li><li class="lvl-2"><a href="#configure-it">Configure it</a></li><li class="lvl-2"><a href="#deploy-it-the-daemon-runs-as-its-own-account">Deploy it: the daemon runs as its own account</a></li><li class="lvl-2"><a href="#connect-the-owner">Connect the owner</a></li><li class="lvl-2"><a href="#enroll-an-approver">Enroll an approver</a></li><li class="lvl-3"><a href="#the-passkey-origin">The passkey origin</a></li><li class="lvl-2"><a href="#requests">Requests</a></li><li class="lvl-2"><a href="#approve-three-paths-one-core">Approve: three paths, one core</a></li><li class="lvl-2"><a href="#leases-and-the-process-tree">Leases and the process tree</a></li><li class="lvl-3"><a href="#agents-on-another-computer-relays">Agents on another computer: relays</a></li><li class="lvl-2"><a href="#read-grants-and-the-advisory-tier">Read grants and the advisory tier</a></li><li class="lvl-3"><a href="#under-peer-auth">Under peer_auth</a></li><li class="lvl-3"><a href="#without-peer-auth-the-advisory-tier">Without peer_auth: the advisory tier</a></li><li class="lvl-3"><a href="#what-the-switch-changes-about-the-binding-limit">What the switch changes about the binding limit</a></li><li class="lvl-2"><a href="#restricted-local-accounts">Restricted local accounts</a></li><li class="lvl-3"><a href="#shaping-an-accounts-reach">Shaping an account&#39;s reach</a></li><li class="lvl-3"><a href="#repo-locks">Repo locks</a></li><li class="lvl-2"><a href="#verify">Verify</a></li><li class="lvl-2"><a href="#what-changes-with-peer-auth-on">What changes with peer_auth on</a></li><li class="lvl-3"><a href="#updates">Updates</a></li><li class="lvl-3"><a href="#restore">Backups and restore</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#move-an-existing-install-over">Move an existing install over</a></li><li class="lvl-3"><a href="#in-one-command">In one command</a></li><li class="lvl-3"><a href="#by-hand">By hand</a></li><li class="lvl-3"><a href="#roll-back">Roll back</a></li>
+      <li class="lvl-2"><a href="#two-settings-isolation-and-the-lock">Two settings: isolation and the lock</a></li><li class="lvl-3"><a href="#lock-from-the-console-or-force-lock-in-the-file">Lock from the console, or force lock in the file</a></li><li class="lvl-2"><a href="#how-it-decides">How it decides</a></li><li class="lvl-2"><a href="#configure-it">Configure it</a></li><li class="lvl-2"><a href="#deploy-it-the-daemon-runs-as-its-own-account">Deploy it: the daemon runs as its own account</a></li><li class="lvl-2"><a href="#connect-the-owner">Connect the owner</a></li><li class="lvl-2"><a href="#enroll-an-approver">Enroll an approver</a></li><li class="lvl-3"><a href="#the-passkey-origin">The passkey origin</a></li><li class="lvl-2"><a href="#requests">Requests</a></li><li class="lvl-2"><a href="#approve-three-paths-one-core">Approve: three paths, one core</a></li><li class="lvl-3"><a href="#a-board-conversation">A board conversation</a></li><li class="lvl-2"><a href="#leases-and-the-process-tree">Leases and the process tree</a></li><li class="lvl-3"><a href="#agents-on-another-computer-relays">Agents on another computer: relays</a></li><li class="lvl-2"><a href="#read-grants-and-the-advisory-tier">Read grants and the advisory tier</a></li><li class="lvl-3"><a href="#under-peer-auth">Under peer_auth</a></li><li class="lvl-3"><a href="#without-peer-auth-the-advisory-tier">Without peer_auth: the advisory tier</a></li><li class="lvl-3"><a href="#what-the-switch-changes-about-the-binding-limit">What the switch changes about the binding limit</a></li><li class="lvl-2"><a href="#restricted-local-accounts">Restricted local accounts</a></li><li class="lvl-3"><a href="#shaping-an-accounts-reach">Shaping an account&#39;s reach</a></li><li class="lvl-3"><a href="#repo-locks">Repo locks</a></li><li class="lvl-2"><a href="#verify">Verify</a></li><li class="lvl-2"><a href="#what-changes-with-peer-auth-on">What changes with peer_auth on</a></li><li class="lvl-3"><a href="#updates">Updates</a></li><li class="lvl-3"><a href="#restore">Backups and restore</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#move-an-existing-install-over">Move an existing install over</a></li><li class="lvl-3"><a href="#in-one-command">In one command</a></li><li class="lvl-3"><a href="#by-hand">By hand</a></li><li class="lvl-3"><a href="#roll-back">Roll back</a></li>
     </ul>
   </aside>
   

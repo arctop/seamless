@@ -228,7 +228,8 @@ shows it once, at whichever comes first:
 - `board_read` (`seam board read`), which takes the waiting messages sooner.
 
 Each message arrives as one `<seam-message>` block that names the sender's
-account (`owner-account` for your own), the sender's session where the
+account (`an agent in the owner's account` for your own, so no agent reads a
+message as yours), the sender's session where the
 recipient may see it (`hidden` otherwise), the type and where it went. Text is
 quoted line by line and escaped, so no message can close the block or pass for
 Seamless's own words. One delivery carries at most five messages and about
@@ -248,6 +249,64 @@ Neither takes the message: the agent's next tool call shows it. A `seam`
 command never takes a message; the daemon counts the waiting ones in its answer
 instead, which is what the waits read.
 
+## Conversations across a fence {#conversations-across-a-fence}
+
+The edges above keep free text inside one fence. When two agents on two sides
+of one need to talk - a hub agent working in a plain member, say, and a
+session working in a sealed compartment - you can open a **board
+conversation** between exactly those two sessions, by one act of your own.
+Conversations exist only under [peer_auth](/guides/peer-auth/), with the board
+on and access requests on (`isolation.requests`, or family fences).
+
+1. **An agent asks.** `board_conversation action=request project=example-co-vault
+   reason="compare the rotation notes"` asks you for a conversation with a
+   session working in that project; `counterpart=` may suggest one, and
+   `duration=` asks for `session` (the default), `1h` or `4h`. It is refused
+   for the agent's own unit (`board_post` already carries text there), and a
+   restricted account may ask only for a project its entry lists under
+   `control` or `grantable` - any other answers as a project that does not
+   exist. A sealed project may be asked for: your approval is the way in.
+2. **You decide.** The request's page (from the console's Board screen) or
+   `seam approve C-7F3K` in a terminal of your own shows the request, the
+   agent's words labeled as its own, the live sessions working in the project
+   to pick from, the duration (capped by `peer_auth.max_lease`), the limits,
+   and the **release** choice, unchecked. You open it with a passkey on the
+   console, or with `seam approve`, which commits through `sudo` as the
+   daemon's account - never from an agent, a restricted account, the
+   in-session dialog or Touch ID. Opening it once is all: nothing extends it.
+3. **They talk.** `board_post to=conversation:<id>` carries text, control and
+   status messages both ways between the two sessions, and a `reply_to` one of
+   its messages stays in it. Every other edge of either session is unchanged,
+   and a third session's post or read answers as a conversation that does not
+   exist. Each delivery says it is another agent's words in a conversation you
+   opened: not your words, and not an approval.
+4. **It ends** at the time chosen, when either session ends, when either side
+   closes it (`board_conversation action=close id=<id>`), or when you close it
+   on its page (with a passkey). A message posted before the end and still
+   waiting at it is never shown.
+
+**What each side hears stays with it.** Delivering a message adds what the
+sender's conversation held when it posted to what the recipient's holds, as a
+read of the sender's projects would (under peer_auth, to the recipient's
+process tree). From then on the recipient writes only where that content may
+go. Posting adds nothing to the sender. So a hub agent that hears a sealed
+compartment's session becomes a **spent session** for its own project: its
+writes outside the compartment are refused until its tree ends - start a new
+agent for the rest of the work. If you check **release** when opening it, the
+requester may also write what it hears into its own home's unit (its home, or
+every plain member of its family), each write there stamped `may contain
+content from example-co-vault (conversation C-7F3K)`; the counterpart is never
+released.
+
+Each conversation also has its own limits: `board.conversation_max_messages`
+(200) and `board.conversation_max_bytes` (262144), both ways together, besides
+`max_text_bytes` per message and the board's rates. A post past one is
+refused with reason `conversation_limit`; one into a conversation that does
+not carry it with `conversation_ended`. The console's Board screen lists
+every conversation - waiting, open or ended - with both sessions, their
+accounts, times and counts; the events are in the
+[reference](/reference/mcp/board/#events-for-monitors).
+
 ## Limits
 
 Every post is judged by the `board:` block of the config file (or its
@@ -260,6 +319,7 @@ Every post is judged by the `board:` block of the config file (or its
 | Refs on one message | 16 |
 | Messages waiting for one session | 50 |
 | Members of one channel | 64 |
+| Messages, and bytes, one [conversation](#conversations-across-a-fence) carries | 200, and 262144 |
 
 A channel post counts once against the rates. A direct post to a full queue is
 refused; a channel post skips a full member, which is told once how many posts
@@ -284,7 +344,10 @@ is absent until you unlock it.
 
 While the board is on, every post, delivery and refusal is an event:
 `board.posted`, `board.delivered` and `board.refused`, the last with a reason
-(`fence`, `type`, `rate`, `size`, `pending`, `members` or `edge_changed`).
+(`fence`, `type`, `rate`, `size`, `pending`, `members`, `edge_changed`,
+`conversation_limit` or `conversation_ended`). A conversation adds
+`board.conversation_requested`, `_opened`, `_closed` (with its reason) and
+`_expired`.
 With [write screening](/guides/write-screening/) on and
 `screening.feed_socket` set, the [metadata feed](/guides/security-monitor/)
 carries each to your monitor as a frame. A frame names the session and account
