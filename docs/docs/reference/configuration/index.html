@@ -1421,6 +1421,16 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 <td>duration</td>
 <td>-</td>
 </tr>
+<tr>
+<td><code>board.conversation_max_messages</code></td>
+<td>int</td>
+<td><code>200</code></td>
+</tr>
+<tr>
+<td><code>board.conversation_max_bytes</code></td>
+<td>int</td>
+<td><code>262144</code></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -2285,6 +2295,15 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # message; otherwise at least 24h.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_RETENTION</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   retention: 0</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # A board conversation (under peer_auth: two named sessions on two sides</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # of a fence, opened by the owner alone) carries at most this many</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # messages, both ways together (at most 100000).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_MESSAGES</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   conversation_max_messages: 200</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # ...and at most this many bytes of messages in all (at most 67108864).</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # Each message is held to max_text_bytes too.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_BYTES</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   conversation_max_bytes: 262144</span><span class="w">
 </span></span></span></code></pre></div>
 
 </article>

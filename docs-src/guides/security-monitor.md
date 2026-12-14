@@ -78,25 +78,29 @@ must fit:
 
 - **Codes and kinds:** `kind`, `item_kind`, `tool`, `op`, `hook`, `via`,
   `reason`, `surface`, `change`, `by`, `action`, `status`, `from`, `to`,
-  `where`, `mode`, `step`, `outcome`, `proof`, `msg_type`, `schema`.
+  `where`, `mode`, `step`, `outcome`, `proof`, `msg_type`, `schema`,
+  `end_reason`.
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
-  `dropped`.
+  `dropped`, `message_count` (the messages a board conversation carried).
 - **Flags:** `held`, `quarantined`, `baseline`, `on`, `updated`, `truncated`,
   `is_error`, `ambient`, `favorite`, `matched`, `needs_owner`.
 - **Ids:** `hold_id`, `released_hold_id`, `superseded_by`, `credential_id`,
   `to_session_id` (a board message's recipient), `from_session_id` (a board
   message's sender),
-  `message_id` (a board message), and `item_ids` joined with commas.
+  `message_id` (a board message), `conversation_id` and
+  `counterpart_session_id` (a board conversation and its counterpart), and
+  `item_ids` joined with commas.
 - **Lists of codes, joined with commas:** `verdicts`, `reasons`.
 - **Versions:** `version`, `current_version`.
 
 Beside those, an event's frame has `event_id` and, when the event names an item,
 `item_id`. `access.refused` adds `target_project`, and
 `settings.features_changed` adds one `feature_<name>` flag per feature. The
-message board's events (`board.posted`, `board.delivered`, `board.refused`)
-and what each frame carries are in the
+message board's events (`board.posted`, `board.delivered`, `board.refused`,
+and a board conversation's `board.conversation_requested`, `_opened`,
+`_closed` and `_expired`) and what each frame carries are in the
 [board's reference](/reference/mcp/board/#events-for-monitors); the warrant
 events (`warrant.requested` to `warrant.catalog`), with their class, severity
 and fields, are in the [warrants guide](/guides/warrants/#events).
