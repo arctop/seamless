@@ -71,22 +71,22 @@ func TestBoardEdge_EveryHeldClearanceMustClear(t *testing.T) {
 	clean := holdingIn(t, ctx, &topo, ffCoA)
 	dirty := holdingIn(t, ctx, &topo, ffConf)
 
-	e, err := BoardEdge(ctx, db, ffCoA, ffCoB)
+	e, err := BoardEdge(ctx, db, ffCoA, ffCoB, BoardLeg{})
 	require.NoError(t, err)
 	require.Equal(t, BoardEdgeResult{Class: BoardClassFree, Relation: RelationSameUnit}, e, "nothing held, nothing narrows")
-	e, err = BoardEdge(ctx, db, ffCoA, ffCoB, clean)
+	e, err = BoardEdge(ctx, db, ffCoA, ffCoB, BoardLeg{}, clean)
 	require.NoError(t, err)
 	require.Equal(t, BoardClassFree, e.Class)
 	for _, held := range [][]access.Grants{{dirty}, {clean, dirty}, {dirty, clean}} {
-		e, err = BoardEdge(ctx, db, ffCoA, ffCoB, held...)
+		e, err = BoardEdge(ctx, db, ffCoA, ffCoB, BoardLeg{}, held...)
 		require.NoError(t, err)
 		require.Equal(t, BoardEdgeResult{Class: BoardClassTyped, Why: BoardWhyHeld, Relation: RelationSameUnit}, e)
 	}
 	// The relation's own narrowing comes first: no clearance widens it.
-	e, err = BoardEdge(ctx, db, ffCoA, ffVault, clean)
+	e, err = BoardEdge(ctx, db, ffCoA, ffVault, BoardLeg{}, clean)
 	require.NoError(t, err)
 	require.Equal(t, BoardEdgeResult{Class: BoardClassControl, Why: BoardWhyCompartment, Relation: RelationIntoCompartment}, e)
-	e, err = BoardEdge(ctx, db, ffOpen, ffOpen2, holding(t, ctx))
+	e, err = BoardEdge(ctx, db, ffOpen, ffOpen2, BoardLeg{}, holding(t, ctx))
 	require.NoError(t, err)
 	require.Equal(t, BoardClassFree, e.Class, "two open projects, nothing held")
 }
@@ -118,7 +118,7 @@ func TestBoardEdge_FlowsKeepTheFarSidesFence(t *testing.T) {
 		{ffSafe, ffOpen2, BoardClassNone, BoardWhyFence},
 		{ffOtherA, ffOpen2, BoardClassNone, BoardWhyFence},
 	} {
-		e, err := BoardEdge(ctx, db, tc.from, tc.to)
+		e, err := BoardEdge(ctx, db, tc.from, tc.to, BoardLeg{})
 		require.NoError(t, err)
 		require.Equal(t, tc.class, e.Class, "%s -> %s", tc.from, tc.to)
 		require.Equal(t, tc.why, e.Why, "%s -> %s", tc.from, tc.to)

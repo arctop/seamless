@@ -157,6 +157,14 @@ type BoardMessage struct {
 	NeedsOwner bool
 	// Size is the body's length in bytes.
 	Size int
+	// Conversation is the board conversation the message was posted into
+	// (board_conversations.go), "" for every other message. Such a message
+	// goes to one session, the conversation's other one.
+	Conversation string
+	// Held is, for a message into a conversation, the label entries the
+	// sender's conversation held when it posted: delivering it adds them to
+	// the recipient's label. Nil for every other message.
+	Held []string
 }
 
 // BoardChannel is one channel.
@@ -223,6 +231,12 @@ func (m *BoardMessage) validate() error {
 	if m.NeedsOwner && m.Type != BoardStatus {
 		return fmt.Errorf("%w: only a status asks for the owner", ErrBoardInvalid)
 	}
+	if m.Conversation != "" && m.ToKind != BoardToSession {
+		return fmt.Errorf("%w: a message into a conversation goes to its other session", ErrBoardInvalid)
+	}
+	if m.Conversation == "" && len(m.Held) > 0 {
+		return fmt.Errorf("%w: only a message into a conversation records what its sender held", ErrBoardInvalid)
+	}
 	m.Size = len(m.Body)
 	return nil
 }
@@ -279,6 +293,15 @@ func postBoardMessage(ctx context.Context, db *sql.DB, m BoardMessage, lim Board
 	if err != nil {
 		return BoardMessage{}, nil, err
 	}
+	if m.Conversation != "" {
+		if err := boardConversationAdmits(ctx, tx, m); err != nil {
+			return BoardMessage{}, nil, err
+		}
+	}
+	held, err := heldJSON(m.Held)
+	if err != nil {
+		return BoardMessage{}, nil, err
+	}
 	var uid sql.NullInt64
 	if m.Sender.HasUID {
 		uid = sql.NullInt64{Int64: int64(m.Sender.UID), Valid: true}
@@ -289,10 +312,11 @@ func postBoardMessage(ctx context.Context, db *sql.DB, m BoardMessage, lim Board
 	}
 	err = tx.QueryRowContext(ctx, `INSERT INTO board_messages (id, created_at, sender_session, sender_account, sender_uid,
 		sender_relay, sender_project, sender_position, to_kind, to_session, to_channel, type, schema, body, refs, reply_to,
-		needs_owner, size) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING seq`,
+		needs_owner, size, conversation, held) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		RETURNING seq`,
 		m.ID, core.FormatTime(m.CreatedAt), m.Sender.Session, m.Sender.Account, uid, m.Sender.Relay, m.Sender.Project,
 		m.Sender.Position, string(m.ToKind), m.ToSession, m.ToChannel, string(m.Type), m.Schema, m.Body, string(rawRefs),
-		m.ReplyTo, needsOwner, m.Size).Scan(&m.Seq)
+		m.ReplyTo, needsOwner, m.Size, m.Conversation, held).Scan(&m.Seq)
 	if err != nil {
 		return BoardMessage{}, nil, err
 	}
@@ -632,19 +656,22 @@ func IsBoardMember(ctx context.Context, db *sql.DB, channelID, sessionID string)
 // boardMessageCols are a message's columns, read as m.
 const boardMessageCols = `m.seq, m.id, m.created_at, m.sender_session, m.sender_account, m.sender_uid, m.sender_relay,
 	m.sender_project, m.sender_position, m.to_kind, m.to_session, m.to_channel, m.type, m.schema, m.body, m.refs,
-	m.reply_to, m.needs_owner, m.size`
+	m.reply_to, m.needs_owner, m.size, m.conversation, m.held`
 
 func scanBoardMessage(r rowScanner) (BoardMessage, error) {
 	var m BoardMessage
-	var created, toKind, typ, refs string
+	var created, toKind, typ, refs, held string
 	var uid sql.NullInt64
 	var needsOwner int
 	if err := r.Scan(&m.Seq, &m.ID, &created, &m.Sender.Session, &m.Sender.Account, &uid, &m.Sender.Relay,
 		&m.Sender.Project, &m.Sender.Position, &toKind, &m.ToSession, &m.ToChannel, &typ, &m.Schema, &m.Body, &refs,
-		&m.ReplyTo, &needsOwner, &m.Size); err != nil {
+		&m.ReplyTo, &needsOwner, &m.Size, &m.Conversation, &held); err != nil {
 		return BoardMessage{}, err
 	}
 	var err error
+	if m.Held, err = heldFromJSON(held); err != nil {
+		return BoardMessage{}, fmt.Errorf("message %s: %w", m.ID, err)
+	}
 	if m.CreatedAt, err = core.ParseTime(created); err != nil {
 		return BoardMessage{}, fmt.Errorf("message %s created_at: %w", m.ID, err)
 	}

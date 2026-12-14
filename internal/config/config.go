@@ -1244,6 +1244,8 @@ func (c *Config) applyEnv() error {
 		{"SEAMLESS_BOARD_MAX_REFS", &c.Board.MaxRefs},
 		{"SEAMLESS_BOARD_MAX_PENDING", &c.Board.MaxPending},
 		{"SEAMLESS_BOARD_MAX_CHANNEL_MEMBERS", &c.Board.MaxChannelMembers},
+		{"SEAMLESS_BOARD_CONVERSATION_MAX_MESSAGES", &c.Board.ConversationMaxMessages},
+		{"SEAMLESS_BOARD_CONVERSATION_MAX_BYTES", &c.Board.ConversationMaxBytes},
 	} {
 		if err := envInt(e.name, e.dest); err != nil {
 			return err
