@@ -5,6 +5,9 @@ package store
 // or the idle reaper -- can no longer be posted to (the board reaches only a
 // live session), and what still waited for it is not handed out if it comes
 // back: its channel memberships end, and the messages addressed to it expire.
+// The board conversations it is one of end with it (session_ended), and the
+// requests it filed that still wait lapse: their events are recorded by the
+// next SettleBoardConversations, which every end path calls.
 
 import (
 	"context"
@@ -54,6 +57,9 @@ func EndBoardSession(ctx context.Context, db *sql.DB, sessionID string, now time
 	n, err := res.RowsAffected()
 	if err != nil {
 		return 0, 0, fmt.Errorf("%s: rows affected: %w", op, err)
+	}
+	if err := endBoardConversationsTx(ctx, tx, sessionID, now); err != nil {
+		return 0, 0, fmt.Errorf("%s: %w", op, err)
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, 0, fmt.Errorf("%s: commit: %w", op, err)

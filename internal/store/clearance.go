@@ -346,6 +346,7 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB) (access.Conversa
 	label := map[string]bool{}
 	flows := map[FlowPair]flowRecord{}
 	seen := map[string]bool{}
+	var heard []string
 	for chunk := range slices.Chunk(c.holders, holderMaxLookup) {
 		entries, err := HolderLabel(ctx, db, chunk, c.home)
 		if err != nil {
@@ -372,6 +373,27 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB) (access.Conversa
 				conv.Grants = append(conv.Grants, clearanceGrant(g))
 			}
 		}
+		// What the holders heard in board conversations (plan dispatcher-hub,
+		// DA-T4): a delivery adds the sender's label as a read would, and a
+		// conversation the owner released adds its flows, stamped with it.
+		held, err := HolderHeldLabels(ctx, db, chunk)
+		if err != nil {
+			return access.Conversation{}, err
+		}
+		for _, h := range held {
+			heard = append(heard, h.Entry)
+		}
+		released, err := HolderHeldFlows(ctx, db, chunk)
+		if err != nil {
+			return access.Conversation{}, err
+		}
+		for _, f := range released {
+			keepFlowRecord(flows, FlowPair{From: f.From, To: f.To},
+				flowRecord{via: core.StampViaConversation, ref: f.Ref, at: f.CreatedAt})
+		}
+	}
+	if err := heardLabel(ctx, db, topo, heard, label); err != nil {
+		return access.Conversation{}, err
 	}
 	if len(c.tree) > 0 {
 		fenced, err := IsolatedSlugs(ctx, db, c.tree)
@@ -430,6 +452,36 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB) (access.Conversa
 	})
 	conv.Label = slices.Sorted(maps.Keys(label))
 	return conv, nil
+}
+
+// heardLabel adds to label the entries of heard -- label entries a board
+// conversation delivered (HolderHeldLabels) -- that fence anything now: a
+// family's label while that family has a member in topo, a project while it
+// is fenced (IsolatedSlugs), as HolderLabel keeps a project. An entry that
+// fences nothing any more clears every destination, as a project that is no
+// longer fenced does.
+func heardLabel(ctx context.Context, db *sql.DB, topo access.Topology, heard []string, label map[string]bool) error {
+	var projects []string
+	for _, e := range slices.Compact(slices.Sorted(slices.Values(heard))) {
+		if family, ok := access.FamilyOfLabel(e); ok {
+			if len(topo.FamilyMembers(family)) > 0 {
+				label[e] = true
+			}
+			continue
+		}
+		projects = append(projects, e)
+	}
+	if len(projects) == 0 {
+		return nil
+	}
+	fenced, err := IsolatedSlugs(ctx, db, projects)
+	if err != nil {
+		return err
+	}
+	for _, f := range fenced {
+		label[f.Slug] = true
+	}
+	return nil
 }
 
 // flowRecord is what cleared one flow, for the stamp a write by it carries:

@@ -426,6 +426,7 @@ func restoredAccessWords(r store.RestoredAccess) string {
 		{r.Grants, "read grant"},
 		{r.SignIns, "console sign-in"},
 		{r.Enrollments, "passkey waiting for approval"},
+		{r.Conversations, "board conversation"},
 	} {
 		if c.n > 0 {
 			parts = append(parts, update.Plural(c.n, c.noun))

@@ -235,6 +235,9 @@ var migration074 string
 //go:embed migrations/075_tab_grants.sql
 var migration075 string
 
+//go:embed migrations/076_board_conversations.sql
+var migration076 string
+
 // Migration is a single numbered schema migration.
 type Migration struct {
 	Version int
@@ -373,6 +376,7 @@ func migrationList() []Migration {
 			columnPresent("warrants", "held"))},
 		{Version: 75, SQL: migration075, Present: allPresent(columnPresent("access_approvals", "account"),
 			columnsPresent("access_grants", "account", "expiry_recorded_at"))},
+		{Version: 76, SQL: migration076, Present: columnsPresent("board_messages", "conversation", "held")},
 	}
 }
 

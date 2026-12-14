@@ -26,6 +26,8 @@ func TestLoadFrom_BoardDefaults(t *testing.T) {
 	require.Equal(t, 16, b.MaxRefs)
 	require.Equal(t, 50, b.MaxPending)
 	require.Equal(t, 64, b.MaxChannelMembers)
+	require.Equal(t, 200, b.ConversationMaxMessages)
+	require.Equal(t, 262144, b.ConversationMaxBytes)
 	require.Zero(t, b.Retention, "keep every message")
 	require.True(t, b.IsDefault())
 	require.Equal(t, b, Board{}.Resolved(), "a zero block resolves to the defaults")
@@ -44,25 +46,30 @@ board:
   max_pending: 3
   max_channel_members: 8
   retention: 720h
+  conversation_max_messages: 40
+  conversation_max_bytes: 8192
 `)
 	cfg, err := LoadFrom(path)
 	require.NoError(t, err)
 	require.Equal(t, Board{RatePerSession: 5, RatePerAccount: 20, RateWindow: Duration(time.Minute), MaxTextBytes: 512,
-		MaxTypedBytes: 256, MaxRefs: 4, MaxPending: 3, MaxChannelMembers: 8, Retention: Duration(720 * time.Hour)}, cfg.Board)
+		MaxTypedBytes: 256, MaxRefs: 4, MaxPending: 3, MaxChannelMembers: 8, Retention: Duration(720 * time.Hour),
+		ConversationMaxMessages: 40, ConversationMaxBytes: 8192}, cfg.Board)
 	require.Equal(t, cfg.Board, cfg.Board.Resolved(), "a loaded block resolves to itself")
 
 	for k, v := range map[string]string{
 		"SEAMLESS_BOARD_RATE_PER_SESSION": "6", "SEAMLESS_BOARD_RATE_PER_ACCOUNT": "21",
 		"SEAMLESS_BOARD_RATE_WINDOW": "2m", "SEAMLESS_BOARD_MAX_TEXT_BYTES": "513", "SEAMLESS_BOARD_MAX_TYPED_BYTES": "257",
 		"SEAMLESS_BOARD_MAX_REFS": "5", "SEAMLESS_BOARD_MAX_PENDING": "4", "SEAMLESS_BOARD_MAX_CHANNEL_MEMBERS": "9",
-		"SEAMLESS_BOARD_RETENTION": "0",
+		"SEAMLESS_BOARD_RETENTION": "0", "SEAMLESS_BOARD_CONVERSATION_MAX_MESSAGES": "41",
+		"SEAMLESS_BOARD_CONVERSATION_MAX_BYTES": "8193",
 	} {
 		t.Setenv(k, v)
 	}
 	cfg, err = LoadFrom(path)
 	require.NoError(t, err)
 	require.Equal(t, Board{RatePerSession: 6, RatePerAccount: 21, RateWindow: Duration(2 * time.Minute), MaxTextBytes: 513,
-		MaxTypedBytes: 257, MaxRefs: 5, MaxPending: 4, MaxChannelMembers: 9}, cfg.Board, "env wins over file")
+		MaxTypedBytes: 257, MaxRefs: 5, MaxPending: 4, MaxChannelMembers: 9, ConversationMaxMessages: 41,
+		ConversationMaxBytes: 8193}, cfg.Board, "env wins over file")
 
 	t.Setenv("SEAMLESS_BOARD_MAX_PENDING", "lots")
 	_, err = LoadFrom(path)
@@ -84,6 +91,10 @@ func TestLoadFrom_BoardRefusesOutOfBounds(t *testing.T) {
 		{"max_pending: 0", "board.max_pending"},
 		{"max_channel_members: 1", "board.max_channel_members"},
 		{"retention: 1h", "board.retention"},
+		{"conversation_max_messages: 0", "board.conversation_max_messages"},
+		{"conversation_max_messages: 100001", "board.conversation_max_messages"},
+		{"conversation_max_bytes: 0", "board.conversation_max_bytes"},
+		{"conversation_max_bytes: 67108865", "board.conversation_max_bytes"},
 	} {
 		path := writeConfig(t, "board:\n  "+tc.yaml+"\n")
 		_, err := LoadFrom(path)
@@ -110,6 +121,10 @@ func TestExampleConfig_BoardBlock(t *testing.T) {
 		"#   max_pending: " + itoa(d.MaxPending) + "\n", "#   # env: SEAMLESS_BOARD_MAX_PENDING\n",
 		"#   max_channel_members: " + itoa(d.MaxChannelMembers) + "\n", "#   # env: SEAMLESS_BOARD_MAX_CHANNEL_MEMBERS\n",
 		"#   retention: 0\n", "#   # env: SEAMLESS_BOARD_RETENTION\n",
+		"#   conversation_max_messages: " + itoa(d.ConversationMaxMessages) + "\n",
+		"#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_MESSAGES\n",
+		"#   conversation_max_bytes: " + itoa(d.ConversationMaxBytes) + "\n",
+		"#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_BYTES\n",
 	} {
 		require.Contains(t, text, line)
 	}

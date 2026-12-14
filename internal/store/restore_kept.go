@@ -96,7 +96,7 @@ var keptTables = []string{"approver_credentials", "approver_enroll_codes", "devi
 // every grant ends with the restore, as the backup's own already have
 // (ResetRestoredAccess): what a grant implied stays in the label; its access
 // does not.
-var keptAccessHistory = []string{"access_grants", "access_moves", "access_flows"}
+var keptAccessHistory = []string{"access_grants", "access_moves", "access_flows", "held_labels", "held_flows"}
 
 // tableRows is a table's rows as read, column by column.
 type tableRows struct {
