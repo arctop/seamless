@@ -1,0 +1,102 @@
+# Code owners of Seamless's fence paths.
+#
+# Every line below names code that decides who a caller is, what it may
+# reach, what it may write, what approves an exception to that, or what
+# verifies a release: the isolation fences and their clearance, the
+# restricted accounts' reach, grants, leases and approvals (passkeys, the
+# Touch ID approver), warrants and their canonical encoding, the release
+# signatures and the updater's check of them, and the CI and release
+# workflows. With the main ruleset requiring review from code owners, a pull
+# request that touches one of these paths waits for the owner's approval,
+# whoever opened it and whoever could otherwise merge it.
+#
+# Only these paths are owned: there is no catch-all rule. A new file that
+# decides any of the above gets a line here in the same pull request (a file
+# no pattern matches is unowned). CODEOWNERS takes no `!` and no `[ ]`; the
+# last matching line wins.
+
+# The access policy, approvals and passkeys.
+/internal/access/ @0x3k
+/internal/approval/ @0x3k
+/internal/passkey/ @0x3k
+
+# Who a caller is: the agent process, the relay, paired devices, the
+# peer_auth transport edge.
+/internal/agentproc/ @0x3k
+/internal/relay/ @0x3k
+/internal/devices/ @0x3k
+/cmd/seamlessd/peerauth*.go @0x3k
+
+# Warrants, their canonical encoding, the board's typed messages.
+/internal/warrants/ @0x3k
+/warrant/ @0x3k
+/jcs/ @0x3k
+/internal/board/ @0x3k
+
+# Release signatures, and the updater's and the approver download's check of them.
+/internal/sshsig/ @0x3k
+/internal/releasesig/ @0x3k
+/cmd/seamlessd/release_signers*.go @0x3k
+/cmd/seamlessd/update_engine*.go @0x3k
+/cmd/seamlessd/update_fetch*.go @0x3k
+/cmd/seamlessd/relay_self_serve*.go @0x3k
+/cmd/releasekit/ @0x3k
+/scripts/release/ @0x3k
+
+# The owner's approval tools: the Touch ID approver and the approve commands.
+/macos/SeamApprove/ @0x3k
+/scripts/approver/ @0x3k
+/cmd/seam/approve*.go @0x3k
+/cmd/seam/mcpproxy_approver*.go @0x3k
+/cmd/seam/touchid*.go @0x3k
+/cmd/seamlessd/approve*.go @0x3k
+/cmd/seamlessd/family*.go @0x3k
+/cmd/seamlessd/warrants*.go @0x3k
+
+# The store's fences, clearance, flows, grants, leases and approvals.
+/internal/store/isolation*.go @0x3k
+/internal/store/clearance*.go @0x3k
+/internal/store/fences*.go @0x3k
+/internal/store/flows*.go @0x3k
+/internal/store/board_edge*.go @0x3k
+/internal/store/family_change*.go @0x3k
+/internal/store/family_canonical*.go @0x3k
+/internal/store/restricted*.go @0x3k
+/internal/store/access*.go @0x3k
+/internal/store/grants*.go @0x3k
+/internal/store/tab_grants*.go @0x3k
+/internal/store/leases*.go @0x3k
+/internal/store/approvers*.go @0x3k
+/internal/store/approvalkind*.go @0x3k
+/internal/store/task_approval*.go @0x3k
+/internal/store/task_filing*.go @0x3k
+/internal/store/warrant*.go @0x3k
+/internal/store/restore_kept_*.go @0x3k
+
+# Their configuration.
+/internal/config/peerauth*.go @0x3k
+/internal/config/warrants*.go @0x3k
+/internal/config/isolation*.go @0x3k
+
+# The tool surface: where the fence is applied, what a restricted account or
+# an executor is offered, and how a connection binds to its session.
+/internal/mcp/isolation*.go @0x3k
+/internal/mcp/restricted_*.go @0x3k
+/internal/mcp/byid_restricted*.go @0x3k
+/internal/mcp/locked*.go @0x3k
+/internal/mcp/access_request*.go @0x3k
+/internal/mcp/grants*.go @0x3k
+/internal/mcp/tab_grants*.go @0x3k
+/internal/mcp/tools_family*.go @0x3k
+/internal/mcp/tools_board*.go @0x3k
+/internal/mcp/board_deliver*.go @0x3k
+/internal/mcp/tools_warrants*.go @0x3k
+/internal/mcp/tools_tasks_control*.go @0x3k
+/internal/mcp/tools_tasks_file*.go @0x3k
+/internal/mcp/agent_binding*.go @0x3k
+
+# The session hooks: session start and end, and the access requests filed there.
+/internal/hooks/ @0x3k
+
+# CI, the release workflow, Dependabot and this file.
+/.github/ @0x3k
