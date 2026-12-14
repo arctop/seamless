@@ -113,6 +113,8 @@ var pageNames = []string{
 	// (warrants.go), one template.
 	"warrants",
 	"families", // the family page (families.go)
+	// A board conversation's page (board_conversations.go).
+	"board_conversation",
 }
 
 // peekNames are the entity detail templates. Each templates/peek_<name>.html
