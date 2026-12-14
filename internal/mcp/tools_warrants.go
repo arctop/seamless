@@ -87,8 +87,9 @@ func (s *Server) warrantsOn(ctx context.Context) bool {
 
 // warrantFilter is exposedTools' part for the warrant tools: an executor
 // sees the warrant tools alone -- with a control list, also the task reads
-// that answer it (executorTaskReads, FF5b) -- and those only while the
-// feature is on; everyone else sees the warrant tools only while it is on.
+// that answer it (executorTaskReads, FF5b), and with file_tasks, tasks_file
+// (tools_tasks_file.go) -- and those only while the feature is on; everyone
+// else sees the warrant tools only while it is on, and never tasks_file.
 func (s *Server) warrantFilter(ctx context.Context, tools []mcp.Tool) []mcp.Tool {
 	executor := access.ExecutorOf(ctx) != ""
 	if !executor && s.cfg.Warrants == nil {
@@ -96,13 +97,17 @@ func (s *Server) warrantFilter(ctx context.Context, tools []mcp.Tool) []mcp.Tool
 	}
 	on := s.warrantsOn(ctx)
 	control := executor && on && access.ExecutorControl(ctx)
+	files := executor && on && access.ExecutorFiles(ctx)
 	out := make([]mcp.Tool, 0, len(tools))
 	for _, t := range tools {
 		w := isWarrantTool(t.Name)
+		filing := t.Name == TasksFileTool
 		switch {
 		case w && !on:
 			continue
-		case executor && !w && !(control && slices.Contains(executorTaskReads, t.Name)):
+		case filing && !files:
+			continue
+		case executor && !w && !filing && !(control && slices.Contains(executorTaskReads, t.Name)):
 			continue
 		}
 		out = append(out, t)

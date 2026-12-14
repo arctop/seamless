@@ -531,6 +531,12 @@ not:</p>
 <td><code>success</code></td>
 </tr>
 <tr>
+<td><code>task.filed</code></td>
+<td><code>agent</code></td>
+<td><code>medium</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
 <td><code>update.failed</code></td>
 <td><code>config</code></td>
 <td><code>medium</code></td>
@@ -693,6 +699,33 @@ name, a member's project or a task's text:</p>
 </tbody>
 </table>
 </div>
+<p>A <a href="../../guides/warrants/#filing-tasks">warrant executor's filing</a> records
+<code>task.filed</code>, and every refused filing <code>access.refused</code> with surface
+<code>tasks_file</code>, so a monitor sees attempts as well as filings. Neither frame
+carries the task's title or body, or the refusal's sentence:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>task.filed</code></td>
+<td><code>item_id</code> (the task), its project as the target, <code>warrant_id</code>, <code>executor</code>, <code>label</code> (the owner's name for the channel), <code>catalog</code>, <code>warrant_action</code>, <code>requester_account</code> and <code>requester_session_id</code> (who asked, from the warrant's record), <code>content_hash</code>, <code>title_bytes</code>, <code>body_bytes</code>, and <code>proposed</code> when the task landed held for the owner's approval</td>
+</tr>
+<tr>
+<td><code>access.refused</code>, surface <code>tasks_file</code></td>
+<td><code>reason</code>, one of a closed set of codes: <code>not_claimed</code>, <code>receipted</code>, <code>not_filing_action</code>, <code>already_filed</code>, <code>destination</code>, <code>size</code>, <code>params</code>, <code>no_valid_chain</code> (<a href="../../guides/verify-a-warrant/#filing-tasks">what each means</a>); <code>tool</code> <code>tasks_file</code>, <code>executor</code>, <code>warrant_id</code>, and <code>suppressed</code> when repeats of the same refusal were left out</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A run of <code>no_valid_chain</code> right after setup usually means the standing warrant
+<code>file_tasks.under</code> names is not signed yet; later, that it lapsed or the owner
+revoked it.</p>
 <p>A <a href="../../reference/hooks/#tool-time-rules">tool-time rule</a> that matched an
 agent's command records <code>rule.matched</code>, one event per memory the answer
 named. Its frame carries <code>item_ids</code> (the memory), <code>tool</code> (<code>bash</code>), <code>mode</code>

@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#how-it-moves">How a warrant moves</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-3"><a href="#requesters">Requesters</a></li><li class="lvl-3"><a href="#executors">Executors</a></li><li class="lvl-3"><a href="#catalogs">Catalogs</a></li><li class="lvl-2"><a href="#automatic">The automatic tier</a></li><li class="lvl-2"><a href="#sign">Sign, decline, revoke</a></li><li class="lvl-2"><a href="#states">The states</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and renewal</a></li><li class="lvl-2"><a href="#export">Export the keys for executors</a></li><li class="lvl-2"><a href="#doctor">What doctor shows</a></li><li class="lvl-2"><a href="#restores">Restores, rollbacks and imports</a></li><li class="lvl-2"><a href="#events">Events for monitors</a></li><li class="lvl-2"><a href="#limits">What it does not promise</a></li>
+      <li class="lvl-2"><a href="#how-it-moves">How a warrant moves</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-3"><a href="#requesters">Requesters</a></li><li class="lvl-3"><a href="#executors">Executors</a></li><li class="lvl-3"><a href="#catalogs">Catalogs</a></li><li class="lvl-2"><a href="#automatic">The automatic tier</a></li><li class="lvl-2"><a href="#sign">Sign, decline, revoke</a></li><li class="lvl-2"><a href="#states">The states</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and renewal</a></li><li class="lvl-2"><a href="#filing-tasks">Filing tasks for a requester</a></li><li class="lvl-2"><a href="#export">Export the keys for executors</a></li><li class="lvl-2"><a href="#doctor">What doctor shows</a></li><li class="lvl-2"><a href="#restores">Restores, rollbacks and imports</a></li><li class="lvl-2"><a href="#events">Events for monitors</a></li><li class="lvl-2"><a href="#limits">What it does not promise</a></li>
     </ul>
   </details>
   <p>A <strong>warrant</strong> is a request an agent files for one action that a program
@@ -362,10 +362,12 @@ requester. A config that breaks any of these is refused at load, and so is a
 relayed executor. Its <code>name</code> is the audience every warrant addressed to it
 carries, so no other executor can act on one. Each catalog belongs to one
 executor.</p>
-<p>On the socket an executor's connection is offered the six warrant tools and,
-with a <code>control</code> list, the two task reads below; nothing else. It reaches no
-project's memories or notes. It lists the warrants addressed to it, claims
-them, sends receipts and prechecks, and declares its catalog.</p>
+<p>On the socket an executor's connection is offered the six warrant tools, with
+a <code>control</code> list the two task reads below, and with a <code>file_tasks</code> block one
+write, <code>tasks_file</code> (<a href="#filing-tasks">Filing tasks for a requester</a>); nothing
+else. It reaches no project's memories or notes. It lists the warrants
+addressed to it, claims them, sends receipts and prechecks, and declares its
+catalog.</p>
 <p><strong><code>cleared_for</code></strong> names the fenced projects (or, with family fences, the family
 labels) a requesting conversation may hold while the executor still sees its
 request before you sign - to post <strong>prechecks</strong>, flags you read on the
@@ -612,6 +614,134 @@ starts.</p>
 before a signed warrant expires, once. With the
 <a href="../../reference/mcp/board/">message board</a> on, an agent can pass that on to
 another session as a typed <code>warrant_expiring</code> message.</p>
+<h2 id="filing-tasks">Filing tasks for a requester</h2>
+<p>An executor can make one write: the task a warrant it claimed asks for. That is
+the one guarded channel for words that start inside a
+<a href="../../guides/family-fences/">fenced family</a> to reach an open project. A family's
+agent, listed as a requester, asks for a task with a warrant. A separate
+executor, <strong>the guard</strong>, reads the warrant, checks its content by its own rules
+and either refuses it or asks Seamless to file it. Your standing approval is the
+guard's <code>cleared_for</code> together with an automatic tier, so no item waits for
+your signature, and every filing still leaves a record you and a security
+monitor can read.</p>
+<p>Give the guard an OS account of its own and keep it apart from any executor
+that carries out actions: it reads a family's words in warrant parameters, so a
+fault in it should never be one process away from anything else. Its entry
+gets a <code>file_tasks</code> block:</p>
+<div class="code-block" data-lang="yaml"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nt">warrants</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">requesters</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span>- <span class="nt">account</span><span class="p">:</span><span class="w"> </span><span class="l">_example_hub              </span><span class="w"> </span><span class="c"># a family-shaped peer_auth.restricted account</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">catalogs</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">outward, example-dispatch]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">executors</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span>- <span class="nt">account</span><span class="p">:</span><span class="w"> </span><span class="l">_example_guard            </span><span class="w"> </span><span class="c"># the guard&#39;s own OS account</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l">guard</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">catalogs</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">outward]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">cleared_for</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&#34;family:example-co&#34;</span><span class="p">]</span><span class="w">  </span><span class="c"># the family&#39;s requests reach the guard unsigned</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">file_tasks</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="nt">actions</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">outward/file_task]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="nt">into</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-tracker, example-review]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="nt">proposed</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-review]       </span><span class="w"> </span><span class="c"># filed tasks there wait for your approval</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="nt">under</span><span class="p">:</span><span class="w"> </span><span class="l">example-dispatch/standing </span><span class="w"> </span><span class="c"># optional: a standing warrant must cover the project</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l">example-co guard</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="nt">max_body_bytes</span><span class="p">:</span><span class="w"> </span><span class="m">16384</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span>- <span class="nt">account</span><span class="p">:</span><span class="w"> </span><span class="l">_example_dispatch         </span><span class="w"> </span><span class="c"># a broker with a scope action, standing</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l">example-dispatch</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">catalogs</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-dispatch]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">tiers</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">outward/file_task</span><span class="p">:</span><span class="w"> </span><span class="l">automatic</span><span class="w">
+</span></span></span></code></pre></div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>actions</code></td>
+<td>Required: the <code>catalog/action</code>s whose warrants it may file, each in one of its own <code>catalogs</code></td>
+</tr>
+<tr>
+<td><code>into</code></td>
+<td>Required: the projects a filed task may land in, by slug; never the global scope or a family label</td>
+</tr>
+<tr>
+<td><code>proposed</code></td>
+<td>Optional: those of <code>into</code> where a filed task lands <strong>proposed</strong>, held until you approve it</td>
+</tr>
+<tr>
+<td><code>under</code></td>
+<td>Optional: a <code>catalog/action</code> of kind <code>scope</code> in a configured executor's catalog. A filing then needs a valid signed scope warrant of that action whose <code>projects</code> list the destination (or <code>*</code>)</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>Required: your name for the channel, one line of at most 40 characters (letters, digits, spaces and <code>. _ ( ) / -</code>), shown on every task it files</td>
+</tr>
+<tr>
+<td><code>max_body_bytes</code></td>
+<td>The longest body, in bytes: 16384 by default, at most 65536</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A config that breaks a rule is refused at load. <code>file_tasks</code> is an executor's
+key only: a requester or a restricted account never files.</p>
+<p><strong>How a filing goes.</strong></p>
+<ol>
+<li>The requester files <code>warrant_request catalog=outward action=file_task</code> with
+<code>params</code> <code>{&quot;project&quot;, &quot;title&quot;, &quot;body&quot;, &quot;plan&quot;}</code>: the destination, a title of
+at most 200 bytes on one line, an optional body, and an optional plan slug.
+A warrant's strings hold no line breaks, so a body of several lines comes as
+<code>body_lines</code>, an array of lines that the task's body joins with newlines; a
+warrant carries <code>body</code> or <code>body_lines</code>, never both. The <code>outward</code> catalog's
+schema is the guard's own: make it as strict as the content allows.</li>
+<li>The guard lists the warrant, runs its own content check, and claims it, or
+sends a <code>refused</code> receipt whose reason the requester reads.</li>
+<li>The guard calls <code>tasks_file warrant=&lt;id&gt;</code>. Seamless creates the task from the
+warrant's own params, <strong>byte for byte</strong>: the guard passes the id and nothing
+else, so it can file or refuse a request, never change it. A compromised
+guard files only what a requester asked for, and a requester files only
+through the guard's check.</li>
+<li>The guard sends its receipt, <code>executed</code>, citing the task's id. <strong>Filing does
+not receipt by itself</strong>, so a filed warrant stays claimed until the guard
+does.</li>
+</ol>
+<p>Seamless refuses the filing unless the guard claimed the warrant and has not
+sent its receipt, the action is one of <code>actions</code>, no task was filed for the
+warrant before (a warrant files one task, once), the destination is in <code>into</code>
+and <strong>at that request</strong> is open, not locked and in no fenced family, the title
+and body are within their limits, and, with <code>under</code> set, a valid signed chain
+covers the destination. Each refusal carries a fixed reason code, the same
+closed set
+<a href="../../guides/verify-a-warrant/#filing-tasks">the executor's page lists</a>. A project
+fenced or locked between the claim and the filing refuses it.</p>
+<p><strong>With <code>under</code> set, the first refusal after setup usually means the standing
+warrant is not signed yet.</strong> Until you sign the chain, or once it lapses or you
+revoke it, every filing is refused with <code>no_valid_chain</code>. That is the design: a
+guard that skips its own check still cannot file without a live standing
+warrant.</p>
+<p><strong>The filed task</strong> is an ordinary open step in its project, with these marks:</p>
+<ul>
+<li>its creator is the executor, <code>executor:guard</code>;</li>
+<li>it shows <strong>filed via example-co guard for cc/...</strong> on its console page and
+in its JSON (<code>filed</code>: the label, the requesting session, the warrant), the
+session read from the warrant's record, never from an argument;</li>
+<li>it carries a <a href="../../concepts/project-isolation/#provenance-stamps">provenance stamp</a> for what the
+requesting conversation held when it asked, the family's label or its fenced
+projects, with the warrant's id as the stamp's reference;</li>
+<li>a restricted requester's account label rides on it as on any task that
+account writes.</li>
+</ul>
+<p>In a <code>proposed</code> destination the task is held: it is not ready and nobody can
+claim it until you approve it on the console, which binds your approval to its
+content hash. A proposed filing needs no plan.</p>
+<p>Each filing records <code>task.filed</code> and each refusal <code>access.refused</code> with surface
+<code>tasks_file</code> (<a href="#events">Events for monitors</a>). <code>seamlessd doctor</code> shows the
+block on the executor's row and warns about a destination that is not a
+registered open project outside every fenced family, since every filing into
+it would be refused.</p>
 <h2 id="export">Export the keys for executors</h2>
 <p>An executor never fetches keys while it verifies. It pins your passkeys from
 the <strong>pinned-keys document</strong>: <strong>Export for executors</strong> on the
@@ -649,7 +779,7 @@ block:</p>
 </tr>
 <tr>
 <td><code>warrants.executors</code></td>
-<td>Each executor, its account and uid, its catalogs, its <code>control</code> list and its <code>cleared_for</code>; a warning when a <code>control</code> project does not exist yet</td>
+<td>Each executor, its account and uid, its catalogs, its <code>control</code> list, its <code>cleared_for</code> and its <code>file_tasks</code> block; a warning when a <code>control</code> project does not exist yet, or when a <code>file_tasks.into</code> project is not a registered open project outside every fenced family</td>
 </tr>
 <tr>
 <td><code>warrants.catalogs</code></td>
@@ -790,11 +920,21 @@ parameters, target values, justification, receipt detail or references.</p>
 <td><code>success</code></td>
 <td><code>executor</code></td>
 </tr>
+<tr>
+<td><code>task.filed</code></td>
+<td><code>agent</code></td>
+<td><code>medium</code></td>
+<td><code>success</code></td>
+<td>the filed task (<code>item_id</code>) and its project, <code>warrant_id</code>, <code>executor</code>, <code>label</code>, <code>catalog</code>, <code>warrant_action</code>, <code>requester_account</code>, <code>requester_session_id</code>, <code>content_hash</code>, <code>title_bytes</code>, <code>body_bytes</code>, <code>proposed</code></td>
+</tr>
 </tbody>
 </table>
 </div>
 <p>A refused requester or executor is <code>access.refused</code>, with surface
-<code>warrant_request</code> or <code>warrant_executor</code>.</p>
+<code>warrant_request</code> or <code>warrant_executor</code>. A refused filing is <code>access.refused</code>
+with surface <code>tasks_file</code>, its reason code as <code>reason</code>, the <code>executor</code> and the
+<code>warrant_id</code>, and never the refusal's sentence: a monitor sees attempts as well
+as filings. A <code>task.filed</code> frame never holds the task's title or body.</p>
 <h2 id="limits">What it does not promise</h2>
 <ul>
 <li><strong>Seamless never executes.</strong> It records, renders and refuses claims. Whether
@@ -837,7 +977,7 @@ every host involved.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#how-it-moves">How a warrant moves</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-3"><a href="#requesters">Requesters</a></li><li class="lvl-3"><a href="#executors">Executors</a></li><li class="lvl-3"><a href="#catalogs">Catalogs</a></li><li class="lvl-2"><a href="#automatic">The automatic tier</a></li><li class="lvl-2"><a href="#sign">Sign, decline, revoke</a></li><li class="lvl-2"><a href="#states">The states</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and renewal</a></li><li class="lvl-2"><a href="#export">Export the keys for executors</a></li><li class="lvl-2"><a href="#doctor">What doctor shows</a></li><li class="lvl-2"><a href="#restores">Restores, rollbacks and imports</a></li><li class="lvl-2"><a href="#events">Events for monitors</a></li><li class="lvl-2"><a href="#limits">What it does not promise</a></li>
+      <li class="lvl-2"><a href="#how-it-moves">How a warrant moves</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-3"><a href="#requesters">Requesters</a></li><li class="lvl-3"><a href="#executors">Executors</a></li><li class="lvl-3"><a href="#catalogs">Catalogs</a></li><li class="lvl-2"><a href="#automatic">The automatic tier</a></li><li class="lvl-2"><a href="#sign">Sign, decline, revoke</a></li><li class="lvl-2"><a href="#states">The states</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and renewal</a></li><li class="lvl-2"><a href="#filing-tasks">Filing tasks for a requester</a></li><li class="lvl-2"><a href="#export">Export the keys for executors</a></li><li class="lvl-2"><a href="#doctor">What doctor shows</a></li><li class="lvl-2"><a href="#restores">Restores, rollbacks and imports</a></li><li class="lvl-2"><a href="#events">Events for monitors</a></li><li class="lvl-2"><a href="#limits">What it does not promise</a></li>
     </ul>
   </aside>
   

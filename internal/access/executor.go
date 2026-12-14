@@ -29,6 +29,11 @@ type Executor struct {
 	// Control are the projects whose tasks it reads as metadata only, sorted
 	// (warrants.executors control; View.Controls).
 	Control []string
+	// FileTasks says its entry has a file_tasks block (plan dispatcher-hub,
+	// S2): it may ask Seamless to file a claimed warrant's task, into the
+	// projects FileInto lists, sorted (View.ExecutorFilesInto).
+	FileTasks bool
+	FileInto  []string
 }
 
 // WithExecutors returns a copy of p that also knows the warrant executors
@@ -63,7 +68,11 @@ func (p *Policy) WithExecutors(entries []config.WarrantExecutor, resolve Resolve
 			return nil, fmt.Errorf("%w: warrants.executors lists uid %d twice (%s and %s): one executor per account",
 				ErrInvalidPolicy, acct.UID, prev.Name, e.Name)
 		}
-		out.executors[acct.UID] = Executor{Account: acct, Name: e.Name, Control: sortedSlugs(e.Control)}
+		x := Executor{Account: acct, Name: e.Name, Control: sortedSlugs(e.Control)}
+		if e.FileTasks != nil {
+			x.FileTasks, x.FileInto = true, sortedSlugs(e.FileTasks.Into)
+		}
+		out.executors[acct.UID] = x
 	}
 	return &out, nil
 }
@@ -87,12 +96,46 @@ func (p *Policy) executorView(uid uint32) (View, bool) {
 	if !ok {
 		return View{}, false
 	}
-	var controls map[string]bool
+	var controls, files map[string]bool
 	for _, slug := range e.Control {
 		controls = setAdd(controls, slug)
 	}
-	return View{policy: p, executor: e.Name, controls: controls,
+	for _, slug := range e.FileInto {
+		files = setAdd(files, slug)
+	}
+	return View{policy: p, executor: e.Name, controls: controls, files: files, fileTasks: e.FileTasks,
 		who: Principal{Kind: KindExecutor, UID: uid, HasUID: true, User: e.Account.Name, Socket: true}}, true
+}
+
+// ExecutorFiles reports whether v is an executor whose entry has a
+// file_tasks block: the MCP surface then offers it tasks_file beside the
+// warrant tools. Like ExecutorControl it judges no lock, so the tools a
+// connection is offered never change with one.
+func (v View) ExecutorFiles() bool {
+	return v.who.Kind == KindExecutor && v.fileTasks
+}
+
+// ExecutorFiles is View.ExecutorFiles for the View in ctx.
+func ExecutorFiles(ctx context.Context) bool {
+	v, _ := FromContext(ctx)
+	return v.ExecutorFiles()
+}
+
+// ExecutorFilesInto reports whether v, a filing executor's view, may file a
+// task into project at this request: its file_tasks.into lists it, and the
+// owner has not locked it. A locked project is never an agent's without a
+// lease, and an executor holds none. Whether the project is open and in no
+// fenced family is the store's to judge, inside the filing's transaction
+// (store.FileTask); this is the account's half.
+func (v View) ExecutorFilesInto(project string) bool {
+	return v.who.Kind == KindExecutor && project != "" && v.files[project] &&
+		(v.policy == nil || !v.policy.ownerLocked[project])
+}
+
+// ExecutorFilesInto is View.ExecutorFilesInto for the View in ctx.
+func ExecutorFilesInto(ctx context.Context, project string) bool {
+	v, _ := FromContext(ctx)
+	return v.ExecutorFilesInto(project)
 }
 
 // executorControls reports whether v, an executor's view, reads project's

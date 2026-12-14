@@ -702,10 +702,36 @@ type Task struct {
 	// Approval is where the task stands with the owner's approval
 	// (TaskApprovalState): the zero value, native, for every task written
 	// where it lives.
-	Approval  TaskApproval `json:"approval,omitzero"`
-	CreatedAt time.Time    `json:"createdAt"`
-	UpdatedAt time.Time    `json:"updatedAt"`
-	ClosedAt  *time.Time   `json:"closedAt,omitempty"`
+	Approval TaskApproval `json:"approval,omitzero"`
+	// Filed is how a warrant executor filed the task for a requester
+	// (tasks_file), the zero value for every other task.
+	Filed     TaskFiling `json:"filed,omitzero"`
+	CreatedAt time.Time  `json:"createdAt"`
+	UpdatedAt time.Time  `json:"updatedAt"`
+	ClosedAt  *time.Time `json:"closedAt,omitempty"`
+}
+
+// TaskFiling records a task a warrant executor filed for a requester
+// (tasks_file; plan dispatcher-hub, S2): the warrant whose params the task is,
+// the requesting session as the warrant names it (Seamless-verified, never an
+// argument), and the owner's label for the channel it came through. A task
+// carries one from its creation or never.
+type TaskFiling struct {
+	Warrant string `json:"warrant,omitempty"`
+	For     string `json:"for,omitempty"`
+	Via     string `json:"via,omitempty"`
+}
+
+// Set reports whether the task was filed through tasks_file.
+func (f TaskFiling) Set() bool { return f.Warrant != "" }
+
+// Line is the filing as one phrase: "filed via <label> for <session>", "" for
+// a task no executor filed.
+func (f TaskFiling) Line() string {
+	if !f.Set() {
+		return ""
+	}
+	return "filed via " + f.Via + " for " + f.For
 }
 
 // IsGate reports whether the task is a gate rather than a step.
@@ -854,6 +880,7 @@ const (
 	// page and its proposed steps). Ids, fixed words and hashes only: never a
 	// family's name, a member's slug, a task's title or its body.
 	EventFamilyChanged EventKind = "family.changed" // a family change was applied (item_id: the family_changes row; payload: kind -- fence, attach, detach, role, level, flow_add, flow_end or unfence -- preview_hash, release, proof -- passkey or confirm -- credential when a passkey signed, by -- console, or agent for an agent's confirm of a pure tightening)
+	EventTaskFiled     EventKind = "task.filed"     // a warrant executor filed a claimed warrant's task (tasks_file; plan dispatcher-hub S2) (item_id: the task; project: its project; payload: warrant, executor, label -- the owner's file_tasks label -- requester_account, requester_session, hash -- the task's content hash -- title_bytes, body_bytes, proposed; never the title or the body)
 	EventTaskApproved  EventKind = "task.approved"  // the owner approved a proposed task, one event per task of a batch (item_id: the task; project: its project; payload: hash -- the content hash approved -- batch, batch_hash, proof -- passkey or confirm -- credential when a passkey signed, by -- console)
 
 	// Write screening (the screening optional feature, internal/screening).

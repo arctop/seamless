@@ -17,6 +17,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/store"
@@ -56,7 +57,11 @@ func newWarrants(ctx context.Context, cfg config.Config, db *sql.DB, rec *events
 // of the peer_auth policy.
 func logWarrantExecutors(logger *slog.Logger, policy *access.Policy) {
 	for _, e := range policy.Executors() {
-		logger.Info("warrant executor", "name", e.Name, "user", e.Account.Name, "uid", e.Account.UID, "control", e.Control)
+		attrs := []any{"name", e.Name, "user", e.Account.Name, "uid", e.Account.UID, "control", e.Control}
+		if e.FileTasks {
+			attrs = append(attrs, "file_tasks_into", e.FileInto)
+		}
+		logger.Info("warrant executor", attrs...)
 	}
 }
 
@@ -124,8 +129,16 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 			cleared = "[" + strings.Join(e.ClearedFor, ", ") + "]"
 		}
 		control, status := executorControlState(ctx, db, e.Control)
-		out = append(out, check{status, warrantExecutorsCheck, fmt.Sprintf("%s, account %s; catalogs %s; control %s; cleared for %s",
-			e.Name, acct, strings.Join(cats, "; "), control, cleared)})
+		text := fmt.Sprintf("%s, account %s; catalogs %s; control %s; cleared for %s",
+			e.Name, acct, strings.Join(cats, "; "), control, cleared)
+		if e.FileTasks != nil {
+			files, fstatus := executorFileTasksState(ctx, db, e.FileTasks)
+			text += "; files tasks " + files
+			if fstatus == statusWarn {
+				status = statusWarn
+			}
+		}
+		out = append(out, check{status, warrantExecutorsCheck, text})
 	}
 	for _, e := range w.Executors {
 		for _, c := range e.Catalogs {
@@ -253,6 +266,53 @@ func executorControlState(ctx context.Context, db *sql.DB, control []string) (st
 	}
 	if len(missing) > 0 {
 		return text + ", no project yet: " + strings.Join(missing, ", "), statusWarn
+	}
+	return text, statusOK
+}
+
+// executorFileTasksState is an executor's file_tasks block as its doctor row
+// shows it: the label, the actions, the destinations (proposed ones marked),
+// the standing warrant a filing needs and the body cap, and a warning for a
+// destination that is not, as doctor reads it, a registered open project in
+// no fenced family -- every filing into it is refused until it is.
+func executorFileTasksState(ctx context.Context, db *sql.DB, f *config.WarrantFileTasks) (string, checkStatus) {
+	into := make([]string, 0, len(f.Into))
+	for _, slug := range f.Into {
+		if f.Proposes(slug) {
+			slug += " (proposed)"
+		}
+		into = append(into, slug)
+	}
+	text := fmt.Sprintf("via %q: actions [%s] into [%s]", f.Label, strings.Join(f.Actions, ", "), strings.Join(into, ", "))
+	if f.Under != "" {
+		text += ", under " + f.Under
+	}
+	text += fmt.Sprintf(", body at most %d bytes", f.BodyLimit())
+	if db == nil {
+		return text, statusOK
+	}
+	var bad []string
+	for _, slug := range f.Into {
+		_, found, err := store.ProjectBySlug(ctx, db, slug)
+		if err != nil {
+			continue
+		}
+		if !found {
+			bad = append(bad, slug+" (no project yet)")
+			continue
+		}
+		fence, err := store.FenceOf(ctx, db, slug)
+		switch {
+		case err != nil:
+		case fence.Family != "":
+			bad = append(bad, slug+" (a fenced family's member)")
+		case fence.Outer != core.IsolationOpen:
+			bad = append(bad, slug+" ("+string(fence.Outer)+")")
+		}
+	}
+	if len(bad) > 0 {
+		return text + "; every filing is refused into " + strings.Join(bad, ", ") + ": a filing lands only in a " +
+			"registered open project outside every fenced family", statusWarn
 	}
 	return text, statusOK
 }

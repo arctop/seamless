@@ -330,6 +330,12 @@ type Config struct {
 	// every install without peer_auth, and the zero value -- they do not
 	// exist: tools/list, NumTools and the catalog are exactly as before.
 	Warrants *warrants.Service
+	// OfferTasksFile registers the tasks_file tool (tools_tasks_file.go),
+	// with a warrants service: set while some warrants.executors entry has a
+	// file_tasks block. It is offered to such an executor alone, while
+	// warrants are on. Off -- the zero value, every other install -- the
+	// tool does not exist, and it is never part of Catalog or ToolCount.
+	OfferTasksFile bool
 	// DialogWait bounds an in-session approval dialog (elicit.go), counted
 	// from the start of the tool call; 0 means 110 seconds. DialogPoll is how
 	// often the waiting dialog reads its request; 0 means half a second. Both
@@ -684,6 +690,13 @@ func (s *Server) registerTools() {
 	// feature switch decides live whether they answer (warrantFilter).
 	if s.cfg.Warrants != nil {
 		s.registerWarrantTools()
+	}
+
+	// Outside the catalog: registered only while an executor's entry may
+	// file tasks (OfferTasksFile), and offered to such an executor alone
+	// (warrantFilter).
+	if s.offersTasksFile() {
+		s.addTool(tasksFileTool(), s.handleTasksFile)
 	}
 }
 

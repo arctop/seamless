@@ -30,6 +30,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -144,6 +145,13 @@ type Warrant struct {
 	UpdatedAt time.Time
 	ClaimedBy string
 	ClaimedAt *time.Time
+	// Held is the label the requesting conversation held when the warrant
+	// was filed (migration 074): its fenced projects and family labels,
+	// sorted, none for a conversation that held nothing fenced. HeldRecorded
+	// is false for a warrant filed before the column existed, whose label
+	// was never recorded.
+	Held         []string
+	HeldRecorded bool
 }
 
 // Claimable reports whether the warrant may be claimed now: signed, or
@@ -204,7 +212,7 @@ type WarrantActor struct {
 
 const warrantCols = `id, hash, canonical, kind, catalog, action, executor, catalog_hash, tier, state, project,
 	requester_account, requester_session, mission, chain, renews, reissue_of, batch, cleared,
-	created_at, expires_at, updated_at, claimed_by, claimed_at`
+	created_at, expires_at, updated_at, claimed_by, claimed_at, held`
 
 // queryer is the read subset of *sql.DB and *sql.Tx.
 type warrantQueryer interface {
@@ -218,12 +226,19 @@ func scanWarrant(scan func(dest ...any) error) (Warrant, error) {
 	var cleared int
 	var created, expires, updated string
 	var claimedAt sql.NullString
+	var held string
 	if err := scan(&w.ID, &w.Hash, &w.Canonical, &w.Kind, &w.Catalog, &w.Action, &w.Executor, &w.CatalogHash, &w.Tier,
 		&w.State, &w.Project, &w.RequesterAccount, &w.RequesterSession, &w.Mission, &w.Chain, &w.Renews, &w.ReissueOf,
-		&w.Batch, &cleared, &created, &expires, &updated, &w.ClaimedBy, &claimedAt); err != nil {
+		&w.Batch, &cleared, &created, &expires, &updated, &w.ClaimedBy, &claimedAt, &held); err != nil {
 		return Warrant{}, err
 	}
 	w.Cleared = cleared != 0
+	if held != "" {
+		if err := json.Unmarshal([]byte(held), &w.Held); err != nil {
+			return Warrant{}, fmt.Errorf("warrant %s held: %w", w.ID, err)
+		}
+		w.HeldRecorded = true
+	}
 	var err error
 	if w.CreatedAt, err = core.ParseTime(created); err != nil {
 		return Warrant{}, err
@@ -409,11 +424,24 @@ func insertWarrantTx(ctx context.Context, tx *sql.Tx, w Warrant, by WarrantActor
 		cleared = 1
 	}
 	created := core.FormatTime(w.CreatedAt)
+	// A warrant whose label was never recorded (one filed before migration
+	// 074, reissued now) keeps saying so.
+	heldJSON := []byte{}
+	if w.HeldRecorded {
+		held := w.Held
+		if held == nil {
+			held = []string{}
+		}
+		var err error
+		if heldJSON, err = json.Marshal(held); err != nil {
+			return fmt.Errorf("store.InsertWarrant: held: %w", err)
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO warrants (`+warrantCols+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', NULL)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', NULL, ?)`,
 		w.ID, w.Hash, w.Canonical, w.Kind, w.Catalog, w.Action, w.Executor, w.CatalogHash, w.Tier, w.State, w.Project,
 		w.RequesterAccount, w.RequesterSession, w.Mission, w.Chain, w.Renews, w.ReissueOf, w.Batch, cleared,
-		created, core.FormatTime(w.ExpiresAt), created); err != nil {
+		created, core.FormatTime(w.ExpiresAt), created, string(heldJSON)); err != nil {
 		return fmt.Errorf("store.InsertWarrant: %w", err)
 	}
 	return appendTransitionTx(ctx, tx, w.ID, "", WarrantRequested, w.CreatedAt, by, reason)

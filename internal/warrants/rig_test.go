@@ -28,6 +28,7 @@ const (
 	rigDispatcher = "_example_dispatcher"
 	rigOther      = "_example_other"
 	rigExecAcct   = "_example_executor"
+	rigGuardAcct  = "_example_guard" // a filing executor's account (filing_test.go)
 	rigExecutor   = "example-code-host"
 	rigCatalog    = "example-code-host"
 	rigProject    = "example-app"
@@ -127,6 +128,7 @@ func newRig(t *testing.T, mutate ...func(*config.Warrants)) *rig {
 		rigDispatcher: {UID: 502, Name: rigDispatcher, Home: "/home/d"},
 		rigExecAcct:   {UID: 503, Name: rigExecAcct, Home: "/home/e"},
 		rigOther:      {UID: 504, Name: rigOther, Home: "/home/o"},
+		rigGuardAcct:  {UID: 505, Name: rigGuardAcct, Home: "/home/g"},
 	}
 	resolve := func(name string) (access.Account, error) {
 		if a, ok := accounts[name]; ok {
@@ -164,10 +166,10 @@ func (r *rig) as(account string) context.Context {
 	if account == "owner" {
 		return access.WithView(r.ctx, r.policy.OwnerView())
 	}
-	uids := map[string]uint32{rigDispatcher: 502, rigExecAcct: 503, rigOther: 504}
+	uids := map[string]uint32{rigDispatcher: 502, rigExecAcct: 503, rigOther: 504, rigGuardAcct: 505}
 	v, ok := r.policy.PeerView(uids[account])
 	require.True(r.t, ok, account)
-	if account != rigExecAcct {
+	if account != rigExecAcct && account != rigGuardAcct {
 		open, err := store.OpenProjectSlugs(r.ctx, r.db)
 		require.NoError(r.t, err)
 		v = v.WithOpenProjects(open)

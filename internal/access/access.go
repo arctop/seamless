@@ -184,6 +184,11 @@ type View struct {
 	relayName string
 	// executor is a warrant executor's configured name (KindExecutor only).
 	executor string
+	// files is a filing executor's file_tasks destinations (into), by slug;
+	// fileTasks says its entry has a file_tasks block at all (FilesTasks).
+	// Zero for every other view.
+	files     map[string]bool
+	fileTasks bool
 }
 
 // Principal returns who the view speaks for.

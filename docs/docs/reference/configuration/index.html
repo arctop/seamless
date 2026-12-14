@@ -687,6 +687,29 @@ waits for your signature.</li>
 only: status, kind, open gate, dependencies and approval, never a title or
 body. Project slugs only, each once, never the global scope or a family
 label.</li>
+<li><code>file_tasks</code> (optional) lets it file the task a warrant it claimed asks
+for, with the <code>tasks_file</code> tool
+(<a href="../../guides/warrants/#filing-tasks">Filing tasks for a requester</a>). A
+mapping:
+<ul>
+<li><code>actions</code> lists the <code>catalog/action</code>s whose warrants it may file, at
+least one, each in one of its own <code>catalogs</code>, each once.</li>
+<li><code>into</code> lists the projects a filed task may land in, at least one:
+project slugs, each once, never the global scope or a family label. A
+filing is refused into one that is, at the request, locked, fenced, a
+fenced family's member or not a registered project.</li>
+<li><code>proposed</code> (optional) lists those of <code>into</code> where a filed task lands
+proposed, held until you approve it.</li>
+<li><code>under</code> (optional) is a <code>catalog/action</code> of kind <code>scope</code> in some
+executor's catalog: a filing then needs a valid signed scope warrant of
+it whose <code>projects</code> list the destination, or <code>*</code>.</li>
+<li><code>label</code> is your name for the channel, shown on every task it files: one
+line of at most 40 characters, letters, digits, spaces and
+<code>. _ ( ) / -</code>, starting with a letter or digit.</li>
+<li><code>max_body_bytes</code> (default <code>16384</code>, at most <code>65536</code>) caps a filed task's
+body, in bytes.</li>
+</ul>
+</li>
 </ul>
 </li>
 <li>
@@ -731,8 +754,9 @@ request names no expiry: whole seconds, from <code>1m</code> to <code>168h</code
 <p>A config that lists requesters, executors or tiers while <code>peer_auth.enabled</code>
 is false is refused when it loads, and so is any entry that breaks the rules
 above. Doctor's warrants rows name each requester's kind and uid, each
-executor's account and uid, each tier against its catalog's bound, and each
-catalog (<a href="../../guides/warrants/#doctor">What doctor shows</a>).</p>
+executor's account and uid and its <code>file_tasks</code> block, each tier against its
+catalog's bound, and each catalog
+(<a href="../../guides/warrants/#doctor">What doctor shows</a>).</p>
 <p>The block is new after v0.11.9; releases before it refuse config keys they do
 not know, so the example file leaves it commented out.</p>
 <h3 id="security-monitor">Feeding a security monitor</h3>
@@ -2157,6 +2181,22 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#       catalogs: [example-code-host]</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#       cleared_for: []</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#       control: []</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     # A guard (optional file_tasks): it files the task a warrant it claimed</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     # asks for (tasks_file), from the warrant&#39;s own params, byte for byte,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     # into the projects it lists, each open, unlocked and in no fenced</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     # family at the request. See the warrants guide, &#34;Filing tasks for a</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     # requester&#34;.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#     - account: _example_guard</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       name: guard</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       catalogs: [outward]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       cleared_for: [&#34;family:example-co&#34;]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#       file_tasks:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#         actions: [outward/file_task]   # its own catalogs&#39; actions</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#         into: [example-tracker]        # project slugs, never global</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#         proposed: []                   # of into: filed tasks wait for approval</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#         under: &#34;&#34;                      # optional scope catalog/action</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#         label: example-co guard        # one line, at most 40 characters</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#         max_body_bytes: 16384          # at most 65536</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Per catalog/action: automatic (no proof; only where the executor&#39;s</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # catalog lists automatic), signed (any proof the catalog accepts),</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # passkey or sshsig (only that proof). Absent, an action is signed.</span><span class="w">

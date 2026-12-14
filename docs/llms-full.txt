@@ -13963,6 +13963,7 @@ not:
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
 | `family.changed` | `config` | `high` for a release, else `medium` | `success` |
 | `task.approved` | `auth` | `medium` | `success` |
+| `task.filed` | `agent` | `medium` | `success` |
 | `update.failed` | `config` | `medium` | `failure` |
 | `backup.restored` | `file` | `high` | `success` |
 | `backup.failed`, `backup.restore_failed` | `file` | `medium` | `failure` |
@@ -14008,6 +14009,20 @@ name, a member's project or a task's text:
 |---|---|
 | `family.changed` | `item_id` (the change), `kind` (`fence`, `attach`, `detach`, `role`, `level`, `flow_add`, `flow_end` or `unfence`), `preview_hash`, the hash the owner approved, `release`, `proof` (`passkey` or `confirm`), `by` (`console`, or `agent` for a tightening one of the owner's agents confirmed in the console), and `credential_id`, the approving passkey's id, for a passkey's change |
 | `task.approved` | `item_id` (the task), its project as the target, `content_hash`, the task's hash as approved, `batch_id` and `batch_hash`, the approval's batch, `proof` (`passkey` or `confirm`), `by` `console`, and `credential_id` for a passkey's approval |
+
+A [warrant executor's filing](/guides/warrants/#filing-tasks) records
+`task.filed`, and every refused filing `access.refused` with surface
+`tasks_file`, so a monitor sees attempts as well as filings. Neither frame
+carries the task's title or body, or the refusal's sentence:
+
+| Event | Fields |
+|---|---|
+| `task.filed` | `item_id` (the task), its project as the target, `warrant_id`, `executor`, `label` (the owner's name for the channel), `catalog`, `warrant_action`, `requester_account` and `requester_session_id` (who asked, from the warrant's record), `content_hash`, `title_bytes`, `body_bytes`, and `proposed` when the task landed held for the owner's approval |
+| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id`, and `suppressed` when repeats of the same refusal were left out |
+
+A run of `no_valid_chain` right after setup usually means the standing warrant
+`file_tasks.under` names is not signed yet; later, that it lapsed or the owner
+revoked it.
 
 A [tool-time rule](/reference/hooks/#tool-time-rules) that matched an
 agent's command records `rule.matched`, one event per memory the answer
@@ -14698,10 +14713,12 @@ relayed executor. Its `name` is the audience every warrant addressed to it
 carries, so no other executor can act on one. Each catalog belongs to one
 executor.
 
-On the socket an executor's connection is offered the six warrant tools and,
-with a `control` list, the two task reads below; nothing else. It reaches no
-project's memories or notes. It lists the warrants addressed to it, claims
-them, sends receipts and prechecks, and declares its catalog.
+On the socket an executor's connection is offered the six warrant tools, with
+a `control` list the two task reads below, and with a `file_tasks` block one
+write, `tasks_file` ([Filing tasks for a requester](#filing-tasks)); nothing
+else. It reaches no project's memories or notes. It lists the warrants
+addressed to it, claims them, sends receipts and prechecks, and declares its
+catalog.
 
 **`cleared_for`** names the fenced projects (or, with family fences, the family
 labels) a requesting conversation may hold while the executor still sees its
@@ -14913,6 +14930,117 @@ before a signed warrant expires, once. With the
 [message board](/reference/mcp/board/) on, an agent can pass that on to
 another session as a typed `warrant_expiring` message.
 
+## Filing tasks for a requester {#filing-tasks}
+
+An executor can make one write: the task a warrant it claimed asks for. That is
+the one guarded channel for words that start inside a
+[fenced family](/guides/family-fences/) to reach an open project. A family's
+agent, listed as a requester, asks for a task with a warrant. A separate
+executor, **the guard**, reads the warrant, checks its content by its own rules
+and either refuses it or asks Seamless to file it. Your standing approval is the
+guard's `cleared_for` together with an automatic tier, so no item waits for
+your signature, and every filing still leaves a record you and a security
+monitor can read.
+
+Give the guard an OS account of its own and keep it apart from any executor
+that carries out actions: it reads a family's words in warrant parameters, so a
+fault in it should never be one process away from anything else. Its entry
+gets a `file_tasks` block:
+
+```yaml
+warrants:
+  requesters:
+    - account: _example_hub               # a family-shaped peer_auth.restricted account
+      catalogs: [outward, example-dispatch]
+  executors:
+    - account: _example_guard             # the guard's own OS account
+      name: guard
+      catalogs: [outward]
+      cleared_for: ["family:example-co"]  # the family's requests reach the guard unsigned
+      file_tasks:
+        actions: [outward/file_task]
+        into: [example-tracker, example-review]
+        proposed: [example-review]        # filed tasks there wait for your approval
+        under: example-dispatch/standing  # optional: a standing warrant must cover the project
+        label: example-co guard
+        max_body_bytes: 16384
+    - account: _example_dispatch          # a broker with a scope action, standing
+      name: example-dispatch
+      catalogs: [example-dispatch]
+  tiers:
+    outward/file_task: automatic
+```
+
+| Key | Rule |
+|---|---|
+| `actions` | Required: the `catalog/action`s whose warrants it may file, each in one of its own `catalogs` |
+| `into` | Required: the projects a filed task may land in, by slug; never the global scope or a family label |
+| `proposed` | Optional: those of `into` where a filed task lands **proposed**, held until you approve it |
+| `under` | Optional: a `catalog/action` of kind `scope` in a configured executor's catalog. A filing then needs a valid signed scope warrant of that action whose `projects` list the destination (or `*`) |
+| `label` | Required: your name for the channel, one line of at most 40 characters (letters, digits, spaces and `. _ ( ) / -`), shown on every task it files |
+| `max_body_bytes` | The longest body, in bytes: 16384 by default, at most 65536 |
+
+A config that breaks a rule is refused at load. `file_tasks` is an executor's
+key only: a requester or a restricted account never files.
+
+**How a filing goes.**
+
+1. The requester files `warrant_request catalog=outward action=file_task` with
+   `params` `{"project", "title", "body", "plan"}`: the destination, a title of
+   at most 200 bytes on one line, an optional body, and an optional plan slug.
+   A warrant's strings hold no line breaks, so a body of several lines comes as
+   `body_lines`, an array of lines that the task's body joins with newlines; a
+   warrant carries `body` or `body_lines`, never both. The `outward` catalog's
+   schema is the guard's own: make it as strict as the content allows.
+2. The guard lists the warrant, runs its own content check, and claims it, or
+   sends a `refused` receipt whose reason the requester reads.
+3. The guard calls `tasks_file warrant=<id>`. Seamless creates the task from the
+   warrant's own params, **byte for byte**: the guard passes the id and nothing
+   else, so it can file or refuse a request, never change it. A compromised
+   guard files only what a requester asked for, and a requester files only
+   through the guard's check.
+4. The guard sends its receipt, `executed`, citing the task's id. **Filing does
+   not receipt by itself**, so a filed warrant stays claimed until the guard
+   does.
+
+Seamless refuses the filing unless the guard claimed the warrant and has not
+sent its receipt, the action is one of `actions`, no task was filed for the
+warrant before (a warrant files one task, once), the destination is in `into`
+and **at that request** is open, not locked and in no fenced family, the title
+and body are within their limits, and, with `under` set, a valid signed chain
+covers the destination. Each refusal carries a fixed reason code, the same
+closed set
+[the executor's page lists](/guides/verify-a-warrant/#filing-tasks). A project
+fenced or locked between the claim and the filing refuses it.
+
+**With `under` set, the first refusal after setup usually means the standing
+warrant is not signed yet.** Until you sign the chain, or once it lapses or you
+revoke it, every filing is refused with `no_valid_chain`. That is the design: a
+guard that skips its own check still cannot file without a live standing
+warrant.
+
+**The filed task** is an ordinary open step in its project, with these marks:
+
+- its creator is the executor, `executor:guard`;
+- it shows **filed via example-co guard for cc/...** on its console page and
+  in its JSON (`filed`: the label, the requesting session, the warrant), the
+  session read from the warrant's record, never from an argument;
+- it carries a [provenance stamp](/concepts/project-isolation/#provenance-stamps) for what the
+  requesting conversation held when it asked, the family's label or its fenced
+  projects, with the warrant's id as the stamp's reference;
+- a restricted requester's account label rides on it as on any task that
+  account writes.
+
+In a `proposed` destination the task is held: it is not ready and nobody can
+claim it until you approve it on the console, which binds your approval to its
+content hash. A proposed filing needs no plan.
+
+Each filing records `task.filed` and each refusal `access.refused` with surface
+`tasks_file` ([Events for monitors](#events)). `seamlessd doctor` shows the
+block on the executor's row and warns about a destination that is not a
+registered open project outside every fenced family, since every filing into
+it would be refused.
+
 ## Export the keys for executors {#export}
 
 An executor never fetches keys while it verifies. It pins your passkeys from
@@ -14940,7 +15068,7 @@ block:
 |---|---|
 | `warrants` | Whether the feature is on |
 | `warrants.requesters` | Each requester, its kind (your own agents, a restricted account, a relay's restricted account) and uid, its catalogs and any narrowing to actions |
-| `warrants.executors` | Each executor, its account and uid, its catalogs, its `control` list and its `cleared_for`; a warning when a `control` project does not exist yet |
+| `warrants.executors` | Each executor, its account and uid, its catalogs, its `control` list, its `cleared_for` and its `file_tasks` block; a warning when a `control` project does not exist yet, or when a `file_tasks.into` project is not a registered open project outside every fenced family |
 | `warrants.catalogs` | Each catalog, declared or not, its version and when it was declared, each action with its tiers, and who may request from it |
 | `warrants.tiers` | Each tier against what its catalog accepts: a warning when the config asks for more |
 | `warrants.ssh_signers` | How many keys the file allows for `seamless-warrant`; a failure when it allows none, which serve refuses too |
@@ -14982,9 +15110,13 @@ parameters, target values, justification, receipt detail or references.
 | `warrant.renewed` | `auth` | `medium` | `success` | `executor`, `renews_id`, `chain_id` |
 | `warrant.expiring` | `agent` | `low` | `success` | `executor`, `chain_id` |
 | `warrant.catalog` | `config` | `medium` | `success` | `executor` |
+| `task.filed` | `agent` | `medium` | `success` | the filed task (`item_id`) and its project, `warrant_id`, `executor`, `label`, `catalog`, `warrant_action`, `requester_account`, `requester_session_id`, `content_hash`, `title_bytes`, `body_bytes`, `proposed` |
 
 A refused requester or executor is `access.refused`, with surface
-`warrant_request` or `warrant_executor`.
+`warrant_request` or `warrant_executor`. A refused filing is `access.refused`
+with surface `tasks_file`, its reason code as `reason`, the `executor` and the
+`warrant_id`, and never the refusal's sentence: a monitor sees attempts as well
+as filings. A `task.filed` frame never holds the task's title or body.
 
 ## What it does not promise {#limits}
 
@@ -15642,6 +15774,88 @@ seam ready --project example-app --plan example-launch --json
 
 `seam task meta` prints `tasks_list`'s answer as-is with `--json`
 ([reference](/reference/cli-seam/#seam_task_meta)).
+
+## Filing tasks {#filing-tasks}
+
+An executor whose entry has a `file_tasks` block
+([Filing tasks for a requester](/guides/warrants/#filing-tasks)) makes one
+write: the task a warrant it claimed asks for. Its connection is then offered
+`tasks_file` beside the warrant tools, while warrants are on; no other account
+is ever offered it.
+
+**The warrant.** The filing action's params are the task, and only the task:
+
+| Param | Rule |
+|---|---|
+| `project` | Required: the destination's slug, one `file_tasks.into` lists |
+| `title` | Required: 1 to 200 bytes, one line, a title any task takes |
+| `body` | Optional: one line (a warrant's strings hold no line breaks), at most `file_tasks.max_body_bytes` bytes |
+| `body_lines` | Optional, instead of `body`: an array of lines the task's body joins with `\n` |
+| `plan` | Optional: a plan slug, lowercase letters and digits in runs joined by single hyphens, at most 80 characters |
+
+Your catalog's schema for the action should take these keys and no others
+(`additionalProperties: false`), with the tightest `maxLength` and `pattern`
+your content allows. A warrant with any other param is refused at filing.
+
+**The call.** Claim the warrant, run your own content check, then send its id
+and nothing else:
+
+```bash
+seam call tasks_file '{"warrant":"01K7ABCDEFGHJKMNPQRSTVWXYZ"}'
+```
+
+Seamless reads the task's project, title, body and plan from the warrant's own
+params, byte for byte. An argument beside `warrant` is refused as unknown, so
+you can file or refuse a request, never change it. The answer names the task,
+never its words:
+
+```json
+{
+  "id": "01K7BCDEFGHJKMNPQRSTVWXYZA",
+  "project": "example-tracker",
+  "plan": "example-launch",
+  "status": "open",
+  "approval": "native",
+  "hash": "sha256:5d41402abc4b2a76b9719d911017c592...",
+  "warrant": "01K7ABCDEFGHJKMNPQRSTVWXYZ",
+  "filed_via": "example-co guard",
+  "filed_for": "cc/0a1b2c3d-4e5f6a7b",
+  "next": "send warrant_receipt id=01K7ABCDEFGHJKMNPQRSTVWXYZ outcome=executed refs={\"task\":\"01K7BCDEFGHJKMNPQRSTVWXYZA\"}: filing sends no receipt"
+}
+```
+
+- `plan` is `""` for a task outside a plan. `approval` is `native`, or
+  `proposed` in a `file_tasks.proposed` destination: the task waits for the
+  owner's approval, and a proposed filing needs no plan.
+- `hash` is the task's content hash, the one an owner's approval binds to.
+- `filed_for` is the requesting session, read from the warrant's record.
+
+**The receipt.** Filing does not receipt the warrant. Send `warrant_receipt`
+yourself, `executed` with the task's id in its refs. To turn a request down,
+send no filing and a `refused` receipt instead: its reason and detail are how
+the requester learns why. Its session is told the warrant was refused, and
+`warrant_list id=<id>` shows it the receipt.
+
+**Refusals.** Each refused call is an error whose text starts
+`tasks_file: refused (<code>):` and says why in its own words. The codes are a
+closed set, and each refusal is recorded as `access.refused` with surface
+`tasks_file`, the code and the warrant's id, never the sentence:
+
+| Code | Meaning |
+|---|---|
+| `not_claimed` | No warrant of that id is addressed to you, or you have not claimed it |
+| `receipted` | You already sent its receipt: a filing comes before the receipt |
+| `not_filing_action` | Its `catalog/action` is not one of `file_tasks.actions` |
+| `already_filed` | A task was filed for it already: a warrant files one task, once |
+| `destination` | Its `project` is not one `file_tasks.into` lists, is the global scope, or at this request is locked, confidential or sealed, a fenced family's member, or not a registered project |
+| `size` | The title is empty or over 200 bytes, or the body over `max_body_bytes` |
+| `params` | Its params are not a task: a missing or mistyped field, a field a task does not take, `body` with `body_lines`, a title with a character no task title takes, or a plan that is no plan slug |
+| `no_valid_chain` | `file_tasks.under` is set, and no valid signed scope warrant of that action lists the project (or `*`) in its `projects` |
+
+The destination is judged at the call, not at the claim: a project the owner
+fences or locks in between refuses the filing. Right after setup,
+`no_valid_chain` usually means the standing warrant `under` names is not signed
+yet.
 
 ## Clocks and keys
 
@@ -22386,6 +22600,26 @@ account the socket names. It is file-only: no key has an environment variable.
     only: status, kind, open gate, dependencies and approval, never a title or
     body. Project slugs only, each once, never the global scope or a family
     label.
+  - `file_tasks` (optional) lets it file the task a warrant it claimed asks
+    for, with the `tasks_file` tool
+    ([Filing tasks for a requester](/guides/warrants/#filing-tasks)). A
+    mapping:
+    - `actions` lists the `catalog/action`s whose warrants it may file, at
+      least one, each in one of its own `catalogs`, each once.
+    - `into` lists the projects a filed task may land in, at least one:
+      project slugs, each once, never the global scope or a family label. A
+      filing is refused into one that is, at the request, locked, fenced, a
+      fenced family's member or not a registered project.
+    - `proposed` (optional) lists those of `into` where a filed task lands
+      proposed, held until you approve it.
+    - `under` (optional) is a `catalog/action` of kind `scope` in some
+      executor's catalog: a filing then needs a valid signed scope warrant of
+      it whose `projects` list the destination, or `*`.
+    - `label` is your name for the channel, shown on every task it files: one
+      line of at most 40 characters, letters, digits, spaces and
+      `. _ ( ) / -`, starting with a letter or digit.
+    - `max_body_bytes` (default `16384`, at most `65536`) caps a filed task's
+      body, in bytes.
 - `tiers` maps `catalog/action` to how a warrant for it is approved:
   `automatic` (no proof), `signed` (any proof the catalog accepts), `passkey`
   or `sshsig` (only that proof). An absent action is `signed`. Each key's
@@ -22414,8 +22648,9 @@ account the socket names. It is file-only: no key has an environment variable.
 A config that lists requesters, executors or tiers while `peer_auth.enabled`
 is false is refused when it loads, and so is any entry that breaks the rules
 above. Doctor's warrants rows name each requester's kind and uid, each
-executor's account and uid, each tier against its catalog's bound, and each
-catalog ([What doctor shows](/guides/warrants/#doctor)).
+executor's account and uid and its `file_tasks` block, each tier against its
+catalog's bound, and each catalog
+([What doctor shows](/guides/warrants/#doctor)).
 
 The block is new after v0.11.9; releases before it refuse config keys they do
 not know, so the example file leaves it commented out.
@@ -23355,6 +23590,22 @@ update:
 #       catalogs: [example-code-host]
 #       cleared_for: []
 #       control: []
+#     # A guard (optional file_tasks): it files the task a warrant it claimed
+#     # asks for (tasks_file), from the warrant's own params, byte for byte,
+#     # into the projects it lists, each open, unlocked and in no fenced
+#     # family at the request. See the warrants guide, "Filing tasks for a
+#     # requester".
+#     - account: _example_guard
+#       name: guard
+#       catalogs: [outward]
+#       cleared_for: ["family:example-co"]
+#       file_tasks:
+#         actions: [outward/file_task]   # its own catalogs' actions
+#         into: [example-tracker]        # project slugs, never global
+#         proposed: []                   # of into: filed tasks wait for approval
+#         under: ""                      # optional scope catalog/action
+#         label: example-co guard        # one line, at most 40 characters
+#         max_body_bytes: 16384          # at most 65536
 #   # Per catalog/action: automatic (no proof; only where the executor's
 #   # catalog lists automatic), signed (any proof the catalog accepts),
 #   # passkey or sshsig (only that proof). Absent, an action is signed.
@@ -27847,7 +28098,11 @@ task whose title or body the account rewrote, "updated by account <name>",
 until you have rewritten all of its text; a status change or a claim moves
 neither chip), including search
 results, a lab's trial list and the project workspace's tabs; events and a
-session's activity timeline carry none. Your own items show none.
+session's activity timeline carry none. Your own items show none. A task a
+warrant executor filed for a requester also shows "filed via <label> for
+<session>" on its page and in its panel: the label your `file_tasks` block
+gives the channel, and the requesting session
+([Filing tasks for a requester](/guides/warrants/#filing-tasks)).
 
 ## System
 

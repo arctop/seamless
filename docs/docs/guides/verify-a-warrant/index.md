@@ -627,6 +627,88 @@ seam ready --project example-app --plan example-launch --json
 `seam task meta` prints `tasks_list`'s answer as-is with `--json`
 ([reference](https://thereisnospoon.org/docs/reference/cli-seam/#seam_task_meta)).
 
+## Filing tasks {#filing-tasks}
+
+An executor whose entry has a `file_tasks` block
+([Filing tasks for a requester](https://thereisnospoon.org/docs/guides/warrants/#filing-tasks)) makes one
+write: the task a warrant it claimed asks for. Its connection is then offered
+`tasks_file` beside the warrant tools, while warrants are on; no other account
+is ever offered it.
+
+**The warrant.** The filing action's params are the task, and only the task:
+
+| Param | Rule |
+|---|---|
+| `project` | Required: the destination's slug, one `file_tasks.into` lists |
+| `title` | Required: 1 to 200 bytes, one line, a title any task takes |
+| `body` | Optional: one line (a warrant's strings hold no line breaks), at most `file_tasks.max_body_bytes` bytes |
+| `body_lines` | Optional, instead of `body`: an array of lines the task's body joins with `\n` |
+| `plan` | Optional: a plan slug, lowercase letters and digits in runs joined by single hyphens, at most 80 characters |
+
+Your catalog's schema for the action should take these keys and no others
+(`additionalProperties: false`), with the tightest `maxLength` and `pattern`
+your content allows. A warrant with any other param is refused at filing.
+
+**The call.** Claim the warrant, run your own content check, then send its id
+and nothing else:
+
+```bash
+seam call tasks_file '{"warrant":"01K7ABCDEFGHJKMNPQRSTVWXYZ"}'
+```
+
+Seamless reads the task's project, title, body and plan from the warrant's own
+params, byte for byte. An argument beside `warrant` is refused as unknown, so
+you can file or refuse a request, never change it. The answer names the task,
+never its words:
+
+```json
+{
+  "id": "01K7BCDEFGHJKMNPQRSTVWXYZA",
+  "project": "example-tracker",
+  "plan": "example-launch",
+  "status": "open",
+  "approval": "native",
+  "hash": "sha256:5d41402abc4b2a76b9719d911017c592...",
+  "warrant": "01K7ABCDEFGHJKMNPQRSTVWXYZ",
+  "filed_via": "example-co guard",
+  "filed_for": "cc/0a1b2c3d-4e5f6a7b",
+  "next": "send warrant_receipt id=01K7ABCDEFGHJKMNPQRSTVWXYZ outcome=executed refs={\"task\":\"01K7BCDEFGHJKMNPQRSTVWXYZA\"}: filing sends no receipt"
+}
+```
+
+- `plan` is `""` for a task outside a plan. `approval` is `native`, or
+  `proposed` in a `file_tasks.proposed` destination: the task waits for the
+  owner's approval, and a proposed filing needs no plan.
+- `hash` is the task's content hash, the one an owner's approval binds to.
+- `filed_for` is the requesting session, read from the warrant's record.
+
+**The receipt.** Filing does not receipt the warrant. Send `warrant_receipt`
+yourself, `executed` with the task's id in its refs. To turn a request down,
+send no filing and a `refused` receipt instead: its reason and detail are how
+the requester learns why. Its session is told the warrant was refused, and
+`warrant_list id=<id>` shows it the receipt.
+
+**Refusals.** Each refused call is an error whose text starts
+`tasks_file: refused (<code>):` and says why in its own words. The codes are a
+closed set, and each refusal is recorded as `access.refused` with surface
+`tasks_file`, the code and the warrant's id, never the sentence:
+
+| Code | Meaning |
+|---|---|
+| `not_claimed` | No warrant of that id is addressed to you, or you have not claimed it |
+| `receipted` | You already sent its receipt: a filing comes before the receipt |
+| `not_filing_action` | Its `catalog/action` is not one of `file_tasks.actions` |
+| `already_filed` | A task was filed for it already: a warrant files one task, once |
+| `destination` | Its `project` is not one `file_tasks.into` lists, is the global scope, or at this request is locked, confidential or sealed, a fenced family's member, or not a registered project |
+| `size` | The title is empty or over 200 bytes, or the body over `max_body_bytes` |
+| `params` | Its params are not a task: a missing or mistyped field, a field a task does not take, `body` with `body_lines`, a title with a character no task title takes, or a plan that is no plan slug |
+| `no_valid_chain` | `file_tasks.under` is set, and no valid signed scope warrant of that action lists the project (or `*`) in its `projects` |
+
+The destination is judged at the call, not at the claim: a project the owner
+fences or locks in between refuses the filing. Right after setup,
+`no_valid_chain` usually means the standing warrant `under` names is not signed
+yet.
+
 ## Clocks and keys
 
 - **Skew** is 120 seconds each way. Run NTP on the executor's host.
