@@ -292,10 +292,19 @@ func renderHits(query string, hits []retrieve.Hit) string {
 // demand the utility score counts), a zero-hit records recall.miss (the demand
 // signal the gardener's memory-wanted pass clusters). The extra transport key
 // attributes the caller without forking the source vocabulary.
+//
+// Both carry the caller's query, so they are filed under the searched project
+// only when the caller may write there (access.Writable: under peer_auth a
+// restricted account's open_read project, for one, is never written). A
+// request here speaks for no session, so otherwise they go to the global
+// scope, its own, marked away from the project it searched
+// (core.RecallFiledAway), which the memory-wanted pass leaves alone. With
+// peer_auth off every caller writes everywhere, and nothing changes.
 func (s *Server) recordRecall(ctx context.Context, project, query, scope string, limit int, hits []retrieve.Hit) {
 	if s.cfg.Events == nil {
 		return
 	}
+	away := !access.Writable(ctx, project)
 	var kind core.EventKind
 	var payload map[string]any
 	if len(hits) > 0 {
@@ -316,6 +325,10 @@ func (s *Server) recordRecall(ctx context.Context, project, query, scope string,
 			"query": events.Truncate(query, recallMissQueryMax), "scope": scope, "limit": limit,
 			"source": "recall", "transport": "a2a",
 		}
+	}
+	if away {
+		project = ""
+		payload[core.RecallFiledAway] = true
 	}
 	if _, err := s.cfg.Events.Record(ctx, core.Event{
 		Kind: kind, ProjectSlug: project, Payload: payload,

@@ -129,6 +129,8 @@ and a proposal you undo comes back to you, never to automatic apply.
 The memory-wanted pass is the one place the gardener asks *for* knowledge
 instead of curating what exists: recurring zero-hit `recall` queries are demand
 for a memory nobody wrote, grouped per project so a one-off miss never fires.
+A miss filed away from the project it searched (`filed_away`: the caller could
+not write there, so its query went to its own project) never counts.
 Applying the proposal opens a task ("Write a memory: ...") in the ready queue -
 the memory itself is only ever written by whoever picks the task up.
 

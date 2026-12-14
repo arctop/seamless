@@ -524,8 +524,11 @@ means the fence cannot recognize it as belonging to one.
   Seamless, and what it prints back is invisible to it.
 - The event log records each tool call under the calling session's project,
   with its arguments and the start of its result, so a granted read's answer
-  can appear in the asking project's history on the console. Agents read no
-  events, and text already in the log stays there.
+  can appear in the asking project's history on the console, as the grant
+  cleared it to. A call whose conversation holds content that project is not
+  cleared for is recorded there with its tool and outcome only
+  (`withheld: true`). Agents read no events, and text already in the log stays
+  there.
 
 **What makes it stronger.** [peer_auth](/guides/peer-auth/) puts an
 authentication boundary under the fence: the daemon runs as its own OS account,

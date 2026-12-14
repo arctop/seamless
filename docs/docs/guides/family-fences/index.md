@@ -379,6 +379,12 @@ kernel-reported process chain, as `open` requires:
 - **No board message goes there.** The account's sessions may not join a
   channel homed there, and a standing flow of kind `board` does not open the
   edge for them.
+- **Its searches leave nothing there.** A `recall` into the project records
+  its `recall.miss` or `retrieval.injected`, which carry the query, under the
+  caller's own project instead, marked `filed_away` (naming no project), and
+  the gardener's memory-wanted pass leaves those alone. The same holds for
+  every caller and every project it may not write: an `open` project its
+  clearance does not clear, or any project outside a fenced home.
 
 Its refusals name the read-only reach ("account X reads project P and does
 not write it") and point at `project_list`, where the project's row carries
@@ -470,7 +476,10 @@ peer_auth:
   grant is the lock's approval for that tab, with the same end. The tab is held
   to the clearance rule like any tree, so once it has read the project it
   writes only inside it: not into the family's plain members, not into the
-  open projects on its list, not into global.
+  open projects on its list, not into global. Its event log follows the same
+  rule: a tool call filed under a project the tab's label is not cleared for
+  (its home in a plain member, say) is recorded there with its tool and
+  outcome only, `withheld: true`, as a leased agent's calls are.
 - **The end.** The grant ends at the tab's SessionEnd (`access.revoked`,
   reason `session_ended`) or when its length runs out, whichever comes first.
   It is never extended: a new request is a new approval. An end you did not cut

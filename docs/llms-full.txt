@@ -6028,8 +6028,11 @@ means the fence cannot recognize it as belonging to one.
   Seamless, and what it prints back is invisible to it.
 - The event log records each tool call under the calling session's project,
   with its arguments and the start of its result, so a granted read's answer
-  can appear in the asking project's history on the console. Agents read no
-  events, and text already in the log stays there.
+  can appear in the asking project's history on the console, as the grant
+  cleared it to. A call whose conversation holds content that project is not
+  cleared for is recorded there with its tool and outcome only
+  (`withheld: true`). Agents read no events, and text already in the log stays
+  there.
 
 **What makes it stronger.** [peer_auth](/guides/peer-auth/) puts an
 authentication boundary under the fence: the daemon runs as its own OS account,
@@ -6457,6 +6460,8 @@ and a proposal you undo comes back to you, never to automatic apply.
 The memory-wanted pass is the one place the gardener asks *for* knowledge
 instead of curating what exists: recurring zero-hit `recall` queries are demand
 for a memory nobody wrote, grouped per project so a one-off miss never fires.
+A miss filed away from the project it searched (`filed_away`: the caller could
+not write there, so its query went to its own project) never counts.
 Applying the proposal opens a task ("Write a memory: ...") in the ready queue -
 the memory itself is only ever written by whoever picks the task up.
 
@@ -13211,6 +13216,12 @@ kernel-reported process chain, as `open` requires:
 - **No board message goes there.** The account's sessions may not join a
   channel homed there, and a standing flow of kind `board` does not open the
   edge for them.
+- **Its searches leave nothing there.** A `recall` into the project records
+  its `recall.miss` or `retrieval.injected`, which carry the query, under the
+  caller's own project instead, marked `filed_away` (naming no project), and
+  the gardener's memory-wanted pass leaves those alone. The same holds for
+  every caller and every project it may not write: an `open` project its
+  clearance does not clear, or any project outside a fenced home.
 
 Its refusals name the read-only reach ("account X reads project P and does
 not write it") and point at `project_list`, where the project's row carries
@@ -13302,7 +13313,10 @@ peer_auth:
   grant is the lock's approval for that tab, with the same end. The tab is held
   to the clearance rule like any tree, so once it has read the project it
   writes only inside it: not into the family's plain members, not into the
-  open projects on its list, not into global.
+  open projects on its list, not into global. Its event log follows the same
+  rule: a tool call filed under a project the tab's label is not cleared for
+  (its home in a plain member, say) is recorded there with its tool and
+  outcome only, `withheld: true`, as a leased agent's calls are.
 - **The end.** The grant ends at the tab's SessionEnd (`access.revoked`,
   reason `session_ended`) or when its length runs out, whichever comes first.
   It is never extended: a new request is a new approval. An end you did not cut
@@ -17158,6 +17172,11 @@ session that never bound to a project is not a global item: only a caller that
 is not bound to one either finds its findings. A call
 that finds nothing is recorded as a miss - recurring misses become the
 gardener's [memory-wanted proposals](/concepts/gardener/#what-it-looks-for).
+A miss, like the record of a recall's hits, carries the query, so it is filed
+under the project searched only when the caller may write there; otherwise
+(a fenced caller searching outside its project, a project the caller only
+reads) it is filed under the caller's own project, marked `filed_away`, and
+never becomes a proposal.
 
 The optional `kind` filter restricts hits to memories of one frontmatter kind.
 It implies memories-only: combining it with `scope=notes` is rejected as

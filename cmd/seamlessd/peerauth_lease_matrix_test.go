@@ -21,6 +21,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -36,9 +38,14 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/events"
+	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/mcp"
+	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/store/storetest"
 )
 
 // lmWorld is the planted fixture: the item sets, the leased agents' sessions
@@ -1088,4 +1095,111 @@ func (d *lmDaemon) restrictedHooks(t *testing.T, w *lmWorld) {
 		}
 	}
 	require.Contains(t, lmA2ASend(t, w.srv["bridgeR"].URL, "", lmSearch, map[string]any{"project": lmOpen}), lmOpenToken)
+}
+
+// The tab-grant row of "events stay in their project" (plan dispatcher-hub,
+// DA-T7a review R1). A tab grant is the lock's lease for one agent tab of a
+// family-shaped account, so its calls' events keep the locked compartment's
+// content under the compartment, as a leased agent's do above. Its own daemon,
+// since the lease rows' has no fenced family: the real peerHandler, which
+// draws the grant for the chain that holds it (storeLeasesWith, family fences
+// on), in front of the MCP server; the owner's grant is made in the store as
+// seamlessd approve makes it. The tab writes the compartment from a session
+// there, then reads and recalls it from its home in a plain member, where the
+// grant lets it: nothing filed outside the compartment carries its content.
+func TestPeerAuthMatrix_TabGrantEventsStayInTheirProject(t *testing.T) {
+	const (
+		boot   = "6c2f1a3e-0b7d-4c55-9a51-3d8f00a1b2c3"
+		family = "example-co"
+		app    = "example-co-app"   // plain member: the tab's home
+		legal  = "example-co-legal" // confidential compartment, locked, grantable
+		acct   = "_example_dispatch"
+		uid    = 4803
+		secret = "tg8secret"
+	)
+	ctx := context.Background()
+	dir := t.TempDir()
+	db, err := storetest.OpenFresh(t, filepath.Join(dir, "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	require.NoError(t, store.AdoptLocalHost(ctx, db, lmHost))
+	for _, slug := range []string{app, legal} {
+		_, err := store.EnsureProject(ctx, db, slug, slug)
+		require.NoError(t, err)
+	}
+	require.NoError(t, store.SetProjectIsolation(ctx, db, legal, core.IsolationConfidential))
+	now := time.Now().UTC().Truncate(time.Second)
+	fence := store.FamilyChange{Kind: store.FamilyChangeFence, Family: family, Level: core.IsolationConfidential,
+		Members: []string{app, legal}}
+	p, err := store.PreviewFamilyChange(ctx, db, fence, now)
+	require.NoError(t, err)
+	_, err = store.ApplyFamilyChange(ctx, db, fence, store.FamilyDecision{Hash: p.Hash, Proof: store.FamilyProofConfirm,
+		DecidedBy: store.FamilyDecidedByOwner}, now)
+	require.NoError(t, err)
+	policy, err := access.New(config.PeerAuth{Enabled: true, Owner: "owner", ForceLocked: []string{legal},
+		Restricted: []config.RestrictedAccount{{Account: acct, Family: family, Grantable: []string{legal}}}},
+		func(name string) (access.Account, error) {
+			return access.Account{UID: map[string]uint32{"owner": lmUIDOwner, acct: uid}[name], Name: name}, nil
+		})
+	require.NoError(t, err)
+
+	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
+	feats := config.Features{FamilyFences: true}
+	mgr, err := files.NewManager(dir, db, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = mgr.Close() })
+	ret := retrieve.New(db, nil, config.Defaults().Budgets, nil)
+	ret.SetBodyReader(mgr.Store())
+	ret.SetFeaturesConfig(feats)
+	mcpSrv := mcp.New(mcp.Config{DB: db, Files: mgr, Retrieve: ret, Events: events.NewRecorder(db), APIKey: lmKey,
+		LocalHost: lmHost, Features: feats, Logger: discard})
+	mux := http.NewServeMux()
+	mux.Handle("/api/mcp", mcpSrv.Handler())
+	h := peerHandler(policy, storeLeasesWith(db, feats), discard, mux)
+	agent := access.ProcessToken{PID: 200, Version: 2000, Boot: boot}
+	bridge := access.ProcessToken{PID: 300, Version: 3000, Boot: boot}
+	hops := []access.ChainHop{{Token: bridge, Name: "seam"}, {Token: agent, Name: "claude"}}
+	cred := peerCred{uid: uid, chain: func() ([]access.ChainHop, error) { return hops, nil }}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), peerCredKey{}, cred)))
+	}))
+	t.Cleanup(func() { closeServer(srv) })
+
+	// The tab's own row in the plain member, as its SessionStart hook leaves
+	// it, and the owner's grant of the compartment to that tab alone.
+	id, err := core.NewID()
+	require.NoError(t, err)
+	tab := core.Session{ID: id, Name: acct + ":cc/tab-1", ProjectSlug: app, Status: core.SessionActive, Ambient: true,
+		Host: lmHost, ExternalSessionID: acct + ":tab-1", ExternalClient: "claude-code", Account: acct, CWD: "/work/app",
+		CreatedAt: now, UpdatedAt: now}
+	require.NoError(t, store.CreateSession(ctx, db, tab))
+	require.NoError(t, store.SetSessionAgentProcess(ctx, db, id, agent.AgentID()))
+	a, err := store.CreateGrantRequest(ctx, db, store.GrantRequest{Project: legal, From: app, Lease: time.Hour,
+		TTL: time.Hour, PeerUID: uid, PeerPID: agent.PID, ProcessKey: agent.Key(), Program: "claude", SessionID: tab.ID,
+		SessionName: tab.Name, Access: store.GrantAccessWrite, Account: acct}, now)
+	require.NoError(t, err)
+	_, err = store.GrantAccessApprove(ctx, db, a.ID, a.Challenge, "owner", time.Hour, store.GrantAccessWrite, now)
+	require.NoError(t, err)
+
+	// In the compartment, from a session there...
+	inLegal := paClientHeaders(t, srv.URL, "", lmAgentHeaders(agent))
+	start := lmCallOK(t, inLegal, "session_start", map[string]any{"project": legal})
+	require.Equal(t, legal, start["project"])
+	lmCallOK(t, inLegal, "memory_write", map[string]any{"name": "legal-terms", "kind": "gotcha",
+		"description": "terms " + secret, "body": "legal body " + secret})
+	// ...and from its home in the plain member, which the grant lets read it.
+	home := paClientHeaders(t, srv.URL, "", lmAgentHeaders(agent))
+	text, isErr := paCall(t, home, "memory_read", map[string]any{"name": "legal-terms", "project": legal})
+	require.False(t, isErr, text)
+	require.Contains(t, text, secret)
+	text, isErr = paCall(t, home, "recall", map[string]any{"query": "terms " + secret, "project": legal})
+	require.False(t, isErr, text)
+	require.Contains(t, text, "legal-terms")
+
+	require.Zero(t, lmCount(t, db, `SELECT COUNT(*) FROM events WHERE payload LIKE ? AND project_slug <> ?`,
+		"%"+secret+"%", legal), "an event carries %s content outside it", legal)
+	require.Positive(t, lmCount(t, db, `SELECT COUNT(*) FROM events WHERE payload LIKE ?`, "%"+secret+"%"),
+		"the tab's calls left events carrying %s content", legal)
+	require.Positive(t, lmCount(t, db, `SELECT COUNT(*) FROM events WHERE kind = ? AND project_slug = ? AND payload LIKE ?`,
+		string(core.EventToolCall), app, `%"withheld":true%`), "the home's record keeps the calls, without their text")
 }

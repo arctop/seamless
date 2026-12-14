@@ -752,6 +752,10 @@ type RecallMiss struct {
 	SessionID string
 	Project   string
 	Query     string
+	// FiledAway: the miss is filed under the caller's own scope, away from
+	// the project it searched, which the caller could not write
+	// (core.RecallFiledAway). Project is then not the project searched.
+	FiledAway bool
 }
 
 // RecallMissesSince returns the recall.miss events at or after the cutoff,
@@ -773,7 +777,8 @@ func RecallMissesSince(ctx context.Context, db *sql.DB, since time.Time) ([]Reca
 			return nil, fmt.Errorf("store.RecallMissesSince: scan: %w", err)
 		}
 		var p struct {
-			Query string `json:"query"`
+			Query     string `json:"query"`
+			FiledAway bool   `json:"filed_away"`
 		}
 		if payload == "" || json.Unmarshal([]byte(payload), &p) != nil || p.Query == "" {
 			continue
@@ -782,7 +787,7 @@ func RecallMissesSince(ctx context.Context, db *sql.DB, since time.Time) ([]Reca
 		if err != nil {
 			continue
 		}
-		out = append(out, RecallMiss{TS: at, SessionID: sessionID, Project: project, Query: p.Query})
+		out = append(out, RecallMiss{TS: at, SessionID: sessionID, Project: project, Query: p.Query, FiledAway: p.FiledAway})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store.RecallMissesSince: %w", err)
@@ -891,6 +896,8 @@ func HookErrorsSince(ctx context.Context, db *sql.DB, since time.Time) ([]AgentE
 type RecallHitQuery struct {
 	Project string
 	Query   string
+	// FiledAway: as RecallMiss.FiledAway.
+	FiledAway bool
 }
 
 // RecallHitQueriesSince returns the query text of every recall tool call that
@@ -921,7 +928,7 @@ func RecallHitQueriesSince(ctx context.Context, db *sql.DB, since time.Time) ([]
 		if p.Source != "recall" || p.Query == "" {
 			continue
 		}
-		out = append(out, RecallHitQuery{Project: project, Query: p.Query})
+		out = append(out, RecallHitQuery{Project: project, Query: p.Query, FiledAway: p.FiledAway})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store.RecallHitQueriesSince: %w", err)

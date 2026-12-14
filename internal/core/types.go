@@ -852,7 +852,7 @@ const (
 	EventGardenerAction   EventKind = "gardener.action"
 	EventToolCall         EventKind = "tool.call"    // MCP tool invocation, logged live by the middleware (also the shape used by import)
 	EventHookPrompt       EventKind = "hook.prompt"  // a UserPromptSubmit that matched no memory (recall miss)
-	EventRecallMiss       EventKind = "recall.miss"  // a recall tool call that returned zero hits (payload: query, scope, limit, source)
+	EventRecallMiss       EventKind = "recall.miss"  // a recall tool call that returned zero hits (payload: query, scope, limit, source; RecallFiledAway when filed away from the project it searched)
 	EventHookError        EventKind = "hook.error"   // a hook-stage failure swallowed fail-open (payload: stage, error, client)
 	EventAgentMishap      EventKind = "agent.mishap" // a mishap the agent self-reported at session_end (payload: description, plus type when the entry opened with one (core.ParseMishapEntry), attribution when that prefix named who the report is about in parentheses, and item_ids of the memories the text names)
 
@@ -971,6 +971,13 @@ const (
 	EventWarrantExpiring   EventKind = "warrant.expiring"   // a signed warrant is within warrants.expiring_lead of its expiry (payload: catalog, warrant_action, executor, chain for a scope warrant); latched once per warrant
 	EventWarrantCatalog    EventKind = "warrant.catalog"    // an executor declared a catalog, or a new version of one (payload: catalog, executor, superseded -- the unsigned warrants it superseded)
 )
+
+// RecallFiledAway is the payload key that marks a recall's retrieval.injected
+// or recall.miss event (true) as filed under the caller's own scope, away from
+// the project it searched: the caller could not write there, so neither may
+// its query. It names no project. The gardener's memory-wanted pass leaves
+// such events alone, so the caller's words never become a task anywhere.
+const RecallFiledAway = "filed_away"
 
 // Event is one entry in the append-only log. Payload carries kind-specific
 // detail (e.g. which memory names were injected).

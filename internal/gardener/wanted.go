@@ -104,6 +104,11 @@ func (s *Service) proposeMemoryWanted(ctx context.Context, seen seenKeys) (int, 
 	}
 	hitSigs := make(map[string]struct{}, len(hits))
 	for _, h := range hits {
+		// A recall filed away from the project it searched says nothing about
+		// the project it is filed under (core.RecallFiledAway).
+		if h.FiledAway {
+			continue
+		}
 		if sig := normalizeMissQuery(h.Query); sig != "" {
 			hitSigs[h.Project+"\x00"+sig] = struct{}{}
 		}
@@ -111,6 +116,13 @@ func (s *Service) proposeMemoryWanted(ctx context.Context, seen seenKeys) (int, 
 
 	groups := map[string]*missGroup{}
 	for _, m := range misses {
+		// A miss filed away from the project it searched (core.RecallFiledAway)
+		// is a caller's words where the searched project could not take them:
+		// grouped here it would ask for a task, titled and bodied with them,
+		// in a project the miss was never about, and none is proposed.
+		if m.FiledAway {
+			continue
+		}
 		sig := normalizeMissQuery(m.Query)
 		if sig == "" {
 			continue

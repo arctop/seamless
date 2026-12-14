@@ -460,6 +460,8 @@ and a proposal you undo comes back to you, never to automatic apply.</p>
 <p>The memory-wanted pass is the one place the gardener asks <em>for</em> knowledge
 instead of curating what exists: recurring zero-hit <code>recall</code> queries are demand
 for a memory nobody wrote, grouped per project so a one-off miss never fires.
+A miss filed away from the project it searched (<code>filed_away</code>: the caller could
+not write there, so its query went to its own project) never counts.
 Applying the proposal opens a task (&quot;Write a memory: ...&quot;) in the ready queue -
 the memory itself is only ever written by whoever picks the task up.</p>
 <p>The tool-error pass closes the other side of that loop. A single failure may be
