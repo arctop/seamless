@@ -102,6 +102,90 @@ type WarrantExecutor struct {
 	// executor has it; a restricted account's control list is its own key
 	// (peer_auth.restricted), and a requester has none.
 	Control []string `yaml:"control"`
+	// FileTasks, when set, lets the executor file tasks for requesters
+	// (plan dispatcher-hub, S2): tasks_file warrant=<id> makes Seamless
+	// create exactly the task a warrant it claimed asks for -- the warrant's
+	// own project, title, body and plan params, byte for byte -- in an open
+	// project this block lists. Absent, the executor files nothing and the
+	// tool does not exist for it.
+	FileTasks *WarrantFileTasks `yaml:"file_tasks"`
+}
+
+// WarrantFileTasks is an executor's file_tasks block: which of its actions
+// file a task, where, under what standing warrant, and the label every filed
+// task shows.
+type WarrantFileTasks struct {
+	// Actions are the "catalog/action" names whose claimed warrants this
+	// executor may file as tasks, each in one of its own catalogs.
+	Actions []string `yaml:"actions"`
+	// Into are the projects a filing may land in: project slugs, never the
+	// global scope. Each is judged again at every filing: it must then be a
+	// registered open project, not locked, and in no fenced family.
+	Into []string `yaml:"into"`
+	// Proposed are the destinations, a subset of Into, where a filed task
+	// lands proposed: held for the owner's approval on the console, not
+	// ready and not claimable until then.
+	Proposed []string `yaml:"proposed"`
+	// Under, when set, is a "catalog/action" of kind scope: a filing is
+	// refused unless a valid signed scope warrant of that action covers the
+	// destination project.
+	Under string `yaml:"under"`
+	// Label is the owner's name for this channel, one line of at most
+	// FileTasksLabelMax characters, shown on every task it files: "filed via
+	// <label> for <session>".
+	Label string `yaml:"label"`
+	// MaxBodyBytes caps a filed task's body; 0 is DefaultFileTasksBody, and
+	// it is at most MaxFileTasksBody.
+	MaxBodyBytes int `yaml:"max_body_bytes"`
+}
+
+// file_tasks bounds.
+const (
+	// DefaultFileTasksBody is file_tasks.max_body_bytes when it is 0.
+	DefaultFileTasksBody = 16384
+	// MaxFileTasksBody is the most file_tasks.max_body_bytes may be.
+	MaxFileTasksBody = 65536
+	// FileTasksLabelMax is the longest file_tasks.label, in bytes.
+	FileTasksLabelMax = 40
+)
+
+// fileTasksLabelRe is a file_tasks label: letters, digits, spaces and . _ ( )
+// / -, starting with a letter or a digit. The metadata feed carries it, so it
+// holds no character a frame refuses.
+var fileTasksLabelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._()/-]*$`)
+
+// ValidFileTasksLabel reports whether s is a file_tasks label.
+func ValidFileTasksLabel(s string) bool {
+	return len(s) <= FileTasksLabelMax && fileTasksLabelRe.MatchString(s) && strings.TrimSpace(s) == s
+}
+
+// BodyLimit is the most bytes a filed task's body may hold.
+func (f *WarrantFileTasks) BodyLimit() int {
+	if f == nil || f.MaxBodyBytes <= 0 {
+		return DefaultFileTasksBody
+	}
+	return f.MaxBodyBytes
+}
+
+// Files reports whether catalog/action is one of the block's filing actions.
+func (f *WarrantFileTasks) Files(catalog, action string) bool {
+	return f != nil && slices.Contains(f.Actions, catalog+"/"+action)
+}
+
+// Lands reports whether project is one of the block's destinations.
+func (f *WarrantFileTasks) Lands(project string) bool {
+	return f != nil && project != "" && slices.Contains(f.Into, project)
+}
+
+// Proposes reports whether a task filed into project lands proposed.
+func (f *WarrantFileTasks) Proposes(project string) bool {
+	return f != nil && project != "" && slices.Contains(f.Proposed, project)
+}
+
+// FilesTasks reports whether any executor's entry has a file_tasks block: a
+// server then registers tasks_file.
+func (w Warrants) FilesTasks() bool {
+	return slices.ContainsFunc(w.Executors, func(e WarrantExecutor) bool { return e.FileTasks != nil })
 }
 
 // The warrant tiers warrants.tiers takes.
@@ -283,6 +367,19 @@ func (c Config) validateWarrants() error {
 		if err := validExecutorControl(e); err != nil {
 			return err
 		}
+		if err := validExecutorFileTasks(e); err != nil {
+			return err
+		}
+	}
+	for _, e := range w.Executors {
+		if e.FileTasks == nil || e.FileTasks.Under == "" {
+			continue
+		}
+		cat, _, _ := SplitWarrantAction(e.FileTasks.Under)
+		if _, ok := catalogs[cat]; !ok {
+			return fmt.Errorf("config: warrants.executors %q file_tasks.under %q: catalog %q is no executor's "+
+				"(warrants.executors): under names a scope action of a configured catalog", e.Name, e.FileTasks.Under, cat)
+		}
 	}
 	for _, r := range w.Requesters {
 		for _, cat := range r.Catalogs {
@@ -377,6 +474,81 @@ func validExecutorControl(e WarrantExecutor) error {
 			return fmt.Errorf("config: warrants.executors %q control lists project %q twice: name it once", e.Name, slug)
 		}
 		seen[slug] = true
+	}
+	return nil
+}
+
+// validExecutorFileTasks checks an executor's file_tasks block: actions of
+// its own catalogs, destinations that are project slugs (never global, each
+// once), proposed destinations among them, an under action written
+// catalog/action, a one-line label and a body cap in range. Whether under's
+// catalog is configured is the caller's (it knows every executor's).
+func validExecutorFileTasks(e WarrantExecutor) error {
+	f := e.FileTasks
+	if f == nil {
+		return nil
+	}
+	where := fmt.Sprintf("config: warrants.executors %q file_tasks", e.Name)
+	if len(f.Actions) == 0 {
+		return fmt.Errorf("%s lists no actions: name the catalog/action whose claimed warrants it files as tasks", where)
+	}
+	seen := map[string]bool{}
+	for _, a := range f.Actions {
+		cat, _, ok := SplitWarrantAction(a)
+		switch {
+		case !ok:
+			return fmt.Errorf("%s.actions: %q: want catalog/action", where, a)
+		case !slices.Contains(e.Catalogs, cat):
+			return fmt.Errorf("%s.actions: %q is in catalog %q, which this executor does not list: it files only its own "+
+				"actions", where, a, cat)
+		case seen[a]:
+			return fmt.Errorf("%s.actions lists %q twice: name it once", where, a)
+		}
+		seen[a] = true
+	}
+	if len(f.Into) == 0 {
+		return fmt.Errorf("%s lists no destinations (into): name the open projects a filing may land in", where)
+	}
+	into := map[string]bool{}
+	for _, raw := range f.Into {
+		slug, err := validate.Project(raw)
+		switch {
+		case err != nil:
+			return fmt.Errorf("%s.into: %q is not a project slug: %w", where, raw, err)
+		case slug == "":
+			return fmt.Errorf("%s.into names the global scope: a filed task lands in a project, never in global", where)
+		case slug != raw:
+			return fmt.Errorf("%s.into lists %q: write the slug without surrounding space", where, raw)
+		case into[slug]:
+			return fmt.Errorf("%s.into lists project %q twice: name it once", where, slug)
+		}
+		into[slug] = true
+	}
+	proposed := map[string]bool{}
+	for _, p := range f.Proposed {
+		switch {
+		case !into[p]:
+			return fmt.Errorf("%s.proposed lists %q, which into does not: a proposed destination is one of into's", where, p)
+		case proposed[p]:
+			return fmt.Errorf("%s.proposed lists %q twice: name it once", where, p)
+		}
+		proposed[p] = true
+	}
+	if f.Under != "" {
+		if _, _, ok := SplitWarrantAction(f.Under); !ok {
+			return fmt.Errorf("%s.under: %q: want catalog/action, a scope action", where, f.Under)
+		}
+	}
+	switch {
+	case f.Label == "":
+		return fmt.Errorf("%s has no label: name the channel in your own words (at most %d characters), shown on every "+
+			"task it files", where, FileTasksLabelMax)
+	case !ValidFileTasksLabel(f.Label):
+		return fmt.Errorf("%s.label %q: one line of at most %d characters -- letters, digits, spaces and . _ ( ) / -, "+
+			"starting with a letter or a digit", where, f.Label, FileTasksLabelMax)
+	case f.MaxBodyBytes < 0 || f.MaxBodyBytes > MaxFileTasksBody:
+		return fmt.Errorf("%s.max_body_bytes %d must be in [1, %d] (0 or absent is %d)", where, f.MaxBodyBytes,
+			MaxFileTasksBody, DefaultFileTasksBody)
 	}
 	return nil
 }

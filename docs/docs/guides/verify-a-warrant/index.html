@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and the validity read</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
+      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and the validity read</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#filing-tasks">Filing tasks</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
     </ul>
   </details>
   <p>A <strong>warrant</strong> is a structured request that an agent files in Seamless: &quot;run
@@ -1366,6 +1366,133 @@ never who it waits on.</p>
 </span></span></code></pre></div>
 <p><code>seam task meta</code> prints <code>tasks_list</code>'s answer as-is with <code>--json</code>
 (<a href="../../reference/cli-seam/#seam_task_meta">reference</a>).</p>
+<h2 id="filing-tasks">Filing tasks</h2>
+<p>An executor whose entry has a <code>file_tasks</code> block
+(<a href="../../guides/warrants/#filing-tasks">Filing tasks for a requester</a>) makes one
+write: the task a warrant it claimed asks for. Its connection is then offered
+<code>tasks_file</code> beside the warrant tools, while warrants are on; no other account
+is ever offered it.</p>
+<p><strong>The warrant.</strong> The filing action's params are the task, and only the task:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Param</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>project</code></td>
+<td>Required: the destination's slug, one <code>file_tasks.into</code> lists</td>
+</tr>
+<tr>
+<td><code>title</code></td>
+<td>Required: 1 to 200 bytes, one line, a title any task takes</td>
+</tr>
+<tr>
+<td><code>body</code></td>
+<td>Optional: one line (a warrant's strings hold no line breaks), at most <code>file_tasks.max_body_bytes</code> bytes</td>
+</tr>
+<tr>
+<td><code>body_lines</code></td>
+<td>Optional, instead of <code>body</code>: an array of lines the task's body joins with <code>\n</code></td>
+</tr>
+<tr>
+<td><code>plan</code></td>
+<td>Optional: a plan slug, lowercase letters and digits in runs joined by single hyphens, at most 80 characters</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Your catalog's schema for the action should take these keys and no others
+(<code>additionalProperties: false</code>), with the tightest <code>maxLength</code> and <code>pattern</code>
+your content allows. A warrant with any other param is refused at filing.</p>
+<p><strong>The call.</strong> Claim the warrant, run your own content check, then send its id
+and nothing else:</p>
+<div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seam call tasks_file <span class="s1">&#39;{&#34;warrant&#34;:&#34;01K7ABCDEFGHJKMNPQRSTVWXYZ&#34;}&#39;</span>
+</span></span></code></pre></div>
+<p>Seamless reads the task's project, title, body and plan from the warrant's own
+params, byte for byte. An argument beside <code>warrant</code> is refused as unknown, so
+you can file or refuse a request, never change it. The answer names the task,
+never its words:</p>
+<div class="code-block" data-lang="json"><pre class="chroma"><code><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;01K7BCDEFGHJKMNPQRSTVWXYZA&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;project&#34;</span><span class="p">:</span> <span class="s2">&#34;example-tracker&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;plan&#34;</span><span class="p">:</span> <span class="s2">&#34;example-launch&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="s2">&#34;open&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;approval&#34;</span><span class="p">:</span> <span class="s2">&#34;native&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;hash&#34;</span><span class="p">:</span> <span class="s2">&#34;sha256:5d41402abc4b2a76b9719d911017c592...&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;warrant&#34;</span><span class="p">:</span> <span class="s2">&#34;01K7ABCDEFGHJKMNPQRSTVWXYZ&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;filed_via&#34;</span><span class="p">:</span> <span class="s2">&#34;example-co guard&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;filed_for&#34;</span><span class="p">:</span> <span class="s2">&#34;cc/0a1b2c3d-4e5f6a7b&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;next&#34;</span><span class="p">:</span> <span class="s2">&#34;send warrant_receipt id=01K7ABCDEFGHJKMNPQRSTVWXYZ outcome=executed refs={\&#34;task\&#34;:\&#34;01K7BCDEFGHJKMNPQRSTVWXYZA\&#34;}: filing sends no receipt&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div>
+<ul>
+<li><code>plan</code> is <code>&quot;&quot;</code> for a task outside a plan. <code>approval</code> is <code>native</code>, or
+<code>proposed</code> in a <code>file_tasks.proposed</code> destination: the task waits for the
+owner's approval, and a proposed filing needs no plan.</li>
+<li><code>hash</code> is the task's content hash, the one an owner's approval binds to.</li>
+<li><code>filed_for</code> is the requesting session, read from the warrant's record.</li>
+</ul>
+<p><strong>The receipt.</strong> Filing does not receipt the warrant. Send <code>warrant_receipt</code>
+yourself, <code>executed</code> with the task's id in its refs. To turn a request down,
+send no filing and a <code>refused</code> receipt instead: its reason and detail are how
+the requester learns why. Its session is told the warrant was refused, and
+<code>warrant_list id=&lt;id&gt;</code> shows it the receipt.</p>
+<p><strong>Refusals.</strong> Each refused call is an error whose text starts
+<code>tasks_file: refused (&lt;code&gt;):</code> and says why in its own words. The codes are a
+closed set, and each refusal is recorded as <code>access.refused</code> with surface
+<code>tasks_file</code>, the code and the warrant's id, never the sentence:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>not_claimed</code></td>
+<td>No warrant of that id is addressed to you, or you have not claimed it</td>
+</tr>
+<tr>
+<td><code>receipted</code></td>
+<td>You already sent its receipt: a filing comes before the receipt</td>
+</tr>
+<tr>
+<td><code>not_filing_action</code></td>
+<td>Its <code>catalog/action</code> is not one of <code>file_tasks.actions</code></td>
+</tr>
+<tr>
+<td><code>already_filed</code></td>
+<td>A task was filed for it already: a warrant files one task, once</td>
+</tr>
+<tr>
+<td><code>destination</code></td>
+<td>Its <code>project</code> is not one <code>file_tasks.into</code> lists, is the global scope, or at this request is locked, confidential or sealed, a fenced family's member, or not a registered project</td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td>The title is empty or over 200 bytes, or the body over <code>max_body_bytes</code></td>
+</tr>
+<tr>
+<td><code>params</code></td>
+<td>Its params are not a task: a missing or mistyped field, a field a task does not take, <code>body</code> with <code>body_lines</code>, a title with a character no task title takes, or a plan that is no plan slug</td>
+</tr>
+<tr>
+<td><code>no_valid_chain</code></td>
+<td><code>file_tasks.under</code> is set, and no valid signed scope warrant of that action lists the project (or <code>*</code>) in its <code>projects</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The destination is judged at the call, not at the claim: a project the owner
+fences or locks in between refuses the filing. Right after setup,
+<code>no_valid_chain</code> usually means the standing warrant <code>under</code> names is not signed
+yet.</p>
 <h2 id="clocks-and-keys">Clocks and keys</h2>
 <ul>
 <li><strong>Skew</strong> is 120 seconds each way. Run NTP on the executor's host.</li>
@@ -1396,7 +1523,7 @@ catalog bounds every action's tiers.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and the validity read</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
+      <li class="lvl-2"><a href="#what-an-executor-pins">What an executor pins</a></li><li class="lvl-2"><a href="#the-objects">The objects</a></li><li class="lvl-3"><a href="#the-warrant">The warrant (seamless.warrant/1)</a></li><li class="lvl-3"><a href="#the-batch">The batch (seamless.warrant-batch/1)</a></li><li class="lvl-3"><a href="#the-proof-record">The proof record (seamless.warrant-proof/1)</a></li><li class="lvl-3"><a href="#the-pinned-keys-document">The pinned-keys document (seamless.warrant-keys/1)</a></li><li class="lvl-3"><a href="#the-catalog">The catalog (seamless.warrant-catalog/1)</a></li><li class="lvl-2"><a href="#the-checks">The checks, in order</a></li><li class="lvl-2"><a href="#scope-warrants">Scope warrants and the validity read</a></li><li class="lvl-2"><a href="#refusal-codes">Refusal codes</a></li><li class="lvl-2"><a href="#test-vectors">Test vectors</a></li><li class="lvl-2"><a href="#the-go-package">The Go package</a></li><li class="lvl-2"><a href="#from-a-shell">From a shell</a></li><li class="lvl-2"><a href="#control">Reading task readiness</a></li><li class="lvl-2"><a href="#filing-tasks">Filing tasks</a></li><li class="lvl-2"><a href="#clocks-and-keys">Clocks and keys</a></li>
     </ul>
   </aside>
   

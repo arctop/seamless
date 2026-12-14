@@ -309,7 +309,10 @@ the pointer is where to look, not a substitute for reading it.
   doctors leave them out of the feature arithmetic. `warrantFilter` hides them
   while the feature is off and offers an executor's connection nothing else
   but, for an executor with a `control` list, `tasks_list` and `tasks_ready`
-  (`executorTaskReads`).
+  (`executorTaskReads`), and, for one whose entry has `file_tasks`,
+  `tasks_file` (`tools_tasks_file.go`), which registers only with
+  `Config.OfferTasksFile` and stays out of `Catalog()` and every count, so a
+  daemon without `file_tasks` serves exactly what it did.
   `features.Warrants` therefore lists no `Tools`: its gate is that filter.
 - A tool whose words change with an optional feature is registered through a
   `*ToolFor` method (`sessionStartToolFor`, `tasksUpdateToolFor`,
@@ -1338,6 +1341,19 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   (`executorReadRefusal`), so an unlisted project reads as one that does not
   exist; never let an executor fall through to `resolveReadScope`, whose
   implicit scope is the global one.
+- **A filing executor's one write is `tasks_file warrant=<id>`** (plan
+  dispatcher-hub S2, migration 074, `warrants/filing.go` over
+  `store/task_filing.go`): the task comes from the claimed warrant's params,
+  never from an argument. `store.FileTask` judges, in the insert's
+  transaction, the claim (this executor, no receipt), once per warrant (the
+  unique index on `tasks.filed_warrant`), the destination through
+  `fenceOfTx` (registered, open, in no fenced family) and the `under` chain's
+  validity; the service judges `file_tasks` and the lock
+  (`access.ExecutorFilesInto`). Every refusal carries a code from
+  `store.FilingRefusalCodes`, a closed set the feed and the guides list: add
+  one in all three. `CreateTask` refuses a `Filed` task. The stamp comes from
+  the conversation label recorded on the warrant at its request
+  (`warrants.held`), via `warrant`.
 - **R5: whether a requested warrant reaches its executor unsigned is the
   clearance rule** (`warrants.DefaultCleared` over
   `access.Grants.ClearsExecutor`): the conversation's label cleared into

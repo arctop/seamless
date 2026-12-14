@@ -726,6 +726,9 @@ func runServe(args []string) error {
 		// alone, while family_fences is on.
 		OfferFamilyChange: peer != nil && peer.policy.HasTighten(),
 		Warrants:          warrantSvc,
+		// tasks_file exists only while an executor's entry has file_tasks;
+		// it is offered to such an executor alone, while warrants are on.
+		OfferTasksFile: warrantSvc != nil && cfg.Warrants.FilesTasks(),
 	})
 	// A2A: the agent-to-agent surface, one recall skill over the same retrieve
 	// service and bearer key as MCP. The endpoint URL in the card is the URL

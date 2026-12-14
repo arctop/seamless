@@ -303,6 +303,10 @@ func (s *Service) file(ctx context.Context, r Request, a requestActor) (Result, 
 	if err != nil {
 		return Result{}, err
 	}
+	held, err := s.heldLabel(ctx, a)
+	if err != nil {
+		return Result{}, err
+	}
 	tier := warrant.TierSigned
 	// A scope warrant is always signed: renewing it is how the owner keeps it
 	// in force, and the validity read counts signed warrants only.
@@ -331,6 +335,7 @@ func (s *Service) file(ctx context.Context, r Request, a requestActor) (Result, 
 		Action: w.Action, Executor: w.Audience, CatalogHash: w.CatalogHash, Tier: w.Tier, State: store.WarrantRequested,
 		Project: a.project, RequesterAccount: a.name, RequesterSession: a.session.ID, Mission: w.Requester.Mission,
 		Chain: w.Chain, Renews: w.Renews, Cleared: cleared, CreatedAt: w.IssuedAt, ExpiresAt: w.ExpiresAt,
+		Held: held, HeldRecorded: true,
 	}
 	by := a.by()
 	reason := store.WarrantReasonRequested

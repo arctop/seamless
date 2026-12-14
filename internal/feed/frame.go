@@ -233,6 +233,16 @@ var frameFields = []struct {
 	{"chain", "chain_id", tULID},
 	{"renews", "renews_id", tULID},
 
+	// Warrant-bound task filing (task.filed, and access.refused with surface
+	// tasks_file): the warrant, the requesting session, sizes and whether the
+	// task landed proposed. The requester's account and the owner's label
+	// are read per kind (see frame); never the task's title or body.
+	{"warrant", "warrant_id", tULID},
+	{"requester_session", "requester_session_id", tULID},
+	{"title_bytes", "title_bytes", tNumber},
+	{"body_bytes", "body_bytes", tNumber},
+	{"proposed", "proposed", tBool},
+
 	// Family fences (family.changed, task.approved): fixed words and hashes,
 	// never a family's name, a member's slug or a task's text.
 	{"preview_hash", "preview_hash", tHash},
@@ -319,7 +329,16 @@ var shapes = map[core.EventKind]eventShape{
 	// proposed task.
 	core.EventFamilyChanged: {"config", "medium", "success"},
 	core.EventTaskApproved:  {"auth", "medium", "success"},
+
+	// A warrant executor filed a task for a requester: content crossing out
+	// of the requester's reach through the owner's one guarded channel.
+	core.EventTaskFiled: {"agent", "medium", "success"},
 }
+
+// labelRe is a file_tasks label as a frame carries it (config's
+// ValidFileTasksLabel, which a config load enforces): the owner's words for a
+// channel, letters, digits, spaces and . _ ( ) / -, at most 40 bytes.
+var labelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._()/-]{0,39}$`)
 
 // session is what the feed knows of an event's session.
 type session struct {
@@ -389,6 +408,15 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 	case core.EventAccessRefused:
 		if t, ok := p["target"].(string); ok && (t == "" || tokenRe.MatchString(t)) {
 			f.Fields["target_project"] = m.projectRef(t)
+		}
+	case core.EventTaskFiled:
+		// The owner's label for the channel, and the requester as a frame
+		// names an account (its name, or a hash of a name off the pattern).
+		if l, ok := p["label"].(string); ok && labelRe.MatchString(l) {
+			f.Fields["label"] = l
+		}
+		if a, ok := p["requester_account"].(string); ok && a != "" {
+			f.Fields["requester_account"] = accountRef(a)
 		}
 	case core.EventFeaturesChanged:
 		if fs, ok := p["features"].(map[string]any); ok {

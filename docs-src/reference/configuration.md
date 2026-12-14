@@ -405,6 +405,26 @@ account the socket names. It is file-only: no key has an environment variable.
     only: status, kind, open gate, dependencies and approval, never a title or
     body. Project slugs only, each once, never the global scope or a family
     label.
+  - `file_tasks` (optional) lets it file the task a warrant it claimed asks
+    for, with the `tasks_file` tool
+    ([Filing tasks for a requester](/guides/warrants/#filing-tasks)). A
+    mapping:
+    - `actions` lists the `catalog/action`s whose warrants it may file, at
+      least one, each in one of its own `catalogs`, each once.
+    - `into` lists the projects a filed task may land in, at least one:
+      project slugs, each once, never the global scope or a family label. A
+      filing is refused into one that is, at the request, locked, fenced, a
+      fenced family's member or not a registered project.
+    - `proposed` (optional) lists those of `into` where a filed task lands
+      proposed, held until you approve it.
+    - `under` (optional) is a `catalog/action` of kind `scope` in some
+      executor's catalog: a filing then needs a valid signed scope warrant of
+      it whose `projects` list the destination, or `*`.
+    - `label` is your name for the channel, shown on every task it files: one
+      line of at most 40 characters, letters, digits, spaces and
+      `. _ ( ) / -`, starting with a letter or digit.
+    - `max_body_bytes` (default `16384`, at most `65536`) caps a filed task's
+      body, in bytes.
 - `tiers` maps `catalog/action` to how a warrant for it is approved:
   `automatic` (no proof), `signed` (any proof the catalog accepts), `passkey`
   or `sshsig` (only that proof). An absent action is `signed`. Each key's
@@ -433,8 +453,9 @@ account the socket names. It is file-only: no key has an environment variable.
 A config that lists requesters, executors or tiers while `peer_auth.enabled`
 is false is refused when it loads, and so is any entry that breaks the rules
 above. Doctor's warrants rows name each requester's kind and uid, each
-executor's account and uid, each tier against its catalog's bound, and each
-catalog ([What doctor shows](/guides/warrants/#doctor)).
+executor's account and uid and its `file_tasks` block, each tier against its
+catalog's bound, and each catalog
+([What doctor shows](/guides/warrants/#doctor)).
 
 The block is new after v0.11.9; releases before it refuse config keys they do
 not know, so the example file leaves it commented out.

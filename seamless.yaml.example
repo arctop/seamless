@@ -776,6 +776,22 @@ update:
 #       catalogs: [example-code-host]
 #       cleared_for: []
 #       control: []
+#     # A guard (optional file_tasks): it files the task a warrant it claimed
+#     # asks for (tasks_file), from the warrant's own params, byte for byte,
+#     # into the projects it lists, each open, unlocked and in no fenced
+#     # family at the request. See the warrants guide, "Filing tasks for a
+#     # requester".
+#     - account: _example_guard
+#       name: guard
+#       catalogs: [outward]
+#       cleared_for: ["family:example-co"]
+#       file_tasks:
+#         actions: [outward/file_task]   # its own catalogs' actions
+#         into: [example-tracker]        # project slugs, never global
+#         proposed: []                   # of into: filed tasks wait for approval
+#         under: ""                      # optional scope catalog/action
+#         label: example-co guard        # one line, at most 40 characters
+#         max_body_bytes: 16384          # at most 65536
 #   # Per catalog/action: automatic (no proof; only where the executor's
 #   # catalog lists automatic), signed (any proof the catalog accepts),
 #   # passkey or sshsig (only that proof). Absent, an action is signed.

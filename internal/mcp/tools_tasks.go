@@ -781,6 +781,11 @@ func taskJSON(t core.Task) map[string]any {
 	if t.UpdatedAccount != "" {
 		j["updated_account"] = t.UpdatedAccount
 	}
+	// A task a warrant executor filed for a requester (tasks_file) says so:
+	// "filed via <label> for <session>". Every other task carries no key.
+	if t.Filed.Set() {
+		j[taskFiledKey] = filedJSON(t.Filed)
+	}
 	putGate(j, t)
 	// The owner's approval (FF5): a proposed or approved task says where it
 	// stands, and the hash it is approved at; a native one, every task written
@@ -817,7 +822,10 @@ func taskRevisionJSON(r core.TaskBodyRevision) map[string]any {
 // and the owner's withheld responses must read exactly as they always did.
 // Dropping keys that are absent anyway is a no-op, so this says nothing about
 // whether a withheld task had them.
-var taskAccountFields = []string{"account", "updated_account"}
+var taskAccountFields = []string{"account", "updated_account", taskFiledKey}
+
+// taskFiledKey is the key a filed task's filing is answered under.
+const taskFiledKey = "filed"
 
 // withholdTask is withholdContent for a task response. A task the caller may
 // read still lists only the dependencies it may read (fenceWrittenTaskDeps).

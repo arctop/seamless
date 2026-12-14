@@ -55,13 +55,14 @@ func scanTask(rows *sql.Rows, lead ...any) (core.Task, error) {
 		lease, closed, gateAt sql.NullString
 		approval, approvedAt  sql.NullString
 	)
-	dest := make([]any, 0, len(lead)+27)
+	dest := make([]any, 0, len(lead)+30)
 	dest = append(dest, lead...)
 	dest = append(dest, &t.ID, &t.ProjectSlug, &t.Title, &t.Body, &status,
 		&t.CreatedBy, &t.PlanSlug, &t.ClaimedBy, &lease, &t.Favorite, &created, &updated, &closed,
 		&t.Account, &t.UpdatedAccount,
 		&kind, &t.Gate.Who, &t.Gate.What, &t.Gate.Decision, &t.Gate.ReadyWhen, &gateAt, &t.Gate.ClearedBy, &t.Gate.Note,
-		&approval, &t.Approval.Hash, &approvedAt, &t.Approval.By)
+		&approval, &t.Approval.Hash, &approvedAt, &t.Approval.By,
+		&t.Filed.Warrant, &t.Filed.For, &t.Filed.Via)
 	if err := rows.Scan(dest...); err != nil {
 		return core.Task{}, err
 	}

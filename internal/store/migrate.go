@@ -229,6 +229,9 @@ var migration072 string
 //go:embed migrations/073_session_tree_process.sql
 var migration073 string
 
+//go:embed migrations/074_task_filing.sql
+var migration074 string
+
 // Migration is a single numbered schema migration.
 type Migration struct {
 	Version int
@@ -262,6 +265,20 @@ func columnsPresent(table string, columns ...string) func(context.Context, *sql.
 	return func(ctx context.Context, conn *sql.Conn) (bool, error) {
 		for _, column := range columns {
 			present, err := columnPresent(table, column)(ctx, conn)
+			if err != nil || !present {
+				return false, err
+			}
+		}
+		return true, nil
+	}
+}
+
+// allPresent is a Present for a migration that adds columns to more than one
+// table: present only when every part is.
+func allPresent(parts ...func(context.Context, *sql.Conn) (bool, error)) func(context.Context, *sql.Conn) (bool, error) {
+	return func(ctx context.Context, conn *sql.Conn) (bool, error) {
+		for _, part := range parts {
+			present, err := part(ctx, conn)
 			if err != nil || !present {
 				return false, err
 			}
@@ -349,6 +366,8 @@ func migrationList() []Migration {
 		{Version: 71, SQL: migration071},
 		{Version: 72, SQL: migration072},
 		{Version: 73, SQL: migration073, Present: columnPresent("sessions", "tree_process")},
+		{Version: 74, SQL: migration074, Present: allPresent(columnsPresent("tasks", "filed_warrant", "filed_for", "filed_via"),
+			columnPresent("warrants", "held"))},
 	}
 }
 

@@ -2719,7 +2719,11 @@ task whose title or body the account rewrote, "updated by account <name>",
 until you have rewritten all of its text; a status change or a claim moves
 neither chip), including search
 results, a lab's trial list and the project workspace's tabs; events and a
-session's activity timeline carry none. Your own items show none.
+session's activity timeline carry none. Your own items show none. A task a
+warrant executor filed for a requester also shows "filed via <label> for
+<session>" on its page and in its panel: the label your `file_tasks` block
+gives the channel, and the requesting session
+([Filing tasks for a requester](https://thereisnospoon.org/docs/guides/warrants/#filing-tasks)).
 
 ## System
 

@@ -36,11 +36,16 @@ const (
 	// approval of its own: the stamp's project is the family's label
 	// ("family:<name>") and its reference the flow's id.
 	StampViaFlow = "flow"
+	// StampViaWarrant is a warrant an executor filed a task for (tasks_file,
+	// plan dispatcher-hub S2): the stamp's project is a label entry the
+	// requesting conversation held when it filed the warrant, and its
+	// reference the warrant's id.
+	StampViaWarrant = "warrant"
 )
 
 // StampVias is the canonical Via set: also the frontmatter keys an entry names
 // its reference under.
-var StampVias = []string{StampViaGrant, StampViaMove, StampViaSession, StampViaFlow}
+var StampVias = []string{StampViaGrant, StampViaMove, StampViaSession, StampViaFlow, StampViaWarrant}
 
 // Stamp is one provenance stamp: the item may contain content from Project,
 // cleared by Via Ref -- the approval's id for a grant or a move, the session's
@@ -92,7 +97,7 @@ func (s Stamp) ShortRef() string {
 	switch {
 	case s.Ref == "":
 		return ""
-	case s.Via == StampViaSession || s.Via == StampViaFlow:
+	case s.Via == StampViaSession || s.Via == StampViaFlow || s.Via == StampViaWarrant:
 		if len(s.Ref) <= 8 {
 			return s.Ref
 		}

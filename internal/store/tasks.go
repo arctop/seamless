@@ -21,7 +21,8 @@ const taskCols = `id, project_slug, title, body, status, created_by,
 	plan_slug, claimed_by, lease_expires_at, favorite, created_at, updated_at, closed_at,
 	account, updated_account,
 	kind, gate_who, gate_what, gate_decision, gate_ready_when, gate_cleared_at, gate_cleared_by, gate_note,
-	approval_state, approved_hash, approved_at, approved_by`
+	approval_state, approved_hash, approved_at, approved_by,
+	filed_warrant, filed_for, filed_via`
 
 // ErrTaskNotFound is returned when a task id does not exist (e.g. a dangling
 // depends_on reference).
@@ -151,12 +152,29 @@ func CreateTask(ctx context.Context, db *sql.DB, t core.Task) error {
 	if err := checkApprovalState(t.Approval.State); err != nil {
 		return fmt.Errorf("store.CreateTask: %w", err)
 	}
+	if t.Filed.Set() {
+		// A filing is FileTask's alone: it judges the warrant, the
+		// destination and the once-per-warrant rule in the insert's own
+		// transaction.
+		return fmt.Errorf("store.CreateTask: %w: a filed task is created by FileTask", ErrTaskFiling)
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store.CreateTask: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := createTaskTx(ctx, tx, t); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store.CreateTask: commit: %w", err)
+	}
+	return nil
+}
 
+// createTaskTx is CreateTask's insert inside tx, for a t its caller checked:
+// the row, its dependency edges and its fts mirror.
+func createTaskTx(ctx context.Context, tx *sql.Tx, t core.Task) error {
 	var closedAt any
 	if t.ClosedAt != nil {
 		closedAt = core.FormatTime(*t.ClosedAt)
@@ -174,13 +192,15 @@ func CreateTask(ctx context.Context, db *sql.DB, t core.Task) error {
 		                   plan_slug, claimed_by, lease_expires_at,
 		                   created_at, updated_at, closed_at, account,
 		                   kind, gate_who, gate_what, gate_decision, gate_ready_when,
-		                   approval_state, approved_hash, approved_at, approved_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                   approval_state, approved_hash, approved_at, approved_by,
+		                   filed_warrant, filed_for, filed_via)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		t.ID, t.ProjectSlug, t.Title, t.Body, string(t.Status), t.CreatedBy,
 		t.PlanSlug, t.ClaimedBy, leaseAt,
 		core.FormatTime(t.CreatedAt), core.FormatTime(t.UpdatedAt), closedAt, t.Account,
 		string(t.Kind), t.Gate.Who, t.Gate.What, t.Gate.Decision, t.Gate.ReadyWhen,
-		string(t.Approval.State), t.Approval.Hash, approvedAt, t.Approval.By); err != nil {
+		string(t.Approval.State), t.Approval.Hash, approvedAt, t.Approval.By,
+		t.Filed.Warrant, t.Filed.For, t.Filed.Via); err != nil {
 		return fmt.Errorf("store.CreateTask: insert: %w", err)
 	}
 	if err := addDeps(ctx, tx, t.ID, t.DependsOn); err != nil {
@@ -188,9 +208,6 @@ func CreateTask(ctx context.Context, db *sql.DB, t core.Task) error {
 	}
 	if err := IndexTaskFTS(ctx, tx, t); err != nil {
 		return fmt.Errorf("store.CreateTask: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store.CreateTask: commit: %w", err)
 	}
 	return nil
 }

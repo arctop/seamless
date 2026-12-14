@@ -160,6 +160,7 @@ not:
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
 | `family.changed` | `config` | `high` for a release, else `medium` | `success` |
 | `task.approved` | `auth` | `medium` | `success` |
+| `task.filed` | `agent` | `medium` | `success` |
 | `update.failed` | `config` | `medium` | `failure` |
 | `backup.restored` | `file` | `high` | `success` |
 | `backup.failed`, `backup.restore_failed` | `file` | `medium` | `failure` |
@@ -205,6 +206,20 @@ name, a member's project or a task's text:
 |---|---|
 | `family.changed` | `item_id` (the change), `kind` (`fence`, `attach`, `detach`, `role`, `level`, `flow_add`, `flow_end` or `unfence`), `preview_hash`, the hash the owner approved, `release`, `proof` (`passkey` or `confirm`), `by` (`console`, or `agent` for a tightening one of the owner's agents confirmed in the console), and `credential_id`, the approving passkey's id, for a passkey's change |
 | `task.approved` | `item_id` (the task), its project as the target, `content_hash`, the task's hash as approved, `batch_id` and `batch_hash`, the approval's batch, `proof` (`passkey` or `confirm`), `by` `console`, and `credential_id` for a passkey's approval |
+
+A [warrant executor's filing](https://thereisnospoon.org/docs/guides/warrants/#filing-tasks) records
+`task.filed`, and every refused filing `access.refused` with surface
+`tasks_file`, so a monitor sees attempts as well as filings. Neither frame
+carries the task's title or body, or the refusal's sentence:
+
+| Event | Fields |
+|---|---|
+| `task.filed` | `item_id` (the task), its project as the target, `warrant_id`, `executor`, `label` (the owner's name for the channel), `catalog`, `warrant_action`, `requester_account` and `requester_session_id` (who asked, from the warrant's record), `content_hash`, `title_bytes`, `body_bytes`, and `proposed` when the task landed held for the owner's approval |
+| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain` ([what each means](https://thereisnospoon.org/docs/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id`, and `suppressed` when repeats of the same refusal were left out |
+
+A run of `no_valid_chain` right after setup usually means the standing warrant
+`file_tasks.under` names is not signed yet; later, that it lapsed or the owner
+revoked it.
 
 A [tool-time rule](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) that matched an
 agent's command records `rule.matched`, one event per memory the answer

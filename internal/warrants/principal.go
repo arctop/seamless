@@ -111,6 +111,23 @@ func conversationGrants(ctx context.Context, db *sql.DB, project string) (access
 	return access.HeldGrants(held, topo), nil
 }
 
+// heldLabel is the label the requesting conversation holds as it files a
+// warrant (store.Warrant.Held): the judged conversation's label, with its
+// session's project when that is fenced (conversationGrants), the same state
+// DefaultCleared judges. A task a filing executor files for the warrant is
+// stamped with it (filing.go). The owner's renewal from the console is no
+// conversation's, and holds nothing.
+func (s *Service) heldLabel(ctx context.Context, a requestActor) ([]string, error) {
+	if a.console {
+		return nil, nil
+	}
+	g, err := conversationGrants(ctx, s.cfg.DB, a.project)
+	if err != nil {
+		return nil, err
+	}
+	return g.Label(), nil
+}
+
 func projectFenced(ctx context.Context, db *sql.DB, project string) (bool, error) {
 	iso, err := store.IsolationOf(ctx, db, project)
 	if err != nil {
