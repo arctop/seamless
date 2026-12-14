@@ -30,6 +30,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
@@ -110,7 +111,22 @@ const (
 	// BoardWhyHeld: the sender's conversation holds content the recipient's
 	// home is not cleared for, so its text stays home.
 	BoardWhyHeld BoardWhy = "held"
+	// BoardWhyConversationEnded: the message names a board conversation that
+	// does not carry it now -- ended, expired, not open, a session that is
+	// not active or no longer works where the conversation was opened, or a
+	// pair that is not its two sessions -- so nothing goes.
+	BoardWhyConversationEnded BoardWhy = "conversation_ended"
 )
+
+// BoardLeg names a message's leg inside a board conversation (plan
+// dispatcher-hub, DA-T4; board_conversations.go): the conversation, the
+// sender and recipient sessions, and the instant the leg is judged at. The
+// zero BoardLeg is no conversation: the edge is the matrix's.
+type BoardLeg struct {
+	Conversation string
+	From, To     string
+	At           time.Time
+}
 
 // BoardEdgeResult is one edge's judgment.
 type BoardEdgeResult struct {
@@ -152,7 +168,15 @@ type BoardEdgeResult struct {
 //     one, both typed kinds otherwise, and free text only when neither side
 //     is a compartment or sealed and the recipient's home is cleared for
 //     everything held.
-func BoardEdge(ctx context.Context, db *sql.DB, from, to string, held ...access.Grants) (BoardEdgeResult, error) {
+//
+// A message inside a board conversation (leg, the owner's opening of exactly
+// two sessions) is judged by the conversation instead: free text both ways
+// while it is live at leg.At -- open, before its end, leg's two sessions its
+// two, both active, each still working in the home it was opened for (from
+// and to) -- and nothing otherwise. The override is this pair's alone: every
+// other edge of either session, a channel's included, takes the zero leg and
+// is judged as above.
+func BoardEdge(ctx context.Context, db *sql.DB, from, to string, leg BoardLeg, held ...access.Grants) (BoardEdgeResult, error) {
 	f, t, err := fencePair(ctx, db, from, to)
 	if err != nil {
 		return BoardEdgeResult{}, fmt.Errorf("store.BoardEdge: %w", err)
@@ -163,6 +187,17 @@ func BoardEdge(ctx context.Context, db *sql.DB, from, to string, held ...access.
 		// A project the sender's account reads only takes no message of its,
 		// as it takes no write: a standing flow of kind board never opens it.
 		out.Class, out.Why = BoardClassNone, BoardWhyFence
+		return out, nil
+	}
+	if leg.Conversation != "" {
+		open, err := boardLegOpen(ctx, db, leg, from, to)
+		if err != nil {
+			return BoardEdgeResult{}, fmt.Errorf("store.BoardEdge: %w", err)
+		}
+		out.Class, out.Why = BoardClassNone, BoardWhyConversationEnded
+		if open {
+			out.Class, out.Why = BoardClassFree, BoardWhyFree
+		}
 		return out, nil
 	}
 	switch rel {
@@ -207,6 +242,20 @@ func BoardEdge(ctx context.Context, db *sql.DB, from, to string, held ...access.
 	}
 	out.Class = BoardClassFree
 	return out, nil
+}
+
+// boardLegOpen reports whether leg's conversation carries a message from a
+// session working in from to one working in to at leg.At: live
+// (boardConversationLiveQ) and each side in the home the conversation was
+// opened for.
+func boardLegOpen(ctx context.Context, db *sql.DB, leg BoardLeg, from, to string) (bool, error) {
+	c, live, err := BoardConversationLive(ctx, db, leg.Conversation, leg.From, leg.To, leg.At)
+	if err != nil || !live {
+		return false, err
+	}
+	sender, _ := c.Other(leg.To)
+	recipient, _ := c.Other(leg.From)
+	return sender.Home == from && recipient.Home == to, nil
 }
 
 // BoardDirectUnit reports whether a session working in from may name, on the

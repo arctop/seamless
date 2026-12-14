@@ -131,6 +131,10 @@ var viewTables = []struct {
 	// A drop record (migration 068) is about one member and one channel's
 	// post: hidden with the session or the channel's home.
 	{"board_drops", "session_id NOT IN %[2]s AND channel_id NOT IN " + hiddenBoardChannelsSQL},
+	// A board conversation (migration 076) is about its two sessions, their
+	// homes and the project asked for: hidden with any of them.
+	{"board_conversations", "project NOT IN %[1]s AND requester_home NOT IN %[1]s AND counterpart_home NOT IN %[1]s" +
+		" AND requester_session NOT IN %[2]s AND counterpart_session NOT IN %[2]s"},
 	// Mishap impact (migration 072). A rating is about one report: hidden
 	// with the report's project and session (copied from its event), and
 	// with the rating session, whose words its why is. An analysis reads
@@ -187,6 +191,11 @@ var viewExempt = map[string]string{
 	// flows between projects its approvals cleared, listed beside the grants.
 	"access_moves": "approved moves of a conversation into a fenced project: slugs, holder keys, session ids, the deciding proof and times; no corpus content",
 	"access_flows": "the flows between projects an approval cleared for one holder: slugs, holder keys, approval ids and times; no corpus content",
+	// Board conversations (migration 076): the label entries a delivery added
+	// to its recipient, and the flows a conversation's release cleared, the
+	// clearance's inputs beside access_flows.
+	"held_labels": "label entries a holder received by way of a board conversation: slugs or family labels, holder keys, conversation and session ids and times; no corpus content",
+	"held_flows":  "flows a board conversation's release cleared for one holder: slugs or family labels, holder keys, conversation ids and times; no corpus content",
 	// Family fences (migration 064): the fence topology every request's
 	// matrix reads, and the owner's record of its changes. The family page
 	// shows every member, a locked one included, as the isolation page shows

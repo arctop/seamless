@@ -13,11 +13,14 @@ type RestoredAccess struct {
 	// SignIns are console sign-ins with a passkey, and Enrollments the
 	// passkeys that were waiting for the owner's approval (migration 041).
 	SignIns, Enrollments int64
+	// Conversations are the board conversations that were open or waiting
+	// for the owner (migration 076): a restore ends them (reason reset).
+	Conversations int64
 }
 
 // Total is how many permissions were ended in all.
 func (r RestoredAccess) Total() int64 {
-	return r.Leases + r.Unlocks + r.Grants + r.SignIns + r.Enrollments
+	return r.Leases + r.Unlocks + r.Grants + r.SignIns + r.Enrollments + r.Conversations
 }
 
 // ResetRestoredAccess ends every live permission a restored database brings
@@ -64,6 +67,9 @@ func ResetRestoredAccess(ctx context.Context, db *sql.DB, now time.Time) (Restor
 		}},
 		{"passkey_enrollments", &got.Enrollments, func() (int64, error) {
 			return EndAllPasskeyEnrollments(ctx, db, SignInEndReset, now)
+		}},
+		{"board_conversations", &got.Conversations, func() (int64, error) {
+			return EndAllBoardConversations(ctx, db, BoardConversationEndReset, now)
 		}},
 	}
 	for _, s := range steps {

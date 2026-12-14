@@ -60,6 +60,9 @@ func TestStamp_TextRenderings(t *testing.T) {
 	require.Equal(t, "example-vault (session C57F3W2M)", session.Label())
 	require.Equal(t, "example-desk (approval R-AVJ8)", unknown.Label(), "a kind this release does not know")
 	require.Equal(t, "example-hr", bare.Label(), "no reference: the project alone")
+	heard := Stamp{Project: "example-co-safe", Via: StampViaConversation, Ref: "01M9VCONVERSATION000007F3K"}
+	require.Equal(t, "C-7F3K", heard.ShortRef(), "a board conversation by its short id, as its tool names it")
+	require.Equal(t, "example-co-safe (conversation C-7F3K)", heard.Label())
 	require.Equal(t, "may contain content from example-legal (grant R-JC4D), example-finance (move R-Y3C1)",
 		MayContainLine([]Stamp{grant, move}))
 	require.Empty(t, MayContainLine(nil))

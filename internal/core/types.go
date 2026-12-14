@@ -956,7 +956,18 @@ const (
 	// its principal on the frame's actor.
 	EventBoardPosted    EventKind = "board.posted"    // a message was posted (session_id: the sender; project: the sender's; item_id: the message; payload: message, msg_type -- text, control or status -- schema for a typed one, to -- session or channel -- recipients, dropped -- the channel members a full queue skipped -- size in bytes, and needs_owner when a status asks for the owner)
 	EventBoardDelivered EventKind = "board.delivered" // a message was handed to a recipient (session_id: the recipient; project: the recipient's; item_id: the message; payload: message, msg_type, to, to_session -- the recipient -- from_session -- the sender -- and via: hook, tool or read)
-	EventBoardRefused   EventKind = "board.refused"   // a post, a join or a delivery was refused (session_id: the sender; project: the sender's; payload: reason -- fence, type, rate, size, pending, members or edge_changed -- to, msg_type, size, and for edge_changed the message and to_session); coalesced per sender session and reason per 10 s, with suppressed
+	EventBoardRefused   EventKind = "board.refused"   // a post, a join or a delivery was refused (session_id: the sender; project: the sender's; payload: reason -- fence, type, rate, size, pending, members, edge_changed, conversation_limit or conversation_ended -- to, msg_type, size, the conversation for a post into one, and for edge_changed and conversation_ended at delivery the message and to_session); coalesced per sender session and reason per 10 s, with suppressed
+
+	// Board conversations (plan dispatcher-hub, DA-T4): the owner opens a
+	// conversation between exactly two named sessions across a fence.
+	// session_id is the requester's, project its home, item_id the
+	// conversation. Payloads carry ids, both sessions and accounts, the
+	// project asked for, times and counts -- never the requester's words or a
+	// message's.
+	EventBoardConversationRequested EventKind = "board.conversation_requested" // a session asked for a conversation (payload: conversation, project, state, requester_session, requester_account, requested_at)
+	EventBoardConversationOpened    EventKind = "board.conversation_opened"    // the owner opened one (payload: as requested, plus counterpart_session, counterpart_account, opened_at, expires_at, release, proof -- daemon or passkey -- messages and bytes)
+	EventBoardConversationClosed    EventKind = "board.conversation_closed"    // one ended before its time, or a request did not open (payload: as opened, plus ended_at and end_reason -- closed, session_ended, owner, reset, denied or lapsed)
+	EventBoardConversationExpired   EventKind = "board.conversation_expired"   // one reached its expires_at (payload: as closed, end_reason expired)
 
 	// Tool-time rules (the tool_rules optional feature, internal/hooks
 	// toolrules.go). The payload carries ids, the tool and fixed words, never

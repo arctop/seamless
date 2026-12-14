@@ -66,9 +66,10 @@ type BoardLimits struct {
 
 // BoardLimitError is a post a limit refused.
 type BoardLimitError struct {
-	// Reason is BoardLimitRate or BoardLimitPending.
+	// Reason is BoardLimitRate, BoardLimitPending or BoardLimitConversation.
 	Reason string
-	// Scope is BoardRateSession or BoardRateAccount for a rate.
+	// Scope is BoardRateSession or BoardRateAccount for a rate; messages,
+	// bytes or text for a conversation's limit.
 	Scope string
 	// Limit is the limit, Count what was already there: posts in the window,
 	// or messages waiting.
@@ -80,6 +81,9 @@ type BoardLimitError struct {
 func (e *BoardLimitError) Error() string {
 	if e.Reason == BoardLimitRate {
 		return fmt.Sprintf("store: board %s rate: %d posts in %s, at most %d", e.Scope, e.Count, e.Window, e.Limit)
+	}
+	if e.Reason == BoardLimitConversation {
+		return fmt.Sprintf("store: board conversation %s: %d, at most %d", e.Scope, e.Count, e.Limit)
 	}
 	return fmt.Sprintf("store: board recipient has %d messages waiting, at most %d", e.Count, e.Limit)
 }

@@ -41,11 +41,17 @@ const (
 	// requesting conversation held when it filed the warrant, and its
 	// reference the warrant's id.
 	StampViaWarrant = "warrant"
+	// StampViaConversation is a board conversation whose release the owner
+	// approved (plan dispatcher-hub, DA-T4): the stamp's project is a label
+	// entry the requester heard in it, and its reference the conversation's
+	// id.
+	StampViaConversation = "conversation"
 )
 
 // StampVias is the canonical Via set: also the frontmatter keys an entry names
 // its reference under.
-var StampVias = []string{StampViaGrant, StampViaMove, StampViaSession, StampViaFlow, StampViaWarrant}
+var StampVias = []string{StampViaGrant, StampViaMove, StampViaSession, StampViaFlow, StampViaWarrant,
+	StampViaConversation}
 
 // Stamp is one provenance stamp: the item may contain content from Project,
 // cleared by Via Ref -- the approval's id for a grant or a move, the session's
@@ -91,8 +97,9 @@ func (s *Stamp) UnmarshalJSON(b []byte) error {
 
 // ShortRef is the stamp's reference as a person reads it: a grant's or a
 // move's approval by its request's short form (R- and its last four symbols,
-// as the Access requests page and seam approve name it), a session by the last
-// eight symbols of its id (as the console names it).
+// as the Access requests page and seam approve name it), a board conversation
+// by its own (C- and its last four), a session by the last eight symbols of
+// its id (as the console names it).
 func (s Stamp) ShortRef() string {
 	switch {
 	case s.Ref == "":
@@ -102,6 +109,12 @@ func (s Stamp) ShortRef() string {
 			return s.Ref
 		}
 		return s.Ref[len(s.Ref)-8:]
+	case s.Via == StampViaConversation:
+		// As the board_conversation tool and seam approve name it.
+		if len(s.Ref) < 4 {
+			return "C-" + s.Ref
+		}
+		return "C-" + s.Ref[len(s.Ref)-4:]
 	case len(s.Ref) < 4:
 		return "R-" + s.Ref
 	}
