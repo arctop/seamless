@@ -59,6 +59,7 @@
 /internal/store/fences*.go @0x3k
 /internal/store/flows*.go @0x3k
 /internal/store/board_edge*.go @0x3k
+/internal/store/board_conversations*.go @0x3k
 /internal/store/family_change*.go @0x3k
 /internal/store/family_canonical*.go @0x3k
 /internal/store/restricted*.go @0x3k
