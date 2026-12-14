@@ -36,14 +36,18 @@ import (
 // runs as that account before it commits anything.
 
 const approveUsage = `usage: seamlessd approve <request> --for <session|1h|4h> --digest <facts digest> [--access <read-only|read-write>]
-       seamlessd approve <request> --deny
+       seamlessd approve <conversation> --session <session id> --for <session|1h|4h> --digest <facts digest> [--release]
+       seamlessd approve <request|conversation> --deny
 
 Approves (or denies) an access request for a locked project, or -- with
 access requests on (isolation.requests, or the family_fences feature) -- a
 grant request for a confidential project or a move request into a fenced one. --access approves a grant between confidential
-projects read and write (read-only is the default). Run it as the daemon's
-own account: seam approve, in the owner's terminal, runs it through sudo -k
-with the digest of the facts it showed.
+projects read and write (read-only is the default). A board conversation
+request (C-XXXX) is opened with the session picked in its project
+(--session), and --release also lets the requester write what it hears into
+its own home's unit. Run it as the daemon's own account: seam approve, in
+the owner's terminal, runs it through sudo -k with the digest of the facts
+it showed.
 `
 
 func runApprove(args []string) error {
@@ -171,6 +175,8 @@ func approveWith(ctx context.Context, svc *approval.Service, grants *approval.Gr
 	duration := fs.String("for", "", "the lease's duration: "+strings.Join(approval.Durations, ", "))
 	digest := fs.String("digest", "", "the digest of the facts the owner was shown")
 	accessChoice := fs.String("access", "", "a grant's access: read-only (the default) or read-write, where it offers the choice")
+	counterpart := fs.String("session", "", "a conversation's: the session picked in its project, by id")
+	release := fs.Bool("release", false, "a conversation's: let the requester write what it hears into its own home's unit")
 	deny := fs.Bool("deny", false, "deny the request instead")
 	var ref string
 	rest := args
@@ -187,7 +193,20 @@ func approveWith(ctx context.Context, svc *approval.Service, grants *approval.Gr
 		}
 	}
 	if ref == "" {
-		return fmt.Errorf("name the request (R-XXXX or its id); usage:\n%s", strings.TrimSpace(approveUsage))
+		return fmt.Errorf("name the request (R-XXXX, C-XXXX or its id); usage:\n%s", strings.TrimSpace(approveUsage))
+	}
+	conv := conversationChoice{counterpart: *counterpart, duration: *duration, digest: *digest, release: *release,
+		deny: *deny}
+	if c, ok, err := conversationOf(ctx, svc, ref); err != nil {
+		return err
+	} else if ok {
+		if *accessChoice != "" {
+			return errors.New("--access is a grant's: a conversation takes --session, --for, --digest and --release")
+		}
+		return approveConversation(ctx, svc, out, c, conv)
+	}
+	if *counterpart != "" || *release {
+		return errors.New("--session and --release are a board conversation's (C-XXXX)")
 	}
 	a, err := svc.Resolve(ctx, ref)
 	if err != nil {
@@ -230,6 +249,98 @@ func approveWith(ctx context.Context, svc *approval.Service, grants *approval.Gr
 	fmt.Fprintf(out, "Approved %s: %s may read and write %s %s.\n", approval.ShortID(a.ID), who, a.Project,
 		untilWords(*duration, lease.ExpiresAt))
 	return nil
+}
+
+// conversationOf resolves ref as a board conversation: a short id C-XXXX
+// always, an id when no access request has it. ok is false for a ref that
+// names none, which is an access request's to resolve.
+func conversationOf(ctx context.Context, svc *approval.Service, ref string) (store.BoardConversation, bool, error) {
+	ref = strings.TrimSpace(ref)
+	short := len(ref) > 2 && strings.EqualFold(ref[:2], "C-")
+	if !short {
+		if _, err := svc.Resolve(ctx, ref); !errors.Is(err, store.ErrApprovalNotFound) {
+			return store.BoardConversation{}, false, nil
+		}
+	}
+	c, err := svc.ResolveConversation(ctx, ref)
+	switch {
+	case err == nil:
+		return c, true, nil
+	case short:
+		return store.BoardConversation{}, false, err
+	case errors.Is(err, store.ErrBoardConversationNotFound), errors.Is(err, store.ErrBoardConversationInvalid):
+		return store.BoardConversation{}, false, nil
+	}
+	return store.BoardConversation{}, false, err
+}
+
+// conversationChoice is what the owner chose for a conversation in seam
+// approve: the session picked, the duration, the digest of the facts shown,
+// the release, or a denial.
+type conversationChoice struct {
+	counterpart, duration, digest string
+	release, deny                 bool
+}
+
+// approveConversation opens (or denies) the board conversation request c
+// with the daemon account's proof: the facts the owner was shown must be the
+// ones the request has now (the digest), and the proof covers exactly the
+// session picked, the duration and the release (approval.ConversationOpenHash).
+func approveConversation(ctx context.Context, svc *approval.Service, out io.Writer, c store.BoardConversation,
+	ch conversationChoice) error {
+	short := c.Short()
+	if ch.deny {
+		if ch.counterpart != "" || ch.duration != "" || ch.digest != "" || ch.release {
+			return errors.New("--deny takes no --session, --for, --digest or --release")
+		}
+		if _, err := svc.DenyConversation(ctx, c.ID, "daemon-account"); err != nil {
+			return conversationSettled(c, err)
+		}
+		fmt.Fprintf(out, "Denied %s: nothing crosses between %s and %s.\n", short, homeWords(c.Requester.Home), c.Project)
+		return nil
+	}
+	if ch.counterpart == "" || ch.duration == "" || ch.digest == "" {
+		return errors.New("opening a conversation needs --session, --for and --digest (seam approve supplies them)")
+	}
+	digest, err := approval.ConversationDigest(c)
+	if err != nil {
+		return err
+	}
+	if digest != ch.digest {
+		return &ownerError{msg: "the facts of " + short + " changed since they were shown: run seam approve again and look at them first",
+			cause: store.ErrBoardConversationChanged}
+	}
+	hash, err := svc.ConversationOpenHash(ctx, c.ID, ch.counterpart, ch.duration, ch.release)
+	if err != nil {
+		return conversationSettled(c, err)
+	}
+	opened, err := svc.ApproveConversation(ctx, approval.ConversationDecision{ID: c.ID, Counterpart: ch.counterpart,
+		Duration: ch.duration, Release: ch.release, Hash: hash, Proof: approval.ProofDaemon})
+	if err != nil {
+		return conversationSettled(c, err)
+	}
+	released := ""
+	if opened.Release {
+		released = "; what the requester hears may also go into its own home's unit, stamped with " + short
+	}
+	fmt.Fprintf(out, "Opened %s: the session in %s and the session in %s may send each other free text %s%s.\n", short,
+		homeWords(opened.Requester.Home), opened.Counterpart.Home, untilWords(ch.duration, opened.ExpiresAt), released)
+	return nil
+}
+
+// conversationSettled rewords the conversation decisions the owner can act
+// on, one line each; any other error is returned as it is.
+func conversationSettled(c store.BoardConversation, err error) error {
+	short := c.Short()
+	switch {
+	case errors.Is(err, store.ErrBoardConversationChanged):
+		return &ownerError{msg: "the facts of " + short + " changed since they were shown: run seam approve again and look at them first", cause: err}
+	case errors.Is(err, store.ErrBoardConversationNotPending):
+		return &ownerError{msg: short + " is not waiting for a decision (it was decided, it lapsed, or its session ended): nothing changed", cause: err}
+	case errors.Is(err, store.ErrBoardConversationInvalid):
+		return &ownerError{msg: "that session is not a live session working in " + c.Project + ": pick one of the sessions seam approve shows", cause: err}
+	}
+	return err
 }
 
 // approveGrant commits a grant with the daemon account's proof: read-only,
