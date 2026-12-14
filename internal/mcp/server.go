@@ -336,6 +336,13 @@ type Config struct {
 	// warrants are on. Off -- the zero value, every other install -- the
 	// tool does not exist, and it is never part of Catalog or ToolCount.
 	OfferTasksFile bool
+	// Conversations is the approval service's board conversation half, set
+	// while peer_auth is on: with it the board_conversation tool is
+	// registered (tools_board_conversation.go), listed and callable only
+	// while the message board is on. Nil -- every install without peer_auth,
+	// and the zero value -- the tool does not exist: tools/list, NumTools and
+	// the catalog are exactly as before.
+	Conversations Conversations
 	// DialogWait bounds an in-session approval dialog (elicit.go), counted
 	// from the start of the tool call; 0 means 110 seconds. DialogPoll is how
 	// often the waiting dialog reads its request; 0 means half a second. Both
@@ -690,6 +697,13 @@ func (s *Server) registerTools() {
 	// feature switch decides live whether they answer (warrantFilter).
 	if s.cfg.Warrants != nil {
 		s.registerWarrantTools()
+	}
+
+	// Outside the catalog: board conversations, only with the approval
+	// service under peer_auth (Conversations), listed and callable while the
+	// message board is on (offerBoardConversation).
+	if s.cfg.Conversations != nil {
+		s.addTool(boardConversationTool(), s.handleBoardConversation)
 	}
 
 	// Outside the catalog: registered only while an executor's entry may

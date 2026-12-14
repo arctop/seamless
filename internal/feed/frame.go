@@ -218,6 +218,16 @@ var frameFields = []struct {
 	{"dropped", "dropped", tNumber},
 	{"needs_owner", "needs_owner", tBool},
 
+	// Board conversations (board.conversation_*, and the board.* events of
+	// a conversation's messages): the conversation, its counterpart session,
+	// counts and the end's reason. The requester's and counterpart's accounts
+	// and the project are read per kind (see frame); never the requester's
+	// reason or any message's text, which no listed key carries.
+	{"conversation", "conversation_id", tULID},
+	{"counterpart_session", "counterpart_session_id", tULID},
+	{"messages", "message_count", tNumber},
+	{"end_reason", "end_reason", tToken},
+
 	// Warrants (warrant.*): names, tiers, states and codes. Never params,
 	// target values, the justification or a receipt's detail, which no
 	// listed key carries.
@@ -323,6 +333,16 @@ var shapes = map[core.EventKind]eventShape{
 	// whose edge changed before delivery is an auth decision; one a limit
 	// made (rate, size, pending, members) is the agent's own (see frame).
 	core.EventBoardRefused: {"auth", "medium", "blocked"},
+
+	// Board conversations (plan dispatcher-hub, DA-T4): a request is the
+	// agent's; an opening is the owner's decision to let free text cross a
+	// fence between two sessions (with a release, high: see frame); a close
+	// is a decision by one of its sessions or the owner, an expiry the
+	// clock's.
+	core.EventBoardConversationRequested: {"agent", "low", "success"},
+	core.EventBoardConversationOpened:    {"auth", "medium", "success"},
+	core.EventBoardConversationClosed:    {"auth", "low", "success"},
+	core.EventBoardConversationExpired:   {"agent", "low", "success"},
 
 	// Family fences: a family change is the owner's decision on a fence (a
 	// release reads high: see frame), an approval the owner's decision on a
@@ -483,8 +503,29 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 		}
 	case core.EventBoardRefused:
 		switch f.Fields["reason"] {
-		case "rate", "size", "pending", "members":
+		case "rate", "size", "pending", "members", "conversation_limit":
 			f.Class, f.Severity = "agent", "low"
+		}
+	case core.EventBoardConversationRequested, core.EventBoardConversationOpened,
+		core.EventBoardConversationClosed, core.EventBoardConversationExpired:
+		// The project asked into, both sides' accounts as a frame names an
+		// account, and when it opened and ends or ended.
+		if t, ok := p["project"].(string); ok && tokenRe.MatchString(t) {
+			f.Fields["target_project"] = m.projectRef(t)
+		}
+		for _, side := range []string{"requester_account", "counterpart_account"} {
+			if a, ok := p[side].(string); ok && a != "" {
+				f.Fields[side] = accountRef(a)
+			}
+		}
+		for _, at := range []string{"opened_at", "expires_at", "ended_at"} {
+			if t, ok := frameTime(p[at]); ok {
+				f.Fields[at] = t
+			}
+		}
+		// A release lets what the requester heard into its own unit.
+		if rel, _ := f.Fields["release"].(bool); rel && e.Kind == core.EventBoardConversationOpened {
+			f.Severity = "high"
 		}
 	case core.EventUpdateFailed:
 		// update.release_signers refused a release the owner did not sign
@@ -731,4 +772,27 @@ func (f Frame) validate() error {
 		return fmt.Errorf("frame: %d bytes", len(raw))
 	}
 	return nil
+}
+
+// frameTime is a payload's time (a time.Time, or its RFC 3339 text once the
+// payload went through JSON) as a frame writes one; ok is false for anything
+// else, a zero time included.
+func frameTime(v any) (string, bool) {
+	var t time.Time
+	switch x := v.(type) {
+	case time.Time:
+		t = x
+	case string:
+		parsed, err := time.Parse(time.RFC3339Nano, x)
+		if err != nil {
+			return "", false
+		}
+		t = parsed
+	default:
+		return "", false
+	}
+	if t.IsZero() {
+		return "", false
+	}
+	return t.UTC().Format("2006-01-02T15:04:05.000Z"), true
 }

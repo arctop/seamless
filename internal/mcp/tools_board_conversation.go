@@ -1,0 +1,505 @@
+package mcp
+
+// Board conversations (plan dispatcher-hub, DA-T4): board_conversation asks
+// the owner for a conversation with a session working in another project,
+// lists this session's conversations, and closes one early; board_post
+// to=conversation:<id> posts into an open one. The rules are the store's
+// and the approval service's (store/board_conversations.go,
+// approval/conversation.go); the edge is store.BoardEdge's conversation leg.
+//
+// Registration. The tool exists only under peer_auth (Config.Conversations,
+// the approval service), and is listed and callable only while the message
+// board is on (offerBoardConversation). It is outside Catalog and ToolCount,
+// as the warrant tools are (PeerAuthCatalog documents it): every install
+// without peer_auth, and every one with the board off, sees exactly the tool
+// list it saw before.
+//
+// What a delivery adds. A message delivered out of a conversation adds the
+// label its sender's conversation held when it posted to the recipient's
+// label, as a read of the sender's projects would (store.RecordHeldDelivery,
+// read back by the clearance): under peer_auth on the recipient's agent
+// process, its conversation and its session. With the owner's release, it
+// also clears what the requester heard into its home's unit, stamped with
+// the conversation. A delivery that cannot record that shows nothing.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/mark3labs/mcp-go/mcp"
+
+	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/store"
+)
+
+// BoardConversationTool is the board_conversation tool's name.
+const BoardConversationTool = "board_conversation"
+
+// boardConversationPrefix marks a conversation in board_post's to.
+const boardConversationPrefix = "conversation:"
+
+// boardConversationActions are board_conversation's actions.
+var boardConversationActions = []string{"request", "list", "close"}
+
+// boardRefusedConversationEnded is the board.refused reason for a message
+// the conversation does not carry -- ended, expired, not open, or a session
+// no longer live -- at the post or at its delivery. Its own limits refuse a
+// post through the board's limit errors, as store.BoardLimitConversation.
+const boardRefusedConversationEnded = "conversation_ended"
+
+// Conversations is the approval service's board conversation half
+// (approval/conversation.go), set under peer_auth: with it the
+// board_conversation tool is registered.
+type Conversations interface {
+	RequestConversation(ctx context.Context, in approval.ConversationInput) (store.BoardConversation, bool, error)
+	PasskeysOn() bool
+	Origins() []string
+}
+
+// ToolCountPeerAuth is the number of tools a peer_auth daemon registers
+// (serve sets Config.Warrants and Config.Conversations whenever peer_auth is
+// on) whose Config.OfferAccessRequest is offerAccessRequest: ToolCountFor's
+// with the warrant tools, and board_conversation. What doctor asserts.
+func ToolCountPeerAuth(offerAccessRequest bool) int {
+	return ToolCountFor(offerAccessRequest, true) + 1
+}
+
+// PeerAuthOnlyTools names the tools outside Catalog that a peer_auth daemon
+// lists while their features are on: the warrant tools and
+// board_conversation. A remote count of the catalog's tools leaves them out.
+func PeerAuthOnlyTools() []string {
+	return append(WarrantTools(), BoardConversationTool)
+}
+
+// PeerAuthCatalog returns the definitions of the tools a server registers
+// only under peer_auth beside Catalog, for the docs: board_conversation. The
+// warrant tools, also peer_auth's, are documented in their guide.
+func PeerAuthCatalog() []mcp.Tool {
+	return []mcp.Tool{withSessionHandle(boardConversationTool())}
+}
+
+func boardConversationTool() mcp.Tool {
+	return mcp.NewTool(BoardConversationTool, hintAdd(),
+		mcp.WithDescription("Ask the owner for a conversation with a session working in another project, across the "+
+			"fence between your two projects; list your conversations; or close one early. Only the owner opens one, "+
+			"with their own proof (a passkey on the console, or seam approve in their terminal): you name the project, "+
+			"and the owner picks the session there and how long it lasts (at most the owner's max_lease, and never past "+
+			"either session's end); nothing extends it. Once it is open, board_post to=conversation:<id> carries free "+
+			"text both ways between exactly those two sessions, and nothing else crosses: what you hear joins what your "+
+			"conversation holds, so afterwards you write only where that content may go, unless the owner also "+
+			"released it into your own project's unit. request: project (required), counterpart (a session there you "+
+			"suggest, by name; the owner confirms or picks another), duration and reason. list: your conversations, "+
+			"their state, times and counts. close: id, by either of its two sessions. Refused: a project that is your "+
+			"own unit (post there with board_post), and one your owner does not let you name."),
+		mcp.WithString("action", mcp.Required(), enumOf(boardConversationActions), mcp.Description("what to do")),
+		mcp.WithString("project", mcp.Description("request: the project to talk into")),
+		mcp.WithString("counterpart", mcp.Description("request: a session working in that project you suggest, by "+
+			"its name or id; the owner sees it as a suggestion and picks the session")),
+		mcp.WithString("duration", enumOf(approval.Durations), mcp.Description("request: how long you ask for: "+
+			"session (until either session ends, the default), 1h or 4h; each capped by the owner's max_lease")),
+		mcp.WithString("reason", mcp.Description(fmt.Sprintf("request: why, in your own words, at most %d "+
+			"characters; the owner sees it labeled as yours", store.MaxAccessReasonRunes))),
+		mcp.WithString("id", mcp.Description("close: the conversation's id (or its short id, C-XXXX)")),
+	)
+}
+
+// offerBoardConversation is exposedTools' part for board_conversation: listed
+// and callable only while it is registered (peer_auth) and the board is on.
+func (s *Server) offerBoardConversation(ctx context.Context, tools []mcp.Tool) []mcp.Tool {
+	if s.cfg.Conversations == nil || s.boardOn(ctx) {
+		return tools
+	}
+	return slices.DeleteFunc(tools, func(t mcp.Tool) bool { return t.Name == BoardConversationTool })
+}
+
+func (s *Server) handleBoardConversation(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	const tool = BoardConversationTool
+	if s.cfg.Conversations == nil || !s.boardOn(ctx) {
+		return errResult(tool, errors.New("board conversations are not available: they need peer_auth and the "+
+			"message board on"))
+	}
+	ctx = access.WithLockRequester(ctx, nil)
+	actor, err := s.boardActorFor(ctx, req)
+	if err != nil {
+		return errResult(tool, err)
+	}
+	s.settleBoardConversations(ctx)
+	switch action := argString(req, "action"); action {
+	case "request":
+		return s.boardConversationRequest(ctx, req, actor)
+	case "list":
+		return s.boardConversationList(ctx, actor)
+	case "close":
+		return s.boardConversationClose(ctx, req, actor)
+	default:
+		return errResult(tool, fmt.Errorf("invalid action %q: valid values are %s", action,
+			strings.Join(boardConversationActions, ", ")))
+	}
+}
+
+func (s *Server) boardConversationRequest(ctx context.Context, req mcp.CallToolRequest, actor boardActor) (*mcp.CallToolResult, error) {
+	const tool = BoardConversationTool
+	project := argString(req, "project")
+	if project == "" {
+		return errResult(tool, errors.New("project is required with action=request: the project to talk into"))
+	}
+	if argString(req, "id") != "" {
+		return errResult(tool, errors.New("id is for action=close: a request names the project"))
+	}
+	if !s.requestsOn(ctx) && !access.ReachShaped(ctx) {
+		return errResult(tool, errors.New("board conversations need access requests on (isolation.requests, or the "+
+			"family_fences feature), so that what each side hears counts against where it writes"))
+	}
+	c, filed, err := s.cfg.Conversations.RequestConversation(ctx, approval.ConversationInput{
+		SessionID: actor.session.ID, Project: project, Counterpart: argString(req, "counterpart"),
+		Duration: argString(req, "duration"), Reason: argString(req, "reason"),
+	})
+	if err != nil {
+		return errResult(tool, err)
+	}
+	status := "requested"
+	if !filed {
+		status = "waiting"
+	}
+	out := map[string]any{
+		"status": status, "id": c.ID, "short_id": c.Short(), "project": c.Project, "duration": c.Duration,
+		"request_expires_at": c.RequestExpiresAt,
+		"approve": fmt.Sprintf("only the owner opens it: on the console's Board screen with a passkey, or with seam "+
+			"approve %s in a terminal of their own; this session cannot approve it, and nor can any other agent",
+			c.Short()),
+		"next": fmt.Sprintf("board_conversation action=list shows whether it opened and with which session; once it "+
+			"is open, board_post to=%s%s carries text to that session", boardConversationPrefix, c.ID),
+	}
+	if page := s.boardConversationPage(c.ID); page != "" {
+		out["page"] = page
+	}
+	return jsonResult(out)
+}
+
+// boardConversationPage is the console page that opens conversation id, ""
+// when passkeys are not set up.
+func (s *Server) boardConversationPage(id string) string {
+	if !s.cfg.Conversations.PasskeysOn() {
+		return ""
+	}
+	origins := s.cfg.Conversations.Origins()
+	if len(origins) == 0 {
+		return ""
+	}
+	return origins[0] + "/console/board/conversations/" + id
+}
+
+func (s *Server) boardConversationList(ctx context.Context, actor boardActor) (*mcp.CallToolResult, error) {
+	const tool = BoardConversationTool
+	rows, err := store.BoardConversationsOfSession(ctx, s.cfg.DB, actor.session.ID, 0)
+	if err != nil {
+		return errResult(tool, err)
+	}
+	names := s.boardNamer(ctx, actor.session.ID)
+	now := s.now()
+	views := make([]map[string]any, 0, len(rows))
+	for _, c := range rows {
+		views = append(views, boardConversationView(ctx, c, actor.session.ID, names, now))
+	}
+	return jsonResult(map[string]any{"conversations": views,
+		"note": "a conversation carries text only while it is open: board_post to=conversation:<id>"})
+}
+
+// boardConversationView is one conversation as one of its sessions is shown
+// it: ids, its role, the state, the other session once open (named as the
+// reader may see it), times and counts.
+func boardConversationView(ctx context.Context, c store.BoardConversation, me string, names *boardNamer, now time.Time) map[string]any {
+	role := "counterpart"
+	if c.Requester.Session == me {
+		role = "requester"
+	}
+	out := map[string]any{"id": c.ID, "short_id": c.Short(), "state": c.StateAt(now), "role": role,
+		"requested_at": c.RequestedAt, "messages": c.Messages, "bytes": c.Bytes}
+	if role == "requester" {
+		out["project"] = c.Project
+		out["duration"] = c.Duration
+		if c.State == store.BoardConversationRequested {
+			out["request_expires_at"] = c.RequestExpiresAt
+		}
+	}
+	if other, ok := c.Other(me); ok {
+		out["with"] = names.session(other.Session)
+		if access.Visible(ctx, other.Home) {
+			out["with_project"] = other.Home
+		}
+	}
+	if !c.OpenedAt.IsZero() {
+		out["opened_at"], out["expires_at"] = c.OpenedAt, c.ExpiresAt
+		out["limits"] = map[string]any{"max_messages": c.Limits.MaxMessages, "max_bytes": c.Limits.MaxBytes,
+			"max_text_bytes": c.Limits.MaxTextBytes}
+		if role == "requester" {
+			out["release"] = c.Release
+		}
+	}
+	if !c.EndedAt.IsZero() {
+		out["ended_at"], out["end_reason"] = c.EndedAt, c.EndReason
+	}
+	return out
+}
+
+func (s *Server) boardConversationClose(ctx context.Context, req mcp.CallToolRequest, actor boardActor) (*mcp.CallToolResult, error) {
+	const tool = BoardConversationTool
+	ref := argString(req, "id")
+	if ref == "" {
+		return errResult(tool, errors.New("id is required with action=close: the conversation's id"))
+	}
+	c, err := s.boardConversationOf(ctx, actor.session.ID, ref)
+	if err != nil {
+		return errResult(tool, err)
+	}
+	closed, err := store.CloseBoardConversation(ctx, s.cfg.DB, c.ID, store.BoardConversationEndClosed,
+		actor.session.ID, s.now())
+	if errors.Is(err, store.ErrBoardConversationNotOpen) {
+		return errResult(tool, fmt.Errorf("conversation %s is %s, not open: nothing to close", c.Short(),
+			c.StateAt(s.now())))
+	}
+	if err != nil {
+		return errResult(tool, err)
+	}
+	s.recordEvent(ctx, store.BoardConversationEvent(core.EventBoardConversationClosed, closed))
+	return jsonResult(map[string]any{"status": "closed", "id": closed.ID, "short_id": closed.Short(),
+		"note": "it carries no more messages, either way; a new conversation is a new request to the owner"})
+}
+
+// boardConversationOf is the conversation ref names, when session is one of
+// its two sessions; every other conversation, and one that does not exist,
+// answers alike.
+func (s *Server) boardConversationOf(ctx context.Context, session, ref string) (store.BoardConversation, error) {
+	missing := fmt.Errorf("no conversation %q of this session: board_conversation action=list shows yours", ref)
+	c, err := store.ResolveBoardConversation(ctx, s.cfg.DB, ref)
+	switch {
+	case errors.Is(err, store.ErrBoardConversationNotFound), errors.Is(err, store.ErrBoardConversationInvalid):
+		return store.BoardConversation{}, missing
+	case err != nil:
+		return store.BoardConversation{}, err
+	case !c.Has(session):
+		return store.BoardConversation{}, missing
+	}
+	return c, nil
+}
+
+// boardConversationRecipient is the session a post into conversation ref by
+// sender goes to: its other session, while it is live. A conversation the
+// sender is not one of answers as a missing one; one that does not carry the
+// post is a refusal (conversation_ended).
+func (s *Server) boardConversationRecipient(ctx context.Context, sender core.Session, ref string) (store.BoardConversation, core.Session, error) {
+	c, err := s.boardConversationOf(ctx, sender.ID, ref)
+	if err != nil {
+		return store.BoardConversation{}, core.Session{}, err
+	}
+	other, ok := c.Other(sender.ID)
+	if !ok {
+		return c, core.Session{}, boardConversationEndedRefusal(c, s.now())
+	}
+	rec, found, err := store.SessionByID(ctx, s.cfg.DB, other.Session)
+	if err != nil {
+		return store.BoardConversation{}, core.Session{}, err
+	}
+	if !found || rec.Status != core.SessionActive || !c.LiveAt(s.now()) {
+		return c, core.Session{}, boardConversationEndedRefusal(c, s.now())
+	}
+	return c, rec, nil
+}
+
+// boardConversationPost judges a post of msg by sender into conversation ref:
+// the conversation and the session it goes to, or the refusal the sender
+// reads (conversation_ended, or the edge's). A conversation the sender is not
+// one of -- and every conversation while none can exist -- answers as a
+// missing one, an error.
+func (s *Server) boardConversationPost(ctx context.Context, sender boardSender, ref string,
+	msg store.BoardMessage) (store.BoardConversation, core.Session, *boardRefusal, error) {
+	if s.cfg.Conversations == nil {
+		return store.BoardConversation{}, core.Session{}, nil,
+			fmt.Errorf("no conversation %q of this session: to takes a session, channel:<name>, or a conversation "+
+				"the owner opened for this session", ref)
+	}
+	s.settleBoardConversations(ctx)
+	c, rec, err := s.boardConversationRecipient(ctx, sender.session, ref)
+	var refusal *boardRefusal
+	if errors.As(err, &refusal) {
+		refusal.msgType, refusal.size = msg.Type, len(msg.Body)
+		return c, core.Session{}, refusal, nil
+	}
+	if err != nil {
+		return store.BoardConversation{}, core.Session{}, nil, err
+	}
+	leg := store.BoardLeg{Conversation: c.ID, From: sender.session.ID, To: rec.ID, At: s.now()}
+	edge, err := s.boardEdge(ctx, sender, boardParty{session: rec, home: rec.ProjectSlug, leg: leg})
+	if err != nil {
+		return store.BoardConversation{}, core.Session{}, nil, err
+	}
+	if edge.Why == store.BoardWhyConversationEnded {
+		refusal = boardConversationEndedRefusal(c, s.now())
+		refusal.msgType, refusal.size = msg.Type, len(msg.Body)
+		return c, core.Session{}, refusal, nil
+	}
+	if refusal = boardRefusalFor(edge, msg.Type, boardConversationPrefix+c.ID, store.BoardToSession,
+		rec.ProjectSlug); refusal != nil {
+		refusal.size, refusal.conversation = len(msg.Body), c.ID
+		return c, core.Session{}, refusal, nil
+	}
+	return c, rec, nil, nil
+}
+
+// boardConversationEndedRefusal is the refusal of a post into c, which does
+// not carry it.
+func boardConversationEndedRefusal(c store.BoardConversation, now time.Time) *boardRefusal {
+	return &boardRefusal{reason: boardRefusedConversationEnded, toKind: store.BoardToSession, conversation: c.ID,
+		msg: fmt.Sprintf("conversation %s is %s: it carries no messages now (it is open only between the owner's "+
+			"approval and its end, while both of its sessions are live); a new conversation is a new request to the "+
+			"owner (board_conversation action=request)", c.Short(), c.StateAt(now))}
+}
+
+// boardHeldOf is the label sender's conversation holds at a post: the
+// entries of every clearance the edge judged it by, the label a delivery
+// adds to its recipient.
+func boardHeldOf(sender boardSender) []string {
+	var out []string
+	for _, g := range sender.held {
+		out = append(out, g.Label()...)
+	}
+	return slices.Compact(slices.Sorted(slices.Values(out)))
+}
+
+// boardLegOf is the conversation leg of m delivered to rec at now: zero for a
+// message in no conversation.
+func boardLegOf(m store.BoardMessage, rec core.Session, now time.Time) store.BoardLeg {
+	if m.Conversation == "" {
+		return store.BoardLeg{}
+	}
+	return store.BoardLeg{Conversation: m.Conversation, From: m.Sender.Session, To: rec.ID, At: now}
+}
+
+// errBoardHeardUnjudged is a conversation message whose recipient's own
+// conversation the clearance does not judge in this request: what it would
+// hear could not count against where it writes, so it is not shown.
+var errBoardHeardUnjudged = errors.New("the recipient's clearance is not judged here")
+
+// boardHeard records what delivering m, a message of a conversation, to rec
+// adds (store.RecordHeldDelivery): m's held label, on every holder of rec's
+// conversation -- under peer_auth the agent process of this request's chain
+// that rec's conversation is stamped with, and always its conversation and
+// its own session -- and, with the release, a flow from each entry into each
+// project of the requester's home's unit. It refuses (and so the message is
+// not shown) when the recipient's clearance is not judged here: under
+// peer_auth a view no chain holds, or no hop of the chain that rec's
+// conversation is stamped with; without a View, access requests off.
+func (s *Server) boardHeard(ctx context.Context, rec core.Session, m store.BoardMessage) error {
+	c, err := store.BoardConversationByID(ctx, s.cfg.DB, m.Conversation)
+	if err != nil {
+		return err
+	}
+	var holders []store.Holder
+	h, err := store.HolderOfSession(rec.ID)
+	if err != nil {
+		return err
+	}
+	holders = append(holders, h)
+	if rec.ExternalClient != "" && rec.ExternalSessionID != "" {
+		h, err := store.HolderOfConversation(rec.ExternalClient, rec.ExternalSessionID)
+		if err != nil {
+			return err
+		}
+		holders = append(holders, h)
+	}
+	if v, hasView := access.FromContext(ctx); hasView {
+		if !v.ChainHolds() || (v.Account() == "" && !s.requestsOn(ctx)) {
+			return errBoardHeardUnjudged
+		}
+		key, err := s.boardAgentHop(ctx, v, rec)
+		if err != nil {
+			return err
+		}
+		h, err := store.HolderOfProcess(key)
+		if err != nil {
+			return err
+		}
+		holders = append(holders, h)
+	} else if !s.requestsOn(ctx) {
+		return errBoardHeardUnjudged
+	}
+	var releaseTo []string
+	if c.Release && rec.ID == c.Requester.Session {
+		if releaseTo, err = store.FenceUnitProjects(ctx, s.cfg.DB, c.Requester.Home); err != nil {
+			return err
+		}
+	}
+	return store.RecordHeldDelivery(ctx, s.cfg.DB, store.HeldDelivery{Holders: holders, Entries: m.Held,
+		ReleaseTo: releaseTo, Via: store.HeldViaConversation, Ref: c.ID, SessionID: rec.ID}, s.now())
+}
+
+// boardAgentHop is the key of the hop of v's chain that rec's conversation's
+// own row (its ambient session, else rec) is stamped with: the agent process
+// whose tree the label follows under peer_auth. No such hop is
+// errBoardHeardUnjudged.
+func (s *Server) boardAgentHop(ctx context.Context, v access.View, rec core.Session) (string, error) {
+	row := rec.ID
+	if rec.ExternalClient != "" && rec.ExternalSessionID != "" {
+		amb, found, err := store.AmbientSessionByExternalIdentity(ctx, s.cfg.DB, rec.ExternalClient, rec.ExternalSessionID)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			row = amb.ID
+		}
+	}
+	procs, err := store.SessionAgentProcesses(ctx, s.cfg.DB, []string{row})
+	if err != nil {
+		return "", err
+	}
+	stamp := procs[row].AgentProcess
+	if stamp == "" {
+		return "", errBoardHeardUnjudged
+	}
+	for _, t := range v.Principal().Chain {
+		if t.AgentID() == stamp {
+			if k := t.Key(); k != "" {
+				return k, nil
+			}
+		}
+	}
+	return "", errBoardHeardUnjudged
+}
+
+// settleBoardConversations brings the conversations up to now
+// (store.SettleBoardConversations) and records each end it takes, once:
+// board.conversation_expired or board.conversation_closed. Best effort: a
+// failure is logged, and the next settle records what this one did not.
+func (s *Server) settleBoardConversations(ctx context.Context) {
+	if s.cfg.DB == nil {
+		return
+	}
+	ended, err := store.SettleBoardConversations(ctx, s.cfg.DB, s.now())
+	if err != nil {
+		s.logger.Warn("mcp: settle board conversations", "error", err)
+		return
+	}
+	// Each end is the conversation's, not this call's: no principal of the
+	// request stamps it.
+	quiet := access.WithView(context.WithoutCancel(ctx), access.View{})
+	for _, c := range ended {
+		s.recordEvent(quiet, store.BoardConversationEndEvent(c))
+	}
+}
+
+// recordEvent records e as it is, under no request principal of its own: a
+// conversation's events are the conversation's, whoever's call records them.
+func (s *Server) recordEvent(ctx context.Context, e core.Event) {
+	if s.cfg.Events == nil {
+		return
+	}
+	if _, err := s.cfg.Events.Record(context.WithoutCancel(ctx), e); err != nil {
+		s.logger.Warn("mcp: record event", "kind", e.Kind, "error", err)
+	}
+}

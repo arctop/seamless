@@ -214,9 +214,9 @@ func TestBoardDirect_HubAndOwnerSessionsInPlainMembers(t *testing.T) {
 	res := bddCall(t, r.ctx, hub.cli, "project_list", map[string]any{})
 	blocks := bddBlocks(res)
 	require.Len(t, blocks, 3)
-	require.Contains(t, blocks[0], `account="owner-account" session="hidden" type="text"`)
+	require.Contains(t, blocks[0], `account="an agent in the owner's account" session="hidden" type="text"`)
 	require.Contains(t, blocks[0], "\n| by name\n")
-	require.Contains(t, blocks[1], `account="owner-account" session="hidden" type="status/1"`)
+	require.Contains(t, blocks[1], `account="an agent in the owner's account" session="hidden" type="status/1"`)
 	require.Contains(t, blocks[2], `account="`+bdxMember+`" session="hidden" type="text"`)
 
 	// And the hub's block, as the owner's session is shown it, names the
