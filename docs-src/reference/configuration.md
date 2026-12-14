@@ -261,8 +261,17 @@ behavior of every earlier release. The guide is
   which none of its sessions is placed
   ([read-only reach](/guides/family-fences/#read-only-reach-open_read)). It
   needs `family`, never appears with `only`, and names no project that
-  `open`, `compartments`, `control` or `grantable` names. New after v0.12.7: an earlier
-  release refuses `open_read` when it loads.
+  `open`, `compartments`, `control` or `grantable` names. New after
+  v0.12.7: an earlier release refuses `open_read` when it loads.
+  A mapping that names a fenced family ([Family shapes](/guides/family-fences/#restricted-accounts-family-shapes))
+  may also set `board_direct: true`: with the message board and family fences
+  on, the account's sessions may name a live session of any account on the
+  board, and any account's sessions may name its, while both work in plain
+  members of that family; every other name of another account's session
+  answers as a missing one, and every message is still judged by the board's
+  edge ([Addressing across accounts](/guides/message-board/#addressing-across-accounts-board_direct)).
+  It needs `family`, and is true or false. New after v0.12.7: an earlier
+  release refuses `board_direct` when it loads.
 - `relays` maps paired relays ([the guide](/guides/peer-auth/#agents-on-another-computer-relays)):
   each relay's name as the Devices page shows it, to `owner_uid`, your uid on
   that computer. Through a mapped relay that uid is you, judged as the socket

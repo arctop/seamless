@@ -707,12 +707,15 @@ update:
 #   #     control: [example-co-vault]      # task metadata only, never content
 #   #     open_read: [example-tracker]     # open projects it reads, never writes
 #   #     tighten: true                    # confirms the family's pure tightenings
-#   # compartments, control, open, open_read and tighten need family; family
-#   # and open_read never appear with only; no project is under both
-#   # compartments and control, nor under open_read and any of open,
-#   # compartments, control and grantable. Each agent tree writes only where everything it
-#   # read is cleared to go; an open_read project takes no write, session or
-#   # message of the account's, a standing flow's included.
+#   #     board_direct: true               # its sessions and any account's name
+#   #                                      # each other on the message board in
+#   #                                      # the family's plain members
+#   # compartments, control, open, open_read, tighten and board_direct need
+#   # family; family and open_read never appear with only; no project is under
+#   # both compartments and control, nor under open_read and any of open,
+#   # compartments, control and grantable. Each agent tree writes only where
+#   # everything it read is cleared to go; an open_read project takes no write,
+#   # session or message of the account's, a standing flow's included.
 #   restricted: []
 #   # Paired relays whose requests are judged as this socket's: each relay's
 #   # name (as the Devices page shows it) to your uid on that computer

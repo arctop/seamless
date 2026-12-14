@@ -70,8 +70,10 @@ type reachRule struct {
 	exclude map[string]bool
 	only    []string
 	// family is the fenced family a family-shaped entry reaches; "" for every
-	// other rule. compartments, control and open are its lists, sorted, and
-	// tighten whether it may confirm the family's pure tightenings.
+	// other rule. compartments, control and open are its lists, sorted,
+	// tighten whether it may confirm the family's pure tightenings, and
+	// boardDirect whether its sessions and other accounts' name each other on
+	// the board inside the family's plain members (BoardDirectFamily).
 	family       string
 	compartments []string
 	control      []string
@@ -81,8 +83,9 @@ type reachRule struct {
 	openRead []string
 	// grantable are the projects one agent tab may ask the owner for
 	// (tabgrant.go), sorted.
-	grantable []string
-	tighten   bool
+	grantable   []string
+	tighten     bool
+	boardDirect bool
 }
 
 // shapeFields is an entry's shape as the config holds it, for newReachRule.
@@ -90,21 +93,21 @@ type shapeFields struct {
 	exclude, only                                    []string
 	family                                           string
 	compartments, control, open, openRead, grantable []string
-	tighten                                          bool
+	tighten, boardDirect                             bool
 }
 
 func restrictedShape(e config.RestrictedAccount) shapeFields {
 	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
-		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, tighten: e.Tighten}
+		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, tighten: e.Tighten, boardDirect: e.BoardDirect}
 }
 
 func relayShape(e config.RelayRestricted) shapeFields {
 	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
-		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, tighten: e.Tighten}
+		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, tighten: e.Tighten, boardDirect: e.BoardDirect}
 }
 
 func newReachRule(f shapeFields) reachRule {
-	r := reachRule{family: strings.TrimSpace(f.family), tighten: f.tighten}
+	r := reachRule{family: strings.TrimSpace(f.family), tighten: f.tighten, boardDirect: f.boardDirect}
 	if len(f.exclude) > 0 {
 		r.exclude = make(map[string]bool, len(f.exclude))
 		for _, slug := range f.exclude {
@@ -454,6 +457,76 @@ func TightenFamily(ctx context.Context) (string, bool) {
 	return v.TightenFamily()
 }
 
+// BoardDirectFamily returns the fenced family whose plain members v's
+// sessions may address other accounts' sessions in by name on the message
+// board -- a family-shaped entry with board_direct: true (plan
+// dispatcher-hub, DA-T5) -- and whether it may. It names no project: whether
+// two sessions' homes are plain members of that family is the store's
+// (store.BoardDirectUnit), judged at each post.
+func (v View) BoardDirectFamily() (string, bool) {
+	rule, known := v.rule()
+	if !known || !rule.familyShaped() || !rule.boardDirect {
+		return "", false
+	}
+	return rule.family, true
+}
+
+// BoardDirectFamily is View.BoardDirectFamily for the View in ctx.
+func BoardDirectFamily(ctx context.Context) (string, bool) {
+	v, _ := FromContext(ctx)
+	return v.BoardDirectFamily()
+}
+
+// AccountBoardDirectFamily is BoardDirectFamily for the restricted account
+// labeled account (core.Session.Account: its name on this machine, or
+// "<name>@<relay>" on a relay's computer) under the policy of the View in
+// ctx: the family whose plain members any session may address that
+// account's sessions in by name. It is false for the owner (""), for an
+// account the policy does not list, for one serve disabled, and with no
+// policy (peer_auth off).
+func AccountBoardDirectFamily(ctx context.Context, account string) (string, bool) {
+	v, _ := FromContext(ctx)
+	if v.policy == nil || account == "" {
+		return "", false
+	}
+	return v.policy.boardDirectFamilyOf(account)
+}
+
+func (p *Policy) boardDirectFamilyOf(account string) (string, bool) {
+	of := func(accts map[uint32]Account, rules map[uint32]reachRule, disabled map[uint32]bool) (string, bool, bool) {
+		for uid, a := range accts {
+			if a.Name != account {
+				continue
+			}
+			r := rules[uid]
+			if disabled[uid] || !r.familyShaped() || !r.boardDirect {
+				return "", false, true
+			}
+			return r.family, true, true
+		}
+		return "", false, false
+	}
+	if family, ok, listed := of(p.restricted, p.rules, p.disabled); listed {
+		return family, ok
+	}
+	for _, rp := range p.relays {
+		if family, ok, listed := of(rp.restricted, rp.rules, rp.disabled); listed {
+			return family, ok
+		}
+	}
+	return "", false
+}
+
+// BoardDirectOn reports whether the policy of the View in ctx lists any
+// restricted entry, on this machine or on a relay's computer, that is
+// family-shaped with board_direct: true. Only then does the board look past
+// a recipient the caller's own sessions do not hold (plan dispatcher-hub,
+// DA-T5), so every other install addresses exactly as before.
+func BoardDirectOn(ctx context.Context) bool {
+	v, _ := FromContext(ctx)
+	return v.policy != nil && v.policy.HasBoardDirect()
+}
+
 // ReachShaped reports whether v is a restricted account whose entry shapes its
 // reach (exclude, only or family): its texts then name the projects
 // project_list shows, never "open projects" (decision B-D9). A plain entry's
@@ -703,6 +776,24 @@ func (p *Policy) HasTighten() bool {
 	return false
 }
 
+// HasBoardDirect reports whether any restricted entry, on this machine or on a
+// relay's computer, is family-shaped with board_direct: true.
+func (p *Policy) HasBoardDirect() bool {
+	for _, r := range p.rules {
+		if r.familyShaped() && r.boardDirect {
+			return true
+		}
+	}
+	for _, rp := range p.relays {
+		for _, r := range rp.rules {
+			if r.familyShaped() && r.boardDirect {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // RestrictedEntry is one restricted account as the policy holds it, for doctor
 // and the startup log: the account, its entry's shape, and whether serve
 // refuses it (WithDisabled, WithRelayDisabled). Relay is "" for an account on
@@ -715,8 +806,10 @@ type RestrictedEntry struct {
 	Exclude []string // sorted
 	Only    []string // sorted
 	// Family is a family-shaped entry's fenced family ("" for every other
-	// entry); Compartments, Control, Open, OpenRead and Grantable its lists, sorted, and
-	// Tighten whether it may confirm the family's pure tightenings.
+	// entry); Compartments, Control, Open, OpenRead and Grantable its lists,
+	// sorted, Tighten whether it may confirm the family's pure tightenings,
+	// and BoardDirect whether its sessions and other accounts' address each
+	// other by name on the board inside the family's plain members.
 	Family       string
 	Compartments []string
 	Control      []string
@@ -724,6 +817,7 @@ type RestrictedEntry struct {
 	OpenRead     []string
 	Grantable    []string
 	Tighten      bool
+	BoardDirect  bool
 	Disabled     bool
 }
 
@@ -755,7 +849,7 @@ func (p *Policy) RestrictedEntries() []RestrictedEntry {
 func restrictedEntry(a Account, relay string, rule reachRule, disabled bool) RestrictedEntry {
 	e := RestrictedEntry{Account: a, Relay: relay, Only: slices.Clone(rule.only), Family: rule.family,
 		Compartments: slices.Clone(rule.compartments), Control: slices.Clone(rule.control), Open: slices.Clone(rule.open),
-		OpenRead: slices.Clone(rule.openRead), Grantable: slices.Clone(rule.grantable), Tighten: rule.tighten, Disabled: disabled}
+		OpenRead: slices.Clone(rule.openRead), Grantable: slices.Clone(rule.grantable), Tighten: rule.tighten, BoardDirect: rule.boardDirect, Disabled: disabled}
 	if len(rule.exclude) > 0 {
 		e.Exclude = slices.Sorted(maps.Keys(rule.exclude))
 	}

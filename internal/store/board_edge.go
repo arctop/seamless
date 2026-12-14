@@ -29,6 +29,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
@@ -206,6 +207,24 @@ func BoardEdge(ctx context.Context, db *sql.DB, from, to string, held ...access.
 	}
 	out.Class = BoardClassFree
 	return out, nil
+}
+
+// BoardDirectUnit reports whether a session working in from may name, on the
+// board, a session of another account working in to, under a family-shaped
+// restricted entry's board_direct (plan dispatcher-hub, DA-T5): both homes
+// are plain members of one fenced family now, and that family is one of
+// families (the board_direct families of the two accounts' entries). It
+// decides addressing only: what the message may be is BoardEdge's, judged
+// after it and again at delivery. An empty home (the global scope, or a
+// recipient that was not found) is no plain member, so the answer is false;
+// the fences are read all the same, so a name that matches nothing costs what
+// one outside the unit does.
+func BoardDirectUnit(ctx context.Context, db *sql.DB, from, to string, families ...string) (bool, error) {
+	f, t, err := fencePair(ctx, db, from, to)
+	if err != nil {
+		return false, fmt.Errorf("store.BoardDirectUnit: %w", err)
+	}
+	return f.Plain() && t.Plain() && f.Family == t.Family && slices.Contains(families, f.Family), nil
 }
 
 // boardFlowCovers reports whether an open standing flow of kind board covers

@@ -56,6 +56,10 @@ channel's earlier messages only where their sender could send to it now.
 A session of another account is reached through a shared channel, or by
 replying to its message with `reply_to` and no `to`; naming it answers exactly
 as a session that does not exist, as a session or channel you cannot see does.
+The one exception is a family-shaped restricted entry that sets
+[`board_direct`](https://thereisnospoon.org/docs/guides/message-board/#addressing-across-accounts-board_direct):
+its sessions and any account's name each other while both work in plain
+members of its family, and every message is still judged by the edge.
 A refused post says why in words that name no project, and is recorded as a
 [`board.refused`](#events-for-monitors) event with reason `fence` or `type`;
 with [write screening](https://thereisnospoon.org/docs/guides/write-screening/) on, it is also recorded as an
@@ -234,7 +238,7 @@ Send a short message to another live session, or to a channel you are a member o
 | `reply_to` | string | no | the id of an earlier message this one answers or corrects: one you sent or received |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `text` | string | no | a text message, plain text, at most 4096 bytes by default; put anything longer in a note and pass its id in refs |
-| `to` | string | no | the recipient: a session of your own account -- its name (the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name) or its ULID -- or channel:&lt;name&gt; (or channel:&lt;id&gt;) for a channel you are a member of. Omit it with reply_to to answer that message's sender, the one way to reach a session of another account outside a shared channel (or, for a message you sent, to correct it where it went) |
+| `to` | string | no | the recipient: a session of your own account -- its name (the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name) or its ULID -- or channel:&lt;name&gt; (or channel:&lt;id&gt;) for a channel you are a member of. Omit it with reply_to to answer that message's sender, the one way to reach a session of another account outside a shared channel (or, for a message you sent, to correct it where it went), unless the owner's config sets board_direct: then sessions working in one fenced family's plain members also name each other across accounts |
 | `type` | string | no | text (the default), or a typed control or status message: its fields go in fields, and it takes no text. One of: `text`, `control`, `status`. |
 
 ## board_read {#board_read}

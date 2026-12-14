@@ -686,6 +686,7 @@ of naming projects (<a href="../../guides/peer-auth/#shaping-an-accounts-reach">
 </span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">control</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-vault, example-client]  </span><span class="w"> </span><span class="c"># task metadata only</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">open_read</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-tracker]     </span><span class="w"> </span><span class="c"># open projects it reads and never writes</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">tighten</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">                     </span><span class="c"># may confirm the family&#39;s pure tightenings</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">board_direct</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">                </span><span class="c"># names other accounts&#39; sessions on the board</span><span class="w">
 </span></span></span></code></pre></div>
 <ul>
 <li><strong><code>family</code></strong> reaches the family's plain members that are not locked.</li>
@@ -698,12 +699,17 @@ family's content out of them except through a standing flow.</li>
 <li><strong><code>exclude</code></strong> still works: a project it names is reached in no list,
 whatever it becomes.</li>
 <li><strong><code>control</code></strong> and <strong><code>tighten</code></strong> are below.</li>
+<li><strong><code>board_direct</code></strong> lets the account's sessions and any account's address
+each other by name on the <a href="../../guides/message-board/#addressing-across-accounts-board_direct">message board</a>
+while both work in plain members of the family. What a message may be is
+still the board's edge.</li>
 </ul>
-<p><code>compartments</code>, <code>control</code>, <code>open</code>, <code>open_read</code> and <code>tighten</code> need <code>family</code>;
-<code>only</code> never goes with <code>family</code> or <code>open_read</code>; a project is never under both
-<code>compartments</code> and <code>control</code>, and a project under <code>open_read</code> is under none
-of <code>open</code>, <code>compartments</code>, <code>control</code> and <code>grantable</code>; and an account listed as a warrant
-executor cannot also be restricted. The file is refused at load otherwise. The reach is judged on
+<p><code>compartments</code>, <code>control</code>, <code>open</code>, <code>open_read</code>, <code>tighten</code> and <code>board_direct</code>
+need <code>family</code>; <code>only</code> never goes with <code>family</code> or <code>open_read</code>; a project is
+never under both <code>compartments</code> and <code>control</code>, and a project under
+<code>open_read</code> is under none of <code>open</code>, <code>compartments</code>, <code>control</code> and
+<code>grantable</code>; and an account listed as a warrant executor cannot also be
+restricted. The file is refused at load otherwise. The reach is judged on
 every request, from the topology and the locks as they stand then. Each
 agent tree of the account is held to the rule: one that read a compartment
 writes only where that compartment is cleared, while a tree that read only
@@ -725,7 +731,8 @@ a session it created is ended at once, and one it resumed is left as it was.</p>
 shaped entry's do. <code>seamlessd doctor</code> prints a <code>peer_auth.restricted</code> row per
 entry with the family, its level and what each list reaches now, and fails
 the row while the feature is off. The startup log adds <code>family=</code>,
-<code>compartments=</code>, <code>control=</code>, <code>open=</code>, <code>open_read=</code> and <code>tighten=</code>.</p>
+<code>compartments=</code>, <code>control=</code>, <code>open=</code>, <code>open_read=</code> and <code>tighten=</code>, and
+<code>board_direct=true</code> for an entry that sets it.</p>
 <h3 id="read-only-reach-open_read">Read-only reach: <code>open_read</code></h3>
 <p>A project under <code>open_read</code> is read and never written. Use it for an account
 that should see open projects but send nothing out of its family by its own
