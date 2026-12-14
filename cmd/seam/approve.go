@@ -84,7 +84,11 @@ var approveCmd = spec("approve", groupAccess,
 	between(0, 1, "request"), bindApprove, runApprove).withLong(
 	`The owner's terminal path for a locked project. With no
 request it lists the pending ones and picks one (asking which when there are
-several); a request is its short id (R-7F3K) or its full id.
+several); a request is its short id (R-7F3K) or its full id. A board
+conversation request (C-7F3K) is decided here too: it shows the request,
+lists the live sessions working in the project to pick from, asks for a
+duration and whether to release what the requester hears into its own home's
+unit (no, unless you say yes), and commits the same way.
 
 It shows the request's facts, warnings first, with the agent's reason quoted
 and labeled as the agent's own words; asks for a duration (default: until the
@@ -224,6 +228,10 @@ func runApprove(ctx context.Context, e *env, o *approveOpts, pos []string) error
 	ref := ""
 	if len(pos) == 1 {
 		ref = pos[0]
+		if conversationShortID(ref) {
+			// A board conversation request: its own facts and choices.
+			return approveConversation(ctx, e, cfg, daemon, unverified, o, in, ref)
+		}
 	} else if ref, err = pickRequest(e, cfg, daemon.client, unverified, in); err != nil || ref == "" {
 		return err
 	}
