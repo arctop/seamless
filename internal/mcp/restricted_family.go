@@ -62,6 +62,7 @@ func (s *Server) familyClearance(ctx context.Context, req mcp.CallToolRequest, n
 		return errResult(tool, err)
 	}
 	ctx = access.WithGrants(ctx, g)
+	noteCallClearance(ctx, g)
 	if tool != "session_start" {
 		if err := s.familyBindingCovered(ctx, g); err != nil {
 			return errResult(tool, err)
@@ -83,6 +84,7 @@ func (s *Server) familyClearance(ctx context.Context, req mcp.CallToolRequest, n
 		s.undoSessionStart(ctx, start)
 		return errResult(tool, err)
 	}
+	noteCallClearance(ctx, after)
 	return res, nil
 }
 

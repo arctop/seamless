@@ -1,6 +1,7 @@
 package mcp_test
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -249,4 +250,94 @@ func TestOpenRead_BoardFlowOpensNothing(t *testing.T) {
 	agent := r.dial("_example_agent", []access.ProcessToken{agentProc}, agentProc.AgentID())
 	joined := callJSON(t, r.ctx, agent, "board_channel", map[string]any{"action": "join", "name": "example-desk"})
 	require.Equal(t, "joined", joined["status"], "the flow opens the edge for an open list's account")
+}
+
+// orRecallEvents reads the recall events (recall.miss, retrieval.injected)
+// whose payload holds word: where each is filed, and its payload.
+func (r *frmRig) orRecallEvents(word string) []map[string]any {
+	r.t.Helper()
+	rows, err := r.db.QueryContext(r.ctx, `SELECT kind, project_slug, payload FROM events WHERE kind IN (?, ?)
+		AND payload LIKE ? ORDER BY ts, id`, string(core.EventRecallMiss), string(core.EventInjected), "%"+word+"%")
+	require.NoError(r.t, err)
+	defer func() { _ = rows.Close() }()
+	var out []map[string]any
+	for rows.Next() {
+		var kind, project, payload string
+		require.NoError(r.t, rows.Scan(&kind, &project, &payload))
+		var p map[string]any
+		require.NoError(r.t, json.Unmarshal([]byte(payload), &p))
+		p["_kind"], p["_project"] = kind, project
+		out = append(out, p)
+	}
+	require.NoError(r.t, rows.Err())
+	return out
+}
+
+// A recall a family tree makes into its open_read project carries the tree's
+// words -- its query -- and the project is never written (DA-T7a review R2):
+// its recall.miss and retrieval.injected are filed under the tree's home in
+// the family instead, query and all, marked filed away (and naming no
+// project), so the gardener's memory-wanted pass never turns them into a task
+// anywhere.
+func TestOpenRead_RecallEventsStayInTheTreesHome(t *testing.T) {
+	r := newORRig(t)
+	r.seedTracker()
+	bridge := access.ProcessToken{PID: 10, Version: 100, Boot: frmBoot}
+	dispatchProc := access.ProcessToken{PID: 30, Version: 300, Boot: frmBoot}
+	r.ambient("_example_dispatch", "conv-dispatch", frmApp, dispatchProc)
+	dispatch := r.dial("_example_dispatch", []access.ProcessToken{bridge, dispatchProc}, dispatchProc.AgentID())
+
+	// The tree holds the family's content...
+	callJSON(t, r.ctx, dispatch, "notes_create", map[string]any{"title": "app note", "body": "FAMILYSECRET plan."})
+	// ...and searches its open_read project with words of it: a miss, then a
+	// hit.
+	got := callJSON(t, r.ctx, dispatch, "recall", map[string]any{"query": "FAMILYSECRET quarterly zebra",
+		"project": frmTracker})
+	require.Empty(t, got["hits"])
+	got = callJSON(t, r.ctx, dispatch, "recall", map[string]any{"query": "TRACKERWORD FAMILYSECRET", "project": frmTracker})
+	require.NotEmpty(t, got["hits"])
+
+	require.Zero(t, r.count(`SELECT COUNT(*) FROM events WHERE project_slug = ? AND payload LIKE ?`, frmTracker,
+		"%FAMILYSECRET%"), "the family tree's words were filed under its read-only project")
+	evs := r.orRecallEvents("FAMILYSECRET")
+	require.Len(t, evs, 2)
+	for i, kind := range []core.EventKind{core.EventRecallMiss, core.EventInjected} {
+		require.Equal(t, string(kind), evs[i]["_kind"])
+		require.Equal(t, frmApp, evs[i]["_project"], "%s is filed under the tree's home", kind)
+		require.Equal(t, true, evs[i][core.RecallFiledAway], kind)
+		require.NotContains(t, mustJSON(t, evs[i]), frmTracker, "%s names no project it searched", kind)
+	}
+	require.Equal(t, "FAMILYSECRET quarterly zebra", evs[0]["query"], "the home keeps its own words")
+}
+
+// An open list's project is read and written where the clearance allows: a
+// recall into it is filed there only while it is cleared for what the caller
+// holds. A tree that read the family (label family:example-co) files its
+// recall events under its home, marked away; a job that holds nothing fenced
+// files them under the project it searched, as before.
+func TestOpenRead_OpenListRecallFiledWhereCleared(t *testing.T) {
+	r := newORRig(t)
+	r.seedTracker()
+	bridge := access.ProcessToken{PID: 10, Version: 100, Boot: frmBoot}
+	agentProc := access.ProcessToken{PID: 20, Version: 200, Boot: frmBoot}
+	r.ambient("_example_agent", "conv-agent", frmApp, agentProc)
+	agent := r.dial("_example_agent", []access.ProcessToken{bridge, agentProc}, agentProc.AgentID())
+	callJSON(t, r.ctx, agent, "notes_create", map[string]any{"title": "app note", "body": "Family content."})
+	got := callJSON(t, r.ctx, agent, "recall", map[string]any{"query": "AGENTWORD quarterly zebra", "project": frmTracker})
+	require.Empty(t, got["hits"])
+	evs := r.orRecallEvents("AGENTWORD")
+	require.Len(t, evs, 1)
+	require.Equal(t, frmApp, evs[0]["_project"], "an open project is not cleared for the family's content")
+	require.Equal(t, true, evs[0][core.RecallFiledAway])
+
+	job := access.ProcessToken{PID: 70, Version: 700, Boot: frmBoot}
+	call := access.ProcessToken{PID: 71, Version: 710, Boot: frmBoot}
+	cli := r.dial("_example_agent", []access.ProcessToken{call, job}, job.AgentID())
+	got = callJSON(t, r.ctx, cli, "recall", map[string]any{"query": "JOBWORD quarterly zebra", "project": frmTracker})
+	require.Empty(t, got["hits"])
+	evs = r.orRecallEvents("JOBWORD")
+	require.Len(t, evs, 1)
+	require.Equal(t, frmTracker, evs[0]["_project"], "a caller that may write the project files there")
+	require.NotContains(t, evs[0], core.RecallFiledAway)
+	require.Equal(t, "JOBWORD quarterly zebra", evs[0]["query"])
 }

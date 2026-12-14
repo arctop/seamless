@@ -754,8 +754,11 @@ before.</li>
 Seamless, and what it prints back is invisible to it.</li>
 <li>The event log records each tool call under the calling session's project,
 with its arguments and the start of its result, so a granted read's answer
-can appear in the asking project's history on the console. Agents read no
-events, and text already in the log stays there.</li>
+can appear in the asking project's history on the console, as the grant
+cleared it to. A call whose conversation holds content that project is not
+cleared for is recorded there with its tool and outcome only
+(<code>withheld: true</code>). Agents read no events, and text already in the log stays
+there.</li>
 </ul>
 <p><strong>What makes it stronger.</strong> <a href="../../guides/peer-auth/">peer_auth</a> puts an
 authentication boundary under the fence: the daemon runs as its own OS account,

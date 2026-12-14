@@ -293,3 +293,57 @@ func TestTabGrants_AbsentIsTodaysBehavior(t *testing.T) {
 	require.NotContains(t, text, "access_request")
 	require.Empty(t, r.requests())
 }
+
+// A tab grant is the lock's lease for that tab, and its events keep the
+// granted project's content where a lease's do (DA-T7a review R1): the
+// tool.call of a call that read the locked compartment from the tab's home in
+// a plain member is filed there with its tool and outcome only, since the home
+// is not cleared for the compartment (no flow runs from a grant's target to
+// the home). The calls the tab makes in the compartment itself keep their
+// text there, and before the grant the home's calls kept theirs.
+func TestTabGrants_LockedReadEventStaysInItsProject(t *testing.T) {
+	r := newTGRig(t, true)
+	agent := access.ProcessToken{PID: 60, Version: 600, Boot: tgBoot}
+	r.tab("tab-ev", agent)
+	home := r.dial([]access.ProcessToken{agent}, agent.AgentID())
+	callJSON(t, r.ctx, home, "notes_create", map[string]any{"title": "app note", "body": "APPWORD plan."})
+	got := callJSON(t, r.ctx, home, mcpserver.AccessRequestTool, map[string]any{"project": tgLegal,
+		"reason": "file the contract"})
+	r.approve(got["id"].(string), approval.For1h)
+
+	// The tab works in the locked compartment from a session there...
+	inLegal := r.dial([]access.ProcessToken{agent}, agent.AgentID())
+	start := callJSON(t, r.ctx, inLegal, "session_start", map[string]any{"project": tgLegal})
+	require.Equal(t, tgLegal, start["project"])
+	callJSON(t, r.ctx, inLegal, "memory_write", map[string]any{"name": "legal-terms", "kind": "gotcha",
+		"description": "terms", "body": "LEGALSECRET terms.\n"})
+
+	// ...and reads it from its home in the plain member, as the grant lets it.
+	read := callJSON(t, r.ctx, home, "memory_read", map[string]any{"name": "legal-terms", "project": tgLegal})
+	require.Contains(t, read["body"], "LEGALSECRET")
+	// A call the schema refuses before the clearance is judged still carries
+	// the tab's words.
+	isErr, _ := callErr(t, r.ctx, home, "memory_write", map[string]any{"name": "app-terms", "kind": "no-such-kind",
+		"description": "terms", "body": "LEGALSECRET copied.\n"})
+	require.True(t, isErr)
+
+	require.Zero(t, tgCount(t, r, `SELECT COUNT(*) FROM events WHERE payload LIKE ? AND project_slug <> ?`,
+		"%LEGALSECRET%", tgLegal), "an event filed outside the locked project carries its content")
+	require.Positive(t, tgCount(t, r, `SELECT COUNT(*) FROM events WHERE kind = ? AND project_slug = ? AND payload LIKE ?`,
+		string(core.EventToolCall), tgLegal, "%LEGALSECRET%"), "the compartment's own record keeps the call's text")
+	var payload string
+	require.NoError(t, r.db.QueryRowContext(r.ctx, `SELECT payload FROM events WHERE kind = ? AND project_slug = ?
+		AND payload LIKE '%"memory_read"%' ORDER BY ts DESC, id DESC LIMIT 1`, string(core.EventToolCall), tgApp).Scan(&payload))
+	require.Contains(t, payload, `"withheld":true`, "the home's event keeps the call, its tool and its outcome only")
+	require.NotContains(t, payload, `"args"`)
+	require.NotContains(t, payload, `"result"`)
+	require.Positive(t, tgCount(t, r, `SELECT COUNT(*) FROM events WHERE kind = ? AND project_slug = ? AND payload LIKE ?`,
+		string(core.EventToolCall), tgApp, "%APPWORD%"), "before the grant the home's call kept its text")
+}
+
+func tgCount(t *testing.T, r *tgRig, query string, args ...any) int {
+	t.Helper()
+	var n int
+	require.NoError(t, r.db.QueryRowContext(r.ctx, query, args...).Scan(&n))
+	return n
+}

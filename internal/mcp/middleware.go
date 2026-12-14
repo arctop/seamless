@@ -194,11 +194,17 @@ func (s *Server) logMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHan
 			delete(payload, "error")
 			payload["leased"] = true
 		}
-		if slot, ok := ctx.Value(attributionSlotKey{}).(*attributionSlot); ok && slot.withheld {
-			delete(payload, "args")
-			delete(payload, "result")
-			delete(payload, "error")
-			payload["withheld"] = true
+		// The same for a call whose event may not hold what the call carried: one
+		// the handler marked (withholdCallText), and one whose conversation holds
+		// content its event's project is not cleared for (callTextCleared).
+		if slot, ok := ctx.Value(attributionSlotKey{}).(*attributionSlot); ok {
+			s.judgeCallClearance(ctx, slot, req.Params.Name)
+			if slot.withheld || !slot.callTextCleared(project) {
+				delete(payload, "args")
+				delete(payload, "result")
+				delete(payload, "error")
+				payload["withheld"] = true
+			}
 		}
 		s.record(ctx, core.EventToolCall, sessionID, project, "", payload)
 		return result, err
@@ -223,14 +229,83 @@ type attributionSlot struct {
 	// withheld keeps the call's arguments, result and error text out of its
 	// tool.call event (withholdCallText).
 	withheld bool
+	// clearance is the clearance the call ran with (noteCallClearance): the
+	// conversation's judged grants, label and flows. The zero value, for a
+	// call no clearance was judged for, clears everything. judged reports
+	// that one was.
+	clearance access.Grants
+	judged    bool
+}
+
+// callTextCleared reports whether the call's arguments, result and error
+// text may be filed under project ("" is the global scope): whether project
+// is cleared for everything the call's conversation holds
+// (access.Grants.Cleared, the clearance rule every write is judged by). A
+// tool.call event is a write into its project's record, and the call's text
+// is the conversation's: what it read -- a granted project, a compartment
+// its tree has a session in, a tab grant's target -- and what it wrote or
+// tried to write. So a conversation whose label holds a project that has no
+// flow into the event's project leaves only the call, its tool and its
+// outcome there, whatever let it read: a lease, a read grant, a tab grant or
+// a session of its own. With no clearance judged for the call
+// (isolation.requests off, and no family-shaped restricted account) every
+// project is cleared, and the event is exactly what it was.
+func (s *attributionSlot) callTextCleared(project string) bool {
+	return s.clearance.Cleared(project)
+}
+
+// noteCallClearance records g as the clearance the call in ctx runs with
+// (grantsMiddleware, familyClearance), for logMiddleware's judgment of what
+// its tool.call event may carry (attributionSlot.callTextCleared). A call
+// that judges its clearance again (session_start, after it binds) records
+// the later one: a label only grows. No-op outside the middleware chain.
+func noteCallClearance(ctx context.Context, g access.Grants) {
+	if slot, ok := ctx.Value(attributionSlotKey{}).(*attributionSlot); ok {
+		slot.clearance, slot.judged = g, true
+	}
+}
+
+// judgeCallClearance judges, for logMiddleware, the clearance of a call
+// refused before the clearance middlewares ran -- arguments the schema
+// refused, a session= handle or a binding refused, a lock's request -- where
+// they would have judged one (familyClearance for a family-shaped restricted
+// account, grantsMiddleware while access requests are on): its arguments are
+// still the conversation's words. A clearance it cannot read withholds the
+// call's text, as those middlewares refuse the call. A call that ran with its
+// clearance, and every call where none applies, is left as it is.
+func (s *Server) judgeCallClearance(ctx context.Context, slot *attributionSlot, tool string) {
+	if slot.judged {
+		return
+	}
+	var (
+		g   access.Grants
+		err error
+	)
+	switch {
+	case access.FamilyShaped(ctx):
+		if s.cfg.DB == nil {
+			return
+		}
+		g, err = s.restrictedClearance(ctx, tool)
+	case s.requestsOn(ctx):
+		g, _, err = s.loadGrants(ctx)
+	default:
+		return
+	}
+	if err != nil {
+		slot.withheld = true
+		return
+	}
+	slot.clearance, slot.judged = g, true
 }
 
 // withholdCallText keeps this call's arguments, result and error text out of
 // its tool.call event, as a leased connection's are kept: for a call whose
 // event is filed under a project that may not hold what the call carried
 // (isolation.requests: a session_end whose findings were not recorded,
-// unrecordedEnd). The call, its tool and its outcome are still recorded.
-// No-op outside the middleware chain.
+// unrecordedEnd), where the clearance alone would not say so
+// (attributionSlot.callTextCleared judges the rest). The call, its tool and
+// its outcome are still recorded. No-op outside the middleware chain.
 func withholdCallText(ctx context.Context) {
 	if slot, ok := ctx.Value(attributionSlotKey{}).(*attributionSlot); ok {
 		slot.withheld = true

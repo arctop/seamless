@@ -68,6 +68,9 @@ type injectedPayload struct {
 	Hook            string   `json:"hook"`
 	Source          string   `json:"source"`
 	Query           string   `json:"query"` // recall's search text; hit-signature suppression reads it
+	// FiledAway marks a recall's event filed under the caller's own scope,
+	// away from the project it searched (core.RecallFiledAway).
+	FiledAway bool `json:"filed_away"`
 }
 
 // injectedUtilityWeight maps an injection payload to its utility weight.

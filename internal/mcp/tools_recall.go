@@ -84,6 +84,10 @@ func (s *Server) handleRecall(ctx context.Context, req mcp.CallToolRequest) (*mc
 			return errResult("recall", err)
 		}
 	}
+	// Both events below carry the caller's query, its own words: they are
+	// filed where the caller may write (recallEventScope), which is the
+	// searched project only when it may write there.
+	dest := s.recallEventScope(ctx, project)
 	// Record what was surfaced so read-after-inject stats can be derived later.
 	// item_scores rides along (parallel to item_ids, which is already in rank
 	// order) so future scoring can weigh how confidently each hit ranked --
@@ -104,8 +108,8 @@ func (s *Server) handleRecall(ctx context.Context, req mcp.CallToolRequest) (*mc
 		if browse {
 			source = "recall-browse"
 		}
-		s.record(ctx, core.EventInjected, s.boundSession(ctx), project, "",
-			map[string]any{"query": query, "item_ids": ids, "item_scores": scores, "source": source})
+		s.record(ctx, core.EventInjected, s.boundSession(ctx), dest.project, "",
+			dest.payload(map[string]any{"query": query, "item_ids": ids, "item_scores": scores, "source": source}))
 	case !browse:
 		// A zero-hit recall is demand for knowledge that does not exist -- the
 		// signal the gardener's memory-wanted pass clusters into proposals. A
@@ -119,7 +123,7 @@ func (s *Server) handleRecall(ctx context.Context, req mcp.CallToolRequest) (*mc
 		if kind != "" {
 			payload["kind"] = kind
 		}
-		s.record(ctx, core.EventRecallMiss, s.boundSession(ctx), project, "", payload)
+		s.record(ctx, core.EventRecallMiss, s.boundSession(ctx), dest.project, "", dest.payload(payload))
 	}
 	out := map[string]any{"hits": hits}
 	if more > 0 {
@@ -131,6 +135,54 @@ func (s *Server) handleRecall(ctx context.Context, req mcp.CallToolRequest) (*mc
 		out["locked"] = []string{lockedMayHold(locked)}
 	}
 	return jsonResult(out)
+}
+
+// recallDest is where one recall's retrieval.injected or recall.miss event is
+// filed, and what of its query it may carry (recallEventScope).
+type recallDest struct {
+	project string
+	// away: the event is filed under the caller's own scope, away from the
+	// project it searched. The payload says so (core.RecallFiledAway) and
+	// never which project that was: the gardener's memory-wanted pass reads
+	// the mark and leaves the miss alone, so the caller's words never become
+	// a task anywhere.
+	away bool
+	// withhold: the destination is not cleared for everything the caller's
+	// conversation holds, so the event keeps no query text there, as its
+	// tool.call keeps none (attributionSlot.callTextCleared).
+	withhold bool
+}
+
+// payload applies d to an event's payload: the away mark, and the query
+// dropped where it may not stay.
+func (d recallDest) payload(p map[string]any) map[string]any {
+	if d.away {
+		p[core.RecallFiledAway] = true
+	}
+	if d.withhold {
+		delete(p, "query")
+	}
+	return p
+}
+
+// recallEventScope decides where the events of a recall that searched
+// searched ("" is the global scope) are filed. They carry the caller's query,
+// its own words, so they go where the caller may write: the searched project
+// when store.CanWrite clears a write there from the caller's scope -- the View
+// (an open_read project is never written), the clearance (an open project is
+// not cleared for a label holding fenced content) and the fences (a fenced
+// home writes nowhere else) -- and otherwise the caller's own scope, marked
+// away (recallDest). There, too, the query stays only where the clearance
+// clears it. A failed judgment files away: the caller's own scope is where its
+// words already are. With no fence, no peer_auth and no clearance every
+// caller writes every project it reads, and the events are filed exactly as
+// before.
+func (s *Server) recallEventScope(ctx context.Context, searched string) recallDest {
+	home := s.callerScope(ctx)
+	if ok, err := store.CanWrite(ctx, s.cfg.DB, home, searched); err == nil && ok {
+		return recallDest{project: searched}
+	}
+	return recallDest{project: home, away: home != searched, withhold: !access.WriteCleared(ctx, home)}
 }
 
 // browseMoreNote tells a kind listing's caller that the hits are not the whole

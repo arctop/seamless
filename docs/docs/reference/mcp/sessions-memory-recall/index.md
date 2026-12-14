@@ -181,6 +181,11 @@ session that never bound to a project is not a global item: only a caller that
 is not bound to one either finds its findings. A call
 that finds nothing is recorded as a miss - recurring misses become the
 gardener's [memory-wanted proposals](https://thereisnospoon.org/docs/concepts/gardener/#what-it-looks-for).
+A miss, like the record of a recall's hits, carries the query, so it is filed
+under the project searched only when the caller may write there; otherwise
+(a fenced caller searching outside its project, a project the caller only
+reads) it is filed under the caller's own project, marked `filed_away`, and
+never becomes a proposal.
 
 The optional `kind` filter restricts hits to memories of one frontmatter kind.
 It implies memories-only: combining it with `scope=notes` is rejected as
