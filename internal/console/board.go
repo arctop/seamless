@@ -149,6 +149,10 @@ type bdPageData struct {
 	// and keeps the conversation picked.
 	Narrowed bool   `json:"-"`
 	Clear    string `json:"-"`
+	// Fences are the board conversations across a fence the owner opened or
+	// was asked to (board_conversations.go), newest first; nil without
+	// peer_auth.
+	Fences []bdFence `json:"fences,omitempty"`
 }
 
 // bdTypes are the message types the type filter takes.
@@ -387,6 +391,9 @@ func (s *Service) bdData(ctx context.Context, f bdFilter) (bdPageData, error) {
 		d.Types = append(d.Types, bdOption{Value: typ, Label: typ, Selected: typ == f.Type})
 	}
 	if err := s.bdChats(ctx, db, names, &d, time.Now()); err != nil {
+		return bdPageData{}, err
+	}
+	if d.Fences, err = s.bdFencesOf(ctx, names, time.Now()); err != nil {
 		return bdPageData{}, err
 	}
 	return d, nil
