@@ -94,7 +94,7 @@ func HashChallenge(hash string) ([]byte, error) {
 
 func checkPurpose(p HashPurpose) error {
 	switch p {
-	case HashFamilyChange, HashTaskApprovals:
+	case HashFamilyChange, HashTaskApprovals, HashConversationOpen, HashConversationClose:
 		return nil
 	}
 	return fmt.Errorf("%w: purpose %q", ErrInvalidHash, p)

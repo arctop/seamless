@@ -79,6 +79,10 @@ type Config struct {
 	Host string
 	// LeaseCap is peer_auth.max_lease; 0 means config.DefaultMaxLease.
 	LeaseCap time.Duration
+	// BoardConversationLimits are the limits a board conversation the owner
+	// opens gets (conversation.go): the board's max_text_bytes and its
+	// conversation_max_messages and conversation_max_bytes.
+	BoardConversationLimits store.BoardConversationLimits
 	// ForceLocked is peer_auth.force_locked: the locks the console may not
 	// change.
 	ForceLocked []string
