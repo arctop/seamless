@@ -65,14 +65,19 @@ func generateMCPTools(p *Page, srcDir string) (string, error) {
 	for _, t := range seamlessmcp.Catalog() {
 		catalog[t.Name] = t
 	}
-
+	// The tools a server registers only under peer_auth, beside the catalog
+	// (mcp.PeerAuthCatalog), each with the line that says so.
 	optional := optionalToolNotes()
+	for _, t := range seamlessmcp.PeerAuthCatalog() {
+		catalog[t.Name] = t
+		optional[t.Name] = peerAuthToolNote
+	}
 
 	var b strings.Builder
 	for _, name := range p.Tools {
 		tool, ok := catalog[name]
 		if !ok {
-			return "", fmt.Errorf("no such MCP tool %q (it must appear in mcp.Catalog())", name)
+			return "", fmt.Errorf("no such MCP tool %q (it must appear in mcp.Catalog() or mcp.PeerAuthCatalog())", name)
 		}
 		// Pin the anchor to the tool's real name: /reference/mcp/tasks/#tasks_claim.
 		fmt.Fprintf(&b, "## %s {#%s}\n\n%s\n\n", tool.Name, tool.Name, escapeText(tool.Description))
@@ -110,6 +115,12 @@ func generateMCPTools(p *Page, srcDir string) (string, error) {
 	}
 	return b.String(), nil
 }
+
+// peerAuthToolNote is the line a tool of mcp.PeerAuthCatalog carries: it is
+// registered only under peer_auth, and listed only while the message board is
+// on (board_conversation, the one such tool).
+const peerAuthToolNote = "*Registered only under [peer_auth](/guides/peer-auth/), and listed only while the " +
+	"**Message board** optional feature is on: every other install's tool list is unchanged.*"
 
 // optionalToolNotes maps every tool an OPTIONAL feature owns to the sentence its
 // generated section carries. The set comes from features.Registry(), never from

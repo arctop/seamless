@@ -630,6 +630,8 @@ rejected until one is set - `seamlessd doctor` reports it as a warning.
 | `board.max_pending` | int | `50` |
 | `board.max_channel_members` | int | `64` |
 | `board.retention` | duration | - |
+| `board.conversation_max_messages` | int | `200` |
+| `board.conversation_max_bytes` | int | `262144` |
 
 ## Annotated example
 
@@ -1495,4 +1497,13 @@ update:
 #   # message; otherwise at least 24h.
 #   # env: SEAMLESS_BOARD_RETENTION
 #   retention: 0
+#   # A board conversation (under peer_auth: two named sessions on two sides
+#   # of a fence, opened by the owner alone) carries at most this many
+#   # messages, both ways together (at most 100000).
+#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_MESSAGES
+#   conversation_max_messages: 200
+#   # ...and at most this many bytes of messages in all (at most 67108864).
+#   # Each message is held to max_text_bytes too.
+#   # env: SEAMLESS_BOARD_CONVERSATION_MAX_BYTES
+#   conversation_max_bytes: 262144
 ```
