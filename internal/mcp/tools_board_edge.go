@@ -24,10 +24,13 @@ import (
 )
 
 // boardParty is the receiving end of an edge: a session (its home is its
-// project), or a channel's home (session zero).
+// project), or a channel's home (session zero). leg is set for a message
+// into a board conversation (to=conversation:<id>): the edge is then the
+// conversation's (store.BoardEdge).
 type boardParty struct {
 	session core.Session
 	home    string
+	leg     store.BoardLeg
 }
 
 // boardSender is a sender as the edge judges it: its session, what its
@@ -65,7 +68,7 @@ func (s *Server) boardSenderOf(ctx context.Context, sess core.Session, request b
 // boardEdge decides what sender may send to to: store.BoardEdge from the
 // sender's home to the recipient's.
 func (s *Server) boardEdge(ctx context.Context, sender boardSender, to boardParty) (store.BoardEdgeResult, error) {
-	return store.BoardEdge(ctx, s.cfg.DB, sender.session.ProjectSlug, to.home, sender.held...)
+	return store.BoardEdge(ctx, s.cfg.DB, sender.session.ProjectSlug, to.home, to.leg, sender.held...)
 }
 
 // boardChannelEdge is what sender may post to channel ch with members: the
@@ -140,7 +143,10 @@ type boardRefusal struct {
 	// message and toSession are, for a message refused at delivery
 	// (edge_changed), the message and the recipient it was not shown to.
 	message, toSession string
-	msg                string
+	// conversation is the conversation the refused post was addressed to,
+	// for the record; "" for any other post.
+	conversation string
+	msg          string
 }
 
 func (r *boardRefusal) Error() string { return r.msg }
@@ -273,7 +279,7 @@ func (s *Server) boardShown(ctx context.Context, reader core.Session, msgs []sto
 			}
 			class = store.BoardClassNone
 			if snd.session.ID != "" {
-				edge, err := store.BoardEdge(ctx, s.cfg.DB, m.Sender.Project, reader.ProjectSlug, snd.held...)
+				edge, err := store.BoardEdge(ctx, s.cfg.DB, m.Sender.Project, reader.ProjectSlug, store.BoardLeg{}, snd.held...)
 				if err != nil {
 					return nil, err
 				}

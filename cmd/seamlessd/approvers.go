@@ -21,6 +21,7 @@ import (
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
+	"github.com/arctop/seamless/internal/mcp"
 	"github.com/arctop/seamless/internal/passkey"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -394,5 +395,25 @@ func newApprovals(cfg config.Config, db *sql.DB, rec *events.Recorder, logger *s
 	return approval.New(approval.Config{
 		DB: db, Passkeys: v, Origins: origins, UserName: "owner", UserDisplayName: display,
 		Events: rec, Host: host, LeaseCap: cfg.PeerAuth.LeaseCap(), ForceLocked: cfg.PeerAuth.ForceLocked, Logger: logger,
+		BoardConversationLimits: boardConversationLimits(cfg),
 	}), nil
+}
+
+// mcpConversations is the MCP server's board conversation half: the
+// approval service under peer_auth, and a nil interface (never a typed nil)
+// without it, so that the tool is not registered.
+func mcpConversations(svc *approval.Service) mcp.Conversations {
+	if svc == nil {
+		return nil
+	}
+	return svc
+}
+
+// boardConversationLimits are the limits a board conversation the owner opens
+// gets (plan dispatcher-hub, DA-T4): the board's message size and its
+// per-conversation counts, as the board: block sets them.
+func boardConversationLimits(cfg config.Config) store.BoardConversationLimits {
+	b := cfg.Board.Resolved()
+	return store.BoardConversationLimits{MaxMessages: b.ConversationMaxMessages, MaxBytes: b.ConversationMaxBytes,
+		MaxTextBytes: b.MaxTextBytes}
 }

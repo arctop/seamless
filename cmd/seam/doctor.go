@@ -52,6 +52,11 @@ const lockedOnlyTool = "access_request"
 var warrantTools = []string{"warrant_request", "warrant_withdraw", "warrant_list", "warrant_claim", "warrant_receipt",
 	"warrant_catalog"}
 
+// conversationTool mirrors mcp.BoardConversationTool: a peer_auth daemon
+// registers it and lists it only while the message board is on. Like the
+// warrant tools it is outside expectedTools and the feature arithmetic.
+const conversationTool = "board_conversation"
+
 var doctorCmd = spec("doctor", groupObservability, "reachability + key + tool-count check",
 	noArgs(), bindNoOpts, runDoctor)
 
@@ -118,15 +123,21 @@ func runDoctor(ctx context.Context, e *env, _ *noOpts, _ []string) error {
 	} else {
 		locked := slices.ContainsFunc(tools.Tools, func(t mcp.Tool) bool { return t.Name == lockedOnlyTool })
 		lockTools = slices.ContainsFunc(tools.Tools, func(t mcp.Tool) bool { return t.Name == "locks_list" })
-		live, warrantsLive := len(tools.Tools), 0
+		live, warrantsLive, conversationsLive := len(tools.Tools), 0, 0
 		for _, t := range tools.Tools {
-			if slices.Contains(warrantTools, t.Name) {
+			switch {
+			case slices.Contains(warrantTools, t.Name):
 				warrantsLive++
+			case t.Name == conversationTool:
+				conversationsLive++
 			}
 		}
-		ok, detail := toolsCheck(cfg, live-warrantsLive, locked)
+		ok, detail := toolsCheck(cfg, live-warrantsLive-conversationsLive, locked)
 		if warrantsLive > 0 {
 			detail += fmt.Sprintf(", and %d warrant tools (the warrants feature)", warrantsLive)
+		}
+		if conversationsLive > 0 {
+			detail += ", and " + conversationTool + " (board conversations)"
 		}
 		report(ok, "mcp_tools", detail)
 	}

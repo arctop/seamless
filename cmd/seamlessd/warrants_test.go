@@ -185,7 +185,7 @@ func TestMCPToolsCheck_CountsWarrantToolsUnderPeerAuth(t *testing.T) {
 	cfg.PeerAuth.Enabled = true
 	c = mcpToolsCheck(context.Background(), cfg, nil)
 	require.Equal(t, statusOK, c.status)
-	require.Equal(t, fmt.Sprintf("%d tools registered", mcp.ToolCountFor(false, true)), c.detail)
+	require.Equal(t, fmt.Sprintf("%d tools registered", mcp.ToolCountPeerAuth(false)), c.detail)
 }
 
 func checksText(rows []check) string {

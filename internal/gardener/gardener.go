@@ -415,6 +415,10 @@ func (s *Service) Housekeep(ctx context.Context) {
 	// and unjudged since (tab_grants.go).
 	s.recordTabExpiries(ctx)
 
+	// End the board conversations past their end, and record every end the
+	// reap above took (board_conversations.go).
+	s.recordBoardConversationEnds(ctx)
+
 	// Read the usage of the Claude Code conversations whose sessions ended
 	// without their SessionEnd harvest, those just reaped among them, where
 	// the daemon may read their transcripts (owed_usage.go).

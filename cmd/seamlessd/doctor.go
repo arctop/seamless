@@ -1505,8 +1505,8 @@ func missingEmbedCredential(cfg config.Config) (bool, string) {
 // lists the tool only while they are on (mcp.RegistersAccessRequest): the
 // throwaway server is built the way serve builds it, and the count it must
 // match is mcp.ToolCountWith that. A peer_auth daemon also registers the
-// warrant tools (mcp.WarrantTools; mcp.ToolCountFor). Every other install
-// reads exactly as before.
+// warrant tools (mcp.WarrantTools) and board_conversation
+// (mcp.ToolCountPeerAuth). Every other install reads exactly as before.
 func mcpToolsCheck(ctx context.Context, cfg config.Config, db *sql.DB) check {
 	// A grantable list (DA-T3) registers access_request as a lock does: a
 	// restricted account's agent tab asks through it.
@@ -1518,6 +1518,9 @@ func mcpToolsCheck(ctx context.Context, cfg config.Config, db *sql.DB) check {
 		// only while the feature is on). Registration calls no handler, so
 		// an unwired service stands in for serve's.
 		mc.Warrants = new(warrants.Service)
+		// And board_conversation, with the approval service (it answers
+		// only while the message board is on).
+		mc.Conversations = new(approval.Service)
 	} else {
 		// Without peer_auth serve wires the advisory tier's read grants,
 		// whatever the switch says (they answer only while access requests
@@ -1525,7 +1528,11 @@ func mcpToolsCheck(ctx context.Context, cfg config.Config, db *sql.DB) check {
 		mc.Grants = approval.NewGrants(approval.GrantsConfig{})
 	}
 	srv := mcp.New(mc)
-	n, want := srv.NumTools(), mcp.ToolCountFor(mcp.RegistersAccessRequest(locks, cfg.PeerAuth.Enabled), cfg.PeerAuth.Enabled)
+	offered := mcp.RegistersAccessRequest(locks, cfg.PeerAuth.Enabled)
+	n, want := srv.NumTools(), mcp.ToolCountWith(offered)
+	if cfg.PeerAuth.Enabled {
+		want = mcp.ToolCountPeerAuth(offered)
+	}
 	if n != want {
 		return check{statusFail, "mcp_tools",
 			fmt.Sprintf("registered %d tools but ToolCount is %d", n, want)}
@@ -1648,11 +1655,12 @@ func remoteToolCount(ctx context.Context, cfg config.Config) (int, bool, error) 
 		return 0, false, err
 	}
 	locked := slices.ContainsFunc(tools.Tools, func(t mcpgo.Tool) bool { return t.Name == mcp.AccessRequestTool })
-	// The warrant tools (a peer_auth daemon's, listed while the warrants
-	// feature is on) are outside the arithmetic the verdict does.
+	// The warrant tools and board_conversation (a peer_auth daemon's, listed
+	// while their features are on) are outside the arithmetic the verdict
+	// does.
 	n := 0
 	for _, t := range tools.Tools {
-		if !slices.Contains(mcp.WarrantTools(), t.Name) {
+		if !slices.Contains(mcp.PeerAuthOnlyTools(), t.Name) {
 			n++
 		}
 	}
