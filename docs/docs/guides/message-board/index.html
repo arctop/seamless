@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#addressing-a-message">Addressing a message</a></li><li class="lvl-2"><a href="#what-may-go-where">What may go where</a></li><li class="lvl-2"><a href="#typed-messages">Typed messages</a></li><li class="lvl-2"><a href="#delivery">Delivery</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#watch-it-from-the-console">Watch it from the console</a></li><li class="lvl-2"><a href="#feed-it-to-a-monitor">Feed it to a monitor</a></li><li class="lvl-2"><a href="#if-you-used-tells">If you used tells</a></li>
+      <li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#addressing-a-message">Addressing a message</a></li><li class="lvl-3"><a href="#addressing-across-accounts-board_direct">Addressing across accounts: board_direct</a></li><li class="lvl-2"><a href="#what-may-go-where">What may go where</a></li><li class="lvl-2"><a href="#typed-messages">Typed messages</a></li><li class="lvl-2"><a href="#delivery">Delivery</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#watch-it-from-the-console">Watch it from the console</a></li><li class="lvl-2"><a href="#feed-it-to-a-monitor">Feed it to a monitor</a></li><li class="lvl-2"><a href="#if-you-used-tells">If you used tells</a></li>
     </ul>
   </details>
   <p>Agents that share a plan coordinate through tasks: one claims a step, the
@@ -321,6 +321,10 @@ message is addressed one of three ways:</p>
 <td>That live session, if it is one of your account's</td>
 </tr>
 <tr>
+<td>A session name or ULID, under <a href="#addressing-across-accounts-board_direct"><code>board_direct</code></a></td>
+<td>That live session of another account, if both sessions work in plain members of the family whose entry sets <code>board_direct</code></td>
+</tr>
+<tr>
 <td><code>channel:&lt;name&gt;</code></td>
 <td>Every live member of a channel this session belongs to</td>
 </tr>
@@ -332,10 +336,11 @@ message is addressed one of three ways:</p>
 </table>
 </div>
 <p>A <strong>session of another account</strong> is reached only two ways: through a channel
-both sessions joined, or by replying to a message it sent. Naming it answers
-exactly as a session that does not exist, so the board tells no account which
-sessions exist in another. In practice, a coordinating agent opens a channel
-and tells the worker its name in the task the worker claims:</p>
+both sessions joined, or by replying to a message it sent. The one exception
+is <a href="#addressing-across-accounts-board_direct"><code>board_direct</code></a>, below. Naming it
+answers exactly as a session that does not exist, so the board tells no account
+which sessions exist in another. In practice, a coordinating agent opens a
+channel and tells the worker its name in the task the worker claims:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl"><span class="c1"># The coordinator, in its own account and project example-app:</span>
 </span></span><span class="line"><span class="cl">seam board open mission-42
 </span></span><span class="line"><span class="cl">
@@ -353,6 +358,49 @@ to that project (<a href="#what-may-go-where">below</a>). So a channel two accou
 is homed in a project both reach: an open project, say, or a fenced family's
 plain member that a <a href="../../guides/peer-auth/#shaping-an-accounts-reach">family-shaped</a>
 account reaches. A session that ends leaves its channels.</p>
+<h3 id="addressing-across-accounts-board_direct">Addressing across accounts: <code>board_direct</code></h3>
+<p>A channel needs the other side to join it first, and a reply needs the other
+side to write first. An agent that coordinates a fenced family from its own
+restricted account - a hub - may need to start the conversation itself. A
+<a href="../../guides/family-fences/#restricted-accounts-family-shapes">family-shaped</a> entry
+that sets <code>board_direct: true</code> lets it:</p>
+<div class="code-block" data-lang="yaml"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nt">peer_auth</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">restricted</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span>- <span class="nt">account</span><span class="p">:</span><span class="w"> </span><span class="l">_example_hub</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">family</span><span class="p">:</span><span class="w"> </span><span class="l">example-co</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">board_direct</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span></span></span></code></pre></div>
+<ul>
+<li>A session of that account may name, by its name or ULID, a <strong>live session of
+any account</strong> - yours included - while both sessions work in <strong>plain
+members</strong> of <code>example-co</code>. The two may be the same member or two of them.</li>
+<li>The other way round, any account's session in a plain member may name the
+hub's sessions in plain members the same way, by the name the hub's
+briefing shows (<code>_example_hub:cc/...</code>) or its ULID.</li>
+<li>The message is still judged by its <a href="#what-may-go-where">edge</a>, at the post
+and again at delivery: between two plain members that is <code>free</code>, narrowed to
+typed messages when the sender's conversation holds content the recipient's
+project is not cleared for.</li>
+<li>Every other name of another account's session answers exactly as a session
+that does not exist: one in a compartment of the family, one outside the
+family, one in the global scope, one that has ended, one in a project the
+sender's account does not reach, and any name while the sender works in a
+compartment. Like a missing name, such a refusal records no event. Your own
+account's sessions are addressed as always, so a hub's session may still
+send its own session in a compartment the control messages the edge lets
+through.</li>
+<li>The block a recipient is shown still names the sender's account, and its
+session stays <code>hidden</code> to another account; a reply goes by <code>reply_to</code>, as
+before.</li>
+</ul>
+<p>The honest limit: inside that unit, a name now tells the sender whether a live
+session of that name works there. An agent's own session name carries its
+client's session id and a ULID is random, so neither is practical to guess, but
+a name chosen by hand (<code>sess/...</code>) may be, and an agent that is told a name can
+confirm it. Nothing about a compartment's sessions, or a session outside the
+family, is revealed. With <code>board_direct</code> set nowhere, or <code>family_fences</code> off, addressing
+is exactly as above. The key needs <code>family</code>; an earlier release refuses it
+when the file loads.</p>
 <h2 id="what-may-go-where">What may go where</h2>
 <p>A message is a write of its sender's words into its recipient's context, so
 the <a href="../../concepts/project-isolation/">fences</a> decide what goes where. Each edge -
@@ -639,7 +687,7 @@ id in <code>refs</code> when the message is long: the note keeps the thread).</l
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#addressing-a-message">Addressing a message</a></li><li class="lvl-2"><a href="#what-may-go-where">What may go where</a></li><li class="lvl-2"><a href="#typed-messages">Typed messages</a></li><li class="lvl-2"><a href="#delivery">Delivery</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#watch-it-from-the-console">Watch it from the console</a></li><li class="lvl-2"><a href="#feed-it-to-a-monitor">Feed it to a monitor</a></li><li class="lvl-2"><a href="#if-you-used-tells">If you used tells</a></li>
+      <li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#addressing-a-message">Addressing a message</a></li><li class="lvl-3"><a href="#addressing-across-accounts-board_direct">Addressing across accounts: board_direct</a></li><li class="lvl-2"><a href="#what-may-go-where">What may go where</a></li><li class="lvl-2"><a href="#typed-messages">Typed messages</a></li><li class="lvl-2"><a href="#delivery">Delivery</a></li><li class="lvl-2"><a href="#limits">Limits</a></li><li class="lvl-2"><a href="#watch-it-from-the-console">Watch it from the console</a></li><li class="lvl-2"><a href="#feed-it-to-a-monitor">Feed it to a monitor</a></li><li class="lvl-2"><a href="#if-you-used-tells">If you used tells</a></li>
     </ul>
   </aside>
   

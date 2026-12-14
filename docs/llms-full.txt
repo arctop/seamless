@@ -12230,7 +12230,10 @@ peer_auth:
   account may hold a compartment's content beside the rest, because each of its
   agent trees is held to the clearance rule: one that read a compartment writes
   only where that compartment is cleared. `tighten: true` lets it confirm its
-  family's pure tightenings. [Family shapes](/guides/family-fences/#restricted-accounts-family-shapes)
+  family's pure tightenings, and `board_direct: true` lets its sessions and
+  other accounts' name each other on the
+  [message board](/guides/message-board/#addressing-across-accounts-board_direct)
+  inside the family's plain members. [Family shapes](/guides/family-fences/#restricted-accounts-family-shapes)
   has the keys, the rules and an example. With the feature off such an entry
   reaches nothing.
 - The reach is judged on every request, from the projects' isolation and locks
@@ -13132,6 +13135,7 @@ peer_auth:
       control: [example-vault, example-client]   # task metadata only
       open_read: [example-tracker]      # open projects it reads and never writes
       tighten: true                     # may confirm the family's pure tightenings
+      board_direct: true                # names other accounts' sessions on the board
 ```
 
 - **`family`** reaches the family's plain members that are not locked.
@@ -13144,12 +13148,17 @@ peer_auth:
 - **`exclude`** still works: a project it names is reached in no list,
   whatever it becomes.
 - **`control`** and **`tighten`** are below.
+- **`board_direct`** lets the account's sessions and any account's address
+  each other by name on the [message board](/guides/message-board/#addressing-across-accounts-board_direct)
+  while both work in plain members of the family. What a message may be is
+  still the board's edge.
 
-`compartments`, `control`, `open`, `open_read` and `tighten` need `family`;
-`only` never goes with `family` or `open_read`; a project is never under both
-`compartments` and `control`, and a project under `open_read` is under none
-of `open`, `compartments`, `control` and `grantable`; and an account listed as a warrant
-executor cannot also be restricted. The file is refused at load otherwise. The reach is judged on
+`compartments`, `control`, `open`, `open_read`, `tighten` and `board_direct`
+need `family`; `only` never goes with `family` or `open_read`; a project is
+never under both `compartments` and `control`, and a project under
+`open_read` is under none of `open`, `compartments`, `control` and
+`grantable`; and an account listed as a warrant executor cannot also be
+restricted. The file is refused at load otherwise. The reach is judged on
 every request, from the topology and the locks as they stand then. Each
 agent tree of the account is held to the rule: one that read a compartment
 writes only where that compartment is cleared, while a tree that read only
@@ -13173,7 +13182,8 @@ Its refusals point the account at the projects `project_list` shows, as every
 shaped entry's do. `seamlessd doctor` prints a `peer_auth.restricted` row per
 entry with the family, its level and what each list reaches now, and fails
 the row while the feature is off. The startup log adds `family=`,
-`compartments=`, `control=`, `open=`, `open_read=` and `tighten=`.
+`compartments=`, `control=`, `open=`, `open_read=` and `tighten=`, and
+`board_direct=true` for an entry that sets it.
 
 ### Read-only reach: `open_read` {#read-only-reach-open_read}
 
@@ -14469,14 +14479,16 @@ message is addressed one of three ways:
 | `to` | Who it reaches |
 |---|---|
 | A session name or ULID | That live session, if it is one of your account's |
+| A session name or ULID, under [`board_direct`](#addressing-across-accounts-board_direct) | That live session of another account, if both sessions work in plain members of the family whose entry sets `board_direct` |
 | `channel:<name>` | Every live member of a channel this session belongs to |
 | Nothing, with `reply_to` | The sender of the message `reply_to` names |
 
 A **session of another account** is reached only two ways: through a channel
-both sessions joined, or by replying to a message it sent. Naming it answers
-exactly as a session that does not exist, so the board tells no account which
-sessions exist in another. In practice, a coordinating agent opens a channel
-and tells the worker its name in the task the worker claims:
+both sessions joined, or by replying to a message it sent. The one exception
+is [`board_direct`](#addressing-across-accounts-board_direct), below. Naming it
+answers exactly as a session that does not exist, so the board tells no account
+which sessions exist in another. In practice, a coordinating agent opens a
+channel and tells the worker its name in the task the worker claims:
 
 ```bash
 # The coordinator, in its own account and project example-app:
@@ -14497,6 +14509,53 @@ to that project ([below](#what-may-go-where)). So a channel two accounts share
 is homed in a project both reach: an open project, say, or a fenced family's
 plain member that a [family-shaped](/guides/peer-auth/#shaping-an-accounts-reach)
 account reaches. A session that ends leaves its channels.
+
+### Addressing across accounts: `board_direct` {#addressing-across-accounts-board_direct}
+
+A channel needs the other side to join it first, and a reply needs the other
+side to write first. An agent that coordinates a fenced family from its own
+restricted account - a hub - may need to start the conversation itself. A
+[family-shaped](/guides/family-fences/#restricted-accounts-family-shapes) entry
+that sets `board_direct: true` lets it:
+
+```yaml
+peer_auth:
+  restricted:
+    - account: _example_hub
+      family: example-co
+      board_direct: true
+```
+
+- A session of that account may name, by its name or ULID, a **live session of
+  any account** - yours included - while both sessions work in **plain
+  members** of `example-co`. The two may be the same member or two of them.
+- The other way round, any account's session in a plain member may name the
+  hub's sessions in plain members the same way, by the name the hub's
+  briefing shows (`_example_hub:cc/...`) or its ULID.
+- The message is still judged by its [edge](#what-may-go-where), at the post
+  and again at delivery: between two plain members that is `free`, narrowed to
+  typed messages when the sender's conversation holds content the recipient's
+  project is not cleared for.
+- Every other name of another account's session answers exactly as a session
+  that does not exist: one in a compartment of the family, one outside the
+  family, one in the global scope, one that has ended, one in a project the
+  sender's account does not reach, and any name while the sender works in a
+  compartment. Like a missing name, such a refusal records no event. Your own
+  account's sessions are addressed as always, so a hub's session may still
+  send its own session in a compartment the control messages the edge lets
+  through.
+- The block a recipient is shown still names the sender's account, and its
+  session stays `hidden` to another account; a reply goes by `reply_to`, as
+  before.
+
+The honest limit: inside that unit, a name now tells the sender whether a live
+session of that name works there. An agent's own session name carries its
+client's session id and a ULID is random, so neither is practical to guess, but
+a name chosen by hand (`sess/...`) may be, and an agent that is told a name can
+confirm it. Nothing about a compartment's sessions, or a session outside the
+family, is revealed. With `board_direct` set nowhere, or `family_fences` off, addressing
+is exactly as above. The key needs `family`; an earlier release refuses it
+when the file loads.
 
 ## What may go where {#what-may-go-where}
 
@@ -18133,6 +18192,10 @@ channel's earlier messages only where their sender could send to it now.
 A session of another account is reached through a shared channel, or by
 replying to its message with `reply_to` and no `to`; naming it answers exactly
 as a session that does not exist, as a session or channel you cannot see does.
+The one exception is a family-shaped restricted entry that sets
+[`board_direct`](/guides/message-board/#addressing-across-accounts-board_direct):
+its sessions and any account's name each other while both work in plain
+members of its family, and every message is still judged by the edge.
 A refused post says why in words that name no project, and is recorded as a
 [`board.refused`](#events-for-monitors) event with reason `fence` or `type`;
 with [write screening](/guides/write-screening/) on, it is also recorded as an
@@ -18311,7 +18374,7 @@ Send a short message to another live session, or to a channel you are a member o
 | `reply_to` | string | no | the id of an earlier message this one answers or corrects: one you sent or received |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 | `text` | string | no | a text message, plain text, at most 4096 bytes by default; put anything longer in a note and pass its id in refs |
-| `to` | string | no | the recipient: a session of your own account -- its name (the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name) or its ULID -- or channel:&lt;name&gt; (or channel:&lt;id&gt;) for a channel you are a member of. Omit it with reply_to to answer that message's sender, the one way to reach a session of another account outside a shared channel (or, for a message you sent, to correct it where it went) |
+| `to` | string | no | the recipient: a session of your own account -- its name (the cc/&lt;id&gt; or cx/&lt;id&gt; on its briefing's 'Seam session' line, or a sess/... name) or its ULID -- or channel:&lt;name&gt; (or channel:&lt;id&gt;) for a channel you are a member of. Omit it with reply_to to answer that message's sender, the one way to reach a session of another account outside a shared channel (or, for a message you sent, to correct it where it went), unless the owner's config sets board_direct: then sessions working in one fenced family's plain members also name each other across accounts |
 | `type` | string | no | text (the default), or a typed control or status message: its fields go in fields, and it takes no text. One of: `text`, `control`, `status`. |
 
 ## board_read {#board_read}
@@ -22535,8 +22598,17 @@ behavior of every earlier release. The guide is
   which none of its sessions is placed
   ([read-only reach](/guides/family-fences/#read-only-reach-open_read)). It
   needs `family`, never appears with `only`, and names no project that
-  `open`, `compartments`, `control` or `grantable` names. New after v0.12.7: an earlier
-  release refuses `open_read` when it loads.
+  `open`, `compartments`, `control` or `grantable` names. New after
+  v0.12.7: an earlier release refuses `open_read` when it loads.
+  A mapping that names a fenced family ([Family shapes](/guides/family-fences/#restricted-accounts-family-shapes))
+  may also set `board_direct: true`: with the message board and family fences
+  on, the account's sessions may name a live session of any account on the
+  board, and any account's sessions may name its, while both work in plain
+  members of that family; every other name of another account's session
+  answers as a missing one, and every message is still judged by the board's
+  edge ([Addressing across accounts](/guides/message-board/#addressing-across-accounts-board_direct)).
+  It needs `family`, and is true or false. New after v0.12.7: an earlier
+  release refuses `board_direct` when it loads.
 - `relays` maps paired relays ([the guide](/guides/peer-auth/#agents-on-another-computer-relays)):
   each relay's name as the Devices page shows it, to `owner_uid`, your uid on
   that computer. Through a mapped relay that uid is you, judged as the socket
@@ -23612,12 +23684,15 @@ update:
 #   #     control: [example-co-vault]      # task metadata only, never content
 #   #     open_read: [example-tracker]     # open projects it reads, never writes
 #   #     tighten: true                    # confirms the family's pure tightenings
-#   # compartments, control, open, open_read and tighten need family; family
-#   # and open_read never appear with only; no project is under both
-#   # compartments and control, nor under open_read and any of open,
-#   # compartments, control and grantable. Each agent tree writes only where everything it
-#   # read is cleared to go; an open_read project takes no write, session or
-#   # message of the account's, a standing flow's included.
+#   #     board_direct: true               # its sessions and any account's name
+#   #                                      # each other on the message board in
+#   #                                      # the family's plain members
+#   # compartments, control, open, open_read, tighten and board_direct need
+#   # family; family and open_read never appear with only; no project is under
+#   # both compartments and control, nor under open_read and any of open,
+#   # compartments, control and grantable. Each agent tree writes only where
+#   # everything it read is cleared to go; an open_read project takes no write,
+#   # session or message of the account's, a standing flow's included.
 #   restricted: []
 #   # Paired relays whose requests are judged as this socket's: each relay's
 #   # name (as the Devices page shows it) to your uid on that computer

@@ -436,9 +436,11 @@ func shapedReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 // family and its level, the plain members it reaches now, the compartments it
 // works in (content), the projects it controls (task metadata), its open list,
 // its open_read list with each project's state now (only when it has one, so
-// every other entry's row is as before), its exclusions, and whether it may
-// confirm the family's pure tightenings. It FAILs while family_fences is off:
-// the entry then reaches nothing.
+// every other entry's row is as before), its exclusions, whether it may
+// confirm the family's pure tightenings, and, only when it sets board_direct
+// (so every other entry's row is as before), that its sessions and other
+// accounts' name each other on the board. It FAILs while family_fences is
+// off: the entry then reaches nothing.
 func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e access.RestrictedEntry, familyFences bool) (check, error) {
 	a := e.Account
 	who, via := fmt.Sprintf("%s (uid %d)", a.Name, a.UID), "the socket only"
@@ -522,6 +524,10 @@ func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 	text += "; each agent tree writes only where everything it read is cleared"
 	if e.Tighten {
 		text += "; may confirm the family's pure tightenings (family_change), never a release"
+	}
+	if e.BoardDirect {
+		text += "; board_direct: its sessions and any account's address each other by name on the message board " +
+			"while both work in plain members of family " + e.Family + ", each message still judged by the board's edge"
 	}
 	text += "; " + restrictedRowTail
 	if !familyFences {

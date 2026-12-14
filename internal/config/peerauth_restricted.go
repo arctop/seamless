@@ -48,17 +48,18 @@ import (
 //	    open_read: [example-tracker]      # open projects it reads, never writes
 //	    grantable: [example-vault]        # compartments one agent tab may ask the owner for
 //	    tighten: true                     # may confirm the family's pure tightenings
+//	    board_direct: true                # may name sessions of other accounts on the board
 //
-// compartments, control, open, open_read, grantable and tighten need family;
-// only never combines with family or open_read; no slug is in both
-// compartments and control, no open_read slug is in compartments, control,
-// open or grantable, and no grantable slug is in compartments or open (a
-// grantable project is reached only by the owner's grant to one tab; it may
-// also be under control).
+// compartments, control, open, open_read, grantable, tighten and board_direct
+// need family; only never combines with family or open_read; no slug is in
+// both compartments and control, no open_read slug is in compartments,
+// control, open or grantable, and no grantable slug is in compartments or
+// open (a grantable project is reached only by the owner's grant to one tab;
+// it may also be under control).
 //
 // The mapping form was added after v0.8.5, the family keys after v0.11.9 and
-// open_read and grantable after v0.12.7: a release before any of them refuses
-// the entry at load.
+// open_read, grantable and board_direct after v0.12.7: a release before any
+// of them refuses the entry at load.
 type RestrictedAccount struct {
 	// Account is the OS user name or numeric uid.
 	Account string
@@ -92,6 +93,11 @@ type RestrictedAccount struct {
 	// Family (a fence, a tighter level, plain to compartment, the end of a
 	// standing flow); releases stay the owner's.
 	Tighten bool
+	// BoardDirect lets the account's sessions name on the message board a
+	// live session of any account, and lets any account's sessions name
+	// its, while both work in plain members of Family (plan dispatcher-hub,
+	// DA-T5). Every message is still judged by the board's edge.
+	BoardDirect bool
 }
 
 // BareRestricted returns plain entries for accounts: the form with no shape,
@@ -121,7 +127,7 @@ func (r RestrictedAccount) Shaped() bool { return r.reachShape().shaped() }
 // reachShape is the entry's shape, as validateReachShape checks it.
 func (r RestrictedAccount) reachShape() reachShape {
 	return reachShape{exclude: r.Exclude, only: r.Only, family: r.Family, compartments: r.Compartments,
-		control: r.Control, open: r.Open, openRead: r.OpenRead, grantable: r.Grantable, tighten: r.Tighten}
+		control: r.Control, open: r.Open, openRead: r.OpenRead, grantable: r.Grantable, tighten: r.Tighten, boardDirect: r.BoardDirect}
 }
 
 // UnmarshalYAML reads a plain name or uid, or a mapping. The mapping's keys
@@ -151,7 +157,7 @@ func (r *RestrictedAccount) UnmarshalYAML(node *yaml.Node) error {
 		return err
 	}
 	out := RestrictedAccount{Exclude: e.exclude, Only: e.only, Family: e.family, Compartments: e.compartments,
-		Control: e.control, Open: e.open, OpenRead: e.openRead, Grantable: e.grantable, Tighten: e.tighten}
+		Control: e.control, Open: e.open, OpenRead: e.openRead, Grantable: e.grantable, Tighten: e.tighten, BoardDirect: e.boardDirect}
 	switch {
 	case e.id == nil:
 		return fmt.Errorf("config: %s (line %d) has no account: name the OS user or uid", what, n.Line)
@@ -184,6 +190,7 @@ type shapedEntry struct {
 	openRead     []string
 	grantable    []string
 	tighten      bool
+	boardDirect  bool
 }
 
 // readShapedEntry reads a mapping entry that shapes a restricted account's
@@ -201,10 +208,12 @@ func readShapedEntry(n *yaml.Node, what, idKey string) (shapedEntry, error) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		key, val := n.Content[i], resolveAlias(n.Content[i+1])
 		switch key.Value {
-		case idKey, "exclude", "only", "family", "compartments", "control", "open", "open_read", "grantable", "tighten":
+		case idKey, "exclude", "only", "family", "compartments", "control", "open", "open_read", "grantable", "tighten",
+			"board_direct":
 		default:
 			return shapedEntry{}, fmt.Errorf("config: %s (line %d) has unknown key %q: an entry maps %s, and at "+
-				"most one of exclude and only, or family with compartments, control, open, open_read, grantable, exclude and tighten",
+				"most one of exclude and only, or family with compartments, control, open, open_read, grantable, exclude, "+
+				"tighten and board_direct",
 				what, key.Line, key.Value, idKey)
 		}
 		if first, twice := seen[key.Value]; twice {
@@ -228,12 +237,16 @@ func readShapedEntry(n *yaml.Node, what, idKey string) (shapedEntry, error) {
 					"remove the key", what, val.Line)
 			}
 			continue
-		case "tighten":
-			if val.Kind != yaml.ScalarNode || val.Tag != "!!bool" {
-				return shapedEntry{}, fmt.Errorf("config: %s (line %d): tighten is true or false", what, val.Line)
+		case "tighten", "board_direct":
+			dst := &out.tighten
+			if key.Value == "board_direct" {
+				dst = &out.boardDirect
 			}
-			if err := val.Decode(&out.tighten); err != nil {
-				return shapedEntry{}, fmt.Errorf("config: %s (line %d): tighten is true or false: %w", what, val.Line, err)
+			if val.Kind != yaml.ScalarNode || val.Tag != "!!bool" {
+				return shapedEntry{}, fmt.Errorf("config: %s (line %d): %s is true or false", what, val.Line, key.Value)
+			}
+			if err := val.Decode(dst); err != nil {
+				return shapedEntry{}, fmt.Errorf("config: %s (line %d): %s is true or false: %w", what, val.Line, key.Value, err)
 			}
 			continue
 		}
@@ -280,7 +293,7 @@ type reachShape struct {
 	exclude, only                                    []string
 	family                                           string
 	compartments, control, open, openRead, grantable []string
-	tighten                                          bool
+	tighten, boardDirect                             bool
 }
 
 // shaped reports whether the shape narrows, names or draws the reach.
@@ -291,15 +304,15 @@ func (s reachShape) shaped() bool {
 // validateReachShape is one restricted entry's shape: real project slugs,
 // never the global scope, none twice in one list, and the combinations FF1
 // section 4.2 allows -- never exclude and only together, never only with
-// family or open_read, compartments, control, open, open_read, grantable and
-// tighten only with a family, no slug in both compartments and control, no
-// open_read slug in compartments, control, open or grantable (a project the
-// account only reads is never one it writes or controls), and no grantable
-// slug in compartments or open (DA-T3: a grantable project is reached only by
-// the owner's grant to one tab, never standing). The family is a fenced
-// family's name. It is the shape alone; whether each project and the family
-// exist, and what they are, is serve's and doctor's to check. where names the
-// entry in the refusals.
+// family or open_read, compartments, control, open, open_read, grantable,
+// tighten and board_direct only with a family, no slug in both compartments
+// and control, no open_read slug in compartments, control, open or grantable
+// (a project the account only reads is never one it writes or controls), and
+// no grantable slug in compartments or open (DA-T3: a grantable project is
+// reached only by the owner's grant to one tab, never standing). The family
+// is a fenced family's name. It is the shape alone; whether each project and
+// the family exist, and what they are, is serve's and doctor's to check.
+// where names the entry in the refusals.
 func validateReachShape(where string, s reachShape) error {
 	if len(s.exclude) > 0 && len(s.only) > 0 {
 		return fmt.Errorf("config: %s sets both exclude and only: use one", where)
@@ -324,7 +337,8 @@ func validateReachShape(where string, s reachShape) error {
 			name string
 			set  bool
 		}{{"compartments", len(s.compartments) > 0}, {"control", len(s.control) > 0}, {"open", len(s.open) > 0},
-			{"open_read", len(s.openRead) > 0}, {"grantable", len(s.grantable) > 0}, {"tighten", s.tighten}} {
+			{"open_read", len(s.openRead) > 0}, {"grantable", len(s.grantable) > 0}, {"tighten", s.tighten},
+			{"board_direct", s.boardDirect}} {
 			if key.set {
 				return fmt.Errorf("config: %s sets %s without family: %s belongs to a family-shaped entry -- name its "+
 					"fenced family with family", where, key.name, key.name)
@@ -413,11 +427,12 @@ func validateReachShape(where string, s reachShape) error {
 // same rule (internal/access, WithReach): only names any number of open
 // projects, or exactly one confidential or sealed project on its own, and the
 // two never appear together. So do family, compartments, control, open,
-// open_read, grantable and tighten (a family-shaped entry, RestrictedAccount).
+// open_read, grantable, tighten and board_direct (a family-shaped entry,
+// RestrictedAccount).
 //
 // The mapping form was added after v0.10.2, the family keys after v0.11.9
-// and open_read and grantable after v0.12.7: a release before any of them
-// refuses the entry at load.
+// and open_read, grantable and board_direct after v0.12.7: a release before
+// any of them refuses the entry at load.
 type RelayRestricted struct {
 	// UID is the account's numeric uid on the relay's computer.
 	UID uint32
@@ -425,7 +440,8 @@ type RelayRestricted struct {
 	Exclude []string
 	// Only names the projects the account reaches, and nothing else.
 	Only []string
-	// Family, Compartments, Control, Open, OpenRead, Grantable and Tighten are a
+	// Family, Compartments, Control, Open, OpenRead, Grantable, Tighten and
+	// BoardDirect are a
 	// family-shaped entry's, as RestrictedAccount's.
 	Family       string
 	Compartments []string
@@ -434,6 +450,7 @@ type RelayRestricted struct {
 	OpenRead     []string
 	Grantable    []string
 	Tighten      bool
+	BoardDirect  bool
 }
 
 // BareRelayRestricted returns plain entries for a relay's accounts, by name:
@@ -454,7 +471,7 @@ func (r RelayRestricted) Shaped() bool { return r.reachShape().shaped() }
 // reachShape is the entry's shape, as validateReachShape checks it.
 func (r RelayRestricted) reachShape() reachShape {
 	return reachShape{exclude: r.Exclude, only: r.Only, family: r.Family, compartments: r.Compartments,
-		control: r.Control, open: r.Open, openRead: r.OpenRead, grantable: r.Grantable, tighten: r.Tighten}
+		control: r.Control, open: r.Open, openRead: r.OpenRead, grantable: r.Grantable, tighten: r.Tighten, boardDirect: r.BoardDirect}
 }
 
 // UnmarshalYAML reads a uid, or a mapping with uid and at most one of exclude
@@ -482,7 +499,7 @@ func (r *RelayRestricted) UnmarshalYAML(node *yaml.Node) error {
 		return err
 	}
 	out := RelayRestricted{Exclude: e.exclude, Only: e.only, Family: e.family, Compartments: e.compartments,
-		Control: e.control, Open: e.open, OpenRead: e.openRead, Grantable: e.grantable, Tighten: e.tighten}
+		Control: e.control, Open: e.open, OpenRead: e.openRead, Grantable: e.grantable, Tighten: e.tighten, BoardDirect: e.boardDirect}
 	switch {
 	case e.id == nil:
 		return fmt.Errorf("config: %s (line %d) has no uid: name the account's uid on that computer (id -u <name> there)", what, n.Line)

@@ -1307,7 +1307,10 @@ peer_auth:
   account may hold a compartment's content beside the rest, because each of its
   agent trees is held to the clearance rule: one that read a compartment writes
   only where that compartment is cleared. `tighten: true` lets it confirm its
-  family's pure tightenings. [Family shapes](/guides/family-fences/#restricted-accounts-family-shapes)
+  family's pure tightenings, and `board_direct: true` lets its sessions and
+  other accounts' name each other on the
+  [message board](/guides/message-board/#addressing-across-accounts-board_direct)
+  inside the family's plain members. [Family shapes](/guides/family-fences/#restricted-accounts-family-shapes)
   has the keys, the rules and an example. With the feature off such an entry
   reaches nothing.
 - The reach is judged on every request, from the projects' isolation and locks

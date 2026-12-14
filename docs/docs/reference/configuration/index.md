@@ -259,8 +259,17 @@ behavior of every earlier release. The guide is
   which none of its sessions is placed
   ([read-only reach](https://thereisnospoon.org/docs/guides/family-fences/#read-only-reach-open_read)). It
   needs `family`, never appears with `only`, and names no project that
-  `open`, `compartments`, `control` or `grantable` names. New after v0.12.7: an earlier
-  release refuses `open_read` when it loads.
+  `open`, `compartments`, `control` or `grantable` names. New after
+  v0.12.7: an earlier release refuses `open_read` when it loads.
+  A mapping that names a fenced family ([Family shapes](https://thereisnospoon.org/docs/guides/family-fences/#restricted-accounts-family-shapes))
+  may also set `board_direct: true`: with the message board and family fences
+  on, the account's sessions may name a live session of any account on the
+  board, and any account's sessions may name its, while both work in plain
+  members of that family; every other name of another account's session
+  answers as a missing one, and every message is still judged by the board's
+  edge ([Addressing across accounts](https://thereisnospoon.org/docs/guides/message-board/#addressing-across-accounts-board_direct)).
+  It needs `family`, and is true or false. New after v0.12.7: an earlier
+  release refuses `board_direct` when it loads.
 - `relays` maps paired relays ([the guide](https://thereisnospoon.org/docs/guides/peer-auth/#agents-on-another-computer-relays)):
   each relay's name as the Devices page shows it, to `owner_uid`, your uid on
   that computer. Through a mapped relay that uid is you, judged as the socket
@@ -1336,12 +1345,15 @@ update:
 #   #     control: [example-co-vault]      # task metadata only, never content
 #   #     open_read: [example-tracker]     # open projects it reads, never writes
 #   #     tighten: true                    # confirms the family's pure tightenings
-#   # compartments, control, open, open_read and tighten need family; family
-#   # and open_read never appear with only; no project is under both
-#   # compartments and control, nor under open_read and any of open,
-#   # compartments, control and grantable. Each agent tree writes only where everything it
-#   # read is cleared to go; an open_read project takes no write, session or
-#   # message of the account's, a standing flow's included.
+#   #     board_direct: true               # its sessions and any account's name
+#   #                                      # each other on the message board in
+#   #                                      # the family's plain members
+#   # compartments, control, open, open_read, tighten and board_direct need
+#   # family; family and open_read never appear with only; no project is under
+#   # both compartments and control, nor under open_read and any of open,
+#   # compartments, control and grantable. Each agent tree writes only where
+#   # everything it read is cleared to go; an open_read project takes no write,
+#   # session or message of the account's, a standing flow's included.
 #   restricted: []
 #   # Paired relays whose requests are judged as this socket's: each relay's
 #   # name (as the Devices page shows it) to your uid on that computer

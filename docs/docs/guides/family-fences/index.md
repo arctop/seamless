@@ -303,6 +303,7 @@ peer_auth:
       control: [example-vault, example-client]   # task metadata only
       open_read: [example-tracker]      # open projects it reads and never writes
       tighten: true                     # may confirm the family's pure tightenings
+      board_direct: true                # names other accounts' sessions on the board
 ```
 
 - **`family`** reaches the family's plain members that are not locked.
@@ -315,12 +316,17 @@ peer_auth:
 - **`exclude`** still works: a project it names is reached in no list,
   whatever it becomes.
 - **`control`** and **`tighten`** are below.
+- **`board_direct`** lets the account's sessions and any account's address
+  each other by name on the [message board](https://thereisnospoon.org/docs/guides/message-board/#addressing-across-accounts-board_direct)
+  while both work in plain members of the family. What a message may be is
+  still the board's edge.
 
-`compartments`, `control`, `open`, `open_read` and `tighten` need `family`;
-`only` never goes with `family` or `open_read`; a project is never under both
-`compartments` and `control`, and a project under `open_read` is under none
-of `open`, `compartments`, `control` and `grantable`; and an account listed as a warrant
-executor cannot also be restricted. The file is refused at load otherwise. The reach is judged on
+`compartments`, `control`, `open`, `open_read`, `tighten` and `board_direct`
+need `family`; `only` never goes with `family` or `open_read`; a project is
+never under both `compartments` and `control`, and a project under
+`open_read` is under none of `open`, `compartments`, `control` and
+`grantable`; and an account listed as a warrant executor cannot also be
+restricted. The file is refused at load otherwise. The reach is judged on
 every request, from the topology and the locks as they stand then. Each
 agent tree of the account is held to the rule: one that read a compartment
 writes only where that compartment is cleared, while a tree that read only
@@ -344,7 +350,8 @@ Its refusals point the account at the projects `project_list` shows, as every
 shaped entry's do. `seamlessd doctor` prints a `peer_auth.restricted` row per
 entry with the family, its level and what each list reaches now, and fails
 the row while the feature is off. The startup log adds `family=`,
-`compartments=`, `control=`, `open=`, `open_read=` and `tighten=`.
+`compartments=`, `control=`, `open=`, `open_read=` and `tighten=`, and
+`board_direct=true` for an entry that sets it.
 
 ### Read-only reach: `open_read` {#read-only-reach-open_read}
 
