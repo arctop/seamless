@@ -49,6 +49,24 @@
 </section>
 {{end}}
 
+{{if .Fences}}
+<section class="bd-fences" aria-labelledby="bd-fences-title" data-board-fences="{{len .Fences}}">
+  <h2 id="bd-fences-title" class="bd-eyebrow">{{icon "shield-check"}}Conversations across a fence<span class="bd-eyebrow-note">opened by you alone; each carries free text between exactly two sessions</span></h2>
+  <ul class="bd-fence-list">
+    {{range .Fences}}
+    <li class="bd-fence is-{{.State}}" data-fence="{{.ID}}">
+      <a class="bd-fence-link" href="{{.Href}}"><span class="mono">{{.Short}}</span></a>
+      <span class="badge {{if eq .State "open"}}ok{{else if eq .State "requested"}}warn{{else}}quiet{{end}} compact" data-state="{{.State}}">{{if eq .State "requested"}}waiting for you{{else}}{{.State}}{{end}}</span>
+      <span class="bd-fence-who">{{.Requester}}{{with .RequesterAccount}} (account {{.}}){{end}} in {{.RequesterHome}} &rarr; {{if .Counterpart}}{{.Counterpart}}{{with .CounterpartAccount}} (account {{.}}){{end}} in {{end}}{{.Project}}</span>
+      <span class="bd-fence-when">{{if eq .State "requested"}}asked {{agoTime .At}}{{else if eq .State "open"}}open, ends {{timeLeft .Until}}{{else}}{{.State}}{{with .EndReason}} ({{.}}){{end}}{{end}}</span>
+      {{if .Messages}}<span class="bd-fence-count">{{.Messages}} messages</span>{{end}}
+      {{if .Release}}<span class="badge quiet compact">released</span>{{end}}
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+
 <div class="bd-main">
 <nav class="bd-rail" aria-labelledby="bd-rail-title">
   <header class="bd-rail-head">

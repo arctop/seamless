@@ -431,6 +431,16 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// read mark on the inbox, which clears the Board badge: the owner's
 	// acknowledgement, never an agent's.
 	handle("GET /console/board", s.auth(gated(features.MessageBoard, s.boardPage)))
+	// Board conversations (board_conversations.go, plan dispatcher-hub,
+	// DA-T4): a conversation's page, and the owner's decisions on it --
+	// opening and closing with a passkey over exactly the choices made,
+	// denying with the owner's hands. No agent and no paired device decides.
+	handle("GET /console/board/conversations/{id}", s.auth(gated(features.MessageBoard, s.boardConversationPage)))
+	post("POST /console/board/conversations/{id}/open/begin", formBodySmall, ownerHands(gated(features.MessageBoard, s.boardConversationOpenBegin)))
+	post("POST /console/board/conversations/{id}/open/finish", formBodyPasskey, ownerHands(gated(features.MessageBoard, s.boardConversationOpenFinish)))
+	post("POST /console/board/conversations/{id}/close/begin", formBodySmall, ownerHands(gated(features.MessageBoard, s.boardConversationCloseBegin)))
+	post("POST /console/board/conversations/{id}/close/finish", formBodyPasskey, ownerHands(gated(features.MessageBoard, s.boardConversationCloseFinish)))
+	post("POST /console/board/conversations/{id}/deny", formBodySmall, ownerHands(notThroughDevice(gated(features.MessageBoard, s.boardConversationDeny))))
 	handle("GET /console/labs", s.auth(gated(features.Research, s.labsList)))
 	handle("GET /console/labs/{name...}", s.auth(gated(features.Research, s.labDetail)))
 	handle("GET /console/trials", s.auth(gated(features.Research, s.trialsList)))

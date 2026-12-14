@@ -1,0 +1,164 @@
+{{define "content"}}
+{{with .Data}}{{$d := .}}
+{{/* A board conversation's page (board_conversations.go): the request an
+     agent's session made, quoted as its own words; the facts Seamless
+     checked; and, while it waits, the owner's choices -- the session working
+     in the project, the duration and the release (unchecked) -- opened with
+     a passkey over exactly those choices, or denied. While it is open, the
+     owner may close it, with a passkey too. Nothing here posts a message. */}}
+<nav class="ax-crumb" aria-label="Where this is"><a href="/console/board">Board</a><span aria-hidden="true"> &rsaquo; </span><span class="mono">{{.F.Short}}</span></nav>
+<article class="ax-request is-{{.F.State}}" data-board-conversation="{{.F.ID}}" aria-labelledby="bc-title">
+{{with .F}}
+<header class="ax-request-head">
+  <div class="ax-request-top">
+    <span class="ax-medallion" aria-hidden="true">{{icon "messages-square"}}</span>
+    <h1 id="bc-title" class="ax-request-title">{{.Project}}</h1>
+    <span class="ax-chips">{{if and .Isolation (ne .Isolation "open")}}<span class="badge quiet">{{.Isolation}}</span>{{end}}<span class="badge quiet">conversation across a fence</span></span>
+    <span class="ax-request-state"><span class="badge {{if eq .State "open"}}ok{{else if eq .State "requested"}}warn{{else}}quiet{{end}}" data-state="{{.State}}">{{.State}}</span><span class="ax-short"><span class="mono">{{.Short}}</span>{{copyBtn .Short}}</span></span>
+  </div>
+  <p class="ax-ask">Session <span class="ax-prog">{{if .Requester.Name}}{{.Requester.Name}}{{else}}{{.Requester.Session}}{{end}}</span>{{with .Requester.Account}} (account {{.}}){{end}}, working in {{.Requester.Home}}, asks to talk with a session working in <strong>{{.Project}}</strong>.</p>
+</header>
+
+<figure class="ax-reason">
+  <figcaption class="ax-kicker">The agent says <span class="ax-kicker-note">&middot; its own words, not checked</span></figcaption>
+  {{if .Reason}}<p class="ax-reason-text"><q>{{.Reason}}</q></p>{{else}}<p class="ax-reason-text is-none">(no reason given)</p>{{end}}
+</figure>
+
+<div class="ax-groups">
+  <section class="ax-group is-checked" aria-labelledby="bc-checked-title" data-facts="checked">
+    <h2 id="bc-checked-title" class="ax-kicker">{{icon "shield-check"}}Seamless checked</h2>
+    <dl class="ax-facts">
+      <dt>Asked by</dt><dd><span class="mono">{{if .Requester.Name}}{{.Requester.Name}}{{else}}{{.Requester.Session}}{{end}}</span>{{with .Requester.Account}}, account {{.}}{{else}}, the owner's account{{end}}, working in {{.Requester.Home}}</dd>
+      <dt>Into</dt><dd>{{.Project}}</dd>
+      {{with .Counterpart}}<dt>With</dt><dd><span class="mono">{{if .Name}}{{.Name}}{{else}}{{.Session}}{{end}}</span>{{with .Account}}, account {{.}}{{else}}, the owner's account{{end}}, working in {{.Home}}</dd>{{end}}
+      <dt>Asked for</dt><dd>{{.Duration}}{{with .MaxLease}} (capped at {{.}}){{end}}</dd>
+      <dt>Limits</dt><dd>{{.Limits.MaxMessages}} messages, {{.Limits.MaxBytes}} bytes in all, {{.Limits.MaxTextBytes}} bytes a message</dd>
+      {{if eq .State "requested"}}<dt>Waits until</dt><dd>{{timeLeft .ExpiresAt}}</dd>{{end}}
+      {{if not .OpenedAt.IsZero}}<dt>Opened</dt><dd>{{agoTime .OpenedAt}}{{with .Proof}}, with {{.}}{{end}}</dd><dt>Ends</dt><dd>{{if .EndedAt.IsZero}}{{timeLeft .ExpiresAt}}{{else}}ended {{agoTime .EndedAt}} ({{.EndReason}}){{end}}</dd>
+      <dt>Carried</dt><dd>{{.Messages}} messages, {{.Bytes}} bytes</dd>
+      <dt>Release</dt><dd>{{if .Release}}yes: {{.ReleaseLine}}{{else}}no{{end}}</dd>{{else if not .EndedAt.IsZero}}<dt>Ended</dt><dd>{{agoTime .EndedAt}} ({{.EndReason}})</dd>{{end}}
+    </dl>
+  </section>
+</div>
+<p class="ax-line" data-conversation-line>{{.Line}}.</p>
+{{end}}
+
+{{if .Requested}}
+<footer class="ax-decide" data-conversation-decide="{{.F.ID}}">
+  {{if not .F.Candidates}}
+  <p class="door-notice">{{icon "triangle-alert"}}<span>No live session works in {{.F.Project}} now, so there is nobody to open it with. Deny it, or wait: the request stays until {{timeLeft .F.ExpiresAt}}.</span></p>
+  {{end}}
+  {{if not .Ready.Ready}}
+  <p class="door-notice" data-approval-passkey-needed>{{icon "triangle-alert"}}<span>{{if not .Ready.PasskeysOn}}Opening a conversation here takes your passkey, and passkeys are not configured on this daemon{{else if not .Ready.HasPasskey}}Opening a conversation here takes your passkey, and none is added yet: <a href="/console/approvers">add one on Approvers</a>{{else if not .Ready.Browser}}Opening a conversation takes your passkey: open this page in the browser you sign in to the console with{{else}}A passkey works only on <a href="{{.Ready.Origin}}">{{.Ready.Origin}}</a>: open this page there{{end}}. Or run <code>{{.Terminal}}</code> in a terminal of your own.</span></p>
+  {{end}}
+  <form id="bc-open" class="ax-decide-form" method="post" action="{{.Action}}/open" data-passkey-begin="{{.Action}}/open/begin" data-passkey-finish="{{.Action}}/open/finish">
+    {{if .F.Candidates}}
+    <fieldset class="ax-choices">
+      <legend>With which session in {{.F.Project}}</legend>
+      {{range $i, $c := .F.Candidates}}
+      <label class="ax-choice"><input type="radio" name="session" value="{{$c.Session}}"{{if or (eq $c.Session $d.F.Suggested) (and (not $d.F.Suggested) (eq $i 0))}} checked{{end}}> <span class="mono">{{if $c.Name}}{{$c.Name}}{{else}}{{$c.Session}}{{end}}</span>{{with $c.Account}}, account {{.}}{{end}}, started {{agoTime $c.Started}}{{if eq $c.Session $d.F.Suggested}} <span class="badge quiet compact">suggested</span>{{end}}</label>
+      {{end}}
+    </fieldset>
+    <fieldset class="ax-choices">
+      <legend>For how long</legend>
+      {{range .Choices}}<label class="ax-choice"><input type="radio" name="for" value="{{.Value}}"{{if eq .Value $d.Selected}} checked{{end}}> {{.Label}}</label>{{end}}
+      {{with .CapNote}}<p class="faint">{{.}}</p>{{end}}
+    </fieldset>
+    <label class="ax-choice" data-release><input type="checkbox" name="release" value="true"> Release: {{.F.ReleaseLine}}</label>
+    {{end}}
+    <div class="ax-actions">
+      {{if and .F.Candidates .Ready.Ready}}<button class="btn primary" type="submit">{{icon "key-round"}}Open with your passkey</button>{{end}}
+      <button class="btn danger" type="button" data-bc-deny="{{.Action}}/deny">Deny</button>
+    </div>
+  </form>
+  <p class="door-status" id="bc-status" data-live-skip role="status" aria-live="polite"></p>
+</footer>
+{{else if .Open}}
+<footer class="ax-decide" data-conversation-close="{{.F.ID}}">
+  {{if .Ready.Ready}}
+  <form id="bc-close" class="ax-decide-form" method="post" action="{{.Action}}/close" data-passkey-begin="{{.Action}}/close/begin" data-passkey-finish="{{.Action}}/close/finish">
+    <div class="ax-actions"><button class="btn danger" type="submit">{{icon "key-round"}}Close with your passkey</button></div>
+  </form>
+  {{else}}
+  <p class="door-notice">{{icon "triangle-alert"}}<span>Closing it here takes your passkey, in the browser you sign in to the console with. Either of its sessions may close it too.</span></p>
+  {{end}}
+  <p class="door-status" id="bc-status" data-live-skip role="status" aria-live="polite"></p>
+</footer>
+{{end}}
+</article>
+{{end}}
+{{end}}
+
+{{define "scripts"}}
+<script src="{{static "passkey.js"}}"></script>
+<script>
+(function () {
+  // Opening and closing: one passkey over the daemon's hash of exactly the
+  // choices posted. Deny posts with the owner's hands and no passkey.
+  var pk = window.SeamPasskey;
+  function say(msg) { var s = document.getElementById('bc-status'); if (s) s.textContent = msg; }
+  function reload() {
+    if (window.SeamConsole && window.SeamConsole.load) {
+      return window.SeamConsole.load(location.href, { history: 'replace', source: 'query' });
+    }
+    location.reload();
+  }
+  function wire(form) {
+    if (!form || form._seamWired || !pk) return;
+    form._seamWired = true;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!pk.supported()) { say('This browser cannot use a passkey here.'); return; }
+      var data = new FormData(form);
+      var params = function (extra) {
+        var p = new URLSearchParams();
+        data.forEach(function (v, k) { p.append(k, v); });
+        Object.keys(extra || {}).forEach(function (k) { p.append(k, extra[k]); });
+        return p;
+      };
+      var buttons = form.querySelectorAll('button');
+      buttons.forEach(function (b) { b.disabled = true; });
+      var held = window.SEAM_NO_LIVE_REFRESH;
+      window.SEAM_NO_LIVE_REFRESH = true;
+      say('Follow your browser\'s prompt.');
+      var id = '';
+      pk.post(form.getAttribute('data-passkey-begin'), params()).then(function (begun) {
+        id = begun.id;
+        return pk.assert(begun);
+      }).then(function (cred) {
+        return pk.post(form.getAttribute('data-passkey-finish'), params({ id: id, response: JSON.stringify(pk.toJSON(cred)) }));
+      }).then(function (done) {
+        say(done.message || 'Done.');
+        return reload();
+      }).catch(function (err) {
+        say(pk.refusal(err));
+      }).finally(function () {
+        window.SEAM_NO_LIVE_REFRESH = held;
+        buttons.forEach(function (b) { b.disabled = false; });
+      });
+    });
+  }
+  function wireDeny() {
+    var b = document.querySelector('[data-bc-deny]');
+    if (!b || b._seamWired || !pk) return;
+    b._seamWired = true;
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      pk.post(b.getAttribute('data-bc-deny'), new URLSearchParams()).then(function (done) {
+        say(done.message || 'Denied.');
+        return reload();
+      }).catch(function (err) {
+        say(pk.refusal(err));
+      }).finally(function () { b.disabled = false; });
+    });
+  }
+  function enhance() {
+    wire(document.getElementById('bc-open'));
+    wire(document.getElementById('bc-close'));
+    wireDeny();
+  }
+  enhance();
+  document.addEventListener('seam:content-updated', enhance);
+})();
+</script>
+{{end}}

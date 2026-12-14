@@ -1,0 +1,150 @@
+package console
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/events"
+	"github.com/arctop/seamless/internal/passkey"
+	"github.com/arctop/seamless/internal/store"
+	"github.com/arctop/seamless/internal/store/storetest"
+)
+
+// A board conversation's page (plan dispatcher-hub, DA-T4): its facts as JSON
+// for seam approve, with the terminal approver; the page the owner decides on;
+// a passkey ceremony only from the browser the owner signs in with; a denial
+// only from the owner's hands, never an agent's process; and the Board
+// screen's list. Generic names only.
+func TestBoardConversationPage_FactsAndTheOwnersDecisions(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	now := time.Now().UTC()
+	session := func(name, home string) core.Session {
+		_, err := store.EnsureProject(ctx, db, home, home)
+		require.NoError(t, err)
+		id, err := core.NewID()
+		require.NoError(t, err)
+		s := core.Session{ID: id, Name: name, ProjectSlug: home, Status: core.SessionActive, CreatedAt: now, UpdatedAt: now}
+		require.NoError(t, store.CreateSession(ctx, db, s))
+		return s
+	}
+	hub := session("cc/hub-a", "example-co-app")
+	vault := session("cc/vault-a", "example-co-vault")
+	c, _, err := store.RequestBoardConversation(ctx, db, store.BoardConversationRequest{Project: "example-co-vault",
+		Reason: "compare the rotation notes", Duration: approval.ForSession,
+		Requester: store.BoardConversationParty{Session: hub.ID, Home: "example-co-app"}, TTL: approval.RequestTTL}, now)
+	require.NoError(t, err)
+
+	policy, err := access.New(config.PeerAuth{Owner: "owner"}, func(n string) (access.Account, error) {
+		if n == "owner" {
+			return access.Account{UID: 501, Name: "owner"}, nil
+		}
+		return access.Account{}, fmt.Errorf("no %s", n)
+	})
+	require.NoError(t, err)
+	v, err := passkey.New(passkey.Config{RPID: "localhost", Origins: []string{approverOrigin}})
+	require.NoError(t, err)
+	svc := approval.New(approval.Config{DB: db, Passkeys: v, Origins: []string{approverOrigin},
+		Events: events.NewRecorder(db), BoardConversationLimits: store.BoardConversationLimits{MaxMessages: 200,
+			MaxBytes: 262144, MaxTextBytes: 4096}})
+	cs, err := New(Config{DB: db, Events: events.NewRecorder(db), APIKey: testKey, Level: "advanced", Approvals: svc,
+		Features: config.Features{MessageBoard: true},
+		Terminal: &TerminalApprover{Account: "_seamless", Seamlessd: "/opt/seamless/bin/seamlessd",
+			Config: "/opt/seamless/etc/seamless.yaml"}})
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	cs.Register(mux)
+	path := "/console/board/conversations/"
+
+	// The facts, as seam approve reads them.
+	req := authedReq(httptest.NewRequest(http.MethodGet, path+c.Short()+"?format=json", nil))
+	rr := do(mux, req)
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	var one struct {
+		Conversation approval.ConversationFacts `json:"conversation"`
+		Terminal     TerminalApprover           `json:"terminal"`
+	}
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &one))
+	require.Equal(t, c.ID, one.Conversation.ID)
+	require.Equal(t, "compare the rotation notes", one.Conversation.Reason)
+	require.Len(t, one.Conversation.Candidates, 1)
+	require.Equal(t, vault.ID, one.Conversation.Candidates[0].Session)
+	require.Equal(t, "_seamless", one.Terminal.Account)
+	require.NotEmpty(t, one.Conversation.Digest)
+
+	// The page, for the owner's browser.
+	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, path+c.ID, nil)))
+	require.Equal(t, http.StatusOK, rr.Code)
+	body := rr.Body.String()
+	require.Contains(t, body, `data-board-conversation="`+c.ID+`"`)
+	require.Contains(t, body, "seam approve "+c.Short())
+	require.Contains(t, body, `name="release" value="true">`, "the release is offered, unchecked")
+	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, path+"C-ZZZZ", nil)))
+	require.Equal(t, http.StatusNotFound, rr.Code)
+
+	post := func(route string, form url.Values, agent bool) (int, string) {
+		req := httptest.NewRequest(http.MethodPost, path+c.ID+route, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept", "application/json")
+		if agent {
+			v, ok := policy.PeerChainView(501, []access.ProcessToken{accBridge, accAgent})
+			require.True(t, ok)
+			req = req.WithContext(access.WithView(req.Context(), v))
+		} else {
+			req = authedReq(req)
+		}
+		rr := do(mux, req)
+		return rr.Code, rr.Body.String()
+	}
+	choice := url.Values{"session": {vault.ID}, "for": {approval.ForSession}}
+
+	// Opening takes the owner's passkey in the browser: the bearer key is
+	// refused, and so is an agent's process for every decision.
+	code, text := post("/open/begin", choice, false)
+	require.Equal(t, http.StatusForbidden, code)
+	require.Contains(t, text, "needs your passkey")
+	for _, route := range []string{"/open/begin", "/open/finish", "/close/begin", "/close/finish", "/deny"} {
+		code, text := post(route, choice, true)
+		require.Equal(t, http.StatusForbidden, code, route)
+		require.Contains(t, text, "this is the owner's decision", route)
+	}
+	got, err := store.BoardConversationByID(ctx, db, c.ID)
+	require.NoError(t, err)
+	require.Equal(t, store.BoardConversationRequested, got.State)
+
+	// The Board screen lists it, waiting for the owner.
+	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/board?format=json", nil)))
+	require.Equal(t, http.StatusOK, rr.Code)
+	var board struct {
+		Fences []bdFence `json:"fences"`
+	}
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &board))
+	require.Len(t, board.Fences, 1)
+	require.Equal(t, store.BoardConversationRequested, board.Fences[0].State)
+	require.Equal(t, "cc/hub-a", board.Fences[0].Requester)
+
+	// The owner denies it.
+	code, text = post("/deny", nil, false)
+	require.Equal(t, http.StatusOK, code, text)
+	got, err = store.BoardConversationByID(ctx, db, c.ID)
+	require.NoError(t, err)
+	require.Equal(t, store.BoardConversationDenied, got.State)
+	code, _ = post("/deny", nil, false)
+	require.Equal(t, http.StatusConflict, code, "decided already")
+}
