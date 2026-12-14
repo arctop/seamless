@@ -241,16 +241,16 @@ func (p *Policy) resolveRestricted(cfg config.PeerAuth, resolve Resolver) error 
 
 // wideningShapeRule is the refusal's rule for a shape wideningShape names.
 const wideningShapeRule = "an entry sets exclude or only, never both, an only list names a project, only never " +
-	"combines with family or open_read, compartments, control, open, open_read and tighten need a family, and no " +
-	"open_read project is also under open, compartments, control or grantable"
+	"combines with family or open_read, compartments, control, open, open_read, tighten and board_direct need a " +
+	"family, and no open_read project is also under open, compartments, control or grantable"
 
 // wideningShape reports the shapes a config load refuses and whose breach
 // would widen an account: exclude and only together, an only list that is set
 // and names nothing (which would read as the plain reach), only beside a
-// family or open_read, a family's lists or tighten without one (which would
-// read as the plain reach, or as a single-project only), and an open_read
-// project also under open, compartments, control or grantable (which would be
-// written or controlled where it is meant to be read only).
+// family or open_read, a family's lists, tighten or board_direct without one
+// (which would read as the plain reach, or as a single-project only), and an
+// open_read project also under open, compartments, control or grantable
+// (which would be written or controlled where it is meant to be read only).
 func wideningShape(f shapeFields) bool {
 	if len(f.exclude) > 0 && len(f.only) > 0 || f.only != nil && len(f.only) == 0 {
 		return true
@@ -269,7 +269,7 @@ func wideningShape(f shapeFields) bool {
 	if strings.TrimSpace(f.family) != "" {
 		return len(f.only) > 0
 	}
-	return len(f.compartments) > 0 || len(f.control) > 0 || len(f.open) > 0 || len(f.openRead) > 0 || f.tighten
+	return len(f.compartments) > 0 || len(f.control) > 0 || len(f.open) > 0 || len(f.openRead) > 0 || f.tighten || f.boardDirect
 }
 
 // Owner returns the owner account.

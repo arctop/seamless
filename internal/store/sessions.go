@@ -717,6 +717,17 @@ func SessionByName(ctx context.Context, db *sql.DB, name string) (core.Session, 
 		access.QualifySessionName(ctx, name))
 }
 
+// SessionByStoredName returns the session stored under name exactly, whoever
+// started it: no namespace is applied, so a restricted account's call finds
+// the owner's "sess/x" and another account's "<account>:sess/x" by those
+// names. It is for the one caller that may address another principal's
+// session by name, the board's direct addressing (plan dispatcher-hub,
+// DA-T5), which judges the session it finds before using it; every other
+// lookup by name is SessionByName's.
+func SessionByStoredName(ctx context.Context, db *sql.DB, name string) (core.Session, bool, error) {
+	return sessionOne(ctx, db, `SELECT `+sessionCols+` FROM sessions WHERE name = ? LIMIT 1`, name)
+}
+
 // AmbientSessionByExternalIdentity resolves the authoritative ambient row for
 // a client-issued session id. Display names are deliberately absent from the
 // predicate so legacy and digest-suffixed names behave identically.

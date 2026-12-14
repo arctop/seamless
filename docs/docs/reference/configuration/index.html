@@ -538,8 +538,17 @@ account reads and never writes, not even through a standing flow, and in
 which none of its sessions is placed
 (<a href="../../guides/family-fences/#read-only-reach-open_read">read-only reach</a>). It
 needs <code>family</code>, never appears with <code>only</code>, and names no project that
-<code>open</code>, <code>compartments</code>, <code>control</code> or <code>grantable</code> names. New after v0.12.7: an earlier
-release refuses <code>open_read</code> when it loads.</p>
+<code>open</code>, <code>compartments</code>, <code>control</code> or <code>grantable</code> names. New after
+v0.12.7: an earlier release refuses <code>open_read</code> when it loads.
+A mapping that names a fenced family (<a href="../../guides/family-fences/#restricted-accounts-family-shapes">Family shapes</a>)
+may also set <code>board_direct: true</code>: with the message board and family fences
+on, the account's sessions may name a live session of any account on the
+board, and any account's sessions may name its, while both work in plain
+members of that family; every other name of another account's session
+answers as a missing one, and every message is still judged by the board's
+edge (<a href="../../guides/message-board/#addressing-across-accounts-board_direct">Addressing across accounts</a>).
+It needs <code>family</code>, and is true or false. New after v0.12.7: an earlier
+release refuses <code>board_direct</code> when it loads.</p>
 </li>
 <li>
 <p><code>relays</code> maps paired relays (<a href="../../guides/peer-auth/#agents-on-another-computer-relays">the guide</a>):
@@ -2126,12 +2135,15 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     control: [example-co-vault]      # task metadata only, never content</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     open_read: [example-tracker]     # open projects it reads, never writes</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     tighten: true                    # confirms the family&#39;s pure tightenings</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control, open, open_read and tighten need family; family</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # and open_read never appear with only; no project is under both</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments and control, nor under open_read and any of open,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control and grantable. Each agent tree writes only where everything it</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # read is cleared to go; an open_read project takes no write, session or</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # message of the account&#39;s, a standing flow&#39;s included.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     board_direct: true               # its sessions and any account&#39;s name</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # each other on the message board in</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # the family&#39;s plain members</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control, open, open_read, tighten and board_direct need</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # family; family and open_read never appear with only; no project is under</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # both compartments and control, nor under open_read and any of open,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control and grantable. Each agent tree writes only where</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # everything it read is cleared to go; an open_read project takes no write,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # session or message of the account&#39;s, a standing flow&#39;s included.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   restricted: []</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # Paired relays whose requests are judged as this socket&#39;s: each relay&#39;s</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # name (as the Devices page shows it) to your uid on that computer</span><span class="w">

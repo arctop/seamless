@@ -888,7 +888,7 @@ func tabExpiryRecorder(db *sql.DB, rec *events.Recorder, logger *slog.Logger) fu
 // restrictedEntryAttrs are a restricted entry's shape as the startup log
 // writes it: exclude= and only=, and a family-shaped entry's family=,
 // compartments=, control=, open=, open_read=, grantable= and tighten=, each
-// only when set.
+// only when set, and board_direct=true when it is set.
 func restrictedEntryAttrs(e access.RestrictedEntry) []any {
 	var attrs []any
 	for _, kv := range []struct {
@@ -912,7 +912,11 @@ func restrictedEntryAttrs(e access.RestrictedEntry) []any {
 			attrs = append(attrs, kv.key, strings.Join(kv.slugs, ","))
 		}
 	}
-	return append(attrs, "tighten", e.Tighten)
+	attrs = append(attrs, "tighten", e.Tighten)
+	if e.BoardDirect {
+		attrs = append(attrs, "board_direct", true)
+	}
+	return attrs
 }
 
 // logPolicy writes the policy into the startup log: which account is the owner,

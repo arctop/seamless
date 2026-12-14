@@ -62,6 +62,10 @@ channel's earlier messages only where their sender could send to it now.
 A session of another account is reached through a shared channel, or by
 replying to its message with `reply_to` and no `to`; naming it answers exactly
 as a session that does not exist, as a session or channel you cannot see does.
+The one exception is a family-shaped restricted entry that sets
+[`board_direct`](/guides/message-board/#addressing-across-accounts-board_direct):
+its sessions and any account's name each other while both work in plain
+members of its family, and every message is still judged by the edge.
 A refused post says why in words that name no project, and is recorded as a
 [`board.refused`](#events-for-monitors) event with reason `fence` or `type`;
 with [write screening](/guides/write-screening/) on, it is also recorded as an

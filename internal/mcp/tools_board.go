@@ -24,7 +24,9 @@ package mcp
 // or status message (tools_board_typed.go, package internal/board): text goes
 // only within one fence, control only into a compartment and status only out
 // of one. A session of another account is reached through a shared channel or
-// by replying to its message, never by name.
+// by replying to its message, never by name -- except under a family-shaped
+// restricted entry's board_direct, inside one family's plain members
+// (boardDirectRecipient).
 //
 // A message points at tasks and notes by id (refs), each one the sender can
 // read; it never creates or changes one. It is append-only: a correction is a
@@ -44,6 +46,7 @@ import (
 	"github.com/arctop/seamless/internal/board"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -91,7 +94,8 @@ func boardPostTool() mcp.Tool {
 			"or cx/<id> on its briefing's 'Seam session' line, or a sess/... name) or its ULID -- or channel:<name> "+
 			"(or channel:<id>) for a channel you are a member of. Omit it with reply_to to answer that message's "+
 			"sender, the one way to reach a session of another account outside a shared channel (or, for a message "+
-			"you sent, to correct it where it went)")),
+			"you sent, to correct it where it went), unless the owner's config sets board_direct: then sessions "+
+			"working in one fenced family's plain members also name each other across accounts")),
 		mcp.WithString("type", enumOf(boardTypes), mcp.Description("text (the default), or a typed control or status "+
 			"message: its fields go in fields, and it takes no text")),
 		mcp.WithString("text", mcp.Description(fmt.Sprintf("a text message, plain text, at most %d bytes by "+
@@ -376,8 +380,9 @@ func (s *Server) boardRefProject(ctx context.Context, id string) (string, bool, 
 // handle finds one, active, and not the sender. Another principal's session,
 // one this connection may not reach and one in a project locked to it all
 // answer exactly as a missing session: naming a session is no way to learn
-// what exists elsewhere (M8). With ref "" it is the session replied answers
-// (boardReplyRecipient).
+// what exists elsewhere (M8) -- unless board_direct addresses it
+// (boardDirectRecipient), inside one family's plain members. With ref "" it
+// is the session replied answers (boardReplyRecipient).
 func (s *Server) boardRecipient(ctx context.Context, sender core.Session, ref string,
 	replied *store.BoardMessage) (core.Session, error) {
 	if ref == "" && replied != nil {
@@ -389,17 +394,85 @@ func (s *Server) boardRecipient(ctx context.Context, sender core.Session, ref st
 	var refusal *access.RefusalError
 	switch {
 	case errors.As(err, &refusal):
-		return core.Session{}, missing
+		ok = false // another principal's session
 	case err != nil:
 		return core.Session{}, err
-	case !ok || access.Locked(ctx, sess.ProjectSlug):
+	}
+	if !ok || access.Locked(ctx, sess.ProjectSlug) {
+		direct, found, err := s.boardDirectRecipient(ctx, sender, ref)
+		switch {
+		case err != nil:
+			return core.Session{}, err
+		case found:
+			return direct, nil
+		}
 		return core.Session{}, missing
+	}
+	switch {
 	case sess.ID == sender.ID:
 		return core.Session{}, errors.New("to names this session itself")
 	case sess.Status != core.SessionActive:
 		return core.Session{}, fmt.Errorf("session %s is %s, not active: the board reaches only a live session", ref, sess.Status)
 	}
 	return sess, nil
+}
+
+// boardDirectRecipient is the session ref names when board_direct lets the
+// sender address it by name though it is another principal's (plan
+// dispatcher-hub, DA-T5): a family-shaped restricted entry with board_direct:
+// true lets its account's sessions name a live session of any account, and
+// lets any account's sessions name its own, while both sessions work in plain
+// members of that entry's family. The session is found by its stored name
+// (store.SessionByStoredName: the owner's cc/..., another account's
+// <account>:cc/...) or its ULID, and is used only when all of these hold at
+// this request:
+//
+//   - it is another principal's: the caller's own sessions keep sessionByRef's
+//     rules, so one this connection may not reach stays missing;
+//   - it is active, and not the sender;
+//   - its project is one this connection reaches and not locked to it;
+//   - the two homes are plain members of one fenced family, the board_direct
+//     family of the sender's account or of the recipient's
+//     (store.BoardDirectUnit, beside the edge: the tool judges no fence).
+//
+// found is false otherwise, and the caller then answers exactly as for a
+// missing session. The unit is judged even for a name that matches nothing,
+// so that answer costs what any other does. With no board_direct entry in the
+// policy it looks nothing up: addressing is exactly as before. What the
+// message may be stays the edge's (boardEdge), judged after this and again at
+// delivery.
+func (s *Server) boardDirectRecipient(ctx context.Context, sender core.Session, ref string) (core.Session, bool, error) {
+	if !access.BoardDirectOn(ctx) || !features.Enabled(s.effectiveFeatures(ctx), features.FamilyFences) {
+		return core.Session{}, false, nil
+	}
+	sess, found, err := store.SessionByStoredName(ctx, s.cfg.DB, ref)
+	if err == nil && !found && store.LooksLikeSessionULID(ref) {
+		sess, found, err = store.SessionByID(ctx, s.cfg.DB, ref)
+	}
+	if err != nil {
+		return core.Session{}, false, err
+	}
+	var families []string
+	if family, ok := access.BoardDirectFamily(ctx); ok {
+		families = append(families, family)
+	}
+	home := ""
+	if found {
+		home = sess.ProjectSlug
+		if family, ok := access.AccountBoardDirectFamily(ctx, sess.Account); ok {
+			families = append(families, family)
+		}
+	}
+	unit, err := store.BoardDirectUnit(ctx, s.cfg.DB, sender.ProjectSlug, home, families...)
+	if err != nil {
+		return core.Session{}, false, err
+	}
+	ok := found && unit && !access.SessionAccountOK(ctx, sess.Account) && sess.ID != sender.ID &&
+		sess.Status == core.SessionActive && access.Visible(ctx, home) && !access.Locked(ctx, home)
+	if !ok {
+		return core.Session{}, false, nil
+	}
+	return sess, true, nil
 }
 
 // boardReplyRecipient is the session a reply with no to answers: the sender of
