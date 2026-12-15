@@ -53,6 +53,21 @@ func TestAgentProcessHeader_MatchesTheServerConstant(t *testing.T) {
 	require.Equal(t, mcp.AgentProcessHeader, agentProcessHeader)
 }
 
+// And for the CLI's own name, at initialize and in its header on every
+// request: a mismatch would hand the CLI notices and messages it never
+// shows, and leave the waits counting nothing.
+func TestSeamCLIClient_MatchesTheServerConstants(t *testing.T) {
+	require.Equal(t, mcp.SeamCLIClient, seamCLIClient)
+	require.Equal(t, mcp.ClientHeader, clientHeader)
+}
+
+// The header names the CLI's own connections alone: `seam mcp-headers` hands
+// mcpHeaders to an agent's MCP client, which must never pass for the CLI.
+func TestMCPHeaders_NeverNameTheCLI(t *testing.T) {
+	_, ok := mcpHeaders(config.Defaults())[clientHeader]
+	require.False(t, ok)
+}
+
 // session-start names the agent that ran it -- even outside a repository, since
 // that is still the agent's session -- and no other hook does: the daemon only
 // stamps the process where it creates the session.

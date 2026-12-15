@@ -467,7 +467,11 @@ seam task wait: task 01K7ABCDEFGHJKMNPQRSTVWXYZ: done; status done; 1260s
 `4h`) ends the wait, the line then saying `timeout` and the last status read; 1
 on a refusal or an error; and 2 on a bad command line. A daemon restart, as an
 automatic update performs, does not end the wait: a poll that cannot connect
-dials the daemon again for up to 30 seconds.
+dials the daemon again for up to 30 seconds. A restart between two polls goes
+unseen and changes nothing: seam names itself on every request, so the
+restarted daemon still answers the wait with its counts. An older daemon knows
+seam only from the connection's first request, which a restart forgets: when an
+answer comes back unmarked as seam's, the next poll dials afresh.
 
 Each poll is a tool call, logged like any other, and the wait's volume was
 measured on a scratch daemon: one poll records one `tool.call` event holding
@@ -791,7 +795,8 @@ hook binds to the agent's session passes `--session`. It prints one line:
 waits, 124 when `--timeout` (default `4h`) ends the wait (the line says
 `timeout`), 1 on a refusal or an error, the board switched off on the server
 among them. A daemon restart does not end the wait: it dials the daemon again
-for up to 30 seconds. `seam task wait --until notice` wakes on a message too.
+for up to 30 seconds, and a restart between two polls is handled as `seam task
+wait` handles one. `seam task wait --until notice` wakes on a message too.
 
 ### seam board conversations {#seam_board_conversations}
 
@@ -1968,7 +1973,9 @@ daemon returned it - a JSON object, ready for `jq`. It dials the way every other
 command does: the bearer key (or the [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/) socket when
 `server_url` names one), plus the `X-Seamless-Host` and
 `X-Seamless-Agent-Process` headers, so a call an agent runs through its shell is
-[bound to that agent's session](#which-session) like its MCP calls.
+[bound to that agent's session](#which-session) like its MCP calls. A third,
+`X-Seamless-Client: seam-cli`, tells the daemon the call is seam's: it hands
+seam no notice or board message, which the agent's own next call shows instead.
 
 ```bash
 seam call recall '{"query":"lease grace","scope":"notes","limit":50}' | jq -r '.hits[].name'

@@ -237,7 +237,8 @@ func TestBoardDelivery_FeatureOffDeliversNothing(t *testing.T) {
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, off))
 	require.Empty(t, bddExtras(bddCall(t, ctx, to, "project_list", nil)))
 	res := bddCall(t, ctx, cli, "project_list", map[string]any{"session": "cc/recipient"})
-	require.True(t, res.Meta == nil || len(res.Meta.AdditionalFields) == 0, "no count while off: %v", res.Meta)
+	require.NotNil(t, res.Meta)
+	require.Equal(t, map[string]any{mcpserver.SeamCLIMetaKey: true}, res.Meta.AdditionalFields, "no count while off")
 
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, bddAllOn))
 	require.Len(t, bddBlocks(bddCall(t, ctx, to, "project_list", nil)), 1)

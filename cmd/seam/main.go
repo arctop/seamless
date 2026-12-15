@@ -114,6 +114,17 @@ const hostHeader = "X-Seamless-Host"
 // test like hostHeader.
 const agentProcessHeader = "X-Seamless-Agent-Process"
 
+// seamCLIClient is the name the CLI's MCP client gives the daemon: at
+// initialize, and in clientHeader on every request, which a daemon restart
+// cannot forget (internal/mcp's ClientHeader). The daemon answers that
+// client with counts, never with notices or messages, which the CLI would
+// not show. clientHeader mirrors internal/mcp.ClientHeader, pinned by a test
+// like hostHeader.
+const (
+	seamCLIClient = "seam-cli"
+	clientHeader  = "X-Seamless-Client"
+)
+
 // mcpHeaders is the header set every MCP client in this CLI sends: the bearer
 // key, plus the machine the caller is on and the agent process that launched it.
 // One constructor so `seam mcp-headers` and dial cannot drift apart; the proxy
@@ -174,8 +185,13 @@ func dialWith(ctx context.Context, cfg config.Config) (*mcpclient.Client, config
 		return nil, cfg, err
 	}
 	hc.CheckRedirect = config.RefuseRedirect
+	// clientHeader goes on this client's requests alone: mcpHeaders is also
+	// what `seam mcp-headers` hands an agent's own MCP client, which must
+	// never pass for the CLI.
+	headers := mcpHeaders(cfg)
+	headers[clientHeader] = seamCLIClient
 	cli, err := mcpclient.NewStreamableHttpClient(cfg.ServerURL()+"/api/mcp",
-		transport.WithHTTPHeaders(mcpHeaders(cfg)),
+		transport.WithHTTPHeaders(headers),
 		transport.WithHTTPHeaderFunc(callAgentProcess),
 		transport.WithHTTPBasicClient(hc))
 	if err != nil {
@@ -186,7 +202,7 @@ func dialWith(ctx context.Context, cfg config.Config) (*mcpclient.Client, config
 	}
 	var initReq mcp.InitializeRequest
 	initReq.Params.ProtocolVersion = mcpversion.Client
-	initReq.Params.ClientInfo = mcp.Implementation{Name: "seam-cli", Version: "0"}
+	initReq.Params.ClientInfo = mcp.Implementation{Name: seamCLIClient, Version: "0"}
 	if _, err := cli.Initialize(ctx, initReq); err != nil {
 		return nil, cfg, fmt.Errorf("connect to seamlessd at %s: %w", cfg.DaemonAddress(), err)
 	}
@@ -211,10 +227,17 @@ const pendingNoticesMetaKey = "seamless/pending_notices"
 // pendingNoticesMetaKey too.
 const pendingMessagesMetaKey = "seamless/pending_messages"
 
+// seamCLIMetaKey is the _meta key under which the daemon marks a result it
+// answered as the CLI's (internal/mcp's SeamCLIMetaKey).
+const seamCLIMetaKey = "seamless/seam_cli"
+
 // pendingCounts is what a result's _meta says waits for the session the call
-// identified: notices (board messages among them) and board messages.
+// identified: notices (board messages among them) and board messages. cli
+// is whether the daemon marked the result as the CLI's: without the mark
+// the counts are unsaid, not zero.
 type pendingCounts struct {
 	notices, messages int
+	cli               bool
 }
 
 // callToolNotices is callTool that also returns what the daemon says waits
@@ -234,7 +257,17 @@ func callToolNotices(ctx context.Context, cli *mcpclient.Client, name string, ar
 			return nil, pendingCounts{}, fmt.Errorf("unreadable %s response from seamlessd: %w", name, err)
 		}
 	}
-	return out, pendingCounts{notices: pendingNotices(res), messages: pendingMessages(res)}, nil
+	return out, pendingCounts{notices: pendingNotices(res), messages: pendingMessages(res), cli: markedCLI(res)}, nil
+}
+
+// markedCLI reports whether res's _meta carries the daemon's mark that it
+// answered the call as the CLI's.
+func markedCLI(res *mcp.CallToolResult) bool {
+	if res == nil || res.Meta == nil {
+		return false
+	}
+	marked, _ := res.Meta.AdditionalFields[seamCLIMetaKey].(bool)
+	return marked
 }
 
 // pendingNotices reads the count under pendingNoticesMetaKey, 0 when the

@@ -5,6 +5,15 @@ package main
 // that cannot reach the daemon dials it afresh, on dialretry.go's backoff,
 // until twDialBudget is spent. Every poll is a read, so asking again is always
 // safe.
+//
+// A restart between two polls is never seen as one: the connection's session
+// id is stateless, so the next poll is answered as usual. The CLI says what
+// it is on every request (clientHeader), so a restarted daemon still answers
+// it with counts and marks the answer as the CLI's (seamCLIMetaKey). A daemon
+// older than both knows the CLI only by its initialize, which a restart
+// forgets, and the wait would never wake. So an unmarked answer drops the
+// connection, and the next poll dials afresh: against such a daemon every
+// poll does, and its initialize names the CLI each time.
 
 import (
 	"context"
@@ -41,6 +50,9 @@ func (w *waitConn) call(ctx context.Context, tool string, args map[string]any) (
 	start := w.retry.now()
 	for n := 1; ; n++ {
 		out, counts, err := w.ask(ctx, tool, args)
+		if err == nil && !counts.cli {
+			w.hangUp()
+		}
 		if err == nil || !isDialError(err) {
 			return out, counts, err
 		}
