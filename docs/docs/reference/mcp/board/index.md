@@ -347,7 +347,7 @@ Ask the owner for a conversation with a session working in another project, acro
 |---|---|---|---|
 | `action` | string | **yes** | what to do. One of: `request`, `list`, `close`. |
 | `counterpart` | string | no | request: a session working in that project you suggest, by its name or id; the owner sees it as a suggestion and picks the session |
-| `duration` | string | no | request: how long you ask for: session (until either session ends, the default), 1h or 4h; each capped by the owner's max_lease. One of: `session`, `1h`, `4h`. |
+| `duration` | string | no | request: how long you ask for: 1h, 2h (the default), 4h or session (until either session ends); each capped by the owner's max_lease, and the owner picks the length. One of: `session`, `1h`, `2h`, `4h`. |
 | `id` | string | no | close: the conversation's id (or its short id, C-XXXX) |
 | `project` | string | no | request: the project to talk into |
 | `reason` | string | no | request: why, in your own words, at most 200 characters; the owner sees it labeled as yours |

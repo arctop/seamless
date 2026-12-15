@@ -145,7 +145,7 @@ type BoardConversation struct {
 	Project string
 	// Reason is the requester's own words.
 	Reason string
-	// Duration is the duration the requester asked for: session, 1h or 4h.
+	// Duration is the duration the requester asked for: session, 1h, 2h or 4h.
 	Duration string
 	// Suggested is the session the requester named, "" for none.
 	Suggested string
@@ -226,7 +226,7 @@ type BoardConversationRequest struct {
 	Project string
 	// Reason is the requester's own words, at most MaxAccessReasonRunes.
 	Reason string
-	// Duration is one of session, 1h and 4h.
+	// Duration is one of session, 1h, 2h and 4h.
 	Duration string
 	// Suggested is the id of a session the requester names, "" for none.
 	Suggested string
@@ -239,9 +239,9 @@ type BoardConversationRequest struct {
 }
 
 // boardConversationDurations are the durations a request may ask for, the
-// approval core's choices (approval.Durations): the store checks the word,
+// approval core's choices (approval.ConversationDurations): the store checks the word,
 // never its length, which the approval core caps.
-var boardConversationDurations = []string{"session", "1h", "4h"}
+var boardConversationDurations = []string{"session", "1h", "2h", "4h"}
 
 // RequestBoardConversation files in's request at now, or returns the one its
 // requester already has waiting for the same project (filled is false then;

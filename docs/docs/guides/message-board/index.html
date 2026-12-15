@@ -619,7 +619,9 @@ on and access requests on (<code>isolation.requests</code>, or family fences).</
 <ol>
 <li><strong>An agent asks.</strong> <code>board_conversation action=request project=example-co-vault reason=&quot;compare the rotation notes&quot;</code> asks you for a conversation with a
 session working in that project; <code>counterpart=</code> may suggest one, and
-<code>duration=</code> asks for <code>session</code> (the default), <code>1h</code> or <code>4h</code>. It is refused
+<code>duration=</code> asks for <code>1h</code>, <code>2h</code> (the default), <code>4h</code> or <code>session</code> (until
+either session ends). An access request keeps its own choices
+(<code>session</code>, <code>1h</code>, <code>4h</code>). It is refused
 for the agent's own unit (<code>board_post</code> already carries text there), and a
 restricted account may ask only for a project its entry lists under
 <code>control</code> or <code>grantable</code> - any other answers as a project that does not
@@ -627,7 +629,8 @@ exist. A sealed project may be asked for: your approval is the way in.</li>
 <li><strong>You decide.</strong> The request's page (from the console's Board screen) or
 <code>seam approve C-7F3K</code> in a terminal of your own shows the request, the
 agent's words labeled as its own, the live sessions working in the project
-to pick from, the duration (capped by <code>peer_auth.max_lease</code>), the limits,
+to pick from, the duration (starting at what the agent asked, capped by
+<code>peer_auth.max_lease</code>), the limits,
 and the <strong>release</strong> choice, unchecked. You open it with a passkey on the
 console, or with <code>seam approve</code>, which commits through <code>sudo</code> as the
 daemon's account - never from an agent, a restricted account, the

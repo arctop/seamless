@@ -168,7 +168,7 @@ func TestConversationFacts_ShowWhatTheOwnerDecides(t *testing.T) {
 	require.Equal(t, cvHome, facts.Requester.Home)
 	require.Len(t, facts.Candidates, 1)
 	require.Equal(t, vault.ID, facts.Candidates[0].Session)
-	require.Equal(t, Durations, facts.Durations)
+	require.Equal(t, ConversationDurations, facts.Durations)
 	require.Equal(t, f.svc.ConversationLimits(), facts.Limits)
 	require.Equal(t, ConversationReleaseLine(cvVault), facts.ReleaseLine)
 	require.Contains(t, facts.Line, "nothing else")
@@ -196,4 +196,48 @@ func cvAllowing(t *testing.T, options []byte, id []byte) []byte {
 	b, err := json.Marshal(o)
 	require.NoError(t, err)
 	return b
+}
+
+// A conversation's durations are its own: two hours among them, the default
+// a request that names none asks for. An access request keeps its three, and
+// refuses two hours.
+func TestConversationDurations_TwoHoursForAConversationAlone(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	require.Equal(t, []string{ForSession, For1h, For2h, For4h}, ConversationDurations)
+	require.Equal(t, For2h, ConversationDefault)
+	require.Equal(t, []string{ForSession, For1h, For4h}, Durations, "an access request's choices are unchanged")
+
+	_, err := f.svc.LeaseLength(For2h)
+	require.ErrorIs(t, err, ErrDuration, "no two hours for an access request")
+	require.ErrorContains(t, err, "valid values are session, 1h, 4h")
+	for choice, want := range map[string]time.Duration{For1h: time.Hour, For2h: 2 * time.Hour, For4h: 4 * time.Hour} {
+		got, err := f.svc.ConversationLength(choice)
+		require.NoError(t, err, choice)
+		require.Equal(t, min(want, f.svc.leaseCap()), got, choice)
+	}
+	got, err := f.svc.ConversationLength(ForSession)
+	require.NoError(t, err)
+	require.Equal(t, f.svc.leaseCap(), got, "session is the cap")
+	_, err = f.svc.ConversationLength("3h")
+	require.ErrorIs(t, err, ErrDuration)
+	require.ErrorContains(t, err, "valid values are session, 1h, 2h, 4h")
+
+	// Capped by max_lease like every other choice.
+	f.svc.cfg.LeaseCap = 90 * time.Minute
+	got, err = f.svc.ConversationLength(For2h)
+	require.NoError(t, err)
+	require.Equal(t, 90*time.Minute, got)
+	f.svc.cfg.LeaseCap = 0
+
+	// The owner opens one for two hours: it ends two hours on.
+	c, vault := cvRequest(t, f)
+	hash, err := f.svc.ConversationOpenHash(ctx, c.ID, vault.ID, For2h, false)
+	require.NoError(t, err)
+	open, err := f.svc.ApproveConversation(ctx, ConversationDecision{ID: c.ID, Counterpart: vault.ID,
+		Duration: For2h, Hash: hash, Proof: ProofDaemon})
+	require.NoError(t, err)
+	length, err := f.svc.ConversationLength(For2h)
+	require.NoError(t, err)
+	require.Equal(t, f.now.Add(length), open.ExpiresAt)
 }

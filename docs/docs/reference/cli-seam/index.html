@@ -1147,6 +1147,17 @@ the same approval opens.</li>
 <p><code>--passkey</code> opens the page with <code>--access</code>'s choice (<code>?access=read-write</code>) as
 well as <code>--for</code>'s. A move is approved here or with a passkey; Touch ID does
 not approve one.</p>
+<p>A board conversation request (<code>C-7F3K</code>, from an agent's
+<a href="../../guides/message-board/#conversations-across-a-fence"><code>board_conversation</code></a>)
+is decided here too: <code>seam approve C-7F3K</code> shows its facts, lists the live
+sessions working in the project to pick from, and then offers its own
+durations: <code>session</code>, <code>1h</code>, <code>2h</code> and <code>4h</code>, capped by <code>peer_auth.max_lease</code> as
+above. Enter takes what the agent asked, <code>2h</code> unless it asked otherwise, or the
+longest the cap leaves when it asked for more. <code>--for</code> takes any of the four.
+An access request keeps its three, <code>session</code>, <code>1h</code> and <code>4h</code>. It then asks
+whether to release what the requester hears into its own home's unit (no
+unless you answer yes), and opens it through <code>sudo</code> as above
+(<code>seamlessd approve &lt;id&gt; --session &lt;session id&gt; --for &lt;duration&gt; --digest &lt;facts digest&gt; [--release]</code>).</p>
 <p>Exit status: 0 when a request was approved or denied, when nothing changed,
 and when nothing is waiting; 1 on any error, including a request that is no
 longer pending (and 2, as everywhere, for a command line it cannot parse).</p>

@@ -98,7 +98,8 @@ type ConversationInput struct {
 	// none: kept only when it names a live session working in Project, and
 	// the answer is the same either way.
 	Counterpart string
-	// Duration is one of Durations, "" for the default (ForSession).
+	// Duration is one of ConversationDurations, "" for the default
+	// (ConversationDefault).
 	Duration string
 	// Reason is the asker's own words, at most store.MaxAccessReasonRunes.
 	Reason string
@@ -134,11 +135,11 @@ func (s *Service) requestConversation(ctx context.Context, in ConversationInput)
 	}
 	duration := in.Duration
 	if duration == "" {
-		duration = ForSession
+		duration = ConversationDefault
 	}
-	if !slices.Contains(Durations, duration) {
+	if !slices.Contains(ConversationDurations, duration) {
 		return store.BoardConversation{}, false, fmt.Errorf("%w %q: valid values are %s", ErrDuration, duration,
-			strings.Join(Durations, ", "))
+			strings.Join(ConversationDurations, ", "))
 	}
 	reason := strings.TrimSpace(in.Reason)
 	if utf8.RuneCountInString(reason) > store.MaxAccessReasonRunes {
@@ -247,8 +248,8 @@ type ConversationFacts struct {
 	Isolation string `json:"isolation"`
 	// Reason is the requester's own words.
 	Reason string `json:"reason"`
-	// Duration is what the requester asked; Durations the choices, the
-	// default first; MaxLease the cap.
+	// Duration is what the requester asked, which the owner's choice starts
+	// at; Durations the choices (ConversationDurations); MaxLease the cap.
 	Duration  string            `json:"duration"`
 	Durations []string          `json:"durations"`
 	MaxLease  string            `json:"max_lease"`
@@ -321,7 +322,7 @@ func (s *Service) ConversationFacts(ctx context.Context, id string) (Conversatio
 func (s *Service) conversationFacts(ctx context.Context, c store.BoardConversation) (ConversationFacts, error) {
 	db, now := s.cfg.DB, s.cfg.Now()
 	f := ConversationFacts{ID: c.ID, Short: c.Short(), State: c.StateAt(now), Project: c.Project, Reason: c.Reason,
-		Duration: c.Duration, Durations: slices.Clone(Durations), MaxLease: s.leaseCap().String(),
+		Duration: c.Duration, Durations: slices.Clone(ConversationDurations), MaxLease: s.leaseCap().String(),
 		Suggested: c.Suggested, Limits: s.ConversationLimits(), Release: c.Release, ReleaseLine: ConversationReleaseLine(c.Project),
 		Proof: c.ApprovedProof, RequestedAt: c.RequestedAt, ExpiresAt: c.RequestExpiresAt, OpenedAt: c.OpenedAt,
 		EndedAt: c.EndedAt, EndReason: c.EndReason, Messages: c.Messages, Bytes: c.Bytes}
@@ -390,7 +391,7 @@ func (s *Service) ConversationLimits() store.BoardConversationLimits {
 // session working in the project is store.ErrBoardConversationInvalid.
 func (s *Service) ConversationOpenHash(ctx context.Context, id, counterpart, duration string, release bool) (string, error) {
 	const op = "approval.ConversationOpenHash"
-	if _, err := s.LeaseLength(duration); err != nil {
+	if _, err := s.ConversationLength(duration); err != nil {
 		return "", fmt.Errorf("%s: %w", op, err)
 	}
 	c, err := store.BoardConversationByID(ctx, s.cfg.DB, id)
@@ -450,7 +451,7 @@ func (s *Service) ApproveConversation(ctx context.Context, d ConversationDecisio
 	if err := refuseRestricted(ctx); err != nil {
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 	}
-	length, err := s.LeaseLength(d.Duration)
+	length, err := s.ConversationLength(d.Duration)
 	if err != nil {
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 	}

@@ -36,7 +36,7 @@ import (
 // runs as that account before it commits anything.
 
 const approveUsage = `usage: seamlessd approve <request> --for <session|1h|4h> --digest <facts digest> [--access <read-only|read-write>]
-       seamlessd approve <conversation> --session <session id> --for <session|1h|4h> --digest <facts digest> [--release]
+       seamlessd approve <conversation> --session <session id> --for <session|1h|2h|4h> --digest <facts digest> [--release]
        seamlessd approve <request|conversation> --deny
 
 Approves (or denies) an access request for a locked project, or -- with
@@ -172,7 +172,8 @@ func approve(ctx context.Context, svc *approval.Service, out io.Writer, args []s
 func approveWith(ctx context.Context, svc *approval.Service, grants *approval.Grants, out io.Writer, args []string) error {
 	fs := flag.NewFlagSet("approve", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	duration := fs.String("for", "", "the lease's duration: "+strings.Join(approval.Durations, ", "))
+	duration := fs.String("for", "", "the lease's duration: "+strings.Join(approval.Durations, ", ")+
+		"; a conversation's: "+strings.Join(approval.ConversationDurations, ", "))
 	digest := fs.String("digest", "", "the digest of the facts the owner was shown")
 	accessChoice := fs.String("access", "", "a grant's access: read-only (the default) or read-write, where it offers the choice")
 	counterpart := fs.String("session", "", "a conversation's: the session picked in its project, by id")

@@ -180,7 +180,7 @@ func (s *Service) boardConversationPage(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	d := bcPageData{F: f, Requested: f.State == store.BoardConversationRequested,
-		Open: f.State == store.BoardConversationOpen, Ready: ready, Choices: durationChoices(f.MaxLease),
+		Open: f.State == store.BoardConversationOpen, Ready: ready, Choices: durationChoicesOf(f.Durations, f.MaxLease),
 		CapNote: axCapNote(f.MaxLease), Action: boardConversationsPath + c.ID, Terminal: "seam approve " + f.Short}
 	d.Selected = f.Duration
 	if offered := axOfferedDuration(d.Selected, d.Choices); offered.Value != "" {

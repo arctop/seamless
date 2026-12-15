@@ -14771,7 +14771,9 @@ on and access requests on (`isolation.requests`, or family fences).
 1. **An agent asks.** `board_conversation action=request project=example-co-vault
    reason="compare the rotation notes"` asks you for a conversation with a
    session working in that project; `counterpart=` may suggest one, and
-   `duration=` asks for `session` (the default), `1h` or `4h`. It is refused
+   `duration=` asks for `1h`, `2h` (the default), `4h` or `session` (until
+   either session ends). An access request keeps its own choices
+   (`session`, `1h`, `4h`). It is refused
    for the agent's own unit (`board_post` already carries text there), and a
    restricted account may ask only for a project its entry lists under
    `control` or `grantable` - any other answers as a project that does not
@@ -14779,7 +14781,8 @@ on and access requests on (`isolation.requests`, or family fences).
 2. **You decide.** The request's page (from the console's Board screen) or
    `seam approve C-7F3K` in a terminal of your own shows the request, the
    agent's words labeled as its own, the live sessions working in the project
-   to pick from, the duration (capped by `peer_auth.max_lease`), the limits,
+   to pick from, the duration (starting at what the agent asked, capped by
+   `peer_auth.max_lease`), the limits,
    and the **release** choice, unchecked. You open it with a passkey on the
    console, or with `seam approve`, which commits through `sudo` as the
    daemon's account - never from an agent, a restricted account, the
@@ -18679,7 +18682,7 @@ Ask the owner for a conversation with a session working in another project, acro
 |---|---|---|---|
 | `action` | string | **yes** | what to do. One of: `request`, `list`, `close`. |
 | `counterpart` | string | no | request: a session working in that project you suggest, by its name or id; the owner sees it as a suggestion and picks the session |
-| `duration` | string | no | request: how long you ask for: session (until either session ends, the default), 1h or 4h; each capped by the owner's max_lease. One of: `session`, `1h`, `4h`. |
+| `duration` | string | no | request: how long you ask for: 1h, 2h (the default), 4h or session (until either session ends); each capped by the owner's max_lease, and the owner picks the length. One of: `session`, `1h`, `2h`, `4h`. |
 | `id` | string | no | close: the conversation's id (or its short id, C-XXXX) |
 | `project` | string | no | request: the project to talk into |
 | `reason` | string | no | request: why, in your own words, at most 200 characters; the owner sees it labeled as yours |
@@ -20049,6 +20052,19 @@ warnings.
 `--passkey` opens the page with `--access`'s choice (`?access=read-write`) as
 well as `--for`'s. A move is approved here or with a passkey; Touch ID does
 not approve one.
+
+A board conversation request (`C-7F3K`, from an agent's
+[`board_conversation`](/guides/message-board/#conversations-across-a-fence))
+is decided here too: `seam approve C-7F3K` shows its facts, lists the live
+sessions working in the project to pick from, and then offers its own
+durations: `session`, `1h`, `2h` and `4h`, capped by `peer_auth.max_lease` as
+above. Enter takes what the agent asked, `2h` unless it asked otherwise, or the
+longest the cap leaves when it asked for more. `--for` takes any of the four.
+An access request keeps its three, `session`, `1h` and `4h`. It then asks
+whether to release what the requester hears into its own home's unit (no
+unless you answer yes), and opens it through `sudo` as above
+(`seamlessd approve <id> --session <session id> --for <duration> --digest
+<facts digest> [--release]`).
 
 Exit status: 0 when a request was approved or denied, when nothing changed,
 and when nothing is waiting; 1 on any error, including a request that is no
@@ -22211,7 +22227,8 @@ in your own terminal.
 
 ```bash
 seamlessd approve <request> --for <session|1h|4h> --digest <facts digest> [--access <read-only|read-write>]
-seamlessd approve <request> --deny
+seamlessd approve <conversation> --session <session id> --for <session|1h|2h|4h> --digest <facts digest> [--release]
+seamlessd approve <request|conversation> --deny
 ```
 
 The terminal approval path's commit for an access request to a locked
@@ -22257,6 +22274,13 @@ cc/08eb9006-5c473accb1746e1b@example-hr.`, with `; its lock is open to it
 until ...` for a locked project, whose lease the same approval records. A
 denied move answers `Denied R-7F3K: the agent stays in example-ops, and
 example-hr stays closed to it.`
+
+A board conversation request (`C-7F3K`) is opened with the session picked in
+its project (`--session`, by id) for `--for` - until either session ends (at
+most `peer_auth.max_lease`), one, two or four hours: a conversation's choices,
+where an access request has no two hours - and `--release` also lets the
+requester write what it hears into its own home's unit. `seam approve C-7F3K`
+supplies them all.
 
 ## seamlessd devices {#seamlessd_devices}
 
