@@ -400,13 +400,14 @@ var errBoardHeardUnjudged = errors.New("the recipient's clearance is not judged 
 // adds (store.RecordHeldDelivery): m's held label, on every holder of rec's
 // conversation -- under peer_auth the agent process of this request's chain
 // that is rec's as the conversation's party (boardPartyHop), and always its
-// conversation and its own session -- and, with the release, a flow from each entry of the
-// conversation's project's own label into each project of the requester's
-// home's unit (store.BoardConversationRelease): any other entry the sender
-// held grows the label and clears nothing. It refuses (and so the message is
-// not shown) when the recipient's clearance is not judged here: under
-// peer_auth a view no chain holds, or a chain that is not rec's process tree
-// as the party; without a View, access requests off.
+// conversation and its own session -- and, with the release, a flow from
+// each entry of the conversation's project's own label into each project of
+// the requester's home's unit (store.BoardConversationRelease): any other
+// entry the sender held grows the label and clears nothing. The call in ctx
+// then keeps no text in its tool.call event (withholdCallText). It refuses
+// (and so the message is not shown) when the recipient's clearance is not
+// judged here: under peer_auth a view no chain holds, or a chain that is not
+// rec's process tree as the party; without a View, access requests off.
 func (s *Server) boardHeard(ctx context.Context, rec core.Session, m store.BoardMessage) error {
 	c, err := store.BoardConversationByID(ctx, s.cfg.DB, m.Conversation)
 	if err != nil {
@@ -447,9 +448,18 @@ func (s *Server) boardHeard(ctx context.Context, rec core.Session, m store.Board
 			return err
 		}
 	}
-	return store.RecordHeldDelivery(ctx, s.cfg.DB, store.HeldDelivery{Holders: holders, Entries: m.Held,
+	if err := store.RecordHeldDelivery(ctx, s.cfg.DB, store.HeldDelivery{Holders: holders, Entries: m.Held,
 		ReleaseFrom: releaseFrom, ReleaseTo: releaseTo, Via: store.HeldViaConversation, Ref: c.ID,
-		SessionID: rec.ID}, s.now())
+		SessionID: rec.ID}, s.now()); err != nil {
+		return err
+	}
+	// The call that shows it -- a tool result it is appended to, board_read's
+	// answer -- carries the counterpart's words, and its clearance was judged
+	// when it started, before this delivery grew the label: its tool.call
+	// event keeps none of its text (DA-T7b C3). A hook's injection judges its
+	// clearance when it records, after the delivery (hooks eventRef).
+	withholdCallText(ctx)
+	return nil
 }
 
 // boardAgentHop is the key of the hop of v's chain that rec's conversation's

@@ -677,7 +677,9 @@ conversation's request is <code>agent</code>, <code>low</code>; its opening <cod
 with the release, which lets what the requester hears of the project into its
 own unit); its
 close <code>auth</code>, <code>low</code>; its expiry <code>agent</code>, <code>low</code>; each <code>success</code>. None carries the
-requester's words or a message's text. Refusals
+requester's words or a message's text, and the <code>tool.call</code> of a call that
+delivers a conversation's message keeps no arguments or result
+(<code>withheld: true</code>). Refusals
 are coalesced per sender session and reason: at most one event in 10 seconds,
 the refusals in between counted in the next one's <code>suppressed</code>. Every frame
 also carries <code>event_id</code> and <code>item_id</code> (the message, where there is one), as
