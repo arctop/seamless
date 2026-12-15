@@ -702,7 +702,7 @@ Never the sentence, and never your argument as you sent it:
 | `receipted` | You already sent its receipt: a filing comes before the receipt |
 | `expired` | The warrant's `expires_at` has passed: a claim files its task before then or not at all, so send a `refused` receipt and the requester asks again |
 | `not_filing_action` | Its `catalog/action` is not one of `file_tasks.actions` |
-| `already_filed` | A task was filed for it already: a warrant files one task, once |
+| `already_filed` | A task was filed for it already: a warrant files one task, once. The error names that task, and it answers before `expired`, so a retry after a lost answer learns the task it filed even past the expiry |
 | `destination` | Its `project` is not one `file_tasks.into` lists, is the global scope, or at this request is locked, confidential or sealed, a fenced family's member, or not a registered project |
 | `size` | The title is empty or over 200 bytes, or the body over `max_body_bytes` |
 | `params` | Its params are not a task: a missing or mistyped field, a field a task does not take, `body` with `body_lines`, a title with a character no task title takes, or a plan that is no plan slug |

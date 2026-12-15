@@ -763,3 +763,17 @@ func TestAudit_ClaimedWarrantFilesLongAfterItsExpiry(t *testing.T) {
 	r.clock.advance(r.warrant(late).ExpiresAt.Sub(r.clock.Now()))
 	r.refusedWith(late, store.FilingExpired)
 }
+
+// A task filed already answers before the expiry: an executor that filed,
+// lost the answer and asks again after the warrant expired is told the task
+// it filed (already_filed), never expired, so its retry is idempotent.
+func TestFileTask_RetryAfterTheExpiryLearnsTheTaskItFiled(t *testing.T) {
+	r := newFGRig(t)
+	id := r.asked(fgParams(fgTracker))
+	f, err := r.file(id)
+	require.NoError(t, err)
+	r.clock.advance(r.warrant(id).ExpiresAt.Sub(r.clock.Now()) + time.Hour)
+	require.Equal(t, store.WarrantClaimed, r.warrant(id).State, "no receipt was sent")
+	err = r.refusedWith(id, store.FilingAlreadyFiled)
+	require.Contains(t, err.Error(), f.Task.ID)
+}

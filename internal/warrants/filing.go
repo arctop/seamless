@@ -92,13 +92,15 @@ type Filed struct {
 // for (tasks_file). The steps, each refusing with its reason code: the caller
 // is an executor whose entry has file_tasks (not_filing_action); the warrant
 // is addressed to it and claimed by it (not_claimed) with no receipt yet
-// (receipted) and not expired (expired); its catalog/action is one of
-// file_tasks.actions (not_filing_action); no task was filed for it
-// (already_filed); its params are a task (params) within the limits (size);
-// the destination is one file_tasks.into lists and the owner has not locked
-// (destination); and, inside the filing's transaction, the destination is a
-// registered open project in no fenced family (destination), the warrant
-// still claimed, unexpired and unfiled, and with file_tasks.under set a valid
+// (receipted); no task was filed for it (already_filed, which names the task:
+// it answers before the expiry, so an executor that filed, lost the answer and
+// asks again after the warrant expired learns the task it filed); the warrant
+// is not expired (expired); its catalog/action is one of file_tasks.actions
+// (not_filing_action); its params are a task (params) within the limits
+// (size); the destination is one file_tasks.into lists and the owner has not
+// locked (destination); and, inside the filing's transaction, the destination
+// is a registered open project in no fenced family (destination), the warrant
+// still claimed, unfiled and unexpired, and with file_tasks.under set a valid
 // signed scope warrant of that action covers the destination
 // (no_valid_chain).
 func (s *Service) FileTask(ctx context.Context, id string) (Filed, error) {
@@ -133,6 +135,16 @@ func (s *Service) FileTask(ctx context.Context, id string) (Filed, error) {
 	case w.State != store.WarrantClaimed || w.ClaimedBy != exec.Name:
 		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingNotClaimed,
 			"warrant %s is %s, not claimed by %s: claim it (warrant_claim) before filing its task", id, w.State, exec.Name))
+	}
+	// A task filed already answers before the expiry: a retry after a lost
+	// answer learns the task it filed, however late it comes.
+	if prior, filed, err := store.TaskFiledFor(ctx, s.cfg.DB, w.ID); err != nil {
+		return Filed{}, err
+	} else if filed {
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingAlreadyFiled,
+			"warrant %s already filed task %s: a warrant files one task, once", w.ID, prior))
+	}
+	switch {
 	case !now.Before(w.ExpiresAt):
 		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingExpired,
 			"warrant %s expired at %s: a claim files its task before the warrant expires; send a refused receipt, and "+
@@ -141,12 +153,6 @@ func (s *Service) FileTask(ctx context.Context, id string) (Filed, error) {
 		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingNotFilingAction,
 			"warrant %s is %s/%s, which is not one of %s's file_tasks.actions ([%s])", id, w.Catalog, w.Action, exec.Name,
 			strings.Join(ft.Actions, ", ")))
-	}
-	if prior, filed, err := store.TaskFiledFor(ctx, s.cfg.DB, w.ID); err != nil {
-		return Filed{}, err
-	} else if filed {
-		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingAlreadyFiled,
-			"warrant %s already filed task %s: a warrant files one task, once", w.ID, prior))
 	}
 	pw, err := warrant.ParseWarrant(w.Canonical)
 	if err != nil {
