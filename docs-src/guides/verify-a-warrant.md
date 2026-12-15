@@ -707,6 +707,7 @@ Never the sentence, and never your argument as you sent it:
 | `size` | The title is empty or over 200 bytes, or the body over `max_body_bytes` |
 | `params` | Its params are not a task: a missing or mistyped field, a field a task does not take, `body` with `body_lines`, a title with a character no task title takes, or a plan that is no plan slug |
 | `no_valid_chain` | `file_tasks.under` is set, and no valid signed scope warrant of that action lists the project (or `*`) in its `projects` |
+| `converse` | The requesting session has since talked with a project through its restricted entry's `converse` list: that tab has nothing filed for it, so send a `refused` receipt |
 
 The destination is judged at the call, not at the claim: a project the owner
 fences or locks in between refuses the filing. So is the expiry: file soon

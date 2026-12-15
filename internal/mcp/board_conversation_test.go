@@ -49,9 +49,10 @@ const (
 
 	bcHub    = "_example_hub"    // family-shaped: control [vault], grantable [ledger]
 	bcMember = "_example_member" // family-shaped, no control or grantable list
+	bcTalker = "_example_talker" // family-shaped: converse [vault, secret, tracker] alone
 )
 
-var bcUIDs = map[string]uint32{"owner": 501, bcHub: 560, bcMember: 561}
+var bcUIDs = map[string]uint32{"owner": 501, bcHub: 560, bcMember: 561, bcTalker: 562}
 
 type bcRig struct {
 	t     *testing.T
@@ -98,6 +99,7 @@ func newBCRig(t *testing.T, board, conversations bool, limits store.BoardConvers
 	pol, err := access.New(config.PeerAuth{Enabled: true, Owner: "owner", Restricted: []config.RestrictedAccount{
 		{Account: bcHub, Family: bcFamily, Control: []string{bcVault}, Grantable: []string{bcLedger}},
 		{Account: bcMember, Family: bcFamily},
+		{Account: bcTalker, Family: bcFamily, Converse: []string{bcVault, bcSecret, bcTracker}},
 	}}, func(name string) (access.Account, error) {
 		if uid, ok := bcUIDs[name]; ok {
 			return access.Account{UID: uid, Name: name}, nil

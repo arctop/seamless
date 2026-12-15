@@ -97,6 +97,28 @@ const boardConversationShortPrefix = "C-"
 // boardConversationMaxRows bounds one list.
 const boardConversationMaxRows = 500
 
+// BoardConversationReachConverse is the reach of a conversation a restricted
+// account asked for through its entry's converse list alone (migration 078):
+// a conversation into that project and nothing else of it. Its conditions are
+// fixed on the row and judged here as well as in the approval core: the open
+// hash binds the reach, the conversation lasts at most
+// BoardConverseMaxLength, it carries no release, and every event about it is
+// filed in its project, never in the requester's home
+// (BoardConversation.EventProject).
+const BoardConversationReachConverse = "converse"
+
+// BoardConverseMaxLength is the longest a converse conversation lasts,
+// whatever duration was chosen ("session" included) and before
+// peer_auth.max_lease, which may cut it shorter.
+const BoardConverseMaxLength = 2 * time.Hour
+
+// boardConverseDurations are the durations a converse request may ask for:
+// none longer than BoardConverseMaxLength.
+var boardConverseDurations = []string{"session", "1h", "2h"}
+
+// boardConverseWords is BoardConverseMaxLength in a refusal.
+const boardConverseWords = "two hours"
+
 var (
 	// ErrBoardConversationNotFound is an id that names no conversation.
 	ErrBoardConversationNotFound = errors.New("store: board conversation not found")
@@ -173,6 +195,23 @@ type BoardConversation struct {
 	Limits      BoardConversationLimits
 	// Messages and Bytes are what was posted into it.
 	Messages, Bytes int
+	// Reach is how the requester was let to ask: "" for every conversation
+	// but BoardConversationReachConverse.
+	Reach string
+}
+
+// Converse reports a conversation asked for through a converse list alone,
+// held to converse's conditions (BoardConversationReachConverse).
+func (c BoardConversation) Converse() bool { return c.Reach == BoardConversationReachConverse }
+
+// EventProject is the project every event about c is filed in: its project
+// for a converse conversation, whose record stays in that project alone, and
+// the requester's home for every other.
+func (c BoardConversation) EventProject() string {
+	if c.Converse() {
+		return c.Project
+	}
+	return c.Requester.Home
 }
 
 // Short is the conversation's short id for a person: C- and the last four
@@ -236,6 +275,9 @@ type BoardConversationRequest struct {
 	RequesterProcess string
 	// TTL is how long the request waits for the owner.
 	TTL time.Duration
+	// Reach is "" or BoardConversationReachConverse: a converse request asks
+	// for at most BoardConverseMaxLength.
+	Reach string
 }
 
 // boardConversationDurations are the durations a request may ask for, the
@@ -269,6 +311,12 @@ func RequestBoardConversation(ctx context.Context, db *sql.DB, in BoardConversat
 			ErrBoardConversationInvalid)
 	case in.TTL <= 0:
 		return BoardConversation{}, false, fmt.Errorf("%s: %w: no request time to live", op, ErrBoardConversationInvalid)
+	case in.Reach != "" && in.Reach != BoardConversationReachConverse:
+		return BoardConversation{}, false, fmt.Errorf("%s: %w: reach %q", op, ErrBoardConversationInvalid, in.Reach)
+	case in.Reach == BoardConversationReachConverse && !slices.Contains(boardConverseDurations, in.Duration):
+		return BoardConversation{}, false, fmt.Errorf("%s: %w: a conversation asked for through converse lasts at most "+
+			"%s: duration %q: valid values are %s", op, ErrBoardConversationInvalid, boardConverseWords, in.Duration,
+			strings.Join(boardConverseDurations, ", "))
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -306,9 +354,9 @@ func RequestBoardConversation(ctx context.Context, db *sql.DB, in BoardConversat
 	expires := now.Add(in.TTL)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO board_conversations (id, state, project, reason, duration,
 		suggested_session, challenge, requested_at, request_expires_at, requester_session, requester_account,
-		requester_home, requester_process) VALUES (?, 'requested', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		requester_home, requester_process, reach) VALUES (?, 'requested', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, in.Project, in.Reason, in.Duration, in.Suggested, challenge, at, core.FormatTime(expires),
-		in.Requester.Session, in.Requester.Account, in.Requester.Home, in.RequesterProcess); err != nil {
+		in.Requester.Session, in.Requester.Account, in.Requester.Home, in.RequesterProcess, in.Reach); err != nil {
 		return BoardConversation{}, false, fmt.Errorf("%s: insert: %w", op, err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -316,7 +364,7 @@ func RequestBoardConversation(ctx context.Context, db *sql.DB, in BoardConversat
 	}
 	c = BoardConversation{ID: id, State: BoardConversationRequested, Project: in.Project, Reason: in.Reason,
 		Duration: in.Duration, Suggested: in.Suggested, Challenge: challenge, RequestedAt: now.UTC(),
-		RequestExpiresAt: expires.UTC(), Requester: in.Requester, RequesterProcess: in.RequesterProcess}
+		RequestExpiresAt: expires.UTC(), Requester: in.Requester, RequesterProcess: in.RequesterProcess, Reach: in.Reach}
 	return c, true, nil
 }
 
@@ -339,19 +387,25 @@ type BoardConversationDecision struct {
 // with counterpart, for duration, with or without the release, under limits:
 // the SHA-256 of the RFC 8785 form of everything the owner is shown -- the
 // request (its id, challenge, project and the requester's words), both
-// sessions with their accounts and homes, and the choices. A proof over it
-// cannot be lifted onto another counterpart, duration, release or request.
+// sessions with their accounts and homes, and the choices -- and a converse
+// conversation's reach, so a proof over one is never a proof over the other.
+// A proof over it cannot be lifted onto another counterpart, duration,
+// release or request.
 func BoardConversationOpenHash(c BoardConversation, counterpart BoardConversationParty, duration string, release bool,
 	limits BoardConversationLimits) (string, error) {
 	party := func(p BoardConversationParty) map[string]any {
 		return map[string]any{"session": p.Session, "account": p.Account, "home": p.Home}
 	}
-	b, err := jcs.Encode(map[string]any{
+	facts := map[string]any{
 		"v": 1, "id": c.ID, "challenge": hex.EncodeToString(c.Challenge), "project": c.Project, "reason": c.Reason,
 		"requester": party(c.Requester), "counterpart": party(counterpart), "duration": duration, "release": release,
 		"limits": map[string]any{"max_messages": limits.MaxMessages, "max_bytes": limits.MaxBytes,
 			"max_text_bytes": limits.MaxTextBytes},
-	})
+	}
+	if c.Reach != "" {
+		facts["reach"] = c.Reach
+	}
+	b, err := jcs.Encode(facts)
 	if err != nil {
 		return "", fmt.Errorf("store.BoardConversationOpenHash: %w", err)
 	}
@@ -388,16 +442,28 @@ func boardConversationCounterpartQ(ctx context.Context, q rowQuerier, c BoardCon
 		return BoardConversationParty{}, fmt.Errorf("%w: session %s is not a live session working in %s",
 			ErrBoardConversationInvalid, session, c.Project)
 	}
+	if c.Converse() && p.Account != "" {
+		// A converse conversation's other side is a session the owner works
+		// in: never a restricted account's agent.
+		return BoardConversationParty{}, fmt.Errorf("%w: session %s is account %s's: a conversation asked for "+
+			"through converse is opened only with a session of the owner's own account", ErrBoardConversationInvalid,
+			session, p.Account)
+	}
 	return p, nil
 }
 
 // BoardConversationCandidates returns the live sessions working in c's
 // project that the owner may pick, oldest first: every active session there
-// but the requester.
+// but the requester -- of a converse conversation, only the owner's own
+// account's (boardConversationCounterpartQ).
 func BoardConversationCandidates(ctx context.Context, db *sql.DB, c BoardConversation) ([]core.Session, error) {
 	var out []core.Session
+	ownerOnly := ""
+	if c.Converse() {
+		ownerOnly = " AND account = ''"
+	}
 	err := eachRowArgs(ctx, db, `SELECT `+sessionCols+` FROM sessions WHERE project_slug = ? AND status = 'active'
-		AND id <> ? ORDER BY created_at, id LIMIT ?`, []any{c.Project, c.Requester.Session, boardConversationMaxRows},
+		AND id <> ?`+ownerOnly+` ORDER BY created_at, id LIMIT ?`, []any{c.Project, c.Requester.Session, boardConversationMaxRows},
 		func(rows *sql.Rows) error {
 			sess, err := scanSession(rows)
 			if err != nil {
@@ -445,6 +511,18 @@ func OpenBoardConversation(ctx context.Context, db *sql.DB, id string, d BoardCo
 	if c.State != BoardConversationRequested || !now.Before(c.RequestExpiresAt) {
 		return BoardConversation{}, fmt.Errorf("%s: %w: %s is %s", op, ErrBoardConversationNotPending, c.Short(),
 			c.stateWord(now))
+	}
+	if c.Converse() {
+		// Converse's conditions, judged against the row itself: no release,
+		// and no length past the cap, whichever path decided.
+		switch {
+		case d.Release:
+			return BoardConversation{}, fmt.Errorf("%s: %w: a conversation asked for through converse carries no "+
+				"release", op, ErrBoardConversationInvalid)
+		case d.Length > BoardConverseMaxLength || !slices.Contains(boardConverseDurations, d.Duration):
+			return BoardConversation{}, fmt.Errorf("%s: %w: a conversation asked for through converse lasts at most %s",
+				op, ErrBoardConversationInvalid, boardConverseWords)
+		}
 	}
 	if ok, err := boardSessionsActive(ctx, tx, c.Requester.Session); err != nil {
 		return BoardConversation{}, fmt.Errorf("%s: %w", op, err)
@@ -830,7 +908,7 @@ const boardConversationCols = `c.id, c.state, c.project, c.reason, c.duration, c
 	c.requested_at, c.request_expires_at, c.requester_session, c.requester_account, c.requester_home,
 	c.requester_process, c.counterpart_session, c.counterpart_account, c.counterpart_home, c.release,
 	c.approved_proof, c.approved_by, c.decided_at, c.opened_at, c.expires_at, c.ended_at, c.end_reason, c.ended_by,
-	c.end_recorded_at, c.max_messages, c.max_bytes, c.max_text_bytes, c.messages, c.bytes`
+	c.end_recorded_at, c.max_messages, c.max_bytes, c.max_text_bytes, c.messages, c.bytes, c.reach`
 
 func scanBoardConversation(r rowScanner) (BoardConversation, error) {
 	var (
@@ -843,7 +921,7 @@ func scanBoardConversation(r rowScanner) (BoardConversation, error) {
 		&requestExpires, &c.Requester.Session, &c.Requester.Account, &c.Requester.Home, &c.RequesterProcess,
 		&c.Counterpart.Session, &c.Counterpart.Account, &c.Counterpart.Home, &release, &c.ApprovedProof,
 		&c.ApprovedBy, &decided, &opened, &expires, &ended, &c.EndReason, &c.EndedBy, &recorded,
-		&c.Limits.MaxMessages, &c.Limits.MaxBytes, &c.Limits.MaxTextBytes, &c.Messages, &c.Bytes); err != nil {
+		&c.Limits.MaxMessages, &c.Limits.MaxBytes, &c.Limits.MaxTextBytes, &c.Messages, &c.Bytes, &c.Reach); err != nil {
 		return BoardConversation{}, err
 	}
 	var err error
@@ -911,9 +989,11 @@ func eachRowArgs(ctx context.Context, q rowQuerier, query string, args []any, fn
 // request (board.conversation_requested), its opening
 // (board.conversation_opened), its end at expires_at
 // (board.conversation_expired), or any other end (board.conversation_closed,
-// with the reason). It is filed under the requester's session and home, and
-// carries ids, both sessions and accounts, the project, times and counts,
-// never the requester's words or a message's.
+// with the reason). It is filed under the requester's session, in the
+// requester's home -- or, for a converse conversation, in its project alone
+// (EventProject) -- and carries ids, both sessions and accounts, the
+// project, times and counts, and a converse conversation's reach; never the
+// requester's words or a message's.
 func BoardConversationEvent(kind core.EventKind, c BoardConversation) core.Event {
 	payload := map[string]any{
 		"conversation": c.ID, "project": c.Project, "state": c.State,
@@ -934,7 +1014,10 @@ func BoardConversationEvent(kind core.EventKind, c BoardConversation) core.Event
 		payload["ended_at"] = c.EndedAt
 		payload["end_reason"] = c.EndReason
 	}
-	return core.Event{Kind: kind, SessionID: c.Requester.Session, ProjectSlug: c.Requester.Home, ItemID: c.ID,
+	if c.Reach != "" {
+		payload["reach"] = c.Reach
+	}
+	return core.Event{Kind: kind, SessionID: c.Requester.Session, ProjectSlug: c.EventProject(), ItemID: c.ID,
 		Payload: payload}
 }
 

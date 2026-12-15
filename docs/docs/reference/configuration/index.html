@@ -581,6 +581,21 @@ project is never granted. New after v0.12.7: an earlier release refuses <code>gr
 when it loads.</p>
 </li>
 <li>
+<p>A family-shaped entry may also list <code>converse: [&lt;slug&gt;, ...]</code>: confidential
+or sealed projects that one of its agent tabs may ask you for a board
+conversation into, and nothing else of them - no reach, no control view,
+no grant. Each conversation opens only by your passkey or <code>seam approve</code>,
+with a session of your own account, for at most two hours (<code>1h</code>
+preselected), with no release, and is recorded in that project alone; the
+tab that talked stays confined to it, after the conversation too
+(<a href="../../guides/family-fences/#converse">converse</a>). It needs <code>family</code> and names
+no project any other list of the entry names, <code>control</code> and <code>grantable</code>
+included. New after v0.13.0: an earlier release refuses <code>converse</code> when it
+loads. Every start records <code>access.reach_changed</code> for an entry's <code>control</code>,
+<code>grantable</code> or <code>converse</code> list that changed since the last
+(<a href="../../guides/security-monitor/#restricted-entry-lists">security monitor</a>).</p>
+</li>
+<li>
 <p><code>passkeys.rp_id</code> and <code>passkeys.origins</code> name the WebAuthn relying party of
 the owner's approver passkeys (<a href="../../reference/cli-seamlessd/#seamlessd_approvers">seamlessd approvers</a>).
 Unset, a TLS install whose <code>server_url</code> names a host uses that exact host as
@@ -2141,6 +2156,13 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # then writes nowhere. Needs family; never</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # a project compartments, open or</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # open_read names, and never a sealed one</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #     converse: [example-co-safe]      # a board conversation you open each time</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # (a passkey or seam approve), with a</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # session of yours there, at most 2h, no</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # release, and nothing else of it; the tab</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # that talked stays confined to it. Needs</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # family; never a project another list</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # names, control and grantable included</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #   - account: _example_dispatch</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     family: example-co</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     control: [example-co-vault]      # task metadata only, never content</span><span class="w">
@@ -2149,10 +2171,11 @@ rejected until one is set - <code>seamlessd doctor</code> reports it as a warnin
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #     board_direct: true               # its sessions and any account&#39;s name</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # each other on the message board in</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   #                                      # the family&#39;s plain members</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control, open, open_read, tighten and board_direct need</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # family; family and open_read never appear with only; no project is under</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # both compartments and control, nor under open_read and any of open,</span><span class="w">
-</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control and grantable. Each agent tree writes only where</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # compartments, control, open, open_read, grantable, converse, tighten and</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # board_direct need family; family and open_read never appear with only; no</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # project is under both compartments and control, nor under open_read and</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # any of open, compartments, control and grantable, nor under converse and</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c">#   # any other list. Each agent tree writes only where</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # everything it read is cleared to go; an open_read project takes no write,</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   # session or message of the account&#39;s, a standing flow&#39;s included.</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="c">#   restricted: []</span><span class="w">

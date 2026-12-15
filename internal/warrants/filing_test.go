@@ -411,7 +411,7 @@ func TestFileTask_Refusals(t *testing.T) {
 // The closed set of codes is the one the guides document.
 func TestFileTask_RefusalCodesAreClosed(t *testing.T) {
 	require.Equal(t, []string{"not_claimed", "receipted", "expired", "not_filing_action", "already_filed", "destination",
-		"size", "params", "no_valid_chain"}, store.FilingRefusalCodes)
+		"size", "params", "no_valid_chain", "converse"}, store.FilingRefusalCodes)
 }
 
 // Only a filing executor files: a requester is no executor, and an executor

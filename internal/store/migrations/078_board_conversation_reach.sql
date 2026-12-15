@@ -1,0 +1,15 @@
+-- A board conversation's reach (store board_conversations.go; peer_auth
+-- restricted entries' converse list): how its requester was let to ask.
+-- 'converse' is a restricted account asking for a project its entry lists
+-- under converse alone -- a conversation, and nothing else of that project.
+-- Such a conversation is held to converse's conditions, fixed on the row when
+-- it is filed and bound into the owner's open hash: the owner opens each one,
+-- it lasts at most two hours, it carries no release, and every event about
+-- it is filed in the project asked into, never the requester's home. '' for
+-- every other conversation, which keeps the ordinary rules.
+--
+-- Additive only: one new column with a default, which the previous release
+-- never reads (its statements name their columns). ADD COLUMN cannot run
+-- twice: a database whose migration record was cut back below this one finds
+-- the column there (Present) and moves on.
+ALTER TABLE board_conversations ADD COLUMN reach TEXT NOT NULL DEFAULT '' CHECK (reach IN ('', 'converse'));

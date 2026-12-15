@@ -277,8 +277,10 @@ on and access requests on (`isolation.requests`, or family fences).
    (`session`, `1h`, `4h`). It is refused
    for the agent's own unit (`board_post` already carries text there), and a
    restricted account may ask only for a project its entry lists under
-   `control` or `grantable` - any other answers as a project that does not
-   exist. A sealed project may be asked for: your approval is the way in.
+   `control`, `grantable` or `converse` - any other answers as a project that
+   does not exist. A sealed project may be asked for: your approval is the way
+   in. One asked for through `converse` alone is held to tighter conditions
+   (below).
 2. **You decide.** `seam approve --watch` announces each new request in your
    terminal, and `seam board conversations` lists them all, as the Board
    screen does. The request's page (from the console's Board screen) or
@@ -335,6 +337,18 @@ message - a result it is appended to, or `board_read` - is recorded with its
 tool and outcome only (`withheld: true`), since its words would otherwise sit
 in the recipient's home's record. A prompt's injection that carries one is
 recorded the same way wherever the recipient may not write what it heard.
+
+**A conversation asked for through `converse`.** A restricted entry's
+[`converse` list](https://thereisnospoon.org/docs/guides/family-fences/#converse) names projects its agent
+tabs may talk to and nothing else. Such a conversation offers `session`, `1h`
+and `2h`, starts at `1h` whatever the agent asked for, and lasts at most two
+hours; it offers no release, and opens only with a session of your own
+account. Its record and every event about it are filed in the project it went
+into, never in the asking tab's home. The asking tab then stays confined for
+good: it sends nothing on the board anywhere but into that project, asks for
+no other conversation and requests no warrant, after the conversation ends as
+well. Start a new tab for other work. The agent's own transcript keeps what it
+was told; Seamless does not reach into it.
 
 Each conversation also has its own limits: `board.conversation_max_messages`
 (200) and `board.conversation_max_bytes` (262144), both ways together, besides

@@ -83,27 +83,33 @@ type reachRule struct {
 	openRead []string
 	// grantable are the projects one agent tab may ask the owner for
 	// (tabgrant.go), sorted.
-	grantable   []string
+	grantable []string
+	// converse are the projects one agent tab may ask the owner for a board
+	// conversation with, and nothing else (ConversationAsks, ConverseOnly):
+	// they are in no other list, and add nothing to the reach.
+	converse    []string
 	tighten     bool
 	boardDirect bool
 }
 
 // shapeFields is an entry's shape as the config holds it, for newReachRule.
 type shapeFields struct {
-	exclude, only                                    []string
-	family                                           string
-	compartments, control, open, openRead, grantable []string
-	tighten, boardDirect                             bool
+	exclude, only                                              []string
+	family                                                     string
+	compartments, control, open, openRead, grantable, converse []string
+	tighten, boardDirect                                       bool
 }
 
 func restrictedShape(e config.RestrictedAccount) shapeFields {
 	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
-		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, tighten: e.Tighten, boardDirect: e.BoardDirect}
+		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, converse: e.Converse,
+		tighten: e.Tighten, boardDirect: e.BoardDirect}
 }
 
 func relayShape(e config.RelayRestricted) shapeFields {
 	return shapeFields{exclude: e.Exclude, only: e.Only, family: e.Family, compartments: e.Compartments,
-		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, tighten: e.Tighten, boardDirect: e.BoardDirect}
+		control: e.Control, open: e.Open, openRead: e.OpenRead, grantable: e.Grantable, converse: e.Converse,
+		tighten: e.Tighten, boardDirect: e.BoardDirect}
 }
 
 func newReachRule(f shapeFields) reachRule {
@@ -119,6 +125,7 @@ func newReachRule(f shapeFields) reachRule {
 		r.compartments, r.control, r.open = sortedSlugs(f.compartments), sortedSlugs(f.control), sortedSlugs(f.open)
 		r.openRead = sortedSlugs(f.openRead)
 		r.grantable = sortedSlugs(f.grantable)
+		r.converse = sortedSlugs(f.converse)
 	}
 	return r
 }
@@ -836,8 +843,9 @@ type RestrictedEntry struct {
 	Exclude []string // sorted
 	Only    []string // sorted
 	// Family is a family-shaped entry's fenced family ("" for every other
-	// entry); Compartments, Control, Open, OpenRead and Grantable its lists,
-	// sorted, Tighten whether it may confirm the family's pure tightenings,
+	// entry); Compartments, Control, Open, OpenRead, Grantable and Converse
+	// its lists, sorted, Tighten whether it may confirm the family's pure
+	// tightenings,
 	// and BoardDirect whether its sessions and other accounts' address each
 	// other by name on the board inside the family's plain members.
 	Family       string
@@ -846,6 +854,7 @@ type RestrictedEntry struct {
 	Open         []string
 	OpenRead     []string
 	Grantable    []string
+	Converse     []string
 	Tighten      bool
 	BoardDirect  bool
 	Disabled     bool
@@ -879,7 +888,8 @@ func (p *Policy) RestrictedEntries() []RestrictedEntry {
 func restrictedEntry(a Account, relay string, rule reachRule, disabled bool) RestrictedEntry {
 	e := RestrictedEntry{Account: a, Relay: relay, Only: slices.Clone(rule.only), Family: rule.family,
 		Compartments: slices.Clone(rule.compartments), Control: slices.Clone(rule.control), Open: slices.Clone(rule.open),
-		OpenRead: slices.Clone(rule.openRead), Grantable: slices.Clone(rule.grantable), Tighten: rule.tighten, BoardDirect: rule.boardDirect, Disabled: disabled}
+		OpenRead: slices.Clone(rule.openRead), Grantable: slices.Clone(rule.grantable), Converse: slices.Clone(rule.converse),
+		Tighten: rule.tighten, BoardDirect: rule.boardDirect, Disabled: disabled}
 	if len(rule.exclude) > 0 {
 		e.Exclude = slices.Sorted(maps.Keys(rule.exclude))
 	}

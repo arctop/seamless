@@ -593,7 +593,10 @@ the agent, supplies the facts you will see.
 - **An agent tab of a restricted account** asks the same way for a project its
   entry lists under `grantable`, and only for one
   ([tab grants](https://thereisnospoon.org/docs/guides/family-fences/#tab-grants)); it is refused, with
-  nothing filed, for any other project and for every sealed one.
+  nothing filed, for any other project and for every sealed one. A project
+  its entry lists under `converse` is never asked for this way: the tab may
+  only ask you for a [board conversation](https://thereisnospoon.org/docs/guides/family-fences/#converse)
+  into it.
 
 `access_request`, and `seam access request --json`, answer with `filed` (true
 when this call filed a new request, false when it found one waiting or the agent
@@ -1118,6 +1121,8 @@ What such an account reaches:
   `seam approve` in your own terminal grants it, to that tab alone and for a
   bounded time. The in-session Touch ID dialog is never offered for it: the
   approver key lives in your account, not the agent's.
+  Its `converse` list ([converse](https://thereisnospoon.org/docs/guides/family-fences/#converse)) gives no
+  approval of any kind: only a board conversation you open each time.
 
 It is known only through the socket. The kernel names it by its uid, exactly as
 it names you; it never holds the bearer key, and a TCP request is always yours.

@@ -47,7 +47,9 @@ type conversationFacts struct {
 	Project     string              `json:"project"`
 	Isolation   string              `json:"isolation"`
 	Reason      string              `json:"reason"`
+	Reach       string              `json:"reach"`
 	Duration    string              `json:"duration"`
+	Default     string              `json:"default"`
 	Durations   []string            `json:"durations"`
 	MaxLease    string              `json:"max_lease"`
 	Requester   conversationParty   `json:"requester"`
@@ -60,6 +62,7 @@ type conversationFacts struct {
 		MaxTextBytes int `json:"max_text_bytes"`
 	} `json:"limits"`
 	ReleaseLine string    `json:"release_line"`
+	NoRelease   bool      `json:"no_release"`
 	Line        string    `json:"line"`
 	ExpiresAt   time.Time `json:"expires_at"`
 	EndReason   string    `json:"end_reason"`
@@ -154,8 +157,11 @@ func approveConversation(ctx context.Context, e *env, cfg config.Config, daemon 
 		return fmt.Errorf("the daemon offered %q as a duration, which seamlessd approve could not take", duration)
 	}
 	fmt.Fprintln(e.stdout, "Release: "+printable(f.ReleaseLine)+".")
-	ans, _ := prompt(e, in, "Release what the requester hears into "+printable(f.Requester.Home)+"'s unit? [y/N] ")
-	release := strings.EqualFold(ans, "y") || strings.EqualFold(ans, "yes")
+	release := false
+	if !f.NoRelease { // a converse conversation carries none: nothing to ask
+		ans, _ := prompt(e, in, "Release what the requester hears into "+printable(f.Requester.Home)+"'s unit? [y/N] ")
+		release = strings.EqualFold(ans, "y") || strings.EqualFold(ans, "yes")
+	}
 
 	line := strings.Replace(printable(f.Line), "a session working in "+printable(f.Project), partyWords(*pick), 1)
 	fmt.Fprintf(e.stdout, "If approved: %s; for %s.\n", line, durationWords(duration, f.MaxLease))
@@ -181,13 +187,18 @@ func approveConversation(ctx context.Context, e *env, cfg config.Config, daemon 
 // request names none the daemon offers (approval.ConversationDefault).
 const conversationDefaultDuration = "2h"
 
-// conversationDefault is the duration an empty answer opens f for: what its
-// requester asked (2h unless it asked otherwise), as the console's page
-// starts at it. A fixed length max_lease leaves out grants what the cap
-// grants, so it reads as the longest one offered, as on the page.
+// conversationDefault is the duration an empty answer opens f for: the
+// daemon's default for it (what its requester asked, 2h unless it asked
+// otherwise; 1h for a converse conversation), as the console's page starts at
+// it -- what its requester asked from a daemon that names no default. A fixed
+// length max_lease leaves out grants what the cap grants, so it reads as the
+// longest one offered, as on the page.
 func conversationDefault(f conversationFacts) string {
 	ds := offeredDurations(f.Durations, f.MaxLease)
-	want := f.Duration
+	want := f.Default
+	if want == "" {
+		want = f.Duration
+	}
 	if !slices.Contains(f.Durations, want) {
 		want = conversationDefaultDuration
 	}
@@ -230,7 +241,7 @@ func renderConversationFacts(e *env, f conversationFacts) {
 	rows := [][2]string{
 		{"Conversation", printable(f.Short) + " (" + printable(f.ID) + ")"},
 		{"Asked by", partyWords(f.Requester) + ", working in " + printable(orUnknown(f.Requester.Home))},
-		{"Into", printable(f.Project) + isolationWords(f.Isolation)},
+		{"Into", printable(f.Project) + isolationWords(f.Isolation) + reachWords(f.Reach, f.Project)},
 		{"Asked for", durationWords(f.Duration, f.MaxLease)},
 		{"Limits", fmt.Sprintf("%d messages, %d bytes in all, %d bytes a text message", f.Limits.MaxMessages,
 			f.Limits.MaxBytes, f.Limits.MaxTextBytes)},
@@ -251,6 +262,15 @@ func renderConversationFacts(e *env, f conversationFacts) {
 	}
 	fmt.Fprintln(e.stdout, "The agent's own words: \""+printable(reason)+"\"")
 	fmt.Fprintln(e.stdout, selfReportedNote)
+}
+
+// reachWords says how the requester was let to ask, after the project: ""
+// for an ordinary conversation.
+func reachWords(reach, project string) string {
+	if reach != "converse" {
+		return ""
+	}
+	return ", through the account's converse list alone: this conversation, and nothing else of " + printable(project)
 }
 
 // isolationWords names a project's isolation in parentheses, "" when unknown.

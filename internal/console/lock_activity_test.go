@@ -49,6 +49,18 @@ func TestEventSummary_ConsoleLocks(t *testing.T) {
 		{"a tab's grant ran its length", core.EventAccessExpired,
 			map[string]any{"account": "_example_dispatch", "grant": "01KX0000000000000000000G01"},
 			"an agent tab's grant ran its length (_example_dispatch)"},
+		{"a list recorded at the first start", core.EventAccessReachChanged,
+			map[string]any{"entry_account": "_example_dispatch", "list": "converse", "old": []any{},
+				"new": []any{"example-safe"}, "baseline": true},
+			"restricted _example_dispatch: converse list recorded (0 -> 1 projects)"},
+		{"a list widened", core.EventAccessReachChanged,
+			map[string]any{"entry_account": "_example_dispatch", "list": "control", "old": []any{"example-a", "example-b"},
+				"new": []any{"example-c"}},
+			"restricted _example_dispatch: control list widened (2 -> 1 projects)"},
+		{"a list narrowed", core.EventAccessReachChanged,
+			map[string]any{"entry_account": "_example_dispatch", "list": "grantable", "old": []any{"example-a"},
+				"new": []any{}},
+			"restricted _example_dispatch: grantable list narrowed (1 -> 0 projects)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.want, eventSummary(core.Event{Kind: tc.kind, Payload: tc.payload}))

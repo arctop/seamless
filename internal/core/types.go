@@ -923,6 +923,12 @@ const (
 	EventAccessExpired      EventKind = "access.expired"              // a restricted account's tab grant reached its end with no revocation (plan dispatcher-hub, DA-T3; recorded once; item_id: the request; session_id; project: the target; payload: grant, account, ended_at)
 	EventConsoleLockChanged EventKind = "access.console_lock_changed" // a lock turned on or off, from the console or by an archive import (item_id: the proving credential, empty for an import; project: the project; payload: proof, action, by -- console -- for a passkey's, and leases, grants, unlocks: the access a lock ended)
 	EventConsoleLockFailed  EventKind = "access.console_lock_failed"  // a console lock change failed after its ceremony began (item_id: the passkey, when an enrolled one answered; project: the ceremony's; payload: action, reason -- mismatch, assertion, credential, counter, race, state, error)
+	// A restricted entry's control, converse or grantable list in the config
+	// differs from the one the last serve start read (store.ReachChanges):
+	// recorded at serve's start, once per entry and list (payload:
+	// entry_account, list, old and new -- the slugs -- and baseline when no
+	// earlier start was recorded).
+	EventAccessReachChanged EventKind = "access.reach_changed"
 	// Device pairing (internal/devices): the computers a networked server
 	// pairs. Payloads carry ids, kinds, a host name and fixed words -- never a
 	// code, a key or a secret.
@@ -956,7 +962,7 @@ const (
 	// its principal on the frame's actor.
 	EventBoardPosted    EventKind = "board.posted"    // a message was posted (session_id: the sender; project: the sender's; item_id: the message; payload: message, msg_type -- text, control or status -- schema for a typed one, to -- session or channel -- recipients, dropped -- the channel members a full queue skipped -- size in bytes, and needs_owner when a status asks for the owner)
 	EventBoardDelivered EventKind = "board.delivered" // a message was handed to a recipient (session_id: the recipient; project: the recipient's; item_id: the message; payload: message, msg_type, to, to_session -- the recipient -- from_session -- the sender -- and via: hook, tool or read)
-	EventBoardRefused   EventKind = "board.refused"   // a post, a join or a delivery was refused (session_id: the sender; project: the sender's; payload: reason -- fence, type, rate, size, pending, members, edge_changed, conversation_limit or conversation_ended -- to, msg_type, size, the conversation for a post into one, and for edge_changed and conversation_ended at delivery the message and to_session); coalesced per sender session and reason per 10 s, with suppressed
+	EventBoardRefused   EventKind = "board.refused"   // a post, a join or a delivery was refused (session_id: the sender; project: the sender's; payload: reason -- fence, converse, type, rate, size, pending, members, edge_changed, conversation_limit or conversation_ended -- to, msg_type, size, the conversation for a post into one, and for edge_changed and conversation_ended at delivery the message and to_session); coalesced per sender session and reason per 10 s, with suppressed
 
 	// Board conversations (plan dispatcher-hub, DA-T4): the owner opens a
 	// conversation between exactly two named sessions across a fence.

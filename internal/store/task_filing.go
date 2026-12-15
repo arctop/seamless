@@ -68,12 +68,16 @@ const (
 	// FilingNoValidChain: file_tasks.under is set and no valid signed scope
 	// warrant of that action covers the destination.
 	FilingNoValidChain = "no_valid_chain"
+	// FilingConverse: the requesting session's tab heard a converse
+	// conversation since it requested the warrant (access.Grants.ConverseHeard),
+	// and has no task filed for it.
+	FilingConverse = "converse"
 )
 
 // FilingRefusalCodes lists every reason code, in the order the guides list
 // them.
 var FilingRefusalCodes = []string{FilingNotClaimed, FilingReceipted, FilingExpired, FilingNotFilingAction,
-	FilingAlreadyFiled, FilingDestination, FilingSize, FilingParams, FilingNoValidChain}
+	FilingAlreadyFiled, FilingDestination, FilingSize, FilingParams, FilingNoValidChain, FilingConverse}
 
 // ErrTaskFiledProposal refuses a change of the title or body of a filed task
 // that waits for the owner's approval and still carries its filing mark

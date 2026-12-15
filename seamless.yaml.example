@@ -702,6 +702,13 @@ update:
 #   #                                      # then writes nowhere. Needs family; never
 #   #                                      # a project compartments, open or
 #   #                                      # open_read names, and never a sealed one
+#   #     converse: [example-co-safe]      # a board conversation you open each time
+#   #                                      # (a passkey or seam approve), with a
+#   #                                      # session of yours there, at most 2h, no
+#   #                                      # release, and nothing else of it; the tab
+#   #                                      # that talked stays confined to it. Needs
+#   #                                      # family; never a project another list
+#   #                                      # names, control and grantable included
 #   #   - account: _example_dispatch
 #   #     family: example-co
 #   #     control: [example-co-vault]      # task metadata only, never content
@@ -710,10 +717,11 @@ update:
 #   #     board_direct: true               # its sessions and any account's name
 #   #                                      # each other on the message board in
 #   #                                      # the family's plain members
-#   # compartments, control, open, open_read, tighten and board_direct need
-#   # family; family and open_read never appear with only; no project is under
-#   # both compartments and control, nor under open_read and any of open,
-#   # compartments, control and grantable. Each agent tree writes only where
+#   # compartments, control, open, open_read, grantable, converse, tighten and
+#   # board_direct need family; family and open_read never appear with only; no
+#   # project is under both compartments and control, nor under open_read and
+#   # any of open, compartments, control and grantable, nor under converse and
+#   # any other list. Each agent tree writes only where
 #   # everything it read is cleared to go; an open_read project takes no write,
 #   # session or message of the account's, a standing flow's included.
 #   restricted: []

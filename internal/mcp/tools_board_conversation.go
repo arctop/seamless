@@ -445,12 +445,19 @@ func (s *Server) boardHeard(ctx context.Context, rec core.Session, m store.Board
 		return errBoardHeardUnjudged
 	}
 	var releaseFrom, releaseTo []string
+	entries := m.Held
 	if rec.ID == c.Requester.Session {
 		if releaseFrom, releaseTo, err = store.BoardConversationRelease(ctx, s.cfg.DB, c); err != nil {
 			return err
 		}
+		if c.Converse() && !slices.Contains(entries, c.Project) {
+			// A converse conversation's requester holds its project whatever
+			// the sender's label said: the row it records is what confines
+			// the tab (access.Grants.ConverseHeard), so it is never left out.
+			entries = append(slices.Clone(entries), c.Project)
+		}
 	}
-	if err := store.RecordHeldDelivery(ctx, s.cfg.DB, store.HeldDelivery{Holders: holders, Entries: m.Held,
+	if err := store.RecordHeldDelivery(ctx, s.cfg.DB, store.HeldDelivery{Holders: holders, Entries: entries,
 		ReleaseFrom: releaseFrom, ReleaseTo: releaseTo, Via: store.HeldViaConversation, Ref: c.ID,
 		SessionID: rec.ID}, s.now()); err != nil {
 		return err

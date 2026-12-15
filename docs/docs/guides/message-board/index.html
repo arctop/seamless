@@ -624,8 +624,10 @@ either session ends). An access request keeps its own choices
 (<code>session</code>, <code>1h</code>, <code>4h</code>). It is refused
 for the agent's own unit (<code>board_post</code> already carries text there), and a
 restricted account may ask only for a project its entry lists under
-<code>control</code> or <code>grantable</code> - any other answers as a project that does not
-exist. A sealed project may be asked for: your approval is the way in.</li>
+<code>control</code>, <code>grantable</code> or <code>converse</code> - any other answers as a project that
+does not exist. A sealed project may be asked for: your approval is the way
+in. One asked for through <code>converse</code> alone is held to tighter conditions
+(below).</li>
 <li><strong>You decide.</strong> <code>seam approve --watch</code> announces each new request in your
 terminal, and <code>seam board conversations</code> lists them all, as the Board
 screen does. The request's page (from the console's Board screen) or
@@ -679,6 +681,17 @@ message - a result it is appended to, or <code>board_read</code> - is recorded w
 tool and outcome only (<code>withheld: true</code>), since its words would otherwise sit
 in the recipient's home's record. A prompt's injection that carries one is
 recorded the same way wherever the recipient may not write what it heard.</p>
+<p><strong>A conversation asked for through <code>converse</code>.</strong> A restricted entry's
+<a href="../../guides/family-fences/#converse"><code>converse</code> list</a> names projects its agent
+tabs may talk to and nothing else. Such a conversation offers <code>session</code>, <code>1h</code>
+and <code>2h</code>, starts at <code>1h</code> whatever the agent asked for, and lasts at most two
+hours; it offers no release, and opens only with a session of your own
+account. Its record and every event about it are filed in the project it went
+into, never in the asking tab's home. The asking tab then stays confined for
+good: it sends nothing on the board anywhere but into that project, asks for
+no other conversation and requests no warrant, after the conversation ends as
+well. Start a new tab for other work. The agent's own transcript keeps what it
+was told; Seamless does not reach into it.</p>
 <p>Each conversation also has its own limits: <code>board.conversation_max_messages</code>
 (200) and <code>board.conversation_max_bytes</code> (262144), both ways together, besides
 <code>max_text_bytes</code> per message and the board's rates. A post past one is

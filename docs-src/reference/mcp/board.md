@@ -257,6 +257,12 @@ channel's name or the refs.
 | `board.conversation_closed` | the requester's session | the requester's home | the above, and `ended_at`, `end_reason` (`closed`, `owner`, `session_ended`, `denied`, `lapsed` or `reset`), `message_count`, `bytes` |
 | `board.conversation_expired` | the requester's session | the requester's home | as `board.conversation_closed`, with `end_reason` `expired` |
 
+A conversation a restricted entry's [`converse` list](/guides/family-fences/#converse)
+asked for is filed in the project it went into instead of the requester's
+home - its `board.conversation_*` events, and the `board.posted`,
+`board.delivered` and `board.refused` of its messages - and each of their
+frames carries `reach` `converse`.
+
 `board.refused`'s reasons, and the frame's shape for each:
 
 | `reason` | What was refused | `class`, `severity`, `outcome` |
@@ -270,6 +276,7 @@ channel's name or the refs.
 | `members` | a join to a full channel | `agent`, `low`, `blocked` |
 | `conversation_limit` | a post past a conversation's own limit | `agent`, `low`, `blocked` |
 | `conversation_ended` | a post into, or a delivery out of, a conversation that does not carry it: ended, expired, not yet open, or a session that is not live | `auth`, `medium`, `blocked` |
+| `converse` | a post anywhere but into the project of a converse conversation the sending tab heard - a session at home, a channel, another conversation - during that conversation or after it | `auth`, `medium`, `blocked` |
 
 `board.posted` and `board.delivered` are `agent`, `info`, `success`. A
 conversation's request is `agent`, `low`; its opening `auth`, `medium` (`high`

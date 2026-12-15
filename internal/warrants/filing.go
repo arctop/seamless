@@ -154,6 +154,19 @@ func (s *Service) FileTask(ctx context.Context, id string) (Filed, error) {
 			"warrant %s is %s/%s, which is not one of %s's file_tasks.actions ([%s])", id, w.Catalog, w.Action, exec.Name,
 			strings.Join(ft.Actions, ", ")))
 	}
+	// The requesting session's label now, not as it stood at the request: a
+	// tab that heard a converse conversation since has nothing filed for it.
+	if w.RequesterSession != "" {
+		g, err := store.SessionClearance(ctx, s.cfg.DB, w.RequesterSession, now)
+		if err != nil {
+			return Filed{}, err
+		}
+		if len(g.ConverseHeard()) > 0 {
+			return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingConverse,
+				"warrant %s's requesting session talked with a project through its converse list since it asked: "+
+					"nothing is filed for it -- send a refused receipt", id))
+		}
+	}
 	pw, err := warrant.ParseWarrant(w.Canonical)
 	if err != nil {
 		return Filed{}, fmt.Errorf("warrants: stored warrant %s: %w", w.ID, err)

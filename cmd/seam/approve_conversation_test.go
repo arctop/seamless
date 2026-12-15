@@ -122,3 +122,38 @@ func TestConversationDefault(t *testing.T) {
 		})
 	}
 }
+
+// A converse conversation: the Into row says so, the choices stop at two
+// hours with one hour the default whatever the agent asked for, and no
+// release is asked about -- the commit never carries --release.
+func TestApprove_ConverseConversation(t *testing.T) {
+	one := conversationOne{Terminal: testTerminal, Page: "https://seamless.example.org/console/board/conversations/" + convID}
+	one.Conversation = conversationFacts{ID: convID, Short: "C-7F3K", State: "requested", Project: "example-co-safe",
+		Isolation: "sealed", Reason: "how do the notes read", Reach: "converse", Duration: "2h", Default: "1h",
+		Durations: []string{"session", "1h", "2h"}, MaxLease: "2h0m0s",
+		Requester: conversationParty{Session: convHub, Name: "_example_talker:cc/talk-a", Account: "_example_talker",
+			Home: "example-co-app"},
+		Candidates:  []conversationParty{{Session: convSafe, Name: "cc/safe-a", Home: "example-co-safe", Started: fixedNow}},
+		ReleaseLine: "no release: a conversation asked for through converse carries none", NoRelease: true,
+		Line: "this lets _example_talker:cc/talk-a (account _example_talker) and a session working in example-co-safe " +
+			"send each other free text across the fence between their projects, and nothing else",
+		ExpiresAt: fixedNow.Add(15 * time.Minute), Digest: "sha256:" + strings.Repeat("ab", 32)}
+	one.Conversation.Limits.MaxMessages, one.Conversation.Limits.MaxBytes, one.Conversation.Limits.MaxTextBytes = 200, 262144, 4096
+	table := map[string]string{"GET /console/board/conversations/C-7F3K": mustJSON(t, one)}
+
+	// 1 picks the session, Enter the default (1h), y the opening: three
+	// answers, no release question between them.
+	rig := newApproveRig(t, routes(t, table), "1\n\ny\n")
+	require.Equal(t, 0, rig.run("C-7F3K"), rig.errb.String())
+	out := rig.out.String()
+	require.Contains(t, out, "through the account's converse list alone: this conversation, and nothing else of example-co-safe")
+	require.Contains(t, out, "Duration [session, 1h, 2h; Enter for 1h; deny to deny it]: ")
+	require.Contains(t, out, "Release: no release: a conversation asked for through converse carries none.")
+	require.NotContains(t, out, "[y/N]", "no release question")
+	require.Equal(t, convArgv(convID, "--session", convSafe, "--for", "1h", "--digest", one.Conversation.Digest),
+		rig.runner.recorded()[2])
+
+	rig = newApproveRig(t, routes(t, table), "")
+	require.NotEqual(t, 0, rig.run("C-7F3K", "--for", "4h"))
+	require.Contains(t, rig.errb.String(), `invalid value "4h" for --for: valid values are session, 1h, 2h`)
+}

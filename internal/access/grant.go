@@ -82,7 +82,10 @@ type Grants struct {
 	// ambient row (Conversation.HomeKnown), not a stand-in.
 	homeKnown bool
 	label     []string
-	flows     []Flow
+	// converse are the projects of the converse conversations it heard
+	// (ConverseHeard).
+	converse []string
+	flows    []Flow
 	// topo is the fence topology the label was normalized through, which
 	// the rule reads for family and standing-flow clearance.
 	topo Topology

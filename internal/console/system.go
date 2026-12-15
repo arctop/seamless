@@ -222,6 +222,7 @@ var systemChains = map[core.EventKind]systemChain{
 	core.EventAccessDenied:        {Hops: []string{"approvals"}},
 	core.EventAccessRevoked:       {Hops: []string{"approvals", "database"}},
 	core.EventAccessExpired:       {Hops: []string{"approvals", "database"}},
+	core.EventAccessReachChanged:  {Hops: []string{"approvals", "database"}},
 	core.EventAccessGranted:       {Hops: []string{"approvals", "database"}},
 	core.EventAccessConfined:      {Hops: []string{"approvals"}},
 	core.EventUpdateAvailable:     {Hops: []string{"updates"}, Also: [][]string{{"updates", "github"}}},

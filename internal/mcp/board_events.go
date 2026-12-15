@@ -137,7 +137,25 @@ func (s *Server) recordBoardPosted(ctx context.Context, m store.BoardMessage, re
 	if m.Conversation != "" {
 		payload["conversation"] = m.Conversation
 	}
-	s.record(ctx, core.EventBoardPosted, m.Sender.Session, m.Sender.Project, m.ID, payload)
+	s.record(ctx, core.EventBoardPosted, m.Sender.Session, s.boardEventHome(ctx, m.Conversation, m.Sender.Project, payload),
+		m.ID, payload)
+}
+
+// boardEventHome is the project a board event about a message of
+// conversation (its id, "" for none) is filed in: home, unless the
+// conversation is a converse one, whose record stays in its own project
+// alone (store.BoardConversation.EventProject) and whose events say so in
+// payload's reach. A conversation that cannot be read keeps home.
+func (s *Server) boardEventHome(ctx context.Context, conversation, home string, payload map[string]any) string {
+	if conversation == "" {
+		return home
+	}
+	c, err := store.BoardConversationByID(ctx, s.cfg.DB, conversation)
+	if err != nil || !c.Converse() {
+		return home
+	}
+	payload["reach"] = c.Reach
+	return c.EventProject()
 }
 
 // recordBoardDelivered records board.delivered for m as handed to rec via a
@@ -151,7 +169,8 @@ func (s *Server) recordBoardDelivered(ctx context.Context, rec core.Session, m s
 	if m.Conversation != "" {
 		payload["conversation"] = m.Conversation
 	}
-	s.record(ctx, core.EventBoardDelivered, rec.ID, rec.ProjectSlug, m.ID, payload)
+	s.record(ctx, core.EventBoardDelivered, rec.ID, s.boardEventHome(ctx, m.Conversation, rec.ProjectSlug, payload), m.ID,
+		payload)
 }
 
 // recordBoardRefused records board.refused for r, filed under the sender
@@ -190,7 +209,8 @@ func (s *Server) recordBoardRefused(ctx context.Context, sender core.Session, r 
 		// request's own principal (the recipient's) must not stamp it.
 		ctx = access.WithView(context.WithoutCancel(ctx), access.View{})
 	}
-	s.record(ctx, core.EventBoardRefused, sender.ID, sender.ProjectSlug, r.message, payload)
+	s.record(ctx, core.EventBoardRefused, sender.ID, s.boardEventHome(ctx, r.conversation, sender.ProjectSlug, payload),
+		r.message, payload)
 }
 
 // boardRefusalWindow is how long board.refused waits after one event for a
