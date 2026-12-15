@@ -272,7 +272,20 @@ func setStoredResearch(t *testing.T, dataDir string, on bool) {
 	require.NoError(t, store.SetFeaturesConfig(context.Background(), db, config.Features{Research: on}))
 }
 
+// captureStdout runs fn with os.Stdout pointed at a pipe and returns what it
+// wrote, failing the test on fn's error.
 func captureStdout(t *testing.T, fn func() error) string {
+	t.Helper()
+	out, err := stdoutOf(t, fn)
+	require.NoError(t, err)
+	return out
+}
+
+// stdoutOf runs fn with os.Stdout pointed at a pipe and returns what it wrote
+// and fn's error. The pipe is read while fn writes: a pipe holds only its
+// buffer (4 KB on Windows), so reading it after fn returns blocks any fn that
+// writes more on its write, and the test hangs until the package times out.
+func stdoutOf(t *testing.T, fn func() error) (string, error) {
 	t.Helper()
 
 	r, w, err := os.Pipe()
@@ -281,14 +294,34 @@ func captureStdout(t *testing.T, fn func() error) string {
 	os.Stdout = w
 	t.Cleanup(func() { os.Stdout = original })
 
+	type drained struct {
+		raw []byte
+		err error
+	}
+	done := make(chan drained, 1)
+	go func() {
+		raw, err := io.ReadAll(r)
+		done <- drained{raw, err}
+	}()
+
 	runErr := fn()
 	os.Stdout = original
 	require.NoError(t, w.Close())
-	require.NoError(t, runErr)
-	raw, err := io.ReadAll(r)
-	require.NoError(t, err)
+	got := <-done
+	require.NoError(t, got.err)
 	require.NoError(t, r.Close())
-	return string(raw)
+	return string(got.raw), runErr
+}
+
+// The pipe is drained while the command writes, so output past any pipe's
+// buffer comes back whole instead of blocking the command on its write.
+func TestCaptureStdout_ReadsWhileTheCommandWrites(t *testing.T) {
+	big := strings.Repeat("x", 1<<20)
+	out := captureStdout(t, func() error {
+		_, err := os.Stdout.WriteString(big)
+		return err
+	})
+	require.Len(t, out, len(big))
 }
 
 func TestSplitBins(t *testing.T) {

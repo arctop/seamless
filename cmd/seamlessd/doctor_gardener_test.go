@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,18 +35,7 @@ func aaDoctor(t *testing.T, path string) (string, error) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("SEAMLESS_CONFIG", path)
-	r, w, err := os.Pipe()
-	require.NoError(t, err)
-	original := os.Stdout
-	os.Stdout = w
-	t.Cleanup(func() { os.Stdout = original })
-	runErr := doctorOn(nil, doctorMachine{})
-	os.Stdout = original
-	require.NoError(t, w.Close())
-	raw, err := io.ReadAll(r)
-	require.NoError(t, err)
-	require.NoError(t, r.Close())
-	return string(raw), runErr
+	return stdoutOf(t, func() error { return doctorOn(nil, doctorMachine{}) })
 }
 
 // A config naming a kind automatic apply may not take does not load, and
