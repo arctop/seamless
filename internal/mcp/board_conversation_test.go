@@ -67,6 +67,8 @@ type bcRig struct {
 type bcAgent struct {
 	cli  *mcpclient.Client
 	sess core.Session
+	// proc is its agent's process, the hop its session is stamped with.
+	proc access.ProcessToken
 }
 
 // newBCRig builds the family, the policy and a peer_auth-shaped server with
@@ -157,7 +159,37 @@ func (r *bcRig) agent(account, ext, project string) bcAgent {
 		h.ServeHTTP(w, req.WithContext(access.WithView(req.Context(), v)))
 	}))
 	r.t.Cleanup(ts.Close)
-	return bcAgent{cli: dialAgent(r.t, r.ctx, ts.URL, proc.AgentID()), sess: s}
+	return bcAgent{cli: dialAgent(r.t, r.ctx, ts.URL, proc.AgentID()), sess: s, proc: proc}
+}
+
+// dialChain dials the server as account's process chain (the requesting
+// process first, then its ancestors), as the peer_auth socket serves it, with
+// no agent-process identity: a seam CLI call names its session itself.
+func (r *bcRig) dialChain(account string, chain ...access.ProcessToken) *mcpclient.Client {
+	r.t.Helper()
+	h := r.srv.Handler()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		v, ok := r.pol.PeerChainView(bcUIDs[account], chain)
+		require.True(r.t, ok)
+		if account != "owner" {
+			states, err := store.ReachProjects(req.Context(), r.db)
+			require.NoError(r.t, err)
+			v = v.WithReachStates(states.States(true))
+		}
+		h.ServeHTTP(w, req.WithContext(access.WithView(req.Context(), v)))
+	}))
+	r.t.Cleanup(ts.Close)
+	return dialAgent(r.t, r.ctx, ts.URL, "")
+}
+
+// shell is a seam CLI process in a's own shell: a's agent is its ancestor.
+func (r *bcRig) shell(account string, a bcAgent) *mcpclient.Client {
+	r.t.Helper()
+	r.next++
+	n := r.next
+	cli := access.ProcessToken{PID: int32(5000 + n), Version: uint64(6000 + n), Boot: bcBoot}
+	sh := access.ProcessToken{PID: int32(7000 + n), Version: uint64(8000 + n), Boot: bcBoot}
+	return r.dialChain(account, cli, sh, a.proc)
 }
 
 func (r *bcRig) ok(a bcAgent, tool string, args map[string]any) map[string]any {
@@ -610,4 +642,97 @@ func TestBoardConversation_ReleaseClearsOnlyTheConversationsProject(t *testing.T
 	require.Len(t, r.read(hub2), 1)
 	landed, text = r.memoryWrite(hub2, bcApp, "after-the-clean-vault")
 	require.True(t, landed, text)
+}
+
+// A conversation is its two sessions' alone, and each session's from its own
+// process tree (DA-T7b C2): another tab of the same account, acting as the
+// party with session=, finds no such conversation -- in exactly a missing
+// one's words -- to post into, close or read by id, and its read leaves the
+// party's messages waiting for the party. seam board read from the party's
+// own shell, a child of its agent, still reads them.
+func TestBoardConversation_AnotherTabCannotPostAsTheParty(t *testing.T) {
+	r := newBCRig(t, true, true, bcDefaultLimits(), config.Board{})
+	hub := r.agent(bcHub, "hub-a", bcApp)
+	other := r.agent(bcHub, "hub-b", bcApp) // another tab of the same account
+	vault := r.agent("owner", "owner-vault", bcVault)
+	id := r.request(hub, bcVault, nil)
+	r.open(id, vault, false)
+	sent := r.say(hub, id, "the hub's own question")
+	sentID, _ := sent["id"].(string)
+
+	missing := "01M9VZZZZZZZZZZZZZZZZZZZZZ"
+	as := func(args map[string]any) map[string]any {
+		args["session"] = hub.sess.Name
+		return args
+	}
+	isErr, text := callErr(t, r.ctx, other.cli, "board_post", as(map[string]any{"to": "conversation:" + id,
+		"text": "OTHERTAB words into the compartment"}))
+	require.True(t, isErr, "a post from a process outside the party's tree is refused: %s", text)
+	require.Equal(t, strings.ReplaceAll(r.refused(other, "board_post", as(map[string]any{
+		"to": "conversation:" + missing, "text": "x"})), missing, id), strings.ReplaceAll(text, "OTHERTAB words into "+
+		"the compartment", "x"), "in a missing conversation's words")
+	require.Equal(t, strings.ReplaceAll(r.refused(other, mcpserver.BoardConversationTool, as(map[string]any{
+		"action": "close", "id": missing})), missing, id),
+		r.refused(other, mcpserver.BoardConversationTool, as(map[string]any{"action": "close", "id": id})))
+	require.Equal(t, strings.ReplaceAll(r.refused(other, "board_read", as(map[string]any{"id": missing})), missing,
+		sentID), r.refused(other, "board_read", as(map[string]any{"id": sentID})), "not even the party's own words")
+	sentByOther := bdMessages(t, r.ok(other, "board_read", as(map[string]any{"sent": true})))
+	require.Empty(t, sentByOther, "its sent history leaves the conversation's messages out")
+	for _, m := range r.read(vault) {
+		require.NotContains(t, m["text"], "OTHERTAB", "another tab's words reached the compartment")
+	}
+
+	// The party itself, and seam board read in its own shell, still talk.
+	r.say(hub, id, "the hub again")
+	require.Len(t, r.read(vault), 1)
+	r.say(vault, id, "the vault's reply")
+	shell := r.shell(bcHub, hub)
+	isErr, text = callErr(t, r.ctx, shell, "board_read", map[string]any{"session": hub.sess.Name})
+	require.False(t, isErr, text)
+	require.Contains(t, text, "the vault's reply", "the party's own shell reads it")
+	require.Len(t, bdMessages(t, r.ok(hub, "board_read", map[string]any{"sent": true})), 2)
+}
+
+// The same tab, acting as the party, takes nothing of the conversation off
+// the party's queue -- neither by board_read nor by a delivery through the
+// hooks naming the session -- so the party reads the counterpart's reply, and
+// the inbox messages after it wait with it while the other tab's channel
+// messages flow (DA-T7b C2).
+func TestBoardConversation_AnotherTabCannotSwallowThePartysMessages(t *testing.T) {
+	r := newBCRig(t, true, true, bcDefaultLimits(), config.Board{})
+	hub := r.agent(bcHub, "hub-a", bcApp)
+	other := r.agent(bcHub, "hub-b", bcApp)
+	web := r.agent(bcHub, "hub-web", bcWeb)
+	vault := r.agent("owner", "owner-vault", bcVault)
+	id := r.request(hub, bcVault, nil)
+	r.open(id, vault, false)
+	r.say(vault, id, "the reply the hub waits for")
+	r.ok(web, "board_post", map[string]any{"to": hub.sess.Name, "text": "after the reply"})
+
+	got := bdMessages(t, r.ok(other, "board_read", map[string]any{"session": hub.sess.Name}))
+	require.Empty(t, got, "the conversation's reply holds the inbox for the party")
+	notice, blocks := r.srv.BoardHookDelivery(access.WithView(r.ctx, r.chainView(bcHub, other.proc)),
+		[]string{hub.sess.ID}, false)
+	require.NotContains(t, blocks, "<seam-message", "nor does a hook delivery from the other tab's tree take it")
+	require.Contains(t, blocks, "2 more board messages wait")
+	require.Empty(t, notice)
+	require.Empty(t, eventsOf(t, r.db, core.EventBoardRefused), "nothing was spent unshown")
+
+	got = r.read(hub)
+	require.Len(t, got, 2, "the party's own read finds the reply, then what waited behind it")
+	require.Equal(t, "the reply the hub waits for", got[0]["text"])
+	require.Equal(t, "after the reply", got[1]["text"])
+}
+
+// chainView is the view the peer_auth socket gives account's process chain.
+func (r *bcRig) chainView(account string, chain ...access.ProcessToken) access.View {
+	r.t.Helper()
+	v, ok := r.pol.PeerChainView(bcUIDs[account], chain)
+	require.True(r.t, ok)
+	if account != "owner" {
+		states, err := store.ReachProjects(r.ctx, r.db)
+		require.NoError(r.t, err)
+		v = v.WithReachStates(states.States(true))
+	}
+	return v
 }

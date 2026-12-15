@@ -231,15 +231,30 @@ func (s *Server) recordBoardRefusal(ctx context.Context, sender boardSender, r *
 // judged now from the project the sender posted in, lets the message's type
 // through. A member that joined a channel later reads its record only as far
 // as its own edges allow: a compartment's session that joins a channel homed
-// on the plain side is never shown the text posted there before it came.
-// (Judging again what was posted to reader after its position changed is the
+// on the plain side is never shown the text posted there before it came. A
+// conversation's message is read only from its party's own process tree
+// (boardConversationReader), as its delivery is. (Judging again what was posted to reader after its position changed is the
 // delivery's, MB4.)
 func (s *Server) boardShown(ctx context.Context, reader core.Session, msgs []store.BoardMessage) ([]store.BoardMessage, error) {
 	joined := map[string]time.Time{}         // channel -> when reader last joined it
 	classes := map[string]store.BoardClass{} // sender + project -> its edge to reader
 	senders := map[string]boardSender{}
+	parties := map[string]bool{} // conversation -> this request reads it as reader
 	out := make([]store.BoardMessage, 0, len(msgs))
 	for _, m := range msgs {
+		if m.Conversation != "" {
+			party, ok := parties[m.Conversation]
+			if !ok {
+				var err error
+				if party, err = s.boardConversationReader(ctx, m.Conversation, reader); err != nil {
+					return nil, err
+				}
+				parties[m.Conversation] = party
+			}
+			if !party {
+				continue
+			}
+		}
 		if m.Sender.Session == reader.ID || m.ToKind != store.BoardToChannel {
 			out = append(out, m)
 			continue

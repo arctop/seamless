@@ -256,7 +256,7 @@ func (s *Server) boardConversationClose(ctx context.Context, req mcp.CallToolReq
 	if ref == "" {
 		return errResult(tool, errors.New("id is required with action=close: the conversation's id"))
 	}
-	c, err := s.boardConversationOf(ctx, actor.session.ID, ref)
+	c, err := s.boardConversationOf(ctx, actor.session, ref)
 	if err != nil {
 		return errResult(tool, err)
 	}
@@ -275,9 +275,10 @@ func (s *Server) boardConversationClose(ctx context.Context, req mcp.CallToolReq
 }
 
 // boardConversationOf is the conversation ref names, when session is one of
-// its two sessions; every other conversation, and one that does not exist,
-// answers alike.
-func (s *Server) boardConversationOf(ctx context.Context, session, ref string) (store.BoardConversation, error) {
+// its two sessions and this request is that party's process tree
+// (boardPartyTree); every other conversation, one that does not exist, and
+// one another process acting as the session names, answer alike.
+func (s *Server) boardConversationOf(ctx context.Context, session core.Session, ref string) (store.BoardConversation, error) {
 	missing := fmt.Errorf("no conversation %q of this session: board_conversation action=list shows yours", ref)
 	c, err := store.ResolveBoardConversation(ctx, s.cfg.DB, ref)
 	switch {
@@ -285,7 +286,14 @@ func (s *Server) boardConversationOf(ctx context.Context, session, ref string) (
 		return store.BoardConversation{}, missing
 	case err != nil:
 		return store.BoardConversation{}, err
-	case !c.Has(session):
+	case !c.Has(session.ID):
+		return store.BoardConversation{}, missing
+	}
+	party, err := s.boardPartyTree(ctx, c, session)
+	if err != nil {
+		return store.BoardConversation{}, err
+	}
+	if !party {
 		return store.BoardConversation{}, missing
 	}
 	return c, nil
@@ -296,7 +304,7 @@ func (s *Server) boardConversationOf(ctx context.Context, session, ref string) (
 // sender is not one of answers as a missing one; one that does not carry the
 // post is a refusal (conversation_ended).
 func (s *Server) boardConversationRecipient(ctx context.Context, sender core.Session, ref string) (store.BoardConversation, core.Session, error) {
-	c, err := s.boardConversationOf(ctx, sender.ID, ref)
+	c, err := s.boardConversationOf(ctx, sender, ref)
 	if err != nil {
 		return store.BoardConversation{}, core.Session{}, err
 	}
@@ -391,14 +399,14 @@ var errBoardHeardUnjudged = errors.New("the recipient's clearance is not judged 
 // boardHeard records what delivering m, a message of a conversation, to rec
 // adds (store.RecordHeldDelivery): m's held label, on every holder of rec's
 // conversation -- under peer_auth the agent process of this request's chain
-// that rec's conversation is stamped with, and always its conversation and
-// its own session -- and, with the release, a flow from each entry of the
+// that is rec's as the conversation's party (boardPartyHop), and always its
+// conversation and its own session -- and, with the release, a flow from each entry of the
 // conversation's project's own label into each project of the requester's
 // home's unit (store.BoardConversationRelease): any other entry the sender
 // held grows the label and clears nothing. It refuses (and so the message is
 // not shown) when the recipient's clearance is not judged here: under
-// peer_auth a view no chain holds, or no hop of the chain that rec's
-// conversation is stamped with; without a View, access requests off.
+// peer_auth a view no chain holds, or a chain that is not rec's process tree
+// as the party; without a View, access requests off.
 func (s *Server) boardHeard(ctx context.Context, rec core.Session, m store.BoardMessage) error {
 	c, err := store.BoardConversationByID(ctx, s.cfg.DB, m.Conversation)
 	if err != nil {
@@ -421,7 +429,7 @@ func (s *Server) boardHeard(ctx context.Context, rec core.Session, m store.Board
 		if !v.ChainHolds() || (v.Account() == "" && !s.requestsOn(ctx)) {
 			return errBoardHeardUnjudged
 		}
-		key, err := s.boardAgentHop(ctx, v, rec)
+		key, err := s.boardPartyHop(ctx, v, c, rec)
 		if err != nil {
 			return err
 		}
@@ -475,6 +483,98 @@ func (s *Server) boardAgentHop(ctx context.Context, v access.View, rec core.Sess
 		}
 	}
 	return "", errBoardHeardUnjudged
+}
+
+// boardPartyHop is the key of the hop of v's chain that is session's process
+// as a party of c (DA-T7b C2): for c's requester, the agent process its
+// request was anchored to (requester_process, recorded once and never
+// re-stamped); for its counterpart, the hop its conversation's own row is
+// stamped with (boardAgentHop). A chain that holds neither is
+// errBoardHeardUnjudged: this request is another process acting as the
+// session -- another tab of the same account -- or a requester resumed in a
+// new process, which the owner did not open the conversation for.
+func (s *Server) boardPartyHop(ctx context.Context, v access.View, c store.BoardConversation, session core.Session) (string, error) {
+	if session.ID != c.Requester.Session {
+		return s.boardAgentHop(ctx, v, session)
+	}
+	if c.RequesterProcess != "" {
+		for _, t := range v.Principal().Chain {
+			if t.Key() == c.RequesterProcess {
+				return c.RequesterProcess, nil
+			}
+		}
+	}
+	return "", errBoardHeardUnjudged
+}
+
+// boardPartyTree reports whether this request may act as session in c, one of
+// its two sessions: under peer_auth, whether its kernel-verified chain holds
+// session's party hop (boardPartyHop), the one judgment of who posts into,
+// reads, closes and is delivered a conversation. The seam CLI in the party's
+// own shell is a child of its agent, so its chain holds the hop. Without a
+// View (no peer_auth) nothing narrows it.
+func (s *Server) boardPartyTree(ctx context.Context, c store.BoardConversation, session core.Session) (bool, error) {
+	v, hasView := access.FromContext(ctx)
+	if !hasView {
+		return true, nil
+	}
+	if !v.ChainHolds() {
+		return false, nil
+	}
+	_, err := s.boardPartyHop(ctx, v, c, session)
+	switch {
+	case errors.Is(err, errBoardHeardUnjudged):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return true, nil
+}
+
+// boardConversationReader reports whether this request may read reader's
+// messages of conversation id, sent or received: whether it is reader's
+// process tree as one of its two parties (boardPartyTree).
+func (s *Server) boardConversationReader(ctx context.Context, id string, reader core.Session) (bool, error) {
+	c, err := store.BoardConversationByID(ctx, s.cfg.DB, id)
+	switch {
+	case errors.Is(err, store.ErrBoardConversationNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	case !c.Has(reader.ID):
+		return false, nil
+	}
+	return s.boardPartyTree(ctx, c, reader)
+}
+
+// boardTaker is who this request takes rec's waiting messages as
+// (store.TakeBoardMessagesAs): under peer_auth, the conversations of rec this
+// request is the party's tree of, and every one that no longer carries
+// anything (its message is taken and refused, never shown). A message of any
+// other conversation -- one another process acting as rec would swallow --
+// stays waiting for the party.
+func (s *Server) boardTaker(ctx context.Context, rec core.Session) (store.BoardTaker, error) {
+	if _, hasView := access.FromContext(ctx); !hasView {
+		return store.BoardTaker{}, nil
+	}
+	taker := store.BoardTaker{Judged: true}
+	convs, err := store.BoardConversationsOfSession(ctx, s.cfg.DB, rec.ID, 0)
+	if err != nil {
+		return store.BoardTaker{}, err
+	}
+	now := s.now()
+	for _, c := range convs {
+		take := !c.LiveAt(now)
+		if !take {
+			if take, err = s.boardPartyTree(ctx, c, rec); err != nil {
+				return store.BoardTaker{}, err
+			}
+		}
+		if take {
+			taker.Conversations = append(taker.Conversations, c.ID)
+		}
+	}
+	return taker, nil
 }
 
 // settleBoardConversations brings the conversations up to now

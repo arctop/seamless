@@ -162,7 +162,8 @@ type boardDelivered struct {
 // A failure to read or take leaves the messages waiting for the next
 // delivery. via (hook or tool) is how board.delivered names the delivery; a
 // message whose edge changed since its post is taken unshown and recorded as
-// board.refused (edge_changed). The channel posts a session's full queue
+// board.refused (edge_changed). A conversation's message waits for its party's
+// process tree (boardTaker): another process acting as the session leaves it. The channel posts a session's full queue
 // dropped are said once, beside what still waits.
 func (s *Server) deliverBoard(ctx context.Context, sessionIDs []string, via string) boardDelivered {
 	var out boardDelivered
@@ -187,15 +188,32 @@ func (s *Server) deliverBoard(ctx context.Context, sessionIDs []string, via stri
 			continue
 		}
 		r := s.boardRenderer(ctx, rec)
+		taker, err := s.boardTaker(ctx, rec)
+		if err != nil {
+			s.logger.Warn("mcp: board delivery", "session", id, "error", err)
+			continue
+		}
 		slots := boardDeliverMax - len(out.blocks)
 		var take int
 		if slots > 0 && pending > 0 {
-			peek, _, err := store.PendingBoardMessages(ctx, s.cfg.DB, id, slots)
+			window := slots
+			if taker.Judged {
+				window = store.BoardReadMax // past the messages it holds
+			}
+			peek, _, err := store.PendingBoardMessages(ctx, s.cfg.DB, id, window)
 			if err != nil {
 				s.logger.Warn("mcp: board delivery", "session", id, "error", err)
 				continue
 			}
+			held := map[string]bool{}
 			for _, m := range peek {
+				if take == slots {
+					break
+				}
+				if held[m.ToChannel] || !taker.Takes(m) {
+					held[m.ToChannel] = true
+					continue
+				}
 				size := len(r.block(m))
 				if used > 0 && used+size > boardDeliverMaxBytes {
 					break
@@ -206,7 +224,7 @@ func (s *Server) deliverBoard(ctx context.Context, sessionIDs []string, via stri
 		}
 		left := pending
 		if take > 0 {
-			taken, rest, err := store.TakeBoardMessages(ctx, s.cfg.DB, id, take, s.now())
+			taken, rest, err := store.TakeBoardMessagesAs(ctx, s.cfg.DB, id, take, taker, s.now())
 			if err != nil {
 				s.logger.Warn("mcp: board delivery", "session", id, "error", err)
 				continue

@@ -289,8 +289,14 @@ on and access requests on (`isolation.requests`, or family fences).
    status messages both ways between the two sessions, and a `reply_to` one of
    its messages stays in it. Every other edge of either session is unchanged,
    and a third session's post or read answers as a conversation that does not
-   exist. Each delivery says it is another agent's words in a conversation you
-   opened: not your words, and not an approval.
+   exist. So does another process acting as one of the two sessions - another
+   agent tab of the same account naming it with `session=`: each side talks
+   only from its own session's process tree (its agent, and what the agent
+   runs, such as `seam board read` in its shell), and what waits for it is
+   left waiting for it. The requesting session counts as the process that
+   asked: resumed in a new process, it neither posts nor reads, and its inbox
+   waits until the conversation ends. Each delivery says it is another agent's
+   words in a conversation you opened: not your words, and not an approval.
 4. **It ends** at the time chosen, when either session ends, when either side
    closes it (`board_conversation action=close id=<id>`), or when you close it
    on its page (with a passkey). A message posted before the end and still

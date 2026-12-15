@@ -367,3 +367,66 @@ func TestHeldDelivery_GrowsTheRecipientsLabelAndReleaseFlows(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{ffSafe}, unitOfSafe, "a compartment is a unit of its own")
 }
+
+// A taker that may not take a conversation's messages (DA-T7b C2: another
+// process acting as its party) leaves them waiting, and every later message
+// of the inbox with them, while it still takes the inbox before them and its
+// channels' posts; the party's take, or an unjudged one, takes them all, in
+// order.
+func TestTakeBoardMessagesAs_HoldsAConversationForItsParty(t *testing.T) {
+	ctx := context.Background()
+	db := ffDB(t)
+	req := bcSession(t, db, "cc/hub-a", ffCoA)
+	safe := bcSession(t, db, "cc/safe-a", ffSafe)
+	web := bcSession(t, db, "cc/web-a", ffCoA)
+	c := bcOpen(t, db, bcRequest(t, db, req, ffSafe), safe, false, bcLimits, time.Hour)
+	at := ffNow.Add(time.Minute)
+	post := func(from string, body string) {
+		t.Helper()
+		_, err := PostBoardMessage(ctx, db, BoardMessage{CreatedAt: at, Sender: BoardSender{Session: from},
+			ToKind: BoardToSession, ToSession: req.ID, Type: BoardText, Body: body})
+		require.NoError(t, err)
+	}
+	ch, err := OpenBoardChannel(ctx, db, BoardChannel{Name: "notes", HomeProject: ffCoA, CreatedSession: web.ID,
+		CreatedAt: at})
+	require.NoError(t, err)
+	_, err = JoinBoardChannel(ctx, db, ch.ID, req.ID, BoardAddedSelf, at)
+	require.NoError(t, err)
+	channelPost := func(body string) {
+		t.Helper()
+		_, err := PostBoardMessage(ctx, db, BoardMessage{CreatedAt: at, Sender: BoardSender{Session: web.ID},
+			ToKind: BoardToChannel, ToChannel: ch.ID, Type: BoardText, Body: body})
+		require.NoError(t, err)
+	}
+	post(web.ID, "before")
+	require.NoError(t, bcPost(ctx, db, c, safe.ID, req.ID, "the reply", at))
+	post(web.ID, "after")
+	channelPost("in the channel")
+
+	other := BoardTaker{Judged: true}
+	got, left, err := TakeBoardMessagesAs(ctx, db, req.ID, 10, other, at)
+	require.NoError(t, err)
+	require.Equal(t, []string{"before", "in the channel"}, bodies(got))
+	require.Equal(t, 2, left, "the reply and what came after it in the inbox wait")
+	got, left, err = TakeBoardMessagesAs(ctx, db, req.ID, 10, other, at)
+	require.NoError(t, err)
+	require.Empty(t, got)
+	require.Equal(t, 2, left)
+
+	party := BoardTaker{Judged: true, Conversations: []string{c.ID}}
+	got, left, err = TakeBoardMessagesAs(ctx, db, req.ID, 1, party, at)
+	require.NoError(t, err)
+	require.Equal(t, []string{"the reply"}, bodies(got), "the party takes it, the limit counting what it took")
+	require.Equal(t, 1, left)
+	got, _, err = TakeBoardMessages(ctx, db, req.ID, 10, at)
+	require.NoError(t, err)
+	require.Equal(t, []string{"after"}, bodies(got))
+}
+
+func bodies(msgs []BoardMessage) []string {
+	out := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		out = append(out, m.Body)
+	}
+	return out
+}
