@@ -170,8 +170,9 @@ under peer_auth, its process tree - as a read of the sender's projects would
 be, before it is shown; the recipient then writes only where that content may
 go. Posting adds nothing to the sender. With the owner's release, the
 requester may also write into its own home's unit what it hears of the
-project the conversation was opened into, each write stamped with the
-conversation; anything else the counterpart held still confines it. The guide's
+project the conversation was opened into while the conversation lasts, each
+write stamped with the conversation; anything else the counterpart held still
+confines it, and once it ends, what it heard confines it too. The guide's
 [Conversations across a fence](/guides/message-board/#conversations-across-a-fence)
 walks through it.
 

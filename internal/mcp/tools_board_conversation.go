@@ -20,9 +20,9 @@ package mcp
 // read back by the clearance): under peer_auth on the recipient's agent
 // process, its conversation and its session. With the owner's release, it
 // also clears what the requester heard of the conversation's own project into
-// its home's unit, stamped with the conversation; anything else its
-// counterpart held still confines it. A delivery that cannot record that
-// shows nothing.
+// its home's unit, stamped with the conversation, while the conversation is
+// live (store.HolderHeldFlows); anything else its counterpart held still
+// confines it. A delivery that cannot record that shows nothing.
 
 import (
 	"context"
@@ -95,7 +95,8 @@ func boardConversationTool() mcp.Tool {
 			"either session's end); nothing extends it. Once it is open, board_post to=conversation:<id> carries free "+
 			"text both ways between exactly those two sessions, and nothing else crosses: what you hear joins what your "+
 			"conversation holds, so afterwards you write only where that content may go, unless the owner also "+
-			"released what you hear of that project into your own project's unit. request: project (required), counterpart (a session there you "+
+			"released what you hear of that project into your own project's unit, which lasts as long as the "+
+			"conversation. request: project (required), counterpart (a session there you "+
 			"suggest, by name; the owner confirms or picks another), duration and reason. list: your conversations, "+
 			"their state, times and counts. close: id, by either of its two sessions. Refused: a project that is your "+
 			"own unit (post there with board_post), and one your owner does not let you name."),

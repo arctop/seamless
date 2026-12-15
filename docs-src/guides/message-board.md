@@ -311,14 +311,20 @@ go. Posting adds nothing to the sender. So a hub agent that hears a sealed
 compartment's session becomes a **spent session** for its own project: its
 writes outside the compartment are refused until its tree ends, and resuming
 the same conversation in a new process (`claude --resume`, or a restart after a
-crash) keeps it spent - start a new agent for the rest of the work. If you check **release** when opening it, the
-requester may also write what it hears of the project the conversation was
-opened into - and only that project - into its own home's unit (its home, or
-every plain member of its family), each write there stamped `may contain
-content from example-co-vault (conversation C-7F3K)`. Anything else the
-counterpart's session held when it spoke - another conversation it heard, a
-grant, another project its tree worked in - still confines the requester as it
-would without the release. The counterpart is never released.
+crash) keeps it spent - start a new agent for the rest of the work.
+
+If you check **release** when opening it, the requester may also write what it
+hears of the project the conversation was opened into - and only that project -
+into its own home's unit (its home, or every plain member of its family), each
+write there stamped `may contain content from example-co-vault (conversation
+C-7F3K)`, **while that conversation lasts**. Once it ends - its time, either
+session's end, a close by either side or by you - the release ends with it:
+what the requester heard stays with it, so from then on it is a spent session
+like any other, and a later conversation you open without the release confines
+it as its approval page says. Anything else the counterpart's session held when
+it spoke - another conversation it heard, a grant, another project its tree
+worked in - confines the requester as it would without the release. The
+counterpart is never released.
 
 **The event log keeps none of it.** The tool call that shows a conversation's
 message - a result it is appended to, or `board_read` - is recorded with its

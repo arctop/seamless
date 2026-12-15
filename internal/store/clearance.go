@@ -122,7 +122,7 @@ func ConversationClearance(ctx context.Context, db *sql.DB, ref ConversationRef,
 	if !ok {
 		return access.Grants{}, nil
 	}
-	conv, err := c.read(ctx, db)
+	conv, err := c.read(ctx, db, now)
 	if err != nil {
 		return access.Grants{}, fmt.Errorf("%s: %w", op, err)
 	}
@@ -430,8 +430,10 @@ func treeSessionProjects(ctx context.Context, db *sql.DB, host, stamp string) ([
 // judges, with the fence topology at the request (FenceTopology): the judge
 // normalizes the label through it, and the rule reads it for family and
 // standing-flow clearance. A recorded flow's From may be a family label
-// (access.FamilyLabel), as an approval of a family's content records it.
-func (c clearanceHolders) read(ctx context.Context, db *sql.DB) (access.Conversation, error) {
+// (access.FamilyLabel), as an approval of a family's content records it. A
+// board conversation's release clears only while that conversation is live
+// at now (HolderHeldFlows).
+func (c clearanceHolders) read(ctx context.Context, db *sql.DB, now time.Time) (access.Conversation, error) {
 	conv := access.Conversation{Key: c.key, Sessions: c.sessions, Home: c.home, HomeKnown: c.homeKnown}
 	topo, err := fenceTopologyTx(ctx, db)
 	if err != nil {
@@ -481,7 +483,7 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB) (access.Conversa
 		for _, h := range held {
 			heard = append(heard, h.Entry)
 		}
-		released, err := HolderHeldFlows(ctx, db, chunk)
+		released, err := HolderHeldFlows(ctx, db, chunk, now)
 		if err != nil {
 			return access.Conversation{}, err
 		}

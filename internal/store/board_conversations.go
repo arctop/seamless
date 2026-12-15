@@ -1089,10 +1089,14 @@ func HolderHeldLabels(ctx context.Context, db *sql.DB, holders []Holder) ([]Held
 }
 
 // HolderHeldFlows returns the flows conversations' releases cleared for any
-// of holders, oldest first. It judges nothing.
-func HolderHeldFlows(ctx context.Context, db *sql.DB, holders []Holder) ([]HeldFlow, error) {
+// of holders, oldest first, of the conversations live at now alone (DA-T7b
+// C5): a release's flows end with its conversation -- ended, expired,
+// closed, or reset -- while what it delivered stays in the label
+// (HolderHeldLabels), so after the end the requester writes it only where it
+// may go. It judges nothing else.
+func HolderHeldFlows(ctx context.Context, db *sql.DB, holders []Holder, now time.Time) ([]HeldFlow, error) {
 	const op = "store.HolderHeldFlows"
-	clause, args, ok, err := holderKeyClause("holder", holders)
+	clause, args, ok, err := holderKeyClause("f.holder", holders)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
@@ -1100,8 +1104,11 @@ func HolderHeldFlows(ctx context.Context, db *sql.DB, holders []Holder) ([]HeldF
 		return nil, nil
 	}
 	var out []HeldFlow
-	err = eachRowArgs(ctx, db, `SELECT holder, from_entry, to_project, via, ref, created_at FROM held_flows WHERE `+clause+`
-		ORDER BY created_at, from_entry, to_project LIMIT `+fmt.Sprint(flowMaxRows), args, func(rows *sql.Rows) error {
+	args = append(args, core.FormatTime(now))
+	err = eachRowArgs(ctx, db, `SELECT f.holder, f.from_entry, f.to_project, f.via, f.ref, f.created_at FROM held_flows f
+		WHERE `+clause+` AND EXISTS (SELECT 1 FROM board_conversations c WHERE c.id = f.ref AND c.state = 'open'
+			AND c.expires_at > ?)
+		ORDER BY f.created_at, f.from_entry, f.to_project LIMIT `+fmt.Sprint(flowMaxRows), args, func(rows *sql.Rows) error {
 		var (
 			f               HeldFlow
 			holder, created string

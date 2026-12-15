@@ -430,3 +430,53 @@ func bodies(msgs []BoardMessage) []string {
 	}
 	return out
 }
+
+// A release's flows are read only while its conversation is live (DA-T7b
+// C5): its end -- a close, its time, a session's end -- leaves the label it
+// delivered and clears nothing more.
+func TestHolderHeldFlows_EndWithTheConversation(t *testing.T) {
+	ctx := context.Background()
+	for _, end := range []string{"closed", "expired", "session_ended"} {
+		t.Run(end, func(t *testing.T) {
+			db := ffDB(t)
+			req := bcSession(t, db, "cc/hub-a", ffCoA)
+			safe := bcSession(t, db, "cc/safe-a", ffSafe)
+			c := bcOpen(t, db, bcRequest(t, db, req, ffSafe), safe, true, bcLimits, time.Hour)
+			at := ffNow.Add(time.Minute)
+			h, err := HolderOfSession(req.ID)
+			require.NoError(t, err)
+			from, to, err := BoardConversationRelease(ctx, db, c)
+			require.NoError(t, err)
+			require.NoError(t, RecordHeldDelivery(ctx, db, HeldDelivery{Holders: []Holder{h}, Entries: []string{ffSafe},
+				ReleaseFrom: from, ReleaseTo: to, Via: HeldViaConversation, Ref: c.ID, SessionID: req.ID}, at))
+			flows, err := HolderHeldFlows(ctx, db, []Holder{h}, at)
+			require.NoError(t, err)
+			require.NotEmpty(t, flows)
+			judged := func(now time.Time) context.Context {
+				g, err := SessionClearance(ctx, db, req.ID, now)
+				require.NoError(t, err)
+				return access.WithGrants(ctx, g)
+			}
+			require.True(t, crCanWrite(t, judged(at), db, ffCoA, ffCoA))
+
+			later := at
+			switch end {
+			case "closed":
+				_, err = CloseBoardConversation(ctx, db, c.ID, BoardConversationEndClosed, req.ID, at)
+				require.NoError(t, err)
+			case "expired":
+				later = c.ExpiresAt // not yet settled: the row still reads open
+			case "session_ended":
+				_, _, err = EndBoardSession(ctx, db, safe.ID, at)
+				require.NoError(t, err)
+			}
+			flows, err = HolderHeldFlows(ctx, db, []Holder{h}, later)
+			require.NoError(t, err)
+			require.Empty(t, flows, "the release ended with its conversation")
+			labels, err := HolderHeldLabels(ctx, db, []Holder{h})
+			require.NoError(t, err)
+			require.Len(t, labels, 1, "what it heard stays")
+			require.False(t, crCanWrite(t, judged(later), db, ffCoA, ffCoA))
+		})
+	}
+}
