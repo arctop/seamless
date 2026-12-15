@@ -268,7 +268,9 @@ conversation's request is `agent`, `low`; its opening `auth`, `medium` (`high`
 with the release, which lets what the requester hears of the project into its
 own unit); its
 close `auth`, `low`; its expiry `agent`, `low`; each `success`. None carries the
-requester's words or a message's text. Refusals
+requester's words or a message's text, and the `tool.call` of a call that
+delivers a conversation's message keeps no arguments or result
+(`withheld: true`). Refusals
 are coalesced per sender session and reason: at most one event in 10 seconds,
 the refusals in between counted in the next one's `suppressed`. Every frame
 also carries `event_id` and `item_id` (the message, where there is one), as

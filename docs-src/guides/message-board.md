@@ -319,6 +319,12 @@ counterpart's session held when it spoke - another conversation it heard, a
 grant, another project its tree worked in - still confines the requester as it
 would without the release. The counterpart is never released.
 
+**The event log keeps none of it.** The tool call that shows a conversation's
+message - a result it is appended to, or `board_read` - is recorded with its
+tool and outcome only (`withheld: true`), since its words would otherwise sit
+in the recipient's home's record. A prompt's injection that carries one is
+recorded the same way wherever the recipient may not write what it heard.
+
 Each conversation also has its own limits: `board.conversation_max_messages`
 (200) and `board.conversation_max_bytes` (262144), both ways together, besides
 `max_text_bytes` per message and the board's rates. A post past one is

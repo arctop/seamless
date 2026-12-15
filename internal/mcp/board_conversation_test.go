@@ -24,6 +24,7 @@ import (
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
+	"github.com/arctop/seamless/internal/hooks"
 	mcpserver "github.com/arctop/seamless/internal/mcp"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/store"
@@ -735,4 +736,93 @@ func (r *bcRig) chainView(account string, chain ...access.ProcessToken) access.V
 		v = v.WithReachStates(states.States(true))
 	}
 	return v
+}
+
+// The call that delivers a conversation's message -- a tool result it is
+// appended to, or board_read's own answer -- keeps none of its text in its
+// tool.call event, which is filed under the recipient's home: its clearance
+// was judged when the call began, before the delivery grew the label (DA-T7b
+// C3).
+func TestBoardConversation_DeliveringCallKeepsNoConversationTextInItsEvent(t *testing.T) {
+	for _, path := range []string{"project_list", "board_read"} {
+		t.Run(path, func(t *testing.T) {
+			r := newBCRig(t, true, true, bcDefaultLimits(), config.Board{})
+			hub := r.agent(bcHub, "hub-a", bcApp)
+			vault := r.agent("owner", "owner-vault", bcVault)
+			id := r.request(hub, bcVault, nil)
+			r.open(id, vault, false)
+			r.say(vault, id, "VAULTWORD the rotation schedule")
+
+			res := bddCall(t, r.ctx, hub.cli, path, map[string]any{})
+			shown := strings.Join(append([]string{resultText(t, res)}, bddExtras(res)...), "\n")
+			require.Contains(t, shown, "VAULTWORD", "the hub was shown the vault's words")
+
+			calls := eventsOf(t, r.db, core.EventToolCall)
+			withheld := false
+			for _, e := range calls {
+				if e["_project"] == bcVault {
+					continue
+				}
+				require.NotContains(t, e["_raw"], "VAULTWORD", "tool.call %v filed under %q keeps the vault's "+
+					"words", e["tool"], e["_project"])
+				if e["tool"] == path && e["withheld"] == true {
+					withheld = true
+				}
+			}
+			require.True(t, withheld, "the delivering call is recorded, its text withheld")
+		})
+	}
+}
+
+// The hooks' delivery: a prompt's injection carrying the vault's words is
+// recorded (retrieval.injected) where the hub's conversation may hold them --
+// judged after the delivery grew its label -- so never with the text under
+// its home (DA-T7b C3).
+func TestBoardConversation_HookInjectionKeepsNoConversationTextInItsEvent(t *testing.T) {
+	r := newBCRig(t, true, true, bcDefaultLimits(), config.Board{})
+	hub := r.agent(bcHub, "hub-a", bcApp)
+	vault := r.agent("owner", "owner-vault", bcVault)
+	// A memory the prompt recalls among others: an injection is recorded
+	// with a recall.
+	for i, words := range []string{"xylophone quartz zeppelin cadence", "harbor lantern", "copper meadow",
+		"granite orchard", "velvet canyon"} {
+		r.ok(hub, "memory_write", map[string]any{"name": fmt.Sprintf("memory-%d", i), "kind": "decision",
+			"description": words, "body": words, "project": bcApp})
+	}
+	id := r.request(hub, bcVault, nil)
+	r.open(id, vault, false)
+	r.say(vault, id, "VAULTWORD the rotation schedule")
+
+	routes := http.NewServeMux()
+	hooks.NewHandler(hooks.Config{DB: r.db, Events: events.NewRecorder(r.db), APIKey: testKey, LocalHost: "laptop",
+		Retrieve: retrieve.New(r.db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil),
+		Features: config.Features{FamilyFences: true, MessageBoard: true}, BoardMessages: r.srv.BoardHookDelivery,
+		Now: func() time.Time { return r.clock }, Timeout: time.Minute, ToolRulesTimeout: time.Minute}).Register(routes)
+	hookProc := access.ProcessToken{PID: 9001, Version: 9002, Boot: bcBoot}
+	raw, err := json.Marshal(map[string]any{"session_id": "hub-a", "cwd": hub.sess.CWD,
+		"user_prompt":     "xylophone quartz zeppelin cadence",
+		"hook_event_name": "UserPromptSubmit"})
+	require.NoError(t, err)
+	req := httptest.NewRequest(http.MethodPost, "/api/hooks/user-prompt-submit", strings.NewReader(string(raw)))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+	routes.ServeHTTP(rr, req.WithContext(access.WithView(req.Context(), r.chainView(bcHub, hookProc, hub.proc))))
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	require.Contains(t, rr.Body.String(), "VAULTWORD", "the prompt's injection carried the vault's words")
+
+	require.Eventually(t, func() bool { return len(eventsOf(t, r.db, core.EventInjected)) > 0 }, 5*time.Second,
+		10*time.Millisecond)
+	home := 0
+	for _, e := range eventsOf(t, r.db, core.EventInjected) {
+		if e["_project"] == bcVault {
+			continue
+		}
+		require.NotContains(t, e["_raw"], "VAULTWORD", "retrieval.injected filed under %q keeps the vault's words",
+			e["_project"])
+		require.Equal(t, true, e["text_withheld"])
+		if e["_project"] == bcApp {
+			home++
+		}
+	}
+	require.Equal(t, 1, home, "the injection is recorded under the hub's home, bare")
 }

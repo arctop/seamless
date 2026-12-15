@@ -663,6 +663,11 @@ every plain member of its family), each write there stamped <code>may contain co
 counterpart's session held when it spoke - another conversation it heard, a
 grant, another project its tree worked in - still confines the requester as it
 would without the release. The counterpart is never released.</p>
+<p><strong>The event log keeps none of it.</strong> The tool call that shows a conversation's
+message - a result it is appended to, or <code>board_read</code> - is recorded with its
+tool and outcome only (<code>withheld: true</code>), since its words would otherwise sit
+in the recipient's home's record. A prompt's injection that carries one is
+recorded the same way wherever the recipient may not write what it heard.</p>
 <p>Each conversation also has its own limits: <code>board.conversation_max_messages</code>
 (200) and <code>board.conversation_max_bytes</code> (262144), both ways together, besides
 <code>max_text_bytes</code> per message and the board's rates. A post past one is
