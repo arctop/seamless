@@ -873,3 +873,58 @@ func TestBoardConversation_LabelSurvivesAResumeInANewProcess(t *testing.T) {
 		})
 	}
 }
+
+// A release ends with its conversation (DA-T7b C5, the owner's option a):
+// while it is open the requester writes what it heard into its home's unit;
+// once it is closed, what it heard confines it again, and a second
+// conversation the owner opens without the release confines it as its
+// approval page says -- no earlier release reaches it.
+func TestBoardConversation_ReleaseEndsWithItsConversation(t *testing.T) {
+	r := newBCRig(t, true, true, bcDefaultLimits(), config.Board{})
+	hub := r.agent(bcHub, "hub-a", bcApp)
+	vault := r.agent("owner", "owner-vault", bcVault)
+	vault2 := r.agent("owner", "owner-vault-2", bcVault)
+
+	first := r.request(hub, bcVault, nil)
+	r.open(first, vault, true)
+	r.say(vault, first, "the rotation schedule")
+	require.Len(t, r.read(hub), 1)
+	landed, text := r.memoryWrite(hub, bcApp, "while-released")
+	require.True(t, landed, "released while the conversation is open: %s", text)
+	r.ok(hub, mcpserver.BoardConversationTool, map[string]any{"action": "close", "id": first})
+	landed, text = r.memoryWrite(hub, bcApp, "after-the-close")
+	require.False(t, landed, "the release ended with its conversation: %s", text)
+
+	second := r.request(hub, bcVault, nil)
+	facts, err := r.svc.ConversationFacts(r.ctx, second)
+	require.NoError(t, err)
+	require.Contains(t, facts.Line, "writes only where "+bcVault+"'s content may go")
+	require.Contains(t, facts.ReleaseLine, "while this conversation lasts")
+	r.open(second, vault2, false)
+	r.say(vault2, second, "the second answer")
+	require.Len(t, r.read(hub), 1)
+	landed, text = r.memoryWrite(hub, bcWeb, "after-the-second")
+	require.False(t, landed, "no earlier release clears the second conversation: %s", text)
+
+	// The same when the conversation's time ends, or a session of it does.
+	for _, end := range []string{"expired", "session_ended"} {
+		t.Run(end, func(t *testing.T) {
+			r := newBCRig(t, true, true, bcDefaultLimits(), config.Board{})
+			hub := r.agent(bcHub, "hub-a", bcApp)
+			vault := r.agent("owner", "owner-vault", bcVault)
+			id := r.request(hub, bcVault, nil)
+			c := r.open(id, vault, true)
+			r.say(vault, id, "the rotation schedule")
+			require.Len(t, r.read(hub), 1)
+			landed, text := r.memoryWrite(hub, bcApp, "while-released")
+			require.True(t, landed, text)
+			if end == "expired" {
+				r.clock = c.ExpiresAt.Add(time.Second)
+			} else {
+				r.ok(vault, "session_end", map[string]any{"findings": "done here"})
+			}
+			landed, text = r.memoryWrite(hub, bcApp, "after-the-end")
+			require.False(t, landed, "the release ended with its conversation: %s", text)
+		})
+	}
+}

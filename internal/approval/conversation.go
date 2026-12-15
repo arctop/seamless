@@ -73,16 +73,18 @@ func ConversationLine(requester, counterpart, project string) string {
 	return "this lets " + requester + " and " + counterpart + " send each other free text across the fence between " +
 		"their projects, and nothing else, until either session ends or the time chosen, whichever comes first; what " +
 		"each hears joins what its conversation holds, so the requester's session then writes only where " +
-		project + "'s content may go"
+		project + "'s content may go (a release covers only its own conversation, and only while it lasts)"
 }
 
 // ConversationReleaseLine is what the release choice adds to a conversation
 // into project: what the requester hears of that project alone may go into
-// its home's unit (store.BoardConversationRelease).
+// its home's unit (store.BoardConversationRelease), and only while the
+// conversation lasts (store.HolderHeldFlows).
 func ConversationReleaseLine(project string) string {
 	return "the requester's session may also write what it hears of " + project + " into its own home's unit " +
-		"(each write there is stamped with this conversation); anything else the other side holds still confines it, " +
-		"and without the release, once it hears the other side it writes only where that side's content may go"
+		"while this conversation lasts (each write there is stamped with this conversation); anything else the other " +
+		"side holds still confines it, and once the conversation ends, or without the release, what it heard confines " +
+		"it: it writes only where that side's content may go"
 }
 
 // ConversationInput is one session's ask.

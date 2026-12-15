@@ -48,7 +48,7 @@ func SessionClearance(ctx context.Context, db *sql.DB, sessionID string, now tim
 	if err != nil {
 		return access.Grants{}, fmt.Errorf("%s: %w", op, err)
 	}
-	conv, err := c.read(ctx, db)
+	conv, err := c.read(ctx, db, now)
 	if err != nil {
 		return access.Grants{}, fmt.Errorf("%s: %w", op, err)
 	}
