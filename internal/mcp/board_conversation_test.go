@@ -826,3 +826,50 @@ func TestBoardConversation_HookInjectionKeepsNoConversationTextInItsEvent(t *tes
 	}
 	require.Equal(t, 1, home, "the injection is recorded under the hub's home, bare")
 }
+
+// resume re-dials a's session from a new agent process, as claude --resume
+// (or a restart after a crash) does: the SessionStart hook stamps the
+// session's row with the process running it now (store.SetSessionAgentProcess:
+// "a session resumed in a new process moves to that process").
+func (r *bcRig) resume(account string, a bcAgent) bcAgent {
+	r.t.Helper()
+	r.next++
+	n := r.next
+	bridge := access.ProcessToken{PID: int32(10 + n), Version: uint64(100 + n), Boot: bcBoot}
+	proc := access.ProcessToken{PID: int32(1000 + n), Version: uint64(2000 + n), Boot: bcBoot}
+	require.NoError(r.t, store.SetSessionAgentProcess(r.ctx, r.db, a.sess.ID, proc.AgentID()))
+	h := r.srv.Handler()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		h.ServeHTTP(w, req.WithContext(access.WithView(req.Context(), r.chainView(account, bridge, proc))))
+	}))
+	r.t.Cleanup(ts.Close)
+	return bcAgent{cli: dialAgent(r.t, r.ctx, ts.URL, proc.AgentID()), sess: a.sess, proc: proc}
+}
+
+// What a session heard stays with it when it is resumed in a new process:
+// the clearance reads what a delivery recorded on its Claude Code
+// conversation and its sessions, not only on the process that heard it, so
+// the resumed requester -- its transcript still holding the vault's words --
+// is still refused a write into its family (DA-T7b C4). It is no longer the
+// process that asked, so the conversation itself is not its to post into.
+func TestBoardConversation_LabelSurvivesAResumeInANewProcess(t *testing.T) {
+	for _, account := range []string{bcHub, "owner"} {
+		t.Run(account, func(t *testing.T) {
+			r := newBCRig(t, true, true, bcDefaultLimits(), config.Board{})
+			req := r.agent(account, "req-a", bcApp)
+			vault := r.agent("owner", "owner-vault", bcVault)
+			id := r.request(req, bcVault, nil)
+			r.open(id, vault, false)
+			r.say(vault, id, "the rotation schedule")
+			require.Len(t, r.read(req), 1)
+			landed, _ := r.memoryWrite(req, bcApp, "before-the-resume")
+			require.False(t, landed, "confined while its process runs")
+
+			resumed := r.resume(account, req)
+			landed, text := r.memoryWrite(resumed, bcApp, "after-the-resume")
+			require.False(t, landed, "the resumed session still holds what it heard: %s", text)
+			text = r.refused(resumed, "board_post", map[string]any{"to": "conversation:" + id, "text": "again"})
+			require.Contains(t, text, "no conversation", "the conversation was opened for the process that asked")
+		})
+	}
+}
