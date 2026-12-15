@@ -44,9 +44,10 @@ func tasksFileTool() mcp.Tool {
 			"receipted (you already sent its receipt), expired (the warrant's expiry has passed: file before it does), "+
 			"not_filing_action (its action is not one of file_tasks.actions), "+
 			"already_filed, params (its params are not a task), size (title or body over the limit), destination (a "+
-			"project file_tasks.into does not list, or one that is locked, fenced or a fenced family's member now) and "+
+			"project file_tasks.into does not list, or one that is locked, fenced or a fenced family's member now), "+
 			"no_valid_chain (file_tasks.under names a scope action and no valid signed scope warrant of it covers the "+
-			"project)."),
+			"project) and converse (the requesting session's agent tab talked with a project through its converse list "+
+			"since it asked)."),
 		mcp.WithString("warrant", mcp.Required(), mcp.Description("the id of the warrant you claimed")),
 	)
 }

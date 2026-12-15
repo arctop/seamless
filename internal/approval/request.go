@@ -61,6 +61,19 @@ var ConversationDurations = []string{ForSession, For1h, For2h, For4h}
 // ConversationDefault is a board conversation's default duration.
 const ConversationDefault = For2h
 
+// ConverseDurations are a converse conversation's choices
+// (store.BoardConversationReachConverse): none past ConverseMaxLength; and
+// ConverseDefault the one a request that names none asks for, and the one the
+// owner's page and seam approve start at.
+var ConverseDurations = []string{ForSession, For1h, For2h}
+
+// ConverseDefault is a converse conversation's default duration.
+const ConverseDefault = For1h
+
+// ConverseMaxLength is the longest a converse conversation lasts, "session"
+// included, before peer_auth.max_lease (store.BoardConverseMaxLength).
+const ConverseMaxLength = store.BoardConverseMaxLength
+
 // Proof kinds.
 const (
 	// ProofDaemon is a commit by the daemon's own account (the terminal path:

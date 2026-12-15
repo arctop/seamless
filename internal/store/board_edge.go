@@ -115,6 +115,11 @@ const (
 	// not active or no longer works where the conversation was opened, or a
 	// pair that is not its two sessions -- so nothing goes.
 	BoardWhyConversationEnded BoardWhy = "conversation_ended"
+	// BoardWhyConverse: the sender's conversation heard a converse
+	// conversation (access.Grants.ConverseHeard), and nothing it sends goes
+	// anywhere but that conversation's project -- not another session, not
+	// a channel, not another conversation.
+	BoardWhyConverse BoardWhy = "converse"
 )
 
 // BoardLeg names a message's leg inside a board conversation (plan
@@ -168,6 +173,12 @@ type BoardEdgeResult struct {
 //     is a compartment or sealed and the recipient's home is cleared for
 //     everything held.
 //
+// A sender whose conversation heard a converse conversation
+// (access.Grants.ConverseHeard: a restricted account's tab that talked with
+// a project through its entry's converse list alone) sends nothing to any
+// project but that one, whatever the relation or a conversation's leg says:
+// not a session, not a channel, not another conversation.
+//
 // A message inside a board conversation (leg, the owner's opening of exactly
 // two sessions) is judged by the conversation instead: free text both ways
 // while it is live at leg.At -- open, before its end, leg's two sessions its
@@ -187,6 +198,12 @@ func BoardEdge(ctx context.Context, db *sql.DB, from, to string, leg BoardLeg, h
 		// as it takes no write: a standing flow of kind board never opens it.
 		out.Class, out.Why = BoardClassNone, BoardWhyFence
 		return out, nil
+	}
+	for _, g := range held {
+		if g.ConverseConfines(to) {
+			out.Class, out.Why = BoardClassNone, BoardWhyConverse
+			return out, nil
+		}
 	}
 	if leg.Conversation != "" {
 		open, err := boardLegOpen(ctx, db, leg, from, to)

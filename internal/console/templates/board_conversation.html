@@ -29,7 +29,7 @@
     <h2 id="bc-checked-title" class="ax-kicker">{{icon "shield-check"}}Seamless checked</h2>
     <dl class="ax-facts">
       <dt>Asked by</dt><dd><span class="mono">{{if .Requester.Name}}{{.Requester.Name}}{{else}}{{.Requester.Session}}{{end}}</span>{{with .Requester.Account}}, account {{.}}{{else}}, the owner's account{{end}}, working in {{.Requester.Home}}</dd>
-      <dt>Into</dt><dd>{{.Project}}</dd>
+      <dt>Into</dt><dd>{{.Project}}{{if eq .Reach "converse"}} <span class="badge quiet compact" data-reach="converse">converse</span>: through the account's converse list alone; this conversation, and nothing else of {{.Project}}{{end}}</dd>
       {{with .Counterpart}}<dt>With</dt><dd><span class="mono">{{if .Name}}{{.Name}}{{else}}{{.Session}}{{end}}</span>{{with .Account}}, account {{.}}{{else}}, the owner's account{{end}}, working in {{.Home}}</dd>{{end}}
       <dt>Asked for</dt><dd>{{.Duration}}{{with .MaxLease}} (capped at {{.}}){{end}}</dd>
       <dt>Limits</dt><dd>{{.Limits.MaxMessages}} messages, {{.Limits.MaxBytes}} bytes in all, {{.Limits.MaxTextBytes}} bytes a message</dd>
@@ -65,7 +65,7 @@
       {{range .Choices}}<label class="ax-choice"><input type="radio" name="for" value="{{.Value}}"{{if eq .Value $d.Selected}} checked{{end}}> {{.Label}}</label>{{end}}
       {{with .CapNote}}<p class="faint">{{.}}</p>{{end}}
     </fieldset>
-    <label class="ax-choice" data-release><input type="checkbox" name="release" value="true"> Release: {{.F.ReleaseLine}}</label>
+    {{if .F.NoRelease}}<p class="faint" data-no-release>{{.F.ReleaseLine}}.</p>{{else}}<label class="ax-choice" data-release><input type="checkbox" name="release" value="true"> Release: {{.F.ReleaseLine}}</label>{{end}}
     {{end}}
     <div class="ax-actions">
       {{if and .F.Candidates .Ready.Ready}}<button class="btn primary" type="submit">{{icon "key-round"}}Open with your passkey</button>{{end}}

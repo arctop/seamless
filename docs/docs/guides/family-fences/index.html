@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
+      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-3"><a href="#converse">Conversations only: converse</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
     </ul>
   </details>
   <p><a href="../../concepts/project-isolation/">Project isolation</a> fences one project at a
@@ -860,6 +860,82 @@ it writes nowhere at all. Start a new tab for the next piece of work.</p>
 <p>Doctor's row for the entry adds <code>grantable [...]</code>, each project with its state
 now, and warns for one no grant can open (missing, sealed, a plain member, or
 not fenced). The startup log adds <code>grantable=</code>.</p>
+<h3 id="converse">Conversations only: <code>converse</code></h3>
+<p>A project the account's agents may talk to, but never read, goes under
+<code>converse</code>. One agent tab of the account may ask you for a
+<a href="../../guides/message-board/#conversations-across-a-fence">board conversation</a> with a session
+of yours working there, and that is all the entry gives it:</p>
+<div class="code-block" data-lang="yaml"><pre class="chroma"><code><span class="line"><span class="cl"><span class="nt">peer_auth</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">restricted</span><span class="p">:</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span>- <span class="nt">account</span><span class="p">:</span><span class="w"> </span><span class="l">_example_dispatch</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">family</span><span class="p">:</span><span class="w"> </span><span class="l">example-co</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">control</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-ledger]</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">converse</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="l">example-safe, example-legal]  </span><span class="w"> </span><span class="c"># a conversation you open, nothing else</span><span class="w">
+</span></span></span></code></pre></div>
+<ul>
+<li><strong>What it may name.</strong> A confidential or sealed project, other than a plain
+member of the account's own family (its own unit, where <code>board_post</code>
+already carries text). Unlike <code>grantable</code>, a sealed project is accepted: a
+conversation crosses into it only through your own opening, and nothing
+else of it is reached. An open project is refused when the agent asks,
+because no fence leaves anything to confine; <code>open</code> or <code>open_read</code> reach
+one. <code>converse</code> needs <code>family</code>.</li>
+<li><strong>Beside <code>control</code> and <code>grantable</code>.</strong> A project under <code>control</code> or
+<code>grantable</code> is already one the account may ask a conversation into, with a
+conversation's ordinary conditions. <code>converse</code> names a project the account
+reaches no other way, so a slug under <code>converse</code> and under any other list
+of the entry (<code>control</code> and <code>grantable</code> included) is refused when the
+config loads. <code>converse</code> therefore never loosens or tightens <code>control</code>: a
+control project keeps its control view, its typed control messages and its
+ordinary conversations, and a converse project has none of them.</li>
+<li><strong>What it gives.</strong> <code>board_conversation action=request project=example-safe</code>,
+and nothing else of the project: <code>project_list</code> does not list it, and no
+memory, note, task (not even a task's metadata), recall hit, grant or
+control message reaches the account from it. The agent knows the slug only
+because you gave it.</li>
+<li><strong>Your approval, each time.</strong> Only your passkey on the request's console
+page, or <code>seam approve C-XXXX</code> in your own terminal, opens one. The Touch ID
+dialog, an agent (the owner's account's included), a warrant, a standing
+approval or an earlier approval opens nothing: a second request is a new
+decision. You pick the other side from the sessions of your own account
+working in the project; a restricted account's session is never offered and
+is refused. The choices are <code>session</code>, <code>1h</code> and <code>2h</code>, with <code>1h</code> preselected
+whatever the agent asked for, and none lasts longer than two hours
+(<code>session</code> included; <code>peer_auth.max_lease</code> may cut it shorter). No release
+is offered, and one asked for is refused. You close it whenever you like,
+as any conversation.</li>
+<li><strong>Where it is recorded.</strong> The conversation's record and every event about
+it (requested, opened, closed or denied, expired, and its messages'
+<code>board.posted</code>, <code>board.delivered</code> and <code>board.refused</code>) are filed in the
+project it went into, never in the asking tab's home, and carry
+<code>reach: converse</code>. Events carry who, when and counts, never a message's
+text. A <a href="../../guides/security-monitor/">security monitor</a> sees the same.</li>
+</ul>
+<p><strong>The tab that talked stays confined, after the conversation too.</strong> From the
+first answer it hears, the tab:</p>
+<ul>
+<li>writes only where the project's content may go (the clearance rule above;
+for a sealed project, nowhere it reaches);</li>
+<li>sends nothing on the board anywhere but into that project: not to a session
+at home, not to a channel, not into another conversation
+(<code>board.refused</code>, reason <code>converse</code>);</li>
+<li>asks for no conversation into another project;</li>
+<li>requests no warrant, in any catalog, and a warrant it asked before is
+refused when an executor files it (<code>tasks_file</code> code <code>converse</code>).</li>
+</ul>
+<p>None of this ends when the conversation does: with no release, what the tab
+heard stays with it. Start a new agent tab for the next piece of work, one tab
+per piece of work. Another tab of the same account that heard nothing is
+untouched.</p>
+<p><strong>Known limit.</strong> The agent's own transcript (its client's session file) keeps
+what it was told, as it keeps everything else the agent saw; Seamless does not
+reach into it. A flagged session's transcript copy holds it too.</p>
+<p>Doctor's row for the entry adds <code>converse [...]</code>, each project with its level
+now, and warns for one no conversation can be asked into (missing, open, or a
+plain member of the family). The startup log adds <code>converse=</code>. A change to an
+entry's <code>converse</code>, <code>control</code> or <code>grantable</code> list is recorded as
+<code>access.reach_changed</code> at the next start
+(<a href="../../guides/security-monitor/#restricted-entry-lists">security monitor</a>).</p>
 <h2 id="proposed-tasks-and-approval">Proposed tasks and approval</h2>
 <p>A proposed task is a real task in its plan, held: not ready, not claimable,
 and in no ready queue until you approve it. Your agents see it in the plan's
@@ -975,7 +1051,7 @@ project.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
+      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-3"><a href="#converse">Conversations only: converse</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
     </ul>
   </aside>
   

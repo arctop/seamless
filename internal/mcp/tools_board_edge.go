@@ -122,6 +122,9 @@ const (
 	boardRefusedFence = "fence"
 	// boardRefusedType: the edge lets other types through, not this one.
 	boardRefusedType = "type"
+	// boardRefusedConverse: the sender's tab heard a converse conversation,
+	// and sends nothing anywhere but its project (store.BoardWhyConverse).
+	boardRefusedConverse = "converse"
 )
 
 // boardRefusal is a refused post: the reason a record and a monitor read, and
@@ -175,6 +178,13 @@ func boardRefusalFor(edge store.BoardEdgeResult, typ store.BoardMessageType, to 
 	switch edge.Class {
 	case store.BoardClassNone:
 		r.reason = boardRefusedFence
+		if edge.Why == store.BoardWhyConverse {
+			r.reason = boardRefusedConverse
+			r.msg = fmt.Sprintf("no message can go from this session to %s: this agent tab talked with a project "+
+				"through its converse list, and from then on it sends nothing on the board anywhere but there -- start a "+
+				"new agent tab for other work", to)
+			return r
+		}
 		if channel {
 			r.msg = fmt.Sprintf("no message can go from this session to %s: it would reach a member across a fence from "+
 				"this session, and a post reaches every member or none (board_channel action=list shows what you may "+
@@ -210,11 +220,12 @@ func boardRefusalFor(edge store.BoardEdgeResult, typ store.BoardMessageType, to 
 // every other fence refusal is recorded.
 func (s *Server) recordBoardRefusal(ctx context.Context, sender boardSender, r *boardRefusal) {
 	s.recordBoardRefused(ctx, sender.session, r)
-	if s.cfg.Screening == nil || (r.reason != boardRefusedFence && r.reason != boardRefusedType) {
+	if s.cfg.Screening == nil || (r.reason != boardRefusedFence && r.reason != boardRefusedType &&
+		r.reason != boardRefusedConverse) {
 		return
 	}
 	reason := screening.RefusedBoardType
-	if r.reason == boardRefusedFence {
+	if r.reason == boardRefusedFence || r.reason == boardRefusedConverse {
 		reason = screening.RefusedBoardFence
 	}
 	tool, _ := ctx.Value(toolNameKey{}).(string)

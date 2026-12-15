@@ -96,6 +96,10 @@ type Conversation struct {
 	// store.SessionClearance). JudgeConversation ignores them: under
 	// peer_auth the View's chain is the holder.
 	Processes []string
+	// Converse are the projects of the converse conversations whose messages
+	// the conversation heard (store.BoardConversationReachConverse): each
+	// confines it further than its label (Grants.ConverseHeard).
+	Converse []string
 }
 
 // JudgeConversation judges the conversation c describes for the holder ctx
@@ -234,6 +238,8 @@ func judge(now time.Time, c Conversation, keep func(Grant) bool) Grants {
 func (g Grants) withConversation(c Conversation) Grants {
 	g.topo = c.Topology.clone()
 	g.label = g.topo.Normalize(c.Label)
+	g.converse = slices.Compact(slices.Sorted(slices.Values(slices.DeleteFunc(slices.Clone(c.Converse),
+		func(p string) bool { return p == "" }))))
 	for _, f := range c.Flows {
 		if f.From != "" && f.To != "" && f.From != f.To {
 			g.flows = append(g.flows, f)
@@ -279,6 +285,21 @@ func (g Grants) HomeKnown() bool { return g.judged && g.homeKnown }
 // projects, and family labels (FamilyLabel) for what it holds of a fenced
 // family.
 func (g Grants) Label() []string { return slices.Clone(g.label) }
+
+// ConverseHeard returns the projects of the converse conversations the
+// conversation heard, sorted: a restricted account's tab that talked, through
+// its entry's converse list alone, with a session in one of them. Beside what
+// the label confines, such a tab sends nothing on the board to any project
+// but these (store.BoardEdge), asks for no conversation into another
+// (approval), and requests and files no warrant (warrants).
+func (g Grants) ConverseHeard() []string { return slices.Clone(g.converse) }
+
+// ConverseConfines reports whether the conversation heard a converse
+// conversation into a project other than project ("" for none): what
+// ConverseHeard confines it to does not hold project.
+func (g Grants) ConverseConfines(project string) bool {
+	return len(g.converse) > 0 && (project == "" || !slices.Contains(g.converse, project) || len(g.converse) > 1)
+}
 
 // Topology returns the fence topology the conversation was judged by.
 func (g Grants) Topology() Topology { return g.topo.clone() }

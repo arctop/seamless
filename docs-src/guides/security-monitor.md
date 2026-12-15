@@ -79,7 +79,8 @@ must fit:
 - **Codes and kinds:** `kind`, `item_kind`, `tool`, `op`, `hook`, `via`,
   `reason`, `surface`, `change`, `by`, `action`, `status`, `from`, `to`,
   `where`, `mode`, `step`, `outcome`, `proof`, `msg_type`, `schema`,
-  `end_reason`.
+  `end_reason`, `reach` (`converse` for a board conversation a restricted
+  entry's `converse` list asked for).
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
@@ -162,6 +163,7 @@ not:
 | `access.console_lock_failed` | `auth` | `high` when the ceremony's approval was sent for another project or direction (`reason` `mismatch`), or its passkey's counter did not increase (`counter`); `medium` otherwise | `failure` |
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `access.expired` | `auth` | `low` | `success` |
+| `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
 | `family.changed` | `config` | `high` for a release, else `medium` | `success` |
@@ -214,6 +216,24 @@ upkeep, whichever comes first. The tab's account is on the frame's actor:
 |---|---|
 | `access.expired` | `item_id` (the request), its project as the target (a keyed hash, as a fenced project's always is), `grant_id`, and `ended_at`, when the grant's length ran out |
 
+### A restricted entry's lists {#restricted-entry-lists}
+
+The lists of a [family-shaped entry](/guides/family-fences/#restricted-accounts-family-shapes)
+that let an account's agents into a project's content or talk with a session
+there - `control`, `grantable` and `converse` - are read from the config file
+when the daemon starts, which is when one can change. Each start compares
+every entry's three lists, a relay's entries included, with the ones the
+previous start read, and records `access.reach_changed` once for each list
+that differs. The first start that has no earlier record records every list
+that is not empty, marked `baseline`. Turning peer_auth off reads as every
+list emptied. A list's projects travel as keyed hashes, whatever their
+isolation, so a monitor can match one against a conversation's
+`target_project` without learning its name:
+
+| Event | Fields |
+|---|---|
+| `access.reach_changed` | `entry_account` (the entry's account, a relay's as `h:` and its hash, `<name>@<relay>` being outside the pattern), `list` (`control`, `grantable` or `converse`), `old_projects` and `new_projects` (each project's keyed hash, sorted and joined with commas, `""` for none), `old_count`, `new_count`, `added` and `removed`, `baseline` for the first record, and `truncated` when a list was too long for its field, which then leaves the counts alone |
+
 A change to a [fenced family](/guides/family-fences/) records
 `family.changed`, and approving a proposed task records `task.approved`, one
 per task. Their frames carry fixed words, ids and hashes, never a family's
@@ -232,7 +252,7 @@ carries the task's title or body, or the refusal's sentence:
 | Event | Fields |
 |---|---|
 | `task.filed` | `item_id` (the task), its project as the target, `warrant_id`, `executor`, `label` (the owner's name for the channel), `catalog`, `warrant_action`, `requester_account` and `requester_session_id` (who asked, from the warrant's record), `content_hash`, `title_bytes`, `body_bytes`, and `proposed` when the task landed held for the owner's approval |
-| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `expired`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id` when the call named a stored warrant (never the executor's argument as sent), and `suppressed` when repeats of the same refusal were left out |
+| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `expired`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain`, `converse` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id` when the call named a stored warrant (never the executor's argument as sent), and `suppressed` when repeats of the same refusal were left out |
 
 A run of `no_valid_chain` right after setup usually means the standing warrant
 `file_tasks.under` names is not signed yet; later, that it lapsed or the owner

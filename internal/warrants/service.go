@@ -131,7 +131,29 @@ var (
 	ErrNotFound = errors.New("warrants: no such warrant")
 	// ErrLimit: a per-requester cap.
 	ErrLimit = errors.New("warrants: limit reached")
+	// ErrConverseConfined: the requesting tab heard a converse conversation
+	// (access.Grants.ConverseHeard), and requests no warrant, in any catalog.
+	ErrConverseConfined = errors.New("warrants: this agent tab talked with a project through its converse list, " +
+		"and requests no warrant: start a new agent tab for other work")
 )
+
+// converseConfined reports whether the conversation ctx speaks for, or the
+// session sessionID as the store recorded it, heard a converse conversation
+// (access.Grants.ConverseHeard): such a tab requests no warrant and has none
+// filed for it, whatever its catalog.
+func (s *Service) converseConfined(ctx context.Context, sessionID string) (bool, error) {
+	if g, ok := access.GrantsFrom(ctx); ok && len(g.ConverseHeard()) > 0 {
+		return true, nil
+	}
+	if sessionID == "" {
+		return false, nil
+	}
+	g, err := store.SessionClearance(ctx, s.cfg.DB, sessionID, s.now())
+	if err != nil {
+		return false, err
+	}
+	return len(g.ConverseHeard()) > 0, nil
+}
 
 // The owner's choice of tier (warrants.tiers) per action, and what it means
 // for the proof kinds a warrant accepts.
@@ -257,6 +279,12 @@ func (s *Service) Request(ctx context.Context, r Request) (Result, error) {
 		// A session belongs to the principal that started it: a warrant is
 		// filed from the caller's own session, never another's.
 		return Result{}, fmt.Errorf("%w: session %s is another principal's", ErrNotRequester, r.SessionID)
+	}
+	if confined, err := s.converseConfined(ctx, sess.ID); err != nil {
+		return Result{}, err
+	} else if confined {
+		s.recordRefused(ctx, RefusedRequester, SurfaceRequest, "warrant_request", r.SessionID)
+		return Result{}, ErrConverseConfined
 	}
 	return s.file(ctx, r, requestActor{name: name, session: sess, label: sessionLabel(sess), project: sess.ProjectSlug})
 }

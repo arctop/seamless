@@ -233,8 +233,9 @@ func (p PeerAuth) HasGrantable() bool {
 
 // ReferencedProjects returns every project slug the block names -- the
 // force-locked projects and every restricted entry's exclude, only,
-// compartments, control, open, open_read and grantable, a relay's restricted
-// accounts' included -- sorted and de-duplicated. A family's name is not a project's.
+// compartments, control, open, open_read, grantable and converse, a relay's
+// restricted accounts' included -- sorted and de-duplicated. A family's name
+// is not a project's.
 func (p PeerAuth) ReferencedProjects() []string {
 	var out []string
 	add := func(slugs []string) {
@@ -253,6 +254,7 @@ func (p PeerAuth) ReferencedProjects() []string {
 		add(e.Open)
 		add(e.OpenRead)
 		add(e.Grantable)
+		add(e.Converse)
 	}
 	for _, r := range p.Relays {
 		for _, e := range r.Restricted {
@@ -263,6 +265,7 @@ func (p PeerAuth) ReferencedProjects() []string {
 			add(e.Open)
 			add(e.OpenRead)
 			add(e.Grantable)
+			add(e.Converse)
 		}
 	}
 	slices.Sort(out)

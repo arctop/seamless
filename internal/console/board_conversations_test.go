@@ -326,3 +326,65 @@ func TestBoardConversationPage_BeginRefusesFactsTheOwnerDidNotSee(t *testing.T) 
 	require.NoError(t, err)
 	require.Equal(t, store.BoardConversationRequested, got.State, "nothing was opened")
 }
+
+// A converse conversation's page: the converse badge on Into, the choices up
+// to two hours with one hour preselected whatever the agent asked for, the
+// two-hour cap, no release checkbox but the line saying why, and the owner's
+// own sessions alone to pick from.
+func TestBoardConversationPage_Converse(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	now := time.Now().UTC()
+	session := func(name, home, account string) core.Session {
+		_, err := store.EnsureProject(ctx, db, home, home)
+		require.NoError(t, err)
+		id, err := core.NewID()
+		require.NoError(t, err)
+		s := core.Session{ID: id, Name: name, ProjectSlug: home, Status: core.SessionActive, Account: account,
+			CreatedAt: now, UpdatedAt: now}
+		require.NoError(t, store.CreateSession(ctx, db, s))
+		return s
+	}
+	talker := session("_example_talker:cc/talk-a", "example-co-app", "_example_talker")
+	vault := session("cc/vault-a", "example-co-vault", "")
+	session("_example_talker:cc/vault-b", "example-co-vault", "_example_talker")
+	c, _, err := store.RequestBoardConversation(ctx, db, store.BoardConversationRequest{Project: "example-co-vault",
+		Reason: "how do the vault notes read", Duration: approval.For2h, TTL: approval.RequestTTL,
+		Reach: store.BoardConversationReachConverse, Requester: store.BoardConversationParty{Session: talker.ID,
+			Account: "_example_talker", Home: "example-co-app"}}, now)
+	require.NoError(t, err)
+
+	svc := approval.New(approval.Config{DB: db, Events: events.NewRecorder(db), LeaseCap: 8 * time.Hour,
+		BoardConversationLimits: store.BoardConversationLimits{MaxMessages: 200, MaxBytes: 262144, MaxTextBytes: 4096}})
+	cs, err := New(Config{DB: db, Events: events.NewRecorder(db), APIKey: testKey, Level: "advanced", Approvals: svc,
+		Features: config.Features{MessageBoard: true}})
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	cs.Register(mux)
+
+	rr := do(mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/board/conversations/"+c.ID+"?format=json", nil)))
+	require.Equal(t, http.StatusOK, rr.Code, rr.Body.String())
+	var one struct {
+		Conversation approval.ConversationFacts `json:"conversation"`
+	}
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &one))
+	require.Equal(t, store.BoardConversationReachConverse, one.Conversation.Reach)
+	require.True(t, one.Conversation.NoRelease)
+	require.Equal(t, approval.For1h, one.Conversation.Default)
+	require.Len(t, one.Conversation.Candidates, 1, "the owner's own session alone")
+	require.Equal(t, vault.ID, one.Conversation.Candidates[0].Session)
+
+	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/board/conversations/"+c.ID, nil)))
+	require.Equal(t, http.StatusOK, rr.Code)
+	body := rr.Body.String()
+	require.Contains(t, body, `data-reach="converse"`)
+	require.Contains(t, body, `data-no-release>`)
+	require.NotContains(t, body, `name="release"`, "no release is offered")
+	require.Contains(t, body, `name="for" value="1h" checked>`, "one hour, whatever the agent asked for")
+	for _, d := range []string{approval.ForSession, approval.For2h} {
+		require.Contains(t, body, `name="for" value="`+d+`">`)
+	}
+	require.NotContains(t, body, `value="4h"`, "nothing past two hours")
+}

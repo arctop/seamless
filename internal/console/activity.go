@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -214,6 +215,8 @@ func eventSummary(e core.Event) string {
 			line += " (" + account + ")"
 		}
 		return line
+	case core.EventAccessReachChanged:
+		return reachChangedSummary(p)
 	case core.EventProjectIsolationChanged:
 		line := "isolation " + payloadStr(p, "from") + " -> " + payloadStr(p, "to")
 		if parent := payloadStr(p, "parent"); parent != "" {
@@ -727,4 +730,22 @@ func codesSuffix(p map[string]any, key string) string {
 		return ""
 	}
 	return " (" + strings.Join(codes, ", ") + ")"
+}
+
+// reachChangedSummary is an access.reach_changed line: the entry's account,
+// the list and how many projects it names now, never the slugs (a list names
+// fenced projects, and the activity stream is shown whole).
+func reachChangedSummary(p map[string]any) string {
+	line := "restricted " + payloadStr(p, "entry_account") + ": " + payloadStr(p, "list") + " list "
+	old, nw := payloadStrList(p, "old"), payloadStrList(p, "new")
+	widened := slices.ContainsFunc(nw, func(s string) bool { return !slices.Contains(old, s) })
+	switch {
+	case payloadBool(p, "baseline"):
+		line += "recorded"
+	case widened:
+		line += "widened"
+	default:
+		line += "narrowed"
+	}
+	return line + fmt.Sprintf(" (%d -> %d projects)", len(old), len(nw))
 }

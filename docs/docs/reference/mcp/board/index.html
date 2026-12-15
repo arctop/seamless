@@ -614,6 +614,11 @@ channel's name or the refs.</p>
 </tbody>
 </table>
 </div>
+<p>A conversation a restricted entry's <a href="../../../guides/family-fences/#converse"><code>converse</code> list</a>
+asked for is filed in the project it went into instead of the requester's
+home - its <code>board.conversation_*</code> events, and the <code>board.posted</code>,
+<code>board.delivered</code> and <code>board.refused</code> of its messages - and each of their
+frames carries <code>reach</code> <code>converse</code>.</p>
 <p><code>board.refused</code>'s reasons, and the frame's shape for each:</p>
 <div class="table-wrap">
 <table>
@@ -668,6 +673,11 @@ channel's name or the refs.</p>
 <tr>
 <td><code>conversation_ended</code></td>
 <td>a post into, or a delivery out of, a conversation that does not carry it: ended, expired, not yet open, or a session that is not live</td>
+<td><code>auth</code>, <code>medium</code>, <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>converse</code></td>
+<td>a post anywhere but into the project of a converse conversation the sending tab heard - a session at home, a channel, another conversation - during that conversation or after it</td>
 <td><code>auth</code>, <code>medium</code>, <code>blocked</code></td>
 </tr>
 </tbody>

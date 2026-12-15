@@ -220,13 +220,15 @@ var frameFields = []struct {
 
 	// Board conversations (board.conversation_*, and the board.* events of
 	// a conversation's messages): the conversation, its counterpart session,
-	// counts and the end's reason. The requester's and counterpart's accounts
-	// and the project are read per kind (see frame); never the requester's
-	// reason or any message's text, which no listed key carries.
+	// counts, the end's reason, and reach -- converse for one a restricted
+	// entry's converse list asked for. The requester's and counterpart's
+	// accounts and the project are read per kind (see frame); never the
+	// requester's reason or any message's text, which no listed key carries.
 	{"conversation", "conversation_id", tULID},
 	{"counterpart_session", "counterpart_session_id", tULID},
 	{"messages", "message_count", tNumber},
 	{"end_reason", "end_reason", tToken},
+	{"reach", "reach", tToken},
 
 	// Warrants (warrant.*): names, tiers, states and codes. Never params,
 	// target values, the justification or a receipt's detail, which no
@@ -356,6 +358,9 @@ var shapes = map[core.EventKind]eventShape{
 	// Tab grants (plan dispatcher-hub, DA-T3): a grant the owner gave one
 	// agent tab reached its end unrevoked -- the access it gave is over.
 	core.EventAccessExpired: {"auth", "low", "success"},
+	// A restricted entry's control, converse or grantable list changed in
+	// the config (a widening reads high: see frame).
+	core.EventAccessReachChanged: {"config", "medium", "success"},
 }
 
 // labelRe is a file_tasks label as a frame carries it (config's
@@ -387,11 +392,30 @@ func (m *mapper) projectRef(slug string) string {
 		return "global"
 	}
 	if m.hashed != nil && m.hashed(slug) {
-		mac := hmac.New(sha256.New, m.key)
-		mac.Write([]byte(slug))
-		return "h:" + hex.EncodeToString(mac.Sum(nil))[:24]
+		return m.keyedRef(slug)
 	}
 	return slug
+}
+
+// keyedRef is a project as a frame names a fenced one: "h:" and the first 24
+// hex digits of the slug's keyed hash, whatever the project's isolation.
+func (m *mapper) keyedRef(slug string) string {
+	mac := hmac.New(sha256.New, m.key)
+	mac.Write([]byte(slug))
+	return "h:" + hex.EncodeToString(mac.Sum(nil))[:24]
+}
+
+// reachRefs is a restricted entry's list as access.reach_changed's frame
+// carries it: each slug's keyed hash (keyedRef), sorted and joined with ",",
+// and false when that does not fit a field.
+func (m *mapper) reachRefs(slugs []string) (string, bool) {
+	refs := make([]string, 0, len(slugs))
+	for _, s := range slugs {
+		refs = append(refs, m.keyedRef(s))
+	}
+	slices.Sort(refs)
+	joined := strings.Join(refs, ",")
+	return joined, len(joined) <= maxFieldValue
 }
 
 // frame maps one event. A value that fails its pattern is dropped, never cut
@@ -451,6 +475,48 @@ func (m *mapper) frame(e core.Event, sess session) Frame {
 			if t, err := time.Parse(time.RFC3339Nano, at); err == nil {
 				f.Fields["ended_at"] = t.UTC().Format("2006-01-02T15:04:05.000Z")
 			}
+		}
+	case core.EventAccessReachChanged:
+		// The entry's account as a frame names one, the list, and its
+		// projects before and after, always as keyed hashes: a list names
+		// fenced projects, and a project that is gone has no isolation to
+		// read. A list too long for a field leaves its counts alone.
+		if a, ok := p["entry_account"].(string); ok && a != "" {
+			f.Fields["entry_account"] = accountRef(a)
+		}
+		if l, ok := fieldValue(p["list"], tToken); ok {
+			f.Fields["list"] = l
+		}
+		old, nw := stringList(p["old"]), stringList(p["new"])
+		for _, side := range []struct {
+			name  string
+			slugs []string
+		}{{"old", old}, {"new", nw}} {
+			f.Fields[side.name+"_count"] = len(side.slugs)
+			if refs, ok := m.reachRefs(side.slugs); ok {
+				f.Fields[side.name+"_projects"] = refs
+			} else {
+				f.Fields["truncated"] = true
+			}
+		}
+		added, removed := 0, 0
+		for _, s := range nw {
+			if !slices.Contains(old, s) {
+				added++
+			}
+		}
+		for _, s := range old {
+			if !slices.Contains(nw, s) {
+				removed++
+			}
+		}
+		f.Fields["added"], f.Fields["removed"] = added, removed
+		// The first start's record is the lists as they stand; a later one
+		// that adds a project widens what the account's agents may reach.
+		if baseline, _ := f.Fields["baseline"].(bool); baseline {
+			f.Severity = "low"
+		} else if added > 0 {
+			f.Severity = "high"
 		}
 	case core.EventFeaturesChanged:
 		if fs, ok := p["features"].(map[string]any); ok {

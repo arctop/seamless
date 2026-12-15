@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#the-metadata-feed-version-1">The metadata feed, version 1</a></li><li class="lvl-3"><a href="#what-a-frame-carries">What a frame carries</a></li><li class="lvl-3"><a href="#class-severity-and-outcome">Class, severity and outcome</a></li><li class="lvl-3"><a href="#the-two-requests">The two requests</a></li><li class="lvl-3"><a href="#receipts">Receipts</a></li><li class="lvl-3"><a href="#how-delivery-behaves">How delivery behaves</a></li><li class="lvl-2"><a href="#the-commit-matching-snapshot-version-1">The commit-matching snapshot, version 1</a></li><li class="lvl-3"><a href="#which-repository-a-session-is-in">Which repository a session is in</a></li><li class="lvl-2"><a href="#turn-on-the-metadata-feed">Turn on the metadata feed</a></li><li class="lvl-2"><a href="#turn-on-commit-records-and-the-snapshot">Turn on commit records and the snapshot</a></li><li class="lvl-3"><a href="#recording-commits">Recording commits</a></li><li class="lvl-2"><a href="#what-it-does-not-cover">What it does not cover</a></li>
+      <li class="lvl-2"><a href="#the-metadata-feed-version-1">The metadata feed, version 1</a></li><li class="lvl-3"><a href="#what-a-frame-carries">What a frame carries</a></li><li class="lvl-3"><a href="#class-severity-and-outcome">Class, severity and outcome</a></li><li class="lvl-3"><a href="#restricted-entry-lists">A restricted entry&#39;s lists</a></li><li class="lvl-3"><a href="#the-two-requests">The two requests</a></li><li class="lvl-3"><a href="#receipts">Receipts</a></li><li class="lvl-3"><a href="#how-delivery-behaves">How delivery behaves</a></li><li class="lvl-2"><a href="#the-commit-matching-snapshot-version-1">The commit-matching snapshot, version 1</a></li><li class="lvl-3"><a href="#which-repository-a-session-is-in">Which repository a session is in</a></li><li class="lvl-2"><a href="#turn-on-the-metadata-feed">Turn on the metadata feed</a></li><li class="lvl-2"><a href="#turn-on-commit-records-and-the-snapshot">Turn on commit records and the snapshot</a></li><li class="lvl-3"><a href="#recording-commits">Recording commits</a></li><li class="lvl-2"><a href="#what-it-does-not-cover">What it does not cover</a></li>
     </ul>
   </details>
   <p>A security monitor can see processes, files and connections. What it cannot see
@@ -403,7 +403,8 @@ must fit:</p>
 <li><strong>Codes and kinds:</strong> <code>kind</code>, <code>item_kind</code>, <code>tool</code>, <code>op</code>, <code>hook</code>, <code>via</code>,
 <code>reason</code>, <code>surface</code>, <code>change</code>, <code>by</code>, <code>action</code>, <code>status</code>, <code>from</code>, <code>to</code>,
 <code>where</code>, <code>mode</code>, <code>step</code>, <code>outcome</code>, <code>proof</code>, <code>msg_type</code>, <code>schema</code>,
-<code>end_reason</code>.</li>
+<code>end_reason</code>, <code>reach</code> (<code>converse</code> for a board conversation a restricted
+entry's <code>converse</code> list asked for).</li>
 <li><strong>Numbers:</strong> <code>size</code>, <code>bytes</code>, <code>memories</code>, <code>notes</code>, <code>projects</code>, <code>added</code>,
 <code>failures</code>, <code>leases</code>, <code>grants</code>, <code>unlocks</code>, <code>duration_ms</code>, <code>items</code>, <code>safe</code>,
 <code>flagged</code>, <code>suppressed</code>, <code>item_count</code>, <code>emitted_tokens</code>, <code>recipients</code>,
@@ -514,6 +515,12 @@ not:</p>
 <td><code>access.expired</code></td>
 <td><code>auth</code></td>
 <td><code>low</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
+<td><code>access.reach_changed</code></td>
+<td><code>config</code></td>
+<td><code>high</code> when a list gained a project, <code>low</code> for the first start's record, else <code>medium</code></td>
 <td><code>success</code></td>
 </tr>
 <tr>
@@ -707,6 +714,34 @@ upkeep, whichever comes first. The tab's account is on the frame's actor:</p>
 </tbody>
 </table>
 </div>
+<h3 id="restricted-entry-lists">A restricted entry's lists</h3>
+<p>The lists of a <a href="../../guides/family-fences/#restricted-accounts-family-shapes">family-shaped entry</a>
+that let an account's agents into a project's content or talk with a session
+there - <code>control</code>, <code>grantable</code> and <code>converse</code> - are read from the config file
+when the daemon starts, which is when one can change. Each start compares
+every entry's three lists, a relay's entries included, with the ones the
+previous start read, and records <code>access.reach_changed</code> once for each list
+that differs. The first start that has no earlier record records every list
+that is not empty, marked <code>baseline</code>. Turning peer_auth off reads as every
+list emptied. A list's projects travel as keyed hashes, whatever their
+isolation, so a monitor can match one against a conversation's
+<code>target_project</code> without learning its name:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>access.reach_changed</code></td>
+<td><code>entry_account</code> (the entry's account, a relay's as <code>h:</code> and its hash, <code>&lt;name&gt;@&lt;relay&gt;</code> being outside the pattern), <code>list</code> (<code>control</code>, <code>grantable</code> or <code>converse</code>), <code>old_projects</code> and <code>new_projects</code> (each project's keyed hash, sorted and joined with commas, <code>&quot;&quot;</code> for none), <code>old_count</code>, <code>new_count</code>, <code>added</code> and <code>removed</code>, <code>baseline</code> for the first record, and <code>truncated</code> when a list was too long for its field, which then leaves the counts alone</td>
+</tr>
+</tbody>
+</table>
+</div>
 <p>A change to a <a href="../../guides/family-fences/">fenced family</a> records
 <code>family.changed</code>, and approving a proposed task records <code>task.approved</code>, one
 per task. Their frames carry fixed words, ids and hashes, never a family's
@@ -750,7 +785,7 @@ carries the task's title or body, or the refusal's sentence:</p>
 </tr>
 <tr>
 <td><code>access.refused</code>, surface <code>tasks_file</code></td>
-<td><code>reason</code>, one of a closed set of codes: <code>not_claimed</code>, <code>receipted</code>, <code>expired</code>, <code>not_filing_action</code>, <code>already_filed</code>, <code>destination</code>, <code>size</code>, <code>params</code>, <code>no_valid_chain</code> (<a href="../../guides/verify-a-warrant/#filing-tasks">what each means</a>); <code>tool</code> <code>tasks_file</code>, <code>executor</code>, <code>warrant_id</code> when the call named a stored warrant (never the executor's argument as sent), and <code>suppressed</code> when repeats of the same refusal were left out</td>
+<td><code>reason</code>, one of a closed set of codes: <code>not_claimed</code>, <code>receipted</code>, <code>expired</code>, <code>not_filing_action</code>, <code>already_filed</code>, <code>destination</code>, <code>size</code>, <code>params</code>, <code>no_valid_chain</code>, <code>converse</code> (<a href="../../guides/verify-a-warrant/#filing-tasks">what each means</a>); <code>tool</code> <code>tasks_file</code>, <code>executor</code>, <code>warrant_id</code> when the call named a stored warrant (never the executor's argument as sent), and <code>suppressed</code> when repeats of the same refusal were left out</td>
 </tr>
 </tbody>
 </table>
@@ -1150,7 +1185,7 @@ an open session of the same repository.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#the-metadata-feed-version-1">The metadata feed, version 1</a></li><li class="lvl-3"><a href="#what-a-frame-carries">What a frame carries</a></li><li class="lvl-3"><a href="#class-severity-and-outcome">Class, severity and outcome</a></li><li class="lvl-3"><a href="#the-two-requests">The two requests</a></li><li class="lvl-3"><a href="#receipts">Receipts</a></li><li class="lvl-3"><a href="#how-delivery-behaves">How delivery behaves</a></li><li class="lvl-2"><a href="#the-commit-matching-snapshot-version-1">The commit-matching snapshot, version 1</a></li><li class="lvl-3"><a href="#which-repository-a-session-is-in">Which repository a session is in</a></li><li class="lvl-2"><a href="#turn-on-the-metadata-feed">Turn on the metadata feed</a></li><li class="lvl-2"><a href="#turn-on-commit-records-and-the-snapshot">Turn on commit records and the snapshot</a></li><li class="lvl-3"><a href="#recording-commits">Recording commits</a></li><li class="lvl-2"><a href="#what-it-does-not-cover">What it does not cover</a></li>
+      <li class="lvl-2"><a href="#the-metadata-feed-version-1">The metadata feed, version 1</a></li><li class="lvl-3"><a href="#what-a-frame-carries">What a frame carries</a></li><li class="lvl-3"><a href="#class-severity-and-outcome">Class, severity and outcome</a></li><li class="lvl-3"><a href="#restricted-entry-lists">A restricted entry&#39;s lists</a></li><li class="lvl-3"><a href="#the-two-requests">The two requests</a></li><li class="lvl-3"><a href="#receipts">Receipts</a></li><li class="lvl-3"><a href="#how-delivery-behaves">How delivery behaves</a></li><li class="lvl-2"><a href="#the-commit-matching-snapshot-version-1">The commit-matching snapshot, version 1</a></li><li class="lvl-3"><a href="#which-repository-a-session-is-in">Which repository a session is in</a></li><li class="lvl-2"><a href="#turn-on-the-metadata-feed">Turn on the metadata feed</a></li><li class="lvl-2"><a href="#turn-on-commit-records-and-the-snapshot">Turn on commit records and the snapshot</a></li><li class="lvl-3"><a href="#recording-commits">Recording commits</a></li><li class="lvl-2"><a href="#what-it-does-not-cover">What it does not cover</a></li>
     </ul>
   </aside>
   

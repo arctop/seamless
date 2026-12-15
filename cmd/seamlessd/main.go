@@ -483,6 +483,14 @@ func runServe(args []string) error {
 	ret.SetSessionIdle(time.Duration(cfg.Gardener.SessionIdleMinutes) * time.Minute)
 	rec := events.NewRecorder(db)
 	rec.ArmMilestones()
+	// A restricted entry's control, converse or grantable list that changed
+	// in the config since the last start: access.reach_changed, before
+	// anything serves.
+	var reachPolicy *access.Policy
+	if peer != nil {
+		reachPolicy = peer.policy
+	}
+	logReachChanges(ctx, db, rec.Record, reachPolicy, logger)
 
 	// One id per process, served by /healthz and kept in the update state: it
 	// tells this daemon apart from another answering on the same port, and

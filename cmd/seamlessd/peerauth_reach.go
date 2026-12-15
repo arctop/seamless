@@ -177,10 +177,12 @@ type familyShapeFinding struct {
 // neither one nor a standalone fenced project, an open or open_read slug that
 // does not present open, a grantable slug that no grant can open (missing,
 // sealed, or neither a compartment of the family nor a standalone fenced
-// project), and a locked slug each only warn, because each fails closed --
-// the account reaches less than its entry says. A locked grantable slug is no
-// finding: the owner's grant to one tab is the lock's lease for that tab
-// (DA-T3).
+// project), a converse slug no conversation can be asked into (missing,
+// open, or the family's own plain member), and a locked slug each only warn,
+// because each fails closed -- the account reaches less than its entry says.
+// A locked grantable slug is no finding: the owner's grant to one tab is the
+// lock's lease for that tab (DA-T3); nor is a locked or sealed converse slug,
+// which a conversation crosses into by the owner's own opening.
 func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEntry, locked map[string]bool) ([]familyShapeFinding, error) {
 	key := reachEntryKey(e)
 	var out []familyShapeFinding
@@ -203,7 +205,7 @@ func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEnt
 		key   string
 		slugs []string
 	}{{"compartments", e.Compartments}, {"control", e.Control}, {"open", e.Open}, {"open_read", e.OpenRead},
-		{"grantable", e.Grantable}} {
+		{"grantable", e.Grantable}, {"converse", e.Converse}} {
 		for _, slug := range list.slugs {
 			f, found, err := fenceOf(slug)
 			if err != nil {
@@ -216,6 +218,10 @@ func familyShapeFindings(ctx context.Context, db *sql.DB, e access.RestrictedEnt
 			case list.key == "grantable":
 				if why := grantableWhyNot(f, e.Family); why != "" {
 					warn("names project %q under grantable, which %s now: no grant opens it to the account's agents", slug, why)
+				}
+			case list.key == "converse":
+				if why := converseWhyNot(f, e.Family); why != "" {
+					warn("names project %q under converse, which %s now: no conversation can be asked into it", slug, why)
 				}
 			case locked[slug]:
 				warn("names project %q under %s, which is locked: a lock closes a project to every restricted account", slug, list.key)
@@ -255,6 +261,51 @@ func grantableWhyNot(f store.Fence, family string) string {
 		return "is a member of another family"
 	}
 	return "is " + isolationWord(f.Outer)
+}
+
+// converseWhyNot is why no conversation can be asked into a project whose
+// fence is f by a family-shaped entry of family through converse: "" when one
+// can -- a confidential or sealed project, sealed included, that is not the
+// family's plain member (the account's own unit, where board_post already
+// carries text).
+func converseWhyNot(f store.Fence, family string) string {
+	switch {
+	case f.Family == family && !f.Compartment:
+		return "is a plain member of family " + family + ", the account's own unit"
+	case !f.Inner.FencesOutbound() && !f.Outer.FencesOutbound():
+		return "is open (converse reaches a confidential or sealed project)"
+	}
+	return ""
+}
+
+// converseStates is doctor's statement of a family-shaped entry's converse
+// list, each project with its level now, or why no conversation can be asked
+// into it. Without a database it is the list alone.
+func converseStates(ctx context.Context, db *sql.DB, e access.RestrictedEntry) (string, error) {
+	if db == nil {
+		return "[" + strings.Join(e.Converse, ", ") + "]", nil
+	}
+	parts := make([]string, 0, len(e.Converse))
+	for _, slug := range e.Converse {
+		state := ""
+		if _, found, err := store.ProjectBySlug(ctx, db, slug); err != nil {
+			return "", err
+		} else if !found {
+			state = "missing"
+		} else {
+			f, err := store.FenceOf(ctx, db, slug)
+			if err != nil {
+				return "", err
+			}
+			if why := converseWhyNot(f, e.Family); why != "" {
+				state = "never: " + strings.TrimPrefix(why, "is ")
+			} else {
+				state = isolationWord(f.Inner)
+			}
+		}
+		parts = append(parts, slug+" ("+state+")")
+	}
+	return "[" + strings.Join(parts, ", ") + "]", nil
 }
 
 // grantableStates is doctor's statement of a family-shaped entry's grantable
@@ -519,6 +570,15 @@ func familyReachRow(ctx context.Context, db *sql.DB, policy *access.Policy, e ac
 		}
 		text += fmt.Sprintf("; grantable %s -- each reached, read and write, only by the owner's grant to the one agent "+
 			"tab that asks (a passkey or seam approve), until that tab's session ends or the grant's end", states)
+	}
+	if len(e.Converse) > 0 {
+		states, err := converseStates(ctx, db, e)
+		if err != nil {
+			return check{}, err
+		}
+		text += fmt.Sprintf("; converse %s -- a board conversation with a session of your own account there, opened by "+
+			"you each time (a passkey or seam approve), at most 2h, with no release, and nothing else of the project; "+
+			"the tab that talked stays confined to it", states)
 	}
 	text += fmt.Sprintf("; excludes %s; reads global", list(e.Exclude))
 	text += "; each agent tree writes only where everything it read is cleared"

@@ -444,6 +444,7 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB, now time.Time) (
 	flows := map[FlowPair]flowRecord{}
 	seen := map[string]bool{}
 	var heard []string
+	var heardVia []HeldLabel
 	for chunk := range slices.Chunk(c.holders, holderMaxLookup) {
 		entries, err := HolderLabel(ctx, db, chunk, c.home)
 		if err != nil {
@@ -482,6 +483,9 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB, now time.Time) (
 		}
 		for _, h := range held {
 			heard = append(heard, h.Entry)
+			if h.Via == HeldViaConversation && h.Ref != "" {
+				heardVia = append(heardVia, h)
+			}
 		}
 		released, err := HolderHeldFlows(ctx, db, chunk, now)
 		if err != nil {
@@ -493,6 +497,9 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB, now time.Time) (
 		}
 	}
 	if err := heardLabel(ctx, db, topo, heard, label); err != nil {
+		return access.Conversation{}, err
+	}
+	if conv.Converse, err = converseProjectsOf(ctx, db, heardVia); err != nil {
 		return access.Conversation{}, err
 	}
 	if len(c.tree) > 0 {
@@ -552,6 +559,45 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB, now time.Time) (
 	})
 	conv.Label = slices.Sorted(maps.Keys(label))
 	return conv, nil
+}
+
+// converseProjectsOf returns the projects of the converse conversations a
+// holder heard as their requester (held, the rows its deliveries recorded),
+// sorted: what access.Grants.ConverseHeard confines a tab to. A row recorded
+// for the counterpart's session confines nothing: the counterpart works in
+// the project already.
+func converseProjectsOf(ctx context.Context, db *sql.DB, held []HeldLabel) ([]string, error) {
+	requesters := map[string]map[string]bool{}
+	for _, h := range held {
+		if requesters[h.Ref] == nil {
+			requesters[h.Ref] = map[string]bool{}
+		}
+		requesters[h.Ref][h.SessionID] = true
+	}
+	ids := slices.Sorted(maps.Keys(requesters))
+	var out []string
+	for chunk := range slices.Chunk(ids, holderMaxLookup) {
+		args := make([]any, len(chunk))
+		for i, id := range chunk {
+			args[i] = id
+		}
+		err := eachRowArgs(ctx, db, `SELECT id, project, requester_session FROM board_conversations WHERE reach = '`+
+			BoardConversationReachConverse+`' AND id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")+`)`,
+			args, func(rows *sql.Rows) error {
+				var id, project, requester string
+				if err := rows.Scan(&id, &project, &requester); err != nil {
+					return err
+				}
+				if requesters[id][requester] {
+					out = append(out, project)
+				}
+				return nil
+			})
+		if err != nil {
+			return nil, fmt.Errorf("converse projects: %w", err)
+		}
+	}
+	return slices.Compact(slices.Sorted(slices.Values(out))), nil
 }
 
 // heardLabel adds to label the entries of heard -- label entries a board

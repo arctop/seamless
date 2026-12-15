@@ -867,7 +867,10 @@ and labeled as the agent's own words.</li>
 <li><strong>An agent tab of a restricted account</strong> asks the same way for a project its
 entry lists under <code>grantable</code>, and only for one
 (<a href="../../guides/family-fences/#tab-grants">tab grants</a>); it is refused, with
-nothing filed, for any other project and for every sealed one.</li>
+nothing filed, for any other project and for every sealed one. A project
+its entry lists under <code>converse</code> is never asked for this way: the tab may
+only ask you for a <a href="../../guides/family-fences/#converse">board conversation</a>
+into it.</li>
 </ul>
 <p><code>access_request</code>, and <code>seam access request --json</code>, answer with <code>filed</code> (true
 when this call filed a new request, false when it found one waiting or the agent
@@ -1390,7 +1393,9 @@ confidential project. The one exception is a family-shaped entry's
 its agent tabs may ask for a project listed there, and only your passkey or
 <code>seam approve</code> in your own terminal grants it, to that tab alone and for a
 bounded time. The in-session Touch ID dialog is never offered for it: the
-approver key lives in your account, not the agent's.</p>
+approver key lives in your account, not the agent's.
+Its <code>converse</code> list (<a href="../../guides/family-fences/#converse">converse</a>) gives no
+approval of any kind: only a board conversation you open each time.</p>
 </li>
 </ul>
 <p>It is known only through the socket. The kernel names it by its uid, exactly as

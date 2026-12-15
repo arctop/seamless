@@ -493,6 +493,88 @@ Doctor's row for the entry adds `grantable [...]`, each project with its state
 now, and warns for one no grant can open (missing, sealed, a plain member, or
 not fenced). The startup log adds `grantable=`.
 
+### Conversations only: `converse` {#converse}
+
+A project the account's agents may talk to, but never read, goes under
+`converse`. One agent tab of the account may ask you for a
+[board conversation](https://thereisnospoon.org/docs/guides/message-board/#conversations-across-a-fence) with a session
+of yours working there, and that is all the entry gives it:
+
+```yaml
+peer_auth:
+  restricted:
+    - account: _example_dispatch
+      family: example-co
+      control: [example-ledger]
+      converse: [example-safe, example-legal]   # a conversation you open, nothing else
+```
+
+- **What it may name.** A confidential or sealed project, other than a plain
+  member of the account's own family (its own unit, where `board_post`
+  already carries text). Unlike `grantable`, a sealed project is accepted: a
+  conversation crosses into it only through your own opening, and nothing
+  else of it is reached. An open project is refused when the agent asks,
+  because no fence leaves anything to confine; `open` or `open_read` reach
+  one. `converse` needs `family`.
+- **Beside `control` and `grantable`.** A project under `control` or
+  `grantable` is already one the account may ask a conversation into, with a
+  conversation's ordinary conditions. `converse` names a project the account
+  reaches no other way, so a slug under `converse` and under any other list
+  of the entry (`control` and `grantable` included) is refused when the
+  config loads. `converse` therefore never loosens or tightens `control`: a
+  control project keeps its control view, its typed control messages and its
+  ordinary conversations, and a converse project has none of them.
+- **What it gives.** `board_conversation action=request project=example-safe`,
+  and nothing else of the project: `project_list` does not list it, and no
+  memory, note, task (not even a task's metadata), recall hit, grant or
+  control message reaches the account from it. The agent knows the slug only
+  because you gave it.
+- **Your approval, each time.** Only your passkey on the request's console
+  page, or `seam approve C-XXXX` in your own terminal, opens one. The Touch ID
+  dialog, an agent (the owner's account's included), a warrant, a standing
+  approval or an earlier approval opens nothing: a second request is a new
+  decision. You pick the other side from the sessions of your own account
+  working in the project; a restricted account's session is never offered and
+  is refused. The choices are `session`, `1h` and `2h`, with `1h` preselected
+  whatever the agent asked for, and none lasts longer than two hours
+  (`session` included; `peer_auth.max_lease` may cut it shorter). No release
+  is offered, and one asked for is refused. You close it whenever you like,
+  as any conversation.
+- **Where it is recorded.** The conversation's record and every event about
+  it (requested, opened, closed or denied, expired, and its messages'
+  `board.posted`, `board.delivered` and `board.refused`) are filed in the
+  project it went into, never in the asking tab's home, and carry
+  `reach: converse`. Events carry who, when and counts, never a message's
+  text. A [security monitor](https://thereisnospoon.org/docs/guides/security-monitor/) sees the same.
+
+**The tab that talked stays confined, after the conversation too.** From the
+first answer it hears, the tab:
+
+- writes only where the project's content may go (the clearance rule above;
+  for a sealed project, nowhere it reaches);
+- sends nothing on the board anywhere but into that project: not to a session
+  at home, not to a channel, not into another conversation
+  (`board.refused`, reason `converse`);
+- asks for no conversation into another project;
+- requests no warrant, in any catalog, and a warrant it asked before is
+  refused when an executor files it (`tasks_file` code `converse`).
+
+None of this ends when the conversation does: with no release, what the tab
+heard stays with it. Start a new agent tab for the next piece of work, one tab
+per piece of work. Another tab of the same account that heard nothing is
+untouched.
+
+**Known limit.** The agent's own transcript (its client's session file) keeps
+what it was told, as it keeps everything else the agent saw; Seamless does not
+reach into it. A flagged session's transcript copy holds it too.
+
+Doctor's row for the entry adds `converse [...]`, each project with its level
+now, and warns for one no conversation can be asked into (missing, open, or a
+plain member of the family). The startup log adds `converse=`. A change to an
+entry's `converse`, `control` or `grantable` list is recorded as
+`access.reach_changed` at the next start
+([security monitor](https://thereisnospoon.org/docs/guides/security-monitor/#restricted-entry-lists)).
+
 ## Proposed tasks and approval
 
 A proposed task is a real task in its plan, held: not ready, not claimable,

@@ -54,6 +54,10 @@ var RestoreKeptSettings = []string{
 	// The repo map's JSON mirror follows the repo_map table, which a restore
 	// keeps too (keptTables).
 	SettingRepoProjectMap,
+	// The restricted entries' lists as the last start read them from the
+	// config file (reach_audit.go), which a restore leaves alone: the
+	// backup's would make the next start record changes nobody made.
+	SettingReachLists,
 }
 
 // restoredSettings are the settings rows a restore takes from the backup: the

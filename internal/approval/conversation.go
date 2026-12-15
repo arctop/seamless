@@ -21,6 +21,16 @@ package approval
 // A sealed project may be asked for: the owner's approval is the release
 // into it, and the conversation is the way in N3 leaves (the owner's Q3).
 //
+// A restricted account asking through its entry's converse list alone
+// (access.View.ConverseOnly) files a converse conversation
+// (store.BoardConversationReachConverse), held to converse's conditions on
+// every path: a confidential or sealed project only; at most two hours
+// (ConverseDurations, ConverseMaxLength; 1h the default the owner starts
+// at); no release; the other side a session of the owner's own account; and
+// every event about it filed in its project alone. A tab that heard one
+// (access.Grants.ConverseHeard) asks for no conversation into any other
+// project.
+//
 // What the owner is shown (ConversationFacts) is the daemon's: the request,
 // the requester's session, account and home, the project, the live sessions
 // working there to pick from, the duration choices capped by
@@ -58,6 +68,18 @@ const (
 )
 
 var (
+	// ErrConverseConfined is a conversation request from a tab that heard a
+	// converse conversation into another project: it asks for none elsewhere.
+	ErrConverseConfined = errors.New("this agent tab talked with a project through its converse list, and asks for " +
+		"no conversation into any other project: start a new agent tab for other work")
+	// ErrConverseOpen is a converse request into a project that is not
+	// confidential or sealed: there is no fence for a conversation to cross.
+	ErrConverseOpen = errors.New("converse reaches a confidential or sealed project, and this one is open: nothing " +
+		"fences it, so there is no conversation to ask for")
+	// ErrConverseRelease is a converse conversation opened with the release:
+	// it carries none.
+	ErrConverseRelease = errors.New("a conversation asked for through converse carries no release: what the " +
+		"requester hears stays with its tab")
 	// ErrConversationOwnUnit is a request for the asker's own unit, which
 	// the board's own edges already carry text in.
 	ErrConversationOwnUnit = errors.New("that project is this session's own unit: post to a session there with " +
@@ -85,6 +107,34 @@ func ConversationReleaseLine(project string) string {
 		"while this conversation lasts (each write there is stamped with this conversation); anything else the other " +
 		"side holds still confines it, and once the conversation ends, or without the release, what it heard confines " +
 		"it: it writes only where that side's content may go"
+}
+
+// ConverseNoReleaseLine is what a converse conversation into project says
+// in place of the release: there is none, and what the requester hears
+// confines its tab after the conversation too.
+func ConverseNoReleaseLine(project string) string {
+	return "no release: a conversation asked for through converse carries none, so what the requester's agent tab " +
+		"hears of " + project + " stays with that tab (it writes nowhere " + project + "'s content may not go, sends " +
+		"nothing on the board but into " + project + ", asks for no other conversation and requests no warrant), " +
+		"during the conversation and after it ends; other work takes a new agent tab"
+}
+
+// conversationLengthOf is the length the owner's choice of duration opens c
+// for, with or without the release: ConversationLength for an ordinary
+// conversation; for a converse one, a choice among ConverseDurations, capped
+// at ConverseMaxLength as well, and never with the release.
+func (s *Service) conversationLengthOf(c store.BoardConversation, duration string, release bool) (time.Duration, error) {
+	if !c.Converse() {
+		return s.ConversationLength(duration)
+	}
+	if release {
+		return 0, ErrConverseRelease
+	}
+	d, err := s.lengthOf(duration, ConverseDurations)
+	if err != nil {
+		return 0, err
+	}
+	return min(d, ConverseMaxLength), nil
 }
 
 // ConversationInput is one session's ask.
@@ -133,13 +183,23 @@ func (s *Service) requestConversation(ctx context.Context, in ConversationInput)
 	} else if !registered {
 		return store.BoardConversation{}, false, access.ConversationNotAskable(account, target)
 	}
-	duration := in.Duration
-	if duration == "" {
+	converse := v.ConverseOnly(target)
+	choices, duration := ConversationDurations, in.Duration
+	if converse {
+		choices = ConverseDurations
+		if duration == "" {
+			duration = ConverseDefault
+		}
+	} else if duration == "" {
 		duration = ConversationDefault
 	}
-	if !slices.Contains(ConversationDurations, duration) {
+	if !slices.Contains(choices, duration) {
+		if converse {
+			return store.BoardConversation{}, false, fmt.Errorf("%w %q: a conversation into %s through converse lasts "+
+				"at most two hours: valid values are %s", ErrDuration, duration, target, strings.Join(choices, ", "))
+		}
 		return store.BoardConversation{}, false, fmt.Errorf("%w %q: valid values are %s", ErrDuration, duration,
-			strings.Join(ConversationDurations, ", "))
+			strings.Join(choices, ", "))
 	}
 	reason := strings.TrimSpace(in.Reason)
 	if utf8.RuneCountInString(reason) > store.MaxAccessReasonRunes {
@@ -168,6 +228,24 @@ func (s *Service) requestConversation(ctx context.Context, in ConversationInput)
 	if from.SameUnit(to) {
 		return store.BoardConversation{}, false, ErrConversationOwnUnit
 	}
+	if converse && !to.Outer.FencesOutbound() && !to.Inner.FencesOutbound() {
+		return store.BoardConversation{}, false, ErrConverseOpen
+	}
+	// A tab that heard a converse conversation asks for none into another
+	// project: the request's own clearance, and the asking session's as the
+	// store recorded it.
+	if g, ok := access.GrantsFrom(ctx); ok && g.ConverseConfines(target) {
+		return store.BoardConversation{}, false, ErrConverseConfined
+	}
+	if g, err := store.SessionClearance(ctx, db, sess.ID, now); err != nil {
+		return store.BoardConversation{}, false, err
+	} else if g.ConverseConfines(target) {
+		return store.BoardConversation{}, false, ErrConverseConfined
+	}
+	reach := ""
+	if converse {
+		reach = store.BoardConversationReachConverse
+	}
 	// The requester's agent process: the hop of the chain its conversation's
 	// own row is stamped with, under the anchor rule.
 	anchorSession := sess.ID
@@ -192,7 +270,7 @@ func (s *Service) requestConversation(ctx context.Context, in ConversationInput)
 	c, filed, err := store.RequestBoardConversation(ctx, db, store.BoardConversationRequest{
 		Project: target, Reason: reason, Duration: duration, Suggested: suggested,
 		Requester:        store.BoardConversationParty{Session: sess.ID, Account: account, Home: home},
-		RequesterProcess: got.token.Key(), TTL: RequestTTL,
+		RequesterProcess: got.token.Key(), TTL: RequestTTL, Reach: reach,
 	}, now)
 	if err != nil {
 		return store.BoardConversation{}, false, err
@@ -248,9 +326,17 @@ type ConversationFacts struct {
 	Isolation string `json:"isolation"`
 	// Reason is the requester's own words.
 	Reason string `json:"reason"`
-	// Duration is what the requester asked, which the owner's choice starts
-	// at; Durations the choices (ConversationDurations); MaxLease the cap.
+	// Reach is "converse" for a conversation asked for through a restricted
+	// entry's converse list alone, held to converse's conditions; "" for
+	// every other.
+	Reach string `json:"reach,omitempty"`
+	// Duration is what the requester asked; Default the choice the owner's
+	// page and seam approve start at (what it asked, or ConverseDefault for a
+	// converse conversation); Durations the choices (ConversationDurations,
+	// or ConverseDurations); MaxLease the cap (a converse conversation's is
+	// at most ConverseMaxLength).
 	Duration  string            `json:"duration"`
+	Default   string            `json:"default"`
 	Durations []string          `json:"durations"`
 	MaxLease  string            `json:"max_lease"`
 	Requester ConversationParty `json:"requester"`
@@ -263,9 +349,11 @@ type ConversationFacts struct {
 	Counterpart *ConversationParty            `json:"counterpart,omitempty"`
 	Limits      store.BoardConversationLimits `json:"limits"`
 	// Release is whether the owner released what the requester hears (once
-	// open); ReleaseLine what that lets happen.
+	// open); ReleaseLine what that lets happen; NoRelease that the release
+	// is not offered (a converse conversation), ReleaseLine then saying so.
 	Release     bool   `json:"release"`
 	ReleaseLine string `json:"release_line"`
+	NoRelease   bool   `json:"no_release,omitempty"`
 	// Line is what opening it lets happen.
 	Line string `json:"line"`
 	// Proof is how it was opened.
@@ -288,10 +376,14 @@ type ConversationFacts struct {
 // ConversationDigest is the digest of c's own facts, what does not depend on
 // the owner's choices: its id, challenge, project, words and requester.
 func ConversationDigest(c store.BoardConversation) (string, error) {
-	b, err := jcs.Encode(map[string]any{"v": 1, "id": c.ID, "challenge": hex.EncodeToString(c.Challenge),
+	facts := map[string]any{"v": 1, "id": c.ID, "challenge": hex.EncodeToString(c.Challenge),
 		"project": c.Project, "reason": c.Reason, "duration": c.Duration, "suggested": c.Suggested,
 		"requester": map[string]any{"session": c.Requester.Session, "account": c.Requester.Account,
-			"home": c.Requester.Home}})
+			"home": c.Requester.Home}}
+	if c.Reach != "" {
+		facts["reach"] = c.Reach
+	}
+	b, err := jcs.Encode(facts)
 	if err != nil {
 		return "", fmt.Errorf("approval.ConversationDigest: %w", err)
 	}
@@ -322,10 +414,16 @@ func (s *Service) ConversationFacts(ctx context.Context, id string) (Conversatio
 func (s *Service) conversationFacts(ctx context.Context, c store.BoardConversation) (ConversationFacts, error) {
 	db, now := s.cfg.DB, s.cfg.Now()
 	f := ConversationFacts{ID: c.ID, Short: c.Short(), State: c.StateAt(now), Project: c.Project, Reason: c.Reason,
-		Duration: c.Duration, Durations: slices.Clone(ConversationDurations), MaxLease: s.leaseCap().String(),
-		Suggested: c.Suggested, Limits: s.ConversationLimits(), Release: c.Release, ReleaseLine: ConversationReleaseLine(c.Project),
-		Proof: c.ApprovedProof, RequestedAt: c.RequestedAt, ExpiresAt: c.RequestExpiresAt, OpenedAt: c.OpenedAt,
+		Reach: c.Reach, Duration: c.Duration, Default: c.Duration, Durations: slices.Clone(ConversationDurations),
+		MaxLease: s.leaseCap().String(), Suggested: c.Suggested, Limits: s.ConversationLimits(), Release: c.Release,
+		ReleaseLine: ConversationReleaseLine(c.Project), Proof: c.ApprovedProof, RequestedAt: c.RequestedAt,
+		ExpiresAt: c.RequestExpiresAt, OpenedAt: c.OpenedAt,
 		EndedAt: c.EndedAt, EndReason: c.EndReason, Messages: c.Messages, Bytes: c.Bytes}
+	if c.Converse() {
+		f.Default, f.Durations = ConverseDefault, slices.Clone(ConverseDurations)
+		f.MaxLease = min(s.leaseCap(), ConverseMaxLength).String()
+		f.NoRelease, f.ReleaseLine = true, ConverseNoReleaseLine(c.Project)
+	}
 	if !c.OpenedAt.IsZero() {
 		f.ExpiresAt, f.Limits = c.ExpiresAt, c.Limits
 	}
@@ -391,11 +489,11 @@ func (s *Service) ConversationLimits() store.BoardConversationLimits {
 // session working in the project is store.ErrBoardConversationInvalid.
 func (s *Service) ConversationOpenHash(ctx context.Context, id, counterpart, duration string, release bool) (string, error) {
 	const op = "approval.ConversationOpenHash"
-	if _, err := s.ConversationLength(duration); err != nil {
-		return "", fmt.Errorf("%s: %w", op, err)
-	}
 	c, err := store.BoardConversationByID(ctx, s.cfg.DB, id)
 	if err != nil {
+		return "", fmt.Errorf("%s: %w", op, err)
+	}
+	if _, err := s.conversationLengthOf(c, duration, release); err != nil {
 		return "", fmt.Errorf("%s: %w", op, err)
 	}
 	party, err := store.BoardConversationCounterpart(ctx, s.cfg.DB, c, counterpart)
@@ -451,7 +549,11 @@ func (s *Service) ApproveConversation(ctx context.Context, d ConversationDecisio
 	if err := refuseRestricted(ctx); err != nil {
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 	}
-	length, err := s.ConversationLength(d.Duration)
+	c, err := store.BoardConversationByID(ctx, s.cfg.DB, d.ID)
+	if err != nil {
+		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
+	}
+	length, err := s.conversationLengthOf(c, d.Duration, d.Release)
 	if err != nil {
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 	}
@@ -475,7 +577,7 @@ func (s *Service) ApproveConversation(ctx context.Context, d ConversationDecisio
 	default:
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, ErrConversationProof)
 	}
-	c, err := store.OpenBoardConversation(ctx, s.cfg.DB, d.ID, store.BoardConversationDecision{
+	c, err = store.OpenBoardConversation(ctx, s.cfg.DB, d.ID, store.BoardConversationDecision{
 		Counterpart: d.Counterpart, Duration: d.Duration, Length: length, Release: d.Release,
 		Limits: s.ConversationLimits(), Proof: d.Proof, By: by, Hash: d.Hash,
 	}, s.cfg.Now())

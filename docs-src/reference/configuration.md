@@ -299,6 +299,19 @@ behavior of every earlier release. The guide is
   names no project that `compartments`, `open` or `open_read` names; a sealed
   project is never granted. New after v0.12.7: an earlier release refuses `grantable`
   when it loads.
+- A family-shaped entry may also list `converse: [<slug>, ...]`: confidential
+  or sealed projects that one of its agent tabs may ask you for a board
+  conversation into, and nothing else of them - no reach, no control view,
+  no grant. Each conversation opens only by your passkey or `seam approve`,
+  with a session of your own account, for at most two hours (`1h`
+  preselected), with no release, and is recorded in that project alone; the
+  tab that talked stays confined to it, after the conversation too
+  ([converse](/guides/family-fences/#converse)). It needs `family` and names
+  no project any other list of the entry names, `control` and `grantable`
+  included. New after v0.13.0: an earlier release refuses `converse` when it
+  loads. Every start records `access.reach_changed` for an entry's `control`,
+  `grantable` or `converse` list that changed since the last
+  ([security monitor](/guides/security-monitor/#restricted-entry-lists)).
 - `passkeys.rp_id` and `passkeys.origins` name the WebAuthn relying party of
   the owner's approver passkeys ([seamlessd approvers](/reference/cli-seamlessd/#seamlessd_approvers)).
   Unset, a TLS install whose `server_url` names a host uses that exact host as

@@ -259,7 +259,10 @@ func (s *Service) boardConversationPage(w http.ResponseWriter, r *http.Request) 
 	d := bcPageData{F: f, Requested: f.State == store.BoardConversationRequested,
 		Open: f.State == store.BoardConversationOpen, Ready: ready, Choices: durationChoicesOf(f.Durations, f.MaxLease),
 		CapNote: axCapNote(f.MaxLease), Action: boardConversationsPath + c.ID, Terminal: "seam approve " + f.Short}
-	d.Selected = f.Duration
+	d.Selected = f.Default
+	if d.Selected == "" {
+		d.Selected = f.Duration
+	}
 	if offered := axOfferedDuration(d.Selected, d.Choices); offered.Value != "" {
 		d.Selected = offered.Value
 	}
@@ -441,6 +444,8 @@ func (s *Service) bcError(w http.ResponseWriter, r *http.Request, err error) {
 		msg, status = "pick a live session working in the project", http.StatusBadRequest
 	case errors.Is(err, approval.ErrDuration):
 		msg, status = "pick one of the durations offered", http.StatusBadRequest
+	case errors.Is(err, approval.ErrConverseRelease):
+		msg, status = "a conversation asked for through converse carries no release: leave it unchecked", http.StatusBadRequest
 	}
 	if msg != "" {
 		writeJSON(w, status, map[string]string{"error": msg})

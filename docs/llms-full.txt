@@ -11552,7 +11552,10 @@ the agent, supplies the facts you will see.
 - **An agent tab of a restricted account** asks the same way for a project its
   entry lists under `grantable`, and only for one
   ([tab grants](/guides/family-fences/#tab-grants)); it is refused, with
-  nothing filed, for any other project and for every sealed one.
+  nothing filed, for any other project and for every sealed one. A project
+  its entry lists under `converse` is never asked for this way: the tab may
+  only ask you for a [board conversation](/guides/family-fences/#converse)
+  into it.
 
 `access_request`, and `seam access request --json`, answer with `filed` (true
 when this call filed a new request, false when it found one waiting or the agent
@@ -12077,6 +12080,8 @@ What such an account reaches:
   `seam approve` in your own terminal grants it, to that tab alone and for a
   bounded time. The in-session Touch ID dialog is never offered for it: the
   approver key lives in your account, not the agent's.
+  Its `converse` list ([converse](/guides/family-fences/#converse)) gives no
+  approval of any kind: only a board conversation you open each time.
 
 It is known only through the socket. The kernel names it by its uid, exactly as
 it names you; it never holds the bearer key, and a TCP request is always yours.
@@ -13387,6 +13392,88 @@ Doctor's row for the entry adds `grantable [...]`, each project with its state
 now, and warns for one no grant can open (missing, sealed, a plain member, or
 not fenced). The startup log adds `grantable=`.
 
+### Conversations only: `converse` {#converse}
+
+A project the account's agents may talk to, but never read, goes under
+`converse`. One agent tab of the account may ask you for a
+[board conversation](/guides/message-board/#conversations-across-a-fence) with a session
+of yours working there, and that is all the entry gives it:
+
+```yaml
+peer_auth:
+  restricted:
+    - account: _example_dispatch
+      family: example-co
+      control: [example-ledger]
+      converse: [example-safe, example-legal]   # a conversation you open, nothing else
+```
+
+- **What it may name.** A confidential or sealed project, other than a plain
+  member of the account's own family (its own unit, where `board_post`
+  already carries text). Unlike `grantable`, a sealed project is accepted: a
+  conversation crosses into it only through your own opening, and nothing
+  else of it is reached. An open project is refused when the agent asks,
+  because no fence leaves anything to confine; `open` or `open_read` reach
+  one. `converse` needs `family`.
+- **Beside `control` and `grantable`.** A project under `control` or
+  `grantable` is already one the account may ask a conversation into, with a
+  conversation's ordinary conditions. `converse` names a project the account
+  reaches no other way, so a slug under `converse` and under any other list
+  of the entry (`control` and `grantable` included) is refused when the
+  config loads. `converse` therefore never loosens or tightens `control`: a
+  control project keeps its control view, its typed control messages and its
+  ordinary conversations, and a converse project has none of them.
+- **What it gives.** `board_conversation action=request project=example-safe`,
+  and nothing else of the project: `project_list` does not list it, and no
+  memory, note, task (not even a task's metadata), recall hit, grant or
+  control message reaches the account from it. The agent knows the slug only
+  because you gave it.
+- **Your approval, each time.** Only your passkey on the request's console
+  page, or `seam approve C-XXXX` in your own terminal, opens one. The Touch ID
+  dialog, an agent (the owner's account's included), a warrant, a standing
+  approval or an earlier approval opens nothing: a second request is a new
+  decision. You pick the other side from the sessions of your own account
+  working in the project; a restricted account's session is never offered and
+  is refused. The choices are `session`, `1h` and `2h`, with `1h` preselected
+  whatever the agent asked for, and none lasts longer than two hours
+  (`session` included; `peer_auth.max_lease` may cut it shorter). No release
+  is offered, and one asked for is refused. You close it whenever you like,
+  as any conversation.
+- **Where it is recorded.** The conversation's record and every event about
+  it (requested, opened, closed or denied, expired, and its messages'
+  `board.posted`, `board.delivered` and `board.refused`) are filed in the
+  project it went into, never in the asking tab's home, and carry
+  `reach: converse`. Events carry who, when and counts, never a message's
+  text. A [security monitor](/guides/security-monitor/) sees the same.
+
+**The tab that talked stays confined, after the conversation too.** From the
+first answer it hears, the tab:
+
+- writes only where the project's content may go (the clearance rule above;
+  for a sealed project, nowhere it reaches);
+- sends nothing on the board anywhere but into that project: not to a session
+  at home, not to a channel, not into another conversation
+  (`board.refused`, reason `converse`);
+- asks for no conversation into another project;
+- requests no warrant, in any catalog, and a warrant it asked before is
+  refused when an executor files it (`tasks_file` code `converse`).
+
+None of this ends when the conversation does: with no release, what the tab
+heard stays with it. Start a new agent tab for the next piece of work, one tab
+per piece of work. Another tab of the same account that heard nothing is
+untouched.
+
+**Known limit.** The agent's own transcript (its client's session file) keeps
+what it was told, as it keeps everything else the agent saw; Seamless does not
+reach into it. A flagged session's transcript copy holds it too.
+
+Doctor's row for the entry adds `converse [...]`, each project with its level
+now, and warns for one no conversation can be asked into (missing, open, or a
+plain member of the family). The startup log adds `converse=`. A change to an
+entry's `converse`, `control` or `grantable` list is recorded as
+`access.reach_changed` at the next start
+([security monitor](/guides/security-monitor/#restricted-entry-lists)).
+
 ## Proposed tasks and approval
 
 A proposed task is a real task in its plan, held: not ready, not claimable,
@@ -14029,7 +14116,8 @@ must fit:
 - **Codes and kinds:** `kind`, `item_kind`, `tool`, `op`, `hook`, `via`,
   `reason`, `surface`, `change`, `by`, `action`, `status`, `from`, `to`,
   `where`, `mode`, `step`, `outcome`, `proof`, `msg_type`, `schema`,
-  `end_reason`.
+  `end_reason`, `reach` (`converse` for a board conversation a restricted
+  entry's `converse` list asked for).
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
@@ -14112,6 +14200,7 @@ not:
 | `access.console_lock_failed` | `auth` | `high` when the ceremony's approval was sent for another project or direction (`reason` `mismatch`), or its passkey's counter did not increase (`counter`); `medium` otherwise | `failure` |
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `access.expired` | `auth` | `low` | `success` |
+| `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
 | `family.changed` | `config` | `high` for a release, else `medium` | `success` |
@@ -14164,6 +14253,24 @@ upkeep, whichever comes first. The tab's account is on the frame's actor:
 |---|---|
 | `access.expired` | `item_id` (the request), its project as the target (a keyed hash, as a fenced project's always is), `grant_id`, and `ended_at`, when the grant's length ran out |
 
+### A restricted entry's lists {#restricted-entry-lists}
+
+The lists of a [family-shaped entry](/guides/family-fences/#restricted-accounts-family-shapes)
+that let an account's agents into a project's content or talk with a session
+there - `control`, `grantable` and `converse` - are read from the config file
+when the daemon starts, which is when one can change. Each start compares
+every entry's three lists, a relay's entries included, with the ones the
+previous start read, and records `access.reach_changed` once for each list
+that differs. The first start that has no earlier record records every list
+that is not empty, marked `baseline`. Turning peer_auth off reads as every
+list emptied. A list's projects travel as keyed hashes, whatever their
+isolation, so a monitor can match one against a conversation's
+`target_project` without learning its name:
+
+| Event | Fields |
+|---|---|
+| `access.reach_changed` | `entry_account` (the entry's account, a relay's as `h:` and its hash, `<name>@<relay>` being outside the pattern), `list` (`control`, `grantable` or `converse`), `old_projects` and `new_projects` (each project's keyed hash, sorted and joined with commas, `""` for none), `old_count`, `new_count`, `added` and `removed`, `baseline` for the first record, and `truncated` when a list was too long for its field, which then leaves the counts alone |
+
 A change to a [fenced family](/guides/family-fences/) records
 `family.changed`, and approving a proposed task records `task.approved`, one
 per task. Their frames carry fixed words, ids and hashes, never a family's
@@ -14182,7 +14289,7 @@ carries the task's title or body, or the refusal's sentence:
 | Event | Fields |
 |---|---|
 | `task.filed` | `item_id` (the task), its project as the target, `warrant_id`, `executor`, `label` (the owner's name for the channel), `catalog`, `warrant_action`, `requester_account` and `requester_session_id` (who asked, from the warrant's record), `content_hash`, `title_bytes`, `body_bytes`, and `proposed` when the task landed held for the owner's approval |
-| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `expired`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id` when the call named a stored warrant (never the executor's argument as sent), and `suppressed` when repeats of the same refusal were left out |
+| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `expired`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain`, `converse` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id` when the call named a stored warrant (never the executor's argument as sent), and `suppressed` when repeats of the same refusal were left out |
 
 A run of `no_valid_chain` right after setup usually means the standing warrant
 `file_tasks.under` names is not signed yet; later, that it lapsed or the owner
@@ -14776,8 +14883,10 @@ on and access requests on (`isolation.requests`, or family fences).
    (`session`, `1h`, `4h`). It is refused
    for the agent's own unit (`board_post` already carries text there), and a
    restricted account may ask only for a project its entry lists under
-   `control` or `grantable` - any other answers as a project that does not
-   exist. A sealed project may be asked for: your approval is the way in.
+   `control`, `grantable` or `converse` - any other answers as a project that
+   does not exist. A sealed project may be asked for: your approval is the way
+   in. One asked for through `converse` alone is held to tighter conditions
+   (below).
 2. **You decide.** `seam approve --watch` announces each new request in your
    terminal, and `seam board conversations` lists them all, as the Board
    screen does. The request's page (from the console's Board screen) or
@@ -14834,6 +14943,18 @@ message - a result it is appended to, or `board_read` - is recorded with its
 tool and outcome only (`withheld: true`), since its words would otherwise sit
 in the recipient's home's record. A prompt's injection that carries one is
 recorded the same way wherever the recipient may not write what it heard.
+
+**A conversation asked for through `converse`.** A restricted entry's
+[`converse` list](/guides/family-fences/#converse) names projects its agent
+tabs may talk to and nothing else. Such a conversation offers `session`, `1h`
+and `2h`, starts at `1h` whatever the agent asked for, and lasts at most two
+hours; it offers no release, and opens only with a session of your own
+account. Its record and every event about it are filed in the project it went
+into, never in the asking tab's home. The asking tab then stays confined for
+good: it sends nothing on the board anywhere but into that project, asks for
+no other conversation and requests no warrant, after the conversation ends as
+well. Start a new tab for other work. The agent's own transcript keeps what it
+was told; Seamless does not reach into it.
 
 Each conversation also has its own limits: `board.conversation_max_messages`
 (200) and `board.conversation_max_bytes` (262144), both ways together, besides
@@ -16184,6 +16305,7 @@ Never the sentence, and never your argument as you sent it:
 | `size` | The title is empty or over 200 bytes, or the body over `max_body_bytes` |
 | `params` | Its params are not a task: a missing or mistyped field, a field a task does not take, `body` with `body_lines`, a title with a character no task title takes, or a plan that is no plan slug |
 | `no_valid_chain` | `file_tasks.under` is set, and no valid signed scope warrant of that action lists the project (or `*`) in its `projects` |
+| `converse` | The requesting session has since talked with a project through its restricted entry's `converse` list: that tab has nothing filed for it, so send a `refused` receipt |
 
 The destination is judged at the call, not at the claim: a project the owner
 fences or locks in between refuses the filing. So is the expiry: file soon
@@ -18587,6 +18709,12 @@ channel's name or the refs.
 | `board.conversation_closed` | the requester's session | the requester's home | the above, and `ended_at`, `end_reason` (`closed`, `owner`, `session_ended`, `denied`, `lapsed` or `reset`), `message_count`, `bytes` |
 | `board.conversation_expired` | the requester's session | the requester's home | as `board.conversation_closed`, with `end_reason` `expired` |
 
+A conversation a restricted entry's [`converse` list](/guides/family-fences/#converse)
+asked for is filed in the project it went into instead of the requester's
+home - its `board.conversation_*` events, and the `board.posted`,
+`board.delivered` and `board.refused` of its messages - and each of their
+frames carries `reach` `converse`.
+
 `board.refused`'s reasons, and the frame's shape for each:
 
 | `reason` | What was refused | `class`, `severity`, `outcome` |
@@ -18600,6 +18728,7 @@ channel's name or the refs.
 | `members` | a join to a full channel | `agent`, `low`, `blocked` |
 | `conversation_limit` | a post past a conversation's own limit | `agent`, `low`, `blocked` |
 | `conversation_ended` | a post into, or a delivery out of, a conversation that does not carry it: ended, expired, not yet open, or a session that is not live | `auth`, `medium`, `blocked` |
+| `converse` | a post anywhere but into the project of a converse conversation the sending tab heard - a session at home, a channel, another conversation - during that conversation or after it | `auth`, `medium`, `blocked` |
 
 `board.posted` and `board.delivered` are `agent`, `info`, `success`. A
 conversation's request is `agent`, `low`; its opening `auth`, `medium` (`high`
@@ -23009,6 +23138,19 @@ behavior of every earlier release. The guide is
   names no project that `compartments`, `open` or `open_read` names; a sealed
   project is never granted. New after v0.12.7: an earlier release refuses `grantable`
   when it loads.
+- A family-shaped entry may also list `converse: [<slug>, ...]`: confidential
+  or sealed projects that one of its agent tabs may ask you for a board
+  conversation into, and nothing else of them - no reach, no control view,
+  no grant. Each conversation opens only by your passkey or `seam approve`,
+  with a session of your own account, for at most two hours (`1h`
+  preselected), with no release, and is recorded in that project alone; the
+  tab that talked stays confined to it, after the conversation too
+  ([converse](/guides/family-fences/#converse)). It needs `family` and names
+  no project any other list of the entry names, `control` and `grantable`
+  included. New after v0.13.0: an earlier release refuses `converse` when it
+  loads. Every start records `access.reach_changed` for an entry's `control`,
+  `grantable` or `converse` list that changed since the last
+  ([security monitor](/guides/security-monitor/#restricted-entry-lists)).
 - `passkeys.rp_id` and `passkeys.origins` name the WebAuthn relying party of
   the owner's approver passkeys ([seamlessd approvers](/reference/cli-seamlessd/#seamlessd_approvers)).
   Unset, a TLS install whose `server_url` names a host uses that exact host as
@@ -24055,6 +24197,13 @@ update:
 #   #                                      # then writes nowhere. Needs family; never
 #   #                                      # a project compartments, open or
 #   #                                      # open_read names, and never a sealed one
+#   #     converse: [example-co-safe]      # a board conversation you open each time
+#   #                                      # (a passkey or seam approve), with a
+#   #                                      # session of yours there, at most 2h, no
+#   #                                      # release, and nothing else of it; the tab
+#   #                                      # that talked stays confined to it. Needs
+#   #                                      # family; never a project another list
+#   #                                      # names, control and grantable included
 #   #   - account: _example_dispatch
 #   #     family: example-co
 #   #     control: [example-co-vault]      # task metadata only, never content
@@ -24063,10 +24212,11 @@ update:
 #   #     board_direct: true               # its sessions and any account's name
 #   #                                      # each other on the message board in
 #   #                                      # the family's plain members
-#   # compartments, control, open, open_read, tighten and board_direct need
-#   # family; family and open_read never appear with only; no project is under
-#   # both compartments and control, nor under open_read and any of open,
-#   # compartments, control and grantable. Each agent tree writes only where
+#   # compartments, control, open, open_read, grantable, converse, tighten and
+#   # board_direct need family; family and open_read never appear with only; no
+#   # project is under both compartments and control, nor under open_read and
+#   # any of open, compartments, control and grantable, nor under converse and
+#   # any other list. Each agent tree writes only where
 #   # everything it read is cleared to go; an open_read project takes no write,
 #   # session or message of the account's, a standing flow's included.
 #   restricted: []
