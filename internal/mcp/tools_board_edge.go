@@ -149,7 +149,11 @@ type boardRefusal struct {
 	// conversation is the conversation the refused post was addressed to,
 	// for the record; "" for any other post.
 	conversation string
-	msg          string
+	// tool is, for a refusal that is no post, the tool refused
+	// (board_conversation, for a conversation request a converse tab may
+	// not make): for the record, which coalesces it apart from posts.
+	tool string
+	msg  string
 }
 
 func (r *boardRefusal) Error() string { return r.msg }

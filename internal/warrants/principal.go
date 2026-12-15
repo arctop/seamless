@@ -22,6 +22,9 @@ import (
 const (
 	RefusedRequester = "warrant.requester" // a principal warrants.requesters does not list, or not for that catalog or action
 	RefusedExecutor  = "warrant.executor"  // a principal warrants.executors does not list
+	// RefusedConverse: a requester whose tab heard a converse conversation
+	// (access.Grants.ConverseHeard), which requests no warrant in any catalog.
+	RefusedConverse = "warrant.converse"
 	// SurfaceRequest is the surface a requester's refusal is recorded under.
 	SurfaceRequest = "warrant_request"
 	// SurfaceExecutor is the surface an executor tool's refusal is recorded

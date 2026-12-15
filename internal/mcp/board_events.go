@@ -174,14 +174,18 @@ func (s *Server) recordBoardDelivered(ctx context.Context, rec core.Session, m s
 }
 
 // recordBoardRefused records board.refused for r, filed under the sender
-// session in its home, at most one event per sender session and reason in
-// boardRefusalWindow: the refusals in between are counted and ride on the
-// next one as suppressed.
+// session in its home, at most one event per sender session and reason (and
+// tool, for a refusal that is no post) in boardRefusalWindow: the refusals in
+// between are counted and ride on the next one as suppressed.
 func (s *Server) recordBoardRefused(ctx context.Context, sender core.Session, r *boardRefusal) {
 	if s.cfg.Events == nil {
 		return
 	}
-	ok, suppressed := s.boardRefusals.allow(sender.ID+"\x00"+r.reason, s.now())
+	key := sender.ID + "\x00" + r.reason
+	if r.tool != "" {
+		key += "\x00" + r.tool
+	}
+	ok, suppressed := s.boardRefusals.allow(key, s.now())
 	if !ok {
 		return
 	}
@@ -200,6 +204,9 @@ func (s *Server) recordBoardRefused(ctx context.Context, sender core.Session, r 
 	}
 	if r.conversation != "" {
 		payload["conversation"] = r.conversation
+	}
+	if r.tool != "" {
+		payload["tool"] = r.tool
 	}
 	if suppressed > 0 {
 		payload["suppressed"] = suppressed
