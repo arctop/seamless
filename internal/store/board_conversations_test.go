@@ -480,3 +480,56 @@ func TestHolderHeldFlows_EndWithTheConversation(t *testing.T) {
 		})
 	}
 }
+
+// A conversation's end is recorded exactly once (DA-T7b C7): a record that
+// fails gives the end back, and the next settle takes it again -- whichever
+// path took it first, a settle, a close or a denial -- while one that
+// succeeds is never taken again.
+func TestRecordBoardConversationEnd_GivesAFailedRecordBack(t *testing.T) {
+	ctx := context.Background()
+	db := ffDB(t)
+	req := bcSession(t, db, "cc/hub-a", ffCoA)
+	safe := bcSession(t, db, "cc/safe-a", ffSafe)
+	at := ffNow.Add(time.Minute)
+	failing := errors.New("the event log is unavailable")
+	var recorded []core.Event
+	fail := func(core.Event) error { return failing }
+	keep := func(e core.Event) error { recorded = append(recorded, e); return nil }
+
+	expired := bcOpen(t, db, bcRequest(t, db, req, ffSafe), safe, false, bcLimits, time.Minute)
+	closed := bcOpen(t, db, bcRequest(t, db, bcSession(t, db, "cc/hub-b", ffCoA), ffSafe), safe, false, bcLimits,
+		time.Hour)
+	denied := bcRequest(t, db, bcSession(t, db, "cc/hub-c", ffCoA), ffSafe)
+
+	later := ffNow.Add(2 * time.Minute)
+	ended, err := SettleBoardConversations(ctx, db, later)
+	require.NoError(t, err)
+	require.Len(t, ended, 1)
+	require.Equal(t, expired.ID, ended[0].ID)
+	err = RecordBoardConversationEnd(ctx, db, ended[0], fail)
+	require.ErrorIs(t, err, failing)
+
+	c, err := CloseBoardConversation(ctx, db, closed.ID, BoardConversationEndClosed, req.ID, at)
+	require.NoError(t, err)
+	require.ErrorIs(t, RecordBoardConversationEnd(ctx, db, c, fail), failing)
+	c, err = DenyBoardConversation(ctx, db, denied.ID, "owner", at)
+	require.NoError(t, err)
+	require.ErrorIs(t, RecordBoardConversationEnd(ctx, db, c, fail), failing)
+
+	again, err := SettleBoardConversations(ctx, db, later)
+	require.NoError(t, err)
+	var ids []string
+	for _, c := range again {
+		ids = append(ids, c.ID)
+		require.NoError(t, RecordBoardConversationEnd(ctx, db, c, keep))
+	}
+	require.ElementsMatch(t, []string{expired.ID, closed.ID, denied.ID}, ids, "each failed record is taken again")
+	require.Len(t, recorded, 3)
+	for _, e := range recorded {
+		require.Equal(t, core.EventBoardConversationExpired == e.Kind, e.ItemID == expired.ID, e.ItemID)
+	}
+
+	never, err := SettleBoardConversations(ctx, db, later.Add(time.Hour))
+	require.NoError(t, err)
+	require.Empty(t, never, "a recorded end is never taken again")
+}
