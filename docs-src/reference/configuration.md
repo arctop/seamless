@@ -267,7 +267,8 @@ behavior of every earlier release. The guide is
   may also set `board_direct: true`: with the message board and family fences
   on, the account's sessions may name a live session of any account on the
   board, and any account's sessions may name its, while both work in plain
-  members of that family; every other name of another account's session
+  members of that family that both accounts' own entries reach; every other
+  name of another account's session
   answers as a missing one, and every message is still judged by the board's
   edge ([Addressing across accounts](/guides/message-board/#addressing-across-accounts-board_direct)).
   It needs `family`, and is true or false. New after v0.12.7: an earlier

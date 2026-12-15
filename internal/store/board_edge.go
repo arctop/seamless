@@ -29,7 +29,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
@@ -258,22 +257,50 @@ func boardLegOpen(ctx context.Context, db *sql.DB, leg BoardLeg, from, to string
 	return sender.Home == from && recipient.Home == to, nil
 }
 
-// BoardDirectUnit reports whether a session working in from may name, on the
-// board, a session of another account working in to, under a family-shaped
-// restricted entry's board_direct (plan dispatcher-hub, DA-T5): both homes
-// are plain members of one fenced family now, and that family is one of
-// families (the board_direct families of the two accounts' entries). It
-// decides addressing only: what the message may be is BoardEdge's, judged
-// after it and again at delivery. An empty home (the global scope, or a
-// recipient that was not found) is no plain member, so the answer is false;
-// the fences are read all the same, so a name that matches nothing costs what
-// one outside the unit does.
-func BoardDirectUnit(ctx context.Context, db *sql.DB, from, to string, families ...string) (bool, error) {
-	f, t, err := fencePair(ctx, db, from, to)
+// BoardDirectSide is one end of a board_direct pair: the project its session
+// works in ("" the global scope, or a session that was not found) and the
+// account that started it (core.Session.Account: "" the owner's, a restricted
+// account's label otherwise).
+type BoardDirectSide struct {
+	Home, Account string
+}
+
+// BoardDirectUnit reports whether a session at from may address, on the
+// board, a session of another account at to, under a family-shaped restricted
+// entry's board_direct (plan dispatcher-hub, DA-T5, with the DA-T7a B2 fix),
+// when all of these hold now:
+//
+//   - both homes are plain members of one fenced family;
+//   - that family is the board_direct family of one of the two accounts'
+//     entries (access.AccountBoardDirectFamily);
+//   - each account's own rule reaches both homes
+//     (access.AccountReachesPlainMembers): a restricted account's entry is
+//     that family's and excludes neither, so neither side's entry is widened
+//     by the other's board_direct.
+//
+// It decides addressing only: what the message may be is BoardEdge's, judged
+// after it and again at delivery. The sender's View judges the recipient's
+// home besides (the tool's access.Visible), as with any session it names. An
+// empty home is no plain member, so the answer is false; the fences are read
+// all the same, so a name that matches nothing costs what one outside the
+// unit does.
+func BoardDirectUnit(ctx context.Context, db *sql.DB, from, to BoardDirectSide) (bool, error) {
+	f, t, err := fencePair(ctx, db, from.Home, to.Home)
 	if err != nil {
 		return false, fmt.Errorf("store.BoardDirectUnit: %w", err)
 	}
-	return f.Plain() && t.Plain() && f.Family == t.Family && slices.Contains(families, f.Family), nil
+	if !f.Plain() || !t.Plain() || f.Family != t.Family {
+		return false, nil
+	}
+	family := f.Family
+	opted := false
+	for _, account := range []string{from.Account, to.Account} {
+		if fam, ok := access.AccountBoardDirectFamily(ctx, account); ok && fam == family {
+			opted = true
+		}
+	}
+	return opted && access.AccountReachesPlainMembers(ctx, from.Account, family, from.Home, to.Home) &&
+		access.AccountReachesPlainMembers(ctx, to.Account, family, from.Home, to.Home), nil
 }
 
 // boardFlowCovers reports whether an open standing flow of kind board covers

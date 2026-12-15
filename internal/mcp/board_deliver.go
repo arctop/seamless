@@ -311,6 +311,10 @@ func boardRecipientFrame(ctx context.Context, rec core.Session) context.Context 
 // (edge_changed), or the message's conversation no longer carries it
 // (conversation_ended); "" is a sender that is gone or a read that failed.
 //
+// A message board_direct addressed, or a reply in its thread (m.Direct), goes
+// only while the project it was posted in and rec's home still form the unit
+// (boardDirectDeliverable).
+//
 // A message of a board conversation goes only while the conversation is live
 // (store.BoardEdge's leg), so one posted before its end and still waiting at
 // it is never shown; and it is shown only once what hearing it adds to rec's
@@ -336,6 +340,8 @@ func (s *Server) boardDeliverable(frame context.Context, m store.BoardMessage, r
 		return false, boardRefusedConversationEnded
 	case !edge.Class.Allows(m.Type):
 		return false, boardRefusedEdgeChanged
+	case m.Direct:
+		return s.boardDirectDeliverable(frame, m, rec)
 	case m.Conversation == "":
 		return true, ""
 	}
@@ -343,6 +349,29 @@ func (s *Server) boardDeliverable(frame context.Context, m store.BoardMessage, r
 		if !errors.Is(err, errBoardHeardUnjudged) {
 			s.logger.Warn("mcp: board delivery: record what the recipient heard", "message", m.ID, "error", err)
 		}
+		return false, boardRefusedEdgeChanged
+	}
+	return true, ""
+}
+
+// boardDirectDeliverable judges a message of a thread board_direct began
+// (m.Direct) as it is delivered to rec (DA-T7a B1): the project it was posted
+// in and rec's home must still form the unit, by both accounts
+// (store.BoardDirectUnit), with board_direct still on. A recipient that has
+// since moved into a compartment or out of the family is shown none of it
+// (edge_changed), as no new post in the thread reaches it.
+func (s *Server) boardDirectDeliverable(frame context.Context, m store.BoardMessage, rec core.Session) (ok bool, refused string) {
+	if !s.boardDirectOn(frame) {
+		return false, boardRefusedEdgeChanged
+	}
+	unit, err := store.BoardDirectUnit(frame, s.cfg.DB,
+		store.BoardDirectSide{Home: m.Sender.Project, Account: m.Sender.Account},
+		store.BoardDirectSide{Home: rec.ProjectSlug, Account: rec.Account})
+	switch {
+	case err != nil:
+		s.logger.Warn("mcp: board delivery: board_direct unit", "message", m.ID, "error", err)
+		return false, ""
+	case !unit:
 		return false, boardRefusedEdgeChanged
 	}
 	return true, ""

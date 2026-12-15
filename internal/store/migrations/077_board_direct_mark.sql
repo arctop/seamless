@@ -1,0 +1,15 @@
+-- board_direct's mark (plan dispatcher-hub, DA-T7a B1; store board.go): a
+-- message board_direct addressed -- one session naming another account's
+-- session inside one fenced family's plain members -- and every reply or
+-- correction in its thread carries direct = 1. Such a thread exists only
+-- because the two sessions share that unit, so a reply in it, and its
+-- delivery, judge the unit again (store.BoardDirectUnit) and go nowhere once
+-- either side has left it. 0 for every other message: a channel post, a post
+-- to the sender's own account's session, a reply in a thread a channel
+-- started, and a message into a board conversation.
+--
+-- Additive only: one new column with a default, which the previous release
+-- never reads (its statements name their columns). ADD COLUMN cannot run
+-- twice: a database whose migration record was cut back below this one finds
+-- the column there (Present) and moves on.
+ALTER TABLE board_messages ADD COLUMN direct INTEGER NOT NULL DEFAULT 0;

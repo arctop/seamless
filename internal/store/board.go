@@ -165,6 +165,12 @@ type BoardMessage struct {
 	// sender's conversation held when it posted: delivering it adds them to
 	// the recipient's label. Nil for every other message.
 	Held []string
+	// Direct marks a message board_direct addressed (BoardDirectUnit: a
+	// session naming another account's session inside one fenced family's
+	// plain members) and every reply or correction in its thread: a reply in
+	// it, and its delivery, judge the unit again. It goes to one session, and
+	// never into a conversation.
+	Direct bool
 }
 
 // BoardChannel is one channel.
@@ -237,6 +243,9 @@ func (m *BoardMessage) validate() error {
 	if m.Conversation == "" && len(m.Held) > 0 {
 		return fmt.Errorf("%w: only a message into a conversation records what its sender held", ErrBoardInvalid)
 	}
+	if m.Direct && (m.ToKind != BoardToSession || m.Conversation != "") {
+		return fmt.Errorf("%w: a board_direct message goes to one session, outside any conversation", ErrBoardInvalid)
+	}
 	m.Size = len(m.Body)
 	return nil
 }
@@ -306,17 +315,20 @@ func postBoardMessage(ctx context.Context, db *sql.DB, m BoardMessage, lim Board
 	if m.Sender.HasUID {
 		uid = sql.NullInt64{Int64: int64(m.Sender.UID), Valid: true}
 	}
-	needsOwner := 0
+	needsOwner, direct := 0, 0
 	if m.NeedsOwner {
 		needsOwner = 1
 	}
+	if m.Direct {
+		direct = 1
+	}
 	err = tx.QueryRowContext(ctx, `INSERT INTO board_messages (id, created_at, sender_session, sender_account, sender_uid,
 		sender_relay, sender_project, sender_position, to_kind, to_session, to_channel, type, schema, body, refs, reply_to,
-		needs_owner, size, conversation, held) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		needs_owner, size, conversation, held, direct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		RETURNING seq`,
 		m.ID, core.FormatTime(m.CreatedAt), m.Sender.Session, m.Sender.Account, uid, m.Sender.Relay, m.Sender.Project,
 		m.Sender.Position, string(m.ToKind), m.ToSession, m.ToChannel, string(m.Type), m.Schema, m.Body, string(rawRefs),
-		m.ReplyTo, needsOwner, m.Size, m.Conversation, held).Scan(&m.Seq)
+		m.ReplyTo, needsOwner, m.Size, m.Conversation, held, direct).Scan(&m.Seq)
 	if err != nil {
 		return BoardMessage{}, nil, err
 	}
@@ -656,16 +668,16 @@ func IsBoardMember(ctx context.Context, db *sql.DB, channelID, sessionID string)
 // boardMessageCols are a message's columns, read as m.
 const boardMessageCols = `m.seq, m.id, m.created_at, m.sender_session, m.sender_account, m.sender_uid, m.sender_relay,
 	m.sender_project, m.sender_position, m.to_kind, m.to_session, m.to_channel, m.type, m.schema, m.body, m.refs,
-	m.reply_to, m.needs_owner, m.size, m.conversation, m.held`
+	m.reply_to, m.needs_owner, m.size, m.conversation, m.held, m.direct`
 
 func scanBoardMessage(r rowScanner) (BoardMessage, error) {
 	var m BoardMessage
 	var created, toKind, typ, refs, held string
 	var uid sql.NullInt64
-	var needsOwner int
+	var needsOwner, direct int
 	if err := r.Scan(&m.Seq, &m.ID, &created, &m.Sender.Session, &m.Sender.Account, &uid, &m.Sender.Relay,
 		&m.Sender.Project, &m.Sender.Position, &toKind, &m.ToSession, &m.ToChannel, &typ, &m.Schema, &m.Body, &refs,
-		&m.ReplyTo, &needsOwner, &m.Size, &m.Conversation, &held); err != nil {
+		&m.ReplyTo, &needsOwner, &m.Size, &m.Conversation, &held, &direct); err != nil {
 		return BoardMessage{}, err
 	}
 	var err error
@@ -684,7 +696,7 @@ func scanBoardMessage(r rowScanner) (BoardMessage, error) {
 	if uid.Valid {
 		m.Sender.UID, m.Sender.HasUID = uint32(uid.Int64), true //nolint:gosec // written from a uint32 (PostBoardMessage)
 	}
-	m.ToKind, m.Type, m.NeedsOwner = BoardRecipientKind(toKind), BoardMessageType(typ), needsOwner == 1
+	m.ToKind, m.Type, m.NeedsOwner, m.Direct = BoardRecipientKind(toKind), BoardMessageType(typ), needsOwner == 1, direct == 1
 	return m, nil
 }
 

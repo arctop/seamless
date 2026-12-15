@@ -59,7 +59,8 @@ as a session that does not exist, as a session or channel you cannot see does.
 The one exception is a family-shaped restricted entry that sets
 [`board_direct`](https://thereisnospoon.org/docs/guides/message-board/#addressing-across-accounts-board_direct):
 its sessions and any account's name each other while both work in plain
-members of its family, and every message is still judged by the edge.
+members of its family that both accounts reach, a reply in a thread it began
+goes only while that holds, and every message is still judged by the edge.
 A refused post says why in words that name no project, and is recorded as a
 [`board.refused`](#events-for-monitors) event with reason `fence` or `type`;
 with [write screening](https://thereisnospoon.org/docs/guides/write-screening/) on, it is also recorded as an
@@ -247,7 +248,7 @@ channel's name or the refs.
 |---|---|---|
 | `fence` | a post or a join across a fence the board carries nothing over | `auth`, `medium`, `blocked` |
 | `type` | a post of a type its edge does not take (text into a compartment) | `auth`, `medium`, `blocked` |
-| `edge_changed` | a message whose edge no longer let it through when it was delivered: taken, never shown | `auth`, `medium`, `blocked` |
+| `edge_changed` | a message whose edge no longer let it through when it was delivered, or one `board_direct` addressed whose two sessions no longer shared the family's plain members: taken, never shown | `auth`, `medium`, `blocked` |
 | `rate` | a post over a rate | `agent`, `low`, `blocked` |
 | `size` | a post over a size limit | `agent`, `low`, `blocked` |
 | `pending` | a direct post to a session with too many messages waiting | `agent`, `low`, `blocked` |
