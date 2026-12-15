@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -322,11 +323,35 @@ func TestHeldDelivery_GrowsTheRecipientsLabelAndReleaseFlows(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, sender.Label(), after.Label(), "the sender's label is unchanged")
 
-	// With the release: into the requester's home's unit, and nowhere else.
+	// With the release: from the conversation's project alone -- another
+	// fenced entry its counterpart held still confines -- into the
+	// requester's home's unit, and nowhere else.
 	unit, err := FenceUnitProjects(ctx, db, ffCoA)
 	require.NoError(t, err)
 	require.Equal(t, []string{ffCoA, ffCoB}, unit)
-	d.ReleaseTo = unit
+	released := c
+	released.Release = true
+	from, to, err := BoardConversationRelease(ctx, db, released)
+	require.NoError(t, err)
+	require.Equal(t, unit, to)
+	require.Equal(t, []string{ffSafe, access.FamilyLabel(ffCo)}, from, "a compartment's own label entries")
+	none, noneTo, err := BoardConversationRelease(ctx, db, c)
+	require.NoError(t, err)
+	require.Empty(t, none, "no release, nothing cleared")
+	require.Empty(t, noneTo)
+	d.ReleaseFrom, d.ReleaseTo = from, to
+	widened := d
+	widened.Entries = append(slices.Clone(d.Entries), ffSeal)
+	require.NoError(t, RecordHeldDelivery(ctx, db, widened, at))
+	for _, dest := range []string{ffCoA, ffCoB} {
+		require.False(t, crCanWrite(t, judged(req.ID), db, ffCoA, dest),
+			"the release never clears %s, which the counterpart held besides %s: not into %s", ffSeal, ffSafe, dest)
+	}
+	// The same release to a requester whose counterpart held nothing else.
+	req = bcSession(t, db, "cc/hub-b", ffCoA)
+	h, err = HolderOfSession(req.ID)
+	require.NoError(t, err)
+	d.Holders, d.SessionID = []Holder{h}, req.ID
 	require.NoError(t, RecordHeldDelivery(ctx, db, d, at))
 	for dest, want := range map[string]bool{ffCoA: true, ffCoB: true, ffOpen: false, ffVault: false} {
 		require.Equal(t, want, crCanWrite(t, judged(req.ID), db, ffCoA, dest), dest)

@@ -76,10 +76,14 @@ func ConversationLine(requester, counterpart, project string) string {
 		project + "'s content may go"
 }
 
-// ConversationReleaseLine is what the release choice adds.
-const ConversationReleaseLine = "the requester's session may also write what it hears into its own home's unit " +
-	"(each write there is stamped with this conversation); without it, once it hears the other side it writes only " +
-	"where that side's content may go"
+// ConversationReleaseLine is what the release choice adds to a conversation
+// into project: what the requester hears of that project alone may go into
+// its home's unit (store.BoardConversationRelease).
+func ConversationReleaseLine(project string) string {
+	return "the requester's session may also write what it hears of " + project + " into its own home's unit " +
+		"(each write there is stamped with this conversation); anything else the other side holds still confines it, " +
+		"and without the release, once it hears the other side it writes only where that side's content may go"
+}
 
 // ConversationInput is one session's ask.
 type ConversationInput struct {
@@ -316,7 +320,7 @@ func (s *Service) conversationFacts(ctx context.Context, c store.BoardConversati
 	db, now := s.cfg.DB, s.cfg.Now()
 	f := ConversationFacts{ID: c.ID, Short: c.Short(), State: c.StateAt(now), Project: c.Project, Reason: c.Reason,
 		Duration: c.Duration, Durations: slices.Clone(Durations), MaxLease: s.leaseCap().String(),
-		Suggested: c.Suggested, Limits: s.ConversationLimits(), Release: c.Release, ReleaseLine: ConversationReleaseLine,
+		Suggested: c.Suggested, Limits: s.ConversationLimits(), Release: c.Release, ReleaseLine: ConversationReleaseLine(c.Project),
 		Proof: c.ApprovedProof, RequestedAt: c.RequestedAt, ExpiresAt: c.RequestExpiresAt, OpenedAt: c.OpenedAt,
 		EndedAt: c.EndedAt, EndReason: c.EndReason, Messages: c.Messages, Bytes: c.Bytes}
 	if !c.OpenedAt.IsZero() {

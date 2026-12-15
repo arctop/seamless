@@ -961,20 +961,46 @@ type HeldFlow struct {
 // HeldDelivery is what one delivery adds to its recipient: entries, the
 // label the sender's conversation held when it posted, to every one of
 // holders (the recipient's agent process, conversation and session, as the
-// caller resolved them); and, with releaseTo set, a flow from every entry to
-// each of those projects. Via and Ref name the conversation.
+// caller resolved them); and, with the release (BoardConversationRelease), a
+// flow from each entry that is also one of ReleaseFrom -- the conversation's
+// project's own label entries -- to each project of ReleaseTo. Every other
+// entry the sender held grows the label and clears nothing: the owner
+// released the project the conversation was opened into, never whatever
+// else its counterpart had heard. Via and Ref name the conversation.
 type HeldDelivery struct {
-	Holders   []Holder
-	Entries   []string
-	ReleaseTo []string
-	Via, Ref  string
-	SessionID string
+	Holders     []Holder
+	Entries     []string
+	ReleaseFrom []string
+	ReleaseTo   []string
+	Via, Ref    string
+	SessionID   string
+}
+
+// BoardConversationRelease is what c's release clears for its requester: from
+// the label entries of the project it was opened into (as the fence topology
+// gives them now, access.Topology.LabelEntries) into every project of the
+// requester's home's unit (FenceUnitProjects). Both are empty without the
+// release.
+func BoardConversationRelease(ctx context.Context, db *sql.DB, c BoardConversation) (from, to []string, err error) {
+	const op = "store.BoardConversationRelease"
+	if !c.Release {
+		return nil, nil, nil
+	}
+	topo, err := fenceTopologyTx(ctx, db)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", op, err)
+	}
+	if to, err = FenceUnitProjects(ctx, db, c.Requester.Home); err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", op, err)
+	}
+	return topo.LabelEntries(c.Project), to, nil
 }
 
 // RecordHeldDelivery records d at now in one transaction: each entry for
-// each holder (held_labels), and each released flow (held_flows). A pair it
-// already holds stays as it was. It must succeed before the message is
-// shown: a delivery that cannot grow the label shows nothing.
+// each holder (held_labels), and each released flow (held_flows) from an
+// entry of ReleaseFrom alone. A pair it already holds stays as it was. It
+// must succeed before the message is shown: a delivery that cannot grow the
+// label shows nothing.
 func RecordHeldDelivery(ctx context.Context, db *sql.DB, d HeldDelivery, now time.Time) error {
 	const op = "store.RecordHeldDelivery"
 	if d.Via != HeldViaConversation || d.Ref == "" {
@@ -1003,6 +1029,9 @@ func RecordHeldDelivery(ctx context.Context, db *sql.DB, d HeldDelivery, now tim
 			if _, err := tx.ExecContext(ctx, `INSERT INTO held_labels (holder, entry, via, ref, session_id, created_at)
 				VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, h.Key(), e, d.Via, d.Ref, d.SessionID, at); err != nil {
 				return fmt.Errorf("%s: label: %w", op, err)
+			}
+			if !slices.Contains(d.ReleaseFrom, e) {
+				continue
 			}
 			for _, to := range d.ReleaseTo {
 				if to == "" || to == e {

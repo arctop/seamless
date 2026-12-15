@@ -19,8 +19,10 @@ package mcp
 // label, as a read of the sender's projects would (store.RecordHeldDelivery,
 // read back by the clearance): under peer_auth on the recipient's agent
 // process, its conversation and its session. With the owner's release, it
-// also clears what the requester heard into its home's unit, stamped with
-// the conversation. A delivery that cannot record that shows nothing.
+// also clears what the requester heard of the conversation's own project into
+// its home's unit, stamped with the conversation; anything else its
+// counterpart held still confines it. A delivery that cannot record that
+// shows nothing.
 
 import (
 	"context"
@@ -93,7 +95,7 @@ func boardConversationTool() mcp.Tool {
 			"either session's end); nothing extends it. Once it is open, board_post to=conversation:<id> carries free "+
 			"text both ways between exactly those two sessions, and nothing else crosses: what you hear joins what your "+
 			"conversation holds, so afterwards you write only where that content may go, unless the owner also "+
-			"released it into your own project's unit. request: project (required), counterpart (a session there you "+
+			"released what you hear of that project into your own project's unit. request: project (required), counterpart (a session there you "+
 			"suggest, by name; the owner confirms or picks another), duration and reason. list: your conversations, "+
 			"their state, times and counts. close: id, by either of its two sessions. Refused: a project that is your "+
 			"own unit (post there with board_post), and one your owner does not let you name."),
@@ -390,8 +392,10 @@ var errBoardHeardUnjudged = errors.New("the recipient's clearance is not judged 
 // adds (store.RecordHeldDelivery): m's held label, on every holder of rec's
 // conversation -- under peer_auth the agent process of this request's chain
 // that rec's conversation is stamped with, and always its conversation and
-// its own session -- and, with the release, a flow from each entry into each
-// project of the requester's home's unit. It refuses (and so the message is
+// its own session -- and, with the release, a flow from each entry of the
+// conversation's project's own label into each project of the requester's
+// home's unit (store.BoardConversationRelease): any other entry the sender
+// held grows the label and clears nothing. It refuses (and so the message is
 // not shown) when the recipient's clearance is not judged here: under
 // peer_auth a view no chain holds, or no hop of the chain that rec's
 // conversation is stamped with; without a View, access requests off.
@@ -429,14 +433,15 @@ func (s *Server) boardHeard(ctx context.Context, rec core.Session, m store.Board
 	} else if !s.requestsOn(ctx) {
 		return errBoardHeardUnjudged
 	}
-	var releaseTo []string
-	if c.Release && rec.ID == c.Requester.Session {
-		if releaseTo, err = store.FenceUnitProjects(ctx, s.cfg.DB, c.Requester.Home); err != nil {
+	var releaseFrom, releaseTo []string
+	if rec.ID == c.Requester.Session {
+		if releaseFrom, releaseTo, err = store.BoardConversationRelease(ctx, s.cfg.DB, c); err != nil {
 			return err
 		}
 	}
 	return store.RecordHeldDelivery(ctx, s.cfg.DB, store.HeldDelivery{Holders: holders, Entries: m.Held,
-		ReleaseTo: releaseTo, Via: store.HeldViaConversation, Ref: c.ID, SessionID: rec.ID}, s.now())
+		ReleaseFrom: releaseFrom, ReleaseTo: releaseTo, Via: store.HeldViaConversation, Ref: c.ID,
+		SessionID: rec.ID}, s.now())
 }
 
 // boardAgentHop is the key of the hop of v's chain that rec's conversation's

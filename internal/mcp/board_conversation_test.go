@@ -561,3 +561,53 @@ func TestBoardConversation_OwnerAccountSenderIsAnAgent(t *testing.T) {
 	require.NotContains(t, blocks[0], "owner-account")
 	require.True(t, slices.ContainsFunc(blocks, func(b string) bool { return strings.Contains(b, "conversation=") }))
 }
+
+// bcSecret is a sealed project outside the family: no conversation the
+// requester takes part in is ever opened into it.
+const bcSecret = "example-secret"
+
+func (r *bcRig) sealedOutsider() {
+	r.t.Helper()
+	_, err := store.EnsureProject(r.ctx, r.db, bcSecret, bcSecret)
+	require.NoError(r.t, err)
+	require.NoError(r.t, store.SetProjectIsolation(r.ctx, r.db, bcSecret, core.IsolationSealed))
+}
+
+// The owner's release clears the project the conversation was opened into
+// ("C -> family for this conversation"), never whatever else its counterpart
+// held: here a sealed project the counterpart heard in another conversation
+// the owner opened without a release. That still confines the requester
+// once it hears the counterpart (DA-T7b C1).
+func TestBoardConversation_ReleaseClearsOnlyTheConversationsProject(t *testing.T) {
+	r := newBCRig(t, true, true, bcDefaultLimits(), config.Board{})
+	r.sealedOutsider()
+	hub := r.agent(bcHub, "hub-a", bcApp)
+	vault := r.agent("owner", "owner-vault", bcVault)
+	secret := r.agent("owner", "owner-secret", bcSecret)
+
+	// The vault's session hears the secret project's, with no release.
+	inner := r.request(vault, bcSecret, nil)
+	r.open(inner, secret, false)
+	r.say(secret, inner, "SECRETWORD the merger terms")
+	require.Len(t, r.read(vault), 1)
+
+	// The hub's conversation with the vault, with the release.
+	outer := r.request(hub, bcVault, nil)
+	r.open(outer, vault, true)
+	r.say(vault, outer, "the vault's own answer")
+	require.Len(t, r.read(hub), 1)
+
+	landed, text := r.memoryWrite(hub, bcApp, "after-the-vault")
+	require.False(t, landed, "the release covers the vault (the conversation's project), never the secret project "+
+		"its counterpart held: %s", text)
+
+	// A vault that held nothing else is released, as before.
+	clean := r.agent("owner", "owner-vault-2", bcVault)
+	hub2 := r.agent(bcHub, "hub-b", bcApp)
+	id := r.request(hub2, bcVault, nil)
+	r.open(id, clean, true)
+	r.say(clean, id, "the vault's own answer")
+	require.Len(t, r.read(hub2), 1)
+	landed, text = r.memoryWrite(hub2, bcApp, "after-the-clean-vault")
+	require.True(t, landed, text)
+}
