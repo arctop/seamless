@@ -52,6 +52,7 @@
   <p class="door-notice" data-approval-passkey-needed>{{icon "triangle-alert"}}<span>{{if not .Ready.PasskeysOn}}Opening a conversation here takes your passkey, and passkeys are not configured on this daemon{{else if not .Ready.HasPasskey}}Opening a conversation here takes your passkey, and none is added yet: <a href="/console/approvers">add one on Approvers</a>{{else if not .Ready.Browser}}Opening a conversation takes your passkey: open this page in the browser you sign in to the console with{{else}}A passkey works only on <a href="{{.Ready.Origin}}">{{.Ready.Origin}}</a>: open this page there{{end}}. Or run <code>{{.Terminal}}</code> in a terminal of your own.</span></p>
   {{end}}
   <form id="bc-open" class="ax-decide-form" method="post" action="{{.Action}}/open" data-passkey-begin="{{.Action}}/open/begin" data-passkey-finish="{{.Action}}/open/finish">
+    <input type="hidden" name="digest" value="{{.F.Digest}}">
     {{if .F.Candidates}}
     <fieldset class="ax-choices">
       <legend>With which session in {{.F.Project}}</legend>

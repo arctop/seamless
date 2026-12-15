@@ -535,12 +535,12 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Begin opening a board conversation</td>
 <td><code>POST /console/board/conversations/{id}/open/begin</code></td>
-<td>Under peer_auth with the message board on, from the browser you sign in with: starts a passkey ceremony over the hash of exactly the choices on a waiting <a href="../../guides/message-board/#conversations-across-a-fence">board conversation</a> request's page -- the session picked (<code>session=</code>), the duration (<code>for=</code>) and the release (<code>release=</code>). Writes nothing yet.</td>
+<td>Under peer_auth with the message board on, from the browser you sign in with: starts a passkey ceremony over the hash of exactly the choices on a waiting <a href="../../guides/message-board/#conversations-across-a-fence">board conversation</a> request's page -- the session picked (<code>session=</code>), the duration (<code>for=</code>) and the release (<code>release=</code>) -- on the facts the page showed: it posts their digest (<code>digest=</code>), and a request whose facts changed since, such as a reason its agent filled in after the page rendered, is refused (409). Writes nothing yet.</td>
 </tr>
 <tr>
 <td>Open a board conversation</td>
 <td><code>POST /console/board/conversations/{id}/open/finish</code></td>
-<td>Your decision: verifies the passkey's assertion over those choices and opens the conversation between the requesting session and the one you picked, recording <code>board.conversation_opened</code>. Refused when anything the hash covers changed since the page showed it, and for a request already decided.</td>
+<td>Your decision: verifies the passkey's assertion over those choices and opens the conversation between the requesting session and the one you picked, recording <code>board.conversation_opened</code>. Refused when the facts' digest or anything the hash covers changed since the page showed it, and for a request already decided.</td>
 </tr>
 <tr>
 <td>Deny a board conversation</td>

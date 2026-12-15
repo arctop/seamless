@@ -224,11 +224,32 @@ func (s *Service) bcCeremony(w http.ResponseWriter, r *http.Request) (conversati
 	return conv, c, true
 }
 
+// bcFactsShown refuses, answering it, a decision whose page showed other
+// facts than c's now: the page posts the digest it rendered
+// (approval.ConversationFacts.Digest), and a request whose reason the
+// requester filled in after the page rendered -- or any other fact the
+// digest covers -- no longer matches it (DA-T7b C6), as the access-request
+// pages' digest does not. The open hash the passkey signs is the row's at
+// Begin, so this is the one check that ties it to what the owner read.
+func (s *Service) bcFactsShown(w http.ResponseWriter, r *http.Request, c store.BoardConversation) bool {
+	digest, err := approval.ConversationDigest(c)
+	if err != nil {
+		s.serverError(w, r, err)
+		return false
+	}
+	if shown := r.PostForm.Get("digest"); shown == "" || shown != digest {
+		s.bcError(w, r, store.ErrBoardConversationChanged)
+		return false
+	}
+	return true
+}
+
 // boardConversationOpenBegin starts the passkey ceremony over the open hash
-// of the choices posted: POST /console/board/conversations/{id}/open/begin.
+// of the choices posted, on the facts the page showed (bcFactsShown): POST
+// /console/board/conversations/{id}/open/begin.
 func (s *Service) boardConversationOpenBegin(w http.ResponseWriter, r *http.Request) {
 	conv, c, ok := s.bcCeremony(w, r)
-	if !ok {
+	if !ok || !s.bcFactsShown(w, r, c) {
 		return
 	}
 	ch := bcChoiceOf(r)
@@ -246,10 +267,11 @@ func (s *Service) boardConversationOpenBegin(w http.ResponseWriter, r *http.Requ
 }
 
 // boardConversationOpenFinish verifies the passkey's assertion over the open
-// hash and opens the conversation: POST .../open/finish.
+// hash and opens the conversation, on the facts the page showed: POST
+// .../open/finish.
 func (s *Service) boardConversationOpenFinish(w http.ResponseWriter, r *http.Request) {
 	conv, c, ok := s.bcCeremony(w, r)
-	if !ok {
+	if !ok || !s.bcFactsShown(w, r, c) {
 		return
 	}
 	ch := bcChoiceOf(r)
