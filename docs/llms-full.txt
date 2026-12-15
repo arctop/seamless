@@ -2337,6 +2337,21 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.13.1 {#v0-13-1}
+
+Released 2026-12-15 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.13.1)
+
+### Features
+
+- feat(peer_auth): a restricted entry's converse list -- a board conversation into a project, and nothing else of it
+- feat(seam): seam board conversations lists the board conversations, and seam approve --watch announces a conversation request
+- feat(seamlessd): family list --json prints each fenced family with its members' project ids
+- feat(board): a conversation's durations are its own -- 1h, 2h (the default), 4h or session
+
+### Fixes
+
+- fix(board): a converse tab's refused conversation request and warrant request carry codes of their own
+
 ## v0.13.0 {#v0-13-0}
 
 Released 2026-12-15 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.13.0)
