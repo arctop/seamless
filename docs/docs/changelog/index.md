@@ -10,6 +10,36 @@ bumps) filtered out. Each heading links the release's downloads and checksums.
 Install with one command ([quickstart](https://thereisnospoon.org/docs/quickstart/)), or update an existing
 install in place with `seamlessd update`.
 
+## v0.13.0 {#v0-13-0}
+
+Released 2026-12-15 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.13.0)
+
+### Features
+
+- feat(console): the Board screen lists conversations across a fence, and their page opens, denies or closes one with the owner's proof
+- feat(seam): seam approve C-XXXX opens a board conversation through the daemon's account
+- feat(board): board_conversation request|list|close, and board_post to=conversation:&lt;id&gt;
+- feat(approval): a board conversation opens on the owner's proof alone
+- feat(store): board conversations -- migration 076, the conversation's row, its leg of the edge, and what a delivery grows
+- feat(board): board_direct -- a family-shaped account's sessions and other accounts' name each other inside the family's plain members
+- feat(peer_auth): grantable -- the owner's timed grant of a compartment to one agent tab of a family-shaped account
+- feat(warrants): a filing executor's tasks_file files exactly a claimed warrant's task
+- feat(peer_auth): open_read -- open projects a family-shaped restricted entry reads and never writes
+
+### Fixes
+
+- fix(warrants): a filed warrant answers already_filed before expired
+- fix(board): a conversation's end is recorded exactly once
+- fix(console): a conversation's passkey opening is bound to the facts the page showed
+- fix(clearance): a conversation's release ends with the conversation
+- fix(clearance): a session resumed in a new process keeps what it heard in a conversation
+- fix(board): the call that delivers a conversation's message keeps no text in its tool.call event
+- fix(board): a conversation is read and posted only from its party's process tree
+- fix(board): a conversation's release clears its own project alone
+- fix(board): board_direct judges both accounts' rules, and a thread it began holds only inside the unit
+- fix(warrants): tasks_file refusals keep no argument text, filed_for is the session id, the filed mark vouches only for the warrant's words, and an expired claim files nothing
+- fix(mcp): events stay with the caller's clearance -- a call's text where its project is not cleared for it, and a recall's query where the caller may not write
+
 ## v0.12.7 {#v0-12-7}
 
 Released 2026-12-13 - [downloads and notes](https://github.com/arctop/seamless/releases/tag/v0.12.7)
