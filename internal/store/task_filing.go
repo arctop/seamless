@@ -140,9 +140,10 @@ type FileTaskRequest struct {
 
 // FileTask creates the task r describes for the warrant r.Task.Filed.Warrant,
 // in one transaction that also judges what a race could change: the warrant
-// still claimed by r.Executor with no receipt and not expired at r.Now, no
-// task filed for it yet, the destination a registered open project in no
-// fenced family, and r.Check. Each refusal is a FilingRefusal with its code.
+// still claimed by r.Executor with no receipt, no task filed for it yet (judged
+// before the expiry, so a late retry learns the task it filed), not expired at
+// r.Now, the destination a registered open project in no fenced family, and
+// r.Check. Each refusal is a FilingRefusal with its code.
 // The stamps land with the task. It answers the task as stored.
 func FileTask(ctx context.Context, db *sql.DB, r FileTaskRequest) (core.Task, error) {
 	const op = "store.FileTask"
@@ -183,9 +184,6 @@ func FileTask(ctx context.Context, db *sql.DB, r FileTaskRequest) (core.Task, er
 	case w.State != WarrantClaimed || w.ClaimedBy != r.Executor:
 		return core.Task{}, RefuseFiling(FilingNotClaimed, "warrant %s is %s, not claimed by %s: claim it "+
 			"(warrant_claim) before filing its task", id, w.State, r.Executor)
-	case !r.Now.Before(w.ExpiresAt):
-		return core.Task{}, RefuseFiling(FilingExpired, "warrant %s expired at %s: a claim files its task before the "+
-			"warrant expires; send a refused receipt, and the requester asks again", id, core.FormatTime(w.ExpiresAt))
 	}
 	var prior string
 	err = tx.QueryRowContext(ctx, `SELECT id FROM tasks WHERE filed_warrant = ?`, id).Scan(&prior)
@@ -195,6 +193,10 @@ func FileTask(ctx context.Context, db *sql.DB, r FileTaskRequest) (core.Task, er
 			"task, once", id, prior)
 	case !errors.Is(err, sql.ErrNoRows):
 		return core.Task{}, fmt.Errorf("%s: %w", op, err)
+	}
+	if !r.Now.Before(w.ExpiresAt) {
+		return core.Task{}, RefuseFiling(FilingExpired, "warrant %s expired at %s: a claim files its task before the "+
+			"warrant expires; send a refused receipt, and the requester asks again", id, core.FormatTime(w.ExpiresAt))
 	}
 	if err := filingDestinationTx(ctx, tx, t.ProjectSlug); err != nil {
 		return core.Task{}, err

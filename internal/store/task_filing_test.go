@@ -70,6 +70,13 @@ func TestFileTask_OncePerWarrantAndStamped(t *testing.T) {
 	require.ErrorIs(t, err, ErrTaskFiling)
 	require.Equal(t, FilingAlreadyFiled, FilingCode(err))
 
+	// Past the expiry, the filing still answers already_filed, naming the
+	// task: a retry after a lost answer learns what it filed.
+	_, err = FileTask(ctx, db, FileTaskRequest{Task: tfTask(t, w, "example-tracker"), Executor: "example-code-host",
+		Now: w.ExpiresAt.Add(time.Hour)})
+	require.Equal(t, FilingAlreadyFiled, FilingCode(err), "%v", err)
+	require.Contains(t, err.Error(), got.ID)
+
 	other := core.Task{ID: "01KX0000000000000000000098", ProjectSlug: "example-tracker", Title: "a plain task",
 		Status: core.TaskOpen, CreatedBy: "cc/x", CreatedAt: wtNow, UpdatedAt: wtNow}
 	require.NoError(t, CreateTask(ctx, db, other))
