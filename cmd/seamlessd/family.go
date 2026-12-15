@@ -3,14 +3,17 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 	"github.com/arctop/seamless/internal/validate"
 )
@@ -25,7 +28,7 @@ import (
 // (store.ApplyFamilyChange): add and remove refuse it, and preview prints what
 // a change would do, changing nothing.
 //
-//	seamlessd family list
+//	seamlessd family list [--json]
 //	seamlessd family add <name> <slug> [<slug>...]
 //	seamlessd family remove <name> [<slug>...]
 //	seamlessd family preview [--json] <change> <name> [args]
@@ -40,7 +43,16 @@ func runFamily(args []string) error {
 	var run func(context.Context, *sql.DB, []string) error
 	switch sub {
 	case "list":
-		run = func(ctx context.Context, db *sql.DB, _ []string) error { return familyList(ctx, db) }
+		asJSON, err := parseFamilyListArgs(rest)
+		if err != nil {
+			return err
+		}
+		run = func(ctx context.Context, db *sql.DB, _ []string) error {
+			if asJSON {
+				return familyListJSON(ctx, db, os.Stdout)
+			}
+			return familyList(ctx, db)
+		}
 	case "add":
 		run = familyAdd
 	case "remove", "rm":
@@ -103,6 +115,84 @@ func familyList(ctx context.Context, db *sql.DB) error {
 		for _, fl := range f.Flows {
 			fmt.Printf("  standing flow %s -> %s: %s\n", fl.ID, fl.To, strings.Join(fl.Kinds, ", "))
 		}
+	}
+	return nil
+}
+
+// parseFamilyListArgs reads list's one flag, --json, before anything is opened.
+func parseFamilyListArgs(args []string) (bool, error) {
+	switch {
+	case len(args) == 0:
+		return false, nil
+	case len(args) == 1 && args[0] == "--json":
+		return true, nil
+	default:
+		return false, fmt.Errorf("seamlessd.family: usage: family list [--json]")
+	}
+}
+
+// familyListMember is one fenced family member in list --json: its slug, its
+// project's id, and its role. Compartment is false for a plain member; a
+// compartment also names its own level.
+type familyListMember struct {
+	Slug        string         `json:"slug"`
+	ID          string         `json:"id"`
+	Compartment bool           `json:"compartment"`
+	Level       core.Isolation `json:"level,omitempty"`
+}
+
+// familyListFlow is one open standing flow in list --json.
+type familyListFlow struct {
+	ID    string   `json:"id"`
+	To    string   `json:"to"`
+	Kinds []string `json:"kinds"`
+}
+
+// familyListFamily is one fenced family in list --json.
+type familyListFamily struct {
+	Name      string             `json:"name"`
+	Isolation core.Isolation     `json:"isolation"`
+	Members   []familyListMember `json:"members"`
+	Flows     []familyListFlow   `json:"flows,omitempty"`
+}
+
+// familyListJSON prints every fenced family as one JSON array, by name, each
+// member with its project's id: what a script that reads families by id needs,
+// which the text form does not carry. Open families are a briefing setting
+// with no fence, and only the text form lists them. A member whose project row
+// is gone has an empty id rather than failing the list.
+func familyListJSON(ctx context.Context, db *sql.DB, w io.Writer) error {
+	fenced, err := store.FencedFamilies(ctx, db)
+	if err != nil {
+		return fmt.Errorf("seamlessd.family: %w", err)
+	}
+	projects, err := store.ListProjects(ctx, db)
+	if err != nil {
+		return fmt.Errorf("seamlessd.family: %w", err)
+	}
+	ids := make(map[string]string, len(projects))
+	for _, p := range projects {
+		ids[p.Slug] = p.ID
+	}
+	out := make([]familyListFamily, 0, len(fenced))
+	for _, f := range fenced {
+		fam := familyListFamily{Name: f.Name, Isolation: f.Isolation, Members: make([]familyListMember, 0, len(f.Members))}
+		for _, m := range f.Members {
+			member := familyListMember{Slug: m.Project, ID: ids[m.Project], Compartment: m.Compartment}
+			if m.Compartment {
+				member.Level = m.Inner
+			}
+			fam.Members = append(fam.Members, member)
+		}
+		for _, fl := range f.Flows {
+			fam.Flows = append(fam.Flows, familyListFlow{ID: fl.ID, To: fl.To, Kinds: fl.Kinds})
+		}
+		out = append(out, fam)
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(out); err != nil {
+		return fmt.Errorf("seamlessd.family: %w", err)
 	}
 	return nil
 }
