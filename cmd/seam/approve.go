@@ -134,7 +134,9 @@ It needs a terminal on stdin and stdout: an agent cannot use it, and neither
 can ! in an agent's session, which runs it in the agent's shell. --passkey
 opens the request's passkey page in the browser instead, with --for's duration
 chosen there when given; --watch polls for new requests every 3 seconds,
-prints each once and raises a notification.`)
+board conversation requests (C-XXXX) among them where the daemon lists them,
+prints each once and raises a notification. seam board conversations lists
+the conversations themselves.`)
 
 type approveOpts struct {
 	duration *presentString
@@ -148,7 +150,8 @@ func bindApprove(fs *flag.FlagSet) *approveOpts {
 		duration: &presentString{},
 		access:   &presentString{},
 		passkey:  fs.Bool("passkey", false, "open the request's passkey page in the browser instead (with --for's duration)"),
-		watch:    fs.Bool("watch", false, "watch for new requests: print each once and raise a notification"),
+		watch: fs.Bool("watch", false, "watch for new requests, a board conversation's among them: print each once and "+
+			"raise a notification"),
 	}
 	fs.Var(o.duration, "for", "approve for `DURATION`: session (until the session ends), 1h or 4h; a conversation's "+
 		"also 2h; asked when absent")
@@ -1351,28 +1354,47 @@ func openerArgv(goos, page string) []string {
 // --- --watch ---
 
 // watchAccess polls the pending list every watchInterval, prints each request
-// it has not seen once, and raises a notification for it. It reads through
-// client, the verified daemon's, or cfg's own when client is nil (a TCP
-// server_url). It ends, cleanly, on an interrupt or when ctx ends. A first poll
-// that fails is the answer (no project locked, no daemon); a later one is
-// reported once per distinct failure and the watch goes on, so a daemon restart
-// does not end it.
+// it has not seen once, and raises a notification for it; and the same for
+// each board conversation request (C-XXXX) waiting for the owner, while the
+// daemon lists them. It reads through client, the verified daemon's, or cfg's
+// own when client is nil (a TCP server_url). It ends, cleanly, on an
+// interrupt or when ctx ends. A first poll of the access requests that fails
+// is the answer (no project locked, no daemon); a first poll of the
+// conversations that fails (no peer_auth, the board off, an older daemon)
+// leaves them unwatched, and the first line says why. A later failure of
+// either is reported once per distinct failure and the watch goes on, so a
+// daemon restart does not end it.
 func watchAccess(ctx context.Context, e *env, cfg config.Config, client *http.Client) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	tick, stopTick := e.ticker(watchInterval)
 	defer stopTick()
-	fmt.Fprintf(e.stdout, "Watching for access requests every %s (Ctrl-C to stop).\n", compactDuration(watchInterval))
 
-	seen := map[string]bool{}
-	first := true
-	lastErr := ""
+	seen, seenConv := map[string]bool{}, map[string]bool{}
+	first, watchConv := true, true
+	lastErr, lastConvErr := "", ""
 	for {
 		var list accessList
 		err := accessGetVia(client, cfg, accessListPath, &list)
-		switch {
-		case err != nil && first:
+		if err != nil && first {
 			return err
+		}
+		var convs listedConversations
+		var convErr error
+		if watchConv {
+			convErr = accessGetVia(client, cfg, conversationsPath(conversationRequested), &convs)
+		}
+		if first {
+			if convErr != nil {
+				watchConv = false
+				fmt.Fprintf(e.stdout, "Watching for access requests every %s (Ctrl-C to stop); not for board conversation "+
+					"requests: %s.\n", compactDuration(watchInterval), strings.TrimSuffix(printable(convErr.Error()), "."))
+			} else {
+				fmt.Fprintf(e.stdout, "Watching for access requests and board conversation requests every %s (Ctrl-C to stop).\n",
+					compactDuration(watchInterval))
+			}
+		}
+		switch {
 		case err != nil:
 			if msg := err.Error(); msg != lastErr {
 				fmt.Fprintf(e.stderr, "warning: %s (still watching)\n", msg)
@@ -1390,6 +1412,27 @@ func watchAccess(ctx context.Context, e *env, cfg config.Config, client *http.Cl
 				}
 			}
 			seen = current
+		}
+		switch {
+		case !watchConv:
+		case convErr != nil:
+			if msg := convErr.Error(); msg != lastConvErr {
+				fmt.Fprintf(e.stderr, "warning: %s (still watching)\n", msg)
+				lastConvErr = msg
+			}
+		default:
+			lastConvErr = ""
+			current := make(map[string]bool, len(convs.Conversations))
+			for _, c := range convs.Conversations {
+				if c.State != conversationRequested {
+					continue
+				}
+				current[c.ID] = true
+				if !seenConv[c.ID] {
+					announceConversation(ctx, e, c)
+				}
+			}
+			seenConv = current
 		}
 		first = false
 		select {
@@ -1421,10 +1464,16 @@ var notifyScript = []string{"-e", "on run argv", "-e",
 // project slug and the command that decides it -- never the agent's reason,
 // which is the agent's to write.
 func notify(ctx context.Context, e *env, r accessFacts) {
+	short := safeToken(r.Short)
+	notifyWith(ctx, e, notifyScript, agentFamily(r)+" asks for "+safeToken(r.Project)+": seam approve "+short)
+}
+
+// notifyWith raises msg as a desktop notification with script (its title is
+// the script's own) on macOS, and rings the terminal bell elsewhere or when
+// that fails. msg is passed as the script's argument, never spliced into it.
+func notifyWith(ctx context.Context, e *env, script []string, msg string) {
 	if e.platform() == "darwin" {
-		short := safeToken(r.Short)
-		msg := agentFamily(r) + " asks for " + safeToken(r.Project) + ": seam approve " + short
-		argv := append(append([]string{"osascript"}, notifyScript...), msg)
+		argv := append(append([]string{"osascript"}, script...), msg)
 		if code, err := e.run(ctx, argv, nil, io.Discard, io.Discard); err == nil && code == 0 {
 			return
 		}

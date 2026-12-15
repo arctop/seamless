@@ -2203,7 +2203,11 @@ The board reads as conversations, top to bottom:
   only a suggestion), the durations, and the release, unchecked. **Open with your
   passkey** signs exactly those choices; **Deny** needs no passkey; an open
   one shows **Close with your passkey**. With `?format=json`, the conversation and
-  the page's facts.
+  the page's facts. The list itself, as JSON, is
+  `/console/board/conversations?format=json` (`state=` keeps one state as it
+  reads now, `limit=` up to 500), what
+  [`seam board conversations`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_board_conversations)
+  prints and `seam approve --watch` polls.
 - **What's going on** - the board in a sentence or three (how many messages
   in the last hour and across how many conversations, how many agents say
   they are working, waiting, or blocked or failed by their newest statuses),

@@ -626,7 +626,9 @@ for the agent's own unit (<code>board_post</code> already carries text there), a
 restricted account may ask only for a project its entry lists under
 <code>control</code> or <code>grantable</code> - any other answers as a project that does not
 exist. A sealed project may be asked for: your approval is the way in.</li>
-<li><strong>You decide.</strong> The request's page (from the console's Board screen) or
+<li><strong>You decide.</strong> <code>seam approve --watch</code> announces each new request in your
+terminal, and <code>seam board conversations</code> lists them all, as the Board
+screen does. The request's page (from the console's Board screen) or
 <code>seam approve C-7F3K</code> in a terminal of your own shows the request, the
 agent's words labeled as its own, the live sessions working in the project
 to pick from, the duration (starting at what the agent asked, capped by

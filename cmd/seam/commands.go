@@ -92,6 +92,7 @@ func commands() []cmd {
 		boardJoinCmd,
 		boardLeaveCmd,
 		boardWaitCmd,
+		boardConversationsCmd,
 
 		accessRequestCmd,
 		approveCmd,
