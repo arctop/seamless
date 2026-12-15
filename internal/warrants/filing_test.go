@@ -130,7 +130,8 @@ func (r *fgRig) file(id string) (Filed, error) {
 }
 
 // refusedWith files id and requires the refusal code, and an access.refused
-// event for it: surface and tool tasks_file, the executor, the warrant, and
+// event for it: surface and tool tasks_file, the executor, the warrant's id
+// when id names a stored warrant (and no warrant key when it names none), and
 // no text of the warrant's.
 func (r *fgRig) refusedWith(id, code string) error {
 	r.t.Helper()
@@ -146,13 +147,15 @@ func (r *fgRig) refusedWith(id, code string) error {
 	require.Equal(r.t, SurfaceFile, p["surface"])
 	require.Equal(r.t, SurfaceFile, p["tool"])
 	require.Equal(r.t, fgExecutor, p["executor"])
-	if id != "" {
+	keys := []string{"reason", "surface", "tool", "executor"}
+	if _, stored, lerr := store.WarrantByID(r.ctx, r.db, id); lerr == nil && stored {
 		require.Equal(r.t, id, p["warrant"])
+		keys = append(keys, "warrant")
 	}
 	raw, jerr := json.Marshal(p)
 	require.NoError(r.t, jerr)
 	require.NotContains(r.t, string(raw), fgSecret)
-	require.ElementsMatch(r.t, []string{"reason", "surface", "tool", "executor", "warrant"}, keysOf(p))
+	require.ElementsMatch(r.t, keys, keysOf(p))
 	return err
 }
 
@@ -209,11 +212,10 @@ func TestFileTask_FilesExactlyTheWarrantsParams(t *testing.T) {
 	require.Equal(t, "executor:"+fgExecutor, task.CreatedBy)
 	require.Empty(t, task.Account, "the owner's own words carry no account label")
 	require.Equal(t, core.TaskApprovalNative, task.Approval.State)
-	sess, ok, err := store.SessionByID(r.ctx, r.db, r.home)
-	require.NoError(t, err)
-	require.True(t, ok)
-	require.Equal(t, core.TaskFiling{Warrant: id, For: sess.Name, Via: fgLabel}, task.Filed)
-	require.Equal(t, "filed via "+fgLabel+" for "+sess.Name, task.Filed.Line())
+	require.Equal(t, core.TaskFiling{Warrant: id, For: r.home, Via: fgLabel}, task.Filed,
+		"the requesting session by its id, never its name")
+	require.Equal(t, "filed via "+fgLabel+" for "+r.home, task.Filed.Line())
+	require.False(t, task.Filed.Edited())
 	hash, err := store.TaskContentHash(task)
 	require.NoError(t, err)
 	require.Equal(t, hash, f.Hash)
@@ -408,8 +410,8 @@ func TestFileTask_Refusals(t *testing.T) {
 
 // The closed set of codes is the one the guides document.
 func TestFileTask_RefusalCodesAreClosed(t *testing.T) {
-	require.Equal(t, []string{"not_claimed", "receipted", "not_filing_action", "already_filed", "destination", "size",
-		"params", "no_valid_chain"}, store.FilingRefusalCodes)
+	require.Equal(t, []string{"not_claimed", "receipted", "expired", "not_filing_action", "already_filed", "destination",
+		"size", "params", "no_valid_chain"}, store.FilingRefusalCodes)
 }
 
 // Only a filing executor files: a requester is no executor, and an executor
@@ -558,4 +560,206 @@ func TestFilingCode(t *testing.T) {
 	require.Equal(t, store.FilingSize, store.FilingCode(errors.Join(errors.New("x"), err)))
 	require.Empty(t, store.FilingCode(errors.New("other")))
 	require.True(t, errors.Is(err, store.ErrTaskFiling))
+}
+
+// The DA-T7a review's tasks_file findings (task 01M9V3MQ3R4QMTH87XGJSQRQM9,
+// note "DA-T7a review"), each pinned where it was fixed (task
+// 01M9VDPBABVYYRK0JPRJYCJN4G): F1 to F4.
+
+// F1: access.refused for surface tasks_file carries the reason code and ids,
+// never text. The executor's warrant argument is its own words until it names
+// a stored warrant, so a refusal records the stored warrant's id or none, and
+// the argument never keys the rate limiter either: a guard cannot write the
+// words it read in a family's warrant into the event log, nor widen the
+// limiter by varying them.
+func TestAudit_RefusedFilingKeepsNoArgumentText(t *testing.T) {
+	r := newFGRig(t)
+	bogus := "not-a-warrant " + fgSecret + " words the guard read in the family's warrant"
+	_, err := r.file(bogus)
+	require.Error(t, err)
+	require.Equal(t, store.FilingNotClaimed, store.FilingCode(err))
+	got := r.refusedPayloads()
+	require.NotEmpty(t, got)
+	raw, jerr := json.Marshal(got[len(got)-1])
+	require.NoError(t, jerr)
+	require.NotContains(t, string(raw), fgSecret,
+		"access.refused (surface tasks_file) must carry codes and ids only, never the caller's argument text")
+	require.NotContains(t, got[len(got)-1], "warrant", "an argument that names no stored warrant is not recorded")
+
+	// Other words within the window ride the same limiter key: suppressed,
+	// not a new event.
+	_, err = r.file("other words " + fgSecret)
+	require.Equal(t, store.FilingNotClaimed, store.FilingCode(err))
+	require.Len(t, r.refusedPayloads(), len(got), "the argument is no part of the limiter's key")
+
+	// A ULID-shaped id no warrant has is no stored warrant either. Past the
+	// window it is recorded, carrying the refusal suppressed above.
+	r.clock.advance(time.Minute)
+	_, err = r.file("01KX0000000000000000000099")
+	require.Equal(t, store.FilingNotClaimed, store.FilingCode(err))
+	got = r.refusedPayloads()
+	require.Equal(t, map[string]any{"reason": store.FilingNotClaimed, "surface": SurfaceFile, "tool": SurfaceFile,
+		"executor": fgExecutor, "suppressed": float64(1)}, got[len(got)-1])
+}
+
+// F2: a filed task's mark ("filed via <label> for <session>") vouches only
+// for the warrant's own words, the words the guard checked. While a filed
+// proposal waits for the owner, a change of its title or body is refused,
+// whoever writes it, so the owner never approves other words under the
+// guard's label. Once approved (or filed native), a change of its words
+// clears the requester from the mark, which then says the task was edited
+// since its filing: the mark never stands on words no executor checked.
+func TestAudit_FiledRecordOutlivesAnEdit(t *testing.T) {
+	r := newFGRig(t)
+	f, err := r.file(r.asked(fgParams(fgReview)))
+	require.NoError(t, err)
+	require.Equal(t, core.TaskApprovalProposed, f.Task.Approval.State)
+
+	other := r.newSession(r.as("owner"), fgReview)
+	title, body := "Example rewritten title", "Words no guard checked."
+	at := r.clock.Now().Add(time.Minute)
+	for name, patch := range map[string]store.TaskPatch{
+		"title": {Title: &title}, "body": {Body: &body}, "append": {AppendBody: &body},
+		"title and body": {Title: &title, Body: &body},
+	} {
+		_, err = store.UpdateTaskDetailed(r.ctx, r.db, f.Task.ID, patch, other, at)
+		require.ErrorIs(t, err, store.ErrTaskFiledProposal, name)
+		_, err = store.UpdateTaskDetailed(store.AsOwnerConsole(r.ctx), r.db, f.Task.ID, patch, "", at)
+		require.ErrorIs(t, err, store.ErrTaskFiledProposal, name+", by the owner's console too")
+	}
+	got, err := store.TaskByID(r.ctx, r.db, f.Task.ID)
+	require.NoError(t, err)
+	hash, err := store.TaskContentHash(got)
+	require.NoError(t, err)
+	require.Equal(t, f.Hash, hash, "the proposal is still the warrant's params")
+	require.Equal(t, f.Task.Filed, got.Filed)
+
+	// The owner approves the words the guard checked; an edit then clears the
+	// requester from the mark (and returns the task to proposed, FF5).
+	_, err = store.ApproveTasks(store.AsOwnerConsole(r.ctx), r.db, []string{f.Task.ID},
+		store.TaskApprovalDecision{Hashes: map[string]string{f.Task.ID: f.Hash}}, r.clock.Now())
+	require.NoError(t, err)
+	_, err = store.UpdateTaskDetailed(r.ctx, r.db, f.Task.ID, store.TaskPatch{Title: &title, Body: &body}, other, at)
+	require.NoError(t, err)
+	got, err = store.TaskByID(r.ctx, r.db, f.Task.ID)
+	require.NoError(t, err)
+	hash, err = store.TaskContentHash(got)
+	require.NoError(t, err)
+	require.NotEqual(t, f.Hash, hash)
+	require.True(t, got.Filed.Edited())
+	require.Equal(t, core.TaskFiling{Warrant: f.Task.Filed.Warrant, Via: fgLabel}, got.Filed)
+	require.Equal(t, "filed via "+fgLabel+", edited since filing", got.Filed.Line())
+	require.Equal(t, core.TaskApprovalProposed, got.Approval.State)
+	more := "A later line."
+	_, err = store.UpdateTaskDetailed(r.ctx, r.db, f.Task.ID, store.TaskPatch{AppendBody: &more}, other, at)
+	require.NoError(t, err, "a mark that no longer vouches holds nothing back")
+
+	// The warrant still filed its one task.
+	filed, ok, err := store.TaskFiledFor(r.ctx, r.db, f.Task.Filed.Warrant)
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.Equal(t, f.Task.ID, filed)
+	r.refusedWith(f.Task.Filed.Warrant, store.FilingAlreadyFiled)
+}
+
+// F2, the rest of the rule: a native filing's words are editable, and the
+// edit clears the requester; a change that moves no words (status, project)
+// keeps the mark; a patch that closes a filed proposal may append its closing
+// line, which clears the requester as any change of the words does.
+func TestFileTask_EditsAndTheMark(t *testing.T) {
+	r := newFGRig(t)
+	at := r.clock.Now().Add(time.Minute)
+	worker := r.newSession(r.as("owner"), fgTracker)
+
+	native, err := r.file(r.asked(fgParams(fgTracker)))
+	require.NoError(t, err)
+	same := native.Task.Title
+	res, err := store.UpdateTaskDetailed(r.ctx, r.db, native.Task.ID, store.TaskPatch{Title: &same}, worker, at)
+	require.NoError(t, err)
+	require.False(t, res.Task.Filed.Edited(), "resending the same words changes nothing")
+	done := core.TaskDone
+	res, err = store.UpdateTaskDetailed(r.ctx, r.db, native.Task.ID, store.TaskPatch{Status: &done}, worker, at)
+	require.NoError(t, err)
+	require.False(t, res.Task.Filed.Edited(), "a status change moves no words")
+	line := "Closing note."
+	res, err = store.UpdateTaskDetailed(r.ctx, r.db, native.Task.ID, store.TaskPatch{AppendBody: &line}, worker, at)
+	require.NoError(t, err)
+	require.True(t, res.Task.Filed.Edited())
+
+	proposal, err := r.file(r.asked(fgParams(fgReview)))
+	require.NoError(t, err)
+	moved := fgTracker
+	res, err = store.UpdateTaskDetailed(r.ctx, r.db, proposal.Task.ID, store.TaskPatch{ProjectSlug: &moved}, worker, at)
+	require.NoError(t, err)
+	require.False(t, res.Task.Filed.Edited(), "a move keeps the words")
+	dropped := core.TaskDropped
+	res, err = store.UpdateTaskDetailed(r.ctx, r.db, proposal.Task.ID,
+		store.TaskPatch{Status: &dropped, AppendBody: &line}, worker, at)
+	require.NoError(t, err, "closing a proposal may say why")
+	require.True(t, res.Task.Filed.Edited())
+	require.Equal(t, core.TaskDropped, res.Task.Status)
+}
+
+// F3: filed_for names the requesting session by its id, never by its name:
+// the name is the requester's to choose (session_start name=...), so it
+// would carry words from inside a fenced family into the open destination,
+// beside the params and outside the guard's check. Neither the task, its
+// line, the tasks_file answer's source nor the task.filed event carries it.
+func TestAudit_FiledForCarriesRequesterChosenWords(t *testing.T) {
+	r := newFGRig(t)
+	id, err := core.NewID()
+	require.NoError(t, err)
+	now := r.clock.Now()
+	require.NoError(t, store.CreateSession(r.as("owner"), r.db, core.Session{ID: id,
+		Name: "sess/" + fgSecret + "-the-family-plan-in-a-name", ProjectSlug: fgHome, Status: core.SessionActive,
+		CreatedAt: now, UpdatedAt: now}))
+	res, err := r.svc.Request(r.as("owner"), Request{SessionID: id, Catalog: fgCatalog, Action: "file_task",
+		Params: map[string]any{"project": fgTracker, "title": "Example follow-up"}, Justification: "the hub's request"})
+	require.NoError(t, err)
+	r.claim(res.ID)
+	f, err := r.file(res.ID)
+	require.NoError(t, err)
+	require.NotContains(t, f.Task.Filed.For, fgSecret,
+		"filed_for lands in an open project: it should name the session by id, not carry words the requester chose")
+	require.Equal(t, id, f.Task.Filed.For)
+	require.NotContains(t, f.Task.Filed.Line(), fgSecret)
+	got, err := store.TaskByID(r.ctx, r.db, f.Task.ID)
+	require.NoError(t, err)
+	raw, err := json.Marshal(got)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), fgSecret)
+	raw, err = json.Marshal(r.eventPayloads(core.EventTaskFiled))
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), fgSecret)
+}
+
+// F4: a claim is no standing credential. The sweep leaves a claimed warrant
+// alone and only a receipt moves it, so FileTask reads the warrant's expiry
+// itself: a filing at or after it is refused (expired), and the guard turns
+// the request down with its receipt. Just before it, the filing goes.
+func TestAudit_ClaimedWarrantFilesLongAfterItsExpiry(t *testing.T) {
+	r := newFGRig(t)
+	id := r.asked(fgParams(fgTracker))
+	r.clock.advance(30 * 24 * time.Hour)
+	r.svc.Sweep(r.ctx)
+	require.True(t, r.clock.Now().After(r.warrant(id).ExpiresAt))
+	require.Equal(t, store.WarrantClaimed, r.warrant(id).State, "the sweep leaves a claimed warrant alone")
+	err := r.refusedWith(id, store.FilingExpired)
+	require.Contains(t, err.Error(), "expired at")
+	_, ok, err := store.TaskFiledFor(r.ctx, r.db, id)
+	require.NoError(t, err)
+	require.False(t, ok, "nothing was filed")
+	_, err = r.svc.Receipt(r.as(rigGuardAcct), Receipt{ID: id, Outcome: store.WarrantOutcomeRefused, Reason: "expired"})
+	require.NoError(t, err, "the guard still sends its receipt")
+
+	// The boundary: the second before the expiry files; the expiry itself
+	// does not.
+	r = newFGRig(t)
+	early := r.asked(fgParams(fgTracker))
+	late := r.asked(fgParams(fgReview))
+	r.clock.advance(r.warrant(early).ExpiresAt.Sub(r.clock.Now()) - time.Second)
+	_, err = r.file(early)
+	require.NoError(t, err)
+	r.clock.advance(r.warrant(late).ExpiresAt.Sub(r.clock.Now()))
+	r.refusedWith(late, store.FilingExpired)
 }

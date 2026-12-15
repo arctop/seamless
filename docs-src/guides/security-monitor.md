@@ -228,7 +228,7 @@ carries the task's title or body, or the refusal's sentence:
 | Event | Fields |
 |---|---|
 | `task.filed` | `item_id` (the task), its project as the target, `warrant_id`, `executor`, `label` (the owner's name for the channel), `catalog`, `warrant_action`, `requester_account` and `requester_session_id` (who asked, from the warrant's record), `content_hash`, `title_bytes`, `body_bytes`, and `proposed` when the task landed held for the owner's approval |
-| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id`, and `suppressed` when repeats of the same refusal were left out |
+| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `expired`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id` when the call named a stored warrant (never the executor's argument as sent), and `suppressed` when repeats of the same refusal were left out |
 
 A run of `no_valid_chain` right after setup usually means the standing warrant
 `file_tasks.under` names is not signed yet; later, that it lapsed or the owner

@@ -37,11 +37,12 @@ func tasksFileTool() mcp.Tool {
 		mcp.WithDescription("File the task a warrant you claimed asks for (an executor whose entry has file_tasks only). "+
 			"Seamless creates the task from the warrant's own params -- project, title, body and plan -- byte for byte: "+
 			"you pass the warrant's id and nothing else, so you may file or refuse a request, never change it. The task "+
-			"shows \"filed via <your label> for <the requesting session>\", carries the requesting conversation's "+
+			"shows \"filed via <your label> for <the requesting session's id>\", carries the requesting conversation's "+
 			"provenance stamps, and lands proposed (held for the owner's approval) where file_tasks.proposed says so. A "+
 			"warrant files one task, once. Filing sends no receipt: send warrant_receipt outcome=executed afterwards, "+
 			"citing the task's id in refs. Refused, each with its reason code: not_claimed (not a warrant you claimed), "+
-			"receipted (you already sent its receipt), not_filing_action (its action is not one of file_tasks.actions), "+
+			"receipted (you already sent its receipt), expired (the warrant's expiry has passed: file before it does), "+
+			"not_filing_action (its action is not one of file_tasks.actions), "+
 			"already_filed, params (its params are not a task), size (title or body over the limit), destination (a "+
 			"project file_tasks.into does not list, or one that is locked, fenced or a fenced family's member now) and "+
 			"no_valid_chain (file_tasks.under names a scope action and no valid signed scope warrant of it covers the "+
@@ -90,7 +91,8 @@ func tasksFileJSON(f warrants.Filed) map[string]any {
 }
 
 // filedJSON is a filed task's filing as taskJSON shows it: the label, the
-// requesting session, the warrant, and the line the console shows.
+// requesting session's id ("" once edited), the warrant, whether its title or
+// body changed since the filing, and the line the console shows.
 func filedJSON(f core.TaskFiling) map[string]any {
-	return map[string]any{"via": f.Via, "for": f.For, "warrant": f.Warrant, "line": f.Line()}
+	return map[string]any{"via": f.Via, "for": f.For, "warrant": f.Warrant, "edited": f.Edited(), "line": f.Line()}
 }

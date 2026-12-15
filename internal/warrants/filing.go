@@ -11,10 +11,16 @@ package warrants
 // for, and a requester files only through the executor's check.
 //
 // Every refusal names its reason code (store.FilingRefusalCodes) and is
-// recorded as access.refused, surface tasks_file, with the warrant's id and no
-// text. A filing records task.filed: ids, the label, sizes and the content
-// hash, never the title or the body. Filing sends no receipt: the executor
-// receipts the warrant itself, as for any action.
+// recorded as access.refused, surface tasks_file, with the id of the stored
+// warrant the call named, if any, and no text: never the executor's argument.
+// A filing records task.filed: ids, the label, sizes and the content hash,
+// never the title or the body. Filing sends no receipt: the executor receipts
+// the warrant itself, as for any action.
+//
+// A filed task names its requester by session id, never by the session's
+// name, which the requester chooses; its filing mark vouches only for the
+// warrant's own words (core.TaskFiling, store.UpdateTask). A claim is no
+// standing credential: a warrant past its expiry files nothing.
 
 import (
 	"context"
@@ -86,70 +92,77 @@ type Filed struct {
 // for (tasks_file). The steps, each refusing with its reason code: the caller
 // is an executor whose entry has file_tasks (not_filing_action); the warrant
 // is addressed to it and claimed by it (not_claimed) with no receipt yet
-// (receipted); its catalog/action is one of file_tasks.actions
-// (not_filing_action); no task was filed for it (already_filed); its params
-// are a task (params) within the limits (size); the destination is one
-// file_tasks.into lists and the owner has not locked (destination); and,
-// inside the filing's transaction, the destination is a registered open
-// project in no fenced family (destination), the warrant still claimed and
-// unfiled, and with file_tasks.under set a valid signed scope warrant of that
-// action covers the destination (no_valid_chain).
+// (receipted) and not expired (expired); its catalog/action is one of
+// file_tasks.actions (not_filing_action); no task was filed for it
+// (already_filed); its params are a task (params) within the limits (size);
+// the destination is one file_tasks.into lists and the owner has not locked
+// (destination); and, inside the filing's transaction, the destination is a
+// registered open project in no fenced family (destination), the warrant
+// still claimed, unexpired and unfiled, and with file_tasks.under set a valid
+// signed scope warrant of that action covers the destination
+// (no_valid_chain).
 func (s *Service) FileTask(ctx context.Context, id string) (Filed, error) {
 	exec, ok := s.executor(ctx)
 	if !ok {
 		s.recordRefused(ctx, RefusedExecutor, SurfaceExecutor, SurfaceFile, "")
 		return Filed{}, fmt.Errorf("%w: only a configured executor files tasks", ErrNotExecutor)
 	}
-	ft := exec.FileTasks
-	if ft == nil || !access.ExecutorFiles(ctx) {
-		return Filed{}, s.refuseFiling(ctx, id, store.RefuseFiling(store.FilingNotFilingAction,
-			"executor %s files no tasks: its warrants.executors entry has no file_tasks block", exec.Name))
-	}
+	// The argument is the executor's words until it names a stored warrant:
+	// a refusal records the stored warrant's id, never the argument.
 	w, found, err := store.WarrantByID(ctx, s.cfg.DB, id)
 	if err != nil {
 		return Filed{}, err
 	}
+	stored := ""
+	if found {
+		stored = w.ID
+	}
+	ft := exec.FileTasks
+	if ft == nil || !access.ExecutorFiles(ctx) {
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingNotFilingAction,
+			"executor %s files no tasks: its warrants.executors entry has no file_tasks block", exec.Name))
+	}
+	now := s.now()
 	switch {
 	case !found || w.Executor != exec.Name:
-		return Filed{}, s.refuseFiling(ctx, id, store.RefuseFiling(store.FilingNotClaimed,
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingNotClaimed,
 			"no warrant %s addressed to %s", id, exec.Name))
 	case w.State == store.WarrantExecuted || w.State == store.WarrantRefused:
-		return Filed{}, s.refuseFiling(ctx, id, store.RefuseFiling(store.FilingReceipted,
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingReceipted,
 			"warrant %s is %s: its receipt was sent, and a filing comes before the receipt", id, w.State))
 	case w.State != store.WarrantClaimed || w.ClaimedBy != exec.Name:
-		return Filed{}, s.refuseFiling(ctx, id, store.RefuseFiling(store.FilingNotClaimed,
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingNotClaimed,
 			"warrant %s is %s, not claimed by %s: claim it (warrant_claim) before filing its task", id, w.State, exec.Name))
+	case !now.Before(w.ExpiresAt):
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingExpired,
+			"warrant %s expired at %s: a claim files its task before the warrant expires; send a refused receipt, and "+
+				"the requester asks again", id, core.FormatTime(w.ExpiresAt)))
 	case !ft.Files(w.Catalog, w.Action):
-		return Filed{}, s.refuseFiling(ctx, id, store.RefuseFiling(store.FilingNotFilingAction,
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingNotFilingAction,
 			"warrant %s is %s/%s, which is not one of %s's file_tasks.actions ([%s])", id, w.Catalog, w.Action, exec.Name,
 			strings.Join(ft.Actions, ", ")))
 	}
-	if prior, filed, err := store.TaskFiledFor(ctx, s.cfg.DB, id); err != nil {
+	if prior, filed, err := store.TaskFiledFor(ctx, s.cfg.DB, w.ID); err != nil {
 		return Filed{}, err
 	} else if filed {
-		return Filed{}, s.refuseFiling(ctx, id, store.RefuseFiling(store.FilingAlreadyFiled,
-			"warrant %s already filed task %s: a warrant files one task, once", id, prior))
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingAlreadyFiled,
+			"warrant %s already filed task %s: a warrant files one task, once", w.ID, prior))
 	}
 	pw, err := warrant.ParseWarrant(w.Canonical)
 	if err != nil {
-		return Filed{}, fmt.Errorf("warrants: stored warrant %s: %w", id, err)
+		return Filed{}, fmt.Errorf("warrants: stored warrant %s: %w", w.ID, err)
 	}
 	p, err := filingParams(pw.Params, ft.BodyLimit())
 	if err != nil {
-		return Filed{}, s.refuseFiling(ctx, id, err)
+		return Filed{}, s.refuseFiling(ctx, stored, err)
 	}
 	if !ft.Lands(p.project) || !access.ExecutorFilesInto(ctx, p.project) {
-		return Filed{}, s.refuseFiling(ctx, id, store.RefuseFiling(store.FilingDestination,
+		return Filed{}, s.refuseFiling(ctx, stored, store.RefuseFiling(store.FilingDestination,
 			"project %s is not a destination %s may file into now: file_tasks.into lists the projects it may, and a "+
 				"locked one is none", p.project, exec.Name))
 	}
 
-	now := s.now()
 	taskID, err := core.NewID()
-	if err != nil {
-		return Filed{}, err
-	}
-	forName, err := s.requesterLabel(ctx, w)
 	if err != nil {
 		return Filed{}, err
 	}
@@ -160,7 +173,7 @@ func (s *Service) FileTask(ctx context.Context, id string) (Filed, error) {
 	t := core.Task{
 		ID: taskID, ProjectSlug: p.project, Title: p.title, Body: p.body, PlanSlug: p.plan, Status: core.TaskOpen,
 		Kind: core.TaskKindStep, CreatedBy: ExecutorCreator(exec.Name), CreatedAt: now, UpdatedAt: now,
-		Filed: core.TaskFiling{Warrant: w.ID, For: forName, Via: ft.Label},
+		Filed: core.TaskFiling{Warrant: w.ID, For: requesterRef(w), Via: ft.Label},
 	}
 	if w.RequesterAccount != config.WarrantOwnerRequester {
 		// The words are the requester's: a restricted account's label rides
@@ -181,7 +194,7 @@ func (s *Service) FileTask(ctx context.Context, id string) (Filed, error) {
 		Check: s.underCheck(ft, p.project, now), Now: now})
 	if err != nil {
 		if store.FilingCode(err) != "" {
-			return Filed{}, s.refuseFiling(ctx, id, err)
+			return Filed{}, s.refuseFiling(ctx, stored, err)
 		}
 		return Filed{}, err
 	}
@@ -293,21 +306,18 @@ func filingParams(params map[string]any, limit int) (filed, error) {
 	return out, nil
 }
 
-// requesterLabel is the requesting session as a filed task names it: its
-// name, else its id, as the warrant's requester.session names it; the
-// requester's account for a warrant no session filed.
-func (s *Service) requesterLabel(ctx context.Context, w store.Warrant) (string, error) {
+// requesterRef is the requesting session as a filed task names it
+// (core.TaskFiling.For): its id, as the warrant's record holds it, and never
+// its name. A session's name is the requester's to choose (session_start
+// name=), so it could carry a fenced family's words into the open
+// destination beside the params, where no executor's check reads them; the
+// id is Seamless's own. A warrant no session filed names its requester's
+// account, a configured name.
+func requesterRef(w store.Warrant) string {
 	if w.RequesterSession == "" {
-		return w.RequesterAccount, nil
+		return w.RequesterAccount
 	}
-	sess, found, err := store.SessionByID(ctx, s.cfg.DB, w.RequesterSession)
-	if err != nil {
-		return "", err
-	}
-	if !found {
-		return w.RequesterSession, nil
-	}
-	return sessionLabel(sess), nil
+	return w.RequesterSession
 }
 
 // filingHeld is the label a filed task is stamped with: what the requesting
@@ -377,21 +387,24 @@ func scopeCovers(projects []string, project string) bool {
 }
 
 // refuseFiling records a refused filing as access.refused -- its reason code,
-// surface and tool tasks_file, the executor and the warrant's id, never text
-// -- and returns err.
-func (s *Service) refuseFiling(ctx context.Context, id string, err error) error {
+// surface and tool tasks_file, the executor and, when the call named one, the
+// stored warrant's id, never text -- and returns err. stored is the id of the
+// warrant the executor's argument named, "" when it named none: the argument
+// itself is the executor's words, so it reaches neither the event nor the
+// rate limiter's key.
+func (s *Service) refuseFiling(ctx context.Context, stored string, err error) error {
 	code := store.FilingCode(err)
 	if code == "" || s.cfg.Events == nil {
 		return err
 	}
 	exec := access.ExecutorOf(ctx)
-	ok, suppressed := s.refused.allow(code+"\x00"+SurfaceFile+"\x00"+exec+"\x00"+id, s.now())
+	ok, suppressed := s.refused.allow(code+"\x00"+SurfaceFile+"\x00"+exec+"\x00"+stored, s.now())
 	if !ok {
 		return err
 	}
 	payload := map[string]any{"reason": code, "surface": SurfaceFile, "tool": SurfaceFile, "executor": exec}
-	if id != "" {
-		payload["warrant"] = id
+	if stored != "" {
+		payload["warrant"] = stored
 	}
 	if suppressed > 0 {
 		payload["suppressed"] = suppressed

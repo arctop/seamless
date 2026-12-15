@@ -14107,7 +14107,7 @@ carries the task's title or body, or the refusal's sentence:
 | Event | Fields |
 |---|---|
 | `task.filed` | `item_id` (the task), its project as the target, `warrant_id`, `executor`, `label` (the owner's name for the channel), `catalog`, `warrant_action`, `requester_account` and `requester_session_id` (who asked, from the warrant's record), `content_hash`, `title_bytes`, `body_bytes`, and `proposed` when the task landed held for the owner's approval |
-| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id`, and `suppressed` when repeats of the same refusal were left out |
+| `access.refused`, surface `tasks_file` | `reason`, one of a closed set of codes: `not_claimed`, `receipted`, `expired`, `not_filing_action`, `already_filed`, `destination`, `size`, `params`, `no_valid_chain` ([what each means](/guides/verify-a-warrant/#filing-tasks)); `tool` `tasks_file`, `executor`, `warrant_id` when the call named a stored warrant (never the executor's argument as sent), and `suppressed` when repeats of the same refusal were left out |
 
 A run of `no_valid_chain` right after setup usually means the standing warrant
 `file_tasks.under` names is not signed yet; later, that it lapsed or the owner
@@ -15142,14 +15142,19 @@ key only: a requester or a restricted account never files.
    does.
 
 Seamless refuses the filing unless the guard claimed the warrant and has not
-sent its receipt, the action is one of `actions`, no task was filed for the
-warrant before (a warrant files one task, once), the destination is in `into`
-and **at that request** is open, not locked and in no fenced family, the title
-and body are within their limits, and, with `under` set, a valid signed chain
-covers the destination. Each refusal carries a fixed reason code, the same
+sent its receipt, the warrant has not expired, the action is one of `actions`,
+no task was filed for the warrant before (a warrant files one task, once), the
+destination is in `into` and **at that request** is open, not locked and in no
+fenced family, the title and body are within their limits, and, with `under`
+set, a valid signed chain covers the destination. Each refusal carries a fixed reason code, the same
 closed set
 [the executor's page lists](/guides/verify-a-warrant/#filing-tasks). A project
 fenced or locked between the claim and the filing refuses it.
+
+**A claim is not a standing credential.** A claimed warrant files its task
+before the warrant's expiry or not at all (`expired`): a guard that claims a
+request and files it a month later is refused, and turns the request down
+with a `refused` receipt instead. The requester asks again.
 
 **With `under` set, the first refusal after setup usually means the standing
 warrant is not signed yet.** Until you sign the chain, or once it lapses or you
@@ -15160,9 +15165,18 @@ warrant.
 **The filed task** is an ordinary open step in its project, with these marks:
 
 - its creator is the executor, `executor:guard`;
-- it shows **filed via example-co guard for cc/...** on its console page and
-  in its JSON (`filed`: the label, the requesting session, the warrant), the
-  session read from the warrant's record, never from an argument;
+- it shows **filed via example-co guard for 01K...** on its console page and
+  in its JSON (`filed`: the label, the requesting session, the warrant). The
+  session is named by its id, read from the warrant's record, never from an
+  argument and never by its name: a session's name is the requester's to
+  choose, so it could carry words into the destination that no guard checked;
+- its mark vouches only for the warrant's own words. While a proposed filing
+  waits for your approval, a change of its title or body is refused, by any
+  writer, you included: approve it or drop it first. Once approved, or in a
+  destination that is not `proposed`, the task is an ordinary task anyone who
+  writes there may edit, and the first change of its title or body drops the
+  requesting session from the mark, which then reads **filed via example-co
+  guard, edited since filing** (`filed.edited` in its JSON);
 - it carries a [provenance stamp](/concepts/project-isolation/#provenance-stamps) for what the
   requesting conversation held when it asked, the family's label or its fenced
   projects, with the warrant's id as the stamp's reference;
@@ -15252,9 +15266,10 @@ parameters, target values, justification, receipt detail or references.
 
 A refused requester or executor is `access.refused`, with surface
 `warrant_request` or `warrant_executor`. A refused filing is `access.refused`
-with surface `tasks_file`, its reason code as `reason`, the `executor` and the
-`warrant_id`, and never the refusal's sentence: a monitor sees attempts as well
-as filings. A `task.filed` frame never holds the task's title or body.
+with surface `tasks_file`, its reason code as `reason`, the `executor` and,
+when the guard's call named a stored warrant, its `warrant_id`. Never the
+refusal's sentence, and never the guard's argument as it sent it: a monitor
+sees attempts as well as filings. A `task.filed` frame never holds the task's title or body.
 
 ## What it does not promise {#limits}
 
@@ -15957,7 +15972,7 @@ never its words:
   "hash": "sha256:5d41402abc4b2a76b9719d911017c592...",
   "warrant": "01K7ABCDEFGHJKMNPQRSTVWXYZ",
   "filed_via": "example-co guard",
-  "filed_for": "cc/0a1b2c3d-4e5f6a7b",
+  "filed_for": "01K7CDEFGHJKMNPQRSTVWXYZAB",
   "next": "send warrant_receipt id=01K7ABCDEFGHJKMNPQRSTVWXYZ outcome=executed refs={\"task\":\"01K7BCDEFGHJKMNPQRSTVWXYZA\"}: filing sends no receipt"
 }
 ```
@@ -15966,7 +15981,8 @@ never its words:
   `proposed` in a `file_tasks.proposed` destination: the task waits for the
   owner's approval, and a proposed filing needs no plan.
 - `hash` is the task's content hash, the one an owner's approval binds to.
-- `filed_for` is the requesting session, read from the warrant's record.
+- `filed_for` is the requesting session's id, read from the warrant's record:
+  never the session's name, which the requester chooses.
 
 **The receipt.** Filing does not receipt the warrant. Send `warrant_receipt`
 yourself, `executed` with the task's id in its refs. To turn a request down,
@@ -15977,12 +15993,14 @@ the requester learns why. Its session is told the warrant was refused, and
 **Refusals.** Each refused call is an error whose text starts
 `tasks_file: refused (<code>):` and says why in its own words. The codes are a
 closed set, and each refusal is recorded as `access.refused` with surface
-`tasks_file`, the code and the warrant's id, never the sentence:
+`tasks_file`, the code and, when your `warrant` names a stored warrant, its id.
+Never the sentence, and never your argument as you sent it:
 
 | Code | Meaning |
 |---|---|
 | `not_claimed` | No warrant of that id is addressed to you, or you have not claimed it |
 | `receipted` | You already sent its receipt: a filing comes before the receipt |
+| `expired` | The warrant's `expires_at` has passed: a claim files its task before then or not at all, so send a `refused` receipt and the requester asks again |
 | `not_filing_action` | Its `catalog/action` is not one of `file_tasks.actions` |
 | `already_filed` | A task was filed for it already: a warrant files one task, once |
 | `destination` | Its `project` is not one `file_tasks.into` lists, is the global scope, or at this request is locked, confidential or sealed, a fenced family's member, or not a registered project |
@@ -15991,7 +16009,8 @@ closed set, and each refusal is recorded as `access.refused` with surface
 | `no_valid_chain` | `file_tasks.under` is set, and no valid signed scope warrant of that action lists the project (or `*`) in its `projects` |
 
 The destination is judged at the call, not at the claim: a project the owner
-fences or locks in between refuses the filing. Right after setup,
+fences or locks in between refuses the filing. So is the expiry: file soon
+after you claim. Right after setup,
 `no_valid_chain` usually means the standing warrant `under` names is not signed
 yet.
 
@@ -28275,9 +28294,10 @@ neither chip), including search
 results, a lab's trial list and the project workspace's tabs; events and a
 session's activity timeline carry none. Your own items show none. A task a
 warrant executor filed for a requester also shows "filed via <label> for
-<session>" on its page and in its panel: the label your `file_tasks` block
-gives the channel, and the requesting session
-([Filing tasks for a requester](/guides/warrants/#filing-tasks)).
+<session id>" on its page and in its panel: the label your `file_tasks` block
+gives the channel, and the requesting session's id. Once its title or body
+changed after the filing it shows "filed via <label>, edited since filing"
+instead ([Filing tasks for a requester](/guides/warrants/#filing-tasks)).
 
 ## System
 
