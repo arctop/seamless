@@ -273,7 +273,9 @@ on and access requests on (`isolation.requests`, or family fences).
 1. **An agent asks.** `board_conversation action=request project=example-co-vault
    reason="compare the rotation notes"` asks you for a conversation with a
    session working in that project; `counterpart=` may suggest one, and
-   `duration=` asks for `session` (the default), `1h` or `4h`. It is refused
+   `duration=` asks for `1h`, `2h` (the default), `4h` or `session` (until
+   either session ends). An access request keeps its own choices
+   (`session`, `1h`, `4h`). It is refused
    for the agent's own unit (`board_post` already carries text there), and a
    restricted account may ask only for a project its entry lists under
    `control` or `grantable` - any other answers as a project that does not
@@ -281,7 +283,8 @@ on and access requests on (`isolation.requests`, or family fences).
 2. **You decide.** The request's page (from the console's Board screen) or
    `seam approve C-7F3K` in a terminal of your own shows the request, the
    agent's words labeled as its own, the live sessions working in the project
-   to pick from, the duration (capped by `peer_auth.max_lease`), the limits,
+   to pick from, the duration (starting at what the agent asked, capped by
+   `peer_auth.max_lease`), the limits,
    and the **release** choice, unchecked. You open it with a passkey on the
    console, or with `seam approve`, which commits through `sudo` as the
    daemon's account - never from an agent, a restricted account, the

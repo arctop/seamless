@@ -150,7 +150,8 @@ func bindApprove(fs *flag.FlagSet) *approveOpts {
 		passkey:  fs.Bool("passkey", false, "open the request's passkey page in the browser instead (with --for's duration)"),
 		watch:    fs.Bool("watch", false, "watch for new requests: print each once and raise a notification"),
 	}
-	fs.Var(o.duration, "for", "approve for `DURATION`: session (until the session ends), 1h or 4h; asked when absent")
+	fs.Var(o.duration, "for", "approve for `DURATION`: session (until the session ends), 1h or 4h; a conversation's "+
+		"also 2h; asked when absent")
 	fs.Var(o.access, "access", "approve with `ACCESS`: read-only or read-write, where a grant offers the choice; asked when absent")
 	return o
 }
@@ -1018,11 +1019,20 @@ const denyWord = "deny"
 // question. durationNoAnswer is the owner giving no answer at all (end of
 // input): nothing is decided.
 func askDuration(e *env, in *bufio.Reader, one accessOne) (string, durationAnswer, error) {
+	return askDurationFrom(e, in, one.Durations, one.MaxLease, durationSession)
+}
+
+// askDurationFrom is askDuration over the durations ds the daemon offers,
+// capped by maxLease, with def the default an empty answer picks: none when
+// the cap leaves it out (a board conversation's default is what its
+// requester asked, conversationDefault).
+func askDurationFrom(e *env, in *bufio.Reader, offered []string, maxLease, def string) (string, durationAnswer, error) {
+	one := accessOne{Durations: offered, MaxLease: maxLease}
 	ds := offeredDurations(one.Durations, one.MaxLease)
 	if len(ds) == 0 {
 		return "", durationNoAnswer, errors.New("the daemon offered no durations to approve for")
 	}
-	hasDefault := slices.Contains(ds, durationSession)
+	hasDefault := def != "" && slices.Contains(ds, def)
 	width := 0
 	names := make([]string, len(ds))
 	for i, d := range ds {
@@ -1032,7 +1042,7 @@ func askDuration(e *env, in *bufio.Reader, one accessOne) (string, durationAnswe
 	fmt.Fprintln(e.stdout, "For how long?")
 	for i, d := range ds {
 		words := durationWords(d, one.MaxLease)
-		if d == durationSession {
+		if hasDefault && d == def {
 			words += " (the default)"
 		}
 		fmt.Fprintf(e.stdout, "  %-*s  %s\n", width, names[i], words)
@@ -1040,7 +1050,7 @@ func askDuration(e *env, in *bufio.Reader, one accessOne) (string, durationAnswe
 	listed := strings.Join(names, ", ")
 	q := "Duration [" + listed + "; deny to deny it]: "
 	if hasDefault {
-		q = "Duration [" + listed + "; Enter for " + durationSession + "; deny to deny it]: "
+		q = "Duration [" + listed + "; Enter for " + printable(def) + "; deny to deny it]: "
 	}
 	for {
 		ans, ok := prompt(e, in, q)
@@ -1048,7 +1058,7 @@ func askDuration(e *env, in *bufio.Reader, one accessOne) (string, durationAnswe
 			return "", durationNoAnswer, nil
 		}
 		if ans == "" && hasDefault {
-			return durationSession, durationChosen, nil
+			return def, durationChosen, nil
 		}
 		d, matches := matchDuration(ds, ans)
 		switch {

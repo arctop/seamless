@@ -138,7 +138,7 @@ func approveConversation(ctx context.Context, e *env, cfg config.Config, daemon 
 		return nil
 	}
 	if !o.duration.set {
-		d, got, err := askDuration(e, in, accessOne{Durations: f.Durations, MaxLease: f.MaxLease})
+		d, got, err := askDurationFrom(e, in, f.Durations, f.MaxLease, conversationDefault(f))
 		switch {
 		case err != nil:
 			return err
@@ -175,6 +175,34 @@ func approveConversation(ctx context.Context, e *env, cfg config.Config, daemon 
 	}
 	fmt.Fprintln(e.stdout, "Nothing changed.")
 	return nil
+}
+
+// conversationDefaultDuration is a conversation's default duration when its
+// request names none the daemon offers (approval.ConversationDefault).
+const conversationDefaultDuration = "2h"
+
+// conversationDefault is the duration an empty answer opens f for: what its
+// requester asked (2h unless it asked otherwise), as the console's page
+// starts at it. A fixed length max_lease leaves out grants what the cap
+// grants, so it reads as the longest one offered, as on the page.
+func conversationDefault(f conversationFacts) string {
+	ds := offeredDurations(f.Durations, f.MaxLease)
+	want := f.Duration
+	if !slices.Contains(f.Durations, want) {
+		want = conversationDefaultDuration
+	}
+	if slices.Contains(ds, want) {
+		return want
+	}
+	if _, err := time.ParseDuration(want); err != nil {
+		return ""
+	}
+	for i := len(ds) - 1; i >= 0; i-- {
+		if _, err := time.ParseDuration(ds[i]); err == nil {
+			return ds[i]
+		}
+	}
+	return ""
 }
 
 // conversationTerminal is how to reach the terminal commit for one, checked

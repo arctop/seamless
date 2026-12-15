@@ -104,8 +104,9 @@ func boardConversationTool() mcp.Tool {
 		mcp.WithString("project", mcp.Description("request: the project to talk into")),
 		mcp.WithString("counterpart", mcp.Description("request: a session working in that project you suggest, by "+
 			"its name or id; the owner sees it as a suggestion and picks the session")),
-		mcp.WithString("duration", enumOf(approval.Durations), mcp.Description("request: how long you ask for: "+
-			"session (until either session ends, the default), 1h or 4h; each capped by the owner's max_lease")),
+		mcp.WithString("duration", enumOf(approval.ConversationDurations), mcp.Description("request: how long you ask "+
+			"for: 1h, 2h (the default), 4h or session (until either session ends); each capped by the owner's "+
+			"max_lease, and the owner picks the length")),
 		mcp.WithString("reason", mcp.Description(fmt.Sprintf("request: why, in your own words, at most %d "+
 			"characters; the owner sees it labeled as yours", store.MaxAccessReasonRunes))),
 		mcp.WithString("id", mcp.Description("close: the conversation's id (or its short id, C-XXXX)")),

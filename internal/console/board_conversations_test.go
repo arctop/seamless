@@ -87,6 +87,7 @@ func TestBoardConversationPage_FactsAndTheOwnersDecisions(t *testing.T) {
 	require.Equal(t, vault.ID, one.Conversation.Candidates[0].Session)
 	require.Equal(t, "_seamless", one.Terminal.Account)
 	require.NotEmpty(t, one.Conversation.Digest)
+	require.Equal(t, approval.ConversationDurations, one.Conversation.Durations, "a conversation's own choices, 2h among them")
 
 	// The page, for the owner's browser.
 	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, path+c.ID, nil)))
@@ -95,6 +96,11 @@ func TestBoardConversationPage_FactsAndTheOwnersDecisions(t *testing.T) {
 	require.Contains(t, body, `data-board-conversation="`+c.ID+`"`)
 	require.Contains(t, body, "seam approve "+c.Short())
 	require.Contains(t, body, `name="release" value="true">`, "the release is offered, unchecked")
+	require.Contains(t, body, `name="for" value="session" checked>`, "the page starts at what the requester asked")
+	for _, d := range []string{approval.For1h, approval.For2h, approval.For4h} {
+		require.Contains(t, body, `name="for" value="`+d+`">`)
+	}
+	require.Contains(t, body, "> 2 hours</label>")
 	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, path+"C-ZZZZ", nil)))
 	require.Equal(t, http.StatusNotFound, rr.Code)
 

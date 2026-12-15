@@ -1862,7 +1862,8 @@ passkey's code, and, on a Mac whose daemon serves the <code>peer_auth</code> soc
 in your own terminal.</p>
 <h2 id="seamlessd_approve">seamlessd approve</h2>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd approve &lt;request&gt; --for &lt;session<span class="p">|</span>1h<span class="p">|</span>4h&gt; --digest &lt;facts digest&gt; <span class="o">[</span>--access &lt;read-only<span class="p">|</span>read-write&gt;<span class="o">]</span>
-</span></span><span class="line"><span class="cl">seamlessd approve &lt;request&gt; --deny
+</span></span><span class="line"><span class="cl">seamlessd approve &lt;conversation&gt; --session &lt;session id&gt; --for &lt;session<span class="p">|</span>1h<span class="p">|</span>2h<span class="p">|</span>4h&gt; --digest &lt;facts digest&gt; <span class="o">[</span>--release<span class="o">]</span>
+</span></span><span class="line"><span class="cl">seamlessd approve &lt;request<span class="p">|</span>conversation&gt; --deny
 </span></span></code></pre></div>
 <p>The terminal approval path's commit for an access request to a locked
 project. You do not normally type it: <code>seam approve</code>, in your own terminal,
@@ -1890,6 +1891,12 @@ the request offers): <code>Approved R-7F3K: pid 200, working in example-hr, may 
 request moves the agent into the project for good, as a new session that
 continues the one it left: <code>Approved R-7F3K: Claude Code 2.1.319 (pid 4242) moved from example-ops into example-hr for good, as session cc/08eb9006-5c473accb1746e1b@example-hr.</code>, with <code>; its lock is open to it until ...</code> for a locked project, whose lease the same approval records. A
 denied move answers <code>Denied R-7F3K: the agent stays in example-ops, and example-hr stays closed to it.</code></p>
+<p>A board conversation request (<code>C-7F3K</code>) is opened with the session picked in
+its project (<code>--session</code>, by id) for <code>--for</code> - until either session ends (at
+most <code>peer_auth.max_lease</code>), one, two or four hours: a conversation's choices,
+where an access request has no two hours - and <code>--release</code> also lets the
+requester write what it hears into its own home's unit. <code>seam approve C-7F3K</code>
+supplies them all.</p>
 <h2 id="seamlessd_devices">seamlessd devices</h2>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">seamlessd devices code <span class="o">[</span>--json<span class="o">]</span>
 </span></span><span class="line"><span class="cl">seamlessd devices list <span class="o">[</span>--json<span class="o">]</span>

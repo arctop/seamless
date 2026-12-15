@@ -39,16 +39,27 @@ import (
 // RequestTTL is how long a request waits for the owner's decision.
 const RequestTTL = 15 * time.Minute
 
-// Duration choices: until the session ends (the default), one hour, four
+// Duration choices: until the session ends (an access request's default),
+// one hour, two hours (a board conversation's alone, and its default), four
 // hours. Every one is capped by peer_auth.max_lease.
 const (
 	ForSession = "session"
 	For1h      = "1h"
+	For2h      = "2h"
 	For4h      = "4h"
 )
 
-// Durations is the canonical set of duration choices, the default first.
+// Durations is an access request's set of duration choices, the default
+// first.
 var Durations = []string{ForSession, For1h, For4h}
+
+// ConversationDurations is a board conversation's set of duration choices,
+// in the order the owner is offered them; ConversationDefault is the one a
+// request that names none asks for, and the owner's default.
+var ConversationDurations = []string{ForSession, For1h, For2h, For4h}
+
+// ConversationDefault is a board conversation's default duration.
+const ConversationDefault = For2h
 
 // Proof kinds.
 const (
@@ -743,21 +754,33 @@ func (s *Service) leaseCap() time.Duration {
 	return config.DefaultMaxLease
 }
 
-// LeaseLength turns a duration choice into the lease's length, capped by
-// peer_auth.max_lease. "session" is the cap itself: the session's end
-// revokes the lease earlier (RevokeSession).
+// LeaseLength turns an access request's duration choice (Durations) into
+// the lease's length, capped by peer_auth.max_lease. "session" is the cap
+// itself: the session's end revokes the lease earlier (RevokeSession).
 func (s *Service) LeaseLength(choice string) (time.Duration, error) {
+	return s.lengthOf(choice, Durations)
+}
+
+// ConversationLength is LeaseLength for a board conversation's choices
+// (ConversationDurations): "session" is the cap, and either session's end
+// ends the conversation earlier.
+func (s *Service) ConversationLength(choice string) (time.Duration, error) {
+	return s.lengthOf(choice, ConversationDurations)
+}
+
+// lengthOf turns choice, one of choices, into its length capped by
+// peer_auth.max_lease; any other word is ErrDuration naming choices.
+func (s *Service) lengthOf(choice string, choices []string) (time.Duration, error) {
+	fixed := map[string]time.Duration{For1h: time.Hour, For2h: 2 * time.Hour, For4h: 4 * time.Hour}
 	capped := s.leaseCap()
-	var d time.Duration
-	switch choice {
-	case ForSession:
+	d, isFixed := fixed[choice]
+	switch {
+	case !slices.Contains(choices, choice):
+		return 0, fmt.Errorf("%w %q: valid values are %s", ErrDuration, choice, strings.Join(choices, ", "))
+	case choice == ForSession:
 		return capped, nil
-	case For1h:
-		d = time.Hour
-	case For4h:
-		d = 4 * time.Hour
-	default:
-		return 0, fmt.Errorf("%w %q: valid values are %s", ErrDuration, choice, strings.Join(Durations, ", "))
+	case !isFixed:
+		return 0, fmt.Errorf("%w %q: no length", ErrDuration, choice)
 	}
 	return min(d, capped), nil
 }

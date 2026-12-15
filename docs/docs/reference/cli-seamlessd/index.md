@@ -1238,7 +1238,8 @@ in your own terminal.
 
 ```bash
 seamlessd approve <request> --for <session|1h|4h> --digest <facts digest> [--access <read-only|read-write>]
-seamlessd approve <request> --deny
+seamlessd approve <conversation> --session <session id> --for <session|1h|2h|4h> --digest <facts digest> [--release]
+seamlessd approve <request|conversation> --deny
 ```
 
 The terminal approval path's commit for an access request to a locked
@@ -1284,6 +1285,13 @@ cc/08eb9006-5c473accb1746e1b@example-hr.`, with `; its lock is open to it
 until ...` for a locked project, whose lease the same approval records. A
 denied move answers `Denied R-7F3K: the agent stays in example-ops, and
 example-hr stays closed to it.`
+
+A board conversation request (`C-7F3K`) is opened with the session picked in
+its project (`--session`, by id) for `--for` - until either session ends (at
+most `peer_auth.max_lease`), one, two or four hours: a conversation's choices,
+where an access request has no two hours - and `--release` also lets the
+requester write what it hears into its own home's unit. `seam approve C-7F3K`
+supplies them all.
 
 ## seamlessd devices {#seamlessd_devices}
 

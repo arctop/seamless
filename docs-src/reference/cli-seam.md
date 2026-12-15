@@ -1132,6 +1132,19 @@ warnings.
 well as `--for`'s. A move is approved here or with a passkey; Touch ID does
 not approve one.
 
+A board conversation request (`C-7F3K`, from an agent's
+[`board_conversation`](/guides/message-board/#conversations-across-a-fence))
+is decided here too: `seam approve C-7F3K` shows its facts, lists the live
+sessions working in the project to pick from, and then offers its own
+durations: `session`, `1h`, `2h` and `4h`, capped by `peer_auth.max_lease` as
+above. Enter takes what the agent asked, `2h` unless it asked otherwise, or the
+longest the cap leaves when it asked for more. `--for` takes any of the four.
+An access request keeps its three, `session`, `1h` and `4h`. It then asks
+whether to release what the requester hears into its own home's unit (no
+unless you answer yes), and opens it through `sudo` as above
+(`seamlessd approve <id> --session <session id> --for <duration> --digest
+<facts digest> [--release]`).
+
 Exit status: 0 when a request was approved or denied, when nothing changed,
 and when nothing is waiting; 1 on any error, including a request that is no
 longer pending (and 2, as everywhere, for a command line it cannot parse).

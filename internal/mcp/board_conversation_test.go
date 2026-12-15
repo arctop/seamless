@@ -317,8 +317,17 @@ func TestBoardConversation_RequestRefusals(t *testing.T) {
 	require.Equal(t, "waiting", again["status"])
 	require.Equal(t, id, again["id"])
 	require.Contains(t, again["approve"], "only the owner opens it")
-	r.request(hub, bcLedger, nil)
+	ledger := r.request(hub, bcLedger, nil)
 	r.request(owner, bcLedger, nil)
+	text = r.refused(owner, mcpserver.BoardConversationTool, map[string]any{"action": "request", "project": bcVault,
+		"duration": "3h"})
+	require.Contains(t, text, "valid values are session, 1h, 2h, 4h")
+
+	// A request that names no duration asks for the default, two hours.
+	asked, err := r.svc.ConversationFacts(r.ctx, ledger)
+	require.NoError(t, err)
+	require.Equal(t, approval.ConversationDefault, asked.Duration)
+	require.Equal(t, approval.For2h, asked.Duration)
 
 	facts, err := r.svc.ConversationFacts(r.ctx, id)
 	require.NoError(t, err)

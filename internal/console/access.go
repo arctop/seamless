@@ -459,19 +459,29 @@ func axOfferedDuration(choice string, choices []durationChoice) durationChoice {
 	return choices[len(choices)-1]
 }
 
-// durationChoices words the durations the daemon offers, the default first,
-// as max_lease grants them: the fixed lengths up to the first one that
-// reaches the cap, which reads as the cap when it is cut short. A longer one
-// would grant the same, so it is not offered twice (the approval dialog's
-// choices are the same, internal/mcp durationChoices).
+// durationChoices words the durations the daemon offers an access request,
+// the default first, as max_lease grants them (durationChoicesOf).
 func durationChoices(maxLease string) []durationChoice {
+	return durationChoicesOf(approval.Durations, maxLease)
+}
+
+// fixedDurations are the duration choices that are a fixed length.
+var fixedDurations = map[string]time.Duration{approval.For1h: time.Hour, approval.For2h: 2 * time.Hour,
+	approval.For4h: 4 * time.Hour}
+
+// durationChoicesOf words choices, in their order, as max_lease grants them:
+// the fixed lengths up to the first one that reaches the cap, which reads as
+// the cap when it is cut short. A longer one would grant the same, so it is
+// not offered twice (the approval dialog's choices are the same,
+// internal/mcp durationChoices). A board conversation's page words its own
+// choices (approval.ConversationDurations) this way.
+func durationChoicesOf(choices []string, maxLease string) []durationChoice {
 	limit, err := time.ParseDuration(maxLease)
 	capped := err == nil && limit > 0
-	fixed := map[string]time.Duration{approval.For1h: time.Hour, approval.For4h: 4 * time.Hour}
 	var out []durationChoice
-	for _, c := range approval.Durations {
+	for _, c := range choices {
 		out = append(out, durationChoice{Value: c, Words: durationWords(c, maxLease)})
-		if d, ok := fixed[c]; ok && capped && d >= limit {
+		if d, ok := fixedDurations[c]; ok && capped && d >= limit {
 			break
 		}
 	}
@@ -492,8 +502,7 @@ func chosenDuration(r *http.Request) string {
 // length max_lease cuts short reads as the cap, as seam approve says it:
 // "20m (the max_lease cap)".
 func durationWords(choice, maxLease string) string {
-	fixed := map[string]time.Duration{approval.For1h: time.Hour, approval.For4h: 4 * time.Hour}
-	switch d, ok := fixed[choice]; {
+	switch d, ok := fixedDurations[choice]; {
 	case choice == approval.ForSession:
 		return "until this session ends (at most " + leaseWords(maxLease) + ")"
 	case !ok:
