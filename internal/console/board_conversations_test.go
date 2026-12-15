@@ -148,3 +148,99 @@ func TestBoardConversationPage_FactsAndTheOwnersDecisions(t *testing.T) {
 	code, _ = post("/deny", nil, false)
 	require.Equal(t, http.StatusConflict, code, "decided already")
 }
+
+// The page's passkey ceremony is over the facts the page showed (DA-T7b C6):
+// it posts the digest it rendered, and a reason the requester filled in after
+// the page rendered -- a request filed with none, then asked again with words
+// -- is refused at Begin before the passkey signs anything, as the
+// access-request pages refuse a digest that moved. The digest of the facts as
+// they stand now passes that check.
+func TestBoardConversationPage_BeginRefusesFactsTheOwnerDidNotSee(t *testing.T) {
+	ctx := context.Background()
+	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	now := time.Now().UTC()
+	session := func(name, home string) core.Session {
+		_, err := store.EnsureProject(ctx, db, home, home)
+		require.NoError(t, err)
+		id, err := core.NewID()
+		require.NoError(t, err)
+		s := core.Session{ID: id, Name: name, ProjectSlug: home, Status: core.SessionActive, CreatedAt: now, UpdatedAt: now}
+		require.NoError(t, store.CreateSession(ctx, db, s))
+		return s
+	}
+	hub := session("cc/hub-a", "example-co-app")
+	vault := session("cc/vault-a", "example-co-vault")
+	ask := func(reason string) store.BoardConversation {
+		c, _, err := store.RequestBoardConversation(ctx, db, store.BoardConversationRequest{Project: "example-co-vault",
+			Reason: reason, Duration: approval.ForSession,
+			Requester: store.BoardConversationParty{Session: hub.ID, Home: "example-co-app"}, TTL: approval.RequestTTL}, now)
+		require.NoError(t, err)
+		return c
+	}
+	c := ask("")
+
+	v, err := passkey.New(passkey.Config{RPID: "localhost", Origins: []string{approverOrigin}})
+	require.NoError(t, err)
+	svc := approval.New(approval.Config{DB: db, Passkeys: v, Origins: []string{approverOrigin},
+		Events: events.NewRecorder(db), BoardConversationLimits: store.BoardConversationLimits{MaxMessages: 200,
+			MaxBytes: 262144, MaxTextBytes: 4096}})
+	cs, err := New(Config{DB: db, Events: events.NewRecorder(db), APIKey: testKey, Level: "advanced", Approvals: svc,
+		Features: config.Features{MessageBoard: true}})
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	cs.Register(mux)
+	path := "/console/board/conversations/" + c.ID
+
+	// The page renders the facts' digest into the form it posts.
+	rr := do(mux, authedReq(httptest.NewRequest(http.MethodGet, path, nil)))
+	require.Equal(t, http.StatusOK, rr.Code)
+	shown, err := approval.ConversationDigest(c)
+	require.NoError(t, err)
+	require.Contains(t, rr.Body.String(), `<input type="hidden" name="digest" value="`+shown+`">`)
+
+	// The requester fills in its reason once the page is open.
+	again := ask("now these words, which the owner never read")
+	require.Equal(t, c.ID, again.ID)
+	require.Equal(t, "now these words, which the owner never read", again.Reason)
+
+	begin := func(digest string) (int, string) {
+		form := url.Values{"session": {vault.ID}, "for": {approval.ForSession}}
+		if digest != "" {
+			form.Set("digest", digest)
+		}
+		req := httptest.NewRequest(http.MethodPost, path+"/open/begin", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.AddCookie(&http.Cookie{Name: cookieName, Value: consoleToken(testKey)})
+		rr := do(mux, req)
+		return rr.Code, rr.Body.String()
+	}
+	for _, digest := range []string{shown, ""} {
+		code, text := begin(digest)
+		require.Equal(t, http.StatusConflict, code, text)
+		require.Contains(t, text, "the facts changed since this page showed them")
+	}
+	for _, route := range []string{"/open/finish"} {
+		form := url.Values{"session": {vault.ID}, "for": {approval.ForSession}, "digest": {shown}, "id": {"x"},
+			"response": {"{}"}}
+		req := httptest.NewRequest(http.MethodPost, path+route, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.AddCookie(&http.Cookie{Name: cookieName, Value: consoleToken(testKey)})
+		rr := do(mux, req)
+		require.Equal(t, http.StatusConflict, rr.Code, rr.Body.String())
+		require.Contains(t, rr.Body.String(), "the facts changed since this page showed them", route)
+	}
+
+	now2, err := approval.ConversationDigest(again)
+	require.NoError(t, err)
+	code, text := begin(now2)
+	require.NotContains(t, text, "the facts changed", "the facts as they stand pass the check: %d", code)
+	got, err := store.BoardConversationByID(ctx, db, c.ID)
+	require.NoError(t, err)
+	require.Equal(t, store.BoardConversationRequested, got.State, "nothing was opened")
+}
