@@ -190,7 +190,13 @@ walks through it.
 - `action=close id=<id>`: `status` `closed`. One that is not open is refused.
 
 A conversation this session is not one of answers exactly as one that does not
-exist, for `close`, for `board_post` and for `board_read id=`.
+exist, for `close`, for `board_post` and for `board_read id=`; so does one of
+its two sessions named from another process tree than its own (another agent
+of the same account, with `session=`). The requester's tree is the agent
+process that asked; the counterpart's, the agent its session is running in.
+Such a process's `board_read` leaves the conversation's messages, and the
+inbox behind them, waiting for the session's own agent, and its `sent=true`
+leaves them out.
 
 ## Limits {#limits}
 

@@ -459,7 +459,13 @@ also <code>project</code>, <code>duration</code> and <code>release</code>.</li>
 <li><code>action=close id=&lt;id&gt;</code>: <code>status</code> <code>closed</code>. One that is not open is refused.</li>
 </ul>
 <p>A conversation this session is not one of answers exactly as one that does not
-exist, for <code>close</code>, for <code>board_post</code> and for <code>board_read id=</code>.</p>
+exist, for <code>close</code>, for <code>board_post</code> and for <code>board_read id=</code>; so does one of
+its two sessions named from another process tree than its own (another agent
+of the same account, with <code>session=</code>). The requester's tree is the agent
+process that asked; the counterpart's, the agent its session is running in.
+Such a process's <code>board_read</code> leaves the conversation's messages, and the
+inbox behind them, waiting for the session's own agent, and its <code>sent=true</code>
+leaves them out.</p>
 <h2 id="limits">Limits</h2>
 <p>Every post is judged by the board's limits, set in the
 <a href="../../../reference/configuration/"><code>board:</code> block</a> of the config file or by its

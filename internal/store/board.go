@@ -807,6 +807,33 @@ func boardWaiting(ctx context.Context, q boardQuerier, sessionID string, limit i
 // restart does not hand one out twice. Messages are taken in seq order, so a
 // stream's messages up to its newest taken one are all taken.
 func TakeBoardMessages(ctx context.Context, db *sql.DB, sessionID string, limit int, now time.Time) ([]BoardMessage, int, error) {
+	return TakeBoardMessagesAs(ctx, db, sessionID, limit, BoardTaker{}, now)
+}
+
+// BoardTaker is who takes a session's waiting messages, as far as its board
+// conversations go (DA-T7b C2): with Judged set, a conversation's message is
+// taken only when its conversation is one of Conversations -- the ones the
+// caller judged this taker may read as that session (the conversation's
+// party's process tree). The first message of any other conversation stays
+// waiting, and so does every later message of its stream (the session's
+// inbox), since a cursor never moves past a message nobody took. The zero
+// BoardTaker takes everything.
+type BoardTaker struct {
+	Judged        bool
+	Conversations []string
+}
+
+// Takes reports whether t takes m, on its own: a message of a stream an
+// earlier message holds is not taken either (TakeBoardMessagesAs).
+func (t BoardTaker) Takes(m BoardMessage) bool {
+	return !t.Judged || m.Conversation == "" || slices.Contains(t.Conversations, m.Conversation)
+}
+
+// TakeBoardMessagesAs is TakeBoardMessages for taker: it takes the oldest
+// limit messages waiting that taker takes, each stream's only up to the first
+// one it does not, and answers how many still wait.
+func TakeBoardMessagesAs(ctx context.Context, db *sql.DB, sessionID string, limit int, taker BoardTaker,
+	now time.Time) ([]BoardMessage, int, error) {
 	const op = "store.TakeBoardMessages"
 	if sessionID == "" {
 		return nil, 0, nil
@@ -819,12 +846,27 @@ func TakeBoardMessages(ctx context.Context, db *sql.DB, sessionID string, limit 
 		return nil, 0, fmt.Errorf("%s: begin: %w", op, err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	msgs, total, err := boardWaiting(ctx, tx, sessionID, boardReadLimit(limit))
+	limit = boardReadLimit(limit)
+	scan := limit
+	if taker.Judged {
+		scan = BoardReadMax // past the messages it holds
+	}
+	waiting, total, err := boardWaiting(ctx, tx, sessionID, scan)
 	if err != nil {
 		return nil, 0, fmt.Errorf("%s: %w", op, err)
 	}
+	msgs := make([]BoardMessage, 0, min(len(waiting), limit))
+	held := map[string]bool{} // streams a message this taker does not take holds
 	newest := map[string]int64{}
-	for _, m := range msgs {
+	for _, m := range waiting {
+		if len(msgs) == limit {
+			break
+		}
+		if held[m.ToChannel] || !taker.Takes(m) {
+			held[m.ToChannel] = true
+			continue
+		}
+		msgs = append(msgs, m)
 		newest[m.ToChannel] = max(newest[m.ToChannel], m.Seq)
 	}
 	at := core.FormatTime(now)

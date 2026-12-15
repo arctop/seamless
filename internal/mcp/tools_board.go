@@ -651,20 +651,27 @@ func (s *Server) boardVisibleMessage(ctx context.Context, sessionID, id string) 
 	if !found {
 		return store.BoardMessage{}, missing
 	}
-	if m.Sender.Session == sessionID {
-		return m, nil
-	}
-	if m.ToSession == sessionID && m.Conversation != "" {
-		// A conversation's message is shown to its recipient as a delivery
-		// shows it: while the conversation is live, once what it adds is
-		// recorded. Past its end it answers as a missing one.
+	if m.Conversation != "" && (m.Sender.Session == sessionID || m.ToSession == sessionID) {
+		// A conversation's message is its two parties' alone, read from the
+		// party's own process tree (boardPartyTree). Its recipient is shown it
+		// as a delivery shows it: while the conversation is live, once what it
+		// adds is recorded. Past its end it answers as a missing one.
 		reader, found, err := store.SessionByID(ctx, s.cfg.DB, sessionID)
 		if err != nil || !found {
 			return store.BoardMessage{}, cmp.Or(err, missing)
 		}
+		if ok, err := s.boardConversationReader(ctx, m.Conversation, reader); err != nil || !ok {
+			return store.BoardMessage{}, cmp.Or(err, missing)
+		}
+		if m.Sender.Session == sessionID {
+			return m, nil
+		}
 		if ok, _ := s.boardDeliverable(boardRecipientFrame(ctx, reader), m, reader); !ok {
 			return store.BoardMessage{}, missing
 		}
+		return m, nil
+	}
+	if m.Sender.Session == sessionID {
 		return m, nil
 	}
 	if m.ToSession == sessionID {
@@ -749,7 +756,11 @@ func (s *Server) handleBoardRead(ctx context.Context, req mcp.CallToolRequest) (
 	// The waiting messages, taken: each is handed out once, judged again as
 	// the notice path judges what it delivers (boardHandOver, via=read), and
 	// with the posts this session's full queue dropped said once.
-	msgs, left, err := store.TakeBoardMessages(ctx, s.cfg.DB, me, limit, s.now())
+	taker, err := s.boardTaker(ctx, actor.session)
+	if err != nil {
+		return errResult(tool, err)
+	}
+	msgs, left, err := store.TakeBoardMessagesAs(ctx, s.cfg.DB, me, limit, taker, s.now())
 	if err != nil {
 		return errResult(tool, err)
 	}
