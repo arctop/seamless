@@ -169,8 +169,9 @@ What a delivery shows is added to what the recipient's conversation holds -
 under peer_auth, its process tree - as a read of the sender's projects would
 be, before it is shown; the recipient then writes only where that content may
 go. Posting adds nothing to the sender. With the owner's release, the
-requester may also write what it hears into its own home's unit, each write
-stamped with the conversation. The guide's
+requester may also write into its own home's unit what it hears of the
+project the conversation was opened into, each write stamped with the
+conversation; anything else the counterpart held still confines it. The guide's
 [Conversations across a fence](/guides/message-board/#conversations-across-a-fence)
 walks through it.
 
@@ -265,7 +266,8 @@ channel's name or the refs.
 
 `board.posted` and `board.delivered` are `agent`, `info`, `success`. A
 conversation's request is `agent`, `low`; its opening `auth`, `medium` (`high`
-with the release, which lets what the requester hears into its own unit); its
+with the release, which lets what the requester hears of the project into its
+own unit); its
 close `auth`, `low`; its expiry `agent`, `low`; each `success`. None carries the
 requester's words or a message's text. Refusals
 are coalesced per sender session and reason: at most one event in 10 seconds,

@@ -170,7 +170,7 @@ func TestConversationFacts_ShowWhatTheOwnerDecides(t *testing.T) {
 	require.Equal(t, vault.ID, facts.Candidates[0].Session)
 	require.Equal(t, Durations, facts.Durations)
 	require.Equal(t, f.svc.ConversationLimits(), facts.Limits)
-	require.Equal(t, ConversationReleaseLine, facts.ReleaseLine)
+	require.Equal(t, ConversationReleaseLine(cvVault), facts.ReleaseLine)
 	require.Contains(t, facts.Line, "nothing else")
 	digest, err := ConversationDigest(c)
 	require.NoError(t, err)

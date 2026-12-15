@@ -305,10 +305,13 @@ go. Posting adds nothing to the sender. So a hub agent that hears a sealed
 compartment's session becomes a **spent session** for its own project: its
 writes outside the compartment are refused until its tree ends - start a new
 agent for the rest of the work. If you check **release** when opening it, the
-requester may also write what it hears into its own home's unit (its home, or
+requester may also write what it hears of the project the conversation was
+opened into - and only that project - into its own home's unit (its home, or
 every plain member of its family), each write there stamped `may contain
-content from example-co-vault (conversation C-7F3K)`; the counterpart is never
-released.
+content from example-co-vault (conversation C-7F3K)`. Anything else the
+counterpart's session held when it spoke - another conversation it heard, a
+grant, another project its tree worked in - still confines the requester as it
+would without the release. The counterpart is never released.
 
 Each conversation also has its own limits: `board.conversation_max_messages`
 (200) and `board.conversation_max_bytes` (262144), both ways together, besides
