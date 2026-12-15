@@ -270,7 +270,7 @@ func (s *Server) boardConversationClose(ctx context.Context, req mcp.CallToolReq
 	if err != nil {
 		return errResult(tool, err)
 	}
-	s.recordEvent(ctx, store.BoardConversationEvent(core.EventBoardConversationClosed, closed))
+	s.recordConversationEnd(ctx, closed)
 	return jsonResult(map[string]any{"status": "closed", "id": closed.ID, "short_id": closed.Short(),
 		"note": "it carries no more messages, either way; a new conversation is a new request to the owner"})
 }
@@ -591,7 +591,9 @@ func (s *Server) boardTaker(ctx context.Context, rec core.Session) (store.BoardT
 // settleBoardConversations brings the conversations up to now
 // (store.SettleBoardConversations) and records each end it takes, once:
 // board.conversation_expired or board.conversation_closed. Best effort: a
-// failure is logged, and the next settle records what this one did not.
+// failure is logged. A settle that fails takes nothing, and an end whose
+// event fails to record is given back (store.RecordBoardConversationEnd), so
+// a later settle -- this path's, the hooks', the upkeep's -- records it.
 func (s *Server) settleBoardConversations(ctx context.Context) {
 	if s.cfg.DB == nil {
 		return
@@ -601,21 +603,23 @@ func (s *Server) settleBoardConversations(ctx context.Context) {
 		s.logger.Warn("mcp: settle board conversations", "error", err)
 		return
 	}
-	// Each end is the conversation's, not this call's: no principal of the
-	// request stamps it.
-	quiet := access.WithView(context.WithoutCancel(ctx), access.View{})
 	for _, c := range ended {
-		s.recordEvent(quiet, store.BoardConversationEndEvent(c))
+		s.recordConversationEnd(ctx, c)
 	}
 }
 
-// recordEvent records e as it is, under no request principal of its own: a
-// conversation's events are the conversation's, whoever's call records them.
-func (s *Server) recordEvent(ctx context.Context, e core.Event) {
-	if s.cfg.Events == nil {
-		return
-	}
-	if _, err := s.cfg.Events.Record(context.WithoutCancel(ctx), e); err != nil {
-		s.logger.Warn("mcp: record event", "kind", e.Kind, "error", err)
+// recordConversationEnd records the end of c, whose mark this call took,
+// exactly once (store.RecordBoardConversationEnd). Each end is the
+// conversation's, not this call's: no principal of the request stamps it.
+func (s *Server) recordConversationEnd(ctx context.Context, c store.BoardConversation) {
+	quiet := access.WithView(context.WithoutCancel(ctx), access.View{})
+	if err := store.RecordBoardConversationEnd(quiet, s.cfg.DB, c, func(e core.Event) error {
+		if s.cfg.Events == nil {
+			return nil
+		}
+		_, err := s.cfg.Events.Record(quiet, e)
+		return err
+	}); err != nil {
+		s.logger.Warn("mcp: record board conversation end", "conversation", c.ID, "error", err)
 	}
 }

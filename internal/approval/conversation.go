@@ -497,7 +497,7 @@ func (s *Service) DenyConversation(ctx context.Context, id, by string) (store.Bo
 	if err != nil {
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 	}
-	s.record(ctx, store.BoardConversationEvent(core.EventBoardConversationClosed, c))
+	s.recordConversationEnd(ctx, c)
 	return c, nil
 }
 
@@ -535,6 +535,21 @@ func (s *Service) CloseConversation(ctx context.Context, id, proof, ceremony str
 	if err != nil {
 		return store.BoardConversation{}, fmt.Errorf("%s: %w", op, err)
 	}
-	s.record(ctx, store.BoardConversationEvent(core.EventBoardConversationClosed, c))
+	s.recordConversationEnd(ctx, c)
 	return c, nil
+}
+
+// recordConversationEnd records the end of c -- a denial or the owner's close,
+// whose mark the store took -- exactly once (store.RecordBoardConversationEnd:
+// an event that fails to record is left for the next settle).
+func (s *Service) recordConversationEnd(ctx context.Context, c store.BoardConversation) {
+	if err := store.RecordBoardConversationEnd(ctx, s.cfg.DB, c, func(e core.Event) error {
+		if s.cfg.Events == nil {
+			return nil
+		}
+		_, err := s.cfg.Events.Record(context.WithoutCancel(ctx), e)
+		return err
+	}); err != nil {
+		s.cfg.Logger.Warn("approval: record board conversation end", "conversation", c.ID, "error", err)
+	}
 }

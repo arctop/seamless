@@ -23,7 +23,10 @@ package store
 //
 // Each end is recorded once as an event (BoardConversationEndEvent), by
 // whichever comes first of its own path and the upkeep's sweep
-// (SettleBoardConversations): end_recorded_at is the marker.
+// (SettleBoardConversations): end_recorded_at is the marker, taken in the
+// transaction that ends or settles the row, and given back when the event
+// could not be recorded (RecordBoardConversationEnd), so the next settle
+// records it.
 //
 // The store keeps the rules a row decides: who the two sessions are, whether
 // it is live at an instant, and its limits, judged in the post's own
@@ -488,7 +491,8 @@ func OpenBoardConversation(ctx context.Context, db *sql.DB, id string, d BoardCo
 // DenyBoardConversation ends the waiting request id at now without opening
 // it: the owner said no (by names the proof or the surface). A request that
 // is not waiting is ErrBoardConversationNotPending. The denial's event is the
-// caller's to record now (its row is marked recorded).
+// caller's to record now, with RecordBoardConversationEnd (its row is marked
+// recorded).
 func DenyBoardConversation(ctx context.Context, db *sql.DB, id, by string, now time.Time) (BoardConversation, error) {
 	const op = "store.DenyBoardConversation"
 	at := core.FormatTime(now)
@@ -517,7 +521,7 @@ func DenyBoardConversation(ctx context.Context, db *sql.DB, id, by string, now t
 // (BoardConversationEndClosed for one of its sessions, BoardConversationEndOwner
 // for the owner), by names who closed it. One that is not open (or is past
 // its end) is ErrBoardConversationNotOpen. Its event is the caller's to
-// record now (its row is marked recorded).
+// record now, with RecordBoardConversationEnd (its row is marked recorded).
 func CloseBoardConversation(ctx context.Context, db *sql.DB, id, reason, by string, now time.Time) (BoardConversation, error) {
 	const op = "store.CloseBoardConversation"
 	if reason != BoardConversationEndClosed && reason != BoardConversationEndOwner {
@@ -561,9 +565,10 @@ func endBoardConversationsTx(ctx context.Context, tx *sql.Tx, sessionID string, 
 // that wait to be recorded, once: an open conversation past its end becomes
 // ended (expired), a request past its deadline lapsed, and every ended,
 // denied or lapsed row whose event was not recorded is marked recorded and
-// returned, oldest end first. The caller records each one's event
-// (BoardConversationEndEvent). The upkeep's sweep calls it, and so does every
-// path that ends a session or judges a conversation.
+// returned, oldest end first. The caller records each one's event with
+// RecordBoardConversationEnd, which gives the mark back when that fails. The
+// upkeep's sweep calls it, and so does every path that ends a session or
+// judges a conversation.
 func SettleBoardConversations(ctx context.Context, db *sql.DB, now time.Time) ([]BoardConversation, error) {
 	const op = "store.SettleBoardConversations"
 	tx, err := db.BeginTx(ctx, nil)
@@ -931,6 +936,25 @@ func BoardConversationEvent(kind core.EventKind, c BoardConversation) core.Event
 	}
 	return core.Event{Kind: kind, SessionID: c.Requester.Session, ProjectSlug: c.Requester.Home, ItemID: c.ID,
 		Payload: payload}
+}
+
+// RecordBoardConversationEnd records the end event of c (BoardConversationEndEvent)
+// with record, for a row whose end the caller took the mark of
+// (SettleBoardConversations, CloseBoardConversation, DenyBoardConversation).
+// When record fails it gives the mark back, so the next settle takes the end
+// and records it again: an end is recorded exactly once, unless the record
+// that failed wrote it all the same (DA-T7b C7). It returns record's error,
+// joined with the one clearing the mark, if any.
+func RecordBoardConversationEnd(ctx context.Context, db *sql.DB, c BoardConversation, record func(core.Event) error) error {
+	err := record(BoardConversationEndEvent(c))
+	if err == nil {
+		return nil
+	}
+	if _, uerr := db.ExecContext(context.WithoutCancel(ctx), `UPDATE board_conversations SET end_recorded_at = NULL
+		WHERE id = ? AND state IN ('ended', 'denied', 'lapsed')`, c.ID); uerr != nil {
+		return errors.Join(err, fmt.Errorf("store.RecordBoardConversationEnd: give the mark back: %w", uerr))
+	}
+	return err
 }
 
 // BoardConversationEndEvent is the event for c's end: expired at its
