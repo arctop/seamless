@@ -153,6 +153,82 @@ func TestBoardConversationPage_FactsAndTheOwnersDecisions(t *testing.T) {
 	require.Equal(t, store.BoardConversationDenied, got.State)
 	code, _ = post("/deny", nil, false)
 	require.Equal(t, http.StatusConflict, code, "decided already")
+
+	// The list route (seam board conversations, seam approve --watch): the
+	// Board screen's conversations as JSON, a state judged now, a limit.
+	list := func(query string, view *access.View) (int, []bdFence, string) {
+		req := httptest.NewRequest(http.MethodGet, "/console/board/conversations"+query, nil)
+		if view != nil {
+			req = req.WithContext(access.WithView(req.Context(), *view))
+		} else {
+			req = authedReq(req)
+		}
+		rr := do(mux, req)
+		var got struct {
+			Conversations []bdFence `json:"conversations"`
+		}
+		if rr.Code == http.StatusOK && strings.HasPrefix(rr.Header().Get("Content-Type"), "application/json") {
+			require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &got))
+		}
+		return rr.Code, got.Conversations, rr.Body.String()
+	}
+	code, listed, _ := list("?format=json", nil)
+	require.Equal(t, http.StatusOK, code)
+	require.Len(t, listed, 1)
+	require.Equal(t, c.Short(), listed[0].Short)
+	require.Equal(t, store.BoardConversationDenied, listed[0].State)
+	require.Equal(t, "cc/hub-a", listed[0].Requester)
+	require.Equal(t, "example-co-app", listed[0].RequesterHome)
+	require.Equal(t, "example-co-vault", listed[0].Project)
+	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/board?format=json", nil)))
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &board))
+	require.Equal(t, board.Fences, listed, "the Board screen's own list")
+	code, listed, _ = list("?format=json&state=denied", nil)
+	require.Equal(t, http.StatusOK, code)
+	require.Len(t, listed, 1)
+	code, listed, _ = list("?format=json&state=requested", nil)
+	require.Equal(t, http.StatusOK, code)
+	require.Empty(t, listed)
+	for _, bad := range []string{"&state=waiting", "&limit=0", "&limit=501", "&limit=x"} {
+		code, _, text := list("?format=json"+bad, nil)
+		require.Equal(t, http.StatusBadRequest, code, bad)
+		require.NotEmpty(t, text, bad)
+	}
+	code, _, _ = list("?format=json&limit=500", nil)
+	require.Equal(t, http.StatusOK, code)
+
+	// A browser is sent to the Board screen, which lists them.
+	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/board/conversations", nil)))
+	require.Equal(t, http.StatusSeeOther, rr.Code)
+	require.Equal(t, "/console/board", rr.Header().Get("Location"))
+
+	// An agent's process gets the answer the console gives it: the Board
+	// screen's, through the same handle.
+	agentView, ok := policy.PeerChainView(501, []access.ProcessToken{accBridge, accAgent})
+	require.True(t, ok)
+	agentCode, agentListed, _ := list("?format=json", &agentView)
+	req = httptest.NewRequest(http.MethodGet, "/console/board?format=json", nil)
+	rr = do(mux, req.WithContext(access.WithView(req.Context(), agentView)))
+	require.Equal(t, rr.Code, agentCode, rr.Body.String())
+	if rr.Code == http.StatusOK {
+		var agentBoard struct {
+			Fences []bdFence `json:"fences"`
+		}
+		require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &agentBoard))
+		require.Equal(t, agentBoard.Fences, agentListed)
+	}
+}
+
+// Without peer_auth there are no conversations to list; with the board off,
+// the route answers as the board's other routes do.
+func TestBoardConversationList_NeedsPeerAuth(t *testing.T) {
+	_, mux := newConsoleFeatures(t, config.Features{MessageBoard: true})
+	rr := do(mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/board/conversations?format=json", nil)))
+	require.Equal(t, http.StatusNotFound, rr.Code)
+	require.Contains(t, rr.Body.String(), "board conversations need peer_auth")
+	_, mux = newConsoleFeatures(t, config.Features{})
+	rr = do(mux, authedReq(httptest.NewRequest(http.MethodGet, "/console/board/conversations?format=json", nil)))
+	require.NotEqual(t, http.StatusOK, rr.Code)
 }
 
 // The page's passkey ceremony is over the facts the page showed (DA-T7b C6):

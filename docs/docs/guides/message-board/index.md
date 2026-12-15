@@ -279,7 +279,9 @@ on and access requests on (`isolation.requests`, or family fences).
    restricted account may ask only for a project its entry lists under
    `control` or `grantable` - any other answers as a project that does not
    exist. A sealed project may be asked for: your approval is the way in.
-2. **You decide.** The request's page (from the console's Board screen) or
+2. **You decide.** `seam approve --watch` announces each new request in your
+   terminal, and `seam board conversations` lists them all, as the Board
+   screen does. The request's page (from the console's Board screen) or
    `seam approve C-7F3K` in a terminal of your own shows the request, the
    agent's words labeled as its own, the live sessions working in the project
    to pick from, the duration (starting at what the agent asked, capped by

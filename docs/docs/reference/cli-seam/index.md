@@ -793,6 +793,54 @@ waits, 124 when `--timeout` (default `4h`) ends the wait (the line says
 among them. A daemon restart does not end the wait: it dials the daemon again
 for up to 30 seconds. `seam task wait --until notice` wakes on a message too.
 
+### seam board conversations {#seam_board_conversations}
+
+```bash
+seam board conversations [--state requested|open|ended|denied|lapsed] [--json]
+```
+
+The owner's terminal list of the
+[board conversations across a fence](https://thereisnospoon.org/docs/guides/message-board/#conversations-across-a-fence):
+what the console's Board screen lists, the waiting and open ones first, then
+newest first, at most 50. Unlike the commands above it calls no tool: it reads
+the console's `GET /console/board/conversations?format=json`, through the
+daemon the kernel names, as [`seam approve`](#seam_approve) reads (a socket
+served by your own account, by root or by another account than the daemon's
+is refused before anything is read; a `server_url` that is not a socket is
+read through its own client). It changes nothing and needs no terminal: any
+process gets the answer the console would give it. Each conversation is three
+lines:
+
+```text
+C-7F3K   requested example-co-vault
+  from _example_hub:cc/hub-a (account _example_hub, home example-co-app)
+  asked 14:05, waits until 14:20
+C-2M9Q   open      example-co-vault
+  from cc/app-b (your account, home example-co-app) with cc/vault-a (your account)
+  open since 13:00, until 15:00; 3 messages, 812 bytes; released
+```
+
+the short id, the state and the project it was asked into; the requesting
+session with its account (`your account` for your own) and home, and the
+session you picked with its account; then when it was asked or opened and
+until when it waits, lasts or lasted (an ended one with how it ended, such as
+`(owner)`), the messages and bytes it carried, and `released` when you let the
+requester write what it hears into its own home's unit. A time on another day
+carries its date. Every value is printed with control characters escaped.
+
+`--state` keeps one state, as it reads now - a request past its deadline is
+`lapsed`, an open conversation past its end `ended` - across every
+conversation the daemon keeps. `--json` prints the daemon's answer as-is:
+`{"conversations": [...]}`, each with `id`, `short_id`, `state`, `project`,
+`requester`, `requester_account`, `requester_home`, `counterpart`,
+`counterpart_account`, `at`, `until`, `end_reason`, `messages`, `bytes`,
+`release` and `href` (its console page), the empty ones left out. With nothing
+to list it prints `No board conversations.` (`No board conversation is
+open.` with `--state open`). It needs peer_auth, under which conversations
+exist, and the board on; otherwise it prints the daemon's refusal and exits 1.
+`seam approve C-7F3K` decides a waiting request, and `seam approve --watch`
+announces each new one.
+
 ## Captured plans
 
 Owner surface over the plans Claude Code plan mode captures. `list`, `show`, and
@@ -1104,6 +1152,19 @@ without its version (`An agent` when the daemon names none), the project and
 the command (`Claude Code asks for example-finance: seam approve R-7F3K`),
 never the agent's reason. Ctrl-C ends it. It decides nothing; it takes no
 request, `--for` or `--passkey`.
+
+It watches the [board conversation](https://thereisnospoon.org/docs/guides/message-board/#conversations-across-a-fence)
+requests waiting for you the same way, where the daemon lists them (under
+peer_auth, with the board on): each new one is printed once, in the same
+columns, with `conversation` and when it stops waiting, then `An agent of
+_example_hub, working in example-co-app, asks to talk with a session there;
+decide it with: seam approve C-7F3K`, and raises a notification titled
+`Seamless conversation request` (`An agent of _example_hub asks to talk into
+example-co-vault: seam approve C-7F3K`), never the agent's reason. Its first
+line says what it watches: `Watching for access requests and board
+conversation requests every 3s (Ctrl-C to stop).`, or, when the daemon lists
+no conversations, `Watching for access requests every 3s (Ctrl-C to stop); not
+for board conversation requests:` and the daemon's reason.
 
 With read grants on (`isolation.requests`), two more kinds of request come
 here. Their facts add what the request carries: `Holds` (every fenced project

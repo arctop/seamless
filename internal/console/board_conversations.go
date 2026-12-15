@@ -18,11 +18,15 @@ package console
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/approval"
+	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -73,19 +77,41 @@ type bdFence struct {
 	Href               string    `json:"href"`
 }
 
-// bdFencesOf lists the board conversations for the Board screen, newest
-// first, through the request's handle (a conversation touching a project
-// locked to this browser is absent from the read itself).
+// bdFencesShown is how many conversations the Board screen lists.
+const bdFencesShown = 50
+
+// bdFencesOf lists the board conversations for the Board screen, the live
+// ones (waiting or open) first, then newest first, through the request's
+// handle (a conversation touching a project locked to this browser is absent
+// from the read itself).
 func (s *Service) bdFencesOf(ctx context.Context, names *bdNames, now time.Time) ([]bdFence, error) {
+	return s.bdFencesWhere(ctx, names, now, bdFencesShown, "")
+}
+
+// bdFencesWhere is bdFencesOf for at most limit conversations in state at
+// now ("" for any): with a state, every conversation the store keeps is
+// read and judged at now, since a waiting request past its deadline reads
+// as lapsed and an open one past its end as ended.
+func (s *Service) bdFencesWhere(ctx context.Context, names *bdNames, now time.Time, limit int, state string) ([]bdFence, error) {
 	if _, ok := s.conversations(); !ok {
 		return nil, nil
 	}
-	rows, err := store.ListBoardConversations(ctx, s.db(ctx), 50)
+	read := limit
+	if state != "" {
+		read = 0 // the store's own cap
+	}
+	rows, err := store.ListBoardConversations(ctx, s.db(ctx), read)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]bdFence, 0, len(rows))
+	out := make([]bdFence, 0, min(len(rows), limit))
 	for _, c := range rows {
+		if len(out) == limit {
+			break
+		}
+		if state != "" && c.StateAt(now) != state {
+			continue
+		}
 		f := bdFence{ID: c.ID, Short: c.Short(), State: c.StateAt(now), Project: c.Project,
 			Requester: sessionLabel(names.session(c.Requester.Session)), RequesterAccount: c.Requester.Account,
 			RequesterHome: c.Requester.Home, At: c.RequestedAt, Until: c.RequestExpiresAt, EndReason: c.EndReason,
@@ -103,6 +129,57 @@ func (s *Service) bdFencesOf(ctx context.Context, names *bdNames, now time.Time)
 		out = append(out, f)
 	}
 	return out, nil
+}
+
+// bdFencesListed bounds the list route's answer (?limit=).
+const bdFencesListed = 500
+
+// boardConversationsList is the list route's JSON: the Board screen's
+// conversations, as it lists them.
+type boardConversationsList struct {
+	Conversations []bdFence `json:"conversations"`
+}
+
+// boardConversationList is GET /console/board/conversations: the Board
+// screen's conversations as JSON, the live ones (waiting or open) first, then
+// newest first -- what seam board conversations prints and seam approve
+// --watch polls. ?state= keeps one state as it reads now (requested, open,
+// ended, denied or lapsed), and ?limit= takes up to bdFencesListed (default
+// the Board screen's bdFencesShown). Read-only, through the request's handle
+// as the Board screen reads, so any caller gets the answer the console would
+// give it. A browser is sent to the Board screen, which lists them.
+func (s *Service) boardConversationList(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.conversations(); !ok {
+		s.notFound(w, r, "board conversations need peer_auth")
+		return
+	}
+	if !wantsJSON(r) {
+		http.Redirect(w, r, "/console/board", http.StatusSeeOther)
+		return
+	}
+	q := r.URL.Query()
+	state := strings.TrimSpace(q.Get("state"))
+	if state != "" && !slices.Contains(store.BoardConversationStates, state) {
+		s.badRequest(w, r, "state must be one of "+strings.Join(store.BoardConversationStates, ", "))
+		return
+	}
+	limit := bdFencesShown
+	if v := strings.TrimSpace(q.Get("limit")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > bdFencesListed {
+			s.badRequest(w, r, fmt.Sprintf("limit must be a number from 1 to %d", bdFencesListed))
+			return
+		}
+		limit = n
+	}
+	ctx := r.Context()
+	names := &bdNames{ctx: ctx, db: s.db(ctx), sessions: map[string]core.Session{}, channels: map[string]store.BoardChannel{}}
+	list, err := s.bdFencesWhere(ctx, names, time.Now(), limit, state)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, boardConversationsList{Conversations: list})
 }
 
 // bcPageData is a conversation's page.
