@@ -1123,7 +1123,7 @@ Writes straight to the database; no running daemon needed.
 ## seamlessd family {#seamlessd_family}
 
 ```bash
-seamlessd family list
+seamlessd family list [--json]
 seamlessd family add <name> <slug> [<slug>...]
 seamlessd family remove <name> [<slug>...]
 seamlessd family preview [--json] <change> <name> [args]
@@ -1145,6 +1145,11 @@ registers it.
 level and each member's role (plain, or a compartment at its own level). A
 fenced family's membership is a fence decision the owner approves, so `add`
 and `remove` refuse one, and no fenced family's member joins an open family.
+`list --json` prints the fenced families alone, as a JSON array, each as
+`{name, isolation, members, flows}`. Each member is
+`{slug, id, compartment, level}`: `id` is the project's ULID, `compartment`
+is true for a compartment, which also names its own `level`, and `flows` lists
+the family's open standing flows (`{id, to, kinds}`), left out when it has none.
 `preview` prints what a change to a fenced family would do, and changes
 nothing:
 

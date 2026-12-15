@@ -94,6 +94,65 @@ func TestFamilyList_ShowsFencedFamilies(t *testing.T) {
 	require.Contains(t, out, "example-co [fenced, confidential]: app (plain), secret (confidential compartment), web (plain)")
 }
 
+// list --json prints each fenced family with its members' project ids and
+// roles, and no open family; the text form is unchanged beside it.
+func TestFamilyList_JSONCarriesProjectIDs(t *testing.T) {
+	ctx, db := familyTestDB(t)
+	require.NoError(t, store.CreateProject(ctx, db, core.Project{ID: "01web", Slug: "web", Name: "web",
+		CreatedAt: time.Now(), UpdatedAt: time.Now()}))
+	familyFence(t, ctx, db, "example-co", core.IsolationConfidential, "app", "web", "secret")
+	_, err := store.AddFamilyMembers(ctx, db, "open-one", []string{"future-repo"})
+	require.NoError(t, err)
+
+	var buf strings.Builder
+	require.NoError(t, familyListJSON(ctx, db, &buf))
+	var got []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(buf.String()), &got), buf.String())
+	require.Len(t, got, 1, "fenced families only")
+	require.Equal(t, "example-co", got[0]["name"])
+	require.Equal(t, "confidential", got[0]["isolation"])
+	require.Equal(t, []any{
+		map[string]any{"slug": "app", "id": "01app", "compartment": false},
+		map[string]any{"slug": "secret", "id": "01secret", "compartment": true, "level": "confidential"},
+		map[string]any{"slug": "web", "id": "01web", "compartment": false},
+	}, got[0]["members"])
+	require.NotContains(t, got[0], "flows", "no standing flow, no flows key")
+
+	text := captureStdout(t, func() error { return familyList(ctx, db) })
+	require.Contains(t, text, "example-co [fenced, confidential]: app (plain), secret (confidential compartment), web (plain)")
+	require.Contains(t, text, "open-one: future-repo")
+}
+
+// With no fenced family, list --json prints an empty array, never null.
+func TestFamilyList_JSONEmpty(t *testing.T) {
+	ctx, db := familyTestDB(t)
+	var buf strings.Builder
+	require.NoError(t, familyListJSON(ctx, db, &buf))
+	require.Equal(t, "[]\n", buf.String())
+}
+
+// list takes --json and nothing else, refused before anything is opened.
+func TestFamilyList_Args(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		json bool
+		err  bool
+	}{
+		{nil, false, false},
+		{[]string{"--json"}, true, false},
+		{[]string{"--yaml"}, false, true},
+		{[]string{"--json", "extra"}, false, true},
+	} {
+		got, err := parseFamilyListArgs(tt.args)
+		if tt.err {
+			require.ErrorContains(t, err, "family list [--json]", "%v", tt.args)
+			continue
+		}
+		require.NoError(t, err, "%v", tt.args)
+		require.Equal(t, tt.json, got, "%v", tt.args)
+	}
+}
+
 // add and remove refuse a fenced family: its membership is a fence decision.
 func TestFamilyAddRemove_RefuseAFencedFamily(t *testing.T) {
 	ctx, db := familyTestDB(t)
