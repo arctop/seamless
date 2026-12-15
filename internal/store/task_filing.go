@@ -10,7 +10,8 @@ package store
 // rules a race could break:
 //
 //   - the warrant is still claimed by this executor and has no receipt: a
-//     receipt and a filing never cross;
+//     receipt and a filing never cross; and it has not expired, since a
+//     claim is no credential to file at any later time;
 //   - no task was filed for it before (and the unique index on
 //     tasks.filed_warrant holds it should two filings race);
 //   - the destination is, at this request, a registered project that is
@@ -44,6 +45,10 @@ const (
 	FilingNotClaimed = "not_claimed"
 	// FilingReceipted: the executor already sent the warrant's receipt.
 	FilingReceipted = "receipted"
+	// FilingExpired: the warrant's expiry has passed. A claim is no standing
+	// credential: its task is filed before the warrant expires, or the
+	// requester asks again.
+	FilingExpired = "expired"
 	// FilingNotFilingAction: the warrant's catalog/action is not one of the
 	// executor's file_tasks.actions, or the executor files nothing.
 	FilingNotFilingAction = "not_filing_action"
@@ -67,8 +72,26 @@ const (
 
 // FilingRefusalCodes lists every reason code, in the order the guides list
 // them.
-var FilingRefusalCodes = []string{FilingNotClaimed, FilingReceipted, FilingNotFilingAction, FilingAlreadyFiled,
-	FilingDestination, FilingSize, FilingParams, FilingNoValidChain}
+var FilingRefusalCodes = []string{FilingNotClaimed, FilingReceipted, FilingExpired, FilingNotFilingAction,
+	FilingAlreadyFiled, FilingDestination, FilingSize, FilingParams, FilingNoValidChain}
+
+// ErrTaskFiledProposal refuses a change of the title or body of a filed task
+// that waits for the owner's approval and still carries its filing mark
+// (core.TaskFiling): until the owner approves it, its words stay exactly the
+// warrant's, the words the executor checked, so the owner never approves
+// other words under the executor's label. A patch that closes it may append
+// its closing line; once approved, an edit clears the mark instead.
+var ErrTaskFiledProposal = errors.New("filed task waits for the owner's approval")
+
+// filedProposalRefusal is ErrTaskFiledProposal's words for task id.
+func filedProposalRefusal(id string) error {
+	return fmt.Errorf("%w: task %q was filed through a warrant and waits for the owner's approval: its title and "+
+		"body stay the warrant's own words until the owner approves or drops it", ErrTaskFiledProposal, id)
+}
+
+// filingVouches reports whether t's filing mark still vouches for its words:
+// filed through a warrant and not edited since.
+func filingVouches(t core.Task) bool { return t.Filed.Set() && !t.Filed.Edited() }
 
 // FilingRefusal is one refused filing: its reason code and its sentence. It
 // is ErrTaskFiling to errors.Is.
@@ -117,10 +140,10 @@ type FileTaskRequest struct {
 
 // FileTask creates the task r describes for the warrant r.Task.Filed.Warrant,
 // in one transaction that also judges what a race could change: the warrant
-// still claimed by r.Executor with no receipt, no task filed for it yet, the
-// destination a registered open project in no fenced family, and r.Check.
-// Each refusal is a FilingRefusal with its code. The stamps land with the
-// task. It answers the task as stored.
+// still claimed by r.Executor with no receipt and not expired at r.Now, no
+// task filed for it yet, the destination a registered open project in no
+// fenced family, and r.Check. Each refusal is a FilingRefusal with its code.
+// The stamps land with the task. It answers the task as stored.
 func FileTask(ctx context.Context, db *sql.DB, r FileTaskRequest) (core.Task, error) {
 	const op = "store.FileTask"
 	t := r.Task
@@ -160,6 +183,9 @@ func FileTask(ctx context.Context, db *sql.DB, r FileTaskRequest) (core.Task, er
 	case w.State != WarrantClaimed || w.ClaimedBy != r.Executor:
 		return core.Task{}, RefuseFiling(FilingNotClaimed, "warrant %s is %s, not claimed by %s: claim it "+
 			"(warrant_claim) before filing its task", id, w.State, r.Executor)
+	case !r.Now.Before(w.ExpiresAt):
+		return core.Task{}, RefuseFiling(FilingExpired, "warrant %s expired at %s: a claim files its task before the "+
+			"warrant expires; send a refused receipt, and the requester asks again", id, core.FormatTime(w.ExpiresAt))
 	}
 	var prior string
 	err = tx.QueryRowContext(ctx, `SELECT id FROM tasks WHERE filed_warrant = ?`, id).Scan(&prior)

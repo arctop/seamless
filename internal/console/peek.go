@@ -370,9 +370,12 @@ type taskDetail struct {
 	// still carry (never a status flip or a claim); "" for the owner.
 	Account        string `json:"account,omitempty"`
 	UpdatedAccount string `json:"updatedAccount,omitempty"`
-	// Filed is "filed via <label> for <session>" for a task a warrant
-	// executor filed for a requester (tasks_file), "" for every other.
-	Filed string `json:"filed,omitempty"`
+	// Filed is "filed via <label> for <session id>" for a task a warrant
+	// executor filed for a requester (tasks_file), "" for every other; and
+	// FiledEdited says its title or body changed since the filing, when the
+	// line reads "filed via <label>, edited since filing" instead.
+	Filed       string `json:"filed,omitempty"`
+	FiledEdited bool   `json:"filedEdited,omitempty"`
 	// MayContain is the task's provenance stamps, from the index (console
 	// stamp.go).
 	MayContain []core.Stamp `json:"mayContain,omitempty"`
@@ -432,7 +435,7 @@ func (s *Service) taskDetailData(ctx context.Context, t core.Task) (taskDetail, 
 		Favorite: t.Favorite,
 		BodyText: t.Body, PlanSlug: t.PlanSlug, CreatedBy: t.CreatedBy,
 		ClaimedBy: t.ClaimedBy, LeaseExpiry: t.LeaseExpiresAt,
-		Account: t.Account, UpdatedAccount: t.UpdatedAccount, Filed: t.Filed.Line(),
+		Account: t.Account, UpdatedAccount: t.UpdatedAccount, Filed: t.Filed.Line(), FiledEdited: t.Filed.Edited(),
 		ClaimLive: t.ClaimLive(now),
 		Created:   t.CreatedAt, Updated: t.UpdatedAt, Closed: t.ClosedAt,
 		Kind: taskKind(t), Gate: gateView(t),

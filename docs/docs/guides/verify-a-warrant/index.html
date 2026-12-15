@@ -1425,7 +1425,7 @@ never its words:</p>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;hash&#34;</span><span class="p">:</span> <span class="s2">&#34;sha256:5d41402abc4b2a76b9719d911017c592...&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;warrant&#34;</span><span class="p">:</span> <span class="s2">&#34;01K7ABCDEFGHJKMNPQRSTVWXYZ&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;filed_via&#34;</span><span class="p">:</span> <span class="s2">&#34;example-co guard&#34;</span><span class="p">,</span>
-</span></span><span class="line"><span class="cl">  <span class="nt">&#34;filed_for&#34;</span><span class="p">:</span> <span class="s2">&#34;cc/0a1b2c3d-4e5f6a7b&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;filed_for&#34;</span><span class="p">:</span> <span class="s2">&#34;01K7CDEFGHJKMNPQRSTVWXYZAB&#34;</span><span class="p">,</span>
 </span></span><span class="line"><span class="cl">  <span class="nt">&#34;next&#34;</span><span class="p">:</span> <span class="s2">&#34;send warrant_receipt id=01K7ABCDEFGHJKMNPQRSTVWXYZ outcome=executed refs={\&#34;task\&#34;:\&#34;01K7BCDEFGHJKMNPQRSTVWXYZA\&#34;}: filing sends no receipt&#34;</span>
 </span></span><span class="line"><span class="cl"><span class="p">}</span>
 </span></span></code></pre></div>
@@ -1434,7 +1434,8 @@ never its words:</p>
 <code>proposed</code> in a <code>file_tasks.proposed</code> destination: the task waits for the
 owner's approval, and a proposed filing needs no plan.</li>
 <li><code>hash</code> is the task's content hash, the one an owner's approval binds to.</li>
-<li><code>filed_for</code> is the requesting session, read from the warrant's record.</li>
+<li><code>filed_for</code> is the requesting session's id, read from the warrant's record:
+never the session's name, which the requester chooses.</li>
 </ul>
 <p><strong>The receipt.</strong> Filing does not receipt the warrant. Send <code>warrant_receipt</code>
 yourself, <code>executed</code> with the task's id in its refs. To turn a request down,
@@ -1444,7 +1445,8 @@ the requester learns why. Its session is told the warrant was refused, and
 <p><strong>Refusals.</strong> Each refused call is an error whose text starts
 <code>tasks_file: refused (&lt;code&gt;):</code> and says why in its own words. The codes are a
 closed set, and each refusal is recorded as <code>access.refused</code> with surface
-<code>tasks_file</code>, the code and the warrant's id, never the sentence:</p>
+<code>tasks_file</code>, the code and, when your <code>warrant</code> names a stored warrant, its id.
+Never the sentence, and never your argument as you sent it:</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -1461,6 +1463,10 @@ closed set, and each refusal is recorded as <code>access.refused</code> with sur
 <tr>
 <td><code>receipted</code></td>
 <td>You already sent its receipt: a filing comes before the receipt</td>
+</tr>
+<tr>
+<td><code>expired</code></td>
+<td>The warrant's <code>expires_at</code> has passed: a claim files its task before then or not at all, so send a <code>refused</code> receipt and the requester asks again</td>
 </tr>
 <tr>
 <td><code>not_filing_action</code></td>
@@ -1490,7 +1496,8 @@ closed set, and each refusal is recorded as <code>access.refused</code> with sur
 </table>
 </div>
 <p>The destination is judged at the call, not at the claim: a project the owner
-fences or locks in between refuses the filing. Right after setup,
+fences or locks in between refuses the filing. So is the expiry: file soon
+after you claim. Right after setup,
 <code>no_valid_chain</code> usually means the standing warrant <code>under</code> names is not signed
 yet.</p>
 <h2 id="clocks-and-keys">Clocks and keys</h2>

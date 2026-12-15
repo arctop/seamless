@@ -672,7 +672,7 @@ never its words:
   "hash": "sha256:5d41402abc4b2a76b9719d911017c592...",
   "warrant": "01K7ABCDEFGHJKMNPQRSTVWXYZ",
   "filed_via": "example-co guard",
-  "filed_for": "cc/0a1b2c3d-4e5f6a7b",
+  "filed_for": "01K7CDEFGHJKMNPQRSTVWXYZAB",
   "next": "send warrant_receipt id=01K7ABCDEFGHJKMNPQRSTVWXYZ outcome=executed refs={\"task\":\"01K7BCDEFGHJKMNPQRSTVWXYZA\"}: filing sends no receipt"
 }
 ```
@@ -681,7 +681,8 @@ never its words:
   `proposed` in a `file_tasks.proposed` destination: the task waits for the
   owner's approval, and a proposed filing needs no plan.
 - `hash` is the task's content hash, the one an owner's approval binds to.
-- `filed_for` is the requesting session, read from the warrant's record.
+- `filed_for` is the requesting session's id, read from the warrant's record:
+  never the session's name, which the requester chooses.
 
 **The receipt.** Filing does not receipt the warrant. Send `warrant_receipt`
 yourself, `executed` with the task's id in its refs. To turn a request down,
@@ -692,12 +693,14 @@ the requester learns why. Its session is told the warrant was refused, and
 **Refusals.** Each refused call is an error whose text starts
 `tasks_file: refused (<code>):` and says why in its own words. The codes are a
 closed set, and each refusal is recorded as `access.refused` with surface
-`tasks_file`, the code and the warrant's id, never the sentence:
+`tasks_file`, the code and, when your `warrant` names a stored warrant, its id.
+Never the sentence, and never your argument as you sent it:
 
 | Code | Meaning |
 |---|---|
 | `not_claimed` | No warrant of that id is addressed to you, or you have not claimed it |
 | `receipted` | You already sent its receipt: a filing comes before the receipt |
+| `expired` | The warrant's `expires_at` has passed: a claim files its task before then or not at all, so send a `refused` receipt and the requester asks again |
 | `not_filing_action` | Its `catalog/action` is not one of `file_tasks.actions` |
 | `already_filed` | A task was filed for it already: a warrant files one task, once |
 | `destination` | Its `project` is not one `file_tasks.into` lists, is the global scope, or at this request is locked, confidential or sealed, a fenced family's member, or not a registered project |
@@ -706,7 +709,8 @@ closed set, and each refusal is recorded as `access.refused` with surface
 | `no_valid_chain` | `file_tasks.under` is set, and no valid signed scope warrant of that action lists the project (or `*`) in its `projects` |
 
 The destination is judged at the call, not at the claim: a project the owner
-fences or locks in between refuses the filing. Right after setup,
+fences or locks in between refuses the filing. So is the expiry: file soon
+after you claim. Right after setup,
 `no_valid_chain` usually means the standing warrant `under` names is not signed
 yet.
 

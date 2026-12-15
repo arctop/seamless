@@ -192,7 +192,7 @@ func TestTasksFile_AnswerShapeAndTheTask(t *testing.T) {
 	require.Equal(t, "native", out["approval"])
 	require.Equal(t, id, out["warrant"])
 	require.Equal(t, tfLabel, out["filed_via"])
-	require.Equal(t, "sess/tf-home", out["filed_for"])
+	require.Equal(t, r.home, out["filed_for"], "the requesting session by its id, never its chosen name")
 	require.Regexp(t, `^sha256:[0-9a-f]{64}$`, out["hash"])
 	require.NotContains(t, mustJSON(t, out), tfSecret)
 
@@ -205,9 +205,17 @@ func TestTasksFile_AnswerShapeAndTheTask(t *testing.T) {
 	o := r.dial("owner")
 	got := callJSON(t, r.ctx, o, "tasks_list", map[string]any{"id": task.ID})
 	tk := got["tasks"].([]any)[0].(map[string]any)
-	require.Equal(t, map[string]any{"via": tfLabel, "for": "sess/tf-home", "warrant": id,
-		"line": "filed via " + tfLabel + " for sess/tf-home"}, tk["filed"])
+	require.Equal(t, map[string]any{"via": tfLabel, "for": r.home, "warrant": id, "edited": false,
+		"line": "filed via " + tfLabel + " for " + r.home}, tk["filed"])
 	require.Equal(t, "executor:"+tfGuard, tk["created_by"])
+	require.NotContains(t, mustJSON(t, tk), "tf-home", "the session's name reaches no filed task")
+
+	// Words that change after the filing clear the requester from the mark.
+	callJSON(t, r.ctx, o, "tasks_update", map[string]any{"id": task.ID, "body": "The owner's words."})
+	got = callJSON(t, r.ctx, o, "tasks_list", map[string]any{"id": task.ID})
+	tk = got["tasks"].([]any)[0].(map[string]any)
+	require.Equal(t, map[string]any{"via": tfLabel, "for": "", "warrant": id, "edited": true,
+		"line": "filed via " + tfLabel + ", edited since filing"}, tk["filed"])
 
 	// A second call is refused, with its code.
 	isErr, text = callErr(t, r.ctx, g, mcpserver.TasksFileTool, map[string]any{"warrant": id})

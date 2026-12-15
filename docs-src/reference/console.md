@@ -2655,9 +2655,10 @@ neither chip), including search
 results, a lab's trial list and the project workspace's tabs; events and a
 session's activity timeline carry none. Your own items show none. A task a
 warrant executor filed for a requester also shows "filed via <label> for
-<session>" on its page and in its panel: the label your `file_tasks` block
-gives the channel, and the requesting session
-([Filing tasks for a requester](/guides/warrants/#filing-tasks)).
+<session id>" on its page and in its panel: the label your `file_tasks` block
+gives the channel, and the requesting session's id. Once its title or body
+changed after the filing it shows "filed via <label>, edited since filing"
+instead ([Filing tasks for a requester](/guides/warrants/#filing-tasks)).
 
 ## System
 

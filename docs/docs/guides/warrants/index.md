@@ -407,14 +407,19 @@ key only: a requester or a restricted account never files.
    does.
 
 Seamless refuses the filing unless the guard claimed the warrant and has not
-sent its receipt, the action is one of `actions`, no task was filed for the
-warrant before (a warrant files one task, once), the destination is in `into`
-and **at that request** is open, not locked and in no fenced family, the title
-and body are within their limits, and, with `under` set, a valid signed chain
-covers the destination. Each refusal carries a fixed reason code, the same
+sent its receipt, the warrant has not expired, the action is one of `actions`,
+no task was filed for the warrant before (a warrant files one task, once), the
+destination is in `into` and **at that request** is open, not locked and in no
+fenced family, the title and body are within their limits, and, with `under`
+set, a valid signed chain covers the destination. Each refusal carries a fixed reason code, the same
 closed set
 [the executor's page lists](https://thereisnospoon.org/docs/guides/verify-a-warrant/#filing-tasks). A project
 fenced or locked between the claim and the filing refuses it.
+
+**A claim is not a standing credential.** A claimed warrant files its task
+before the warrant's expiry or not at all (`expired`): a guard that claims a
+request and files it a month later is refused, and turns the request down
+with a `refused` receipt instead. The requester asks again.
 
 **With `under` set, the first refusal after setup usually means the standing
 warrant is not signed yet.** Until you sign the chain, or once it lapses or you
@@ -425,9 +430,18 @@ warrant.
 **The filed task** is an ordinary open step in its project, with these marks:
 
 - its creator is the executor, `executor:guard`;
-- it shows **filed via example-co guard for cc/...** on its console page and
-  in its JSON (`filed`: the label, the requesting session, the warrant), the
-  session read from the warrant's record, never from an argument;
+- it shows **filed via example-co guard for 01K...** on its console page and
+  in its JSON (`filed`: the label, the requesting session, the warrant). The
+  session is named by its id, read from the warrant's record, never from an
+  argument and never by its name: a session's name is the requester's to
+  choose, so it could carry words into the destination that no guard checked;
+- its mark vouches only for the warrant's own words. While a proposed filing
+  waits for your approval, a change of its title or body is refused, by any
+  writer, you included: approve it or drop it first. Once approved, or in a
+  destination that is not `proposed`, the task is an ordinary task anyone who
+  writes there may edit, and the first change of its title or body drops the
+  requesting session from the mark, which then reads **filed via example-co
+  guard, edited since filing** (`filed.edited` in its JSON);
 - it carries a [provenance stamp](https://thereisnospoon.org/docs/concepts/project-isolation/#provenance-stamps) for what the
   requesting conversation held when it asked, the family's label or its fenced
   projects, with the warrant's id as the stamp's reference;
@@ -517,9 +531,10 @@ parameters, target values, justification, receipt detail or references.
 
 A refused requester or executor is `access.refused`, with surface
 `warrant_request` or `warrant_executor`. A refused filing is `access.refused`
-with surface `tasks_file`, its reason code as `reason`, the `executor` and the
-`warrant_id`, and never the refusal's sentence: a monitor sees attempts as well
-as filings. A `task.filed` frame never holds the task's title or body.
+with surface `tasks_file`, its reason code as `reason`, the `executor` and,
+when the guard's call named a stored warrant, its `warrant_id`. Never the
+refusal's sentence, and never the guard's argument as it sent it: a monitor
+sees attempts as well as filings. A `task.filed` frame never holds the task's title or body.
 
 ## What it does not promise {#limits}
 

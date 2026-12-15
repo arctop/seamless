@@ -247,6 +247,11 @@ func createTaskTx(ctx context.Context, tx *sql.Tx, t core.Task) error {
 // commit changes never demote. A proposed task is never moved to in progress
 // (ErrTaskProposed).
 //
+// A task filed through a warrant (tasks_file) keeps the warrant's words while
+// its mark vouches for them: an open filed proposal refuses a change of its
+// title or body (ErrTaskFiledProposal), and any other such change clears the
+// requester from the mark (core.TaskFiling.Edited), whoever makes it.
+//
 // A task moved to another project takes its provenance stamps along
 // (item_provenance, ProvenanceRelocate) once the move commits, whichever
 // surface moved it; a stamp naming its new project as the source leaves the
@@ -362,6 +367,22 @@ func UpdateTaskDetailed(ctx context.Context, db *sql.DB, id string, patch TaskPa
 	if (t.Approval.Proposed() || textDemotes) && status != nil && *status == core.TaskInProgress && t.Status != core.TaskInProgress {
 		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", proposedRefusal(id))
 	}
+	// A filed task's mark vouches only for the warrant's words (tasks_file,
+	// core.TaskFiling). While the owner has not approved a filed proposal,
+	// its words stay the warrant's: a change of its title or body is refused,
+	// except the closing line of a patch that closes it. Any other change of
+	// them clears the requester from the mark, which then says the task was
+	// edited since its filing.
+	if wordsChanged := t.Title != prevTitle || bodyChanged; wordsChanged && filingVouches(before) {
+		closes := t.Status.Closed()
+		if status != nil {
+			closes = status.Closed()
+		}
+		if before.Approval.Proposed() && !closes {
+			return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: %w", filedProposalRefusal(id))
+		}
+		t.Filed.For = ""
+	}
 	// An append keeps every word the body had. A restricted account's append
 	// puts its words in the body like any change, so it stamps the label; the
 	// owner's leaves words it did not write, so it never clears one (a note's
@@ -410,12 +431,12 @@ func UpdateTaskDetailed(ctx context.Context, db *sql.DB, id string, patch TaskPa
 		UPDATE tasks SET title = ?, body = ?, project_slug = ?, status = ?, updated_at = ?, closed_at = ?,
 		                 claimed_by = ?, lease_expires_at = ?, updated_account = ?,
 		                 kind = ?, gate_who = ?, gate_what = ?, gate_decision = ?, gate_ready_when = ?,
-		                 gate_cleared_at = ?, gate_cleared_by = ?, gate_note = ?
+		                 gate_cleared_at = ?, gate_cleared_by = ?, gate_note = ?, filed_for = ?
 		 WHERE id = ?`,
 		t.Title, t.Body, t.ProjectSlug, string(t.Status), core.FormatTime(t.UpdatedAt), closedAt,
 		t.ClaimedBy, leaseAt, t.UpdatedAccount,
 		string(t.Kind), t.Gate.Who, t.Gate.What, t.Gate.Decision, t.Gate.ReadyWhen,
-		gateAt, t.Gate.ClearedBy, t.Gate.Note, t.ID); err != nil {
+		gateAt, t.Gate.ClearedBy, t.Gate.Note, t.Filed.For, t.ID); err != nil {
 		return TaskUpdateResult{}, fmt.Errorf("store.UpdateTask: update: %w", err)
 	}
 	// The body this change replaced is kept, in this transaction: a revision
