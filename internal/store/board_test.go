@@ -122,6 +122,10 @@ func TestBoard_PostRefusesMalformedMessages(t *testing.T) {
 		{"text with a schema", func(m *BoardMessage) { m.Schema = "control/1" }},
 		{"typed without a schema", func(m *BoardMessage) { m.Type = BoardControl }},
 		{"needs_owner on text", func(m *BoardMessage) { m.NeedsOwner = true }},
+		{"board_direct to a channel", func(m *BoardMessage) {
+			m.ToKind, m.ToSession, m.ToChannel, m.Direct = BoardToChannel, "", "01CHANNEL", true
+		}},
+		{"board_direct into a conversation", func(m *BoardMessage) { m.Conversation, m.Direct = "01CONVERSATION", true }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m := ok
@@ -133,8 +137,18 @@ func TestBoard_PostRefusesMalformedMessages(t *testing.T) {
 	var n int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM board_messages`).Scan(&n))
 	require.Zero(t, n)
-	_, err := PostBoardMessage(ctx, db, ok)
+	plain, err := PostBoardMessage(ctx, db, ok)
 	require.NoError(t, err, "the well-formed message posts")
+	direct := ok
+	direct.Direct = true
+	direct, err = PostBoardMessage(ctx, db, direct)
+	require.NoError(t, err, "a board_direct message to one session posts")
+	for id, want := range map[string]bool{plain.ID: false, direct.ID: true} {
+		m, found, err := BoardMessageByID(ctx, db, id)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, want, m.Direct, "the mark reads back as it was written")
+	}
 }
 
 // A channel's name is unique within its home only, and a name the channel

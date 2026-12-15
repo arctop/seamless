@@ -2,12 +2,14 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/config"
 )
 
 // What each class lets through, and the meet a channel post takes (E21):
@@ -149,4 +151,59 @@ func TestBoardPosition(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, tc.want, got, "%s holding %v", tc.home, tc.held)
 	}
+}
+
+// board_direct's unit (plan dispatcher-hub, DA-T5, with the DA-T7a B2 fix):
+// both homes plain members of one fenced family, that family one of the two
+// accounts' board_direct families, and each account's own rule reaching both
+// homes, whichever side set board_direct. Every other pair -- a compartment,
+// another family, an open project, the global scope or no session at all --
+// is outside it.
+func TestBoardDirectUnit_BothAccountsReachBothHomes(t *testing.T) {
+	db := ffDB(t)
+	uids := map[string]uint32{"owner": 501, "_example_hub": 560, "_example_member": 561, "_example_narrow": 562,
+		"_example_lab": 563}
+	pol, err := access.New(config.PeerAuth{Enabled: true, Owner: "owner", Restricted: []config.RestrictedAccount{
+		{Account: "_example_hub", Family: ffCo, BoardDirect: true},
+		{Account: "_example_member", Family: ffCo},
+		{Account: "_example_narrow", Family: ffCo, Exclude: []string{ffCoB}},
+		{Account: "_example_lab", Family: ffLab, BoardDirect: true},
+	}}, func(name string) (access.Account, error) {
+		if uid, ok := uids[name]; ok {
+			return access.Account{UID: uid, Name: name}, nil
+		}
+		return access.Account{}, fmt.Errorf("unknown account %q", name)
+	})
+	require.NoError(t, err)
+	ctx := access.WithView(context.Background(), pol.OwnerView())
+	const hub, member, narrow, lab, owner = "_example_hub", "_example_member", "_example_narrow", "_example_lab", ""
+	for _, tc := range []struct {
+		name     string
+		from, to BoardDirectSide
+		want     bool
+	}{
+		{"hub to the owner's", BoardDirectSide{ffCoA, hub}, BoardDirectSide{ffCoB, owner}, true},
+		{"the owner's to the hub", BoardDirectSide{ffCoB, owner}, BoardDirectSide{ffCoA, hub}, true},
+		{"a member to the hub", BoardDirectSide{ffCoA, member}, BoardDirectSide{ffCoB, hub}, true},
+		{"one member", BoardDirectSide{ffCoA, hub}, BoardDirectSide{ffCoA, owner}, true},
+		{"nobody opted in", BoardDirectSide{ffCoA, owner}, BoardDirectSide{ffCoB, member}, false},
+		{"the recipient excludes the sender's home", BoardDirectSide{ffCoB, hub}, BoardDirectSide{ffCoA, narrow}, false},
+		{"the sender excludes the recipient's home", BoardDirectSide{ffCoA, narrow}, BoardDirectSide{ffCoB, hub}, false},
+		{"both in a home neither excludes", BoardDirectSide{ffCoA, narrow}, BoardDirectSide{ffCoA, hub}, true},
+		{"a compartment", BoardDirectSide{ffCoA, hub}, BoardDirectSide{ffVault, owner}, false},
+		{"an open project", BoardDirectSide{ffCoA, hub}, BoardDirectSide{ffOpen, owner}, false},
+		{"the global scope", BoardDirectSide{ffCoA, hub}, BoardDirectSide{"", owner}, false},
+		{"another family", BoardDirectSide{ffCoA, hub}, BoardDirectSide{ffOtherA, owner}, false},
+		{"two families", BoardDirectSide{ffCoA, hub}, BoardDirectSide{ffLabA, lab}, false},
+		{"the other family's own board_direct", BoardDirectSide{ffLabA, lab}, BoardDirectSide{ffLabB, owner}, true},
+		{"a member of another family's entry", BoardDirectSide{ffLabA, lab}, BoardDirectSide{ffLabB, member}, false},
+	} {
+		got, err := BoardDirectUnit(ctx, db, tc.from, tc.to)
+		require.NoError(t, err, tc.name)
+		require.Equal(t, tc.want, got, tc.name)
+	}
+	// With no policy, nobody's board_direct is set.
+	got, err := BoardDirectUnit(context.Background(), db, BoardDirectSide{ffCoA, hub}, BoardDirectSide{ffCoB, owner})
+	require.NoError(t, err)
+	require.False(t, got)
 }

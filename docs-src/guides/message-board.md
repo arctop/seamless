@@ -56,7 +56,7 @@ message is addressed one of three ways:
 | `to` | Who it reaches |
 |---|---|
 | A session name or ULID | That live session, if it is one of your account's |
-| A session name or ULID, under [`board_direct`](#addressing-across-accounts-board_direct) | That live session of another account, if both sessions work in plain members of the family whose entry sets `board_direct` |
+| A session name or ULID, under [`board_direct`](#addressing-across-accounts-board_direct) | That live session of another account, if both sessions work in plain members of the family whose entry sets `board_direct`, and both accounts reach both projects |
 | `channel:<name>` | Every live member of a channel this session belongs to |
 | Nothing, with `reply_to` | The sender of the message `reply_to` names |
 
@@ -109,6 +109,12 @@ peer_auth:
 - The other way round, any account's session in a plain member may name the
   hub's sessions in plain members the same way, by the name the hub's
   briefing shows (`_example_hub:cc/...`) or its ULID.
+- **Each account must reach both projects** by its own entry: a restricted
+  account's entry names `example-co` as its family and excludes neither
+  project. Yours always does. So one entry's `board_direct` never widens
+  another's: the hub names no session of an account whose `exclude` lists the
+  hub's project, and a session in a project the hub's entry excludes does not
+  name the hub's.
 - The message is still judged by its [edge](#what-may-go-where), at the post
   and again at delivery: between two plain members that is `free`, narrowed to
   typed messages when the sender's conversation holds content the recipient's
@@ -116,14 +122,20 @@ peer_auth:
 - Every other name of another account's session answers exactly as a session
   that does not exist: one in a compartment of the family, one outside the
   family, one in the global scope, one that has ended, one in a project the
-  sender's account does not reach, and any name while the sender works in a
-  compartment. Like a missing name, such a refusal records no event. Your own
-  account's sessions are addressed as always, so a hub's session may still
-  send its own session in a compartment the control messages the edge lets
-  through.
+  sender's account does not reach, one whose account does not reach the
+  sender's project, and any name while the sender works in a compartment.
+  Like a missing name, such a refusal records no event. Your own account's
+  sessions are addressed as always, so a hub's session may still send its own
+  session in a compartment the control messages the edge lets through.
 - The block a recipient is shown still names the sender's account, and its
   session stays `hidden` to another account; a reply goes by `reply_to`, as
   before.
+- A thread `board_direct` began stays inside the plain members. A reply or
+  correction in it, at any depth, is judged as a name is. Once either session
+  has moved into a compartment or out of the family, the reply answers as a
+  session that is no longer live, and a message of the thread still waiting
+  for that session is not shown to it (`board.refused`, `edge_changed`). A
+  thread a channel began replies as before.
 
 The honest limit: inside that unit, a name now tells the sender whether a live
 session of that name works there. An agent's own session name carries its

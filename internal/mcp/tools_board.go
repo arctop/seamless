@@ -293,10 +293,11 @@ func (s *Server) handleBoardPost(ctx context.Context, req mcp.CallToolRequest) (
 		}
 		msg.ToKind, msg.ToChannel, recipients = store.BoardToChannel, ch.ID, n
 	} else {
-		recipient, err := s.boardRecipient(ctx, actor.session, to, replied)
+		recipient, direct, err := s.boardRecipient(ctx, actor.session, to, replied)
 		if err != nil {
 			return errResult(tool, err)
 		}
+		msg.Direct = direct
 		toName = s.boardNamer(ctx, actor.session.ID).session(recipient.ID)
 		edge, err := s.boardEdge(ctx, sender, boardParty{session: recipient, home: recipient.ProjectSlug})
 		if err != nil {
@@ -409,11 +410,14 @@ func (s *Server) boardRefProject(ctx context.Context, id string) (string, bool, 
 // answer exactly as a missing session: naming a session is no way to learn
 // what exists elsewhere (M8) -- unless board_direct addresses it
 // (boardDirectRecipient), inside one family's plain members. With ref "" it
-// is the session replied answers (boardReplyRecipient).
+// is the session replied answers (boardReplyRecipient). The bool reports a
+// recipient board_direct addressed, or a reply in a thread it began: the post
+// carries the mark (store.BoardMessage.Direct).
 func (s *Server) boardRecipient(ctx context.Context, sender core.Session, ref string,
-	replied *store.BoardMessage) (core.Session, error) {
+	replied *store.BoardMessage) (core.Session, bool, error) {
 	if ref == "" && replied != nil {
-		return s.boardReplyRecipient(ctx, sender, *replied)
+		recipient, err := s.boardReplyRecipient(ctx, sender, *replied)
+		return recipient, replied.Direct, err
 	}
 	missing := fmt.Errorf("no session %q: to takes a live session's name (cc/<id>, cx/<id>, sess/...) or ULID, "+
 		"or channel:<name>", ref)
@@ -423,25 +427,26 @@ func (s *Server) boardRecipient(ctx context.Context, sender core.Session, ref st
 	case errors.As(err, &refusal):
 		ok = false // another principal's session
 	case err != nil:
-		return core.Session{}, err
+		return core.Session{}, false, err
 	}
 	if !ok || access.Locked(ctx, sess.ProjectSlug) {
 		direct, found, err := s.boardDirectRecipient(ctx, sender, ref)
 		switch {
 		case err != nil:
-			return core.Session{}, err
+			return core.Session{}, false, err
 		case found:
-			return direct, nil
+			return direct, true, nil
 		}
-		return core.Session{}, missing
+		return core.Session{}, false, missing
 	}
 	switch {
 	case sess.ID == sender.ID:
-		return core.Session{}, errors.New("to names this session itself")
+		return core.Session{}, false, errors.New("to names this session itself")
 	case sess.Status != core.SessionActive:
-		return core.Session{}, fmt.Errorf("session %s is %s, not active: the board reaches only a live session", ref, sess.Status)
+		return core.Session{}, false, fmt.Errorf("session %s is %s, not active: the board reaches only a live session",
+			ref, sess.Status)
 	}
-	return sess, nil
+	return sess, false, nil
 }
 
 // boardDirectRecipient is the session ref names when board_direct lets the
@@ -451,25 +456,15 @@ func (s *Server) boardRecipient(ctx context.Context, sender core.Session, ref st
 // lets any account's sessions name its own, while both sessions work in plain
 // members of that entry's family. The session is found by its stored name
 // (store.SessionByStoredName: the owner's cc/..., another account's
-// <account>:cc/...) or its ULID, and is used only when all of these hold at
-// this request:
-//
-//   - it is another principal's: the caller's own sessions keep sessionByRef's
-//     rules, so one this connection may not reach stays missing;
-//   - it is active, and not the sender;
-//   - its project is one this connection reaches and not locked to it;
-//   - the two homes are plain members of one fenced family, the board_direct
-//     family of the sender's account or of the recipient's
-//     (store.BoardDirectUnit, beside the edge: the tool judges no fence).
-//
-// found is false otherwise, and the caller then answers exactly as for a
-// missing session. The unit is judged even for a name that matches nothing,
-// so that answer costs what any other does. With no board_direct entry in the
-// policy it looks nothing up: addressing is exactly as before. What the
-// message may be stays the edge's (boardEdge), judged after this and again at
-// delivery.
+// <account>:cc/...) or its ULID, and is used only when boardDirectReaches
+// says so at this request. found is false otherwise, and the caller then
+// answers exactly as for a missing session. The unit is judged even for a name
+// that matches nothing, so that answer costs what any other does. With no
+// board_direct entry in the policy it looks nothing up: addressing is exactly
+// as before. What the message may be stays the edge's (boardEdge), judged
+// after this and again at delivery.
 func (s *Server) boardDirectRecipient(ctx context.Context, sender core.Session, ref string) (core.Session, bool, error) {
-	if !access.BoardDirectOn(ctx) || !features.Enabled(s.effectiveFeatures(ctx), features.FamilyFences) {
+	if !s.boardDirectOn(ctx) {
 		return core.Session{}, false, nil
 	}
 	sess, found, err := store.SessionByStoredName(ctx, s.cfg.DB, ref)
@@ -479,27 +474,51 @@ func (s *Server) boardDirectRecipient(ctx context.Context, sender core.Session, 
 	if err != nil {
 		return core.Session{}, false, err
 	}
-	var families []string
-	if family, ok := access.BoardDirectFamily(ctx); ok {
-		families = append(families, family)
+	if !found {
+		sess = core.Session{} // judged all the same, with no home
 	}
-	home := ""
-	if found {
-		home = sess.ProjectSlug
-		if family, ok := access.AccountBoardDirectFamily(ctx, sess.Account); ok {
-			families = append(families, family)
-		}
-	}
-	unit, err := store.BoardDirectUnit(ctx, s.cfg.DB, sender.ProjectSlug, home, families...)
-	if err != nil {
+	ok, err := s.boardDirectReaches(ctx, sender, sess)
+	if err != nil || !found || !ok {
 		return core.Session{}, false, err
 	}
-	ok := found && unit && !access.SessionAccountOK(ctx, sess.Account) && sess.ID != sender.ID &&
-		sess.Status == core.SessionActive && access.Visible(ctx, home) && !access.Locked(ctx, home)
-	if !ok {
-		return core.Session{}, false, nil
-	}
 	return sess, true, nil
+}
+
+// boardDirectOn reports whether board_direct may address anything at all: a
+// board_direct entry in the policy, and family_fences on.
+func (s *Server) boardDirectOn(ctx context.Context) bool {
+	return access.BoardDirectOn(ctx) && features.Enabled(s.effectiveFeatures(ctx), features.FamilyFences)
+}
+
+// boardDirectReaches reports whether board_direct lets sender address sess
+// now, as a name does and as a reply in a thread board_direct began does
+// (DA-T7a B1): all of these hold at this request.
+//
+//   - board_direct is on (boardDirectOn);
+//   - sess is another principal's: the caller's own sessions keep
+//     sessionByRef's rules, so one this connection may not reach stays
+//     missing;
+//   - it is active, and not the sender;
+//   - its project is one this connection reaches and not locked to it;
+//   - the two sessions form the unit (store.BoardDirectUnit, beside the edge:
+//     the tool judges no fence): their homes are plain members of one fenced
+//     family, the board_direct family of one of their accounts' entries, and
+//     each account's own rule reaches both homes.
+//
+// The unit is read even for a zero sess (a name that matched nothing).
+func (s *Server) boardDirectReaches(ctx context.Context, sender, sess core.Session) (bool, error) {
+	if !s.boardDirectOn(ctx) {
+		return false, nil
+	}
+	home := sess.ProjectSlug
+	unit, err := store.BoardDirectUnit(ctx, s.cfg.DB,
+		store.BoardDirectSide{Home: sender.ProjectSlug, Account: sender.Account},
+		store.BoardDirectSide{Home: home, Account: sess.Account})
+	if err != nil {
+		return false, err
+	}
+	return unit && sess.ID != "" && !access.SessionAccountOK(ctx, sess.Account) && sess.ID != sender.ID &&
+		sess.Status == core.SessionActive && access.Visible(ctx, home) && !access.Locked(ctx, home), nil
 }
 
 // boardReplyRecipient is the session a reply with no to answers: the sender of
@@ -508,7 +527,10 @@ func (s *Server) boardDirectRecipient(ctx context.Context, sender core.Session, 
 // channel, a reply is the way to reach another account's session, never its
 // name (M8), and the edge back is judged afresh like any other (E22). A
 // session that is no longer live, or that works in a project locked to this
-// connection, answers alike.
+// connection, answers alike. So does one at the other end of a thread
+// board_direct began (m.Direct) once the two no longer form its unit
+// (boardDirectReaches; DA-T7a B1): such a thread exists only because they
+// did, and a reply in it neither reaches the session nor tells where it went.
 func (s *Server) boardReplyRecipient(ctx context.Context, sender core.Session, m store.BoardMessage) (core.Session, error) {
 	id := m.Sender.Session
 	if id == sender.ID {
@@ -524,6 +546,15 @@ func (s *Server) boardReplyRecipient(ctx context.Context, sender core.Session, m
 	case err != nil:
 		return core.Session{}, err
 	case !found || sess.Status != core.SessionActive || access.Locked(ctx, sess.ProjectSlug):
+		return core.Session{}, gone
+	case !m.Direct:
+		return sess, nil
+	}
+	ok, err := s.boardDirectReaches(ctx, sender, sess)
+	switch {
+	case err != nil:
+		return core.Session{}, err
+	case !ok:
 		return core.Session{}, gone
 	}
 	return sess, nil

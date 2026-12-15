@@ -73,7 +73,7 @@ type reachRule struct {
 	// other rule. compartments, control and open are its lists, sorted,
 	// tighten whether it may confirm the family's pure tightenings, and
 	// boardDirect whether its sessions and other accounts' name each other on
-	// the board inside the family's plain members (BoardDirectFamily).
+	// the board inside the family's plain members (AccountBoardDirectFamily).
 	family       string
 	compartments []string
 	control      []string
@@ -457,33 +457,17 @@ func TightenFamily(ctx context.Context) (string, bool) {
 	return v.TightenFamily()
 }
 
-// BoardDirectFamily returns the fenced family whose plain members v's
-// sessions may address other accounts' sessions in by name on the message
-// board -- a family-shaped entry with board_direct: true (plan
-// dispatcher-hub, DA-T5) -- and whether it may. It names no project: whether
-// two sessions' homes are plain members of that family is the store's
-// (store.BoardDirectUnit), judged at each post.
-func (v View) BoardDirectFamily() (string, bool) {
-	rule, known := v.rule()
-	if !known || !rule.familyShaped() || !rule.boardDirect {
-		return "", false
-	}
-	return rule.family, true
-}
-
-// BoardDirectFamily is View.BoardDirectFamily for the View in ctx.
-func BoardDirectFamily(ctx context.Context) (string, bool) {
-	v, _ := FromContext(ctx)
-	return v.BoardDirectFamily()
-}
-
-// AccountBoardDirectFamily is BoardDirectFamily for the restricted account
-// labeled account (core.Session.Account: its name on this machine, or
-// "<name>@<relay>" on a relay's computer) under the policy of the View in
-// ctx: the family whose plain members any session may address that
-// account's sessions in by name. It is false for the owner (""), for an
-// account the policy does not list, for one serve disabled, and with no
-// policy (peer_auth off).
+// AccountBoardDirectFamily returns the fenced family whose plain members the
+// restricted account labeled account (core.Session.Account: its name on this
+// machine, or "<name>@<relay>" on a relay's computer) addresses other
+// accounts' sessions in by name on the message board, and they its -- a
+// family-shaped entry with board_direct: true (plan dispatcher-hub, DA-T5) --
+// under the policy of the View in ctx, and whether it does. It names no
+// project: whether two sessions' homes are plain members of that family, and
+// both accounts' own rules reach both, is the store's (store.BoardDirectUnit),
+// judged at each post, at a reply in its thread and at delivery. It is false
+// for the owner (""), for an account the policy does not list, for one serve
+// disabled, and with no policy (peer_auth off).
 func AccountBoardDirectFamily(ctx context.Context, account string) (string, bool) {
 	v, _ := FromContext(ctx)
 	if v.policy == nil || account == "" {
@@ -493,28 +477,74 @@ func AccountBoardDirectFamily(ctx context.Context, account string) (string, bool
 }
 
 func (p *Policy) boardDirectFamilyOf(account string) (string, bool) {
-	of := func(accts map[uint32]Account, rules map[uint32]reachRule, disabled map[uint32]bool) (string, bool, bool) {
+	r, ok := p.ruleOfAccount(account)
+	if !ok || !r.familyShaped() || !r.boardDirect {
+		return "", false
+	}
+	return r.family, true
+}
+
+// ruleOfAccount is the reach rule of the restricted account labeled account
+// (core.Session.Account), found by its label on this machine or on a relay's
+// computer, and whether the policy holds it and serve has not disabled it.
+func (p *Policy) ruleOfAccount(account string) (reachRule, bool) {
+	of := func(accts map[uint32]Account, rules map[uint32]reachRule, disabled map[uint32]bool) (reachRule, bool, bool) {
 		for uid, a := range accts {
 			if a.Name != account {
 				continue
 			}
-			r := rules[uid]
-			if disabled[uid] || !r.familyShaped() || !r.boardDirect {
-				return "", false, true
+			if disabled[uid] {
+				return reachRule{}, false, true
 			}
-			return r.family, true, true
+			return rules[uid], true, true
 		}
-		return "", false, false
+		return reachRule{}, false, false
 	}
-	if family, ok, listed := of(p.restricted, p.rules, p.disabled); listed {
-		return family, ok
+	if r, ok, listed := of(p.restricted, p.rules, p.disabled); listed {
+		return r, ok
 	}
 	for _, rp := range p.relays {
-		if family, ok, listed := of(rp.restricted, rp.rules, rp.disabled); listed {
-			return family, ok
+		if r, ok, listed := of(rp.restricted, rp.rules, rp.disabled); listed {
+			return r, ok
 		}
 	}
-	return "", false
+	return reachRule{}, false
+}
+
+// AccountReachesPlainMembers reports whether the account labeled account
+// (core.Session.Account) reaches each of projects, plain members of the fenced
+// family family, by its own entry's rule under the policy of the View in ctx
+// (plan dispatcher-hub, DA-T7a B2): the owner's account ("") always does; a
+// restricted account does when its entry is family-shaped with that family
+// and excludes none of them, and none of them is locked -- the plain members
+// its reach draws from that family (WithReachStates), judged without a
+// request of its own. Whether each project is a plain member of family now is
+// the caller's to have judged (store.BoardDirectUnit). It is false for an
+// account the policy does not list, for one serve disabled, for any other
+// rule, and for a restricted account with no policy.
+//
+// board_direct judges both sessions' accounts by it, so a session's text never
+// reaches an account whose own rule does not reach the project it was written
+// in, nor comes from a project that account's rule does not reach -- whichever
+// side's entry set board_direct.
+func AccountReachesPlainMembers(ctx context.Context, account, family string, projects ...string) bool {
+	if account == "" {
+		return true
+	}
+	v, _ := FromContext(ctx)
+	if v.policy == nil || family == "" {
+		return false
+	}
+	r, ok := v.policy.ruleOfAccount(account)
+	if !ok || !r.familyShaped() || r.family != family {
+		return false
+	}
+	for _, slug := range projects {
+		if slug == "" || r.exclude[slug] || v.policy.ownerLocked[slug] {
+			return false
+		}
+	}
+	return true
 }
 
 // BoardDirectOn reports whether the policy of the View in ctx lists any

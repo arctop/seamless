@@ -347,7 +347,8 @@ as a session that does not exist, as a session or channel you cannot see does.
 The one exception is a family-shaped restricted entry that sets
 <a href="../../../guides/message-board/#addressing-across-accounts-board_direct"><code>board_direct</code></a>:
 its sessions and any account's name each other while both work in plain
-members of its family, and every message is still judged by the edge.
+members of its family that both accounts reach, a reply in a thread it began
+goes only while that holds, and every message is still judged by the edge.
 A refused post says why in words that name no project, and is recorded as a
 <a href="#events-for-monitors"><code>board.refused</code></a> event with reason <code>fence</code> or <code>type</code>;
 with <a href="../../../guides/write-screening/">write screening</a> on, it is also recorded as an
@@ -628,7 +629,7 @@ channel's name or the refs.</p>
 </tr>
 <tr>
 <td><code>edge_changed</code></td>
-<td>a message whose edge no longer let it through when it was delivered: taken, never shown</td>
+<td>a message whose edge no longer let it through when it was delivered, or one <code>board_direct</code> addressed whose two sessions no longer shared the family's plain members: taken, never shown</td>
 <td><code>auth</code>, <code>medium</code>, <code>blocked</code></td>
 </tr>
 <tr>

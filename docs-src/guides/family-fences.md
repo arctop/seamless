@@ -319,8 +319,8 @@ peer_auth:
 - **`control`** and **`tighten`** are below.
 - **`board_direct`** lets the account's sessions and any account's address
   each other by name on the [message board](/guides/message-board/#addressing-across-accounts-board_direct)
-  while both work in plain members of the family. What a message may be is
-  still the board's edge.
+  while both work in plain members of the family that both accounts' own
+  entries reach. What a message may be is still the board's edge.
 
 `compartments`, `control`, `open`, `open_read`, `tighten` and `board_direct`
 need `family`; `only` never goes with `family` or `open_read`; a project is
