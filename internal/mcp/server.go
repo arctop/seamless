@@ -622,6 +622,12 @@ func (s *Server) Handler() http.Handler {
 		if proc := strings.TrimSpace(r.Header.Get(AgentProcessHeader)); agentproc.Valid(proc) {
 			ctx = context.WithValue(ctx, agentProcessKey{}, proc)
 		}
+		// The seam CLI, said on every request so a daemon restart, which
+		// forgets the client name its initialize gave, cannot turn its
+		// connection into an agent's (claim_notice.go, fromSeamCLI).
+		if strings.TrimSpace(r.Header.Get(ClientHeader)) == SeamCLIClient {
+			ctx = context.WithValue(ctx, seamCLIHeaderKey{}, true)
+		}
 		transport.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

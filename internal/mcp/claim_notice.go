@@ -21,10 +21,11 @@ import (
 	"github.com/arctop/seamless/internal/store"
 )
 
-// seamCLIClient is the client name the seam CLI initializes with
-// (cmd/seam/main.go, dialWith). The CLI prints a result's first text item and
-// nothing after it.
-const seamCLIClient = "seam-cli"
+// SeamCLIClient is the client name the seam CLI initializes with, and says
+// again in ClientHeader on every request (cmd/seam/main.go, dialWith; a test
+// there pins its copy). The CLI prints a result's first text item and nothing
+// after it.
+const SeamCLIClient = "seam-cli"
 
 // claimNoticeMiddleware appends the notices of the claims the call's session
 // lost to its result, one text item each, after the handler's own. The session
@@ -37,8 +38,9 @@ const seamCLIClient = "seam-cli"
 // CLI shows only a result's first text item, so a notice there would be spent
 // unread, and the agent's next prompt or tool call carries it instead. It is
 // told how many wait instead (markPendingNotices), which is how
-// `seam task wait` wakes a session that has something waiting. With none
-// pending it costs one indexed read.
+// `seam task wait` wakes a session that has something waiting, and the result
+// is marked as the CLI's (SeamCLIMetaKey). With none pending it costs one
+// indexed read.
 func (s *Server) claimNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		res, err := next(ctx, req)
@@ -69,6 +71,28 @@ func (s *Server) claimNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 	}
 }
 
+// ClientHeader names the seam CLI on every request its connection sends
+// (cmd/seam's dial), beside the client name it gives at initialize. mcp-go
+// keeps that name in memory, per MCP session, so a daemon restart forgets it
+// while the session id, which is stateless, still works: a seam connection
+// that outlives a restart (a seam task wait or board wait polling across an
+// update) would pass for an agent's, be told no counts and be handed the
+// notices it never shows. The header comes with every request, so a
+// restarted daemon still knows the connection. Like the client name it is
+// the caller's own word, and it can only cost the caller its notices: the
+// counts it buys are the identified session's, as any call's notices are.
+const ClientHeader = "X-Seamless-Client"
+
+type seamCLIHeaderKey struct{}
+
+// SeamCLIMetaKey marks a result the daemon answered as the seam CLI's: the
+// counts are said (an absent one is zero) and no notice or message is in
+// it. A wait cannot trust an unmarked answer to count -- a daemon older than
+// the mark and ClientHeader knows the CLI only by its initialize, which a
+// restart forgets -- so it dials afresh for its next poll (cmd/seam's
+// waitConn).
+const SeamCLIMetaKey = "seamless/seam_cli"
+
 // PendingNoticesMetaKey is the _meta key under which a seam CLI call's result
 // says how many notices wait for the session the call identified. Only a
 // count travels -- never a notice's words, which only the agent's own prompt
@@ -82,8 +106,10 @@ const PendingNoticesMetaKey = "seamless/pending_notices"
 // binding): never the ambient fallback, which would wake a wait in one
 // terminal for another agent's notices. With the message board on, the
 // messages waiting for it count as notices, and are counted again on their
-// own under PendingMessagesMetaKey. The count claims nothing.
+// own under PendingMessagesMetaKey. The count claims nothing. Every result
+// it is given is marked as the CLI's (SeamCLIMetaKey), counts or none.
 func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult) {
+	setMeta(res, SeamCLIMetaKey, true)
 	sessionID := s.identifiedSession(ctx)
 	if sessionID == "" || res.IsError {
 		return
@@ -105,16 +131,21 @@ func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult
 	if n+messages == 0 {
 		return
 	}
+	setMeta(res, PendingNoticesMetaKey, n+messages)
+	if messages > 0 {
+		setMeta(res, PendingMessagesMetaKey, messages)
+	}
+}
+
+// setMeta puts val under key in res's _meta.
+func setMeta(res *mcp.CallToolResult, key string, val any) {
 	if res.Meta == nil {
 		res.Meta = &mcp.Meta{}
 	}
 	if res.Meta.AdditionalFields == nil {
 		res.Meta.AdditionalFields = map[string]any{}
 	}
-	res.Meta.AdditionalFields[PendingNoticesMetaKey] = n + messages
-	if messages > 0 {
-		res.Meta.AdditionalFields[PendingMessagesMetaKey] = messages
-	}
+	res.Meta.AdditionalFields[key] = val
 }
 
 // identifiedSession is the session a call is credited to by identification
@@ -134,10 +165,14 @@ func (s *Server) identifiedSession(ctx context.Context) string {
 	return ""
 }
 
-// fromSeamCLI reports whether the call's connection is the seam CLI's, by the
-// name its client gave at initialize. A connection that names none -- one a
-// daemon restart left without its initialize -- is not.
+// fromSeamCLI reports whether the call's connection is the seam CLI's: by the
+// header its every request carries (ClientHeader), or by the name its client
+// gave at initialize. A connection that says neither -- an older seam's that
+// a daemon restart left without its initialize -- is not.
 func fromSeamCLI(ctx context.Context) bool {
+	if named, _ := ctx.Value(seamCLIHeaderKey{}).(bool); named {
+		return true
+	}
 	info, ok := mcpserver.ClientSessionFromContext(ctx).(mcpserver.SessionWithClientInfo)
-	return ok && info.GetClientInfo().Name == seamCLIClient
+	return ok && info.GetClientInfo().Name == SeamCLIClient
 }

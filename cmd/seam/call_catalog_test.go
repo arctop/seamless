@@ -34,6 +34,7 @@ func TestCallTools_MatchTheCatalog(t *testing.T) {
 func TestPendingNoticesMetaKey_MatchesTheServers(t *testing.T) {
 	require.Equal(t, mcp.PendingNoticesMetaKey, pendingNoticesMetaKey)
 	require.Equal(t, mcp.PendingMessagesMetaKey, pendingMessagesMetaKey, "seam board wait's")
+	require.Equal(t, mcp.SeamCLIMetaKey, seamCLIMetaKey, "the waits' mark")
 }
 
 // seam doctor mirrors the server's tool counts without importing its package
