@@ -4,15 +4,18 @@
 -- the warrant's own project, title, body and plan params -- in an open
 -- project its config lists (store.FileTask).
 --
--- On tasks, the filing's record, set once at creation and never changed:
+-- On tasks, the filing's record, set at creation:
 --
 --   filed_warrant  the warrant whose params the task is, "" for every task no
 --                  executor filed. At most one task per warrant: the unique
 --                  index below is the store's half of "once per warrant".
---   filed_for      the requesting session as the warrant names it (its name,
---                  else its id): Seamless identified it when the warrant was
---                  filed, never from an argument.
---   filed_via      the owner's file_tasks label for the channel.
+--                  Never changed.
+--   filed_for      the requesting session's id as the warrant's record holds
+--                  it, never its name (which the requester chooses): Seamless
+--                  identified it when the warrant was filed, never from an
+--                  argument. Cleared once the task's title or body changes
+--                  after the filing, when the mark says "edited since filing".
+--   filed_via      the owner's file_tasks label for the channel. Never changed.
 --
 -- On warrants, held: the label the requesting conversation held when it
 -- filed the warrant (a JSON array of label entries -- fenced projects, a

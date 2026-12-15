@@ -782,7 +782,8 @@ func taskJSON(t core.Task) map[string]any {
 		j["updated_account"] = t.UpdatedAccount
 	}
 	// A task a warrant executor filed for a requester (tasks_file) says so:
-	// "filed via <label> for <session>". Every other task carries no key.
+	// "filed via <label> for <session id>", or "filed via <label>, edited
+	// since filing" once its words changed. Every other task carries no key.
 	if t.Filed.Set() {
 		j[taskFiledKey] = filedJSON(t.Filed)
 	}

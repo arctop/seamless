@@ -713,9 +713,14 @@ type Task struct {
 
 // TaskFiling records a task a warrant executor filed for a requester
 // (tasks_file; plan dispatcher-hub, S2): the warrant whose params the task is,
-// the requesting session as the warrant names it (Seamless-verified, never an
-// argument), and the owner's label for the channel it came through. A task
-// carries one from its creation or never.
+// the requesting session by its id as the warrant's record names it
+// (Seamless-minted and Seamless-verified: never the session's name, which the
+// requester may choose, and never an argument), and the owner's label for the
+// channel it came through. A task carries one from its creation or never.
+//
+// The mark vouches only for the warrant's own words: once the task's title or
+// body changes after the filing, For is cleared (store.UpdateTask) and the
+// mark says the task was edited since (Edited), while Warrant and Via stay.
 type TaskFiling struct {
 	Warrant string `json:"warrant,omitempty"`
 	For     string `json:"for,omitempty"`
@@ -725,11 +730,19 @@ type TaskFiling struct {
 // Set reports whether the task was filed through tasks_file.
 func (f TaskFiling) Set() bool { return f.Warrant != "" }
 
-// Line is the filing as one phrase: "filed via <label> for <session>", "" for
-// a task no executor filed.
+// Edited reports whether the task's title or body changed after its filing,
+// so its words are no longer only the warrant's.
+func (f TaskFiling) Edited() bool { return f.Set() && f.For == "" }
+
+// Line is the filing as one phrase: "filed via <label> for <session id>",
+// "filed via <label>, edited since filing" once its words changed, "" for a
+// task no executor filed.
 func (f TaskFiling) Line() string {
-	if !f.Set() {
+	switch {
+	case !f.Set():
 		return ""
+	case f.Edited():
+		return "filed via " + f.Via + ", edited since filing"
 	}
 	return "filed via " + f.Via + " for " + f.For
 }

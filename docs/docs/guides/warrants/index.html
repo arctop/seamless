@@ -709,14 +709,18 @@ not receipt by itself</strong>, so a filed warrant stays claimed until the guard
 does.</li>
 </ol>
 <p>Seamless refuses the filing unless the guard claimed the warrant and has not
-sent its receipt, the action is one of <code>actions</code>, no task was filed for the
-warrant before (a warrant files one task, once), the destination is in <code>into</code>
-and <strong>at that request</strong> is open, not locked and in no fenced family, the title
-and body are within their limits, and, with <code>under</code> set, a valid signed chain
-covers the destination. Each refusal carries a fixed reason code, the same
+sent its receipt, the warrant has not expired, the action is one of <code>actions</code>,
+no task was filed for the warrant before (a warrant files one task, once), the
+destination is in <code>into</code> and <strong>at that request</strong> is open, not locked and in no
+fenced family, the title and body are within their limits, and, with <code>under</code>
+set, a valid signed chain covers the destination. Each refusal carries a fixed reason code, the same
 closed set
 <a href="../../guides/verify-a-warrant/#filing-tasks">the executor's page lists</a>. A project
 fenced or locked between the claim and the filing refuses it.</p>
+<p><strong>A claim is not a standing credential.</strong> A claimed warrant files its task
+before the warrant's expiry or not at all (<code>expired</code>): a guard that claims a
+request and files it a month later is refused, and turns the request down
+with a <code>refused</code> receipt instead. The requester asks again.</p>
 <p><strong>With <code>under</code> set, the first refusal after setup usually means the standing
 warrant is not signed yet.</strong> Until you sign the chain, or once it lapses or you
 revoke it, every filing is refused with <code>no_valid_chain</code>. That is the design: a
@@ -725,9 +729,18 @@ warrant.</p>
 <p><strong>The filed task</strong> is an ordinary open step in its project, with these marks:</p>
 <ul>
 <li>its creator is the executor, <code>executor:guard</code>;</li>
-<li>it shows <strong>filed via example-co guard for cc/...</strong> on its console page and
-in its JSON (<code>filed</code>: the label, the requesting session, the warrant), the
-session read from the warrant's record, never from an argument;</li>
+<li>it shows <strong>filed via example-co guard for 01K...</strong> on its console page and
+in its JSON (<code>filed</code>: the label, the requesting session, the warrant). The
+session is named by its id, read from the warrant's record, never from an
+argument and never by its name: a session's name is the requester's to
+choose, so it could carry words into the destination that no guard checked;</li>
+<li>its mark vouches only for the warrant's own words. While a proposed filing
+waits for your approval, a change of its title or body is refused, by any
+writer, you included: approve it or drop it first. Once approved, or in a
+destination that is not <code>proposed</code>, the task is an ordinary task anyone who
+writes there may edit, and the first change of its title or body drops the
+requesting session from the mark, which then reads <strong>filed via example-co
+guard, edited since filing</strong> (<code>filed.edited</code> in its JSON);</li>
 <li>it carries a <a href="../../concepts/project-isolation/#provenance-stamps">provenance stamp</a> for what the
 requesting conversation held when it asked, the family's label or its fenced
 projects, with the warrant's id as the stamp's reference;</li>
@@ -932,9 +945,10 @@ parameters, target values, justification, receipt detail or references.</p>
 </div>
 <p>A refused requester or executor is <code>access.refused</code>, with surface
 <code>warrant_request</code> or <code>warrant_executor</code>. A refused filing is <code>access.refused</code>
-with surface <code>tasks_file</code>, its reason code as <code>reason</code>, the <code>executor</code> and the
-<code>warrant_id</code>, and never the refusal's sentence: a monitor sees attempts as well
-as filings. A <code>task.filed</code> frame never holds the task's title or body.</p>
+with surface <code>tasks_file</code>, its reason code as <code>reason</code>, the <code>executor</code> and,
+when the guard's call named a stored warrant, its <code>warrant_id</code>. Never the
+refusal's sentence, and never the guard's argument as it sent it: a monitor
+sees attempts as well as filings. A <code>task.filed</code> frame never holds the task's title or body.</p>
 <h2 id="limits">What it does not promise</h2>
 <ul>
 <li><strong>Seamless never executes.</strong> It records, renders and refuses claims. Whether
