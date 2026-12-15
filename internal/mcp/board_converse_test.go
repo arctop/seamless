@@ -166,6 +166,14 @@ func TestBoardConverse_HeardTabStaysConfined(t *testing.T) {
 	refusals, err := events.NewRecorder(r.db).ProjectEvents(r.ctx, bcApp, []core.EventKind{core.EventBoardRefused}, nil, 50)
 	require.NoError(t, err)
 	require.True(t, slicesContainsReason(refusals, "converse"), "board.refused records the converse reason")
+	var request []core.Event
+	for _, e := range refusals {
+		if e.Payload["tool"] == mcpserver.BoardConversationTool {
+			request = append(request, e)
+		}
+	}
+	require.Len(t, request, 1, "the refused conversation request is recorded apart from the refused posts")
+	require.Equal(t, "converse", request[0].Payload["reason"])
 
 	r.say(talker, id, "thanks")
 	_, err = r.svc.CloseConversation(r.ctx, id, "daemon", "", nil)

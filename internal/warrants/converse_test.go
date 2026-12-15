@@ -55,7 +55,7 @@ func TestRequest_ConverseHeardTabRequestsNoWarrant(t *testing.T) {
 	}
 	got := r.refusedPayloads()
 	require.Len(t, got, before+1, "an access.refused, coalesced per session and reason")
-	require.Equal(t, RefusedRequester, got[len(got)-1]["reason"])
+	require.Equal(t, RefusedConverse, got[len(got)-1]["reason"], "a code of its own, not an unlisted requester's")
 
 	// The request's own clearance confines too, whichever session it names.
 	g, err := store.SessionClearance(r.ctx, r.db, r.home, r.clock.Now())

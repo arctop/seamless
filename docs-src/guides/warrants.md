@@ -531,7 +531,10 @@ parameters, target values, justification, receipt detail or references.
 | `task.filed` | `agent` | `medium` | `success` | the filed task (`item_id`) and its project, `warrant_id`, `executor`, `label`, `catalog`, `warrant_action`, `requester_account`, `requester_session_id`, `content_hash`, `title_bytes`, `body_bytes`, `proposed` |
 
 A refused requester or executor is `access.refused`, with surface
-`warrant_request` or `warrant_executor`. A refused filing is `access.refused`
+`warrant_request` or `warrant_executor` and reason `warrant.requester` or
+`warrant.executor`; a requester whose agent tab talked with a project through
+a restricted entry's [`converse` list](/guides/family-fences/#converse) is
+refused with reason `warrant.converse`, in any catalog. A refused filing is `access.refused`
 with surface `tasks_file`, its reason code as `reason`, the `executor` and,
 when the guard's call named a stored warrant, its `warrant_id`. Never the
 refusal's sentence, and never the guard's argument as it sent it: a monitor

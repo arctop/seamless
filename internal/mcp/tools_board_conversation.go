@@ -164,6 +164,12 @@ func (s *Server) boardConversationRequest(ctx context.Context, req mcp.CallToolR
 		SessionID: actor.session.ID, Project: project, Counterpart: argString(req, "counterpart"),
 		Duration: argString(req, "duration"), Reason: argString(req, "reason"),
 	})
+	if errors.Is(err, approval.ErrConverseConfined) {
+		// Recorded as a post the converse rule refuses is: board.refused
+		// converse, and access.refused board.fence while screening is on.
+		s.recordBoardRefusal(ctx, boardSender{session: actor.session},
+			&boardRefusal{reason: boardRefusedConverse, target: project, tool: tool})
+	}
 	if err != nil {
 		return errResult(tool, err)
 	}

@@ -944,7 +944,10 @@ parameters, target values, justification, receipt detail or references.</p>
 </table>
 </div>
 <p>A refused requester or executor is <code>access.refused</code>, with surface
-<code>warrant_request</code> or <code>warrant_executor</code>. A refused filing is <code>access.refused</code>
+<code>warrant_request</code> or <code>warrant_executor</code> and reason <code>warrant.requester</code> or
+<code>warrant.executor</code>; a requester whose agent tab talked with a project through
+a restricted entry's <a href="../../guides/family-fences/#converse"><code>converse</code> list</a> is
+refused with reason <code>warrant.converse</code>, in any catalog. A refused filing is <code>access.refused</code>
 with surface <code>tasks_file</code>, its reason code as <code>reason</code>, the <code>executor</code> and,
 when the guard's call named a stored warrant, its <code>warrant_id</code>. Never the
 refusal's sentence, and never the guard's argument as it sent it: a monitor

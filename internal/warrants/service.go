@@ -283,7 +283,7 @@ func (s *Service) Request(ctx context.Context, r Request) (Result, error) {
 	if confined, err := s.converseConfined(ctx, sess.ID); err != nil {
 		return Result{}, err
 	} else if confined {
-		s.recordRefused(ctx, RefusedRequester, SurfaceRequest, "warrant_request", r.SessionID)
+		s.recordRefused(ctx, RefusedConverse, SurfaceRequest, "warrant_request", r.SessionID)
 		return Result{}, ErrConverseConfined
 	}
 	return s.file(ctx, r, requestActor{name: name, session: sess, label: sessionLabel(sess), project: sess.ProjectSlug})

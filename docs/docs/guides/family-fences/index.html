@@ -919,9 +919,11 @@ for a sealed project, nowhere it reaches);</li>
 <li>sends nothing on the board anywhere but into that project: not to a session
 at home, not to a channel, not into another conversation
 (<code>board.refused</code>, reason <code>converse</code>);</li>
-<li>asks for no conversation into another project;</li>
-<li>requests no warrant, in any catalog, and a warrant it asked before is
-refused when an executor files it (<code>tasks_file</code> code <code>converse</code>).</li>
+<li>asks for no conversation into another project (<code>board.refused</code>, reason
+<code>converse</code>, tool <code>board_conversation</code>);</li>
+<li>requests no warrant, in any catalog (<code>access.refused</code>, reason
+<code>warrant.converse</code>), and a warrant it asked before is refused when an
+executor files it (<code>tasks_file</code> code <code>converse</code>).</li>
 </ul>
 <p>None of this ends when the conversation does: with no release, what the tab
 heard stays with it. Start a new agent tab for the next piece of work, one tab

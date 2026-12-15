@@ -677,7 +677,7 @@ frames carries <code>reach</code> <code>converse</code>.</p>
 </tr>
 <tr>
 <td><code>converse</code></td>
-<td>a post anywhere but into the project of a converse conversation the sending tab heard - a session at home, a channel, another conversation - during that conversation or after it</td>
+<td>a post anywhere but into the project of a converse conversation the sending tab heard - a session at home, a channel, another conversation - during that conversation or after it; and, with <code>tool</code> <code>board_conversation</code>, that tab's request for a conversation into another project</td>
 <td><code>auth</code>, <code>medium</code>, <code>blocked</code></td>
 </tr>
 </tbody>
@@ -691,8 +691,9 @@ close <code>auth</code>, <code>low</code>; its expiry <code>agent</code>, <code>
 requester's words or a message's text, and the <code>tool.call</code> of a call that
 delivers a conversation's message keeps no arguments or result
 (<code>withheld: true</code>). Refusals
-are coalesced per sender session and reason: at most one event in 10 seconds,
-the refusals in between counted in the next one's <code>suppressed</code>. Every frame
+are coalesced per sender session and reason (a refused conversation request
+apart from refused posts): at most one event in 10 seconds, the refusals in
+between counted in the next one's <code>suppressed</code>. Every frame
 also carries <code>event_id</code> and <code>item_id</code> (the message, where there is one), as
 every frame does. The actor's <code>account</code> names a restricted account, and is
 absent for the owner's own account, as on every frame.</p>

@@ -555,9 +555,11 @@ first answer it hears, the tab:
 - sends nothing on the board anywhere but into that project: not to a session
   at home, not to a channel, not into another conversation
   (`board.refused`, reason `converse`);
-- asks for no conversation into another project;
-- requests no warrant, in any catalog, and a warrant it asked before is
-  refused when an executor files it (`tasks_file` code `converse`).
+- asks for no conversation into another project (`board.refused`, reason
+  `converse`, tool `board_conversation`);
+- requests no warrant, in any catalog (`access.refused`, reason
+  `warrant.converse`), and a warrant it asked before is refused when an
+  executor files it (`tasks_file` code `converse`).
 
 None of this ends when the conversation does: with no release, what the tab
 heard stays with it. Start a new agent tab for the next piece of work, one tab

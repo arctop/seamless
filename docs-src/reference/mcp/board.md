@@ -276,7 +276,7 @@ frames carries `reach` `converse`.
 | `members` | a join to a full channel | `agent`, `low`, `blocked` |
 | `conversation_limit` | a post past a conversation's own limit | `agent`, `low`, `blocked` |
 | `conversation_ended` | a post into, or a delivery out of, a conversation that does not carry it: ended, expired, not yet open, or a session that is not live | `auth`, `medium`, `blocked` |
-| `converse` | a post anywhere but into the project of a converse conversation the sending tab heard - a session at home, a channel, another conversation - during that conversation or after it | `auth`, `medium`, `blocked` |
+| `converse` | a post anywhere but into the project of a converse conversation the sending tab heard - a session at home, a channel, another conversation - during that conversation or after it; and, with `tool` `board_conversation`, that tab's request for a conversation into another project | `auth`, `medium`, `blocked` |
 
 `board.posted` and `board.delivered` are `agent`, `info`, `success`. A
 conversation's request is `agent`, `low`; its opening `auth`, `medium` (`high`
@@ -286,8 +286,9 @@ close `auth`, `low`; its expiry `agent`, `low`; each `success`. None carries the
 requester's words or a message's text, and the `tool.call` of a call that
 delivers a conversation's message keeps no arguments or result
 (`withheld: true`). Refusals
-are coalesced per sender session and reason: at most one event in 10 seconds,
-the refusals in between counted in the next one's `suppressed`. Every frame
+are coalesced per sender session and reason (a refused conversation request
+apart from refused posts): at most one event in 10 seconds, the refusals in
+between counted in the next one's `suppressed`. Every frame
 also carries `event_id` and `item_id` (the message, where there is one), as
 every frame does. The actor's `account` names a restricted account, and is
 absent for the owner's own account, as on every frame.
