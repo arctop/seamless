@@ -13,14 +13,19 @@ package store
 //     TCP request holds nothing. The conversation the surface names supplies
 //     only the home and the projects of the tree's own sessions, and only
 //     when its ambient row is stamped with a process of that chain (the stamp
-//     is the hook's claim; the chain is the kernel's);
+//     is the hook's claim; the chain is the kernel's), and what a board
+//     conversation delivered to it (held labels and flows) is read for that
+//     conversation and its sessions too, so a resume in a new process keeps
+//     it;
 //   - a restricted account whose entry is family-shaped (FF1 section 4.1):
 //     its socket connection's chain too, its label the projects of every
 //     session of the conversations whose ambient rows the account's agents
 //     on that chain stamped -- every hop of it, so an agent the tree starts
-//     inherits what its ancestors hold (restrictedTreeProjects). It takes no
-//     grants and no moves, so its sessions are the label's one source, and it
-//     has no home here. Every other restricted account holds nothing;
+//     inherits what its ancestors hold (restrictedTreeProjects), with what a
+//     board conversation delivered to those conversations. It takes no
+//     grants and no moves, so its sessions (and what they heard) are the
+//     label's one source, and it has no home here. Every other restricted
+//     account holds nothing;
 //   - without peer_auth: the conversation the surface names (the agent client
 //     and the session id it issued, ConversationRef), plus every session of
 //     that conversation as a session holder, since a grant filed before
@@ -68,6 +73,12 @@ func conversationKey(client, externalID string) string { return client + "/" + e
 type clearanceHolders struct {
 	// holders are every holder whose rows are the conversation's.
 	holders []Holder
+	// heard are the holders whose board-conversation rows (held_labels,
+	// held_flows) are the conversation's besides holders: under peer_auth,
+	// its Claude Code conversation and its own sessions, which a delivery
+	// records on beside the process (DA-T7b C4), so a session resumed in a
+	// new process keeps what it heard.
+	heard []Holder
 	// key and sessions are what access.JudgeConversation matches grant rows
 	// against without peer_auth.
 	key      string
@@ -166,6 +177,9 @@ func clearanceHoldersOf(ctx context.Context, db *sql.DB, ref ConversationRef) (c
 		if c.tree, err = treeSessionProjects(ctx, db, amb.Host, stamp); err != nil {
 			return clearanceHolders{}, false, err
 		}
+		if c.heard, err = heardHolders(ref.Client, ref.ExternalID, c.own); err != nil {
+			return clearanceHolders{}, false, err
+		}
 		return c, true, nil
 	}
 
@@ -218,7 +232,10 @@ func clearanceHoldersOf(ctx context.Context, db *sql.DB, ref ConversationRef) (c
 // restricted account (access.View.ChainHolds): its chain's processes are its
 // holders, and its tree's sessions its label (restrictedTreeProjects). It
 // names no home and no own sessions: the account's record is not the
-// clearance's to place, and no approval ever cleared a flow for it.
+// clearance's to place, and no approval ever cleared a flow for it. What a
+// board conversation delivered to its tree is read also from the Claude Code
+// conversations whose ambient rows the chain's agents stamped, and their
+// sessions (restrictedHeardHolders), so a resumed session keeps it.
 func restrictedClearanceHolders(ctx context.Context, db *sql.DB, p access.Principal) (clearanceHolders, bool, error) {
 	var c clearanceHolders
 	stamps := make([]string, 0, len(p.Chain))
@@ -240,7 +257,85 @@ func restrictedClearanceHolders(ctx context.Context, db *sql.DB, p access.Princi
 		return clearanceHolders{}, false, err
 	}
 	c.tree = tree
+	if c.heard, err = restrictedHeardHolders(ctx, db, p.User, stamps); err != nil {
+		return clearanceHolders{}, false, err
+	}
 	return c, true, nil
+}
+
+// heardHolders are the holders a board conversation's delivery records on
+// beside the process (mcp boardHeard): the Claude Code conversation client
+// and externalID name, and each of its own sessions.
+func heardHolders(client, externalID string, own []core.Session) ([]Holder, error) {
+	var out []Holder
+	if client != "" && externalID != "" {
+		h, err := HolderOfConversation(client, externalID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	for _, s := range own {
+		h, err := HolderOfSession(s.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(out, h) {
+			out = append(out, h)
+		}
+	}
+	return out, nil
+}
+
+// restrictedHeardHolders are heardHolders for the conversations whose ambient
+// rows the restricted account labeled account stamped with one of stamps --
+// its chain's agent processes, every hop, as restrictedTreeProjects reads
+// them -- and every session of each.
+func restrictedHeardHolders(ctx context.Context, db *sql.DB, account string, stamps []string) ([]Holder, error) {
+	if account == "" || len(stamps) == 0 {
+		return nil, nil
+	}
+	stamps = slices.Compact(slices.Sorted(slices.Values(stamps)))
+	args := make([]any, 0, len(stamps)+1)
+	args = append(args, account)
+	for _, st := range stamps {
+		args = append(args, st)
+	}
+	type conv struct{ client, id string }
+	own := map[conv][]core.Session{}
+	var order []conv
+	err := eachRow(ctx, db, `SELECT s.id, s.external_client, s.claude_session_id FROM sessions s
+		WHERE (s.external_client, s.claude_session_id) IN (
+			SELECT a.external_client, a.claude_session_id FROM sessions a
+			WHERE a.ambient = 1 AND a.account = ? AND a.agent_process IN (`+placeholders(len(stamps))+`)
+			AND a.claude_session_id <> '')
+		ORDER BY s.external_client, s.claude_session_id, s.id LIMIT `+fmt.Sprint(flowMaxRows), args,
+		func(rows *sql.Rows) error {
+			var (
+				id string
+				k  conv
+			)
+			if err := rows.Scan(&id, &k.client, &k.id); err != nil {
+				return err
+			}
+			if _, ok := own[k]; !ok {
+				order = append(order, k)
+			}
+			own[k] = append(own[k], core.Session{ID: id})
+			return nil
+		})
+	if err != nil {
+		return nil, fmt.Errorf("conversations of the restricted agent's tree: %w", err)
+	}
+	var out []Holder
+	for _, k := range order {
+		hs, err := heardHolders(k.client, k.id, own[k])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, hs...)
+	}
+	return out, nil
 }
 
 // restrictedTreeProjects returns the projects of every session of the
@@ -373,9 +468,12 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB) (access.Conversa
 				conv.Grants = append(conv.Grants, clearanceGrant(g))
 			}
 		}
-		// What the holders heard in board conversations (plan dispatcher-hub,
-		// DA-T4): a delivery adds the sender's label as a read would, and a
-		// conversation the owner released adds its flows, stamped with it.
+	}
+	// What the holders heard in board conversations (plan dispatcher-hub,
+	// DA-T4): a delivery adds the sender's label as a read would, and a
+	// conversation the owner released adds its flows, stamped with it. Read for
+	// the conversation's own holders too (c.heard, DA-T7b C4).
+	for chunk := range slices.Chunk(append(slices.Clone(c.holders), c.heard...), holderMaxLookup) {
 		held, err := HolderHeldLabels(ctx, db, chunk)
 		if err != nil {
 			return access.Conversation{}, err

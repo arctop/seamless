@@ -14777,8 +14777,9 @@ read of the sender's projects would (under peer_auth, to the recipient's
 process tree). From then on the recipient writes only where that content may
 go. Posting adds nothing to the sender. So a hub agent that hears a sealed
 compartment's session becomes a **spent session** for its own project: its
-writes outside the compartment are refused until its tree ends - start a new
-agent for the rest of the work. If you check **release** when opening it, the
+writes outside the compartment are refused until its tree ends, and resuming
+the same conversation in a new process (`claude --resume`, or a restart after a
+crash) keeps it spent - start a new agent for the rest of the work. If you check **release** when opening it, the
 requester may also write what it hears of the project the conversation was
 opened into - and only that project - into its own home's unit (its home, or
 every plain member of its family), each write there stamped `may contain
