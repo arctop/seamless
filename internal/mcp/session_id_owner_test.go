@@ -70,17 +70,25 @@ func (r *sjRig) session(id string) core.Session {
 }
 
 // soRefusal is what a call that would act as cc/recipient, in project, from
-// cc/caller, at home in home, is refused with, up to how to ask for project.
+// cc/caller, at home in home, is refused with when it used session_id=, up to
+// how to ask for project.
 func soRefusal(tool, home, project, why string) string {
 	return fmt.Sprintf("%s: session cc/recipient works in project %s, and this conversation works in project %s: %s, so it "+
-		"may not act as that session\nRemedy: leave session= off to act as your own session cc/caller in project %s",
-		tool, project, home, why, home)
+		"may not act as that session\nRemedy: leave session= and session_id= off to act as your own session cc/caller in "+
+		"project %s", tool, project, home, why, home)
+}
+
+// soHandleWords is refusal, of a call that used session_id=, as a call that
+// used session= alone is refused: the remedy names what the call used.
+func soHandleWords(refusal string) string {
+	return strings.Replace(refusal, "leave session= and session_id= off", "leave session= off", 1)
 }
 
 // Each tool, naming a session in a confidential project and in a sealed one
 // from an open home, and one from a confidential home: refused in the words
-// session= is refused in, with nothing written, nothing handed out and nothing
-// used up.
+// session= is refused in, but for the arguments the remedy says to leave off
+// (either alone would still name a session), with nothing written, nothing
+// handed out and nothing used up.
 func TestSessionID_AnotherConversationsSessionIsRefused(t *testing.T) {
 	for _, at := range []struct{ home, project, level string }{
 		{gOps, gFin, "confidential"},
@@ -105,7 +113,8 @@ func TestSessionID_AnotherConversationsSessionIsRefused(t *testing.T) {
 				delete(args, "session_id")
 				args["session"] = r.recipient.ID
 				handle := clNoticeCall(t, r.ctx, r.callers[soOther], c.tool, args)
-				require.Equal(t, resultText(t, handle), resultText(t, res), "the handle's own words")
+				require.Equal(t, resultText(t, handle), soHandleWords(resultText(t, res)), "the handle's own words")
+				require.NotEqual(t, resultText(t, handle), resultText(t, res), "but for the argument to leave off")
 
 				rnStarts(t, clNoticeTexts(clNoticeCall(t, r.ctx, r.own, "project_list", nil)), rnClaim, rnBoard)
 			})
@@ -126,7 +135,7 @@ func TestSessionID_SameVerdictAsTheHandleFromEveryHome(t *testing.T) {
 				return text
 			}
 			byID := call("session_id")
-			require.Equal(t, call("session"), byID, "from %s, naming a session in %s", home, target)
+			require.Equal(t, call("session"), soHandleWords(byID), "from %s, naming a session in %s", home, target)
 			if strings.Contains(byID, "so it may not act as that session") {
 				refused[home] = append(refused[home], target)
 			}
@@ -278,7 +287,7 @@ func TestSessionID_ASessionStartedWhereTheHomeMayNoLongerWrite(t *testing.T) {
 			"so it may not act as that session")
 		delete(args, "session")
 		args["session_id"] = r.recipient.ID
-		require.Equal(t, handle, r.refused(r.own, c.tool, args))
+		require.Equal(t, handle, soHandleWords(r.refused(r.own, c.tool, args)))
 	}
 	require.Equal(t, core.SessionActive, r.session(r.recipient.ID).Status)
 }
@@ -322,7 +331,7 @@ func TestSessionID_SameVerdictAsTheHandleUnderPeerAuth(t *testing.T) {
 				require.Equal(t, project != lkFin, strings.Contains(handle, "so it may not act as that session"), handle)
 				delete(args, "session")
 				args["session_id"] = sess.ID
-				require.Equal(t, handle, r.refused(r.agent, tool, args), "from %s, naming a session in %s", r.home, project)
+				require.Equal(t, handle, soHandleWords(r.refused(r.agent, tool, args)), "from %s, naming a session in %s", r.home, project)
 			}
 			after, _, err := store.SessionByID(context.Background(), r.db, sess.ID)
 			require.NoError(t, err)

@@ -4641,8 +4641,11 @@ a Claude Code or Codex agent:
   that end a session or claim, change and release as one) that would have the
   conversation act as a session outside its home is honored only where the home
   may read and write, and refused anywhere else, with the rule and the remedy.
-  A refused call writes nothing, and what waits for the session it named still
-  waits for it. That holds for a session the conversation started itself: once
+  A session that `session_start` resumes by `name` is judged the same way, by
+  the project that session is in, whatever `project` or `cwd` the call gives;
+  so is the binding it makes, on every later call. A refused call writes
+  nothing, and what waits for the session it named still waits for it. That
+  holds for a session the conversation started itself: once
   its home may no longer write there, it acts as that session no more. So after
   a move, a connection that `session_start` bound to the old home is refused
   until an argument-less `session_start` hands it back to the conversation's
@@ -5944,7 +5947,8 @@ What files one:
   nothing, asks for read and write, and leaves the home where it is. A
   `session=` or `session_id=` naming another project's session acts as that
   session only where the home may read and write; anywhere else the call is
-  refused, and nothing is filed.
+  refused, and nothing is filed. `session_start name=` with another project
+  or `cwd` beside it is held to the same rule.
 - **The agent's explicit ask**: `access_request` (with `write` to ask for read
   and write) or, from its own shell,
   `seam access request example-finance --reason "..." [--write]`.
@@ -13432,8 +13436,10 @@ the row while the feature is off. The startup log adds `family=`,
 Naming a session does not borrow it. A call acts as a session in a member of
 the family only when its own tree already holds that member, whether it names
 the session with `session`, with `session_id` (on the tools that end a session
-or claim, change and release as one) or with `session_start`'s `name`. Any
-other call is refused before it writes anything, and what waits for that
+or claim, change and release as one) or with `session_start`'s `name`,
+whatever `project` or `cwd` that call gives beside it. A connection bound to a
+session is judged by the project the session is in as well as by the one it was
+bound under. Any other call is refused before it writes anything, and what waits for that
 session still waits for it. Plain members count as one here: a tree working in
 one of them may name a session in another.
 

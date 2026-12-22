@@ -545,7 +545,8 @@ such as <code>recall</code> without <code>project=</code> or <code>trial_query</
 nothing, asks for read and write, and leaves the home where it is. A
 <code>session=</code> or <code>session_id=</code> naming another project's session acts as that
 session only where the home may read and write; anywhere else the call is
-refused, and nothing is filed.</li>
+refused, and nothing is filed. <code>session_start name=</code> with another project
+or <code>cwd</code> beside it is held to the same rule.</li>
 <li><strong>The agent's explicit ask</strong>: <code>access_request</code> (with <code>write</code> to ask for read
 and write) or, from its own shell,
 <code>seam access request example-finance --reason &quot;...&quot; [--write]</code>.</li>

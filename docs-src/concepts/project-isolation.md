@@ -284,7 +284,8 @@ What files one:
   nothing, asks for read and write, and leaves the home where it is. A
   `session=` or `session_id=` naming another project's session acts as that
   session only where the home may read and write; anywhere else the call is
-  refused, and nothing is filed.
+  refused, and nothing is filed. `session_start name=` with another project
+  or `cwd` beside it is held to the same rule.
 - **The agent's explicit ask**: `access_request` (with `write` to ask for read
   and write) or, from its own shell,
   `seam access request example-finance --reason "..." [--write]`.

@@ -275,7 +275,11 @@ the pointer is where to look, not a substitute for reading it.
   is bound to (`callerScope`). A `session=` handle, a `session_id=` argument
   (`namedActor`) or an earlier `session_start` binding acts as a session outside
   the home only where the home may read and write (`speakAs`), else the call is
-  refused before its handler. `session_start` binds it only to
+  refused before its handler. The session a `session_start` `name=` resumes is
+  judged by its own project before anything is written or bound (`mayResume`),
+  and a `session_start` binding by its session's own project as well as the
+  recorded one (`boundInto`); a family-shaped account's are judged so by its
+  process tree. `session_start` binds it only to
   its home, or to an open project while its label is empty; into a fenced
   project it files the move or grant its home and the project call for
   (`sessionStartReach`), and into an open project or the global scope it is

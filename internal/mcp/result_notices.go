@@ -15,13 +15,13 @@ package mcp
 //
 // Most are handed out once: taking one is what marks it delivered. So a call
 // refused for its binding -- it would act as a session its own process tree
-// did not start (familyBindingCovered, sessionStartCovered), or as one its
-// conversation's home may not act as (speakAs) -- is answered with the
-// refusal and nothing else, and takes nothing: what waits for that session is
-// not the caller's to read, and what waits for the caller itself comes with
-// its next call of its own. addNotices is the one way a layer adds to a
-// result, and asks that first, so a layer added later is held to it too
-// (TestResultNotices_OneWayToAdd).
+// did not start (familyBindingCovered, sessionStartCovered, mayResume), or as
+// one its conversation's home may not act as (speakAs, mayResume) -- is
+// answered with the refusal and nothing else, and takes nothing: what waits for
+// that session is not the caller's to read, and what waits for the caller
+// itself comes with its next call of its own. addNotices is the one way a
+// layer adds to a result, and asks that first, so a layer added later is held
+// to it too (TestResultNotices_OneWayToAdd).
 //
 // A call refused for any other reason carries what it always did, with one
 // limit: some are refused before their binding is judged at all (arguments the
@@ -102,8 +102,7 @@ func (s *Server) actsAsBound(ctx context.Context, tool string, res *mcp.CallTool
 		if err != nil {
 			return false
 		}
-		_, covered := s.familyBinding(ctx, g)
-		return covered
+		return s.familyBinding(ctx, g) == nil
 	case s.requestsOn(ctx):
 		g, c, err := s.loadGrants(ctx)
 		if err != nil {
