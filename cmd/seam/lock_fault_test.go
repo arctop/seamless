@@ -12,8 +12,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -281,20 +283,64 @@ func lfDaemon(t *testing.T) (db *sql.DB, lock core.RepoLock, down *atomic.Bool, 
 	}
 }
 
-// lfGated is a command that fails when another runs beside it (the folder busy
-// is there already), notes its name in the file order, and ends once the file
-// go exists.
-func lfGated(dir, name, goFile string) []string {
-	return []string{"sh", "-c", `mkdir "$1/busy" || exit 9; echo "$2" >> "$1/order"; until [ -e "$3" ]; do sleep 0.02; done; rmdir "$1/busy"`,
-		"sh", dir, name, filepath.Join(dir, goFile)}
+// lfGatedScript fails when another runs beside it (the folder busy is there
+// already), notes its name $2 in the file order, and ends once the file $3
+// exists. Its wait has an end of its own, about two minutes, for a test binary
+// killed before its cleanups ran.
+const lfGatedScript = `echo $$ > "$1/$2.pid"
+mkdir "$1/busy" || exit 9
+echo "$2" >> "$1/order"
+n=0
+until [ -e "$3" ]; do
+	n=$((n + 1))
+	[ "$n" -le 2400 ] && [ -d "$1" ] && sleep 0.05 || exit 8
+done
+rmdir "$1/busy"`
+
+// lfRunGated starts a run of session under the gate, whose command is
+// lfGatedScript in dir, and returns its exit status. The run and its command
+// end with the test, passed or failed.
+func lfRunGated(t *testing.T, e *env, session, dir, name, goFile string) <-chan int {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done, ended := make(chan int, 1), make(chan struct{})
+	argv := []string{"lock", "run", "--host-lock", "gate", "--session", session, "--timeout", "1m", "--",
+		"sh", "-c", lfGatedScript, "sh", dir, name, filepath.Join(dir, goFile)}
+	go func() {
+		defer close(ended)
+		done <- dispatch(ctx, e, argv)
+	}()
+	t.Cleanup(func() {
+		cancel() // ends a run still waiting for the lock; one that has it waits for its command
+		tick := time.NewTicker(10 * time.Millisecond)
+		defer tick.Stop()
+		limit := time.NewTimer(30 * time.Second)
+		defer limit.Stop()
+		for {
+			select {
+			case <-ended:
+				return
+			case <-limit.C:
+				t.Errorf("the run of %s did not end with the test", name)
+				return
+			case <-tick.C:
+				lfKillGroup(filepath.Join(dir, name+".pid"))
+			}
+		}
+	})
+	return done
 }
 
-// lfRunAsync starts a run of session under the gate and returns its exit status.
-func lfRunAsync(e *env, session string, command []string) <-chan int {
-	done := make(chan int, 1)
-	argv := append([]string{"lock", "run", "--host-lock", "gate", "--session", session, "--timeout", "1m", "--"}, command...)
-	go func() { done <- dispatch(context.Background(), e, argv) }()
-	return done
+// lfKillGroup kills the process group whose leader wrote its pid to file, if it
+// has: a run's command leads a group of its own (lrOwnGroup).
+func lfKillGroup(file string) {
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return // not started
+	}
+	if pid, err := strconv.Atoi(strings.TrimSpace(string(raw))); err == nil && pid > 1 {
+		_ = syscall.Kill(-pid, syscall.SIGKILL)
+	}
 }
 
 // lfState waits until the lock has holds live holds and waiting places, and
@@ -321,9 +367,9 @@ func TestLockRun_TwoRunsOfOneSessionTakeTurns(t *testing.T) {
 	lqFastRetry(t)
 	db, lock, _, mk := lfDaemon(t)
 	dir := t.TempDir()
-	first := lfRunAsync(mk(), "sess/one", lfGated(dir, "first", "go"))
+	first := lfRunGated(t, mk(), "sess/one", dir, "first", "go")
 	lfState(t, db, lock.ID, 1, 0)
-	second := lfRunAsync(mk(), "sess/one", lfGated(dir, "second", "go"))
+	second := lfRunGated(t, mk(), "sess/one", dir, "second", "go")
 	l := lfState(t, db, lock.ID, 1, 1)
 	require.Equal(t, l.Holds[0].Session, l.Waiters[0].Session)
 	require.NotEqual(t, l.Holds[0].Run, l.Waiters[0].Run)
@@ -342,11 +388,11 @@ func TestLockRun_KeepsItsOrderAcrossAnOutage(t *testing.T) {
 	lqFastRetry(t)
 	db, lock, down, mk := lfDaemon(t)
 	dir := t.TempDir()
-	holder := lfRunAsync(mk(), "sess/one", lfGated(dir, "holder", "go-holder"))
+	holder := lfRunGated(t, mk(), "sess/one", dir, "holder", "go-holder")
 	lfState(t, db, lock.ID, 1, 0)
-	first := lfRunAsync(mk(), "sess/two", lfGated(dir, "first", "go"))
+	first := lfRunGated(t, mk(), "sess/two", dir, "first", "go")
 	lfState(t, db, lock.ID, 1, 1)
-	second := lfRunAsync(mk(), "sess/one", lfGated(dir, "second", "go"))
+	second := lfRunGated(t, mk(), "sess/one", dir, "second", "go")
 	before := lfState(t, db, lock.ID, 1, 2).Waiters
 
 	down.Store(true)
