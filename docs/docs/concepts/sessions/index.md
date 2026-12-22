@@ -119,9 +119,13 @@ a Claude Code or Codex agent:
 - **Its binding** - the process binding, a `session_start`, or a call's
   `session=` - still chooses which session a call is credited to and where a
   call that names no project lands. It never changes what the fence lets
-  through: a binding or a `session=` handle that would have the conversation
-  act as a session outside its home is honored only where the home may read
-  and write, and refused anywhere else, with the rule and the remedy. So after
+  through: a binding, a `session=` handle or a `session_id=` (on the tools
+  that end a session or claim, change and release as one) that would have the
+  conversation act as a session outside its home is honored only where the home
+  may read and write, and refused anywhere else, with the rule and the remedy.
+  A refused call writes nothing, and what waits for the session it named still
+  waits for it. That holds for a session the conversation started itself: once
+  its home may no longer write there, it acts as that session no more. So after
   a move, a connection that `session_start` bound to the old home is refused
   until an argument-less `session_start` hands it back to the conversation's
   own session; the process binding follows the move by itself.

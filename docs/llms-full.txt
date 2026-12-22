@@ -4541,9 +4541,13 @@ a Claude Code or Codex agent:
 - **Its binding** - the process binding, a `session_start`, or a call's
   `session=` - still chooses which session a call is credited to and where a
   call that names no project lands. It never changes what the fence lets
-  through: a binding or a `session=` handle that would have the conversation
-  act as a session outside its home is honored only where the home may read
-  and write, and refused anywhere else, with the rule and the remedy. So after
+  through: a binding, a `session=` handle or a `session_id=` (on the tools
+  that end a session or claim, change and release as one) that would have the
+  conversation act as a session outside its home is honored only where the home
+  may read and write, and refused anywhere else, with the rule and the remedy.
+  A refused call writes nothing, and what waits for the session it named still
+  waits for it. That holds for a session the conversation started itself: once
+  its home may no longer write there, it acts as that session no more. So after
   a move, a connection that `session_start` bound to the old home is refused
   until an argument-less `session_start` hands it back to the conversation's
   own session; the process binding follows the move by itself.
@@ -5830,9 +5834,9 @@ What files one:
 - **A refused write**, which asks for read and write.
 - **`session_start project=<slug>`** into a fenced project, which binds
   nothing, asks for read and write, and leaves the home where it is. A
-  `session=` handle naming another project's session acts as that session only
-  where the home may read and write; anywhere else the call is refused, and
-  nothing is filed.
+  `session=` or `session_id=` naming another project's session acts as that
+  session only where the home may read and write; anywhere else the call is
+  refused, and nothing is filed.
 - **The agent's explicit ask**: `access_request` (with `write` to ask for read
   and write) or, from its own shell,
   `seam access request example-finance --reason "..." [--write]`.
@@ -6042,10 +6046,10 @@ approval.
 
 In either tier, an agent whose conversation Seamless identifies cannot name a
 fenced project as its own: `session_start` files a move or grant request
-instead of binding, and `session=` acts as another project's session only
-where the home may read and write. A client that sends no identity still can,
-and so can an agent started in that project's repository, which is that
-project's own; only a [lock](/guides/peer-auth/) holds against that.
+instead of binding, and `session=` and `session_id=` act as another project's
+session only where the home may read and write. A client that sends no identity
+still can, and so can an agent started in that project's repository, which is
+that project's own; only a [lock](/guides/peer-auth/) holds against that.
 
 ## Honest limits
 
@@ -12060,10 +12064,11 @@ locked.
 With them on, an agent whose conversation Seamless identifies - a Claude Code
 or Codex agent running the hooks with a current `seam` - can no longer name a
 fenced project as its own: `session_start` files a move or grant request
-instead of binding, and `session=` acts as another project's session only where
-the conversation's home may read and write. Two ways in remain, in both tiers:
-an agent started in the project's repository is that project's own, and a
-client that sends no agent-process identity binds as before.
+instead of binding, and `session=` and `session_id=` act as another project's
+session only where the conversation's home may read and write. Two ways in
+remain, in both tiers: an agent started in the project's repository is that
+project's own, and a client that sends no agent-process identity binds as
+before.
 
 So the fence keeps a careful agent out, and the lock holds against one set on
 it, because it asks the kernel who is calling: lock a project that must stay
@@ -23358,7 +23363,7 @@ default; off is exactly the behavior of every earlier release.
     sealed project. A locked project's refusal still files the lock's request.
   - **Bindings stop at the home.** For a Claude Code or Codex agent,
     `session_start` binds nothing outside what its home may read and write, and
-    `session=` acts as a session outside the home only there.
+    `session=` and `session_id=` act as a session outside the home only there.
   - **Approvals.** You decide each request with `seam approve`, on the
     console's Access requests page or, in a client that shows MCP forms, in
     the agent's in-session dialog. Without `peer_auth` that decision is
