@@ -75,10 +75,11 @@ const (
 
 // Where a request stood when its dialog ended.
 const (
-	statePending  = store.ApprovalPending
-	stateApproved = store.ApprovalApproved
-	stateDenied   = store.ApprovalDenied
-	stateExpired  = store.ApprovalExpired
+	statePending   = store.ApprovalPending
+	stateApproved  = store.ApprovalApproved
+	stateDenied    = store.ApprovalDenied
+	stateExpired   = store.ApprovalExpired
+	stateWithdrawn = store.ApprovalWithdrawn
 )
 
 func (s *Server) dialogWait() time.Duration {
@@ -1207,6 +1208,9 @@ func refusalAfterDialog(tool, text string, t dialogTarget, end dialogEnd, ways a
 	case stateExpired:
 		return rule + "\nRemedy: " + what + " expired before the owner decided; the next call that needs " +
 			t.Project + " files a new one."
+	case stateWithdrawn:
+		return rule + "\nRemedy: this agent withdrew " + what + " before the owner decided; keep to other projects: the " +
+			"next call that needs " + t.Project + " files a new one."
 	}
 	var ended string
 	switch end.answer {

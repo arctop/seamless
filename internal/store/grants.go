@@ -240,8 +240,9 @@ func PendingGrantRequest(ctx context.Context, db *sql.DB, processKey, sessionID,
 
 // LastGrantRequest returns the newest grant request from this holder
 // (processKey under peer_auth, else sessionID) for project from from, whatever
-// its status: a refusal reads it to tell a request the owner denied -- which it
-// then names, filing nothing -- from one that only lapsed.
+// its status but withdrawn (LastAccessApproval): a refusal reads it to tell a
+// request the owner denied -- which it then names, filing nothing -- from one
+// that only lapsed.
 func LastGrantRequest(ctx context.Context, db *sql.DB, processKey, sessionID, project, from string) (AccessApproval, bool, error) {
 	var keys []string
 	if processKey != "" {
@@ -254,9 +255,9 @@ func LastGrantRequest(ctx context.Context, db *sql.DB, processKey, sessionID, pr
 	if !ok {
 		return AccessApproval{}, false, nil
 	}
-	args = append(args, project, from, AccessKindGrant)
+	args = append(args, project, from, AccessKindGrant, ApprovalWithdrawn)
 	a, err := scanApproval(db.QueryRowContext(ctx, `SELECT `+approvalCols+` FROM access_approvals
-		WHERE `+clause+` AND project_slug = ? AND from_project = ? AND kind = ?
+		WHERE `+clause+` AND project_slug = ? AND from_project = ? AND kind = ? AND status <> ?
 		ORDER BY requested_at DESC, id DESC LIMIT 1`, args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return AccessApproval{}, false, nil

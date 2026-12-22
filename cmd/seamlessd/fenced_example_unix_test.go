@@ -352,7 +352,7 @@ func TestFencedExample_DataRoom(t *testing.T) {
 		"owner granted a read of it, reads it -- if your task is about "+fmFinance+", ask the owner for a grant of it "+
 		"(session_start project="+fmFinance+" asks); otherwise leave it alone\nRemedy: read request "+readFin+" is waiting "+
 		"-- the owner approves it in a terminal of their own with `seam approve "+readFin+"` "+access.NotBang+", or with Approve on the console's "+
-		"Access requests page; retry once it is approved. An approved read is read-only, and nothing read from "+fmFinance+
+		"Access requests page; retry once it is approved. "+access.WithdrawHint(readFin)+" An approved read is read-only, and nothing read from "+fmFinance+
 		" may be written anywhere but "+fmDataRoom+". "+cite(fmFinance), text)
 	f1 := e.facts(readFin)
 	require.Equal(t, store.AccessKindGrant, f1.Kind)
@@ -386,7 +386,7 @@ func TestFencedExample_DataRoom(t *testing.T) {
 	require.Equal(t, "tasks_add: this session holds content from "+fmDataRoom+", "+fmFinance+", so it writes only into "+
 		fmDataRoom+": a write into project "+fmFinance+" is refused\nRemedy: read-and-write request "+writeFin+
 		" is waiting -- the owner approves it in a terminal of their own with `seam approve "+writeFin+"` "+access.NotBang+", or with Approve on the "+
-		"console's Access requests page; retry once it is approved. Approved read and write, this session changes "+
+		"console's Access requests page; retry once it is approved. "+access.WithdrawHint(writeFin)+" Approved read and write, this session changes "+
 		fmFinance+"'s tasks, memories and notes as its own sessions do; approved read-only, it reads "+fmFinance+
 		" and writes nothing there. "+cite(fmFinance), text)
 	f2 := e.facts(writeFin)

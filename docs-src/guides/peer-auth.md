@@ -611,6 +611,11 @@ the behavior is the same for every path:
   and files nothing: a refused call never asks you again behind your back. Its
   explicit request always files a new one, which is how it asks once you have
   told it what to ask for.
+- An agent that did not mean to ask takes its request back while it waits, with
+  [`seam access withdraw R-7F3K`](/reference/cli-seam/#seam_access_withdraw) from
+  its own shell or `access_request` with `withdraw`; the refusal that filed the
+  request names the command. Only the agent that filed it can. It leaves your
+  queue, and its page says the agent withdrew it, not that you denied it.
 - An agent that already holds the access it asks for is answered with it, and
   nothing is filed, until 30 minutes before it ends. From then on an explicit
   request files a **refresh**. A refresh carries the reason it was given; given

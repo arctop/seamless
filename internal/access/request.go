@@ -155,6 +155,13 @@ func DeniedRemedy(what string, at time.Time, project string, tool bool) string {
 		AskAgain(project, tool) + "."
 }
 
+// WithdrawHint is the sentence of a remedy that names request short, which a
+// refused call filed by itself: how the agent takes it back when it did not
+// mean to ask (`seam access withdraw`, from its own shell).
+func WithdrawHint(short string) string {
+	return "If you did not mean to ask, withdraw it: `seam access withdraw " + short + "` with your own shell tool."
+}
+
 // orList joins choices as prose: "a", "a, or b", "a, b, or c".
 func orList(items []string) string {
 	switch len(items) {
@@ -241,5 +248,5 @@ func lockedRefusalFor(project string, req LockRequest) error {
 	}
 	how := req.ways().OwnerApproves(req.Short)
 	return &RefusalError{msg: rule + "\nRemedy: " + what + " is waiting -- " + how +
-		"; retry once it is approved, and keep to other projects until then."}
+		"; retry once it is approved, and keep to other projects until then. " + WithdrawHint(req.Short)}
 }

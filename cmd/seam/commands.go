@@ -95,6 +95,7 @@ func commands() []cmd {
 		boardConversationsCmd,
 
 		accessRequestCmd,
+		accessWithdrawCmd,
 		approveCmd,
 		touchIDEnrollCmd,
 		touchIDUpdateCmd,

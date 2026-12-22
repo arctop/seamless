@@ -478,6 +478,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/access", s.auth(s.accessList))
 	handle("GET /console/access/{id}", s.auth(s.accessOne))
 	post("POST /console/access/request", formBodySmall, s.accessRequest)
+	post("POST /console/access/{id}/withdraw", formBodySmall, s.accessWithdraw)
 	// A paired device carries agents, never the owner's hands (unlock.go,
 	// refusedFromDevice), but for a relay's caller judged the owner's own
 	// hands there (relayOwnerHands, R-D3): it approves only with the owner's

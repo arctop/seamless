@@ -56,6 +56,9 @@ type Grants interface {
 	// RequestTab files a restricted account's tab request (DA-T3,
 	// tab_grants.go).
 	RequestTab(ctx context.Context, in approval.TabInput) (store.AccessApproval, error)
+	// Withdraw takes back a request the calling agent filed
+	// (access_request's withdraw).
+	Withdraw(ctx context.Context, in approval.WithdrawInput) (store.AccessApproval, error)
 	Page(id string) string
 	Ways(ctx context.Context, id string) access.Ways
 	RevokeSession(ctx context.Context, sessionID string) (int64, error)
@@ -367,7 +370,8 @@ func (s *Server) grantRemedy(a store.AccessApproval, after access.Grants, ways a
 		}
 		brings += "."
 	}
-	return fmt.Sprintf("read request %s is waiting -- %s; retry once it is approved. %s", short, how, brings)
+	return fmt.Sprintf("read request %s is waiting -- %s; retry once it is approved. %s %s", short, how,
+		access.WithdrawHint(short), brings)
 }
 
 // labelHolds reports whether g's label holds project as the topology it was

@@ -181,7 +181,7 @@ func TestPeerAuthMatrix_Proofs(t *testing.T) {
 		require.NotContains(t, ls[1], " is waiting -- ", "one remedy, as the dialog left it")
 		require.True(t, strings.HasSuffix(ls[1], " without a decision; access request "+short+" stays pending for the owner: `seam approve "+
 			short+"` in a terminal of their own "+access.NotBang+", a passkey at "+page+", or Touch ID in the next approval dialog; retry once it is "+
-			"approved, and keep to other projects until then."), ls[1])
+			"approved, and keep to other projects until then. "+access.WithdrawHint(short)), ls[1])
 
 		// access_request, accepted the same way: still pending.
 		text, isErr := paCall(t, agent, "access_request", map[string]any{"project": pmLocked, "reason": "close the quarter"})
@@ -834,7 +834,7 @@ func TestPeerAuthMatrix_Anchors(t *testing.T) {
 					ways = append(ways, "with a passkey at "+page)
 				}
 				return "Remedy: access request " + short + " is waiting -- the owner approves it " + pmOrList(ways) +
-					"; retry once it is approved, and keep to other projects until then."
+					"; retry once it is approved, and keep to other projects until then. " + access.WithdrawHint(short)
 			}
 			rule := "tasks_list: project " + pmLocked + " is locked: even the owner's own agents need the owner's approval, " +
 				"and this session holds none."
@@ -887,7 +887,7 @@ func TestPeerAuthMatrix_Anchors(t *testing.T) {
 			still = append(still, "Touch ID in the next approval dialog")
 			require.Equal(t, []string{rule, "Remedy: the approval dialog was declined; access request " + short +
 				" stays pending for the owner: " + pmOrList(still) + "; retry once it is approved, and keep to other " +
-				"projects until then."}, pmLines(text))
+				"projects until then. " + access.WithdrawHint(short)}, pmLines(text))
 			d.nothing("a declined dialog", map[string]string{a.ID: store.ApprovalPending})
 		})
 	}

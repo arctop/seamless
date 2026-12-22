@@ -292,7 +292,7 @@ The refusal names the request it filed. Here a conversation working in
 
 ```text
 notes_read: project example-finance is confidential: only a conversation working in it reads it -- if your task is about example-finance, ask the owner to move this conversation into it (session_start project=example-finance asks); otherwise leave it alone
-Remedy: move request R-7F3K is waiting -- the owner approves it in a terminal of their own with `seam approve R-7F3K` (not `!` in an agent's session: it needs a real terminal), or with Approve on the console's Access requests page; retry once it is approved. Record what belongs in example-ops now: once the owner approves the move, this conversation works in example-finance for good, and it can no longer write to example-ops or the global scope until the conversation ends. After the move it can still close a task it claimed in example-ops, with a receipt: tasks_update with status done or dropped, and no text. Its first result after the approval says so and carries example-finance's briefing.
+Remedy: move request R-7F3K is waiting -- the owner approves it in a terminal of their own with `seam approve R-7F3K` (not `!` in an agent's session: it needs a real terminal), or with Approve on the console's Access requests page; retry once it is approved. If you did not mean to ask, withdraw it: `seam access withdraw R-7F3K` with your own shell tool. Record what belongs in example-ops now: once the owner approves the move, this conversation works in example-finance for good, and it can no longer write to example-ops or the global scope until the conversation ends. After the move it can still close a task it claimed in example-ops, with a receipt: tasks_update with status done or dropped, and no text. Its first result after the approval says so and carries example-finance's briefing.
 ```
 
 A locked project stays the lock's: a call refused at the lock files the lock's
@@ -317,6 +317,15 @@ again files a new request.
 denied it, and when, and files nothing: a refused call never asks you again
 behind your back. If you denied it because it asked for the wrong thing, tell
 the agent what to ask for instead; its explicit request always files a new one.
+
+**When the agent did not mean to ask.** A refused call files its request by
+itself, so an agent that only strayed into the project takes the request back:
+[`seam access withdraw R-7F3K`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_access_withdraw) from
+its own shell, which the refusal names, or `access_request` with `withdraw`.
+Only the conversation that filed the request can (under `peer_auth`, the same
+agent process), and only while it waits. It leaves your queue and is recorded
+as withdrawn, never as denied: the agent's next refused call for the project
+files a new one.
 
 ### What you approve {#what-you-approve}
 

@@ -405,8 +405,10 @@ func (g *Grants) reachable(ctx context.Context, kind string, mode askMode, home,
 }
 
 // holderRequest is holder's newest grant or move request for target from
-// home: only one still waiting at now (pending), else whatever its status (a
-// refusal reads it to tell the owner's denial from a request that lapsed).
+// home: only one still waiting at now (pending), else whatever its status but
+// withdrawn (a refusal reads it to tell the owner's denial from a request that
+// lapsed; one the agent took back counts as never asked, so it hides no
+// denial before it).
 // One waiting request per asker and project, whichever kind it is.
 func holderRequest(ctx context.Context, s *Service, holder store.Holder, target, home string, pending bool, now time.Time) (store.AccessApproval, bool, error) {
 	rows, err := store.HolderAccessApprovals(ctx, s.cfg.DB, []store.Holder{holder})
@@ -418,6 +420,9 @@ func holderRequest(ctx context.Context, s *Service, holder store.Holder, target,
 			continue
 		}
 		if pending && (a.Status != store.ApprovalPending || !a.ExpiresAt.After(now)) {
+			continue
+		}
+		if a.Status == store.ApprovalWithdrawn {
 			continue
 		}
 		return a, true, nil

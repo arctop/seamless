@@ -523,6 +523,11 @@ nothing, and their rows say so.</p>
 <td>The agent's ask, not your decision: <code>seam access request</code>, run from the agent's own shell, files an <a href="../../guides/peer-auth/#requests">access request</a> for a locked project or, with <a href="../../guides/peer-auth/#read-grants-and-the-advisory-tier">access requests</a> on, what the agent's conversation and a confidential or sealed project no lock covers call for: a grant, or a move into the project. With <code>write=true</code> it asks for a read-and-write grant or a move, a locked project's included, whose approval opens the lock too. It writes a waiting request, with the agent's reason of at most 200 characters, and opens nothing. An agent that already holds the access is answered with it.</td>
 </tr>
 <tr>
+<td>Withdraw an access request</td>
+<td><code>POST /console/access/{id}/withdraw</code></td>
+<td>The agent's own, not your decision: <code>seam access withdraw</code>, run from the agent's own shell, takes back an <a href="../../guides/peer-auth/#requests">access request</a> that agent filed, by its id or short id, while it waits. The request leaves your queue and its count, recorded as withdrawn. Refused for one you decided, one that expired, and another agent's, which answers as an id that names no request.</td>
+</tr>
+<tr>
 <td>Approve an access request</td>
 <td><code>POST /console/access/{id}/approve</code></td>
 <td>Your decision: writes the agent's lease on a locked project, or a grant, for <code>duration=</code> (until the session ends, 1 hour or 4 hours), and only while the request's facts still match <code>digest=</code>, the digest of the facts you were shown. A grant is read-only unless <code>access=read-write</code> on a request that offers the choice. A move request is approved for good: it ends the conversation's session and opens its continuation in the project, and <code>duration=</code> bounds only a locked project's lock. Under peer_auth it takes a proof: a passkey assertion from the request's page, or a Touch ID signature from Seamless Approve (<code>proof=touchid</code>), accepted on the peer_auth socket only and never for a move. In the advisory tier - access requests without peer_auth - a decision with no passkey is the bearer key's, which is what <code>seam approve</code> sends. A paired device's approval with no passkey or Touch ID proof is refused, peer_auth on or off: the bearer key's decision is never a device's.</td>
@@ -1764,8 +1769,8 @@ and refreshes once to catch up (the Interactions feed fills in the rows it
 missed), and a live refresh with no answer after 15 seconds gives up and leaves
 the tap-to-refresh pill. Under <code>peer_auth</code> the stream leaves out every event
 about a locked project this browser has not unlocked, with one exception: an
-agent's access request for one arrives as its kind, id and time alone, so the
-open page refreshes its Access requests count.</p>
+agent's access request for one, and its withdrawal, arrive as their kind, id
+and time alone, so the open page refreshes its Access requests count.</p>
 <p>A live refresh changes the page without a word; only a refresh you ask for
 with the pill says <strong>Updated</strong>. Three events also raise a toast that links to
 the screen that acts on them: an agent asking for access (<strong>Access
@@ -2783,8 +2788,8 @@ the page's JSON as <code>conversation</code>):</p>
 first, with the move's request, who decided it and when.</li>
 <li><strong>Reach</strong>: every project it reached - its homes, projects <code>session_start</code>
 bound it to, read-only and read-and-write grants, leases, and requests still
-waiting, denied or expired - each with its request (R-...) and who decided
-it: a passkey or Touch ID key by name, the terminal (<code>seamlessd approve</code>), the
+waiting, denied, withdrawn or expired - each with its request (R-...) and who
+decided it: a passkey or Touch ID key by name, the terminal (<code>seamlessd approve</code>), the
 bearer key (<code>seam approve</code> or the console, advisory), the agent's approval
 dialog (advisory), or a Deny on this console.</li>
 <li><strong>Written</strong>: what its sessions wrote, by project, each with its provenance

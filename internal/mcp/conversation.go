@@ -353,8 +353,8 @@ func (s *Server) moveRemedy(ctx context.Context, a store.AccessApproval, ways ac
 		leave = "Record what belongs in the global scope now: once the owner approves the move, this conversation works in " +
 			a.Project + " for good, and it can no longer write to the global scope until " + s.moveUntil() + "."
 	}
-	return fmt.Sprintf("move request %s is waiting -- %s; retry once it is approved. %s Its first result after the "+
-		"approval says so and carries %s's briefing.", short, s.ownerApproves(short, ways), leave, a.Project)
+	return fmt.Sprintf("move request %s is waiting -- %s; retry once it is approved. %s %s Its first result after the "+
+		"approval says so and carries %s's briefing.", short, s.ownerApproves(short, ways), access.WithdrawHint(short), leave, a.Project)
 }
 
 // receiptAfterMove is the sentence a move request's words add about the one
@@ -391,9 +391,9 @@ func (s *Server) sendsReceipts(ctx context.Context, home string) bool {
 // chooses; read-only is the default.
 func (s *Server) writeGrantRemedy(a store.AccessApproval, ways access.Ways) string {
 	short := approval.ShortID(a.ID)
-	return fmt.Sprintf("read-and-write request %s is waiting -- %s; retry once it is approved. Approved read and write, "+
+	return fmt.Sprintf("read-and-write request %s is waiting -- %s; retry once it is approved. %s Approved read and write, "+
 		"this %s changes %s's tasks, memories and notes as its own sessions do; approved read-only, it reads %s and writes "+
-		"nothing there. %s", short, s.ownerApproves(short, ways), s.holderWord(), a.Project, a.Project,
+		"nothing there. %s", short, s.ownerApproves(short, ways), access.WithdrawHint(short), s.holderWord(), a.Project, a.Project,
 		approval.CiteByReferenceLine(a.Project, a.FromProject))
 }
 

@@ -74,7 +74,8 @@ func TestLockedRefusal_TwoLines(t *testing.T) {
 		{"a request", sock.RefusalFor(lockFin, LockRequest{ID: "01REQ", Short: "R-7F3K"}),
 			"project " + lockFin + " is locked: even the owner's own agents need the owner's approval, and this session holds none.",
 			"Remedy: access request R-7F3K is waiting -- the owner approves it in a terminal of their own with " +
-				"`seam approve R-7F3K` " + NotBang},
+				"`seam approve R-7F3K` " + NotBang + "; retry once it is approved, and keep to other projects until then. " +
+				"If you did not mean to ask, withdraw it: `seam access withdraw R-7F3K` with your own shell tool."},
 		{"a refresh, with a page", sock.RefusalFor(lockFin, LockRequest{ID: "01REQ", Short: "R-7F3K", Refresh: true, Page: "https://example.test/console/access/01REQ"}),
 			"is locked", "Remedy: refresh request R-7F3K is waiting -- the owner approves it in a terminal of their own with " +
 				"`seam approve R-7F3K` " + NotBang + ", or with a passkey at https://example.test/console/access/01REQ"},
