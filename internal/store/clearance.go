@@ -343,7 +343,10 @@ func restrictedHeardHolders(ctx context.Context, db *sql.DB, account string, sta
 // (core.Session.Account) stamped with one of stamps -- the agent processes of
 // its kernel-verified chain, every hop -- and of every session of that
 // account that no conversation holds and whose tree_process is one of keys,
-// the same hops' whole keys (migration 073: a hookless job's session_start).
+// the same hops' whole keys (migration 073: a hookless job's session_start),
+// and every project one of those hops is marked with (MarkTree, migration
+// 080): what the daemon recorded against the tree before it answered a
+// fenced family member's text, which no later hook or call takes back.
 // A hop that is no agent stamped no row and started no session, so asking for
 // every hop asks for every hop that did. The account, not the host, scopes
 // the rows: a restricted account's label names one computer's account (a
@@ -355,14 +358,16 @@ func restrictedTreeProjects(ctx context.Context, db *sql.DB, account string, sta
 	}
 	stamps = slices.Compact(slices.Sorted(slices.Values(stamps)))
 	keys = slices.Compact(slices.Sorted(slices.Values(keys)))
-	args := make([]any, 0, len(stamps)+len(keys)+2)
+	args := make([]any, 0, len(stamps)+2*len(keys)+3)
 	args = append(args, account)
 	for _, st := range stamps {
 		args = append(args, st)
 	}
-	args = append(args, account)
-	for _, k := range keys {
-		args = append(args, k)
+	for range 2 { // the sessions of the tree, then its marks
+		args = append(args, account)
+		for _, k := range keys {
+			args = append(args, k)
+		}
 	}
 	var out []string
 	err := eachRow(ctx, db, `SELECT DISTINCT s.project_slug FROM sessions s
@@ -371,7 +376,9 @@ func restrictedTreeProjects(ctx context.Context, db *sql.DB, account string, sta
 			WHERE a.ambient = 1 AND a.account = ? AND a.agent_process IN (`+placeholders(len(stamps))+`)
 			AND a.claude_session_id <> '')
 		OR (s.account = ? AND s.tree_process IN (`+placeholders(len(keys))+`))
-		ORDER BY s.project_slug`, args, func(rows *sql.Rows) error {
+		UNION SELECT m.project FROM tree_marks m
+		WHERE m.account = ? AND m.process IN (`+placeholders(len(keys))+`)
+		ORDER BY 1`, args, func(rows *sql.Rows) error {
 		var slug string
 		if err := rows.Scan(&slug); err != nil {
 			return err
