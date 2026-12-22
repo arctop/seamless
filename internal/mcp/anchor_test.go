@@ -128,8 +128,8 @@ func TestRemedies_OfferOnlyThePathsThatExist(t *testing.T) {
 	// original remedy with a second one after it.
 	require.True(t, strings.HasPrefix(got, "Remedy: the approval dialog was declined; access request R-"), got)
 	require.NotContains(t, got, " is waiting -- ")
-	require.True(t, strings.HasSuffix(got, "in a terminal of their own "+access.NotBang+", or Touch ID in the next approval dialog; retry once it is "+
-		"approved, and keep to other projects until then."), got)
+	require.Contains(t, got, "in a terminal of their own "+access.NotBang+", or Touch ID in the next approval dialog; retry once it is "+
+		"approved, and keep to other projects until then. If you did not mean to ask, withdraw it: `seam access withdraw R-")
 	require.Contains(t, listed(decliner), "explicitly; the owner approves it with Touch ID in the approval dialog")
 
 	// A passkey: its page, on every surface.
@@ -138,6 +138,6 @@ func TestRemedies_OfferOnlyThePathsThatExist(t *testing.T) {
 	require.Len(t, pending, 1)
 	page := dlgOrigin + "/console/access/" + pending[0].ID
 	require.True(t, strings.HasSuffix(remedy(plain), "or with a passkey at "+page+"; retry once it is approved, and keep to other "+
-		"projects until then."))
+		"projects until then. "+access.WithdrawHint(approval.ShortID(pending[0].ID))))
 	require.True(t, strings.HasSuffix(listed(plain), "or with a passkey on the request's console page."))
 }

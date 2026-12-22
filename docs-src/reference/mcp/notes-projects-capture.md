@@ -141,6 +141,15 @@ approved, `granted` says what it opened (`read` or `write`). A request for read
 and write approved read-only answers with `granted: read`, and its `next` says
 the write stays refused rather than to retry.
 
+`withdraw`, the id or short id (`R-7F3K`) of a request this agent filed, takes
+that request back while it waits for the owner, whichever call filed it. It is
+given alone, without `project`, `reason` or `write`, and `project` is required
+only without it. The request leaves the owner's queue and the answer is
+`status: withdrawn`. A request the owner decided, one that expired, and
+another agent's are refused. From the agent's own shell,
+[`seam access withdraw`](/reference/cli-seam/#seam_access_withdraw) does the
+same.
+
 When the agent's client supports MCP elicitation (Claude Code does, and so do
 Codex builds that declare it), the request opens an approval dialog in the
 session: the owner sees the daemon's

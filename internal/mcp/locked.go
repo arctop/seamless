@@ -42,6 +42,7 @@ import (
 // is what every remedy offers: only the approval paths this daemon has.
 type Approvals interface {
 	Request(ctx context.Context, in approval.RequestInput) (store.AccessApproval, error)
+	Withdraw(ctx context.Context, in approval.WithdrawInput) (store.AccessApproval, error)
 	Page(id string) string
 	Ways(ctx context.Context, id string) access.Ways
 	RevokeSession(ctx context.Context, sessionID string) (int64, error)

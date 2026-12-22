@@ -64,6 +64,8 @@ type ApprovalsView interface {
 	AssertionOptionsForAccess(ctx context.Context, id, duration, accessChoice, digest string) ([]byte, error)
 	Approve(ctx context.Context, d approval.Decision) (store.AccessLease, error)
 	Deny(ctx context.Context, id, by string) error
+	// Withdraw takes back a request the calling agent filed (accessWithdraw).
+	Withdraw(ctx context.Context, in approval.WithdrawInput) (store.AccessApproval, error)
 	Page(id string) string
 	Ways(ctx context.Context, id string) access.Ways
 	LeaseLength(choice string) (time.Duration, error)

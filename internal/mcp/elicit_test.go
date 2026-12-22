@@ -496,7 +496,7 @@ func TestDialog_AcceptWithoutProofGrantsNothing(t *testing.T) {
 	require.NotContains(t, ls[1], "passkey", "no passkey is enrolled: none is offered")
 	require.True(t, strings.HasSuffix(ls[1], " without a decision; access request "+short+
 		" stays pending for the owner: `seam approve "+short+"` in a terminal of their own "+access.NotBang+", or Touch ID in the next approval "+
-		"dialog; retry once it is approved, and keep to other projects until then."), ls[1], "Touch ID is offered: a key is enrolled")
+		"dialog; retry once it is approved, and keep to other projects until then. "+access.WithdrawHint(short)), ls[1], "Touch ID is offered: a key is enrolled")
 }
 
 func TestDialog_DeclineOrCancelLeavesThePendingRequest(t *testing.T) {
@@ -576,7 +576,8 @@ func TestDialog_PreconditionsElseTheTextPath(t *testing.T) {
 		ls := lines(text)
 		require.Len(t, ls, 2, text)
 		require.Contains(t, ls[0], "project "+lkFin+" is locked")
-		require.True(t, strings.HasSuffix(ls[1], "; retry once it is approved, and keep to other projects until then."), ls[1])
+		require.Contains(t, ls[1], "; retry once it is approved, and keep to other projects until then. If you did not mean to ask, "+
+			"withdraw it: `seam access withdraw R-")
 		require.NotContains(t, text, "approval dialog")
 	}
 	t.Run("client without the capability", func(t *testing.T) {
@@ -1028,7 +1029,7 @@ func TestDialog_TouchIDEndAnswersAtOnce(t *testing.T) {
 			require.Len(t, ls, 2, text)
 			require.Equal(t, c.words+"access request "+short+" stays pending for the owner: `seam approve "+short+
 				"` in a terminal of their own "+access.NotBang+", or Touch ID in the next approval dialog; retry once it is approved, and keep to "+
-				"other projects until then.", ls[1])
+				"other projects until then. "+access.WithdrawHint(short), ls[1])
 			require.Empty(t, d.liveLeases())
 
 			// access_request, the same way.

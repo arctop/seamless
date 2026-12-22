@@ -460,7 +460,8 @@ peer_auth:
   session and its agent process, the project, read and write inside it, and
   the lengths you may choose (until the tab's session ends, 1 hour or
   4 hours), each capped by `peer_auth.max_lease`. The agent's reason, at most
-  200 characters, is shown as its own words.
+  200 characters, is shown as its own words. While the request waits, the tab
+  that filed it takes it back with `access_request withdraw=R-7F3K`.
 - **What is refused.** A request for a project not under `grantable` files
   nothing, in the same neutral words as every shaped entry's refusals. So does
   a request for a sealed project: a sealed project is reached only by its own

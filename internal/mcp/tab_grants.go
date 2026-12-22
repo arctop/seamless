@@ -38,7 +38,8 @@ const tabAccessRequestDesc = "Ask the owner for one of the projects this account
 	"terminal of their own (never `!` in an agent's session, which has no terminal); the in-session Touch ID dialog is " +
 	"not offered. Any other project is refused and nothing is filed, and a sealed project is never granted. Asking " +
 	"again finds the request already waiting rather than filing another, and a reason given then fills in one the " +
-	"waiting request lacks. Once approved, start this agent's own session there with session_start project=<slug>."
+	"waiting request lacks. Once approved, start this agent's own session there with session_start project=<slug>. " +
+	accessWithdrawDesc
 
 // tabToolText is tools as a tab that may ask (access.TabAsks) lists them:
 // access_request in its words.
@@ -130,8 +131,11 @@ func (s *Server) tabStartRefusal(ctx context.Context, project string) (error, bo
 		return tabRequestError(ctx, err), true
 	}
 	ways := s.cfg.Grants.Ways(ctx, a.ID)
-	return fmt.Errorf("project %s is not reachable from account %s without the owner's grant: %s", project, account,
-		tabNext(a, ways, s.stateOf(a))), true
+	// The tool, not seam access withdraw: the command goes through the
+	// console, which answers no restricted account.
+	return fmt.Errorf("project %s is not reachable from account %s without the owner's grant: %s. If you did not mean to "+
+		"ask, withdraw it: access_request with withdraw=%s", project, account, tabNext(a, ways, s.stateOf(a)),
+		approval.ShortID(a.ID)), true
 }
 
 // tabRequestError words a tab request's refusals for the agent.

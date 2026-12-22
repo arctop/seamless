@@ -65,6 +65,28 @@ const accessReasonParam = "reason"
 // accessWriteParam asks for read and write, or a move (accessRequestAsk).
 const accessWriteParam = "write"
 
+// accessWithdrawParam names a request of this agent's to take back
+// (withdrawAccessRequest) instead of asking for a project.
+const accessWithdrawParam = "withdraw"
+
+// accessWithdrawDesc is what every wording of access_request says of it.
+const accessWithdrawDesc = "To take back a request this agent filed and did not mean to (a refused call files one by " +
+	"itself), call this with withdraw and the request's id alone, while it still waits: it leaves the owner's queue, " +
+	"undecided."
+
+// withAccessProject is the project argument, in the words of one listing. The
+// schema does not require it, because a withdrawal names none; an ask without
+// it is refused by the handler.
+func withAccessProject(what string) mcp.ToolOption {
+	return mcp.WithString("project", mcp.Description(what+". Required unless withdraw is given"))
+}
+
+func withAccessWithdraw() mcp.ToolOption {
+	return mcp.WithString(accessWithdrawParam, mcp.Description("optional: the id or short id (R-7F3K) of a request this "+
+		"agent filed, to withdraw it while it waits for the owner. Give it alone, without project, reason or write. A "+
+		"request the owner decided, one that expired, and another agent's are refused"))
+}
+
 func accessRequestTool() mcp.Tool {
 	return mcp.NewTool(AccessRequestTool, hintSet(),
 		mcp.WithDescription("Ask the owner for access to a locked project. Present only on a server that locks projects "+
@@ -84,8 +106,8 @@ func accessRequestTool() mcp.Tool {
 			"project to this agent's process tree until the time the result names: retry the work then. An agent that "+
 			"already holds the access it asks for is answered with it, and nothing is filed, until 30 minutes before it "+
 			"ends. With read grants on (isolation.requests, or the family_fences feature), it also asks for a read of a "+
-			"confidential project no lock covers, and write asks to change the project too."),
-		mcp.WithString("project", mcp.Required(), mcp.Description("the locked project's slug")),
+			"confidential project no lock covers, and write asks to change the project too. "+accessWithdrawDesc),
+		withAccessProject("the locked project's slug"),
 		mcp.WithString(accessReasonParam, mcp.Description(fmt.Sprintf("optional: why the work needs the project, in at "+
 			"most %d characters. The owner sees it labeled as this agent's own words.", store.MaxAccessReasonRunes))),
 		mcp.WithBoolean(accessWriteParam, mcp.Description("optional, with read grants on (isolation.requests, or the family_fences feature): ask to "+
@@ -93,6 +115,7 @@ func accessRequestTool() mcp.Tool {
 			"the owner may still approve read-only; from an open project, or for a sealed one, it asks to move this "+
 			"conversation into the project for good, after which it can no longer write where it works now, so record "+
 			"what belongs there first. Without read grants a locked project's approval reads and writes already.")),
+		withAccessWithdraw(),
 	)
 }
 
@@ -167,8 +190,8 @@ func grantsAccessRequestTool() mcp.Tool {
 			"owner the request and waits up to 110 seconds for the decision; otherwise it returns at once with the "+
 			"request's short id and how the owner approves it. An approved lease or grant opens the project until the time "+
 			"the result names, and an approved move lasts for good: retry the work then. An agent that already holds the "+
-			"access it asks for is answered with it, and nothing is filed, until 30 minutes before it ends."),
-		mcp.WithString("project", mcp.Required(), mcp.Description("the locked, confidential or sealed project's slug")),
+			"access it asks for is answered with it, and nothing is filed, until 30 minutes before it ends. "+accessWithdrawDesc),
+		withAccessProject("the locked, confidential or sealed project's slug"),
 		mcp.WithString(accessReasonParam, mcp.Description(fmt.Sprintf("optional: why the work needs the project, in at "+
 			"most %d characters. The owner sees it labeled as this agent's own words.", store.MaxAccessReasonRunes))),
 		mcp.WithBoolean(accessWriteParam, mcp.Description("optional: ask to work in the project, not only read it. From a "+
@@ -177,6 +200,7 @@ func grantsAccessRequestTool() mcp.Tool {
 			"it can no longer write where it works now, so record what belongs there first. For a locked project the "+
 			"approval opens the lock too; for the locked project this conversation already works in, it asks for the "+
 			"lock's lease, which reads and writes already.")),
+		withAccessWithdraw(),
 	)
 }
 
@@ -200,14 +224,15 @@ func advisoryAccessRequestTool() mcp.Tool {
 			"owner the request there and waits up to 110 seconds for the decision; otherwise it returns at once with the "+
 			"request's short id and how the owner approves it. An approved grant opens the project until the time the result "+
 			"names, and an approved move lasts for good: retry the work then. An agent that already holds the access it asks "+
-			"for is answered with it, and nothing is filed, until 30 minutes before it ends."),
-		mcp.WithString("project", mcp.Required(), mcp.Description("the confidential or sealed project's slug")),
+			"for is answered with it, and nothing is filed, until 30 minutes before it ends. "+accessWithdrawDesc),
+		withAccessProject("the confidential or sealed project's slug"),
 		mcp.WithString(accessReasonParam, mcp.Description(fmt.Sprintf("optional: why the work needs the project, in at "+
 			"most %d characters. The owner sees it labeled as this agent's own words.", store.MaxAccessReasonRunes))),
 		mcp.WithBoolean(accessWriteParam, mcp.Description("optional: from a confidential project, ask to change the other "+
 			"project as well as read it -- a read-and-write grant, which the owner may still approve read-only. From an open "+
 			"project, or for a sealed one, the ask is a move into the project for good either way, after which this "+
 			"conversation can no longer write where it works now, so record what belongs there first.")),
+		withAccessWithdraw(),
 	)
 }
 
@@ -233,8 +258,8 @@ type accessRequestResult struct {
 	// under peer_auth approves nothing else). Absent for a lock's lease and a
 	// move, and while nothing is approved.
 	Granted string `json:"granted,omitempty"`
-	// Status is pending, approved, denied or expired. A live lease that
-	// covers the ask answers approved, with the request that opened it.
+	// Status is pending, approved, denied, expired or withdrawn. A live lease
+	// that covers the ask answers approved, with the request that opened it.
 	Status string `json:"status"`
 	// Filed is true when this call filed a new request, false when it found
 	// one already waiting or live access already covers the ask (nothing
@@ -262,6 +287,9 @@ type accessRequestResult struct {
 
 func (s *Server) handleAccessRequest(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	start := time.Now()
+	if argPresent(req, accessWithdrawParam) {
+		return s.withdrawAccessRequest(ctx, req)
+	}
 	// A restricted account (peer_auth.restricted) files nothing: a lock is
 	// the owner's, and no approval opens one -- or anything else beyond the
 	// open projects -- to such an account. Refused before the project is even
@@ -291,7 +319,8 @@ func (s *Server) handleAccessRequest(ctx context.Context, req mcp.CallToolReques
 		return errResult(AccessRequestTool, err)
 	}
 	if project = normalizeProject(project); project == "" {
-		return errResult(AccessRequestTool, errors.New("name a project: the global scope is never locked"))
+		return errResult(AccessRequestTool, errors.New("name a project: the global scope is never locked (withdraw "+
+			"takes a request's id instead)"))
 	}
 	reason := argString(req, accessReasonParam)
 	if utf8.RuneCountInString(reason) > store.MaxAccessReasonRunes {
@@ -326,6 +355,70 @@ func (s *Server) handleAccessRequest(ctx context.Context, req mcp.CallToolReques
 	}
 	out.Filed, out.Reason = asked.Outcome(a)
 	return s.accessRequestAnswer(ctx, start, t, ways, out)
+}
+
+// withdrawAccessRequest is access_request with withdraw: it takes back a
+// waiting request this agent filed (approval.Service.Withdraw), whichever
+// path filed it. The asker is settled as filing settles it, never from the
+// request's id, and a request of another agent's answers as one that does not
+// exist. It files nothing and shows no dialog.
+func (s *Server) withdrawAccessRequest(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	if account := access.AccountOf(ctx); account != "" && !access.TabAsks(ctx) {
+		return errResult(AccessRequestTool, restrictedAccessRequestRefusal(ctx, account))
+	}
+	ref := argString(req, accessWithdrawParam)
+	if ref == "" {
+		return errResult(AccessRequestTool, errors.New("name the request to withdraw: its id or short id (R-7F3K)"))
+	}
+	for _, p := range []string{"project", accessReasonParam, accessWriteParam} {
+		if argPresent(req, p) {
+			return errResult(AccessRequestTool, fmt.Errorf("withdraw takes the request's id alone: call again without %s", p))
+		}
+	}
+	// Resolving the session may meet a refusal at the lock: it must not file
+	// the request this call takes back.
+	ctx = access.WithLockRequester(ctx, nil)
+	in := approval.WithdrawInput{Ref: ref, SessionID: s.askingSession(ctx), AgentProcess: callerAgentProcess(ctx), Host: s.callerHost(ctx)}
+	if in.SessionID == "" {
+		if b, ok := s.lockedBinding(ctx); ok {
+			in.SessionID = b.sessionID
+		}
+	}
+	withdraw := s.withdrawer()
+	if withdraw == nil {
+		return errResult(AccessRequestTool, errors.New("this server takes no access requests: nothing to withdraw"))
+	}
+	a, err := withdraw(ctx, in)
+	if err != nil {
+		if msg, ok := approval.WithdrawRefusal(ref, err); ok {
+			err = errors.New(msg)
+		}
+		return errResult(AccessRequestTool, err)
+	}
+	out := accessRequestResult{ID: a.ID, ShortID: approval.ShortID(a.ID), Project: a.Project, Kind: a.Kind, From: a.FromProject,
+		Status: a.Status, Reason: approval.ReasonNone,
+		Next: "it left the owner's queue, undecided: keep to other projects, since a call refused at " + a.Project +
+			" files a new request"}
+	if a.RequestedAccess == store.GrantAccessWrite {
+		out.Access = store.GrantAccessWrite
+	}
+	if a.Kind == store.AccessKindRefresh {
+		out.Next = "it left the owner's queue, undecided: the access this agent holds to " + a.Project + " still ends when it did"
+	}
+	return jsonResult(out)
+}
+
+// withdrawer is the service this server's requests are withdrawn through: the
+// approval service under peer_auth, else the read grants' (the advisory
+// tier); nil on a server that has neither.
+func (s *Server) withdrawer() func(context.Context, approval.WithdrawInput) (store.AccessApproval, error) {
+	switch {
+	case s.cfg.Approvals != nil:
+		return s.cfg.Approvals.Withdraw
+	case s.cfg.Grants != nil:
+		return s.cfg.Grants.Withdraw
+	}
+	return nil
 }
 
 // advisoryAccessRequest is access_request in the advisory tier: nothing is
@@ -569,6 +662,8 @@ func accessRequestNext(t dialogTarget, ways access.Ways, end dialogEnd) string {
 		return "the owner denied it: keep to other projects, and " + access.AskAgain(t.Project, true)
 	case stateExpired:
 		return "it expired before the owner decided: ask again only if the work still needs " + t.Project
+	case stateWithdrawn:
+		return "this agent withdrew it before the owner decided: ask again only if the work needs " + t.Project
 	}
 	lead := ""
 	switch end.answer {

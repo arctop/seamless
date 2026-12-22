@@ -104,11 +104,11 @@
 </form>
 {{else}}
 <footer class="ax-result is-{{.Status}}" data-result="{{.Status}}">
-  <span class="ax-result-mark" aria-hidden="true">{{if eq .Status "approved"}}{{icon "check"}}{{else if eq .Status "denied"}}{{icon "x"}}{{else}}{{icon "clock"}}{{end}}</span>
+  <span class="ax-result-mark" aria-hidden="true">{{if eq .Status "approved"}}{{icon "check"}}{{else if eq .Status "denied"}}{{icon "x"}}{{else if eq .Status "withdrawn"}}{{icon "undo-2"}}{{else}}{{icon "clock"}}{{end}}</span>
   <div class="ax-result-main">
-    <p class="ax-result-title">{{if eq .Status "approved"}}Approved{{else if eq .Status "denied"}}Denied{{else if eq .Status "expired"}}Expired{{else}}{{.Status}}{{end}}</p>
+    <p class="ax-result-title">{{if eq .Status "approved"}}Approved{{else if eq .Status "denied"}}Denied{{else if eq .Status "expired"}}Expired{{else if eq .Status "withdrawn"}}Withdrawn{{else}}{{.Status}}{{end}}</p>
     {{with .Granted}}<p class="ax-result-line" data-granted="{{.Access}}">{{.Line}}</p>{{end}}
-    <p class="ax-result-line">{{if eq .Status "denied"}}The agent hears it was denied, and when; it can ask again with a new request.{{else if eq .Status "expired"}}It waited until {{clock .Request.ExpiresAt}} and nobody decided it; the agent can ask again.{{else if and (eq .Status "approved") (eq .Request.Kind "move")}}The agent works in {{.Request.Project}} from now on.{{else if and (eq .Status "approved") (not .Granted)}}Open right now, on Access requests, lists it until it ends.{{end}}{{if .InDialog}} Decided in the agent's approval dialog, which without peer_auth is advisory.{{end}}</p>
+    <p class="ax-result-line">{{if eq .Status "denied"}}The agent hears it was denied, and when; it can ask again with a new request.{{else if eq .Status "expired"}}It waited until {{clock .Request.ExpiresAt}} and nobody decided it; the agent can ask again.{{else if eq .Status "withdrawn"}}The agent took it back before you decided it: nothing was opened, and nothing was denied. It can ask again.{{else if and (eq .Status "approved") (eq .Request.Kind "move")}}The agent works in {{.Request.Project}} from now on.{{else if and (eq .Status "approved") (not .Granted)}}Open right now, on Access requests, lists it until it ends.{{end}}{{if .InDialog}} Decided in the agent's approval dialog, which without peer_auth is advisory.{{end}}</p>
   </div>
   {{if eq .Status "approved"}}<a class="btn" href="/console/access">See it on Access requests</a>{{end}}
 </footer>

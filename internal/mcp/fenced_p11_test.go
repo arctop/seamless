@@ -207,7 +207,7 @@ func TestFenced_P11AccessRequestWordsUnderPeerAuth(t *testing.T) {
 	require.Contains(t, listed.Description, "a lease alone opens a locked project only to the conversation that works in it")
 	require.Equal(t, catalog.Annotations, listed.Annotations)
 	require.Equal(t, advPropNames(catalog.InputSchema.Properties), advPropNames(listed.InputSchema.Properties))
-	require.Equal(t, catalog.InputSchema.Required, listed.InputSchema.Required)
+	require.ElementsMatch(t, catalog.InputSchema.Required, listed.InputSchema.Required)
 
 	// Without write, a locked project is asked for its lease...
 	out, _ := r.ok(r.agent, mcpserver.AccessRequestTool, map[string]any{"project": lkFin})

@@ -77,6 +77,8 @@ const (
 	statusExpired  = "expired"
 	statusApproved = "approved"
 	statusDenied   = "denied"
+	// statusWithdrawn is a request its agent took back (seam access withdraw).
+	statusWithdrawn = "withdrawn"
 )
 
 var approveCmd = spec("approve", groupAccess,
@@ -795,6 +797,8 @@ func decidable(e *env, one accessOne) error {
 			short, project, closedWord(f.Kind))
 	case statusApproved:
 		return fmt.Errorf("%s is already approved: nothing to decide", short)
+	case statusWithdrawn:
+		return fmt.Errorf("%s was withdrawn by the agent that asked: nothing to decide", short)
 	default:
 		return fmt.Errorf("%s is %s, not pending: nothing to decide", short, printable(status))
 	}

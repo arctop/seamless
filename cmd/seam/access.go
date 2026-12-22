@@ -173,6 +173,10 @@ func accessOnePath(ref string) string {
 	return "/console/access/" + url.PathEscape(ref) + "?format=json"
 }
 
+func accessWithdrawPath(ref string) string {
+	return "/console/access/" + url.PathEscape(ref) + "/withdraw?format=json"
+}
+
 // accessCall performs one access-route request and returns the body of a 200.
 //
 // It sends the header set every MCP request of this CLI sends (mcpHeaders): the
@@ -350,6 +354,53 @@ func runAccessRequest(_ context.Context, e *env, o *accessRequestOpts, pos []str
 	if got.Page != "" {
 		fmt.Fprintf(e.stdout, "or with a passkey: %s\n", printable(got.Page))
 	}
+	return nil
+}
+
+// --- access withdraw ---
+
+var accessWithdrawCmd = spec("access withdraw", groupAccess,
+	"take back a request this agent filed, before the owner decides (from the agent's own shell)",
+	exactly(1, "id"), bindAccessWithdraw, runAccessWithdraw).withLong(
+	`Withdraws an access request the agent that runs this command
+filed, while it still waits for the owner: run it from the agent's own shell,
+as seam access request is. <id> is the request's id or short id (R-7F3K). A
+call refused at a locked project or a fence files a request by itself, and
+the refusal names it: when the agent did not mean to ask, this takes it out
+of the owner's queue, recorded as withdrawn.
+
+Only the agent that filed a request withdraws it. One the owner decided, one
+that expired and another agent's are refused. A later call refused at the
+same project files a new request.`)
+
+type accessWithdrawOpts struct{ asJSON *bool }
+
+func bindAccessWithdraw(fs *flag.FlagSet) *accessWithdrawOpts {
+	return &accessWithdrawOpts{asJSON: jsonFlag(fs, jsonUsage)}
+}
+
+func runAccessWithdraw(_ context.Context, e *env, o *accessWithdrawOpts, pos []string) error {
+	ref := strings.TrimSpace(pos[0])
+	if ref == "" {
+		return errors.New("name the request to withdraw: its id or short id (R-7F3K)")
+	}
+	cfg, err := e.loadConfig()
+	if err != nil {
+		return err
+	}
+	path := accessWithdrawPath(ref)
+	b, err := accessCall(cfg, http.MethodPost, path, url.Values{})
+	if err != nil {
+		return err
+	}
+	if *o.asJSON {
+		return writeRaw(e.stdout, b)
+	}
+	var got accessFiled
+	if err := json.Unmarshal(b, &got); err != nil {
+		return fmt.Errorf("unreadable console response from %s: %w", path, err)
+	}
+	fmt.Fprintf(e.stdout, "Withdrew %s for %s: the owner is no longer asked.\n", printable(got.Short), printable(got.Project))
 	return nil
 }
 

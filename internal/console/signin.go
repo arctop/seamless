@@ -37,6 +37,7 @@ import (
 	"html/template"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
@@ -192,11 +193,18 @@ func (s *Service) refusedNotOwner(w http.ResponseWriter, r *http.Request) bool {
 	}
 	access.NoteRefusal(r.Context(), screening.RefusedOwnerOnly)
 	msg := "forbidden: the console is the owner's surface"
-	// The request route is the agent's own (seam access request from its
-	// shell), so a restricted account hears access_request's answer there,
-	// not the console's.
-	if acct := access.AccountOf(r.Context()); acct != "" && r.URL.Path == "/console/access/request" {
-		msg = access.RestrictedNoRequestsFor(r.Context(), acct)
+	// The request and withdraw routes are the agent's own (seam access
+	// request and withdraw from its shell), so a restricted account hears
+	// access_request's answer there, not the console's. An agent tab that may
+	// ask withdraws with the tool, which it reaches; the console it does not.
+	if acct := access.AccountOf(r.Context()); acct != "" {
+		withdraw := strings.HasPrefix(r.URL.Path, "/console/access/") && strings.HasSuffix(r.URL.Path, "/withdraw")
+		switch {
+		case withdraw && access.TabAsks(r.Context()):
+			msg = "this account withdraws a request with the access_request tool (withdraw=<its id>): the console is the owner's surface"
+		case withdraw, r.URL.Path == "/console/access/request":
+			msg = access.RestrictedNoRequestsFor(r.Context(), acct)
+		}
 	}
 	if wantsJSON(r) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": msg})

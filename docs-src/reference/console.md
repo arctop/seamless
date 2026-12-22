@@ -71,6 +71,7 @@ nothing, and their rows say so.
 | Unlock a project in this browser | `POST /console/unlock/{project}/finish` | Verifies the passkey assertion for that waiting unlock, from the browser that began it, and makes it live: this browser reads the project for three hours, or less when `peer_auth.max_lease` is shorter. It is never a lease: no agent reads the project through it. |
 | Begin a terminal unlock | `POST /console/unlock/{project}/terminal` | **Approve from a terminal**: the passkey begin's gates, without needing a passkey. Records a waiting unlock bound to this browser and returns a pairing code with the `seamlessd console-open --unlock` command that approves it, run as the daemon's account within ten minutes. The code only names that unlock, so it is not a secret. Opens nothing until the command runs. Capped as the passkey begin is, apart from it: at most 4 wait for one project, and 32 in all. |
 | Ask for access | `POST /console/access/request` | The agent's ask, not your decision: `seam access request`, run from the agent's own shell, files an [access request](/guides/peer-auth/#requests) for a locked project or, with [access requests](/guides/peer-auth/#read-grants-and-the-advisory-tier) on, what the agent's conversation and a confidential or sealed project no lock covers call for: a grant, or a move into the project. With `write=true` it asks for a read-and-write grant or a move, a locked project's included, whose approval opens the lock too. It writes a waiting request, with the agent's reason of at most 200 characters, and opens nothing. An agent that already holds the access is answered with it. |
+| Withdraw an access request | `POST /console/access/{id}/withdraw` | The agent's own, not your decision: `seam access withdraw`, run from the agent's own shell, takes back an [access request](/guides/peer-auth/#requests) that agent filed, by its id or short id, while it waits. The request leaves your queue and its count, recorded as withdrawn. Refused for one you decided, one that expired, and another agent's, which answers as an id that names no request. |
 | Approve an access request | `POST /console/access/{id}/approve` | Your decision: writes the agent's lease on a locked project, or a grant, for `duration=` (until the session ends, 1 hour or 4 hours), and only while the request's facts still match `digest=`, the digest of the facts you were shown. A grant is read-only unless `access=read-write` on a request that offers the choice. A move request is approved for good: it ends the conversation's session and opens its continuation in the project, and `duration=` bounds only a locked project's lock. Under peer_auth it takes a proof: a passkey assertion from the request's page, or a Touch ID signature from Seamless Approve (`proof=touchid`), accepted on the peer_auth socket only and never for a move. In the advisory tier - access requests without peer_auth - a decision with no passkey is the bearer key's, which is what `seam approve` sends. A paired device's approval with no passkey or Touch ID proof is refused, peer_auth on or off: the bearer key's decision is never a device's. |
 | Deny an access request | `POST /console/access/{id}/deny` | Closes a waiting request with no lease, grant or move; the project stays closed to that agent, and a move's agent stays where it works. Refused over the peer_auth socket and from a paired device, but for [your own hands through a relay](/guides/peer-auth/#your-own-decisions-through-a-relay): deny on the console, or with `seam approve` in your own terminal on the server. |
 | Begin opening a board conversation | `POST /console/board/conversations/{id}/open/begin` | Under peer_auth with the message board on, from the browser you sign in with: starts a passkey ceremony over the hash of exactly the choices on a waiting [board conversation](/guides/message-board/#conversations-across-a-fence) request's page -- the session picked (`session=`), the duration (`for=`) and the release (`release=`) -- on the facts the page showed: it posts their digest (`digest=`), and a request whose facts changed since, such as a reason its agent filled in after the page rendered, is refused (409). Writes nothing yet. |
@@ -632,8 +633,8 @@ and refreshes once to catch up (the Interactions feed fills in the rows it
 missed), and a live refresh with no answer after 15 seconds gives up and leaves
 the tap-to-refresh pill. Under `peer_auth` the stream leaves out every event
 about a locked project this browser has not unlocked, with one exception: an
-agent's access request for one arrives as its kind, id and time alone, so the
-open page refreshes its Access requests count.
+agent's access request for one, and its withdrawal, arrive as their kind, id
+and time alone, so the open page refreshes its Access requests count.
 
 A live refresh changes the page without a word; only a refresh you ask for
 with the pill says **Updated**. Three events also raise a toast that links to
@@ -1580,8 +1581,8 @@ the page's JSON as `conversation`):
   first, with the move's request, who decided it and when.
 - **Reach**: every project it reached - its homes, projects `session_start`
   bound it to, read-only and read-and-write grants, leases, and requests still
-  waiting, denied or expired - each with its request (R-...) and who decided
-  it: a passkey or Touch ID key by name, the terminal (`seamlessd approve`), the
+  waiting, denied, withdrawn or expired - each with its request (R-...) and who
+  decided it: a passkey or Touch ID key by name, the terminal (`seamlessd approve`), the
   bearer key (`seam approve` or the console, advisory), the agent's approval
   dialog (advisory), or a Deny on this console.
 - **Written**: what its sessions wrote, by project, each with its provenance

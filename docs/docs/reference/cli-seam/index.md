@@ -1015,6 +1015,35 @@ it. For the project the agent already works in, a lock's request is filed as
 without `--write`, since a lock's approval reads and writes already; without
 read grants `--write` changes nothing.
 
+### seam access withdraw {#seam_access_withdraw}
+
+```bash
+seam access withdraw [--json] <id>
+```
+
+Takes back a request the agent filed and did not mean to, before the owner
+decides. A call refused at a locked project or a fence files a request by
+itself, and the refusal names it; when the agent never meant to ask, this
+takes that request out of the owner's queue. `<id>` is the request's id or its
+short id (`R-7F3K`), and the agent runs it from its own shell, as
+[`seam access request`](#seam_access_request):
+
+```text
+Withdrew R-7F3K for example-finance: the owner is no longer asked.
+```
+
+Only the agent that filed a request withdraws it, and only while the request
+waits. One the owner already approved or denied, and one that expired, is
+refused with what became of it. Another agent's request is refused in the same
+words as an id that names none. The request stays on record as withdrawn,
+never as denied, so the agent's next refused call for the project files a new
+one. `--json` prints the console's answer: `id`, `short_id`, `project`, `kind`
+and `status` (`withdrawn`).
+
+An agent tab of a [restricted account](https://thereisnospoon.org/docs/guides/family-fences/#tab-grants)
+withdraws with the `access_request` tool's `withdraw` instead, since the
+console refuses its account.
+
 ### seam approve {#seam_approve}
 
 ```bash

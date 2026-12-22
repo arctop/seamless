@@ -291,7 +291,7 @@ func TestPeerAuthMatrix_Grants(t *testing.T) {
 		short = gmShort.FindString(ls[1])
 		require.NotEmpty(t, short, ls[1])
 		require.Equal(t, "Remedy: read request "+short+" is waiting -- the owner approves it in a terminal of their own with "+
-			"`seam approve "+short+"` "+access.NotBang+"; retry once it is approved. An approved read is read-only, and nothing read from "+
+			"`seam approve "+short+"` "+access.NotBang+"; retry once it is approved. "+access.WithdrawHint(short)+" An approved read is read-only, and nothing read from "+
 			gmConf+" may be written anywhere but "+gmHome+". "+approval.CiteByReferenceLine(gmConf, gmHome), ls[1])
 		gmNoSecretsBut(t, items[0], "the refusal")
 		// A repeated refusal names the same request.
@@ -863,7 +863,7 @@ func TestPeerAuthMatrix_Advisory(t *testing.T) {
 		require.NotEmpty(t, short, ls[1])
 		require.Equal(t, "Remedy: read request "+short+" is waiting -- the owner approves it in a terminal of their own with "+
 			"`seam approve "+short+"` "+access.NotBang+", or with Approve on the console's Access requests page; retry once it is approved. "+
-			"An approved read is read-only, and nothing read from "+gmConf+" may be written anywhere but "+gmHome+". "+
+			access.WithdrawHint(short)+" An approved read is read-only, and nothing read from "+gmConf+" may be written anywhere but "+gmHome+". "+
 			approval.CiteByReferenceLine(gmConf, gmHome), ls[1])
 		a, err := r.grants.Resolve(r.ctx, short)
 		require.NoError(t, err)

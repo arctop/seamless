@@ -194,6 +194,9 @@ type accessCore interface {
 	Facts(ctx context.Context, id string) (approval.Facts, error)
 	Resolve(ctx context.Context, ref string) (store.AccessApproval, error)
 	Deny(ctx context.Context, id, by string) error
+	// Withdraw takes back a request the calling agent filed
+	// (accessWithdraw).
+	Withdraw(ctx context.Context, in approval.WithdrawInput) (store.AccessApproval, error)
 	LeaseLength(choice string) (time.Duration, error)
 	Page(id string) string
 	Ways(ctx context.Context, id string) access.Ways
@@ -1036,6 +1039,43 @@ func containsString(list []string, v string) bool {
 	return false
 }
 
+// callingAgent is the agent process and the machine an agent's own seam names
+// in its headers ("" for a process that is not well formed): the claim the
+// approval service checks against the connection.
+func callingAgent(r *http.Request) (proc, host string) {
+	proc = strings.TrimSpace(r.Header.Get("X-Seamless-Agent-Process"))
+	if !agentproc.Valid(proc) {
+		proc = ""
+	}
+	return proc, strings.ToLower(strings.TrimSpace(r.Header.Get("X-Seamless-Host")))
+}
+
+// accessWithdraw takes back a waiting request the calling agent filed: `seam
+// access withdraw`, run from the agent's own shell, as accessRequest is. The
+// approval service settles who calls exactly as it does for filing, so nobody
+// else can: the owner's browser and the bearer key alone name no agent, and
+// another agent's request answers as one that does not exist.
+func (s *Service) accessWithdraw(w http.ResponseWriter, r *http.Request) {
+	if s.accessOff(w, r) {
+		return
+	}
+	proc, host := callingAgent(r)
+	ref := r.PathValue("id")
+	a, err := s.core().Withdraw(r.Context(), approval.WithdrawInput{Ref: ref, AgentProcess: proc, Host: host})
+	if err != nil {
+		msg, ok := approval.WithdrawRefusal(ref, err)
+		if !ok {
+			s.serverError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusConflict, map[string]string{"error": msg})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"id": a.ID, "short_id": approval.ShortID(a.ID), "project": a.Project, "kind": a.Kind, "status": a.Status,
+	})
+}
+
 // accessRequest files a request explicitly: `seam access request`, run from
 // the agent's own shell, so the kernel's chain and the agent-process header
 // name the agent.
@@ -1044,12 +1084,8 @@ func (s *Service) accessRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, _ := access.FromContext(r.Context())
-	proc := strings.TrimSpace(r.Header.Get("X-Seamless-Agent-Process"))
-	if !agentproc.Valid(proc) {
-		proc = ""
-	}
+	proc, host := callingAgent(r)
 	project := strings.TrimSpace(r.PostForm.Get("project"))
-	host := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Seamless-Host")))
 	// write is read only with read grants on: off, the route reads the form
 	// it always read.
 	var write bool
@@ -1365,6 +1401,9 @@ func (s *Service) accessError(w http.ResponseWriter, r *http.Request, err error)
 		msg = "the request's facts changed since this page loaded: reload and look at them again"
 	case errors.Is(err, store.ErrApprovalNotPending):
 		msg = "this request was already decided"
+		if a, rerr := s.core().Resolve(r.Context(), r.PathValue("id")); rerr == nil && a.Status == store.ApprovalWithdrawn {
+			msg = "the agent withdrew this request: there is nothing left to decide"
+		}
 	case errors.Is(err, store.ErrApprovalExpired):
 		msg = "this request expired: the agent can ask again"
 	case errors.Is(err, approval.ErrDuration):

@@ -55,6 +55,10 @@ const (
 	ApprovalApproved = "approved"
 	ApprovalDenied   = "denied"
 	ApprovalExpired  = "expired"
+	// ApprovalWithdrawn is a request the agent that filed it took back before
+	// the owner decided (WithdrawAccess). Nobody decided it, so decided_by
+	// stays empty, as an expiry's does.
+	ApprovalWithdrawn = "withdrawn"
 )
 
 // Why a lease ended before its expiry.
@@ -359,16 +363,18 @@ func PendingAccessApproval(ctx context.Context, db *sql.DB, processKey, project 
 }
 
 // LastAccessApproval returns the newest lock request for this process and
-// project, whatever its status: a refusal reads it to tell a request the owner
-// denied -- which it then names, filing nothing -- from one that only lapsed.
+// project, whatever its status but withdrawn: a refusal reads it to tell a
+// request the owner denied -- which it then names, filing nothing -- from one
+// that only lapsed. A withdrawn request counts as never asked, so an agent
+// cannot lift the owner's denial by asking again and taking that back.
 // A grant or move request is never one (LastGrantRequest finds grants).
 func LastAccessApproval(ctx context.Context, db *sql.DB, processKey, project string) (AccessApproval, bool, error) {
-	args := []any{processKey, project}
+	args := []any{processKey, project, ApprovalWithdrawn}
 	for _, k := range AccessKinds {
 		args = append(args, k)
 	}
 	a, err := scanApproval(db.QueryRowContext(ctx, `SELECT `+approvalCols+` FROM access_approvals
-		WHERE process_key = ? AND project_slug = ? AND kind IN (`+placeholders(len(AccessKinds))+`)
+		WHERE process_key = ? AND project_slug = ? AND status <> ? AND kind IN (`+placeholders(len(AccessKinds))+`)
 		ORDER BY requested_at DESC, id DESC LIMIT 1`, args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return AccessApproval{}, false, nil
@@ -606,6 +612,36 @@ func DenyAccess(ctx context.Context, db *sql.DB, id, credentialID string, now ti
 		return fmt.Errorf("store.DenyAccess: %w", err)
 	}
 	return fmt.Errorf("store.DenyAccess: %w: %s", ErrApprovalNotPending, id)
+}
+
+// WithdrawAccess records that the agent that filed a pending approval took it
+// back: status withdrawn, decided_at now, decided_by empty (nobody decided
+// it). Single use, as approving and denying are, and never past the deadline:
+// a request that lapsed is ErrApprovalExpired, one already decided or
+// withdrawn ErrApprovalNotPending. Who may withdraw is the caller's to judge
+// (approval.Service.Withdraw).
+func WithdrawAccess(ctx context.Context, db *sql.DB, id string, now time.Time) error {
+	at := core.FormatTime(now)
+	res, err := db.ExecContext(ctx, `UPDATE access_approvals SET status = ?, decided_at = ?
+		WHERE id = ? AND status = ? AND expires_at > ?`, ApprovalWithdrawn, at, id, ApprovalPending, at)
+	if err != nil {
+		return fmt.Errorf("store.WithdrawAccess: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store.WithdrawAccess: %w", err)
+	}
+	if n == 1 {
+		return nil
+	}
+	a, err := AccessApprovalByID(ctx, db, id)
+	if err != nil {
+		return fmt.Errorf("store.WithdrawAccess: %w", err)
+	}
+	if a.Status == ApprovalPending {
+		return fmt.Errorf("store.WithdrawAccess: %w: %s ended at %s", ErrApprovalExpired, id, core.FormatTime(a.ExpiresAt))
+	}
+	return fmt.Errorf("store.WithdrawAccess: %w: %s is %s", ErrApprovalNotPending, id, a.Status)
 }
 
 // ExpireAccessApprovals marks every pending approval past its deadline at now

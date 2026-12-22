@@ -273,7 +273,7 @@ func TestAdvisoryDialog_RefusalFiledMove(t *testing.T) {
 			require.True(t, strings.HasPrefix(ls[1], "Remedy: "+ended), ls[1])
 			require.Contains(t, ls[1], "; move request "+short+" stays pending for the owner: `seam approve "+short+
 				"` in a terminal of their own "+access.NotBang+", Approve on the console's Access requests page, or Approve in the next approval "+
-				"dialog; retry once it is approved. Record what belongs in "+gOps+" now: ")
+				"dialog; retry once it is approved. "+access.WithdrawHint(short)+" Record what belongs in "+gOps+" now: ")
 			require.NotContains(t, ls[1], " is waiting -- ", "one remedy, not the original with a second after it")
 
 			// Decidable elsewhere: seam approve's bearer-key decision still
@@ -418,7 +418,7 @@ func TestAdvisoryDialog_RefusalFiledGrantReadAndWrite(t *testing.T) {
 				require.True(t, strings.HasPrefix(ls[1], c.pendingRemedyStart), ls[1])
 				require.Contains(t, ls[1], "; read-and-write request "+short+" stays pending for the owner: `seam approve "+
 					short+"` in a terminal of their own "+access.NotBang+", Approve on the console's Access requests page, or Approve in the next "+
-					"approval dialog; retry once it is approved. Approved read and write, this session changes "+gFin)
+					"approval dialog; retry once it is approved. "+access.WithdrawHint(short)+" Approved read and write, this session changes "+gFin)
 				require.Zero(t, r.count(`SELECT COUNT(*) FROM access_grants`))
 			}
 		})
@@ -895,7 +895,7 @@ func TestAccessRequest_AdvisoryRegistration(t *testing.T) {
 	require.Equal(t, catalog.Annotations, advisory.Annotations)
 	require.Equal(t, advPropNames(catalog.InputSchema.Properties), advPropNames(advisory.InputSchema.Properties),
 		"the same arguments (session= aside, which every registered tool gains)")
-	require.Equal(t, catalog.InputSchema.Required, advisory.InputSchema.Required)
+	require.ElementsMatch(t, catalog.InputSchema.Required, advisory.InputSchema.Required)
 
 	d := newDialogRig(t, dialogOpts{wait: dlgLong})
 	peer := listed(t, d.dialOwner(d.agentSocket(), nil, nil))
