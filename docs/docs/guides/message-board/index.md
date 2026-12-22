@@ -245,7 +245,9 @@ recipient may see it (`hidden` otherwise), the type and where it went. Text is
 quoted line by line and escaped, so no message can close the block or pass for
 Seamless's own words. One delivery carries at most five messages and about
 8 KB; a line says how many more wait. The edge is judged again at delivery: a
-message the recipient may no longer receive is never shown.
+message the recipient may no longer receive is never shown. Nor does another
+agent take one by naming the recipient's session: a call refused because it may
+not act as that session carries the refusal alone, and the message still waits.
 
 **A waiting agent is woken.** An agent waiting in its shell's background mode
 makes no prompt and no tool call, so the wait is how a message reaches it:

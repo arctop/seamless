@@ -92,8 +92,13 @@ func (s *Server) grantsMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.Tool
 		// the home may read and write (speakAs). session_start is how a
 		// connection is handed back, so it is never refused for its binding.
 		s.noteMove(ctx, c)
-		if c.identified && req.Params.Name != "session_start" {
-			if err := s.speakAs(ctx, c); err != nil {
+		if req.Params.Name != "session_start" {
+			var err error
+			if c.identified {
+				err = s.speakAs(ctx, c)
+			}
+			noteBindingJudged(ctx, err != nil)
+			if err != nil {
 				return errResult(req.Params.Name, err)
 			}
 		}
@@ -179,9 +184,7 @@ func (s *Server) grantNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 			s.logger.Warn("mcp: grant notices", "tool", req.Params.Name, "error", lerr)
 			return res, err
 		}
-		for _, n := range s.grantNotices(ctx, g, now) {
-			res.Content = append(res.Content, mcp.NewTextContent(n))
-		}
+		addNotices(ctx, res, func() []string { return s.grantNotices(ctx, g, now) })
 		return res, err
 	}
 }

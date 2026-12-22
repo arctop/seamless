@@ -84,6 +84,7 @@ func (s *Server) familyClearance(ctx context.Context, req mcp.CallToolRequest, n
 	if err == nil {
 		err = s.sessionStartCovered(ctx, after, start)
 	}
+	noteBindingJudged(ctx, err != nil)
 	if err != nil {
 		s.clearBinding(ctx)
 		s.undoSessionStart(ctx, start)
@@ -177,13 +178,22 @@ func (s *Server) restrictedClearance(ctx context.Context, tool string) (access.G
 // member the clearance g does not already hold: every label entry the
 // project contributes (access.Topology.LabelEntries) must be in g's label. A
 // binding to anything else -- an open project, the global scope, none -- is
-// the View's and the matrix's to judge, as before.
+// the View's and the matrix's to judge, as before. The verdict is recorded for
+// what the call's result may carry (noteBindingJudged).
 func (s *Server) familyBindingCovered(ctx context.Context, g access.Grants) error {
-	b, _, ok := s.bindingFrom(ctx)
-	if !ok || familyCovers(ctx, g, b.project) {
+	project, covered := s.familyBinding(ctx, g)
+	noteBindingJudged(ctx, !covered)
+	if covered {
 		return nil
 	}
-	return familyBindingRefusal(ctx, b.project)
+	return familyBindingRefusal(ctx, project)
+}
+
+// familyBinding is the project the call is bound to and whether the clearance
+// g covers it (familyCovers); a call bound to nothing is covered.
+func (s *Server) familyBinding(ctx context.Context, g access.Grants) (project string, covered bool) {
+	b, _, ok := s.bindingFrom(ctx)
+	return b.project, !ok || familyCovers(ctx, g, b.project)
 }
 
 // familyCovers reports whether a binding to project is covered by the

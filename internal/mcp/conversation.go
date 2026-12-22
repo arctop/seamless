@@ -575,10 +575,12 @@ func (s *Server) noteMove(ctx context.Context, c conversation) {
 }
 
 // moveNoticeMiddleware appends the move notice to the first result after an
-// approved move (moveNews). It runs outside logMiddleware, as the lease
-// notices do: the briefing is the new home's content, and must not be copied
-// into the call's tool.call event. Off (access requests off) it is a
-// pass-through.
+// approved move (moveNews) of a call not refused for its binding (addNotices):
+// a connection still bound to a session of the old home is told how to hand
+// itself back, and the call that does so carries the notice. It runs outside
+// logMiddleware, as the lease notices do: the briefing is the new home's
+// content, and must not be copied into the call's tool.call event. Off (access
+// requests off) it is a pass-through.
 func (s *Server) moveNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		if !s.requestsOn(ctx) {
@@ -589,9 +591,12 @@ func (s *Server) moveNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.
 		if err != nil || res == nil || !slot.ok {
 			return res, err
 		}
-		if text := s.moveNews(ctx, slot.child); text != "" {
-			res.Content = append(res.Content, mcp.NewTextContent(text))
-		}
+		addNotices(ctx, res, func() []string {
+			if text := s.moveNews(ctx, slot.child); text != "" {
+				return []string{text}
+			}
+			return nil
+		})
 		return res, err
 	}
 }
