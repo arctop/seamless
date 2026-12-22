@@ -196,6 +196,9 @@ var viewExempt = map[string]string{
 	// clearance's inputs beside access_flows.
 	"held_labels": "label entries a holder received by way of a board conversation: slugs or family labels, holder keys, conversation and session ids and times; no corpus content",
 	"held_flows":  "flows a board conversation's release cleared for one holder: slugs or family labels, holder keys, conversation ids and times; no corpus content",
+	// A restricted account's process tree (migration 080): the clearance's
+	// input beside the sessions of the tree.
+	"tree_marks": "projects a restricted account's process tree may hold: account, process keys, slugs, conversation ids and times; no corpus content",
 	// Family fences (migration 064): the fence topology every request's
 	// matrix reads, and the owner's record of its changes. The family page
 	// shows every member, a locked one included, as the isolation page shows
