@@ -13,8 +13,9 @@ run:
   # build, vet, cross-check, docs-check and vulncheck compile beside it, and
   # its cache is saved only from a green run. On 2026-11-22 a cold run timed
   # out at 5m loading packages, so no cache was saved and the next cold run
-  # would have timed out the same way. Warm, lint takes seconds.
-  timeout: 10m
+  # would have timed out the same way. Warm, lint takes seconds. 15m, not 10m:
+  # on 2026-12-22 three runs that restored that cache took 551s, 557s and 621s.
+  timeout: 15m
   tests: true
 
 linters:
