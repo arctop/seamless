@@ -118,6 +118,13 @@ func newFRMRigEntries(t *testing.T, on, stateless bool, entries []config.Restric
 // states now -- and dials as its agent: with proc's identity when set.
 func (r *frmRig) dial(account string, chain []access.ProcessToken, proc string) *mcpclient.Client {
 	r.t.Helper()
+	return r.dialTree(account, func() []access.ProcessToken { return chain }, proc)
+}
+
+// dialTree is dial for a caller whose process tree changes under its
+// connection: chain is read at each request, as the kernel's is.
+func (r *frmRig) dialTree(account string, chain func() []access.ProcessToken, proc string) *mcpclient.Client {
+	r.t.Helper()
 	h := r.srv.Handler()
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var v access.View
@@ -125,7 +132,7 @@ func (r *frmRig) dial(account string, chain []access.ProcessToken, proc string) 
 			v = r.policy.OwnerView()
 		} else {
 			var ok bool
-			v, ok = r.policy.PeerChainView(frmUIDs[account], chain)
+			v, ok = r.policy.PeerChainView(frmUIDs[account], chain())
 			require.True(r.t, ok)
 			states, err := store.ReachProjects(req.Context(), r.db)
 			require.NoError(r.t, err)

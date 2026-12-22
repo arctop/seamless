@@ -17,7 +17,9 @@ package mcp
 //     not already hold is refused (familyBindingCovered): a session another
 //     tree started, a resumed session pinned elsewhere, or a session
 //     session_start could not link to the tree would read without the label
-//     growing;
+//     growing. One call goes through all the same, and reads nothing: a
+//     `seam lock run` whose agent's shell has ended releasing its own hold
+//     (lkReleaseOrphanedRun);
 //   - a session session_start creates with no conversation to link it to --
 //     a job that runs seam with no hook, one `seam call` per tool call -- is
 //     recorded against the process the connection names, once that process
@@ -65,6 +67,9 @@ func (s *Server) familyClearance(ctx context.Context, req mcp.CallToolRequest, n
 	noteCallClearance(ctx, g)
 	if tool != "session_start" {
 		if err := s.familyBindingCovered(ctx, g); err != nil {
+			if res, ok, rerr := s.lkReleaseOrphanedRun(ctx, req); ok {
+				return res, rerr
+			}
 			return errResult(tool, err)
 		}
 		return next(ctx, req)

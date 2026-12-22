@@ -753,7 +753,8 @@ it when the command ends. Put the command after <code>--</code>.</p>
 daemon that stops answering while a run waits (a restart, a 5xx) does not end
 the wait: the run prints <code>seam lock run: seamlessd did not answer; asking again: ...</code> once, asks again until <code>--timeout D</code>, and keeps its place in the queue when
 the daemon is back within two minutes. A daemon that cannot be reached at all
-from the start fails the run after 30 seconds.</p>
+from the start fails the run after 30 seconds. A run whose agent's shell has
+ended still releases its own hold when its command ends.</p>
 <p>It exits with the command's status, or 128 plus the signal's number when a
 signal ended the command. A failure of the lock itself - no such lock, the
 feature off, a declaration waiting for the owner, <code>--timeout D</code> reached while

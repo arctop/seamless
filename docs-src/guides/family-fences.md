@@ -362,6 +362,9 @@ once the kernel's chain for that connection runs through it. Every later
 and a tree that the job's process does not head is refused it, as it is any
 session it did not start. A `session_start` refused this way starts nothing:
 a session it created is ended at once, and one it resumed is left as it was.
+One call is let through from outside the tree: a
+[`seam lock run`](/concepts/repo-locks/#running-a-command-under-a-lock) whose
+shell has ended releases the hold it took, and is told only that it did.
 
 Its refusals point the account at the projects `project_list` shows, as every
 shaped entry's do. `seamlessd doctor` prints a `peer_auth.restricted` row per
