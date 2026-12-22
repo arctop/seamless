@@ -123,8 +123,11 @@ a Claude Code or Codex agent:
   that end a session or claim, change and release as one) that would have the
   conversation act as a session outside its home is honored only where the home
   may read and write, and refused anywhere else, with the rule and the remedy.
-  A refused call writes nothing, and what waits for the session it named still
-  waits for it. That holds for a session the conversation started itself: once
+  A session that `session_start` resumes by `name` is judged the same way, by
+  the project that session is in, whatever `project` or `cwd` the call gives;
+  so is the binding it makes, on every later call. A refused call writes
+  nothing, and what waits for the session it named still waits for it. That
+  holds for a session the conversation started itself: once
   its home may no longer write there, it acts as that session no more. So after
   a move, a connection that `session_start` bound to the old home is refused
   until an argument-less `session_start` hands it back to the conversation's

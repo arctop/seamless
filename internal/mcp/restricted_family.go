@@ -18,9 +18,10 @@ package mcp
 //     names a session there with session_id= to act as it: a session another
 //     tree started, a resumed session pinned elsewhere, or a session
 //     session_start could not link to the tree would read without the label
-//     growing. One call goes through all the same, and reads nothing: a
-//     `seam lock run` whose agent's shell has ended releasing its own hold
-//     (lkReleaseOrphanedRun);
+//     growing. A session session_start names is judged so before it is resumed
+//     (mayResume), by the project it is in. One call goes through all the
+//     same, and reads nothing: a `seam lock run` whose agent's shell has ended
+//     releasing its own hold (lkReleaseOrphanedRun);
 //   - a session session_start creates with no conversation to link it to --
 //     a job that runs seam with no hook, one `seam call` per tool call -- is
 //     recorded against the process the connection names, once that process
@@ -182,27 +183,34 @@ func (s *Server) restrictedClearance(ctx context.Context, tool string) (access.G
 // the View's and the matrix's to judge, as before. The verdict is recorded for
 // what the call's result may carry (noteBindingJudged).
 func (s *Server) familyBindingCovered(ctx context.Context, g access.Grants) error {
-	project, covered := s.familyBinding(ctx, g)
-	noteBindingJudged(ctx, !covered)
-	if covered {
-		return nil
-	}
-	return familyBindingRefusal(ctx, project)
+	err := s.familyBinding(ctx, g)
+	noteBindingJudged(ctx, err != nil)
+	return err
 }
 
 // familyBinding judges the sessions the call is bound to and acts as: its
-// binding, and the session its session_id= names (namedActor), which is judged
-// whatever the binding is, since it is the one the handler acts as. covered is
-// whether the clearance g covers both (familyCovers), and project the one it
-// does not. A call bound to nothing that names nothing is covered.
-func (s *Server) familyBinding(ctx context.Context, g access.Grants) (project string, covered bool) {
-	if b, _, ok := s.bindingFrom(ctx); ok && !familyCovers(ctx, g, b.project) {
-		return b.project, false
+// binding, by the project recorded with it and by the bound session's own
+// (boundInto), and the session its session_id= names (namedActor), which is
+// judged whatever the binding is, since it is the one the handler acts as. It
+// is nil when the clearance g covers each (familyCovers), and for a call bound
+// to nothing that names nothing; else the refusal.
+func (s *Server) familyBinding(ctx context.Context, g access.Grants) error {
+	if b, how, ok := s.bindingFrom(ctx); ok {
+		if !familyCovers(ctx, g, b.project) {
+			return familyBindingRefusal(ctx, b.project)
+		}
+		own, differs, err := s.boundInto(ctx, b, how)
+		if err != nil {
+			return err
+		}
+		if differs && !familyCovers(ctx, g, own.project) {
+			return familyBindingRefusal(ctx, own.project)
+		}
 	}
 	if b, ok := namedActor(ctx); ok && !familyCovers(ctx, g, b.project) {
-		return b.project, false
+		return familyBindingRefusal(ctx, b.project)
 	}
-	return "", true
+	return nil
 }
 
 // familyCovers reports whether a binding to project is covered by the

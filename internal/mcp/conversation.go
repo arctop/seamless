@@ -15,7 +15,8 @@ package mcp
 //   - a session= handle, a session_id= argument or an earlier session_start
 //     binding acts as a session outside the home only where the home may read
 //     and write (speakAs); otherwise the call is refused, with the rule and
-//     the remedy;
+//     the remedy. session_start resumes a session it names by the same rule
+//     (mayResume), whatever project the call pins it to;
 //   - session_start into a fenced project files the request the home and the
 //     project call for instead of binding (sessionStartReach): a move from an
 //     open home (or the global scope) into a confidential project and from any
@@ -104,6 +105,7 @@ const (
 	boundByHandle   bindingSource = iota + 1 // the call's session= handle
 	boundExplicitly                          // an earlier session_start on this connection
 	boundByProcess                           // the agent's own session (agent_binding.go)
+	boundByName                              // the session session_start's name= would bind (mayResume)
 )
 
 // speakAs refuses a call whose session= handle, or whose connection's
@@ -111,11 +113,21 @@ const (
 // session outside its home where the home may not both read and write, and one
 // whose session_id= would (namedActor): that session is the one the handler
 // acts as, so it is judged whatever the binding is, by the rule of the handle
-// and in its words.
+// and in its words. A session_start binding is judged by the project recorded
+// with it and by the bound session's own (boundInto).
 func (s *Server) speakAs(ctx context.Context, c conversation) error {
 	if b, how, ok := s.bindingFrom(ctx); ok && how != boundByProcess {
 		if err := s.speakAsSession(ctx, c, b, how); err != nil {
 			return err
+		}
+		own, differs, err := s.boundInto(ctx, b, how)
+		if err != nil {
+			return err
+		}
+		if differs {
+			if err := s.speakAsSession(ctx, c, own, how); err != nil {
+				return err
+			}
 		}
 	}
 	if b, ok := namedActor(ctx); ok {
@@ -160,14 +172,120 @@ func (s *Server) speakAsSession(ctx context.Context, c conversation, b binding, 
 	}
 	where, home := projectWords(b.project), projectWords(c.home)
 	tail := s.askTail(ctx, c, b.project)
-	if how == boundByHandle {
+	switch how {
+	case boundByHandle:
+		off := "session="
+		if _, ok := namedActor(ctx); ok {
+			off = "session= and session_id=" // either alone would still name one
+		}
 		return fmt.Errorf("session %s works in %s, and this conversation works in %s: %s, so it may not act as that "+
-			"session\nRemedy: leave session= off to act as your own session %s in %s%s", name, where, home, why,
+			"session\nRemedy: leave %s off to act as your own session %s in %s%s", name, where, home, why, off,
 			c.homeSession.Name, home, tail)
+	case boundByName:
+		return fmt.Errorf("nothing was bound: session %s works in %s, and this conversation works in %s: %s, so it may not "+
+			"act as that session\nRemedy: call session_start with no arguments to act as your own session %s in %s%s", name,
+			where, home, why, c.homeSession.Name, home, tail)
 	}
 	return fmt.Errorf("this connection is bound to session %s in %s, and this conversation works in %s: %s, so it may "+
 		"no longer act as that session\nRemedy: call session_start with no arguments to hand this connection back to your "+
 		"own session %s in %s%s", name, where, home, why, c.homeSession.Name, home, tail)
+}
+
+// errBoundOutOfReach refuses a call bound to a session whose own project the
+// connection no longer reaches. It names neither: a restricted account is not
+// told of a project it may not reach.
+var errBoundOutOfReach = errors.New("this connection is bound to a session in a project it does not reach, so it may no " +
+	"longer act as that session\nRemedy: call session_start with no arguments to hand this connection back to your own " +
+	"session, or with project=<slug> to start one")
+
+// boundInto is b by the project its session is in, when b is a session_start
+// binding recorded under another one: session_start may pin a session it
+// resumes to a project of the call's choosing, which scopes the calls that
+// follow, and a session may change projects while it is bound. Acting as the
+// session reaches the session wherever it is, so whoever judges the binding
+// judges both. differs is false when there is no second project to judge. A
+// session that cannot be read is an error, and so is one in a project this
+// connection may not reach (errBoundOutOfReach): getBinding drops a binding by
+// the recorded project alone.
+func (s *Server) boundInto(ctx context.Context, b binding, how bindingSource) (own binding, differs bool, err error) {
+	if how != boundExplicitly {
+		return binding{}, false, nil // read from the session's row by this call
+	}
+	sess, found, err := store.SessionByID(ctx, s.cfg.DB, b.sessionID)
+	if err != nil || !found || sess.ProjectSlug == b.project {
+		return binding{}, false, err
+	}
+	if !access.Visible(ctx, sess.ProjectSlug) {
+		return binding{}, false, errBoundOutOfReach
+	}
+	return binding{sessionID: sess.ID, project: sess.ProjectSlug}, true, nil
+}
+
+// mayResume is session_start's word on the existing session its name= names,
+// judged by the project that session is in and by the rule of a session=
+// naming it, whatever project= or cwd pins the call to: the caller's own
+// process tree for a family-shaped account (familyCovers), the conversation's
+// home for an identified conversation (speakAsSession). Nothing is written or
+// bound before it, and a refusal is one for the call's binding, so the result
+// carries nothing else (addNotices).
+//
+// A call that asks for that session's own project, or pins none, is a
+// session_start into that project, which has an answer of its own: the request
+// it files (sessionStartReach). A name no session has is a new session's, and
+// one the resume refuses for its own reasons -- a lock, a project out of
+// reach, another principal's session -- is left for it to refuse.
+func (s *Server) mayResume(ctx context.Context, name, project, host, cwd string) error {
+	c, identified := identifiedConversation(ctx)
+	if !identified && !access.FamilyShaped(ctx) {
+		return nil
+	}
+	sess, found, err := store.SessionByName(ctx, s.cfg.DB, name)
+	if err != nil {
+		return err
+	}
+	if !found || !access.Visible(ctx, sess.ProjectSlug) || !access.SessionAccountOK(ctx, sess.Account) {
+		return nil
+	}
+	if access.FamilyShaped(ctx) {
+		if g, _ := access.GrantsFrom(ctx); !familyCovers(ctx, g, sess.ProjectSlug) {
+			noteBindingJudged(ctx, true)
+			return familyBindingRefusal(ctx, sess.ProjectSlug)
+		}
+		return nil
+	}
+	refusal := s.speakAsSession(ctx, c, binding{sessionID: sess.ID, project: sess.ProjectSlug}, boundByName)
+	if refusal == nil {
+		return nil
+	}
+	into, err := s.startsInto(ctx, sess.ProjectSlug, project, host, cwd)
+	if err != nil {
+		return err
+	}
+	if into {
+		if err := s.sessionStartReach(ctx, c, sess.ProjectSlug); err != nil {
+			return err
+		}
+	}
+	noteBindingJudged(ctx, true)
+	return refusal
+}
+
+// startsInto reports whether a session_start naming a session in target asks
+// for target and nothing else: its project= and its cwd each name target or
+// are absent. It only reads the repo map; a cwd that maps to nothing is not
+// target's.
+func (s *Server) startsInto(ctx context.Context, target, project, host, cwd string) (bool, error) {
+	if project != "" {
+		slug, err := validateProjectArg(project)
+		if err != nil || slug != target {
+			return false, err
+		}
+	}
+	if cwd == "" {
+		return true, nil
+	}
+	mapped, err := store.ResolveProjectForCWD(ctx, s.cfg.DB, host, cwd)
+	return mapped != "" && mapped == target, err
 }
 
 // speakWhy says why the home may not act in project: the project's fence (a

@@ -77,6 +77,14 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 	if host == "" {
 		host = s.callerHost(ctx)
 	}
+	// A session the call names is judged first, by the project it is in and
+	// whatever the call pins it to: before the cwd or the project argument
+	// registers anything, its row is reactivated or the connection is bound.
+	if name != "" {
+		if err := s.mayResume(ctx, name, strings.TrimSpace(argString(req, "project")), host, cwd); err != nil {
+			return errResult("session_start", err)
+		}
+	}
 	// Resolve the cwd to a project, registering a new repo->project mapping and
 	// projects-table row when the agent works in a not-yet-mapped git repo. A
 	// moved repo adopts its existing project here; surface that remap as an
@@ -561,9 +569,13 @@ func (s *Server) soleAmbientByCWD(ctx context.Context, host, cwd string) (core.S
 	}
 	// A session in a project this OS account may not reach is never a candidate
 	// (peer_auth), nor is a session another principal started in a project both
-	// reach.
+	// reach, nor, for a family-shaped account, one in a project its process tree
+	// does not hold: that is another tree's, as one it named would be (mayResume).
+	shaped := access.FamilyShaped(ctx)
+	g, _ := access.GrantsFrom(ctx)
 	ambients = slices.DeleteFunc(ambients, func(a core.Session) bool {
-		return !access.Visible(ctx, a.ProjectSlug) || !access.SessionAccountOK(ctx, a.Account)
+		return !access.Visible(ctx, a.ProjectSlug) || !access.SessionAccountOK(ctx, a.Account) ||
+			(shaped && !familyCovers(ctx, g, a.ProjectSlug))
 	})
 	if len(ambients) != 1 {
 		return core.Session{}, false

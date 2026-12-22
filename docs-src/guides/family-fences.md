@@ -376,8 +376,10 @@ the row while the feature is off. The startup log adds `family=`,
 Naming a session does not borrow it. A call acts as a session in a member of
 the family only when its own tree already holds that member, whether it names
 the session with `session`, with `session_id` (on the tools that end a session
-or claim, change and release as one) or with `session_start`'s `name`. Any
-other call is refused before it writes anything, and what waits for that
+or claim, change and release as one) or with `session_start`'s `name`,
+whatever `project` or `cwd` that call gives beside it. A connection bound to a
+session is judged by the project the session is in as well as by the one it was
+bound under. Any other call is refused before it writes anything, and what waits for that
 session still waits for it. Plain members count as one here: a tree working in
 one of them may name a session in another.
 
