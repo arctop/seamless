@@ -165,6 +165,7 @@ func TestLockRun_WaitsAndTimesOut(t *testing.T) {
 // its own to hold the lock as, and names it in the token so a lock command
 // inside acts as the holder.
 func TestLockRun_UnboundStartsItsOwnSession(t *testing.T) {
+	lcStubChain(t)
 	fx := lrFixture(t, false, lrAcquired)
 	stdout, stderr, code := lrRun(t, fx, nil, "lock", "run", "--host-lock", "gate", "--", "sh", "-c", `echo "$SEAMLESS_LOCK_HELD"`)
 	require.Equal(t, 0, code, stderr)
@@ -173,6 +174,51 @@ func TestLockRun_UnboundStartsItsOwnSession(t *testing.T) {
 	require.Equal(t, []string{"locks_list", "session_start", "locks_acquire", "locks_release"}, lrCallNames(fx))
 	require.Equal(t, "01KSESSIONSESSIONSESSIONSE", calls[2].args["session_id"])
 	require.Equal(t, "01KSESSIONSESSIONSESSIONSE", calls[3].args["session_id"])
+}
+
+// An agent that starts the run through a program of its own (make, node) is not
+// the nearest process above seam: that program is, and it binds no session. The
+// run asks as each process further up, holds the lock as the first that binds,
+// and starts no session. A chain that binds nowhere is a terminal's.
+func TestLockRun_AnAgentBehindAWrapper(t *testing.T) {
+	const maker, agent, above = "300.3", "200.2", "100.1"
+	run := func(t *testing.T, stamped string) *daemonFixture {
+		lcStubChain(t, maker, agent, above)
+		var fx *daemonFixture
+		fx = newDaemonFixture(t, map[string]toolFunc{
+			"locks_list": func(map[string]any) toolReply {
+				bound := fx.lastHeader("locks_list").Get(agentProcessHeader) == stamped
+				return toolReply{text: fmt.Sprintf(`{"locks":[%s],"caller_bound":%t}`, lrGateJSON(0, 0), bound)}
+			},
+			"locks_acquire": fixedReply(lrAcquired(1)),
+			"locks_release": fixedReply(`{"lock":` + lrGateJSON(0, 0) + `,"released":true}`),
+			"session_start": fixedReply(`{"session_id":"01KSESSIONSESSIONSESSIONSE","project":"demo"}`),
+		}, nil, "")
+		_, stderr, code := lrRun(t, fx, nil, "lock", "run", "--host-lock", "gate", "--lease", "4", "--", "sleep", "2")
+		require.Equal(t, 0, code, stderr)
+		return fx
+	}
+
+	fx := run(t, agent)
+	require.NotContains(t, lrCallNames(fx), "session_start")
+	held := map[string]int{}
+	for _, c := range fx.lqCalls() {
+		if c.name != "locks_list" {
+			held[c.name]++
+			require.Equal(t, agent, c.header.Get(agentProcessHeader), c.name)
+			require.NotContains(t, c.args, "session_id")
+		}
+	}
+	require.GreaterOrEqual(t, held["locks_acquire"], 2, "the take and a refresh")
+	require.Equal(t, 1, held["locks_release"])
+
+	fx = run(t, "")
+	require.Contains(t, lrCallNames(fx), "session_start")
+	for _, c := range fx.lqCalls() {
+		if c.name == "locks_acquire" {
+			require.Equal(t, "01KSESSIONSESSIONSESSIONSE", c.args["session_id"])
+		}
+	}
 }
 
 // The run refreshes its hold while the command runs, every quarter of its

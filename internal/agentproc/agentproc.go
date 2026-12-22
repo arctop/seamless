@@ -89,15 +89,17 @@ func anchorFrom(self int, look func(int) (procInfo, error)) (string, bool) {
 // one, then each such process above it. nil when the process table cannot be
 // read.
 //
-// It serves `seam lock check` alone. An agent may run git through a program of
-// its own -- node, make, python -- and that program is then the nearest anchor,
-// which no session-start hook stamped, so the check's connection binds nothing
-// and the agent's own lock reads as someone else's. The check asks again as
+// It serves `seam lock check` and `seam lock run`. An agent may run git, or a
+// test gate, through a program of its own -- node, make, python -- and that
+// program is then the nearest anchor, which no session-start hook stamped, so
+// the connection binds nothing: the check reads the agent's own lock as someone
+// else's, and the run has no session to hold its lock as. Each asks again as
 // each process further up and keeps the first the daemon binds. That is sound
-// for a check: the daemon binds only a process a session-start hook stamped, so
-// the walk can reach only an agent that git runs under, never a sibling. It is
-// not sound for a connection that lives on (an MCP server, a hook's session):
-// that is why Anchor stops at the first wrapper (see shells).
+// for a command the agent's work runs and that ends with it: the daemon binds
+// only a process a session-start hook stamped, so the walk can reach only an
+// agent that git or the gate runs under, never a sibling. It is not sound for a
+// connection that lives on (an MCP server, a hook's session): that is why
+// Anchor stops at the first wrapper (see shells).
 func Chain() []string {
 	look, err := newLookup()
 	if err != nil {
