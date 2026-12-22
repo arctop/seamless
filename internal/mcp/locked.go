@@ -250,7 +250,7 @@ func (s *Server) leaseNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 		if len(leases) == 0 {
 			return res, err
 		}
-		addNotices(ctx, res, func() []string {
+		s.addNotices(ctx, res, func() []string {
 			now := s.now()
 			var notes []string
 			for _, l := range leases {

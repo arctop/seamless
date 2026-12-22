@@ -19,9 +19,13 @@ package mcp
 // one its conversation's home may not act as (speakAs, mayResume) -- is
 // answered with the refusal and nothing else, and takes nothing: what waits for
 // that session is not the caller's to read, and what waits for the caller
-// itself comes with its next call of its own. addNotices is the one way a
-// layer adds to a result, and asks that first, so a layer added later is held
-// to it too (TestResultNotices_OneWayToAdd).
+// itself comes with its next call of its own. A call that went through as a
+// session that is not the caller's own (own_session.go) is answered with its
+// own result and nothing that waited, in every project: it all waits for a
+// call of that session's own. So is a call from the seam CLI, which shows
+// none of it. addNotices is the one way a layer adds to a result, and asks
+// all of that first, so a layer added later is held to it too
+// (TestResultNotices_OneWayToAdd).
 //
 // A call refused for any other reason carries what it always did, with one
 // limit: some are refused before their binding is judged at all (arguments the
@@ -48,6 +52,10 @@ type bindingVerdictKey struct{}
 type bindingVerdict struct {
 	judged  bool
 	refused bool
+	// own is whether the session the call is credited to is the caller's
+	// own (ownCall), once ownJudged.
+	ownJudged bool
+	own       bool
 }
 
 // bindingVerdictMiddleware plants the slot, outside every layer that reads it.
@@ -73,10 +81,13 @@ func bindingRefused(ctx context.Context) bool {
 }
 
 // addNotices appends the texts take answers to res, one text item each after
-// what it holds. take runs only for a call whose binding was not refused, and
-// is where a layer claims what it hands out, so a refused call uses nothing up.
-func addNotices(ctx context.Context, res *mcp.CallToolResult, take func() []string) {
-	if bindingRefused(ctx) {
+// what it holds. take is where a layer claims what it hands out, and runs only
+// for a call that may be handed it, so every other call uses nothing up: not
+// one whose binding was refused, not one credited to a session that is not
+// the caller's own (ownCall, own_session.go), and not the seam CLI's, which
+// shows a result's first text item and nothing after it.
+func (s *Server) addNotices(ctx context.Context, res *mcp.CallToolResult, take func() []string) {
+	if bindingRefused(ctx) || fromSeamCLI(ctx) || !s.ownCall(ctx) {
 		return
 	}
 	for _, text := range take() {

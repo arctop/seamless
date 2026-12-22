@@ -18,6 +18,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
+	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -29,9 +30,10 @@ const SeamCLIClient = "seam-cli"
 
 // claimNoticeMiddleware appends the notices of the claims the call's session
 // lost to its result, one text item each, after the handler's own. The session
-// is the one the call is credited to (attribution: a session the call started
-// or ended, a session= handle, the binding, the ambient fallback), which is why
-// it runs just inside logMiddleware, whose slots attribution reads. The
+// is the one the call identified (identifiedSession: a session the call started
+// or ended, a session= handle, the binding; never the ambient fallback), and
+// only when it is the caller's own (addNotices), which is why it runs just
+// inside logMiddleware, whose slots that reads. The
 // notices carry ids, a slug, times and at most a session name the caller may
 // see (store.ClaimNoticeTexts), the kind of text the grant notices carry, so
 // the tool.call event may keep them. A call from the seam CLI gets none: the
@@ -56,19 +58,21 @@ func (s *Server) claimNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 		if !s.actsAsBound(ctx, req.Params.Name, res) {
 			return res, err
 		}
-		addNotices(ctx, res, func() []string { return s.takeClaimNotices(ctx) })
+		s.addNotices(ctx, res, func() []string { return s.takeClaimNotices(ctx) })
 		// The board's messages (the message_board feature) follow the
 		// notices, one <seam-message> block each (board_deliver.go).
-		addNotices(ctx, res, func() []string { return s.deliverBoardToCall(ctx, req.Params.Name) })
+		s.addNotices(ctx, res, func() []string { return s.deliverBoardToCall(ctx, req.Params.Name) })
 		return res, err
 	}
 }
 
-// takeClaimNotices takes the notices waiting for the session the call is
-// credited to and answers their texts.
+// takeClaimNotices takes the notices waiting for the session the call
+// identified (identifiedSession, as the board's messages are: never the
+// ambient fallback, which would hand one agent's notices to another client)
+// and answers their texts.
 func (s *Server) takeClaimNotices(ctx context.Context) []string {
-	sessionID, _ := s.attribution(ctx)
-	if sessionID == "" {
+	sessionID := s.identifiedSession(ctx)
+	if sessionID == "" || access.ExecutorOf(ctx) != "" {
 		return nil
 	}
 	notices, err := store.DeliverClaimNotices(ctx, s.cfg.DB, []string{sessionID}, s.now())
@@ -117,11 +121,13 @@ const PendingNoticesMetaKey = "seamless/pending_notices"
 // messages waiting for it count as notices, and are counted again on their
 // own under PendingMessagesMetaKey. The count claims nothing. Every result
 // it is given is marked as the CLI's (SeamCLIMetaKey), counts or none: an
-// error carries none, nor does a call whose binding was refused.
+// error carries none, nor does a call whose binding was refused, nor one
+// that names a session that is not the caller's own (ownCall): a wait is
+// woken for its own session's notices, and told nothing of another's.
 func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult) {
 	setMeta(res, SeamCLIMetaKey, true)
 	sessionID := s.identifiedSession(ctx)
-	if sessionID == "" || res.IsError || bindingRefused(ctx) {
+	if sessionID == "" || res.IsError || bindingRefused(ctx) || !s.ownCall(ctx) {
 		return
 	}
 	n, err := store.PendingClaimNoticeCount(ctx, s.cfg.DB, sessionID)

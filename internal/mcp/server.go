@@ -1357,9 +1357,10 @@ func (s *Server) ambientFallback(ctx context.Context) (sess core.Session, ok boo
 		return core.Session{}, false, nil, s.ambientFenceErr(ctx, projects[0])
 	}
 	sess, ok, err = store.LatestActiveAmbientSessionForProject(ctx, s.cfg.DB, scope, projects[0], ambientFallbackWindow)
-	if err == nil && ok && !access.SessionAccountOK(ctx, sess.Account) {
+	if err == nil && ok && !s.inferable(ctx, sess) {
 		// The latest is another principal's (a restricted account's, or the
-		// owner's when a restricted account calls): never inferred into. The
+		// owner's when a restricted account calls), or another process tree's
+		// of a family-shaped account: never inferred into (inferable). The
 		// caller's own latest session in the project, if any, is the answer.
 		sess, ok, err = s.latestOwnAmbient(ctx, scope, projects[0])
 	}
@@ -1371,7 +1372,7 @@ func (s *Server) ambientFallback(ctx context.Context) (sess core.Session, ok boo
 }
 
 // latestOwnAmbient is store.LatestActiveAmbientSessionForProject narrowed to
-// the sessions the caller may act in (access.SessionAccountOK): the most
+// the sessions the caller may be inferred into (inferable): the most
 // recently updated one, in the same order.
 func (s *Server) latestOwnAmbient(ctx context.Context, scope store.AmbientScope, project string) (core.Session, bool, error) {
 	sessions, err := store.ActiveAmbientSessionsForProject(ctx, s.cfg.DB, scope, project, ambientFallbackWindow)
@@ -1379,7 +1380,7 @@ func (s *Server) latestOwnAmbient(ctx context.Context, scope store.AmbientScope,
 		return core.Session{}, false, err
 	}
 	for _, sess := range sessions {
-		if access.SessionAccountOK(ctx, sess.Account) {
+		if s.inferable(ctx, sess) {
 			return sess, true, nil
 		}
 	}
@@ -1433,10 +1434,13 @@ func (s *Server) ambientProjectsNearestFirst(ctx context.Context) (projects []st
 // this connection's OS account may reach (all of them with peer_auth off).
 //
 // Under peer_auth it is also narrowed to the projects holding a session this
-// caller may act in (access.SessionAccountOK): a restricted account works in
-// open projects beside the owner, and neither one's sessions are candidates for
-// the other's inference, so they can neither be inferred into nor make an
-// otherwise single answer ambiguous. That costs a lookup per candidate project,
+// caller may be inferred into (inferable, own_session.go): a restricted
+// account works in open projects beside the owner, and neither one's sessions
+// are candidates for the other's inference, so they can neither be inferred
+// into nor make an otherwise single answer ambiguous. Nor are another process
+// tree's sessions candidates for a family-shaped account's call, in an open
+// project or a fenced one: a tree with no session of its own is inferred
+// into nothing, and names its session or starts one. That costs a lookup per candidate project,
 // so it runs only where a second principal can exist at all; with peer_auth off
 // the session pick (ambientFallback, ambientSessionTarget) still never lands on
 // a session some account started.
@@ -1455,7 +1459,7 @@ func (s *Server) activeAmbientProjects(ctx context.Context, scope store.AmbientS
 		if err != nil {
 			return nil, err
 		}
-		if slices.ContainsFunc(sessions, func(sess core.Session) bool { return access.SessionAccountOK(ctx, sess.Account) }) {
+		if slices.ContainsFunc(sessions, func(sess core.Session) bool { return s.inferable(ctx, sess) }) {
 			kept = append(kept, p)
 		}
 	}
