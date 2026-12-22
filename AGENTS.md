@@ -317,6 +317,10 @@ the pointer is where to look, not a substitute for reading it.
   inferred only into its own process tree's session (`inferable`), in open
   projects too: `familyCovers` judges a project, not whose session it is.
   Ask which process a call comes from through `callerIsProcess` only.
+- A call refused for its binding is filed under the caller's own session or
+  nobody and moves no other session's heartbeat, and what `session_start`
+  writes to a session that was already there waits for its judgment
+  (`onceStartStands`).
 - Agent process identities (`internal/agentproc`) are opaque tokens: validate
   with `agentproc.Valid` at every boundary (the header, the hook query) and
   compare for equality. Never parse one for its pid or start time.

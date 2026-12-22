@@ -221,10 +221,12 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 			if err := store.UpdateSession(ctx, s.cfg.DB, existing); err != nil {
 				return errResult("session_start", err)
 			}
-			s.stampSessionModel(ctx, existing.ID, model)
 			s.setBinding(ctx, existing.ID, project)
 			noteSessionStart(ctx, project, nil, &prior)
-			s.record(ctx, core.EventSessionStarted, existing.ID, project, "", map[string]any{"resumed": true})
+			onceStartStands(ctx, func() {
+				s.stampSessionModel(ctx, existing.ID, model)
+				s.record(ctx, core.EventSessionStarted, existing.ID, project, "", map[string]any{"resumed": true})
+			})
 			return jsonResult(s.withStatelessHint(ctx, withWarning(withAccount(map[string]any{
 				"session_id": existing.ID, "name": existing.Name,
 				"project": project, "resumed": true, "scope": scopeNote(project, how),
@@ -248,9 +250,11 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 		s.clearBinding(ctx)
 		stashAttribution(ctx, own.ID, own.ProjectSlug)
 		noteSessionStart(ctx, own.ProjectSlug, nil, nil)
-		s.stampSessionModel(ctx, own.ID, model)
-		s.record(ctx, core.EventSessionStarted, own.ID, own.ProjectSlug, "",
-			map[string]any{"resumed": true, "adopted": true, "agent_process": true})
+		onceStartStands(ctx, func() {
+			s.stampSessionModel(ctx, own.ID, model)
+			s.record(ctx, core.EventSessionStarted, own.ID, own.ProjectSlug, "",
+				map[string]any{"resumed": true, "adopted": true, "agent_process": true})
+		})
 		return jsonResult(withWarning(withAccount(map[string]any{
 			"session_id": own.ID, "name": own.Name,
 			"project": own.ProjectSlug, "resumed": true, "scope": scopeNote(own.ProjectSlug, scopeFromOwn),
@@ -279,11 +283,13 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 			if err := store.UpdateSession(ctx, s.cfg.DB, ambient); err != nil {
 				return errResult("session_start", err)
 			}
-			s.stampSessionModel(ctx, ambient.ID, model)
 			s.setBinding(ctx, ambient.ID, project)
 			noteSessionStart(ctx, project, nil, &prior)
-			s.record(ctx, core.EventSessionStarted, ambient.ID, project, "",
-				map[string]any{"resumed": true, "adopted": true})
+			onceStartStands(ctx, func() {
+				s.stampSessionModel(ctx, ambient.ID, model)
+				s.record(ctx, core.EventSessionStarted, ambient.ID, project, "",
+					map[string]any{"resumed": true, "adopted": true})
+			})
 			return jsonResult(s.withStatelessHint(ctx, withWarning(withAccount(map[string]any{
 				"session_id": ambient.ID, "name": ambient.Name,
 				"project": project, "resumed": true, "scope": scopeNote(project, how),

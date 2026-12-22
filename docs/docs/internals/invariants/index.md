@@ -261,7 +261,9 @@ account, cannot be told from the session it names and is answered as before.
 The same judge bounds inference (`inferable`): a family-shaped account's call
 that names no session is inferred only into a session of its own process tree.
 Whether the session's project is covered does not answer that, since an open
-project always is.
+project always is. A call refused for its binding is filed under the caller's
+own session or under none, and moves no other session's heartbeat; a
+`session_start` refused after it bound leaves the session it named as it was.
 
 ### Agent process identities are opaque
 
