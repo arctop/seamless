@@ -36,9 +36,10 @@ adoption rule exists because the alternative was double-counting every agent.
 From Claude Code or Codex it adopts only the agent's **own** session, which
 stays exact even with several agents in one repo (a different `project` is
 [the one exception](#when-to-call-session-start)). A client that names no agent
-process adopts the sole active ambient session sharing its working directory. A
-caller that names its process but owns no live session is never handed another
-agent's.
+process adopts the sole active ambient session sharing its working directory,
+and likewise gets a separate session when it asks for a different `project`:
+starting somewhere else never moves an existing session. A caller that names its
+process but owns no live session is never handed another agent's.
 
 Knowledge provenance is recorded the same way for both. A memory's
 `source_session` holds the writing session's **ULID**, never its `cc/...` or

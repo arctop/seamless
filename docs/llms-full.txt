@@ -4554,9 +4554,10 @@ adoption rule exists because the alternative was double-counting every agent.
 From Claude Code or Codex it adopts only the agent's **own** session, which
 stays exact even with several agents in one repo (a different `project` is
 [the one exception](#when-to-call-session-start)). A client that names no agent
-process adopts the sole active ambient session sharing its working directory. A
-caller that names its process but owns no live session is never handed another
-agent's.
+process adopts the sole active ambient session sharing its working directory,
+and likewise gets a separate session when it asks for a different `project`:
+starting somewhere else never moves an existing session. A caller that names its
+process but owns no live session is never handed another agent's.
 
 Knowledge provenance is recorded the same way for both. A memory's
 `source_session` holds the writing session's **ULID**, never its `cc/...` or
@@ -31572,8 +31573,8 @@ Off by default. See [Diary](/reference/console/#diary).
 
 **Explicit session** - a Seamless session opened by calling `session_start`.
 Without a `name`, the call adopts the calling agent's existing ambient session
-rather than opening a second one; a Claude Code or Codex agent that names a
-different project gets a separate session there instead.
+rather than opening a second one; a call that names a different project gets a
+separate session there instead.
 
 **Family** - a set of Seamless projects related by parent/child, so a child's
 briefing can carry the parent's memories and a sibling's recent findings.
@@ -32815,7 +32816,8 @@ the session an owner's access or grant request falls back on
 
 When the request names a process. The sole-same-cwd adoption heuristic is for
 callers that name none; for one that does, a sole same-cwd ambient that is not
-its own belongs to another agent.
+its own belongs to another agent. Either way a call pinned to another project
+starts a session there: nothing writes a new project into an existing row.
 
 ### Agent process identities are opaque
 

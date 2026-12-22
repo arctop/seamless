@@ -461,7 +461,8 @@ the session an owner's access or grant request falls back on
 <h3 id="session-start-adopts-only-the-callers-own-session"><code>session_start</code> adopts only the caller's own session</h3>
 <p>When the request names a process. The sole-same-cwd adoption heuristic is for
 callers that name none; for one that does, a sole same-cwd ambient that is not
-its own belongs to another agent.</p>
+its own belongs to another agent. Either way a call pinned to another project
+starts a session there: nothing writes a new project into an existing row.</p>
 <h3 id="agent-process-identities-are-opaque">Agent process identities are opaque</h3>
 <p>Validate with <code>agentproc.Valid</code> at every boundary (the header, the hook query)
 and compare for equality. Never parse one for its pid or start time.</p>
