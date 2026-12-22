@@ -335,7 +335,7 @@
     {{else if not .Passkey.OnOrigin}}
     <p class="ap-notice">{{icon "triangle-alert"}}<span>A passkey works only on <a href="{{.Passkey.Origin}}">{{.Passkey.Origin}}</a>. Open this page there to sign.</span></p>
     {{else}}
-    <form id="wr-passkey-form" data-wr-passkey>
+    <form id="wr-passkey-form" data-wr-passkey data-base="{{.Base}}">
       <button class="btn primary" id="wr-passkey-go" type="submit">{{icon "key-round"}}Sign with a passkey</button>
     </form>
     <p class="wr-way-note">Your passkey signs the hash above, and asks for your PIN, fingerprint or face. The signature is kept for executors to verify.</p>
@@ -468,7 +468,9 @@
     if (!form || form._seamWired || !pk) return;
     form._seamWired = true;
     var btn = document.getElementById('wr-passkey-go');
-    var base = location.pathname.replace(/\/+$/, '');
+    // The page's own address: a batch page drawn in place over the queue is
+    // wired before navigation.js moves location to it.
+    var base = form.getAttribute('data-base');
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!pk.supported()) { say('This browser cannot use a passkey here.'); return; }
