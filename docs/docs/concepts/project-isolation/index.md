@@ -368,7 +368,9 @@ An approved move takes the conversation into the project for good:
 - it can no longer write to the home it left, or to the global scope, until the
   conversation ends (under `peer_auth`, until the agent process exits);
 - its first tool result after the approval says so and carries the new home's
-  briefing, once, even across a daemon restart. When it moved out of a
+  briefing, once, even across a daemon restart. A call refused because its
+  connection is still bound to a session of the old home carries the refusal
+  alone, and the next one the notice. When it moved out of a
   confidential or sealed project, that notice also says where what it writes
   about that project goes: [into its new home, by reference](#source-references).
 

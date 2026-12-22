@@ -39,8 +39,10 @@ const SeamCLIClient = "seam-cli"
 // unread, and the agent's next prompt or tool call carries it instead. It is
 // told how many wait instead (markPendingNotices), which is how
 // `seam task wait` wakes a session that has something waiting, and the result
-// is marked as the CLI's (SeamCLIMetaKey). With none pending it costs one
-// indexed read.
+// is marked as the CLI's (SeamCLIMetaKey). A call that may not act as the
+// session it is bound to is handed nothing of that session's, and its notices
+// wait for a call of its own (actsAsBound, result_notices.go). With none
+// pending it costs one indexed read.
 func (s *Server) claimNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		res, err := next(ctx, req)
@@ -51,24 +53,31 @@ func (s *Server) claimNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 			s.markPendingNotices(ctx, res)
 			return res, err
 		}
-		if sessionID, _ := s.attribution(ctx); sessionID != "" {
-			notices, derr := store.DeliverClaimNotices(ctx, s.cfg.DB, []string{sessionID}, s.now())
-			if derr != nil {
-				// Nothing was claimed, so the next result carries them.
-				s.logger.Warn("mcp: claim notices", "session", sessionID, "error", derr)
-			} else {
-				for _, text := range store.ClaimNoticeTexts(ctx, s.cfg.DB, notices) {
-					res.Content = append(res.Content, mcp.NewTextContent(text))
-				}
-			}
+		if !s.actsAsBound(ctx, req.Params.Name, res) {
+			return res, err
 		}
+		addNotices(ctx, res, func() []string { return s.takeClaimNotices(ctx) })
 		// The board's messages (the message_board feature) follow the
 		// notices, one <seam-message> block each (board_deliver.go).
-		for _, text := range s.deliverBoardToCall(ctx, req.Params.Name) {
-			res.Content = append(res.Content, mcp.NewTextContent(text))
-		}
+		addNotices(ctx, res, func() []string { return s.deliverBoardToCall(ctx, req.Params.Name) })
 		return res, err
 	}
+}
+
+// takeClaimNotices takes the notices waiting for the session the call is
+// credited to and answers their texts.
+func (s *Server) takeClaimNotices(ctx context.Context) []string {
+	sessionID, _ := s.attribution(ctx)
+	if sessionID == "" {
+		return nil
+	}
+	notices, err := store.DeliverClaimNotices(ctx, s.cfg.DB, []string{sessionID}, s.now())
+	if err != nil {
+		// Nothing was claimed, so the next result carries them.
+		s.logger.Warn("mcp: claim notices", "session", sessionID, "error", err)
+		return nil
+	}
+	return store.ClaimNoticeTexts(ctx, s.cfg.DB, notices)
 }
 
 // ClientHeader names the seam CLI on every request its connection sends
@@ -107,11 +116,12 @@ const PendingNoticesMetaKey = "seamless/pending_notices"
 // terminal for another agent's notices. With the message board on, the
 // messages waiting for it count as notices, and are counted again on their
 // own under PendingMessagesMetaKey. The count claims nothing. Every result
-// it is given is marked as the CLI's (SeamCLIMetaKey), counts or none.
+// it is given is marked as the CLI's (SeamCLIMetaKey), counts or none: an
+// error carries none, nor does a call whose binding was refused.
 func (s *Server) markPendingNotices(ctx context.Context, res *mcp.CallToolResult) {
 	setMeta(res, SeamCLIMetaKey, true)
 	sessionID := s.identifiedSession(ctx)
-	if sessionID == "" || res.IsError {
+	if sessionID == "" || res.IsError || bindingRefused(ctx) {
 		return
 	}
 	n, err := store.PendingClaimNoticeCount(ctx, s.cfg.DB, sessionID)

@@ -2,6 +2,7 @@ package mcp_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -223,7 +224,8 @@ func TestFenced_SessionStartUnchanged(t *testing.T) {
 
 // After an approved move: the first tool result announces it and carries the
 // new home's briefing, once -- a daemon restart does not send it again -- and
-// a binding made from the old home no longer speaks for the conversation.
+// a binding made from the old home no longer speaks for the conversation: a
+// call refused for it leaves the notice for the next.
 func TestFenced_MoveNoticeOnce(t *testing.T) {
 	r := newFSRig(t, fsOrigins[0])
 	ctx := context.Background()
@@ -239,13 +241,23 @@ func TestFenced_MoveNoticeOnce(t *testing.T) {
 	done := r.approveMove(gShort.FindString(text))
 	require.Equal(t, gFin, done.Child.ProjectSlug)
 
-	// The first call: refused for the stale binding, and carrying the notice.
+	// The first call: refused for the stale binding, with the remedy alone
+	// (addNotices).
 	items, isErr := r.call(r.cli, "memory_write", map[string]any{"name": "stale", "kind": "reference", "description": "d", "body": "b\n"})
 	require.True(t, isErr)
-	require.Len(t, items, 2, "%v", items)
+	require.Len(t, items, 1, "%v", items)
 	require.True(t, strings.HasPrefix(items[0], "memory_write: this connection is bound to session "), items[0])
 	require.Contains(t, items[0], "\nRemedy: call session_start with no arguments to hand this connection back to your own session "+
 		done.Child.Name+" in project "+gFin)
+
+	// Handed back, it works in its new home, and the call that does it carries
+	// the notice.
+	items, isErr = r.call(r.cli, "session_start", map[string]any{})
+	require.False(t, isErr, "%v", items)
+	require.Len(t, items, 2, "%v", items)
+	var back map[string]any
+	require.NoError(t, json.Unmarshal([]byte(items[0]), &back))
+	require.Equal(t, done.Child.ID, back["session_id"])
 	require.True(t, strings.HasPrefix(items[1], "This conversation moved into example-finance: the owner approved move request "+
 		approval.ShortID(done.Move.ApprovalID)+". example-finance is its home from now on -- its record goes there, and calls "+
 		"that name no project work there -- and it can no longer write to project example-ops or the global scope until the "+
@@ -254,9 +266,7 @@ func TestFenced_MoveNoticeOnce(t *testing.T) {
 		"item in example-finance. This is its briefing, sent once:\n"), items[1])
 	require.Contains(t, items[1], "ledger-close-rule", "the new home's briefing")
 
-	// Handed back, it works in its new home; the notice is not repeated.
-	back := r.ok(r.cli, "session_start", map[string]any{})
-	require.Equal(t, done.Child.ID, back["session_id"])
+	// The notice is not repeated.
 	items, isErr = r.call(r.cli, "notes_read", map[string]any{"id": r.finNote})
 	require.False(t, isErr, "%v", items)
 	require.Len(t, items, 1, "announced once")

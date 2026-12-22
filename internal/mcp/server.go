@@ -529,8 +529,12 @@ func New(cfg Config) *Server {
 		//     a claim it lost, in ids, a slug and times as the grant notices
 		//     do, so the tool.call event may keep them. None pending, nothing
 		//     added.
+		//   - the verdict on the call's binding (result_notices.go) outside
+		//     every layer that adds to a result: a call refused for its
+		//     binding is answered with the refusal alone, and takes nothing.
 		mcpserver.WithToolHandlerMiddleware(s.authMiddleware),
 		mcpserver.WithToolHandlerMiddleware(s.requestsMiddleware),
+		mcpserver.WithToolHandlerMiddleware(s.bindingVerdictMiddleware),
 		mcpserver.WithToolHandlerMiddleware(s.leaseNoticeMiddleware),
 		mcpserver.WithToolHandlerMiddleware(s.moveNoticeMiddleware),
 		mcpserver.WithToolHandlerMiddleware(s.logMiddleware),

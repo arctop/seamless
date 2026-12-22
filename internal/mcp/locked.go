@@ -250,19 +250,19 @@ func (s *Server) leaseNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 		if len(leases) == 0 {
 			return res, err
 		}
-		now := s.now()
-		var notes []string
-		for _, l := range leases {
-			if text := s.leaseNews(ctx, l, now); text != "" {
+		addNotices(ctx, res, func() []string {
+			now := s.now()
+			var notes []string
+			for _, l := range leases {
+				if text := s.leaseNews(ctx, l, now); text != "" {
+					notes = append(notes, text)
+				}
+			}
+			if text := s.leaseExpiryNotice(ctx, v, leases, now); text != "" {
 				notes = append(notes, text)
 			}
-		}
-		if text := s.leaseExpiryNotice(ctx, v, leases, now); text != "" {
-			notes = append(notes, text)
-		}
-		for _, n := range notes {
-			res.Content = append(res.Content, mcp.NewTextContent(n))
-		}
+			return notes
+		})
 		return res, err
 	}
 }
