@@ -23,7 +23,12 @@ package main
 // Runs of one session: the run mints an id and sends it with every acquire and
 // release (lockRunMetaKey), so the daemon keeps its hold and its place apart
 // from the session's other runs'. Two runs started side by side take the lock
-// one after the other, and neither's end frees it under the other.
+// one after the other, and neither's end frees it under the other. The id is
+// also the run's proof of itself: a run whose agent's shell has ended is no
+// longer in the agent's process tree, and where the daemon binds a session to
+// its tree (a family-shaped restricted account) it takes that run's release by
+// the id alone, and nothing else from it. So the id is never printed, exported
+// or put on a command line.
 //
 // Nesting: a run exports SEAMLESS_LOCK_HELD (lrHeldEnv), one entry per lock
 // held by the runs around the command, "<lock id>:<pid of the run>:<session

@@ -613,7 +613,8 @@ daemon that stops answering while a run waits (a restart, a 5xx) does not end
 the wait: the run prints `seam lock run: seamlessd did not answer; asking again:
 ...` once, asks again until `--timeout D`, and keeps its place in the queue when
 the daemon is back within two minutes. A daemon that cannot be reached at all
-from the start fails the run after 30 seconds.
+from the start fails the run after 30 seconds. A run whose agent's shell has
+ended still releases its own hold when its command ends.
 
 It exits with the command's status, or 128 plus the signal's number when a
 signal ended the command. A failure of the lock itself - no such lock, the

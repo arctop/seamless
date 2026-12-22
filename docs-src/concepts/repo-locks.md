@@ -245,6 +245,13 @@ seam lock run --name land -- ./scripts/land.sh
   quarter of its lease (`--lease`, two minutes by default), and releases it
   when the command ends. A run killed outright stops refreshing, so its hold
   lapses within the lease.
+- **It lets go after its agent's shell has ended.** A run can outlive the shell
+  that started it (a stopped task, a closed terminal). Under a
+  [family-shaped account](/guides/family-fences/#restricted-accounts-family-shapes),
+  whose sessions belong to the process tree that started them, everything else
+  such a run asks is refused, refreshing its hold included. Its release goes
+  through, so the next waiter need not wait out the lease. The run proves
+  itself by an id it mints and sends only to the daemon, which shows it nowhere.
 - **It exits with the command's status**, or 128 plus the signal's number when
   a signal ended the command, and prints nothing of its own. A failure of the
   lock itself - no such lock, the feature off, a declaration still waiting for
