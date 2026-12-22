@@ -328,6 +328,12 @@ type Facts struct {
 	// the duration chosen. Absent for a lock's own request, which is nothing
 	// else.
 	Locked bool `json:"locked,omitempty"`
+	// ReleasesIn is the fenced family inside which approving lets a
+	// compartment's content out: From is one of its confidential
+	// compartments, asking to write into Project, a plain member the whole
+	// family reads. Access is then read and write alone. Absent for every
+	// other request.
+	ReleasesIn string `json:"releases_in,omitempty"`
 	// Account is the restricted account a tab request was filed for (plan
 	// dispatcher-hub, DA-T3; tab.go): the grant opens Project, read and
 	// write, to that account's one agent tab. Absent for every other request.
@@ -1323,15 +1329,20 @@ func (s *Service) Page(id string) string {
 // leaves its path out: a remedy may offer less, never a path that is not
 // there. A restricted account's tab request (tab.go) is never offered Touch
 // ID: its key lives in the owner's account, and the asking agent runs in
-// another.
+// another. Nor is a compartment's write into its own family
+// (ErrTouchIDRelease).
 func (s *Service) Ways(ctx context.Context, id string) access.Ways {
 	var w access.Ways
-	tab := access.AccountOf(ctx) != ""
-	if id != "" && !tab {
+	noTouch := access.AccountOf(ctx) != ""
+	if id != "" && !noTouch {
 		a, err := store.AccessApprovalByID(ctx, s.cfg.DB, id)
-		tab = err != nil || a.Account != ""
+		noTouch = err != nil || a.Account != ""
+		if !noTouch {
+			family, err := releaseOf(ctx, s.cfg.DB, a)
+			noTouch = err != nil || family != ""
+		}
 	}
-	if keys, err := store.ApproverCredentials(ctx, s.cfg.DB, store.ApproverTouchID); err == nil && len(keys) > 0 && !tab {
+	if keys, err := store.ApproverCredentials(ctx, s.cfg.DB, store.ApproverTouchID); err == nil && len(keys) > 0 && !noTouch {
 		w.TouchID = true
 	}
 	if s.PasskeysOn() && len(s.cfg.Origins) > 0 {

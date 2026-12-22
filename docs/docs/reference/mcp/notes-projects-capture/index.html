@@ -890,7 +890,7 @@ disallowed ports. Size is bounded by truncation rather than rejection: at most
 <td><code>write</code></td>
 <td>boolean</td>
 <td>no</td>
-<td>optional, with read grants on (isolation.requests, or the family_fences feature): ask to change the project as well as read it. From a confidential project it asks for a read-and-write grant, which the owner may still approve read-only; from an open project, or for a sealed one, it asks to move this conversation into the project for good, after which it can no longer write where it works now, so record what belongs there first. Without read grants a locked project's approval reads and writes already.</td>
+<td>optional, with read grants on (isolation.requests, or the family_fences feature): ask to change the project as well as read it. From a confidential project it asks for a read-and-write grant, which the owner may still approve read-only (or, from a compartment of a fenced family, a write into one of the family's plain members); from an open project, or for a sealed one, it asks to move this conversation into the project for good, after which it can no longer write where it works now, so record what belongs there first. Without read grants a locked project's approval reads and writes already.</td>
 </tr>
 </tbody>
 </table>

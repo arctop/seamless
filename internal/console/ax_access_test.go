@@ -442,6 +442,11 @@ func TestAxWords(t *testing.T) {
 	require.Equal(t, "read and write", axAsks(approval.Facts{Kind: store.AccessKindGrant, Access: "read-only", AskedAccess: "read-write"}))
 	require.Equal(t, "read and write", axAsks(approval.Facts{Kind: store.AccessKindRequest, Access: "read-write"}))
 	require.Equal(t, "move into", axAsks(approval.Facts{Kind: store.AccessKindMove}))
+	release := approval.Facts{Kind: store.AccessKindGrant, Access: "read-write", From: "example-co-vault", ReleasesIn: "example-co"}
+	require.Equal(t, "read and write", axAsks(release))
+	require.Equal(t, "a read-and-write grant of a plain member of family example-co, asked from its compartment example-co-vault",
+		axKindWords(release))
+	require.Equal(t, "a read-only grant of a confidential project", axKindWords(approval.Facts{Kind: store.AccessKindGrant, Access: "read-only"}))
 	require.Equal(t, "tmux", axWho(approval.Facts{Program: "/opt/homebrew/bin/tmux"}))
 }
 

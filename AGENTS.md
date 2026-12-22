@@ -826,9 +826,12 @@ any of it.
   the target (`approval.KindFor`): an open or global home reaching a
   confidential project, or any home reaching a sealed one, is a move; a
   confidential home reaching a confidential project is a grant; nothing else
-  is offered. A grant between confidential projects is read-only unless the
-  owner chooses read and write (`Decision.Access`, which a passkey or Touch ID
-  proof signs beside the facts digest). The facts state the carry (home, held
+  is offered, save that an ask for read and write (`KindForWrite`) from a
+  confidential compartment into a plain member of its own fenced family is a
+  grant of read and write alone (`Facts.ReleasesIn`; no Touch ID,
+  `ErrTouchIDRelease`). A grant between confidential projects is read-only
+  unless the owner chooses read and write (`Decision.Access`, which a passkey
+  or Touch ID proof signs beside the facts digest). The facts state the carry (home, held
   projects, write destinations), and an approval records exactly the flows it
   lists. `store.MoveApproveWith` ends the pre-move ambient row (ambient = 0,
   completed, a metadata-only pointer, its task claims kept for receipts) and

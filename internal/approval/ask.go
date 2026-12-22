@@ -72,7 +72,8 @@ var (
 type AskInput struct {
 	GrantInput
 	// Write asks for read and write: a grant between confidential projects
-	// asks for it (the owner still chooses), and a move always writes its
+	// asks for it (the owner still chooses), a compartment asks for nothing
+	// else of a plain member of its own family, and a move always writes its
 	// target.
 	Write bool
 }
@@ -160,7 +161,7 @@ func (g *Grants) file(ctx context.Context, in AskInput, mode askMode) (store.Acc
 	kind, write := store.AccessKindGrant, false
 	switch mode {
 	case askKind:
-		if kind, err = kindFor(ctx, g.svc, home, target); err != nil {
+		if kind, err = kindFor(ctx, g.svc, home, target, in.Write); err != nil {
 			if reach == askGrant && errors.Is(err, ErrIsHome) {
 				// RequestGrant's own answer for the project the asker works in.
 				return store.AccessApproval{}, fmt.Errorf("%w: a session always reads its own project", ErrNotConfidential)
@@ -176,7 +177,7 @@ func (g *Grants) file(ctx context.Context, in AskInput, mode askMode) (store.Acc
 			return store.AccessApproval{}, fmt.Errorf("%w: a session always reads its own project", ErrNotConfidential)
 		}
 	}
-	if err := g.reachable(ctx, kind, reach, home, target); err != nil {
+	if err := g.reachable(ctx, kind, reach, home, target, write); err != nil {
 		return store.AccessApproval{}, err
 	}
 	if kind == store.AccessKindMove {
@@ -383,8 +384,9 @@ func heldBy(ctx context.Context, db *sql.DB, v access.View, holder store.Holder,
 // reachable is peer_auth's first word on an ask: neither side may lie beyond
 // this connection's reach. A locked target is the lock's to open, so
 // RequestGrant never asks for one; an ask of a kind (askKind) may, and its
-// approval carries the lease.
-func (g *Grants) reachable(ctx context.Context, kind string, mode askMode, home, target string) error {
+// approval carries the lease. write is whether a grant asks for read and
+// write.
+func (g *Grants) reachable(ctx context.Context, kind string, mode askMode, home, target string, write bool) error {
 	targetOK := access.Visible(ctx, target)
 	if !targetOK && mode == askKind {
 		v, ok := access.FromContext(ctx)
@@ -399,7 +401,7 @@ func (g *Grants) reachable(ctx context.Context, kind string, mode askMode, home,
 		return access.ErrNotReachable
 	}
 	if kind == store.AccessKindGrant {
-		return g.eligible(ctx, target, home)
+		return g.eligible(ctx, target, home, write)
 	}
 	return nil
 }
@@ -441,7 +443,7 @@ func (s *Service) lockedNow(ctx context.Context, project string) (bool, error) {
 // eligibleMove is who may move, judged now: into a sealed project from any
 // home, or into a confidential one from a home that is not fenced.
 func (g *Grants) eligibleMove(ctx context.Context, home, target string) error {
-	kind, err := kindFor(ctx, g.svc, home, target)
+	kind, err := kindFor(ctx, g.svc, home, target, false)
 	if err != nil {
 		return err
 	}

@@ -881,6 +881,8 @@ func axKindWords(f approval.Facts) string {
 		return "a move into a fenced project, for good"
 	case f.Kind == store.AccessKindGrant && len(f.AccessChoices) > 0:
 		return "a grant of a confidential project: read-only, or read and write as you choose"
+	case f.Kind == store.AccessKindGrant && f.ReleasesIn != "":
+		return "a read-and-write grant of a plain member of family " + f.ReleasesIn + ", asked from its compartment " + f.From
 	case f.Kind == store.AccessKindGrant:
 		return "a read-only grant of a confidential project"
 	}
@@ -1381,10 +1383,14 @@ func (s *Service) accessError(w http.ResponseWriter, r *http.Request, err error)
 		msg = "choose an access the request offers: read-only, or read and write where it asks between confidential projects"
 	case errors.Is(err, approval.ErrTouchIDMove):
 		msg = approval.ErrTouchIDMove.Error()
+	case errors.Is(err, approval.ErrTouchIDRelease):
+		msg = approval.ErrTouchIDRelease.Error()
 	case errors.Is(err, approval.ErrNotAMove):
 		msg = "this move no longer fits the projects as they stand (its home is confidential now): deny it, and the agent asks again"
 	case errors.Is(err, approval.ErrSealed):
 		msg = "a sealed project is never granted, and never granted to: deny the request"
+	case errors.Is(err, approval.ErrReadsAlready):
+		msg = "the agent reads that project now without a grant, as a plain member of its own family: deny the request"
 	case errors.Is(err, approval.ErrNotConfidential):
 		msg = "that project is no longer confidential: nothing to grant"
 	case errors.Is(err, approval.ErrBroadAnchor):

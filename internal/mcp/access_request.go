@@ -27,8 +27,10 @@ package mcp
 //
 // write (with read grants on) asks for what the asker's home and the project
 // call for (approval.Grants.Ask): between confidential projects a grant that
-// asks for read and write -- the owner still chooses -- and from an open
-// project, or into a sealed one, a move into the project for good. Without
+// asks for read and write -- the owner still chooses -- from a compartment
+// into a plain member of its own fenced family a grant of read and write
+// alone, and from an open project, or into a sealed one, a move into the
+// project for good. Without
 // read grants it changes nothing: a lock's lease reads and writes already.
 //
 // In the advisory tier (read grants on without peer_auth; plan fenced-sessions
@@ -90,7 +92,8 @@ func accessRequestTool() mcp.Tool {
 			"most %d characters. The owner sees it labeled as this agent's own words.", store.MaxAccessReasonRunes))),
 		mcp.WithBoolean(accessWriteParam, mcp.Description("optional, with read grants on (isolation.requests, or the family_fences feature): ask to "+
 			"change the project as well as read it. From a confidential project it asks for a read-and-write grant, which "+
-			"the owner may still approve read-only; from an open project, or for a sealed one, it asks to move this "+
+			"the owner may still approve read-only (or, from a compartment of a fenced family, a write into one of the "+
+			"family's plain members); from an open project, or for a sealed one, it asks to move this "+
 			"conversation into the project for good, after which it can no longer write where it works now, so record "+
 			"what belongs there first. Without read grants a locked project's approval reads and writes already.")),
 	)
@@ -172,7 +175,8 @@ func grantsAccessRequestTool() mcp.Tool {
 		mcp.WithString(accessReasonParam, mcp.Description(fmt.Sprintf("optional: why the work needs the project, in at "+
 			"most %d characters. The owner sees it labeled as this agent's own words.", store.MaxAccessReasonRunes))),
 		mcp.WithBoolean(accessWriteParam, mcp.Description("optional: ask to work in the project, not only read it. From a "+
-			"confidential project it asks for a read-and-write grant, which the owner may still approve read-only; from an "+
+			"confidential project it asks for a read-and-write grant, which the owner may still approve read-only (or, from a "+
+			"compartment of a fenced family, a write into one of the family's plain members, which it reads already); from an "+
 			"open project, or for a sealed one, it asks to move this conversation into the project for good, after which "+
 			"it can no longer write where it works now, so record what belongs there first. For a locked project the "+
 			"approval opens the lock too; for the locked project this conversation already works in, it asks for the "+
@@ -205,7 +209,8 @@ func advisoryAccessRequestTool() mcp.Tool {
 		mcp.WithString(accessReasonParam, mcp.Description(fmt.Sprintf("optional: why the work needs the project, in at "+
 			"most %d characters. The owner sees it labeled as this agent's own words.", store.MaxAccessReasonRunes))),
 		mcp.WithBoolean(accessWriteParam, mcp.Description("optional: from a confidential project, ask to change the other "+
-			"project as well as read it -- a read-and-write grant, which the owner may still approve read-only. From an open "+
+			"project as well as read it -- a read-and-write grant, which the owner may still approve read-only -- or, from a "+
+			"compartment of a fenced family, to write into one of the family's plain members. From an open "+
 			"project, or for a sealed one, the ask is a move into the project for good either way, after which this "+
 			"conversation can no longer write where it works now, so record what belongs there first.")),
 	)
@@ -381,6 +386,9 @@ func (s *Server) accessRequestGrant(ctx context.Context, start time.Time, projec
 		return jsonResult(s.liveAccessResult(ctx, live))
 	}
 	if err != nil {
+		if errors.Is(err, approval.ErrReadsAlready) {
+			return errResult(AccessRequestTool, readsAlreadyError(project))
+		}
 		if s.advisoryTier() && errors.Is(err, approval.ErrNotConfidential) {
 			// Nothing is locked in this tier: a project with no fence is all
 			// that is left to name.
@@ -491,12 +499,21 @@ func askRequestError(err error, project string) error {
 		return errors.New("this conversation already works in " + project + ": nothing to request")
 	case errors.Is(err, approval.ErrNoConversation):
 		return errors.New("a move needs this agent's own session, the one its SessionStart hook recorded; this call names none")
+	case errors.Is(err, approval.ErrReadsAlready):
+		return readsAlreadyError(project)
 	case errors.Is(err, approval.ErrNotConfidential):
 		return errors.New("that project is neither confidential nor sealed: nothing to request")
 	case errors.Is(err, approval.ErrSealed):
 		return errors.New("a sealed project's session asks for no other project: nothing to request")
 	}
 	return grantRequestError(err)
+}
+
+// readsAlreadyError is the answer to a compartment's ask for a plain member of
+// its own fenced family without write (approval.ErrReadsAlready).
+func readsAlreadyError(project string) error {
+	return errors.New("this conversation already reads " + project + ", a plain member of its own family: nothing to request; " +
+		"to change it, ask with write=true")
 }
 
 // liveAccessResult is the answer to an ask live access already covers -- a

@@ -9,7 +9,11 @@ package approval
 //   - an open home (or the global scope) and a confidential target: a move;
 //   - a confidential home and a confidential target: a grant, read-only or,
 //     when the owner chooses, read and write;
-//   - any home and a sealed target: a move.
+//   - any home and a sealed target: a move;
+//   - a confidential compartment and a plain member of its own fenced family,
+//     asked for read and write: a grant of read and write alone (a release).
+//     The compartment reads the member already, so without write there is
+//     nothing to ask.
 //
 // No grant ever involves a sealed project, and a sealed home asks for no
 // confidential project.
@@ -38,7 +42,8 @@ import (
 // global scope) files for target: store.AccessKindMove or
 // store.AccessKindGrant. ErrSealed is a confidential target asked from a
 // sealed home; ErrNotConfidential a target that is neither confidential nor
-// sealed (or no project at all); ErrIsHome the home itself.
+// sealed (or no project at all); ErrIsHome the home itself. It is the kind an
+// ask without write files; KindForWrite is an ask for read and write.
 //
 // Each side is judged by the level it presents to the other (store.Fence.
 // Facing): inside one fenced family a plain member presents open and a
@@ -49,34 +54,70 @@ import (
 // label a grant's flow clears into, never an open one, which only a move
 // takes out of the open.
 func (g *Grants) KindFor(ctx context.Context, home, target string) (string, error) {
-	return kindFor(ctx, g.svc, home, target)
+	return kindFor(ctx, g.svc, home, target, false)
+}
+
+// KindForWrite is KindFor for an ask of read and write. It differs for one
+// pair: a confidential compartment's conversation asks for a grant of a plain
+// member of its own fenced family, which presents open to it, since the
+// compartment's fence keeps its writes in (store.CanWrite). Without write that
+// pair is ErrReadsAlready.
+func (g *Grants) KindForWrite(ctx context.Context, home, target string) (string, error) {
+	return kindFor(ctx, g.svc, home, target, true)
+}
+
+// releases reports whether a write from home into target is a confidential
+// compartment's into a plain member of its own fenced family: a release,
+// since what is written there is read by the whole family.
+func releases(home, target store.Fence) bool {
+	return home.Compartment && target.Plain() && home.SameFamily(target) &&
+		home.Facing(target) == core.IsolationConfidential
+}
+
+// releaseOf is the fenced family inside which grant request a would release a
+// compartment's content, as the fences stand now: it asks for read and write
+// of a plain member, from a confidential compartment of the same family. ""
+// for every other request, a restricted account's tab request among them.
+func releaseOf(ctx context.Context, db *sql.DB, a store.AccessApproval) (string, error) {
+	if a.Kind != store.AccessKindGrant || a.Account != "" || a.RequestedAccess != store.GrantAccessWrite || a.Carry.IsZero() {
+		return "", nil
+	}
+	_, _, hf, tf, err := facingPair(ctx, db, a.FromProject, a.Project)
+	if err != nil || !releases(hf, tf) {
+		return "", err
+	}
+	return hf.Family, nil
 }
 
 // facingPair is how home and target stand to each other across the fences:
 // the level target presents to home, the level home presents to target, and
-// home's own fence (store.FenceOf). The global scope is standalone and open.
-func facingPair(ctx context.Context, db *sql.DB, home, target string) (ti, hi core.Isolation, hf store.Fence, err error) {
-	tf, err := store.FenceOf(ctx, db, target)
-	if err != nil {
-		return "", "", store.Fence{}, err
+// both fences (store.FenceOf). The global scope is standalone and open.
+func facingPair(ctx context.Context, db *sql.DB, home, target string) (ti, hi core.Isolation, hf, tf store.Fence, err error) {
+	if tf, err = store.FenceOf(ctx, db, target); err != nil {
+		return "", "", store.Fence{}, store.Fence{}, err
 	}
 	if hf, err = store.FenceOf(ctx, db, home); err != nil {
-		return "", "", store.Fence{}, err
+		return "", "", store.Fence{}, store.Fence{}, err
 	}
-	return tf.Facing(hf), hf.Facing(tf), hf, nil
+	return tf.Facing(hf), hf.Facing(tf), hf, tf, nil
 }
 
-func kindFor(ctx context.Context, s *Service, home, target string) (string, error) {
+func kindFor(ctx context.Context, s *Service, home, target string, write bool) (string, error) {
 	if home == target {
 		return "", fmt.Errorf("%w: %s", ErrIsHome, target)
 	}
-	ti, hi, hf, err := facingPair(ctx, s.cfg.DB, home, target)
+	ti, hi, hf, tf, err := facingPair(ctx, s.cfg.DB, home, target)
 	if err != nil {
 		return "", err
 	}
 	switch {
 	case ti == core.IsolationSealed:
 		return store.AccessKindMove, nil
+	case releases(hf, tf):
+		if write {
+			return store.AccessKindGrant, nil
+		}
+		return "", fmt.Errorf("%w: %s", ErrReadsAlready, target)
 	case ti != core.IsolationConfidential:
 		return "", fmt.Errorf("%w: %s", ErrNotConfidential, target)
 	case hi == core.IsolationSealed:
@@ -208,6 +249,17 @@ func ReadWriteLine(c CarryFacts, target string) string {
 	return s
 }
 
+// ReleaseLine is what approving a compartment's write into target, a plain
+// member of its own fenced family, lets happen, as one line: the change, the
+// content that may go out with it, and who reads it there. What the
+// conversation holds of the family itself is left out: the family may read
+// that in target already.
+func ReleaseLine(c CarryFacts, target, family string) string {
+	return "it may change " + target + "'s tasks, memories and notes; content from " +
+		JoinAnd(without(c.Holds, target, access.FamilyLabel(family))) + " may be copied into " + target +
+		", where every plain member and confidential compartment of family " + family + " reads it"
+}
+
 // grantDestinations are a grant's write destinations other than its target,
 // the home first.
 func grantDestinations(c CarryFacts, target string) []string {
@@ -279,7 +331,9 @@ func without(list []string, drop ...string) []string {
 // what read and write adds, and whether its target is locked -- an approval
 // then opens the lock too. targetIso is the target's isolation now. A grant
 // that states no carry (an open project's read grant, or one filed before
-// migration 039) keeps the copy line it always had.
+// migration 039) keeps the copy line it always had. A compartment's write into
+// a plain member of its own family (releaseOf) offers read and write alone: it
+// reads the member already, so a read-only approval would open nothing.
 func (s *Service) kindFacts(ctx context.Context, a store.AccessApproval, targetIso core.Isolation, f *Facts) error {
 	warn := func(code, text string) { f.Warnings = append(f.Warnings, Warning{Code: code, Text: text}) }
 	switch a.Kind {
@@ -296,6 +350,16 @@ func (s *Service) kindFacts(ctx context.Context, a store.AccessApproval, targetI
 		}
 		if a.Carry.IsZero() {
 			warn(WarnCopyInto, CopyIntoLine(a.Project, a.FromProject))
+			break
+		}
+		family, err := releaseOf(ctx, s.cfg.DB, a)
+		if err != nil {
+			return err
+		}
+		if family != "" {
+			f.Access, f.ReleasesIn = accessReadWrite, family
+			f.Carry = carryFacts(a.Carry, a.Project, true)
+			warn(WarnCopyInto, ReleaseLine(*f.Carry, a.Project, family))
 			break
 		}
 		f.Carry = carryFacts(a.Carry, a.Project, false)

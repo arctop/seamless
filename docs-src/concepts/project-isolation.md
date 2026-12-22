@@ -271,7 +271,10 @@ never from the agent's choice:
 
 An open project needs no request. A conversation that holds fenced content
 never goes back to one, so a write there, or a `session_start` there, is
-refused, and nothing is filed.
+refused, and nothing is filed. A plain member of a
+[fenced family](/guides/family-fences/) is not an open project: a write into
+one from the family's own confidential compartment asks for a grant that
+[lets that content out to the family](/guides/family-fences/#compartment-release).
 
 What files one:
 

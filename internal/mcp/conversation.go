@@ -20,7 +20,8 @@ package mcp
 //     open home (or the global scope) into a confidential project and from any
 //     home into a sealed one, a grant between confidential projects; into an
 //     open project or the global scope from a conversation that holds fenced
-//     content it is refused, since there is no way back;
+//     content it is refused, since there is no way back -- save a plain member
+//     of a compartment's own fenced family, which files the write's grant;
 //   - a refusal at a fenced project files the same kind of request
 //     (askRefusal): a refused read asks for the read (a move from an open
 //     home), a refused write for read and write;
@@ -185,7 +186,7 @@ func (s *Server) speakWhy(ctx context.Context, home, project string, readable bo
 // rule offers one: "; if your task is about P, session_start project=P asks
 // the owner to move this conversation into it" (or for a grant of it).
 func (s *Server) askTail(ctx context.Context, c conversation, project string) string {
-	switch s.offeredKind(ctx, c.home, project) {
+	switch s.offeredKind(ctx, c.home, project, true) {
 	case store.AccessKindMove:
 		return "; if your task is about " + project + ", session_start project=" + project +
 			" asks the owner to move this conversation into it"
@@ -196,23 +197,28 @@ func (s *Server) askTail(ctx context.Context, c conversation, project string) st
 }
 
 // kindFor is the kind of request the read grants file for target from a
-// conversation homed in home (approval.Grants.KindFor), "" when none.
-func (s *Server) kindFor(ctx context.Context, home, target string) (string, error) {
+// conversation homed in home, asking for read and write when write
+// (approval.Grants.KindForWrite, else KindFor), "" when none.
+func (s *Server) kindFor(ctx context.Context, home, target string, write bool) (string, error) {
 	k, ok := s.cfg.Grants.(interface {
 		KindFor(ctx context.Context, home, target string) (string, error)
+		KindForWrite(ctx context.Context, home, target string) (string, error)
 	})
-	if !ok {
+	switch {
+	case !ok:
 		return "", errors.New("this server cannot tell which request a project calls for")
+	case write:
+		return k.KindForWrite(ctx, home, target)
 	}
 	return k.KindFor(ctx, home, target)
 }
 
 // offeredKind is the kind of request a refusal's words offer for target from
-// home: kindFor's answer, "" where the kind rule offers none. A lookup failure
-// offers none too, and is logged: the words are guidance, and the refusal
-// itself is already decided.
-func (s *Server) offeredKind(ctx context.Context, home, target string) string {
-	kind, err := s.kindFor(ctx, home, target)
+// home, for a write or for a read: kindFor's answer, "" where the kind rule
+// offers none. A lookup failure offers none too, and is logged: the words are
+// guidance, and the refusal itself is already decided.
+func (s *Server) offeredKind(ctx context.Context, home, target string, write bool) string {
+	kind, err := s.kindFor(ctx, home, target, write)
 	if err != nil {
 		if !errors.Is(err, approval.ErrNotConfidential) && !errors.Is(err, approval.ErrSealed) && !errors.Is(err, approval.ErrIsHome) {
 			s.logger.Warn("mcp: the request a fence offers", "project", target, "error", err)
@@ -299,7 +305,7 @@ func (s *Server) requestRemedy(ctx context.Context, c conversation, a store.Acce
 	case a.Kind == store.AccessKindMove:
 		return s.moveRemedy(ctx, a, ways)
 	case a.RequestedAccess == store.GrantAccessWrite:
-		return s.writeGrantRemedy(a, ways)
+		return s.writeGrantRemedy(ctx, a, ways)
 	}
 	fromFenced := false
 	if iso, err := store.IsolationOf(ctx, s.cfg.DB, a.FromProject); err == nil && iso.FencesOutbound() {
@@ -388,13 +394,33 @@ func (s *Server) sendsReceipts(ctx context.Context, home string) bool {
 
 // writeGrantRemedy is the remedy of a grant request that asks for read and
 // write: how the owner approves it, and what each answer brings. The owner
-// chooses; read-only is the default.
-func (s *Server) writeGrantRemedy(a store.AccessApproval, ways access.Ways) string {
+// chooses; read-only is the default. For a compartment's write into its own
+// family there is nothing to choose: it reads the project already.
+func (s *Server) writeGrantRemedy(ctx context.Context, a store.AccessApproval, ways access.Ways) string {
 	short := approval.ShortID(a.ID)
+	if s.releasesInFamily(ctx, a.FromProject, a.Project) {
+		return fmt.Sprintf("read-and-write request %s is waiting -- %s; retry once it is approved. Approved, this %s changes "+
+			"%s's tasks, memories and notes as its own sessions do, and every plain member of the family reads what it "+
+			"writes there. %s", short, s.ownerApproves(short, ways), s.holderWord(), a.Project,
+			approval.CiteByReferenceLine(a.FromProject, a.Project))
+	}
 	return fmt.Sprintf("read-and-write request %s is waiting -- %s; retry once it is approved. Approved read and write, "+
 		"this %s changes %s's tasks, memories and notes as its own sessions do; approved read-only, it reads %s and writes "+
 		"nothing there. %s", short, s.ownerApproves(short, ways), s.holderWord(), a.Project, a.Project,
 		approval.CiteByReferenceLine(a.Project, a.FromProject))
+}
+
+// releasesInFamily reports whether a write from project from into project to
+// takes a compartment's content out to its own fenced family's plain members
+// (store.RelationOutOfCompartment). It only picks words: a relation that
+// cannot be read is logged and picks the ordinary ones.
+func (s *Server) releasesInFamily(ctx context.Context, from, to string) bool {
+	rel, err := store.FenceRelation(ctx, s.cfg.DB, from, to)
+	if err != nil {
+		s.logger.Warn("mcp: how two projects stand across the family fences", "from", from, "to", to, "error", err)
+		return false
+	}
+	return rel == store.RelationOutOfCompartment
 }
 
 // bindRemedyFor is bindRemedy for the call in ctx: for an identified
@@ -406,7 +432,7 @@ func (s *Server) bindRemedyFor(ctx context.Context, project string) string {
 	if !ok {
 		return bindRemedy(project)
 	}
-	switch s.offeredKind(ctx, c.home, project) {
+	switch s.offeredKind(ctx, c.home, project, false) {
 	case store.AccessKindMove:
 		return " -- if your task is about " + project + ", ask the owner to move this conversation into it (session_start " +
 			"project=" + project + " asks); otherwise leave it alone"
@@ -438,7 +464,9 @@ func sessionStartDest(c conversation, name string, pinned bool, project string, 
 // project call for instead of binding (a move, or a grant asking for read and
 // write; the home stays), and the refusal names it. Into an open project or
 // the global scope from a conversation that holds fenced content, native ones
-// included, it is refused: there is no way back.
+// included, it is refused: there is no way back. A plain member of a
+// compartment's own fenced family is asked for like a fenced project: the
+// compartment reads it, and working there is a write the owner grants.
 func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest string) error {
 	if dest == c.home {
 		return nil
@@ -451,7 +479,8 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 		return err
 	}
 	state := df.Facing(hf)
-	if !state.FencesOutbound() {
+	release := !state.FencesOutbound() && s.offeredKind(ctx, c.home, dest, true) == store.AccessKindGrant
+	if !state.FencesOutbound() && !release {
 		if access.WriteCleared(ctx, dest) {
 			return nil
 		}
@@ -465,6 +494,10 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 			"projects' items by reference, each written %s with the item's full id", strings.Join(g.Label(), ", "),
 			projectWords(dest), projectWords(c.home), c.homeSession.Name, projectWords(dest), core.CitationForm("<project>"))
 	}
+	subject := fenceSubject(df, state, hf)
+	if release {
+		subject = fmt.Sprintf("project %s is a plain member of family %s", dest, df.Family)
+	}
 	a, err := s.askFenced(ctx, c, dest, true, approval.ViaRefusal)
 	var live *approval.AccessLiveError
 	switch {
@@ -476,8 +509,7 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 		return fmt.Errorf("nothing was bound: this conversation works in sealed project %s, and a sealed project's "+
 			"conversation reaches no confidential project\nRemedy: keep working in %s", c.home, c.home)
 	case err != nil:
-		rule := fmt.Errorf("nothing was bound: %s, and this conversation works in %s", fenceSubject(df, state, hf),
-			projectWords(c.home))
+		rule := fmt.Errorf("nothing was bound: %s, and this conversation works in %s", subject, projectWords(c.home))
 		if remedy, ok := s.unfiledRemedy(ctx, err, dest); ok {
 			return fmt.Errorf("%w%s", rule, remedy)
 		}
@@ -491,11 +523,15 @@ func (s *Server) sessionStartReach(ctx context.Context, c conversation, dest str
 			how = "a conversation reaches " + dest + " only by moving in, once the owner approves"
 		}
 		return fmt.Errorf("nothing was bound: %s, and this conversation works in %s, so %s\nRemedy: %s",
-			fenceSubject(df, state, hf), projectWords(c.home), how, s.moveRemedy(ctx, a, ways))
+			subject, projectWords(c.home), how, s.moveRemedy(ctx, a, ways))
+	}
+	reaches := "it reaches " + dest + " only with the owner's grant"
+	if release {
+		reaches = "it reads " + dest + " already, and writes there only with the owner's grant"
 	}
 	return fmt.Errorf("nothing was bound: %s, and this conversation works in %s, which "+
-		"stays its home: it reaches %s only with the owner's grant\nRemedy: %s Once it is approved, name project=%s on the "+
-		"calls that work there", fenceSubject(df, state, hf), fenceBound(hf, hf.Outer), dest, s.writeGrantRemedy(a, ways), dest)
+		"stays its home: %s\nRemedy: %s Once it is approved, name project=%s on the "+
+		"calls that work there", subject, fenceBound(hf, hf.Outer), reaches, s.writeGrantRemedy(ctx, a, ways), dest)
 }
 
 // unrecordedEnd reports whether session_end may still end sess, refused

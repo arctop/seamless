@@ -1003,6 +1003,9 @@ sealed project.
   page. When the agent asked to write, the dialog's first lines say so, and
   that accepting it approves read-only: the write stays refused, and the agent
   is told to ask you before it tries again rather than file another request.
+  A [compartment's write into its own
+  family](/guides/family-fences/#compartment-release) has no read-only answer,
+  so its dialog never offers Touch ID: it is the passkey page or nothing.
 - **A locked target's move or grant is also its lease.** A call refused at the
   lock still files the lock's request, and that lease opens the project only to
   the conversation that works in it - an agent started in the project's

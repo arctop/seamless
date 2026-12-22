@@ -78,6 +78,18 @@ var (
 	// confidential: an open project needs none, and a sealed one is never
 	// granted (ErrSealed).
 	ErrNotConfidential = errors.New("project is not confidential")
+	// ErrReadsAlready is an ask without write for a plain member of the
+	// asking compartment's own fenced family: the compartment reads it, and
+	// only a write into it needs the owner. It is an ErrNotConfidential too.
+	ErrReadsAlready = fmt.Errorf("%w: a compartment reads its family's plain members already, and asks only to write into one",
+		ErrNotConfidential)
+	// ErrTouchIDRelease is a Touch ID proof offered for a compartment's write
+	// into a plain member of its own family. The approver words a grant as
+	// access to a project; what this one does -- lets the compartment's
+	// content out to its whole family -- is said by the passkey page and the
+	// owner's terminal, as a fenced family's other releases are.
+	ErrTouchIDRelease = errors.New("a compartment's write into its family is approved with a passkey, or with seam approve in a " +
+		"terminal of the owner's " + access.NotBang + "; the Touch ID approver does not word it")
 	// ErrSealed is a read grant that would involve a sealed project, on
 	// either side: that refusal is final, and offers no request.
 	ErrSealed = errors.New("a sealed project is never granted, and never granted to")
@@ -159,14 +171,21 @@ type GrantInput struct {
 // Each side is judged by the level it presents to the other
 // (store.Fence.Facing), so a plain member of a sealed family may still ask
 // for its confidential compartment, and a plain sibling is no request at all.
-func (g *Grants) eligible(ctx context.Context, target, from string) error {
-	ti, fi, _, err := facingPair(ctx, g.svc.cfg.DB, from, target)
+// A confidential compartment may ask to write into a plain member of its own
+// family (write), and has nothing to ask for otherwise.
+func (g *Grants) eligible(ctx context.Context, target, from string, write bool) error {
+	ti, fi, ff, tf, err := facingPair(ctx, g.svc.cfg.DB, from, target)
 	if err != nil {
 		return err
 	}
 	switch {
 	case ti == core.IsolationSealed || fi == core.IsolationSealed:
 		return ErrSealed
+	case releases(ff, tf):
+		if write {
+			return nil
+		}
+		return fmt.Errorf("%w: %s", ErrReadsAlready, target)
 	case ti != core.IsolationConfidential:
 		return fmt.Errorf("%w: %s", ErrNotConfidential, target)
 	}
@@ -273,8 +292,11 @@ func (g *Grants) Approve(ctx context.Context, d Decision) (store.AccessGrant, er
 	}
 	// The fence as it stands now: a project tightened to sealed, or loosened
 	// to open, while the request waited is not opened by it.
-	if err := g.eligible(ctx, a.Project, a.FromProject); err != nil {
+	if err := g.eligible(ctx, a.Project, a.FromProject, a.RequestedAccess == store.GrantAccessWrite); err != nil {
 		return store.AccessGrant{}, fmt.Errorf("%s: %w", op, err)
+	}
+	if d.Proof.Kind == ProofTouchID && facts.ReleasesIn != "" {
+		return store.AccessGrant{}, fmt.Errorf("%s: %w", op, ErrTouchIDRelease)
 	}
 	now := g.svc.cfg.Now()
 	decidedBy, err := g.decidedBy(ctx, a, facts, d, word, now)

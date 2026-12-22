@@ -41,6 +41,8 @@ func (s *Service) grantRequest(w http.ResponseWriter, r *http.Request, project, 
 			msg = anchor.Error()
 		case errors.As(err, &live):
 			msg = live.Answer()
+		case errors.Is(err, approval.ErrReadsAlready):
+			msg = "this agent already reads " + project + ", a plain member of its own family: nothing to request; to change it, ask with --write"
 		case errors.Is(err, approval.ErrNotConfidential) && s.cfg.Approvals != nil:
 			msg = "that project is neither locked nor confidential: nothing to request"
 		case errors.Is(err, approval.ErrNotConfidential):
@@ -119,8 +121,9 @@ func (s *Service) grantRevoke(w http.ResponseWriter, r *http.Request) {
 
 // askRequest files what `seam access request --write` asks for: the kind the
 // asker's home and the target call for (approval.Grants.Ask) -- a grant that
-// asks for read and write between confidential projects, or a move into the
-// project. It reports false, having answered nothing, for a project the asker
+// asks for read and write between confidential projects, or of a plain member
+// of the asking compartment's own family, or a move into the project. It
+// reports false, having answered nothing, for a project the asker
 // already works in that a lock covers: that is the lock's lease to ask for,
 // which reads and writes already.
 func (s *Service) askRequest(w http.ResponseWriter, r *http.Request, project, proc, host string, lockCovers bool) bool {
@@ -169,6 +172,11 @@ func (s *Service) askRequest(w http.ResponseWriter, r *http.Request, project, pr
 		// What the grant asks for: write, or read where a waiting read
 		// request was found instead.
 		out["access"] = a.RequestedAccess
+		if f, err := s.cfg.Grants.Facts(r.Context(), a.ID); err == nil && f.ReleasesIn != "" {
+			// A compartment's write into its own family: there is no
+			// read-only answer to it.
+			out["releases_in"] = f.ReleasesIn
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 	return true

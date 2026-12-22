@@ -119,7 +119,7 @@ func (s *Server) fenceReadQuiet(ctx context.Context, target string) error {
 			// Binding is no way in for a conversation: working in it, or the
 			// owner's grant of it, is.
 			who := "only a conversation working in it reads it"
-			if s.offeredKind(ctx, c.home, target) == store.AccessKindGrant {
+			if s.offeredKind(ctx, c.home, target, false) == store.AccessKindGrant {
 				who = "only a conversation working in it, or one the owner granted a read of it, reads it"
 			}
 			return &fenceRefusal{reason: screening.RefusedFenceRead,
@@ -203,7 +203,10 @@ func fenceBound(f store.Fence, state core.Isolation) string {
 // for, asking for read and write (askRefusal): a read-and-write grant between
 // confidential projects, a move for a sealed project or from an open home.
 // Into an open project or the global scope nothing is filed: a conversation
-// holding fenced content has no way back.
+// holding fenced content has no way back. A plain member of a compartment's
+// own fenced family presents open to it too, and does file a grant: the write
+// releases the compartment's content inside the family, which the owner may
+// allow.
 func (s *Server) fenceWrite(ctx context.Context, target string) error {
 	return s.fenceWriteKind(ctx, target, "")
 }
@@ -300,9 +303,10 @@ func (s *Server) familyWriteRefusal(ctx context.Context, c conversation, identif
 
 // writeRemedyFor completes the refusal of a write out of a confidential home
 // with the request the kind rule offers for target: a read-and-write grant of
-// a confidential project, a move into a sealed one.
+// a confidential project or of a plain member of the home's own family, a move
+// into a sealed one.
 func (s *Server) writeRemedyFor(ctx context.Context, c conversation, target string) string {
-	switch s.offeredKind(ctx, c.home, target) {
+	switch s.offeredKind(ctx, c.home, target, true) {
 	case store.AccessKindGrant:
 		return " -- if your task needs to change " + target + ", ask the owner for one (session_start project=" + target +
 			" asks); otherwise write in " + c.home

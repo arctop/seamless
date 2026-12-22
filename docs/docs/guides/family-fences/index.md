@@ -94,6 +94,37 @@ The grants and moves are the [access requests](https://thereisnospoon.org/docs/c
 the switch turns on, as `isolation.requests` does; without them there are
 none, and a cell that names only them reads no.
 
+### Letting a compartment's work out to the family {#compartment-release}
+
+A compartment's conversation reads the family's plain members, and writes
+into one only when you let it. It asks as for any grant - a refused write
+files the request, and so do `session_start project=example-app`,
+`access_request` with `write` and
+`seam access request example-app --write` - and the request says what
+approving does:
+
+```text
+It may change example-app's tasks, memories and notes; content from example-vault may be copied into example-app, where every plain member and confidential compartment of family example-co reads it.
+```
+
+- **Read and write is the only answer**, beside a denial: the compartment
+  reads the project already, so there is no read-only choice.
+- **It takes your passkey or your own terminal** (`seam approve`) under
+  peer_auth, as the family's other releases do. The in-session Touch ID dialog
+  neither offers nor approves it.
+- **It opens one project, for one conversation, until the time you choose.**
+  The other plain members, the other compartments and every open project
+  outside the family stay closed to it. When the grant ends, so do the writes.
+- **Each item it writes there is stamped** `may_contain` with the compartment
+  and the request, so you can find what came out of it.
+
+What was written stays where it is, as anything you release does. A **sealed**
+compartment has no such request: its conversations write nowhere else. Nor
+has a [restricted account](#restricted-accounts-family-shapes), whose agents
+take no such grant. To bring content out without giving the compartment's conversation the write,
+let a conversation that works in the plain member read the compartment
+instead: its read grant says the same content may be copied into its home.
+
 Plain members share as one project would: sibling findings in each other's
 briefings, and reads with an explicit `project=` across them. A compartment's
 briefing takes its plain siblings' findings (a sealed compartment's takes
@@ -255,7 +286,7 @@ or `isolation.requests`), and each agent tree of a family-shaped
 | the same | `family:example-co` | a task into `example-tracker` | written through the standing flow, and stamped |
 | the same | `family:example-co` | a memory into `example-tracker` | refused: the flow carries tasks and notes only |
 | the same | `family:example-co` | a memory into the global scope | refused: nothing leaves a confidential family but its flows |
-| one that bound a session in `example-vault` | `example-vault`, `family:example-co` | a memory into `example-app` | refused: the compartment is cleared only into itself |
+| one that works in `example-vault` | `example-vault`, `family:example-co` | a memory into `example-app` | refused, and a [write grant](#compartment-release) asked of you: the compartment is cleared only into itself |
 | the same | `example-vault`, `family:example-co` | a task into `example-tracker` | refused: no flow carries a compartment's content |
 | the same | `example-vault`, `family:example-co` | a memory into `example-vault` | written |
 

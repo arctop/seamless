@@ -5820,7 +5820,10 @@ never from the agent's choice:
 
 An open project needs no request. A conversation that holds fenced content
 never goes back to one, so a write there, or a `session_start` there, is
-refused, and nothing is filed.
+refused, and nothing is filed. A plain member of a
+[fenced family](/guides/family-fences/) is not an open project: a write into
+one from the family's own confidential compartment asks for a grant that
+[lets that content out to the family](/guides/family-fences/#compartment-release).
 
 What files one:
 
@@ -11976,6 +11979,9 @@ sealed project.
   page. When the agent asked to write, the dialog's first lines say so, and
   that accepting it approves read-only: the write stays refused, and the agent
   is told to ask you before it tries again rather than file another request.
+  A [compartment's write into its own
+  family](/guides/family-fences/#compartment-release) has no read-only answer,
+  so its dialog never offers Touch ID: it is the passkey page or nothing.
 - **A locked target's move or grant is also its lease.** A call refused at the
   lock still files the lock's request, and that lease opens the project only to
   the conversation that works in it - an agent started in the project's
@@ -13008,6 +13014,37 @@ The grants and moves are the [access requests](/concepts/project-isolation/#aski
 the switch turns on, as `isolation.requests` does; without them there are
 none, and a cell that names only them reads no.
 
+### Letting a compartment's work out to the family {#compartment-release}
+
+A compartment's conversation reads the family's plain members, and writes
+into one only when you let it. It asks as for any grant - a refused write
+files the request, and so do `session_start project=example-app`,
+`access_request` with `write` and
+`seam access request example-app --write` - and the request says what
+approving does:
+
+```text
+It may change example-app's tasks, memories and notes; content from example-vault may be copied into example-app, where every plain member and confidential compartment of family example-co reads it.
+```
+
+- **Read and write is the only answer**, beside a denial: the compartment
+  reads the project already, so there is no read-only choice.
+- **It takes your passkey or your own terminal** (`seam approve`) under
+  peer_auth, as the family's other releases do. The in-session Touch ID dialog
+  neither offers nor approves it.
+- **It opens one project, for one conversation, until the time you choose.**
+  The other plain members, the other compartments and every open project
+  outside the family stay closed to it. When the grant ends, so do the writes.
+- **Each item it writes there is stamped** `may_contain` with the compartment
+  and the request, so you can find what came out of it.
+
+What was written stays where it is, as anything you release does. A **sealed**
+compartment has no such request: its conversations write nowhere else. Nor
+has a [restricted account](#restricted-accounts-family-shapes), whose agents
+take no such grant. To bring content out without giving the compartment's conversation the write,
+let a conversation that works in the plain member read the compartment
+instead: its read grant says the same content may be copied into its home.
+
 Plain members share as one project would: sibling findings in each other's
 briefings, and reads with an explicit `project=` across them. A compartment's
 briefing takes its plain siblings' findings (a sealed compartment's takes
@@ -13169,7 +13206,7 @@ or `isolation.requests`), and each agent tree of a family-shaped
 | the same | `family:example-co` | a task into `example-tracker` | written through the standing flow, and stamped |
 | the same | `family:example-co` | a memory into `example-tracker` | refused: the flow carries tasks and notes only |
 | the same | `family:example-co` | a memory into the global scope | refused: nothing leaves a confidential family but its flows |
-| one that bound a session in `example-vault` | `example-vault`, `family:example-co` | a memory into `example-app` | refused: the compartment is cleared only into itself |
+| one that works in `example-vault` | `example-vault`, `family:example-co` | a memory into `example-app` | refused, and a [write grant](#compartment-release) asked of you: the compartment is cleared only into itself |
 | the same | `example-vault`, `family:example-co` | a task into `example-tracker` | refused: no flow carries a compartment's content |
 | the same | `example-vault`, `family:example-co` | a memory into `example-vault` | written |
 
@@ -17955,7 +17992,7 @@ Ask the owner for access to a locked project. Present only on a server that lock
 | `project` | string | **yes** | the locked project's slug |
 | `reason` | string | no | optional: why the work needs the project, in at most 200 characters. The owner sees it labeled as this agent's own words. |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
-| `write` | boolean | no | optional, with read grants on (isolation.requests, or the family_fences feature): ask to change the project as well as read it. From a confidential project it asks for a read-and-write grant, which the owner may still approve read-only; from an open project, or for a sealed one, it asks to move this conversation into the project for good, after which it can no longer write where it works now, so record what belongs there first. Without read grants a locked project's approval reads and writes already. |
+| `write` | boolean | no | optional, with read grants on (isolation.requests, or the family_fences feature): ask to change the project as well as read it. From a confidential project it asks for a read-and-write grant, which the owner may still approve read-only (or, from a compartment of a fenced family, a write into one of the family's plain members); from an open project, or for a sealed one, it asks to move this conversation into the project for good, after which it can no longer write where it works now, so record what belongs there first. Without read grants a locked project's approval reads and writes already. |
 
 ---
 
@@ -20072,6 +20109,15 @@ may still approve it read-only:
 
 ```text
 Requested read and write access to example-payroll for example-hr (R-7F3K; the owner may approve it read-only). The owner approves it with: seam approve R-7F3K
+```
+
+From a confidential compartment of a fenced family, it asks for a grant to
+write into one of the family's plain members, which the compartment reads
+already. There is no read-only answer to it, and the line says what approving
+[lets out](/guides/family-fences/#compartment-release):
+
+```text
+Requested read and write access to example-app for example-vault (R-7F3K), which lets example-vault's content into family example-co. The owner approves it with: seam approve R-7F3K
 ```
 
 From an open project (or the global scope), or for a sealed project from

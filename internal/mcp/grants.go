@@ -422,8 +422,12 @@ func (s *Server) grantNews(ctx context.Context, g access.Grants, l access.Grant)
 			"or the global scope is refused.", s.holderWord(), confinedTo(g.ClearedProjects()))
 	}
 	if l.Write {
-		return head + fmt.Sprintf(" This %s now writes only into %s. %s", s.holderWord(), confinedTo(g.ClearedProjects()),
-			approval.CiteByReferenceLine(l.Project, l.From))
+		cite := approval.CiteByReferenceLine(l.Project, l.From)
+		if s.releasesInFamily(ctx, l.From, l.Project) {
+			// What needs care goes the other way: out of the compartment.
+			cite = approval.CiteByReferenceLine(l.From, l.Project)
+		}
+		return head + fmt.Sprintf(" This %s now writes only into %s. %s", s.holderWord(), confinedTo(g.ClearedProjects()), cite)
 	}
 	head += fmt.Sprintf(" Nothing read from %s may be written anywhere but %s. %s", l.Project, l.From,
 		approval.CiteByReferenceLine(l.Project, l.From))

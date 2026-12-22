@@ -390,6 +390,8 @@ func advisoryDialogMessage(af advisoryForm, stopAt time.Time) string {
 		line("Project", f.Project+" ("+f.Isolation+"), moving from the global scope")
 	case f.Kind == store.AccessKindMove:
 		line("Project", f.Project+" ("+f.Isolation+"), moving from project "+f.From)
+	case f.ReleasesIn != "":
+		line("Project", f.Project+" (a plain member of family "+f.ReleasesIn+"), written from its compartment "+f.From)
 	default:
 		line("Project", f.Project+" ("+f.Isolation+"), read from project "+f.From)
 	}

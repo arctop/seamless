@@ -36,6 +36,21 @@ func TestAdvisoryForm_FieldsInReadingOrder(t *testing.T) {
 	require.NotEmpty(t, locked.durations, "a locked target's lease is the one thing a move's duration bounds")
 }
 
+// A compartment's write into its own family offers no access to choose, and
+// its form says which way the content goes.
+func TestAdvisoryForm_ACompartmentsRelease(t *testing.T) {
+	form := newAdvisoryForm(approval.Facts{Kind: store.AccessKindGrant, Access: "read-write", Project: "example-co-app",
+		From: "example-co-vault", Isolation: "confidential", ReleasesIn: "example-co", Short: "R-7F3K"}, 8*time.Hour)
+	require.Empty(t, form.accesses)
+	text := advisoryDialogMessage(form, time.Now())
+	require.Contains(t, text, "asks for read-write access to example-co-app from project example-co-vault.")
+	require.Contains(t, text, "Project: example-co-app (a plain member of family example-co), written from its compartment example-co-vault\n")
+	require.Contains(t, text, "Request: R-7F3K, a read-and-write request\n")
+	got, ok := form.choice(map[string]any{"decision": "approve", "duration": "1h"})
+	require.True(t, ok)
+	require.Equal(t, advisoryChoice{decision: decisionApprove, duration: approval.For1h}, got, "the facts' own access")
+}
+
 // What an accepted form decides: a decision it offered, and for an Approve a
 // duration and an access it offered (the default when none came back).
 // Anything else decides nothing.

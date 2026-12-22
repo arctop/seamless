@@ -1001,6 +1001,15 @@ may still approve it read-only:
 Requested read and write access to example-payroll for example-hr (R-7F3K; the owner may approve it read-only). The owner approves it with: seam approve R-7F3K
 ```
 
+From a confidential compartment of a fenced family, it asks for a grant to
+write into one of the family's plain members, which the compartment reads
+already. There is no read-only answer to it, and the line says what approving
+[lets out](/guides/family-fences/#compartment-release):
+
+```text
+Requested read and write access to example-app for example-vault (R-7F3K), which lets example-vault's content into family example-co. The owner approves it with: seam approve R-7F3K
+```
+
 From an open project (or the global scope), or for a sealed project from
 anywhere, it asks to move the conversation into the project for good. After
 the move the agent can no longer write where it works now, so it records what

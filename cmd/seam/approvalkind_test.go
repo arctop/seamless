@@ -53,6 +53,42 @@ func TestAccessRequest_WriteAsksForAReadAndWriteGrant(t *testing.T) {
 	require.False(t, has)
 }
 
+// A compartment's write into a plain member of its own family: the answer says
+// whose content goes out and to which family, and offers no read-only answer.
+func TestAccessRequest_WriteFromACompartmentIntoItsFamily(t *testing.T) {
+	ac := newAccessConsole(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"01KACCESSREQUEST0000007F3K","short_id":"R-7F3K","project":"example-co-app",` +
+			`"kind":"grant","from":"example-co-vault","access":"write","releases_in":"example-co","page":"","filed":true,"reason":"none"}`))
+	})
+	e, out, errb := ac.env()
+	require.Equal(t, 0, dispatch(context.Background(), e, []string{"access", "request", "--write", "example-co-app"}), errb.String())
+	require.Equal(t, "Requested read and write access to example-co-app for example-co-vault (R-7F3K), which lets example-co-vault's "+
+		"content into family example-co. The owner approves it with: seam approve R-7F3K\n", out.String())
+	require.Equal(t, []string{"true"}, ac.requests()[0].form["write"])
+}
+
+// The owner's side of it: read and write is the request's own access, so no
+// access is asked, and the kind and the warning say what goes where.
+func TestApprove_ACompartmentsWriteAsksNoAccess(t *testing.T) {
+	line := "it may change example-co-app's tasks, memories and notes; content from example-co-vault may be copied into " +
+		"example-co-app, where every plain member and confidential compartment of family example-co reads it"
+	f := factsOf(reqA, "R-7F3K", "example-co-app", accessWarning{Code: "copy_into", Text: line})
+	f.Kind, f.Access, f.From, f.ReleasesIn = "grant", "read-write", "example-co-vault", "example-co"
+	f.Carry = &accessCarry{Home: "example-co-vault", Holds: []string{"example-co-app", "example-co-vault", "family:example-co"},
+		WriteTo: []string{"example-co-app", "example-co-vault"}}
+	rig := newApproveRig(t, routes(t, byRef(t, f)), "4h\ny\n")
+	require.Equal(t, 0, rig.run("R-7F3K"), rig.errb.String())
+	out := rig.out.String()
+	require.Contains(t, out, "  ! "+line+"\n")
+	require.Contains(t, out, "  Project         example-co-app (confidential, read-write)\n")
+	require.Contains(t, out, "  May write to    example-co-app and example-co-vault (once approved)\n")
+	require.Contains(t, out, "  Kind            a read-and-write grant of a plain member of family example-co, asked from its "+
+		"compartment example-co-vault\n")
+	require.NotContains(t, out, "Which access?")
+	require.Contains(t, out, "working in example-co-vault, may read and write example-co-app for 4 hours")
+	require.Equal(t, approveArgvFor(reqA, "4h", f.Digest), rig.runner.recorded()[len(rig.runner.recorded())-1])
+}
+
 // moveFacts is a move request as a daemon under peer_auth shows it.
 func moveFacts() accessFacts {
 	f := factsOf(reqA, "R-7F3K", "example-hr", accessWarning{Code: "move", Text: "This agent has worked in example-ops. " +

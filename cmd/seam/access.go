@@ -76,6 +76,9 @@ type accessFacts struct {
 	AskedAccess   string       `json:"asked_access,omitempty"`
 	ReadWrite     string       `json:"read_write,omitempty"`
 	Locked        bool         `json:"locked,omitempty"`
+	// ReleasesIn is the fenced family inside which approving lets a
+	// compartment's content out: read and write of a plain member, alone.
+	ReleasesIn string `json:"releases_in,omitempty"`
 	// Account is the restricted account a tab request asks for (a
 	// family-shaped entry's grantable list): only a passkey or seam approve
 	// decides it, never the agent's Touch ID dialog.
@@ -143,8 +146,11 @@ type accessFiled struct {
 	Filed   *bool  `json:"filed"`
 	Reason  string `json:"reason"`
 	Page    string `json:"page"`
-	// Access is write for a grant that asks for read and write (--write).
-	Access string `json:"access"`
+	// Access is write for a grant that asks for read and write (--write);
+	// ReleasesIn names the fenced family such a grant would let its
+	// compartment's content out into, when it is one.
+	Access     string `json:"access"`
+	ReleasesIn string `json:"releases_in"`
 }
 
 // The Reason values of accessFiled the answer says something about; "none"
@@ -260,9 +266,11 @@ sealed project can be asked for the same way, as its fence's refusal asks: from
 a confidential project a read-only grant, from an open project or for a sealed
 one a move into the project for good. --write asks to change
 the project too: from a confidential project it asks for a read-and-write
-grant (the owner may still approve it read-only); from an open project, or
-for a sealed one, it asks to move the conversation into the project for good,
-after which it can no longer write where it works now.
+grant (the owner may still approve it read-only), and from a compartment of a
+fenced family for a write into one of the family's plain members, which it
+reads already; from an open project, or for a sealed one, it asks to move the
+conversation into the project for good, after which it can no longer write
+where it works now.
 
 Asking again while a request is pending answers with that request and says
 what became of this call's reason. The owner decides it with seam approve
@@ -279,7 +287,7 @@ func bindAccessRequest(fs *flag.FlagSet) *accessRequestOpts {
 	return &accessRequestOpts{
 		reason: fs.String("reason", "", "why it needs the project, in the agent's own `TEXT` (at most 200 characters)"),
 		write: fs.Bool("write", false, "ask to change the project too: a read-and-write grant between confidential "+
-			"projects, else a move into it (read grants on)"),
+			"projects, or of a plain member of its compartment's own family, else a move into it (read grants on)"),
 		asJSON: jsonFlag(fs, jsonUsage),
 	}
 }
@@ -325,6 +333,10 @@ func runAccessRequest(_ context.Context, e *env, o *accessRequestOpts, pos []str
 	case got.Kind == kindGrant && got.Access == accessWrite && waiting:
 		fmt.Fprintf(e.stdout, "Read and write access to %s for %s (%s) was already waiting. The owner approves it with: seam approve %s\n",
 			printable(got.Project), printable(got.From), short, short)
+	case got.Kind == kindGrant && got.Access == accessWrite && got.ReleasesIn != "":
+		fmt.Fprintf(e.stdout, "Requested read and write access to %s for %s (%s), which lets %s's content into family %s. "+
+			"The owner approves it with: seam approve %s\n", printable(got.Project), printable(got.From), short,
+			printable(got.From), printable(got.ReleasesIn), short)
 	case got.Kind == kindGrant && got.Access == accessWrite:
 		fmt.Fprintf(e.stdout, "Requested read and write access to %s for %s (%s; the owner may approve it read-only). "+
 			"The owner approves it with: seam approve %s\n", printable(got.Project), printable(got.From), short, short)

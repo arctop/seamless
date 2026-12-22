@@ -244,7 +244,8 @@ func f7Norm(s string) string {
 // family_fences on and isolation.requests off in the file exactly as with
 // isolation.requests on: the same clearance rule judges the conversation by
 // everything it holds, so session_start into the plain member binds nothing,
-// and a write there is refused, word for word as the switch's own answers.
+// and a write there is refused, word for word as the switch's own answers --
+// each naming the one write grant the refusal files for the owner.
 // With both off it is what doctor's warning says: the fences judge the
 // session each call is bound to.
 func TestFF7bRequests_CompartmentRebindHeldAsWithRequestsOn(t *testing.T) {
@@ -278,10 +279,16 @@ func TestFF7bRequests_CompartmentRebindHeldAsWithRequestsOn(t *testing.T) {
 	withFences, rf := run(t, false, true)
 	require.True(t, withRequests.startErr, "isolation.requests on: the rebind binds nothing: %v", withRequests.start)
 	require.True(t, withRequests.writeErr, "isolation.requests on: the write is refused: %v", withRequests.write)
-	require.True(t, strings.HasPrefix(withFences.start[0], "session_start: nothing was bound: this conversation holds content "+
-		"from "+f7Vault+", family:"+f7Co+", so it does not work in project "+f7App), withFences.start[0])
-	require.Equal(t, []string{"notes_create: this session holds content from " + f7Vault + ", family:" + f7Co + ", so it writes " +
-		"only into " + f7Vault + ": a write into project " + f7App + " is refused"}, withFences.write)
+	require.True(t, strings.HasPrefix(withFences.start[0], "session_start: nothing was bound: project "+f7App+" is a plain member of "+
+		"family "+f7Co+", and this conversation works in confidential project "+f7Vault+", a compartment of family "+f7Co+
+		", which stays its home: it reads "+f7App+" already, and writes there only with the owner's grant\nRemedy: read-and-write "+
+		"request R-"), withFences.start[0])
+	require.Len(t, withFences.write, 1)
+	rule, remedy, _ := strings.Cut(withFences.write[0], "\n")
+	require.Equal(t, "notes_create: this session holds content from "+f7Vault+", family:"+f7Co+", so it writes "+
+		"only into "+f7Vault+": a write into project "+f7App+" is refused", rule)
+	require.True(t, strings.HasPrefix(remedy, "Remedy: read-and-write request "+gShort.FindString(withFences.start[0])+" is waiting"),
+		"the write names the request session_start filed: %s", remedy)
 	require.False(t, withFences.afterErr, "%v", withFences.after)
 	require.Contains(t, withFences.after[0], `"project":"`+f7Vault+`"`, "an unscoped write stays at home")
 	require.Equal(t, norm(withRequests.start), norm(withFences.start), "the rebind is answered as with isolation.requests on")

@@ -248,8 +248,8 @@ func TestPeerAuthMatrix_FamilyFencesHoldTheCompartmentRebind(t *testing.T) {
 
 	withRequests, _ := run(t, true)
 	withFences, _ := run(t, false)
-	require.True(t, strings.HasPrefix(withFences.start[0], "session_start: nothing was bound: this conversation holds content "+
-		"from "+vault+", family:"+co+", so it does not work in project "+app), withFences.start[0])
+	require.True(t, strings.HasPrefix(withFences.start[0], "session_start: nothing was bound: project "+app+" is a plain member of "+
+		"family "+co+", and this conversation works in confidential project "+vault+", a compartment of family "+co), withFences.start[0])
 	require.Equal(t, norm(withRequests.start), norm(withFences.start), "the rebind is answered as with isolation.requests on")
 	require.Equal(t, norm(withRequests.write), norm(withFences.write), "the write is refused as with isolation.requests on")
 }

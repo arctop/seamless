@@ -259,8 +259,11 @@ func (s *Server) dialog(ctx context.Context, start time.Time, t dialogTarget) (d
 		return dialogEnd{}, false
 	}
 	// A move is never approved with Touch ID (approval.ErrTouchIDMove): its
-	// dialog is the passkey page, which shows the move, or none.
-	methods, page := s.dialogMethods(ctx, t.ID, form && a.Kind != store.AccessKindMove, urlMode)
+	// dialog is the passkey page, which shows the move, or none. Nor is a
+	// request the daemon offers no Touch ID for (a compartment's write into its
+	// own family, approval.ErrTouchIDRelease).
+	touch := form && a.Kind != store.AccessKindMove && s.cfg.Approvals.Ways(ctx, t.ID).TouchID
+	methods, page := s.dialogMethods(ctx, t.ID, touch, urlMode)
 	if len(methods) == 0 {
 		return dialogEnd{}, false
 	}
@@ -1123,7 +1126,7 @@ func requestKindWords(f approval.Facts) string {
 	case store.AccessKindRefresh:
 		return "a refresh of the lease this agent holds"
 	case store.AccessKindGrant:
-		if f.AskedAccess == "read-write" {
+		if f.AskedAccess == "read-write" || f.ReleasesIn != "" {
 			return "a read-and-write request"
 		}
 		return "a read request"

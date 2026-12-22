@@ -533,7 +533,10 @@ never from the agent's choice:</p>
 </div>
 <p>An open project needs no request. A conversation that holds fenced content
 never goes back to one, so a write there, or a <code>session_start</code> there, is
-refused, and nothing is filed.</p>
+refused, and nothing is filed. A plain member of a
+<a href="../../guides/family-fences/">fenced family</a> is not an open project: a write into
+one from the family's own confidential compartment asks for a grant that
+<a href="../../guides/family-fences/#compartment-release">lets that content out to the family</a>.</p>
 <p>What files one:</p>
 <ul>
 <li><strong>A refused read</strong> - naming the project with <code>project=</code> (in <code>recall</code> or any

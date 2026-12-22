@@ -32,15 +32,14 @@ func (g Grants) Stamps(dest string) []Stamp {
 	}
 	var out []Stamp
 	for _, p := range g.label {
-		if p == dest {
+		// The family rule first: a compartment's grant into its own family
+		// lists a flow for the family's label too, which needed none.
+		if p == dest || g.topo.familyClears(p, dest) {
 			continue
 		}
 		if i, found := g.flowIndex(p, dest); found {
 			f := g.flows[i]
 			out = append(out, Stamp{Project: p, Via: f.Via, Ref: f.Ref})
-			continue
-		}
-		if g.topo.familyClears(p, dest) {
 			continue
 		}
 		if family, ok := FamilyOfLabel(p); ok {

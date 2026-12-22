@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-3"><a href="#converse">Conversations only: converse</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
+      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-3"><a href="#compartment-release">Letting a compartment&#39;s work out to the family</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-3"><a href="#converse">Conversations only: converse</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
     </ul>
   </details>
   <p><a href="../../concepts/project-isolation/">Project isolation</a> fences one project at a
@@ -418,6 +418,33 @@ compartment at that level.</p>
 <p>The grants and moves are the <a href="../../concepts/project-isolation/#asking-for-access">access requests</a>
 the switch turns on, as <code>isolation.requests</code> does; without them there are
 none, and a cell that names only them reads no.</p>
+<h3 id="compartment-release">Letting a compartment's work out to the family</h3>
+<p>A compartment's conversation reads the family's plain members, and writes
+into one only when you let it. It asks as for any grant - a refused write
+files the request, and so do <code>session_start project=example-app</code>,
+<code>access_request</code> with <code>write</code> and
+<code>seam access request example-app --write</code> - and the request says what
+approving does:</p>
+<div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">It may change example-app&#39;s tasks, memories and notes; content from example-vault may be copied into example-app, where every plain member and confidential compartment of family example-co reads it.
+</span></span></code></pre></div>
+<ul>
+<li><strong>Read and write is the only answer</strong>, beside a denial: the compartment
+reads the project already, so there is no read-only choice.</li>
+<li><strong>It takes your passkey or your own terminal</strong> (<code>seam approve</code>) under
+peer_auth, as the family's other releases do. The in-session Touch ID dialog
+neither offers nor approves it.</li>
+<li><strong>It opens one project, for one conversation, until the time you choose.</strong>
+The other plain members, the other compartments and every open project
+outside the family stay closed to it. When the grant ends, so do the writes.</li>
+<li><strong>Each item it writes there is stamped</strong> <code>may_contain</code> with the compartment
+and the request, so you can find what came out of it.</li>
+</ul>
+<p>What was written stays where it is, as anything you release does. A <strong>sealed</strong>
+compartment has no such request: its conversations write nowhere else. Nor
+has a <a href="#restricted-accounts-family-shapes">restricted account</a>, whose agents
+take no such grant. To bring content out without giving the compartment's conversation the write,
+let a conversation that works in the plain member read the compartment
+instead: its read grant says the same content may be copied into its home.</p>
 <p>Plain members share as one project would: sibling findings in each other's
 briefings, and reads with an explicit <code>project=</code> across them. A compartment's
 briefing takes its plain siblings' findings (a sealed compartment's takes
@@ -632,10 +659,10 @@ or <code>isolation.requests</code>), and each agent tree of a family-shaped
 <td>refused: nothing leaves a confidential family but its flows</td>
 </tr>
 <tr>
-<td>one that bound a session in <code>example-vault</code></td>
+<td>one that works in <code>example-vault</code></td>
 <td><code>example-vault</code>, <code>family:example-co</code></td>
 <td>a memory into <code>example-app</code></td>
-<td>refused: the compartment is cleared only into itself</td>
+<td>refused, and a <a href="#compartment-release">write grant</a> asked of you: the compartment is cleared only into itself</td>
 </tr>
 <tr>
 <td>the same</td>
@@ -1053,7 +1080,7 @@ project.</li>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-3"><a href="#converse">Conversations only: converse</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
+      <li class="lvl-2"><a href="#a-layout-that-rarely-asks-you-anything">A layout that rarely asks you anything</a></li><li class="lvl-2"><a href="#turn-it-on">Turn it on</a></li><li class="lvl-2"><a href="#plain-members-and-compartments">Plain members and compartments</a></li><li class="lvl-3"><a href="#compartment-release">Letting a compartment&#39;s work out to the family</a></li><li class="lvl-2"><a href="#fence-a-family">Fence a family</a></li><li class="lvl-2"><a href="#changing-a-family-releases-and-tightenings">Changing a family: releases and tightenings</a></li><li class="lvl-2"><a href="#standing-flows">Standing flows</a></li><li class="lvl-2"><a href="#the-clearance-rule-worked-through">The clearance rule, worked through</a></li><li class="lvl-2"><a href="#restricted-accounts-family-shapes">Restricted accounts: family shapes</a></li><li class="lvl-3"><a href="#read-only-reach-open_read">Read-only reach: open_read</a></li><li class="lvl-3"><a href="#the-control-view">The control view: control</a></li><li class="lvl-3"><a href="#tighten-and-family-change">tighten and family_change</a></li><li class="lvl-3"><a href="#tab-grants">Tab grants: grantable</a></li><li class="lvl-3"><a href="#converse">Conversations only: converse</a></li><li class="lvl-2"><a href="#proposed-tasks-and-approval">Proposed tasks and approval</a></li><li class="lvl-2"><a href="#when-the-switch-is-off">When the switch is off</a></li><li class="lvl-2"><a href="#restores-and-downgrades">Restores and downgrades</a></li><li class="lvl-2"><a href="#what-a-monitor-sees">What a monitor sees</a></li><li class="lvl-2"><a href="#doctor">Doctor</a></li><li class="lvl-2"><a href="#honest-limits">Honest limits</a></li>
     </ul>
   </aside>
   
