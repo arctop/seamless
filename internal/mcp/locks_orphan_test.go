@@ -155,6 +155,24 @@ func TestOrphanedRun_ReleasesItsOwnHold(t *testing.T) {
 	}
 }
 
+// The one call that goes through after its binding was refused hands out nothing
+// either: the run is not the session, so a notice that waits for the session
+// is neither in the release's answer nor used up by it.
+func TestOrphanedRun_ReleaseCarriesNoNotice(t *testing.T) {
+	r := newLorphanRig(t)
+	l := r.locks["host"]
+	r.acquire(l, lorphanRunA)
+	rnClaimLost(t, r, r.session)
+	r.endShell()
+
+	res := r.as(r.run, "locks_release", l.target, lorphanRunA)
+	require.False(t, res.IsError, runText(t, res))
+	require.Empty(t, clNoticeTexts(res), "the answer alone")
+	n, err := store.PendingClaimNoticeCount(r.ctx, r.db, r.session.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, n, "the notice still waits for the session")
+}
+
 // Everything else the orphaned run asks is refused in today's words, whatever
 // it gets wrong, and its hold stands.
 func TestOrphanedRun_NothingButItsOwnRelease(t *testing.T) {
