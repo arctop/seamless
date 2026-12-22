@@ -230,6 +230,8 @@ make install    # build + snapshot binaries/config to ~/.local/bin +
 make test       # unit tests, sharded across processes (cmd/testshard;
                 # TESTSHARD=0 runs plain go test)
 make test-race  # unit tests with the race detector, sharded the same way
+                # (over more than two packages, both wait for the host's `gate`
+                # lock, when one is declared: scripts/host-lock.sh)
 make check      # the full gate: build, vet, cross-check (darwin/linux/windows
                 # vet), fmt-check, docs-check, installer-check, site-check,
                 # attribution-check, lint and vulncheck at once, then

@@ -2353,7 +2353,10 @@ months. Workflow and flags: `cmd/seambench/README.md`. (`make seambench`, not
    processes by `cmd/testshard`. Run it for a tree no CI run will test as it
    stands: each commit of a stack that lands as several commits (CI tests a
    pull request's head), or work you cannot push. The individual targets
-   exist for iterating. `make seambench` is NOT part of it and must never be
+   exist for iterating. The test step (and `make test` or `make test-race`
+   over more than two packages) runs under the host's `gate` lock, when one is
+   declared, so it may wait its turn first (`scripts/host-lock.sh`; never in
+   CI). `make seambench` is NOT part of it and must never be
    added: it spends real API tokens (see the benchmark section above).
 2. Update `*_test.go` in the same change if a signature changed.
 3. For any change touching a recurring pattern above, grep for siblings and fix

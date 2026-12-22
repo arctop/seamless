@@ -233,15 +233,19 @@ build:
 # plain `go test ./...` ends with a few big packages each on one core.
 # TESTSHARD=0 runs plain go test instead; TESTSHARD_JOBS caps the shards
 # running at once; TESTSHARD_SLICE=i/n runs part i of n (CI's test-race jobs).
+#
+# scripts/host-lock.sh runs both under the host's `gate` lock, when one is
+# declared, so broad runs on a shared machine take turns. With no seam on PATH,
+# no such lock, in CI, or over one or two packages it changes nothing.
 test:
-	@GO='$(GO)' $(GO) run ./cmd/testshard -- $(PKG)
+	@GO='$(GO)' scripts/host-lock.sh '$(PKG)' $(GO) run ./cmd/testshard -- $(PKG)
 
 # go test's default limit is 10 minutes per package, and it is per shard here;
 # internal/console alone took about 9 under the race detector in CI before
 # its tests were sharded. TESTFLAGS adds go test flags (check passes -count=1).
 TESTFLAGS ?=
 test-race:
-	@GO='$(GO)' $(GO) run ./cmd/testshard -race -timeout 20m $(TESTFLAGS) -- $(PKG)
+	@GO='$(GO)' scripts/host-lock.sh '$(PKG)' $(GO) run ./cmd/testshard -race -timeout 20m $(TESTFLAGS) -- $(PKG)
 
 # The defaults row of plan seamless-sealed-unlock: with peer_auth and
 # isolation.requests off, every agent surface must match the golden written on
