@@ -7,7 +7,9 @@ package main
 // then against the seam binary of this tree and the stand-in daemon, which
 // holds the script to what seam really prints. No row reaches a real daemon or
 // a real lock: every inherited SEAMLESS_* variable, CI and GITHUB_ACTIONS are
-// dropped, and PATH holds the test's own folder and the system's.
+// dropped, and so is what a make that started the tests hands down (check and
+// CI pass TESTFLAGS=-count=1). PATH holds the test's own folder and the
+// system's.
 
 import (
 	"context"
@@ -85,7 +87,7 @@ func hlCmd(t *testing.T, dir string, env []string, step string) (*exec.Cmd, *str
 	cmd := exec.CommandContext(ctx, hlScript, "./...", "sh", "-c", step)
 	for _, kv := range lcCleanEnv(os.Environ()) {
 		k, _, _ := strings.Cut(kv, "=")
-		if k != "CI" && k != "GITHUB_ACTIONS" && k != "GO" && !strings.HasPrefix(k, "MAKE") && k != "MFLAGS" {
+		if k != "CI" && k != "GITHUB_ACTIONS" && k != "GO" && !strings.HasPrefix(k, "MAKE") && k != "MFLAGS" && k != "TESTFLAGS" {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
