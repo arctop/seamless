@@ -7139,6 +7139,13 @@ seam lock run --name land -- ./scripts/land.sh
   quarter of its lease (`--lease`, two minutes by default), and releases it
   when the command ends. A run killed outright stops refreshing, so its hold
   lapses within the lease.
+- **It lets go after its agent's shell has ended.** A run can outlive the shell
+  that started it (a stopped task, a closed terminal). Under a
+  [family-shaped account](/guides/family-fences/#restricted-accounts-family-shapes),
+  whose sessions belong to the process tree that started them, everything else
+  such a run asks is refused, refreshing its hold included. Its release goes
+  through, so the next waiter need not wait out the lease. The run proves
+  itself by an id it mints and sends only to the daemon, which shows it nowhere.
 - **It exits with the command's status**, or 128 plus the signal's number when
   a signal ended the command, and prints nothing of its own. A failure of the
   lock itself - no such lock, the feature off, a declaration still waiting for
@@ -13302,6 +13309,9 @@ once the kernel's chain for that connection runs through it. Every later
 and a tree that the job's process does not head is refused it, as it is any
 session it did not start. A `session_start` refused this way starts nothing:
 a session it created is ended at once, and one it resumed is left as it was.
+One call is let through from outside the tree: a
+[`seam lock run`](/concepts/repo-locks/#running-a-command-under-a-lock) whose
+shell has ended releases the hold it took, and is told only that it did.
 
 Its refusals point the account at the projects `project_list` shows, as every
 shaped entry's do. `seamlessd doctor` prints a `peer_auth.restricted` row per
@@ -19770,7 +19780,8 @@ daemon that stops answering while a run waits (a restart, a 5xx) does not end
 the wait: the run prints `seam lock run: seamlessd did not answer; asking again:
 ...` once, asks again until `--timeout D`, and keeps its place in the queue when
 the daemon is back within two minutes. A daemon that cannot be reached at all
-from the start fails the run after 30 seconds.
+from the start fails the run after 30 seconds. A run whose agent's shell has
+ended still releases its own hold when its command ends.
 
 It exits with the command's status, or 128 plus the signal's number when a
 signal ended the command. A failure of the lock itself - no such lock, the

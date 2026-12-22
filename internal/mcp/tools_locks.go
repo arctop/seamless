@@ -73,7 +73,10 @@ const lkDefaultLease = 15 * time.Minute
 // its acquires and releases: a ULID it mints, one per run. A session's runs
 // hold and wait apart by it (core.RepoLockActor). It is _meta and not an
 // argument because no agent ever passes one, and because a daemon that
-// predates it ignores it where it would refuse an unknown argument.
+// predates it ignores it where it would refuse an unknown argument. It is also
+// the run's proof of itself once its agent's shell has ended
+// (lkReleaseOrphanedRun), so it goes into no answer, event, log line or page:
+// a call's event records its arguments, never its _meta.
 const LockRunMetaKey = "seamless/lock_run"
 
 // lkErrResult is faultResult for a lock tool. The store's failure to answer also
@@ -245,6 +248,10 @@ func lkAcquireTool() mcp.Tool {
 	return mcp.NewTool("locks_acquire", append(opts, lkIdentityOpts()...)...)
 }
 
+// lkReleaseToolName is locks_release, which lkReleaseOrphanedRun tells apart
+// from every other call.
+const lkReleaseToolName = "locks_release"
+
 func lkReleaseTool() mcp.Tool {
 	opts := []mcp.ToolOption{hintSet(),
 		mcp.WithDescription("Release a repo lock the current session holds, live or lapsed, so another session can take " +
@@ -258,7 +265,7 @@ func lkReleaseTool() mcp.Tool {
 		mcp.WithString("session", mcp.Description(actorSessionArgDesc)),
 		mcp.WithString("session_id", mcp.Description(actorSessionIDArgDesc)),
 	}
-	return mcp.NewTool("locks_release", append(opts, lkIdentityOpts()...)...)
+	return mcp.NewTool(lkReleaseToolName, append(opts, lkIdentityOpts()...)...)
 }
 
 // lkLocalDisk reports whether the daemon may read a checkout named on host from
@@ -1402,6 +1409,70 @@ func (s *Server) lkHandleRelease(ctx context.Context, req mcp.CallToolRequest) (
 		return lkErrResult("locks_release", err)
 	}
 	return jsonResult(map[string]any{"lock": j, "released": true})
+}
+
+// lkReleaseOrphanedRun is a locks_release familyBindingCovered refused, taken
+// when it is a `seam lock run` letting go of its own hold. An agent's shell
+// that ends while its run's command goes on (a stopped task, a closed
+// terminal) leaves the run outside the agent's process tree, so its session is
+// no longer one its own tree started, and every call it makes is refused. Its
+// release was too, and the lock then kept every waiter out until the lease
+// lapsed.
+//
+// What proves the run is its id. The run minted it from crypto/rand
+// (core.NewID) and sent it to the daemon alone, and no answer, event, page or
+// refusal shows it, so a caller that names the id a hold was taken under is the
+// run that took it. The session is the call's own binding, which is only ever
+// one of its own account's (getBinding), and the hold must be that session's
+// under that id: another run's, the session's own, or another session's is not.
+//
+// It is a release and nothing else. ok is false for every other tool, for a
+// call that names no run, and for one whose run holds nothing here, and the
+// caller answers the refusal it already had, in the same words whichever it
+// was: a guess learns nothing. A run that only waits has no hold, so its place
+// lapses by itself, as before. A registry that could not be read is a fault,
+// answered as one so the run asks again.
+//
+// The answer is the lock's id and that it was released: the rest of a lock's
+// answer names sessions and projects, which this caller's label would not
+// count.
+func (s *Server) lkReleaseOrphanedRun(ctx context.Context, req mcp.CallToolRequest) (res *mcp.CallToolResult, ok bool, err error) {
+	if req.Params.Name != lkReleaseToolName {
+		return nil, false, nil
+	}
+	run, rerr := lkRun(req)
+	if rerr != nil || run == "" {
+		return nil, false, nil // a malformed run names none
+	}
+	b, bound := s.getBinding(ctx)
+	if !bound || b.sessionID == "" {
+		return nil, false, nil
+	}
+	// session_id outranks the binding for an actor (resolveActor): one that
+	// names another session is not this run's release.
+	if id := argString(req, "session_id"); id != "" && id != b.sessionID {
+		return nil, false, nil
+	}
+	freed, lerr := s.lkTargetReleased(ctx, req, core.RepoLockActor{Session: b.sessionID, Run: run})
+	switch {
+	case store.IsFault(lerr):
+		res, err = lkErrResult(lkReleaseToolName, lerr)
+		return res, true, err
+	case lerr != nil:
+		return nil, false, nil
+	}
+	s.lkEvent(ctx, b.sessionID, freed.ID, map[string]any{"action": core.RepoLockActionReleased, "name": freed.Name, "orphaned": true})
+	res, err = jsonResult(map[string]any{"lock": map[string]any{"id": freed.ID}, "released": true})
+	return res, true, err
+}
+
+// lkTargetReleased ends who's hold of the lock the call names, and returns it.
+func (s *Server) lkTargetReleased(ctx context.Context, req mcp.CallToolRequest, who core.RepoLockActor) (core.RepoLock, error) {
+	target, _, err := s.lkTarget(ctx, req)
+	if err != nil {
+		return core.RepoLock{}, err
+	}
+	return store.ReleaseRepoLockAs(ctx, s.cfg.DB, target.ID, who, time.Now().UTC())
 }
 
 // errLkRestrictedDeclaration is a restricted account's declaration that cannot

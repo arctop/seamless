@@ -102,9 +102,13 @@ func LockHost(host string) (string, error) {
 // each with a hold or a place of its own, so two commands of one session never
 // share a slot and one ending never frees the lock under the other. Run is ""
 // for the session itself (locks_acquire, `seam lock acquire`).
+//
+// Run is the run's proof of itself: whoever names it may release the run's hold
+// once the agent's shell has ended (mcp.lkReleaseOrphanedRun). So it is shown
+// nowhere, and encodes into no JSON; a surface says only that a run holds.
 type RepoLockActor struct {
 	Session string `json:"session"`
-	Run     string `json:"run,omitempty"`
+	Run     string `json:"-"`
 }
 
 // RepoLockHold is one hold of a host lock: a session's own, or one of its
@@ -169,12 +173,13 @@ type RepoLock struct {
 	Refs  []string      `json:"refs"`
 	State RepoLockState `json:"state"`
 	// Holder is the holding session's ULID, "" when free, and HolderRun the
-	// run of its that holds the lock (RepoLockActor). HeldSince is when
-	// that hold began and LeaseExpiresAt when it lapses; both are nil when the
-	// lock is free. A hold whose lease has lapsed still names its holder until
-	// someone takes the lock or the holder releases it (HoldLive says which).
+	// run of its that holds the lock (RepoLockActor; never shown). HeldSince is
+	// when that hold began and LeaseExpiresAt when it lapses; both are nil when
+	// the lock is free. A hold whose lease has lapsed still names its holder
+	// until someone takes the lock or the holder releases it (HoldLive says
+	// which).
 	Holder         string     `json:"holder,omitempty"`
-	HolderRun      string     `json:"holderRun,omitempty"`
+	HolderRun      string     `json:"-"`
 	HeldSince      *time.Time `json:"heldSince,omitempty"`
 	LeaseExpiresAt *time.Time `json:"leaseExpiresAt,omitempty"`
 	// Waiters are the places in the lock's queue, in arrival order with the
