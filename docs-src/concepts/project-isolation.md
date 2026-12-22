@@ -155,7 +155,10 @@ nothing.
   discover the boundary rather than guess at it.
 - **`project_create`** accepts `isolation`. There is no tool to change it
   afterwards: tightening detaches topology and is an owner decision, not an agent
-  one.
+  one. Creating a project is a write into it, since its name and description
+  are the caller's words, so it passes the same fence as a note or a memory
+  written to a new slug: a session at home in a confidential or sealed project
+  creates no project, whatever state it asks for.
 - **Refusals state the rule and the remedy** and never echo the content they are
   withholding - an error that quoted the memory it was protecting would leak the
   very thing the fence exists to keep in. They do not hide that the project
