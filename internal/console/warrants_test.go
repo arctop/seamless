@@ -698,6 +698,23 @@ func TestWr_BatchCoversExactlyItsWarrants(t *testing.T) {
 	require.NotContains(t, body, `id="wr-passkey-form"`)
 }
 
+// The ceremony posts to the page's own address, read from its markup: a batch
+// page drawn in place over the queue is wired before the browser's address
+// moves to it, so an address read from location was the queue's, and signing
+// a batch right after choosing it failed.
+func TestWr_CeremonyPostsToThePagesOwnAddress(t *testing.T) {
+	r := newWRT(t)
+	r.enroll("laptop")
+	one, two := r.request(wrtCreateChange("one")), r.request(wrtCreateChange("two"))
+	status, out := r.postJSON(warrantsPath+"/batch", url.Values{"id": {one.ID, two.ID}})
+	require.Equal(t, http.StatusOK, status, string(out["error"]))
+	for _, page := range []string{wrtString(t, out["url"]), warrantsPath + "/" + one.ID} {
+		body := r.page(page)
+		require.Contains(t, body, `id="wr-passkey-form" data-wr-passkey data-base="`+page+`"`)
+		require.Contains(t, body, "var base = form.getAttribute('data-base');")
+	}
+}
+
 // An external SSH signature: the page shows the bytes and their download,
 // and takes a pasted .sig, which the service checks against those bytes
 // before it signs.
