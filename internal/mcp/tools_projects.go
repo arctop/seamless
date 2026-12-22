@@ -136,11 +136,15 @@ func (s *Server) handleProjectCreate(ctx context.Context, req mcp.CallToolReques
 	if err := validate.Name(slug); err != nil {
 		return errResult("project_create", fmt.Errorf("invalid slug %q: %w", slug, err))
 	}
-	// peer_auth: creating a project is a write into it. Judged before the
-	// existence check, so a slug out of the caller's reach answers with its
-	// refusal whether or not it exists yet.
-	if !access.Writable(ctx, slug) {
-		return errResult("project_create", access.Refusal(ctx, slug))
+	// Creating a project is a write into it: its name and description are
+	// the caller's text. It passes the write fence every durable create
+	// passes for a slug it names (resolveWriteScopeUnconfined): the account's
+	// reach under peer_auth, then the fence and the clearance of the caller's
+	// home, so a session at home in a fenced project registers none. Judged
+	// before the existence check, so a slug the caller may not write answers
+	// with its refusal whether or not it exists yet.
+	if err := s.fenceWrite(ctx, slug); err != nil {
+		return errResult("project_create", err)
 	}
 	// Absent -> the default; present but uninterpretable -> an error naming the
 	// accepted values. validateMiddleware already enforces the declared enum, so
