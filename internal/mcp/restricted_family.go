@@ -14,7 +14,8 @@ package mcp
 //     says (familyClearance);
 //   - a call bound -- by a session= handle, an earlier session_start, or the
 //     agent-process identity -- to a fenced family's member its label does
-//     not already hold is refused (familyBindingCovered): a session another
+//     not already hold is refused (familyBindingCovered), and so is one that
+//     names a session there with session_id= to act as it: a session another
 //     tree started, a resumed session pinned elsewhere, or a session
 //     session_start could not link to the tree would read without the label
 //     growing. One call goes through all the same, and reads nothing: a
@@ -189,11 +190,19 @@ func (s *Server) familyBindingCovered(ctx context.Context, g access.Grants) erro
 	return familyBindingRefusal(ctx, project)
 }
 
-// familyBinding is the project the call is bound to and whether the clearance
-// g covers it (familyCovers); a call bound to nothing is covered.
+// familyBinding judges the sessions the call is bound to and acts as: its
+// binding, and the session its session_id= names (namedActor), which is judged
+// whatever the binding is, since it is the one the handler acts as. covered is
+// whether the clearance g covers both (familyCovers), and project the one it
+// does not. A call bound to nothing that names nothing is covered.
 func (s *Server) familyBinding(ctx context.Context, g access.Grants) (project string, covered bool) {
-	b, _, ok := s.bindingFrom(ctx)
-	return b.project, !ok || familyCovers(ctx, g, b.project)
+	if b, _, ok := s.bindingFrom(ctx); ok && !familyCovers(ctx, g, b.project) {
+		return b.project, false
+	}
+	if b, ok := namedActor(ctx); ok && !familyCovers(ctx, g, b.project) {
+		return b.project, false
+	}
+	return "", true
 }
 
 // familyCovers reports whether a binding to project is covered by the

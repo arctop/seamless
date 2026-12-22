@@ -752,6 +752,13 @@ entry with the family, its level and what each list reaches now, and fails
 the row while the feature is off. The startup log adds <code>family=</code>,
 <code>compartments=</code>, <code>control=</code>, <code>open=</code>, <code>open_read=</code> and <code>tighten=</code>, and
 <code>board_direct=true</code> for an entry that sets it.</p>
+<p>Naming a session does not borrow it. A call acts as a session in a member of
+the family only when its own tree already holds that member, whether it names
+the session with <code>session</code>, with <code>session_id</code> (on the tools that end a session
+or claim, change and release as one) or with <code>session_start</code>'s <code>name</code>. Any
+other call is refused before it writes anything, and what waits for that
+session still waits for it. Plain members count as one here: a tree working in
+one of them may name a session in another.</p>
 <h3 id="read-only-reach-open_read">Read-only reach: <code>open_read</code></h3>
 <p>A project under <code>open_read</code> is read and never written. Use it for an account
 that should see open projects but send nothing out of its family by its own
