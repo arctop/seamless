@@ -268,6 +268,9 @@ func runLockRun(ctx context.Context, e *env, o *lockRunOpts, command []string) e
 			return lrChild(e, command, os.Environ(), sigs, nil)
 		}
 	}
+	if !bound && str(target["session"]) == "" {
+		ctx, bound = lrAsAgent(ctx, cli, lrListArgs(target))
+	}
 	// A run needs a session to hold the lock as. An agent's is bound to this
 	// connection by its process; a terminal has none, so the run starts one of
 	// its own, which idles out after.
@@ -312,6 +315,29 @@ func (e *env) getenvOr(key string) string {
 		return ""
 	}
 	return e.getenv(key)
+}
+
+// lrAsAgent looks further up for the agent of a run whose connection is bound
+// to no session. The connection names the nearest process above seam that is
+// not a shell, which is the agent only when it ran seam itself: under `make
+// test`, whose recipe takes the host's gate lock, it is make, which no session
+// is stamped with. So the run asks again as each process further up, as `seam
+// lock check` does (lcList), and holds the lock as the first the daemon binds:
+// the context returned names that process on every call made with it. A chain
+// that binds nowhere (a terminal) returns ctx and false. So does a call that
+// fails: the run's next call meets the same failure and reports it.
+func lrAsAgent(ctx context.Context, cli *mcpclient.Client, args map[string]any) (context.Context, bool) {
+	for _, proc := range lcAgentChain() {
+		asProc := withAgentProcess(ctx, proc)
+		out, _, err := lkCall(asProc, cli, "locks_list", args)
+		if err != nil {
+			return ctx, false
+		}
+		if out["caller_bound"] == true {
+			return asProc, true
+		}
+	}
+	return ctx, false
 }
 
 // lrStartSession starts a session for a run that no agent session binds, on

@@ -147,7 +147,8 @@ type agentProcessCallKey struct{}
 // withAgentProcess returns ctx for a call that names proc as the agent process
 // instead of the one mcpHeaders named for the connection. The daemon reads the
 // header on every request, so one connection can ask as several processes;
-// only `seam lock check` does, walking up agentproc.Chain (lcList).
+// `seam lock check` (lcList) and `seam lock run` (lrAsAgent) do, walking up
+// agentproc.Chain.
 func withAgentProcess(ctx context.Context, proc string) context.Context {
 	return context.WithValue(ctx, agentProcessCallKey{}, proc)
 }
