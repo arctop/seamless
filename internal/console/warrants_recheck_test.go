@@ -291,4 +291,9 @@ func TestWr_RecheckScript(t *testing.T) {
 	hold, post := strings.Index(script, "mine.timer = setTimeout("), strings.Index(script, "pk.post(mine.path, {})")
 	require.Positive(t, hold)
 	require.Greater(t, post, hold, "the wait's end is set before the ask is sent")
+	require.Contains(t, script, `if (!box || (asking && asking.held) || !pk || pk.busy()) return;`,
+		"Check again asks again once the hold is over, while the old ask is still listened for")
+	replies := script[post:]
+	require.Equal(t, 2, strings.Count(replies[:strings.Index(replies, "// A page opened in a background tab")], "if (asking !== mine) return;"),
+		"a replaced ask's late reply or failure leaves the new one alone")
 }
