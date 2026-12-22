@@ -40,6 +40,12 @@ type Warrants struct {
 	// executor's declaration bounds the owner's choice (doctor checks it
 	// against the declared catalog).
 	Tiers map[string]string `yaml:"tiers"`
+	// SlowPrechecks names, per "catalog/action", about how long its executor
+	// takes over the action's prechecks, for those that take longer than a
+	// sign page holds its buttons for fresh ones. The page then says so,
+	// listens longer, and does not read a missing answer as a fault. It
+	// decides nothing: the hold is as long, and no check changes.
+	SlowPrechecks map[string]Duration `yaml:"slow_prechecks"`
 	// SSHSigners is an optional allowed_signers file: with it, an external
 	// SSHSIG proof is checked against it (namespace seamless-warrant, flags
 	// 0x05) before it is stored, as well as for its own form. Executors
@@ -218,6 +224,10 @@ const (
 	// MaxWarrantTTL is the hard cap on any warrant's lifetime, whatever its
 	// catalog or request says.
 	MaxWarrantTTL = 7 * 24 * time.Hour
+	// MinWarrantSlowPrecheck and MaxWarrantSlowPrecheck bound a
+	// warrants.slow_prechecks entry.
+	MinWarrantSlowPrecheck = 10 * time.Second
+	MaxWarrantSlowPrecheck = 10 * time.Minute
 	// MaxWarrantBatch is the most warrants.max_batch may be.
 	MaxWarrantBatch = 100
 )
@@ -243,10 +253,16 @@ func SplitWarrantAction(s string) (catalog, action string, ok bool) {
 	return catalog, action, true
 }
 
-// Configured reports whether the block names any principal or tier: what
+// Configured reports whether the block names any principal or action: what
 // doctor and serve key their warrant rows and policy on.
 func (w Warrants) Configured() bool {
-	return len(w.Requesters) > 0 || len(w.Executors) > 0 || len(w.Tiers) > 0
+	return len(w.Requesters) > 0 || len(w.Executors) > 0 || len(w.Tiers) > 0 || len(w.SlowPrechecks) > 0
+}
+
+// SlowPrecheck is about how long the prechecks of catalog/action take, 0 for
+// one the config does not name.
+func (w Warrants) SlowPrecheck(catalog, action string) time.Duration {
+	return time.Duration(w.SlowPrechecks[catalog+"/"+action])
 }
 
 // Tier is the owner's tier for catalog/action: the configured one, else
@@ -302,7 +318,7 @@ func (c Config) validateWarrants() error {
 		return nil
 	}
 	if !c.PeerAuth.Enabled {
-		return fmt.Errorf("config: warrants lists requesters, executors or tiers while peer_auth is disabled: every " +
+		return fmt.Errorf("config: warrants lists requesters, executors, tiers or slow_prechecks while peer_auth is disabled: every " +
 			"requester and executor is a uid-verified principal on the peer_auth socket -- enable peer_auth, or remove them")
 	}
 	restricted := RestrictedNames(c.PeerAuth.Restricted)
@@ -399,6 +415,19 @@ func (c Config) validateWarrants() error {
 		}
 		if _, ok := catalogs[cat]; !ok {
 			return fmt.Errorf("config: warrants.tiers %q: catalog %q is no executor's (warrants.executors)", key, cat)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(w.SlowPrechecks)) {
+		cat, _, ok := SplitWarrantAction(key)
+		if !ok {
+			return fmt.Errorf("config: warrants.slow_prechecks key %q: want catalog/action", key)
+		}
+		if d := time.Duration(w.SlowPrechecks[key]); d < MinWarrantSlowPrecheck || d > MaxWarrantSlowPrecheck || d%time.Second != 0 {
+			return fmt.Errorf("config: warrants.slow_prechecks %q is %s: want a whole number of seconds, from %s to %s", key, d,
+				MinWarrantSlowPrecheck, MaxWarrantSlowPrecheck)
+		}
+		if _, ok := catalogs[cat]; !ok {
+			return fmt.Errorf("config: warrants.slow_prechecks %q: catalog %q is no executor's (warrants.executors)", key, cat)
 		}
 	}
 	return nil

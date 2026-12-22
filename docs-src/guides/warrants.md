@@ -79,6 +79,8 @@ warrants:
       control: []                        # projects whose task metadata it reads
   tiers:
     example-deploy/open_change: automatic
+  slow_prechecks:                      # optional: checks that outlast the page's wait
+    example-deploy/deploy: 1m
   ssh_signers: /opt/seamless/etc/warrant_signers   # optional
   max_batch: 20
   pending_per_requester: 20
@@ -136,6 +138,23 @@ member is covered by the family's label alone, and a compartment by its own
 slug together with the family's label
 ([family fences](/guides/family-fences/#standing-flows)). Empty, only
 conversations that hold nothing fenced are cleared.
+
+**A re-check** is the page asking for fresh prechecks. What they describe can
+move a minute after they were posted (a change request's head, say), so when
+you open the page of a warrant you can sign, its executor's `warrant_list`
+carries `recheck_asked_at` on that warrant, for up to a minute. An executor
+that supports it runs its prechecks again at once and posts the flags with
+`warrant_receipt precheck=true`, changed or not. Only prechecks posted after a
+list handed it the mark count as the answer, and the answer takes the mark
+down. One that ignores the field works as before: the page waits 20 seconds and
+says that nothing came. A page opened again within 15 seconds of an answer asks
+nothing, so an executor may refuse to look at one warrant more often than that.
+
+Some checks take longer than those 20 seconds: one that fetches and builds, say.
+Name such an action in `warrants.slow_prechecks` with about how long its check
+takes (`example-deploy/deploy: 1m`). Its page then says so, shows the flags it
+has with their age, lets you sign after the same 20 seconds, and keeps listening
+for three times the length you gave. The mark stays on the warrant as long.
 
 **`control`** gives the executor one more read, for a broker that must know
 whether a task is ready before it starts an agent on it: for the projects it
@@ -219,6 +238,15 @@ the preconditions, the expiry (time left and the date), the requester as
 Seamless identified it, its words as a labeled quote, the prechecks, and the
 hash in groups of eight. Invisible and reordering characters are drawn as
 marked escapes. **The bytes you sign** shows them as they are, with a download.
+
+As the page opens it asks the executor to look again, and its sign buttons wait
+for the answer, 20 seconds at most. The page then says whether the flags
+changed and how long ago the check was, and **Check again** asks once more. The
+flags inform you and decide nothing: you can sign whatever they say, with or
+without an answer, and the executor checks every precondition again before it
+acts. An executor that posts no prechecks is not asked, and nothing waits. For
+an action listed in `slow_prechecks` the page says how long the check takes and
+updates when the answer comes, whether or not you waited.
 
 **With a passkey.** In the browser you sign in to the console with, on the
 [passkey origin](/guides/peer-auth/#the-passkey-origin), once a passkey is
@@ -489,6 +517,7 @@ block:
 | `warrants.executors` | Each executor, its account and uid, its catalogs, its `control` list, its `cleared_for` and its `file_tasks` block; a warning when a `control` project does not exist yet, or when a `file_tasks.into` project is not a registered open project outside every fenced family |
 | `warrants.catalogs` | Each catalog, declared or not, its version and when it was declared, each action with its tiers, and who may request from it |
 | `warrants.tiers` | Each tier against what its catalog accepts: a warning when the config asks for more |
+| `warrants.slow_prechecks` | Each action whose check is slow, with its length; a warning when its catalog declares no such action |
 | `warrants.ssh_signers` | How many keys the file allows for `seamless-warrant`; a failure when it allows none, which serve refuses too |
 | `warrants.keys_export` | Whether the last export pins the passkeys enrolled now |
 

@@ -86,6 +86,7 @@ nothing, and their rows say so.
 | Enroll the passkey | `POST /console/approvers/passkey/confirm` | `code=` the one-time code that command minted for this key. Stores the passkey and uses up the code in one transaction. A code that is mistyped, expired, used or minted for another key leaves the passkey waiting, so it can be typed again. Refused from a paired device. |
 | Enroll a Touch ID key | `POST /console/approvers/touchid/enroll` | Seamless Approve's call, from the app `seam touchid enroll` opens, accepted on the peer_auth socket only - never with the TCP key or the console cookie. Stores the Mac's new Touch ID key, proven by an enrollment code minted for that key and the key's signature over it. An earlier Touch ID key of the same Mac that signs its own retirement is retired in the same step. No console route removes any other credential: that is `seamlessd approvers remove`. |
 | Choose warrants to sign together | `POST /console/warrants/batch` | [Warrants](#warrants): `id=` once for each warrant chosen on the queue. Makes a batch of them, to be signed with one signature over its hash, and returns its page. Refused (409), with nothing made, past `warrants.max_batch` (20 by default), for an action its catalog does not mark batchable, for a renewal, and for a warrant that no longer waits for a signature; a warrant this console does not show (a locked project's) is refused as not found. A batch signs nothing until it is signed. |
+| Ask the executor to check again | `POST /console/warrants/{id}/recheck` | The page of a warrant that waits for your signature asks this when it opens, and **Check again** asks it again: its executor (each warrant's, on a batch's page) is asked for fresh precheck flags, as `recheck_asked_at` in its own `warrant_list`. Returns the ask's instant and how many warrants were asked about, which is none where the executor posts no prechecks before a signature; `GET` on the same path with that instant as `at=` says how many have not answered yet, and the flags. Kept in the daemon's memory for a minute (three times the length of a check listed in `warrants.slow_prechecks`), never in the record, and no signature is refused for want of an answer. |
 | Begin signing with a passkey | `POST /console/warrants/{id}/passkey/begin` | Only from a signed-in browser, for a warrant or a batch that waits for a signature and accepts a passkey proof. Returns the WebAuthn request options whose challenge is the warrant's (or the batch's) hash, with user verification required, offering only the passkeys enrolled under this daemon's relying party: the ones an executor pins. Holds nothing: finish computes the hash again. |
 | Sign with a passkey | `POST /console/warrants/{id}/passkey/finish` | Verifies the assertion over that hash against the passkeys enrolled under the relying party (signature, origin, relying party, user verification and counter), records the passkey's use, and keeps the assertion as the warrant's proof, which signs it (or every warrant of the batch, all or nothing) and tells its requester. The executor verifies that record offline against the keys it pinned. A warrant signed once is never signed again. |
 | Attach an SSH signature | `POST /console/warrants/{id}/sshsig` | `signature=` the armored SSHSIG `ssh-keygen -Y sign -n seamless-warrant` wrote over the warrant's (or the batch's) canonical bytes, pasted or read from a file by the page; `seam warrant sign` sends the same. Checked before it is stored: it must parse, name the namespace, verify over those bytes, carry user verification from a security key, and, with `warrants.ssh_signers` set, come from a key that file allows. Then it signs what it covers, as a passkey proof does. |
@@ -2789,6 +2790,18 @@ precheck flags, and the hash in groups of eight. Strings are shown with their
 invisible and reordering characters as marked escapes. The bytes themselves are
 under **The bytes you sign**, with a download. A scope warrant's page also shows
 its [renewal chain](#warrant-renewals) and the way to renew it.
+
+The executor's flags are as old as its last look, so a page you can sign on
+asks it to look again as it opens, where the executor posts prechecks at all.
+**Sign with a passkey** and **Attach the signature** wait until it answers, for
+20 seconds at most, and the page then says what came of it: the flags are the
+same, they changed (with what they are now), or the executor did not answer and
+they may be out of date. An action listed in
+[`warrants.slow_prechecks`](/reference/configuration/#warrants) takes longer than
+that as a rule, so its page says how long, shows the flags so far with their
+age, and updates when the answer comes. The page keeps saying how long ago the
+check was, and **Check again** asks once more. A batch's page asks about every warrant in it.
+Flags posted again unchanged stay one line, with the time of the newest look.
 
 **Sign** offers what the warrant's catalog and your tier accept. Where a
 passkey can sign in this browser it comes first, and the SSH way is folded

@@ -283,8 +283,12 @@ func runWarrantList(ctx context.Context, e *env, o *warrantListOpts, _ []string)
 	}
 	for _, r := range rows {
 		m, _ := r.(map[string]any)
-		fmt.Fprintf(e.stdout, "%s  %-10s %-9s %s/%s  expires %s\n", str(m["id"]), str(m["state"]), str(m["tier"]), str(m["catalog"]),
-			str(m["action"]), str(m["expires_at"]))
+		asked := ""
+		if at := str(m["recheck_asked_at"]); at != "" {
+			asked = "  re-check asked " + at
+		}
+		fmt.Fprintf(e.stdout, "%s  %-10s %-9s %s/%s  expires %s%s\n", str(m["id"]), str(m["state"]), str(m["tier"]), str(m["catalog"]),
+			str(m["action"]), str(m["expires_at"]), asked)
 	}
 	return nil
 }

@@ -29,6 +29,13 @@ func TestWarrants_ValidDeploymentLoads(t *testing.T) {
 	require.False(t, Defaults().Warrants.Configured())
 	require.Equal(t, WarrantTierSigned, wcBase().Warrants.Tier("example-code-host", "merge_change"))
 	require.Equal(t, WarrantTierAutomatic, wcBase().Warrants.Tier("example-code-host", "create_change"))
+
+	slow := wcBase()
+	slow.Warrants.SlowPrechecks = map[string]Duration{"example-code-host/release": Duration(time.Minute)}
+	require.NoError(t, slow.validateWarrants())
+	require.Equal(t, time.Minute, slow.Warrants.SlowPrecheck("example-code-host", "release"))
+	require.Zero(t, slow.Warrants.SlowPrecheck("example-code-host", "merge_change"))
+	require.True(t, Warrants{SlowPrechecks: slow.Warrants.SlowPrechecks}.Configured(), "alone, it is still judged at load")
 }
 
 // Every rule validateWarrants holds, each refused in its own words.
@@ -66,6 +73,19 @@ func TestWarrants_ConfigRefusals(t *testing.T) {
 		{"tier value", func(c *Config) { c.Warrants.Tiers["example-code-host/create_change"] = "always" }, "valid values"},
 		{"tier key", func(c *Config) { c.Warrants.Tiers = map[string]string{"create_change": WarrantTierSigned} }, "want catalog/action"},
 		{"tier catalog no executor's", func(c *Config) { c.Warrants.Tiers = map[string]string{"example-chat/post": WarrantTierSigned} }, "no executor's"},
+		{"slow precheck key", func(c *Config) { c.Warrants.SlowPrechecks = map[string]Duration{"release": Duration(time.Minute)} }, "want catalog/action"},
+		{"slow precheck catalog no executor's", func(c *Config) {
+			c.Warrants.SlowPrechecks = map[string]Duration{"example-chat/post": Duration(time.Minute)}
+		}, "no executor's"},
+		{"slow precheck too short", func(c *Config) {
+			c.Warrants.SlowPrechecks = map[string]Duration{"example-code-host/release": Duration(MinWarrantSlowPrecheck - time.Second)}
+		}, "from 10s to 10m0s"},
+		{"slow precheck too long", func(c *Config) {
+			c.Warrants.SlowPrechecks = map[string]Duration{"example-code-host/release": Duration(MaxWarrantSlowPrecheck + time.Second)}
+		}, "from 10s to 10m0s"},
+		{"slow precheck part of a second", func(c *Config) {
+			c.Warrants.SlowPrechecks = map[string]Duration{"example-code-host/release": Duration(time.Minute + time.Millisecond)}
+		}, "whole number of seconds"},
 		{"max_batch", func(c *Config) { c.Warrants.MaxBatch = MaxWarrantBatch + 1 }, "max_batch"},
 		{"pending", func(c *Config) { c.Warrants.PendingPerRequester = 0 }, "pending_per_requester"},
 		{"rate", func(c *Config) { c.Warrants.RequestsPerHour = 0 }, "requests_per_hour"},

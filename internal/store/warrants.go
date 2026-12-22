@@ -739,6 +739,16 @@ func AddWarrantPrecheck(ctx context.Context, db *sql.DB, p WarrantPrecheck) erro
 	return nil
 }
 
+// WarrantExecutorPrechecks reports whether executor has ever posted prechecks,
+// on any warrant.
+func WarrantExecutorPrechecks(ctx context.Context, db *sql.DB, executor string) (bool, error) {
+	var posted bool
+	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM warrant_prechecks WHERE executor = ?)`, executor).Scan(&posted); err != nil {
+		return false, fmt.Errorf("store.WarrantExecutorPrechecks: %w", err)
+	}
+	return posted, nil
+}
+
 // WarrantPrechecksOf lists a warrant's prechecks, oldest first.
 func WarrantPrechecksOf(ctx context.Context, db *sql.DB, id string) ([]WarrantPrecheck, error) {
 	rows, err := db.QueryContext(ctx, `SELECT id, warrant, executor, flags, at FROM warrant_prechecks WHERE warrant = ? ORDER BY at, id`, id)

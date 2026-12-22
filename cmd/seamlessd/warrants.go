@@ -72,6 +72,7 @@ const (
 	warrantRequestersCheck    = "warrants.requesters"
 	warrantExecutorsCheck     = "warrants.executors"
 	warrantTiersCheck         = "warrants.tiers"
+	warrantSlowPrechecksCheck = "warrants.slow_prechecks"
 	warrantSSHSignersCheck    = "warrants.ssh_signers"
 	warrantKeysExportCheck    = "warrants.keys_export"
 	warrantCatalogsCheck      = "warrants.catalogs"
@@ -147,6 +148,9 @@ func warrantChecks(ctx context.Context, cfg config.Config, db *sql.DB, policy *a
 	}
 	for _, key := range sortedKeys(w.Tiers) {
 		out = append(out, tierCheck(ctx, db, key, w.Tiers[key]))
+	}
+	for _, key := range sortedKeys(w.SlowPrechecks) {
+		out = append(out, slowPrecheckCheck(ctx, db, key, time.Duration(w.SlowPrechecks[key])))
 	}
 	if path := strings.TrimSpace(w.SSHSigners); path != "" {
 		signers, err := warrants.LoadSSHSigners(path)
@@ -409,7 +413,32 @@ func tierCheck(ctx context.Context, db *sql.DB, key, tier string) check {
 	return check{statusOK, warrantTiersCheck, fmt.Sprintf("%s: %s, within its catalog's [%s]", key, tier, strings.Join(accepted, ", "))}
 }
 
-func sortedKeys(m map[string]string) []string {
+// slowPrecheckCheck judges one warrants.slow_prechecks entry: an action its
+// catalog does not declare is never on a page, so the entry does nothing.
+func slowPrecheckCheck(ctx context.Context, db *sql.DB, key string, about time.Duration) check {
+	catalog, action, _ := config.SplitWarrantAction(key)
+	text := fmt.Sprintf("%s: a check takes about %s", key, about)
+	if db == nil {
+		return check{statusInfo, warrantSlowPrechecksCheck, text + " (not checked against its catalog)"}
+	}
+	row, ok, err := store.CurrentWarrantCatalog(ctx, db, catalog)
+	if err != nil {
+		return check{statusFail, warrantSlowPrechecksCheck, fmt.Sprintf("%s: catalog unreadable: %v", key, err)}
+	}
+	if !ok {
+		return check{statusInfo, warrantSlowPrechecksCheck, text + "; its catalog is " + warrantCatalogMissingNote}
+	}
+	cat, err := warrant.ParseCatalog(row.Canonical)
+	if err != nil {
+		return check{statusFail, warrantSlowPrechecksCheck, fmt.Sprintf("%s: stored catalog does not parse: %v", key, err)}
+	}
+	if _, ok := cat.Action(action); !ok {
+		return check{statusWarn, warrantSlowPrechecksCheck, fmt.Sprintf("%s: catalog %s declares no action %s, so no page uses it", key, catalog, action)}
+	}
+	return check{statusOK, warrantSlowPrechecksCheck, text}
+}
+
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

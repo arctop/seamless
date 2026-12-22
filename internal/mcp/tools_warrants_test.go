@@ -56,6 +56,7 @@ type wrRig struct {
 	executor   *mcpclient.Client
 	owner      *mcpclient.Client
 	session    string
+	svc        *warrants.Service
 }
 
 // newWarrantRig serves MCP with a warrants service (peer_auth on) and the
@@ -123,7 +124,7 @@ func newWarrantRig(t *testing.T, on bool, mutate ...func(*config.Warrants)) *wrR
 			return v
 		}
 	}
-	r := &wrRig{t: t, ctx: ctx, db: db}
+	r := &wrRig{t: t, ctx: ctx, db: db, svc: svc}
 	r.dispatcher = dialClient(t, ctx, serve(peer(502)), testKey)
 	r.executor = dialClient(t, ctx, serve(peer(503)), testKey)
 	r.owner = dialClient(t, ctx, serve(policy.OwnerView), testKey)
@@ -307,4 +308,41 @@ func TestWarrantTools_ValidityPending(t *testing.T) {
 	isErr, text := callErr(t, r.ctx, r.executor, mcpserver.WarrantListTool, map[string]any{"pending": true})
 	require.True(t, isErr)
 	require.Contains(t, text, "pending goes with chain")
+}
+
+// A sign page's re-check reaches the executor's list alone, as
+// recheck_asked_at, and is gone once the executor posts prechecks, the same
+// flags included.
+func TestWarrantTools_RecheckAskedAt(t *testing.T) {
+	r := newWarrantRig(t, true, func(c *config.Warrants) { c.Tiers = nil })
+	callJSON(t, r.ctx, r.executor, mcpserver.WarrantCatalogTool, map[string]any{"catalog": wrCatalog})
+	res := callJSON(t, r.ctx, r.dispatcher, mcpserver.WarrantRequestTool, map[string]any{
+		"catalog": wrExecutor, "action": "create_change", "params": map[string]any{"title": "a title"},
+		"target": map[string]any{"repo": "example/app"}, "objects": map[string]any{"head": "sha1:" + fmt.Sprintf("%040d", 1)},
+		"justification": "ready", "session": r.session,
+	})
+	id, _ := res["id"].(string)
+	precheck := map[string]any{"id": id, "precheck": true, "flags": []any{"large_diff"}}
+	mark := func(cli *mcpclient.Client) any {
+		t.Helper()
+		ws, _ := callJSON(t, r.ctx, cli, mcpserver.WarrantListTool, map[string]any{})["warrants"].([]any)
+		require.Len(t, ws, 1)
+		w, _ := ws[0].(map[string]any)
+		return w["recheck_asked_at"]
+	}
+	callJSON(t, r.ctx, r.executor, mcpserver.WarrantReceiptTool, precheck)
+	require.Nil(t, mark(r.executor), "no page is open")
+
+	w, ok, err := store.WarrantByID(r.ctx, r.db, id)
+	require.NoError(t, err)
+	require.True(t, ok)
+	at, asked, err := r.svc.AskRecheck(r.ctx, []store.Warrant{w})
+	require.NoError(t, err)
+	require.Equal(t, 1, asked)
+	require.Nil(t, mark(r.dispatcher))
+	require.Equal(t, at.Format(time.RFC3339Nano), mark(r.executor))
+	callJSON(t, r.ctx, r.executor, mcpserver.WarrantReceiptTool, precheck)
+	require.Nil(t, mark(r.executor))
+	_, ok = r.svc.Rechecked(id, at)
+	require.True(t, ok)
 }

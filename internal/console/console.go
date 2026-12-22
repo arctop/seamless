@@ -520,6 +520,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/warrants", s.auth(gated(features.Warrants, s.warrantRoute(s.warrantsQueue))))
 	handle("GET /console/warrants/{id}", s.auth(gated(features.Warrants, s.warrantRoute(s.warrantPage))))
 	handle("GET /console/warrants/{id}/bytes", s.auth(gated(features.Warrants, s.warrantRoute(s.warrantBytes))))
+	handle("GET /console/warrants/{id}/recheck", s.auth(gated(features.Warrants, s.warrantRoute(s.warrantRecheckState))))
+	post("POST /console/warrants/{id}/recheck", formBodySmall, gated(features.Warrants, s.warrantRoute(s.warrantRecheckAsk)))
 	post("POST /console/warrants/batch", formBodyStandard, gated(features.Warrants, s.warrantRoute(s.warrantBatchCreate)))
 	post("POST /console/warrants/keys", formBodySmall, gated(features.Warrants, s.warrantRoute(s.warrantKeysExport)))
 	post("POST /console/warrants/{id}/passkey/begin", formBodySmall, gated(features.Warrants, s.warrantRoute(s.warrantPasskeyBegin)))

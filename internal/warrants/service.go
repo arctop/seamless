@@ -67,6 +67,9 @@ type Service struct {
 	refused refusals
 	// notes reads a renewal's digest notes (renewal.go SetNotes, WR5).
 	notes NoteReader
+	// rechecks is what sign pages asked executors to look at again
+	// (recheck.go).
+	rechecks rechecks
 }
 
 // New builds a Service. A warrants.ssh_signers file that cannot be read or
@@ -654,6 +657,9 @@ type View struct {
 	NoReceipt    bool
 	ProofKinds   []string
 	ExecutorView bool
+	// RecheckAskedAt is when a sign page asked for fresh prechecks nobody has
+	// posted yet (recheck.go); only its executor's list carries it.
+	RecheckAskedAt *time.Time
 }
 
 // ListRequest is one warrant_list.
@@ -711,6 +717,11 @@ func (s *Service) List(ctx context.Context, r ListRequest) ([]View, error) {
 		v, err := s.view(ctx, w, r.ID != "", isExec)
 		if err != nil {
 			return nil, err
+		}
+		if isExec && w.State == store.WarrantRequested {
+			if at, ok := s.rechecks.hand(w.ID, s.now()); ok {
+				v.RecheckAskedAt = &at
+			}
 		}
 		out = append(out, v)
 	}
@@ -911,6 +922,7 @@ func (s *Service) precheck(ctx context.Context, exec config.WarrantExecutor, w s
 		Flags: string(raw), At: s.now()}); err != nil {
 		return store.Warrant{}, err
 	}
+	s.rechecks.answer(w.ID, s.now())
 	return w, nil
 }
 

@@ -331,6 +331,8 @@ that carries it:</p>
 </span></span></span><span class="line"><span class="cl"><span class="w">      </span><span class="nt">control</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="w">                        </span><span class="c"># projects whose task metadata it reads</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">tiers</span><span class="p">:</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">example-deploy/open_change</span><span class="p">:</span><span class="w"> </span><span class="l">automatic</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">slow_prechecks</span><span class="p">:</span><span class="w">                      </span><span class="c"># optional: checks that outlast the page&#39;s wait</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">example-deploy/deploy</span><span class="p">:</span><span class="w"> </span><span class="l">1m</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">ssh_signers</span><span class="p">:</span><span class="w"> </span><span class="l">/opt/seamless/etc/warrant_signers  </span><span class="w"> </span><span class="c"># optional</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">max_batch</span><span class="p">:</span><span class="w"> </span><span class="m">20</span><span class="w">
 </span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="nt">pending_per_requester</span><span class="p">:</span><span class="w"> </span><span class="m">20</span><span class="w">
@@ -380,6 +382,21 @@ member is covered by the family's label alone, and a compartment by its own
 slug together with the family's label
 (<a href="../../guides/family-fences/#standing-flows">family fences</a>). Empty, only
 conversations that hold nothing fenced are cleared.</p>
+<p><strong>A re-check</strong> is the page asking for fresh prechecks. What they describe can
+move a minute after they were posted (a change request's head, say), so when
+you open the page of a warrant you can sign, its executor's <code>warrant_list</code>
+carries <code>recheck_asked_at</code> on that warrant, for up to a minute. An executor
+that supports it runs its prechecks again at once and posts the flags with
+<code>warrant_receipt precheck=true</code>, changed or not. Only prechecks posted after a
+list handed it the mark count as the answer, and the answer takes the mark
+down. One that ignores the field works as before: the page waits 20 seconds and
+says that nothing came. A page opened again within 15 seconds of an answer asks
+nothing, so an executor may refuse to look at one warrant more often than that.</p>
+<p>Some checks take longer than those 20 seconds: one that fetches and builds, say.
+Name such an action in <code>warrants.slow_prechecks</code> with about how long its check
+takes (<code>example-deploy/deploy: 1m</code>). Its page then says so, shows the flags it
+has with their age, lets you sign after the same 20 seconds, and keeps listening
+for three times the length you gave. The mark stays on the warrant as long.</p>
 <p><strong><code>control</code></strong> gives the executor one more read, for a broker that must know
 whether a task is ready before it starts an agent on it: for the projects it
 lists, each task's id, project, plan, status, kind, whether its gate is open,
@@ -468,6 +485,14 @@ the preconditions, the expiry (time left and the date), the requester as
 Seamless identified it, its words as a labeled quote, the prechecks, and the
 hash in groups of eight. Invisible and reordering characters are drawn as
 marked escapes. <strong>The bytes you sign</strong> shows them as they are, with a download.</p>
+<p>As the page opens it asks the executor to look again, and its sign buttons wait
+for the answer, 20 seconds at most. The page then says whether the flags
+changed and how long ago the check was, and <strong>Check again</strong> asks once more. The
+flags inform you and decide nothing: you can sign whatever they say, with or
+without an answer, and the executor checks every precondition again before it
+acts. An executor that posts no prechecks is not asked, and nothing waits. For
+an action listed in <code>slow_prechecks</code> the page says how long the check takes and
+updates when the answer comes, whether or not you waited.</p>
 <p><strong>With a passkey.</strong> In the browser you sign in to the console with, on the
 <a href="../../guides/peer-auth/#the-passkey-origin">passkey origin</a>, once a passkey is
 enrolled on the <a href="../../reference/console/#approvers">Approvers</a> page under this
@@ -801,6 +826,10 @@ block:</p>
 <tr>
 <td><code>warrants.tiers</code></td>
 <td>Each tier against what its catalog accepts: a warning when the config asks for more</td>
+</tr>
+<tr>
+<td><code>warrants.slow_prechecks</code></td>
+<td>Each action whose check is slow, with its length; a warning when its catalog declares no such action</td>
 </tr>
 <tr>
 <td><code>warrants.ssh_signers</code></td>
