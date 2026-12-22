@@ -1038,7 +1038,7 @@ the section says when the passkeys changed since the last export, and
 re-pin every executor.</p>
 <h3 id="make-console"><code>make console</code></h3>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">make console          <span class="c1"># open in the default browser, already signed in</span>
-</span></span><span class="line"><span class="cl">make console-chrome   <span class="c1"># same, but force Google Chrome</span>
+</span></span><span class="line"><span class="cl">make console-chrome   <span class="c1"># same, but force Google Chrome (your own account only)</span>
 </span></span></code></pre></div>
 <p>This builds, then runs <code>seamlessd console-open</code>, which renders a one-shot
 self-submitting login page to a <code>0600</code> temp file and opens it. The page POSTs the
@@ -1047,8 +1047,13 @@ land on an authenticated page with nothing to paste. It refuses to run if
 <code>mcp.api_key</code> is empty or the server is not answering <code>/healthz</code>. Under passkey
 sign-in, console-open opens the sign-in page instead and writes no page and no
 key.</p>
-<p><code>make console-chrome</code> exists for agents: they drive Chrome, so this hands the auth
-cookie to the browser they can actually see. (<code>--browser</code> is macOS-only.)</p>
+<p><code>make console-chrome</code> is for your own account with Claude in Chrome: an agent there
+drives your Chrome, so this hands the auth cookie to the browser it can see.
+(<code>--browser</code> is macOS-only.) Never run it from an account that runs agents
+unattended: once Chrome has run for a while it installs Google's updater, which
+writes LaunchAgents into that account. On a Mac the target therefore refuses,
+before it builds anything, unless it runs in the account's own desktop session. An
+ssh login is refused too.</p>
 <h2 id="getting-around">Getting around</h2>
 <p>The sidebar groups the screens by the job they serve rather than by table,
 in this order:</p>

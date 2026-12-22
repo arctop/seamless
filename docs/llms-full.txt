@@ -26523,7 +26523,7 @@ re-pin every executor.
 
 ```bash
 make console          # open in the default browser, already signed in
-make console-chrome   # same, but force Google Chrome
+make console-chrome   # same, but force Google Chrome (your own account only)
 ```
 
 This builds, then runs `seamlessd console-open`, which renders a one-shot
@@ -26534,8 +26534,13 @@ land on an authenticated page with nothing to paste. It refuses to run if
 sign-in, console-open opens the sign-in page instead and writes no page and no
 key.
 
-`make console-chrome` exists for agents: they drive Chrome, so this hands the auth
-cookie to the browser they can actually see. (`--browser` is macOS-only.)
+`make console-chrome` is for your own account with Claude in Chrome: an agent there
+drives your Chrome, so this hands the auth cookie to the browser it can see.
+(`--browser` is macOS-only.) Never run it from an account that runs agents
+unattended: once Chrome has run for a while it installs Google's updater, which
+writes LaunchAgents into that account. On a Mac the target therefore refuses,
+before it builds anything, unless it runs in the account's own desktop session. An
+ssh login is refused too.
 
 ## Getting around
 
