@@ -263,19 +263,18 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 	// ambient session sharing the cwd: with no explicit name and exactly one
 	// candidate, the SessionStart hook most likely created it for this agent, so
 	// resume that row instead of minting a second sess/* one. Zero or many
-	// candidates fall through to a fresh session. A caller that DID name its
-	// process never gets here: it owns no live ambient (or several), and a sole
-	// same-cwd ambient would then be some other agent's.
+	// candidates fall through to a fresh session, and so does a caller pinning a
+	// DIFFERENT project, as above: a session's project is its home, which a start
+	// elsewhere never moves. A caller that DID name its process never gets here:
+	// it owns no live ambient (or several), and a sole same-cwd ambient would then
+	// be some other agent's.
 	if name == "" && callerAgentProcess(ctx) == "" {
-		if ambient, ok := s.soleAmbientByCWD(ctx, host, cwd); ok {
-			if project == "" {
-				project = ambient.ProjectSlug
-			}
+		if ambient, ok := s.soleAmbientByCWD(ctx, host, cwd); ok && (!pinned || project == ambient.ProjectSlug) {
+			project = ambient.ProjectSlug
 			if unplaced != nil && !access.Writable(ctx, project) {
 				return errResult("session_start", unplaced)
 			}
 			prior := ambient
-			ambient.ProjectSlug = project
 			ambient.UpdatedAt = time.Now().UTC()
 			if err := store.UpdateSession(ctx, s.cfg.DB, ambient); err != nil {
 				return errResult("session_start", err)

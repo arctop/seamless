@@ -241,7 +241,8 @@ the session an owner's access or grant request falls back on
 
 When the request names a process. The sole-same-cwd adoption heuristic is for
 callers that name none; for one that does, a sole same-cwd ambient that is not
-its own belongs to another agent.
+its own belongs to another agent. Either way a call pinned to another project
+starts a session there: nothing writes a new project into an existing row.
 
 ### Agent process identities are opaque
 

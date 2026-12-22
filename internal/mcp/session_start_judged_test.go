@@ -408,3 +408,91 @@ func TestSessionStart_AnotherTreesSessionIsNotAdopted(t *testing.T) {
 	require.Equal(t, before, r.state(), "nor to that session")
 	rnStarts(t, clNoticeTexts(clNoticeCall(t, r.ctx, r.own, "project_list", nil)), rnClaim, rnBoard)
 }
+
+// aloneIn leaves the recipient's session the only one in its directory.
+func (r *sjRig) aloneIn() {
+	r.t.Helper()
+	_, err := r.db.ExecContext(r.ctx, `UPDATE sessions SET cwd = '/elsewhere' WHERE id <> ?`, r.recipient.ID)
+	require.NoError(r.t, err)
+}
+
+// A call that names no session and no agent process, pinned to another project
+// than the one the session in its directory works in, starts a session of its
+// own there. That session stays where it is, with what waits for it, and is
+// held to its own project as before.
+func TestSessionStart_PinnedElsewhereAdoptsNothing(t *testing.T) {
+	for _, tc := range []struct{ project, pin string }{
+		{gFin, "project="}, {gFin, "cwd"}, {gVault, "project="}, {gVault, "cwd"}, {gHR, "project="}, {gHR, "cwd"}, {gFin, "global"},
+	} {
+		t.Run(tc.project+"/"+tc.pin, func(t *testing.T) {
+			r, g := newSJOwnerRig(t, gOps, tc.project)
+			r.aloneIn()
+			args, want := map[string]any{"cwd": r.recipient.CWD}, gOps
+			switch tc.pin {
+			case "project=":
+				args["project"] = gOps
+			case "global":
+				args["project"], want = "global", ""
+			default:
+				require.NoError(t, store.AddHostRepoMapping(r.ctx, r.db, "laptop", r.recipient.CWD, gOps))
+			}
+			r.wait()
+			before := r.state()
+
+			plain := dialAgent(t, r.ctx, g.url, "")
+			res := clNoticeCall(t, r.ctx, plain, "session_start", args)
+			require.False(t, res.IsError, resultText(t, res))
+			require.Empty(t, clNoticeTexts(res), "what waits is not this session's")
+			require.Equal(t, before, r.state(), "nothing is written to the other session")
+			id := lastStarted(t, r)
+			require.NotEqual(t, r.recipient.ID, id)
+			require.Equal(t, want, r.session(id).ProjectSlug)
+			// It is linked to the conversation in its directory, so it writes only
+			// what that conversation may.
+			if tc.project == gHR {
+				r.actsAs(plain, id, "its own")
+			} else {
+				require.Contains(t, r.refused(plain, "session_update", map[string]any{"findings": "elsewhere"}),
+					"this session holds content from "+tc.project)
+			}
+			require.Equal(t, before, r.state())
+
+			rnStarts(t, clNoticeTexts(clNoticeCall(t, r.ctx, r.own, "project_list", nil)), rnClaim, rnBoard)
+			if tc.project != gHR {
+				require.NotEmpty(t, r.refused(r.own, "tasks_add", map[string]any{"title": "step", "project": gOps}))
+			}
+		})
+	}
+}
+
+// lastStarted is the session started last.
+func lastStarted(t *testing.T, r *sjRig) string {
+	t.Helper()
+	var id string
+	require.NoError(t, r.db.QueryRowContext(r.ctx, `SELECT id FROM sessions WHERE NOT ambient ORDER BY created_at DESC, id DESC LIMIT 1`).Scan(&id))
+	return id
+}
+
+// With nothing pinned, or its own project, the session in the directory is
+// adopted as before, and stays in its project.
+func TestSessionStart_AdoptsWhereTheSessionIs(t *testing.T) {
+	for _, project := range []string{gHR, gFin} {
+		for _, pin := range []string{"nothing", "project=", "cwd"} {
+			t.Run(project+"/"+pin, func(t *testing.T) {
+				r, g := newSJOwnerRig(t, gOps, project)
+				r.aloneIn()
+				args := map[string]any{"cwd": r.recipient.CWD}
+				switch pin {
+				case "project=":
+					args["project"] = project
+				case "cwd":
+					require.NoError(t, store.AddHostRepoMapping(r.ctx, r.db, "laptop", r.recipient.CWD, project))
+				}
+				plain := dialAgent(t, r.ctx, g.url, "")
+				start := callJSON(t, r.ctx, plain, "session_start", args)
+				require.Equal(t, []any{r.recipient.ID, project, true}, []any{start["session_id"], start["project"], start["resumed"]})
+				require.Equal(t, project, r.session(r.recipient.ID).ProjectSlug)
+			})
+		}
+	}
+}

@@ -85,8 +85,8 @@ Off by default. See [Diary](/reference/console/#diary).
 
 **Explicit session** - a Seamless session opened by calling `session_start`.
 Without a `name`, the call adopts the calling agent's existing ambient session
-rather than opening a second one; a Claude Code or Codex agent that names a
-different project gets a separate session there instead.
+rather than opening a second one; a call that names a different project gets a
+separate session there instead.
 
 **Family** - a set of Seamless projects related by parent/child, so a child's
 briefing can carry the parent's memories and a sibling's recent findings.
