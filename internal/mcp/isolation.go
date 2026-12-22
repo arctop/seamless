@@ -203,7 +203,10 @@ func fenceBound(f store.Fence, state core.Isolation) string {
 // for, asking for read and write (askRefusal): a read-and-write grant between
 // confidential projects, a move for a sealed project or from an open home.
 // Into an open project or the global scope nothing is filed: a conversation
-// holding fenced content has no way back.
+// holding fenced content has no way back. Nor is anything for a compartment's
+// write into a plain member of its own family, which presents open to it: no
+// kind of request opens that (approval.KindFor), and the words promise none
+// (noGrantWriteRefusal).
 func (s *Server) fenceWrite(ctx context.Context, target string) error {
 	return s.fenceWriteKind(ctx, target, "")
 }
@@ -258,6 +261,9 @@ func (s *Server) fenceWriteQuietKind(ctx context.Context, target, kind string) e
 			return &fenceRefusal{reason: screening.RefusedFenceWrite, err: s.familyWriteRefusal(ctx, c, identified, cf, state, target)}
 		}
 		bound := fenceBound(cf, state)
+		if identified && state == core.IsolationConfidential && !tf.Facing(cf).FencesOutbound() {
+			return &fenceRefusal{reason: screening.RefusedFenceWrite, err: noGrantWriteRefusal(bound, cf, tf)}
+		}
 		if identified && state == core.IsolationConfidential {
 			return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("this conversation works in %s: "+
 				"it writes into another project only with the owner's read-and-write grant of it%s",
@@ -277,6 +283,27 @@ func (s *Server) fenceWriteQuietKind(ctx context.Context, target, kind string) e
 	}
 	return &fenceRefusal{reason: screening.RefusedFenceWrite, err: fmt.Errorf("%s: writes into it require a session bound to it%s",
 		subject, bindRemedy(target))}
+}
+
+// noGrantWriteRefusal is the refusal of a write out of a confidential home
+// (cf, named by bound) into a target (tf) that presents open to it. A grant
+// opens only a project that faces the home fenced (approval.KindFor), so
+// these words send the agent to no request: they say no grant opens the
+// write and where to write instead. Into a plain member of the home's own
+// family they add the way that works, from that member's side, which the
+// family fences guide states too.
+//
+// The clearance rule refuses most of these writes first; this is the one
+// left when an approval once cleared the home's content for the target, as a
+// grant from before the target was made a plain member did.
+func noGrantWriteRefusal(bound string, cf, tf store.Fence) error {
+	where := fmt.Sprintf("this conversation works in %s: no grant opens its writes into %s -- write in %s",
+		bound, projectWords(tf.Project), cf.Project)
+	if !cf.SameFamily(tf) {
+		return errors.New(where)
+	}
+	return fmt.Errorf("%s; a conversation working in %s can ask the owner for a read grant of %s and write there itself",
+		where, tf.Project, cf.Project)
 }
 
 // familyWriteRefusal is the refusal of a write out of a plain member of a

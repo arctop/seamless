@@ -13025,15 +13025,31 @@ compartment at that level.
 |---|---|---|---|
 | a plain member | another plain member | yes | yes |
 | a plain member | a compartment | only through a read grant you approve (a move, for a sealed one) | yes into a confidential one, and the answer leaves out its content; no into a sealed one |
-| a confidential compartment | a plain member | yes | only through a write grant you approve |
+| a confidential compartment | a plain member | yes | no, and no request opens it (two ways that work are below) |
 | a sealed compartment | a plain member | no | no |
 | a compartment | another compartment | only through a read grant you approve, never when either is sealed | only through a write grant you approve, never when either is sealed |
 | outside the family | a member | no (a grant or a move, as for any fenced project) | yes, unless the family or the compartment is sealed |
-| a member | outside the family | as the outside project's own fence allows, unless the family or the compartment is sealed | only through a [standing flow](#standing-flows) from a plain member, or a write grant you approve |
+| a member | outside the family | as the outside project's own fence allows, unless the family or the compartment is sealed | only through a [standing flow](#standing-flows) from a plain member, or, into a confidential project, a write grant you approve, never when the family or the compartment is sealed |
 
 The grants and moves are the [access requests](/concepts/project-isolation/#asking-for-access)
 the switch turns on, as `isolation.requests` does; without them there are
 none, and a cell that names only them reads no.
+
+**From a compartment into a plain member.** A grant opens only a project that
+is fenced against the one asking, and a plain member is open to its own
+compartments. So a conversation working in `example-vault` cannot write into
+`example-app`, and its `access_request` or `seam access request --write` for
+it is answered that there is nothing to request. Two ways work:
+
+- **Ask from the plain member.** A conversation working in `example-app` asks
+  for a read grant of `example-vault`. Once you approve it, that conversation
+  may write what it read there into `example-app`, and into no other plain
+  member.
+- **Fence the plain member for a while.** Make `example-app` a confidential
+  compartment, which is a tightening. Now the conversation in `example-vault`
+  can ask for a write grant of it. When the work is written, make
+  `example-app` plain again: that is a **release**, so its preview shows you
+  what the family can read once more, and it ends the grant.
 
 Plain members share as one project would: sibling findings in each other's
 briefings, and reads with an explicit `project=` across them. A compartment's
