@@ -13312,6 +13312,14 @@ the row while the feature is off. The startup log adds `family=`,
 `compartments=`, `control=`, `open=`, `open_read=` and `tighten=`, and
 `board_direct=true` for an entry that sets it.
 
+Naming a session does not borrow it. A call acts as a session in a member of
+the family only when its own tree already holds that member, whether it names
+the session with `session`, with `session_id` (on the tools that end a session
+or claim, change and release as one) or with `session_start`'s `name`. Any
+other call is refused before it writes anything, and what waits for that
+session still waits for it. Plain members count as one here: a tree working in
+one of them may name a session in another.
+
 ### Read-only reach: `open_read` {#read-only-reach-open_read}
 
 A project under `open_read` is read and never written. Use it for an account

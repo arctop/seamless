@@ -5,6 +5,8 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
+
+	"github.com/arctop/seamless/internal/access"
 )
 
 // The session= handle: a session binding carried by the call instead of the
@@ -67,30 +69,55 @@ type sessionHandleSlotKey struct{}
 type sessionHandleSlot struct {
 	b  binding
 	ok bool
+	// actor is the session a session_id= argument names, for a family-shaped
+	// account's call only (namedActor): judged beside the binding, never one.
+	actor   binding
+	actorOK bool
 }
 
 // sessionHandleMiddleware resolves a call's session= handle and binds the call
 // to it. A handle that names no session is refused before the handler runs:
 // naming a bad identity must fail, never fall through to whatever binding the
 // connection happens to have (the same rule resolveActor applies).
+//
+// The tools that act as a session also take it by ULID, as session_id=, which
+// outranks session= and the binding for whose act the call is (resolveSession,
+// resolveActor) and binds nothing. For a family-shaped account's call it is
+// resolved here too, so the one check of the call's process tree judges it with
+// the binding (familyBinding), before the handler. One that names no session
+// this account reaches is the handler's to refuse, in its own words.
 func (s *Server) sessionHandleMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		ref := argString(req, "session")
-		if ref == "" || s.cfg.DB == nil {
+		ref, actor := argString(req, "session"), ""
+		if access.FamilyShaped(ctx) {
+			actor = argString(req, "session_id")
+		}
+		if (ref == "" && actor == "") || s.cfg.DB == nil {
 			return next(ctx, req)
 		}
-		sess, ok, err := sessionByRef(ctx, s.cfg.DB, ref)
-		if err != nil {
-			return faultResult(req.Params.Name, err)
+		slot, planted := ctx.Value(sessionHandleSlotKey{}).(*sessionHandleSlot)
+		if !planted {
+			slot = &sessionHandleSlot{}
+			ctx = context.WithValue(ctx, sessionHandleSlotKey{}, slot)
 		}
-		if !ok {
-			return errResult(req.Params.Name, errSessionRefNotFound(ref))
+		if ref != "" {
+			sess, ok, err := sessionByRef(ctx, s.cfg.DB, ref)
+			if err != nil {
+				return faultResult(req.Params.Name, err)
+			}
+			if !ok {
+				return errResult(req.Params.Name, errSessionRefNotFound(ref))
+			}
+			slot.b, slot.ok = binding{sessionID: sess.ID, project: sess.ProjectSlug}, true
 		}
-		b := binding{sessionID: sess.ID, project: sess.ProjectSlug}
-		if slot, planted := ctx.Value(sessionHandleSlotKey{}).(*sessionHandleSlot); planted {
-			slot.b, slot.ok = b, true
-		} else {
-			ctx = context.WithValue(ctx, sessionHandleSlotKey{}, &sessionHandleSlot{b: b, ok: true})
+		if actor != "" {
+			sess, ok, err := sessionByID(ctx, s.cfg.DB, actor)
+			if err != nil {
+				return faultResult(req.Params.Name, err)
+			}
+			if ok {
+				slot.actor, slot.actorOK = binding{sessionID: sess.ID, project: sess.ProjectSlug}, true
+			}
 		}
 		return next(ctx, req)
 	}
@@ -103,6 +130,16 @@ func handleBinding(ctx context.Context) (binding, bool) {
 		return binding{}, false
 	}
 	return slot.b, true
+}
+
+// namedActor returns the session a family-shaped account's call names with
+// session_id=, when it names one the account may act as.
+func namedActor(ctx context.Context) (binding, bool) {
+	slot, ok := ctx.Value(sessionHandleSlotKey{}).(*sessionHandleSlot)
+	if !ok || !slot.actorOK {
+		return binding{}, false
+	}
+	return slot.actor, true
 }
 
 // statelessConnection reports whether this call's connection keeps no MCP
