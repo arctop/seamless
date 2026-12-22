@@ -262,7 +262,7 @@ func lkCheckIdentityValue(field, value string) error {
 
 // lkLockCols is the locks columns every reader scans, in lkScanLock's order.
 const lkLockCols = `id, name, refs, state, holder, held_since, lease_expires_at, created_by, account, created_at, updated_at,
-	kind, host, slots`
+	kind, host, slots, holder_run`
 
 // lkScanner is the Scan shared by *sql.Row and *sql.Rows.
 type lkScanner interface{ Scan(dest ...any) error }
@@ -278,7 +278,7 @@ func lkScanLock(sc lkScanner) (core.RepoLock, error) {
 		kind                string
 	)
 	if err := sc.Scan(&l.ID, &l.Name, &refs, &state, &l.Holder, &since, &until, &l.CreatedBy, &l.Account, &created, &updated,
-		&kind, &l.Host, &l.Slots); err != nil {
+		&kind, &l.Host, &l.Slots, &l.HolderRun); err != nil {
 		return core.RepoLock{}, err
 	}
 	l.State, l.Kind = core.RepoLockState(state), core.RepoLockKind(kind)
@@ -763,12 +763,31 @@ func AcquireRepoLock(ctx context.Context, db *sql.DB, id, sessionID string, leas
 	return AcquireRepoLockWaiting(ctx, db, id, sessionID, lease, now, false)
 }
 
-// AcquireRepoLockWaiting takes the lock for sessionID, or refreshes the lease of
-// the session already holding it (a heartbeat), stamping a lease that lapses at
-// now+lease. It is ClaimTask's compare-and-set: the write lands only on an
-// active lock that is
+// AcquireRepoLockWaiting is AcquireRepoLockAs for the session itself.
+func AcquireRepoLockWaiting(ctx context.Context, db *sql.DB, id, sessionID string, lease time.Duration, now time.Time, wait bool) (RepoLockAcquired, error) {
+	return AcquireRepoLockAs(ctx, db, id, core.RepoLockActor{Session: sessionID}, lease, now, wait)
+}
+
+// lkTakesOver reports whether who, a run with no place in the lock's queue,
+// takes over a hold its session has itself (held: the session's own hold, of no
+// run). A run started by a session that already holds the lock would otherwise
+// wait for its own session. One that was queued first keeps its place instead:
+// the session took the lock for something else, beside it.
+func lkTakesOver(l core.RepoLock, who core.RepoLockActor, held bool) bool {
+	return held && who.Run != "" && l.PlaceOf(who) == 0
+}
+
+// AcquireRepoLockAs takes the lock for who, or refreshes the lease of the hold
+// who already has (a heartbeat), stamping a lease that lapses at now+lease. A
+// session and each of its runs hold and wait apart (core.RepoLockActor): one
+// run's hold is never another's heartbeat, so two runs of one session take the
+// lock one after the other. The one exception is a run started while its
+// session holds the lock itself, which takes that hold over (lkTakesOver).
 //
-//	(a) held by sessionID (a heartbeat; its held_since stays), or
+// It is ClaimTask's compare-and-set: the write lands only on an active lock
+// that is
+//
+//	(a) held by who (a heartbeat; its held_since stays), or
 //	(b) free (holder ''), or
 //	(c) held by a hold that is not live -- no lease stamped, or a lapsed one
 //	    (lease_expires_at <= now): a take from a dead holder.
@@ -790,8 +809,8 @@ func AcquireRepoLock(ctx context.Context, db *sql.DB, id, sessionID string, leas
 // error). Otherwise it returns ErrRepoLockRequested (a declaration waiting for
 // the owner, which nobody queues for) or ErrRepoLockNotFound. lease must be
 // positive and at most the ceiling (ErrRepoLockLease).
-func AcquireRepoLockWaiting(ctx context.Context, db *sql.DB, id, sessionID string, lease time.Duration, now time.Time, wait bool) (RepoLockAcquired, error) {
-	if sessionID == "" {
+func AcquireRepoLockAs(ctx context.Context, db *sql.DB, id string, who core.RepoLockActor, lease time.Duration, now time.Time, wait bool) (RepoLockAcquired, error) {
+	if who.Session == "" {
 		return RepoLockAcquired{}, errors.New("store.AcquireRepoLock: empty session id")
 	}
 	if lease <= 0 || lease > core.MaxClaimLease {
@@ -821,30 +840,37 @@ func AcquireRepoLockWaiting(ctx context.Context, db *sql.DB, id, sessionID strin
 		return RepoLockAcquired{Lock: prior}, fmt.Errorf("store.AcquireRepoLock: %w: lock %q", ErrRepoLockRequested, id)
 	}
 	if prior.IsHost() {
-		return lhAcquire(ctx, tx, prior, sessionID, lease, now, wait)
+		return lhAcquire(ctx, tx, prior, who, lease, now, wait)
 	}
-	position := slices.Index(prior.Waiters, sessionID) + 1
-	if prior.Holder != sessionID {
+	position := prior.PlaceOf(who)
+	// mine is a hold this acquire refreshes; priorRun is the run it is under,
+	// which is who's, or none where who takes its session's own hold over.
+	priorRun := who.Run
+	mine := prior.Holder == who.Session && prior.HolderRun == who.Run
+	if !mine && lkTakesOver(prior, who, prior.Holder == who.Session && prior.HolderRun == "") {
+		mine, priorRun = true, ""
+	}
+	if !mine {
 		held := prior.HoldLive(now)
-		if held || (len(prior.Waiters) > 0 && prior.Waiters[0] != sessionID) {
-			return lqRefuseOrQueue(ctx, tx, prior, sessionID, position, held, wait, now)
+		if held || (len(prior.Waiters) > 0 && prior.Waiters[0] != who) {
+			return lqRefuseOrQueue(ctx, tx, prior, who, position, held, wait, now)
 		}
 	}
 	nowStr := core.FormatTime(now.UTC())
 	expStr := core.FormatTime(now.Add(lease).UTC())
-	// SET reads the row as it was, so held_since stays only for the session
-	// that already holds it.
+	// SET reads the row as it was, so held_since stays only for the holder
+	// that already has it.
 	res, err := tx.ExecContext(ctx, `
 		UPDATE repo_locks
-		   SET holder = ?, lease_expires_at = ?, updated_at = ?,
-		       held_since = CASE WHEN holder = ? AND held_since IS NOT NULL THEN held_since ELSE ? END
+		   SET holder = ?, holder_run = ?, lease_expires_at = ?, updated_at = ?,
+		       held_since = CASE WHEN holder = ? AND holder_run = ? AND held_since IS NOT NULL THEN held_since ELSE ? END
 		 WHERE id = ? AND state = 'active'
 		   AND (
-		          holder = ?
+		          (holder = ? AND holder_run = ?)
 		       OR holder = ''
 		       OR lease_expires_at IS NULL
 		       OR lease_expires_at <= ?)`,
-		sessionID, expStr, nowStr, sessionID, nowStr, id, sessionID, nowStr)
+		who.Session, who.Run, expStr, nowStr, who.Session, priorRun, nowStr, id, who.Session, priorRun, nowStr)
 	if err != nil {
 		return RepoLockAcquired{}, fmt.Errorf("store.AcquireRepoLock: %w", err)
 	}
@@ -861,17 +887,18 @@ func AcquireRepoLockWaiting(ctx context.Context, db *sql.DB, id, sessionID strin
 	}
 	// The head that took the lock leaves the queue: a grant is an ordinary
 	// hold, and its holder waits for nothing.
-	if err := lqLeave(ctx, tx, id, sessionID); err != nil {
+	if err := lqLeave(ctx, tx, id, who); err != nil {
 		return RepoLockAcquired{}, fmt.Errorf("store.AcquireRepoLock: %w", err)
 	}
 	// Only a take from a real prior holder counts as a reclaim: a free lock
 	// was taken from nobody. The holder it was taken from hears of it once
-	// (ClaimLostReclaimed), as a task claim's does.
-	reclaimed := prior.Holder != "" && prior.Holder != sessionID
+	// (ClaimLostReclaimed), as a task claim's does -- its own session, when the
+	// lapsed hold was another of its runs'.
+	reclaimed := prior.Holder != "" && !mine
 	if reclaimed {
 		if err := RecordClaimNotice(ctx, tx, ClaimNotice{
 			SessionID: prior.Holder, Kind: ClaimResourceLock, ResourceID: id, Label: prior.Name,
-			NewHolder: sessionID, Reason: ClaimLostReclaimed, LeaseExpiresAt: prior.LeaseExpiresAt, LostAt: now,
+			NewHolder: who.Session, Reason: ClaimLostReclaimed, LeaseExpiresAt: prior.LeaseExpiresAt, LostAt: now,
 		}); err != nil {
 			return RepoLockAcquired{}, fmt.Errorf("store.AcquireRepoLock: %w", err)
 		}
@@ -886,7 +913,7 @@ func AcquireRepoLockWaiting(ctx context.Context, db *sql.DB, id, sessionID strin
 	if err := tx.Commit(); err != nil {
 		return RepoLockAcquired{}, fmt.Errorf("store.AcquireRepoLock: commit: %w", err)
 	}
-	out := RepoLockAcquired{Lock: updated, Heartbeat: prior.Holder == sessionID, Reclaimed: reclaimed}
+	out := RepoLockAcquired{Lock: updated, Heartbeat: mine, Reclaimed: reclaimed}
 	if reclaimed {
 		out.PriorHolder = prior.Holder
 	}
@@ -914,13 +941,18 @@ func lkAcquireRefusal(ctx context.Context, db *sql.DB, id string, now time.Time)
 		ErrRepoLockHeld, id)
 }
 
-// ReleaseRepoLock lets go of a lock sessionID holds, live or lapsed, leaving it
-// free; the head of its queue takes it next. Only the holder may
-// (ErrRepoLockNotHolder: a session that only waits for the lock leaves its
-// queue with LeaveRepoLockQueue instead); ErrRepoLockNotFound when the id
-// names no lock.
+// ReleaseRepoLock is ReleaseRepoLockAs for the session itself.
 func ReleaseRepoLock(ctx context.Context, db *sql.DB, id, sessionID string, now time.Time) (core.RepoLock, error) {
-	if sessionID == "" {
+	return ReleaseRepoLockAs(ctx, db, id, core.RepoLockActor{Session: sessionID}, now)
+}
+
+// ReleaseRepoLockAs lets go of who's own hold of the lock, live or lapsed,
+// leaving it free; the head of its queue takes it next. Only the holder may
+// (ErrRepoLockNotHolder: one that only waits for the lock leaves its queue
+// with LeaveRepoLockQueueAs instead), and a session's hold is not its run's:
+// neither ends the other's. ErrRepoLockNotFound when the id names no lock.
+func ReleaseRepoLockAs(ctx context.Context, db *sql.DB, id string, who core.RepoLockActor, now time.Time) (core.RepoLock, error) {
+	if who.Session == "" {
 		return core.RepoLock{}, errors.New("store.ReleaseRepoLock: empty session id")
 	}
 	tx, err := db.BeginTx(ctx, nil)
@@ -929,9 +961,9 @@ func ReleaseRepoLock(ctx context.Context, db *sql.DB, id, sessionID string, now 
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 	res, err := tx.ExecContext(ctx, `
-		UPDATE repo_locks SET holder = '', held_since = NULL, lease_expires_at = NULL, updated_at = ?
-		 WHERE id = ? AND holder = ? AND state = 'active'`,
-		core.FormatTime(now.UTC()), id, sessionID)
+		UPDATE repo_locks SET holder = '', holder_run = '', held_since = NULL, lease_expires_at = NULL, updated_at = ?
+		 WHERE id = ? AND holder = ? AND holder_run = ? AND state = 'active'`,
+		core.FormatTime(now.UTC()), id, who.Session, who.Run)
 	if err != nil {
 		return core.RepoLock{}, fmt.Errorf("store.ReleaseRepoLock: %w", err)
 	}
@@ -941,7 +973,7 @@ func ReleaseRepoLock(ctx context.Context, db *sql.DB, id, sessionID string, now 
 	}
 	// A host lock's hold is a repo_lock_holds row instead; a lock is only ever
 	// one kind, so at most one of the two writes lands.
-	hn, err := lhRelease(ctx, tx, id, sessionID, now)
+	hn, err := lhRelease(ctx, tx, id, who, now)
 	if err != nil {
 		return core.RepoLock{}, fmt.Errorf("store.ReleaseRepoLock: %w", err)
 	}
@@ -949,7 +981,7 @@ func ReleaseRepoLock(ctx context.Context, db *sql.DB, id, sessionID string, now 
 	if n > 0 {
 		// A holder waits for nothing: a place it kept would put it in the
 		// queue behind its own release.
-		if err := lqLeave(ctx, tx, id, sessionID); err != nil {
+		if err := lqLeave(ctx, tx, id, who); err != nil {
 			return core.RepoLock{}, fmt.Errorf("store.ReleaseRepoLock: %w", err)
 		}
 	}
@@ -964,7 +996,7 @@ func ReleaseRepoLock(ctx context.Context, db *sql.DB, id, sessionID string, now 
 		return core.RepoLock{}, fmt.Errorf("store.ReleaseRepoLock: commit: %w", err)
 	}
 	if n == 0 {
-		return cur, fmt.Errorf("store.ReleaseRepoLock: %w: lock %q, session %q", ErrRepoLockNotHolder, id, sessionID)
+		return cur, fmt.Errorf("store.ReleaseRepoLock: %w: lock %q, session %q", ErrRepoLockNotHolder, id, who.Session)
 	}
 	return cur, nil
 }
@@ -1015,8 +1047,8 @@ func lkForceReleaseOnce(ctx context.Context, db *sql.DB, id string, now time.Tim
 	// Conditioned on the holder just read, so the prior holder reported is
 	// exactly the hold this write ended.
 	res, err := tx.ExecContext(ctx, `
-		UPDATE repo_locks SET holder = '', held_since = NULL, lease_expires_at = NULL, updated_at = ?
-		 WHERE id = ? AND holder = ?`, core.FormatTime(now.UTC()), id, cur.Holder)
+		UPDATE repo_locks SET holder = '', holder_run = '', held_since = NULL, lease_expires_at = NULL, updated_at = ?
+		 WHERE id = ? AND holder = ? AND holder_run = ?`, core.FormatTime(now.UTC()), id, cur.Holder, cur.HolderRun)
 	if err != nil {
 		return RepoLockForceReleased{}, false, fmt.Errorf("store.ForceReleaseRepoLock: %w", err)
 	}
@@ -1060,7 +1092,7 @@ func ReleaseRepoLocksForSession(ctx context.Context, db *sql.DB, sessionID strin
 	}
 	defer func() { _ = tx.Rollback() }() // no-op after Commit
 	res, err := tx.ExecContext(ctx, `
-		UPDATE repo_locks SET holder = '', held_since = NULL, lease_expires_at = NULL, updated_at = ?
+		UPDATE repo_locks SET holder = '', holder_run = '', held_since = NULL, lease_expires_at = NULL, updated_at = ?
 		 WHERE holder = ?`, core.FormatTime(now.UTC()), sessionID)
 	if err != nil {
 		return 0, fmt.Errorf("store.ReleaseRepoLocksForSession: %w", err)
@@ -1122,7 +1154,7 @@ func ReleaseReapedRepoLocks(ctx context.Context, db *sql.DB, sessionID string, n
 	released := 0
 	for _, l := range held {
 		res, err := tx.ExecContext(ctx, `
-			UPDATE repo_locks SET holder = '', held_since = NULL, lease_expires_at = NULL, updated_at = ?
+			UPDATE repo_locks SET holder = '', holder_run = '', held_since = NULL, lease_expires_at = NULL, updated_at = ?
 			 WHERE id = ? AND `+lkLapsedHoldOf, nowStr, l.ID, sessionID, nowStr)
 		if err != nil {
 			return 0, fmt.Errorf("%s: %w", op, err)

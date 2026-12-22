@@ -29,7 +29,16 @@ func lqWaiters(t *testing.T, db *sql.DB, id string) []string {
 	l, ok, err := RepoLockByID(context.Background(), db, id)
 	require.NoError(t, err)
 	require.True(t, ok)
-	return l.Waiters
+	return lqSessions(l)
+}
+
+// lqSessions lists the sessions of a lock's queue, in order.
+func lqSessions(l core.RepoLock) []string {
+	var out []string
+	for _, w := range l.Waiters {
+		out = append(out, w.Session)
+	}
+	return out
 }
 
 // lqNow is a clock near the wall clock: the readers with no now of their own
@@ -102,7 +111,7 @@ func TestRepoLockQueue_GrantsInArrivalOrder(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, took.Queued)
 	require.Equal(t, b, took.Lock.Holder, "the head takes it: an ordinary hold")
-	require.Equal(t, []string{c}, took.Lock.Waiters, "and leaves the queue")
+	require.Equal(t, []string{c}, lqSessions(took.Lock), "and leaves the queue")
 
 	_, err = ReleaseRepoLock(ctx, db, l.ID, b, now.Add(7*time.Second))
 	require.NoError(t, err)
@@ -209,7 +218,7 @@ func TestRepoLockQueue_PlacesEndWithTheirSession(t *testing.T) {
 	cur, left, err := LeaveRepoLockQueue(ctx, db, l.ID, b, now)
 	require.NoError(t, err)
 	require.True(t, left)
-	require.Equal(t, []string{c}, cur.Waiters)
+	require.Equal(t, []string{c}, lqSessions(cur))
 	_, left, err = LeaveRepoLockQueue(ctx, db, l.ID, b, now)
 	require.NoError(t, err)
 	require.False(t, left, "no place, nothing left")
@@ -261,7 +270,7 @@ func TestRepoLockQueue_EveryReaderFillsWaiters(t *testing.T) {
 	require.NoError(t, err)
 	resolved, _, err := ResolveRepoLock(ctx, db, lkAliases(t, id), "main")
 	require.NoError(t, err)
-	for _, got := range [][]string{byID.Waiters, listed[0].Waiters, mine[0].Waiters, resolved.Waiters} {
+	for _, got := range [][]string{lqSessions(byID), lqSessions(listed[0]), lqSessions(mine[0]), lqSessions(resolved)} {
 		require.Equal(t, []string{b}, got)
 	}
 }

@@ -121,6 +121,10 @@ and asks again every few seconds until the lock is the session's:
   or is no longer live, so a killed or interrupted wait never blocks the
   sessions behind it. A waiter that asks again after losing its place joins at
   the back.
+- **A daemon that cannot answer has refused nothing.** While it restarts, or is
+  too loaded to read what it needs, a wait asks again, a little longer apart
+  each time, and says so once on stderr. Its place is kept when the daemon is
+  back within those two minutes.
 - **The grant is an ordinary hold.** The head takes the lock with its next
   attempt, with a lease of its own, and leaves the queue; every other surface
   sees an ordinary holder.
@@ -227,6 +231,15 @@ seam lock run --name land -- ./scripts/land.sh
   line on stderr while its place stays the same:
   `seam lock run: waiting for HOST example-host gate: busy, 1 of 1 slots held, 2 waiting (number 1)`.
   `--timeout 10m` gives up after ten minutes.
+- **It rides out a restart.** A run asks a daemon that stopped answering again
+  until the timeout, and keeps its place in the queue as any wait does. A
+  daemon it cannot reach at all from the start fails it after 30 seconds.
+- **Runs take turns, one session's too.** Each run has a hold and a place of its
+  own. Two runs an agent starts side by side in a one-slot lock run one after
+  the other, and neither's end frees the lock under the other. For the same
+  reason `locks_release` from the session leaves a run's hold to the run. A
+  run started while its session holds the lock itself (`seam lock acquire`)
+  takes that hold over and releases it at its end.
 - **It holds the lock while the command runs**, refreshing the hold every
   quarter of its lease (`--lease`, two minutes by default), and releases it
   when the command ends. A run killed outright stops refreshing, so its hold
@@ -234,8 +247,8 @@ seam lock run --name land -- ./scripts/land.sh
 - **It exits with the command's status**, or 128 plus the signal's number when
   a signal ended the command, and prints nothing of its own. A failure of the
   lock itself - no such lock, the feature off, a declaration still waiting for
-  the owner, the timeout, a daemon that does not answer - exits 75 with one
-  `seam lock run:` line on stderr, and the command never runs.
+  the owner, the timeout, a daemon that is not there - exits 75 with a
+  `seam lock run:` line on stderr saying why, and the command never runs.
 - **Signals reach the command.** The command runs in a process group of its
   own, and SIGINT, SIGTERM and SIGHUP are passed on to that group.
 - **Nested runs pass through.** The command's environment carries

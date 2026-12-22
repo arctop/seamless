@@ -239,10 +239,10 @@ var viewExempt = map[string]string{
 	// handle hides. A waiter in a hidden project is a session id the console
 	// resolves through the filtered sessions view, which names no hidden
 	// session, and it is judged by its place alone (store.lqLapsedWaiter).
-	"repo_lock_waiters": "the sessions queued for a repo lock: a lock id, a session id and two times; no project column and no free text, about no project",
+	"repo_lock_waiters": "the sessions queued for a repo lock: a lock id, a session id, the id of the run that waits, and two times; no project column and no free text, about no project",
 	// A host lock's holds (migration 070): a holder is a session id, as a repo
 	// lock's is, resolved by the console through the filtered sessions view.
-	"repo_lock_holds": "the sessions holding a host lock: a lock id, a session id and two times; no project column and no free text, about no project",
+	"repo_lock_holds": "the sessions holding a host lock: a lock id, a session id, the id of the run that holds it, and two times; no project column and no free text, about no project",
 	// The landing queue (migration 071): an entry's submitter and taker are
 	// session ids, resolved by the console through the filtered sessions
 	// view; its task id is shown only where the filtered tasks view reads it.

@@ -295,11 +295,11 @@ func TestRepoLockLine(t *testing.T) {
 	held := base
 	held.Holder, held.HeldSince, held.LeaseExpiresAt = "S", ago(12*time.Minute+59*time.Second), in(time.Minute)
 	queued := held
-	queued.Waiters = []string{"W1", "W2"}
+	queued.Waiters = []core.RepoLockActor{{Session: "W1"}, {Session: "W2"}}
 	lapsed := base
 	lapsed.Holder, lapsed.HeldSince, lapsed.LeaseExpiresAt = "S", ago(time.Hour), ago(time.Second)
 	freeQueue := base
-	freeQueue.Waiters = []string{"W1"}
+	freeQueue.Waiters = []core.RepoLockActor{{Session: "W1"}}
 	for _, tc := range []struct {
 		name string
 		l    core.RepoLock

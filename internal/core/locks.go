@@ -97,11 +97,21 @@ func LockHost(host string) (string, error) {
 	return h, nil
 }
 
-// RepoLockHold is one session's hold of a host lock. A hold is live only while
-// its lease has not run out (Live); a lapsed hold stays its holder's until
-// another session takes a slot.
+// RepoLockActor is who holds a lock or waits for it: a session, and the run of
+// `seam lock run` that acts for it. One session may have several runs at once,
+// each with a hold or a place of its own, so two commands of one session never
+// share a slot and one ending never frees the lock under the other. Run is ""
+// for the session itself (locks_acquire, `seam lock acquire`).
+type RepoLockActor struct {
+	Session string `json:"session"`
+	Run     string `json:"run,omitempty"`
+}
+
+// RepoLockHold is one hold of a host lock: a session's own, or one of its
+// runs'. A hold is live only while its lease has not run out (Live); a lapsed
+// hold stays its holder's until someone else takes a slot.
 type RepoLockHold struct {
-	Session        string    `json:"session"`
+	RepoLockActor
 	HeldSince      time.Time `json:"heldSince"`
 	LeaseExpiresAt time.Time `json:"leaseExpiresAt"`
 }
@@ -158,23 +168,26 @@ type RepoLock struct {
 	// with one '*' (refs/tags/v*), each one valid under ValidRepoLockRef.
 	Refs  []string      `json:"refs"`
 	State RepoLockState `json:"state"`
-	// Holder is the holding session's ULID, "" when free. HeldSince is when
+	// Holder is the holding session's ULID, "" when free, and HolderRun the
+	// run of its that holds the lock (RepoLockActor). HeldSince is when
 	// that hold began and LeaseExpiresAt when it lapses; both are nil when the
 	// lock is free. A hold whose lease has lapsed still names its holder until
 	// someone takes the lock or the holder releases it (HoldLive says which).
 	Holder         string     `json:"holder,omitempty"`
+	HolderRun      string     `json:"holderRun,omitempty"`
 	HeldSince      *time.Time `json:"heldSince,omitempty"`
 	LeaseExpiresAt *time.Time `json:"leaseExpiresAt,omitempty"`
-	// Waiters are the sessions queued for the lock, as session ULIDs in
-	// arrival order with the head first; empty when nobody waits. A surface
-	// shows len(Waiters) as the queue's length and Waiters[0] as the next
-	// waiter, naming a waiter only where it may name a holder.
+	// Waiters are the places in the lock's queue, in arrival order with the
+	// head first; empty when nobody waits. A session has one for itself and
+	// one for each of its runs that waits. A surface shows len(Waiters) as the
+	// queue's length and NextWaiter as the next, naming a waiter only where it
+	// may name a holder.
 	//
 	// It holds only the waiters a grant could still reach: a waiter keeps its
 	// place only while it asks again within RepoLockWaitLease, so one whose
 	// place lapsed leaves the list, as does one whose session ended or is no
 	// longer live (Session.LiveAsOf).
-	Waiters []string `json:"waiters,omitempty"`
+	Waiters []RepoLockActor `json:"waiters,omitempty"`
 	// CreatedBy is the declaring session's ULID, "" when the declaration named
 	// no session; Account is the restricted account that declared it, "" for
 	// the owner principal.
@@ -224,26 +237,28 @@ func (l RepoLock) Full(now time.Time) bool {
 	return len(l.LiveHolds(now)) >= max(l.Slots, 1)
 }
 
-// HoldOf is session's hold of a host lock, live or lapsed; ok is false when it
+// HoldOf is who's own hold of a host lock, live or lapsed; ok is false when it
 // holds none (and for a repo lock, whose hold is Holder).
-func (l RepoLock) HoldOf(session string) (RepoLockHold, bool) {
+func (l RepoLock) HoldOf(who RepoLockActor) (RepoLockHold, bool) {
 	for _, h := range l.Holds {
-		if h.Session == session {
+		if h.RepoLockActor == who {
 			return h, true
 		}
 	}
 	return RepoLockHold{}, false
 }
 
-// HeldBy reports whether session holds the lock live at now: its host lock
-// hold, or a repo lock's one hold.
+// PlaceOf is who's 1-based place in the lock's queue, 0 for none.
+func (l RepoLock) PlaceOf(who RepoLockActor) int { return slices.Index(l.Waiters, who) + 1 }
+
+// HeldBy reports whether session holds the lock live at now, itself or in one
+// of its runs: a host lock's hold, or a repo lock's one hold.
 func (l RepoLock) HeldBy(session string, now time.Time) bool {
 	if session == "" || l.State != RepoLockActive {
 		return false
 	}
 	if l.IsHost() {
-		h, ok := l.HoldOf(session)
-		return ok && h.Live(now)
+		return slices.ContainsFunc(l.Holds, func(h RepoLockHold) bool { return h.Session == session && h.Live(now) })
 	}
 	return l.Holder == session && l.HoldLive(now)
 }
@@ -312,13 +327,13 @@ const DefaultRepoLockName = "main"
 // blocks a free lock for the sessions behind it.
 const RepoLockWaitLease = 2 * time.Minute
 
-// NextWaiter is the head of the lock's queue, the one session that may take
+// NextWaiter is the session at the head of the lock's queue, whose place takes
 // the lock next while anyone waits; "" when nobody waits.
 func (l RepoLock) NextWaiter() string {
 	if len(l.Waiters) == 0 {
 		return ""
 	}
-	return l.Waiters[0]
+	return l.Waiters[0].Session
 }
 
 // maxRepoLockName bounds a lock's name.

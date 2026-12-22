@@ -81,7 +81,28 @@ func lkCheckout(dir string) (map[string]any, error) {
 // repo locks switched off there, or a server that predates them -- is said in
 // those words, found by asking tools/list rather than by reading the error.
 func lkCall(ctx context.Context, cli *mcpclient.Client, tool string, args map[string]any) (map[string]any, string, error) {
-	text, err := callToolRaw(ctx, cli, tool, args)
+	return lkCallRun(ctx, cli, tool, args, "")
+}
+
+// lockRunMetaKey is the _meta key under which a `seam lock run` names itself on
+// its acquires and releases (internal/mcp's LockRunMetaKey; call_catalog_test
+// holds the two equal).
+const lockRunMetaKey = "seamless/lock_run"
+
+// lkCallRun is lkCall for the run of `seam lock run` named run ("" for none):
+// the daemon keeps its hold and its place apart from its session's other runs'.
+// An error that is the daemon's fault rather than its answer is marked as one
+// (isFault).
+func lkCallRun(ctx context.Context, cli *mcpclient.Client, tool string, args map[string]any, run string) (map[string]any, string, error) {
+	var meta map[string]any
+	if run != "" {
+		meta = map[string]any{lockRunMetaKey: run}
+	}
+	callCtx, status := withCallStatus(ctx)
+	_, text, err := callToolMeta(callCtx, cli, tool, args, meta)
+	if err = markFault(err, status.Load()); isFault(err) {
+		return nil, "", err
+	}
 	if err != nil {
 		if off := lkServed(ctx, cli, tool); off != nil {
 			return nil, "", off

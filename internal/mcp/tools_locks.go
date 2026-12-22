@@ -56,6 +56,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
+	"github.com/oklog/ulid/v2"
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
@@ -67,6 +68,41 @@ import (
 // lkDefaultLease is how long a hold lasts before it lapses, unless the caller
 // asks for another lease (lease_seconds), as tasks_claim's default.
 const lkDefaultLease = 15 * time.Minute
+
+// LockRunMetaKey is the _meta key under which `seam lock run` names itself on
+// its acquires and releases: a ULID it mints, one per run. A session's runs
+// hold and wait apart by it (core.RepoLockActor). It is _meta and not an
+// argument because no agent ever passes one, and because a daemon that
+// predates it ignores it where it would refuse an unknown argument.
+const LockRunMetaKey = "seamless/lock_run"
+
+// lkErrResult is faultResult for a lock tool. The store's failure to answer also
+// says so, so it never reads as a refusal: a lock that could not be read is not
+// a missing one.
+func lkErrResult(tool string, err error) (*mcp.CallToolResult, error) {
+	if store.IsFault(err) {
+		err = fmt.Errorf("the lock registry could not be read or written just now, which says nothing about the lock: "+
+			"ask again: %w", err)
+	}
+	return faultResult(tool, err)
+}
+
+// lkRun reads the run a hold or a release acts for (LockRunMetaKey), "" when
+// the call names none: the session itself.
+func lkRun(req mcp.CallToolRequest) (string, error) {
+	if req.Params.Meta == nil {
+		return "", nil
+	}
+	raw, ok := req.Params.Meta.AdditionalFields[LockRunMetaKey]
+	if !ok {
+		return "", nil
+	}
+	run, _ := raw.(string)
+	if _, err := ulid.ParseStrict(run); err != nil {
+		return "", fmt.Errorf("invalid _meta %s: it names a run of seam lock run by the ULID the run minted", LockRunMetaKey)
+	}
+	return run, nil
+}
 
 // lkToolSpec pairs one lock tool's definition with its handler.
 type lkToolSpec struct {
@@ -662,6 +698,17 @@ func (v *lkSeer) sessionWords(id string) string {
 	return "another session"
 }
 
+// holderWords is sessionWords for a holder, saying where the caller may read
+// the session that one of its runs holds the lock: a session refused at its own
+// run's hold would otherwise read that it waits for itself.
+func (v *lkSeer) holderWords(who core.RepoLockActor) string {
+	words := v.sessionWords(who.Session)
+	if shown, err := v.session(who.Session); err == nil && shown.shown && who.Run != "" {
+		words += " in a `seam lock run`"
+	}
+	return words
+}
+
 // lkPlaceWords is the caller's own place in a lock's queue, for a refusal.
 func lkPlaceWords(position int) string {
 	if position > 0 {
@@ -686,7 +733,7 @@ func (v *lkSeer) lkHeldRefusal(l core.RepoLock, position int, now time.Time) err
 		queue = fmt.Sprintf("; %d %s for it and %s", len(l.Waiters), lkSessionsWait(len(l.Waiters)), lkPlaceWords(position))
 	}
 	return fmt.Errorf("%w: %s is held by %s%s; wait for its release or for the lease to lapse%s",
-		store.ErrRepoLockHeld, l.Title(), v.sessionWords(l.Holder), when, queue)
+		store.ErrRepoLockHeld, l.Title(), v.holderWords(core.RepoLockActor{Session: l.Holder, Run: l.HolderRun}), when, queue)
 }
 
 // lhFullRefusal is an acquire of a host lock refused because every slot is
@@ -698,7 +745,7 @@ func (v *lkSeer) lhFullRefusal(l core.RepoLock, position int, now time.Time) err
 	others := 0
 	for _, h := range live {
 		if who, err := v.session(h.Session); err == nil && who.shown {
-			named = append(named, "session "+who.name)
+			named = append(named, v.holderWords(h.RepoLockActor))
 		} else {
 			others++
 		}
@@ -804,7 +851,7 @@ func (s *Server) lkEvent(ctx context.Context, sessionID, lockID string, payload 
 func (s *Server) lkHandleList(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	locks, err := s.lkListed(ctx, req)
 	if err != nil {
-		return errResult("locks_list", err)
+		return lkErrResult("locks_list", err)
 	}
 	now := time.Now().UTC()
 	seer := s.lkSeer(ctx)
@@ -816,7 +863,7 @@ func (s *Server) lkHandleList(ctx context.Context, req mcp.CallToolRequest) (*mc
 		}
 		j, err := seer.lkJSON(l, now)
 		if err != nil {
-			return errResult("locks_list", err)
+			return lkErrResult("locks_list", err)
 		}
 		out = append(out, j)
 	}
@@ -1195,9 +1242,13 @@ func lkLease(req mcp.CallToolRequest) (time.Duration, error) {
 }
 
 func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	target, aliases, err := s.lkTarget(ctx, req)
+	run, err := lkRun(req)
 	if err != nil {
 		return errResult("locks_acquire", err)
+	}
+	target, aliases, err := s.lkTarget(ctx, req)
+	if err != nil {
+		return lkErrResult("locks_acquire", err)
 	}
 	if err := s.lhFromElsewhere(ctx, target); err != nil {
 		return errResult("locks_acquire", err)
@@ -1209,7 +1260,7 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 	wait := argBool(req, "wait", false)
 	sessionID, ok, err := s.lkActor(ctx, req)
 	if err != nil {
-		return errResult("locks_acquire", err)
+		return lkErrResult("locks_acquire", err)
 	}
 	if !ok {
 		return errResult("locks_acquire", errors.New("no active session to hold the lock as: start a session "+
@@ -1225,7 +1276,8 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 		}
 	}
 	seer := s.lkSeer(ctx)
-	got, err := store.AcquireRepoLockWaiting(ctx, s.cfg.DB, target.ID, sessionID, lease, now, wait)
+	who := core.RepoLockActor{Session: sessionID, Run: run}
+	got, err := store.AcquireRepoLockAs(ctx, s.cfg.DB, target.ID, who, lease, now, wait)
 	switch {
 	case errors.Is(err, store.ErrRepoLockHeld) && (got.Lock.Holder != "" || got.Lock.IsHost()):
 		return errResult("locks_acquire", seer.lkHeldRefusal(got.Lock, got.Position, now))
@@ -1235,10 +1287,10 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 		return errResult("locks_acquire", fmt.Errorf("%w: %s is a declaration the owner has not approved yet",
 			store.ErrRepoLockRequested, target.Title()))
 	case err != nil:
-		return errResult("locks_acquire", err)
+		return lkErrResult("locks_acquire", err)
 	}
 	if got.Queued {
-		return s.lkQueuedAnswer(ctx, seer, target, got, sessionID, now)
+		return s.lkQueuedAnswer(ctx, seer, target, got, who, now)
 	}
 	// Every checkout seen is recorded on the lock it holds, so it keeps the
 	// lock when its origin changes -- the owner principal's checkouts only, as
@@ -1265,7 +1317,7 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 	s.lkEvent(ctx, sessionID, got.Lock.ID, payload)
 	j, err := seer.lkJSON(got.Lock, now)
 	if err != nil {
-		return errResult("locks_acquire", err)
+		return lkErrResult("locks_acquire", err)
 	}
 	out := map[string]any{"lock": j, "acquired": true, "heartbeat": got.Heartbeat, "reclaimed": got.Reclaimed}
 	if got.Reclaimed {
@@ -1277,19 +1329,19 @@ func (s *Server) lkHandleAcquire(ctx context.Context, req mcp.CallToolRequest) (
 	return jsonResult(out)
 }
 
-// lkQueuedAnswer is an acquire with wait that did not take the lock: the
-// session holds a place in its queue, at position, until place_until unless it
-// asks again. Joining is an event; keeping a place is not (a waiter asks every
-// few seconds).
-func (s *Server) lkQueuedAnswer(ctx context.Context, seer *lkSeer, target core.RepoLock, got store.RepoLockAcquired, sessionID string,
+// lkQueuedAnswer is an acquire with wait that did not take the lock: who holds
+// a place in its queue, at position, until place_until unless it asks again.
+// Joining is an event; keeping a place is not (a waiter asks every few
+// seconds).
+func (s *Server) lkQueuedAnswer(ctx context.Context, seer *lkSeer, target core.RepoLock, got store.RepoLockAcquired, who core.RepoLockActor,
 	now time.Time) (*mcp.CallToolResult, error) {
-	if !slices.Contains(target.Waiters, sessionID) {
-		s.lkEvent(ctx, sessionID, got.Lock.ID,
+	if target.PlaceOf(who) == 0 {
+		s.lkEvent(ctx, who.Session, got.Lock.ID,
 			map[string]any{"action": core.RepoLockActionQueued, "name": got.Lock.Name, "position": got.Position})
 	}
 	j, err := seer.lkJSON(got.Lock, now)
 	if err != nil {
-		return errResult("locks_acquire", err)
+		return lkErrResult("locks_acquire", err)
 	}
 	out := map[string]any{"lock": j, "acquired": false, "queued": true, "position": got.Position}
 	if got.PlaceUntil != nil {
@@ -1299,25 +1351,36 @@ func (s *Server) lkQueuedAnswer(ctx context.Context, seer *lkSeer, target core.R
 }
 
 func (s *Server) lkHandleRelease(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	target, _, err := s.lkTarget(ctx, req)
+	run, err := lkRun(req)
 	if err != nil {
 		return errResult("locks_release", err)
 	}
+	target, _, err := s.lkTarget(ctx, req)
+	if err != nil {
+		return lkErrResult("locks_release", err)
+	}
 	sessionID, ok, err := s.lkActor(ctx, req)
 	if err != nil {
-		return errResult("locks_release", err)
+		return lkErrResult("locks_release", err)
 	}
 	if !ok {
 		return errResult("locks_release", errors.New("no active session; nothing to release"))
 	}
 	now := time.Now().UTC()
-	freed, err := store.ReleaseRepoLock(ctx, s.cfg.DB, target.ID, sessionID, now)
+	who := core.RepoLockActor{Session: sessionID, Run: run}
+	freed, err := store.ReleaseRepoLockAs(ctx, s.cfg.DB, target.ID, who, now)
 	if errors.Is(err, store.ErrRepoLockNotHolder) {
 		// A session that waits for the lock and does not hold it leaves the
 		// queue: what `seam lock acquire --wait` does when its timeout ends.
-		cur, left, lerr := store.LeaveRepoLockQueue(ctx, s.cfg.DB, target.ID, sessionID, now)
+		cur, left, lerr := store.LeaveRepoLockQueueAs(ctx, s.cfg.DB, target.ID, who, now)
 		if lerr != nil {
-			return errResult("locks_release", lerr)
+			return lkErrResult("locks_release", lerr)
+		}
+		if !left && run == "" && cur.HeldBy(sessionID, now) {
+			// The session's hold is another run's: ending it here would leave
+			// that run's command going with no lock.
+			return errResult("locks_release", fmt.Errorf("%w: %s is held by a `seam lock run` of this session, which "+
+				"releases it when its command ends", store.ErrRepoLockNotHolder, target.Title()))
 		}
 		if !left {
 			return errResult("locks_release", fmt.Errorf("%w: %s is not held by this session, which does not wait "+
@@ -1326,17 +1389,17 @@ func (s *Server) lkHandleRelease(ctx context.Context, req mcp.CallToolRequest) (
 		s.lkEvent(ctx, sessionID, cur.ID, map[string]any{"action": core.RepoLockActionLeftQueue, "name": cur.Name})
 		j, err := s.lkSeer(ctx).lkJSON(cur, now)
 		if err != nil {
-			return errResult("locks_release", err)
+			return lkErrResult("locks_release", err)
 		}
 		return jsonResult(map[string]any{"lock": j, "released": false, "left_queue": true})
 	}
 	if err != nil {
-		return errResult("locks_release", err)
+		return lkErrResult("locks_release", err)
 	}
 	s.lkEvent(ctx, sessionID, freed.ID, map[string]any{"action": core.RepoLockActionReleased, "name": freed.Name})
 	j, err := s.lkSeer(ctx).lkJSON(freed, now)
 	if err != nil {
-		return errResult("locks_release", err)
+		return lkErrResult("locks_release", err)
 	}
 	return jsonResult(map[string]any{"lock": j, "released": true})
 }

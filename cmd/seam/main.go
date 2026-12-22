@@ -185,6 +185,7 @@ func dialWith(ctx context.Context, cfg config.Config) (*mcpclient.Client, config
 		return nil, cfg, err
 	}
 	hc.CheckRedirect = config.RefuseRedirect
+	hc.Transport = statusTransport{hc.Transport}
 	// clientHeader goes on this client's requests alone: mcpHeaders is also
 	// what `seam mcp-headers` hands an agent's own MCP client, which must
 	// never pass for the CLI.
@@ -306,13 +307,27 @@ func callToolRaw(ctx context.Context, cli *mcpclient.Client, name string, args a
 // callToolResult invokes a tool and returns its result and first text, or the
 // tool's error text as the error.
 func callToolResult(ctx context.Context, cli *mcpclient.Client, name string, args any) (*mcp.CallToolResult, string, error) {
-	res, err := cli.CallTool(ctx, mcp.CallToolRequest{Params: mcp.CallToolParams{Name: name, Arguments: args}})
+	return callToolMeta(ctx, cli, name, args, nil)
+}
+
+// callToolMeta is callToolResult for a call that carries _meta fields. A tool
+// error the daemon marked as its own failure is a fault (daemon_fault.go).
+func callToolMeta(ctx context.Context, cli *mcpclient.Client, name string, args any, meta map[string]any) (*mcp.CallToolResult, string, error) {
+	params := mcp.CallToolParams{Name: name, Arguments: args}
+	if len(meta) > 0 {
+		params.Meta = mcp.NewMetaFromMap(meta)
+	}
+	res, err := cli.CallTool(ctx, mcp.CallToolRequest{Params: params})
 	if err != nil {
 		return nil, "", err
 	}
 	text := firstText(res)
 	if res.IsError {
-		return nil, "", fmt.Errorf("%s", text)
+		err := fmt.Errorf("%s", text)
+		if res.Meta != nil && res.Meta.AdditionalFields[retryableMetaKey] == true {
+			err = &faultError{err}
+		}
+		return nil, "", err
 	}
 	return res, text, nil
 }

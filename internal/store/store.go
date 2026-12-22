@@ -5,6 +5,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -46,6 +47,15 @@ func isBusy(err error) bool {
 		return false
 	}
 	return se.Code()&0xff == sqlite3.SQLITE_BUSY
+}
+
+// IsFault reports whether err is the database's own failure to answer -- a
+// SQLite error, or a query that ran out of its time -- rather than anything it
+// said about the rows. The same call may succeed a moment later, so a surface
+// that tells "no" from "not now" asks this of an error no sentinel explains.
+func IsFault(err error) bool {
+	var se *sqlite.Error
+	return errors.As(err, &se) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, sql.ErrConnDone)
 }
 
 // Open opens (creating if needed) the SQLite database at dbPath, applies PRAGMAs
