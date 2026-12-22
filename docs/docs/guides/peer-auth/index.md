@@ -1062,10 +1062,11 @@ locked.
 With them on, an agent whose conversation Seamless identifies - a Claude Code
 or Codex agent running the hooks with a current `seam` - can no longer name a
 fenced project as its own: `session_start` files a move or grant request
-instead of binding, and `session=` acts as another project's session only where
-the conversation's home may read and write. Two ways in remain, in both tiers:
-an agent started in the project's repository is that project's own, and a
-client that sends no agent-process identity binds as before.
+instead of binding, and `session=` and `session_id=` act as another project's
+session only where the conversation's home may read and write. Two ways in
+remain, in both tiers: an agent started in the project's repository is that
+project's own, and a client that sends no agent-process identity binds as
+before.
 
 So the fence keeps a careful agent out, and the lock holds against one set on
 it, because it asks the kernel who is calling: lock a project that must stay

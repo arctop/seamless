@@ -542,9 +542,9 @@ such as <code>recall</code> without <code>project=</code> or <code>trial_query</
 <li><strong>A refused write</strong>, which asks for read and write.</li>
 <li><strong><code>session_start project=&lt;slug&gt;</code></strong> into a fenced project, which binds
 nothing, asks for read and write, and leaves the home where it is. A
-<code>session=</code> handle naming another project's session acts as that session only
-where the home may read and write; anywhere else the call is refused, and
-nothing is filed.</li>
+<code>session=</code> or <code>session_id=</code> naming another project's session acts as that
+session only where the home may read and write; anywhere else the call is
+refused, and nothing is filed.</li>
 <li><strong>The agent's explicit ask</strong>: <code>access_request</code> (with <code>write</code> to ask for read
 and write) or, from its own shell,
 <code>seam access request example-finance --reason &quot;...&quot; [--write]</code>.</li>
@@ -727,10 +727,10 @@ and a move or grant into a locked project opens its lock too, in the same
 approval.</p>
 <p>In either tier, an agent whose conversation Seamless identifies cannot name a
 fenced project as its own: <code>session_start</code> files a move or grant request
-instead of binding, and <code>session=</code> acts as another project's session only
-where the home may read and write. A client that sends no identity still can,
-and so can an agent started in that project's repository, which is that
-project's own; only a <a href="../../guides/peer-auth/">lock</a> holds against that.</p>
+instead of binding, and <code>session=</code> and <code>session_id=</code> act as another project's
+session only where the home may read and write. A client that sends no identity
+still can, and so can an agent started in that project's repository, which is
+that project's own; only a <a href="../../guides/peer-auth/">lock</a> holds against that.</p>
 <h2 id="honest-limits">Honest limits</h2>
 <p>This matters more than the feature list, so it is stated plainly.</p>
 <p><strong>What this is.</strong> A policy fence at every Seamless surface - briefings, recall,

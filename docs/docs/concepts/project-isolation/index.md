@@ -280,9 +280,9 @@ What files one:
 - **A refused write**, which asks for read and write.
 - **`session_start project=<slug>`** into a fenced project, which binds
   nothing, asks for read and write, and leaves the home where it is. A
-  `session=` handle naming another project's session acts as that session only
-  where the home may read and write; anywhere else the call is refused, and
-  nothing is filed.
+  `session=` or `session_id=` naming another project's session acts as that
+  session only where the home may read and write; anywhere else the call is
+  refused, and nothing is filed.
 - **The agent's explicit ask**: `access_request` (with `write` to ask for read
   and write) or, from its own shell,
   `seam access request example-finance --reason "..." [--write]`.
@@ -492,10 +492,10 @@ approval.
 
 In either tier, an agent whose conversation Seamless identifies cannot name a
 fenced project as its own: `session_start` files a move or grant request
-instead of binding, and `session=` acts as another project's session only
-where the home may read and write. A client that sends no identity still can,
-and so can an agent started in that project's repository, which is that
-project's own; only a [lock](https://thereisnospoon.org/docs/guides/peer-auth/) holds against that.
+instead of binding, and `session=` and `session_id=` act as another project's
+session only where the home may read and write. A client that sends no identity
+still can, and so can an agent started in that project's repository, which is
+that project's own; only a [lock](https://thereisnospoon.org/docs/guides/peer-auth/) holds against that.
 
 ## Honest limits
 

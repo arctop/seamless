@@ -87,10 +87,11 @@ func (s *Server) grantsMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.Tool
 		}
 		ctx = withConversation(access.WithGrants(ctx, g), c)
 		noteCallClearance(ctx, g)
-		// The conversation speaks from its home: a session= handle or an
-		// earlier session_start binding acts as a session elsewhere only where
-		// the home may read and write (speakAs). session_start is how a
-		// connection is handed back, so it is never refused for its binding.
+		// The conversation speaks from its home: a session= handle, a
+		// session_id= or an earlier session_start binding acts as a session
+		// elsewhere only where the home may read and write (speakAs).
+		// session_start is how a connection is handed back, so it is never
+		// refused for its binding.
 		s.noteMove(ctx, c)
 		if req.Params.Name != "session_start" {
 			var err error

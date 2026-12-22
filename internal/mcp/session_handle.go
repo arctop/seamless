@@ -69,8 +69,8 @@ type sessionHandleSlotKey struct{}
 type sessionHandleSlot struct {
 	b  binding
 	ok bool
-	// actor is the session a session_id= argument names, for a family-shaped
-	// account's call only (namedActor): judged beside the binding, never one.
+	// actor is the session a session_id= argument names, for a call whose
+	// binding is judged (namedActor): judged beside the binding, never one.
 	actor   binding
 	actorOK bool
 }
@@ -82,14 +82,16 @@ type sessionHandleSlot struct {
 //
 // The tools that act as a session also take it by ULID, as session_id=, which
 // outranks session= and the binding for whose act the call is (resolveSession,
-// resolveActor) and binds nothing. For a family-shaped account's call it is
-// resolved here too, so the one check of the call's process tree judges it with
-// the binding (familyBinding), before the handler. One that names no session
-// this account reaches is the handler's to refuse, in its own words.
+// resolveActor) and binds nothing. Where the call's binding is judged before
+// its handler -- against the caller's process tree for a family-shaped account
+// (familyBinding), against the conversation's home while access requests are on
+// (speakAs) -- it is resolved here too, so the same check judges it. One that
+// names no session this caller reaches is the handler's to refuse, in its own
+// words.
 func (s *Server) sessionHandleMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		ref, actor := argString(req, "session"), ""
-		if access.FamilyShaped(ctx) {
+		if access.FamilyShaped(ctx) || s.requestsOn(ctx) {
 			actor = argString(req, "session_id")
 		}
 		if (ref == "" && actor == "") || s.cfg.DB == nil {
@@ -132,8 +134,9 @@ func handleBinding(ctx context.Context) (binding, bool) {
 	return slot.b, true
 }
 
-// namedActor returns the session a family-shaped account's call names with
-// session_id=, when it names one the account may act as.
+// namedActor returns the session the call names with session_id=, when its
+// binding is judged (sessionHandleMiddleware) and the session is one its
+// account may act as.
 func namedActor(ctx context.Context) (binding, bool) {
 	slot, ok := ctx.Value(sessionHandleSlotKey{}).(*sessionHandleSlot)
 	if !ok || !slot.actorOK {

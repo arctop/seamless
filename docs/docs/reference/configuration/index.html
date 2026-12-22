@@ -640,7 +640,7 @@ unless you choose read and write). Nothing is ever granted to or from a
 sealed project. A locked project's refusal still files the lock's request.</li>
 <li><strong>Bindings stop at the home.</strong> For a Claude Code or Codex agent,
 <code>session_start</code> binds nothing outside what its home may read and write, and
-<code>session=</code> acts as a session outside the home only there.</li>
+<code>session=</code> and <code>session_id=</code> act as a session outside the home only there.</li>
 <li><strong>Approvals.</strong> You decide each request with <code>seam approve</code>, on the
 console's Access requests page or, in a client that shows MCP forms, in
 the agent's in-session dialog. Without <code>peer_auth</code> that decision is

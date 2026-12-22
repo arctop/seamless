@@ -396,9 +396,13 @@ there.</li>
 <li><strong>Its binding</strong> - the process binding, a <code>session_start</code>, or a call's
 <code>session=</code> - still chooses which session a call is credited to and where a
 call that names no project lands. It never changes what the fence lets
-through: a binding or a <code>session=</code> handle that would have the conversation
-act as a session outside its home is honored only where the home may read
-and write, and refused anywhere else, with the rule and the remedy. So after
+through: a binding, a <code>session=</code> handle or a <code>session_id=</code> (on the tools
+that end a session or claim, change and release as one) that would have the
+conversation act as a session outside its home is honored only where the home
+may read and write, and refused anywhere else, with the rule and the remedy.
+A refused call writes nothing, and what waits for the session it named still
+waits for it. That holds for a session the conversation started itself: once
+its home may no longer write there, it acts as that session no more. So after
 a move, a connection that <code>session_start</code> bound to the old home is refused
 until an argument-less <code>session_start</code> hands it back to the conversation's
 own session; the process binding follows the move by itself.</li>

@@ -29,15 +29,20 @@ const sjRefusal = ": account _example_agent: this call is bound to a session in 
 // sjRig is the family rig with the board and the repo locks on: the
 // recipient, whose session the calls name, a sender beside it in its project,
 // another agent's tree whose label does not hold that project, and a tree with
-// no session.
+// no session. newSJOwnerRig builds it for the owner's side.
 type sjRig struct {
 	*frmRig
-	project     string
-	recipient   core.Session
-	own, sender *mcpclient.Client
-	callers     map[string]*mcpclient.Client
-	otherID     string // the other tree's own session
-	lock        string // a repository's lock all of them may reach
+	project string
+	// The projects of what the calls name: listed is one a lock and a
+	// declaration list, tasks holds the task a call acts on, submits the one a
+	// change is submitted for, and entries the ones the recipient's own
+	// submissions are for.
+	listed, tasks, submits, entries string
+	recipient                       core.Session
+	own, sender                     *mcpclient.Client
+	callers                         map[string]*mcpclient.Client
+	otherID                         string // the other tree's own session
+	lock                            string // a repository's lock all of them may reach
 }
 
 const (
@@ -58,7 +63,8 @@ func (r *sjRig) agent(ext, project string, p access.ProcessToken) (core.Session,
 
 func newSJRig(t *testing.T, project string) *sjRig {
 	t.Helper()
-	r := &sjRig{frmRig: newFRMRig(t, true), project: project}
+	r := &sjRig{frmRig: newFRMRig(t, true), project: project,
+		listed: frmApp, tasks: project, submits: frmTracker, entries: frmTracker}
 	require.NoError(t, store.SetFeaturesConfig(r.ctx, r.db,
 		config.Features{FamilyFences: true, MessageBoard: true, RepoLocks: true}))
 	// A plain member's label is the family's, so the tree that lacks it works
@@ -74,13 +80,18 @@ func newSJRig(t *testing.T, project string) *sjRig {
 	other, r.callers[sjOther] = r.agent("other", elsewhere, sjProc(40))
 	r.otherID = other.ID
 	r.callers[sjBare] = r.dial("_example_agent", []access.ProcessToken{sjProc(50)}, "")
+	r.declare(frmApp, frmWeb)
+	return r
+}
 
+// declare declares the rig's lock, listing projects.
+func (r *sjRig) declare(projects ...string) {
+	r.t.Helper()
 	origin := core.RepoLockAlias{Kind: core.RepoLockAliasOrigin, Alias: "example.com/co/app"}
 	l, err := store.DeclareRepoLock(r.ctx, r.db, store.RepoLockDeclaration{Name: "main", Aliases: []core.RepoLockAlias{origin},
-		Projects: []string{frmApp, frmWeb}, State: core.RepoLockActive, RecordAliases: true}, time.Now().UTC())
-	require.NoError(t, err)
+		Projects: projects, State: core.RepoLockActive, RecordAliases: true}, time.Now().UTC())
+	require.NoError(r.t, err)
 	r.lock = l.Lock.ID
-	return r
 }
 
 // task is an open task in project, held by the recipient when claimed is set.
@@ -105,9 +116,9 @@ func (r *sjRig) land(args map[string]any) map[string]any {
 	return callJSON(r.t, r.ctx, r.own, "locks_land", args)
 }
 
-// submission is what submits a change, for a task everyone here may read.
-func (r *sjRig) submission() map[string]any {
-	task := r.task(frmTracker, false)
+// submission is what submits a change, for a new task in project.
+func (r *sjRig) submission(project string) map[string]any {
+	task := r.task(project, false)
 	return map[string]any{"action": "submit", "ref": "refs/heads/land/" + task, "task": task,
 		"tip": strings.Repeat("a", 40), "base": strings.Repeat("b", 40)}
 }
@@ -128,7 +139,7 @@ type sjCall struct {
 // sjCalls is every tool that takes session_id=, each way it acts.
 func sjCalls() []sjCall {
 	entry := func(r *sjRig) string {
-		e, _ := r.land(r.submission())["entry"].(map[string]any)
+		e, _ := r.land(r.submission(r.entries))["entry"].(map[string]any)
 		id, _ := e["id"].(string)
 		require.NotEmpty(r.t, id)
 		return id
@@ -149,18 +160,18 @@ func sjCalls() []sjCall {
 		{"session_update", "session_update", func(*sjRig) map[string]any { return map[string]any{"findings": "not its own"} }},
 		{"session_update verdict", "session_update", func(*sjRig) map[string]any { return map[string]any{"verdict": "bad"} }},
 		{"session_end", "session_end", func(*sjRig) map[string]any { return map[string]any{"findings": "not its own"} }},
-		{"tasks_claim", "tasks_claim", func(r *sjRig) map[string]any { return map[string]any{"id": r.task(r.project, false)} }},
+		{"tasks_claim", "tasks_claim", func(r *sjRig) map[string]any { return map[string]any{"id": r.task(r.tasks, false)} }},
 		{"tasks_update", "tasks_update", func(r *sjRig) map[string]any {
-			return map[string]any{"id": r.task(r.project, true), "body": "rewritten"}
+			return map[string]any{"id": r.task(r.tasks, true), "body": "rewritten"}
 		}},
-		{"tasks_release", "tasks_release", func(r *sjRig) map[string]any { return map[string]any{"id": r.task(r.project, true)} }},
-		{"locks_declare", "locks_declare", func(*sjRig) map[string]any {
-			return map[string]any{"kind": "host", "name": "build", "projects": []any{frmApp}}
+		{"tasks_release", "tasks_release", func(r *sjRig) map[string]any { return map[string]any{"id": r.task(r.tasks, true)} }},
+		{"locks_declare", "locks_declare", func(r *sjRig) map[string]any {
+			return map[string]any{"kind": "host", "name": "build", "projects": []any{r.listed}}
 		}},
 		{"locks_acquire", "locks_acquire", onLock(nil)},
 		{"locks_release", "locks_release", onLock(nil, (*sjRig).hold)},
 		{"locks_land submit", "locks_land", func(r *sjRig) map[string]any {
-			args := r.submission()
+			args := r.submission(r.submits)
 			args["id"] = r.lock
 			return args
 		}},
@@ -181,7 +192,7 @@ func sjCalls() []sjCall {
 func (r *sjRig) wait() {
 	r.t.Helper()
 	rnClaimLost(r.t, r, r.recipient)
-	bddPost(r.t, r.ctx, r.sender, "cc/recipient", "for the recipient alone")
+	bddPost(r.t, r.ctx, r.sender, r.recipient.ID, "for the recipient alone")
 }
 
 // rows is what query answers, a line per row.
@@ -357,7 +368,7 @@ func TestSessionID_AHooklessJobNamesItsOwnSession(t *testing.T) {
 	inside := r.dial("_example_agent", []access.ProcessToken{sjProc(82), run, job}, run.AgentID())
 	other := r.dial("_example_agent", []access.ProcessToken{sjProc(91), sjProc(90)}, sjProc(90).AgentID())
 	entry := func(out map[string]any) any { return out["entry"].(map[string]any)["id"] }
-	queued := entry(r.land(r.submission()))
+	queued := entry(r.land(r.submission(r.entries)))
 	as := func(args map[string]any) map[string]any {
 		args["id"], args["session_id"] = r.lock, id
 		return args
