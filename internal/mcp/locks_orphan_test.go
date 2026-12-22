@@ -359,3 +359,38 @@ func TestLockRun_ItsIDIsNeverShown(t *testing.T) {
 		require.NotContains(t, s, lorphanRunB)
 	}
 }
+
+// A run with no agent above it holds as a session it started itself, and names
+// it by session_id=: its release goes through with its shell ended, on the
+// connection its session_start bound and, after a daemon restart, on one bound
+// to nothing.
+func TestOrphanedRun_ReleasesAsItsOwnSession(t *testing.T) {
+	for _, conn := range []string{"same connection", "binding lost"} {
+		for _, kind := range []string{"host", "repo"} {
+			t.Run(conn+"/"+kind, func(t *testing.T) {
+				r := newLorphanRig(t)
+				l := r.locks[kind]
+				job := access.ProcessToken{PID: 80, Version: 800, Boot: frmBoot}
+				seam := access.ProcessToken{PID: 81, Version: 810, Boot: frmBoot}
+				tree := []access.ProcessToken{seam, job}
+				chain := func() []access.ProcessToken { return tree }
+				cli := r.dialTree("_example_agent", chain, job.AgentID())
+				id, _ := callJSON(t, r.ctx, cli, "session_start", map[string]any{"project": frmApp})["session_id"].(string)
+				require.NotEmpty(t, id)
+				args := with(l.target, map[string]any{"session_id": id})
+				res := r.as(cli, "locks_acquire", args, lorphanRunA)
+				require.False(t, res.IsError, runText(t, res))
+
+				tree = tree[:1]
+				if conn == "binding lost" {
+					cli = r.dialTree("_example_agent", chain, job.AgentID())
+				}
+				res = r.as(cli, "locks_release", args, lorphanRunB)
+				require.True(t, res.IsError, "another run's id proves nothing")
+				res = r.as(cli, "locks_release", args, lorphanRunA)
+				require.False(t, res.IsError, runText(t, res))
+				require.Equal(t, core.RepoLockActor{}, r.holder(l))
+			})
+		}
+	}
+}
