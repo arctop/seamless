@@ -132,33 +132,15 @@ func relayHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger,
 		defer cancel()
 		switch view.Principal().Kind {
 		case access.KindRestricted:
-			// A restricted account's reach is drawn from the projects' states
-			// right now, judged per request like a lease, as on this machine's
-			// socket: the open ones, and the confidential or sealed ones an
-			// entry's single only project may name. The View applies the
-			// account's rule. A lookup that fails refuses the request rather
-			// than serving it a reach it would misread as "no projects".
-			var states store.RestrictedReachStates
-			if leases.reach != nil {
-				var err error
-				if states, err = leases.reach(edge); err != nil {
-					logger.Warn("peer_auth: open projects unavailable; refusing a relay's restricted account", "relay", cred.Name,
-						"uid", attrs.UID, "error", err)
-					http.Error(w, "service unavailable: the project list could not be read", http.StatusServiceUnavailable)
-					return
-				}
+			// A restricted account's reach is read per request, as on this
+			// machine's socket; a family-shaped entry's view already carries
+			// the chain the relay reported (RelayChainViewNamed).
+			reached, err := restrictedReachView(edge, ctx, leases, view)
+			if err != nil {
+				refuseUnreadReach(w, logger, err, "relay", cred.Name, "uid", attrs.UID)
+				return
 			}
-			// A family-shaped entry needs family_fences on to reach anything;
-			// its view carries the chain the relay reported (RelayChainViewNamed).
-			family := false
-			if _, shaped := view.FamilyShaped(); shaped {
-				family = leases.familyFences != nil && leases.familyFences(edge)
-				// The tab grants the relay's chain holds (DA-T3): its keys
-				// name the relay, so only a grant to that relay's process
-				// matches.
-				view = tabGrantedView(edge, ctx, leases, logger, view)
-			}
-			ctx = access.WithView(ctx, view.WithReachStates(states.States(family)))
+			ctx = access.WithView(ctx, reached)
 		default:
 			if policy.HasLocked() {
 				view = relayLeasedView(edge, view, leases, logger)

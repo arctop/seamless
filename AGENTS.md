@@ -96,9 +96,9 @@ cmd/seamlessd, cmd/seam, cmd/seambench, cmd/demoseed, cmd/docsgen
   through the handle), so it never turns off a feature the owner turned on only
   in the console (internal/store/features_live.go). The one exception fails
   closed: peer_auth's family_fences check (`storeLeasesWith`), where on opens a
-  family-shaped restricted account's reach, reads `FeaturesConfig` and takes an
-  error as off. A new caller where a remembered on would open a fence does the
-  same, and says so at the call.
+  family-shaped restricted account's reach, reads `FeaturesConfig` and answers
+  its error, on which the edge refuses the request (503). A new caller where a
+  remembered on would open a fence does the same, and says so at the call.
 - Migrations: numbered SQL files under `internal/store/migrations/`, embedded via
   `go:embed` and registered in the `Migrations()` list. Each runs once, inside a
   transaction, tracked in `schema_migrations`. NEVER edit an applied migration;
@@ -479,10 +479,13 @@ any of it.
   an orphan, or a reused pid, reaches nothing above it. `peerHandler` attaches
   the chain and its leases (`leasedView`) and fails closed on every error. Its
   store reads for one request (requests on, the chain's leases, a restricted
-  account's reach and family_fences), and `relayHandler`'s, share one bound,
-  `peerReadBound` (half of pre-tool-use's budget, which starts after them):
-  one that runs out is a failed read, so no lease, a 503 or family_fences
-  off. Test rigs raise it (`edgeReadBound`, TestMain). A
+  account's reach, family_fences and tab grants), and `relayHandler`'s, share
+  one bound, `peerReadBound` (half of pre-tool-use's budget, which starts after
+  them): one that runs out is a failed read, so no lease for the owner, and a
+  503 for a restricted account whichever of its reads it was
+  (`restrictedReachView`): served a smaller reach than it has, it would be told
+  a declared lock or a project of its own does not exist. Test rigs raise it
+  (`edgeReadBound`, TestMain). A
   lease names the AGENT process (claude/codex), never a shell, terminal or
   multiplexer above it -- one of those would lease every process under it --
   and the self-reported agent-process header is never part of the chain. That
