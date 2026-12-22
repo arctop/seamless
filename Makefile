@@ -193,7 +193,8 @@ help:
 	@echo "  run        build and start the server in the foreground ($(ADDR))"
 	@echo "  doctor     build and run config + DB self-checks"
 	@echo "  console    open the console in a browser, pre-authenticated"
-	@echo "  console-chrome  same, but force Google Chrome (for agent testing)"
+	@echo "  console-chrome  same, but force Google Chrome: for your own account, with Claude in"
+	@echo "             Chrome; never from an account that runs agents unattended"
 	@echo "  Deploy (snapshots to stable paths; this is also the iterate loop):"
 	@echo "    install            build + copy bin/config to $(PREFIX_BIN) + $(CONFIG_DIR),"
 	@echo "                       point the service, hooks, MCP + skills there, and restart"
@@ -571,11 +572,34 @@ doctor: build
 console: build
 	$(BIN_DIR)/$(BINARY) console-open
 
-# Same, but force Google Chrome regardless of the default browser -- agents
-# drive Chrome (Claude-in-Chrome), so this hands the auth cookie to the browser
-# they can actually see.
-console-chrome: build
+# Same, but force Google Chrome regardless of the default browser: for the
+# owner's own account with Claude in Chrome, which drives that account's Chrome,
+# so the auth cookie lands in the browser it can see. Never for an account that
+# runs agents unattended: nobody looks at a browser there, and a Chrome that has
+# run for a while installs Google's updater, which writes LaunchAgents into that
+# account's ~/Library/LaunchAgents. _own-desktop runs first, before the build,
+# and refuses there.
+console-chrome: _own-desktop build
 	$(BIN_DIR)/$(BINARY) console-open --browser "Google Chrome"
+
+# Refuse unless this runs in the desktop session of the account it runs as:
+# launchd's Aqua session, belonging to this uid. An account nobody logs in to at
+# the screen has none (its processes, like an ssh login's, sit in System or
+# Background), and a shell that sudo -u opened from somebody's desktop can still
+# sit in that person's Aqua session, which the uid tells apart. A launchctl that
+# does not answer refuses too. Off macOS this passes: --browser is macOS only,
+# and console-open says so itself. Under `make -n` this recipe is printed, not
+# run.
+_own-desktop:
+	@[ "$$(uname)" = Darwin ] || exit 0; \
+	session=$$(launchctl managername 2>/dev/null); \
+	owner=$$(launchctl manageruid 2>/dev/null); \
+	[ "$$session" = Aqua ] && [ "$$owner" = "$(UID)" ] && exit 0; \
+	echo "ERROR: console-chrome starts Google Chrome, and this is not this account's own desktop session"; \
+	echo "       (launchd session $${session:-unknown} of uid $${owner:-unknown}; this is uid $(UID))."; \
+	echo "       It is for the account you use at the screen, with Claude in Chrome. Never run it from an"; \
+	echo "       account that runs agents unattended: Chrome installs Google's updater there."; \
+	exit 1
 
 # Boot the (freshly rendered) $(SVC_PLIST): evict any old instance, bootstrap
 # with retry, and verify. bootout is asynchronous: it returns before the old
