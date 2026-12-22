@@ -935,17 +935,27 @@ func TestAttemptRecorder_HeartbeatsFromItsTimer(t *testing.T) {
 		return beats, func() {}
 	}
 	req := update.SpawnRequest{AttemptID: testAttemptID(t), From: mustVersion(t, "0.7.2"), To: mustVersion(t, "0.7.3"), Why: update.WhyAuto}
-	rec, err := startAttempt(dataDir, req, "", now, ticker, func(string, ...any) {})
+	rec, err := startAttempt(dataDir, req, "", now, ticker, t.Logf)
 	require.NoError(t, err)
+	t.Cleanup(func() { // before a failed test ends: the recorder logs to t
+		rec.stopOnce.Do(func() { close(rec.stop) })
+		<-rec.done
+	})
 	first, err := update.ReadAttempt(dataDir)
 	require.NoError(t, err)
 	require.Equal(t, update.StageLock, first.Stage)
 
-	beats <- time.Now()
+	// Every try beats, as the real timer keeps doing: a heartbeat whose write
+	// fails is left to the next one, and on Windows the rename over
+	// attempt.json fails while this test has the file open to read it.
 	require.Eventually(t, func() bool {
+		select {
+		case beats <- time.Now():
+		default: // still writing the last one
+		}
 		a, err := update.ReadAttempt(dataDir)
 		return err == nil && a.HeartbeatAt.After(first.HeartbeatAt)
-	}, 5*time.Second, 5*time.Millisecond)
+	}, 30*time.Second, 5*time.Millisecond)
 
 	final, err := rec.finish(outcome{stage: update.StageGates, err: "gates: no", refusal: update.RefusalSelfCheck}, updaterTiming{finalTries: 1})
 	require.NoError(t, err)
