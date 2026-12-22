@@ -356,7 +356,7 @@ default; off is exactly the behavior of every earlier release.
     sealed project. A locked project's refusal still files the lock's request.
   - **Bindings stop at the home.** For a Claude Code or Codex agent,
     `session_start` binds nothing outside what its home may read and write, and
-    `session=` acts as a session outside the home only there.
+    `session=` and `session_id=` act as a session outside the home only there.
   - **Approvals.** You decide each request with `seam approve`, on the
     console's Access requests page or, in a client that shows MCP forms, in
     the agent's in-session dialog. Without `peer_auth` that decision is

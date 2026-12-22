@@ -1338,10 +1338,11 @@ locked.</p>
 <p>With them on, an agent whose conversation Seamless identifies - a Claude Code
 or Codex agent running the hooks with a current <code>seam</code> - can no longer name a
 fenced project as its own: <code>session_start</code> files a move or grant request
-instead of binding, and <code>session=</code> acts as another project's session only where
-the conversation's home may read and write. Two ways in remain, in both tiers:
-an agent started in the project's repository is that project's own, and a
-client that sends no agent-process identity binds as before.</p>
+instead of binding, and <code>session=</code> and <code>session_id=</code> act as another project's
+session only where the conversation's home may read and write. Two ways in
+remain, in both tiers: an agent started in the project's repository is that
+project's own, and a client that sends no agent-process identity binds as
+before.</p>
 <p>So the fence keeps a careful agent out, and the lock holds against one set on
 it, because it asks the kernel who is calling: lock a project that must stay
 shut. A restricted account has none of these ways in.</p>

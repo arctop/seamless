@@ -12,9 +12,10 @@ package mcp
 //
 //   - the fences judge it against the home (callerScope), whatever it is
 //     bound to;
-//   - a session= handle or an earlier session_start binding acts as a session
-//     outside the home only where the home may read and write (speakAs);
-//     otherwise the call is refused, with the rule and the remedy;
+//   - a session= handle, a session_id= argument or an earlier session_start
+//     binding acts as a session outside the home only where the home may read
+//     and write (speakAs); otherwise the call is refused, with the rule and
+//     the remedy;
 //   - session_start into a fenced project files the request the home and the
 //     project call for instead of binding (sessionStartReach): a move from an
 //     open home (or the global scope) into a confidential project and from any
@@ -107,17 +108,33 @@ const (
 
 // speakAs refuses a call whose session= handle, or whose connection's
 // session_start binding, would have the identified conversation c act as a
-// session outside its home where the home may not both read and write. The
-// fences judge every call against the home (callerScope), so the binding only
-// chooses the session it is credited to and the project its unscoped calls
-// land in; that is harmless exactly where the home may read and write -- an
-// open project while the conversation holds nothing fenced, or a project the
-// owner granted it read and write -- and nowhere else. A binding to a project
-// this connection may not reach at all is the View's to judge (getBinding
-// drops it, lockedBinding refuses it at the lock).
+// session outside its home where the home may not both read and write, and one
+// whose session_id= would (namedActor): that session is the one the handler
+// acts as, so it is judged whatever the binding is, by the rule of the handle
+// and in its words.
 func (s *Server) speakAs(ctx context.Context, c conversation) error {
-	b, how, ok := s.bindingFrom(ctx)
-	if !ok || how == boundByProcess || b.project == c.home || !access.Visible(ctx, b.project) {
+	if b, how, ok := s.bindingFrom(ctx); ok && how != boundByProcess {
+		if err := s.speakAsSession(ctx, c, b, how); err != nil {
+			return err
+		}
+	}
+	if b, ok := namedActor(ctx); ok {
+		return s.speakAsSession(ctx, c, b, boundByHandle)
+	}
+	return nil
+}
+
+// speakAsSession is speakAs for the one session b names. The fences judge
+// every call against the home (callerScope), so acting as b only chooses the
+// session the call is credited to, whose claims, holds and notices it uses,
+// and the project a binding's unscoped calls land in; that is harmless exactly
+// where the home may read and write -- an open project while the conversation
+// holds nothing fenced, or a project the owner granted it read and write --
+// and nowhere else. A session in a project this connection may not reach at
+// all is the View's to judge (getBinding drops the binding, lockedBinding and
+// resolveActor refuse it at the lock).
+func (s *Server) speakAsSession(ctx context.Context, c conversation, b binding, how bindingSource) error {
+	if b.project == c.home || !access.Visible(ctx, b.project) {
 		return nil
 	}
 	readable, err := store.CanRead(ctx, s.cfg.DB, c.home, b.project)
