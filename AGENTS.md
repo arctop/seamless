@@ -305,6 +305,18 @@ the pointer is where to look, not a substitute for reading it.
   process. The sole-same-cwd adoption heuristic is for callers that name none;
   for one that does, a sole same-cwd ambient that is not its own belongs to
   another agent.
+- What waits for a session (claim notices, board messages, the once-only
+  lease, grant and move notices) is handed only to a call of that session's
+  own (`ownCall`, `own_session.go`): one this connection bound with
+  `session_start`, the session of the agent's own process, or one with the
+  conversation's identity, in every project. `addNotices` is the one place a
+  layer adds to a result and asks it, and `markPendingNotices` asks the same
+  for the `seam` CLI's counts; never read `attribution` to decide who is
+  handed something. A call that names no session is never handed what waits
+  for the session it was inferred into, and a family-shaped account's is
+  inferred only into its own process tree's session (`inferable`), in open
+  projects too: `familyCovers` judges a project, not whose session it is.
+  Ask which process a call comes from through `callerIsProcess` only.
 - Agent process identities (`internal/agentproc`) are opaque tokens: validate
   with `agentproc.Valid` at every boundary (the header, the hook query) and
   compare for equality. Never parse one for its pid or start time.

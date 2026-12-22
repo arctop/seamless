@@ -568,13 +568,11 @@ func (s *Server) soleAmbientByCWD(ctx context.Context, host, cwd string) (core.S
 	}
 	// A session in a project this OS account may not reach is never a candidate
 	// (peer_auth), nor is a session another principal started in a project both
-	// reach, nor, for a family-shaped account, one in a project its process tree
-	// does not hold: that is another tree's, as one it named would be (mayResume).
-	shaped := access.FamilyShaped(ctx)
-	g, _ := access.GrantsFrom(ctx)
+	// reach, nor, for a family-shaped account, one its own process tree did not
+	// start, in an open project as in a fenced one (inferable): sharing a
+	// directory makes no session the caller's.
 	ambients = slices.DeleteFunc(ambients, func(a core.Session) bool {
-		return !access.Visible(ctx, a.ProjectSlug) || !access.SessionAccountOK(ctx, a.Account) ||
-			(shaped && !familyCovers(ctx, g, a.ProjectSlug))
+		return !access.Visible(ctx, a.ProjectSlug) || !s.inferable(ctx, a)
 	})
 	if len(ambients) != 1 {
 		return core.Session{}, false
@@ -932,9 +930,10 @@ func (s *Server) ambientSessionTarget(ctx context.Context) (sess core.Session, o
 	if err != nil {
 		return core.Session{}, false, false, err
 	}
-	// Another principal's sessions are neither a target nor a reason to call
-	// the caller's own ambiguous (access.SessionAccountOK).
-	sessions = slices.DeleteFunc(sessions, func(a core.Session) bool { return !access.SessionAccountOK(ctx, a.Account) })
+	// Another principal's sessions, and another process tree's of a
+	// family-shaped account, are neither a target nor a reason to call the
+	// caller's own ambiguous (inferable).
+	sessions = slices.DeleteFunc(sessions, func(a core.Session) bool { return !s.inferable(ctx, a) })
 	if len(sessions) != 1 {
 		return core.Session{}, false, len(sessions) > 1, nil
 	}

@@ -239,7 +239,29 @@ the session an owner's access or grant request falls back on
 When the request names a process. The sole-same-cwd adoption heuristic is for
 callers that name none; for one that does, a sole same-cwd ambient that is not
 its own belongs to another agent. Either way a call pinned to another project
-starts a session there: nothing writes a new project into an existing row.
+starts a session there: nothing writes a new project into an existing row. A
+family-shaped restricted account's call adopts only a session of its own
+process tree, in an open project as in a fenced one.
+
+### What waits for a session goes only to its own call
+
+Claim notices, board messages and the once-only lease, grant and move notices
+ride on a tool result, and taking one is what marks it delivered. A result
+carries them only when the session the call identified is the caller's own
+(`ownCall`, `internal/mcp/own_session.go`): one this connection bound with
+`session_start`, the session of the agent's own process, or one with the
+conversation's identity. A call that names a peer's session still acts as it
+where that is allowed, and is answered with its own result and nothing that
+waited; so is a call that names no session at all, which is never handed what
+waits for a session it was only inferred into. `addNotices` is the one place
+that asks, and the `seam` CLI's counts ask the same. A caller nothing
+identifies, a client that names no agent process outside a family-shaped
+account, cannot be told from the session it names and is answered as before.
+
+The same judge bounds inference (`inferable`): a family-shaped account's call
+that names no session is inferred only into a session of its own process tree.
+Whether the session's project is covered does not answer that, since an open
+project always is.
 
 ### Agent process identities are opaque
 

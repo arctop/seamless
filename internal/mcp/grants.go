@@ -185,7 +185,7 @@ func (s *Server) grantNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver
 			s.logger.Warn("mcp: grant notices", "tool", req.Params.Name, "error", lerr)
 			return res, err
 		}
-		addNotices(ctx, res, func() []string { return s.grantNotices(ctx, g, now) })
+		s.addNotices(ctx, res, func() []string { return s.grantNotices(ctx, g, now) })
 		return res, err
 	}
 }

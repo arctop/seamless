@@ -143,6 +143,10 @@ func (s *Server) logMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHan
 		// stashed target wins attribution, ending one agent's session never bumps a
 		// surviving sibling's liveness. Best-effort.
 		sessionID, project := s.attribution(ctx)
+		// Whether the session the call identified is the caller's own is
+		// judged here, where the call's slots are, for the notice layers
+		// outside this one (ownCall).
+		s.ownCall(ctx)
 		if sessionID != "" {
 			if terr := store.TouchSession(ctx, s.cfg.DB, sessionID, time.Now().UTC()); terr != nil {
 				s.logger.Warn("mcp: session heartbeat", "session", sessionID, "error", terr)

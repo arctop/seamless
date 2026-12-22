@@ -726,7 +726,7 @@ func (s *Server) moveNoticeMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.
 		if err != nil || res == nil || !slot.ok {
 			return res, err
 		}
-		addNotices(ctx, res, func() []string {
+		s.addNotices(ctx, res, func() []string {
 			if text := s.moveNews(ctx, slot.child); text != "" {
 				return []string{text}
 			}

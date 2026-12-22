@@ -482,21 +482,10 @@ func (s *Server) boardHeard(ctx context.Context, rec core.Session, m store.Board
 // whose tree the label follows under peer_auth. No such hop is
 // errBoardHeardUnjudged.
 func (s *Server) boardAgentHop(ctx context.Context, v access.View, rec core.Session) (string, error) {
-	row := rec.ID
-	if rec.ExternalClient != "" && rec.ExternalSessionID != "" {
-		amb, found, err := store.AmbientSessionByExternalIdentity(ctx, s.cfg.DB, rec.ExternalClient, rec.ExternalSessionID)
-		if err != nil {
-			return "", err
-		}
-		if found {
-			row = amb.ID
-		}
-	}
-	procs, err := store.SessionAgentProcesses(ctx, s.cfg.DB, []string{row})
+	stamp, _, err := s.sessionProcesses(ctx, rec)
 	if err != nil {
 		return "", err
 	}
-	stamp := procs[row].AgentProcess
 	if stamp == "" {
 		return "", errBoardHeardUnjudged
 	}
