@@ -481,7 +481,9 @@ account, cannot be told from the session it names and is answered as before.</p>
 <p>The same judge bounds inference (<code>inferable</code>): a family-shaped account's call
 that names no session is inferred only into a session of its own process tree.
 Whether the session's project is covered does not answer that, since an open
-project always is.</p>
+project always is. A call refused for its binding is filed under the caller's
+own session or under none, and moves no other session's heartbeat; a
+<code>session_start</code> refused after it bound leaves the session it named as it was.</p>
 <h3 id="agent-process-identities-are-opaque">Agent process identities are opaque</h3>
 <p>Validate with <code>agentproc.Valid</code> at every boundary (the header, the hook query)
 and compare for equality. Never parse one for its pid or start time.</p>

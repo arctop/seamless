@@ -142,11 +142,15 @@ func (s *Server) logMiddleware(next mcpserver.ToolHandlerFunc) mcpserver.ToolHan
 		// in TouchSession makes it a no-op for a just-ended one -- and because a
 		// stashed target wins attribution, ending one agent's session never bumps a
 		// surviving sibling's liveness. Best-effort.
+		//
+		// A call refused for its binding, credited to a session that is not
+		// the caller's own, is that session's in no way: it is filed under
+		// nobody and moves no heartbeat (ownCall, which is judged here for
+		// the notice layers outside this one too).
 		sessionID, project := s.attribution(ctx)
-		// Whether the session the call identified is the caller's own is
-		// judged here, where the call's slots are, for the notice layers
-		// outside this one (ownCall).
-		s.ownCall(ctx)
+		if own := s.ownCall(ctx); !own && bindingRefused(ctx) {
+			sessionID, project = "", ""
+		}
 		if sessionID != "" {
 			if terr := store.TouchSession(ctx, s.cfg.DB, sessionID, time.Now().UTC()); terr != nil {
 				s.logger.Warn("mcp: session heartbeat", "session", sessionID, "error", terr)

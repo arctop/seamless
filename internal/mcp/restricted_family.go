@@ -92,6 +92,11 @@ func (s *Server) familyClearance(ctx context.Context, req mcp.CallToolRequest, n
 		s.undoSessionStart(ctx, start)
 		return errResult(tool, err)
 	}
+	// It stands: what it held back from a session that was already there is
+	// written now (onceStartStands).
+	for _, do := range start.stands {
+		do()
+	}
 	noteCallClearance(ctx, after)
 	return res, nil
 }
@@ -112,6 +117,10 @@ type sessionStartSlot struct {
 	// prior is the row as it stood before session_start resumed or adopted
 	// it, when it changed it.
 	prior *core.Session
+	// stands is what session_start leaves undone on a session that was
+	// already there until the judgment after it passes (onceStartStands): a
+	// refused call then leaves that session as it was.
+	stands []func()
 }
 
 // noteSessionStart records what session_start bound in the slot
@@ -120,8 +129,22 @@ type sessionStartSlot struct {
 // nil when none.
 func noteSessionStart(ctx context.Context, project string, created, prior *core.Session) {
 	if slot, ok := ctx.Value(sessionStartSlotKey{}).(*sessionStartSlot); ok {
-		*slot = sessionStartSlot{bound: true, project: project, created: created, prior: prior}
+		slot.bound, slot.project, slot.created, slot.prior = true, project, created, prior
 	}
+}
+
+// onceStartStands runs do once the call's session_start is known to stand:
+// at once for a caller nothing judges after it binds, and for a family-shaped
+// account's only after that judgment passes (familyClearance). session_start
+// writes to a session that was already there -- its model, its
+// session.started event -- through it, so a call refused after it bound
+// leaves nothing on the session it named.
+func onceStartStands(ctx context.Context, do func()) {
+	if slot, ok := ctx.Value(sessionStartSlotKey{}).(*sessionStartSlot); ok {
+		slot.stands = append(slot.stands, do)
+		return
+	}
+	do()
 }
 
 // sessionStartCovered is familyBindingCovered for the session session_start
