@@ -421,6 +421,13 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 // project passes only while the unlock is still live, asked again per event,
 // so locking it again takes effect on the open stream too.
 //
+// A lease is asked again the same way. The stream's View holds the leases of
+// the moment it opened (access.View.WithLeases judges once, per request), and
+// a stream is one long request: an event of a project that View reads by a
+// lease passes only while a lease of it is still live (leaseStillLive), so a
+// revoked lease closes the project on the open stream too, not only at the
+// lease's nominal end.
+//
 // Two kinds are not dropped whole: an access.requested this filter refuses (an
 // agent asking for a locked project this browser has not unlocked) goes out
 // as reducedAccessRequestRow, its kind, id and time, so the open page
@@ -433,7 +440,7 @@ func (s *Service) liveEventVisible(ctx context.Context, e core.Event) bool {
 	if s.cfg.WriteDB == nil {
 		return true
 	}
-	if !access.Visible(ctx, e.ProjectSlug) {
+	if !access.Visible(ctx, e.ProjectSlug) || !s.leaseStillLive(ctx, e.ProjectSlug) {
 		if !unlockedHere(ctx, e.ProjectSlug) || !s.unlockStillLive(ctx, e.ProjectSlug) {
 			return false
 		}
@@ -444,6 +451,36 @@ func (s *Service) liveEventVisible(ctx context.Context, e core.Event) bool {
 		return false
 	}
 	return ok
+}
+
+// leaseStillLive reports whether what the stream's View reads project by is
+// still live now. A project the View holds no lease on is not a lease's to
+// close: the answer is yes and nothing is asked, so only an event of a leased
+// project costs a lookup, as only an event of an unlocked one costs
+// unlockStillLive's. For a leased one it asks the leases of the process the
+// View's lease names: one of this project that is neither expired nor
+// revoked, the one the stream opened under or a later one of the same
+// process. A failed lookup is no.
+func (s *Service) leaseStillLive(ctx context.Context, project string) bool {
+	v, ok := access.FromContext(ctx)
+	if !ok {
+		return true
+	}
+	held, ok := v.Lease(project)
+	if !ok {
+		return true
+	}
+	rows, err := store.ActiveAccessLeasesFor(ctx, s.writeDB(), []string{held.Process}, time.Now())
+	if err != nil {
+		s.logger.Warn("console: sse lease check", "error", err)
+		return false
+	}
+	for _, l := range rows {
+		if l.Project == project {
+			return true
+		}
+	}
+	return false
 }
 
 // unlockStillLive reports whether this browser's console unlock of project is
