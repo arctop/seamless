@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
+
+	"github.com/arctop/seamless/internal/store"
 )
 
 // jsonResult marshals v and returns it as a tool text result. A marshal failure
@@ -27,6 +29,24 @@ func jsonResult(v any) (*mcp.CallToolResult, error) {
 // which carry no secrets.
 func errResult(tool string, err error) (*mcp.CallToolResult, error) {
 	return mcp.NewToolResultError(tool + ": " + err.Error()), nil
+}
+
+// RetryableMetaKey is the _meta key that marks a tool error as the daemon's own
+// fault rather than an answer (faultResult): the same call may succeed a moment
+// later, so a client that waits for something asks again instead of giving up.
+const RetryableMetaKey = "seamless/retryable"
+
+// faultResult is errResult for a call a client waits on. An error that is the
+// store's failure to answer (store.IsFault) carries RetryableMetaKey.
+func faultResult(tool string, err error) (*mcp.CallToolResult, error) {
+	res, rerr := errResult(tool, err)
+	if rerr != nil {
+		return nil, rerr
+	}
+	if store.IsFault(err) {
+		setMeta(res, RetryableMetaKey, true)
+	}
+	return res, nil
 }
 
 // argString reads and trims a string argument ("" when absent).

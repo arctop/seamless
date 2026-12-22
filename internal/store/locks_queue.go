@@ -2,9 +2,10 @@ package store
 
 // The repo lock queue (plan repo-locks, step RL5, migration 048): the sessions
 // waiting for a lock, first come, first served. While a lock has waiters, only
-// the head of the queue takes it (AcquireRepoLockWaiting); everyone else is
+// the head of the queue takes it (AcquireRepoLockAs); everyone else is
 // refused with the head and their own place. The grant is an ordinary hold, so
-// every other surface sees an ordinary holder.
+// every other surface sees an ordinary holder. A place is a session's, or one
+// of its runs' (core.RepoLockActor), each apart.
 //
 // A waiter counts only while a grant could still reach it: its place has not
 // lapsed (it asked again within core.RepoLockWaitLease), and its session is
@@ -22,7 +23,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -57,7 +57,7 @@ func lqAttachWaiters(ctx context.Context, q lkQuerier, out []core.RepoLock, ids 
 		at[l.ID] = i
 	}
 	args := append(append([]any{}, ids...), lqBinds(now)...)
-	rows, err := q.QueryContext(ctx, `SELECT lock_id, session_id FROM repo_lock_waiters
+	rows, err := q.QueryContext(ctx, `SELECT lock_id, session_id, run_id FROM repo_lock_waiters
 		WHERE lock_id IN `+in+` AND NOT `+lqLapsedWaiter+`
 		ORDER BY lock_id, queued_at, rowid`, args...)
 	if err != nil {
@@ -65,12 +65,15 @@ func lqAttachWaiters(ctx context.Context, q lkQuerier, out []core.RepoLock, ids 
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var lockID, sessionID string
-		if err := rows.Scan(&lockID, &sessionID); err != nil {
+		var (
+			lockID string
+			who    core.RepoLockActor
+		)
+		if err := rows.Scan(&lockID, &who.Session, &who.Run); err != nil {
 			return fmt.Errorf("lock waiters: %w", err)
 		}
 		if i, ok := at[lockID]; ok {
-			out[i].Waiters = append(out[i].Waiters, sessionID)
+			out[i].Waiters = append(out[i].Waiters, who)
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -89,24 +92,25 @@ func lqPrune(ctx context.Context, q lkQuerier, lockID string, now time.Time) err
 	return nil
 }
 
-// lqLeave deletes sessionID's place in the lock's queue, if it has one.
-func lqLeave(ctx context.Context, q lkQuerier, lockID, sessionID string) error {
-	if _, err := q.ExecContext(ctx, `DELETE FROM repo_lock_waiters WHERE lock_id = ? AND session_id = ?`, lockID, sessionID); err != nil {
+// lqLeave deletes who's place in the lock's queue, if it has one.
+func lqLeave(ctx context.Context, q lkQuerier, lockID string, who core.RepoLockActor) error {
+	if _, err := q.ExecContext(ctx, `DELETE FROM repo_lock_waiters WHERE lock_id = ? AND session_id = ? AND run_id = ?`,
+		lockID, who.Session, who.Run); err != nil {
 		return fmt.Errorf("leave lock queue: %w", err)
 	}
 	return nil
 }
 
-// lqJoin gives sessionID a place in the lock's queue that lasts
+// lqJoin gives who a place in the lock's queue that lasts
 // core.RepoLockWaitLease from now: it keeps the place it holds (queued is its
 // current 1-based place, 0 for none), or joins at the back. It returns the
 // place's end.
-func lqJoin(ctx context.Context, q lkQuerier, lockID, sessionID string, queued int, now time.Time) (time.Time, error) {
+func lqJoin(ctx context.Context, q lkQuerier, lockID string, who core.RepoLockActor, queued int, now time.Time) (time.Time, error) {
 	until := now.Add(core.RepoLockWaitLease).UTC()
 	untilStr := core.FormatTime(until)
 	if queued > 0 {
-		res, err := q.ExecContext(ctx, `UPDATE repo_lock_waiters SET place_until = ? WHERE lock_id = ? AND session_id = ?`,
-			untilStr, lockID, sessionID)
+		res, err := q.ExecContext(ctx, `UPDATE repo_lock_waiters SET place_until = ? WHERE lock_id = ? AND session_id = ? AND run_id = ?`,
+			untilStr, lockID, who.Session, who.Run)
 		if err != nil {
 			return time.Time{}, fmt.Errorf("keep lock queue place: %w", err)
 		}
@@ -121,27 +125,27 @@ func lqJoin(ctx context.Context, q lkQuerier, lockID, sessionID string, queued i
 	// No place, or one pruned after the look: a new one, at the back. A row
 	// that survived as unreachable (its session not live) is replaced, so the
 	// insert never collides.
-	if err := lqLeave(ctx, q, lockID, sessionID); err != nil {
+	if err := lqLeave(ctx, q, lockID, who); err != nil {
 		return time.Time{}, err
 	}
-	if _, err := q.ExecContext(ctx, `INSERT INTO repo_lock_waiters (lock_id, session_id, queued_at, place_until) VALUES (?, ?, ?, ?)`,
-		lockID, sessionID, core.FormatTime(now.UTC()), untilStr); err != nil {
+	if _, err := q.ExecContext(ctx, `INSERT INTO repo_lock_waiters (lock_id, session_id, run_id, queued_at, place_until)
+		VALUES (?, ?, ?, ?, ?)`, lockID, who.Session, who.Run, core.FormatTime(now.UTC()), untilStr); err != nil {
 		return time.Time{}, fmt.Errorf("join lock queue: %w", err)
 	}
 	return until, nil
 }
 
-// lqRefuseOrQueue answers an acquire that may not take the lock now: another
-// session's live hold (held), or a queue whose head is another session. With
-// wait the session keeps or takes a place and the answer is Queued; without,
-// it is refused with its place as it stands (ErrRepoLockHeld,
+// lqRefuseOrQueue answers an acquire that may not take the lock now: someone
+// else's live hold (held), or a queue whose head is someone else. With wait
+// who keeps or takes a place and the answer is Queued; without, it is refused
+// with its place as it stands (ErrRepoLockHeld,
 // ErrRepoLockQueued). Either way the prune the acquire made is committed, and
 // the lock is read again so its Waiters match the answer.
-func lqRefuseOrQueue(ctx context.Context, tx *sql.Tx, prior core.RepoLock, sessionID string, position int, held, wait bool,
+func lqRefuseOrQueue(ctx context.Context, tx *sql.Tx, prior core.RepoLock, who core.RepoLockActor, position int, held, wait bool,
 	now time.Time) (RepoLockAcquired, error) {
 	out := RepoLockAcquired{Position: position}
 	if wait {
-		until, err := lqJoin(ctx, tx, prior.ID, sessionID, position, now)
+		until, err := lqJoin(ctx, tx, prior.ID, who, position, now)
 		if err != nil {
 			return RepoLockAcquired{}, fmt.Errorf("store.AcquireRepoLock: %w", err)
 		}
@@ -161,7 +165,7 @@ func lqRefuseOrQueue(ctx context.Context, tx *sql.Tx, prior core.RepoLock, sessi
 	if wait {
 		// The place as the queue now reads it: a session whose own session is
 		// not live holds no place a grant could reach.
-		out.Position = slices.Index(cur.Waiters, sessionID) + 1
+		out.Position = cur.PlaceOf(who)
 		return out, nil
 	}
 	if held {
@@ -170,14 +174,19 @@ func lqRefuseOrQueue(ctx context.Context, tx *sql.Tx, prior core.RepoLock, sessi
 	return out, fmt.Errorf("store.AcquireRepoLock: %w: lock %q", ErrRepoLockQueued, prior.ID)
 }
 
-// LeaveRepoLockQueue gives up sessionID's place in the lock's queue: what a
-// release by a session that waits for the lock but does not hold it does, and
-// what `seam lock acquire --wait` does when its timeout ends the wait. left is
-// false when the session held no place a grant could still reach. It returns
-// the lock as it now stands; ErrRepoLockNotFound when the id names no lock.
+// LeaveRepoLockQueue is LeaveRepoLockQueueAs for the session itself.
 func LeaveRepoLockQueue(ctx context.Context, db *sql.DB, id, sessionID string, now time.Time) (core.RepoLock, bool, error) {
+	return LeaveRepoLockQueueAs(ctx, db, id, core.RepoLockActor{Session: sessionID}, now)
+}
+
+// LeaveRepoLockQueueAs gives up who's place in the lock's queue: what a release
+// by one that waits for the lock but does not hold it does, and what `seam
+// lock acquire --wait` and `seam lock run` do when their timeout ends the wait.
+// left is false when who held no place a grant could still reach. It returns
+// the lock as it now stands; ErrRepoLockNotFound when the id names no lock.
+func LeaveRepoLockQueueAs(ctx context.Context, db *sql.DB, id string, who core.RepoLockActor, now time.Time) (core.RepoLock, bool, error) {
 	const op = "store.LeaveRepoLockQueue"
-	if sessionID == "" {
+	if who.Session == "" {
 		return core.RepoLock{}, false, errors.New(op + ": empty session id")
 	}
 	tx, err := db.BeginTx(ctx, nil)
@@ -188,7 +197,8 @@ func LeaveRepoLockQueue(ctx context.Context, db *sql.DB, id, sessionID string, n
 	if err := lqPrune(ctx, tx, id, now); err != nil {
 		return core.RepoLock{}, false, fmt.Errorf("%s: %w", op, err)
 	}
-	res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_waiters WHERE lock_id = ? AND session_id = ?`, id, sessionID)
+	res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_waiters WHERE lock_id = ? AND session_id = ? AND run_id = ?`,
+		id, who.Session, who.Run)
 	if err != nil {
 		return core.RepoLock{}, false, fmt.Errorf("%s: %w", op, err)
 	}

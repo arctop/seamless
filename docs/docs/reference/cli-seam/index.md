@@ -575,7 +575,8 @@ agent is re-invoked when the lock is its own. `--timeout D` (a duration such as
 `90s` or `10m`; default no limit) gives up after D: it leaves the queue and exits
 1, and an interrupt leaves the queue too. A refusal that is no place in the
 queue (no such lock, a declaration the owner has not approved) ends the wait at
-once. `--timeout` without `--wait` is refused.
+once; a daemon that does not answer (a restart, a 5xx) does not: the wait says
+so and asks again. `--timeout` without `--wait` is refused.
 
 A host lock with free slots is taken by the head of its queue; a full one is
 refused with how many of its slots are held (`busy: 2 of 2 slots held`). Inside
@@ -607,11 +608,18 @@ line on stderr while its place stays the same), runs the command, refreshes the
 hold every quarter of its lease (`--lease`, default 120 seconds), and releases
 it when the command ends. Put the command after `--`.
 
+Each run holds and waits on its own, so two runs of one session take turns. A
+daemon that stops answering while a run waits (a restart, a 5xx) does not end
+the wait: the run prints `seam lock run: seamlessd did not answer; asking again:
+...` once, asks again until `--timeout D`, and keeps its place in the queue when
+the daemon is back within two minutes. A daemon that cannot be reached at all
+from the start fails the run after 30 seconds.
+
 It exits with the command's status, or 128 plus the signal's number when a
 signal ended the command. A failure of the lock itself - no such lock, the
 feature off, a declaration waiting for the owner, `--timeout D` reached while
-waiting, a daemon that does not answer - exits 75 with one `seam lock run:` line
-on stderr, and the command never runs. SIGINT, SIGTERM and SIGHUP are passed on
+waiting, a daemon that is not there - exits 75 with a `seam lock run:` line on
+stderr saying why, and the command never runs. SIGINT, SIGTERM and SIGHUP are passed on
 to the command's process group.
 
 The command's environment carries `SEAMLESS_LOCK_HELD` (`<lock id>:<pid>:<session>`,

@@ -188,12 +188,13 @@ func TestRepoLock_HostHolds(t *testing.T) {
 	now := time.Date(2026, 12, 10, 4, 0, 0, 0, time.UTC)
 	live, lapsed := now.Add(time.Minute), now
 	l := RepoLock{Kind: RepoLockKindHost, Host: "example-host", Name: "gate", Slots: 2, State: RepoLockActive,
-		Holds: []RepoLockHold{{Session: "a", LeaseExpiresAt: live}, {Session: "b", LeaseExpiresAt: lapsed}}}
+		Holds: []RepoLockHold{{RepoLockActor: RepoLockActor{Session: "a"}, LeaseExpiresAt: live},
+			{RepoLockActor: RepoLockActor{Session: "b"}, LeaseExpiresAt: lapsed}}}
 	require.True(t, l.HoldLive(now))
 	require.False(t, l.Full(now))
 	require.Len(t, l.LiveHolds(now), 1)
 	require.True(t, l.HeldBy("a", now))
-	_, ok := l.HoldOf("b")
+	_, ok := l.HoldOf(RepoLockActor{Session: "b"})
 	require.True(t, ok)
 	require.False(t, l.HeldBy("b", now), "a lease ending exactly now is already dead")
 	require.False(t, l.HeldBy("", now))
@@ -204,6 +205,26 @@ func TestRepoLock_HostHolds(t *testing.T) {
 	require.False(t, l.HoldLive(now), "a declaration waiting for the owner is held by nobody")
 	require.False(t, l.HeldBy("a", now))
 
-	one := RepoLock{Kind: RepoLockKindHost, State: RepoLockActive, Holds: []RepoLockHold{{Session: "a", LeaseExpiresAt: live}}}
+	one := RepoLock{Kind: RepoLockKindHost, State: RepoLockActive, Holds: []RepoLockHold{
+		{RepoLockActor: RepoLockActor{Session: "a"}, LeaseExpiresAt: live}}}
 	require.True(t, one.Full(now), "no slots means one")
+}
+
+// A session and each of its runs are apart: each has its own hold and its own
+// place, while the session holds the lock as long as any of them does.
+func TestRepoLock_RunsHoldAndWaitApart(t *testing.T) {
+	now := time.Date(2026, 12, 21, 4, 0, 0, 0, time.UTC)
+	self, one, two := RepoLockActor{Session: "a"}, RepoLockActor{Session: "a", Run: "r1"}, RepoLockActor{Session: "a", Run: "r2"}
+	l := RepoLock{Kind: RepoLockKindHost, Slots: 2, State: RepoLockActive, Waiters: []RepoLockActor{{Session: "b"}, two, self},
+		Holds: []RepoLockHold{{RepoLockActor: self, LeaseExpiresAt: now}, {RepoLockActor: one, LeaseExpiresAt: now.Add(time.Minute)}}}
+	h, ok := l.HoldOf(one)
+	require.True(t, ok)
+	require.True(t, h.Live(now))
+	_, ok = l.HoldOf(two)
+	require.False(t, ok, "another run's hold is not its own")
+	require.True(t, l.HeldBy("a", now), "one run's live hold, beside a lapsed one of the session's own")
+	require.Equal(t, 0, l.PlaceOf(one))
+	require.Equal(t, 2, l.PlaceOf(two))
+	require.Equal(t, 3, l.PlaceOf(self))
+	require.Equal(t, "b", l.NextWaiter())
 }

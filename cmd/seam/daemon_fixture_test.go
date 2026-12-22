@@ -65,6 +65,12 @@ type daemonFixture struct {
 	// a 404, which is how the console answers an unknown slug.
 	console map[string]string
 	healthz string
+	// fault, when set, may answer an MCP request with an HTTP status instead of
+	// the tool: it is given the tool of a tools/call, or the method of anything
+	// else, and how many times that was asked for, this time included
+	// (askedFor), and returns 0 to let the request through.
+	fault func(what string, n int) int
+	asked map[string]int
 	// forms holds each console POST's form, by "METHOD /path?query".
 	forms map[string]url.Values
 }
@@ -88,7 +94,11 @@ func newDaemonFixture(t *testing.T, tools map[string]toolFunc, console map[strin
 			fx.mu.Unlock()
 			r := fn(req.GetArguments())
 			if r.isError {
-				return mcp.NewToolResultError(r.text), nil
+				res := mcp.NewToolResultError(r.text)
+				if r.meta != nil {
+					res.Meta = mcp.NewMetaFromMap(r.meta)
+				}
+				return res, nil
 			}
 			res := mcp.NewToolResultText(r.text)
 			if r.meta != nil {
@@ -118,6 +128,23 @@ func newDaemonFixture(t *testing.T, tools map[string]toolFunc, console map[strin
 			fx.mu.Lock()
 			fx.calls = append(fx.calls, recordedCall{name: params.Name, header: r.Header.Clone(), params: frame.Params})
 			fx.mu.Unlock()
+		}
+		what := frame.Method
+		if params.Name != "" {
+			what = params.Name
+		}
+		if fx.fault != nil {
+			fx.mu.Lock()
+			if fx.asked == nil {
+				fx.asked = map[string]int{}
+			}
+			fx.asked[what]++
+			status := fx.fault(what, fx.asked[what])
+			fx.mu.Unlock()
+			if status != 0 {
+				http.Error(w, "service unavailable: the project list could not be read; ask again", status)
+				return
+			}
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		transport.ServeHTTP(w, r)
@@ -199,6 +226,14 @@ func (fx *daemonFixture) lastHeader(name string) http.Header {
 		}
 	}
 	return nil
+}
+
+// askedFor is how many times what (a tool, or an MCP method) was asked for since
+// the fixture was given a fault.
+func (fx *daemonFixture) askedFor(what string) int {
+	fx.mu.Lock()
+	defer fx.mu.Unlock()
+	return fx.asked[what]
 }
 
 // callCount reports how many tools/call requests reached the fixture.

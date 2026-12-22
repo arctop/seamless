@@ -14,7 +14,8 @@ package store
 // queue with no barging (locks_queue.go), the lost-hold notices, the liveness a
 // hold lends its session (sessionHolds), and the releases at session end and by
 // the reaper. Only the hold's shape differs: a repo lock's one hold is its
-// row's holder, a host lock's holds are repo_lock_holds rows, one per session.
+// row's holder, a host lock's holds are repo_lock_holds rows, one per session
+// and one per run of `seam lock run` a session has (core.RepoLockActor).
 //
 // A hold is live while its lease has not run out (core.RepoLockHold.Live). A
 // lapsed hold stays its holder's -- its heartbeat refreshes it -- until another
@@ -220,18 +221,20 @@ func lhAttachHolds(ctx context.Context, q lkQuerier, out []core.RepoLock, ids []
 	for i, l := range out {
 		at[l.ID] = i
 	}
-	rows, err := q.QueryContext(ctx, `SELECT lock_id, session_id, held_since, lease_expires_at FROM repo_lock_holds
-		WHERE lock_id IN `+in+` ORDER BY lock_id, held_since, session_id`, ids...)
+	rows, err := q.QueryContext(ctx, `SELECT lock_id, session_id, run_id, held_since, lease_expires_at FROM repo_lock_holds
+		WHERE lock_id IN `+in+` ORDER BY lock_id, held_since, session_id, run_id`, ids...)
 	if err != nil {
 		return fmt.Errorf("host lock holds: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var lockID, session, since, until string
-		if err := rows.Scan(&lockID, &session, &since, &until); err != nil {
+		var (
+			lockID, since, until string
+			h                    core.RepoLockHold
+		)
+		if err := rows.Scan(&lockID, &h.Session, &h.Run, &since, &until); err != nil {
 			return fmt.Errorf("host lock holds: %w", err)
 		}
-		h := core.RepoLockHold{Session: session}
 		if h.HeldSince, err = core.ParseTime(since); err != nil {
 			return fmt.Errorf("host lock %s: hold since: %w", lockID, err)
 		}
@@ -248,27 +251,32 @@ func lhAttachHolds(ctx context.Context, q lkQuerier, out []core.RepoLock, ids []
 	return nil
 }
 
-// lhAcquire is AcquireRepoLockWaiting for a host lock, inside its transaction
+// lhAcquire is AcquireRepoLockAs for a host lock, inside its transaction
 // (the queue already pruned, prior read in it):
 //
-//   - a session that holds the lock, live or lapsed, refreshes its lease (a
+//   - who holds the lock already, live or lapsed, refreshes its lease (a
 //     heartbeat; its held_since stays) whoever waits, as a repo lock's holder
-//     does;
+//     does -- and a run whose session holds it itself takes that hold over
+//     (lkTakesOver);
 //   - otherwise it takes a slot when one is free -- fewer than Slots holds
 //     live -- and the queue lets it: while anyone waits, only the first k
 //     waiters may take, k being the free slots (no barging). The take ends
-//     every lapsed hold of another session and tells its holder once;
+//     every lapsed hold and tells its holder once;
 //   - otherwise it is refused (ErrRepoLockHeld when every slot is held live,
 //     ErrRepoLockQueued when the free ones are the waiters'), or, with wait,
 //     keeps or takes a place in the queue.
-func lhAcquire(ctx context.Context, tx *sql.Tx, prior core.RepoLock, sessionID string, lease time.Duration, now time.Time,
+func lhAcquire(ctx context.Context, tx *sql.Tx, prior core.RepoLock, who core.RepoLockActor, lease time.Duration, now time.Time,
 	wait bool) (RepoLockAcquired, error) {
 	const op = "store.AcquireRepoLock"
 	nowStr := core.FormatTime(now.UTC())
 	expStr := core.FormatTime(now.Add(lease).UTC())
-	if _, held := prior.HoldOf(sessionID); held {
-		res, err := tx.ExecContext(ctx, `UPDATE repo_lock_holds SET lease_expires_at = ? WHERE lock_id = ? AND session_id = ?`,
-			expStr, prior.ID, sessionID)
+	hold, held := prior.HoldOf(who)
+	if own, ok := prior.HoldOf(core.RepoLockActor{Session: who.Session}); !held && lkTakesOver(prior, who, ok) {
+		hold, held = own, true
+	}
+	if held {
+		res, err := tx.ExecContext(ctx, `UPDATE repo_lock_holds SET lease_expires_at = ?, run_id = ?
+			WHERE lock_id = ? AND session_id = ? AND run_id = ?`, expStr, who.Run, prior.ID, hold.Session, hold.Run)
 		if err != nil {
 			return RepoLockAcquired{}, fmt.Errorf("%s: heartbeat: %w", op, err)
 		}
@@ -277,24 +285,24 @@ func lhAcquire(ctx context.Context, tx *sql.Tx, prior core.RepoLock, sessionID s
 			return RepoLockAcquired{}, fmt.Errorf("%s: heartbeat: rows affected: %w", op, err)
 		}
 		if n != 1 {
-			return RepoLockAcquired{}, fmt.Errorf("%s: heartbeat: the hold of %q on %q vanished during the acquire; retry", op, sessionID, prior.ID)
+			return RepoLockAcquired{}, fmt.Errorf("%s: heartbeat: the hold of %q on %q vanished during the acquire; retry", op, who.Session, prior.ID)
 		}
-		return lhCommitTake(ctx, tx, prior.ID, sessionID, now, RepoLockAcquired{Heartbeat: true})
+		return lhCommitTake(ctx, tx, prior.ID, who, now, RepoLockAcquired{Heartbeat: true})
 	}
 	free := max(prior.Slots, 1) - len(prior.LiveHolds(now))
-	position := slices.Index(prior.Waiters, sessionID) + 1
+	position := prior.PlaceOf(who)
 	if free <= 0 || (len(prior.Waiters) > 0 && (position == 0 || position > free)) {
-		return lqRefuseOrQueue(ctx, tx, prior, sessionID, position, free <= 0, wait, now)
+		return lqRefuseOrQueue(ctx, tx, prior, who, position, free <= 0, wait, now)
 	}
-	// The take: first the lapsed holds of other sessions end -- each is its
-	// holder's only until someone takes a slot -- and each holder hears once.
+	// The take: first the lapsed holds end -- each is its holder's only until
+	// someone else takes a slot -- and each holder hears once.
 	out := RepoLockAcquired{}
 	for _, h := range prior.Holds {
 		if h.Live(now) {
 			continue
 		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds WHERE lock_id = ? AND session_id = ? AND lease_expires_at <= ?`,
-			prior.ID, h.Session, nowStr)
+		res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds
+			WHERE lock_id = ? AND session_id = ? AND run_id = ? AND lease_expires_at <= ?`, prior.ID, h.Session, h.Run, nowStr)
 		if err != nil {
 			return RepoLockAcquired{}, fmt.Errorf("%s: end a lapsed hold: %w", op, err)
 		}
@@ -308,7 +316,7 @@ func lhAcquire(ctx context.Context, tx *sql.Tx, prior core.RepoLock, sessionID s
 		lease := h.LeaseExpiresAt
 		if err := RecordClaimNotice(ctx, tx, ClaimNotice{
 			SessionID: h.Session, Kind: ClaimResourceHostLock, ResourceID: prior.ID, Label: prior.Label(),
-			NewHolder: sessionID, Reason: ClaimLostReclaimed, LeaseExpiresAt: &lease, LostAt: now,
+			NewHolder: who.Session, Reason: ClaimLostReclaimed, LeaseExpiresAt: &lease, LostAt: now,
 		}); err != nil {
 			return RepoLockAcquired{}, fmt.Errorf("%s: %w", op, err)
 		}
@@ -318,10 +326,10 @@ func lhAcquire(ctx context.Context, tx *sql.Tx, prior core.RepoLock, sessionID s
 	}
 	// The slot count is checked again by the insert itself, so a take never
 	// makes more live holds than slots.
-	res, err := tx.ExecContext(ctx, `INSERT INTO repo_lock_holds (lock_id, session_id, held_since, lease_expires_at)
-		SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM repo_lock_holds WHERE lock_id = ? AND lease_expires_at > ?)
+	res, err := tx.ExecContext(ctx, `INSERT INTO repo_lock_holds (lock_id, session_id, run_id, held_since, lease_expires_at)
+		SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM repo_lock_holds WHERE lock_id = ? AND lease_expires_at > ?)
 			< (SELECT slots FROM repo_locks WHERE id = ? AND state = 'active')`,
-		prior.ID, sessionID, nowStr, expStr, prior.ID, nowStr, prior.ID)
+		prior.ID, who.Session, who.Run, nowStr, expStr, prior.ID, nowStr, prior.ID)
 	if err != nil {
 		return RepoLockAcquired{}, fmt.Errorf("%s: take: %w", op, err)
 	}
@@ -336,18 +344,18 @@ func lhAcquire(ctx context.Context, tx *sql.Tx, prior core.RepoLock, sessionID s
 		}
 		return RepoLockAcquired{Lock: cur, Position: position}, fmt.Errorf("%s: %w: host lock %q is full", op, ErrRepoLockHeld, prior.ID)
 	}
-	return lhCommitTake(ctx, tx, prior.ID, sessionID, now, out)
+	return lhCommitTake(ctx, tx, prior.ID, who, now, out)
 }
 
 // lhCommitTake finishes a host lock's take or heartbeat: the lock's updated_at,
 // the holder's place in the queue given up (a holder waits for nothing), the
 // lock read again for the answer, and the commit.
-func lhCommitTake(ctx context.Context, tx *sql.Tx, id, sessionID string, now time.Time, out RepoLockAcquired) (RepoLockAcquired, error) {
+func lhCommitTake(ctx context.Context, tx *sql.Tx, id string, who core.RepoLockActor, now time.Time, out RepoLockAcquired) (RepoLockAcquired, error) {
 	const op = "store.AcquireRepoLock"
 	if _, err := tx.ExecContext(ctx, `UPDATE repo_locks SET updated_at = ? WHERE id = ?`, core.FormatTime(now.UTC()), id); err != nil {
 		return RepoLockAcquired{}, fmt.Errorf("%s: %w", op, err)
 	}
-	if err := lqLeave(ctx, tx, id, sessionID); err != nil {
+	if err := lqLeave(ctx, tx, id, who); err != nil {
 		return RepoLockAcquired{}, fmt.Errorf("%s: %w", op, err)
 	}
 	cur, ok, err := lkLockByID(ctx, tx, id, now)
@@ -364,12 +372,12 @@ func lhCommitTake(ctx context.Context, tx *sql.Tx, id, sessionID string, now tim
 	return out, nil
 }
 
-// lhRelease ends sessionID's hold of the host lock id, live or lapsed, inside
-// ReleaseRepoLock's transaction, and reports how many holds it ended (0 or 1;
+// lhRelease ends who's hold of the host lock id, live or lapsed, inside
+// ReleaseRepoLockAs's transaction, and reports how many holds it ended (0 or 1;
 // always 0 for a repo lock, which has no holds rows).
-func lhRelease(ctx context.Context, tx *sql.Tx, id, sessionID string, now time.Time) (int64, error) {
-	res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds WHERE lock_id = ? AND session_id = ?
-		AND EXISTS (SELECT 1 FROM repo_locks WHERE id = ? AND state = 'active')`, id, sessionID, id)
+func lhRelease(ctx context.Context, tx *sql.Tx, id string, who core.RepoLockActor, now time.Time) (int64, error) {
+	res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds WHERE lock_id = ? AND session_id = ? AND run_id = ?
+		AND EXISTS (SELECT 1 FROM repo_locks WHERE id = ? AND state = 'active')`, id, who.Session, who.Run, id)
 	if err != nil {
 		return 0, fmt.Errorf("host hold: %w", err)
 	}
@@ -395,7 +403,8 @@ func lhForceRelease(ctx context.Context, tx *sql.Tx, cur core.RepoLock, now time
 	}
 	var prior []string
 	for _, h := range cur.Holds {
-		res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds WHERE lock_id = ? AND session_id = ?`, cur.ID, h.Session)
+		res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds WHERE lock_id = ? AND session_id = ? AND run_id = ?`,
+			cur.ID, h.Session, h.Run)
 		if err != nil {
 			return RepoLockForceReleased{}, false, fmt.Errorf("%s: %w", op, err)
 		}
@@ -413,7 +422,9 @@ func lhForceRelease(ctx context.Context, tx *sql.Tx, cur core.RepoLock, now time
 		}); err != nil {
 			return RepoLockForceReleased{}, false, fmt.Errorf("%s: %w", op, err)
 		}
-		prior = append(prior, h.Session)
+		if !slices.Contains(prior, h.Session) {
+			prior = append(prior, h.Session)
+		}
 	}
 	if len(prior) == 0 {
 		return RepoLockForceReleased{}, false, nil // the holds changed since the look: look again
@@ -437,12 +448,13 @@ func lhForceRelease(ctx context.Context, tx *sql.Tx, cur core.RepoLock, now time
 // lhLapsedHold is one host lock hold whose lease has run out.
 type lhLapsedHold struct {
 	lock  core.RepoLock
+	run   string
 	until time.Time
 }
 
 // lhLapsedHolds reads sessionID's host lock holds whose lease ran out by now.
 func lhLapsedHolds(ctx context.Context, tx *sql.Tx, sessionID, nowStr string) ([]lhLapsedHold, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT h.lock_id, h.lease_expires_at, l.name, l.host FROM repo_lock_holds h
+	rows, err := tx.QueryContext(ctx, `SELECT h.lock_id, h.run_id, h.lease_expires_at, l.name, l.host FROM repo_lock_holds h
 		JOIN repo_locks l ON l.id = h.lock_id WHERE h.session_id = ? AND h.lease_expires_at <= ?`, sessionID, nowStr)
 	if err != nil {
 		return nil, fmt.Errorf("host holds: %w", err)
@@ -450,15 +462,16 @@ func lhLapsedHolds(ctx context.Context, tx *sql.Tx, sessionID, nowStr string) ([
 	defer func() { _ = rows.Close() }()
 	var held []lhLapsedHold
 	for rows.Next() {
-		var id, until, name, host string
-		if err := rows.Scan(&id, &until, &name, &host); err != nil {
+		var id, run, until, name, host string
+		if err := rows.Scan(&id, &run, &until, &name, &host); err != nil {
 			return nil, fmt.Errorf("host holds: %w", err)
 		}
 		t, err := core.ParseTime(until)
 		if err != nil {
 			return nil, fmt.Errorf("host hold of %s: %w", id, err)
 		}
-		held = append(held, lhLapsedHold{lock: core.RepoLock{ID: id, Name: name, Host: host, Kind: core.RepoLockKindHost}, until: t})
+		held = append(held, lhLapsedHold{lock: core.RepoLock{ID: id, Name: name, Host: host, Kind: core.RepoLockKindHost},
+			run: run, until: t})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("host holds: %w", err)
@@ -477,8 +490,8 @@ func lhReleaseReaped(ctx context.Context, tx *sql.Tx, sessionID string, now time
 	}
 	released := 0
 	for _, h := range held {
-		res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds WHERE lock_id = ? AND session_id = ? AND lease_expires_at <= ?`,
-			h.lock.ID, sessionID, nowStr)
+		res, err := tx.ExecContext(ctx, `DELETE FROM repo_lock_holds
+			WHERE lock_id = ? AND session_id = ? AND run_id = ? AND lease_expires_at <= ?`, h.lock.ID, sessionID, h.run, nowStr)
 		if err != nil {
 			return 0, fmt.Errorf("host hold: %w", err)
 		}

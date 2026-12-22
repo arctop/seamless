@@ -81,7 +81,7 @@ func (s *Server) sessionHandleMiddleware(next mcpserver.ToolHandlerFunc) mcpserv
 		}
 		sess, ok, err := sessionByRef(ctx, s.cfg.DB, ref)
 		if err != nil {
-			return errResult(req.Params.Name, err)
+			return faultResult(req.Params.Name, err)
 		}
 		if !ok {
 			return errResult(req.Params.Name, errSessionRefNotFound(ref))

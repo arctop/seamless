@@ -9,6 +9,9 @@ package main
 // loses its place within minutes and never blocks the sessions behind it. It
 // is made for an agent harness's background mode: the command exits once the
 // lock is held, and the agent is re-invoked then.
+//
+// A fault of the daemon (daemon_fault.go) ends no wait: it is asked again, and
+// the place in the queue is kept while the daemon is back within that lease.
 
 import (
 	"context"
@@ -26,6 +29,11 @@ import (
 // lqRetryEvery is how often a wait asks for the lock again. A variable so a
 // test can ask without waiting; it stays far inside core.RepoLockWaitLease.
 var lqRetryEvery = 3 * time.Second
+
+// lqAskTimeout bounds one ask of a wait, so a daemon that stopped answering is
+// asked again rather than waited on. It is far more than an ask takes, even on
+// a machine whose load is what the lock is for.
+const lqAskTimeout = 30 * time.Second
 
 // lqLeaveTimeout bounds the release that gives up a place when a wait ends
 // unheld, so a daemon that stopped answering cannot hold the command open.
@@ -59,7 +67,8 @@ func lqDurationFlag(fs *flag.FlagSet, name, usage string) *time.Duration {
 }
 
 // lqWait asks for the lock with wait until this session holds it, the timeout
-// ends the wait (0: no limit), or the command is interrupted. Holding it, it
+// ends the wait (0: no limit), or the command is interrupted. A fault of the
+// daemon is no answer, and is asked again (outage). Holding it, it
 // prints the acquire line (the answer itself with asJSON) and returns the
 // answer that holds it. A refusal that is no place in the queue -- no such
 // lock, a declaration the owner has not approved -- ends the wait at once with
@@ -70,45 +79,64 @@ func lqWait(ctx context.Context, e *env, cli *mcpclient.Client, args map[string]
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var deadline <-chan time.Time
+	asks := ctx // bounds the asks: they end with the wait
 	if timeout > 0 {
 		t := time.NewTimer(timeout)
 		defer t.Stop()
 		deadline = t.C
+		var cancel context.CancelFunc
+		asks, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
 	}
 	ask := map[string]any{"wait": true}
 	for k, v := range args {
 		ask[k] = v
 	}
-	label, position := "", 0
+	label, position := "the lock", 0
+	down := outage{e: e, name: "seam lock acquire"}
 	for {
-		out, text, err := lkCall(ctx, cli, "locks_acquire", ask)
-		if err != nil {
-			if ctx.Err() != nil {
-				lqLeave(ctx, e, cli, args, position)
-				return nil, fmt.Errorf("the wait for the lock was interrupted: %w", ctx.Err())
-			}
+		askCtx, cancel := context.WithTimeout(asks, lqAskTimeout)
+		out, text, err := lkCall(askCtx, cli, "locks_acquire", ask)
+		cancel()
+		pause := lqRetryEvery
+		switch {
+		case err != nil && ctx.Err() != nil:
+			lqLeave(ctx, e, cli, args, position)
+			return nil, fmt.Errorf("the wait for the lock was interrupted: %w", ctx.Err())
+		case err != nil && !isFault(err):
 			return nil, err
-		}
-		l, _ := out["lock"].(map[string]any)
-		label = lkTitle(l)
-		if out["queued"] != true {
-			if asJSON {
-				return out, writeRaw(e.stdout, []byte(text))
+		case err != nil:
+			// Past the timeout the ask was cut short by it: no outage to say.
+			if asks.Err() == nil {
+				pause = down.failed(err)
 			}
-			fmt.Fprintln(e.stdout, lkAcquiredLine(out))
-			return out, nil
+		default:
+			down.answered()
+			l, _ := out["lock"].(map[string]any)
+			label = lkTitle(l)
+			if out["queued"] != true {
+				if asJSON {
+					return out, writeRaw(e.stdout, []byte(text))
+				}
+				fmt.Fprintln(e.stdout, lkAcquiredLine(out))
+				return out, nil
+			}
+			if p := int(num(out["position"])); p != position {
+				position = p
+				fmt.Fprintln(e.stderr, lqQueuedLine(l, position))
+			}
 		}
-		if p := int(num(out["position"])); p != position {
-			position = p
-			fmt.Fprintln(e.stderr, lqQueuedLine(l, position))
-		}
-		next := time.NewTimer(lqRetryEvery)
+		next := time.NewTimer(pause)
 		select {
 		case <-next.C:
 		case <-deadline:
 			next.Stop()
 			lqLeave(ctx, e, cli, args, position)
-			return nil, fmt.Errorf("timed out after %s waiting for %s (number %d in its queue): left the queue", timeout, label, position)
+			if position == 0 {
+				return nil, fmt.Errorf("timed out after %s waiting for %s%s", timeout, label, down.words())
+			}
+			return nil, fmt.Errorf("timed out after %s waiting for %s (number %d in its queue): left the queue%s", timeout, label,
+				position, down.words())
 		case <-ctx.Done():
 			next.Stop()
 			lqLeave(ctx, e, cli, args, position)

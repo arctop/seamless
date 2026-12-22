@@ -9,10 +9,21 @@ package main
 //
 // Exit codes: the command's own status, or 128+N when signal N ended it. A
 // failure of the lock itself -- no such lock, the feature off, a declaration
-// the owner has not approved, the wait's timeout, a daemon that does not
-// answer -- exits lrExitLock (75, EX_TEMPFAIL) with one `seam lock run:` line
-// on stderr, and the command never runs: a wrapper tells "the lock failed"
-// from "the command failed" by it. A signal that ends the wait exits 128+N.
+// the owner has not approved, the wait's timeout, a daemon that is not there --
+// exits lrExitLock (75, EX_TEMPFAIL) with a `seam lock run:` line on stderr,
+// and the command never runs: a wrapper tells "the lock failed" from "the
+// command failed" by it. A signal that ends the wait exits 128+N.
+//
+// Faults (daemon_fault.go): a daemon that restarts or is too loaded to answer
+// has refused nothing. The run asks again, longer apart each time, until the
+// timeout, and says so once; its place in the queue is kept while the daemon
+// is back within core.RepoLockWaitLease. Only a daemon that cannot be dialed at
+// all from the run's start ends it sooner, after lrDialBudget: none is running.
+//
+// Runs of one session: the run mints an id and sends it with every acquire and
+// release (lockRunMetaKey), so the daemon keeps its hold and its place apart
+// from the session's other runs'. Two runs started side by side take the lock
+// one after the other, and neither's end frees it under the other.
 //
 // Nesting: a run exports SEAMLESS_LOCK_HELD (lrHeldEnv), one entry per lock
 // held by the runs around the command, "<lock id>:<pid of the run>:<session
@@ -35,6 +46,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -69,6 +81,11 @@ const (
 	// run is an ancestor.
 	lrMaxAncestry = 64
 )
+
+// lrDialBudget is how long a run dials a daemon it has not reached yet before it
+// fails: a restart's length with room to spare (twDialBudget). A daemon it has
+// reached once is asked until the timeout. A variable for the tests.
+var lrDialBudget = twDialBudget
 
 type lockRunOpts struct {
 	name     *string
@@ -236,6 +253,114 @@ func lrEnclosing(ctx context.Context, e *env, cli *mcpclient.Client, target map[
 	return lrHeld{}, false, nil
 }
 
+// lrWait is a run's wait for its lock: everything it asks the daemon before the
+// command starts, and what may end the wait meanwhile.
+type lrWait struct {
+	e        *env
+	sigs     <-chan os.Signal
+	timeout  time.Duration
+	deadline <-chan time.Time // nil: no limit
+	started  time.Time
+	// reached is set once the daemon has answered anything at all.
+	reached bool
+	down    outage
+	// title names the lock for a line, as far as the wait knows it; position is
+	// the run's place in the queue, 0 for none.
+	title    string
+	position int
+}
+
+// lrStop is what ended a run's wait from outside: a signal, the timeout, or the
+// caller's context.
+type lrStop struct {
+	sig os.Signal
+	err error // the context's; nil for a signal and the timeout
+}
+
+func (s *lrStop) Error() string { return "the wait was ended" }
+
+// lrUntil waits for ch, or for what ends the wait first, which it returns.
+func lrUntil[T any](ctx context.Context, w *lrWait, ch <-chan T) (T, *lrStop) {
+	var none T
+	select {
+	case v := <-ch:
+		return v, nil
+	case <-w.deadline:
+		return none, &lrStop{}
+	case sig := <-w.sigs:
+		return none, &lrStop{sig: sig}
+	case <-ctx.Done():
+		return none, &lrStop{err: ctx.Err()}
+	}
+}
+
+// ask makes call until the daemon answers it, and returns that answer's error.
+// A fault is asked again after the outage's pause; what ends the wait ends the
+// call, and is an *lrStop. call may be made more than once, so it is one that
+// may be: a read, an acquire (which keeps what the last one took), or a session
+// that idles out unused.
+func (w *lrWait) ask(ctx context.Context, call func(context.Context) error) error {
+	for {
+		askCtx, cancel := context.WithTimeout(ctx, lqAskTimeout)
+		answer := make(chan error, 1)
+		go func() { answer <- call(askCtx) }()
+		err, stop := lrUntil(ctx, w, answer)
+		cancel()
+		if stop != nil {
+			<-answer // canceled above: the connection is the caller's again
+			return stop
+		}
+		if !isDialError(err) {
+			w.reached = true
+		}
+		if !isFault(err) {
+			w.down.answered()
+			return err
+		}
+		if !w.reached && time.Since(w.started) >= lrDialBudget {
+			return err
+		}
+		pause := time.NewTimer(w.down.failed(err))
+		_, stop = lrUntil(ctx, w, pause.C)
+		pause.Stop()
+		if stop != nil {
+			return stop
+		}
+	}
+}
+
+// fail ends the run with err, which ended its wait: a signal exits 128+N, and
+// anything else is a lock failure. The command never ran.
+func (w *lrWait) fail(err error) error {
+	place := "; the command did not run"
+	if w.position > 0 {
+		place = ": left the queue; the command did not run"
+	}
+	var stop *lrStop
+	switch {
+	case !errors.As(err, &stop):
+		return lrFail(w.e, "%v", err)
+	case stop.sig != nil:
+		msg := fmt.Sprintf("seam lock run: %v while waiting for %s%s", stop.sig, w.title, place)
+		fmt.Fprintln(w.e.stderr, msg)
+		return &lrExit{code: 128 + lrSignalNumber(stop.sig), msg: msg}
+	case stop.err != nil:
+		return lrFail(w.e, "the wait for %s ended: %v", w.title, stop.err)
+	}
+	number := ""
+	if w.position > 0 {
+		number = fmt.Sprintf(" (number %d in its queue)", w.position)
+	}
+	return lrFail(w.e, "timed out after %s waiting for %s%s%s%s", w.timeout, w.title, number, place, w.down.words())
+}
+
+// lrDial dials the daemon, marking a fault as one.
+func lrDial(ctx context.Context, e *env) (*mcpclient.Client, error) {
+	ctx, status := withCallStatus(ctx)
+	cli, _, err := e.dial(ctx)
+	return cli, markFault(err, status.Load())
+}
+
 func runLockRun(ctx context.Context, e *env, o *lockRunOpts, command []string) error {
 	target, err := lkTargetArgs(*o.id, *o.name, *o.cwd, *o.hostLock)
 	if err != nil {
@@ -252,15 +377,32 @@ func runLockRun(ctx context.Context, e *env, o *lockRunOpts, command []string) e
 	signal.Notify(sigs, lrSignals...)
 	defer signal.Stop(sigs)
 
-	cli, _, err := e.dial(ctx)
-	if err != nil {
-		return lrFail(e, "%v", err)
+	w := &lrWait{e: e, sigs: sigs, timeout: *o.timeout, started: time.Now(), title: "the lock",
+		down: outage{e: e, name: "seam lock run"}}
+	if w.timeout > 0 {
+		t := time.NewTimer(w.timeout)
+		defer t.Stop()
+		w.deadline = t.C
+	}
+	var cli *mcpclient.Client
+	if err := w.ask(ctx, func(ctx context.Context) (err error) {
+		cli, err = lrDial(ctx, e)
+		return err
+	}); err != nil {
+		return w.fail(err)
 	}
 	defer func() { _ = cli.Close() }()
-	id, title, bound, err := lrResolve(ctx, cli, target)
-	if err != nil {
-		return lrFail(e, "%v", err)
+	var (
+		id, title string
+		bound     bool
+	)
+	if err := w.ask(ctx, func(ctx context.Context) (err error) {
+		id, title, bound, err = lrResolve(ctx, cli, target)
+		return err
+	}); err != nil {
+		return w.fail(err)
 	}
+	w.title = title
 	for _, t := range lrTokens(e) {
 		if t.id == id && lrIsAncestor(t.pid) {
 			fmt.Fprintf(e.stderr, "seam lock run: %s is held by the enclosing seam lock run (pid %d): running without taking it again\n",
@@ -276,8 +418,15 @@ func runLockRun(ctx context.Context, e *env, o *lockRunOpts, command []string) e
 	// its own, which idles out after.
 	own := ""
 	if !bound && str(target["session"]) == "" {
-		if own, err = lrStartSession(ctx, cli); err != nil {
-			return lrFail(e, "no session to hold %s as, and starting one failed: %v", title, err)
+		if err := w.ask(ctx, func(ctx context.Context) (err error) {
+			own, err = lrStartSession(ctx, cli)
+			return err
+		}); err != nil {
+			var stop *lrStop
+			if !errors.As(err, &stop) {
+				err = fmt.Errorf("no session to hold %s as, and starting one failed: %w", title, err)
+			}
+			return w.fail(err)
 		}
 		target["session_id"] = own
 	}
@@ -285,8 +434,12 @@ func runLockRun(ctx context.Context, e *env, o *lockRunOpts, command []string) e
 	for k, v := range target {
 		ask[k] = v
 	}
-	if err := lrAcquire(ctx, e, cli, ask, title, *o.timeout, sigs); err != nil {
-		return err
+	run, err := core.NewID()
+	if err != nil {
+		return lrFail(e, "%v", err)
+	}
+	if err := w.acquire(ctx, cli, ask, target, run); err != nil {
+		return w.fail(err)
 	}
 	token := fmt.Sprintf("%s:%d:%s", id, os.Getpid(), own)
 	if prior := e.getenvOr(lrHeldEnv); prior != "" {
@@ -294,16 +447,17 @@ func runLockRun(ctx context.Context, e *env, o *lockRunOpts, command []string) e
 	}
 	childEnv := append(os.Environ(), lrHeldEnv+"="+token)
 
-	beat := lrHeartbeat(ctx, e, cli, ask, title, time.Duration(lease)*time.Second)
+	beat := lrHeartbeat(ctx, e, cli, ask, run, title, time.Duration(lease)*time.Second)
 	runErr := lrChild(e, command, childEnv, sigs, beat)
 
-	release := map[string]any{}
-	for k, v := range target {
-		release[k] = v
-	}
+	// A release the daemon did not answer is made again: until the lease
+	// lapses, the lock it leaves held keeps every waiter out.
 	relCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lrReleaseTimeout)
 	defer cancel()
-	if _, _, err := lkCall(relCtx, cli, "locks_release", release); err != nil {
+	if err := untilAnswered(relCtx, func(ctx context.Context) error {
+		_, _, err := lkCallRun(ctx, cli, "locks_release", target, run)
+		return err
+	}); err != nil {
 		fmt.Fprintf(e.stderr, "seam lock run: could not release %s (its lease lapses by itself): %v\n", title, err)
 	}
 	return runErr
@@ -354,9 +508,10 @@ func lrStartSession(ctx context.Context, cli *mcpclient.Client) (string, error) 
 			args[name] = v
 		}
 	}
-	out, err := callTool(ctx, cli, "session_start", args)
+	callCtx, status := withCallStatus(ctx)
+	out, err := callTool(callCtx, cli, "session_start", args)
 	if err != nil {
-		return "", err
+		return "", markFault(err, status.Load())
 	}
 	id := str(out["session_id"])
 	if id == "" {
@@ -365,62 +520,54 @@ func lrStartSession(ctx context.Context, cli *mcpclient.Client) (string, error) 
 	return id, nil
 }
 
-// lrAcquire takes the lock, waiting in its queue: it asks again every
-// lqRetryEvery, prints the waiting line when its place changes, and gives up
-// its place when the timeout or a signal ends the wait.
-func lrAcquire(ctx context.Context, e *env, cli *mcpclient.Client, ask map[string]any, title string, timeout time.Duration,
-	sigs <-chan os.Signal) error {
-	var deadline <-chan time.Time
-	if timeout > 0 {
-		t := time.NewTimer(timeout)
-		defer t.Stop()
-		deadline = t.C
-	}
-	ask["wait"] = true
-	defer delete(ask, "wait")
-	position := 0
-	leave := func() {
-		release := map[string]any{}
-		for k, v := range ask {
-			if k != "lease_seconds" && k != "wait" {
-				release[k] = v
-			}
-		}
-		lqLeave(ctx, e, cli, release, position)
-	}
+// acquire takes the lock for run, waiting in its queue: it asks again every
+// lqRetryEvery and prints the waiting line when its place changes. target names
+// the lock and the session; ask adds the lease.
+//
+// A wait that ends unheld releases what its asks may have left: its place, or a
+// hold whose answer never came. Both are run's own, so nothing else of the
+// session's is touched.
+func (w *lrWait) acquire(ctx context.Context, cli *mcpclient.Client, ask, target map[string]any, run string) error {
+	waiting := maps.Clone(ask)
+	waiting["wait"] = true
 	for {
-		out, _, err := lkCall(ctx, cli, "locks_acquire", ask)
-		if err != nil {
-			leave()
-			return lrFail(e, "%v", err)
-		}
-		if out["queued"] != true {
+		var out map[string]any
+		err := w.ask(ctx, func(ctx context.Context) (err error) {
+			out, _, err = lkCallRun(ctx, cli, "locks_acquire", waiting, run)
+			return err
+		})
+		if err == nil && out["queued"] != true {
 			return nil
 		}
-		l, _ := out["lock"].(map[string]any)
-		if p := int(num(out["position"])); p != position {
-			position = p
-			fmt.Fprintln(e.stderr, lrWaitingLine(l, title, position))
+		if err == nil {
+			l, _ := out["lock"].(map[string]any)
+			if p := int(num(out["position"])); p != w.position {
+				w.position = p
+				fmt.Fprintln(w.e.stderr, lrWaitingLine(l, w.title, p))
+			}
+			next := time.NewTimer(lqRetryEvery)
+			_, stop := lrUntil(ctx, w, next.C)
+			next.Stop()
+			if stop == nil {
+				continue
+			}
+			err = stop
 		}
-		next := time.NewTimer(lqRetryEvery)
-		select {
-		case <-next.C:
-		case <-deadline:
-			next.Stop()
-			leave()
-			return lrFail(e, "timed out after %s waiting for %s (number %d in its queue): left the queue; the command did not run",
-				timeout, title, position)
-		case sig := <-sigs:
-			next.Stop()
-			leave()
-			msg := fmt.Sprintf("seam lock run: %v while waiting for %s: left the queue; the command did not run", sig, title)
-			fmt.Fprintln(e.stderr, msg)
-			return &lrExit{code: 128 + lrSignalNumber(sig), msg: msg}
-		case <-ctx.Done():
-			next.Stop()
-			leave()
-			return lrFail(e, "the wait for %s ended: %v", title, ctx.Err())
-		}
+		w.leave(ctx, cli, target, run)
+		return err
+	}
+}
+
+// leave releases run's place, or the hold an unanswered ask took. It runs on a
+// context of its own, since the wait's may be the one that ended. A failure is
+// said, never fatal: both lapse by themselves. Holding neither, the daemon
+// refuses it, which is news only to a run that had a place.
+func (w *lrWait) leave(ctx context.Context, cli *mcpclient.Client, target map[string]any, run string) {
+	leaveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lqLeaveTimeout)
+	defer cancel()
+	_, _, err := lkCallRun(leaveCtx, cli, "locks_release", target, run)
+	if err != nil && (w.position > 0 || isFault(err)) {
+		fmt.Fprintf(w.e.stderr, "seam lock run: could not leave the queue (the place lapses by itself): %v\n", err)
 	}
 }
 
@@ -444,7 +591,7 @@ func lrWaitingLine(l map[string]any, title string, position int) string {
 // stop is called, saying on stderr when a refresh fails and when one works
 // again. The command keeps running either way: a refresh that fails for long
 // enough lets the lease lapse, which is the lock's own rule.
-func lrHeartbeat(ctx context.Context, e *env, cli *mcpclient.Client, ask map[string]any, title string, lease time.Duration) func() {
+func lrHeartbeat(ctx context.Context, e *env, cli *mcpclient.Client, ask map[string]any, run, title string, lease time.Duration) func() {
 	every := max(lease/4, time.Second)
 	done := make(chan struct{})
 	var wg sync.WaitGroup
@@ -461,7 +608,7 @@ func lrHeartbeat(ctx context.Context, e *env, cli *mcpclient.Client, ask map[str
 			case <-t.C:
 			}
 			beatCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), every)
-			_, _, err := lkCall(beatCtx, cli, "locks_acquire", ask)
+			_, _, err := lkCallRun(beatCtx, cli, "locks_acquire", ask, run)
 			cancel()
 			switch {
 			case err != nil && !failing:

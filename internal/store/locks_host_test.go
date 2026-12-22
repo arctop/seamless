@@ -189,7 +189,7 @@ func TestHostLock_SlotsAndTheQueue(t *testing.T) {
 	beat, err := AcquireRepoLock(ctx, db, l.ID, a, 2*time.Minute, now.Add(10*time.Second))
 	require.NoError(t, err)
 	require.True(t, beat.Heartbeat)
-	h, ok := beat.Lock.HoldOf(a)
+	h, ok := beat.Lock.HoldOf(core.RepoLockActor{Session: a})
 	require.True(t, ok)
 	require.Equal(t, now, h.HeldSince)
 	require.Equal(t, now.Add(10*time.Second+2*time.Minute), h.LeaseExpiresAt)
