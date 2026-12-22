@@ -108,6 +108,17 @@ jobs:
           key: go-static-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}
           restore-keys: go-static-${{ runner.os }}-
 
+      # Go deletes the build-cache entries no command has used for 5 days, once
+      # a day, as a go command ends. It reads the files' times, which the
+      # restore brings back as they were saved, and this cache is saved once
+      # per key. So from its sixth day the first go command (the install
+      # below) deleted nearly all of it, and every step after compiled from
+      # nothing. This records a trim as just done. Only for the key's own
+      # cache: a run that is to save a new one lets the old entries go first.
+      - name: Keep Go from trimming the restored build cache
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: date +%s > ~/.cache/go-build/trim.txt
+
       # Pinned to the version developers run locally. The MAJOR line is
       # load-bearing, not just reproducibility: .golangci.yml declares
       # `version: "2"` and the two schema generations are mutually unreadable, so
