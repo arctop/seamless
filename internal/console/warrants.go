@@ -61,6 +61,11 @@ type WarrantsView interface {
 	AcceptedProofs(ctx context.Context, w store.Warrant) ([]string, error)
 	MaxBatch() int
 	ChecksSSHSigners() bool
+	// The re-check a sign page asks for (warrants_recheck.go).
+	Recheckable(ctx context.Context, w store.Warrant) (bool, error)
+	AskRecheck(ctx context.Context, ws []store.Warrant) (time.Time, int, error)
+	Rechecked(id string, asked time.Time) (time.Time, bool)
+	RecheckPace(ws ...store.Warrant) (slow, lapse time.Duration)
 }
 
 // warrantsScreen is the Warrants screen's registry entry. Like Devices it is
@@ -495,6 +500,10 @@ type wrSigning struct {
 	File          string `json:"file"`
 	KeygenCommand string `json:"keygen_command"`
 	SignCommand   string `json:"sign_command"`
+	// Recheck is the executor's fresh look the page asks for when it opens
+	// (warrants_recheck.go); nil where the executor posts no prechecks before
+	// a signature.
+	Recheck *wrRecheck `json:"recheck,omitempty"`
 }
 
 // wrProofRow is one stored proof.
@@ -575,7 +584,8 @@ type wrWarrantData struct {
 	ChainBox *wrChainBox `json:"chain_box,omitempty"`
 }
 
-// wrPrecheckRow is one precheck.
+// wrPrecheckRow is one precheck, or several in a row from one executor whose
+// flags are the same: At is then the newest one's.
 type wrPrecheckRow struct {
 	Executor string    `json:"executor"`
 	Flags    []string  `json:"flags"`
@@ -691,7 +701,9 @@ func (s *Service) wrSigningFor(r *http.Request, file, target string, members []s
 		sg.Passkey.Has = slices.ContainsFunc(creds, func(c store.ApproverCredential) bool { return c.RPID == rpID })
 	}
 	sg.Passkey.Browser = s.classify(r) == credCookie
-	return sg, nil
+	var err error
+	sg.Recheck, err = s.wrRecheckFor(ctx, members)
+	return sg, err
 }
 
 // wrWarrantDataFor builds w's page from its canonical bytes.
@@ -748,6 +760,10 @@ func (s *Service) wrWarrantDataFor(r *http.Request, w store.Warrant) (wrWarrantD
 		flags, err := wrFlags(c.Flags)
 		if err != nil {
 			return wrWarrantData{}, err
+		}
+		if n := len(d.Prechecks); n > 0 && d.Prechecks[n-1].Executor == c.Executor && slices.Equal(d.Prechecks[n-1].Flags, flags) {
+			d.Prechecks[n-1].At = c.At
+			continue
 		}
 		d.Prechecks = append(d.Prechecks, wrPrecheckRow{Executor: c.Executor, Flags: flags, At: c.At})
 	}

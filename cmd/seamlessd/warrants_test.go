@@ -119,10 +119,14 @@ func TestWarrantChecks(t *testing.T) {
  "target":[],"objects":[],"preconditions":[],"tiers":["passkey"],"batchable":false,"max_ttl_s":3600}]}`)}, time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
 	cfg.Features.Warrants = true
+	cfg.Warrants.SlowPrechecks = map[string]config.Duration{"example-code-host/merge_change": config.Duration(time.Minute),
+		"example-code-host/release": config.Duration(time.Minute)}
 	text = checksText(warrantChecks(ctx, cfg, db, policy))
 	require.Contains(t, text, "warrants: on")
 	require.Contains(t, text, "example-code-host/create_change: automatic, within its catalog's [automatic, passkey]")
 	require.Contains(t, text, "[warn] warrants.tiers: example-code-host/merge_change: automatic is beyond what its catalog allows")
+	require.Contains(t, text, "[ok] warrants.slow_prechecks: example-code-host/merge_change: a check takes about 1m0s")
+	require.Contains(t, text, "[warn] warrants.slow_prechecks: example-code-host/release: catalog example-code-host declares no action release")
 	require.Contains(t, text, "declared, version abababababab")
 	require.Contains(t, text, "[ok] warrants.catalogs: example-code-host (executor example-code-host): version abababababab, "+
 		"declared 2026-12-07 12:00 UTC; actions create_change (automatic, passkey; batchable), merge_change (passkey); "+

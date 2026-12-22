@@ -158,7 +158,9 @@ func warrantListTool() mcp.Tool {
 	return mcp.NewTool(WarrantListTool, hintRead(),
 		mcp.WithDescription("List warrants: a requester's own, or, for an executor, those addressed to it (the ones it may "+
 			"claim and those it claimed, plus requested ones its cleared_for covers, for prechecks). Each carries its "+
-			"canonical bytes (base64url) and its proof record, which an executor verifies before claiming. With id, one "+
+			"canonical bytes (base64url) and its proof record, which an executor verifies before claiming. A requested one that carries "+
+			"recheck_asked_at (executors only) has its page open in front of the owner, who waits for fresh prechecks: post "+
+			"them now, changed or not. With id, one "+
 			"warrant with its receipt, prechecks and transitions. A requester also sees the scope warrants of the actions "+
 			"it is listed for. With chain, the validity read of a scope warrant's renewal chain instead: its newest signed "+
 			"warrant with canonical bytes and proof, valid_until, and status valid, expired, revoked or none -- verify the "+
@@ -453,6 +455,9 @@ func warrantJSON(v warrants.View, detail bool) map[string]any {
 	}
 	if v.NoReceipt {
 		m["no_receipt"] = true
+	}
+	if v.RecheckAskedAt != nil {
+		m["recheck_asked_at"] = *v.RecheckAskedAt
 	}
 	if w.State == store.WarrantRequested && w.Tier == store.WarrantTierAutomatic && w.Cleared {
 		m["claimable_unsigned"] = true

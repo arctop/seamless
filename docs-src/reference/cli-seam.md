@@ -1449,7 +1449,10 @@ Calls `warrant_list`: a requester's own warrants, or an executor's, the ones
 addressed to it that it may claim or claimed plus the requested ones its
 `cleared_for` covers. Each carries its canonical bytes (base64url) and, once
 signed, its proof record. A requester also sees the scope warrants of the
-actions it is listed for, in projects its session may read.
+actions it is listed for, in projects its session may read. An executor's
+requested warrant says `re-check asked` (`recheck_asked_at` in `--json`) while
+its page is open in front of the owner and waits for
+[fresh prechecks](/guides/warrants/#executors).
 
 `--chain` is the validity read of a scope warrant's renewal chain instead, open
 to the chain's executor and the requesters listed for its catalog: `valid` (until

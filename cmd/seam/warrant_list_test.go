@@ -47,3 +47,22 @@ func TestWarrantList_ChainPending(t *testing.T) {
 	require.Contains(t, stderr, "--pending goes with --chain")
 	require.Equal(t, calls, fx.callCount())
 }
+
+// A warrant whose sign page asked for fresh prechecks says so in an
+// executor's list, and --json hands the mark over as the daemon wrote it.
+func TestWarrantList_RecheckAsked(t *testing.T) {
+	const answer = `{"count":2,"warrants":[` +
+		`{"action":"merge_change","catalog":"example-code-host","expires_at":"2026-12-12T13:00:00Z","id":"01M9ASKEDASKEDASKEDASKEDAS",` +
+		`"recheck_asked_at":"2026-12-12T12:00:00Z","state":"requested","tier":"signed"},` +
+		`{"action":"merge_change","catalog":"example-code-host","expires_at":"2026-12-12T13:00:00Z","id":"01M9PLAINPLAINPLAINPLAINPL",` +
+		`"state":"requested","tier":"signed"}]}`
+	fx := newDaemonFixture(t, map[string]toolFunc{"warrant_list": func(map[string]any) toolReply { return toolReply{text: answer} }}, nil, "")
+	stdout, stderr, code := fx.run(t, "warrant", "list")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "01M9ASKEDASKEDASKEDASKEDAS  requested  signed    example-code-host/merge_change  expires 2026-12-12T13:00:00Z"+
+		"  re-check asked 2026-12-12T12:00:00Z\n"+
+		"01M9PLAINPLAINPLAINPLAINPL  requested  signed    example-code-host/merge_change  expires 2026-12-12T13:00:00Z\n", stdout)
+	stdout, stderr, code = fx.run(t, "warrant", "list", "--json")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, answer+"\n", stdout)
+}

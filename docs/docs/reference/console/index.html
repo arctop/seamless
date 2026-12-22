@@ -598,6 +598,11 @@ nothing, and their rows say so.</p>
 <td><a href="#warrants">Warrants</a>: <code>id=</code> once for each warrant chosen on the queue. Makes a batch of them, to be signed with one signature over its hash, and returns its page. Refused (409), with nothing made, past <code>warrants.max_batch</code> (20 by default), for an action its catalog does not mark batchable, for a renewal, and for a warrant that no longer waits for a signature; a warrant this console does not show (a locked project's) is refused as not found. A batch signs nothing until it is signed.</td>
 </tr>
 <tr>
+<td>Ask the executor to check again</td>
+<td><code>POST /console/warrants/{id}/recheck</code></td>
+<td>The page of a warrant that waits for your signature asks this when it opens, and <strong>Check again</strong> asks it again: its executor (each warrant's, on a batch's page) is asked for fresh precheck flags, as <code>recheck_asked_at</code> in its own <code>warrant_list</code>. Returns the ask's instant and how many warrants were asked about, which is none where the executor posts no prechecks before a signature; <code>GET</code> on the same path with that instant as <code>at=</code> says how many have not answered yet, and the flags. Kept in the daemon's memory for a minute (three times the length of a check listed in <code>warrants.slow_prechecks</code>), never in the record, and no signature is refused for want of an answer.</td>
+</tr>
+<tr>
 <td>Begin signing with a passkey</td>
 <td><code>POST /console/warrants/{id}/passkey/begin</code></td>
 <td>Only from a signed-in browser, for a warrant or a batch that waits for a signature and accepts a passkey proof. Returns the WebAuthn request options whose challenge is the warrant's (or the batch's) hash, with user verification required, offering only the passkeys enrolled under this daemon's relying party: the ones an executor pins. Holds nothing: finish computes the hash again.</td>
@@ -3924,6 +3929,17 @@ precheck flags, and the hash in groups of eight. Strings are shown with their
 invisible and reordering characters as marked escapes. The bytes themselves are
 under <strong>The bytes you sign</strong>, with a download. A scope warrant's page also shows
 its <a href="#warrant-renewals">renewal chain</a> and the way to renew it.</p>
+<p>The executor's flags are as old as its last look, so a page you can sign on
+asks it to look again as it opens, where the executor posts prechecks at all.
+<strong>Sign with a passkey</strong> and <strong>Attach the signature</strong> wait until it answers, for
+20 seconds at most, and the page then says what came of it: the flags are the
+same, they changed (with what they are now), or the executor did not answer and
+they may be out of date. An action listed in
+<a href="../../reference/configuration/#warrants"><code>warrants.slow_prechecks</code></a> takes longer than
+that as a rule, so its page says how long, shows the flags so far with their
+age, and updates when the answer comes. The page keeps saying how long ago the
+check was, and <strong>Check again</strong> asks once more. A batch's page asks about every warrant in it.
+Flags posted again unchanged stay one line, with the time of the newest look.</p>
 <p><strong>Sign</strong> offers what the warrant's catalog and your tier accept. Where a
 passkey can sign in this browser it comes first, and the SSH way is folded
 under it:</p>

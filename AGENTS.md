@@ -1357,6 +1357,17 @@ briefings. Plan family-fences-board-warrants; design note FF1.
   one in all three. `CreateTask` refuses a `Filed` task. The stamp comes from
   the conversation label recorded on the warrant at its request
   (`warrants.held`), via `warrant`.
+- **A sign page's re-check is a hint, never a gate** (`warrants/recheck.go`,
+  `console/warrants_recheck.go`): the page's script holds its own buttons for
+  `RecheckWait`, and no route refuses a signature for want of an answer. The
+  mark lives in the service's memory, shows as `recheck_asked_at` in its
+  executor's list alone, and is answered only by prechecks posted after a list
+  handed it over (`handed`), so an older look never counts. A page asks by
+  POST, never by being drawn, and only where the executor has posted prechecks
+  before (`Recheckable`), so nobody waits for one that posts none. Which checks
+  outlast the hold is the owner's to say (`warrants.slow_prechecks`), never an
+  action's name in the code: such a page keeps the same hold, listens for
+  `RecheckPace`'s longer lapse, and never words a missing answer as a fault.
 - **R5: whether a requested warrant reaches its executor unsigned is the
   clearance rule** (`warrants.DefaultCleared` over
   `access.Grants.ClearsExecutor`): the conversation's label cleared into

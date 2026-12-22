@@ -467,6 +467,17 @@ account the socket names. It is file-only: no key has an environment variable.
   executor's declared catalog lists `automatic` for it; anywhere else it stays
   signed, and doctor's `warrants.tiers` row says so. A change takes effect at
   the next start.
+- `slow_prechecks` (optional) maps `catalog/action` to about how long its
+  executor takes over the action's prechecks: whole seconds, from `10s` to
+  `10m`. Name the ones that take longer than the 20 seconds a warrant's page
+  waits for [a re-check](/guides/warrants/#executors). The page then says how
+  long the check takes, keeps listening for three times that long, and does not
+  report a missing answer. The wait before you can sign stays 20 seconds, and
+  no check changes. Each key's catalog must be an executor's, and doctor's
+  `warrants.slow_prechecks` row warns about an action the declared catalog does
+  not have. A change takes effect at the next start. A release that predates
+  the key refuses a config that carries it, so add it once every binary that
+  reads the file is updated.
 - `ssh_signers` (optional) is an OpenSSH allowed_signers file. With it set, an
   external SSH signature is checked against it (namespace `seamless-warrant`,
   flags `0x05`) before it is stored. A file that cannot be read, or allows no
@@ -485,8 +496,8 @@ account the socket names. It is file-only: no key has an environment variable.
 - `expiring_lead` (default `6h`) is how long before a warrant's expiry the
   `warrant.expiring` event is recorded: whole seconds, at most `168h`.
 
-A config that lists requesters, executors or tiers while `peer_auth.enabled`
-is false is refused when it loads, and so is any entry that breaks the rules
+A config that lists requesters, executors, tiers or slow prechecks while
+`peer_auth.enabled` is false is refused when it loads, and so is any entry that breaks the rules
 above. Doctor's warrants rows name each requester's kind and uid, each
 executor's account and uid and its `file_tasks` block, each tier against its
 catalog's bound, and each catalog

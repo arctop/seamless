@@ -817,6 +817,13 @@ update:
 #   # passkey or sshsig (only that proof). Absent, an action is signed.
 #   tiers:
 #     example-code-host/create_change: automatic
+#   # Per catalog/action, about how long its executor's prechecks take, for
+#   # those that take longer than the 20 seconds a warrant's page waits for
+#   # fresh ones: the page then says so and keeps listening, instead of saying
+#   # that no answer came (10s to 10m). Newer than the rest of this block: a
+#   # release without it refuses the key.
+#   slow_prechecks:
+#     example-code-host/release: 1m
 #   # An allowed_signers file: with it, an SSHSIG proof is checked against it
 #   # (namespace seamless-warrant, flags 0x05) before it is stored.
 #   ssh_signers: ""
