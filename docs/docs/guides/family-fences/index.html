@@ -386,7 +386,7 @@ compartment at that level.</p>
 <td>a confidential compartment</td>
 <td>a plain member</td>
 <td>yes</td>
-<td>only through a write grant you approve</td>
+<td>no, and no request opens it (two ways that work are below)</td>
 </tr>
 <tr>
 <td>a sealed compartment</td>
@@ -410,7 +410,7 @@ compartment at that level.</p>
 <td>a member</td>
 <td>outside the family</td>
 <td>as the outside project's own fence allows, unless the family or the compartment is sealed</td>
-<td>only through a <a href="#standing-flows">standing flow</a> from a plain member, or a write grant you approve</td>
+<td>only through a <a href="#standing-flows">standing flow</a> from a plain member, or, into a confidential project, a write grant you approve, never when the family or the compartment is sealed</td>
 </tr>
 </tbody>
 </table>
@@ -418,6 +418,22 @@ compartment at that level.</p>
 <p>The grants and moves are the <a href="../../concepts/project-isolation/#asking-for-access">access requests</a>
 the switch turns on, as <code>isolation.requests</code> does; without them there are
 none, and a cell that names only them reads no.</p>
+<p><strong>From a compartment into a plain member.</strong> A grant opens only a project that
+is fenced against the one asking, and a plain member is open to its own
+compartments. So a conversation working in <code>example-vault</code> cannot write into
+<code>example-app</code>, and its <code>access_request</code> or <code>seam access request --write</code> for
+it is answered that there is nothing to request. Two ways work:</p>
+<ul>
+<li><strong>Ask from the plain member.</strong> A conversation working in <code>example-app</code> asks
+for a read grant of <code>example-vault</code>. Once you approve it, that conversation
+may write what it read there into <code>example-app</code>, and into no other plain
+member.</li>
+<li><strong>Fence the plain member for a while.</strong> Make <code>example-app</code> a confidential
+compartment, which is a tightening. Now the conversation in <code>example-vault</code>
+can ask for a write grant of it. When the work is written, make
+<code>example-app</code> plain again: that is a <strong>release</strong>, so its preview shows you
+what the family can read once more, and it ends the grant.</li>
+</ul>
 <p>Plain members share as one project would: sibling findings in each other's
 briefings, and reads with an explicit <code>project=</code> across them. A compartment's
 briefing takes its plain siblings' findings (a sealed compartment's takes
