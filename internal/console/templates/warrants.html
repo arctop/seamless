@@ -525,7 +525,9 @@
   }
   function recheck() {
     var box = el('wr-recheck');
-    if (!box || asking || !pk || pk.busy()) return;
+    // An ask that no longer holds the buttons gives way to a new one: its watch and its reply then find
+    // themselves replaced, and stop.
+    if (!box || (asking && asking.held) || !pk || pk.busy()) return;
     var wait = parseInt(box.getAttribute('data-wait'), 10) || 0;
     var slow = box.getAttribute('data-slow');
     var mine = asking = { held: true, slow: slow, path: box.getAttribute('data-base') + '/recheck', lapses: Date.now() + 60000 };
@@ -550,11 +552,13 @@
         ', so its flags may be out of date. It checks everything again before it acts.', true);
     }, wait * 1000);
     pk.post(mine.path, {}).then(function (got) {
+      if (asking !== mine) return;
       if (!got.asked) { asking = null; release(mine); tell('', false); return; }
       mine.at = got.at;
       mine.lapses = Date.now() + got.lapse_s * 1000;
       watch(mine);
     }).catch(function (err) {
+      if (asking !== mine) return;
       asking = null;
       release(mine);
       tell('The executor could not be asked to check this again: ' + pk.refusal(err), true);
