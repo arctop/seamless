@@ -567,9 +567,9 @@ func peerConnContext(ctx context.Context, c net.Conn) context.Context {
 // store.ReachProjects), so only a pool that cannot serve them reaches the
 // bound. A read that runs out answers as a failed read does, closed: no lease,
 // so every locked project stays locked for that request (leasedView); a 503
-// for a restricted account, rather than a reach it would misread as no
-// projects; family_fences off (storeLeasesWith). Nothing is remembered: the
-// next request reads again.
+// for a restricted account, whichever of its reads ran out, rather than a
+// reach it would misread as no projects (restrictedReachView). Nothing is
+// remembered: the next request reads again.
 const peerReadBound = hooks.ToolRulesHookTimeout / 2
 
 // edgeReadBound is the bound storeLeasesWith gives the edge: peerReadBound.
@@ -600,9 +600,10 @@ type peerLeases struct {
 	reach func(ctx context.Context) (store.RestrictedReachStates, error)
 	// familyFences reports, for one request, whether the family_fences
 	// feature is on (the console's override over the file's), which a
-	// family-shaped restricted entry needs to reach anything. Nil reads it
-	// off: such an entry then reaches nothing.
-	familyFences func(ctx context.Context) bool
+	// family-shaped restricted entry needs to reach anything. An error
+	// refuses the request. Nil reads it off: such an entry then reaches
+	// nothing.
+	familyFences func(ctx context.Context) (bool, error)
 	// tabGrants loads the tab grants a family-shaped restricted account's
 	// process chain holds (store.TabGrantsFor; plan dispatcher-hub, DA-T3),
 	// live and ended: the View keeps the live ones that are its own
@@ -635,20 +636,25 @@ func (l peerLeases) edgeContext(ctx context.Context) (context.Context, context.C
 func storeLeases(db *sql.DB) peerLeases { return storeLeasesWith(db, config.Features{}) }
 
 // storeLeasesWith is storeLeases with the file/env optional-features base the
-// console's override is layered over: serve passes cfg.Features. A feature
-// state that cannot be read is off, so a family-shaped entry fails closed.
-// The edge's reads share edgeReadBound (peerReadBound).
+// console's override is layered over: serve passes cfg.Features. The edge's
+// reads share edgeReadBound (peerReadBound).
 //
 // This is the one live features read that does not keep the last good
 // override (store.LiveFeaturesConfig, liveFeatures): family_fences on is what
 // lets a family-shaped restricted account reach any project, so a failed read
-// must close that reach, never open it on a remembered on. Its reads that
-// succeed still refresh the handle's last good for the other callers.
+// must close that reach, never open it on a remembered on. It answers its
+// error, on which the edge refuses the request (restrictedReachView): read as
+// off, it would serve an account that reaches nothing, and a declared lock
+// would answer as a missing one. Its reads that succeed still refresh the
+// handle's last good for the other callers.
 func storeLeasesWith(db *sql.DB, base config.Features) peerLeases {
 	return peerLeases{
-		familyFences: func(ctx context.Context) bool {
+		familyFences: func(ctx context.Context) (bool, error) {
 			feats, _, err := store.FeaturesConfig(ctx, db, base)
-			return err == nil && features.Enabled(feats, features.FamilyFences)
+			if err != nil {
+				return false, err
+			}
+			return features.Enabled(feats, features.FamilyFences), nil
 		},
 		load: func(ctx context.Context, keys []string, now time.Time) ([]access.Lease, error) {
 			rows, err := store.ActiveAccessLeasesFor(ctx, db, keys, now)
@@ -714,29 +720,17 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 			view = leasedView(edge, policy, cred, leases, logger, view)
 		}
 		if view.Principal().Kind == access.KindRestricted {
-			// A restricted account's reach is drawn from the projects' states
-			// right now, judged per request like a lease. A lookup that fails
-			// refuses the request rather than serving it a reach it would
-			// misread as "no projects".
-			var states store.RestrictedReachStates
-			if leases.reach != nil {
-				var err error
-				if states, err = leases.reach(edge); err != nil {
-					logger.Warn("peer_auth: open projects unavailable; refusing a restricted account's request", "uid", cred.uid, "error", err)
-					http.Error(w, "service unavailable: the project list could not be read", http.StatusServiceUnavailable)
-					return
-				}
-			}
-			family := false
 			if _, shaped := view.FamilyShaped(); shaped {
 				// A family-shaped entry's conversations are held by their
 				// process chain (the clearance rule), so its view carries it,
 				// and the tab grants that chain holds (DA-T3).
 				view = restrictedChainView(policy, cred, logger, view)
-				family = leases.familyFences != nil && leases.familyFences(edge)
-				view = tabGrantedView(edge, r.Context(), leases, logger, view)
 			}
-			view = view.WithReachStates(states.States(family))
+			var err error
+			if view, err = restrictedReachView(edge, r.Context(), leases, view); err != nil {
+				refuseUnreadReach(w, logger, err, "uid", cred.uid)
+				return
+			}
 		}
 		ctx := access.WithView(r.Context(), view)
 		if view.Principal().Kind == access.KindOwner {
@@ -744,6 +738,67 @@ func peerHandler(policy *access.Policy, leases peerLeases, logger *slog.Logger, 
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// reachUnreadError is a restricted account's request whose reach could not be
+// read: what names the read that failed, for the refusal and the log.
+type reachUnreadError struct {
+	what string
+	err  error
+}
+
+func (e *reachUnreadError) Error() string { return e.what + " could not be read: " + e.err.Error() }
+func (e *reachUnreadError) Unwrap() error { return e.err }
+
+// restrictedReachView is a restricted account's view with its reach attached,
+// on this machine's socket and through a relay alike: the projects' states
+// right now, judged per request like a lease, and, for a family-shaped entry,
+// whether family_fences is on and the live tab grants its chain holds (a relay's
+// keys name the relay, so only a grant to that relay's process matches). The
+// View applies the account's rule.
+//
+// Any of the three reads that fails, or runs out of the edge's bound (edge),
+// is an error, on which the caller refuses the request (refuseUnreadReach). A
+// view drawn without one of them reaches less than the account does, and
+// everything it answers then -- a declared lock is "not found", a project of
+// its own is unknown -- reads as a fact. ctx is the request's own context,
+// which records a tab grant whose end passed.
+func restrictedReachView(edge, ctx context.Context, leases peerLeases, view access.View) (access.View, error) {
+	var (
+		states store.RestrictedReachStates
+		family bool
+		err    error
+	)
+	if leases.reach != nil {
+		if states, err = leases.reach(edge); err != nil {
+			return view, &reachUnreadError{what: "the project list", err: err}
+		}
+	}
+	if _, shaped := view.FamilyShaped(); shaped {
+		if leases.familyFences != nil {
+			if family, err = leases.familyFences(edge); err != nil {
+				return view, &reachUnreadError{what: "whether family fences are on", err: err}
+			}
+		}
+		if view, err = tabGrantedView(edge, ctx, leases, view); err != nil {
+			return view, &reachUnreadError{what: "the account's tab grants", err: err}
+		}
+	}
+	return view.WithReachStates(states.States(family)), nil
+}
+
+// refuseUnreadReach answers a restricted account's request whose reach could
+// not be read: 503, naming the read that failed and never its error, which the
+// log carries with who (its attributes). It says nothing of any project or
+// lock, and the next request reads again.
+func refuseUnreadReach(w http.ResponseWriter, logger *slog.Logger, err error, who ...any) {
+	what := "the account's reach"
+	var unread *reachUnreadError
+	if errors.As(err, &unread) {
+		what = unread.what
+	}
+	logger.Warn("peer_auth: a restricted account's reach is unavailable; refusing its request", append(who, "error", err)...)
+	http.Error(w, "service unavailable: "+what+" could not be read; ask again", http.StatusServiceUnavailable)
 }
 
 // executorRoute reports whether path is one a warrant executor may reach:
@@ -834,21 +889,19 @@ func restrictedChainView(policy *access.Policy, cred peerCred, logger *slog.Logg
 
 // tabGrantedView is a family-shaped restricted account's chained view with the
 // live tab grants its chain holds attached (access.View.WithTabGrants; plan
-// dispatcher-hub, DA-T3). It fails closed: a view that may ask for nothing
-// (access.View.TabAsks), or a lookup that fails or runs out of the edge's
-// bound (edge), leaves the view without a grant, which reaches no grantable
-// project. A grant on the chain whose end passed unrecorded is recorded as
-// access.expired here (leases.expired), with the request's own context (ctx):
-// the first judgment after its end.
-func tabGrantedView(edge, ctx context.Context, leases peerLeases, logger *slog.Logger, view access.View) access.View {
+// dispatcher-hub, DA-T3). A view that may ask for nothing (access.View.TabAsks)
+// holds none, and is returned as it is. A lookup that fails or runs out of the
+// edge's bound (edge) is an error, on which the request is refused
+// (restrictedReachView). A grant on the chain whose end passed unrecorded is
+// recorded as access.expired here (leases.expired), with the request's own
+// context (ctx): the first judgment after its end.
+func tabGrantedView(edge, ctx context.Context, leases peerLeases, view access.View) (access.View, error) {
 	if leases.tabGrants == nil || !view.TabAsks() {
-		return view
+		return view, nil
 	}
 	rows, err := leases.tabGrants(edge, view.Principal().ChainKeys())
 	if err != nil {
-		logger.Warn("peer_auth: tab grant lookup failed; no grantable project is reached", "account", view.Account(),
-			"error", err)
-		return view
+		return view, err
 	}
 	now := time.Now
 	if leases.now != nil {
@@ -862,7 +915,7 @@ func tabGrantedView(edge, ctx context.Context, leases peerLeases, logger *slog.L
 			}
 		}
 	}
-	return view.WithTabGrants(at, store.AccessGrants(rows))
+	return view.WithTabGrants(at, store.AccessGrants(rows)), nil
 }
 
 // tabExpiryRecorder is peerLeases.expired for the daemon: it marks the grant

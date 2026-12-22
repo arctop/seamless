@@ -51,10 +51,11 @@ func TestLiveFeatures_AFailedReadKeepsTheLastOverride(t *testing.T) {
 	require.Equal(t, cfg.Features, liveFeatures(ctx, cfg, nil, nil), "no database, no override")
 }
 
-// peer_auth's family_fences check fails closed: a failed read is off, even
-// when the handle's last good override, or the file, has it on, so a
-// family-shaped restricted account never reaches a project on a remembered
-// on. The other live callers keep the last good over the same failure.
+// peer_auth's family_fences check fails closed: a failed read is an error, on
+// which the edge refuses the request, even when the handle's last good
+// override, or the file, has it on, so a family-shaped restricted account
+// never reaches a project on a remembered on. The other live callers keep the
+// last good over the same failure.
 func TestStoreLeases_FamilyFencesFailClosedOnAFailedRead(t *testing.T) {
 	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
 	require.NoError(t, err)
@@ -66,13 +67,19 @@ func TestStoreLeases_FamilyFencesFailClosedOnAFailedRead(t *testing.T) {
 	require.NoError(t, store.SetFeaturesConfig(ctx, db, config.Features{FamilyFences: true}))
 
 	leases := storeLeasesWith(db, cfg.Features)
-	require.True(t, leases.familyFences(ctx))
-	require.False(t, leases.familyFences(ended), "a failed read never opens a fence")
+	on, err := leases.familyFences(ctx)
+	require.NoError(t, err)
+	require.True(t, on)
+	on, err = leases.familyFences(ended)
+	require.ErrorIs(t, err, context.Canceled, "a failed read is no answer")
+	require.False(t, on, "and never opens a fence")
 	require.True(t, requestsOn(ended, cfg, db), "where the other callers keep the last good")
 
 	fileOn := cfg
 	fileOn.Features.FamilyFences = true
-	require.False(t, storeLeasesWith(db, fileOn.Features).familyFences(ended), "not even with the file's on")
+	on, err = storeLeasesWith(db, fileOn.Features).familyFences(ended)
+	require.Error(t, err)
+	require.False(t, on, "not even with the file's on")
 	require.False(t, familyFencesOn(ended, fileOn, db), "doctor reports it the same way")
 	require.True(t, familyFencesOn(ctx, cfg, db))
 }
