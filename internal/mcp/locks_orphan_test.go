@@ -215,6 +215,9 @@ func TestOrphanedRun_AHoldMadeWithoutARunIsNotARuns(t *testing.T) {
 		require.True(t, res.IsError)
 		require.Equal(t, "locks_release"+lorphanRefusal, runText(t, res), "%v", run)
 	}
+	res := r.as(r.run, "locks_release", l.target, "") // no run named at all
+	require.True(t, res.IsError)
+	require.Equal(t, "locks_release"+lorphanRefusal, runText(t, res))
 	require.Equal(t, core.RepoLockActor{Session: r.session.ID}, r.holder(l))
 }
 
