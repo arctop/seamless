@@ -148,7 +148,8 @@ func warrantRequestTool() mcp.Tool {
 
 func warrantWithdrawTool() mcp.Tool {
 	return mcp.NewTool(WarrantWithdrawTool, hintSet(),
-		mcp.WithDescription("Withdraw a warrant you requested, while it still waits for the owner. Once the owner signs or "+
+		mcp.WithDescription("Withdraw a warrant you requested, while it still waits for the owner, from the session that "+
+			"filed it or one whose project may read that session's project. Once the owner signs or "+
 			"declines it, it no longer changes."),
 		mcp.WithString("id", mcp.Required(), mcp.Description("the warrant's id")),
 	)
@@ -156,7 +157,9 @@ func warrantWithdrawTool() mcp.Tool {
 
 func warrantListTool() mcp.Tool {
 	return mcp.NewTool(WarrantListTool, hintRead(),
-		mcp.WithDescription("List warrants: a requester's own, or, for an executor, those addressed to it (the ones it may "+
+		mcp.WithDescription("List warrants: a requester's own that its session's project may read (one filed in a fenced "+
+			"project is listed to sessions working there, not to the account's sessions elsewhere), or, for an executor, "+
+			"those addressed to it (the ones it may "+
 			"claim and those it claimed, plus requested ones its cleared_for covers, for prechecks). Each carries its "+
 			"canonical bytes (base64url) and its proof record, which an executor verifies before claiming. A requested one that carries "+
 			"recheck_asked_at (executors only) has its page open in front of the owner, who waits for fresh prechecks: post "+
@@ -275,7 +278,10 @@ func (s *Server) handleWarrantWithdraw(ctx context.Context, req mcp.CallToolRequ
 	const tool = WarrantWithdrawTool
 	withholdCallText(ctx)
 	ctx = access.WithLockRequester(ctx, nil)
-	sessionID, _, _ := s.resolveActor(ctx, req) //nolint:errcheck // the session only labels a refusal's event; the principal decides
+	// The session the call acts as is where the warrant is read from
+	// (warrants.follows): with none, as from no project, so only a warrant of
+	// a project every session reads is withdrawn.
+	sessionID, _, _ := s.resolveActor(ctx, req) //nolint:errcheck // no session resolved reads from no project: the narrowest answer
 	w, err := s.cfg.Warrants.Withdraw(ctx, sessionID, argString(req, "id"))
 	if err != nil {
 		return errResult(tool, err)
@@ -289,7 +295,9 @@ func (s *Server) handleWarrantList(ctx context.Context, req mcp.CallToolRequest)
 	ctx = access.WithLockRequester(ctx, nil)
 	var sessionID string
 	if access.ExecutorOf(ctx) == "" {
-		sessionID, _, _ = s.resolveActor(ctx, req) //nolint:errcheck // the session only labels a refusal's event, and scopes a fence
+		// The session scopes the fence (warrants.follows, the validity
+		// read): with none, the list is read as from no project.
+		sessionID, _, _ = s.resolveActor(ctx, req) //nolint:errcheck // no session resolved reads from no project: the narrowest answer
 	}
 	pending := argBool(req, "pending", false)
 	if chain := argString(req, "chain"); chain != "" {

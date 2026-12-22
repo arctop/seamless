@@ -409,24 +409,26 @@ func (s *Service) file(ctx context.Context, r Request, a requestActor) (Result, 
 // replaceable checks that the caller may change old: it is requested
 // (neither signed nor declined yet), of the same catalog and action, and the
 // caller filed it -- or, for a scope warrant, the caller is any requester
-// configured for that action whose session may read it (the dispatcher and
-// the owner's own agents share a scope warrant until the owner signs or
-// declines it). The console's owner may change none: the owner decides. And
-// no requester changes a renewal the owner filed from the console.
+// configured for that action (the dispatcher and the owner's own agents
+// share a scope warrant until the owner signs or declines it) -- from a
+// session that may read the warrant's project (follows: the account's
+// session elsewhere changes none of a fenced project's). The console's owner
+// may change none: the owner decides. And no requester changes a renewal the
+// owner filed from the console.
 func (s *Service) replaceable(ctx context.Context, r Request, a requestActor) (store.Warrant, error) {
 	old, ok, err := store.WarrantByID(ctx, s.cfg.DB, r.Replaces)
 	if err != nil {
 		return store.Warrant{}, err
 	}
-	shared := ok && old.Kind == warrant.KindScope && !a.console
-	if shared && old.RequesterAccount != a.name {
-		readable, err := s.mayRead(ctx, a, old.Project)
+	if ok && !a.console {
+		// Its own, or a scope warrant, and only from where the filing
+		// session may read the warrant's project (follows).
+		ok, err = follows(a.name, old, true, func(project string) (bool, error) { return s.mayRead(ctx, a, project) })
 		if err != nil {
 			return store.Warrant{}, err
 		}
-		shared = readable
 	}
-	if !ok || (old.RequesterAccount != a.name && !shared) || a.console {
+	if !ok || a.console {
 		return store.Warrant{}, fmt.Errorf("%w: no warrant %s of yours to change", ErrNotFound, r.Replaces)
 	}
 	if old.FiledByConsole() {
@@ -619,7 +621,9 @@ func (s *Service) PageURL(id string) string {
 // RenewalURL is the owner's console page for renewal id (WR5).
 func (s *Service) RenewalURL(id string) string { return s.PageURL(id) + "/renewal" }
 
-// Withdraw withdraws a requested warrant the caller filed.
+// Withdraw withdraws a requested warrant the caller's account filed, from
+// session sessionID: the session that filed it, or any of the account's
+// whose project may read the warrant's (follows).
 func (s *Service) Withdraw(ctx context.Context, sessionID, id string) (store.Warrant, error) {
 	_, name, ok := s.requester(ctx)
 	if !ok {
@@ -631,7 +635,14 @@ func (s *Service) Withdraw(ctx context.Context, sessionID, id string) (store.War
 	if err != nil {
 		return store.Warrant{}, err
 	}
-	if !found || w.RequesterAccount != name {
+	if found {
+		// Its own, and only from where its session may read the warrant's
+		// project (follows); a warrant it may not follow answers as none.
+		if found, err = follows(name, w, false, s.readerOf(ctx, sessionID)); err != nil {
+			return store.Warrant{}, err
+		}
+	}
+	if !found {
 		return store.Warrant{}, fmt.Errorf("%w: no warrant %s of yours", ErrNotFound, id)
 	}
 	out, err := store.TransitionWarrant(ctx, s.cfg.DB, id, []string{store.WarrantRequested}, store.WarrantWithdrawn,
@@ -671,8 +682,9 @@ type ListRequest struct {
 }
 
 // List answers the warrants the caller may see (WR1 section 10): a requester
-// its own, and the scope warrants of the actions it is listed for whose
-// project its session may read (a scope warrant's requesters share it, WR5);
+// its own, and the scope warrants of the actions it is listed for (a scope
+// warrant's requesters share it, WR5), each only where its session
+// (r.SessionID) may read the warrant's project (follows);
 // an executor those addressed to it that are claimable or later, and the
 // requested ones its cleared_for covered, for prechecks. Anyone else is
 // refused. Expired warrants are settled first.

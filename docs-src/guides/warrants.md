@@ -289,6 +289,19 @@ has claimed yet. Neither needs a proof - refusing can only stop work - and the
 requester is told. A requester may **withdraw** its own warrant while it still
 waits for you. Once you sign or decline a warrant, nobody changes it.
 
+A warrant belongs to the project its session filed it from, as well as to its
+requester. Your own agents all file as one requester, and so do the sessions of
+one restricted account, so the account alone does not decide who follows a
+warrant: `warrant_list` shows a requester its own warrants only from a session
+whose project may read the warrant's project, and it withdraws or changes
+(`replaces=<id>`) one only from there. A warrant filed in a confidential project
+is followed from the sessions working in that project, and is neither listed to
+nor withdrawn by the same account's session in an open project; one filed in an
+open project is followed from every session that reads it. An agent that filed
+a warrant in a fenced project and then moved to another no longer sees it
+unless its new project may read the old one; the warrant itself is unchanged
+and still waits for you. Executors and your console see what they always did.
+
 Neither the in-session Touch ID dialog nor `seam approve` signs a warrant: both
 prove you to Seamless, and neither leaves a signature an executor can check.
 Every Warrants route refuses a process an agent started.

@@ -838,18 +838,35 @@ func (s *Service) Renewal(ctx context.Context, id string) (RenewalInfo, error) {
 		Stale: s.now().Sub(v.Warrant.CreatedAt) > RenewalFresh, Chain: chain}, nil
 }
 
-// sharedScope is List's filter for a requester: its own warrants, and another
-// requester's scope warrant of an action its entry allows whose project its
-// session may read.
+// follows is the one rule for which warrants a requester sees and changes
+// (List, Withdraw, replaceable): one its own account filed -- or, where
+// scope says the caller shares scope warrants (its entry allows the action),
+// another requester's scope warrant -- and in every case only one whose
+// project the caller's session may read (reads: readerOf, or a filing
+// actor's mayRead; store.CanRead either way).
+//
+// An account is not a project: an account's agents share one requester name
+// (the owner's agents "owner", a restricted account's its own), so the
+// account alone would show a warrant filed in a fenced project, title and
+// justification included, to the account's sessions everywhere, and let
+// them withdraw or change it. A requester follows its warrant from the
+// project it filed it in, and from any project that may read that one.
+//
+// Not a requester's path, so untouched by this: an executor's list (its
+// name and cleared_for decide), and the owner's console (Get, RenewByOwner).
+func follows(name string, w store.Warrant, scope bool, reads func(project string) (bool, error)) (bool, error) {
+	if w.RequesterAccount != name && (!scope || w.Kind != warrant.KindScope) {
+		return false, nil
+	}
+	return reads(w.Project)
+}
+
+// sharedScope is List's filter for a requester (follows): its own warrants,
+// and another requester's scope warrant of an action its entry allows, each
+// only where its session may read the warrant's project.
 func (s *Service) sharedScope(ctx context.Context, entry config.WarrantRequester, name, sessionID string) func(store.Warrant) (bool, error) {
 	reads := s.readerOf(ctx, sessionID)
 	return func(w store.Warrant) (bool, error) {
-		if w.RequesterAccount == name {
-			return true, nil
-		}
-		if w.Kind != warrant.KindScope || !entry.Allows(w.Catalog, w.Action) {
-			return false, nil
-		}
-		return reads(w.Project)
+		return follows(name, w, entry.Allows(w.Catalog, w.Action), reads)
 	}
 }
