@@ -1422,9 +1422,10 @@ func (s *Server) lkHandleRelease(ctx context.Context, req mcp.CallToolRequest) (
 // What proves the run is its id. The run minted it from crypto/rand
 // (core.NewID) and sent it to the daemon alone, and no answer, event, page or
 // refusal shows it, so a caller that names the id a hold was taken under is the
-// run that took it. The session is the call's own binding, which is only ever
-// one of its own account's (getBinding), and the hold must be that session's
-// under that id: another run's, the session's own, or another session's is not.
+// run that took it. The session is the one the call names by session_id=
+// (namedActor), else the call's own binding (getBinding), either only ever one
+// of its own account's, and the hold must be that session's under that id:
+// another run's, the session's own, or another session's is not.
 //
 // It is a release and nothing else. ok is false for every other tool, for a
 // call that names no run, and for one whose run holds nothing here, and the
@@ -1445,6 +1446,11 @@ func (s *Server) lkReleaseOrphanedRun(ctx context.Context, req mcp.CallToolReque
 		return nil, false, nil // a malformed run names none
 	}
 	b, bound := s.getBinding(ctx)
+	if named, ok := namedActor(ctx); ok {
+		// A run that started its own session names it by session_id=, and a
+		// daemon restart forgets the binding its session_start made.
+		b, bound = named, true
+	}
 	if !bound || b.sessionID == "" {
 		return nil, false, nil
 	}
