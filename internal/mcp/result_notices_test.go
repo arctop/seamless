@@ -17,6 +17,7 @@ import (
 	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	mcpserver "github.com/arctop/seamless/internal/mcp"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -309,6 +310,57 @@ func TestResultNotices_LeaseNoticesWaitPastABindingRefusal(t *testing.T) {
 	refusedAlone()
 	_, items = r.ok(r.agent, "project_list", nil)
 	rnStarts(t, items[1:], "Access to "+lkFin+" ends at ")
+}
+
+// The seam CLI shows a result's first text and nothing after it, so a call of
+// its own, from the agent's own tree, leaves each once-only notice for the
+// agent's next.
+func TestResultNotices_ASeamCLICallTakesNoNotice(t *testing.T) {
+	ctx := context.Background()
+	// call answers one project_list, as the CLI or the agent.
+	type caller func(cli *mcpclient.Client) []string
+	leaves := func(t *testing.T, call caller, agent, seam *mcpclient.Client, notice string) {
+		t.Helper()
+		for range 2 {
+			require.Len(t, call(seam), 1, "the CLI's answer alone")
+		}
+		items := call(agent)
+		rnStarts(t, items[1:], notice)
+		require.Len(t, call(agent), 1, "handed out once")
+	}
+	fenced := func(t *testing.T, o fsOrigin) (*fsRig, caller, *mcpclient.Client) {
+		r := newFSRig(t, o)
+		seam := cnDial(t, ctx, r.url, mcpserver.SeamCLIClient, map[string]string{
+			mcpserver.ClientHeader: mcpserver.SeamCLIClient, mcpserver.AgentProcessHeader: fsAgent})
+		return r, func(cli *mcpclient.Client) []string {
+			items, isErr := r.call(cli, "project_list", nil)
+			require.False(t, isErr, "%v", items)
+			return items
+		}, seam
+	}
+	t.Run("a grant", func(t *testing.T) {
+		r, call, seam := fenced(t, fsOrigins[1])
+		r.approveKey(gShort.FindString(r.refused(r.cli, "notes_read", map[string]any{"id": r.finNote})), approval.For1h)
+		leaves(t, call, r.cli, seam, "Read access to "+gFin+" was approved until ")
+	})
+	t.Run("a move", func(t *testing.T) {
+		r, call, seam := fenced(t, fsOrigins[0])
+		r.approveMove(gShort.FindString(r.refused(r.cli, "notes_read", map[string]any{"id": r.finNote})))
+		leaves(t, call, r.cli, seam, "This conversation moved into "+gFin+": ")
+	})
+	t.Run("a lease", func(t *testing.T) {
+		r := newFPRig(t, "native open", nil)
+		r.refused(r.agent, "tasks_list", map[string]any{"project": lkFin})
+		pending := r.pending()
+		require.Len(t, pending, 1)
+		r.approve(pending[0].ID, time.Hour)
+		seam := cnDial(t, ctx, r.agentSocket(), mcpserver.SeamCLIClient, map[string]string{mcpserver.HostHeader: lkHost,
+			mcpserver.ClientHeader: mcpserver.SeamCLIClient, mcpserver.AgentProcessHeader: lkAgent.AgentID()})
+		leaves(t, func(cli *mcpclient.Client) []string {
+			_, items := r.ok(cli, "project_list", nil)
+			return items
+		}, r.agent, seam, "Access to "+lkFin+" was approved until ")
+	})
 }
 
 // addNotices is the one place a finished result is added to, so a layer added
