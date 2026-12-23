@@ -82,38 +82,65 @@ func (c Conversation) named() bool { return c.Client != "" && c.ID != "" }
 // Read records that the text of project is about to be answered to the
 // request's process tree, speaking as c. It is nil, and may be answered, once
 // every process of the tree is marked, and for a project that is not fenced;
-// any error means the text must not be answered. unanchored is whether the
-// tree has no agent program in it and its job was not answered the project
-// before (Jobs), which the caller records (UnanchoredEvent). A request Marks
-// does nothing for is nil.
-func (m Marks) Read(ctx context.Context, project string, c Conversation) (unanchored bool, err error) {
+// any error means the text must not be answered. unanchored is not nil when
+// the tree has no agent program in it and its job was not answered the project
+// before (Jobs): the caller records it. A request Marks does nothing for is
+// nil.
+func (m Marks) Read(ctx context.Context, project string, c Conversation) (unanchored *Unanchored, err error) {
 	r, shaped := m.Reader(ctx, "")
 	if !shaped {
-		return false, nil
+		return nil, nil
 	}
 	fenced, err := store.Fenced(ctx, m.DB, project)
 	if err != nil || !fenced {
-		return false, err
+		return nil, err
 	}
 	if err := m.hold(ctx, r, []string{project}, c); err != nil {
-		return false, err
+		return nil, err
 	}
 	return m.unanchored(r, project), nil
 }
 
-// unanchored reports whether r is a tree with no agent program in it whose job
-// is answered project's text for the first time.
-func (m Marks) unanchored(r Reader, project string) bool {
-	return r.NoAgent && m.Jobs.first(r.Account, r.Hops[len(r.Hops)-1].Key(), project)
+// Unanchored is a job's first answer of a fenced project's text: a tree with
+// no agent program in it. Jobs has the job as told from here on, so its caller
+// writes the Event, and says so when it could not (Lost).
+type Unanchored struct {
+	Project               string
+	account, job, process string
+	jobs                  *Jobs
 }
+
+// unanchored returns r's Unanchored when it is a tree with no agent program in
+// it whose job is answered project's text for the first time, else nil.
+func (m Marks) unanchored(r Reader, project string) *Unanchored {
+	if !r.NoAgent {
+		return nil
+	}
+	u := &Unanchored{Project: project, account: r.Account, job: r.Hops[len(r.Hops)-1].Key(), process: r.Agent.AgentID(), jobs: m.Jobs}
+	if !m.Jobs.first(u.account, u.job, project) {
+		return nil
+	}
+	return u
+}
+
+// Event is u's access.unanchored event: which surface and tool, the project
+// and the process -- never the text.
+func (u *Unanchored) Event(surface, tool, sessionID string) core.Event {
+	return core.Event{Kind: core.EventAccessUnanchored, ProjectSlug: u.Project, SessionID: sessionID,
+		Payload: map[string]any{"surface": surface, "tool": tool, "process": u.process}}
+}
+
+// Lost says that u's event was not written: the job's next answer of the
+// project is its first again, so it is on record then.
+func (u *Unanchored) Lost() { u.jobs.forget(u.account, u.job, u.Project) }
 
 // Hold is Read for a call that may be answered the text of every project in
 // held: the fenced projects its conversation's label was drawn from
 // (access.Grants.Held). A call reads by what its whole chain holds, so each
 // process of its tree is marked with all of it before the call runs, and
 // keeps it once the chain above it is gone; a tree marked before costs one
-// read. unanchored are the projects Read would report so.
-func (m Marks) Hold(ctx context.Context, held []string) (unanchored []string, err error) {
+// read. unanchored are what Read would return for each.
+func (m Marks) Hold(ctx context.Context, held []string) (unanchored []*Unanchored, err error) {
 	r, shaped := m.Reader(ctx, "")
 	if !shaped || len(held) == 0 {
 		return nil, nil
@@ -122,8 +149,8 @@ func (m Marks) Hold(ctx context.Context, held []string) (unanchored []string, er
 		return nil, err
 	}
 	for _, project := range held {
-		if m.unanchored(r, project) {
-			unanchored = append(unanchored, project)
+		if u := m.unanchored(r, project); u != nil {
+			unanchored = append(unanchored, u)
 		}
 	}
 	return unanchored, nil
@@ -233,15 +260,6 @@ func (m Marks) Stamp(ctx context.Context, id string, c Conversation, hint string
 		}
 	}
 	return store.MoveSessionAgentProcess(ctx, m.DB, id, was, want)
-}
-
-// UnanchoredEvent is the access.unanchored event for a fenced project's text
-// answered to a tree with no agent program in it: which surface and tool, the
-// project and the process -- never the text.
-func (m Marks) UnanchoredEvent(ctx context.Context, surface, tool, project, sessionID string) core.Event {
-	r, _ := m.Reader(ctx, "")
-	return core.Event{Kind: core.EventAccessUnanchored, ProjectSlug: project, SessionID: sessionID,
-		Payload: map[string]any{"surface": surface, "tool": tool, "process": r.Agent.AgentID()}}
 }
 
 func (m Marks) now() time.Time {

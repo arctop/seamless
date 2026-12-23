@@ -71,10 +71,10 @@ func (h *Handler) mayRead(ctx context.Context, client Client, externalID, projec
 		h.recordHookError(ctx, "tree-mark", client, err, "hook", hook)
 		return false
 	}
-	if unanchored && h.events != nil {
-		ev := h.marks.UnanchoredEvent(ctx, "hooks", hook, project, "")
+	if unanchored != nil && h.events != nil {
 		h.recordBehind(ctx, func(ctx context.Context) {
-			if _, err := h.events.Record(ctx, ev); err != nil {
+			if _, err := h.events.Record(ctx, unanchored.Event("hooks", hook, "")); err != nil {
+				unanchored.Lost()
 				h.recordHookError(ctx, "record-unanchored", client, err)
 			}
 		})

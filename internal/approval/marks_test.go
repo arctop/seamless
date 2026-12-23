@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"path/filepath"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,7 +86,7 @@ func TestMarks_WithNoTreeNothingIsAnswered(t *testing.T) {
 	require.Zero(t, marks(), "a project that is not fenced needs no mark")
 	unanchored, err := m.Read(ctx, "example-fenced", conv)
 	require.NoError(t, err)
-	require.False(t, unanchored)
+	require.Nil(t, unanchored)
 	require.Equal(t, 1, marks(), "the agent's process, and not the terminal above it")
 }
 
@@ -123,21 +125,23 @@ func TestMarks_AJobIsReportedOnce(t *testing.T) {
 
 	got, err := calls.Hold(from(job...), []string{"example-fenced", "example-other"})
 	require.NoError(t, err)
-	require.Equal(t, []string{"example-fenced", "example-other"}, got)
+	require.Len(t, got, 2)
+	require.Equal(t, "example-fenced", got[0].Project)
+	require.Equal(t, "example-other", got[1].Project)
 	for range 3 {
 		got, err = calls.Hold(from(job...), []string{"example-fenced"})
 		require.NoError(t, err)
 		require.Empty(t, got)
 		again, err := hooks.Read(from(job...), "example-fenced", Conversation{})
 		require.NoError(t, err)
-		require.False(t, again, "the other edge knows")
+		require.Nil(t, again, "the other edge knows")
 	}
 	alone, err := hooks.Read(from(), "example-fenced", Conversation{})
 	require.NoError(t, err)
-	require.True(t, alone, "a process under nothing is a job of its own")
+	require.NotNil(t, alone, "a process under nothing is a job of its own")
 	anchored, err := hooks.Read(from(tok(20), tok(60)), "example-fenced", Conversation{})
 	require.NoError(t, err)
-	require.False(t, anchored)
+	require.Nil(t, anchored)
 
 	// A memory that is full starts over: reported again, never dropped.
 	for i := range jobsMaxKeys {
@@ -145,5 +149,67 @@ func TestMarks_AJobIsReportedOnce(t *testing.T) {
 	}
 	again, err := hooks.Read(from(job...), "example-fenced", Conversation{})
 	require.NoError(t, err)
-	require.True(t, again)
+	require.NotNil(t, again)
+}
+
+// TestMarks_ALostReportIsMadeAgain: of a job's answers at one moment one is
+// reported, and when its event could not be written, one of the next ones is:
+// for that job and project alone, and also when the job's processes have ended
+// meanwhile and the kernel names none of them.
+func TestMarks_ALostReportIsMadeAgain(t *testing.T) {
+	db, policy := marksFixture(t)
+	var gone atomic.Bool
+	m := Marks{DB: db, Jobs: &Jobs{}, Programs: func(tok access.ProcessToken) string {
+		if gone.Load() {
+			return ""
+		}
+		return map[int32]string{50: "tmux", 60: "make", 70: "make"}[tok.PID]
+	}}
+	tok := func(pid int32) access.ProcessToken {
+		return access.ProcessToken{PID: pid, Version: uint64(pid) * 10, Boot: "boot-1"}
+	}
+	next := int32(1000)
+	// reports are what eight calls of job at one moment have to record.
+	reports := func(job int32, project string) (out []*Unanchored) {
+		got := make([]*Unanchored, 8)
+		errs := make([]error, len(got))
+		var wg sync.WaitGroup
+		for i := range got {
+			next++
+			v, ok := policy.PeerChainView(marksShaped, []access.ProcessToken{tok(next), tok(job), tok(50)})
+			require.True(t, ok)
+			ctx := access.WithView(t.Context(), v)
+			wg.Go(func() { got[i], errs[i] = m.Read(ctx, project, Conversation{}) })
+		}
+		wg.Wait()
+		for i, u := range got {
+			require.NoError(t, errs[i])
+			if u != nil {
+				out = append(out, u)
+			}
+		}
+		return out
+	}
+	first := reports(60, "example-fenced")
+	require.Len(t, first, 1)
+	require.Len(t, reports(60, "example-other"), 1)
+	require.Len(t, reports(70, "example-fenced"), 1)
+	require.Empty(t, reports(60, "example-fenced"))
+
+	gone.Store(true)
+	first[0].Lost()
+	gone.Store(false)
+	require.Empty(t, reports(60, "example-other"))
+	require.Empty(t, reports(70, "example-fenced"))
+	again := reports(60, "example-fenced")
+	require.Len(t, again, 1)
+	require.Equal(t, first[0].Event("mcp", "recall", "S1"), again[0].Event("mcp", "recall", "S1"))
+	require.Empty(t, reports(60, "example-fenced"))
+
+	// Without a memory every answer is reported, and there is nothing to
+	// take back.
+	m.Jobs = nil
+	every := reports(60, "example-fenced")
+	require.Len(t, every, 8)
+	every[0].Lost()
 }

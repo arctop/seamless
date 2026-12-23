@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -758,6 +759,43 @@ func TestProcessTree_Events(t *testing.T) {
 	require.Len(t, unanchored, 1)
 	require.Equal(t, map[string]any{"surface": "hooks", "tool": "session-start", "process": ptOrphan.AgentID(), "account": rAcct,
 		"_project": fhVault}, unanchored[0])
+}
+
+// A job whose event could not be written is on record with its next hook, once,
+// also when several come at one moment.
+func TestProcessTree_AnEventNotWrittenComesWithTheNextHook(t *testing.T) {
+	e := newTreeHooks(t)
+	e.from(ptOrphan)
+	ask := func() {
+		ctx := e.ctx()
+		answered := make([]bool, 6)
+		var wg sync.WaitGroup
+		for i := range answered {
+			wg.Go(func() { answered[i] = e.h.mayRead(ctx, ClientClaudeCode, "", fhVault, "user-prompt-submit") })
+		}
+		wg.Wait()
+		require.NotContains(t, answered, false, "the answer never waits for its event")
+	}
+	_, err := e.db.ExecContext(t.Context(), `CREATE TRIGGER no_event BEFORE INSERT ON events WHEN NEW.kind = 'access.unanchored'
+		BEGIN SELECT RAISE(ABORT, 'busy'); END`)
+	require.NoError(t, err)
+	ask()
+	require.Empty(t, e.events(core.EventAccessUnanchored))
+	_, err = e.db.ExecContext(t.Context(), `DROP TRIGGER no_event`)
+	require.NoError(t, err)
+
+	// The write's own deadline (eventWriteDeadline) passes first.
+	was := e.h.timeout
+	e.h.timeout = 0
+	ask()
+	require.Empty(t, e.events(core.EventAccessUnanchored))
+	e.h.timeout = was
+
+	ask()
+	require.Equal(t, []map[string]any{{"surface": "hooks", "tool": "user-prompt-submit", "process": ptOrphan.AgentID(),
+		"account": rAcct, "_project": fhVault}}, e.events(core.EventAccessUnanchored))
+	ask()
+	require.Len(t, e.events(core.EventAccessUnanchored), 1)
 }
 
 // The owner's hooks, a bare restricted account's and an install without
