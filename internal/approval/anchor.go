@@ -158,7 +158,7 @@ var broadWords = func() map[string]string {
 	add(broadShell, "sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "csh", "tcsh", "busybox", "nu",
 		"elvish", "yash", "cmd", "powershell", "pwsh")
 	add(broadMux, "tmux", "tmate", "screen", "zellij", "byobu", "abduco", "dtach",
-		"wezterm-mux-server")
+		"wezterm-mux-server", "herdr", "herdr-core")
 	add(broadTerminal, "terminal", "iterm2", "ghostty", "alacritty", "kitty", "wezterm", "wezterm-gui", "warp",
 		"hyper", "tabby", "rio", "wave", "waveterm", "contour", "foot", "footclient", "konsole", "gnome-terminal",
 		"gnome-terminal-server", "kgx", "ptyxis", "ptyxis-agent", "xterm", "uxterm", "urxvt", "urxvtd", "rxvt", "st",

@@ -221,3 +221,25 @@ func TestProgramOf_ChecksTheToken(t *testing.T) {
 	require.Empty(t, ProgramOf(ProcessToken{PID: pid, Version: self.start, Boot: "6c2f1a3e-0b7d-4c55-9a51-3d8f00a1b2c3"}), "another boot")
 	require.Empty(t, ProgramOf(ProcessToken{}), "no token")
 }
+
+// Ended says a process ended only when the kernel says so: it lists no such
+// pid, or another process has it, or the token is of another boot.
+func TestEnded(t *testing.T) {
+	boot, err := bootID()
+	require.NoError(t, err)
+	child := exec.CommandContext(t.Context(), "sleep", "600")
+	require.NoError(t, child.Start())
+	pid := int32(child.Process.Pid)
+	facts, err := lookupProc(pid)
+	require.NoError(t, err)
+	tok := ProcessToken{PID: pid, Version: facts.start, Boot: boot}
+	require.False(t, Ended(tok), "it runs")
+	require.True(t, Ended(ProcessToken{PID: pid, Version: facts.start + 1, Boot: boot}), "its pid is another process's now")
+	require.True(t, Ended(ProcessToken{PID: pid, Version: facts.start, Boot: "6c2f1a3e-0b7d-4c55-9a51-3d8f00a1b2c3"}), "another boot")
+	require.False(t, Ended(ProcessToken{PID: pid, Version: facts.start, Boot: boot, Relay: "01KX0000000000000000000R01"}), "another computer's process")
+	require.False(t, Ended(ProcessToken{}), "no token names no process that ended")
+
+	require.NoError(t, child.Process.Kill())
+	_ = child.Wait() // reaped: the kernel lists it no more
+	require.True(t, Ended(tok))
+}

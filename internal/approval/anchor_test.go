@@ -47,6 +47,7 @@ func TestClassify_Programs(t *testing.T) {
 		{"tmux: server", programBroad, ""}, // Linux's comm once tmux names itself
 		{"SCREEN", programBroad, ""},
 		{"zellij", programBroad, ""},
+		{"/opt/tools/Herdr Core.app/Contents/MacOS/herdr-core", programBroad, ""},
 		{"/bin/zsh", programBroad, ""},
 		{"-zsh", programBroad, ""},
 		{"/usr/bin/login", programBroad, ""},

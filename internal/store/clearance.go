@@ -377,7 +377,7 @@ func restrictedTreeProjects(ctx context.Context, db *sql.DB, account string, sta
 			AND a.claude_session_id <> '')
 		OR (s.account = ? AND s.tree_process IN (`+placeholders(len(keys))+`))
 		UNION SELECT m.project FROM tree_marks m
-		WHERE m.account = ? AND m.process IN (`+placeholders(len(keys))+`)
+		WHERE m.account = ? AND m.process IN (`+placeholders(len(keys))+`) AND m.project <> ''
 		ORDER BY 1`, args, func(rows *sql.Rows) error {
 		var slug string
 		if err := rows.Scan(&slug); err != nil {

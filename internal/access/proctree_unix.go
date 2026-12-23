@@ -2,6 +2,8 @@
 
 package access
 
+import "errors"
+
 // Peer is the kernel's account of the process that opened one socket
 // connection, read once at accept (ReadPeer). It names a process; the chain
 // above it is walked per request (Chain), so a lease follows the tree as it
@@ -58,4 +60,27 @@ func ProgramOf(t ProcessToken) string {
 		return ""
 	}
 	return name
+}
+
+// Ended reports whether the process t names is known to have ended: it is of
+// an earlier boot, or this kernel lists no process of its pid, or lists one
+// that started at another time. A process whose lookup fails for any other
+// reason, and one a relay reported, is not known to have ended: false, so a
+// caller that may act only once a process is gone waits.
+func Ended(t ProcessToken) bool {
+	if !t.Valid() || t.Relay != "" {
+		return false
+	}
+	boot, err := bootID()
+	if err != nil {
+		return false
+	}
+	if boot != t.Boot {
+		return true
+	}
+	now, err := lookupProc(t.PID)
+	if err != nil {
+		return errors.Is(err, errNoProcess)
+	}
+	return now.start != t.Version
 }

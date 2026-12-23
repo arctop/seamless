@@ -131,3 +131,87 @@ func TestMarkTree_AConversationCarriesItsProjects(t *testing.T) {
 		Client: crClient, Conversation: conv1}, crNow))
 	require.Equal(t, []string{fam}, label(old, third))
 }
+
+// What a mark says of where a conversation and a process come from, and what
+// an unknown one carries.
+func TestMarkTree_AnUnknownConversationCarriesTheAccountsRecord(t *testing.T) {
+	db := ffDB(t)
+	ctx := context.Background()
+	key := func(pid int32) string {
+		return access.ProcessToken{PID: pid, Version: uint64(pid) * 10, Boot: rcBoot}.Key()
+	}
+	held := func(proc string) []string {
+		var out []string
+		require.NoError(t, eachRow(ctx, db, `SELECT DISTINCT project FROM tree_marks WHERE process = ? AND project <> '' ORDER BY project`, []any{proc},
+			func(rows *sql.Rows) error {
+				var slug string
+				if err := rows.Scan(&slug); err != nil {
+					return err
+				}
+				out = append(out, slug)
+				return nil
+			}))
+		return out
+	}
+	origin := func(conversation string, pid int32) Origin {
+		o, err := TreeOrigin(ctx, db, rcAgent, crClient, conversation, key(pid), access.ProcessToken{PID: pid, Version: uint64(pid) * 10}.AgentID())
+		require.NoError(t, err)
+		return o
+	}
+	require.Equal(t, Origin{}, origin("conv-1", 80))
+
+	// A start with nothing to carry is on record, and labels nothing.
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(80)}, Client: crClient, Conversation: "conv-1",
+		Started: key(80)}, crNow))
+	require.Empty(t, held(key(80)))
+	require.Equal(t, Origin{Known: true, Started: true, Speaks: true}, origin("conv-1", 80))
+	require.Equal(t, Origin{Started: true}, origin("conv-2", 80))
+	require.Equal(t, Origin{Known: true}, origin("conv-1", 81))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(80)}, Project: ffVault, Client: crClient,
+		Conversation: "conv-1"}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{key(70)}, Project: ffSafe}, crNow))
+
+	// Unknown: every project the account's own record names, no other's.
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(90)}, Unknown: true}, crNow))
+	require.Equal(t, []string{ffVault}, held(key(90)))
+	require.Equal(t, Origin{}, origin("conv-3", 90), "no start named a conversation from it")
+
+	// A conversation holds what every process that spoke as it holds, whatever
+	// that process read under.
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(80)}, Project: ffCoA}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(95)}, Client: crClient, Conversation: "conv-1"}, crNow))
+	require.Equal(t, []string{ffCoA, ffVault}, held(key(95)))
+}
+
+// Of two processes that each take over an ended one's session, the first
+// does.
+func TestMoveSessionAgentProcess(t *testing.T) {
+	db := ffDB(t)
+	ctx := context.Background()
+	rcLink(t, db, rcAgent, "conv-1", ffVault)
+	var id string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT id FROM sessions WHERE project_slug = ?`, ffVault).Scan(&id))
+	for _, c := range []struct {
+		from, to string
+		want     bool
+	}{{"", "80.800", true}, {"", "81.810", false}, {"80.800", "81.810", true}, {"80.800", "82.820", false}} {
+		moved, err := MoveSessionAgentProcess(ctx, db, id, c.from, c.to)
+		require.NoError(t, err)
+		require.Equal(t, c.want, moved, "%q to %q", c.from, c.to)
+	}
+	procs, err := SessionAgentProcesses(ctx, db, []string{id})
+	require.NoError(t, err)
+	require.Equal(t, "81.810", procs[id].AgentProcess)
+	moved, err := MoveSessionAgentProcess(ctx, db, "01KX0000000000000000000Z99", "", "1.1")
+	require.NoError(t, err)
+	require.False(t, moved)
+}
+
+func TestFenced(t *testing.T) {
+	db := ffDB(t)
+	for project, want := range map[string]bool{ffVault: true, ffCoA: true, ffOpen: false, "": false, "example-nobody": false} {
+		got, err := Fenced(context.Background(), db, project)
+		require.NoError(t, err)
+		require.Equal(t, want, got, project)
+	}
+}

@@ -113,6 +113,11 @@ func (p Peer) Chain() ([]ChainHop, error) {
 
 func lookupProc(pid int32) (procFacts, error) {
 	kp, err := unix.SysctlKinfoProc("kern.proc.pid", int(pid))
+	if errors.Is(err, unix.EIO) {
+		// The kernel answers no record for a pid it does not list, which
+		// x/sys reports as EIO: a record of the wrong size.
+		return procFacts{}, errNoProcess
+	}
 	if err != nil {
 		return procFacts{}, err
 	}

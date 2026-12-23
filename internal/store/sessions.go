@@ -533,6 +533,22 @@ func SetSessionAgentProcess(ctx context.Context, db *sql.DB, id, proc string) er
 	return nil
 }
 
+// MoveSessionAgentProcess is SetSessionAgentProcess from the process the
+// caller read, from ("" for none), to to: it changes nothing, and answers
+// false, when the row names another process by now, so of two processes that
+// each take over an ended one's session only the first does.
+func MoveSessionAgentProcess(ctx context.Context, db *sql.DB, id, from, to string) (bool, error) {
+	res, err := db.ExecContext(ctx, `UPDATE sessions SET agent_process = ? WHERE id = ? AND agent_process = ?`, to, id, from)
+	if err != nil {
+		return false, fmt.Errorf("store.MoveSessionAgentProcess: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("store.MoveSessionAgentProcess: rows affected: %w", err)
+	}
+	return n > 0, nil
+}
+
 // SetSessionTreeProcess records the process tree an explicit session belongs
 // to when no conversation holds it (migration 073): the key
 // (access.ProcessToken.Key) of the hop of its connection's kernel-verified

@@ -905,7 +905,7 @@ const (
 	EventMemoryDiscarded EventKind = "memory.discarded"  // the owner discarded a held write; its text is erased (item_id; payload: hold, op, item_kind, kind, by)
 	EventSessionTainted  EventKind = "session.tainted"   // a session was marked as having read outside text (session_id; payload: reason, via); recorded once per session
 	EventSessionCleared  EventKind = "session.untainted" // the owner cleared a session's outside-text mark (session_id; payload: by)
-	EventAccessRefused   EventKind = "access.refused"    // a refused access: a fence, a peer account, a bad credential (session_id when bound; payload: reason, surface, tool, target, suppressed)
+	EventAccessRefused   EventKind = "access.refused"    // a refused access: a fence, a peer account, a bad credential (session_id when bound; payload: reason, surface, tool, target, suppressed; for peer.claim process and claimed)
 	EventCorpusDrift     EventKind = "corpus.drift"      // a memory or note file changed outside Seamless, appeared with no Seamless write, or went missing (item_id; payload: change, item_kind, verdicts, quarantined)
 	EventCorpusReviewed  EventKind = "corpus.reviewed"   // the review read every memory and note file (payload: items, safe, flagged, by, baseline)
 	EventCorpusConfirmed EventKind = "corpus.confirmed"  // the owner marked a flagged item safe or accepted a drifted one (item_id; payload: item_kind, via, by)
@@ -922,6 +922,7 @@ const (
 	EventAccessGranted      EventKind = "access.granted"              // the owner approved a read grant of a confidential project (isolation.requests; item_id: the request; session_id; project: the target; payload: grant, from_project, proof, seconds, duration)
 	EventAccessConfined     EventKind = "access.confined"             // a session in an open project was write-confined by its read grant (item_id: the request; session_id; project: the confined project; payload: grant, target_project)
 	EventAccessExpired      EventKind = "access.expired"              // a restricted account's tab grant reached its end with no revocation (plan dispatcher-hub, DA-T3; recorded once; item_id: the request; session_id; project: the target; payload: grant, account, ended_at)
+	EventAccessUnanchored   EventKind = "access.unanchored"           // a fenced project's text was answered to a restricted account's process tree with no agent program in it (project: the text's; session_id when known; payload: surface, tool, process -- the process the read was recorded against, "<pid>.<start>" -- never the text)
 	EventConsoleLockChanged EventKind = "access.console_lock_changed" // a lock turned on or off, from the console or by an archive import (item_id: the proving credential, empty for an import; project: the project; payload: proof, action, by -- console -- for a passkey's, and leases, grants, unlocks: the access a lock ended)
 	EventConsoleLockFailed  EventKind = "access.console_lock_failed"  // a console lock change failed after its ceremony began (item_id: the passkey, when an enrolled one answered; project: the ceremony's; payload: action, reason -- mismatch, assertion, credential, counter, race, state, error)
 	// A restricted entry's control, converse or grantable list in the config
