@@ -73,8 +73,7 @@ func TestOpenRead_ReadOnlyReach(t *testing.T) {
 	require.Equal(t, restrictedRefusal("_example_dispatch", frVault, true).Error(), d.Refusal(frVault).Error(),
 		"a project it does not reach reads as before")
 
-	// Without the kernel's chain the entry reaches the plain members alone,
-	// as an open list does.
+	// Without the kernel's chain the entry reaches nothing.
 	unchained := frView(t, p, "_example_dispatch", false, orStates(true))
 	require.False(t, unchained.Visible(frOpen))
 	require.False(t, unchained.ReadOnly(frOpen))

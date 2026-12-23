@@ -1232,6 +1232,8 @@ any of it.
   and at the MCP edge `callerAgentProcess` is already the daemon's pick
   (`withAgentProcess`): a claim that differs (`claimedProcess`) binds a call
   only to be judged, never to be handed what is a session's own.
+  A request the kernel gives no chain for reaches nothing
+  (`access.View.WithReachStates`).
   A mark is only ever added: never delete one, never read a label from a
   session row alone, and never clear or replace a stamp but through
   `Marks.Stamp`, which marks the process the row named first. A SessionStart is

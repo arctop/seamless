@@ -349,8 +349,8 @@ agent tree of the account is held to the rule: one that read a compartment
 writes only where that compartment is cleared, while a tree that read only
 plain members writes across them. The label is taken over the whole process
 chain, so an agent a tree starts inherits what its ancestors read; a request
-without a kernel-reported chain reaches the plain members alone. With the
-feature off, a family-shaped entry reaches nothing.
+without a kernel-reported chain reaches nothing, since nothing it read could
+count. With the feature off, a family-shaped entry reaches nothing.
 
 A tree works in a compartment through a session it started there. An agent's
 sessions belong to its tree through the conversation its SessionStart hook
