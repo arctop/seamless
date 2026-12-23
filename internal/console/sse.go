@@ -2,6 +2,7 @@ package console
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -336,12 +337,15 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 		flusher.Flush()
 	}
 
-	ping := time.NewTicker(ssePingInterval)
+	ping := time.NewTicker(cmp.Or(s.pingEvery, ssePingInterval))
 	defer ping.Stop()
 
 	// A stream opened under a lease or a console unlock ends when the first of
 	// them does: the browser reconnects, and the new stream is judged afresh.
-	// Without one this channel never fires, exactly as before.
+	// One that ended before its time -- a lease revoked, a project locked
+	// again -- ends the stream at the next event, recount or ping
+	// (reachStands), before anything more is read through what it opened. Without one this channel
+	// never fires, exactly as before.
 	var ends <-chan time.Time
 	if rc := reachOf(ctx); rc != nil && !rc.until.IsZero() {
 		end := time.NewTimer(time.Until(rc.until))
@@ -356,13 +360,19 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 		case <-ends:
 			return
 		case <-ping.C:
+			if !s.reachStands(ctx) {
+				return
+			}
 			fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		case <-recount:
+			if !s.reachStands(ctx) {
+				return
+			}
 			readCounts()
 			flusher.Flush()
 		case e, open := <-ch:
-			if !open {
+			if !open || !s.reachStands(ctx) {
 				return
 			}
 			var payload []byte
@@ -451,6 +461,27 @@ func (s *Service) liveEventVisible(ctx context.Context, e core.Event) bool {
 		return false
 	}
 	return ok
+}
+
+// reachStands reports whether everything the stream was opened under still
+// holds: each lease its View reads a locked project by (leaseStillLive), and
+// each console unlock of its browser (unlockStillLive). The stream reads
+// through a handle chosen when it opened, which shows every such project, and
+// an event names a project of its own only when it was recorded with one, so
+// a stream one of them no longer covers is ended rather than filtered. One
+// that opened nothing asks nothing. A failed lookup is no: the client
+// reconnects, and is judged afresh.
+func (s *Service) reachStands(ctx context.Context) bool {
+	rc := reachOf(ctx)
+	if rc == nil {
+		return true
+	}
+	for _, project := range rc.open {
+		if !s.leaseStillLive(ctx, project) || (unlockedHere(ctx, project) && !s.unlockStillLive(ctx, project)) {
+			return false
+		}
+	}
+	return true
 }
 
 // leaseStillLive reports whether what the stream's View reads project by is

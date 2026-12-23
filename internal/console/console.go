@@ -250,6 +250,9 @@ type Service struct {
 	// signinPages holds the Add a passkey page, a standalone document like
 	// the login page (signin.go).
 	signinPages *template.Template
+	// pingEvery is the live stream's ping interval, 0 for ssePingInterval;
+	// tests shorten it.
+	pingEvery time.Duration
 }
 
 // New builds a console Service, parsing its templates once.
