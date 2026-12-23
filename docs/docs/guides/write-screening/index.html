@@ -749,7 +749,9 @@ on, with a reason code:</p>
 <p>The event names the surface (<code>mcp</code>, <code>hooks</code>, <code>a2a</code>, <code>console</code>), the tool and
 the target project when there is one - never the call's arguments. It is
 rate-limited: one event per reason, surface, tool, target and session every
-ten seconds, with the refusals in between counted in <code>suppressed</code>.</p>
+ten seconds, with the refusals in between counted in <code>suppressed</code>. For
+<code>peer.claim</code> it is also per process, the one the kernel's chain gives: a caller
+that names one process after another gets one event for them all.</p>
 <h2 id="the-metadata-feed">The metadata feed</h2>
 <p>While this feature is on and <code>screening.feed_socket</code> names a Unix socket, the
 daemon delivers every event's metadata - never its content - to a monitor

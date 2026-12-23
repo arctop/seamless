@@ -380,7 +380,9 @@ on, with a reason code:
 The event names the surface (`mcp`, `hooks`, `a2a`, `console`), the tool and
 the target project when there is one - never the call's arguments. It is
 rate-limited: one event per reason, surface, tool, target and session every
-ten seconds, with the refusals in between counted in `suppressed`.
+ten seconds, with the refusals in between counted in `suppressed`. For
+`peer.claim` it is also per process, the one the kernel's chain gives: a caller
+that names one process after another gets one event for them all.
 
 ## The metadata feed
 

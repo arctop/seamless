@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -62,4 +63,33 @@ func TestRefused_NamesTheRestrictedAccount(t *testing.T) {
 	require.Len(t, sc, 2)
 	require.Equal(t, "_example_agent", sc[0][events.PayloadAccount], "the recorder names the account on every event")
 	require.NotContains(t, sc[1], events.PayloadAccount)
+}
+
+// A caller that names one process after another gets one event for them all, in
+// the process the daemon picked; another process's first is its own event.
+func TestRefused_NamedProcessesShareTheCallersEvent(t *testing.T) {
+	restricted, _ := restrictedCtx(t)
+	f := newCorpus(t)
+	clock := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	scr := screening.New(screening.Config{DB: f.db, Files: f.mgr, Events: events.NewRecorder(f.db),
+		Enabled: func(context.Context) bool { return true }, Now: func() time.Time { return clock }})
+	claim := func(process, claimed string) {
+		scr.RecordRefused(restricted, screening.Refusal{Reason: screening.RefusedPeerClaim, Surface: "hooks", Tool: "session-start",
+			Process: process, Claimed: claimed})
+	}
+	for i := range 60 {
+		claim("710.7100", fmt.Sprintf("%d.1", 900+i))
+	}
+	claim("720.7200", "900.1")
+	clock = clock.Add(time.Minute)
+	claim("710.7100", "1000.1")
+
+	ev := f.events(t, core.EventAccessRefused)
+	require.Len(t, ev, 3)
+	for i, want := range []struct{ process, claimed string }{{"710.7100", "900.1"}, {"720.7200", "900.1"}, {"710.7100", "1000.1"}} {
+		require.Equal(t, want.process, ev[i]["process"], i)
+		require.Equal(t, want.claimed, ev[i]["claimed"], i)
+	}
+	require.NotContains(t, ev[1], "suppressed", "the other process's own first")
+	require.Equal(t, float64(59), ev[2]["suppressed"])
 }

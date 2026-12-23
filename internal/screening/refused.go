@@ -56,9 +56,11 @@ type Refusal struct {
 
 // refusalLimiter bounds access.refused: a caller hammering the daemon with a
 // bad key must not be able to fill the event log. Per key (reason, surface,
-// tool, target, session, account, claimed process) at most one event per refusalWindow; the
-// refusals in between are counted and ride on the next event as suppressed --
-// never on another account's.
+// tool, target, session, account, process) at most one event per refusalWindow;
+// the refusals in between are counted and ride on the next event as suppressed
+// -- never on another account's, nor another process's. The process is the one
+// the daemon picked, never the one the client named: a name costs its caller
+// nothing, so the names it tries share one event.
 type refusalLimiter struct {
 	mu   sync.Mutex
 	keys map[string]*refusalKey
@@ -100,7 +102,7 @@ func (s *Service) RecordRefused(ctx context.Context, r Refusal) {
 	if r.Account == "" {
 		r.Account = access.AccountOf(ctx)
 	}
-	key := r.Reason + "\x00" + r.Surface + "\x00" + r.Tool + "\x00" + r.Target + "\x00" + r.SessionID + "\x00" + r.Account + "\x00" + r.Claimed
+	key := r.Reason + "\x00" + r.Surface + "\x00" + r.Tool + "\x00" + r.Target + "\x00" + r.SessionID + "\x00" + r.Account + "\x00" + r.Process
 	ok, suppressed := s.refusals.allow(key, s.now())
 	if !ok {
 		return
