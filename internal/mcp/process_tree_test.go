@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -284,6 +285,26 @@ func TestProcessTree_AJobsReadsAreOnRecord(t *testing.T) {
 	}
 	require.Equal(t, [][2]any{{job.AgentID(), frmVault}, {job.AgentID(), frmApp}, {other.AgentID(), frmVault}, {alone.AgentID(), frmVault}}, got)
 	require.Empty(t, r.claims(), "no name, no claim")
+}
+
+// A call that is answered by what its job read in two projects puts both on
+// record.
+func TestProcessTree_EachProjectOfACallIsOnRecord(t *testing.T) {
+	r := newPMRig(t)
+	job := r.proc(60, "/usr/bin/make")
+	require.NoError(t, store.MarkTree(r.ctx, r.db, store.TreeMark{Account: pmAcct, Processes: []string{job.Key()},
+		Projects: []string{frmVault, frmApp}}, time.Now()))
+	require.Empty(t, r.events(core.EventAccessUnanchored))
+	for i := range int32(2) {
+		callJSON(t, r.ctx, r.from("", r.proc(61+i, "/usr/local/bin/seam"), job), "project_list", nil)
+		var got []any
+		for _, e := range r.events(core.EventAccessUnanchored) {
+			require.Equal(t, job.AgentID(), e["process"])
+			require.Equal(t, "project_list", e["tool"])
+			got = append(got, e["_project"])
+		}
+		require.ElementsMatch(t, []any{frmVault, frmApp}, got, "call %d", i+1)
+	}
 }
 
 // A job whose event could not be written is on record with its next call, once,
