@@ -301,6 +301,30 @@ func TestTreeMarksIndexes(t *testing.T) {
 	}
 }
 
+// The marks are counted in one pass over the table as it lies, with nothing
+// sorted or kept aside: a process's marks lie together.
+func TestCountTreeMarks(t *testing.T) {
+	db := ffDB(t)
+	ctx := context.Background()
+	count := func(wantMarks, wantProcesses int) {
+		t.Helper()
+		marks, processes, err := CountTreeMarks(ctx, db)
+		require.NoError(t, err)
+		require.Equal(t, [2]int{wantMarks, wantProcesses}, [2]int{marks, processes})
+	}
+	count(0, 0)
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{"boot:1:1", "boot:2:1"}, Projects: []string{ffVault, ffCoA}}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{"boot:1:1"}, Projects: []string{ffVault}}, crNow))
+	count(5, 3)
+	require.NoError(t, eachRow(ctx, db, "EXPLAIN QUERY PLAN "+treeMarksCountQuery, nil, func(rows *sql.Rows) error {
+		var id, parent, unused int
+		var step string
+		err := rows.Scan(&id, &parent, &unused, &step)
+		require.NotContains(t, step, "TEMP B-TREE")
+		return err
+	}))
+}
+
 // The account's record is read by its projects, not by its rows: all of it
 // takes less than counting them once. The plan alone does not show that a step
 // starts where the last one ended.
