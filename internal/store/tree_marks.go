@@ -140,11 +140,30 @@ func TreeOrigin(ctx context.Context, db *sql.DB, account, client, conversation, 
 // of its sessions, in any status, and of its trees' marks, and the label
 // entries its sessions heard.
 func accountRecordProjectsTx(ctx context.Context, tx *sql.Tx, account string) ([]string, error) {
-	return markProjectsTx(ctx, tx, `SELECT project FROM tree_marks WHERE account = ?1 AND project <> ''
-		UNION SELECT project_slug FROM sessions WHERE account = ?1 AND project_slug <> ''
-		UNION SELECT h.entry FROM held_labels h JOIN sessions s ON s.id = h.session_id WHERE s.account = ?1
-		ORDER BY 1`, account)
+	return markProjectsTx(ctx, tx, accountRecordQuery, account)
 }
+
+// accountRecordQuery walks from each project to the next by migration 081's
+// indexes rather than read every row the account has: it has few projects, and
+// a mark for every process it ever ran. A start waits for the answer. The
+// indexes are partial, so each step states their condition, that an account is
+// named; and it bounds the project once, since given two lower bounds SQLite
+// may seek by the first and read on to the second.
+const accountRecordQuery = `WITH RECURSIVE
+	marked(project) AS (
+		SELECT '' UNION ALL
+		SELECT (SELECT t.project FROM tree_marks t WHERE t.account = ?1 AND t.account > '' AND t.project > marked.project
+			ORDER BY t.project LIMIT 1)
+		FROM marked WHERE marked.project IS NOT NULL),
+	homed(project) AS (
+		SELECT '' UNION ALL
+		SELECT (SELECT s.project_slug FROM sessions s WHERE s.account = ?1 AND s.account > '' AND s.project_slug > homed.project
+			ORDER BY s.project_slug LIMIT 1)
+		FROM homed WHERE homed.project IS NOT NULL)
+	SELECT project FROM marked WHERE project <> ''
+	UNION SELECT project FROM homed WHERE project <> ''
+	UNION SELECT h.entry FROM held_labels h JOIN sessions s ON s.id = h.session_id WHERE s.account = ?1
+	ORDER BY 1`
 
 // conversationMarkProjectsTx returns the projects account's conversation
 // holds: those of every mark on a process that spoke as it -- a process may
