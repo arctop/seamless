@@ -64,8 +64,8 @@ func (r Reader) InChain(stamp string) bool { return InChain(r.who, stamp) }
 // KeyInChain is InChain for a process's whole key.
 func (r Reader) KeyInChain(key string) bool { return KeyInChain(r.who, key) }
 
-// Ended reports whether the process a session row names is known to have
-// ended (StampEnded).
+// StampEnded reports whether the process a session row names is known to have
+// ended (the function of that name, asked of the request's computer).
 func (m Marks) StampEnded(r Reader, stamp string) bool {
 	return StampEnded(r.who, stamp, m.Ended)
 }
