@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/core"
 )
 
@@ -158,4 +159,36 @@ func TestApplyKeptState_KeepsTheConversationsAccessHistory(t *testing.T) {
 	defer func() { _ = rows.Close() }()
 	require.False(t, rows.Next(), "no access row is left pointing at a missing approval")
 	require.NoError(t, rows.Err())
+}
+
+// What a restricted account's process tree read since the backup is kept: the
+// process that read it, and the conversation it spoke as, hold it after the
+// restore as before it, with what the backup's own marks say.
+func TestApplyKeptState_KeepsWhatAProcessTreeRead(t *testing.T) {
+	ctx := context.Background()
+	agent := access.ProcessToken{PID: 80, Version: 800, Boot: rcBoot}
+	next := access.ProcessToken{PID: 85, Version: 850, Boot: rcBoot}
+	conv := access.QualifiedSessionName(rcAgent, "conv-1")
+	mark := func(db *sql.DB, projects ...string) {
+		require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{agent.Key()}, Projects: projects,
+			Client: crClient, Conversation: conv}, crNow))
+	}
+	restored, today := ffDB(t), ffDB(t)
+	mark(restored, ffSafe)
+	mark(today, ffVault)
+	kept, err := ReadKeptState(ctx, today)
+	require.NoError(t, err)
+	_, err = ApplyKeptState(ctx, restored, kept, ApplyKeptOptions{Now: crNow})
+	require.NoError(t, err)
+
+	p := rcPolicy(t)
+	holds := func(tok access.ProcessToken, why string) {
+		t.Helper()
+		_, g := rcJudged(t, restored, rcRequest(t, restored, p, rcAgent, access.ProcessToken{PID: 99, Version: 990, Boot: rcBoot}, tok))
+		require.Subset(t, g.Label(), []string{ffVault, ffSafe}, why)
+	}
+	holds(agent, "the process, still running, reads on")
+	require.NoError(t, MarkTree(ctx, restored, TreeMark{Account: rcAgent, Processes: []string{next.Key()}, Client: crClient,
+		Conversation: conv, Started: next.Key()}, crNow))
+	holds(next, "the conversation, resumed in another")
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -130,6 +131,57 @@ func TestMarkTree_AConversationCarriesItsProjects(t *testing.T) {
 	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{third.Key()}, Projects: []string{ffCoA},
 		Client: crClient, Conversation: conv1}, crNow))
 	require.Equal(t, []string{fam}, label(old, third))
+}
+
+// A conversation carries more than what its processes were answered: the
+// targets of the grants a process that spoke as it was given, and the label
+// entries it, or such a process, heard on the board (held_labels).
+func TestMarkTree_AConversationCarriesItsGrantsAndWhatItHeard(t *testing.T) {
+	first := access.ProcessToken{PID: 80, Version: 800, Boot: rcBoot}
+	second := access.ProcessToken{PID: 85, Version: 850, Boot: rcBoot}
+	third := access.ProcessToken{PID: 87, Version: 870, Boot: rcBoot}
+	conv1 := access.QualifiedSessionName(rcAgent, "conv-1")
+	granted := func(t *testing.T, db *sql.DB) {
+		insertKeptApproval(t, db, "01APPCARRY", ffVault, "grant", crNow)
+		_, err := db.Exec(`INSERT INTO access_grants (id, project_slug, from_project, process_key, approval_id, decided_by, granted_at, expires_at,
+			revoked_at) VALUES ('01GRANTCARRY', ?, ?, ?, '01APPCARRY', 'bearer-key', ?, ?, ?)`, ffVault, ffCoA, first.Key(),
+			keptTS(crNow), keptTS(crNow.Add(time.Hour)), keptTS(crNow.Add(time.Minute)))
+		require.NoError(t, err)
+	}
+	heard := func(holder Holder, err error) func(*testing.T, *sql.DB) {
+		require.NoError(t, err)
+		return func(t *testing.T, db *sql.DB) {
+			_, err := db.Exec(`INSERT INTO held_labels (holder, entry, via, ref, session_id, created_at) VALUES (?, ?, 'conversation', '01CONVERSE', '', ?)`,
+				holder.Key(), ffVault, keptTS(crNow))
+			require.NoError(t, err)
+		}
+	}
+	for name, holds := range map[string]func(*testing.T, *sql.DB){
+		"a grant one of its processes was given, ended since": granted,
+		"what one of its processes heard":                     heard(HolderOfProcess(first.Key())),
+		"what it heard itself":                                heard(HolderOfConversation(crClient, conv1)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := ffDB(t)
+			p := rcPolicy(t)
+			ctx := context.Background()
+			label := func(agent access.ProcessToken) []string {
+				_, g := rcJudged(t, db, rcRequest(t, db, p, rcAgent, access.ProcessToken{PID: 99, Version: 990, Boot: rcBoot}, agent))
+				return g.Label()
+			}
+			require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{first.Key()}, Client: crClient,
+				Conversation: conv1, Started: first.Key()}, crNow))
+			require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{first.Key()}, Projects: []string{ffCoA},
+				Client: crClient, Conversation: conv1}, crNow))
+			holds(t, db)
+			require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{second.Key()}, Client: crClient,
+				Conversation: conv1, Started: second.Key()}, crNow))
+			require.Contains(t, label(second), ffVault, "the process it is resumed in holds it")
+			require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{third.Key()}, Projects: []string{ffCoA},
+				Client: crClient, Conversation: access.QualifiedSessionName(rcAgent, "conv-2")}, crNow))
+			require.NotContains(t, label(third), ffVault, "another conversation does not")
+		})
+	}
 }
 
 // What a mark says of where a conversation and a process come from, and what
