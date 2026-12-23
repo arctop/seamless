@@ -117,8 +117,9 @@ hooks, A2A, the console and its live feed. Of a locked project, the live feed
 tells an open console page only that an agent asked for access to it, so the
 page's Access requests count refreshes. A feed that is already open follows
 what opened the project for it: it stops carrying the project's events the
-moment the lease is revoked or the console unlock is locked again, without
-waiting for the stream to end. A call that names a locked project is
+moment the lease is revoked or the console unlock is locked again, and the
+stream ends there: the page or client connects again, and is judged by what is
+open now. A call that names a locked project is
 refused with the rule and the remedy, never with any of its content. A `recall`
 that names no project answers from the rest of its scope and says
 `<project> (locked) may hold results`; `project_list` lists the project with the
