@@ -54,8 +54,17 @@ var ErrRelayUnnamed = errors.New("no access request is filed for this agent on a
 // chain no report names: a relay of wire version 1, or a chain that is not
 // the principal's own.
 func (s *Service) programNamer(who access.Principal, chain []access.ProcessToken) (func(access.ProcessToken) string, bool) {
+	return namerOf(s.cfg.Programs, who, chain)
+}
+
+// namerOf is programNamer with programs in place of the service's own
+// (nil: access.ProgramOf).
+func namerOf(programs func(access.ProcessToken) string, who access.Principal, chain []access.ProcessToken) (func(access.ProcessToken) string, bool) {
 	if len(chain) == 0 || chain[0].Relay == "" {
-		return s.cfg.Programs, true
+		if programs == nil {
+			programs = access.ProgramOf
+		}
+		return programs, true
 	}
 	if who.Relay != chain[0].Relay || !who.Named() || len(who.Chain) != len(chain) {
 		return nil, false

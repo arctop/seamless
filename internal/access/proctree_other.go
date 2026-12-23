@@ -29,3 +29,6 @@ func ProgramPath(pid int32) (string, error) {
 
 // ProgramOf is unsupported here: no process is named.
 func ProgramOf(ProcessToken) string { return "" }
+
+// Ended is unsupported here: no process is known to have ended.
+func Ended(ProcessToken) bool { return false }

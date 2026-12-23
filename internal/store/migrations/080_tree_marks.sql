@@ -14,7 +14,11 @@
 --                 ("relay/<device>/..." for a process a relay reported), as a
 --                 lease's: a reused pid, or a process of another boot, is
 --                 another key.
---   project       the project whose text the tree may hold.
+--   project       the project whose text the tree may hold; '' records only
+--                 that a SessionStart named the conversation from this
+--                 process, so a start that carries another conversation's
+--                 text under an id no start named is told apart
+--                 (store.TreeOrigin). It labels nothing.
 --   client,
 --   conversation  the conversation whose hook or call wrote the mark, as a
 --                 session row names it; '' for none. A conversation resumed
@@ -29,7 +33,7 @@
 CREATE TABLE IF NOT EXISTS tree_marks (
     account      TEXT NOT NULL CHECK (account <> ''),
     process      TEXT NOT NULL CHECK (process <> ''),
-    project      TEXT NOT NULL CHECK (project <> ''),
+    project      TEXT NOT NULL DEFAULT '',
     client       TEXT NOT NULL DEFAULT '',
     conversation TEXT NOT NULL DEFAULT '',
     created_at   TEXT NOT NULL,

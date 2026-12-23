@@ -14,6 +14,11 @@ type Tree struct {
 	// nearest agent program above the caller; with none in the chain, the
 	// hop the client's hint names when that hop is marked, else the top one.
 	Agent access.ProcessToken
+	// NoAgent is whether the chain has no agent program in it: a job that
+	// runs seam by itself, or a process that detached itself from the agent
+	// that started it. Text answered to such a tree is marked on these hops
+	// alone.
+	NoAgent bool
 }
 
 // Keys returns the whole key of every marked hop (access.ProcessToken.Key).
@@ -70,7 +75,7 @@ func TreeOf(chain []access.ProcessToken, name func(access.ProcessToken) string, 
 	if top < 0 {
 		return Tree{}, false
 	}
-	tree := Tree{Hops: append([]access.ProcessToken(nil), chain[:top+1]...), Agent: chain[top]}
+	tree := Tree{Hops: append([]access.ProcessToken(nil), chain[:top+1]...), Agent: chain[top], NoAgent: nearest < 0}
 	switch {
 	case nearest >= 0:
 		tree.Agent = chain[nearest]
@@ -85,36 +90,41 @@ func TreeOf(chain []access.ProcessToken, name func(access.ProcessToken) string, 
 	return tree, true
 }
 
-// TreeOf is TreeOf for the chain of the request's principal who, named as the
-// anchor rule names it (programNamer): by this daemon's kernel for this
-// machine's socket, by the relay's own report for a relay's. ok is false for
-// a relay's chain no report names, as for a chain with nothing to mark.
-func (s *Service) TreeOf(who access.Principal, hint string) (Tree, bool) {
-	if !who.Socket || len(who.Chain) == 0 {
+// TreeFor is TreeOf for the chain of the request's principal who, its hops
+// named as the anchor rule names them (programNamer): by programs, this
+// daemon's kernel (nil: access.ProgramOf), for this machine's socket, and by
+// the relay's own report for a relay's. ok is false for a relay's chain no
+// report names, as for a chain with nothing to mark.
+func TreeFor(who access.Principal, programs func(access.ProcessToken) string, hint string) (Tree, bool) {
+	if !who.Socket || !who.HasProcess || len(who.Chain) == 0 {
 		return Tree{}, false
 	}
-	name, named := s.programNamer(who, who.Chain)
+	name, named := namerOf(programs, who, who.Chain)
 	if !named {
 		return Tree{}, false
 	}
 	return TreeOf(who.Chain, name, hint)
 }
 
-// Runs reports whether the process a session row names, stamped (an agent
-// process identity, "<pid>.<start>"), still runs on the computer of who's
-// chain, as far as this daemon can tell: its kernel names a process with
-// that pid and start time. A process of another computer, reported by a
-// relay, is taken to run: only its own kernel could say it ended.
-func (s *Service) Runs(who access.Principal, stamped string) bool {
-	if stamped == "" || len(who.Chain) == 0 {
+// StampEnded reports whether the process a session row names, stamped (an
+// agent process identity, "<pid>.<start>"), is known to have ended on the
+// computer of who's chain: ended (nil: access.Ended) says so of the process
+// with that pid and start time in this boot. A process of another computer,
+// reported by a relay, is never known to have ended -- only its own kernel
+// could say so -- and neither is one stamped names in no form this daemon
+// writes.
+func StampEnded(who access.Principal, stamped string, ended func(access.ProcessToken) bool) bool {
+	if len(who.Chain) == 0 || who.Chain[0].Relay != "" {
 		return false
 	}
-	first := who.Chain[0]
-	if first.Relay != "" {
-		return true
+	t, ok := tokenOfStamp(stamped, who.Chain[0])
+	if !ok {
+		return false
 	}
-	t, ok := tokenOfStamp(stamped, first)
-	return ok && s.cfg.Programs(t) != ""
+	if ended == nil {
+		ended = access.Ended
+	}
+	return ended(t)
 }
 
 // StampKey is the whole key (access.ProcessToken.Key) of the process an agent

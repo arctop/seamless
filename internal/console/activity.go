@@ -246,6 +246,8 @@ func eventSummary(e core.Event) string {
 			line += " (" + account + ")"
 		}
 		return line
+	case core.EventAccessUnanchored:
+		return "text answered to process " + payloadStr(p, "process") + " with no agent program above it (" + payloadStr(p, "tool") + ")"
 	case core.EventAccessReachChanged:
 		return reachChangedSummary(p)
 	case core.EventProjectIsolationChanged:

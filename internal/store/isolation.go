@@ -304,6 +304,20 @@ func IsolatedSlugs(ctx context.Context, db *sql.DB, slugs []string) ([]ProjectIs
 	return out, nil
 }
 
+// Fenced reports whether project is fenced: its text labels whoever reads it
+// (IsolatedSlugs for one slug, through the read pool: a hook asks before it
+// answers). The global scope is not.
+func Fenced(ctx context.Context, db *sql.DB, project string) (bool, error) {
+	if project == "" {
+		return false, nil
+	}
+	out, err := isolatedSlugsTx(ctx, readHandle(db), []string{project})
+	if err != nil {
+		return false, fmt.Errorf("store.Fenced: %w", err)
+	}
+	return len(out) > 0, nil
+}
+
 // isolatedSlugsTx is IsolatedSlugs over any read executor, for a topology writer
 // that guards inside its own transaction (see SetProjectParent).
 func isolatedSlugsTx(ctx context.Context, q rowQuerier, slugs []string) ([]ProjectIsolation, error) {

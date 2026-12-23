@@ -26,6 +26,7 @@ const (
 	RefusedFenceWrite     = "fence.write"      // a write across a project isolation fence (a cross-project write attempt)
 	RefusedPeerUnreach    = "peer.unreachable" // a peer_auth account reaching a project it may not
 	RefusedPeerUnknown    = "peer.unknown"     // a socket caller whose OS account peer_auth does not know, or no peer credential
+	RefusedPeerClaim      = "peer.claim"       // a restricted account's session start naming an agent process other than the one the kernel's chain gives
 	RefusedOwnerOnly      = "peer.owner_only"  // a peer_auth account reaching the owner's console
 	RefusedAuthFailed     = "auth.failed"      // a request with no valid bearer key
 	RefusedBoardFence     = "board.fence"      // a board message across a fence the board carries nothing over
@@ -47,11 +48,15 @@ type Refusal struct {
 	// handler that refused, from access.RefusalNote); "" takes it from ctx
 	// (access.AccountOf).
 	Account string
+	// Process and Claimed are a RefusedPeerClaim's: the agent process the
+	// daemon picked from the kernel's chain, and the one the client named
+	// ("<pid>.<start>" each).
+	Process, Claimed string
 }
 
 // refusalLimiter bounds access.refused: a caller hammering the daemon with a
 // bad key must not be able to fill the event log. Per key (reason, surface,
-// tool, target, session, account) at most one event per refusalWindow; the
+// tool, target, session, account, claimed process) at most one event per refusalWindow; the
 // refusals in between are counted and ride on the next event as suppressed --
 // never on another account's.
 type refusalLimiter struct {
@@ -95,7 +100,7 @@ func (s *Service) RecordRefused(ctx context.Context, r Refusal) {
 	if r.Account == "" {
 		r.Account = access.AccountOf(ctx)
 	}
-	key := r.Reason + "\x00" + r.Surface + "\x00" + r.Tool + "\x00" + r.Target + "\x00" + r.SessionID + "\x00" + r.Account
+	key := r.Reason + "\x00" + r.Surface + "\x00" + r.Tool + "\x00" + r.Target + "\x00" + r.SessionID + "\x00" + r.Account + "\x00" + r.Claimed
 	ok, suppressed := s.refusals.allow(key, s.now())
 	if !ok {
 		return
@@ -106,6 +111,12 @@ func (s *Service) RecordRefused(ctx context.Context, r Refusal) {
 	}
 	if r.Target != "" {
 		payload["target"] = r.Target
+	}
+	if r.Process != "" {
+		payload["process"] = r.Process
+	}
+	if r.Claimed != "" {
+		payload["claimed"] = r.Claimed
 	}
 	if suppressed > 0 {
 		payload["suppressed"] = suppressed

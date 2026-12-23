@@ -165,6 +165,8 @@ var frameFields = []struct {
 	{"step", "step", tToken},
 	{"outcome", "outcome", tToken},
 	{"proof", "proof", tToken},
+	{"process", "process", tToken},
+	{"claimed", "claimed_process", tToken},
 	{"size", "size", tNumber},
 	{"bytes", "bytes", tNumber},
 	{"memories", "memories", tNumber},
@@ -358,6 +360,9 @@ var shapes = map[core.EventKind]eventShape{
 	// Tab grants (plan dispatcher-hub, DA-T3): a grant the owner gave one
 	// agent tab reached its end unrevoked -- the access it gave is over.
 	core.EventAccessExpired: {"auth", "low", "success"},
+	// A fenced project's text answered to a restricted account's process
+	// tree that holds no agent program.
+	core.EventAccessUnanchored: {"auth", "medium", "success"},
 	// A restricted entry's control, converse or grantable list changed in
 	// the config (a widening reads high: see frame).
 	core.EventAccessReachChanged: {"config", "medium", "success"},
