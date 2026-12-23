@@ -252,7 +252,7 @@ func TestToolRules_PromptsAreGenericAndNeverRunSudo(t *testing.T) {
 		require.Contains(t, p, "seamlessd doctor")
 		require.Contains(t, p, "seamlessd install-hooks --client claude --mcp=false --skills=false")
 		require.Contains(t, p, "Do not run sudo yourself.")
-		require.Contains(t, p, "PreToolUse on Bash")
+		require.Contains(t, p, "PreToolUse on Bash and Monitor, ")
 		require.Contains(t, p, "need a restart")
 		require.NotContains(t, p, "/opt/")
 		require.NotContains(t, p, "ops-kit")

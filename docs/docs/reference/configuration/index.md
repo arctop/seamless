@@ -910,12 +910,12 @@ features:
   # Tool-time rules: a memory may carry triggers, patterns over the Bash
   # commands agents run (frontmatter triggers, or memory_write's and
   # memory_edit's triggers argument, which exists only while this is on).
-  # Claude Code's PreToolUse hook matches every Bash call against the triggers
-  # in the session's scope: a match shows the agent that memory beside the
-  # command's result, or refuses the command when the trigger says refuse and
-  # you confirmed the memory under write screening (which holds an agent's
-  # write that leaves a refuse trigger until you release it, the release
-  # confirming it; without screening a refuse only warns). seamlessd
+  # Claude Code's PreToolUse hook matches every Bash and Monitor command
+  # against the triggers in the session's scope: a match shows the agent that
+  # memory beside the command's result, or refuses the command when the trigger
+  # says refuse and you confirmed the memory under write screening (which holds
+  # an agent's write that leaves a refuse trigger until you release it, the
+  # release confirming it; without screening a refuse only warns). seamlessd
   # install-hooks wires the hook only while this is on, so run it (or let an
   # update run it) after turning it on or off; doctor warns while the two
   # disagree. Off, no trigger is deleted.

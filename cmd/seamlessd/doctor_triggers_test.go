@@ -93,7 +93,7 @@ func TestToolRulesHookCheck_JudgesTheHookAgainstTheFeature(t *testing.T) {
 	row, ok := toolRulesHookCheck(cfg, true)
 	require.True(t, ok)
 	require.Equal(t, statusWarn, row.status)
-	require.Contains(t, row.detail, "PreToolUse hook is not installed")
+	require.Contains(t, row.detail, "PreToolUse hook is not installed, so no Bash or Monitor call is checked")
 
 	path := installDoctorClaudeHooks(t, cfg, seamBin)
 	opts := doctorInstallOptions(hooks.ClientClaudeCode, path, cfg)
@@ -108,7 +108,7 @@ func TestToolRulesHookCheck_JudgesTheHookAgainstTheFeature(t *testing.T) {
 	row, ok = toolRulesHookCheck(cfg, false)
 	require.True(t, ok)
 	require.Equal(t, statusWarn, row.status)
-	require.Contains(t, row.detail, "runs while tool rules are off")
+	require.Contains(t, row.detail, "runs while tool rules are off: every Bash and Monitor call starts seam for nothing")
 
 	// Written for another seam: stale, named as such.
 	other := opts
@@ -176,7 +176,7 @@ func TestToolRulesHookCheck_ManagedSettings(t *testing.T) {
 	row, ok = toolRulesHookCheck(w.cfg, true)
 	require.True(t, ok)
 	require.Equal(t, statusWarn, row.status)
-	require.Contains(t, row.detail, "PreToolUse on Bash, in "+w.userPath)
+	require.Contains(t, row.detail, "PreToolUse on Bash and Monitor, in "+w.userPath)
 	require.Contains(t, row.detail, "carry Seamless's other hooks and not this one")
 	require.Contains(t, row.detail, "to remove this copy")
 
@@ -185,7 +185,7 @@ func TestToolRulesHookCheck_ManagedSettings(t *testing.T) {
 	row, ok = toolRulesHookCheck(w.cfg, true)
 	require.True(t, ok)
 	require.Equal(t, statusWarn, row.status)
-	require.Contains(t, row.detail, "runs twice for every Bash call: it is in managed settings "+managed+" and in "+w.userPath)
+	require.Contains(t, row.detail, "runs twice for every Bash and Monitor call: it is in managed settings "+managed+" and in "+w.userPath)
 
 	// Off, both copies: the account's own to remove, the managed one an administrator's.
 	row, ok = toolRulesHookCheck(w.cfg, false)
@@ -200,11 +200,29 @@ func TestToolRulesHookCheck_ManagedSettings(t *testing.T) {
 	row, ok = toolRulesHookCheck(w.cfg, true)
 	require.True(t, ok)
 	require.Equal(t, statusOK, row.status, row.detail)
-	require.Equal(t, "PreToolUse on Bash, in "+managed, row.detail)
+	require.Equal(t, "PreToolUse on Bash and Monitor, in "+managed, row.detail)
 	row, ok = toolRulesHookCheck(w.cfg, false)
 	require.True(t, ok)
 	require.Equal(t, statusInfo, row.status)
 	require.Contains(t, row.detail, "an administrator must remove it")
+
+	// The matcher an earlier release wrote: not what this one writes, and the
+	// administrator's to change.
+	settings := readDoctorHookSettings(t, managed)
+	for _, entry := range settings["hooks"].(map[string]any)["PreToolUse"].([]any) {
+		if e := entry.(map[string]any); e["matcher"] != nil { // the guards take every tool
+			e["matcher"] = "Bash"
+		}
+	}
+	writeDoctorHookSettings(t, managed, settings)
+	row, ok = toolRulesHookCheck(w.cfg, true)
+	require.True(t, ok)
+	require.Equal(t, statusWarn, row.status, row.detail)
+	require.Equal(t, "tool rules are on, but the PreToolUse hook in managed settings "+managed+
+		" differs from what install-hooks writes: an administrator must update it", row.detail)
+	row, ok = toolRulesHookCheck(w.cfg, false)
+	require.True(t, ok)
+	require.Equal(t, statusInfo, row.status, row.detail)
 }
 
 // The triggers row: the skipped triggers of active memories, each memory

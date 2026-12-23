@@ -84,10 +84,10 @@ var hookEvents = []hookEvent{
 	{"session-taint", "/api/hooks/session-taint", hookFullDialBudget, hookDeadline},
 
 	// Claude Code only, and only while tool-time rules are on (install-hooks
-	// writes it then): every Bash call waits on it, so it dials once and gives
-	// up at hookToolDeadline. A daemon that is down costs the command no wait,
-	// and a command run unchecked during a restart is the fail-open the
-	// feature promises.
+	// writes it then): every Bash and Monitor call waits on it, so it dials once
+	// and gives up at hookToolDeadline. A daemon that is down costs the command
+	// no wait, and a command run unchecked during a restart is the fail-open
+	// the feature promises.
 	{"pre-tool-use", "/api/hooks/pre-tool-use", hookNoDialRetry, hookToolDeadline},
 }
 
@@ -212,8 +212,8 @@ const (
 )
 
 // hookToolDeadline bounds pre-tool-use, the tool rules hook, which Claude Code
-// runs before every Bash call while tool-time rules are on: the agent's
-// command waits on it. Twice the daemon's own bound on the work
+// runs before every Bash and Monitor call while tool-time rules are on: the
+// agent's command waits on it. Twice the daemon's own bound on the work
 // (internal/hooks ToolRulesHookTimeout, 500ms), so a loaded machine's answer
 // still lands, and hookDeadlineMargin under the 3s Claude Code gives the hook.
 const hookToolDeadline = time.Second
@@ -256,7 +256,7 @@ const (
 )
 
 // hookNoDialRetry is the budget of a hook that dials once: a refused dial
-// fails it open at once. pre-tool-use takes it, since a Bash call waits on
+// fails it open at once. pre-tool-use takes it, since a command waits on
 // the hook, and a rule missed while the daemon restarts costs one command's
 // check.
 const hookNoDialRetry time.Duration = 0
@@ -315,8 +315,8 @@ var hookCmd = spec("hook", groupHooks, "forward the stdin hook payload to seamle
 
 Your agent client (Claude Code or Codex) invokes this; it is not run by hand.
 pre-tool-use is Claude Code only, wired only while tool-time rules are on, and
-runs before every Bash call: it dials once, and a daemon that is down or slow
-lets the command run unchecked.
+runs before every Bash and Monitor call: it dials once, and a daemon that is
+down or slow lets the command run unchecked.
 post-tool-use is Claude Code only and fires machine-wide
 on every Write/Edit, so it is pre-filtered locally: a non-plan file never reaches
 the network. At most once every ` + harvest.UsageNudgeInterval.String() + ` for a session, such an edit

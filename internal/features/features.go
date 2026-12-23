@@ -86,17 +86,17 @@ const Diary Key = "diary"
 // board replaced it: it has no key now. A config file may still name it
 // (config.Features.RetiredTell), and doctor points at message_board.
 
-// ToolRules covers tool-time rules: a memory may carry triggers, patterns
-// over the Bash commands agents run, and while the feature is on Claude
-// Code's PreToolUse hook matches every Bash call against the triggers in the
-// session's scope. A match puts the memory in front of the agent beside the
-// command's result (warn), or refuses the command before it runs (refuse, on
-// a memory the owner confirmed only). It owns no MCP tool: it adds
-// the triggers argument to memory_write and memory_edit, shows a memory's
-// triggers on its console page, and answers the hook. The hook itself is
-// wired by seamlessd install-hooks, which installs it only while the feature
-// is on (each Bash call pays for a process start), and doctor warns when the
-// two disagree. Turning it off deletes no trigger: they stay in the files.
+// ToolRules covers tool-time rules: a memory may carry triggers, patterns over
+// the Bash commands agents run, and while the feature is on Claude Code's
+// PreToolUse hook matches every Bash and Monitor command against the triggers
+// in the session's scope. A match puts the memory in front of the agent beside
+// the command's result (warn), or refuses the command before it runs (refuse,
+// on a memory the owner confirmed only). It owns no MCP tool: it adds the
+// triggers argument to memory_write and memory_edit, shows a memory's triggers
+// on its console page, and answers the hook. The hook itself is wired by
+// seamlessd install-hooks, which installs it only while the feature is on
+// (each such call pays for a process start), and doctor warns when the two
+// disagree. Turning it off deletes no trigger: they stay in the files.
 const ToolRules Key = "tool_rules"
 
 // MessageBoard covers the message board: board_post, board_read and

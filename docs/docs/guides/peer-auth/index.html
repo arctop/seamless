@@ -1443,8 +1443,8 @@ its hooks in place:</p>
 </span></span></code></pre></div>
 <p><strong>Tool-time rules' hook.</strong> While <a href="../../reference/hooks/#tool-time-rules">tool-time
 rules</a> are on, the managed settings need
-one more hook, <code>PreToolUse</code> on Bash, and <code>install-hooks</code> writes it only
-while the feature is on. Run as root, the install does not ask the daemon,
+one more hook, <code>PreToolUse</code> on Bash and Monitor, and <code>install-hooks</code> writes it
+only while the feature is on. Run as root, the install does not ask the daemon,
 which answers no root process: it says so, and goes by the config file and
 the environment. Ask as yourself first, then say it on the command line:</p>
 <div class="code-block" data-lang="bash"><pre class="chroma"><code><span class="line"><span class="cl">/opt/seamless/bin/seam features                <span class="c1"># as the owner: tool_rules on or off</span>

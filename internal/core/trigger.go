@@ -23,14 +23,16 @@ import (
 //
 // The optional message is the one line the agent is shown when that trigger
 // matches, in place of the memory's description: what is wrong with the
-// command and what to do instead. This release matches Bash commands only (tool Bash, an RE2 regular
-// expression over tool_input.command). The tool field stays so path triggers
+// command and what to do instead. This release matches shell lines only (tool
+// Bash, an RE2 regular expression over tool_input.command, whichever of Claude
+// Code's own tools runs it). The tool field stays so path triggers
 // for the file tools can follow.
 
 // The trigger tools, modes and bounds.
 const (
 	// TriggerToolBash is Claude Code's shell tool; its trigger matches the
-	// command.
+	// command, and that of every other tool of Claude Code's that runs one
+	// (Monitor).
 	TriggerToolBash = "Bash"
 
 	// TriggerModeWarn puts the memory in front of the agent with what came

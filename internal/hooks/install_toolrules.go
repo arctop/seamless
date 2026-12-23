@@ -2,16 +2,16 @@ package hooks
 
 import "strings"
 
-// toolRulesHook is Claude Code's PreToolUse hook on Bash: tool-time rules, the
-// tool_rules optional feature (toolrules.go). Unlike the rows of
-// seamlessHooks it is installed only while the feature is on
-// (InstallOptions.ToolRules). Claude Code runs it before every Bash call, the
-// call waits on it, and every run starts a seam process: measured at a median
-// above 15ms on a loaded machine, a cost no installation should pay on every
-// command for a feature it has off. So Install writes it only while the
-// feature is on and removes the copy it owns while it is off, Uninstall
-// removes it either way, and doctor warns when the file and the feature
-// disagree (seamlessd doctor_triggers.go).
+// toolRulesHook is Claude Code's PreToolUse hook on Bash and Monitor, the
+// tools that run a shell line: tool-time rules, the tool_rules optional
+// feature (toolrules.go). Unlike the rows of seamlessHooks it is installed
+// only while the feature is on (InstallOptions.ToolRules). Claude Code runs it
+// before each of their calls, the call waits on it, and every run starts a
+// seam process: measured at a median above 15ms on a loaded machine, a cost no
+// installation should pay on every command for a feature it has off. So
+// Install writes it only while the feature is on and removes the copy it owns
+// while it is off, Uninstall removes it either way, and doctor warns when the
+// file and the feature disagree (seamlessd doctor_triggers.go).
 //
 // Its timeout is short because the agent's command waits on it: `seam hook
 // pre-tool-use` dials once and gives up a second in (cmd/seam hook.go), and
@@ -20,7 +20,7 @@ import "strings"
 // Codex has no PreToolUse hook in its pinned contract, so codexHooks has none
 // and Install never writes this one into a Codex file.
 var toolRulesHook = hookSpec{
-	Event: ToolRulesEvent, Matcher: "Bash", Endpoint: "/api/hooks/pre-tool-use", Timeout: 3, CLIArg: "pre-tool-use",
+	Event: ToolRulesEvent, Matcher: "Bash|Monitor", Endpoint: "/api/hooks/pre-tool-use", Timeout: 3, CLIArg: "pre-tool-use",
 }
 
 // ToolRulesEvent is the Claude Code event the tool rules hook is installed

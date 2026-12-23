@@ -45,7 +45,7 @@ type featurePrompt struct {
 // are the administrator's.
 const (
 	toolRulesAddPrompt = "Seamless's tool-time rules are on. They check each Bash command an agent runs against the triggers memories carry, " +
-		"through one Claude Code hook: PreToolUse on Bash, `seam hook pre-tool-use`, which `seamlessd install-hooks` writes only while the feature is on. " +
+		"through one Claude Code hook: PreToolUse on Bash and Monitor, `seam hook pre-tool-use`, which `seamlessd install-hooks` writes only while the feature is on. " +
 		"Please add it on this computer:\n\n" +
 		"1. Run `seamlessd doctor` (the seamlessd beside the seam that Seamless's hooks run, if it is not on PATH) and read its \"tool rules hook\" and \"hooks\" rows.\n" +
 		"2. Run `seamlessd install-hooks --client claude --mcp=false --skills=false`. It rewrites only Seamless's own hooks in my Claude Code settings and leaves every other hook alone, " +
@@ -55,7 +55,7 @@ const (
 		"Once the managed settings carry it, run step 2 again: it removes my own copy, which would otherwise run twice.\n" +
 		"4. Run `seamlessd doctor` again and tell me what the \"tool rules hook\" row says now.\n" +
 		"5. Claude Code reads its hooks when a session starts: tell me which running sessions need a restart, mine and any unattended agents'.\n"
-	toolRulesRemovePrompt = "Seamless's tool-time rules are off. Their Claude Code hook (PreToolUse on Bash, `seam hook pre-tool-use`) now starts seam before every Bash command for nothing. " +
+	toolRulesRemovePrompt = "Seamless's tool-time rules are off. Their Claude Code hook (PreToolUse on Bash and Monitor, `seam hook pre-tool-use`) now starts seam before every Bash and Monitor command for nothing. " +
 		"Please remove it on this computer:\n\n" +
 		"1. Run `seamlessd doctor` (the seamlessd beside the seam that Seamless's hooks run, if it is not on PATH) and read its \"tool rules hook\" row. " +
 		"No such row means no hook is left in the settings it reads.\n" +
@@ -96,7 +96,7 @@ func toolRulesPrompt(cards []featureCard, switched bool) []featureCard {
 		}
 		c.Prompt = &featurePrompt{
 			Summary: "Remove Claude Code's hook: a prompt for your agent",
-			Lead: "With tool-time rules off, their Claude Code hook starts seam before every Bash command for nothing. " +
+			Lead: "With tool-time rules off, their Claude Code hook starts seam before every Bash and Monitor command for nothing. " +
 				"Paste this into an agent on every computer that installed it.",
 			Text: toolRulesRemovePrompt,
 			Open: true,

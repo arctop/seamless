@@ -5249,8 +5249,8 @@ one <a href="../../reference/hooks/#usage-nudges">usage nudge</a> an hour, which
 answers and does nothing with.</p>
 <p><strong>Tool-time rules</strong> let a memory carry <a href="../../concepts/memory/#triggers">triggers</a>:
 patterns over the Bash commands agents run. While it is on, Claude Code's
-<code>PreToolUse</code> <a href="../../reference/hooks/#tool-time-rules">hook</a> matches each Bash
-command against them and shows the agent the memory a command matched
+<code>PreToolUse</code> <a href="../../reference/hooks/#tool-time-rules">hook</a> matches each Bash and
+Monitor command against them and shows the agent the memory a command matched
 (warn), or refuses the command when the memory's trigger says refuse and the
 owner confirmed the memory, which takes write screening on too (an agent's
 write that leaves a refuse trigger waits on <a href="#held">Held writes</a>, and a memory's page

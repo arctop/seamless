@@ -596,9 +596,9 @@ The explicit flag selects only Claude Code. Omit it to use the normal
 detection-based installer, which prompts on a terminal and can wire Codex too.
 
 This merges eight hook entries into your Claude Code `settings.json` (a ninth,
-`PreToolUse` on Bash, while [tool-time rules](/reference/hooks/#tool-time-rules)
-are on), preserving everything already there and backing the file up once
-before the first change.
+`PreToolUse` on Bash and Monitor, while [tool-time
+rules](/reference/hooks/#tool-time-rules) are on), preserving everything
+already there and backing the file up once before the first change.
 It is idempotent: an already-current file is left untouched. If your
 organization's [managed settings](/reference/cli-seamlessd/#seamlessd_install_hooks_managed)
 already carry a Seamless hook, that event is left to them and not written
@@ -4448,9 +4448,10 @@ triggers:
     message: 'make install replaces the live daemon: run make build instead.'
 ```
 
-- `tool` is `Bash`, the one tool a trigger reads today, and `command` an
-  [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere
-  in the command (anchor it with `^` and `$` to match the whole), at most 512
+- `tool` is `Bash`, the one tool a trigger names today, and stands for every
+  shell line Claude Code's own tools run, Monitor's too. `command` is an
+  [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere in
+  the command (anchor it with `^` and `$` to match the whole), at most 512
   bytes. A memory carries at most 8.
 - `mode` is `warn` (the default) or `refuse`. A warn never stops the
   command: it shows the agent the memory with what came of it, its result, or
@@ -12303,8 +12304,8 @@ sudo /opt/seamless/bin/seamlessd install-hooks --client claude \
 
 **Tool-time rules' hook.** While [tool-time
 rules](/reference/hooks/#tool-time-rules) are on, the managed settings need
-one more hook, `PreToolUse` on Bash, and `install-hooks` writes it only
-while the feature is on. Run as root, the install does not ask the daemon,
+one more hook, `PreToolUse` on Bash and Monitor, and `install-hooks` writes it
+only while the feature is on. Run as root, the install does not ask the daemon,
 which answers no root process: it says so, and goes by the config file and
 the environment. Ask as yourself first, then say it on the command line:
 
@@ -21726,7 +21727,7 @@ Checks stop early if config or the database cannot be loaded at all.
 | `mcp_tools` | On a server install, fails if the number of registered tools disagrees with the expected count - catches a tool written but never wired in. On a `role: client` install it is the live count instead: `tools/list` against the server, judged against that server's effective feature state. |
 | `claude CLI runtime` / `claude app runtime` | Each discoverable Claude Code runtime's self-reported version, separately: the PATH CLI and, on macOS, every runtime the desktop app has retained - they can differ, and collapsing them would hide exactly that skew. No discoverable runtime means no lines. |
 | `hooks` | Claude Code definitions compared with today's desired profile, in `~/.claude/settings.json`, `./.claude/settings.json`, and [Claude Code's managed settings](#seamlessd_install_hooks_managed). An event the managed settings carry counts as installed there: a stale definition or a missing `seam` executable in them is a **warn** naming the file, which an administrator must update, and a copy of that event in a user or project file is a **warn** because it runs twice. A managed hook whose `--config` names another config file, such as the shared client config of [restricted local accounts](/guides/peer-auth/#restricted-local-accounts), is current when that file loads and reaches the same server (with the same key, unless the server is a socket), and the row names it; one that does not load, names another server or holds another key stays stale, and the row says why. |
-| `tool rules hook` | Only while [tool-time rules](/reference/hooks/#tool-time-rules) are on, or while a file still carries their hook: Claude Code's `PreToolUse` hook against the feature, in the files `hooks` reads. The feature on with no hook, or off with a hook in a user or project file, is a **warn** naming the `install-hooks` that fixes it; a hook left in managed settings while the feature is off is **info**, since an administrator must remove it. With managed settings in play it also warns when they carry Seamless's other hooks and not this one (an account that relies on them checks no Bash call, and an administrator adds it there), and when a user or project copy runs beside a managed one (twice for every Bash call). A client computer judges the hook against its server's feature state; a peer_auth daemon's own account has no row. |
+| `tool rules hook` | Only while [tool-time rules](/reference/hooks/#tool-time-rules) are on, or while a file still carries their hook: Claude Code's `PreToolUse` hook against the feature, in the files `hooks` reads. The feature on with no hook, or off with a hook in a user or project file, is a **warn** naming the `install-hooks` that fixes it; a hook left in managed settings while the feature is off is **info**, since an administrator must remove it. With managed settings in play it also warns when they carry Seamless's other hooks and not this one (an account that relies on them checks no Bash or Monitor call, and an administrator adds it there), when theirs differs from what `install-hooks` writes (an earlier release's matcher, say), and when a user or project copy runs beside a managed one (twice for every Bash and Monitor call). A client computer judges the hook against its server's feature state; a peer_auth daemon's own account has no row. |
 | `triggers` | While tool-time rules are on, how many triggers apply on how many memories; in either state, the [triggers](/concepts/memory/#triggers) of active memories the index skips (a hand edit, say), each memory still indexed and served: a **warn** while the feature is on, **info** while it is off. |
 | `claude desktop mcp` | The chat surface's `claude_desktop_config.json` entry compared with the desired stdio bridge. Absent is an **info** line naming the opt-in command, never a nag; an exact entry reports OK while stating that the running app's loaded state is unverifiable (the app reads the config at startup). No lines when neither the app nor a desktop config exists. |
 | `codex CLI runtime` / `codex app runtime` | Each discoverable Codex runtime's self-reported version, separately, on the same principle. |
@@ -22333,15 +22334,15 @@ For Claude Code, eight events are installed together: `SessionStart`,
 `UserPromptSubmit`, `SessionEnd`, `Stop`, `PostToolUse`, `SubagentStart`,
 `SubagentStop`, and
 `PermissionRequest`. While [tool-time rules](/reference/hooks/#tool-time-rules)
-are on, a ninth joins them, `PreToolUse` on Bash, and the install removes it
-again once they are off, from a managed file it writes as from any other. So a
-managed file follows the feature only when its install runs again: after the
-owner switches it, an administrator reruns the managed install, and the
-accounts restart their Claude Code sessions, which keep the hooks they started
-with. An install run as root does not ask a [peer_auth](/guides/peer-auth/)
-daemon for the feature state, since it answers no root process: it goes by
-the file and the environment, where the [guide's managed
-install](/guides/peer-auth/#restricted-local-accounts) states it
+are on, a ninth joins them, `PreToolUse` on Bash and Monitor, and the install
+removes it again once they are off, from a managed file it writes as from any
+other. So a managed file follows the feature only when its install runs again:
+after the owner switches it, an administrator reruns the managed install, and
+the accounts restart their Claude Code sessions, which keep the hooks they
+started with. An install run as root does not ask a
+[peer_auth](/guides/peer-auth/) daemon for the feature state, since it answers
+no root process: it goes by the file and the environment, where the [guide's
+managed install](/guides/peer-auth/#restricted-local-accounts) states it
 (`SEAMLESS_FEATURES_TOOL_RULES`).
 All are command hooks that run `seam hook <event>` (exec
 form, no shell) - Claude Code will not run an http hook for SessionStart at
@@ -24162,12 +24163,12 @@ features:
   # Tool-time rules: a memory may carry triggers, patterns over the Bash
   # commands agents run (frontmatter triggers, or memory_write's and
   # memory_edit's triggers argument, which exists only while this is on).
-  # Claude Code's PreToolUse hook matches every Bash call against the triggers
-  # in the session's scope: a match shows the agent that memory beside the
-  # command's result, or refuses the command when the trigger says refuse and
-  # you confirmed the memory under write screening (which holds an agent's
-  # write that leaves a refuse trigger until you release it, the release
-  # confirming it; without screening a refuse only warns). seamlessd
+  # Claude Code's PreToolUse hook matches every Bash and Monitor command
+  # against the triggers in the session's scope: a match shows the agent that
+  # memory beside the command's result, or refuses the command when the trigger
+  # says refuse and you confirmed the memory under write screening (which holds
+  # an agent's write that leaves a refuse trigger until you release it, the
+  # release confirming it; without screening a refuse only warns). seamlessd
   # install-hooks wires the hook only while this is on, so run it (or let an
   # update run it) after turning it on or off; doctor warns while the two
   # disagree. Off, no trigger is deleted.
@@ -24835,7 +24836,7 @@ hook client.
 | Trust gate | none | [/hooks approval](/codex-cli/#trust-the-hooks-once) before any hook runs | - |
 | Injection cap | none | 2,400 estimated tokens per response | - |
 | Plan capture | `PostToolUse` + `PermissionRequest` | none | - |
-| Tool-time rules | `PreToolUse` on `Bash`, while the feature is on | none | - |
+| Tool-time rules | `PreToolUse` on `Bash\|Monitor`, while the feature is on | none | - |
 
 ## Claude Code: eight hooks
 
@@ -24858,8 +24859,8 @@ paths are additionally bounded at 2s and the capture paths at 8s, so a slow stor
 cannot spend the whole hook budget.
 
 While [tool-time rules](#tool-time-rules) are on, `install-hooks` adds a
-ninth, `PreToolUse` on `Bash` (3s, `seam hook pre-tool-use`), from its own
-definition beside `seamlessHooks` (`internal/hooks/install_toolrules.go`).
+ninth, `PreToolUse` on `Bash|Monitor` (3s, `seam hook pre-tool-use`), from its
+own definition beside `seamlessHooks` (`internal/hooks/install_toolrules.go`).
 
 Under `peer_auth`, a `SessionStart` in a locked project's repository answers
 with the locked notice instead of the briefing. The notice gives the lock's
@@ -24978,11 +24979,12 @@ event name or `--client` value (an install bug, not a runtime condition) is a
 hard error.
 Each hook also gives up 1s before its client would kill it - at 4s on
 `UserPromptSubmit`, 9s on the rest, and `PreToolUse`, which runs before every
-Bash call, at 1s after a single dial - so a server that never answers, such as
-one on a LAN the laptop has left, where a dial hangs rather than being
-refused, still ends in a quiet exit 0 rather than a hook-timeout warning. A
-reply reaches stdout only once all of it has arrived: one the deadline or a
-dying server cuts off partway is dropped, never relayed as truncated JSON.
+Bash and Monitor call, at 1s after a single dial - so a server that never
+answers, such as one on a LAN the laptop has left, where a dial hangs rather
+than being refused, still ends in a quiet exit 0 rather than a hook-timeout
+warning. A reply reaches stdout only once all of it has arrived: one the
+deadline or a dying server cuts off partway is dropped, never relayed as
+truncated JSON.
 
 Plan and subagent capture are best-effort under the same rule: a capture problem
 is logged and the hook still acks 200.
@@ -25396,17 +25398,21 @@ Claude Code hook:
 
 | Event | Matcher | Transport | Timeout | Endpoint | Effect |
 |---|---|---|---|---|---|
-| `PreToolUse` | `Bash` | command (`seam hook pre-tool-use`) | 3s | `/api/hooks/pre-tool-use` | Matches the command against the triggers of the memories in the session's scope, and warns or refuses. |
+| `PreToolUse` | `Bash\|Monitor` | command (`seam hook pre-tool-use`) | 3s | `/api/hooks/pre-tool-use` | Matches the command against the triggers of the memories in the session's scope, and warns or refuses. |
 
-Before every Bash call, the daemon matches the command (its first 64 KiB)
-against the triggers of the active memories in the session's scope: its
-project and, unless the project is sealed, the global scope, with the
-projects a conversation's live grants open beside them. Every match is
-checked against the caller's own reach, so a locked project, a restricted
-account's fence and isolation hold here as they hold for recall.
+Before every Bash and Monitor call, the daemon matches the command (its first
+64 KiB) against the triggers of the active memories in the session's scope: its
+project and, unless the project is sealed, the global scope, with the projects
+a conversation's live grants open beside them. Every match is checked against
+the caller's own reach, so a locked project, a restricted account's fence and
+isolation hold here as they hold for recall.
 
-- **No match**, the feature off, a tool other than Bash, or a Codex request:
-  the plain ack, and the command runs as it would have.
+- **No match**, the feature off, a call with no shell line, or a Codex request:
+  the plain ack, and the call runs as it would have. The line is the call's
+  `command`, whichever of Claude Code's own tools runs it: a trigger's
+  `tool: Bash` stands for them all, and each gets the same answer. An MCP
+  tool's `command`, a Monitor's WebSocket, or a `command` that is missing or
+  no text is no line.
 - **A warn**: one `<seam-rule>` block per matched memory, at most two, as
   `additionalContext`. A block names the memory and its kind, then the
   matching trigger's `message`, or the memory's description when the trigger
@@ -25458,25 +25464,26 @@ weight: a rule shown at a command is exposure, not demand. The answer goes
 out first and the records follow it, so a database busy with a long write
 delays the records, never the warning or the refusal.
 
-**The cost, and why the hook follows the feature.** The hook fires before
-every Bash call, and starting `seam` for one costs tens of milliseconds of
-the agent's time, so it is installed only while the feature is on. Turning
+**The cost, and why the hook follows the feature.** The hook fires before every
+Bash and Monitor call, and starting `seam` for one costs tens of milliseconds
+of the agent's time, so it is installed only while the feature is on. Turning
 the feature on or off takes effect for the hook at the next
-`seamlessd install-hooks`, which an update reruns. The switch alone cannot
-reach the hook, which lives in Claude Code's settings on each computer, so
-switching it in the console opens a prompt under its row, with a Copy
-button, to paste into an agent on each computer whose Claude Code uses
-Seamless: it adds the hook while the feature is on and removes it while it is
-off. The agent works from `seamlessd doctor`'s rows, runs `install-hooks`,
-and hands you the command where [Claude Code's managed
+`seamlessd install-hooks`, which an update reruns. The switch alone cannot reach
+the hook, which lives in Claude Code's settings on each computer, so switching it in the
+console opens a prompt under its row, with a Copy button, to paste into an
+agent on each computer whose Claude Code uses Seamless: it adds the hook while
+the feature is on and removes it while it is off. The agent works from
+`seamlessd doctor`'s rows, runs `install-hooks`, and hands you the command
+where [Claude Code's managed
 settings](/reference/cli-seamlessd/#seamlessd_install_hooks_managed) carry
 Seamless's hooks: that file is an administrator's, and the accounts that rely
-on it get the hook only from there. `seamlessd doctor` warns when the hook
-and the feature disagree: the feature on with no hook (no Bash call is
-checked), the hook installed with the feature off (every Bash call starts
-`seam` for nothing), managed settings that carry Seamless's other hooks and
-not this one, or a copy beside a managed one (twice for every Bash call). It
-also names the memories whose triggers the index skips (`triggers`).
+on it get the hook only from there. `seamlessd doctor` warns when the hook and
+the feature disagree: the feature on with no hook (no command is checked), the
+hook installed with the feature off (every command starts `seam` for nothing),
+managed settings that carry Seamless's other hooks and not this one, or carry
+it with another definition than `install-hooks` writes (an earlier release's
+matcher), or a copy beside a managed one (twice for every command). It also
+names the memories whose triggers the index skips (`triggers`).
 
 **Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
 gives up after 1s; the daemon gives the matcher 500ms. Under
@@ -25640,11 +25647,11 @@ has its own reason not to be one:
   so the hot path never touches the network: the only exception is a session's
   [usage nudge](#usage-nudges), at most one every three minutes, which carries
   nothing of the edit.
-- **`PreToolUse` must fail open at once.** It runs before every Bash call, so
-  a daemon that is down must cost the call nothing: `seam hook pre-tool-use`
-  dials once, with no retry, and exits 0 with nothing on stdout when it
-  cannot reach the daemon, and the socket, relay and `tls.ca_file` transports
-  the other hooks need are the same.
+- **`PreToolUse` must fail open at once.** It runs before every Bash and
+  Monitor call, so a daemon that is down must cost the call nothing:
+  `seam hook pre-tool-use` dials once, with no retry, and exits 0 with nothing on stdout
+  when it cannot reach the daemon, and the socket, relay and `tls.ca_file`
+  transports the other hooks need are the same.
 - **`SubagentStart` mirrors the Codex profile.** Both clients run the same
   `seam hook subagent-start` command, so the subagent lifecycle stays one
   transport and one code path across profiles. `Stop` does too: both clients
@@ -30395,8 +30402,8 @@ answers and does nothing with.
 
 **Tool-time rules** let a memory carry [triggers](/concepts/memory/#triggers):
 patterns over the Bash commands agents run. While it is on, Claude Code's
-`PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash
-command against them and shows the agent the memory a command matched
+`PreToolUse` [hook](/reference/hooks/#tool-time-rules) matches each Bash and
+Monitor command against them and shows the agent the memory a command matched
 (warn), or refuses the command when the memory's trigger says refuse and the
 owner confirmed the memory, which takes write screening on too (an agent's
 write that leaves a refuse trigger waits on [Held writes](#held), and a memory's page

@@ -200,8 +200,67 @@ func TestPreToolUse_WarnNamesTheMemory(t *testing.T) {
 
 	require.Equal(t, toolRulesAck, e.bash("", "ops-1", "/work/ops", "git push origin main"), "no match")
 	require.Equal(t, toolRulesAck, e.call("", map[string]any{"session_id": "ops-1", "cwd": "/work/ops",
-		"tool_name": "Write", "tool_input": map[string]any{"command": "git push --force"}}), "Bash only")
+		"tool_name": "Write", "tool_input": map[string]any{"file_path": "/work/ops/push.sh", "content": "git push --force"}}),
+		"a file's text is no shell line")
 	require.Len(t, e.matchedEvents(), 1)
+}
+
+// One line gets one answer from every tool of Claude Code's own that runs it,
+// for a warn and for a refusal, and at the event Claude Code has for a line a
+// skill runs as it loads, which carries the same input and takes the same
+// answer. Only the event's tool tells them apart. The same word in an MCP
+// tool's command is its server's, and matches nothing.
+func TestPreToolUse_OneAnswerWhicheverToolRunsTheLine(t *testing.T) {
+	e := newToolRulesEnv(t, true)
+	e.remember(lkOps, core.KindGotcha, "ops-push-force", warnPushForce)
+	e.confirm(e.remember(lkOps, core.KindConstraint, "no-make-install", refuseInstall))
+	calls := []struct{ event, tool string }{
+		{"PreToolUse", "Bash"}, {"PreToolUse", "Monitor"},
+		{"PreSkillShellCommand", "Bash"}, {"PreSkillShellCommand", "PowerShell"},
+	}
+	post := func(event, tool, command string) string {
+		return e.call("", map[string]any{"session_id": "ops-1", "cwd": "/work/ops", "hook_event_name": event,
+			"tool_name": tool, "tool_input": map[string]any{"command": command, "description": "d", "timeout_ms": 300000}})
+	}
+	for _, tc := range []struct{ line, outcome, decision string }{
+		{"git push --force origin main", "warned", ""},
+		{"make install", "refused", "deny"},
+	} {
+		want := e.bash("", "ops-1", "/work/ops", tc.line)
+		require.Equal(t, tc.decision, decision(t, want).PermissionDecision)
+		for _, c := range calls {
+			before := len(e.matchedEvents())
+			require.Equal(t, want, post(c.event, c.tool, tc.line), "%s %s: %s", c.event, c.tool, tc.line)
+			evs := e.matchedEvents()
+			require.Len(t, evs, before+1)
+			require.Equal(t, strings.ToLower(c.tool), evs[before]["tool"])
+			require.Equal(t, tc.outcome, evs[before]["outcome"])
+		}
+		require.Equal(t, toolRulesAck, post("PreToolUse", "mcp__example__run", tc.line))
+	}
+	require.Equal(t, toolRulesAck, post("PreToolUse", "Monitor", "tail -f build.log"), "no match")
+}
+
+// A call whose command is missing, empty or no text carries no line: the
+// plain ack, and nothing recorded, from each tool alike.
+func TestPreToolUse_NoLineIsThePlainAck(t *testing.T) {
+	e := newToolRulesEnv(t, true)
+	e.confirm(e.remember(lkOps, core.KindConstraint, "no-make-install", refuseInstall))
+	for _, tool := range []string{"Bash", "Monitor"} {
+		require.Equal(t, "deny", decision(t, e.call("", map[string]any{"session_id": "ops-1", "cwd": "/work/ops",
+			"tool_name": tool, "tool_input": map[string]any{"command": "make install"}})).PermissionDecision, tool)
+		before := len(e.matchedEvents())
+		for _, input := range []any{
+			nil, "make install", []any{"make install"}, map[string]any{},
+			map[string]any{"ws": map[string]any{"url": "wss://example.test/make install"}},
+			map[string]any{"command": nil}, map[string]any{"command": " \n"}, map[string]any{"command": 7},
+			map[string]any{"command": []any{"make install"}}, map[string]any{"command": map[string]any{"line": "make install"}},
+		} {
+			require.Equal(t, toolRulesAck, e.call("", map[string]any{"session_id": "ops-1", "cwd": "/work/ops",
+				"tool_name": tool, "tool_input": input}), "%s: %v", tool, input)
+		}
+		require.Len(t, e.matchedEvents(), before)
+	}
 }
 
 // A refuse trigger takes effect only on a memory the owner confirmed: on an

@@ -3876,8 +3876,8 @@ answers and does nothing with.
 
 **Tool-time rules** let a memory carry [triggers](https://thereisnospoon.org/docs/concepts/memory/#triggers):
 patterns over the Bash commands agents run. While it is on, Claude Code's
-`PreToolUse` [hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) matches each Bash
-command against them and shows the agent the memory a command matched
+`PreToolUse` [hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) matches each Bash and
+Monitor command against them and shows the agent the memory a command matched
 (warn), or refuses the command when the memory's trigger says refuse and the
 owner confirmed the memory, which takes write screening on too (an agent's
 write that leaves a refuse trigger waits on [Held writes](#held), and a memory's page

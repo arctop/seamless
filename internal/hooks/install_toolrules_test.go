@@ -10,7 +10,7 @@ import (
 )
 
 // The tool rules hook (install_toolrules.go): Claude Code's PreToolUse on
-// Bash, written only while tool-time rules are on, removed while they are off
+// Bash and Monitor, written only while tool-time rules are on, removed while they are off
 // and by Uninstall, and never written for Codex. Another tool's PreToolUse
 // guard is foreign and stays put every time.
 
@@ -48,7 +48,7 @@ func TestInstall_ToolRulesHookOnlyWhileOn(t *testing.T) {
 	require.Len(t, res.Actions, len(seamlessHooks))
 	require.Len(t, entryArray(readHooksObj(t, path), "PreToolUse"), 1)
 
-	// On: added beside the guard, exec form, matcher Bash, 3s.
+	// On: added beside the guard, exec form, matcher Bash|Monitor, 3s.
 	res, err = Install(toolRulesInstallOpts(path, true))
 	require.NoError(t, err)
 	require.True(t, res.Changed)
@@ -57,7 +57,7 @@ func TestInstall_ToolRulesHookOnlyWhileOn(t *testing.T) {
 	require.Len(t, arr, 2)
 	require.Equal(t, map[string]any{
 		managedMarker: true,
-		"matcher":     "Bash",
+		"matcher":     "Bash|Monitor",
 		"hooks": []any{map[string]any{
 			"type": "command", "command": "/opt/bin/seam",
 			"args":    []any{"hook", "pre-tool-use", "--config", "/etc/seamless.yaml"},
@@ -87,6 +87,45 @@ func TestInstall_ToolRulesHookOnlyWhileOn(t *testing.T) {
 	arr = entryArray(readHooksObj(t, path), "PreToolUse")
 	require.Len(t, arr, 1)
 	require.False(t, isManaged(arr[0]))
+}
+
+// An install that has the hook with the matcher an earlier release wrote gets
+// this one's at the next install, in place and once, whether or not Claude
+// Code stripped the marker; until then its status is stale. Another tool's
+// guard keeps its own matcher.
+func TestInstall_ToolRulesHookTakesTheNewMatcher(t *testing.T) {
+	for name, tc := range map[string]struct {
+		marked bool
+		action string
+	}{"marked": {true, "updated"}, "marker stripped": {false, "adopted"}} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			opts := toolRulesInstallOpts(path, true)
+			old := buildEntry(ClientClaudeCode, toolRulesHook, opts.SeamBin, opts.ConfigPath)
+			old["matcher"] = "Bash"
+			if !tc.marked {
+				delete(old, managedMarker)
+			}
+			ours, err := json.Marshal(old)
+			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(path, []byte(`{"hooks":{"PreToolUse":[`+string(ours)+`,`+foreignGuard+`]}}`), 0o600))
+
+			status, err := InstalledStatus(opts)
+			require.NoError(t, err)
+			require.Contains(t, status.Stale, ToolRulesEvent)
+
+			res, err := Install(opts)
+			require.NoError(t, err)
+			require.Contains(t, res.Actions, "PreToolUse: "+tc.action)
+			arr := entryArray(readHooksObj(t, path), "PreToolUse")
+			require.Len(t, arr, 2)
+			require.Equal(t, "Bash|Monitor", arr[0].(map[string]any)["matcher"])
+			require.Equal(t, "Bash", arr[1].(map[string]any)["matcher"])
+			status, err = InstalledStatus(opts)
+			require.NoError(t, err)
+			require.Contains(t, status.Current, ToolRulesEvent)
+		})
+	}
 }
 
 // Off, a file whose only PreToolUse entry was ours loses the event key, and
