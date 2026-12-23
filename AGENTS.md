@@ -943,7 +943,11 @@ any of it.
 - **A restricted account never writes the global scope** and has no home
   project: a write or session nothing places in a project it reaches is
   refused (`View.SessionScope`), never landed somewhere else. It never grows
-  the repo map (`cwdProject`).
+  the repo map (`placeCWD`, `registerScope`).
+- **A session_start registers after it is judged.** The project it names and
+  the repository its cwd is in are only resolved first (`placeCWD`,
+  `store.PlaceCWD`); `registerScope` writes the project row and the repo map
+  once nothing is left that refuses the start for what it names.
 - **A project-less session is no global item.** `""` on a session row says it
   never bound to a project (an unmapped directory, or older than binding), not
   that it was written for everyone, and its findings can be a fenced project's

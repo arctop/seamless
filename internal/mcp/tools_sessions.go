@@ -85,18 +85,17 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 			return errResult("session_start", err)
 		}
 	}
-	// Resolve the cwd to a project, registering a new repo->project mapping and
-	// projects-table row when the agent works in a not-yet-mapped git repo. A
-	// moved repo adopts its existing project here; surface that remap as an
-	// event so the console shows the map healed itself.
-	project, moved, err := s.cwdProject(ctx, store.CWDIdentity{
+	// Resolve the cwd to a project. A not-yet-mapped git repo gets a new
+	// repo->project mapping and projects-table row, but only once the start is
+	// judged (registerScope, below): a refused start registers nothing.
+	placed, err := s.placeCWD(ctx, store.CWDIdentity{
 		Host:     host,
 		CWD:      cwd,
 		RepoRoot: strings.TrimSpace(argString(req, "repo_root")),
 		MainRoot: strings.TrimSpace(argString(req, "main_worktree_root")),
 		Origin:   strings.TrimSpace(argString(req, "repo_origin")),
 	})
-	warning := ""
+	project, warning := placed.Slug, ""
 	switch {
 	case errors.Is(err, store.ErrRemoteRootUnknown):
 		// A session on another machine that named no repo root. The session is
@@ -109,11 +108,6 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 		project = ""
 	case err != nil:
 		return errResult("session_start", err)
-	}
-	if moved != nil {
-		s.record(ctx, core.EventRepoMoved, "", project, "", map[string]any{
-			"slug": moved.Slug, "new_path": moved.NewPath, "old_paths": moved.OldPaths,
-		})
 	}
 
 	// A project argument names the scope outright -- the way agents expect to
@@ -157,82 +151,82 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 	// nothing, and neither did a call with no cwd and no project.
 	pinned := how == scopeFromArg || project != ""
 
-	// isolation.requests: a conversation identified by its agent process
-	// binds only its home, or an open project while it holds nothing fenced;
-	// into a fenced project it files the move or grant request its home and
-	// that project call for, and into an open one it is refused once it holds
-	// fenced content (sessionStartReach). Everyone else binds as before.
-	if c, ok := identifiedConversation(ctx); ok {
-		var existing core.Session
-		found := false
-		if name != "" {
-			var err error
-			if existing, found, err = store.SessionByName(ctx, s.cfg.DB, name); err != nil {
-				return errResult("session_start", err)
-			}
-		}
-		// What the resume below refuses for its own reasons -- a lock, a
-		// project out of reach, another principal's session -- it still
-		// refuses in its own words.
-		foreign := found && (!access.Visible(ctx, existing.ProjectSlug) || !access.SessionAccountOK(ctx, existing.Account))
-		if !foreign {
-			if err := s.sessionStartReach(ctx, c, sessionStartDest(c, name, pinned, project, existing, found)); err != nil {
-				return errResult("session_start", err)
-			}
-		}
-	}
-
-	// Resume a named session if it already exists.
+	// The session the call names, when it already exists: resumed below, once
+	// this connection may work in it.
+	var existing core.Session
+	resumes := false
 	if name != "" {
-		existing, ok, err := store.SessionByName(ctx, s.cfg.DB, name)
+		existing, resumes, err = store.SessionByName(ctx, s.cfg.DB, name)
 		if err != nil {
 			return errResult("session_start", err)
 		}
-		if ok && access.Locked(ctx, existing.ProjectSlug) {
+	}
+	if resumes {
+		if access.Locked(ctx, existing.ProjectSlug) {
 			// The owner's own session, in a project locked to this connection:
 			// resuming it is working in that project, so it is refused at the
 			// lock, with the request that would open it.
 			return errResult("session_start", s.lockedScopeRefusal(ctx, existing.ProjectSlug))
 		}
-		if ok && !access.Visible(ctx, existing.ProjectSlug) {
+		if !access.Visible(ctx, existing.ProjectSlug) {
 			return errResult("session_start", fmt.Errorf("session %q is not reachable from this connection: "+
 				"it belongs to a project this OS account may not reach -- choose another name", name))
 		}
 		// A session belongs to the principal that started it: resuming
 		// another's -- the owner's by a restricted account, or a restricted
 		// account's by the owner -- would be working in it.
-		if ok && !access.SessionAccountOK(ctx, existing.Account) {
+		if !access.SessionAccountOK(ctx, existing.Account) {
 			return errResult("session_start", access.SessionAccountRefusal(name))
 		}
-		if ok {
-			if !pinned {
-				project, how = existing.ProjectSlug, scopeFromSession
-			}
-			if unplaced != nil && !access.Writable(ctx, project) {
-				return errResult("session_start", unplaced)
-			}
-			// Reactivate: a resumed session is live again. Without this a
-			// completed/expired session stays terminal -- the per-call heartbeat
-			// (TouchSession) only touches active sessions, so the idle reaper and
-			// every active-session surface would treat the resumed agent as gone.
-			prior := existing
-			existing.Status = core.SessionActive
-			existing.UpdatedAt = time.Now().UTC()
-			if err := store.UpdateSession(ctx, s.cfg.DB, existing); err != nil {
-				return errResult("session_start", err)
-			}
-			s.setBinding(ctx, existing.ID, project)
-			noteSessionStart(ctx, project, nil, &prior)
-			onceStartStands(ctx, func() {
-				s.stampSessionModel(ctx, existing.ID, model)
-				s.record(ctx, core.EventSessionStarted, existing.ID, project, "", map[string]any{"resumed": true})
-			})
-			return jsonResult(s.withStatelessHint(ctx, withWarning(withAccount(map[string]any{
-				"session_id": existing.ID, "name": existing.Name,
-				"project": project, "resumed": true, "scope": scopeNote(project, how),
-				"briefing": s.briefing(ctx, req, host, project, "resume", existing.ID),
-			}, existing.Account), warning), existing.Name, project, existing.ProjectSlug))
+	}
+
+	// isolation.requests: a conversation identified by its agent process
+	// binds only its home, or an open project while it holds nothing fenced;
+	// into a fenced project it files the move or grant request its home and
+	// that project call for, and into an open one it is refused once it holds
+	// fenced content (sessionStartReach). Everyone else binds as before.
+	if c, ok := identifiedConversation(ctx); ok {
+		if err := s.sessionStartReach(ctx, c, sessionStartDest(c, name, pinned, project, existing, resumes)); err != nil {
+			return errResult("session_start", err)
 		}
+	}
+	named := ""
+	if how == scopeFromArg {
+		named = project
+	}
+	if err := s.registerScope(ctx, placed, named); err != nil {
+		return errResult("session_start", err)
+	}
+
+	// Resume a named session if it already exists.
+	if resumes {
+		if !pinned {
+			project, how = existing.ProjectSlug, scopeFromSession
+		}
+		if unplaced != nil && !access.Writable(ctx, project) {
+			return errResult("session_start", unplaced)
+		}
+		// Reactivate: a resumed session is live again. Without this a
+		// completed/expired session stays terminal -- the per-call heartbeat
+		// (TouchSession) only touches active sessions, so the idle reaper and
+		// every active-session surface would treat the resumed agent as gone.
+		prior := existing
+		existing.Status = core.SessionActive
+		existing.UpdatedAt = time.Now().UTC()
+		if err := store.UpdateSession(ctx, s.cfg.DB, existing); err != nil {
+			return errResult("session_start", err)
+		}
+		s.setBinding(ctx, existing.ID, project)
+		noteSessionStart(ctx, project, nil, &prior)
+		onceStartStands(ctx, func() {
+			s.stampSessionModel(ctx, existing.ID, model)
+			s.record(ctx, core.EventSessionStarted, existing.ID, project, "", map[string]any{"resumed": true})
+		})
+		return jsonResult(s.withStatelessHint(ctx, withWarning(withAccount(map[string]any{
+			"session_id": existing.ID, "name": existing.Name,
+			"project": project, "resumed": true, "scope": scopeNote(project, how),
+			"briefing": s.briefing(ctx, req, host, project, "resume", existing.ID),
+		}, existing.Account), warning), existing.Name, project, existing.ProjectSlug))
 	}
 
 	// The caller's own session, identified by the agent process that launched
@@ -393,19 +387,19 @@ func withAccount(out map[string]any, account string) map[string]any {
 
 // sessionProjectArg resolves session_start's project argument: validated like
 // every project argument (validateProjectArg is the path-traversal defense),
-// refused when it contradicts the repository cwd is in, and registered when new
-// -- the same rule a durable write follows (constraint
-// write-scope-registers-the-project-it-names), so naming a new project is an
-// ordinary choice rather than an error that sends the agent to the global scope.
-// created reports a registration, which the caller surfaces so a typo is seen.
+// and refused when it contradicts the repository cwd is in. A new project is
+// registered once the start is judged (registerScope) -- the same rule a durable
+// write follows (constraint write-scope-registers-the-project-it-names), so
+// naming one is an ordinary choice rather than an error that sends the agent to
+// the global scope. created reports that it is new, which the caller surfaces so
+// a typo is seen.
 func (s *Server) sessionProjectArg(ctx context.Context, raw, cwd, cwdProject string) (project string, created bool, err error) {
 	project, err = validateProjectArg(raw)
 	if err != nil {
 		return "", false, err
 	}
 	// Named outright, so refused outright rather than redirected: before the
-	// conflict check (which would name the cwd's project) and before
-	// EnsureProject (which would register a slug this account may not create).
+	// conflict check (which would name the cwd's project).
 	if !access.Writable(ctx, project) {
 		// A tab that may ask for this project (DA-T3) files its request
 		// here, and the refusal names it.
@@ -429,22 +423,41 @@ func (s *Server) sessionProjectArg(ctx context.Context, raw, cwd, cwdProject str
 	if err != nil {
 		return "", false, err
 	}
-	if _, err := store.EnsureProject(ctx, s.cfg.DB, project, project); err != nil {
-		return "", false, err
-	}
 	return project, !exists, nil
 }
 
-// cwdProject resolves a session_start cwd to its project. Normally that
-// registers a not-yet-mapped repository as a project (store.RegisterProjectForCWD).
-// A restricted account (peer_auth.restricted) only reads the map: it cannot
+// registerScope records where a judged session_start works: the repository its
+// cwd is in (placed) and the project it named, when it named one. A moved repo
+// adopts its existing project here; that remap is surfaced as an event so the
+// console shows the map healed itself.
+func (s *Server) registerScope(ctx context.Context, placed store.CWDPlacement, named string) error {
+	// A restricted account registers nothing: it cannot create a project, and
+	// the map is the owner's.
+	if access.AccountOf(ctx) != "" {
+		return nil
+	}
+	if err := placed.Register(ctx, s.cfg.DB); err != nil {
+		return err
+	}
+	if m := placed.Moved; m != nil {
+		s.record(ctx, core.EventRepoMoved, "", placed.Slug, "", map[string]any{
+			"slug": m.Slug, "new_path": m.NewPath, "old_paths": m.OldPaths,
+		})
+	}
+	_, err := store.EnsureProject(ctx, s.cfg.DB, named, named)
+	return err
+}
+
+// placeCWD resolves a session_start cwd to its project and writes nothing: a
+// not-yet-mapped repository is placed in the project registerScope registers for
+// it. A restricted account (peer_auth.restricted) only reads the map: it cannot
 // create a project, so a repository the owner has not mapped places it nowhere.
-func (s *Server) cwdProject(ctx context.Context, id store.CWDIdentity) (string, *store.RepoMapAdoption, error) {
+func (s *Server) placeCWD(ctx context.Context, id store.CWDIdentity) (store.CWDPlacement, error) {
 	if access.AccountOf(ctx) != "" {
 		project, err := store.ResolveProjectForCWD(ctx, s.cfg.DB, id.Host, id.CWD)
-		return project, nil, err
+		return store.CWDPlacement{Slug: project}, err
 	}
-	return store.RegisterProjectForCWD(ctx, s.cfg.DB, id, s.cfg.LocalHost)
+	return store.PlaceCWD(ctx, s.cfg.DB, id, s.cfg.LocalHost)
 }
 
 // stampSessionModel records a self-reported model id on a resumed/adopted

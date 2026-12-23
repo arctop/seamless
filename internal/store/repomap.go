@@ -87,7 +87,7 @@ type CWDIdentity struct {
 // RepoMapAdoption reports that RegisterProjectForCWD re-pointed an existing
 // project at a repo's new location instead of minting a fresh -N slug: every
 // LOCAL row owning the derived slug named a path that no longer exists on disk,
-// so the repo was moved, not duplicated. The remap already happened; callers
+// so the repo was moved, not duplicated. Registering it does the remap; callers
 // only surface it (an event, a console notice).
 type RepoMapAdoption struct {
 	Slug     string   // the adopted project slug
@@ -451,11 +451,37 @@ func removeRepoMappings(ctx context.Context, db *sql.DB, op, host string, paths 
 //     directory name never inherit each other's memories.
 //
 // The non-nil *RepoMapAdoption reports the moved-repo remap; it is nil on every
-// other path.
+// other path. A caller that has to judge the project before anything is written
+// uses the two halves, PlaceCWD and CWDPlacement.Register.
 func RegisterProjectForCWD(ctx context.Context, db *sql.DB, id CWDIdentity, localHost string) (string, *RepoMapAdoption, error) {
+	p, err := PlaceCWD(ctx, db, id, localHost)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := p.Register(ctx, db); err != nil {
+		return "", nil, err
+	}
+	return p.Slug, p.Moved, nil
+}
+
+// CWDPlacement is the project PlaceCWD found for a working directory and what
+// Register writes to record it: a repo_map row for each path in paths, in place
+// of the rows Moved names, and the project's registry row.
+type CWDPlacement struct {
+	Slug  string           // "" for the global scope, which registers nothing
+	Moved *RepoMapAdoption // the moved-repo remap Register performs, when it is one
+
+	name         string // the display name of a project Register creates
+	host, origin string
+	paths        []string // the checkouts to map, the main one first
+}
+
+// PlaceCWD is RegisterProjectForCWD's decision alone: which project a working
+// directory belongs to, under the rules written there. It only reads.
+func PlaceCWD(ctx context.Context, db *sql.DB, id CWDIdentity, localHost string) (CWDPlacement, error) {
 	cwd := strings.TrimSpace(id.CWD)
 	if cwd == "" {
-		return "", nil, nil
+		return CWDPlacement{}, nil
 	}
 	localHost = strings.TrimSpace(localHost)
 	host := strings.TrimSpace(id.Host)
@@ -465,15 +491,12 @@ func RegisterProjectForCWD(ctx context.Context, db *sql.DB, id CWDIdentity, loca
 
 	rows, err := repoMapSnapshot(ctx, db)
 	if err != nil {
-		return "", nil, err
+		return CWDPlacement{}, err
 	}
 	hostPaths := pathSlugs(rows, host)
 	if slug := matchProjectPath(cwd, hostPaths); slug != "" {
-		// Already mapped: backfill the registry row (idempotent) and return.
-		if _, err := EnsureProject(ctx, db, slug, slug); err != nil {
-			return "", nil, err
-		}
-		return slug, nil, nil
+		// Already mapped: Register backfills the registry row (idempotent).
+		return CWDPlacement{Slug: slug, name: slug}, nil
 	}
 
 	root, main := normPath(id.RepoRoot), normPath(id.MainRoot)
@@ -481,12 +504,12 @@ func RegisterProjectForCWD(ctx context.Context, db *sql.DB, id CWDIdentity, loca
 	switch {
 	case root == "" && main == "":
 		if host != localHost {
-			return "", nil, fmt.Errorf("store.RegisterProjectForCWD: %w: host %q, cwd %q",
+			return CWDPlacement{}, fmt.Errorf("store.PlaceCWD: %w: host %q, cwd %q",
 				ErrRemoteRootUnknown, host, cwd)
 		}
 		root = gitread.RepoRoot(cwd)
 		if root == "" {
-			return "", nil, nil // not inside a git repo: stay global, register nothing
+			return CWDPlacement{}, nil // not inside a git repo: stay global, register nothing
 		}
 		// A linked worktree (git worktree add, the Claude/Codex apps' managed
 		// worktrees) is a checkout of the main repository, not a repository of
@@ -502,65 +525,63 @@ func RegisterProjectForCWD(ctx context.Context, db *sql.DB, id CWDIdentity, loca
 	case main == "":
 		main = root // a regular checkout IS its own main worktree
 	}
+	p := CWDPlacement{host: host, origin: origin}
+	// An out-of-tree worktree gets its own row so read paths (briefing, prompt
+	// recall) resolve it without re-deriving git identity.
+	var worktree []string
+	if main != root && !pathHasPrefix(root, main) {
+		worktree = []string{root}
+	}
 
 	if main != root {
 		if slug := matchProjectPath(main, hostPaths); slug != "" {
-			// Main checkout already mapped: adopt its project. An out-of-tree
-			// worktree also gets its own row so read paths (briefing, prompt
-			// recall) resolve it without re-deriving git identity.
-			if _, err := EnsureProject(ctx, db, slug, slug); err != nil {
-				return "", nil, err
-			}
-			if !pathHasPrefix(root, main) {
-				if err := putRepoMapRow(ctx, db,
-					RepoMapRow{Host: host, Path: root, Slug: slug, Origin: origin}); err != nil {
-					return "", nil, err
-				}
-			}
-			return slug, nil, nil
+			// Main checkout already mapped: adopt its project.
+			p.Slug, p.name, p.paths = slug, slug, worktree
+			return p, nil
 		}
 	}
 
-	name := lastSegment(main)
-	base := core.Slugify(name)
+	p.name = lastSegment(main)
+	base := core.Slugify(p.name)
 	if base == "" {
-		return "", nil, nil // no nameable directory: stay global rather than mint ""
+		return CWDPlacement{}, nil // no nameable directory: stay global rather than mint ""
 	}
+	p.paths = append([]string{main}, worktree...)
 
 	if host == localHost {
 		if dead := deadOwnerPaths(base, main, hostPaths); len(dead) > 0 {
-			if _, err := EnsureProject(ctx, db, base, name); err != nil {
-				return "", nil, err
-			}
-			if err := adoptRepoMapRows(ctx, db,
-				RepoMapRow{Host: host, Path: main, Slug: base, Origin: origin}, dead); err != nil {
-				return "", nil, err
-			}
-			if main != root && !pathHasPrefix(root, main) {
-				if err := putRepoMapRow(ctx, db,
-					RepoMapRow{Host: host, Path: root, Slug: base, Origin: origin}); err != nil {
-					return "", nil, err
-				}
-			}
-			return base, &RepoMapAdoption{Slug: base, NewPath: main, OldPaths: dead}, nil
+			p.Slug = base
+			p.Moved = &RepoMapAdoption{Slug: base, NewPath: main, OldPaths: dead}
+			return p, nil
 		}
 	}
 
-	slug := slugForNewRepo(base, host, main, origin, rows)
-	if _, err := EnsureProject(ctx, db, slug, name); err != nil {
-		return "", nil, err
+	p.Slug = slugForNewRepo(base, host, main, origin, rows)
+	return p, nil
+}
+
+// Register writes what the placement decided: the project's registry row and
+// the paths that resolve to it from now on. The global scope registers nothing.
+func (p CWDPlacement) Register(ctx context.Context, db *sql.DB) error {
+	if p.Slug == "" {
+		return nil
 	}
-	if err := putRepoMapRow(ctx, db,
-		RepoMapRow{Host: host, Path: main, Slug: slug, Origin: origin}); err != nil {
-		return "", nil, err
+	if _, err := EnsureProject(ctx, db, p.Slug, p.name); err != nil {
+		return err
 	}
-	if main != root && !pathHasPrefix(root, main) {
-		if err := putRepoMapRow(ctx, db,
-			RepoMapRow{Host: host, Path: root, Slug: slug, Origin: origin}); err != nil {
-			return "", nil, err
+	for i, path := range p.paths {
+		row := RepoMapRow{Host: p.host, Path: path, Slug: p.Slug, Origin: p.origin}
+		if i == 0 && p.Moved != nil {
+			if err := adoptRepoMapRows(ctx, db, row, p.Moved.OldPaths); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := putRepoMapRow(ctx, db, row); err != nil {
+			return err
 		}
 	}
-	return slug, nil, nil
+	return nil
 }
 
 // slugForNewRepo picks the slug a newly seen repo registers under: base when
