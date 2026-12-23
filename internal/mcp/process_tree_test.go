@@ -187,6 +187,45 @@ func TestProcessTree_UnrecordedIsRefused(t *testing.T) {
 	callJSON(t, r.ctx, cli, "project_list", nil)
 }
 
+// A session_start that takes up a session already there writes nothing to it
+// until the start stands: one refused because its tree could not be marked
+// leaves the session's model as it was and files no start of it. The next one,
+// recorded, does both.
+func TestProcessTree_ARefusedStartLeavesTheSessionItTookUp(t *testing.T) {
+	for name, args := range map[string]map[string]any{"its own, unnamed": {}, "by name": {"name": "cc/conv-a"}} {
+		t.Run(name, func(t *testing.T) {
+			r := newPMRig(t)
+			agent := r.proc(20, "/opt/example/claude")
+			sess := r.ambient(pmAcct, "conv-a", frmVault, agent)
+			if _, named := args["name"]; named {
+				args["name"] = sess.Name
+			}
+			args["model"] = "a-model"
+			cli := r.from(agent.AgentID(), r.proc(10, "/usr/local/bin/seam"), agent)
+			state := func() (model string, starts int) {
+				got, found, err := store.SessionByID(r.ctx, r.db, sess.ID)
+				require.NoError(t, err)
+				require.True(t, found)
+				return got.Model, r.count(`SELECT count(*) FROM events WHERE kind = ? AND session_id = ?`, string(core.EventSessionStarted), sess.ID)
+			}
+			model, starts := state()
+			_, err := r.db.ExecContext(r.ctx, `CREATE TRIGGER no_marks BEFORE INSERT ON tree_marks BEGIN SELECT RAISE(ABORT, 'full'); END`)
+			require.NoError(t, err)
+			require.Contains(t, r.refused(cli, "session_start", args), "could not be recorded: try again")
+			gotModel, gotStarts := state()
+			require.Equal(t, model, gotModel)
+			require.Equal(t, starts, gotStarts)
+
+			_, err = r.db.ExecContext(r.ctx, `DROP TRIGGER no_marks`)
+			require.NoError(t, err)
+			require.Equal(t, sess.ID, callJSON(t, r.ctx, cli, "session_start", args)["session_id"])
+			gotModel, gotStarts = state()
+			require.Equal(t, "a-model", gotModel)
+			require.Equal(t, starts+1, gotStarts)
+		})
+	}
+}
+
 // A client that names another tree's agent process is that tree in nothing:
 // its new session is its own tree's, linked to no other conversation, and the
 // other's session is not handed back.

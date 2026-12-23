@@ -107,6 +107,19 @@ func (e *treeHooks) start(claim, id, cwd, source string) string {
 	return ""
 }
 
+// capturePlan posts the agent's write of a plan of the compartment, and
+// returns its context.
+func (e *treeHooks) capturePlan(slug string) string {
+	e.t.Helper()
+	e.h.planCapture.InjectRelated = true
+	push := planPush("# quark deploy pipeline health check\n\n" + slug + "\n")
+	push["plan"].(map[string]any)["basename"] = slug
+	got, refused := e.sendAs(rAgent, "post-tool-use", "", map[string]any{"session_id": "v-1", "cwd": "/work/co-vault", "tool_name": "Write",
+		"tool_input": map[string]any{"file_path": "/home/agent/.claude/plans/" + slug + ".md"}}, push)
+	require.Empty(e.t, refused)
+	return got
+}
+
 func (e *treeHooks) clearance() access.Grants {
 	e.t.Helper()
 	e.mu.Lock()
@@ -657,6 +670,24 @@ func TestProcessTree_UnrecordedIsUnanswered(t *testing.T) {
 			require.Zero(t, e.count(`SELECT count(*) FROM sessions`))
 		})
 	}
+	// In a session of its own, held already: only the hook's own process is
+	// left to mark, and a subagent's briefing and a plan's related knowledge
+	// wait for that mark too.
+	t.Run("a subagent's briefing and a plan's recall", func(t *testing.T) {
+		e := newTreeHooks(t)
+		e.start(rAgent.AgentID(), "v-1", "/work/co-vault", "startup")
+		spawn := func() string {
+			got, _ := e.sendAs(rAgent, "subagent-start", "", map[string]any{"session_id": "v-1", "cwd": "/work/co-vault",
+				"agent_id": "a-1", "agent_type": "Explore"}, nil)
+			return got
+		}
+		require.Contains(t, spawn(), ptRule)
+		unwritable(e)
+		require.NotContains(t, spawn(), ptRule)
+		got := e.capturePlan("quark-one") // TestProcessTree_APlansRecallCounts answers the same capture
+		require.Contains(t, got, "Seamless filed this plan", "the capture itself answers no fenced text")
+		require.NotContains(t, got, "vault-deploy-race")
+	})
 	t.Run("a rule that refuses still refuses", func(t *testing.T) {
 		e := newTreeHooks(t)
 		e.h.features.ToolRules = true
@@ -675,6 +706,20 @@ func TestProcessTree_UnrecordedIsUnanswered(t *testing.T) {
 		require.Equal(t, "deny", hso["permissionDecision"])
 		require.NotContains(t, hso["permissionDecisionReason"], "vault-refusal")
 	})
+}
+
+// What a plan capture recalls is on record like a prompt's recall: the
+// processes it was answered to hold it, the hook's own and a shell between
+// among them, once the agent above them is gone.
+func TestProcessTree_APlansRecallCounts(t *testing.T) {
+	e := newTreeHooks(t)
+	e.start(rAgent.AgentID(), "v-1", "/work/co-vault", "startup")
+	e.from(ptShell)
+	e.holds(false, "the shell read nothing yet")
+	e.from(ptShell, rAgent)
+	require.Contains(t, e.capturePlan("quark-one"), "vault-deploy-race")
+	e.from(ptShell)
+	e.holds(true, "the shell the hook ran in")
 }
 
 // What a monitor sees: a claim the kernel's chain does not bear out, and a
