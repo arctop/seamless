@@ -139,6 +139,12 @@ type Config struct {
 	BoardMessages func(ctx context.Context, sessionIDs []string, prompt bool) (notice, blocks string)
 	// Now is the clock the lease expiry warnings read; nil means time.Now.
 	Now func() time.Time
+	// Programs names a process as this machine's kernel does and Ended
+	// reports one known to have ended (approval.Marks); nil means
+	// access.ProgramOf and access.Ended. Tests whose processes are invented
+	// set them.
+	Programs func(access.ProcessToken) string
+	Ended    func(access.ProcessToken) bool
 	// Timeout bounds each hook's work (hookTimeout, 2 seconds, when zero).
 	// Tests whose machine may be loaded by parallel race suites set one no
 	// hook reaches, so the stall never spends it before the hook has done
@@ -178,8 +184,11 @@ type Handler struct {
 	revokeLeases  func(ctx context.Context, sessionID string) (int64, error)
 	boardDeliver  func(ctx context.Context, sessionIDs []string, prompt bool) (notice, blocks string)
 	approvals     Approvals
-	readGrants    bool
-	transcripts   *transcripts.Service
+	// marks records what a family-shaped restricted account's process trees
+	// read (tree.go).
+	marks       approval.Marks
+	readGrants  bool
+	transcripts *transcripts.Service
 	// live is the Diary's mid-session usage harvest: its throttle, its open
 	// asks and its reads under way (usage_live.go).
 	live *liveUsage
@@ -228,6 +237,7 @@ func NewHandler(cfg Config) *Handler {
 		localHost: strings.ToLower(strings.TrimSpace(cfg.LocalHost)),
 		features:  cfg.Features, screening: cfg.Screening, revokeLeases: cfg.RevokeSessionLeases, approvals: cfg.Approvals, readGrants: cfg.ReadGrants, transcripts: cfg.Transcripts, now: cfg.Now, timeout: cfg.Timeout, toolRulesTimeout: cfg.ToolRulesTimeout, logger: cfg.Logger,
 		boardDeliver: cfg.BoardMessages,
+		marks:        approval.Marks{DB: cfg.DB, Programs: cfg.Programs, Ended: cfg.Ended, Now: cfg.Now},
 		live:         newLiveUsage(),
 	}
 }
@@ -401,7 +411,15 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	p.Capture = h.pushedCapture(ctx, client, body)
-	reach, reachProject := h.sessionReachOf(ctx, client, p.SessionID)
+	use := useStart
+	if p.AgentType != "" {
+		use = useAct // a subagent's start resumes nothing
+	}
+	reach, reachProject := h.sessionReachFor(ctx, client, p.SessionID, use)
+	// A family-shaped restricted account's start is recorded against its
+	// process tree before anything is answered, whatever comes of its session
+	// (tree.go): the process holds the conversation's text already.
+	tied := h.markStart(ctx, client, p.SessionID, p.Source, p.Identity.AgentProcess)
 	if reach == reachForeign {
 		p.SessionID = ""
 	}
@@ -439,7 +457,8 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	// so in words that never name the project, so a closed project reads
 	// exactly like a directory nothing maps.
 	if acct := access.AccountOf(ctx); acct != "" {
-		if project, ok := h.restrictedReaches(ctx, host, p.CWD); !ok {
+		project, ok := h.restrictedReaches(ctx, host, p.CWD)
+		if !ok {
 			notice := restrictedNoticeFor(acct, access.ReachShaped(ctx))
 			if access.ReadOnly(ctx, project) {
 				// A project its entry gives it to read only (open_read): it
@@ -449,6 +468,18 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 			}
 			h.writeContextResponse(ctx, w, "SessionStart", "session-start", client,
 				p.SessionID, "", notice, false, nil)
+			return
+		}
+		// What the briefing below reads -- the cwd's project, or the home a
+		// resumed conversation stays in -- counts against the tree before it
+		// is read; one that cannot be recorded reads nothing and starts no
+		// session.
+		if home, stays := h.startHome(ctx, client, host, p); stays {
+			project = home
+		}
+		if !tied || !h.mayRead(ctx, client, p.SessionID, project, "session-start") {
+			h.writeContextResponse(ctx, w, "SessionStart", "session-start", client,
+				p.SessionID, "", untiedNotice(acct), false, nil)
 			return
 		}
 	}
@@ -512,10 +543,14 @@ func (h *Handler) sessionStart(w http.ResponseWriter, r *http.Request) {
 	if p.AgentType == "" {
 		if id, name := h.ensureAmbientSessionIn(ctx, client, host, p, ""); name != "" {
 			sessionID = id
-			briefing = injectAmbientLine(briefing, name, p.Identity.AgentProcess != "")
+			briefing = injectAmbientLine(briefing, name, h.boundTo(ctx, p.Identity.AgentProcess))
 			h.recordTranscriptPath(ctx, client, id, p.TranscriptPath)
 			h.setAmbientModel(ctx, client, host, p.SessionID, pushedModel(p.Model, p.Capture), p.TranscriptPath)
 			h.recordRepoLocks(ctx, client, sessionID, in.RepoLocks)
+		} else if h.shaped(ctx) {
+			// Another process took the session over since it was judged: what
+			// waits for it is that one's.
+			p.SessionID, reach = "", reachForeign
 		}
 	} else {
 		sessionID = h.ambientSessionID(ctx, client, p.SessionID)
@@ -571,10 +606,13 @@ func (h *Handler) sessionEnd(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	p.Capture = h.pushedCapture(ctx, client, body)
-	reach, lockedProject := h.sessionReachOf(ctx, client, p.SessionID)
+	reach, lockedProject := h.sessionReachFor(ctx, client, p.SessionID, useEnd)
 	if reach == reachForeign {
 		p.SessionID = ""
 	}
+	// An end that outlived its agent (tree.go): the session is ended, keeps
+	// the findings it has, and nothing is answered about it.
+	outlived := reach == reachEnded
 
 	// A session in a locked project (recorded there before any approval)
 	// completes like any other, metadata only: nothing is harvested into it,
@@ -583,8 +621,11 @@ func (h *Handler) sessionEnd(w http.ResponseWriter, r *http.Request) {
 		h.refuseCapture(w, captureRefusedNotice("this session's findings and token totals", lockedProject))
 	}
 	// A harvest that lands nowhere (route.go) is answered with its one line too.
-	if notice := h.completeClaudeSessions(ctx, client, p, reach == reachLocked); notice != "" {
+	if notice := h.completeClaudeSessions(ctx, client, p, reach == reachLocked, outlived); notice != "" && !outlived {
 		h.refuseCapture(w, notice)
+	}
+	if outlived {
+		reach = reachOK // its transcript is still the account's to keep
 	}
 	// A flagged session's transcript is kept from here, the last point at
 	// which the whole conversation is on disk (transcript.go).
@@ -858,9 +899,16 @@ func (h *Handler) ensureAmbientSessionIn(ctx context.Context, client Client, hos
 	// ambient session rather than forking a new one -- but only the caller's
 	// own (ownAmbient): a session another principal started is never resumed.
 	now := time.Now().UTC()
-	if own, exists := h.ownAmbient(ctx, client, p.SessionID); !own {
+	if sess, own, exists := h.ownAmbient(ctx, client, p.SessionID); !own {
 		return "", ""
 	} else if exists {
+		// A family-shaped restricted account's session names this process
+		// before it moves or is live again: another process may have taken it
+		// over since it was judged, and then it stays that one's.
+		tree, ok := h.stampTree(ctx, client, sess.ID, p.SessionID, p.Identity.AgentProcess)
+		if !ok {
+			return "", ""
+		}
 		// isolation.requests: never into a project its home may not write.
 		rescope := h.resumeScope(ctx, client, p.SessionID, project)
 		resumed, found, err := store.ReactivateAmbientSession(
@@ -870,7 +918,9 @@ func (h *Handler) ensureAmbientSessionIn(ctx context.Context, client Client, hos
 			return "", ""
 		}
 		if found {
-			h.stampAgentProcess(ctx, client, resumed.ID, p.Identity.AgentProcess)
+			if !tree {
+				h.stampAgentProcess(ctx, client, resumed.ID, p.Identity.AgentProcess)
+			}
 			return resumed.ID, resumed.Name
 		}
 	}
@@ -898,21 +948,30 @@ func (h *Handler) ensureAmbientSessionIn(ctx context.Context, client Client, hos
 		// The winner is checked like any resume: a row another principal won
 		// the race with stays its own.
 		if errors.Is(err, store.ErrSessionIdentityExists) || errors.Is(err, store.ErrSessionNameExists) {
-			if own, exists := h.ownAmbient(ctx, client, p.SessionID); !own || !exists {
+			won, own, exists := h.ownAmbient(ctx, client, p.SessionID)
+			if !own || !exists {
 				h.recordHookError(ctx, "ambient-create", client, err)
+				return "", ""
+			}
+			tree, ok := h.stampTree(ctx, client, won.ID, p.SessionID, p.Identity.AgentProcess)
+			if !ok {
 				return "", ""
 			}
 			if existing, ok, rerr := store.ReactivateAmbientSession(
 				ctx, h.db, externalClient, p.SessionID, project, now,
 			); rerr == nil && ok {
-				h.stampAgentProcess(ctx, client, existing.ID, p.Identity.AgentProcess)
+				if !tree {
+					h.stampAgentProcess(ctx, client, existing.ID, p.Identity.AgentProcess)
+				}
 				return existing.ID, existing.Name
 			}
 		}
 		h.recordHookError(ctx, "ambient-create", client, err)
 		return "", ""
 	}
-	h.stampAgentProcess(ctx, client, id, p.Identity.AgentProcess)
+	if tree, _ := h.stampTree(ctx, client, id, p.SessionID, p.Identity.AgentProcess); !tree {
+		h.stampAgentProcess(ctx, client, id, p.Identity.AgentProcess)
+	}
 	h.recordSession(ctx, core.EventSessionStarted, sess, map[string]any{"ambient": true})
 	return id, name
 }
@@ -922,7 +981,7 @@ func (h *Handler) ensureAmbientSessionIn(ctx context.Context, client Client, hos
 // project), stamped with the agent process the hook names; "" when there is
 // none to resume. It never creates a session.
 func (h *Handler) resumeInPlace(ctx context.Context, client Client, p hookPayload) (id, name string) {
-	if own, exists := h.ownAmbient(ctx, client, p.SessionID); !own || !exists {
+	if _, own, exists := h.ownAmbient(ctx, client, p.SessionID); !own || !exists {
 		return "", ""
 	}
 	resumed, found, err := store.ReactivateAmbientSession(
@@ -947,16 +1006,24 @@ func (h *Handler) resumeInPlace(ctx context.Context, client Client, p hookPayloa
 // re-scopes as it resumes, so the check comes before it, never after. A
 // lookup failure fails closed (own false). Every session lacks an account
 // while no restricted account is configured, so there own is always true.
-func (h *Handler) ownAmbient(ctx context.Context, client Client, externalID string) (own, exists bool) {
+//
+// A family-shaped restricted account's is judged by its process too
+// (familyReach, as for a start): one that another live process runs is not
+// this caller's.
+func (h *Handler) ownAmbient(ctx context.Context, client Client, externalID string) (sess core.Session, own, exists bool) {
 	sess, found, err := store.AmbientSessionByExternalIdentity(ctx, h.db, client.externalIdentity(), externalID)
 	if err != nil {
 		h.recordHookError(ctx, "ambient-resume", client, err)
-		return false, false
+		return core.Session{}, false, false
 	}
 	if !found {
-		return true, false
+		return core.Session{}, true, false
 	}
-	return access.SessionAccountOK(ctx, sess.Account), true
+	own = access.SessionAccountOK(ctx, sess.Account)
+	if r, shaped := h.marks.Reader(ctx, ""); own && shaped {
+		own = h.familyReach(ctx, r, sess, sess, useStart) == reachOK
+	}
+	return sess, own, true
 }
 
 // stampAgentProcess records which agent process now runs an ambient session, so
@@ -965,6 +1032,8 @@ func (h *Handler) ownAmbient(ctx context.Context, client Client, externalID stri
 // session resumed there must stop naming the process it ran in before.
 // Best-effort like the rest of the hook: a failure only costs the automatic
 // binding, and the connection falls back to the ambient inference it always had.
+// A family-shaped restricted account's session is stamped by stampTree
+// instead, with the process the daemon picks.
 func (h *Handler) stampAgentProcess(ctx context.Context, client Client, sessionID, proc string) {
 	if err := store.SetSessionAgentProcess(ctx, h.db, sessionID, proc); err != nil {
 		h.recordHookError(ctx, "ambient-agent-process", client, err)
@@ -993,7 +1062,10 @@ func (h *Handler) stampAgentProcess(ctx context.Context, client Client, sessionI
 // session is no longer active -- with a pointer left on the ambient row; or,
 // its links reaching more than one isolated project, no row at all.
 // notice is the one line for a harvest that landed nowhere, "" otherwise.
-func (h *Handler) completeClaudeSessions(ctx context.Context, client Client, p endPayload, metadataOnly bool) (notice string) {
+//
+// outlived is an end whose session's process is gone (tree.go): it completes
+// the sessions, and harvests only into a row that has no findings at all.
+func (h *Handler) completeClaudeSessions(ctx context.Context, client Client, p endPayload, metadataOnly, outlived bool) (notice string) {
 	if h.db == nil || p.SessionID == "" {
 		return ""
 	}
@@ -1065,7 +1137,8 @@ func (h *Handler) completeClaudeSessions(ctx context.Context, client Client, p e
 	// A link takes the harvest only where the caller may write it (linkTakes);
 	// one whose findings the agent wrote itself keeps them, with nothing to say.
 	linkOK := false
-	if harvesting && dest.Kind == store.RecordDestLink && hookFindings(dest.Session.Findings) {
+	if harvesting && dest.Kind == store.RecordDestLink && hookFindings(dest.Session.Findings) &&
+		(!outlived || strings.TrimSpace(dest.Session.Findings) == "") {
 		linkOK, notice = h.linkTakes(ctx, client, p.SessionID, dest.Session, "this conversation's findings")
 	}
 	// isolation.requests: the harvest goes to the conversation's home, its
@@ -1108,6 +1181,8 @@ func (h *Handler) completeClaudeSessions(ctx context.Context, client Client, p e
 		// their session_update findings, as always (endFindings).
 		took := sess.Ambient && !unread
 		switch {
+		case outlived && strings.TrimSpace(sess.Findings) != "":
+			took = false // what is there stays
 		case harvesting && homeShut && sess.Ambient:
 			// The home may not take it: the not-recorded line (none when the
 			// clearance could not be read, and the row keeps its findings).
@@ -1231,6 +1306,10 @@ const (
 	// for the owner, the owner's for a restricted account) -- or a lookup that
 	// failed.
 	reachForeign
+	// reachEnded: a session of the caller's account whose agent process ended
+	// (familyReach). Only a SessionEnd is answered it, and only to complete
+	// the session.
+	reachEnded
 )
 
 // sessionReachOf judges every session the hook's id names (its ambient row and
@@ -1244,17 +1323,46 @@ const (
 // open project, and the project alone would let either act in the other's
 // session. A restricted account's own session in an open project it reaches
 // is reachOK (View.Writable).
+//
+// A family-shaped restricted account's sessions are its process trees', not
+// the account's (familyReach). A hook that names one its own tree does not
+// run, or one that is not on record, still speaks as that conversation as far
+// as the daemon can tell, so what the conversation holds is carried to the
+// caller's tree first (speaksAs).
 func (h *Handler) sessionReachOf(ctx context.Context, client Client, externalID string) (reach sessionReach, lockedProject string) {
+	return h.sessionReachFor(ctx, client, externalID, useAct)
+}
+
+// sessionReachFor is sessionReachOf for what the hook wants of the session.
+func (h *Handler) sessionReachFor(ctx context.Context, client Client, externalID string, use sessionUse) (reach sessionReach, lockedProject string) {
 	v, ok := access.FromContext(ctx)
 	if !ok || h.db == nil || strings.TrimSpace(externalID) == "" {
 		return reachOK, ""
 	}
-	ambientID := "" // the conversation's ambient row, once found below
+	reader, shaped := h.marks.Reader(ctx, "")
+	reach, lockedProject, own := h.sessionReachIn(ctx, client, externalID, use, v, reader, shaped)
+	// A start is recorded whole by markStart; a detached sender speaks as no
+	// one.
+	if shaped && !own && (use == useAct || use == useEnd) && !h.speaksAs(ctx, client, externalID) {
+		return reachForeign, ""
+	}
+	return reach, lockedProject
+}
+
+// sessionReachIn judges the sessions externalID names for sessionReachFor.
+// own is whether the conversation's ambient row names a process of the
+// caller's chain.
+func (h *Handler) sessionReachIn(ctx context.Context, client Client, externalID string, use sessionUse,
+	v access.View, reader approval.Reader, shaped bool) (reach sessionReach, lockedProject string, own bool) {
+	var ambientRow core.Session // the conversation's ambient row, once found below
+	ambientID := ""
 	judge := func(sess core.Session) sessionReach {
 		project := sess.ProjectSlug
 		switch {
 		case !access.SessionAccountOK(ctx, sess.Account):
 			return reachForeign
+		case v.Writable(project) && shaped:
+			return h.familyReach(ctx, reader, sess, ambientRow, use)
 		case v.Writable(project):
 			// A session holding a lease or a read grant is its own tree's to
 			// end: another process naming its id would revoke that access.
@@ -1271,32 +1379,35 @@ func (h *Handler) sessionReachOf(ctx context.Context, client Client, externalID 
 	ambient, found, err := store.AmbientSessionByExternalIdentity(ctx, h.db, client.externalIdentity(), externalID)
 	if err != nil {
 		h.recordHookError(ctx, "peer-auth-session-lookup", client, err)
-		return reachForeign, ""
+		return reachForeign, "", false
 	}
 	if found {
 		reach = judge(ambient)
 		if reach == reachLocked {
 			lockedProject = ambient.ProjectSlug
 		}
+		own = shaped && h.sessionInChain(ctx, v, ambient.ID)
 		if reach == reachForeign {
-			return reachForeign, ""
+			return reachForeign, "", own
 		}
-		ambientID = ambient.ID
+		ambientID, ambientRow = ambient.ID, ambient
 	}
 	linked, err := store.ActiveSessionsByExternalIdentity(ctx, h.db, client.externalIdentity(), externalID)
 	if err != nil {
 		h.recordHookError(ctx, "peer-auth-session-lookup", client, err)
-		return reachForeign, ""
+		return reachForeign, "", false
 	}
 	for _, sess := range linked {
 		switch judge(sess) {
 		case reachForeign:
-			return reachForeign, ""
+			return reachForeign, "", own
 		case reachLocked:
 			reach = reachLocked
+		case reachEnded:
+			reach = reachEnded
 		}
 	}
-	return reach, lockedProject
+	return reach, lockedProject, own
 }
 
 // sessionInChain reports whether the agent process stamped on session id is
@@ -1549,6 +1660,7 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 	// A session in a locked project is kept for what this hook does to it --
 	// the heartbeat, the model, the injection's attribution -- all metadata;
 	// the recall below reads by cwd, and a locked cwd recalls nothing.
+	named := p.SessionID
 	reach, _ := h.sessionReachOf(ctx, client, p.SessionID)
 	if reach == reachForeign {
 		p.SessionID = ""
@@ -1573,13 +1685,20 @@ func (h *Handler) userPromptSubmit(w http.ResponseWriter, r *http.Request) {
 		injectedIDs []string
 		err         error
 	)
+	readable := func() bool { return h.mayReadCWD(ctx, client, named, p.Host, p.CWD, "user-prompt-submit") }
 	if home, also, ok := h.conversationScope(ctx, client, p.SessionID); ok {
 		out, injectedIDs, err = h.retrieve.ProjectPromptRecall(ctx, home, also, p.UserPrompt)
+		readable = func() bool { return h.mayRead(ctx, client, named, home, "user-prompt-submit") }
 	} else {
 		out, injectedIDs, err = h.retrieve.PromptRecall(ctx, p.Host, p.CWD, p.UserPrompt)
 	}
 	if err != nil {
 		h.recordHookError(ctx, "prompt-recall", client, err)
+		out, injectedIDs = "", nil
+	}
+	// A family-shaped restricted account's recall counts against its process
+	// tree before it is answered, or is not answered (tree.go).
+	if out != "" && !readable() {
 		out, injectedIDs = "", nil
 	}
 	if out == "" {

@@ -12515,6 +12515,44 @@ there): restricted, only [example-desk] -- through relay example-laptop only;
 v0.10.2 under a relay's `restricted`: an earlier release refuses it when the
 config loads, so update the daemon before you write one.
 
+### Process trees {#process-trees}
+
+A [family-shaped](#shaping-an-accounts-reach) account's agent may write only
+where everything it read may go. What it read is recorded against its process
+tree, and the daemon picks that tree from the kernel's process chain and the
+kernel's program names: every process from the caller up to the outermost agent
+program, or, for a job with no agent above it, up to the last process that is
+not a terminal, a multiplexer, an editor, a login, an application or the
+process manager. What the client says about itself decides none of it.
+
+- **Recorded before it is answered.** A briefing, a prompt's recall, a
+  subagent's briefing, a [tool-time rule](/reference/hooks/#tool-time-rules)
+  and `session_start` record a fenced project before its text goes out. When
+  that cannot be done - a connection whose process chain the kernel did not
+  give, a relay too old to name programs, a record that will not write - none
+  of the text is answered and no session starts.
+- **Never taken back.** What a process holds stays with it until it exits.
+  Starting a session elsewhere, `/clear`, or naming another process changes
+  nothing: start the agent again to begin with nothing.
+- **A resumed conversation brings it along.** The process that resumes one
+  holds what the conversation held, and what the processes that ran it held.
+  A conversation no record names - a fork, or a resume of one that began
+  before the hooks ran - holds every project the account's sessions were ever
+  in, so prefer a new conversation to a fork.
+- **A session is its own tree's.** A hook from another process of the account
+  acts in none of its sessions, whatever id it names. Once the session's
+  process has exited, the next `SessionStart` that resumes the conversation
+  takes the session over, with what waits for it. A `SessionEnd` that runs
+  after its agent has gone still closes the session; it replaces no findings.
+- **A shell that runs `seam` by itself** counts as the job. What it read stays
+  with that shell, and with an agent you start from it, until you close it.
+
+This keeps mistakes and instructions planted in text from carrying one
+project's content into another. It is not a boundary around a process that sets
+out to cross it: an agent can write a file, and a process outside its tree can
+read that file. [Two events](/guides/security-monitor/) name a caller that does
+not fit: `access.refused` with reason `peer.claim`, and `access.unanchored`.
+
 ### Repo locks {#repo-locks}
 
 A [repo lock](/concepts/repo-locks/) belongs to a repository, not to a
@@ -13782,7 +13820,9 @@ peer_auth section. With the switch off and no family fenced there is no row.
   leakage, not agents that collude.
 - **A new conversation starts empty.** An agent started outside a process
   tree, a fork, or `/clear` without peer_auth is a new conversation, and what
-  it prints back is invisible to Seamless.
+  it prints back is invisible to Seamless. A restricted account's fork is the
+  exception: it holds what the account's sessions did
+  ([process trees](/guides/peer-auth/#process-trees)).
 - **The console is exempt.** You see everything, as you do for any isolated
   project.
 
@@ -14163,6 +14203,7 @@ on, with a reason code:
 | `fence.read`, `fence.write` | A read or write across a [project isolation](/concepts/project-isolation/) fence. `fence.write` is also every cross-project write attempt. |
 | `peer.unreachable` | Under [peer_auth](/guides/peer-auth/), an account reaching a project it may not. |
 | `peer.unknown` | A socket caller whose OS account peer_auth does not know, or with no peer credential. |
+| `peer.claim` | A restricted account's session start naming an agent process other than the one the kernel's chain gives. The start goes on with the kernel's; the claim is what is refused. |
 | `peer.owner_only` | A restricted account reaching the owner's console. |
 | `auth.failed` | A request with no valid bearer key, on any surface. |
 | `board.fence`, `board.type` | A [message board](/reference/mcp/board/) post refused at its edge: one across a fence the board carries nothing over, or one of a type the edge does not take (text into a compartment, say). The target is the recipient's project. |
@@ -14317,7 +14358,8 @@ must fit:
   `reason`, `surface`, `change`, `by`, `action`, `status`, `from`, `to`,
   `where`, `mode`, `step`, `outcome`, `proof`, `msg_type`, `schema`,
   `end_reason`, `reach` (`converse` for a board conversation a restricted
-  entry's `converse` list asked for).
+  entry's `converse` list asked for), `process` and `claimed_process` (a
+  process as `<pid>.<start time>`).
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
@@ -14400,6 +14442,7 @@ not:
 | `access.console_lock_failed` | `auth` | `high` when the ceremony's approval was sent for another project or direction (`reason` `mismatch`), or its passkey's counter did not increase (`counter`); `medium` otherwise | `failure` |
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `access.expired` | `auth` | `low` | `success` |
+| `access.unanchored` | `auth` | `medium` | `success` |
 | `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
@@ -14452,6 +14495,15 @@ upkeep, whichever comes first. The tab's account is on the frame's actor:
 | Event | Fields |
 |---|---|
 | `access.expired` | `item_id` (the request), its project as the target (a keyed hash, as a fenced project's always is), `grant_id`, and `ended_at`, when the grant's length ran out |
+
+A restricted account's reads are recorded against the processes the kernel
+names ([process trees](/guides/peer-auth/#process-trees)). Two events
+show a caller that does not fit that record; neither carries any text:
+
+| Event | Fields |
+|---|---|
+| `access.refused`, reason `peer.claim` | A session start named an agent process other than the one the kernel's chain gives. The daemon used its own: `process` is that one, `claimed_process` the one named, with `surface` and `tool`. A script an agent runs that calls `seam` itself names the script, so one now and then is expected |
+| `access.unanchored` | A fenced project's text was answered to a process tree with no agent program in it: a job that runs `seam` by itself, or a process that detached itself from its agent. `process`, `surface`, `tool`, and the project as the target |
 
 ### A restricted entry's lists {#restricted-entry-lists}
 
@@ -24807,6 +24859,12 @@ records nothing: the notice says why, what to do instead, and `This session is
 not recorded, and Seamless tools cannot read or write <project> from this
 process.`
 
+A restricted account whose entry names a family is judged by its process tree:
+its sessions are stamped with the agent process the daemon reads from the
+kernel, whatever the hook names, and its hooks answer a fenced project's text
+only once that is on record
+([process trees](/guides/peer-auth/#process-trees)).
+
 `SessionStart` is the only hook with a matcher on session sources, and Claude
 Code never fires it for Task subagents - its sources are the main-session ones
 (`startup`/`resume`/`clear`/`compact`). A child is briefed by `SubagentStart`
@@ -32871,6 +32929,20 @@ and compare for equality. Never parse one for its pid or start time.
 
 It degrades to the ambient fallback. Never assume the binding you started with is
 still there.
+
+### A restricted tree's reads are marked before they are answered
+
+A family-shaped restricted account's label is what its process tree read
+(`store.restrictedTreeProjects`). It is read from marks
+(`store.MarkTree`), one row per process and project, that the hooks and
+`session_start` write before they answer a fenced project's text, and that
+nothing updates or deletes. The processes come from the kernel's chain and the
+kernel's program names (`approval.TreeFor`), never from what a client says of
+itself. A session row names one process and moves with a resume, so a label
+read from the row alone would follow it. One type holds the rule for both edges
+(`approval.Marks`): `Read` before a text goes out, `Start` for a SessionStart,
+`Speak` for a hook of a conversation its tree does not run, `Stamp` for the one
+column that names a session's process.
 
 ### Stamp provenance with `s.boundSession(ctx)`
 

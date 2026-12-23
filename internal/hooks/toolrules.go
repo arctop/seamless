@@ -77,6 +77,7 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 	}
 	// A session the caller may not act on is matched by its cwd alone, as a
 	// prompt's recall is; a locked cwd matches nothing.
+	named := p.SessionID
 	if reach, _ := h.sessionReachOf(ctx, client, p.SessionID); reach == reachForeign {
 		p.SessionID = ""
 	}
@@ -89,7 +90,9 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 		answer retrieve.ToolRulesAnswer
 		err    error
 	)
+	readable := func() bool { return h.mayReadCWD(ctx, client, named, host, p.CWD, "pre-tool-use") }
 	if home, also, ok := h.conversationScope(ctx, client, p.SessionID); ok {
+		readable = func() bool { return h.mayRead(ctx, client, named, home, "pre-tool-use") }
 		answer, err = h.retrieve.ProjectToolRules(ctx, home, also, call)
 	} else {
 		answer, err = h.retrieve.ToolRules(ctx, host, p.CWD, call)
@@ -103,8 +106,22 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 		writeHookAck(w)
 		return
 	}
+	// A family-shaped restricted account's match counts against its process
+	// tree before its text is answered (tree.go). Unrecorded, a refusal still
+	// refuses, without the text; a warning is only text, and is dropped.
+	if !readable() {
+		if !answer.Refused {
+			writeHookAck(w)
+			return
+		}
+		answer.Text = unreadRuleReason
+	}
 	h.answerMatch(ctx, w, client, p.SessionID, call.Tool, answer)
 }
+
+// unreadRuleReason refuses a command whose matching rule may not be shown.
+const unreadRuleReason = "Seamless: a rule of this project refuses this command. Its text could not be recorded against " +
+	"this agent's process tree, so it is not shown: try again, or tell the owner."
 
 // answerMatch answers a matched call, then records it: a rule.matched event
 // for each memory named, and the injection. The answer goes out first, so the

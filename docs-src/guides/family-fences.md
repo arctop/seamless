@@ -715,6 +715,8 @@ peer_auth section. With the switch off and no family fenced there is no row.
   leakage, not agents that collude.
 - **A new conversation starts empty.** An agent started outside a process
   tree, a fork, or `/clear` without peer_auth is a new conversation, and what
-  it prints back is invisible to Seamless.
+  it prints back is invisible to Seamless. A restricted account's fork is the
+  exception: it holds what the account's sessions did
+  ([process trees](/guides/peer-auth/#process-trees)).
 - **The console is exempt.** You see everything, as you do for any isolated
   project.

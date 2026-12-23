@@ -60,6 +60,7 @@ func (h *Handler) subagentStart(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 	p.Capture = h.pushedCapture(ctx, client, body)
+	named := p.ParentSessionID
 	if h.foreignSession(ctx, client, p.ParentSessionID) {
 		p.ParentSessionID = ""
 	}
@@ -94,7 +95,9 @@ func (h *Handler) subagentStart(w http.ResponseWriter, r *http.Request) {
 		injectedIDs []string
 		err         error
 	)
+	readable := func() bool { return h.mayReadCWD(ctx, client, named, host, p.CWD, "subagent-start") }
 	if home, also, ok := h.conversationScope(ctx, client, p.ParentSessionID); ok {
+		readable = func() bool { return h.mayRead(ctx, client, named, home, "subagent-start") }
 		in.Also = also
 		briefing, injectedIDs, err = h.retrieve.ProjectBriefing(ctx, home, in)
 	} else {
@@ -102,6 +105,11 @@ func (h *Handler) subagentStart(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		h.logger.Warn("hooks: subagent-start briefing failed", "error", err)
+		briefing, injectedIDs = "", nil
+	}
+	// As a prompt's recall: recorded against the caller's tree, or not
+	// answered (tree.go). The child runs inside its parent's process.
+	if briefing != "" && !readable() {
 		briefing, injectedIDs = "", nil
 	}
 
