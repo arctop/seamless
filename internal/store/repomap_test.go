@@ -857,3 +857,29 @@ func TestRepoRowForCWD_MatchesTheProjectResolution(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "git@example.com:owner/foo.git", row.Origin)
 }
+
+// TestPlaceCWD: the placement alone answers what a registration would and
+// writes nothing; registering it leaves what RegisterProjectForCWD does.
+func TestPlaceCWD(t *testing.T) {
+	ctx := t.Context()
+	db := openTestDB(t)
+	id := CWDIdentity{Host: "far", CWD: "/work/wt/x", RepoRoot: "/work/wt/x", MainRoot: "/work/checkout"}
+
+	p, err := PlaceCWD(ctx, db, id, "here")
+	require.NoError(t, err)
+	require.Equal(t, "checkout", p.Slug)
+	projects, err := ListProjects(ctx, db)
+	require.NoError(t, err)
+	require.Empty(t, projects)
+	rows, err := RepoMapRows(ctx, db)
+	require.NoError(t, err)
+	require.Empty(t, rows)
+
+	require.NoError(t, p.Register(ctx, db))
+	projects, err = ListProjects(ctx, db)
+	require.NoError(t, err)
+	require.Len(t, projects, 1)
+	rows, err = RepoMapRows(ctx, db)
+	require.NoError(t, err)
+	require.Len(t, rows, 2, "the main checkout and the worktree outside it")
+}
