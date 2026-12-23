@@ -6,6 +6,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -283,6 +284,9 @@ type Config struct {
 	// trees of family-shaped restricted accounts (approval.Marks). Nil is the
 	// kernel's own answer (access.ProgramOf); tests name theirs.
 	Programs func(access.ProcessToken) string
+	// Jobs is the daemon's memory of the jobs whose reads are on record
+	// (approval.Jobs), shared with the hooks; nil gives this server its own.
+	Jobs *approval.Jobs
 	// LocalHost is this daemon's own machine name (config.Hostname). It is the
 	// host a caller that sends no X-Seamless-Host header is attributed to: an
 	// older seam, or a client on this very box. Empty means "this machine has
@@ -484,7 +488,7 @@ func New(cfg Config) *Server {
 	s := &Server{
 		cfg:          cfg,
 		logger:       logger,
-		marks:        approval.Marks{DB: cfg.DB, Programs: cfg.Programs, Now: cfg.Now},
+		marks:        approval.Marks{DB: cfg.DB, Programs: cfg.Programs, Now: cfg.Now, Jobs: cmp.Or(cfg.Jobs, &approval.Jobs{})},
 		fetcher:      capture.NewURLFetcher(cfg.CaptureAllowedPorts),
 		bindings:     make(map[string]binding),
 		toolSchemas:  make(map[string]mcp.ToolInputSchema),
