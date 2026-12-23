@@ -14,8 +14,9 @@
 --                 ("relay/<device>/..." for a process a relay reported), as a
 --                 lease's: a reused pid, or a process of another boot, is
 --                 another key.
---   project       the project whose text the tree may hold; '' records only
---                 that a SessionStart named the conversation from this
+--   project       the project whose text the tree may hold, or the label
+--                 entry it heard (held_labels.entry); '' records only that
+--                 a SessionStart named the conversation from this
 --                 process, so a start that carries another conversation's
 --                 text under an id no start named is told apart
 --                 (store.TreeOrigin). It labels nothing.

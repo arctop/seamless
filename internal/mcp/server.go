@@ -22,7 +22,7 @@ import (
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/agentguide"
-	"github.com/arctop/seamless/internal/agentproc"
+	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/capture"
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
@@ -279,6 +279,10 @@ type Config struct {
 	// (config.Capture.AllowedPorts). Empty means the capture package's 80/443
 	// default, never "any port".
 	CaptureAllowedPorts []int
+	// Programs names a process as this machine's kernel does, for the process
+	// trees of family-shaped restricted accounts (approval.Marks). Nil is the
+	// kernel's own answer (access.ProgramOf); tests name theirs.
+	Programs func(access.ProcessToken) string
 	// LocalHost is this daemon's own machine name (config.Hostname). It is the
 	// host a caller that sends no X-Seamless-Host header is attributed to: an
 	// older seam, or a client on this very box. Empty means "this machine has
@@ -386,6 +390,7 @@ type Server struct {
 	cfg       Config
 	logger    *slog.Logger
 	fetcher   *capture.URLFetcher // SSRF-safe URL fetch backing capture_url
+	marks     approval.Marks      // what a family-shaped account's process tree reads (restricted_family.go)
 	toolNames []string            // registered tool names, in registration order
 
 	// toolSchemas is validateMiddleware's lookup: tool name -> declared input
@@ -479,6 +484,7 @@ func New(cfg Config) *Server {
 	s := &Server{
 		cfg:          cfg,
 		logger:       logger,
+		marks:        approval.Marks{DB: cfg.DB, Programs: cfg.Programs, Now: cfg.Now},
 		fetcher:      capture.NewURLFetcher(cfg.CaptureAllowedPorts),
 		bindings:     make(map[string]binding),
 		toolSchemas:  make(map[string]mcp.ToolInputSchema),
@@ -621,11 +627,8 @@ func (s *Server) Handler() http.Handler {
 			ctx = context.WithValue(ctx, hostKey{}, host)
 		}
 		// The agent process that launched this client, which binds the
-		// connection to that agent's ambient session (see agent_binding.go). Only
-		// a well-formed identity is kept: anything else could only fail to match.
-		if proc := strings.TrimSpace(r.Header.Get(AgentProcessHeader)); agentproc.Valid(proc) {
-			ctx = context.WithValue(ctx, agentProcessKey{}, proc)
-		}
+		// connection to that agent's ambient session (see agent_binding.go).
+		ctx = s.withAgentProcess(ctx, strings.TrimSpace(r.Header.Get(AgentProcessHeader)))
 		// The seam CLI, said on every request so a daemon restart, which
 		// forgets the client name its initialize gave, cannot turn its
 		// connection into an agent's (claim_notice.go, fromSeamCLI).

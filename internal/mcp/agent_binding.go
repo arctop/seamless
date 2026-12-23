@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/agentproc"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -44,11 +45,52 @@ const AgentProcessHeader = "X-Seamless-Agent-Process"
 
 type agentProcessKey struct{}
 
-// callerAgentProcess is the agent process identity this call's connection
-// named, or "". Handler stores only a well-formed one.
+// callerAgentProcess is the agent process this call comes from, or "": the one
+// its connection named, and for a family-shaped restricted account the one the
+// daemon picked (withAgentProcess).
 func callerAgentProcess(ctx context.Context) string {
 	proc, _ := ctx.Value(agentProcessKey{}).(string)
 	return proc
+}
+
+// claimedProcessKey carries the agent process a client named when the daemon
+// picked another.
+type claimedProcessKey struct{}
+
+// claimedProcess is the agent process the client named, when the one the
+// daemon picked for this call is another; else "". It names a session only
+// for a judgment (listedProcessSession), as session= does.
+func claimedProcess(ctx context.Context) string {
+	proc, _ := ctx.Value(claimedProcessKey{}).(string)
+	return proc
+}
+
+// withAgentProcess is ctx with the agent process its request comes from. For
+// everyone but a family-shaped restricted account that is claim, the one the
+// client named, when it is well formed: anything else could only fail to
+// match. For such an account the daemon picks it from the kernel's chain and
+// program names, as the hooks do when they stamp a session (approval.Marks):
+// claim only chooses among hops no program name tells apart, and a request
+// with no chain to pick from comes from no process. A claim that names another
+// process is kept apart (claimedProcess).
+func (s *Server) withAgentProcess(ctx context.Context, claim string) context.Context {
+	if !agentproc.Valid(claim) {
+		claim = ""
+	}
+	proc := claim
+	if r, shaped := s.marks.Reader(ctx, claim); shaped {
+		proc = ""
+		if r.OK {
+			proc = r.Agent.AgentID()
+			if !r.Claimed(claim) {
+				ctx = context.WithValue(ctx, claimedProcessKey{}, claim)
+			}
+		}
+	}
+	if proc == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, agentProcessKey{}, proc)
 }
 
 // processSessionSlotKey keys the per-call memo logMiddleware plants.
@@ -101,6 +143,14 @@ func (s *Server) listedProcessSession(ctx context.Context) (core.Session, bool) 
 		return slot.sess, slot.ok
 	}
 	sess, ok := s.lookupProcessSession(ctx, proc)
+	if claim := claimedProcess(ctx); !ok && claim != "" {
+		// A family-shaped account's process with no session of its own, whose
+		// client names another's: a seam lock run whose agent's shell ended
+		// names that agent still. The call is bound to that session as one
+		// that names it by session= is, and judged as one (familyBinding);
+		// nothing takes it for the caller's own (ownSession, inferable).
+		sess, ok = s.soleProcessSession(ctx, claim)
+	}
 	// The agent-process header is the client's own claim. Under peer_auth it may
 	// name only a session this connection's OS account may reach: a forged
 	// identity pointing at an agent elsewhere binds nothing. A locked project
@@ -135,6 +185,20 @@ func (s *Server) lookupProcessSession(ctx context.Context, proc string) (core.Se
 	default:
 		return core.Session{}, false
 	}
+}
+
+// soleProcessSession is lookupProcessSession for a process that is not the
+// caller's: it reads, and revives nothing.
+func (s *Server) soleProcessSession(ctx context.Context, proc string) (core.Session, bool) {
+	sessions, err := s.ownProcessSessions(ctx, s.callerHost(ctx), proc)
+	if err != nil {
+		s.logger.Warn("mcp: claimed process lookup", "error", err)
+		return core.Session{}, false
+	}
+	if len(sessions) != 1 {
+		return core.Session{}, false
+	}
+	return sessions[0], true
 }
 
 // ownProcessSessions is store.ActiveAmbientByAgentProcess without the sessions

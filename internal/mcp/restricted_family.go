@@ -22,19 +22,28 @@ package mcp
 //     (mayResume), by the project it is in. One call goes through all the
 //     same, and reads nothing: a `seam lock run` whose agent's shell has ended
 //     releasing its own hold (lkReleaseOrphanedRun);
-//   - a session session_start creates with no conversation to link it to --
-//     a job that runs seam with no hook, one `seam call` per tool call -- is
-//     recorded against the process the connection names, once that process
-//     is a hop of the connection's kernel-verified chain (treeProcess,
-//     store.SetSessionTreeProcess), so it is a session the tree started: the
-//     label of every later call from that process's tree counts it, and no
-//     other tree's does;
+//   - the agent process its calls come from is the one the daemon picks from
+//     the kernel's chain, never the one the client names (withAgentProcess),
+//     so a call binds to, links to and is recorded against its own tree's
+//     sessions alone. A session_start whose client named another is recorded
+//     (access.refused, peer.claim);
+//   - a session session_start creates is recorded before its answer carries
+//     the project's text: every process of the caller's tree is marked with
+//     the project (approval.Marks.Read), and one no conversation holds names
+//     the agent of that tree (treeProcess, store.SetSessionTreeProcess). A
+//     tree nothing can be recorded against starts no session there;
 //   - session_start is judged after it binds, against the clearance read
 //     again: the session it bound (sessionStartSlot, on a connection that
 //     keeps no MCP session too) must be covered, or its answer (which carries
 //     the project's briefing) is replaced by the refusal and the call is
 //     undone -- a session it created is expired at once, and one it resumed
-//     or adopted is put back as it was.
+//     or adopted is put back as it was. Only a session it created is marked
+//     for before that judgment: one that was there must be the tree's already;
+//   - every call that passes marks its whole tree with what its clearance
+//     holds before it runs (holdForCall): a call is answered by what any
+//     process above it holds, so a process that outlives the one above it
+//     keeps what it was answered. Text answered to a tree with no agent
+//     program in it is recorded (access.unanchored).
 //
 // Every other restricted account -- bare, exclude, only -- carries no
 // clearance, as before: B-D3's invariant keeps its reach to one unit.
@@ -48,7 +57,9 @@ import (
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
 	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -74,18 +85,19 @@ func (s *Server) familyClearance(ctx context.Context, req mcp.CallToolRequest, n
 			}
 			return errResult(tool, err)
 		}
+		if err := s.holdForCall(ctx, tool, g); err != nil {
+			return errResult(tool, err)
+		}
 		return next(ctx, req)
 	}
+	s.recordClaim(ctx, tool)
 	start := &sessionStartSlot{}
 	ctx = context.WithValue(ctx, sessionStartSlotKey{}, start)
 	res, err := next(ctx, req)
 	if err != nil || res == nil || res.IsError {
 		return res, err
 	}
-	after, err := s.restrictedClearance(ctx, tool)
-	if err == nil {
-		err = s.sessionStartCovered(ctx, after, start)
-	}
+	after, err := s.judgeStart(ctx, tool, start)
 	noteBindingJudged(ctx, err != nil)
 	if err != nil {
 		s.clearBinding(ctx)
@@ -99,6 +111,78 @@ func (s *Server) familyClearance(ctx context.Context, req mcp.CallToolRequest, n
 	}
 	noteCallClearance(ctx, after)
 	return res, nil
+}
+
+// judgeStart records and judges what session_start bound (start), and returns
+// the clearance it stands on. A session it created is its tree's own once the
+// tree is marked with its project, so the mark comes before the clearance is
+// read again; a session that was already there gets none, and must be covered
+// by what the tree held.
+func (s *Server) judgeStart(ctx context.Context, tool string, start *sessionStartSlot) (access.Grants, error) {
+	if start.created != nil {
+		unanchored, err := s.marks.Read(ctx, start.project, approval.Conversation{})
+		if errors.Is(err, approval.ErrNoTree) {
+			return access.Grants{}, untiedStartRefusal(ctx, start.project)
+		}
+		if err != nil {
+			return access.Grants{}, s.unmarkedRefusal(tool, err)
+		}
+		if unanchored {
+			s.recordUnanchored(ctx, tool, start.project, start.created.ID)
+		}
+	}
+	g, err := s.restrictedClearance(ctx, tool)
+	if err != nil {
+		return access.Grants{}, err
+	}
+	if err := s.sessionStartCovered(ctx, g, start); err != nil {
+		return access.Grants{}, err
+	}
+	return g, s.holdForCall(ctx, tool, g)
+}
+
+// holdForCall marks the caller's process tree with every fenced project its
+// clearance g holds (approval.Marks.Hold), before the call is answered any of
+// their text. A call it cannot record is refused, and what waits for its
+// session does not ride on the refusal (noteBindingJudged).
+func (s *Server) holdForCall(ctx context.Context, tool string, g access.Grants) error {
+	fresh, unanchored, err := s.marks.Hold(ctx, g.Held())
+	if err != nil {
+		noteBindingJudged(ctx, true)
+		return s.unmarkedRefusal(tool, err)
+	}
+	if unanchored {
+		for _, project := range fresh {
+			s.recordUnanchored(ctx, tool, project, s.boundSession(ctx))
+		}
+	}
+	return nil
+}
+
+// unmarkedRefusal refuses a call whose process tree could not be marked.
+func (s *Server) unmarkedRefusal(tool string, err error) error {
+	if errors.Is(err, approval.ErrNoTree) {
+		return fmt.Errorf("%w, so what this call reads would not count against where this agent writes: call seam "+
+			"from the agent's own process, or tell the owner", err)
+	}
+	s.logger.Warn("mcp: mark a restricted account's process tree", "tool", tool, "error", err)
+	return errors.New("this agent's process tree could not be recorded: try again")
+}
+
+// recordUnanchored records a fenced project's text answered to a process tree
+// with no agent program in it.
+func (s *Server) recordUnanchored(ctx context.Context, tool, project, sessionID string) {
+	ev := s.marks.UnanchoredEvent(ctx, "mcp", tool, project, sessionID)
+	s.record(ctx, ev.Kind, ev.SessionID, ev.ProjectSlug, ev.ItemID, ev.Payload)
+}
+
+// recordClaim records a call whose client named an agent process other than
+// the one the daemon picked.
+func (s *Server) recordClaim(ctx context.Context, tool string) {
+	if claim := claimedProcess(ctx); claim != "" && s.cfg.Screening != nil {
+		s.cfg.Screening.RecordRefused(ctx, screening.Refusal{Reason: screening.RefusedPeerClaim, Surface: "mcp",
+			Tool: tool, Process: callerAgentProcess(ctx), Claimed: claim})
+	}
 }
 
 // sessionStartSlotKey keys the slot familyClearance plants for session_start.
@@ -159,12 +243,18 @@ func (s *Server) sessionStartCovered(ctx context.Context, g access.Grants, start
 		return nil
 	}
 	if start.created != nil {
-		return fmt.Errorf("account %s: session_start could not tie a session in project %s to this agent's own process "+
-			"tree, so what it read there would not count against where it writes, and nothing was started -- call "+
-			"it through seam from the process that makes this agent's later calls, so the connection names that "+
-			"process, or work in the projects its sessions are in", access.AccountOf(ctx), start.project)
+		return untiedStartRefusal(ctx, start.project)
 	}
 	return familyBindingRefusal(ctx, start.project)
+}
+
+// untiedStartRefusal refuses a session_start whose new session in project
+// nothing ties to the caller's process tree.
+func untiedStartRefusal(ctx context.Context, project string) error {
+	return fmt.Errorf("account %s: session_start could not tie a session in project %s to this agent's own process "+
+		"tree, so what it read there would not count against where it writes, and nothing was started -- call "+
+		"it through seam on the computer the agent runs on, so the connection names its processes, or work in the "+
+		"projects its sessions are in", access.AccountOf(ctx), project)
 }
 
 // undoSessionStart puts back what a refused session_start changed (start): a
@@ -260,35 +350,18 @@ func familyBindingRefusal(ctx context.Context, project string) error {
 
 // treeProcess is the process a session session_start creates with no
 // conversation to link it to is recorded against
-// (store.SetSessionTreeProcess), or "" for none: the agent process the
-// connection named (callerAgentProcess), for a family-shaped restricted
-// account, and only when the kernel's chain for this connection has that
-// process as one of its hops. The header is the client's own claim; the chain
-// is the kernel's, so a process named from outside its own tree records
-// nothing, and the post-bind check refuses the session as before. It is the
-// hop's whole key (access.ProcessToken.Key: boot, pid, start time, and the
-// relay that reported it), so no later process -- a reused pid, or one of
-// another boot whose start time, counted from that boot, happens to match --
-// ever names it.
+// (store.SetSessionTreeProcess), or "" for none: for a family-shaped
+// restricted account, the agent process the daemon picked for the call
+// (callerAgentProcess). It is that hop's whole key (access.ProcessToken.Key:
+// boot, pid, start time, and the relay that reported it), so no later process
+// -- a reused pid, or one of another boot whose start time, counted from that
+// boot, happens to match -- ever names it.
 func treeProcess(ctx context.Context) string {
-	proc := callerAgentProcess(ctx)
-	if proc == "" {
-		return ""
-	}
 	v, ok := access.FromContext(ctx)
-	if !ok || !v.ChainHolds() {
+	if !ok || !v.ChainHolds() || v.Principal().Kind != access.KindRestricted {
 		return ""
 	}
-	p := v.Principal()
-	if p.Kind != access.KindRestricted {
-		return ""
-	}
-	for _, t := range p.Chain {
-		if t.AgentID() == proc {
-			return t.Key()
-		}
-	}
-	return ""
+	return approval.StampKey(v.Principal(), callerAgentProcess(ctx))
 }
 
 // restrictedClearanceRefusal is clearanceRefusal for a restricted account: the

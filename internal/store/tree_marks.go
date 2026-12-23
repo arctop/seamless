@@ -17,9 +17,9 @@ import (
 type TreeMark struct {
 	Account   string
 	Processes []string
-	// Project is the project whose text is about to be answered; "" when
+	// Projects are the projects whose text is about to be answered; none when
 	// nothing is, and only what Conversation or Unknown carries is recorded.
-	Project string
+	Projects []string
 	// Client and Conversation name the conversation the processes speak as,
 	// as a session row names it; both "" for none. What it already holds is
 	// carried to Processes (conversationMarkProjectsTx).
@@ -34,7 +34,7 @@ type TreeMark struct {
 }
 
 // MarkTree records m at now in one transaction: each process is marked with
-// m.Project and, when m names a conversation, with every project that
+// m.Projects and, when m names a conversation, with every project that
 // conversation already holds -- what every process that spoke as it is marked
 // with, and the projects of its sessions -- so a conversation resumed in
 // another process carries its label there. Naming a conversation can only add
@@ -50,8 +50,9 @@ func MarkTree(ctx context.Context, db *sql.DB, m TreeMark, now time.Time) error 
 	const op = "store.MarkTree"
 	procs := markKeys(m.Processes)
 	named := m.Client != "" && m.Conversation != ""
-	if m.Account == "" || len(procs) == 0 || (m.Project == "" && !named && !m.Unknown) {
-		return fmt.Errorf("%s: account %q, project %q, %d processes: nothing to mark", op, m.Account, m.Project, len(procs))
+	projects := markKeys(m.Projects)
+	if m.Account == "" || len(procs) == 0 || (len(projects) == 0 && !named && !m.Unknown) {
+		return fmt.Errorf("%s: account %q, projects %q, %d processes: nothing to mark", op, m.Account, projects, len(procs))
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -66,10 +67,6 @@ func MarkTree(ctx context.Context, db *sql.DB, m TreeMark, now time.Time) error 
 		_, err := tx.ExecContext(ctx, `INSERT INTO tree_marks (account, process, project, client, conversation, created_at)
 			VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, m.Account, proc, project, client, conversation, core.FormatTime(now))
 		return err
-	}
-	var projects []string
-	if m.Project != "" {
-		projects = append(projects, m.Project)
 	}
 	if named {
 		held, err := conversationMarkProjectsTx(ctx, tx, m.Account, m.Client, m.Conversation)
@@ -140,27 +137,32 @@ func TreeOrigin(ctx context.Context, db *sql.DB, account, client, conversation, 
 }
 
 // accountRecordProjectsTx returns every project account's record names: those
-// of its sessions, in any status, and of its trees' marks.
+// of its sessions, in any status, and of its trees' marks, and the label
+// entries its sessions heard.
 func accountRecordProjectsTx(ctx context.Context, tx *sql.Tx, account string) ([]string, error) {
-	return markProjectsTx(ctx, tx, `SELECT project FROM tree_marks WHERE account = ? AND project <> ''
-		UNION SELECT project_slug FROM sessions WHERE account = ? AND project_slug <> ''
-		ORDER BY 1`, account, account)
+	return markProjectsTx(ctx, tx, `SELECT project FROM tree_marks WHERE account = ?1 AND project <> ''
+		UNION SELECT project_slug FROM sessions WHERE account = ?1 AND project_slug <> ''
+		UNION SELECT h.entry FROM held_labels h JOIN sessions s ON s.id = h.session_id WHERE s.account = ?1
+		ORDER BY 1`, account)
 }
 
 // conversationMarkProjectsTx returns the projects account's conversation
 // holds: those of every mark on a process that spoke as it -- a process may
 // have read under another conversation, or under none, what its agent then
 // wrote into this one -- the targets of every grant such a process was given,
-// and the projects of its sessions, in any status. A process
-// a session row names that was never marked (an agent of a release before
-// migration 080) counts by the row: the sessions of every conversation it ran,
-// and the sessions its tree started with no conversation.
+// the label entries it or the conversation heard (held_labels), and the
+// projects of the conversation's sessions, in any status. A process a session
+// row names that was never marked (an agent of a release before migration
+// 080) counts by the row: the sessions of every conversation it ran, and the
+// sessions its tree started with no conversation.
 func conversationMarkProjectsTx(ctx context.Context, tx *sql.Tx, account, client, conversation string) ([]string, error) {
 	return markProjectsTx(ctx, tx, `SELECT project FROM tree_marks
 		WHERE account = ?1 AND project <> '' AND process IN (
 			SELECT process FROM tree_marks WHERE account = ?1 AND client = ?2 AND conversation = ?3 AND conversation <> '')
 		UNION SELECT project_slug FROM access_grants WHERE process_key IN (
 			SELECT process FROM tree_marks WHERE account = ?1 AND client = ?2 AND conversation = ?3 AND conversation <> '')
+		UNION SELECT entry FROM held_labels WHERE holder = 'conversation:' || ?2 || '/' || ?3 OR holder IN (
+			SELECT 'process:' || process FROM tree_marks WHERE account = ?1 AND client = ?2 AND conversation = ?3 AND conversation <> '')
 		UNION SELECT project_slug FROM sessions
 		WHERE account = ?1 AND external_client = ?2 AND claude_session_id = ?3 AND project_slug <> ''
 		UNION SELECT s.project_slug FROM sessions x
@@ -193,25 +195,38 @@ func markProjectsTx(ctx context.Context, tx *sql.Tx, query string, args ...any) 
 	return out, rows.Err()
 }
 
-// TreeMarked reports whether every one of processes is marked with project
-// for account, whatever conversation wrote each mark: nothing is left for
-// MarkTree to add for that project. False for no process.
-func TreeMarked(ctx context.Context, db *sql.DB, account string, processes []string, project string) (bool, error) {
-	procs := markKeys(processes)
-	if account == "" || project == "" || len(procs) == 0 {
-		return false, nil
+// Unmarked returns those of projects that not every one of processes is
+// marked with for account, whatever conversation wrote each mark, sorted: what
+// is left for MarkTree to add. With no account or no process nothing is
+// marked, so it is every project.
+func Unmarked(ctx context.Context, db *sql.DB, account string, processes, projects []string) ([]string, error) {
+	procs, want := markKeys(processes), markKeys(projects)
+	if account == "" || len(procs) == 0 || len(want) == 0 {
+		return want, nil
 	}
-	args := make([]any, 0, len(procs)+2)
-	args = append(args, account, project)
+	args := make([]any, 0, len(procs)+len(want)+1)
+	args = append(args, account)
 	for _, p := range procs {
 		args = append(args, p)
 	}
-	var n int
-	if err := readHandle(db).QueryRowContext(ctx, `SELECT COUNT(DISTINCT process) FROM tree_marks
-		WHERE account = ? AND project = ? AND process IN (`+placeholders(len(procs))+`)`, args...).Scan(&n); err != nil {
-		return false, fmt.Errorf("store.TreeMarked: %w", err)
+	for _, p := range want {
+		args = append(args, p)
 	}
-	return n == len(procs), nil
+	marked := map[string]bool{}
+	if err := eachRow(ctx, readHandle(db), `SELECT project, COUNT(DISTINCT process) FROM tree_marks
+		WHERE account = ? AND process IN (`+placeholders(len(procs))+`) AND project IN (`+placeholders(len(want))+`)
+		GROUP BY project`, args, func(rows *sql.Rows) error {
+		var project string
+		var n int
+		if err := rows.Scan(&project, &n); err != nil {
+			return err
+		}
+		marked[project] = n == len(procs)
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("store.Unmarked: %w", err)
+	}
+	return slices.DeleteFunc(want, func(p string) bool { return marked[p] }), nil
 }
 
 // markKeys returns keys without blanks and repeats, sorted.

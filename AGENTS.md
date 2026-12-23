@@ -1224,9 +1224,14 @@ any of it.
   Its label is what its process tree read, so whatever answers a fenced
   project's text to it calls `Marks.Read` first and answers nothing on an
   error: a new hook that injects text goes through `Handler.mayRead`, a new
-  MCP path that places a session through `familyClearance`. The processes come
+  MCP path that places a session through `familyClearance`, where every tool
+  call marks its whole tree with what its clearance holds (`holdForCall`)
+  before it runs, so a tool needs nothing of its own. The processes come
   from the kernel's chain and program names (`approval.TreeFor`); the agent
-  process a client names chooses among them only where no program name does.
+  process a client names chooses among them only where no program name does,
+  and at the MCP edge `callerAgentProcess` is already the daemon's pick
+  (`withAgentProcess`): a claim that differs (`claimedProcess`) binds a call
+  only to be judged, never to be handed what is a session's own.
   A mark is only ever added: never delete one, never read a label from a
   session row alone, and never clear or replace a stamp but through
   `Marks.Stamp`, which marks the process the row named first. A SessionStart is

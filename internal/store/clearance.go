@@ -503,20 +503,13 @@ func (c clearanceHolders) read(ctx context.Context, db *sql.DB, now time.Time) (
 				flowRecord{via: core.StampViaConversation, ref: f.Ref, at: f.CreatedAt})
 		}
 	}
-	if err := heardLabel(ctx, db, topo, heard, label); err != nil {
+	// A tree's mark names a project or, for what its process heard, a label
+	// entry: both are read as a heard entry is.
+	if err := heardLabel(ctx, db, topo, append(heard, c.tree...), label); err != nil {
 		return access.Conversation{}, err
 	}
 	if conv.Converse, err = converseProjectsOf(ctx, db, heardVia); err != nil {
 		return access.Conversation{}, err
-	}
-	if len(c.tree) > 0 {
-		fenced, err := IsolatedSlugs(ctx, db, c.tree)
-		if err != nil {
-			return access.Conversation{}, err
-		}
-		for _, f := range fenced {
-			label[f.Slug] = true
-		}
 	}
 	// The native home (RecordDestinationOf): a fenced home keeps its record
 	// whatever the conversation's own sessions reach. No approval cleared such
@@ -608,7 +601,8 @@ func converseProjectsOf(ctx context.Context, db *sql.DB, held []HeldLabel) ([]st
 }
 
 // heardLabel adds to label the entries of heard -- label entries a board
-// conversation delivered (HolderHeldLabels) -- that fence anything now: a
+// conversation delivered (HolderHeldLabels), the projects of an agent tree's
+// sessions and what the tree is marked with -- that fence anything now: a
 // family's label while that family has a member in topo, a project while it
 // is fenced (IsolatedSlugs), as HolderLabel keeps a project. An entry that
 // fences nothing any more clears every destination, as a project that is no

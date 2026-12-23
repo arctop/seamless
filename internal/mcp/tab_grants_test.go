@@ -244,7 +244,7 @@ func TestTabGrants_OneTabAsksIsGrantedAndIsSpentAfter(t *testing.T) {
 	// Another tab of the same account holds none of it.
 	other := access.ProcessToken{PID: 30, Version: 300, Boot: tgBoot}
 	r.tab("tab-b", other)
-	cli2 := r.dial([]access.ProcessToken{bridge, other}, other.AgentID())
+	cli2 := r.dial([]access.ProcessToken{{PID: 31, Version: 310, Boot: tgBoot}, other}, other.AgentID())
 	r.refused(cli2, "memory_read", map[string]any{"name": "vault-rule", "project": tgVault})
 	callJSON(t, r.ctx, cli2, "notes_create", map[string]any{"title": "web note", "body": "From app.", "project": tgWeb})
 

@@ -356,15 +356,16 @@ A tree works in a compartment through a session it started there. An agent's
 sessions belong to its tree through the conversation its SessionStart hook
 recorded. A job with no hook, such as a scheduled script that runs one
 `seam call` per tool call, has no conversation: its `session_start` records
-the new session against the process the `seam` client names as its agent,
-once the kernel's chain for that connection runs through it. Every later
+the new session against the job's process, which the daemon picks from the
+kernel's chain for that connection
+([process trees](/guides/peer-auth/#process-trees)). Every later
 `seam call` the job runs names the session (`session: <name>`) and counts it,
 and a tree that the job's process does not head is refused it, as it is any
 session it did not start. A `session_start` refused this way starts nothing:
 a session it created is ended at once, and one it resumed is left as it was.
-One call is let through from outside the tree: a
-[`seam lock run`](/concepts/repo-locks/#running-a-command-under-a-lock) whose
-shell has ended releases the hold it took, and is told only that it did.
+A [`seam lock run`](/concepts/repo-locks/#running-a-command-under-a-lock)
+whose shell has ended goes on as before, since its own process is recorded
+with what it was answered.
 
 Its refusals point the account at the projects `project_list` shows, as every
 shaped entry's do. `seamlessd doctor` prints a `peer_auth.restricted` row per

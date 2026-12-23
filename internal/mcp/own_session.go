@@ -26,6 +26,7 @@ import (
 	"context"
 
 	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/approval"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -51,15 +52,7 @@ func callerIsProcess(ctx context.Context, stamp, tree string) bool {
 		return stamp != "" && stamp == callerAgentProcess(ctx)
 	}
 	v, ok := access.FromContext(ctx)
-	if !ok || !v.ChainHolds() {
-		return false
-	}
-	for _, t := range v.Principal().Chain {
-		if (stamp != "" && t.AgentID() == stamp) || (tree != "" && t.Key() == tree) {
-			return true
-		}
-	}
-	return false
+	return ok && v.ChainHolds() && (approval.InChain(v.Principal(), stamp) || approval.KeyInChain(v.Principal(), tree))
 }
 
 // sessionProcesses answers the processes sess is tied to: the agent process
@@ -138,14 +131,15 @@ func (s *Server) ownCall(ctx context.Context) bool {
 }
 
 // ownSessionID is ownSession for the session with id, "" being no session.
-// The agent's own process binding, and a caller nothing identifies, are
-// answered without a read.
+// The agent's own process binding -- one made by the process the call comes
+// from, not by another its client claimed -- and a caller nothing identifies
+// are answered without a read.
 func (s *Server) ownSessionID(ctx context.Context, id string) bool {
 	if id == "" || s.cfg.DB == nil {
 		return true
 	}
-	if b, how, ok := s.bindingFrom(ctx); ok && how == boundByProcess && b.sessionID == id {
-		return callerIsProcess(ctx, callerAgentProcess(ctx), "")
+	if b, how, ok := s.bindingFrom(ctx); ok && how == boundByProcess && b.sessionID == id && claimedProcess(ctx) == "" {
+		return true
 	}
 	if !callerProcessKnown(ctx) {
 		// Nothing to tell the caller by: answered as before, without a read.
