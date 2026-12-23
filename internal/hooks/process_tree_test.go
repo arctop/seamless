@@ -753,6 +753,7 @@ func TestProcessTree_Events(t *testing.T) {
 
 	e.from(ptOrphan)
 	require.Contains(t, e.start("", "", "/work/co-vault", "startup"), ptRule)
+	require.Contains(t, e.start("", "", "/work/co-vault", "startup"), ptRule)
 	unanchored := e.events(core.EventAccessUnanchored)
 	require.Len(t, unanchored, 1)
 	require.Equal(t, map[string]any{"surface": "hooks", "tool": "session-start", "process": ptOrphan.AgentID(), "account": rAcct,

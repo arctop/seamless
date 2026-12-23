@@ -43,7 +43,7 @@ package mcp
 //     holds before it runs (holdForCall): a call is answered by what any
 //     process above it holds, so a process that outlives the one above it
 //     keeps what it was answered. Text answered to a tree with no agent
-//     program in it is recorded (access.unanchored).
+//     program in it is recorded, once a job (access.unanchored, approval.Jobs).
 //
 // Every other restricted account -- bare, exclude, only -- carries no
 // clearance, as before: B-D3's invariant keeps its reach to one unit.
@@ -146,15 +146,13 @@ func (s *Server) judgeStart(ctx context.Context, tool string, start *sessionStar
 // their text. A call it cannot record is refused, and what waits for its
 // session does not ride on the refusal (noteBindingJudged).
 func (s *Server) holdForCall(ctx context.Context, tool string, g access.Grants) error {
-	fresh, unanchored, err := s.marks.Hold(ctx, g.Held())
+	unanchored, err := s.marks.Hold(ctx, g.Held())
 	if err != nil {
 		noteBindingJudged(ctx, true)
 		return s.unmarkedRefusal(tool, err)
 	}
-	if unanchored {
-		for _, project := range fresh {
-			s.recordUnanchored(ctx, tool, project, s.boundSession(ctx))
-		}
+	for _, project := range unanchored {
+		s.recordUnanchored(ctx, tool, project, s.boundSession(ctx))
 	}
 	return nil
 }
@@ -169,8 +167,8 @@ func (s *Server) unmarkedRefusal(tool string, err error) error {
 	return errors.New("this agent's process tree could not be recorded: try again")
 }
 
-// recordUnanchored records a fenced project's text answered to a process tree
-// with no agent program in it.
+// recordUnanchored records the first answer of a fenced project's text to a job
+// with no agent program in its process tree.
 func (s *Server) recordUnanchored(ctx context.Context, tool, project, sessionID string) {
 	ev := s.marks.UnanchoredEvent(ctx, "mcp", tool, project, sessionID)
 	s.record(ctx, ev.Kind, ev.SessionID, ev.ProjectSlug, ev.ItemID, ev.Payload)

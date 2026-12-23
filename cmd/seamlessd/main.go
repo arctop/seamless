@@ -691,10 +691,12 @@ func runServe(args []string) error {
 	// The reaper settles a flagged session it expired, or one that ended
 	// without its end signal, after each pass.
 	garden.SetTranscripts(transcriptCopies)
+	// A job without an agent is on record once, whichever edge it reads at.
+	jobs := &approval.Jobs{}
 	mcpSrv := mcp.New(mcp.Config{
 		DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden, Embedder: embedder, Screening: screen,
-		Transcripts: transcriptCopies,
-		APIKey:      cfg.MCP.APIKey, Version: buildVersion(), LocalHost: config.Hostname(),
+		Transcripts: transcriptCopies, Jobs: jobs,
+		APIKey: cfg.MCP.APIKey, Version: buildVersion(), LocalHost: config.Hostname(),
 		SocketURL:           retiredKeySocketURL(cfg),
 		ToolEventMaxChars:   cfg.Budgets.ToolEventMaxChars,
 		CaptureAllowedPorts: cfg.Capture.AllowedPorts, Logger: logger,
@@ -750,7 +752,7 @@ func runServe(args []string) error {
 		APIKey: cfg.MCP.APIKey, MaxEventChars: cfg.Budgets.ToolEventMaxChars,
 		PlanCapture: cfg.PlanCapture, LocalHost: config.Hostname(), Logger: logger,
 		Features: cfg.Features, Screening: screen, RevokeSessionLeases: revokeLeases, Approvals: hookApprovals,
-		ReadGrants: cfg.Isolation.Requests, Transcripts: transcriptCopies,
+		ReadGrants: cfg.Isolation.Requests, Transcripts: transcriptCopies, Jobs: jobs,
 		// The message board's delivery is the MCP server's: a prompt, a
 		// session start and a tool call take from the same cursor, and each
 		// message's edge is judged again in one place.

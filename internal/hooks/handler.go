@@ -145,6 +145,10 @@ type Config struct {
 	// set them.
 	Programs func(access.ProcessToken) string
 	Ended    func(access.ProcessToken) bool
+	// Jobs is the daemon's memory of the jobs whose reads are on record
+	// (approval.Jobs), shared with the MCP server; nil gives this handler its
+	// own.
+	Jobs *approval.Jobs
 	// Timeout bounds each hook's work (hookTimeout, 2 seconds, when zero).
 	// Tests whose machine may be loaded by parallel race suites set one no
 	// hook reaches, so the stall never spends it before the hook has done
@@ -237,7 +241,7 @@ func NewHandler(cfg Config) *Handler {
 		localHost: strings.ToLower(strings.TrimSpace(cfg.LocalHost)),
 		features:  cfg.Features, screening: cfg.Screening, revokeLeases: cfg.RevokeSessionLeases, approvals: cfg.Approvals, readGrants: cfg.ReadGrants, transcripts: cfg.Transcripts, now: cfg.Now, timeout: cfg.Timeout, toolRulesTimeout: cfg.ToolRulesTimeout, logger: cfg.Logger,
 		boardDeliver: cfg.BoardMessages,
-		marks:        approval.Marks{DB: cfg.DB, Programs: cfg.Programs, Ended: cfg.Ended, Now: cfg.Now},
+		marks:        approval.Marks{DB: cfg.DB, Programs: cfg.Programs, Ended: cfg.Ended, Now: cfg.Now, Jobs: cmp.Or(cfg.Jobs, &approval.Jobs{})},
 		live:         newLiveUsage(),
 	}
 }

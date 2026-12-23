@@ -31,6 +31,9 @@ type Marks struct {
 	Programs func(access.ProcessToken) string
 	Ended    func(access.ProcessToken) bool
 	Now      func() time.Time
+	// Jobs is what keeps access.unanchored to one event a job; nil records
+	// every answer.
+	Jobs *Jobs
 }
 
 // Reader is a family-shaped restricted request and the tree its reads are
@@ -80,8 +83,9 @@ func (c Conversation) named() bool { return c.Client != "" && c.ID != "" }
 // request's process tree, speaking as c. It is nil, and may be answered, once
 // every process of the tree is marked, and for a project that is not fenced;
 // any error means the text must not be answered. unanchored is whether the
-// tree has no agent program in it, which the caller records
-// (UnanchoredEvent). A request Marks does nothing for is nil.
+// tree has no agent program in it and its job was not answered the project
+// before (Jobs), which the caller records (UnanchoredEvent). A request Marks
+// does nothing for is nil.
 func (m Marks) Read(ctx context.Context, project string, c Conversation) (unanchored bool, err error) {
 	r, shaped := m.Reader(ctx, "")
 	if !shaped {
@@ -91,38 +95,51 @@ func (m Marks) Read(ctx context.Context, project string, c Conversation) (unanch
 	if err != nil || !fenced {
 		return false, err
 	}
-	if _, err := m.hold(ctx, r, []string{project}, c); err != nil {
+	if err := m.hold(ctx, r, []string{project}, c); err != nil {
 		return false, err
 	}
-	return r.NoAgent, nil
+	return m.unanchored(r, project), nil
+}
+
+// unanchored reports whether r is a tree with no agent program in it whose job
+// is answered project's text for the first time.
+func (m Marks) unanchored(r Reader, project string) bool {
+	return r.NoAgent && m.Jobs.first(r.Account, r.Hops[len(r.Hops)-1].Key(), project)
 }
 
 // Hold is Read for a call that may be answered the text of every project in
 // held: the fenced projects its conversation's label was drawn from
 // (access.Grants.Held). A call reads by what its whole chain holds, so each
 // process of its tree is marked with all of it before the call runs, and
-// keeps it once the chain above it is gone. fresh are the projects some
-// process was marked with just now; a tree marked before costs one read.
-func (m Marks) Hold(ctx context.Context, held []string) (fresh []string, unanchored bool, err error) {
+// keeps it once the chain above it is gone; a tree marked before costs one
+// read. unanchored are the projects Read would report so.
+func (m Marks) Hold(ctx context.Context, held []string) (unanchored []string, err error) {
 	r, shaped := m.Reader(ctx, "")
 	if !shaped || len(held) == 0 {
-		return nil, false, nil
+		return nil, nil
 	}
-	fresh, err = m.hold(ctx, r, held, Conversation{})
-	return fresh, r.NoAgent, err
+	if err := m.hold(ctx, r, held, Conversation{}); err != nil {
+		return nil, err
+	}
+	for _, project := range held {
+		if m.unanchored(r, project) {
+			unanchored = append(unanchored, project)
+		}
+	}
+	return unanchored, nil
 }
 
 // hold marks r's tree, speaking as c, with those of projects it is not marked
-// with yet, and returns them.
-func (m Marks) hold(ctx context.Context, r Reader, projects []string, c Conversation) ([]string, error) {
+// with yet.
+func (m Marks) hold(ctx context.Context, r Reader, projects []string, c Conversation) error {
 	if !r.OK {
-		return nil, ErrNoTree
+		return ErrNoTree
 	}
 	fresh, err := store.Unmarked(ctx, m.DB, r.Account, r.Keys(), projects)
 	if err != nil || len(fresh) == 0 {
-		return nil, err
+		return err
 	}
-	return fresh, store.MarkTree(ctx, m.DB, store.TreeMark{Account: r.Account, Processes: r.Keys(), Projects: fresh,
+	return store.MarkTree(ctx, m.DB, store.TreeMark{Account: r.Account, Processes: r.Keys(), Projects: fresh,
 		Client: c.Client, Conversation: c.ID}, m.now())
 }
 

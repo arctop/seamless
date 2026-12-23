@@ -253,7 +253,8 @@ func TestProcessTree_ANamedProcessIsNotTheCallers(t *testing.T) {
 }
 
 // Text answered to a tree with no agent program in it is on record, once for
-// each process it was answered to, and carries none of the text.
+// each project the job is answered and however many processes of its own it
+// calls from, and carries none of the text.
 func TestProcessTree_AJobsReadsAreOnRecord(t *testing.T) {
 	r := newPMRig(t)
 	job, call := r.proc(60, "/usr/bin/make"), r.proc(61, "/usr/local/bin/seam")
@@ -262,10 +263,24 @@ func TestProcessTree_AJobsReadsAreOnRecord(t *testing.T) {
 	callJSON(t, r.ctx, cli, "project_list", map[string]any{"session": name})
 	want := map[string]any{"surface": "mcp", "tool": "session_start", "process": job.AgentID(), "account": pmAcct, "_project": frmVault}
 	require.Equal(t, []map[string]any{want}, r.events(core.EventAccessUnanchored))
-	callJSON(t, r.ctx, r.from("", r.proc(62, "/usr/local/bin/seam"), job), "project_list", map[string]any{"session": name})
-	got := r.events(core.EventAccessUnanchored)
-	require.Len(t, got, 2)
-	require.Equal(t, "project_list", got[1]["tool"])
+	for i := range int32(3) {
+		callJSON(t, r.ctx, r.from("", r.proc(62+i, "/usr/local/bin/seam"), r.proc(65+i, "/bin/sh"), job), "project_list",
+			map[string]any{"session": name})
+	}
+	require.Len(t, r.events(core.EventAccessUnanchored), 1, "each call is a process of its own, and the job is one")
+
+	// Another project is another event, and so is another job; a process that
+	// detached itself is one.
+	callJSON(t, r.ctx, cli, "session_start", map[string]any{"project": frmApp})
+	other := r.proc(80, "/usr/bin/make")
+	callJSON(t, r.ctx, r.from("", r.proc(81, "/usr/local/bin/seam"), other), "session_start", map[string]any{"project": frmVault})
+	alone := r.proc(90, "/usr/local/bin/seam")
+	callJSON(t, r.ctx, r.from("", alone), "session_start", map[string]any{"project": frmVault})
+	var got [][2]any
+	for _, e := range r.events(core.EventAccessUnanchored) {
+		got = append(got, [2]any{e["process"], e["_project"]})
+	}
+	require.Equal(t, [][2]any{{job.AgentID(), frmVault}, {job.AgentID(), frmApp}, {other.AgentID(), frmVault}, {alone.AgentID(), frmVault}}, got)
 	require.Empty(t, r.claims(), "no name, no claim")
 }
 

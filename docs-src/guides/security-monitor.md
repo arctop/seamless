@@ -225,7 +225,7 @@ show a caller that does not fit that record; neither carries any text:
 | Event | Fields |
 |---|---|
 | `access.refused`, reason `peer.claim` | A session start named an agent process other than the one the kernel's chain gives. The daemon used its own: `process` is that one, `claimed_process` the one named, with `surface` and `tool`. A script an agent runs that calls `seam` itself names the script, so one now and then is expected |
-| `access.unanchored` | A fenced project's text was answered to a process tree with no agent program in it: a job that runs `seam` by itself, or a process that detached itself from its agent. `process`, `surface`, `tool`, and the project as the target |
+| `access.unanchored` | A fenced project's text was answered to a process tree with no agent program in it: a job that runs `seam` by itself, or a process that detached itself from its agent. Once for each job and project, however many times the job calls, and once more after the daemon restarts; `process` is the one at the top of the job. With `surface`, `tool`, and the project as the target |
 
 ### A restricted entry's lists {#restricted-entry-lists}
 
