@@ -204,6 +204,7 @@ func TestMarks_ALostReportIsMadeAgain(t *testing.T) {
 	again := reports(60, "example-fenced")
 	require.Len(t, again, 1)
 	require.Equal(t, first[0].Event("mcp", "recall", "S1"), again[0].Event("mcp", "recall", "S1"))
+	require.Equal(t, tok(60).AgentID(), again[0].Event("mcp", "recall", "S1").Payload["process"], "the process's own id, never the job's key")
 	require.Empty(t, reports(60, "example-fenced"))
 
 	// Without a memory every answer is reported, and there is nothing to
