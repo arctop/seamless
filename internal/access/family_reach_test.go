@@ -114,11 +114,12 @@ func TestRestrictedFamily_Reach(t *testing.T) {
 	_, tighten := agent.TightenFamily()
 	require.False(t, tighten, "no tighten: true")
 
-	// Without the kernel's chain no clearance can be kept: the plain members
-	// alone, one unit.
+	// Without the kernel's chain no clearance can be kept, so nothing is
+	// reached.
 	unchained := frView(t, p, "_example_agent", false, frStates(true))
 	reach, _ = unchained.Allowed()
-	require.Equal(t, []string{frApp}, reach)
+	require.Empty(t, reach)
+	require.False(t, unchained.Writable(frApp))
 
 	// family_fences off: nothing at all (fail closed), and WithReach alone
 	// (no topology, the feature off) the same.
@@ -174,7 +175,7 @@ func TestRestrictedFamily_ControlsNeverVisibleOrWritable(t *testing.T) {
 			require.Error(t, err, "%s: no session there", slug)
 		}
 		require.False(t, d.Controls(frApp), "a plain member it reaches is content, not control")
-		require.True(t, d.Visible(frApp))
+		require.Equal(t, chained, d.Visible(frApp))
 		require.False(t, d.Controls(frVault), "a compartment its control list does not name")
 		require.False(t, d.Controls(""))
 		fam, ok := d.TightenFamily()

@@ -211,11 +211,12 @@ func (v View) WithReach(open, fenced []string) View {
 // and the open projects its open list names -- each registered, not locked
 // and not excluded. Its control list's slugs that are compartments of the
 // family or standalone fenced projects now, and not locked or excluded, are
-// controlled (Controls): never Visible, never Writable. The compartments and
-// the open list need the view's kernel-verified process chain, the holder of
-// the clearance that keeps their content apart (clearance.go): without one
-// the account reaches the family's plain members alone, one unit that needs
-// no clearance. A grantable project its view holds a live tab grant on
+// controlled (Controls): never Visible, never Writable. Everything it reaches
+// needs the view's kernel-verified process chain, the holder of the clearance
+// that keeps one part's content out of another (clearance.go): what a request
+// without one read would count against no later write, and what its process
+// read before would not count against this one, so it reaches nothing. A
+// grantable project its view holds a live tab grant on
 // (WithTabGrants) is reached too, read and write, while it is a compartment of
 // the family or a standalone fenced project, not sealed and not excluded --
 // locked or not: the grant is the lock's lease for that tab (tabgrant.go).
@@ -271,10 +272,10 @@ func (r reachRule) reachIn(s ReachStates, keep func(string) bool, chained bool, 
 				continue
 			}
 			switch {
-			case !p.Compartment:
-				reach[slug] = true
-			case chained && slices.Contains(r.compartments, slug):
-				reach[slug] = true
+			case !p.Compartment || slices.Contains(r.compartments, slug):
+				if chained {
+					reach[slug] = true
+				}
 			case slices.Contains(r.control, slug):
 				controls = setAdd(controls, slug)
 			}

@@ -97,7 +97,7 @@ func TestPeerHandler_FamilyShapedReach(t *testing.T) {
 
 	v = serve(t, on, peerCred{uid: 4802})
 	require.False(t, v.ChainHolds())
-	require.Equal(t, []string{"example-co-app"}, reachOf(v), "without a chain: the plain members alone")
+	require.Empty(t, reachOf(v), "without a chain nothing it reads could count against what it writes")
 
 	v = serve(t, on, chained(4803))
 	require.Equal(t, []string{"example-co-app"}, reachOf(v))

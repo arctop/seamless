@@ -867,16 +867,16 @@ func leasedView(ctx context.Context, policy *access.Policy, cred peerCred, lease
 // the connection's kernel-verified process chain attached: the holder of its
 // clearance. It fails closed: a connection whose process the kernel did not
 // name, or a chain that cannot be walked, leaves the plain view, which
-// reaches the family's plain members alone (access.View.WithReachStates).
+// reaches nothing (access.View.WithReachStates).
 func restrictedChainView(policy *access.Policy, cred peerCred, logger *slog.Logger, plain access.View) access.View {
 	if cred.chain == nil {
-		logger.Debug("peer_auth: no process for a restricted account's connection; it reaches its family's plain members alone",
+		logger.Debug("peer_auth: no process for a restricted account's connection; it reaches nothing",
 			"uid", cred.uid, "error", cred.chainErr)
 		return plain
 	}
 	hops, err := cred.chain()
 	if err != nil {
-		logger.Warn("peer_auth: a restricted account's process chain is unavailable; it reaches its family's plain members alone",
+		logger.Warn("peer_auth: a restricted account's process chain is unavailable; it reaches nothing",
 			"uid", cred.uid, "error", err)
 		return plain
 	}
