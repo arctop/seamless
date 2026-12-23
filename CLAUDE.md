@@ -440,7 +440,7 @@ may_contain:               # provenance stamps (isolation.requests only); never 
   - project: example-legal
     grant: 01M7...
 triggers:                  # tool-time rules (features.tool_rules); at most 8
-  - tool: Bash             # the one tool a trigger reads
+  - tool: Bash             # the one tool a trigger names
     command: 'make\s+install'  # RE2 over the command, <= 512 bytes
     mode: warn             # warn (default) | refuse (owner-confirmed memories only)
     message: 'run make build'  # optional, one line <= 200 bytes, shown instead of the description

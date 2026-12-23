@@ -1182,8 +1182,8 @@ sudo /opt/seamless/bin/seamlessd install-hooks --client claude \
 
 **Tool-time rules' hook.** While [tool-time
 rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) are on, the managed settings need
-one more hook, `PreToolUse` on Bash, and `install-hooks` writes it only
-while the feature is on. Run as root, the install does not ask the daemon,
+one more hook, `PreToolUse` on Bash and Monitor, and `install-hooks` writes it
+only while the feature is on. Run as root, the install does not ask the daemon,
 which answers no root process: it says so, and goes by the config file and
 the environment. Ask as yourself first, then say it on the command line:
 

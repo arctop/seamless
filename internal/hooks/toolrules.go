@@ -13,13 +13,13 @@ import (
 )
 
 // Tool-time rules (the tool_rules optional feature): Claude Code's PreToolUse
-// hook, on Bash. Before a Bash call runs, `seam hook pre-tool-use` forwards it
-// here, and the call is matched against the triggers of the memories in the
-// session's scope (retrieve.ToolRules):
+// hook, on Bash and Monitor. Before a call that runs a shell line, `seam hook
+// pre-tool-use` forwards it here, and the line is matched against the triggers
+// of the memories in the session's scope (retrieve.ToolRules):
 //
-//   - off, a client other than Claude Code, a tool other than Bash, no
-//     trigger in scope, or no match: the plain ack, so Claude Code runs the
-//     call as it would have;
+//   - off, a client other than Claude Code, a call that carries no shell line
+//     (preToolPayload.shellLine), no trigger in scope, or no match: the plain
+//     ack, so Claude Code runs the call as it would have;
 //   - a warn: additionalContext with one <seam-rule> block per matched memory
 //     (at most retrieve.ToolRulesMaxShown), which Claude Code hands the agent
 //     with what came of the command: its result when it ran, or another
@@ -31,7 +31,7 @@ import (
 // Every failure answers the plain ack: a hook never blocks the agent's call
 // for a fault of Seamless's own.
 
-// ToolRulesHookTimeout bounds the daemon's own work for one Bash call. It is
+// ToolRulesHookTimeout bounds the daemon's own work for one call. It is
 // half the seam hook's deadline for the event (cmd/seam hook.go
 // hookToolDeadline, whose test pins the two): a call the matcher cannot answer
 // this fast runs unchecked rather than late. It is the daemon's bound;
@@ -47,6 +47,17 @@ type preToolPayload struct {
 	ToolInput struct {
 		Command string `json:"command"`
 	} `json:"tool_input"`
+}
+
+// shellLine is the shell line the call carries, "" for none: its input's
+// command, whichever of Claude Code's own tools runs it, so that one line gets
+// one answer from them all. An MCP tool's command is its server's to read, so
+// it is none; so is a command that is missing or no text.
+func (p preToolPayload) shellLine() string {
+	if strings.HasPrefix(p.ToolName, "mcp__") {
+		return ""
+	}
+	return p.ToolInput.Command
 }
 
 // preToolUse answers PreToolUse (POST /api/hooks/pre-tool-use).
@@ -71,7 +82,8 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 	var p preToolPayload
 	_ = json.Unmarshal(body, &p) //nolint:errcheck // tolerant: a decode error leaves p zero, which matches nothing
 	p.SessionID = namespacedExternalID(r, p.SessionID)
-	if p.ToolName != core.TriggerToolBash || strings.TrimSpace(p.ToolInput.Command) == "" {
+	line := p.shellLine()
+	if strings.TrimSpace(line) == "" {
 		writeHookAck(w)
 		return
 	}
@@ -85,7 +97,9 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 	if amb, found := h.ambientRow(ctx, client, p.SessionID); found {
 		host = amb.Host
 	}
-	call := retrieve.ToolCall{Tool: p.ToolName, Input: p.ToolInput.Command}
+	// The triggers for tool Bash read every shell line; the event names the
+	// tool that carried this one.
+	call := retrieve.ToolCall{Tool: core.TriggerToolBash, Input: line}
 	var (
 		answer retrieve.ToolRulesAnswer
 		err    error
@@ -116,7 +130,7 @@ func (h *Handler) preToolUse(w http.ResponseWriter, r *http.Request) {
 		}
 		answer.Text = unreadRuleReason
 	}
-	h.answerMatch(ctx, w, client, p.SessionID, call.Tool, answer)
+	h.answerMatch(ctx, w, client, p.SessionID, p.ToolName, answer)
 }
 
 // unreadRuleReason refuses a command whose matching rule may not be shown.

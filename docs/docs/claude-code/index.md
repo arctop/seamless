@@ -17,9 +17,9 @@ The explicit flag selects only Claude Code. Omit it to use the normal
 detection-based installer, which prompts on a terminal and can wire Codex too.
 
 This merges eight hook entries into your Claude Code `settings.json` (a ninth,
-`PreToolUse` on Bash, while [tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules)
-are on), preserving everything already there and backing the file up once
-before the first change.
+`PreToolUse` on Bash and Monitor, while [tool-time
+rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) are on), preserving everything
+already there and backing the file up once before the first change.
 It is idempotent: an already-current file is left untouched. If your
 organization's [managed settings](https://thereisnospoon.org/docs/reference/cli-seamlessd/#seamlessd_install_hooks_managed)
 already carry a Seamless hook, that event is left to them and not written

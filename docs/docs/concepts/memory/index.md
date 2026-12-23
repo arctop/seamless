@@ -162,9 +162,10 @@ triggers:
     message: 'make install replaces the live daemon: run make build instead.'
 ```
 
-- `tool` is `Bash`, the one tool a trigger reads today, and `command` an
-  [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere
-  in the command (anchor it with `^` and `$` to match the whole), at most 512
+- `tool` is `Bash`, the one tool a trigger names today, and stands for every
+  shell line Claude Code's own tools run, Monitor's too. `command` is an
+  [RE2](https://github.com/google/re2/wiki/Syntax) pattern matched anywhere in
+  the command (anchor it with `^` and `$` to match the whole), at most 512
   bytes. A memory carries at most 8.
 - `mode` is `warn` (the default) or `refuse`. A warn never stops the
   command: it shows the agent the memory with what came of it, its result, or

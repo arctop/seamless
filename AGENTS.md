@@ -1787,13 +1787,18 @@ docs-src/concepts/memory.md#triggers.
   docs); `memory_read` says nothing about triggers.
 - **The hook row follows the feature.** `PreToolUse` lives in its own
   `toolRulesHook`, never in `seamlessHooks` or `codexHooks`: a `seam` spawn
-  measured above 15 ms median, too much to add to every Bash call of every
+  measured above 15 ms median, too much to add to every command of every
   install. `install-hooks` writes it only while the effective feature is on
   (`installFeatures`, the stored override included, read once with the
   skills') and removes it otherwise; uninstall removes it always; doctor's
   `tool rules hook` warns while the two disagree. `seam hook pre-tool-use`
   dials once (`hookNoDialRetry`) within 1s, and the daemon's work is bounded by
   `hooks.ToolRulesHookTimeout`, half that (pinned by cmd/seam's hook test).
+- **A shell line is judged alike whichever tool carries it.** The matcher goes
+  by name (`Bash|Monitor`), the daemon by the call's input
+  (`preToolPayload.shellLine`: `tool_input.command`, an MCP tool's left out),
+  so a trigger's `tool: Bash` stands for every line and another tool that runs
+  one needs only the matcher. `rule.matched` names the tool that carried it.
 - **A refuse takes effect only on owner-confirmed content.** Each refusing
   hit asks `retrieve.MemoryProvenance(...).OwnerConfirmed`, whatever write
   screening's state; `core.MemoryDigest` covers the triggers, so an edit to

@@ -980,7 +980,7 @@ const (
 	// Tool-time rules (the tool_rules optional feature, internal/hooks
 	// toolrules.go). The payload carries ids, the tool and fixed words, never
 	// the command: a command can hold a secret.
-	EventRuleMatched EventKind = "rule.matched" // a memory's trigger matched an agent's tool call at PreToolUse, one event per memory the answer named (item_id: the memory; session_id when known; payload: item_ids, tool -- lowercase, bash -- mode -- the trigger's, warn or refuse -- and outcome -- warned or refused)
+	EventRuleMatched EventKind = "rule.matched" // a memory's trigger matched an agent's tool call at PreToolUse, one event per memory the answer named (item_id: the memory; session_id when known; payload: item_ids, tool -- lowercase, bash or monitor -- mode -- the trigger's, warn or refuse -- and outcome -- warned or refused)
 
 	// Warrants (the warrants optional feature, internal/warrants). item_id is
 	// the warrant (the batch for warrant.signed by a batch's proof names it

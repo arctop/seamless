@@ -468,9 +468,10 @@ agents run.</p>
 </span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="nt">&#39;make install replaces the live daemon</span><span class="p">:</span><span class="w"> </span><span class="l">run make build instead.&#39;</span><span class="w">
 </span></span></span></code></pre></div>
 <ul>
-<li><code>tool</code> is <code>Bash</code>, the one tool a trigger reads today, and <code>command</code> an
-<a href="https://github.com/google/re2/wiki/Syntax">RE2</a> pattern matched anywhere
-in the command (anchor it with <code>^</code> and <code>$</code> to match the whole), at most 512
+<li><code>tool</code> is <code>Bash</code>, the one tool a trigger names today, and stands for every
+shell line Claude Code's own tools run, Monitor's too. <code>command</code> is an
+<a href="https://github.com/google/re2/wiki/Syntax">RE2</a> pattern matched anywhere in
+the command (anchor it with <code>^</code> and <code>$</code> to match the whole), at most 512
 bytes. A memory carries at most 8.</li>
 <li><code>mode</code> is <code>warn</code> (the default) or <code>refuse</code>. A warn never stops the
 command: it shows the agent the memory with what came of it, its result, or

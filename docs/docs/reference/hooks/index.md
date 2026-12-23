@@ -34,7 +34,7 @@ hook client.
 | Trust gate | none | [/hooks approval](https://thereisnospoon.org/docs/codex-cli/#trust-the-hooks-once) before any hook runs | - |
 | Injection cap | none | 2,400 estimated tokens per response | - |
 | Plan capture | `PostToolUse` + `PermissionRequest` | none | - |
-| Tool-time rules | `PreToolUse` on `Bash`, while the feature is on | none | - |
+| Tool-time rules | `PreToolUse` on `Bash\|Monitor`, while the feature is on | none | - |
 
 ## Claude Code: eight hooks
 
@@ -57,8 +57,8 @@ paths are additionally bounded at 2s and the capture paths at 8s, so a slow stor
 cannot spend the whole hook budget.
 
 While [tool-time rules](#tool-time-rules) are on, `install-hooks` adds a
-ninth, `PreToolUse` on `Bash` (3s, `seam hook pre-tool-use`), from its own
-definition beside `seamlessHooks` (`internal/hooks/install_toolrules.go`).
+ninth, `PreToolUse` on `Bash|Monitor` (3s, `seam hook pre-tool-use`), from its
+own definition beside `seamlessHooks` (`internal/hooks/install_toolrules.go`).
 
 Under `peer_auth`, a `SessionStart` in a locked project's repository answers
 with the locked notice instead of the briefing. The notice gives the lock's
@@ -177,11 +177,12 @@ event name or `--client` value (an install bug, not a runtime condition) is a
 hard error.
 Each hook also gives up 1s before its client would kill it - at 4s on
 `UserPromptSubmit`, 9s on the rest, and `PreToolUse`, which runs before every
-Bash call, at 1s after a single dial - so a server that never answers, such as
-one on a LAN the laptop has left, where a dial hangs rather than being
-refused, still ends in a quiet exit 0 rather than a hook-timeout warning. A
-reply reaches stdout only once all of it has arrived: one the deadline or a
-dying server cuts off partway is dropped, never relayed as truncated JSON.
+Bash and Monitor call, at 1s after a single dial - so a server that never
+answers, such as one on a LAN the laptop has left, where a dial hangs rather
+than being refused, still ends in a quiet exit 0 rather than a hook-timeout
+warning. A reply reaches stdout only once all of it has arrived: one the
+deadline or a dying server cuts off partway is dropped, never relayed as
+truncated JSON.
 
 Plan and subagent capture are best-effort under the same rule: a capture problem
 is logged and the hook still acks 200.
@@ -595,17 +596,21 @@ Claude Code hook:
 
 | Event | Matcher | Transport | Timeout | Endpoint | Effect |
 |---|---|---|---|---|---|
-| `PreToolUse` | `Bash` | command (`seam hook pre-tool-use`) | 3s | `/api/hooks/pre-tool-use` | Matches the command against the triggers of the memories in the session's scope, and warns or refuses. |
+| `PreToolUse` | `Bash\|Monitor` | command (`seam hook pre-tool-use`) | 3s | `/api/hooks/pre-tool-use` | Matches the command against the triggers of the memories in the session's scope, and warns or refuses. |
 
-Before every Bash call, the daemon matches the command (its first 64 KiB)
-against the triggers of the active memories in the session's scope: its
-project and, unless the project is sealed, the global scope, with the
-projects a conversation's live grants open beside them. Every match is
-checked against the caller's own reach, so a locked project, a restricted
-account's fence and isolation hold here as they hold for recall.
+Before every Bash and Monitor call, the daemon matches the command (its first
+64 KiB) against the triggers of the active memories in the session's scope: its
+project and, unless the project is sealed, the global scope, with the projects
+a conversation's live grants open beside them. Every match is checked against
+the caller's own reach, so a locked project, a restricted account's fence and
+isolation hold here as they hold for recall.
 
-- **No match**, the feature off, a tool other than Bash, or a Codex request:
-  the plain ack, and the command runs as it would have.
+- **No match**, the feature off, a call with no shell line, or a Codex request:
+  the plain ack, and the call runs as it would have. The line is the call's
+  `command`, whichever of Claude Code's own tools runs it: a trigger's
+  `tool: Bash` stands for them all, and each gets the same answer. An MCP
+  tool's `command`, a Monitor's WebSocket, or a `command` that is missing or
+  no text is no line.
 - **A warn**: one `<seam-rule>` block per matched memory, at most two, as
   `additionalContext`. A block names the memory and its kind, then the
   matching trigger's `message`, or the memory's description when the trigger
@@ -657,25 +662,26 @@ weight: a rule shown at a command is exposure, not demand. The answer goes
 out first and the records follow it, so a database busy with a long write
 delays the records, never the warning or the refusal.
 
-**The cost, and why the hook follows the feature.** The hook fires before
-every Bash call, and starting `seam` for one costs tens of milliseconds of
-the agent's time, so it is installed only while the feature is on. Turning
+**The cost, and why the hook follows the feature.** The hook fires before every
+Bash and Monitor call, and starting `seam` for one costs tens of milliseconds
+of the agent's time, so it is installed only while the feature is on. Turning
 the feature on or off takes effect for the hook at the next
-`seamlessd install-hooks`, which an update reruns. The switch alone cannot
-reach the hook, which lives in Claude Code's settings on each computer, so
-switching it in the console opens a prompt under its row, with a Copy
-button, to paste into an agent on each computer whose Claude Code uses
-Seamless: it adds the hook while the feature is on and removes it while it is
-off. The agent works from `seamlessd doctor`'s rows, runs `install-hooks`,
-and hands you the command where [Claude Code's managed
+`seamlessd install-hooks`, which an update reruns. The switch alone cannot reach
+the hook, which lives in Claude Code's settings on each computer, so switching it in the
+console opens a prompt under its row, with a Copy button, to paste into an
+agent on each computer whose Claude Code uses Seamless: it adds the hook while
+the feature is on and removes it while it is off. The agent works from
+`seamlessd doctor`'s rows, runs `install-hooks`, and hands you the command
+where [Claude Code's managed
 settings](https://thereisnospoon.org/docs/reference/cli-seamlessd/#seamlessd_install_hooks_managed) carry
 Seamless's hooks: that file is an administrator's, and the accounts that rely
-on it get the hook only from there. `seamlessd doctor` warns when the hook
-and the feature disagree: the feature on with no hook (no Bash call is
-checked), the hook installed with the feature off (every Bash call starts
-`seam` for nothing), managed settings that carry Seamless's other hooks and
-not this one, or a copy beside a managed one (twice for every Bash call). It
-also names the memories whose triggers the index skips (`triggers`).
+on it get the hook only from there. `seamlessd doctor` warns when the hook and
+the feature disagree: the feature on with no hook (no command is checked), the
+hook installed with the feature off (every command starts `seam` for nothing),
+managed settings that carry Seamless's other hooks and not this one, or carry
+it with another definition than `install-hooks` writes (an earlier release's
+matcher), or a copy beside a managed one (twice for every command). It also
+names the memories whose triggers the index skips (`triggers`).
 
 **Fail open, fast.** `seam hook pre-tool-use` dials once, with no retry, and
 gives up after 1s; the daemon gives the matcher 500ms. Under
@@ -839,11 +845,11 @@ has its own reason not to be one:
   so the hot path never touches the network: the only exception is a session's
   [usage nudge](#usage-nudges), at most one every three minutes, which carries
   nothing of the edit.
-- **`PreToolUse` must fail open at once.** It runs before every Bash call, so
-  a daemon that is down must cost the call nothing: `seam hook pre-tool-use`
-  dials once, with no retry, and exits 0 with nothing on stdout when it
-  cannot reach the daemon, and the socket, relay and `tls.ca_file` transports
-  the other hooks need are the same.
+- **`PreToolUse` must fail open at once.** It runs before every Bash and
+  Monitor call, so a daemon that is down must cost the call nothing:
+  `seam hook pre-tool-use` dials once, with no retry, and exits 0 with nothing on stdout
+  when it cannot reach the daemon, and the socket, relay and `tls.ca_file`
+  transports the other hooks need are the same.
 - **`SubagentStart` mirrors the Codex profile.** Both clients run the same
   `seam hook subagent-start` command, so the subagent lifecycle stays one
   transport and one code path across profiles. `Stop` does too: both clients
