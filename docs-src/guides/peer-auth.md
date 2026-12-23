@@ -1443,6 +1443,10 @@ out to cross it: an agent can write a file, and a process outside its tree can
 read that file. [Two events](/guides/security-monitor/) name a caller that does
 not fit: `access.refused` with reason `peer.claim`, and `access.unanchored`.
 
+The daemon keeps a small record for each process that was answered. Once there
+is one, `seamlessd doctor` counts them in its `tree_marks` row (`rows`, and the
+`processes` they are for), so you can watch how fast the record grows.
+
 ### Repo locks {#repo-locks}
 
 A [repo lock](/concepts/repo-locks/) belongs to a repository, not to a

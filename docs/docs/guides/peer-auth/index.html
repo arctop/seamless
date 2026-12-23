@@ -1673,6 +1673,9 @@ project's content into another. It is not a boundary around a process that sets
 out to cross it: an agent can write a file, and a process outside its tree can
 read that file. <a href="../../guides/security-monitor/">Two events</a> name a caller that does
 not fit: <code>access.refused</code> with reason <code>peer.claim</code>, and <code>access.unanchored</code>.</p>
+<p>The daemon keeps a small record for each process that was answered. Once there
+is one, <code>seamlessd doctor</code> counts them in its <code>tree_marks</code> row (<code>rows</code>, and the
+<code>processes</code> they are for), so you can watch how fast the record grows.</p>
 <h3 id="repo-locks">Repo locks</h3>
 <p>A <a href="../../concepts/repo-locks/">repo lock</a> belongs to a repository, not to a
 project, so no project fence judges it. With the feature on, peer_auth decides
