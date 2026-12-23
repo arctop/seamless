@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"sync"
 	"testing"
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
+	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/access"
@@ -282,6 +284,60 @@ func TestProcessTree_AJobsReadsAreOnRecord(t *testing.T) {
 	}
 	require.Equal(t, [][2]any{{job.AgentID(), frmVault}, {job.AgentID(), frmApp}, {other.AgentID(), frmVault}, {alone.AgentID(), frmVault}}, got)
 	require.Empty(t, r.claims(), "no name, no claim")
+}
+
+// A job whose event could not be written is on record with its next call, once,
+// also when several come at one moment; the call it could not be written for is
+// answered all the same.
+func TestProcessTree_AnEventNotWrittenComesWithTheNextCall(t *testing.T) {
+	r := newPMRig(t)
+	job := r.proc(60, "/usr/bin/make")
+	calls := make([]*mcpclient.Client, 4)
+	for i := range calls {
+		calls[i] = r.from("", r.proc(61+int32(i), "/usr/local/bin/seam"), job)
+	}
+	lose := func(on bool) {
+		q := `DROP TRIGGER no_event`
+		if on {
+			q = `CREATE TRIGGER no_event BEFORE INSERT ON events WHEN NEW.kind = 'access.unanchored' BEGIN SELECT RAISE(ABORT, 'busy'); END`
+		}
+		_, err := r.db.ExecContext(r.ctx, q)
+		require.NoError(t, err)
+	}
+	tools := func() (out []any) {
+		for _, e := range r.events(core.EventAccessUnanchored) {
+			require.Equal(t, job.AgentID(), e["process"])
+			out = append(out, e["tool"])
+		}
+		return out
+	}
+	lose(true)
+	name := callJSON(t, r.ctx, calls[0], "session_start", map[string]any{"project": frmVault})["name"].(string)
+	callJSON(t, r.ctx, calls[0], "project_list", map[string]any{"session": name})
+	require.Empty(t, tools())
+	lose(false)
+
+	errs := make([]error, len(calls))
+	var wg sync.WaitGroup
+	for i, cli := range calls {
+		wg.Go(func() {
+			_, errs[i] = cli.CallTool(r.ctx, mcp.CallToolRequest{Params: mcp.CallToolParams{Name: "project_list", Arguments: map[string]any{"session": name}}})
+		})
+	}
+	wg.Wait()
+	for _, err := range errs {
+		require.NoError(t, err)
+	}
+	require.Equal(t, []any{"project_list"}, tools())
+	callJSON(t, r.ctx, calls[1], "project_list", map[string]any{"session": name})
+	require.Len(t, tools(), 1)
+
+	// A session_start's own event, too.
+	lose(true)
+	callJSON(t, r.ctx, calls[0], "session_start", map[string]any{"project": frmApp})
+	lose(false)
+	callJSON(t, r.ctx, calls[0], "session_start", map[string]any{"project": frmApp})
+	require.Equal(t, []any{"project_list", "session_start"}, tools())
 }
 
 // The owner's calls and a bare restricted account's record nothing here, and

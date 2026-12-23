@@ -42,3 +42,14 @@ func (j *Jobs) first(account, job, project string) bool {
 	j.told[k] = struct{}{}
 	return true
 }
+
+// forget takes back what first remembered, for a report that could not be
+// written: the job's next answer of project is its first again.
+func (j *Jobs) forget(account, job, project string) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	delete(j.told, jobRead{account, job, project})
+}

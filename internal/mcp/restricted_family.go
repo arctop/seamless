@@ -127,9 +127,7 @@ func (s *Server) judgeStart(ctx context.Context, tool string, start *sessionStar
 		if err != nil {
 			return access.Grants{}, s.unmarkedRefusal(tool, err)
 		}
-		if unanchored {
-			s.recordUnanchored(ctx, tool, start.project, start.created.ID)
-		}
+		s.recordUnanchored(ctx, tool, start.created.ID, unanchored)
 	}
 	g, err := s.restrictedClearance(ctx, tool)
 	if err != nil {
@@ -151,8 +149,8 @@ func (s *Server) holdForCall(ctx context.Context, tool string, g access.Grants) 
 		noteBindingJudged(ctx, true)
 		return s.unmarkedRefusal(tool, err)
 	}
-	for _, project := range unanchored {
-		s.recordUnanchored(ctx, tool, project, s.boundSession(ctx))
+	if len(unanchored) > 0 {
+		s.recordUnanchored(ctx, tool, s.boundSession(ctx), unanchored...)
 	}
 	return nil
 }
@@ -167,11 +165,19 @@ func (s *Server) unmarkedRefusal(tool string, err error) error {
 	return errors.New("this agent's process tree could not be recorded: try again")
 }
 
-// recordUnanchored records the first answer of a fenced project's text to a job
-// with no agent program in its process tree.
-func (s *Server) recordUnanchored(ctx context.Context, tool, project, sessionID string) {
-	ev := s.marks.UnanchoredEvent(ctx, "mcp", tool, project, sessionID)
-	s.record(ctx, ev.Kind, ev.SessionID, ev.ProjectSlug, ev.ItemID, ev.Payload)
+// recordUnanchored records the first answers of fenced projects' text to a job
+// with no agent program in its process tree (nil: none). An event that is not
+// written is given back, so the job's next call records it.
+func (s *Server) recordUnanchored(ctx context.Context, tool, sessionID string, unanchored ...*approval.Unanchored) {
+	for _, u := range unanchored {
+		if u == nil || s.cfg.Events == nil {
+			continue
+		}
+		if _, err := s.cfg.Events.Record(ctx, u.Event("mcp", tool, sessionID)); err != nil {
+			u.Lost()
+			s.logger.Warn("mcp: record event", "kind", core.EventAccessUnanchored, "error", err)
+		}
+	}
 }
 
 // recordClaim records a call whose client named an agent process other than
