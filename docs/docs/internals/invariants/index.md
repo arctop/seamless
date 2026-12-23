@@ -275,6 +275,20 @@ and compare for equality. Never parse one for its pid or start time.
 It degrades to the ambient fallback. Never assume the binding you started with is
 still there.
 
+### A restricted tree's reads are marked before they are answered
+
+A family-shaped restricted account's label is what its process tree read
+(`store.restrictedTreeProjects`). It is read from marks
+(`store.MarkTree`), one row per process and project, that the hooks and
+`session_start` write before they answer a fenced project's text, and that
+nothing updates or deletes. The processes come from the kernel's chain and the
+kernel's program names (`approval.TreeFor`), never from what a client says of
+itself. A session row names one process and moves with a resume, so a label
+read from the row alone would follow it. One type holds the rule for both edges
+(`approval.Marks`): `Read` before a text goes out, `Start` for a SessionStart,
+`Speak` for a hook of a conversation its tree does not run, `Stamp` for the one
+column that names a session's process.
+
 ### Stamp provenance with `s.boundSession(ctx)`
 
 Not with the raw binding.

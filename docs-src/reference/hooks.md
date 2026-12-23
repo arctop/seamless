@@ -76,6 +76,12 @@ records nothing: the notice says why, what to do instead, and `This session is
 not recorded, and Seamless tools cannot read or write <project> from this
 process.`
 
+A restricted account whose entry names a family is judged by its process tree:
+its sessions are stamped with the agent process the daemon reads from the
+kernel, whatever the hook names, and its hooks answer a fenced project's text
+only once that is on record
+([process trees](/guides/peer-auth/#process-trees)).
+
 `SessionStart` is the only hook with a matcher on session sources, and Claude
 Code never fires it for Task subagents - its sources are the main-session ones
 (`startup`/`resume`/`clear`/`compact`). A child is briefed by `SubagentStart`

@@ -80,7 +80,8 @@ must fit:
   `reason`, `surface`, `change`, `by`, `action`, `status`, `from`, `to`,
   `where`, `mode`, `step`, `outcome`, `proof`, `msg_type`, `schema`,
   `end_reason`, `reach` (`converse` for a board conversation a restricted
-  entry's `converse` list asked for).
+  entry's `converse` list asked for), `process` and `claimed_process` (a
+  process as `<pid>.<start time>`).
 - **Numbers:** `size`, `bytes`, `memories`, `notes`, `projects`, `added`,
   `failures`, `leases`, `grants`, `unlocks`, `duration_ms`, `items`, `safe`,
   `flagged`, `suppressed`, `item_count`, `emitted_tokens`, `recipients`,
@@ -163,6 +164,7 @@ not:
 | `access.console_lock_failed` | `auth` | `high` when the ceremony's approval was sent for another project or direction (`reason` `mismatch`), or its passkey's counter did not increase (`counter`); `medium` otherwise | `failure` |
 | `access.refused` | `auth` | `medium` | `blocked` |
 | `access.expired` | `auth` | `low` | `success` |
+| `access.unanchored` | `auth` | `medium` | `success` |
 | `access.reach_changed` | `config` | `high` when a list gained a project, `low` for the first start's record, else `medium` | `success` |
 | `memory.held` | `agent` | `medium` | `blocked` |
 | `settings.features_changed`, `project.isolation.changed` | `config` | `medium` | `success` |
@@ -215,6 +217,15 @@ upkeep, whichever comes first. The tab's account is on the frame's actor:
 | Event | Fields |
 |---|---|
 | `access.expired` | `item_id` (the request), its project as the target (a keyed hash, as a fenced project's always is), `grant_id`, and `ended_at`, when the grant's length ran out |
+
+A restricted account's reads are recorded against the processes the kernel
+names ([process trees](/guides/peer-auth/#process-trees)). Two events
+show a caller that does not fit that record; neither carries any text:
+
+| Event | Fields |
+|---|---|
+| `access.refused`, reason `peer.claim` | A session start named an agent process other than the one the kernel's chain gives. The daemon used its own: `process` is that one, `claimed_process` the one named, with `surface` and `tool`. A script an agent runs that calls `seam` itself names the script, so one now and then is expected |
+| `access.unanchored` | A fenced project's text was answered to a process tree with no agent program in it: a job that runs `seam` by itself, or a process that detached itself from its agent. `process`, `surface`, `tool`, and the project as the target |
 
 ### A restricted entry's lists {#restricted-entry-lists}
 

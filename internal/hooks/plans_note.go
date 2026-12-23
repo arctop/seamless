@@ -293,6 +293,11 @@ func (h *Handler) planCaptureContext(ctx context.Context, p toolPayload, note co
 	if lookUpRelated && h.planCapture.InjectRelated {
 		var related string
 		related, ids = h.relatedPlanKnowledge(ctx, note)
+		// As a prompt's recall: recorded against the caller's process tree,
+		// or not answered (tree.go).
+		if related != "" && !h.mayRead(ctx, ClientClaudeCode, p.SessionID, note.Project, "post-tool-use") {
+			related, ids = "", nil
+		}
 		if related != "" {
 			b.WriteString("\nSeamless has prior knowledge related to this plan; check before finalizing:")
 			b.WriteString(related)

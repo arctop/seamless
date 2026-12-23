@@ -1060,7 +1060,9 @@ timing, and the gate's words carry text on purpose. That stops accidental
 leakage, not agents that collude.</li>
 <li><strong>A new conversation starts empty.</strong> An agent started outside a process
 tree, a fork, or <code>/clear</code> without peer_auth is a new conversation, and what
-it prints back is invisible to Seamless.</li>
+it prints back is invisible to Seamless. A restricted account's fork is the
+exception: it holds what the account's sessions did
+(<a href="../../guides/peer-auth/#process-trees">process trees</a>).</li>
 <li><strong>The console is exempt.</strong> You see everything, as you do for any isolated
 project.</li>
 </ul>

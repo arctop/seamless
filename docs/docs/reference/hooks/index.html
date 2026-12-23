@@ -440,6 +440,11 @@ enrolled, and <code>seam approve &lt;id&gt;</code> always. A hook whose agent pr
 approval may name - a shell, a terminal, a multiplexer or a login process, as
 when <code>seam hook</code> is run by hand in a tmux pane and names the tmux server -
 records nothing: the notice says why, what to do instead, and <code>This session is not recorded, and Seamless tools cannot read or write &lt;project&gt; from this process.</code></p>
+<p>A restricted account whose entry names a family is judged by its process tree:
+its sessions are stamped with the agent process the daemon reads from the
+kernel, whatever the hook names, and its hooks answer a fenced project's text
+only once that is on record
+(<a href="../../guides/peer-auth/#process-trees">process trees</a>).</p>
 <p><code>SessionStart</code> is the only hook with a matcher on session sources, and Claude
 Code never fires it for Task subagents - its sources are the main-session ones
 (<code>startup</code>/<code>resume</code>/<code>clear</code>/<code>compact</code>). A child is briefed by <code>SubagentStart</code>

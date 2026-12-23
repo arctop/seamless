@@ -426,7 +426,7 @@ func (h *Handler) usagePush(w http.ResponseWriter, r *http.Request) {
 	}
 	// The reach first: a caller that may not act on the session never closes
 	// its ask.
-	if reach, _ := h.sessionReachOf(ctx, client, externalID); reach != reachOK {
+	if reach, _ := h.sessionReachFor(ctx, client, externalID, useSend); reach != reachOK {
 		writeUsageAnswer(w, http.StatusNotFound, harvest.UsagePushAnswer{Error: usageNotAsked})
 		return
 	}

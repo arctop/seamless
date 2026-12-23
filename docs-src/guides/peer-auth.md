@@ -1397,6 +1397,44 @@ there): restricted, only [example-desk] -- through relay example-laptop only;
 v0.10.2 under a relay's `restricted`: an earlier release refuses it when the
 config loads, so update the daemon before you write one.
 
+### Process trees {#process-trees}
+
+A [family-shaped](#shaping-an-accounts-reach) account's agent may write only
+where everything it read may go. What it read is recorded against its process
+tree, and the daemon picks that tree from the kernel's process chain and the
+kernel's program names: every process from the caller up to the outermost agent
+program, or, for a job with no agent above it, up to the last process that is
+not a terminal, a multiplexer, an editor, a login, an application or the
+process manager. What the client says about itself decides none of it.
+
+- **Recorded before it is answered.** A briefing, a prompt's recall, a
+  subagent's briefing, a [tool-time rule](/reference/hooks/#tool-time-rules)
+  and `session_start` record a fenced project before its text goes out. When
+  that cannot be done - a connection whose process chain the kernel did not
+  give, a relay too old to name programs, a record that will not write - none
+  of the text is answered and no session starts.
+- **Never taken back.** What a process holds stays with it until it exits.
+  Starting a session elsewhere, `/clear`, or naming another process changes
+  nothing: start the agent again to begin with nothing.
+- **A resumed conversation brings it along.** The process that resumes one
+  holds what the conversation held, and what the processes that ran it held.
+  A conversation no record names - a fork, or a resume of one that began
+  before the hooks ran - holds every project the account's sessions were ever
+  in, so prefer a new conversation to a fork.
+- **A session is its own tree's.** A hook from another process of the account
+  acts in none of its sessions, whatever id it names. Once the session's
+  process has exited, the next `SessionStart` that resumes the conversation
+  takes the session over, with what waits for it. A `SessionEnd` that runs
+  after its agent has gone still closes the session; it replaces no findings.
+- **A shell that runs `seam` by itself** counts as the job. What it read stays
+  with that shell, and with an agent you start from it, until you close it.
+
+This keeps mistakes and instructions planted in text from carrying one
+project's content into another. It is not a boundary around a process that sets
+out to cross it: an agent can write a file, and a process outside its tree can
+read that file. [Two events](/guides/security-monitor/) name a caller that does
+not fit: `access.refused` with reason `peer.claim`, and `access.unanchored`.
+
 ### Repo locks {#repo-locks}
 
 A [repo lock](/concepts/repo-locks/) belongs to a repository, not to a

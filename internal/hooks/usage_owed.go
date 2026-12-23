@@ -98,7 +98,7 @@ func (h *Handler) askOwedUsage(ctx context.Context, w http.ResponseWriter, clien
 			h.clearUsageOwed(ctx, client, sess.ID)
 			continue
 		}
-		if reach, _ := h.sessionReachOf(ctx, client, sess.ExternalSessionID); reach != reachOK {
+		if reach, _ := h.sessionReachFor(ctx, client, sess.ExternalSessionID, useSend); reach != reachOK {
 			continue // a locked project's session takes no counts before the owner's approval
 		}
 		if _, recorded, err := store.RecordUsageOwedAsk(ctx, h.db, sess.ID, now); err != nil {

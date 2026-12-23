@@ -47,11 +47,16 @@ var (
 // reach filled the way the transport fills it, until asOwner.
 type restrictedHooks struct {
 	*pushHooks
+	// programs names the rig's processes as a kernel would, and gone are the
+	// ones that ended; no name and not gone by default.
+	programs map[access.ProcessToken]string
+	gone     map[access.ProcessToken]bool
 }
 
 func newRestrictedHooks(t *testing.T) *restrictedHooks {
 	t.Helper()
 	push := &pushHooks{plansDir: filepath.Join(t.TempDir(), "daemon-plans")}
+	e := &restrictedHooks{pushHooks: push, programs: map[access.ProcessToken]string{}, gone: map[access.ProcessToken]bool{}}
 	require.NoError(t, os.MkdirAll(push.plansDir, 0o755))
 	push.lockHooks = newLockHooksWith(t, true, func(db *sql.DB, cfg *Config) {
 		mgr, err := files.NewManager(filepath.Join(t.TempDir(), "data"), db, nil)
@@ -61,8 +66,9 @@ func newRestrictedHooks(t *testing.T) *restrictedHooks {
 		cfg.Files = mgr
 		cfg.PlanCapture = config.PlanCapture{Enabled: true, AutoTask: true}
 		cfg.PlansDir = push.plansDir
+		cfg.Programs = func(tok access.ProcessToken) string { return e.programs[tok] }
+		cfg.Ended = func(tok access.ProcessToken) bool { return e.gone[tok] }
 	})
-	e := &restrictedHooks{pushHooks: push}
 	ctx := context.Background()
 	for slug, repo := range map[string]string{rVault: "/work/vault", rLegal: "/work/legal"} {
 		_, err := store.EnsureProject(ctx, e.db, slug, slug)

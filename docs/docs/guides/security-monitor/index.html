@@ -404,7 +404,8 @@ must fit:</p>
 <code>reason</code>, <code>surface</code>, <code>change</code>, <code>by</code>, <code>action</code>, <code>status</code>, <code>from</code>, <code>to</code>,
 <code>where</code>, <code>mode</code>, <code>step</code>, <code>outcome</code>, <code>proof</code>, <code>msg_type</code>, <code>schema</code>,
 <code>end_reason</code>, <code>reach</code> (<code>converse</code> for a board conversation a restricted
-entry's <code>converse</code> list asked for).</li>
+entry's <code>converse</code> list asked for), <code>process</code> and <code>claimed_process</code> (a
+process as <code>&lt;pid&gt;.&lt;start time&gt;</code>).</li>
 <li><strong>Numbers:</strong> <code>size</code>, <code>bytes</code>, <code>memories</code>, <code>notes</code>, <code>projects</code>, <code>added</code>,
 <code>failures</code>, <code>leases</code>, <code>grants</code>, <code>unlocks</code>, <code>duration_ms</code>, <code>items</code>, <code>safe</code>,
 <code>flagged</code>, <code>suppressed</code>, <code>item_count</code>, <code>emitted_tokens</code>, <code>recipients</code>,
@@ -515,6 +516,12 @@ not:</p>
 <td><code>access.expired</code></td>
 <td><code>auth</code></td>
 <td><code>low</code></td>
+<td><code>success</code></td>
+</tr>
+<tr>
+<td><code>access.unanchored</code></td>
+<td><code>auth</code></td>
+<td><code>medium</code></td>
 <td><code>success</code></td>
 </tr>
 <tr>
@@ -710,6 +717,29 @@ upkeep, whichever comes first. The tab's account is on the frame's actor:</p>
 <tr>
 <td><code>access.expired</code></td>
 <td><code>item_id</code> (the request), its project as the target (a keyed hash, as a fenced project's always is), <code>grant_id</code>, and <code>ended_at</code>, when the grant's length ran out</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A restricted account's reads are recorded against the processes the kernel
+names (<a href="../../guides/peer-auth/#process-trees">process trees</a>). Two events
+show a caller that does not fit that record; neither carries any text:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Fields</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>access.refused</code>, reason <code>peer.claim</code></td>
+<td>A session start named an agent process other than the one the kernel's chain gives. The daemon used its own: <code>process</code> is that one, <code>claimed_process</code> the one named, with <code>surface</code> and <code>tool</code>. A script an agent runs that calls <code>seam</code> itself names the script, so one now and then is expected</td>
+</tr>
+<tr>
+<td><code>access.unanchored</code></td>
+<td>A fenced project's text was answered to a process tree with no agent program in it: a job that runs <code>seam</code> by itself, or a process that detached itself from its agent. <code>process</code>, <code>surface</code>, <code>tool</code>, and the project as the target</td>
 </tr>
 </tbody>
 </table>

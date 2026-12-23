@@ -1218,6 +1218,24 @@ any of it.
   (`reducedAccessRequestRow`), so an open page refreshes the owner's Access
   requests queue, which reads unfiltered. Never insert into `events` anywhere
   but the recorder.
+- **A family-shaped restricted account's reads are marked before they are
+  answered, on the daemon's word alone** (`approval.Marks`, `store.MarkTree`,
+  migration 080; `internal/hooks/tree.go`, `internal/mcp/restricted_family.go`).
+  Its label is what its process tree read, so whatever answers a fenced
+  project's text to it calls `Marks.Read` first and answers nothing on an
+  error: a new hook that injects text goes through `Handler.mayRead`, a new
+  MCP path that places a session through `familyClearance`. The processes come
+  from the kernel's chain and program names (`approval.TreeFor`); the agent
+  process a client names chooses among them only where no program name does.
+  A mark is only ever added: never delete one, never read a label from a
+  session row alone, and never clear or replace a stamp but through
+  `Marks.Stamp`, which marks the process the row named first. A SessionStart is
+  recorded (`Marks.Start`) before anything else it does, also when it gets no
+  session. Its sessions are its trees': `familyReach` judges every hook by the
+  stamped process, by whether that process has ended and never by the row's
+  status, and only `useSend` -- a detached sender's write-only route, and the
+  asks for it -- skips the tree. The owner's side, bare restricted accounts and
+  installs without peer_auth read and write nothing of this.
 - **No agent-disk reads under peer_auth; the client pushes the captures.**
   `localDiskOK` answers no for every hook: the daemon runs as its own account,
   so every path a hook names was chosen by another account, and the daemon
@@ -1235,6 +1253,8 @@ any of it.
   (`sessionInChain`), so another tree's hook -- or a TCP hook, which has no
   chain -- that names it is foreign, and can neither end it nor revoke its
   lease;
+  a family-shaped restricted account's sessions are its process trees'
+  (`familyReach`, below);
   a refused capture gets the one-line `harvest.RefusedHeader` notice and is
   never retried; a note lands where `View.SessionScope` places it; a leased
   locked project takes a note only from a session recorded in it. A field that

@@ -210,7 +210,7 @@ func (h *Handler) keepPending(ctx context.Context, w http.ResponseWriter, client
 		if done == harvest.MaxPendingPerAnswer {
 			return
 		}
-		if reach, _ := h.sessionReachOf(ctx, client, p.ExternalSessionID); reach != reachOK {
+		if reach, _ := h.sessionReachFor(ctx, client, p.ExternalSessionID, useSend); reach != reachOK {
 			continue // a locked project's session keeps none before the owner's approval
 		}
 		if readable {
@@ -264,7 +264,7 @@ func (h *Handler) transcriptUpload(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), uploadTimeout)
 	defer cancel()
 	externalID := namespacedExternalID(r, strings.TrimSpace(r.URL.Query().Get(harvest.TranscriptSessionParam)))
-	reach, _ := h.sessionReachOf(ctx, client, externalID)
+	reach, _ := h.sessionReachFor(ctx, client, externalID, useSend)
 	var flagged []core.Session
 	if externalID != "" && reach == reachOK {
 		var err error

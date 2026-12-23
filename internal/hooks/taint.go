@@ -209,6 +209,11 @@ func (h *Handler) taintTarget(ctx context.Context, client Client, extID, ref str
 	if !access.SessionAccountOK(ctx, sess.Account) {
 		return core.Session{}, false, nil
 	}
+	// Nor is a family-shaped restricted account's session its caller's own
+	// process tree does not run (familySession), named by its id or its name.
+	if !h.familySession(ctx, sess) {
+		return core.Session{}, false, nil
+	}
 	return sess, true, nil
 }
 

@@ -372,6 +372,7 @@ on, with a reason code:
 | `fence.read`, `fence.write` | A read or write across a [project isolation](https://thereisnospoon.org/docs/concepts/project-isolation/) fence. `fence.write` is also every cross-project write attempt. |
 | `peer.unreachable` | Under [peer_auth](https://thereisnospoon.org/docs/guides/peer-auth/), an account reaching a project it may not. |
 | `peer.unknown` | A socket caller whose OS account peer_auth does not know, or with no peer credential. |
+| `peer.claim` | A restricted account's session start naming an agent process other than the one the kernel's chain gives. The start goes on with the kernel's; the claim is what is refused. |
 | `peer.owner_only` | A restricted account reaching the owner's console. |
 | `auth.failed` | A request with no valid bearer key, on any surface. |
 | `board.fence`, `board.type` | A [message board](https://thereisnospoon.org/docs/reference/mcp/board/) post refused at its edge: one across a fence the board carries nothing over, or one of a type the edge does not take (text into a compartment, say). The target is the recipient's project. |
