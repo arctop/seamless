@@ -243,6 +243,17 @@ func (s *Server) handleSessionStart(ctx context.Context, req mcp.CallToolRequest
 	// session there instead: re-scoping its own session would leave the hooks,
 	// which keep describing the repository it runs in, at odds with the binding.
 	own, hasOwn := s.processSession(ctx)
+	if hasOwn && !s.inferable(ctx, own) {
+		// Another tree's, whose process the client names (claimedProcess): it
+		// is not handed back. A call that says nothing else asks for it, and
+		// is refused as one bound to it is; one that names a project starts a
+		// session of its own.
+		if name == "" && !pinned {
+			noteBindingJudged(ctx, true)
+			return errResult("session_start", familyBindingRefusal(ctx, own.ProjectSlug))
+		}
+		hasOwn = false
+	}
 	if name == "" && hasOwn && (!pinned || project == own.ProjectSlug) {
 		if unplaced != nil && !access.Writable(ctx, own.ProjectSlug) {
 			return errResult("session_start", unplaced)
@@ -548,7 +559,7 @@ func (s *Server) sessionRepoLocks(ctx context.Context, req mcp.CallToolRequest, 
 // same-cwd ambient. Ambiguity yields empty values so the session falls back to
 // the reaper instead of risking a link to the wrong agent. Best-effort.
 func (s *Server) linkedExternalIdentity(ctx context.Context, host, cwd string) (externalSessionID, externalClient string) {
-	if own, ok := s.processSession(ctx); ok {
+	if own, ok := s.processSession(ctx); ok && s.inferable(ctx, own) {
 		return own.ExternalSessionID, own.ExternalClient
 	}
 	if callerAgentProcess(ctx) != "" {

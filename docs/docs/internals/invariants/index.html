@@ -493,13 +493,14 @@ still there.</p>
 <h3 id="a-restricted-trees-reads-are-marked-before-they-are-answered">A restricted tree's reads are marked before they are answered</h3>
 <p>A family-shaped restricted account's label is what its process tree read
 (<code>store.restrictedTreeProjects</code>). It is read from marks
-(<code>store.MarkTree</code>), one row per process and project, that the hooks and
-<code>session_start</code> write before they answer a fenced project's text, and that
-nothing updates or deletes. The processes come from the kernel's chain and the
+(<code>store.MarkTree</code>), one row per process and project, that the hooks, a
+<code>session_start</code> and every tool call (<code>holdForCall</code>) write before they answer a
+fenced project's text, and that nothing updates or deletes. The processes come from the kernel's chain and the
 kernel's program names (<code>approval.TreeFor</code>), never from what a client says of
 itself. A session row names one process and moves with a resume, so a label
 read from the row alone would follow it. One type holds the rule for both edges
-(<code>approval.Marks</code>): <code>Read</code> before a text goes out, <code>Start</code> for a SessionStart,
+(<code>approval.Marks</code>): <code>Read</code> before a text goes out, <code>Hold</code> for a tool call,
+which reads by all its chain holds, <code>Start</code> for a SessionStart,
 <code>Speak</code> for a hook of a conversation its tree does not run, <code>Stamp</code> for the one
 column that names a session's process.</p>
 <h3 id="stamp-provenance-with-sboundsessionctx">Stamp provenance with <code>s.boundSession(ctx)</code></h3>

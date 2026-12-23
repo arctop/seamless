@@ -1413,6 +1413,9 @@ process manager. What the client says about itself decides none of it.
   that cannot be done - a connection whose process chain the kernel did not
   give, a relay too old to name programs, a record that will not write - none
   of the text is answered and no session starts.
+- **Every tool call counts.** A call reads by what any process above it holds,
+  so before it runs, each process of its tree is recorded with all of that. A
+  script that goes on after its agent has exited keeps what it was answered.
 - **Never taken back.** What a process holds stays with it until it exits.
   Starting a session elsewhere, `/clear`, or naming another process changes
   nothing: start the agent again to begin with nothing.
@@ -1421,6 +1424,10 @@ process manager. What the client says about itself decides none of it.
   A conversation no record names - a fork, or a resume of one that began
   before the hooks ran - holds every project the account's sessions were ever
   in, so prefer a new conversation to a fork.
+- **A tool call comes from the process the daemon picks.** That process's
+  session is the one the call binds to, and the one `session_start` hands back
+  or links a new session to. A client that names another process gets no
+  session of that process's tree by it.
 - **A session is its own tree's.** A hook from another process of the account
   acts in none of its sessions, whatever id it names. Once the session's
   process has exited, the next `SessionStart` that resumes the conversation

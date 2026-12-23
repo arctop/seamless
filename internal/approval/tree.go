@@ -1,6 +1,10 @@
 package approval
 
-import "github.com/arctop/seamless/internal/access"
+import (
+	"slices"
+
+	"github.com/arctop/seamless/internal/access"
+)
 
 // Tree is the part of a kernel-verified process chain a family-shaped
 // restricted account's read is recorded against (store.MarkTree): the
@@ -104,6 +108,17 @@ func TreeFor(who access.Principal, programs func(access.ProcessToken) string, hi
 		return Tree{}, false
 	}
 	return TreeOf(who.Chain, name, hint)
+}
+
+// InChain reports whether the process a session row names, stamped (an agent
+// process identity), is a hop of who's kernel-verified chain; false for "".
+func InChain(who access.Principal, stamped string) bool {
+	return stamped != "" && slices.ContainsFunc(who.Chain, func(t access.ProcessToken) bool { return t.AgentID() == stamped })
+}
+
+// KeyInChain is InChain for a process's whole key (access.ProcessToken.Key).
+func KeyInChain(who access.Principal, key string) bool {
+	return key != "" && slices.ContainsFunc(who.Chain, func(t access.ProcessToken) bool { return t.Key() == key })
 }
 
 // StampEnded reports whether the process a session row names, stamped (an

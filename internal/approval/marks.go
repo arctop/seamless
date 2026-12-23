@@ -59,30 +59,10 @@ func (m Marks) Reader(ctx context.Context, hint string) (r Reader, shaped bool) 
 
 // InChain reports whether the process a session row names (its agent process
 // identity) is one of the request's own chain.
-func (r Reader) InChain(stamp string) bool {
-	if stamp == "" {
-		return false
-	}
-	for _, t := range r.who.Chain {
-		if t.AgentID() == stamp {
-			return true
-		}
-	}
-	return false
-}
+func (r Reader) InChain(stamp string) bool { return InChain(r.who, stamp) }
 
 // KeyInChain is InChain for a process's whole key.
-func (r Reader) KeyInChain(key string) bool {
-	if key == "" {
-		return false
-	}
-	for _, t := range r.who.Chain {
-		if t.Key() == key {
-			return true
-		}
-	}
-	return false
-}
+func (r Reader) KeyInChain(key string) bool { return KeyInChain(r.who, key) }
 
 // Ended reports whether the process a session row names is known to have
 // ended (StampEnded).
@@ -111,20 +91,39 @@ func (m Marks) Read(ctx context.Context, project string, c Conversation) (unanch
 	if err != nil || !fenced {
 		return false, err
 	}
-	if !r.OK {
-		return false, ErrNoTree
-	}
-	done, err := store.TreeMarked(ctx, m.DB, r.Account, r.Keys(), project)
-	if err != nil {
+	if _, err := m.hold(ctx, r, []string{project}, c); err != nil {
 		return false, err
 	}
-	if !done {
-		if err := store.MarkTree(ctx, m.DB, store.TreeMark{Account: r.Account, Processes: r.Keys(), Project: project,
-			Client: c.Client, Conversation: c.ID}, m.now()); err != nil {
-			return false, err
-		}
-	}
 	return r.NoAgent, nil
+}
+
+// Hold is Read for a call that may be answered the text of every project in
+// held: the fenced projects its conversation's label was drawn from
+// (access.Grants.Held). A call reads by what its whole chain holds, so each
+// process of its tree is marked with all of it before the call runs, and
+// keeps it once the chain above it is gone. fresh are the projects some
+// process was marked with just now; a tree marked before costs one read.
+func (m Marks) Hold(ctx context.Context, held []string) (fresh []string, unanchored bool, err error) {
+	r, shaped := m.Reader(ctx, "")
+	if !shaped || len(held) == 0 {
+		return nil, false, nil
+	}
+	fresh, err = m.hold(ctx, r, held, Conversation{})
+	return fresh, r.NoAgent, err
+}
+
+// hold marks r's tree, speaking as c, with those of projects it is not marked
+// with yet, and returns them.
+func (m Marks) hold(ctx context.Context, r Reader, projects []string, c Conversation) ([]string, error) {
+	if !r.OK {
+		return nil, ErrNoTree
+	}
+	fresh, err := store.Unmarked(ctx, m.DB, r.Account, r.Keys(), projects)
+	if err != nil || len(fresh) == 0 {
+		return nil, err
+	}
+	return fresh, store.MarkTree(ctx, m.DB, store.TreeMark{Account: r.Account, Processes: r.Keys(), Projects: fresh,
+		Client: c.Client, Conversation: c.ID}, m.now())
 }
 
 // freshStarts are the SessionStart sources whose conversation holds nothing

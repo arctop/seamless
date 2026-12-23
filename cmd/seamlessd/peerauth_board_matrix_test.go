@@ -26,9 +26,11 @@ package main
 // through the transport, the hooks and the waits.
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -146,7 +148,13 @@ func newBMRig(t *testing.T, feats config.Features, board config.Board) *bmRig {
 	leases := storeLeasesWith(db, feats)
 	socket := func(uid uint32) *httptest.Server {
 		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-		srv := httptest.NewServer(injectPeer(uid, peerHandler(policy, leases, logger, mux)))
+		h := injectPeer(uid, peerHandler(policy, leases, logger, mux))
+		if uid == raUIDAgent {
+			// Its entry is family-shaped, so its sessions are its process
+			// trees': the kernel's chain says which, not what the client names.
+			h = injectNamedTree(uid, peerHandler(policy, leases, logger, mux))
+		}
+		srv := httptest.NewServer(h)
 		t.Cleanup(func() { closeServer(srv) })
 		return srv
 	}
@@ -162,6 +170,25 @@ func newBMRig(t *testing.T, feats config.Features, board config.Board) *bmRig {
 	require.Equal(t, bmVault, r.sess["vault"].ProjectSlug)
 	require.Empty(t, r.sess["vault"].Account, "the owner's account")
 	return r
+}
+
+// injectNamedTree is injectPeer with a process tree: a call of the agent
+// process the request names, as the kernel reports a seam an agent runs.
+func injectNamedTree(uid uint32, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cred := peerCred{uid: uid}
+		named := cmp.Or(r.Header.Get(mcp.AgentProcessHeader), r.URL.Query().Get("agent_process"))
+		var pid int32
+		var start uint64
+		if _, err := fmt.Sscanf(named, "%d.%d", &pid, &start); err == nil {
+			const boot = "bmboot"
+			cred.chain = func() ([]access.ChainHop, error) {
+				return []access.ChainHop{{Token: access.ProcessToken{PID: pid + 1, Version: start + 1, Boot: boot}},
+					{Token: access.ProcessToken{PID: pid, Version: start, Boot: boot}}}, nil
+			}
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), peerCredKey{}, cred)))
+	})
 }
 
 // base is the socket name's agent dials.

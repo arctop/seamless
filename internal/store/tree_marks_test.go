@@ -38,11 +38,11 @@ func TestMarkTree_LabelsEveryHopAndNeverShrinks(t *testing.T) {
 	// The agent's short-lived shell reads the compartment: every hop is
 	// marked, the agent too.
 	tree := []string{call.Key(), shell.Key(), agent.Key()}
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: tree, Project: ffVault}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: tree, Projects: []string{ffVault}}, crNow))
 	require.Equal(t, 3, marks())
-	done, err := TreeMarked(ctx, db, rcAgent, tree, ffVault)
+	left, err := Unmarked(ctx, db, rcAgent, tree, []string{ffVault, ffCoA, ffVault})
 	require.NoError(t, err)
-	require.True(t, done)
+	require.Equal(t, []string{ffCoA}, left)
 	later := access.ProcessToken{PID: 83, Version: 830, Boot: rcBoot}
 	require.Equal(t, []string{ffVault, fam}, label(later, agent), "the shell is gone: the agent still holds what it read")
 	judged, _ := rcJudged(t, db, rcRequest(t, db, p, rcAgent, later, agent))
@@ -52,29 +52,29 @@ func TestMarkTree_LabelsEveryHopAndNeverShrinks(t *testing.T) {
 
 	// The same mark again, and a mark for another project: rows are added,
 	// none is replaced.
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: tree, Project: ffVault}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: tree, Projects: []string{ffVault}}, crNow))
 	require.Equal(t, 3, marks())
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{agent.Key()}, Project: ffCoA}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{agent.Key()}, Projects: []string{ffCoA}}, crNow))
 	require.Equal(t, 4, marks())
 	require.Equal(t, []string{ffVault, fam}, label(later, agent), "a later mark elsewhere takes nothing away")
-	done, err = TreeMarked(ctx, db, rcAgent, tree, ffCoA)
+	left, err = Unmarked(ctx, db, rcAgent, tree, []string{ffCoA, ffVault})
 	require.NoError(t, err)
-	require.False(t, done, "only one of the three holds the plain member")
+	require.Equal(t, []string{ffCoA}, left, "only one of the three holds the plain member")
 
 	// The key is the whole process: another boot's process with the same pid
 	// and start time is not marked, and another account's mark is not read.
 	reborn := access.ProcessToken{PID: agent.PID, Version: agent.Version, Boot: rcBoot + "-2"}
 	require.Empty(t, label(access.ProcessToken{PID: 83, Version: 830, Boot: reborn.Boot}, reborn))
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{sibling.Key()}, Project: ffVault}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{sibling.Key()}, Projects: []string{ffVault}}, crNow))
 	require.Empty(t, label(other, sibling), "the account scopes the rows")
 
 	// Nothing to mark is an error, never a silent success.
-	require.Error(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{" "}, Project: ffVault}, crNow))
+	require.Error(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{" "}, Projects: []string{ffVault}}, crNow))
 	require.Error(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: tree}, crNow))
-	require.Error(t, MarkTree(ctx, db, TreeMark{Processes: tree, Project: ffVault}, crNow))
-	done, err = TreeMarked(ctx, db, rcAgent, nil, ffVault)
+	require.Error(t, MarkTree(ctx, db, TreeMark{Processes: tree, Projects: []string{ffVault}}, crNow))
+	left, err = Unmarked(ctx, db, rcAgent, nil, []string{ffVault})
 	require.NoError(t, err)
-	require.False(t, done)
+	require.Equal(t, []string{ffVault}, left)
 }
 
 func TestMarkTree_AConversationCarriesItsProjects(t *testing.T) {
@@ -93,7 +93,7 @@ func TestMarkTree_AConversationCarriesItsProjects(t *testing.T) {
 	// account's namespace.
 	conv1 := access.QualifiedSessionName(rcAgent, "conv-1")
 	// The conversation starts in the compartment, in the first process.
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{first.Key()}, Project: ffVault,
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{first.Key()}, Projects: []string{ffVault},
 		Client: crClient, Conversation: conv1}, crNow))
 	// It links a session in the sealed compartment too (session_start).
 	rcLink(t, db, rcAgent, "conv-1", ffSafe)
@@ -101,7 +101,7 @@ func TestMarkTree_AConversationCarriesItsProjects(t *testing.T) {
 	// Resumed in a second process, from a plain member's directory: that
 	// process is marked with the plain member and with what the conversation
 	// held, by its marks and by its sessions.
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{hook.Key(), second.Key()}, Project: ffCoA,
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{hook.Key(), second.Key()}, Projects: []string{ffCoA},
 		Client: crClient, Conversation: conv1}, crNow))
 	got := label(hook, second)
 	require.Contains(t, got, ffVault)
@@ -122,12 +122,12 @@ func TestMarkTree_AConversationCarriesItsProjects(t *testing.T) {
 
 	// Another conversation, and a mark that names none, carry nothing.
 	third := access.ProcessToken{PID: 87, Version: 870, Boot: rcBoot}
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{third.Key()}, Project: ffCoA,
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{third.Key()}, Projects: []string{ffCoA},
 		Client: crClient, Conversation: "conv-2"}, crNow))
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{third.Key()}, Project: ffCoA}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{third.Key()}, Projects: []string{ffCoA}}, crNow))
 	require.Equal(t, []string{fam}, label(old, third))
 	// Another account's conversation of the same id carries nothing either.
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{third.Key()}, Project: ffCoA,
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{third.Key()}, Projects: []string{ffCoA},
 		Client: crClient, Conversation: conv1}, crNow))
 	require.Equal(t, []string{fam}, label(old, third))
 }
@@ -167,9 +167,9 @@ func TestMarkTree_AnUnknownConversationCarriesTheAccountsRecord(t *testing.T) {
 	require.Equal(t, Origin{Known: true, Started: true, Speaks: true}, origin("conv-1", 80))
 	require.Equal(t, Origin{Started: true}, origin("conv-2", 80))
 	require.Equal(t, Origin{Known: true}, origin("conv-1", 81))
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(80)}, Project: ffVault, Client: crClient,
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(80)}, Projects: []string{ffVault}, Client: crClient,
 		Conversation: "conv-1"}, crNow))
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{key(70)}, Project: ffSafe}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{key(70)}, Projects: []string{ffSafe}}, crNow))
 
 	// Unknown: every project the account's own record names, no other's.
 	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(90)}, Unknown: true}, crNow))
@@ -178,7 +178,7 @@ func TestMarkTree_AnUnknownConversationCarriesTheAccountsRecord(t *testing.T) {
 
 	// A conversation holds what every process that spoke as it holds, whatever
 	// that process read under.
-	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(80)}, Project: ffCoA}, crNow))
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(80)}, Projects: []string{ffCoA}}, crNow))
 	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(95)}, Client: crClient, Conversation: "conv-1"}, crNow))
 	require.Equal(t, []string{ffCoA, ffVault}, held(key(95)))
 }

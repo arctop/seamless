@@ -18,9 +18,11 @@ import (
 )
 
 // A `seam lock run` whose agent's shell has ended: it is no longer in the
-// agent's process tree, so a family-shaped account's calls through it are
-// refused, all but the release of the hold it took, which it proves by the run
-// id it minted.
+// agent's process tree. What it was answered while it was, its own process is
+// marked with (store.MarkTree), so it goes on as before. One no mark names --
+// it took its hold from a daemon before migration 080 -- has its calls
+// refused, all but the release of that hold, which it proves by the run id it
+// minted.
 
 const (
 	lorphanRunA = "01KRVNRVNRVNRVNRVNRVNRVNRA"
@@ -74,8 +76,15 @@ func newLorphanRig(t *testing.T) *lorphanRig {
 }
 
 // endShell ends the agent's shell: the run is its own tree now, a child of the
-// system's first process.
+// system's first process, and no mark names it.
 func (r *lorphanRig) endShell() {
+	r.reparent()
+	_, err := r.db.ExecContext(r.ctx, `DELETE FROM tree_marks WHERE process = ?`, (*r.tree.Load())[0].Key())
+	require.NoError(r.t, err)
+}
+
+// reparent is endShell for a run the daemon marked.
+func (r *lorphanRig) reparent() {
 	seam := (*r.tree.Load())[:1]
 	r.tree.Store(&seam)
 }
@@ -153,6 +162,33 @@ func TestOrphanedRun_ReleasesItsOwnHold(t *testing.T) {
 			require.Equal(t, "locks_release"+lorphanRefusal, runText(t, res))
 		})
 	}
+}
+
+// A run the daemon marked holds what it was answered, so it goes on as its
+// agent's session once the shell has ended: it keeps its lease alive, is still
+// confined to what it read, is handed nothing that waits for the session, and
+// lets go of its hold.
+func TestOrphanedRun_AMarkedRunGoesOn(t *testing.T) {
+	r := newLorphanRig(t)
+	l := r.locks["host"]
+	r.acquire(l, lorphanRunA)
+	rnClaimLost(t, r, r.session)
+	r.reparent()
+
+	res := r.as(r.run, "locks_acquire", with(l.target, map[string]any{"lease_seconds": 600}), lorphanRunA)
+	require.False(t, res.IsError, runText(t, res))
+	require.Contains(t, runText(t, res), `"heartbeat":true`)
+	require.Empty(t, clNoticeTexts(res))
+	text := r.refused(r.run, "notes_create", map[string]any{"title": "out", "body": "Family content.", "project": frmTracker})
+	require.Contains(t, text, "only into "+frmApp)
+
+	res = r.as(r.run, "locks_release", l.target, lorphanRunA)
+	require.False(t, res.IsError, runText(t, res))
+	require.Equal(t, core.RepoLockActor{}, r.holder(l))
+	require.Empty(t, clNoticeTexts(res))
+	n, err := store.PendingClaimNoticeCount(r.ctx, r.db, r.session.ID)
+	require.NoError(t, err)
+	require.Equal(t, 1, n, "the notice still waits for the session")
 }
 
 // The one call that goes through after its binding was refused hands out nothing

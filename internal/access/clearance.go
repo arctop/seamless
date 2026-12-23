@@ -238,8 +238,8 @@ func judge(now time.Time, c Conversation, keep func(Grant) bool) Grants {
 func (g Grants) withConversation(c Conversation) Grants {
 	g.topo = c.Topology.clone()
 	g.label = g.topo.Normalize(c.Label)
-	g.converse = slices.Compact(slices.Sorted(slices.Values(slices.DeleteFunc(slices.Clone(c.Converse),
-		func(p string) bool { return p == "" }))))
+	g.held = distinctSlugs(c.Label)
+	g.converse = distinctSlugs(c.Converse)
 	for _, f := range c.Flows {
 		if f.From != "" && f.To != "" && f.From != f.To {
 			g.flows = append(g.flows, f)
@@ -285,6 +285,17 @@ func (g Grants) HomeKnown() bool { return g.judged && g.homeKnown }
 // projects, and family labels (FamilyLabel) for what it holds of a fenced
 // family.
 func (g Grants) Label() []string { return slices.Clone(g.label) }
+
+// Held returns the fenced projects the label was drawn from, sorted: Label
+// before a family's members became its label entry. It is what a restricted
+// account's process tree is marked with (approval.Marks.Hold).
+func (g Grants) Held() []string { return slices.Clone(g.held) }
+
+// distinctSlugs is slugs sorted, without blanks and repeats.
+func distinctSlugs(slugs []string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(slices.DeleteFunc(slices.Clone(slugs),
+		func(p string) bool { return p == "" }))))
+}
 
 // ConverseHeard returns the projects of the converse conversations the
 // conversation heard, sorted: a restricted account's tab that talked, through

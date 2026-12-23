@@ -72,8 +72,9 @@ func newFRMRigWith(t *testing.T, on, stateless bool) *frmRig {
 }
 
 // newFRMRigEntries is newFRMRigWith with the restricted entries given: each
-// account's name is one frmUIDs holds.
-func newFRMRigEntries(t *testing.T, on, stateless bool, entries []config.RestrictedAccount) *frmRig {
+// account's name is one frmUIDs holds. Each of with changes the server's
+// config.
+func newFRMRigEntries(t *testing.T, on, stateless bool, entries []config.RestrictedAccount, with ...func(*mcpserver.Config)) *frmRig {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -107,10 +108,13 @@ func newFRMRigEntries(t *testing.T, on, stateless bool, entries []config.Restric
 	})
 	require.NoError(t, err)
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
-	srv := mcpserver.New(mcpserver.Config{DB: db, Files: mgr, Retrieve: ret, Events: events.NewRecorder(db), APIKey: testKey,
+	cfg := mcpserver.Config{DB: db, Files: mgr, Retrieve: ret, Events: events.NewRecorder(db), APIKey: testKey,
 		LocalHost: "laptop", Features: config.Features{FamilyFences: on}, OfferFamilyChange: policy.HasTighten(),
-		ServeStatelessMCP: stateless})
-	return &frmRig{t: t, ctx: ctx, db: db, srv: srv, policy: policy, on: on, stateless: stateless}
+		ServeStatelessMCP: stateless}
+	for _, change := range with {
+		change(&cfg)
+	}
+	return &frmRig{t: t, ctx: ctx, db: db, srv: mcpserver.New(cfg), policy: policy, on: on, stateless: stateless}
 }
 
 // dial serves account's requests the way peerHandler builds them -- the
@@ -228,7 +232,7 @@ func TestFamilyRestricted_ClearanceAtTheEdge(t *testing.T) {
 	// the compartment.
 	sibling := access.ProcessToken{PID: 30, Version: 300, Boot: frmBoot}
 	r.ambient("_example_agent", "conv-s", frmWeb, sibling)
-	other := r.dial("_example_agent", []access.ProcessToken{bridge, sibling}, sibling.AgentID())
+	other := r.dial("_example_agent", []access.ProcessToken{{PID: 31, Version: 310, Boot: frmBoot}, sibling}, sibling.AgentID())
 	callJSON(t, r.ctx, other, "notes_create", map[string]any{"title": "app note", "body": "From web.", "project": frmApp})
 
 	// It may not borrow the first tree's compartment session: what it read
@@ -285,39 +289,32 @@ func TestFamilyRestricted_OneShotClientSession(t *testing.T) {
 	callJSON(t, r.ctx, other, "notes_create", map[string]any{"title": "app note", "body": "From app.", "project": frmApp})
 
 	// A connection naming the job's process from outside the job's tree: the
-	// session it would have started is expired at once, and the refusal does
-	// not send it back to session_start as it is.
+	// session it starts is recorded against the process the kernel's chain
+	// gives, so its own label holds the compartment and the job's is as it was.
 	outsider := access.ProcessToken{PID: 70, Version: 700, Boot: frmBoot}
 	forged := r.dial("_example_agent", []access.ProcessToken{outsider}, job.AgentID())
-	text = r.refused(forged, "session_start", map[string]any{"project": frmVault})
-	require.Contains(t, text, "could not tie a session in project "+frmVault)
-	require.Contains(t, text, "nothing was started")
-	require.NotContains(t, text, "session_start (no name)")
-	statuses := r.sessionStatus("_example_agent", frmVault)
-	require.Len(t, statuses, 2)
-	for n, st := range statuses {
-		if n != name {
-			require.Equal(t, core.SessionExpired, st, "the refused session_start leaves no active session")
-		}
-	}
-	callJSON(t, r.ctx, forged, "notes_create", map[string]any{"title": "app note 2", "body": "From app.", "project": frmApp})
+	started := callJSON(t, r.ctx, forged, "session_start", map[string]any{"project": frmVault})
+	tree, err := store.SessionTreeProcess(r.ctx, r.db, started["session_id"].(string))
+	require.NoError(t, err)
+	require.Equal(t, outsider.Key(), tree)
+	text = r.refused(forged, "notes_create", map[string]any{"title": "app note 2", "body": "From vault.", "project": frmApp})
+	require.Contains(t, text, "only into "+frmVault)
+	require.Equal(t, core.SessionCompleted, r.sessionStatus("_example_agent", frmVault)[name], "the job's session is untouched")
 }
 
 // On a connection that keeps no MCP session (the stateless revision, which a
 // server may serve: Config.ServeStatelessMCP), session_start records no
 // connection binding, so its judgment after the bind reads the session it
-// bound instead: a session no conversation and no named process ties to the
-// tree is refused there too, while the hookless job's own session starts and
-// is threaded by name.
+// bound instead: one started by a client that names no process counts against
+// the processes the kernel's chain gives, and the hookless job's own session
+// starts and is threaded by name.
 func TestFamilyRestricted_StatelessSessionStartIsJudged(t *testing.T) {
 	r := newFRMRigWith(t, true, true)
 	call := access.ProcessToken{PID: 80, Version: 800, Boot: frmBoot}
 	bare := r.dial("_example_agent", []access.ProcessToken{call}, "")
-	text := r.refused(bare, "session_start", map[string]any{"project": frmVault})
-	require.Contains(t, text, "could not tie a session in project "+frmVault)
-	for _, st := range r.sessionStatus("_example_agent", frmVault) {
-		require.Equal(t, core.SessionExpired, st)
-	}
+	require.Equal(t, frmVault, callJSON(t, r.ctx, bare, "session_start", map[string]any{"project": frmVault})["project"])
+	text := r.refused(bare, "notes_create", map[string]any{"title": "leak", "body": "Vault content.", "project": frmApp})
+	require.Contains(t, text, "only into "+frmVault)
 
 	job := access.ProcessToken{PID: 90, Version: 900, Boot: frmBoot}
 	first := access.ProcessToken{PID: 91, Version: 910, Boot: frmBoot}

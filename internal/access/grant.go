@@ -82,6 +82,8 @@ type Grants struct {
 	// ambient row (Conversation.HomeKnown), not a stand-in.
 	homeKnown bool
 	label     []string
+	// held are the fenced projects label was drawn from (Held).
+	held []string
 	// converse are the projects of the converse conversations it heard
 	// (ConverseHeard).
 	converse []string
