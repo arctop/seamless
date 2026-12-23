@@ -83,8 +83,11 @@ func (s *Server) sessionProcesses(ctx context.Context, sess core.Session) (stamp
 // ownSession reports whether sess is the caller's own session, as the rule
 // above has it. A caller nothing identifies -- a client that names no agent
 // process, outside a family-shaped account -- cannot be told from the
-// session's own, and is answered as before. A session that cannot be read is
-// nobody's: what waits for it still waits.
+// session's own, and is answered as before, and so is one that names a session
+// no process is recorded for, outside such an account: a client without hooks
+// started it, and its own later connections (seam board wait beside it) name
+// it the same way. A session that cannot be read is nobody's: what waits for
+// it still waits.
 func (s *Server) ownSession(ctx context.Context, sess core.Session) bool {
 	if !access.SessionAccountOK(ctx, sess.Account) {
 		return false
@@ -107,6 +110,9 @@ func (s *Server) ownSession(ctx context.Context, sess core.Session) bool {
 	if err != nil {
 		s.logger.Warn("mcp: own session", "session", sess.ID, "error", err)
 		return false
+	}
+	if stamp == "" && tree == "" && !access.FamilyShaped(ctx) {
+		return true
 	}
 	return callerIsProcess(ctx, stamp, tree)
 }

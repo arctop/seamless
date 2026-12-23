@@ -189,6 +189,17 @@ func TestOwnSession_ItsOwnCallsCarryWhatWaits(t *testing.T) {
 		res := clNoticeCall(t, r.ctx, dialAgent(t, r.ctx, g.url, ""), "project_list", map[string]any{"session": r.recipient.Name})
 		rnStarts(t, clNoticeTexts(res), rnClaim, rnBoard)
 	})
+	t.Run("owner: a client with no hooks names the session it started, from another connection", func(t *testing.T) {
+		r, g := newSJOwnerRig(t, gOps, gOps)
+		name := callJSON(t, r.ctx, dialAgent(t, r.ctx, g.url, "6161.90"), "session_start", map[string]any{"project": gOps})["name"].(string)
+		sess, found, err := store.SessionByName(r.ctx, r.db, name)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Empty(t, sess.ExternalSessionID)
+		rnClaimLost(t, r, sess)
+		res := clNoticeCall(t, r.ctx, dialAgent(t, r.ctx, g.url, "6161.90"), "project_list", map[string]any{"session": name})
+		rnStarts(t, clNoticeTexts(res), rnClaim)
+	})
 	t.Run("owner: a session it started elsewhere with session_start", func(t *testing.T) {
 		r, _ := newSJOwnerRig(t, gHR, gOps)
 		r.startElsewhere()
