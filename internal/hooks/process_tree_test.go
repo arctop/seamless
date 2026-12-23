@@ -739,6 +739,18 @@ func TestProcessTree_Events(t *testing.T) {
 	require.Equal(t, map[string]any{"reason": screening.RefusedPeerClaim, "surface": "hooks", "tool": "session-start",
 		"process": rAgent.AgentID(), "claimed": ptShell.AgentID(), "account": rAcct, "_project": ""}, refused[0])
 
+	// More names from the same tree are more of the same; another agent's
+	// first is its own event.
+	for _, tok := range []access.ProcessToken{ptMux, ptThird, ptOrphan} {
+		e.start(tok.AgentID(), "v-1", "/work/co-vault", "resume")
+	}
+	require.Len(t, e.events(core.EventAccessRefused), 1)
+	e.from(ptShell, fhSibling)
+	e.start(ptShell.AgentID(), "s-1", "/work/co-app", "startup")
+	refused = e.events(core.EventAccessRefused)
+	require.Len(t, refused, 2)
+	require.Equal(t, fhSibling.AgentID(), refused[1]["process"])
+
 	e.from(ptOrphan)
 	require.Contains(t, e.start("", "", "/work/co-vault", "startup"), ptRule)
 	unanchored := e.events(core.EventAccessUnanchored)
