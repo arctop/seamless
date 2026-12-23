@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -233,6 +235,97 @@ func TestMarkTree_AnUnknownConversationCarriesTheAccountsRecord(t *testing.T) {
 	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(80)}, Projects: []string{ffCoA}}, crNow))
 	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{key(95)}, Client: crClient, Conversation: "conv-1"}, crNow))
 	require.Equal(t, []string{ffCoA, ffVault}, held(key(95)))
+}
+
+// What an account's record names is every project of its marks, its sessions
+// and what they heard, once each and no other account's.
+func TestAccountRecordProjects(t *testing.T) {
+	db := ffDB(t)
+	ctx := context.Background()
+	record := func(account string) []string {
+		tx, err := db.BeginTx(ctx, nil)
+		require.NoError(t, err)
+		defer func() { _ = tx.Rollback() }()
+		out, err := accountRecordProjectsTx(ctx, tx, account)
+		require.NoError(t, err)
+		return out
+	}
+	require.Empty(t, record(rcAgent))
+	for i, project := range []string{ffVault, "", ffCoA, ffVault} { // "" is a start with nothing to carry
+		require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcAgent, Processes: []string{fmt.Sprintf("boot:%d:1", 100+i)},
+			Projects: []string{project}, Client: crClient, Conversation: "conv-1", Started: fmt.Sprintf("boot:%d:1", 100+i)}, crNow))
+	}
+	require.NoError(t, MarkTree(ctx, db, TreeMark{Account: rcBare, Processes: []string{"boot:200:1"}, Projects: []string{ffCoB}}, crNow))
+	require.Equal(t, []string{ffCoA, ffVault}, record(rcAgent))
+	rcLink(t, db, rcAgent, "conv-1", ffSafe)
+	rcLink(t, db, rcAgent, "conv-2", ffCoA)
+	rcLink(t, db, rcAgent, "conv-3", "")
+	rcLink(t, db, "", "conv-4", ffOpen)
+	require.Equal(t, []string{ffCoA, ffSafe, ffVault}, record(rcAgent))
+	_, err := db.Exec(`INSERT INTO held_labels (holder, entry, via, ref, session_id, created_at)
+		SELECT 'session:' || id, 'family:example-other', 'conversation', '01CONVERSE', id, ? FROM sessions WHERE project_slug = ?`, keptTS(crNow), ffSafe)
+	require.NoError(t, err)
+	require.Equal(t, []string{ffCoA, ffSafe, ffVault, "family:example-other"}, record(rcAgent))
+	require.Equal(t, []string{ffCoB}, record(rcBare))
+}
+
+// How each query over the marks finds them. A start waits for the account's
+// record and every call for its own label, and the table has a row for every
+// process that was ever answered: the record is walked by migration 081's
+// indexes, a step a project, and the label reads its own processes and never
+// those indexes, which hold the account's every mark.
+func TestTreeMarksIndexes(t *testing.T) {
+	db := ffDB(t)
+	plan := func(query string, args ...any) (steps []string) {
+		require.NoError(t, eachRow(context.Background(), db, "EXPLAIN QUERY PLAN "+query, args, func(rows *sql.Rows) error {
+			var id, parent, unused int
+			var step string
+			if err := rows.Scan(&id, &parent, &unused, &step); err != nil {
+				return err
+			}
+			if strings.HasPrefix(step, "SEARCH ") || strings.HasPrefix(step, "SCAN ") {
+				steps = append(steps, step)
+			}
+			return nil
+		}))
+		return steps
+	}
+	record := plan(accountRecordQuery, rcAgent)
+	require.Contains(t, record, "SEARCH t USING COVERING INDEX idx_tree_marks_account_project (account=? AND project>?)")
+	require.Contains(t, record, "SEARCH s USING COVERING INDEX idx_sessions_account_project (account=? AND project_slug>?)")
+
+	label := plan(restrictedTreeQuery(1, 2), rcAgent, "1.1", rcAgent, "a:1:1", "b:1:1", rcAgent, "a:1:1", "b:1:1")
+	require.Contains(t, label, "SEARCH m USING PRIMARY KEY (account=? AND process=?)")
+	for _, step := range label {
+		require.NotContains(t, step, "_account_project", "%q", label)
+	}
+}
+
+// The account's record is read by its projects, not by its rows: all of it
+// takes less than counting them once. The plan alone does not show that a step
+// starts where the last one ended.
+func TestAccountRecordProjects_ReadsAStepAProject(t *testing.T) {
+	db := ffDB(t)
+	ctx := context.Background()
+	_, err := db.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30000)
+		INSERT INTO tree_marks (account, process, project, client, conversation, created_at)
+		SELECT ?, 'boot:' || i || ':1', 'example-project-' || (10 + i % 12), '', '', 'now' FROM n`, rcAgent)
+	require.NoError(t, err)
+	fastest := func(query string) (best time.Duration, rows int) {
+		for i := range 15 {
+			at, n := time.Now(), 0
+			require.NoError(t, eachRow(ctx, db, query, []any{rcAgent}, func(*sql.Rows) error { n++; return nil }))
+			if d := time.Since(at); i == 0 || d < best {
+				best = d
+			}
+			rows = n
+		}
+		return best, rows
+	}
+	counted, _ := fastest(`SELECT COUNT(*) FROM tree_marks WHERE account = ? AND created_at = 'now'`)
+	walked, projects := fastest(accountRecordQuery)
+	require.Equal(t, 12, projects)
+	require.Less(t, walked, counted)
 }
 
 // Of two processes that each take over an ended one's session, the first

@@ -250,6 +250,9 @@ var migration079 string
 //go:embed migrations/080_tree_marks.sql
 var migration080 string
 
+//go:embed migrations/081_account_record_indexes.sql
+var migration081 string
+
 // Migration is a single numbered schema migration.
 type Migration struct {
 	Version int
@@ -394,6 +397,7 @@ func migrationList() []Migration {
 		{Version: 79, SQL: migration079, Present: allPresent(columnPresent("repo_locks", "holder_run"),
 			columnPresent("repo_lock_holds", "run_id"), columnPresent("repo_lock_waiters", "run_id"))},
 		{Version: 80, SQL: migration080},
+		{Version: 81, SQL: migration081},
 	}
 }
 
