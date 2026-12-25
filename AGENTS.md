@@ -2695,3 +2695,58 @@ own there. A screen whose visibility the registry's feature gate cannot say
 (Warrants needs peer_auth; Families outlives its switch while a fence holds)
 is placed beside the registry by a `with...Screen` in `offeredScreens` and
 added to `knownScreens`.
+
+## Console budgets
+
+What the console weighs and how it is drawn is held to numbers by tests in
+`internal/console`, so growth is a decision a commit shows and never a side
+effect: the stylesheet went from 92 KB to 802 KB in five months, and Mishaps
+from 65 KB to 276 KB in 56 commits, with nothing to say so. Every ceiling and
+every allowlist is in one file, `internal/console/budget_ceilings_test.go`,
+and only goes down.
+
+| Budget | Test | What it holds |
+| --- | --- | --- |
+| Static weight | `TestBudgetStaticWeight` | The bytes every page loads (the stylesheets and scripts the layout links, and its inline scripts), and the bytes under `static/` by kind: stylesheets, scripts, fonts, the rest. Fonts have a ceiling of their own and count in no other. |
+| Page weight | `TestBudgetPages` | Each screen's first response, in bytes of HTML and in elements, over the review fixture (`demoseed -review`). The same rows hold the owner's scale (`demoseed -review -scale`), which takes too long to seed for the suite and is run by hand: `BUDGET_FIXTURE=scale go test -run TestBudgetPages -count=1 ./internal/console/`, when a step claims a win at scale and before a console release. |
+| Type size | `TestBudgetTypeSizes` | New text is 12px or larger and takes its size from the type scale (`var(--text-xs)` and up). The sizes under the floor are counted per value and the table takes no new row; sizes written out instead of taken from the scale are counted; and no template or script sets a font size. |
+| Color | `TestBudgetColorMix` | `color-mix()` outside the token definitions (the custom properties `:root` and the themes define), as distinct expressions and as uses. A rule takes a color token; a mix that is needed is defined once, on `:root`. |
+| Motion | `TestMotion_NothingLoopsUnlessItSaysWhy`, `TestBudgetMotionLoopsOnlyShrink` | Nothing animates without end unless the allowlist names it and why. The allowlist takes no new entry: an idle console draws nothing. |
+| No other origin | `TestConsoleRequestsNoOtherOrigin` | No template or static file names a URL of another origin: the console loads nothing from a third party. |
+
+- **Measuring.** `BUDGET_REPORT=1 go test -run TestBudget -count=1 -v
+  ./internal/console/` prints every measured value as the line to paste into
+  `budget_ceilings_test.go` (add `BUDGET_FIXTURE=scale` and `-run
+  TestBudgetPages` for the scale columns).
+- **Lowering a ceiling.** Make the thing smaller, run the report, paste the
+  line. A ceiling left more than 2% above what it holds fails as stale (a
+  small count is held exactly), so the room a step makes is taken away with
+  it and cannot be filled again.
+- **Raising a ceiling.** A step does it only when it must. It moves the number
+  in the same commit as the growth, and that commit's message names the
+  amount (the bytes, the elements, the count) and the reason, so the owner's
+  review sees the increase. A ceiling is never raised to turn a red test
+  green in a commit that says nothing about it, and the motion allowlist and
+  the table of small type take a new entry only on the owner's decision.
+- **Page measures move with the clock.** A fixture is anchored at the moment
+  it is seeded, so a page has a few percent of room over its recorded measure
+  (`budgetPageDriftPct`, and `budgetPageDrift` for the Diary). That is not
+  room to grow into: a step that grows a page records the new measure.
+
+Every console answer to a signed-in request also says how long its handler
+took, in a `Server-Timing: handler;dur=<ms>` header
+(`internal/console/servertiming.go`): the time from the handler's start to its
+first byte, which for a page is the sign-in check, the queries and the
+template. `Register`'s `handle` wraps every route in `serverTimed`, so a new
+route is timed without knowing about it, and `auth` says which requests are
+signed in: it calls `serverTimingSignedIn` where it passes a request on, with
+the credential it already read. An answer to a request that is not signed in
+carries no such header, and neither does a route registered outside `auth`
+(the login and sign-in routes, the static files): another local account can
+reach the port before sign-in, and a handler's time with nothing of the
+network in it would be a timing oracle there
+(`TestServerTiming_NothingForARequestThatIsNotSignedIn`). A new wrapper that
+lets a request through without `auth` does not call `serverTimingSignedIn`
+unless it has checked the same credential. A handler that streams must still
+find `http.Flusher` on its writer
+(`TestServerTiming_TheWriterKeepsWhatItCouldDo`).

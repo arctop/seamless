@@ -647,6 +647,14 @@ Strictly-validated query params (`?sort`, `?scope`, `?tab`, `?w`) return a 400
 naming the bad param and listing the valid values, rather than silently falling
 back to a default - so an agent driving the console by URL sees the fix.
 
+Every answer to a signed-in request carries a `Server-Timing` header,
+`handler;dur=<milliseconds>`: how long its handler took before the first
+byte, which for a page is the sign-in check, its queries and the template. A
+browser's network panel shows it beside each request, and `curl -D -` prints
+it. On `GET /console/events` it is the time to open the stream. An answer to
+a request that is not signed in (the login page, a redirect to it, a refusal)
+carries no such header, and neither do the static files.
+
 `GET /console/events` is the SSE stream: every recorded event as one JSON `data:`
 frame, with a ping every 25 seconds. A `retrieval.injected` frame also lists the
 memories it surfaced as `itemIds` (capped at 48), which is what lets a page point
