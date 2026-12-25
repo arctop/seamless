@@ -121,11 +121,19 @@ func TestNcHead_EqualsTheQueueBadges(t *testing.T) {
 	feats := ndAllOn
 	feats.FamilyFences = true
 	c := ndNew(t, "advanced", feats)
-	ndFixture(t, c)
+	s := ndFixture(t, c)
 	fpSeed(t, c.db, "example-web")
 	for i := range 3 {
 		ndMishap(t, c.db, "example-ops", "other: report", time.Now().UTC().Add(-time.Duration(i+2)*time.Minute))
 	}
+	// A step an agent holds while it waits for the owner's answer, and one
+	// whose holder's lease ran out while it waited: each a gate, counted once.
+	lease, expired := time.Now().UTC().Add(time.Hour), time.Now().UTC().Add(-10*time.Minute)
+	ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Cut over the pool", Status: core.TaskInProgress,
+		ClaimedBy: s.liveID, LeaseExpiresAt: &lease, Gate: core.TaskGate{Who: "owner", What: "pick the night"}})
+	ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Rotate the key", Status: core.TaskInProgress,
+		ClaimedBy: ndSession(t, c.db, "cc/nc-left", "example-ops", false), LeaseExpiresAt: &expired,
+		Gate: core.TaskGate{Who: "owner", What: "approve the rotation"}})
 
 	ov := ncRead(t, c.mux)
 	byBadge := map[string]int{}
@@ -155,7 +163,9 @@ func TestNcHead_EqualsTheQueueBadges(t *testing.T) {
 		}
 	}
 	require.Equal(t, ov.NeedsTotal, queues, "the head is the queue badges added up")
-	require.Equal(t, 9, ov.NeedsTotal, "the fixture's six, and three proposed tasks")
+	require.Equal(t, 11, ov.NeedsTotal, "the fixture's six, three proposed tasks, and the two gated steps in progress")
+	require.Equal(t, 3, ndCard(t, ov.Attention, needGates).Count, "the fixture's gate and both gated steps")
+	require.Equal(t, 1, ndCard(t, ov.Attention, needLapsed).Count, "the fixture's lapsed claim alone: a gated step is no second claim")
 	require.Equal(t, sbBadge{Drawn: true, Kind: "tend", Count: 4}, badges["/console/mishaps"])
 	require.Equal(t, sbBadge{Drawn: true, Kind: "tend", Count: 1}, badges["/console/gardener"])
 	require.Contains(t, sbNav(t, page), "data-waiting", "a queue with something in it marks the nav")
@@ -523,6 +533,141 @@ func TestNcGate_AnswerIsTheOwnersHands(t *testing.T) {
 		require.True(t, got.Gate.Open(), caller.name)
 		require.Empty(t, got.Gate.Note, caller.name)
 	}
+}
+
+// The commonest wait counts: an agent that needs the owner's answer gates
+// the step it holds, keeps its claim and waits. That step is in progress,
+// and it is a gate on the owner all the same: in the head, in the Tasks
+// badge, on the strip as its question with the answer field, and in the
+// Tasks list's Needs you with its holder. It counts once whatever became of
+// its claim, never as a lapsed or claimless claim too. A held step gated on
+// someone else, and a step done or dropped with its gate never cleared, do
+// not count.
+func TestNcHeldGate_CountsWhileAnAgentHoldsItsStep(t *testing.T) {
+	c := ndNew(t, "advanced", config.Features{})
+	ctx := context.Background()
+	now := time.Now().UTC()
+	live := ndSession(t, c.db, "cc/nc-live", "example-ops", true)
+	gone := ndSession(t, c.db, "cc/nc-gone", "example-ops", false)
+	lease, expired := now.Add(time.Hour), now.Add(-20*time.Minute)
+	held := ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Cut over the storage pool", PlanSlug: "storage",
+		Status: core.TaskInProgress, ClaimedBy: live, LeaseExpiresAt: &lease, CreatedAt: now.Add(-5 * time.Hour),
+		Gate: core.TaskGate{Who: "owner", What: "pick the cutover night", Decision: "Tuesday or Thursday night?"}})
+	lapsed := ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Rotate the signing key",
+		Status: core.TaskInProgress, ClaimedBy: gone, LeaseExpiresAt: &expired, CreatedAt: now.Add(-4 * time.Hour),
+		Gate: core.TaskGate{Who: "owner", What: "approve the rotation"}})
+	claimless := ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Resize the volume",
+		Status: core.TaskInProgress, CreatedAt: now.Add(-3 * time.Hour),
+		Gate: core.TaskGate{Who: "owner", What: "confirm the size"}})
+	other := ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Review the firewall change",
+		Status: core.TaskInProgress, ClaimedBy: live, LeaseExpiresAt: &lease,
+		Gate: core.TaskGate{Who: "reviewer:dana", What: "read the change"}})
+	done := ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Shipped anyway", Status: core.TaskDone,
+		Gate: core.TaskGate{Who: "owner", What: "sign"}})
+	dropped := ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Given up", Status: core.TaskDropped,
+		Gate: core.TaskGate{Who: "owner", What: "sign"}})
+
+	// The predicate, case by case.
+	for _, tc := range []struct {
+		name string
+		task core.Task
+		gate bool
+		need string
+	}{
+		{"an open step gated on the owner", core.Task{Status: core.TaskOpen, Gate: core.TaskGate{Who: "owner"}}, true, ownerNeedGate},
+		{"held under a live claim", core.Task{Status: core.TaskInProgress, ClaimedBy: live, LeaseExpiresAt: &lease, Gate: core.TaskGate{Who: "Owner:ops"}}, true, ownerNeedGate},
+		{"its claim lapsed", core.Task{Status: core.TaskInProgress, ClaimedBy: gone, LeaseExpiresAt: &expired, Gate: core.TaskGate{Who: "owner"}}, true, ownerNeedGate},
+		{"no claim at all", core.Task{Status: core.TaskInProgress, Gate: core.TaskGate{Who: "owner"}}, true, ownerNeedGate},
+		{"held, gated on someone else", core.Task{Status: core.TaskInProgress, ClaimedBy: live, LeaseExpiresAt: &lease, Gate: core.TaskGate{Who: "reviewer:dana"}}, false, ""},
+		{"lapsed, gated on someone else", core.Task{Status: core.TaskInProgress, ClaimedBy: gone, LeaseExpiresAt: &expired, Gate: core.TaskGate{Who: "reviewer:dana"}}, false, ownerNeedLapsed},
+		{"held, its gate cleared", core.Task{Status: core.TaskInProgress, ClaimedBy: live, LeaseExpiresAt: &lease, Gate: core.TaskGate{Who: "owner", ClearedAt: &now}}, false, ""},
+		{"lapsed, its gate cleared", core.Task{Status: core.TaskInProgress, ClaimedBy: gone, LeaseExpiresAt: &expired, Gate: core.TaskGate{Who: "owner", ClearedAt: &now}}, false, ownerNeedLapsed},
+		{"done", core.Task{Status: core.TaskDone, Gate: core.TaskGate{Who: "owner"}}, false, ""},
+		{"dropped", core.Task{Status: core.TaskDropped, Gate: core.TaskGate{Who: "owner"}}, false, ""},
+		{"a gate in progress", core.Task{Kind: core.TaskKindGate, Status: core.TaskInProgress, Gate: core.TaskGate{Who: "owner"}}, true, ownerNeedGate},
+		{"a gate done", core.Task{Kind: core.TaskKindGate, Status: core.TaskDone, Gate: core.TaskGate{Who: "owner"}}, false, ""},
+	} {
+		require.Equal(t, tc.gate, ownerGateOpen(tc.task), tc.name)
+		require.Equal(t, tc.need, ownerNeed(tc.task, now), "%s: counted once", tc.name)
+	}
+
+	// The strip and the head.
+	ov := ncRead(t, c.mux)
+	require.Equal(t, 3, ov.NeedsTotal, "the held step, the one whose claim lapsed and the claimless one, each once")
+	require.Equal(t, []string{needGates}, ndKinds(ov.Attention), "no lapsed claim, no claimless start, nothing on someone else")
+	gates := ndCard(t, ov.Attention, needGates)
+	require.Equal(t, 3, gates.Count)
+	var ids []string
+	for _, item := range gates.Items {
+		ids = append(ids, item.ID)
+	}
+	require.Equal(t, []string{held, lapsed, claimless}, ids, "the one that has waited longest first")
+	require.Equal(t, "waits on you: pick the cutover night · held by cc/nc-live", gates.Items[0].Sub, "it says who holds it")
+	require.Equal(t, "Tuesday or Thursday night?", gates.Items[0].Question)
+	require.Equal(t, "note", gates.Items[0].Action.Answer.Name)
+	require.Equal(t, "waits on you: approve the rotation · claim lapsed, was cc/nc-gone", gates.Items[1].Sub)
+	require.Equal(t, "waits on you: confirm the size · in progress with no claim", gates.Items[2].Sub)
+	body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
+	number, _, _ := ncHead(t, body)
+	require.Equal(t, "3", number)
+	require.Contains(t, body, `<q class="ov2-attn-q" title="Tuesday or Thursday night?">Tuesday or Thursday night?</q>`)
+	require.Contains(t, body, `<input class="ov2-attn-answer" id="need-answer-`+held+`" type="text" name="note"`)
+	for _, id := range []string{other, done, dropped} {
+		require.NotContains(t, body, `id="need-gates-`+id+`"`)
+	}
+
+	// The Tasks badge.
+	page := sbPage(t, c.mux, "/console/")
+	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 3}, sbBadges(t, page)["/console/tasks"], "the badge counts what the head counts")
+	require.Contains(t, sbNav(t, page), "data-waiting")
+
+	// The Tasks list's Needs you: the plan step too, each as a gate, the
+	// held one with its holder and its live claim.
+	list := bkPage(t, c.mux, "/console/tasks?format=json")
+	rows := map[string]taskRow{}
+	for _, r := range list.NeedsYou {
+		rows[r.ID] = r
+		require.Equal(t, rowNeedGate, taskNeed(r, now), r.Title)
+	}
+	require.Len(t, rows, 3)
+	for _, id := range []string{held, lapsed, claimless} {
+		require.Contains(t, rows, id)
+	}
+	require.True(t, rows[held].ClaimLive)
+	require.NotNil(t, rows[held].Holder)
+	require.Equal(t, "cc/nc-live", rows[held].Holder.Name, "the row still carries who holds it")
+	for _, r := range list.InProgress {
+		require.NotEqual(t, held, r.ID, "it no longer sits under In progress as if work were moving")
+	}
+	require.ElementsMatch(t, []string{held, lapsed, claimless}, tlGroupIDs(getHTMLBody(t, c.mux, "/console/tasks"), "needs"),
+		"the page draws them under Needs you")
+
+	// Answered from the strip while the agent still holds the step: the gate
+	// clears with the note, and the claim stays the agent's.
+	form := url.Values{"note": {"Thursday night"}}
+	for _, f := range gates.Items[0].Action.Fields {
+		form.Set(f.Name, f.Value)
+	}
+	rr := ndPost(c.mux, gates.Items[0].Action.Post, form, true)
+	require.Equal(t, http.StatusNoContent, rr.Code, rr.Body.String())
+	got, err := store.TaskByID(ctx, c.db, held)
+	require.NoError(t, err)
+	require.Equal(t, core.TaskInProgress, got.Status)
+	require.Equal(t, live, got.ClaimedBy, "the holder keeps its claim")
+	require.False(t, got.Gate.Open())
+	require.Equal(t, "Thursday night", got.Gate.Note)
+	require.Equal(t, 2, ncRead(t, c.mux).NeedsTotal)
+
+	// Once its gate is cleared, the step whose claim lapsed is a lapsed
+	// claim: the next thing to settle, still counted once.
+	rr = ndAct(t, c.mux, gates.Items[1])
+	require.Equal(t, http.StatusNoContent, rr.Code, rr.Body.String())
+	ov = ncRead(t, c.mux)
+	require.Equal(t, 2, ov.NeedsTotal)
+	require.Equal(t, []string{needGates, needLapsed}, ndKinds(ov.Attention))
+	require.Equal(t, lapsed, ndItem(t, ov.Attention, needLapsed).ID)
+	require.Equal(t, claimless, ndItem(t, ov.Attention, needGates).ID)
+	require.Equal(t, 2, sbBadges(t, sbPage(t, c.mux, "/console/"))["/console/tasks"].Count)
 }
 
 // Gates that wait on someone else are neither counted nor upkeep: one line

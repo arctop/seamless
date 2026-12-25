@@ -1744,10 +1744,7 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 		tasks, err := store.OwnerQueueTasks(ctx, db)
 		n := 0
 		for _, t := range tasks {
-			if ownerGateOpen(t) {
-				n++
-			}
-			if looseClaim(t, now) != "" {
+			if ownerNeed(t, now) != "" {
 				n++
 			}
 		}
@@ -1826,15 +1823,39 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 }
 
 // ownerGateOpen reports whether t waits on the owner as the Overview's "gates
-// wait on you" item counts it (needOpenGates): a gate not yet closed, or an
-// open step whose own gate is open, whose gate names the owner. A step held
-// only by a gate it depends on is counted through that gate.
+// wait on you" item counts it (needOpenGates): a gate not yet closed, or a
+// step not yet closed whose own gate is open, whose gate names the owner. A
+// step counts while it is open and while it is in progress, whatever became
+// of its claim: an agent that needs the owner's answer gates the step it
+// holds, keeps its claim and waits, and that wait is what the count is for.
+// A done or dropped step never counts. A step held only by a gate it depends
+// on is counted through that gate.
 func ownerGateOpen(t core.Task) bool {
-	open := t.Status == core.TaskOpen && t.Gate.Open()
-	if t.IsGate() {
-		open = t.Status == core.TaskOpen || t.Status == core.TaskInProgress
+	if t.Status != core.TaskOpen && t.Status != core.TaskInProgress {
+		return false
 	}
-	return open && core.GateWhoMatches(t.Gate.Who, gateClearedByOwner)
+	return (t.IsGate() || t.Gate.Open()) && core.GateWhoMatches(t.Gate.Who, gateClearedByOwner)
+}
+
+// The reasons a task waits on the owner (ownerNeed).
+const (
+	ownerNeedGate      = "gate"      // a gate on the owner (ownerGateOpen)
+	ownerNeedLapsed    = "lapsed"    // a claim whose lease ran out (looseClaim)
+	ownerNeedClaimless = "claimless" // in progress with no claim (looseClaim)
+)
+
+// ownerNeed says why t waits on the owner, once: the gate on the owner
+// first (ownerGateOpen), else its loose claim (looseClaim), else "". A step
+// in progress whose own gate waits on the owner is one thing to answer,
+// whatever became of its holder's claim: it is a gate, and never also a
+// lapsed or claimless claim. The strip (needOpenGates, needClaims), the
+// Tasks badge (navCounts) and the Tasks list's Needs you (taskNeed) all take
+// a task this way, so the head stays the queue badges added up.
+func ownerNeed(t core.Task, now time.Time) string {
+	if ownerGateOpen(t) {
+		return ownerNeedGate
+	}
+	return looseClaim(t, now)
 }
 
 // looseClaim names the claim the Overview's claims items count for t
@@ -1844,7 +1865,9 @@ func ownerGateOpen(t core.Task) bool {
 // not its holder is still live (core.Task.ClaimLive, the lease boundary
 // included). A gate is never claimed: one someone marked in progress stays
 // with the gates (ownerGateOpen), as the Tasks page keeps it, and is no loose
-// claim, or the strip and the badge would count it twice.
+// claim, or the strip and the badge would count it twice. A step in progress
+// whose own gate waits on the owner can still name a loose claim here, as
+// Now lists it; what counts takes it as the gate alone (ownerNeed).
 func looseClaim(t core.Task, now time.Time) string {
 	switch {
 	case t.Status != core.TaskInProgress, t.IsGate():

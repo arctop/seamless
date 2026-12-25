@@ -27180,7 +27180,9 @@ then whether stored knowledge is reaching your agents. Top to bottom:
     project is locked or access requests are on), writes held for your
     review (with write screening on, or restricted accounts' proposals),
     lock declarations waiting for you (with repo locks on), open gates
-    waiting on you, proposed tasks awaiting your approval (with family
+    waiting on you (a step an agent still holds while it waits for your
+    answer included: it counts once, as the gate, whatever became of the
+    claim), proposed tasks awaiting your approval (with family
     fences on), warrants waiting for your signature (under peer_auth with
     [warrants](#warrants) on), captured plans presented and awaiting your
     approval, claims that lapsed, and tasks marked in progress with no

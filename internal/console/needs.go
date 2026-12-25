@@ -221,11 +221,12 @@ func (s *Service) needsFor(ctx context.Context, in needsInput) []attnCard {
 	if features.Enabled(feats, features.RepoLocks) {
 		out = append(out, s.needLockDeclarations(ctx, in.next)...)
 	}
-	out = append(out, s.needOpenGates(ctx, in.next)...)
+	gates, gated := s.needOpenGates(ctx, in.now, in.next)
+	out = append(out, gates...)
 	out = append(out, s.needProposedSteps(ctx)...)
 	out = append(out, s.needWarrantSignatures(ctx, in.now)...)
 	out = append(out, s.needPlanApprovals(ctx, in.next)...)
-	out = append(out, needClaims(in.work.Loose, in.next)...)
+	out = append(out, needClaims(in.work.Loose, gated, in.next)...)
 	out = append(out, s.needMishapReview(ctx)...)
 	out = append(out, s.needUpdate(in.now)...)
 	out = append(out, s.needBackup(in.now)...)
@@ -481,17 +482,27 @@ func (s *Service) needLockDeclarations(ctx context.Context, next string) []attnC
 // others with plan steps shown, where the owner can still mark any of them
 // as handled. A step that waits only because a gate blocks it is counted
 // through that gate.
-func (s *Service) needOpenGates(ctx context.Context, next string) []attnCard {
+//
+// A step in progress whose own gate waits on the owner is among them
+// (ownerGateOpen): the agent that needs an answer gates the step it holds,
+// keeps its claim and waits. held names those steps, so needClaims does not
+// count one again as a lapsed or claimless claim (ownerNeed's rule).
+func (s *Service) needOpenGates(ctx context.Context, now time.Time, next string) (cards []attnCard, held map[string]bool) {
 	db := s.db(ctx)
 	gates, err := store.AllGateTasks(ctx, db)
 	if err != nil {
 		s.logger.Warn("console: gates for the needs strip", "error", err)
-		return nil
+		return nil, nil
 	}
 	gated, err := store.AllGatedTasks(ctx, db)
 	if err != nil {
 		s.logger.Warn("console: gated steps for the needs strip", "error", err)
-		return nil
+		return nil, nil
+	}
+	started, err := store.AllTasksByStatus(ctx, db, core.TaskInProgress)
+	if err != nil {
+		s.logger.Warn("console: steps in progress for the needs strip", "error", err)
+		return nil, nil
 	}
 	var mine, others []core.Task
 	for _, b := range slices.Concat(gates, gated) {
@@ -507,14 +518,26 @@ func (s *Service) needOpenGates(ctx context.Context, next string) []attnCard {
 			others = append(others, t)
 		}
 	}
-	var out []attnCard
+	held = map[string]bool{}
+	for _, t := range started {
+		// The gates in progress are among gates already.
+		if !t.IsGate() && ownerGateOpen(t) {
+			mine = append(mine, t)
+			held[t.ID] = true
+		}
+	}
 	if len(mine) > 0 {
 		slices.SortStableFunc(mine, func(a, b core.Task) int { return a.CreatedAt.Compare(b.CreatedAt) })
+		namer := s.sessionNamer(ctx)
 		items := make([]attnCard, 0, len(mine))
 		for _, t := range mine {
-			items = append(items, gateItem(t, next))
+			holder := shortID(t.ClaimedBy)
+			if l := holderLink(t.ClaimedBy, namer); l != nil && l.ID != "" {
+				holder = l.Name
+			}
+			items = append(items, gateItem(t, now, holder, next))
 		}
-		out = append(out, itemized(attnCard{
+		cards = append(cards, itemized(attnCard{
 			Kind: needGates, Sev: "warn", Icon: "flag",
 			Title: plural(len(mine), "gate waits on you", "gates wait on you"),
 			Sub:   "oldest: " + shownTitle(mine[0].Title) + " · " + agoPhrase(mine[0].CreatedAt),
@@ -532,17 +555,18 @@ func (s *Service) needOpenGates(ctx context.Context, next string) []attnCard {
 			card.Sub = shownTitle(others[0].Title)
 			card.Href = "/console/tasks/" + url.PathEscape(others[0].ID)
 		}
-		out = append(out, card)
+		cards = append(cards, card)
 	}
-	return out
+	return cards, held
 }
 
 // gateItem is one gate waiting on the owner, as a card: the task, what it
-// waits for, and Mark as handled. A gate that asks a question (its
-// Decision) is drawn as that question, with a field for the answer beside
-// the action; the answer posts as the gate's note, which the waiting agent
-// reads. A gate that asks none keeps the one-click action.
-func gateItem(t core.Task, next string) attnCard {
+// waits for, who holds it while it is in progress (holder, the claim's
+// session as it is named), and Mark as handled. A gate that asks a question
+// (its Decision) is drawn as that question, with a field for the answer
+// beside the action; the answer posts as the gate's note, which the waiting
+// agent reads. A gate that asks none keeps the one-click action.
+func gateItem(t core.Task, now time.Time, holder, next string) attnCard {
 	item := attnCard{
 		ID: t.ID, Title: shownTitle(t.Title), Sub: "waits on you",
 		Href:     "/console/tasks/" + url.PathEscape(t.ID),
@@ -555,6 +579,18 @@ func gateItem(t core.Task, next string) attnCard {
 	}
 	if t.Gate.What != "" {
 		item.Sub += ": " + t.Gate.What
+	}
+	// A step in progress says what became of its claim: a live holder is
+	// waiting for this answer; a lapsed or absent claim is the next thing
+	// to settle once the gate is cleared.
+	switch {
+	case t.Status != core.TaskInProgress || t.IsGate():
+	case t.ClaimLive(now):
+		item.Sub += " · held by " + holder
+	case t.ClaimedBy != "":
+		item.Sub += " · claim lapsed, was " + holder
+	default:
+		item.Sub += " · in progress with no claim"
 	}
 	if item.Question != "" {
 		item.Action.Answer = &needAnswer{
@@ -657,10 +693,15 @@ func (s *Service) needPlanApprovals(ctx context.Context, next string) []attnCard
 // own card. Neither has a live holder to interrupt, so the release takes no
 // confirm, Now's rule; a live claim whose holder went quiet is not an item.
 // The rest of a group is on the Tasks list, which every level offers and
-// where Needs you holds each with its Release claim.
-func needClaims(loose []nowLooseVM, next string) []attnCard {
+// where Needs you holds each with its Release claim. A step whose own gate
+// waits on the owner (gated, from needOpenGates) is a gate item and no claim
+// here: it is counted once.
+func needClaims(loose []nowLooseVM, gated map[string]bool, next string) []attnCard {
 	var lapsed, claimless []attnCard
 	for _, l := range loose {
+		if gated[l.ID] {
+			continue
+		}
 		item := attnCard{
 			ID: l.ID, Title: shownTitle(l.Title),
 			Href: "/console/tasks/" + url.PathEscape(l.ID),

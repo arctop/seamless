@@ -305,11 +305,11 @@ func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 	for _, g := range []gate{
 		{id: f.gate, decision: "Saturday night or Sunday morning?", places: steps},
 		{id: f.ownGate, decision: "Which night can the change run?", places: steps},
-		{id: f.held, decision: "Blue or green?", places: []string{"plans", "plan", "project"}},
-		{id: f.held, decision: "Blue or green?", lead: "waits on you: choose the deploy color", places: []string{"tasks", "now"}},
+		{id: f.held, decision: "Blue or green?", places: steps},
+		{id: f.held, decision: "Blue or green?", lead: "waits on you: choose the deploy color", places: []string{"now"}},
 		{id: f.plain, readyWhen: "the signed copy is in the shared folder", places: []string{"tasks", "project"}},
-		{id: f.loose, decision: "Keep the legacy routes?", places: []string{"project"}},
-		{id: f.loose, decision: "Keep the legacy routes?", lead: "waits on you: say which routes stay", places: []string{"tasks", "now"}},
+		{id: f.loose, decision: "Keep the legacy routes?", places: []string{"tasks", "project"}},
+		{id: f.loose, decision: "Keep the legacy routes?", lead: "waits on you: say which routes stay", places: []string{"now"}},
 		{id: f.other, decision: "Is the retry loop safe?", places: []string{"tasks", "project"}, noAnswer: true},
 	} {
 		for _, place := range g.places {
@@ -458,35 +458,40 @@ func TestRowsTasks_TheNextGateTakesTheHandledOnesPlace(t *testing.T) {
 	const list = "/console/tasks?project=" + rowsProject + "&steps=1"
 	page := getHTMLBody(t, f.mux, list)
 	needs := tlGroupIDs(page, taskGroupNeeds)
-	require.Equal(t, []string{f.gate, f.ownGate, f.plain, f.loose}, needs, "the gates on the owner, oldest first, then the claimless start")
+	require.Equal(t, []string{f.gate, f.ownGate, f.held, f.plain, f.loose}, needs,
+		"the gates on the owner, oldest first: a step an agent holds and a step nobody claims are gates while their own gate waits on the owner")
 	action, next, _, _ := rowsAnswer(t, rowsAsk(page, f.gate))
 	require.Equal(t, list, next)
 	landing := rowsPost(t, f.mux, action, next, "Sunday morning")
 	require.Empty(t, landing.Fragment)
 	after := getHTMLBody(t, f.mux, landing.Path+"?"+landing.RawQuery)
-	require.Equal(t, []string{f.ownGate, f.plain, f.loose}, tlGroupIDs(after, taskGroupNeeds),
+	require.Equal(t, []string{f.ownGate, f.held, f.plain, f.loose}, tlGroupIDs(after, taskGroupNeeds),
 		"the next gate leads Needs you, where the handled one was")
 	require.Contains(t, tlGroupIDs(after, taskGroupClosed), f.gate)
 	require.NotEmpty(t, rowsAsk(after, f.ownGate), "and it asks its question at once")
 	// The other row actions still land on their row.
-	_, releaseNext, _, ok := tlRowAction(tlRow(t, after, f.loose))
+	_, doneNext, _, ok := tlRowAction(tlRow(t, after, f.ready))
 	require.True(t, ok)
-	require.Equal(t, list+"#tl-"+f.loose, releaseNext)
+	require.Equal(t, list+"#tl-"+f.ready, doneNext)
 }
 
-// A step a live claim holds, whose own gate waits on the owner, is drawn in
-// In progress and takes the answer there: the row's line names the holder,
-// so who and what lead the question.
-func TestRowsTasks_AHeldStepsGateIsAnsweredInInProgress(t *testing.T) {
+// A step a live claim holds, whose own gate waits on the owner, is a gate
+// (ownerNeed): it is drawn in Needs you, not In progress, its line says what
+// it waits for and who holds the step, and it takes the answer there, over
+// its holder's claim, which stays.
+func TestRowsTasks_AHeldStepsGateIsAnsweredInNeedsYou(t *testing.T) {
 	f := rowsSeed(t)
 	page := getHTMLBody(t, f.mux, rowsPlaces()["tasks"])
-	require.Contains(t, tlGroupIDs(page, taskGroupInProgress), f.held)
+	require.Contains(t, tlGroupIDs(page, taskGroupNeeds), f.held)
+	require.NotContains(t, tlGroupIDs(page, taskGroupInProgress), f.held)
 	row := tlRow(t, page, f.held)
-	require.Contains(t, row, `data-mark="live"`)
-	require.Contains(t, row, "cc/rows-holder")
+	require.Contains(t, row, "waits on you: choose the deploy color")
+	require.Contains(t, row, "held by cc/rows-holder")
 	_, _, _, inAct := tlRowAction(row)
-	require.False(t, inAct, "a row a live claim holds offers no other action")
-	require.Contains(t, rowsAsk(page, f.held), "waits on you: choose the deploy color")
+	require.False(t, inAct, "the answer is the row's action: it offers no other")
+	ask := rowsAsk(page, f.held)
+	require.Contains(t, ask, "data-gate-answer", "the gate clears over its holder's claim, so the row takes the answer")
+	require.NotContains(t, ask, "work-gate-lead", "the row's own line says who and what")
 }
 
 // What a live refresh must keep: the rows that carry a chip or an answer are
