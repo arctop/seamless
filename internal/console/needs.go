@@ -1,27 +1,36 @@
 package console
 
-// The "needs you" model (plan:console-ux-pass UX 12): everything that waits
-// on the owner, as one ordered list of items. The Overview's strip draws it,
-// and the sidebar's queue badges are meant to read the same items (Kind,
-// Count, Href) rather than count again.
+// The "needs you" model (plan:console-ux-pass UX 12, plan:console-next H1):
+// everything that waits on the owner, as one ordered list of cards in three
+// lanes (attnCard.Lane). The Overview's strip draws it, and the sidebar's
+// badges count the same things through the same table (needBadges).
 //
-// The order says what is most urgent. First what an agent is blocked on right
-// now: a pending access request, a held write, a lock declaration, an open
-// gate waiting on the owner (gates waiting on someone else follow, named), a
-// warrant waiting for the owner's signature, a plan awaiting approval, a
-// lapsed claim and a claimless one. Then the
-// owner's own queues: mishaps not yet reviewed, an update that failed or
-// paused itself, backups failing, missing or older than a week. Then the
-// knowledge queue: gardener proposals, what automatic apply applied, memories
-// going stale, and last momentum's finish lines, the only positive entries.
+// Waiting on you is what an agent or a plan waits on the owner for right now
+// (attnCard.Blocking): a pending access request, a held write, a lock
+// declaration, an open gate waiting on the owner, a proposed task, a warrant
+// waiting for the owner's signature, a plan awaiting approval, a lapsed
+// claim and a claimless one. The strip's head counts these and nothing else
+// (needsTotal).
 //
-// Each item is one sentence (Title), a count, a link (Href), and, where one
-// action settles it, that action inline (Action), posting to the route the
-// item's own screen posts to, with the Overview as its next. An item whose
-// optional feature is off does not exist: its read never runs. Every read
-// goes through the request's handle (s.db(ctx)), so a locked project's
-// gates, claims, plans and mishaps are absent from the read itself. A failed
-// read costs its item, never the page.
+// Waiting on others is the gates that wait on someone else, named: work is
+// stopped behind them, but not on the owner, so they are one quiet line and
+// are not counted.
+//
+// To tend is the owner's upkeep, each one quiet line with its own size,
+// never counted: mishaps not yet reviewed, an update that failed or paused
+// itself, backups failing, missing or older than a week, gardener
+// proposals, what automatic apply applied, memories going stale, and last
+// momentum's finish lines, the only positive entries.
+//
+// A card is one sentence (Title), a count and a link (Href). A group that
+// can name its things hands each one a card of its own (Items), with its own
+// action (Action) posting to the route the thing's own screen posts to, with
+// the Overview as its next: an action never depends on how many things wait
+// beside it. A gate is drawn as its question, with a field for the answer
+// beside the action. A card whose optional feature is off does not exist:
+// its read never runs. Every read goes through the request's handle
+// (s.db(ctx)), so a locked project's gates, claims, plans and mishaps are
+// absent from the read itself. A failed read costs its card, never the page.
 
 import (
 	"cmp"
@@ -67,48 +76,128 @@ const needsAnchor = "needs"
 // backupOldAfter is when the newest backup counts as old.
 const backupOldAfter = 7 * 24 * time.Hour
 
-// attnCard is one item of the needs-you model, one card on the Overview's
-// strip: something waiting on the owner, with the screen that answers it and,
-// where one action settles it, that action. An empty bucket is no item at all
-// -- an empty "0 mishaps" card would spend the most valuable strip on the page
-// saying nothing.
+// needItemsShown is how many of a group's things get a card of their own on
+// the strip; the rest are one card that counts them and links to their list.
+const needItemsShown = 3
+
+// The strip's lanes (attnCard.Lane).
+const (
+	laneWaiting = "waiting" // Waiting on you: counted
+	laneOthers  = "others"  // Waiting on others: not counted
+	laneTend    = "tend"    // To tend: not counted
+)
+
+// needRowCards is how many cards one row of the Waiting on you lane holds
+// on a desktop window, and needTendShown how many To tend lines stay drawn
+// while that lane runs past one row: the rest fold behind Show all, so a
+// long queue does not push the work below it off the first screen. A lane
+// leads with its danger lines and To tend can hold three at most (mishaps,
+// a failed update, failing backups), so a fold never hides one.
+const (
+	needRowCards  = 3
+	needTendShown = 3
+)
+
+// needBadges is the one table of what waits on the owner: each kind an agent
+// or a plan is blocked on, with the sidebar badge that counts it (a
+// navCounts field name, screens.go). A kind in it is Blocking: it is drawn
+// under Waiting on you, the strip's head counts it, and its badge is a queue
+// (badgeQueue), which lights the collapsed rail's dot and the phone bar's
+// mark. A gate on someone else is Waiting on others; every other kind is To
+// tend. The strip, the head and the sidebar read this table and no other,
+// so they cannot disagree.
+var needBadges = map[string]string{
+	needAccess:           "access",
+	needHeld:             "held",
+	needLocks:            "locks",
+	needGates:            "tasks",
+	needStepApproval:     "tasks",
+	needWarrantSignature: "warrants",
+	needPlans:            "plans",
+	needLapsed:           "tasks",
+	needUnclaimed:        "tasks",
+}
+
+// needTendBadges is the housekeeping kinds that keep a number on their own
+// sidebar row (badgeTend): a size, never a count of something waiting.
+var needTendBadges = map[string]string{
+	needMishaps:   "mishaps",
+	needProposals: "proposals",
+}
+
+// attnCard is one card of the needs-you model: something waiting on the
+// owner, with the screen that answers it and, where one action settles it,
+// that action. It stands for one thing (an item: ID set, Count 1) or for a
+// group of them (Count says how many, Items the ones it can name). An empty
+// bucket is no card at all -- an empty "0 mishaps" card would spend the most
+// valuable strip on the page saying nothing.
 type attnCard struct {
-	// Kind is the item's stable key (the need* constants).
+	// Kind is the card's stable key (the need* constants).
 	Kind string
 	Sev  string // "danger" | "warn" | "info" | "ok" (the finish-line cards, the strip's only positive entries)
 	Icon string
-	// Count is how many things the item stands for: requests, gates, reports.
+	// Count is how many things the card stands for: requests, gates, reports.
 	Count int
 	Title string
 	Sub   string
-	// Href is the screen that answers the item, whatever the level (the JSON
+	// Href is the screen that answers the card, whatever the level (the JSON
 	// answer is the same at every level); Linked says whether this request's
 	// level offers it as a link (linkOffer).
 	Href   string
 	Linked bool `json:"-"`
-	// Blocking marks an item an agent is blocked on right now.
+	// Blocking marks what an agent or a plan waits on the owner for: the
+	// Waiting on you lane, which the head counts. needsFor sets it from
+	// needBadges, whatever the card's builder said.
 	Blocking bool `json:",omitempty"`
-	// Action settles the item in one step, nil when none does.
+	// Lane is where the strip draws the card: laneWaiting (Blocking),
+	// laneOthers or laneTend. needsFor sets it with Blocking.
+	Lane string
+	// ID names the one thing an item stands for (a task, a lock, a request,
+	// a captured plan); empty on a group's card. With Kind it keys the
+	// card's element, so a live refresh morphs the card it means.
+	ID string `json:",omitempty"`
+	// Question is a gate's open question in the asking agent's words
+	// (core.TaskGate.Decision); empty when the gate asks none.
+	Question string `json:",omitempty"`
+	// Action settles the card in one step, nil when none does.
 	Action *needAction `json:",omitempty"`
+	// Items are the things a group stands for, each a card of its own with
+	// its own action: the first needItemsShown of them, in the group's
+	// order. The strip draws them in the group's place.
+	Items []attnCard `json:",omitempty"`
 	// Bar is the finish-line card's progress draw (finishBar); empty on every
 	// other card.
 	Bar template.HTML
 }
 
-// needAction is an inline action: a form posting Fields to Post. Confirm,
-// when set, arms the button in the page first (data-confirm).
+// needAction is an inline action: a form posting Fields to Post, with the
+// one text field Answer beside its button when it takes one. Confirm, when
+// set, arms the button in the page first (data-confirm).
 type needAction struct {
 	Label        string
 	Icon         string
 	Post         string
 	Fields       []needField
-	Title        string `json:",omitempty"`
-	Confirm      string `json:",omitempty"`
-	ConfirmLabel string `json:",omitempty"`
+	Answer       *needAnswer `json:",omitempty"`
+	Title        string      `json:",omitempty"`
+	Confirm      string      `json:",omitempty"`
+	ConfirmLabel string      `json:",omitempty"`
 }
 
 // needField is one hidden field of an inline action.
 type needField struct{ Name, Value string }
+
+// needAnswer is the text field an inline action takes: the owner's answer
+// to a gate's question, posted as the form field Name with the action.
+type needAnswer struct {
+	Name        string
+	Label       string
+	Placeholder string
+	Max         int
+}
+
+// gateAnswerMax is the longest gate note the task forms take.
+const gateAnswerMax = 2000
 
 // needsInput is what the overview already read that the model reuses.
 type needsInput struct {
@@ -122,7 +211,8 @@ type needsInput struct {
 	offer                  linkOffer
 }
 
-// needsFor builds the model in its order and marks each item's link.
+// needsFor builds the model in its order, sorts each card into its lane
+// (needBadges) and marks each card's link, its items' too.
 func (s *Service) needsFor(ctx context.Context, in needsInput) []attnCard {
 	feats := s.effectiveFeatures(ctx)
 	var out []attnCard
@@ -141,36 +231,127 @@ func (s *Service) needsFor(ctx context.Context, in needsInput) []attnCard {
 	out = append(out, s.needBackup(in.now)...)
 	out = append(out, s.needKnowledge(ctx, in)...)
 	for i := range out {
-		out[i].Linked = in.offer.offers(out[i].Href)
+		c := &out[i]
+		_, c.Blocking = needBadges[c.Kind]
+		c.Lane = needLane(c.Kind)
+		c.Linked = in.offer.offers(c.Href)
+		for j := range c.Items {
+			c.Items[j].Blocking, c.Items[j].Lane = c.Blocking, c.Lane
+			c.Items[j].Linked = in.offer.offers(c.Items[j].Href)
+		}
 	}
 	return out
 }
 
-// needsTotal is the strip's head: the items its cards stand for, each card's
-// Count added up (36 gates waiting are 36, not one card), and the tooltip that
-// says so. The finish-line cards are good news rather than something waiting
-// on the owner, and their Count is a plan's steps left, so they are not
-// counted. Zero when the strip holds only finish lines: the head then shows
-// no number.
+// needLane is the lane a kind is drawn in (needBadges).
+func needLane(kind string) string {
+	switch _, waits := needBadges[kind]; {
+	case waits:
+		return laneWaiting
+	case kind == needGatesOthers:
+		return laneOthers
+	}
+	return laneTend
+}
+
+// itemized hands a group's card the things it stands for: its count is
+// theirs, each takes the group's kind, tone and icon and counts one, and
+// the first needItemsShown ride along as Items. A group of one links to
+// that one.
+func itemized(group attnCard, items []attnCard) attnCard {
+	group.Count = len(items)
+	for i := range items {
+		items[i].Kind, items[i].Sev, items[i].Icon, items[i].Count = group.Kind, group.Sev, group.Icon, 1
+	}
+	if len(items) == 1 {
+		group.Href = items[0].Href
+	}
+	group.Items = items[:min(len(items), needItemsShown)]
+	return group
+}
+
+// needsTotal is the strip's head: how many things an agent or a plan waits
+// on the owner for, the Blocking cards' counts added up (36 gates waiting
+// are 36, not one card), and the tooltip that says what is counted. To tend
+// is never counted: 1,300 mishap reports to review are no agent's wait.
+// Zero, with no tooltip, when nothing waits: the head then shows no number.
 func needsTotal(cards []attnCard) (int, string) {
-	n, counted, finish := 0, 0, 0
+	n := 0
+	var counted []string
 	for _, c := range cards {
-		if c.Kind == needFinishLine {
-			finish++
+		if !c.Blocking {
 			continue
 		}
 		n += c.Count
-		counted++
+		counted = append(counted, c.Title)
 	}
 	if n == 0 {
 		return 0, ""
 	}
-	tip := plural(n, "item", "items") + " on " + plural(counted, "card", "cards")
-	if finish > 0 {
-		tip += "; plans near the finish line are not counted"
-	}
-	return n, tip
+	return n, "Counts what an agent or a plan waits on you for: " + strings.Join(counted, ", ") + ". To tend is not counted."
 }
+
+// needMoreID is the ID of the card that stands for the rest of a group.
+const needMoreID = "more"
+
+// needStrip is the strip as the Overview draws it, lane by lane.
+type needStrip struct {
+	// Waiting is the Waiting on you lane: each Blocking group's items as
+	// cards of their own, then one card for the rest of the group; a group
+	// that names no items as its own card. Its counts add up to needsTotal.
+	Waiting []attnCard
+	// Others is the Waiting on others lane, one line each.
+	Others []attnCard
+	// Tend is the To tend lines always drawn, and TendFolded the ones behind
+	// Show all (needTendShown); TendTotal is how many there are in all.
+	Tend, TendFolded []attnCard
+	TendTotal        int
+}
+
+// needStripOf lays the model out as the strip. Within a lane the danger
+// cards come first, then the model's order. While Waiting on you runs past
+// one row of cards, To tend keeps its first needTendShown lines and folds
+// the rest.
+func needStripOf(cards []attnCard) needStrip {
+	var st needStrip
+	for _, c := range cards {
+		switch {
+		case c.Lane == laneOthers:
+			st.Others = append(st.Others, c)
+		case !c.Blocking:
+			st.Tend = append(st.Tend, c)
+		case len(c.Items) == 0:
+			st.Waiting = append(st.Waiting, c)
+		default:
+			st.Waiting = append(st.Waiting, c.Items...)
+			if rest := c.Count - len(c.Items); rest > 0 {
+				st.Waiting = append(st.Waiting, attnCard{
+					Kind: c.Kind, Sev: c.Sev, Icon: c.Icon, Count: rest, Blocking: true, Lane: c.Lane, ID: needMoreID,
+					Title: "+" + strconv.Itoa(rest) + " more", Sub: c.Title, Href: c.Href, Linked: c.Linked,
+				})
+			}
+		}
+	}
+	dangerFirst := func(a, b attnCard) int {
+		switch {
+		case (a.Sev == "danger") == (b.Sev == "danger"):
+			return 0
+		case a.Sev == "danger":
+			return -1
+		}
+		return 1
+	}
+	slices.SortStableFunc(st.Waiting, dangerFirst)
+	slices.SortStableFunc(st.Tend, dangerFirst)
+	st.TendTotal = len(st.Tend)
+	if len(st.Waiting) > needRowCards && len(st.Tend) > needTendShown {
+		st.Tend, st.TendFolded = st.Tend[:needTendShown], st.Tend[needTendShown:]
+	}
+	return st
+}
+
+// Needs is the strip as it is drawn (needStripOf).
+func (d overviewData) Needs() needStrip { return needStripOf(d.Attention) }
 
 // overviewNext is where an inline action on the Overview returns: the
 // Overview as this request asked for it (its window kept; its format and
@@ -187,7 +368,7 @@ func overviewNext(r *http.Request) string {
 
 // needAccessRequests is the pending access requests, while a project is
 // locked (peer_auth) or read grants are on. Approving one is a passkey
-// ceremony on its own page, so the item links there and acts on nothing.
+// ceremony on its own page, so each request links there and acts on nothing.
 func (s *Service) needAccessRequests(ctx context.Context, now time.Time) []attnCard {
 	if s.cfg.Approvals == nil && !s.grantsOn(ctx) {
 		return nil
@@ -201,21 +382,23 @@ func (s *Service) needAccessRequests(ctx context.Context, now time.Time) []attnC
 		return nil
 	}
 	var projects []string
+	items := make([]attnCard, 0, len(pending))
 	for _, a := range pending {
 		if !slices.Contains(projects, a.Project) {
 			projects = append(projects, a.Project)
 		}
+		items = append(items, attnCard{
+			ID: a.ID, Title: "Access request for " + cmp.Or(a.Project, "the global scope"),
+			Sub:  "asked " + agoPhrase(a.RequestedAt) + " · approve or deny it on its page",
+			Href: "/console/access/" + url.PathEscape(a.ID),
+		})
 	}
-	href := "/console/access"
-	if len(pending) == 1 {
-		href += "/" + url.PathEscape(pending[0].ID)
-	}
-	return []attnCard{{
-		Kind: needAccess, Sev: "warn", Icon: "lock", Count: len(pending), Blocking: true,
+	return []attnCard{itemized(attnCard{
+		Kind: needAccess, Sev: "warn", Icon: "lock",
 		Title: plural(len(pending), "access request waits for you", "access requests wait for you"),
 		Sub:   "for " + approval.JoinAnd(projects) + " · oldest " + agoPhrase(pending[0].RequestedAt),
-		Href:  href,
-	}}
+		Href:  "/console/access",
+	}, items)}
 }
 
 // needHeldWrites is the writes held for the owner: every held write while
@@ -247,57 +430,57 @@ func (s *Service) needHeldWrites(ctx context.Context) []attnCard {
 		sub = "read it, then release or discard it"
 	}
 	return []attnCard{{
-		Kind: needHeld, Sev: "warn", Icon: "lock", Count: n, Blocking: true,
+		Kind: needHeld, Sev: "warn", Icon: "lock", Count: n,
 		Title: plural(n, "write held for your review", "writes held for your review"),
 		Sub:   sub, Href: "/console/held",
 	}}
 }
 
 // needLockDeclarations is the restricted accounts' lock declarations waiting
-// for the owner (the repo-locks feature). One alone is approved inline.
+// for the owner (the repo-locks feature), each approved on its own card.
 func (s *Service) needLockDeclarations(ctx context.Context, next string) []attnCard {
 	locks, err := store.ListRepoLocks(ctx, s.db(ctx))
 	if err != nil {
 		s.logger.Warn("console: lock declarations for the needs strip", "error", err)
 		return nil
 	}
-	var waiting []core.RepoLock
+	var items []attnCard
 	for _, l := range locks {
-		if l.State == core.RepoLockRequested {
-			waiting = append(waiting, l)
+		if l.State != core.RepoLockRequested {
+			continue
 		}
+		sub := "declared "
+		if l.Account != "" {
+			sub += "by " + l.Account + " "
+		}
+		items = append(items, attnCard{
+			ID: l.ID, Title: l.Title(), Sub: sub + agoPhrase(l.CreatedAt),
+			Href: "/console/locks/" + url.PathEscape(l.ID),
+			Action: &needAction{
+				Label: "Approve", Icon: "check", Post: "/console/locks/" + url.PathEscape(l.ID) + "/approve",
+				Fields: []needField{{"next", next}},
+				Title:  "Make the declaration an active lock, which agents may then hold",
+			},
+		})
 	}
-	if len(waiting) == 0 {
+	if len(items) == 0 {
 		return nil
 	}
-	card := attnCard{
-		Kind: needLocks, Sev: "warn", Icon: "git-branch", Count: len(waiting), Blocking: true,
-		Title: plural(len(waiting), "lock declaration waits for you", "lock declarations wait for you"),
+	return []attnCard{itemized(attnCard{
+		Kind: needLocks, Sev: "warn", Icon: "git-branch",
+		Title: plural(len(items), "lock declaration waits for you", "lock declarations wait for you"),
+		Sub:   "approve or discard each on Locks",
 		Href:  "/console/locks",
-	}
-	if len(waiting) > 1 {
-		card.Sub = "approve or discard each on Locks"
-		return []attnCard{card}
-	}
-	l := waiting[0]
-	card.Sub = l.Title()
-	if l.Account != "" {
-		card.Sub += " · declared by " + l.Account
-	}
-	card.Sub += " " + agoPhrase(l.CreatedAt)
-	card.Href = "/console/locks/" + url.PathEscape(l.ID)
-	card.Action = &needAction{
-		Label: "Approve", Icon: "check", Post: "/console/locks/" + url.PathEscape(l.ID) + "/approve",
-		Fields: []needField{{"next", next}},
-		Title:  "Make the declaration an active lock, which agents may then hold",
-	}
-	return []attnCard{card}
+	}, items)}
 }
 
 // needOpenGates is the open gates: the gates and the steps whose own gate is
-// open, that wait on the owner, as one item (one alone is marked as handled
-// inline), then those waiting on anyone else, named. A step that waits only
-// because a gate blocks it is counted through that gate.
+// open, that wait on the owner, each a card of its own (gateItem), the one
+// that has waited longest first; then those waiting on anyone else, named,
+// as one line that opens the one gate, or the Tasks list's Waiting on
+// others with plan steps shown, where the owner can still mark any of them
+// as handled. A step that waits only because a gate blocks it is counted
+// through that gate.
 func (s *Service) needOpenGates(ctx context.Context, next string) []attnCard {
 	db := s.db(ctx)
 	gates, err := store.AllGateTasks(ctx, db)
@@ -326,38 +509,24 @@ func (s *Service) needOpenGates(ctx context.Context, next string) []attnCard {
 	}
 	var out []attnCard
 	if len(mine) > 0 {
-		oldest := mine[0]
-		for _, t := range mine[1:] {
-			if t.CreatedAt.Before(oldest.CreatedAt) {
-				oldest = t
-			}
+		slices.SortStableFunc(mine, func(a, b core.Task) int { return a.CreatedAt.Compare(b.CreatedAt) })
+		items := make([]attnCard, 0, len(mine))
+		for _, t := range mine {
+			items = append(items, gateItem(t, next))
 		}
-		card := attnCard{
-			Kind: needGates, Sev: "warn", Icon: "flag", Count: len(mine), Blocking: true,
+		out = append(out, itemized(attnCard{
+			Kind: needGates, Sev: "warn", Icon: "flag",
 			Title: plural(len(mine), "gate waits on you", "gates wait on you"),
-			Sub:   "oldest: " + shownTitle(oldest.Title) + " · " + agoPhrase(oldest.CreatedAt),
+			Sub:   "oldest: " + shownTitle(mine[0].Title) + " · " + agoPhrase(mine[0].CreatedAt),
 			Href:  "/console/tasks",
-		}
-		if len(mine) == 1 {
-			card.Sub = shownTitle(oldest.Title)
-			if oldest.Gate.What != "" {
-				card.Sub += ": " + oldest.Gate.What
-			}
-			card.Href = "/console/tasks/" + url.PathEscape(oldest.ID)
-			card.Action = &needAction{
-				Label: "Mark as handled", Icon: "check", Post: "/console/tasks/" + url.PathEscape(oldest.ID) + "/gate/clear",
-				Fields: []needField{{"next", next}},
-				Title:  "The gate is cleared: what waits on it goes ahead once nothing else blocks it",
-			}
-		}
-		out = append(out, card)
+		}, items))
 	}
 	if len(others) > 0 {
 		card := attnCard{
-			Kind: needGatesOthers, Sev: "info", Icon: "flag", Count: len(others), Blocking: true,
+			Kind: needGatesOthers, Sev: "info", Icon: "flag", Count: len(others),
 			Title: plural(len(others), "gate waits on ", "gates wait on ") + gateHolders(others),
 			Sub:   "the work behind them waits until they are handled",
-			Href:  "/console/tasks",
+			Href:  "/console/tasks?steps=1#" + taskGroupID(taskGroupWaiting),
 		}
 		if len(others) == 1 {
 			card.Sub = shownTitle(others[0].Title)
@@ -366,6 +535,36 @@ func (s *Service) needOpenGates(ctx context.Context, next string) []attnCard {
 		out = append(out, card)
 	}
 	return out
+}
+
+// gateItem is one gate waiting on the owner, as a card: the task, what it
+// waits for, and Mark as handled. A gate that asks a question (its
+// Decision) is drawn as that question, with a field for the answer beside
+// the action; the answer posts as the gate's note, which the waiting agent
+// reads. A gate that asks none keeps the one-click action.
+func gateItem(t core.Task, next string) attnCard {
+	item := attnCard{
+		ID: t.ID, Title: shownTitle(t.Title), Sub: "waits on you",
+		Href:     "/console/tasks/" + url.PathEscape(t.ID),
+		Question: strings.Join(strings.Fields(t.Gate.Decision), " "),
+		Action: &needAction{
+			Label: "Mark as handled", Icon: "check", Post: "/console/tasks/" + url.PathEscape(t.ID) + "/gate/clear",
+			Fields: []needField{{"next", next}},
+			Title:  "The gate is cleared: what waits on it goes ahead once nothing else blocks it",
+		},
+	}
+	if t.Gate.What != "" {
+		item.Sub += ": " + t.Gate.What
+	}
+	if item.Question != "" {
+		item.Action.Answer = &needAnswer{
+			Name: "note", Max: gateAnswerMax,
+			Label:       "Your answer to: " + item.Question,
+			Placeholder: "Your answer: the agent reads it",
+		}
+		item.Action.Title = "The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it"
+	}
+	return item
 }
 
 // gateHoldersNamed is how many holders the others card names before it
@@ -410,97 +609,99 @@ func gateHolders(gates []core.Task) string {
 }
 
 // needPlanApprovals is the captured Claude Code plans presented and awaiting
-// the owner's approval (the board's count: plan-status presented). One alone
-// is approved inline.
+// the owner's approval (the board's count: plan-status presented), each
+// approved on its own card.
 func (s *Service) needPlanApprovals(ctx context.Context, next string) []attnCard {
 	captures, err := store.NotesByTag(ctx, s.db(ctx), "", plans.TagPlan)
 	if err != nil {
 		s.logger.Warn("console: plans awaiting approval for the needs strip", "error", err)
 		return nil
 	}
-	var waiting []core.Note
+	var (
+		items []attnCard
+		slugs []string
+	)
 	for _, n := range captures {
-		if planAwaitsApproval(n) {
-			waiting = append(waiting, n)
+		if !planAwaitsApproval(n) {
+			continue
 		}
+		slug := plans.SlugFromTags(n.Tags)
+		slugs = append(slugs, "plan:"+slug)
+		sub := "awaits your approval"
+		if n.Project != "" {
+			sub += " · in " + n.Project
+		}
+		items = append(items, attnCard{
+			ID: n.ID, Title: "plan:" + slug, Sub: sub + " · presented " + agoPhrase(n.Updated),
+			Href: planHref(n.Project, slug),
+			Action: &needAction{
+				Label: "Approve", Icon: "check", Post: planApproveHref(n.Project, slug),
+				Fields: []needField{{"next", next}},
+				Title:  "Approve the plan, as Claude Code's approval would, and create its tracking task",
+			},
+		})
 	}
-	if len(waiting) == 0 {
+	if len(items) == 0 {
 		return nil
 	}
-	card := attnCard{
-		Kind: needPlans, Sev: "warn", Icon: "map", Count: len(waiting), Blocking: true,
-		Title: plural(len(waiting), "plan awaits your approval", "plans await your approval"),
+	return []attnCard{itemized(attnCard{
+		Kind: needPlans, Sev: "warn", Icon: "map",
+		Title: plural(len(items), "plan awaits your approval", "plans await your approval"),
+		Sub:   approval.JoinAnd(slugs),
 		Href:  "/console/plans",
-	}
-	if len(waiting) > 1 {
-		var slugs []string
-		for _, n := range waiting {
-			slugs = append(slugs, "plan:"+plans.SlugFromTags(n.Tags))
-		}
-		card.Sub = approval.JoinAnd(slugs)
-		return []attnCard{card}
-	}
-	n := waiting[0]
-	slug := plans.SlugFromTags(n.Tags)
-	card.Sub = "plan:" + slug
-	if n.Project != "" {
-		card.Sub += " in " + n.Project
-	}
-	card.Sub += " · presented " + agoPhrase(n.Updated)
-	card.Href = planHref(n.Project, slug)
-	card.Action = &needAction{
-		Label: "Approve", Icon: "check", Post: planApproveHref(n.Project, slug),
-		Fields: []needField{{"next", next}},
-		Title:  "Approve the plan, as Claude Code's approval would, and create its tracking task",
-	}
-	return []attnCard{card}
+	}, items)}
 }
 
 // needClaims is the in-progress work no live agent carries, from Now's loose
-// ends: the lapsed claims, then the claimless starts. Neither has a live
-// holder to interrupt, so one alone is released inline without a confirm,
-// Now's rule; a live claim whose holder went quiet is not an item.
+// ends: the lapsed claims, then the claimless starts, each released on its
+// own card. Neither has a live holder to interrupt, so the release takes no
+// confirm, Now's rule; a live claim whose holder went quiet is not an item.
+// The rest of a group is on the Tasks list, which every level offers and
+// where Needs you holds each with its Release claim.
 func needClaims(loose []nowLooseVM, next string) []attnCard {
-	var lapsed, claimless []nowLooseVM
+	var lapsed, claimless []attnCard
 	for _, l := range loose {
-		switch l.State {
-		case "lapsed":
-			lapsed = append(lapsed, l)
-		case "claimless":
-			claimless = append(claimless, l)
-		}
-	}
-	var out []attnCard
-	build := func(rows []nowLooseVM, kind, sev, one, many, sub string) {
-		if len(rows) == 0 {
-			return
-		}
-		card := attnCard{
-			Kind: kind, Sev: sev, Icon: "timer", Count: len(rows), Blocking: true,
-			Title: plural(len(rows), one, many), Sub: sub, Href: "/console/now",
-		}
-		if len(rows) == 1 {
-			l := rows[0]
-			card.Sub = shownTitle(l.Title)
-			if l.LapsedAt != nil {
-				card.Sub += " · lapsed " + agoPhrase(*l.LapsedAt)
-			}
-			if l.Holder != "" {
-				card.Sub += " · claimed by " + l.Holder
-			}
-			card.Href = "/console/tasks/" + url.PathEscape(l.ID)
-			card.Action = &needAction{
+		item := attnCard{
+			ID: l.ID, Title: shownTitle(l.Title),
+			Href: "/console/tasks/" + url.PathEscape(l.ID),
+			Action: &needAction{
 				Label: "Release claim", Icon: "undo-2", Post: "/console/tasks/" + url.PathEscape(l.ID) + "/release",
 				Fields: []needField{{"next", next}},
 				Title:  "No live agent holds it: the task reopens for any agent to claim",
-			}
+			},
 		}
-		out = append(out, card)
+		switch l.State {
+		case "lapsed":
+			item.Sub = "claim lapsed"
+			if l.LapsedAt != nil {
+				item.Sub += " " + agoPhrase(*l.LapsedAt)
+			}
+			if l.Holder != "" {
+				item.Sub += " · claimed by " + l.Holder
+			}
+			lapsed = append(lapsed, item)
+		case "claimless":
+			item.Sub = "in progress with no claim"
+			claimless = append(claimless, item)
+		}
 	}
-	build(lapsed, needLapsed, "danger", "claim lapsed", "claims lapsed",
-		"their holders' leases ran out mid-task: release them, or let an agent reclaim them")
-	build(claimless, needUnclaimed, "warn", "task in progress with no claim", "tasks in progress with no claim",
-		"marked in progress without a claim: release them so an agent can take them")
+	var out []attnCard
+	if len(lapsed) > 0 {
+		out = append(out, itemized(attnCard{
+			Kind: needLapsed, Sev: "danger", Icon: "timer",
+			Title: plural(len(lapsed), "claim lapsed", "claims lapsed"),
+			Sub:   "their holders' leases ran out mid-task: release them, or let an agent reclaim them",
+			Href:  "/console/tasks",
+		}, lapsed))
+	}
+	if len(claimless) > 0 {
+		out = append(out, itemized(attnCard{
+			Kind: needUnclaimed, Sev: "warn", Icon: "timer",
+			Title: plural(len(claimless), "task in progress with no claim", "tasks in progress with no claim"),
+			Sub:   "marked in progress without a claim: release them so an agent can take them",
+			Href:  "/console/tasks",
+		}, claimless))
+	}
 	return out
 }
 
@@ -607,6 +808,10 @@ func (s *Service) needBackup(now time.Time) []attnCard {
 // apply applied, memories going stale, and momentum's finish lines.
 func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 	var out []attnCard
+	// The memories a pending proposal already acts on: the stale line says
+	// how many of its memories are among them, so the two lines are never
+	// read as two piles of work.
+	proposed := map[string]bool{}
 	if in.pending > 0 {
 		sub := "waiting for review"
 		// The oldest pending proposal is what makes the queue feel stale, and
@@ -616,6 +821,11 @@ func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 			s.logger.Warn("console: pending proposals for the needs strip", "error", err)
 		} else if len(props) > 0 {
 			sub = "oldest " + ago(props[len(props)-1].CreatedAt) + " · merges, retirements, and digests"
+			for _, p := range props {
+				for _, id := range proposalMemoryIDs(p) {
+					proposed[id] = true
+				}
+			}
 		}
 		out = append(out, attnCard{
 			Kind: needProposals, Sev: "warn", Icon: "sprout", Count: in.pending,
@@ -633,7 +843,7 @@ func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 		out = append(out, attnCard{
 			Kind: needStale, Sev: "info", Icon: "timer", Count: in.staleUnseen,
 			Title: plural(in.staleUnseen, "memory going stale", "memories going stale"),
-			Sub:   "no update, injection, or read in " + strconv.Itoa(in.staleDays) + "d · consider retiring",
+			Sub:   "no update, injection, or read in " + strconv.Itoa(in.staleDays) + "d · " + s.staleNext(ctx, in, proposed),
 			Href:  "/console/retrieval#retrieval-pressure-title",
 		})
 	}
@@ -646,7 +856,7 @@ func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 	}
 	for _, p := range finish {
 		out = append(out, attnCard{
-			Kind: needFinishLine, Sev: "ok", Icon: "flag", Count: p.StepsLeft(),
+			Kind: needFinishLine, Sev: "ok", Icon: "flag", Count: p.StepsLeft(), ID: planAnchor(p.Project, p.Slug),
 			Title: p.Slug + ": " + p.FinishLinePhrase(),
 			Sub:   "left: " + shownTitle(strings.Join(p.Remaining, " · ")),
 			Href:  planHref(p.Project, p.Slug),
@@ -654,6 +864,36 @@ func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 		})
 	}
 	return out
+}
+
+// staleNext is what the stale line says to do. Its count is Retrieval's
+// rows and stays so; when a pending gardener proposal already acts on some
+// of those memories (proposed, by memory id), the line says how many, so
+// they are not taken for work beyond the proposals line. A failed read
+// costs that count, never the line.
+func (s *Service) staleNext(ctx context.Context, in needsInput, proposed map[string]bool) string {
+	const retire = "consider retiring"
+	if len(proposed) == 0 {
+		return retire
+	}
+	stale, err := store.StaleMemories(ctx, s.db(ctx), staleCutoff(in.now, in.staleDays))
+	if err != nil {
+		s.logger.Warn("console: stale memories for the needs strip", "error", err)
+		return retire
+	}
+	n := 0
+	for _, m := range stale {
+		if proposed[m.ID] {
+			n++
+		}
+	}
+	switch {
+	case n == 0:
+		return retire
+	case n == len(stale):
+		return "a gardener proposal already waits for each"
+	}
+	return plural(n, "already has a gardener proposal", "already have a gardener proposal")
 }
 
 // ownerNext resolves where an owner's action returns when its form named a

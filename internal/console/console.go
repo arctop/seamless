@@ -1067,8 +1067,9 @@ type overviewData struct {
 	// judged vitals. Each list is empty rather than zero-filled when its bucket
 	// is empty, so the template can drop the whole strip.
 	Attention []attnCard
-	// NeedsTotal is the strip's head, the items its cards stand for, and
-	// NeedsTip says what it adds up (needsTotal).
+	// NeedsTotal is the strip's head: how many things an agent or a plan
+	// waits on the owner for, the Blocking cards' counts added up. NeedsTip
+	// says what is counted (needsTotal). To tend is never in it.
 	NeedsTotal int
 	NeedsTip   string      `json:"-"`
 	Motion     *workMotion `json:",omitempty"`
@@ -1706,16 +1707,20 @@ func sumValues(m map[string]int) int {
 	return total
 }
 
-// navCounts fills the sidebar badges (plan:console-ux-pass UX 13): the queues
-// that wait on the owner, and the live-agent pulse. No inventory total is a
-// badge; those stay on the Overview and in each screen's head.
+// navCounts fills the sidebar badges (plan:console-ux-pass UX 13,
+// plan:console-next H1): the queues an agent or a plan waits on the owner
+// for, the two housekeeping sizes (the gardener's proposals, the mishaps to
+// review), and the live-agent pulse. No inventory total is a badge; those
+// stay on the Overview and in each screen's head.
 //
-// Each queue counts what the Overview's matching needs item counts
-// (needs.go), from the same rows and through the same predicates
+// Each badge counts what the Overview's matching needs cards count
+// (needs.go: needBadges names each queue's kinds, needTendBadges each
+// housekeeping size's), from the same rows and through the same predicates
 // (ownerGateOpen, looseClaim, planAwaitsApproval, unreviewedMishaps), without
-// building the items: the sidebar is drawn on every page and every live
-// refresh. The Tasks badge is the sum of three items: the gates waiting on
-// the owner, the lapsed claims and the claimless starts.
+// building the cards: the sidebar is drawn on every page and every live
+// refresh. So the queues add up to the Overview's head. The Tasks badge is
+// the sum of three kinds: the gates waiting on the owner, the lapsed claims
+// and the claimless starts.
 //
 // Every read goes through the request's handle, so a locked project's gates,
 // claims, plans, proposals and mishaps are absent from the read itself. A badge whose
@@ -1866,13 +1871,13 @@ func planAwaitsApproval(n core.Note) bool {
 type navCounts struct {
 	Now       int // pulse: live agents right now
 	Tasks     int // queue: gates waiting on the owner, lapsed claims and claimless starts
-	Proposals int // queue: gardener proposals waiting for review
+	Proposals int // tend: gardener proposals waiting for review
 	Plans     int // queue: captured plans awaiting the owner's approval
 	Held      int // queue: writes held for the owner (write screening, or restricted accounts' proposals)
 	Access    int // queue: access requests waiting (only while a project is locked or read grants are on)
 	Warrants  int // queue: warrants waiting for the owner's signature (only under peer_auth, with the feature on)
 	Locks     int // queue: repo lock declarations waiting for the owner
-	Mishaps   int // queue: agent-reported mishaps since the owner last marked them reviewed
+	Mishaps   int // tend: agent-reported mishaps since the owner last marked them reviewed
 	Labs      int // the Settings feature card's data line only
 	Trials    int // the Settings feature card's data line only
 }

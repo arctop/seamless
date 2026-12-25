@@ -309,7 +309,7 @@ func TestOverview_MishapCardOpensTheMishapsScreen(t *testing.T) {
 	db, mux := newConsole(t)
 	seedMishapFleet(t, db)
 	body := getHTMLBody(t, mux, "/console/")
-	require.Contains(t, body, `<div class="ov2-attn-card" data-sev="danger" data-need="mishaps">`)
+	require.Contains(t, body, `<div class="ov2-attn-line" id="need-mishaps" data-sev="danger" data-need="mishaps">`)
 	require.Contains(t, body, `<a class="ov2-attn-main" href="/console/mishaps">`)
 	require.Contains(t, body, "6 mishaps to review", "every report, the nine-day-old one included")
 	require.Contains(t, body, "latest shell-trap ")
@@ -345,8 +345,9 @@ func TestEventSummary_MishapType(t *testing.T) {
 }
 
 // The screen is a sidebar row under Live (plan:console-ux-pass UX 14), at
-// Basic like the card that links to it, with a queue badge: the palette reads
-// it from the sidebar, so it is no longer a Jump to row of its own.
+// Basic like the line that links to it, with a badge that is its own size
+// and never a queue (plan:console-next H1): the palette reads it from the
+// sidebar, so it is no longer a Jump to row of its own.
 func TestMishapsScreen_Registered(t *testing.T) {
 	sc, ok := screenByID("mishaps")
 	require.True(t, ok)
@@ -357,7 +358,7 @@ func TestMishapsScreen_Registered(t *testing.T) {
 	require.Equal(t, mishapsPath, sc.Href)
 	require.Empty(t, sc.Feature)
 	require.Equal(t, "mishaps", sc.Badge)
-	require.Equal(t, badgeQueue, sc.BadgeKind)
+	require.Equal(t, badgeTend, sc.BadgeKind)
 
 	_, mux := newConsoleLevel(t, config.Features{}, "basic")
 	page := getHTMLBody(t, mux, "/console/memories")

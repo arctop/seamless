@@ -1,6 +1,11 @@
 {{define "content"}}
 {{with .Data}}
-<div class="overview-page" data-overview>
+{{/* The page's root carries an id: an owner action lands with its notice
+     drawn ahead of this element, and the morph matches a keyed element by
+     its id, so it puts the notice in beside the page. Unkeyed, the page was
+     morphed into the notice and built again, which dropped what the owner
+     had typed into a gate's answer field. */}}
+<div class="overview-page" data-overview id="overview-page">
 
   {{/* .topbar carries the live pill the SSE refresher toggles (layout.html
        queries `.topbar .live`); keep both classes together if this moves. */}}
@@ -84,46 +89,66 @@
   </section>
   {{end}}
 
-  {{/* What needs you (needs.go): one item per thing that waits on the owner,
-       most urgent first -- what an agent is blocked on right now, then the
-       owner's queues, then the knowledge queue. Each is a sentence, a count
-       and a link (plain text where the level hides the screen), and, where one
-       action settles it, that action: a form posting to the route the item's
-       own screen posts to, with next back here at #needs, so the shared
-       in-place path follows it and the strip morphs without a reload. The
-       head's number is the items the cards stand for, not the cards
-       (needsTotal): 36 gates waiting are 36.
+  {{/* What needs you (needs.go), lane by lane. Waiting on you is what an
+       agent or a plan waits on the owner for: one card per thing, each with
+       its own action -- a form posting to the route the thing's own screen
+       posts to, with next back here at #needs, so the shared in-place path
+       follows it and the strip morphs without a reload. A gate is drawn as
+       its question, with a field for the answer beside Mark as handled: the
+       field posts as the gate's note, and keeps what was typed through a
+       live refresh (data-live-skip, keyed by the task). The head's number
+       counts this lane and nothing else (needsTotal). Waiting on others is
+       the gates on someone else, one line. To tend is the owner's upkeep,
+       one quiet line each with its own size. Neither is counted.
 
-       One scroll-snap rail, never a wrapping grid: a second ragged row would
-       push the work below the fold. The chevrons ship hidden; the page script
-       reveals them only while the rail overflows and re-syncs after every live
-       morph, which resets attributes to what is rendered here. */}}
+       The lanes wrap, so nothing waits out of sight to the side. While
+       Waiting on you runs past one row, To tend keeps its first lines (the
+       danger ones lead) and folds the rest behind Show all, a details
+       element: no script, and the morph leaves its open state alone. Every
+       card and line carries an id (its kind, then its thing's id): the live
+       morph matches by id, so it updates the card it means. */}}
   {{if .Attention}}
   <section class="ov2-attn" id="needs" aria-label="Needs you">
+    {{- $strip := .Needs}}
     <header class="ov2-attn-head">
       <span class="ov2-attn-label">Needs you{{if .NeedsTotal}}<strong title="{{.NeedsTip}}">{{compactNum .NeedsTotal}}</strong>{{end}}</span>
-      <span class="ov2-attn-nav" hidden>
-        <button type="button" class="ov2-attn-btn" data-attn-prev aria-label="Scroll to earlier cards">{{icon "chevron-left"}}</button>
-        <button type="button" class="ov2-attn-btn" data-attn-next aria-label="Scroll to later cards">{{icon "chevron-right"}}</button>
-      </span>
+      <span class="ov2-attn-lane">{{if $strip.Waiting}}Waiting on you{{else}}Nothing waits on you{{end}}</span>
     </header>
-    <div class="ov2-attn-rail" data-attn-rail>
-      {{range .Attention}}
-      <div class="ov2-attn-card" data-sev="{{.Sev}}" data-need="{{.Kind}}"{{if .Blocking}} data-blocking{{end}}>
-        {{if .Linked}}<a class="ov2-attn-main" href="{{.Href}}">{{else}}<span class="ov2-attn-main">{{end}}
-          <span class="ov2-attn-ico">{{icon .Icon}}</span>
-          <span class="ov2-attn-copy"><strong title="{{.Title}}">{{.Title}}</strong><span title="{{.Sub}}">{{.Sub}}</span>{{.Bar}}</span>
-          {{if .Linked}}{{icon "arrow-right"}}{{end}}
-        {{if .Linked}}</a>{{else}}</span>{{end}}
-        {{with .Action}}
+    {{- with $strip.Waiting}}
+    <div class="ov2-attn-waiting" data-need-lane="waiting">
+      {{- range $card := .}}
+      <div class="ov2-attn-card" id="need-{{.Kind}}{{with .ID}}-{{.}}{{end}}" data-sev="{{.Sev}}" data-need="{{.Kind}}" data-blocking>
+        {{template "need-main" .}}
+        {{- with .Action}}
         <form class="ov2-attn-act" method="post" action="{{.Post}}">
           {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+          {{- with .Answer}}
+          <input class="ov2-attn-answer" id="need-answer-{{$card.ID}}" type="text" name="{{.Name}}" maxlength="{{.Max}}" autocomplete="off" data-live-skip placeholder="{{.Placeholder}}" aria-label="{{.Label}}">
+          {{- end}}
           <button class="btn small" type="submit" data-need-act{{with .Title}} title="{{.}}"{{end}}{{with .Confirm}} data-confirm="{{.}}"{{end}}{{with .ConfirmLabel}} data-confirm-label="{{.}}"{{end}}>{{icon .Icon}}{{.Label}}</button>
         </form>
-        {{end}}
+        {{- end}}
       </div>
-      {{end}}
+      {{- end}}
     </div>
+    {{- end}}
+    {{- with $strip.Others}}
+    <div class="ov2-attn-head ov2-attn-lane-head"><span class="ov2-attn-lane">Waiting on others</span><span class="ov2-attn-note">not counted</span></div>
+    <div class="ov2-attn-lines" data-need-lane="others">{{template "need-lines" .}}
+    </div>
+    {{- end}}
+    {{- if $strip.Tend}}
+    <div class="ov2-attn-head ov2-attn-lane-head"><span class="ov2-attn-lane">To tend</span><span class="ov2-attn-note">not counted</span></div>
+    <div class="ov2-attn-lines" data-need-lane="tend">{{template "need-lines" $strip.Tend}}
+    </div>
+    {{- with $strip.TendFolded}}
+    <details class="ov2-attn-fold" id="needs-tend-more">
+      <summary><span class="ov2-attn-fold-closed">Show all {{$strip.TendTotal}}</span><span class="ov2-attn-fold-open">Show fewer</span></summary>
+      <div class="ov2-attn-lines" data-need-lane="tend">{{template "need-lines" .}}
+      </div>
+    </details>
+    {{- end}}
+    {{- end}}
   </section>
   {{end}}
 
@@ -410,6 +435,21 @@
 {{end}}
 {{end}}
 
+{{/* A needs card's reading part, in either lane: its icon, its sentence and
+     what it says under it, a gate's question in the asking agent's words,
+     and the finish line's bar; a link where the level offers the screen,
+     plain text where it does not. */}}
+{{define "need-main"}}{{if .Linked}}<a class="ov2-attn-main" href="{{.Href}}">{{else}}<span class="ov2-attn-main">{{end}}
+          <span class="ov2-attn-ico">{{icon .Icon}}</span>
+          <span class="ov2-attn-copy"><strong title="{{.Title}}">{{.Title}}</strong><span title="{{.Sub}}">{{.Sub}}</span>{{with .Question}}<q class="ov2-attn-q" title="{{.}}">{{.}}</q>{{end}}{{.Bar}}</span>
+          {{if .Linked}}{{icon "arrow-right"}}{{end}}
+        {{if .Linked}}</a>{{else}}</span>{{end}}{{end}}
+
+{{/* A lane's quiet lines: one per card, keyed like the cards. */}}
+{{define "need-lines"}}{{range .}}
+      <div class="ov2-attn-line" id="need-{{.Kind}}{{with .ID}}-{{.}}{{end}}" data-sev="{{.Sev}}" data-need="{{.Kind}}">{{template "need-main" .}}</div>
+{{- end}}{{end}}
+
 {{/* The health strip's facts, each a link to where it is explained. Its dot is
      "fine" or "look here" -- never a number the owner has to judge. */}}
 {{define "overview-health"}}{{range $i, $f := .}}{{if $i}}<span class="ov-health-sep" aria-hidden="true">&middot;</span>{{end}}<a class="ov-health-fact"{{with .Tone}} data-tone="{{.}}"{{end}} href="{{.Href}}"{{with .Title}} title="{{.}}"{{end}}>{{icon .Icon}}<span>{{.Text}}</span></a>{{end}}{{end}}
@@ -418,50 +458,6 @@
 <script>
 (function () {
   'use strict';
-  /* The attention rail scrolls natively (snap points, touch, focus). This only
-     drives the chevrons and hides them while every card fits. All state lives
-     in the scroll position or is recomputed by sync(): the live morph resets
-     hidden/disabled to their server-rendered defaults, so nothing here may
-     depend on an attribute surviving a refresh. Listeners are delegated to the
-     document because the morph can replace the rail's nodes. */
-  function parts() {
-    var rail = document.querySelector('[data-attn-rail]');
-    if (!rail) return null;
-    var sec = rail.closest('.ov2-attn');
-    return {
-      rail: rail,
-      nav: sec && sec.querySelector('.ov2-attn-nav'),
-      prev: sec && sec.querySelector('[data-attn-prev]'),
-      next: sec && sec.querySelector('[data-attn-next]')
-    };
-  }
-  function sync() {
-    var p = parts();
-    if (!p || !p.nav) return;
-    var overflow = p.rail.scrollWidth - p.rail.clientWidth > 4;
-    p.nav.hidden = !overflow;
-    if (!overflow) return;
-    if (p.prev) p.prev.disabled = p.rail.scrollLeft <= 2;
-    if (p.next) p.next.disabled = p.rail.scrollLeft >= p.rail.scrollWidth - p.rail.clientWidth - 2;
-  }
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest && e.target.closest('[data-attn-prev], [data-attn-next]');
-    if (!btn) return;
-    var p = parts();
-    if (!p) return;
-    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var dir = btn.hasAttribute('data-attn-next') ? 1 : -1;
-    p.rail.scrollBy({ left: dir * Math.max(p.rail.clientWidth * 0.9, 200), behavior: reduce ? 'auto' : 'smooth' });
-  });
-  /* scroll does not bubble; capture catches the rail's own scrolls. */
-  document.addEventListener('scroll', function (e) {
-    if (e.target && e.target.nodeType === 1 && e.target.hasAttribute('data-attn-rail')) sync();
-  }, true);
-  window.addEventListener('resize', sync);
-  window.addEventListener('load', sync);
-  document.addEventListener('seam:content-updated', sync);
-  sync();
-
   /* The sky folds per browser. The fold is an attribute on the root, set
      before paint by layout.html's head script, so the live morph (which
      only touches .main) never undoes it; the button's aria-expanded is

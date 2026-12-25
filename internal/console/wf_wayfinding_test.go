@@ -183,7 +183,7 @@ func TestWfMishapsBadge_FollowsTheReviewedStamp(t *testing.T) {
 	require.NotContains(t, sbNav(t, page), "data-waiting")
 
 	ndMishap(t, c.db, "example-ops", "shell-trap: a bare == died", now.Add(-3*time.Hour))
-	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 1}, badge(), "before the first review every report counts")
+	require.Equal(t, sbBadge{Drawn: true, Kind: "tend", Count: 1}, badge(), "before the first review every report counts")
 	_, err := store.MarkMishapsReviewed(ctx, c.db, now.Add(-2*time.Hour))
 	require.NoError(t, err)
 	require.False(t, badge().Drawn, "a report before the stamp is not counted")
@@ -191,11 +191,11 @@ func TestWfMishapsBadge_FollowsTheReviewedStamp(t *testing.T) {
 
 	ndMishap(t, c.db, "example-ops", "wrong-target: the live config", now.Add(-time.Hour))
 	ndMishap(t, c.db, "", "other: a global one", now.Add(-30*time.Minute))
-	require.Equal(t, sbBadge{Drawn: true, Kind: "queue", Count: 2}, badge(), "the reports after the stamp")
+	require.Equal(t, sbBadge{Drawn: true, Kind: "tend", Count: 2}, badge(), "the reports after the stamp")
 	require.Equal(t, item(), badge().Count, "the badge is the Overview's mishap item")
 	page = sbPage(t, c.mux, "/console/memories")
-	require.Contains(t, sbNav(t, page), "data-waiting", "a queue with something in it marks the nav")
-	require.Regexp(t, `href="/console/mishaps"[^>]*>.*?<span class="count" data-badge="queue" title="Mishaps reported since you last marked them reviewed">2</span>`,
+	require.NotContains(t, sbNav(t, page), "data-waiting", "no agent waits on a review: reports to tend do not mark the nav")
+	require.Regexp(t, `href="/console/mishaps"[^>]*>.*?<span class="count" data-badge="tend" title="Mishaps reported since you last marked them reviewed">2</span>`,
 		sbNav(t, page))
 
 	rr := ndPost(c.mux, "/console/mishaps/reviewed", url.Values{"through": {core.FormatTime(now)}}, false)

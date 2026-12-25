@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -168,6 +167,14 @@ func ndCard(t *testing.T, cards []attnCard, kind string) attnCard {
 	return cards[i]
 }
 
+// ndItem is the one thing a kind's group stands for, as its own card.
+func ndItem(t *testing.T, cards []attnCard, kind string) attnCard {
+	t.Helper()
+	group := ndCard(t, cards, kind)
+	require.Len(t, group.Items, 1, "%s stands for one thing", kind)
+	return group.Items[0]
+}
+
 // ndPost posts a form as the owner's browser does: the cookie, the
 // same-origin fetch header, and X-Seam-Follow when follow (navigation.js).
 func ndPost(mux *http.ServeMux, path string, form url.Values, follow bool) *httptest.ResponseRecorder {
@@ -246,10 +253,10 @@ func ndFixture(t *testing.T, c *ndConsole) ndSeeded {
 // ndAllOn is every feature the strip reads.
 var ndAllOn = config.Features{Screening: true, RepoLocks: true}
 
-// The strip lists every kind of item in its one order -- what an agent is
-// blocked on first, then the owner's queues, then the knowledge queue -- each
-// a sentence with its true count, a link and, where one step settles it, that
-// step.
+// The model lists every kind in its one order -- what an agent or a plan
+// waits on the owner for first, then the owner's queues, then the knowledge
+// queue -- each group a sentence with its true count and a link, and each
+// thing a group can name a card of its own with the step that settles it.
 func TestNdStrip_OrdersWhatNeedsYou(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	s := ndFixture(t, c)
@@ -262,36 +269,59 @@ func TestNdStrip_OrdersWhatNeedsYou(t *testing.T) {
 	require.Equal(t, []string{needHeld, needLocks, needGates, needGatesOthers, needPlans, needLapsed, needUnclaimed,
 		needMishaps, needUpdates, needBackups, needProposals, needFinishLine}, ndKinds(ov.Attention))
 
-	gate := ndCard(t, ov.Attention, needGates)
-	require.Equal(t, "1 gate waits on you", gate.Title)
-	require.Equal(t, "Sign the vendor renewal: sign the renewal", gate.Sub)
+	gates := ndCard(t, ov.Attention, needGates)
+	require.Equal(t, "1 gate waits on you", gates.Title)
+	require.Equal(t, "/console/tasks/"+s.gateID, gates.Href, "a group of one links to that one")
+	require.True(t, gates.Blocking)
+	require.Nil(t, gates.Action, "the action is the thing's own, never the group's")
+	gate := ndItem(t, ov.Attention, needGates)
+	require.Equal(t, s.gateID, gate.ID)
+	require.Equal(t, "Sign the vendor renewal", gate.Title)
+	require.Equal(t, "waits on you: sign the renewal", gate.Sub, "who and what")
 	require.Equal(t, "/console/tasks/"+s.gateID, gate.Href)
 	require.Equal(t, "Mark as handled", gate.Action.Label)
 	require.Equal(t, "/console/tasks/"+s.gateID+"/gate/clear", gate.Action.Post)
-	require.True(t, gate.Blocking)
+	require.Empty(t, gate.Question)
+	require.Nil(t, gate.Action.Answer, "a gate that asks no question keeps the one-click action")
 	others := ndCard(t, ov.Attention, needGatesOthers)
 	require.Equal(t, "1 gate waits on reviewer:dana", others.Title)
+	require.Equal(t, "/console/tasks/"+s.otherGateID, others.Href, "the owner's own action on it is one click away")
 	require.Nil(t, others.Action, "a gate on someone else is theirs to clear")
+	require.Empty(t, others.Items)
+	require.False(t, others.Blocking, "it does not wait on the owner")
+	require.Equal(t, laneOthers, others.Lane)
 
 	plan := ndCard(t, ov.Attention, needPlans)
 	require.Equal(t, "1 plan awaits your approval", plan.Title)
-	require.Equal(t, "/console/plans/rate-limits/approve?project=example-ops", plan.Action.Post, "Approve names the capture's project")
 	require.Equal(t, "/console/plans/rate-limits?project=example-ops", plan.Href)
+	planItem := ndItem(t, ov.Attention, needPlans)
+	require.Equal(t, "plan:rate-limits", planItem.Title)
+	require.Contains(t, planItem.Sub, "awaits your approval · in example-ops · presented ")
+	require.Equal(t, "/console/plans/rate-limits/approve?project=example-ops", planItem.Action.Post, "Approve names the capture's project")
 	lapsed := ndCard(t, ov.Attention, needLapsed)
 	require.Equal(t, "1 claim lapsed", lapsed.Title)
 	require.Equal(t, "danger", lapsed.Sev)
-	require.Contains(t, lapsed.Sub, "Move the exporter · lapsed 20m ago · claimed by cc/nd-gone")
-	require.Equal(t, "/console/tasks/"+s.lapsedID+"/release", lapsed.Action.Post)
-	require.Empty(t, lapsed.Action.Confirm, "no live holder to interrupt: no confirm, Now's rule")
-	claimless := ndCard(t, ov.Attention, needUnclaimed)
+	lapsedItem := ndItem(t, ov.Attention, needLapsed)
+	require.Equal(t, "Move the exporter", lapsedItem.Title)
+	require.Equal(t, "claim lapsed 20m ago · claimed by cc/nd-gone", lapsedItem.Sub)
+	require.Equal(t, "danger", lapsedItem.Sev, "an item wears its group's tone")
+	require.Equal(t, "/console/tasks/"+s.lapsedID+"/release", lapsedItem.Action.Post)
+	require.Empty(t, lapsedItem.Action.Confirm, "no live holder to interrupt: no confirm, Now's rule")
+	claimless := ndItem(t, ov.Attention, needUnclaimed)
+	require.Equal(t, "in progress with no claim", claimless.Sub)
 	require.Equal(t, "/console/tasks/"+s.claimlessID+"/release", claimless.Action.Post)
-	lock := ndCard(t, ov.Attention, needLocks)
+	lock := ndItem(t, ov.Attention, needLocks)
+	require.Equal(t, s.lock.Title(), lock.Title)
+	require.Equal(t, "/console/locks/"+s.lock.ID, lock.Href)
 	require.Equal(t, "/console/locks/"+s.lock.ID+"/approve", lock.Action.Post)
-	require.Nil(t, ndCard(t, ov.Attention, needHeld).Action, "a held write is read before it is released")
+	held := ndCard(t, ov.Attention, needHeld)
+	require.Nil(t, held.Action, "a held write is read before it is released")
+	require.Empty(t, held.Items, "the held writes are counted, not named")
 
 	mishaps := ndCard(t, ov.Attention, needMishaps)
 	require.Equal(t, "1 mishap to review", mishaps.Title)
 	require.Equal(t, mishapsPath, mishaps.Href)
+	require.Equal(t, laneTend, mishaps.Lane)
 	up := ndCard(t, ov.Attention, needUpdates)
 	require.Equal(t, "danger", up.Sev)
 	require.Equal(t, "Automatic updates paused themselves", up.Title)
@@ -301,17 +331,25 @@ func TestNdStrip_OrdersWhatNeedsYou(t *testing.T) {
 	require.Equal(t, backupsSectionHref, bk.Href)
 
 	// Every inline action returns here, at the strip.
+	acts := 0
 	for _, card := range ov.Attention {
-		if card.Action != nil {
-			require.Equal(t, []needField{{"next", "/console/#needs"}}, card.Action.Fields, card.Kind)
+		for _, item := range card.Items {
+			if item.Action != nil {
+				require.Equal(t, []needField{{"next", "/console/#needs"}}, item.Action.Fields, item.Kind)
+				acts++
+			}
 		}
 	}
+	require.Equal(t, 5, acts, "the lock, the gate, the plan and both claims")
 
 	body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
-	require.Contains(t, body, `<div class="ov2-attn-card" data-sev="warn" data-need="gates" data-blocking>`)
+	require.Contains(t, body, `<div class="ov2-attn-card" id="need-gates-`+s.gateID+`" data-sev="warn" data-need="gates" data-blocking>`)
 	require.Contains(t, body, `<form class="ov2-attn-act" method="post" action="/console/tasks/`+s.gateID+`/gate/clear">`)
 	require.Contains(t, body, `<input type="hidden" name="next" value="/console/#needs">`)
-	require.Contains(t, body, `Needs you<strong title="11 items on 11 cards; plans near the finish line are not counted">11</strong>`, "the finish line is not counted")
+	require.Contains(t, body, `Needs you<strong title="Counts what an agent or a plan waits on you for: 1 write held for your review, `+
+		`1 lock declaration waits for you, 1 gate waits on you, 1 plan awaits your approval, 1 claim lapsed, `+
+		`1 task in progress with no claim. To tend is not counted.">6</strong>`,
+		"the gate on someone else, the mishap, the update, the backup, the proposal and the finish line are not counted")
 }
 
 // An item whose optional feature is off does not exist, and a strip with
@@ -331,12 +369,16 @@ func TestNdStrip_FeatureOffItemsDoNotExist(t *testing.T) {
 	require.NotContains(t, getHTMLBody(t, empty.mux, "/console/"), `id="needs"`)
 }
 
-// Several of a kind are one item with their count and a link to the list;
-// only one alone carries an inline action.
-func TestNdStrip_SeveralOfAKindIsOneItem(t *testing.T) {
+// Several of a kind are one group with their count and a link to the list,
+// and each of them still has its own card with its own action: the action
+// does not depend on how many wait beside it.
+func TestNdStrip_SeveralOfAKindKeepTheirOwnActions(t *testing.T) {
 	c := ndNew(t, "advanced", config.Features{})
-	for _, title := range []string{"first gate", "second gate"} {
-		ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: title, Kind: core.TaskKindGate, Gate: core.TaskGate{Who: "owner", What: "x"}})
+	now := time.Now().UTC()
+	var gateIDs []string
+	for i, title := range []string{"first gate", "second gate"} {
+		gateIDs = append(gateIDs, ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: title, Kind: core.TaskKindGate,
+			Gate: core.TaskGate{Who: "owner", What: "x"}, CreatedAt: now.Add(-time.Duration(10-i) * time.Hour)}))
 	}
 	// A step whose own gate waits on the owner counts; one that waits only
 	// on a gate it depends on is counted through that gate.
@@ -353,13 +395,28 @@ func TestNdStrip_SeveralOfAKindIsOneItem(t *testing.T) {
 	require.Equal(t, "3 gates wait on you", gates.Title)
 	require.Equal(t, "/console/tasks", gates.Href)
 	require.Nil(t, gates.Action)
+	var ids []string
+	for _, item := range gates.Items {
+		ids = append(ids, item.ID)
+		require.Equal(t, "/console/tasks/"+item.ID+"/gate/clear", item.Action.Post, "%s is marked as handled on its own card", item.Title)
+	}
+	require.Equal(t, append(gateIDs, step), ids, "the one that has waited longest first")
 	others := ndCard(t, ov.Attention, needGatesOthers)
 	require.Equal(t, "1 gate waits on hardware", others.Title, "the step behind it is not counted again")
 	plansCard := ndCard(t, ov.Attention, needPlans)
 	require.Equal(t, "2 plans await your approval", plansCard.Title, "a draft is not awaiting approval")
 	require.Equal(t, "/console/plans", plansCard.Href)
 	require.Nil(t, plansCard.Action)
-	_ = step
+	require.Len(t, plansCard.Items, 2)
+	for _, item := range plansCard.Items {
+		require.Equal(t, "Approve", item.Action.Label, item.Title)
+	}
+
+	body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
+	for _, id := range ids {
+		require.Contains(t, body, `<form class="ov2-attn-act" method="post" action="/console/tasks/`+id+`/gate/clear">`)
+	}
+	require.Equal(t, 2, strings.Count(body, `data-need="plan-approval" data-blocking>`), "a card per plan")
 }
 
 // An inline action settles its item: it posts to the item's own route with
@@ -399,7 +456,7 @@ func TestNdInlineActions_SettleTheirItem(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
-			card := ndCard(t, ndRead(t, c.mux).Attention, tc.kind)
+			card := ndItem(t, ndRead(t, c.mux).Attention, tc.kind)
 			rr := ndAct(t, c.mux, card)
 			require.Equal(t, http.StatusNoContent, rr.Code, rr.Body.String())
 			loc := rr.Header().Get("X-Seam-Location")
@@ -663,7 +720,7 @@ func TestNdLinks_NoneLeadsAboveTheLevel(t *testing.T) {
 			if lvl == levelBasic {
 				require.Contains(t, body, `<span class="ov2-attn-main">`)
 			}
-			require.Contains(t, body, "1 gate waits on you")
+			require.Contains(t, body, `<strong title="Sign the vendor renewal">Sign the vendor renewal</strong><span title="waits on you: sign the renewal">`)
 			require.Contains(t, body, `action="/console/tasks/`+s.gateID+`/gate/clear"`, "the inline action stays")
 			offer := regexp.MustCompile(`data-checkin-offer="([^"]*)"`).FindStringSubmatch(body)
 			require.NotNil(t, offer)
@@ -797,6 +854,13 @@ func TestNdItems_CarryAKindAndACount(t *testing.T) {
 		require.Contains(t, known, card.Kind)
 		require.Positive(t, card.Count, card.Kind)
 		require.True(t, strings.HasPrefix(card.Href, "/console/"), card.Kind)
+		require.Contains(t, []string{laneWaiting, laneOthers, laneTend}, card.Lane, card.Kind)
+		for _, item := range card.Items {
+			require.Equal(t, card.Kind, item.Kind)
+			require.Equal(t, 1, item.Count, "an item stands for one thing")
+			require.NotEmpty(t, item.ID, card.Kind)
+			require.True(t, strings.HasPrefix(item.Href, "/console/"), card.Kind)
+		}
 	}
 }
 
@@ -837,44 +901,4 @@ func TestNdReadyMore_SendsTheRestToTasks(t *testing.T) {
 	require.Contains(t, nowBody, `+2 more ready &middot; <a href="`+href+`">every ready task on Tasks</a>`)
 	scoped := getHTMLBody(t, c.mux, "/console/now?scope=example-ops")
 	require.Contains(t, scoped, `<a href="/console/tasks?project=example-ops&amp;ready=all&amp;steps=1">`, "a scoped Now keeps its project")
-}
-
-// The strip's head counts the items its cards stand for, not the cards: three
-// gates on the owner are three. A finish line is good news rather than
-// something waiting on the owner, so it is not counted, and a strip of finish
-// lines alone shows no number.
-func TestNdStrip_HeadCountsItemsNotCards(t *testing.T) {
-	c := ndNew(t, "advanced", ndAllOn)
-	ndFixture(t, c)
-	for _, title := range []string{"Approve the budget", "Renew the domain"} {
-		ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: title, Kind: core.TaskKindGate,
-			Gate: core.TaskGate{Who: "owner", What: "decide"}})
-	}
-	var ov struct {
-		Attention  []attnCard
-		NeedsTotal int
-	}
-	getJSON(t, c.mux, "/console/?format=json", &ov)
-	require.Equal(t, 3, ndCard(t, ov.Attention, needGates).Count)
-	ndCard(t, ov.Attention, needFinishLine)
-	want, cards := 0, 0
-	for _, card := range ov.Attention {
-		if card.Kind != needFinishLine {
-			want += card.Count
-			cards++
-		}
-	}
-	require.Equal(t, want, ov.NeedsTotal)
-	require.NotEqual(t, len(ov.Attention), ov.NeedsTotal, "the fixture tells items from cards")
-
-	body := getHTMLBody(t, c.mux, "/console/")
-	require.Contains(t, body, `Needs you<strong title="`+strconv.Itoa(want)+` items on `+strconv.Itoa(cards)+
-		` cards; plans near the finish line are not counted">`+strconv.Itoa(want)+`</strong>`)
-
-	n, tip := needsTotal([]attnCard{{Kind: needFinishLine, Count: 2}})
-	require.Zero(t, n)
-	require.Empty(t, tip)
-	n, tip = needsTotal([]attnCard{{Kind: needMishaps, Count: 1}})
-	require.Equal(t, 1, n)
-	require.Equal(t, "1 item on 1 card", tip)
 }

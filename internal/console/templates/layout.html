@@ -66,9 +66,9 @@
 
          Only the sections scroll (.nav-scroll); the pinned tail (Settings)
          sits below them with the account row, so neither ever falls below the
-         fold. A badge is a queue or a pulse (screens.go's badgeKind): a queue
-         is drawn only while something waits, and data-waiting says that one
-         does, for the phone bar's menu button. */}}
+         fold. A badge is a queue, a tend or a pulse (screens.go's badgeKind):
+         a queue or a tend is drawn only while it is non-zero, and
+         data-waiting says that a queue is, for the phone bar's menu button. */}}
     <nav class="nav" aria-label="Sections" data-scopes="{{.VisibleScopes}}"{{if .NavGroups.Waiting}} data-waiting{{end}}>
       <div class="nav-scroll">
 {{- range .NavGroups}}{{if not .Pinned}}{{if .Label}}
