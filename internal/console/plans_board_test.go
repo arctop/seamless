@@ -464,7 +464,13 @@ func TestPvbBoard_LockedProjectIsAbsent(t *testing.T) {
 }
 
 // With 20 active plans of 10 steps each, in every open state, the board
-// stays under about 300 KB: Stalled and Ready cards render no step rows.
+// stays under about 308 KB: Stalled and Ready cards render no step rows.
+// The ceiling was 300 KB (307,200 bytes) while the page was 306,324. Two
+// changes of plan:console-next took it to 307,461: every page's head now
+// preloads two typefaces and the sidebar names its badge kinds (352 bytes
+// together), and a gate's row names every step it holds through the whole
+// chain, where it named the next one (785 bytes for this fixture's five
+// gates). What the test guards has not moved: the ten lazy cards below.
 func TestPvbBoard_PageWeightWithTwentyActivePlans(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
@@ -509,7 +515,7 @@ func TestPvbBoard_PageWeightWithTwentyActivePlans(t *testing.T) {
 	require.Equal(t, map[string]int{planStateNeeds: 5, planStateInProgress: 5, planStateStalled: 5, planStateReady: 5}, states)
 	page := getHTMLBody(t, mux, "/console/plans")
 	t.Logf("board with 20 active plans of 10 steps: %d bytes", len(page))
-	require.Less(t, len(page), 300*1024, "the board stays under about 300 KB")
+	require.Less(t, len(page), 308*1024, "the board stays under about 308 KB")
 	require.Equal(t, 10, strings.Count(page, `<details class="plan-lazy"`), "the stalled and ready cards load their steps when opened")
 }
 
