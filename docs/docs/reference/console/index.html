@@ -1783,6 +1783,13 @@ reader; a memory, a note, a task and a plan open on
 <p>Strictly-validated query params (<code>?sort</code>, <code>?scope</code>, <code>?tab</code>, <code>?w</code>) return a 400
 naming the bad param and listing the valid values, rather than silently falling
 back to a default - so an agent driving the console by URL sees the fix.</p>
+<p>Every answer to a signed-in request carries a <code>Server-Timing</code> header,
+<code>handler;dur=&lt;milliseconds&gt;</code>: how long its handler took before the first
+byte, which for a page is the sign-in check, its queries and the template. A
+browser's network panel shows it beside each request, and <code>curl -D -</code> prints
+it. On <code>GET /console/events</code> it is the time to open the stream. An answer to
+a request that is not signed in (the login page, a redirect to it, a refusal)
+carries no such header, and neither do the static files.</p>
 <p><code>GET /console/events</code> is the SSE stream: every recorded event as one JSON <code>data:</code>
 frame, with a ping every 25 seconds. A <code>retrieval.injected</code> frame also lists the
 memories it surfaced as <code>itemIds</code> (capped at 48), which is what lets a page point

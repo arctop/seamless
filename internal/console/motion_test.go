@@ -1,8 +1,10 @@
 package console
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,14 +17,22 @@ type cssRule struct{ selector, body string }
 
 func cssRules(t *testing.T) []cssRule {
 	t.Helper()
-	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(consoleCSS), "")
-	var rules []cssRule
-	for _, m := range regexp.MustCompile(`([^{}]*)\{([^{}]*)\}`).FindAllStringSubmatch(css, -1) {
-		rules = append(rules, cssRule{strings.Join(strings.Fields(m[1]), " "), m[2]})
-	}
-	require.NotEmpty(t, rules)
-	return rules
+	cssRulesOnce.Do(func() {
+		css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(consoleCSS), "")
+		for _, m := range regexp.MustCompile(`([^{}]*)\{([^{}]*)\}`).FindAllStringSubmatch(css, -1) {
+			cssRulesRead = append(cssRulesRead, cssRule{strings.Join(strings.Fields(m[1]), " "), m[2]})
+		}
+	})
+	require.NotEmpty(t, cssRulesRead)
+	return cssRulesRead
 }
+
+// The stylesheet is read once for the tests of a run: it is 800 KB, and under
+// the race detector each read took over a second. The rules are read only.
+var (
+	cssRulesOnce sync.Once
+	cssRulesRead []cssRule
+)
 
 // keyframesBody is the whole body of @keyframes name.
 func keyframesBody(t *testing.T, name string) string {
@@ -47,43 +57,67 @@ func keyframesBody(t *testing.T, name string) string {
 	return ""
 }
 
+// motionLoopRe matches a declaration that animates without end.
+var motionLoopRe = regexp.MustCompile(`(?:^|;)\s*animation(?:-iteration-count)?\s*:[^;]*\binfinite\b`)
+
+// motionLoops lists, in the stylesheet's order, the selector of every rule
+// that animates without end.
+func motionLoops(t *testing.T) []string {
+	t.Helper()
+	var found []string
+	for _, r := range cssRules(t) {
+		if motionLoopRe.MatchString(r.body) {
+			found = append(found, r.selector)
+		}
+	}
+	return found
+}
+
 // An idle console draws nothing. One animation that never ends keeps a page
 // producing sixty frames a second for as long as it stays open: the Overview's
 // aurora drift, star twinkle, orb halo, and live-dot pings once held a 6K
 // window at half a CPU core and ~12% of an M2 Ultra's GPU with nothing
 // happening, and the drifting aurora alone stalled headless Chrome outright.
 // Motion plays once on arrival or answers a real event, so a loop is an
-// exception that names why it may loop -- and this list only shrinks.
+// exception that names why it may loop -- and the list of them
+// (budgetMotionLoops, in budget_ceilings_test.go) only shrinks.
 func TestMotion_NothingLoopsUnlessItSaysWhy(t *testing.T) {
-	allowed := map[string]string{
-		// Loading indicators: they run only while something is in flight.
-		`body:has(.main[aria-busy="true"]) .nav-progress`: "a page load is in flight",
-		`.cmdk.loading .cmdk-input-row svg`:               "the palette is waiting on a search",
-		// Other screens' ambient loops, older than this rule. Each should become
-		// event-driven motion the way the Overview's did; none is on every page.
-		`.step.doing .dot`:    "project detail: the plan step in progress",
-		`.mom-cal-ember .ico`: "sessions: the momentum streak ember",
-		`.mom-cal-cell.today`: "sessions: today's momentum cell",
-		`.now-hot.on .ico`:    "now: the hot agent's icon",
-		`.area-head-halo`:     "project detail and retrieval: the area chart's newest point",
-		`.sess-state.live`:    "sessions: a live session's heartbeat",
-		`.ix-empty::after`:    "interactions: the empty stream listening",
-		`.ls-star`:            "login: the observatory's stars",
-		`.login-sky-svg`:      "login: the observatory's drift",
-		`.now-agent[data-fresh="hot"]::before, .now-agent[data-fresh="warm"]::before`: "now: light orbiting an agent mid-flight",
-		`.ix-empty .empty-ico::before, .ix-empty .empty-ico::after`:                   "interactions: the empty stream listening",
+	found := motionLoops(t)
+	for _, selector := range found {
+		_, ok := budgetMotionLoops[selector]
+		require.True(t, ok, "%s loops forever: an idle console must draw nothing -- play it once, or on an event.\n"+
+			"\tThe allowlist (budgetMotionLoops in budget_ceilings_test.go) only shrinks: it takes no new entry.", selector)
 	}
-	loops := regexp.MustCompile(`(?:^|;)\s*animation(?:-iteration-count)?\s*:[^;]*\binfinite\b`)
-	var found []string
-	for _, r := range cssRules(t) {
-		if loops.MatchString(r.body) {
-			found = append(found, r.selector)
-			_, ok := allowed[r.selector]
-			require.True(t, ok, "%s loops forever: an idle console must draw nothing -- play it once, or on an event", r.selector)
-		}
+	for selector := range budgetMotionLoops {
+		require.Contains(t, found, selector, "%s no longer loops: drop it from budgetMotionLoops in budget_ceilings_test.go, and lower budgetMotionLoopCount by one", selector)
 	}
-	for selector := range allowed {
-		require.Contains(t, found, selector, "%s no longer loops: drop it from the allowlist", selector)
+}
+
+// The allowlist only shrinks. It was written as "older than this rule; each
+// should become event-driven", and five months later it still had its
+// thirteen entries, three of them on the screens the owner keeps open (Plans,
+// Sessions, Now), each drawing sixty frames a second at rest. Its length is
+// written out beside it, so an entry added is a number raised, and a loop
+// removed lowers the number with it.
+func TestBudgetMotionLoopsOnlyShrink(t *testing.T) {
+	found := motionLoops(t)
+	lines := []string{fmt.Sprintf("const budgetMotionLoopCount = %d", len(found)), "// the rules that loop today (budgetMotionLoops keeps each one's reason):"}
+	for _, selector := range found {
+		lines = append(lines, "//   `"+selector+"`")
+	}
+	budgetReport(t, "motion", lines...)
+
+	switch n := len(budgetMotionLoops); {
+	case n > budgetMotionLoopCount:
+		t.Errorf("the motion allowlist has %d entries, and its ceiling is %d: an entry was added.\n"+
+			"\tThe allowlist only shrinks. An idle console draws nothing: make the new motion play once, or answer an event,\n"+
+			"\tand take its entry out of budgetMotionLoops again. A loop the owner decided to keep raises\n"+
+			"\tbudgetMotionLoopCount in the same commit, whose message names the loop and the decision.\n\t%s",
+			n, budgetMotionLoopCount, budgetHow)
+	case n < budgetMotionLoopCount:
+		t.Errorf("the motion allowlist has %d entries, and its ceiling is still %d.\n"+
+			"\tA ceiling only goes down, so it follows what it holds: lower budgetMotionLoopCount to %d.\n\t%s",
+			n, budgetMotionLoopCount, n, budgetHow)
 	}
 }
 

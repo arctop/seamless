@@ -312,9 +312,11 @@ func New(cfg Config) (*Service, error) {
 // Every route -- public included -- is registered through `secured`, which
 // attaches the console's security response headers. Going through one helper
 // rather than each handler setting its own is what makes that coverage
-// structural: a route added later cannot forget.
+// structural: a route added later cannot forget. `serverTimed` rides the same
+// helper: every answer to a signed-in request says how long its handler took
+// (servertiming.go).
 func (s *Service) Register(mux *http.ServeMux) {
-	handle := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, secured(h)) }
+	handle := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, secured(serverTimed(h))) }
 	post := func(pattern string, maxBytes int64, h http.HandlerFunc) {
 		handle(pattern, s.auth(s.parseForm(maxBytes, s.relayDecisions(followable(h)))))
 	}
@@ -691,6 +693,7 @@ func (s *Service) auth(next http.HandlerFunc) http.HandlerFunc {
 		r, cred := s.classified(r)
 		switch cred {
 		case credBearer:
+			serverTimingSignedIn(r)
 			next(w, s.withReach(r, cred))
 		case credCookie:
 			if !safeMethod(r.Method) && !sameOriginRequest(r) {
@@ -713,6 +716,7 @@ func (s *Service) auth(next http.HandlerFunc) http.HandlerFunc {
 				http.Error(w, "not prefetched: this browser's unlock needs its proof", http.StatusServiceUnavailable)
 				return
 			}
+			serverTimingSignedIn(r)
 			next(w, r)
 		default:
 			if s.cfg.SignIn != nil {
