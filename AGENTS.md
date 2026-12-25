@@ -1682,7 +1682,19 @@ URLs and no feature state.
   `TestDiary_LinkIntegrity` GETs every href a seeded day renders, page and
   JSON. With research off a trial appears nowhere (`withoutTrials`). The page
   owns its liveness: only today refreshes, throttled, from the one SSE stream
-  (`static/diary.js`), and an open peek survives the morph. Its g-chord is
+  (`static/diary.js`), and an open peek survives the morph. The day opens
+  with the work: what it took is one `<details id="dy-took">` under the
+  headline that holds the tiles and the rhythm, a card shows its three
+  busiest sessions (`topSessions`), and a list of more than ten rows its
+  first eight (`folded`), the rest behind a `<details class="dy-fold">`.
+  Never render a fold `open`: the morph keeps a DETAILS open that the answer
+  draws closed, and would reopen one drawn open
+  (`TestDiary_TheDayOpensWithTheWork`). A list fold's id names its day, so
+  it starts closed on the next day; every row a fold moves carries an id
+  (`TestDiary_RowIDsAreUnique`). A plan thread ends with `threadNext`:
+  `diary.Thread.Now` (the plan's steps as their rows are when the day is
+  read) worded by `standingLine` and linked through `refLinkAs`, the title's
+  own rule, never a second address. Its g-chord is
   `d`; Devices moved to `c` (`TestScreenChords_AreUniqueAcrossEveryScreen`).
 
 ### Tool-time rules (`internal/hooks/toolrules.go`, `internal/retrieve/toolrules.go`)

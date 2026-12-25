@@ -7075,8 +7075,9 @@ a.chart-tile:hover .ov2-vital-label .ico-arrow-down { transform: translateY(2px)
    reads as the head of a diary page: the weekday as a small eyebrow, the date
    set large in Fraunces, a margin rule down its left in the hue of the day's
    character, the character as a stamp, and the headline as the entry's lede.
-   Under it the four tiles, the day's rhythm, then the work (the spotlight
-   cards) beside what it took (the usage panel). The rail is the month: its
+   Under it one line of what the day took, which opens to the four tiles and
+   the day's rhythm, then the work (the spotlight cards) beside what it took
+   (the usage panel); a long list shows its head. The rail is the month: its
    heat grid, then its days, a run of quiet days one thin row. Tokens only,
    and no theme-scoped rule: each theme's tokens carry it.
    =========================================================================== */
@@ -7208,13 +7209,24 @@ a.chart-tile:hover .ov2-vital-label .ico-arrow-down { transform: translateY(2px)
 @container dy-entry (max-width: 600px) {
   .dy-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.dy-notes { display: flex; flex-direction: column; gap: 6px; }
-.dy-note {
-  display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 12px;
-  border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2);
-  font-size: var(--text-xs); line-height: 1.5; color: var(--text-secondary);
+/* What the day took: one line under the headline, the four figures, which
+   opens to the tiles and the rhythm. The work comes first. */
+.dy-took > summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding: 9px 14px; cursor: pointer; list-style: none;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
+  font-size: var(--text-sm); color: var(--text-secondary);
 }
-.dy-note > .ico { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--muted); }
+.dy-took > summary::-webkit-details-marker { display: none; }
+.dy-took > summary:hover { border-color: var(--border-strong); }
+.dy-took-figs { display: flex; flex-wrap: wrap; gap: 4px 18px; min-width: 0; }
+.dy-took-fig { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dy-took-fig > .ico { width: 13px; height: 13px; color: var(--muted); }
+.dy-took-fig strong { font-weight: 650; color: var(--text-primary); }
+.dy-took-note { font-style: normal; color: var(--text-muted); }
+.dy-took-more { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
+.dy-took-more > .ico { width: 14px; height: 14px; transform: rotate(-90deg); }
+.dy-took[open] .dy-took-more > .ico { transform: none; }
+.dy-took-body { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; }
 
 .dy-panel {
   min-width: 0; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--border);
@@ -7227,6 +7239,8 @@ a.chart-tile:hover .ov2-vital-label .ico-arrow-down { transform: translateY(2px)
 }
 .dy-panel-note { margin-left: auto; text-align: right; font-size: var(--text-2xs); color: var(--faint); }
 .dy-none { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+.dy-panel-foot { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; font-size: var(--text-xs); line-height: 1.5; color: var(--text-muted); }
+.dy-panel-foot > .ico { flex: none; width: 14px; height: 14px; margin-top: 2px; }
 
 .dy-cols { display: grid; grid-template-columns: minmax(0, 1fr) 332px; gap: 18px; align-items: start; }
 .dy-spot { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -7311,6 +7325,11 @@ a.dy-sess-about:hover { color: var(--brand); }
 .dy-shared { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 .dy-card-kept, .dy-card-commits { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
 .dy-card-kept .ico, .dy-card-commits .ico { flex: none; width: 13px; height: 13px; }
+/* What a thread kept is one phrase beside its icon: it wraps under itself,
+   never under the icon. */
+.dy-card-kept { flex-wrap: nowrap; align-items: flex-start; }
+.dy-card-kept > .ico { margin-top: 2px; }
+.dy-card-kept > span { min-width: 0; }
 .dy-commit-id { display: inline-flex; align-items: center; gap: 2px; }
 .dy-commit-id code, .dy-items code {
   padding: 1px 5px; border-radius: var(--radius-xs); background: var(--surface-2);
@@ -7328,6 +7347,10 @@ a.dy-commit:hover code { color: var(--brand); }
 .dy-why ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .dy-why li { display: flex; justify-content: space-between; gap: 12px; font-size: var(--text-xs); color: var(--text-secondary); }
 .dy-why b { font-family: var(--font-mono); font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* A plan thread's last line: where the plan stands now, as the way on. */
+.dy-card-next { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+.dy-card-next > .ico { flex: none; width: 13px; height: 13px; }
+.dy-next-link { font-weight: 600; }
 
 /* Also that day, and the folded short sessions */
 .dy-also { padding: 2px 2px 0; }
@@ -7345,6 +7368,24 @@ a.dy-commit:hover code { color: var(--brand); }
 .dy-short[open] > summary .ico { transform: none; }
 .dy-short > summary span { margin-left: auto; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--faint); }
 .dy-sessions-short { margin-top: 10px; }
+/* A long list shows its head; the rest opens under one quiet line (a thread's
+   other sessions, the kept items and moments past the first rows, the names
+   of the sessions with no token record). */
+.dy-fold > summary {
+  display: flex; align-items: center; gap: 8px; padding-top: 10px; cursor: pointer; list-style: none;
+  font-size: var(--text-xs); color: var(--text-muted);
+}
+.dy-fold > summary::-webkit-details-marker { display: none; }
+.dy-fold > summary > .ico { flex: none; width: 14px; height: 14px; transform: rotate(-90deg); }
+.dy-fold[open] > summary > .ico { transform: none; }
+.dy-fold > summary:hover, .dy-fold[open] > summary { color: var(--text-secondary); }
+.dy-fold-note { margin-left: auto; text-align: right; }
+.dy-fold[open] .dy-fold-closed, .dy-fold:not([open]) .dy-fold-open, .dy-fold[open] .dy-fold-note { display: none; }
+.dy-fold > ul { margin-top: 10px; }
+.dy-fold > .dy-sessions { padding-top: 0; border-top: 0; }
+.dy-fold-sessions > summary { padding-top: 0; }
+.dy-fold-say { margin: 8px 0 0; font-size: var(--text-xs); line-height: 1.5; color: var(--text-muted); }
+.dy-unreported-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-family: var(--font-mono); font-size: var(--text-xs); }
 
 /* The usage panel's lists */
 /* An item: its icon beside a line that wraps (the name whole, its mark

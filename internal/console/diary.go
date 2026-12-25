@@ -11,8 +11,11 @@ package console
 //     exists", never a link that answers 404.
 //   - The optional features. With research off a trial appears nowhere, and
 //     the counts that included one say so no longer (withoutTrials).
-//   - The layout: the date block, the stat tiles, the day's rhythm, the
-//     spotlight cards beside the usage panel, and the rail.
+//   - The layout: the date block, then the work -- the spotlight cards beside
+//     the usage panel -- and the rail. What the day took is one line under the
+//     headline that opens to the stat tiles and the day's rhythm, a thread
+//     shows its busiest sessions, and a long list its first rows: the rest is
+//     behind a disclosure the page draws closed (the folds, below).
 //
 // One route, gated on the diary feature: GET /console/diary is today,
 // ?day=YYYY-MM-DD another day, &m=YYYY-MM the rail's month (the day's own by
@@ -497,26 +500,36 @@ type diaryView struct {
 	Locked       []string
 	TodayIsShown bool // the page shows today: the Today link is the page itself
 
+	// Took is the day's four figures on the line under the headline; Tiles
+	// and Rhythm are what the line opens to.
+	Took   []dyFigure
 	Tiles  []template.HTML
 	Rhythm template.HTML
 
 	Spotlight []dyThread
-	Also      []dyThread
+	Also      dyFolded[dyThread]
 	Short     dyShort
 
 	Ring, Mix, Ranked template.HTML
 	RankedBy          string // "agent time" or "model tokens"
 	Tables            template.HTML
-	Kept              []dyItem
+	Kept              dyFolded[dyItem]
 	KeptSummary       string
-	Closed            []dyItem
-	Shipped           []dyItem
-	Commits           []dyCommit
-	Flags             []dyItem
-	Mishaps           []dyItem
-	Moments           bool // any of Shipped, Commits, Flags, Mishaps
+	Closed            dyFolded[dyItem]
+	Moments           dyFolded[dyMoment] // plans shipped, commits, flags, mishaps, in that order
 
 	Rail dyRail
+}
+
+// dyFigure is one of the day's four figures as the line under the headline
+// reads it: "4h 13m busy time".
+type dyFigure struct {
+	Icon  string
+	Value string
+	Label string
+	Note  string // "(2 unreported)", "approximate"
+	Gap   bool   // the note names a gap in the record
+	Title string
 }
 
 // dyThread is one thread as a card (the spotlight) or a line (Also that day).
@@ -532,7 +545,9 @@ type dyThread struct {
 	Pinned   bool
 	Progress *dyProgress
 	Moves    []dyMove
-	Sessions []dySession
+	Sessions []dySession // the ones the card shows (topSessions)
+	Rest     []dySession // the others, behind Fold
+	Fold     *dyFold
 	Kept     []template.HTML
 	Commits  []dyCommit
 	Presence template.HTML
@@ -543,6 +558,7 @@ type dyThread struct {
 	Shared   int
 	Unreport int
 	Reasons  []dyReason
+	Next     template.HTML // a plan thread's closing line (threadNext), "" for none
 }
 
 // dyProgress is a plan's steps closed of all, before and after the day.
@@ -563,6 +579,7 @@ type dyMove struct {
 
 // dySession is one session's line: what it was about, linked to its page.
 type dySession struct {
+	ID          string // the row's element id, its list's prefix and the session's id
 	Pill        template.HTML
 	Account     string        // the restricted local account that started it, "" for the owner's
 	Link        template.HTML // the about sentence, a link to the session
@@ -628,6 +645,7 @@ type dyShort struct {
 
 // dyItem is one item line in the usage panel's lists.
 type dyItem struct {
+	ID   string // the row's element id
 	Icon string
 	Link template.HTML
 	Mark string // "superseded", "archived", "new", a verdict, an outcome
@@ -645,6 +663,24 @@ type dyCommit struct {
 	Full  string
 	Owner template.HTML
 }
+
+// dyMoment is one line of Moments: a plan shipped, a commit recorded, a flag
+// set or a mishap reported. Kind picks its markup; a commit's line is Commit,
+// every other kind's Item.
+type dyMoment struct {
+	ID     string // the row's element id
+	Kind   string // the dyMoment constants
+	Item   dyItem
+	Commit dyCommit
+}
+
+// The kinds of dyMoment.
+const (
+	dyMomentShipped = "shipped"
+	dyMomentCommit  = "commit"
+	dyMomentFlag    = "flag"
+	dyMomentMishap  = "mishap"
+)
 
 // dyRail is the month beside the entry.
 type dyRail struct {
@@ -672,6 +708,150 @@ type dyRailRow struct {
 	Rule     string
 	Dots     []string // its top projects, as their labels
 	Sessions int
+}
+
+// ---------------------------------------------------------------------------
+// The folds
+// ---------------------------------------------------------------------------
+//
+// The day opens with the work, and stays near two screens however busy it
+// was: a thread's card shows its busiest sessions, a long list its first rows,
+// and the rest waits behind a <details> the page draws closed. A fold works
+// with no script, and it is never rendered open: the live refresh's morph
+// keeps a DETAILS open that the answer draws closed (navigation.js,
+// syncAttrs), and would open one again that the answer draws open. Each
+// fold's id finds it across a refresh. A list's fold names its day, so it
+// starts closed on the next day walked to; the line of numbers (dy-took in
+// the template) does not, so it stays as the reader left it.
+
+const (
+	// dyFoldAfter is how many rows of a long list stay above its fold, and
+	// dyFoldSlack how many more a list may hold before it folds at all: a
+	// fold that hid one or two rows would cost a row itself.
+	dyFoldAfter = 8
+	dyFoldSlack = 2
+	// dyTopSessions and dyTopSlack are the same two for a thread's sessions.
+	dyTopSessions = 3
+	dyTopSlack    = 1
+)
+
+// dyFold is the disclosure over the rest of a long list: its element id,
+// what opening it shows ("Show all 21 sessions") and what it holds until then
+// ("18 more").
+type dyFold struct {
+	ID   string
+	All  string
+	Note string
+}
+
+// dyFolded is a list drawn as its head and, when it is long, its rest behind
+// a fold.
+type dyFolded[T any] struct {
+	Head, Rest []T
+	Fold       *dyFold
+}
+
+// foldAt is how many of n rows stay above a fold: all of them up to after
+// and its slack, else after.
+func foldAt(n, after, slack int) int {
+	if n <= after+slack {
+		return n
+	}
+	return after
+}
+
+// folded splits rows at the fold. id is the fold's element id and noun what
+// the rows are ("kept items"); note words what the rest holds, "N more" when
+// it is nil.
+func folded[T any](rows []T, id, noun string, note func(rest []T) string) dyFolded[T] {
+	head := foldAt(len(rows), dyFoldAfter, dyFoldSlack)
+	out := dyFolded[T]{Head: rows[:head]}
+	if head == len(rows) {
+		return out
+	}
+	out.Rest = rows[head:]
+	out.Fold = &dyFold{ID: id, All: fmt.Sprintf("Show all %d %s", len(rows), noun),
+		Note: fmt.Sprintf("%d more", len(out.Rest))}
+	if note != nil {
+		out.Fold.Note = note(out.Rest)
+	}
+	return out
+}
+
+// topSessions splits a thread's sessions, most busy time first as the day
+// model orders them, into the ones its card shows and the rest: the first
+// dyTopSessions, and any flagged one after them (a flag is what pins a thread
+// into the spotlight, and its badge is the way to the transcript). A thread
+// within the slack shows them all.
+func topSessions(rows []dySession) (head, rest []dySession) {
+	if foldAt(len(rows), dyTopSessions, dyTopSlack) == len(rows) {
+		return rows, nil
+	}
+	for i, r := range rows {
+		if i < dyTopSessions || r.Flag != "" {
+			head = append(head, r)
+		} else {
+			rest = append(rest, r)
+		}
+	}
+	return head, rest
+}
+
+// dyRowID is a row's element id from a key that may hold characters no id
+// may (a plan's project and slug, a commit id as a tool recorded it): the key
+// hashed, as a thread's is (dyElementID).
+func dyRowID(prefix, key string) string {
+	return prefix + strconv.FormatUint(uint64(skyHash(key)), 36)
+}
+
+// momentsNote words what a Moments fold holds, by kind: a mishap under the
+// fold is still announced on its line ("14 more: 2 commits and 12 mishaps").
+func momentsNote(rest []dyMoment) string {
+	counts := map[string]int{}
+	for _, m := range rest {
+		counts[m.Kind]++
+	}
+	var parts []string
+	for _, k := range []struct{ kind, one, many string }{
+		{dyMomentShipped, "plan shipped", "plans shipped"}, {dyMomentCommit, "commit", "commits"},
+		{dyMomentFlag, "flag", "flags"}, {dyMomentMishap, "mishap", "mishaps"},
+	} {
+		if n := counts[k.kind]; n > 0 {
+			parts = append(parts, plural(n, k.one, k.many))
+		}
+	}
+	return fmt.Sprintf("%d more: %s", len(rest), joinWithAnd(parts))
+}
+
+// threadNext is a plan thread's closing line: where its plan stands when the
+// page is read (diary.Thread.Now, not the day's end), worded as the progress
+// line above it is, and linked exactly as the thread's title is (refLinkAs):
+// the plan's page when it has one in this project, else that project's Plans
+// & tasks tab, else text. "" for a project thread, and for a plan with no
+// step this browser may read.
+//
+// A computed line hooks in here. Once a plan's graph says what can start and
+// what waits on the owner (plan:console-next, step P1), the caller hands that
+// sentence in for the thread's plan and it replaces standingLine's words; the
+// link, and the rule it is built by, stay as they are.
+func threadNext(t diary.Thread) template.HTML {
+	if t.Plan == nil || t.Now == nil {
+		return ""
+	}
+	return refLinkAs(*t.Plan, "dy-next-link", standingLine(*t.Now), "The plan as it stands now")
+}
+
+// standingLine words a plan's standing: "5 of 7 steps closed, 1 in progress,
+// 1 open".
+func standingLine(n diary.Standing) string {
+	parts := []string{fmt.Sprintf("%d of %d steps closed", n.Closed, n.Total)}
+	if n.InProgress > 0 {
+		parts = append(parts, strconv.Itoa(n.InProgress)+" in progress")
+	}
+	if n.Open > 0 {
+		parts = append(parts, strconv.Itoa(n.Open)+" open")
+	}
+	return strings.Join(parts, ", ")
 }
 
 // buildDiaryView lays a day out. slotMonth is the day's month, whose agents
@@ -717,18 +897,21 @@ func buildDiaryView(d diaryData, slotMonth diary.MonthView, c dyViewContext) *di
 		hours[i] = h.Start.In(time.Local)
 	}
 	slots := agentSlots(slotMonth.Agents, e.Usage.Agents)
+	v.Took = diaryTook(e)
 	v.Tiles = diaryTiles(e, d.Usual)
 	rhythm := rhythmSpecOf(e, hours, slots)
 	v.Rhythm = rhythmChart(rhythm)
 	for _, t := range e.Spotlight {
-		v.Spotlight = append(v.Spotlight, buildThread(t, hours, projects))
+		v.Spotlight = append(v.Spotlight, buildThread(t, e.Day, hours, projects))
 	}
+	also := make([]dyThread, 0, len(e.Also))
 	for _, t := range e.Also {
-		v.Also = append(v.Also, buildThread(t, hours, projects))
+		also = append(also, buildThread(t, e.Day, hours, projects))
 	}
+	v.Also = folded(also, "dy-also-all-"+e.Day, "other threads", nil)
 	v.Short = dyShort{Count: e.Short.Count, Busy: cmp.Or(runFigure(e.Short.Busy), "0m")}
 	for _, sd := range e.Short.Sessions {
-		v.Short.Sessions = append(v.Short.Sessions, buildSession(sd))
+		v.Short.Sessions = append(v.Short.Sessions, buildSession(sd, "dy-short-"))
 	}
 	usagePanel(v, e, rhythm, slots, projects)
 	return v
@@ -830,6 +1013,33 @@ func agentName(harness, model string) string {
 		return full
 	}
 	return "unnamed agent"
+}
+
+// diaryTook is the day's four figures as the line under the headline reads
+// them: the tiles' own numbers and the same gaps said the same way, with no
+// usual day, trend or change. Those are the tiles', which the line opens to.
+func diaryTook(e diary.Entry) []dyFigure {
+	f := e.Facts
+	busy := dyFigure{Icon: "clock", Value: busyFigure(f.Busy), Label: "busy time", Title: busyTileTitle(f)}
+	if f.Busy == 0 && f.Approximate {
+		// From before the usage ledger: never recorded, which is not none
+		// (the rail says n/a for the same day).
+		busy.Value, busy.Title = "n/a", "Busy time was not recorded before the usage ledger"
+	}
+	tokens := dyFigure{Icon: "zap", Value: compactNum(f.Tokens), Label: "model tokens"}
+	switch {
+	case f.Unreported > 0:
+		tokens.Note, tokens.Gap = "("+strconv.Itoa(f.Unreported)+" unreported)", true
+		tokens.Title = "No token record yet: a live session reports as it works, or when it ends"
+	case f.Approximate:
+		tokens.Note = "approximate"
+	}
+	closed := dyFigure{Icon: "list-checks", Value: strconv.Itoa(f.TasksClosed), Label: "tasks closed"}
+	if f.TasksClosed == 1 {
+		closed.Label = "task closed"
+	}
+	kept := dyFigure{Icon: "pencil", Value: strconv.Itoa(f.Kept), Label: "kept"}
+	return []dyFigure{busy, tokens, closed, kept}
 }
 
 // diaryTiles are the four headline numbers, each against the owner's usual
@@ -947,8 +1157,8 @@ func joinSub(parts ...string) string {
 	return strings.Join(out, " · ")
 }
 
-// buildThread lays one thread out.
-func buildThread(t diary.Thread, hours []time.Time, projects map[string]diary.Ref) dyThread {
+// buildThread lays one thread of day out.
+func buildThread(t diary.Thread, day string, hours []time.Time, projects map[string]diary.Ref) dyThread {
 	out := dyThread{
 		Key: t.Key, ID: dyElementID(t.Key), Kind: string(t.Kind), Shipped: t.Shipped, Pinned: t.Pinned,
 		Busy: cmp.Or(runFigure(t.Busy), "0m"), Tokens: compactNum(t.Tokens.Total),
@@ -997,9 +1207,16 @@ func buildThread(t diary.Thread, hours []time.Time, projects map[string]diary.Re
 		}
 		out.Moves = append(out.Moves, mv)
 	}
+	all := make([]dySession, 0, len(t.Sessions))
 	for _, sd := range t.Sessions {
-		out.Sessions = append(out.Sessions, buildSession(sd))
+		all = append(all, buildSession(sd, out.ID+"-"))
 	}
+	out.Sessions, out.Rest = topSessions(all)
+	if len(out.Rest) > 0 {
+		out.Fold = &dyFold{ID: out.ID + "-all-" + day, All: fmt.Sprintf("Show all %d sessions", len(all)),
+			Note: fmt.Sprintf("%d more, by busy time", len(out.Rest))}
+	}
+	out.Next = threadNext(t)
 	for _, ref := range t.Kept {
 		out.Kept = append(out.Kept, refLink(ref, ""))
 	}
@@ -1132,8 +1349,9 @@ func reasonLine(r diary.Reason, plan bool) dyReason {
 	return dyReason{Text: r.Kind, Points: pts}
 }
 
-// buildSession lays one session-day out.
-func buildSession(sd diary.SessionDay) dySession {
+// buildSession lays one session-day out. row is its list's id prefix: a
+// session shared by two threads is a row in each.
+func buildSession(sd diary.SessionDay, row string) dySession {
 	about := cmp.Or(sd.About, refName(sd.Session))
 	title := refName(sd.Session)
 	if sd.AboutFrom == diary.AboutPrompt {
@@ -1144,6 +1362,7 @@ func buildSession(sd diary.SessionDay) dySession {
 		cls += " is-prompt"
 	}
 	out := dySession{
+		ID:   row + sd.Session.ID,
 		Pill: agentPill(sd.Harness, sd.Model), Account: sd.Account, Link: refLinkAs(sd.Session, cls, about, title),
 		FromPrompt: sd.AboutFrom == diary.AboutPrompt,
 		Busy:       runFigure(sd.Busy), BusyTitle: runSplit(sd.Run), ByAgent: sd.BusyFromAgent,
@@ -1276,8 +1495,20 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 	v.Tables = template.HTML(string(rhythmTable(rhythm)) + string(ringTable(ring)) +
 		string(mixTable(mix)) + string(rankTable(rank)))
 
+	// Every row carries an id, so the live refresh's morph moves a row
+	// instead of rewriting the ones after it; a key seen twice (one commit
+	// recorded by a task and by a session) is numbered.
+	seen := map[string]int{}
+	rowID := func(id string) string {
+		seen[id]++
+		if n := seen[id]; n > 1 {
+			return id + "-" + strconv.Itoa(n)
+		}
+		return id
+	}
+	var kept []dyItem
 	for _, it := range e.Kept.Memories {
-		item := dyItem{Icon: "database", Link: refLink(it.Item, ""), At: it.At}
+		item := dyItem{ID: rowID("dy-kept-" + it.Item.ID), Icon: "database", Link: refLink(it.Item, ""), At: it.At}
 		switch it.Item.Status {
 		case diary.MemorySuperseded:
 			item.Mark, item.Tone = "superseded", "warn"
@@ -1285,45 +1516,56 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 			item.Mark, item.Tone = "archived", ""
 		}
 		item.Sub = keptSub(it)
-		v.Kept = append(v.Kept, item)
+		kept = append(kept, item)
 	}
 	for _, it := range e.Kept.Notes {
-		v.Kept = append(v.Kept, dyItem{Icon: "file-text", Link: refLink(it.Item, ""), Sub: keptSub(it), At: it.At})
+		kept = append(kept, dyItem{ID: rowID("dy-kept-" + it.Item.ID), Icon: "file-text", Link: refLink(it.Item, ""),
+			Sub: keptSub(it), At: it.At})
 	}
 	for _, it := range e.Kept.Trials {
-		item := dyItem{Icon: "test-tube", Link: refLink(it.Item, ""), Sub: keptSub(it), At: it.At}
+		item := dyItem{ID: rowID("dy-kept-" + it.Item.ID), Icon: "test-tube", Link: refLink(it.Item, ""),
+			Sub: keptSub(it), At: it.At}
 		if it.Item.Status != "" {
 			item.Mark, item.Tone = it.Item.Status, outcomeTone(it.Item.Status)
 		}
-		v.Kept = append(v.Kept, item)
+		kept = append(kept, item)
 	}
+	v.Kept = folded(kept, "dy-kept-all-"+e.Day, "kept items", nil)
 	v.KeptSummary = keptSummary(e.Kept)
+	var closed []dyItem
 	for _, threads := range [][]diary.Thread{e.Spotlight, e.Also} {
 		for _, t := range threads {
 			for _, m := range t.Moved {
 				if m.Closed {
-					v.Closed = append(v.Closed, dyItem{Icon: "list-checks", Link: refLink(m.Task, ""), At: m.At})
+					closed = append(closed, dyItem{ID: rowID("dy-closed-" + m.Task.ID), Icon: "list-checks",
+						Link: refLink(m.Task, ""), At: m.At})
 				}
 			}
 		}
 	}
-	slices.SortStableFunc(v.Closed, func(a, b dyItem) int { return a.At.Compare(b.At) })
+	slices.SortStableFunc(closed, func(a, b dyItem) int { return a.At.Compare(b.At) })
+	v.Closed = folded(closed, "dy-closed-all-"+e.Day, "tasks closed", nil)
 	abouts := sessionAbouts(e)
+	var moments []dyMoment
 	for _, p := range e.Moments.Shipped {
-		v.Shipped = append(v.Shipped, dyItem{Icon: "flag", Link: refLink(p, ""), Sub: "shipped"})
+		moments = append(moments, dyMoment{ID: rowID(dyRowID("dy-m", "shipped:"+p.Project+":"+p.ID)), Kind: dyMomentShipped,
+			Item: dyItem{Icon: "flag", Link: refLink(p, ""), Sub: "shipped"}})
 	}
 	for _, c := range e.Moments.Commits {
-		v.Commits = append(v.Commits, buildCommit(c, abouts))
+		moments = append(moments, dyMoment{ID: rowID(dyRowID("dy-m", "commit:"+c.ID)), Kind: dyMomentCommit,
+			Commit: buildCommit(c, abouts)})
 	}
 	for _, f := range e.Moments.Flags {
-		v.Flags = append(v.Flags, dyItem{Icon: "flag", Link: sessionLink(f.Session, abouts), Mark: f.Verdict,
-			Tone: verdictTone(core.SessionVerdict(f.Verdict)), Sub: f.Reason, At: f.At})
+		moments = append(moments, dyMoment{ID: rowID("dy-m-flag-" + f.Session.ID), Kind: dyMomentFlag,
+			Item: dyItem{Icon: "flag", Link: sessionLink(f.Session, abouts), Mark: f.Verdict,
+				Tone: verdictTone(core.SessionVerdict(f.Verdict)), Sub: f.Reason, At: f.At}})
 	}
 	for _, m := range e.Moments.Mishaps {
-		v.Mishaps = append(v.Mishaps, dyItem{Icon: "triangle-alert", Link: refLink(m.Event, ""), Mark: m.Type,
-			Sub: cmp.Or(abouts[m.Session.ID], refName(m.Session)), For: m.Attribution, At: m.At})
+		moments = append(moments, dyMoment{ID: rowID("dy-m-" + m.Event.ID), Kind: dyMomentMishap,
+			Item: dyItem{Icon: "triangle-alert", Link: refLink(m.Event, ""), Mark: m.Type,
+				Sub: cmp.Or(abouts[m.Session.ID], refName(m.Session)), For: m.Attribution, At: m.At}})
 	}
-	v.Moments = len(v.Shipped)+len(v.Commits)+len(v.Flags)+len(v.Mishaps) > 0
+	v.Moments = folded(moments, "dy-moments-all-"+e.Day, "moments", momentsNote)
 }
 
 // rhythmSpecOf is the day's busy time by hour, one column per local hour of

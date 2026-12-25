@@ -1146,6 +1146,12 @@ things they worked on. Then **Sessions started this day (N)**, and under
 `peer_auth` a line naming the locked projects this browser has not unlocked,
 whose work the page leaves out.
 
+The page opens with the work: the threads follow the date block directly.
+Between them is one line of **what the day took**: busy time, model tokens
+(with "(*N* unreported)" while sessions have no token record), tasks closed
+and kept. The line, **The day in numbers**, opens to the four tiles and the
+day rhythm, and it stays as you left it while you walk the days.
+
 **Four tiles.** Busy time, model tokens, tasks closed (closed as done and
 still done at the day's end) and kept (the distinct memories, notes and trials
 written, new or updated). Each states the usual day and draws a trend line over
@@ -1183,10 +1189,15 @@ that moved with its status before and after, each session with its agent (and
 Sessions screen), what it was about, its [busy time](#diary-run-time)
 ("*13m* busy", its split in the tooltip), its agent time beside it, and its
 tokens; a session that recorded no busy time shows its agent time as its busy
-time, marked "by agent time". Then the hours
+time, marked "by agent time". A card shows its three busiest sessions: a thread
+with more than four keeps the others behind **Show all N sessions**, and a
+flagged session always shows. Then the hours
 it was worked in, the thread's figures, what its sessions kept and the commits
 it recorded, and a **Why this is here** disclosure listing the facts that
-scored. The other threads are one line each under **Also that day**, and the
+scored. A plan's card ends with **Now:**, the plan as it stands when you read
+the page, not at that day's end ("5 of 7 steps closed, 1 in progress, 1
+open"), as a link to the plan. The other threads are one line each under
+**Also that day**, and the
 short sessions one collapsed row, **N short sessions**.
 
 What a session was about is the first of these that exists: the first line of
@@ -1200,7 +1211,10 @@ legend row per agent with its share and figure; a day with one agent draws its
 legend line and no ring. A restricted local account's agent is a segment of
 its own, striped in the color of its client and model and after your agent on
 the same ones, its name ending with the account
-("cc · opus-5-5 · _example_agent").
+("cc · opus-5-5 · _example_agent"). Under the ring, the sessions with no token
+record are a count ("*15* sessions have no token record yet") that opens to
+their names, and a day that counts a total from before the usage ledger says
+its token totals are approximate.
 **Token mix**: output, fresh input, cache write and cache read, as one bar.
 **Projects**: bars by busy time, or by model tokens on a day with none. Then
 **Tasks closed**, **Kept** (a superseded or archived memory is marked), and
@@ -1209,6 +1223,12 @@ set, and mishaps the agents reported, each with its type and the session that
 reported it, and, for one it relayed for a subagent, who it was for ("reported
 by cc/quiet-otter for agent x"; `attribution` in the JSON). **Show as table**
 lists every figure the charts draw.
+
+**Long lists show their first rows.** Tasks closed, Kept, Moments and Also
+that day show eight rows of a list longer than ten, and **Show all N** opens
+the rest under them; the line under Moments says what it holds ("*10* more: 10
+mishaps"). Every count on the page is the whole day's, folded or not. The page
+draws each of these closed, and they open with scripts off.
 
 **The rail.** The month as a heat grid shaded by busy time, then its days,
 newest first: each with a bar of its busy time against the month's busiest
@@ -1343,7 +1363,7 @@ opens it beside the day as a peek; a modified click opens the full page.
 | A note | The note's page. |
 | A trial | The trial's page, only while Research is on. With Research off, trials are not on the page at all. |
 | A mishap | Its event's page. |
-| A plan: a card's title, a shipped moment | The plan's page when it has one in that project; otherwise that project's Plans & tasks tab, as a page; a plan in the global scope with no page is text. |
+| A plan: a card's title, its closing **Now:** line, a shipped moment | The plan's page when it has one in that project; otherwise that project's Plans & tasks tab, as a page; a plan in the global scope with no page is text. |
 | A project chip, a project bar | The project's page; the global scope and a working directory are text. |
 | A commit | The page of the task or session that recorded it (a commit has no page of its own), with a button to copy its full id. |
 | Sessions started this day (N) | The Sessions screen's list for that day, which lists the sessions created on it: hence "started", and N is that list's count. The day's own session count, in the headline, also holds sessions started earlier that worked on it. |
@@ -1386,8 +1406,8 @@ it, and a `#peek=` link opens the day with it open. Changing the day happens in
 place and keeps the browser's history.
 
 **Today is live.** It refreshes in place from the console's live stream, at
-most every 15 seconds, and an open peek stays open. A past day does not
-refresh.
+most every 15 seconds, and an open peek and any list you opened stay open. A
+past day does not refresh.
 
 **On a phone** the entry comes first and the month after it, and the tiles go
 two by two.
@@ -1422,7 +1442,8 @@ and `runBackground` on a day with run time, the run time's background part
 being the one busy time leaves out; a session-day carries its own as
 `busy`, `busyFromAgent`, `busyHours` and `run`), `usage` (by agent, project and hour, with the token mix,
 `unreported` and `approximate`), `spotlight` and `also` (the threads, each with
-its `score` and `reasons`), `short`, `kept`, `moments`, `sessionsStarted` and
+its `score` and `reasons`, and a plan's with `now`: its steps as they stand
+when the answer is read, `closed` of `total`, `inProgress` and `open`), `short`, `kept`, `moments`, `sessionsStarted` and
 `projects`; then `month` (the rail's month, its days and its agents) and
 `usual` (the usual day). Every item the day names carries its `kind`, `id`,
 `title`, `resolved` and `href`, the link the page shows, empty when the item no

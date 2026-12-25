@@ -87,6 +87,32 @@ func (s *span) progressAt(steps []string, at time.Time) Count {
 	return c
 }
 
+// standing counts a plan's steps as their rows are now: the status each task
+// carried when the span was read (store.DiaryPlanSteps reads the rows as they
+// are), whichever days the span tells. Nil when the handle holds none of them.
+func (s *span) standing(steps []string) *Standing {
+	var st Standing
+	for _, id := range steps {
+		t, ok := s.tasks[id]
+		if !ok {
+			continue
+		}
+		st.Total++
+		switch {
+		case t.Status.Closed():
+			st.Closed++
+		case t.Status == core.TaskInProgress:
+			st.InProgress++
+		default:
+			st.Open++
+		}
+	}
+	if st.Total == 0 {
+		return nil
+	}
+	return &st
+}
+
 // shippedOn reports whether plan p shipped in [lo, hi): a transition in the
 // range closed one of its steps as done while every other step that existed
 // then was already closed -- milestones.go's checkPlanShipped test, judged at

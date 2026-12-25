@@ -67,7 +67,7 @@ func TestDiary_BusyTimeLeads(t *testing.T) {
 
 	main := dyMain(t, dyPage(t, mux, dyDayPath(day)))
 	lines := map[string]string{}
-	for _, li := range strings.Split(main, `<li class="dy-sess">`)[1:] {
+	for _, li := range strings.Split(main, `<li class="dy-sess" `)[1:] {
 		li = li[:strings.Index(li, `</li>`)]
 		for _, id := range []string{ran, none} {
 			if strings.Contains(li, "/console/sessions/"+id) {

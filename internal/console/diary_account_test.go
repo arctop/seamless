@@ -143,7 +143,7 @@ func TestDiary_ADayWithARestrictedAccountsSession(t *testing.T) {
 		theirName+" "+chartShare(int64(agent.Tokens.Total), int64(data.Usage.Tokens.Total))+" (", "the ring's summary names the account")
 
 	sessions := map[string]string{}
-	for _, li := range strings.Split(main, `<li class="dy-sess">`)[1:] {
+	for _, li := range strings.Split(main, `<li class="dy-sess" `)[1:] {
 		li = li[:strings.Index(li, `</li>`)]
 		for _, id := range []string{owner, theirs} {
 			if strings.Contains(li, "/console/sessions/"+id) {
