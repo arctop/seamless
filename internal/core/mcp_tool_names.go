@@ -20,7 +20,7 @@ var MCPToolNames = []string{
 	"project_list", "project_create",
 	"tasks_add", "tasks_update", "tasks_ready", "tasks_list", "tasks_claim", "tasks_release",
 	"lab_open", "trial_record", "trial_query",
-	"gardener_proposals", "gardener_request", "gardener_split", "gardener_apply",
+	"gardener_proposals", "gardener_request", "gardener_split", "gardener_propose", "gardener_apply",
 	"capture_url", "usage_summary",
 	"favorite_set",
 	"locks_list", "locks_declare", "locks_acquire", "locks_release", "locks_land",

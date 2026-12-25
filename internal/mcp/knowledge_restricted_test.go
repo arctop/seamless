@@ -798,6 +798,19 @@ func TestRestricted_GardenerReadsStayFenced(t *testing.T) {
 			{"request": "archive stale ones", "project": "all"},
 		},
 		"gardener_split": {{"source": kaOpen}, {"source": kaConf}, {"source": "example-nowhere"}},
+		// Filing exact operations is the same curation: refused before any
+		// memory or project it names is looked up, by id and by name alike.
+		"gardener_propose": {
+			{"ops": []any{map[string]any{"op": "archive", "target": openMem.ID}}},
+			{"ops": []any{map[string]any{"op": "archive", "target": confMem.ID}}},
+			{"ops": []any{map[string]any{"op": "archive", "target": "open-gotcha"}}, "project": kaOpen},
+			{"ops": []any{map[string]any{"op": "archive", "target": "conf-secret-gotcha"}}, "project": kaConf},
+			{"ops": []any{map[string]any{"op": "archive", "target": "no-such-memory"}}, "project": "example-nowhere"},
+			{"ops": []any{map[string]any{"op": "reproject", "target": openMem.ID, "to": kaConf}}},
+			{"ops": []any{map[string]any{"op": "split", "source": kaConf,
+				"children": []any{map[string]any{"slug": "example-a"}, map[string]any{"slug": "example-b"}}}}},
+			{"ops": []any{map[string]any{"op": "no-such-op"}}},
+		},
 	} {
 		first := r.refused(r.agent, tool, argss[0])
 		require.Contains(t, first, "not open to account "+kaAccount, tool)
@@ -807,6 +820,9 @@ func TestRestricted_GardenerReadsStayFenced(t *testing.T) {
 			require.Equal(t, first, r.refused(r.agent, tool, args), "%s %v answers alike", tool, args)
 		}
 	}
+	pending, err := store.PendingProposals(r.ctx, r.db, "")
+	require.NoError(t, err)
+	require.Len(t, pending, 2, "the account filed nothing: only the two seeded proposals wait")
 	r.chat.mu.Lock()
 	prompts := slices.Clone(r.chat.prompts)
 	r.chat.mu.Unlock()

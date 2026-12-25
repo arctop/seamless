@@ -323,13 +323,23 @@ func (s *Service) applyConsolidate(ctx context.Context, p store.Proposal, now ti
 		if aerr != nil {
 			return nil, aerr
 		}
+		// A body a caller wrote (ProposeOps) carries the stamps a write of it
+		// into this project would have carried, recorded beside it; a body
+		// the interpreter wrote records none. The sources' own stamps are
+		// folded in below, as each is superseded.
+		filed, serr := payloadStamps(p.Payload, payloadStampsKey)
+		if serr != nil {
+			return nil, serr
+		}
+		stamps, _ := core.MergeStamps(nil, filed, project)
 		written, werr := s.files.WriteMemory(ctx, core.Memory{
 			ID: id, Kind: core.MemoryKind(payloadString(p.Payload, "kind")),
 			Name: name, Description: payloadString(p.Payload, "description"),
 			Project: project, Body: body,
-			Model:   payloadString(p.Payload, "model"),
-			Account: account,
-			Created: now, Updated: now, ValidFrom: now,
+			Model:      payloadString(p.Payload, "model"),
+			Account:    account,
+			MayContain: stamps,
+			Created:    now, Updated: now, ValidFrom: now,
 		})
 		if werr != nil {
 			return nil, werr

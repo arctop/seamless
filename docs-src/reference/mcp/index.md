@@ -78,7 +78,7 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 
 ## The tool surface
 
-Seamless registers **41 tools**, and a 42nd, `access_request`, on a daemon whose
+Seamless registers **42 tools**, and a 43rd, `access_request`, on a daemon whose
 `peer_auth` locks a project, or on any daemon without `peer_auth`, which lists
 it only while access requests are on (`isolation.requests`, or the
 `family_fences` feature). They are documented in groups:
@@ -88,7 +88,7 @@ it only while access requests are on (`isolation.requests`, or the
 | Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall` |
 | Notes, projects, and capture | `notes_create`, `notes_read`, `notes_update`, `notes_edit`, `notes_append`, `notes_delete`, `project_list`, `project_create`, `capture_url`, `access_request` (locked projects, or access requests without `peer_auth`) |
 | [Tasks](/reference/mcp/tasks/) | `tasks_add`, `tasks_update`, `tasks_ready`, `tasks_list`, `tasks_claim`, `tasks_release` |
-| Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_apply`, `usage_summary`, `favorite_set` |
+| Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_propose`, `gardener_apply`, `usage_summary`, `favorite_set` |
 | [Repo locks](/reference/mcp/locks/) | `locks_list`, `locks_declare`, `locks_acquire`, `locks_release`, `locks_land` (an optional feature) |
 | [Message board](/reference/mcp/board/) | `board_post`, `board_read`, `board_channel` (an optional feature) |
 
@@ -97,7 +97,7 @@ smaller. Tools belonging to an
 [optional feature](/reference/console/#optional-features) are hidden from
 `tools/list` while that feature is off, and a call to one is refused as an
 unknown tool. Optional features ship off, so a fresh install advertises fewer
-than 41 until you turn one on - each affected tool says so on its own reference
+than 42 until you turn one on - each affected tool says so on its own reference
 page. Nothing about registration changes: the catalog these pages are generated
 from, and the registered-tool count `seamlessd doctor` asserts, stay the full
 set either way.

@@ -1510,7 +1510,7 @@ the bare name answers with your rule and names the account's memory, which
 stays readable by id or with <code>project=&lt;slug&gt;</code>. A write by that bare name (an
 append, edit, delete, star or supersede) is refused until it says
 <code>project=&lt;slug&gt;</code> or <code>project=global</code>. It cannot ask the gardener to
-plan a change (<code>gardener_request</code>, <code>gardener_split</code>), and it still sees proposals
+plan or file a change (<code>gardener_request</code>, <code>gardener_split</code>, <code>gardener_propose</code>), and it still sees proposals
 with <code>gardener_proposals</code>. A memory or note whose content it changes loses its star.</p>
 <p>Sessions belong to the account that started them: a restricted account's agents
 cannot resume, bind to or write findings into your sessions, and yours cannot

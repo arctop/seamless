@@ -542,11 +542,12 @@ agent or chat opens it.
   list, and a starred constraint or convention heads its own section. No trim
   or budget drops it.
 - `What does Seamless have on this project?` A quick inventory, by kind.
-- `Ask the Seamless gardener to find duplicate memories about deploys.`
-  `gardener_request` turns the request into proposals that wait for your
-  approval in the console. It needs an LLM configured
-  ([Configuration](/reference/configuration/)); see [the
-  gardener](/concepts/gardener/) for what it can propose.
+- `Find the duplicate memories about deploys in Seamless and propose a cleanup.`
+  The agent reads the memories with `recall` and `memory_read`, decides what to
+  merge or archive, and files exactly that with `gardener_propose`. Nothing
+  changes yet: each operation is a proposal that waits for your approval in the
+  console. No model key is needed; see [the gardener](/concepts/gardener/) for
+  what can be proposed.
 
 ---
 
@@ -6460,7 +6461,8 @@ every decision is yours:
   process on the peer_auth socket and one from a paired device. Your browser,
   your own terminal and the bearer key keep working.
 
-Asking in words (`gardener_request`), planning a split (`gardener_split`) and
+Filing operations (`gardener_propose`), asking in words (`gardener_request`),
+planning a split (`gardener_split`) and
 **Run a pass now** stay open: they only propose, apart from the kinds you name
 for automatic apply (below), which any pass applies by itself. The switch stops an
 agent's ordinary calls; it is not a wall against an agent set on getting in,
@@ -6653,6 +6655,24 @@ never goes quiet. The stale-stage pass keys off the *update* time and the
 done, headerless, or unparseable is proposed for archiving once it has sat
 unchanged for `gardener.stale_stage_days`. Both passes respect `[[links]]`: a
 memory another body points at is not proposed.
+
+## Filing a cleanup as exact operations
+
+```text
+gardener_propose ops=[{"op": "merge", "keep": "console-theme", "drop": "console-theme-old"}]
+```
+
+An agent that has read the memories can say exactly what should change.
+`gardener_propose` takes a list of operations - merge, archive, reproject,
+rekind, consolidate, split - checks every one, and files them as the same
+reviewable proposals the timed passes raise, each naming the session that filed
+it. It calls no model, so it works with no provider configured. One operation
+it cannot file refuses the whole call and names every refused operation, so a
+cleanup is never half filed; an operation whose proposal already waits, or that
+you already decided, is skipped. What comes back is still a proposal: nothing
+changes until it is applied. The [tool
+reference](/reference/mcp/lab-gardener-usage/#gardener_propose) lists what each
+operation takes.
 
 ## Asking for it in words
 
@@ -12278,7 +12298,7 @@ the bare name answers with your rule and names the account's memory, which
 stays readable by id or with `project=<slug>`. A write by that bare name (an
 append, edit, delete, star or supersede) is refused until it says
 `project=<slug>` or `project=global`. It cannot ask the gardener to
-plan a change (`gardener_request`, `gardener_split`), and it still sees proposals
+plan or file a change (`gardener_request`, `gardener_split`, `gardener_propose`), and it still sees proposals
 with `gardener_proposals`. A memory or note whose content it changes loses its star.
 
 Sessions belong to the account that started them: a restricted account's agents
@@ -17387,7 +17407,7 @@ whatever the call is bound to ([home versus binding](/concepts/sessions/#home)).
 
 ## The tool surface
 
-Seamless registers **41 tools**, and a 42nd, `access_request`, on a daemon whose
+Seamless registers **42 tools**, and a 43rd, `access_request`, on a daemon whose
 `peer_auth` locks a project, or on any daemon without `peer_auth`, which lists
 it only while access requests are on (`isolation.requests`, or the
 `family_fences` feature). They are documented in groups:
@@ -17397,7 +17417,7 @@ it only while access requests are on (`isolation.requests`, or the
 | Sessions, memory, and recall | `session_start`, `session_update`, `session_end`, `memory_write`, `memory_append`, `memory_edit`, `memory_read`, `memory_delete`, `recall` |
 | Notes, projects, and capture | `notes_create`, `notes_read`, `notes_update`, `notes_edit`, `notes_append`, `notes_delete`, `project_list`, `project_create`, `capture_url`, `access_request` (locked projects, or access requests without `peer_auth`) |
 | [Tasks](/reference/mcp/tasks/) | `tasks_add`, `tasks_update`, `tasks_ready`, `tasks_list`, `tasks_claim`, `tasks_release` |
-| Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_apply`, `usage_summary`, `favorite_set` |
+| Lab, gardener, and usage | `lab_open`, `trial_record`, `trial_query`, `gardener_proposals`, `gardener_request`, `gardener_split`, `gardener_propose`, `gardener_apply`, `usage_summary`, `favorite_set` |
 | [Repo locks](/reference/mcp/locks/) | `locks_list`, `locks_declare`, `locks_acquire`, `locks_release`, `locks_land` (an optional feature) |
 | [Message board](/reference/mcp/board/) | `board_post`, `board_read`, `board_channel` (an optional feature) |
 
@@ -17406,7 +17426,7 @@ smaller. Tools belonging to an
 [optional feature](/reference/console/#optional-features) are hidden from
 `tools/list` while that feature is off, and a call to one is refused as an
 unknown tool. Optional features ship off, so a fresh install advertises fewer
-than 41 until you turn one on - each affected tool says so on its own reference
+than 42 until you turn one on - each affected tool says so on its own reference
 page. Nothing about registration changes: the catalog these pages are generated
 from, and the registered-tool count `seamlessd doctor` asserts, stay the full
 set either way.
@@ -19025,6 +19045,44 @@ waits.
 Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.
 
+`gardener_propose` is how an agent asks for a cleanup: it files exact
+operations as the same reviewable proposals. The agent reads the memories first
+(`recall`, `memory_read`), then sends the operations, naming each memory by its
+id or by its name:
+
+| Operation | Takes | Files |
+|---|---|---|
+| `merge` | `keep`, `drop` | a **merge**: `drop` is superseded by `keep`, which stays as it is |
+| `archive` | `target` | an **archive** |
+| `reproject` | `target`, `to` | a **reproject** to a project that already exists |
+| `rekind` | `target`, `kind` | a **rekind**, in place |
+| `consolidate` | `sources` (two or more), `name`, `kind`, `description`, `body` | a **consolidate**: one new memory, whose body the agent writes, supersedes every source |
+| `split` | `source`, `children` (two or more), `shared`, `assignments` | a **split** setup plus one **reproject** per assignment, reviewed as plan `split-<source>` |
+
+```json
+{"request": "tidy the deploy memories",
+ "ops": [{"op": "merge", "keep": "deploy-runbook", "drop": "deploy-steps-old",
+          "reason": "the runbook has every step"},
+         {"op": "archive", "target": "port-8080-note",
+          "reason": "the service moved to 8081"}]}
+```
+
+It calls no model and needs no provider. A call is all or nothing: when one
+operation is refused - an unknown memory, a project the session may not reach,
+two operations that contradict each other - the answer names every refused
+operation and why, and nothing is filed. An operation whose proposal already
+waits, or was decided before, files nothing and is listed under `skipped`, so
+repeating a call is safe. Every proposal it files names the session that filed
+it (`proposed_by`).
+
+A name is looked up in `project` (the session's project when omitted) and then
+in the global scope; a split's assignments are looked up in its source. The
+session must be able to read and write each memory where it sits, and to write
+into a move's destination: a project it may not reach is refused by that
+project's own rule. Every operation but `split` takes an optional `reason`, one
+line for you to read on the proposal, and `request` says in one line what the
+whole call is for.
+
 `gardener_request` takes a request in natural language ("fold the two console
 theme memories together") and turns it into the same reviewable proposals. It can
 also **reproject** a memory filed under the wrong project - moving it to a
@@ -19041,7 +19099,9 @@ project is an error, not an empty result.
 ## Splits are a different thing
 
 Moving a memory into a project that does not exist yet is not a reproject - it is
-a split, and `gardener_split` plans it. Splitting one project into new children
+a split. `gardener_propose` files one the agent planned itself (its `split`
+operation: the children, the shared parent, and where each memory goes), and
+`gardener_split` plans one from a sentence. Splitting one project into new children
 creates those projects and a shared parent, so it is planned as a unit rather
 than as a pile of individual moves.
 
@@ -19151,6 +19211,17 @@ Plan a project SPLIT: divide one existing project into two or more NEW child pro
 |---|---|---|---|
 | `source` | string | **yes** | the project slug to split (its own memories are classified into the children/shared parent) |
 | `instruction` | string | no | optional guidance: which children, what stays shared |
+| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
+
+## gardener_propose {#gardener_propose}
+
+File a reorganization of memory as exact operations: how an agent asks for a cleanup or a project split. Read the memories first (recall, memory_read), decide the operations, and this tool checks them and files each as a pending gardener proposal, like the ones the gardener's own passes raise. It NEVER changes a memory or creates a project, and it calls no model: review what it filed with gardener_proposals and resolve each with gardener_apply, or leave the decision to the owner on the console's Gardener screen. If the intended change is ambiguous, ask the user first. Operations: merge {keep, drop} -- drop is superseded by keep, which stays as it is; archive {target} -- retire a memory that no longer holds (it stays readable); reproject {target, to} -- move a memory to a project that ALREADY exists; rekind {target, kind} -- change a memory's kind in place; consolidate {sources, name, kind, description, body} -- replace two or more memories with ONE new memory whose body you write from theirs (once applied it cannot be undone); split {source, children, shared, assignments} -- divide a project into two or more new child projects, with an optional shared parent: it files one setup proposal plus one move per assignment, reviewed together as plan split-&lt;source&gt; (the applied setup cannot be undone and retires the source, so assign every memory of it). Every operation but split also takes reason, one line for the owner. Name a memory by its id (the ULID recall and memory_read return) or by its name, looked up in project and then in the global scope. All or nothing: if any operation is refused -- an unknown memory, a project you may not reach, two operations that contradict each other -- the answer names every refused operation and why, and nothing is filed. An operation already proposed, or already decided, files nothing and is named under skipped, so repeating a call is safe. Example: {"request": "tidy the deploy memories", "ops": [{"op": "merge", "keep": "deploy-runbook", "drop": "deploy-steps-old", "reason": "the runbook has every step"}, {"op": "archive", "target": "port-8080-note", "reason": "the service moved to 8081"}]}.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `ops` | array | **yes** | the operations to file: one object each, {op, ...} with the fields that op takes, as the description lists them. A field the operation does not take is refused. |
+| `project` | string | no | where memory NAMES are looked up: a project slug (its memories, then the global ones) or "global". Omit to use the session's project. A memory named by id needs none. |
+| `request` | string | no | what was asked for, in one line of at most 500 characters: every proposal of the call shows it to the owner as where it came from |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ## gardener_apply {#gardener_apply}
@@ -21122,7 +21193,7 @@ Client-side checks, each reported `ok` or `FAIL`, exiting non-zero if any failed
 3. **mcp_tools** - `tools/list` returns the tool count this CLI was built to
    expect, minus the tools of any [optional
    feature](/reference/console/#optional-features) that is switched off (the
-   line reads `41 registered, 30 exposed (research, repo_locks, message_board
+   line reads `42 registered, 31 exposed (research, repo_locks, message_board
    disabled)`), and judged against one more registered tool when the list
    carries `access_request`. A mismatch that feature state does not explain
    means the running daemon is a different build.
@@ -31367,8 +31438,8 @@ Two places outside `internal/mcp` also track the surface:
   doctor` reports registered against exposed: it reads the effective feature
   state from `GET /console/settings?format=json` and subtracts the tools of the
   features that are off, derived from the registry rather than from a second
-  number to keep current (`41 registered, 30 exposed (research, repo_locks,
-  message_board disabled)`; `41 tools (expected 41)` when everything is on). With that state
+  number to keep current (`42 registered, 31 exposed (research, repo_locks,
+  message_board disabled)`; `42 tools (expected 42)` when everything is on). With that state
   unreadable - an
   unreachable endpoint, or a pre-features daemon whose settings JSON carries no
   `featuresConfig` - it judges a **range** instead of a number and says why,

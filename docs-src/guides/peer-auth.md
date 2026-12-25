@@ -1266,7 +1266,7 @@ the bare name answers with your rule and names the account's memory, which
 stays readable by id or with `project=<slug>`. A write by that bare name (an
 append, edit, delete, star or supersede) is refused until it says
 `project=<slug>` or `project=global`. It cannot ask the gardener to
-plan a change (`gardener_request`, `gardener_split`), and it still sees proposals
+plan or file a change (`gardener_request`, `gardener_split`, `gardener_propose`), and it still sees proposals
 with `gardener_proposals`. A memory or note whose content it changes loses its star.
 
 Sessions belong to the account that started them: a restricted account's agents

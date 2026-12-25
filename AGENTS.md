@@ -413,8 +413,8 @@ any of it.
   `Detail["account"]`, whether or not write screening is on; no Screening
   service means the write is refused, never landed. Promote is the held
   queue's Release (console, `seam promote`, TTY only), the owner's alone. It
-  may not star (favorite_set), apply gardener proposals, or plan them
-  (gardener_request, gardener_split). It may not give a project memory the name
+  may not star (favorite_set), apply gardener proposals, or plan or file them
+  (gardener_request, gardener_split, gardener_propose). It may not give a project memory the name
   of a live global briefing-kind memory (the shadow would answer by-name reads).
   One it wrote before such a global rule existed steps aside for the rule
   (`retrieve.ShadowedRule`): memory_read by a bare name, recall's link expansion

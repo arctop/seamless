@@ -754,6 +754,7 @@ func gmWriteProbes(it gmItems) map[string][]map[string]any {
 		"trial_record":     {{"lab": it.lab, "project": p, "title": "probe"}},
 		"gardener_request": {{"request": "tidy", "project": p}},
 		"gardener_split":   {{"source": p}},
+		"gardener_propose": gmProposeProbes(it),
 		"gardener_apply":   {{"id": it.proposalID}, {"id": it.proposalID, "action": "dismiss"}, {"id": it.proposalID, "action": "hide"}},
 		"capture_url":      {{"url": "https://example.invalid/x", "project": p}},
 		"access_request":   {{"project": p}, {"project": p, "reason": "asks to write"}},
@@ -782,6 +783,18 @@ func gmWriteProbes(it gmItems) map[string][]map[string]any {
 			{"to": "docs-agent-session", "text": "outsider message", "session": it.sessName}},
 		"board_channel": {{"action": "join", "name": it.plan}, {"action": "leave", "name": it.plan},
 			{"action": "list", "session": it.sessName}},
+	}
+}
+
+// gmProposeProbes are gardener_propose's write probes. Filing an operation on
+// the target's memory writes into the target: by id, by name in the project,
+// and as a move out of it.
+func gmProposeProbes(it gmItems) []map[string]any {
+	archive := func(ref string) []any { return []any{map[string]any{"op": "archive", "target": ref}} }
+	return []map[string]any{
+		{"ops": archive(it.memID)},
+		{"project": it.project, "ops": archive(it.memName)},
+		{"ops": []any{map[string]any{"op": "reproject", "target": it.memID, "to": gmOpen}}},
 	}
 }
 

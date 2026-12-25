@@ -326,7 +326,7 @@ session ULID.</li>
 transport failures.</li>
 </ul>
 <h2 id="the-tool-surface">The tool surface</h2>
-<p>Seamless registers <strong>41 tools</strong>, and a 42nd, <code>access_request</code>, on a daemon whose
+<p>Seamless registers <strong>42 tools</strong>, and a 43rd, <code>access_request</code>, on a daemon whose
 <code>peer_auth</code> locks a project, or on any daemon without <code>peer_auth</code>, which lists
 it only while access requests are on (<code>isolation.requests</code>, or the
 <code>family_fences</code> feature). They are documented in groups:</p>
@@ -353,7 +353,7 @@ it only while access requests are on (<code>isolation.requests</code>, or the
 </tr>
 <tr>
 <td>Lab, gardener, and usage</td>
-<td><code>lab_open</code>, <code>trial_record</code>, <code>trial_query</code>, <code>gardener_proposals</code>, <code>gardener_request</code>, <code>gardener_split</code>, <code>gardener_apply</code>, <code>usage_summary</code>, <code>favorite_set</code></td>
+<td><code>lab_open</code>, <code>trial_record</code>, <code>trial_query</code>, <code>gardener_proposals</code>, <code>gardener_request</code>, <code>gardener_split</code>, <code>gardener_propose</code>, <code>gardener_apply</code>, <code>usage_summary</code>, <code>favorite_set</code></td>
 </tr>
 <tr>
 <td><a href="../../reference/mcp/locks/">Repo locks</a></td>
@@ -371,7 +371,7 @@ smaller. Tools belonging to an
 <a href="../../reference/console/#optional-features">optional feature</a> are hidden from
 <code>tools/list</code> while that feature is off, and a call to one is refused as an
 unknown tool. Optional features ship off, so a fresh install advertises fewer
-than 41 until you turn one on - each affected tool says so on its own reference
+than 42 until you turn one on - each affected tool says so on its own reference
 page. Nothing about registration changes: the catalog these pages are generated
 from, and the registered-tool count <code>seamlessd doctor</code> asserts, stay the full
 set either way.</p>

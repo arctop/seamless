@@ -39,7 +39,7 @@ func restrictedToolText(tools []mcp.Tool, shaped bool) []mcp.Tool {
 		switch t.Name {
 		case "project_create":
 			t.Description = restrictedProjectCreateDesc
-		case "gardener_request", "gardener_split":
+		case "gardener_request", "gardener_split", "gardener_propose":
 			t.Description = restrictedGardenerPlanDesc
 		}
 		if prop, ok := t.InputSchema.Properties["project"].(map[string]any); ok {

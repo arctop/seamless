@@ -1,6 +1,6 @@
 ---
 title: Lab, gardener & usage
-description: Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the nine tools for keeping the store honest.
+description: Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the ten tools for keeping the store honest.
 generate: mcp-tools
 tools:
   - lab_open
@@ -9,6 +9,7 @@ tools:
   - gardener_proposals
   - gardener_request
   - gardener_split
+  - gardener_propose
   - gardener_apply
   - usage_summary
   - favorite_set
@@ -78,6 +79,44 @@ waits.
 Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.
 
+`gardener_propose` is how an agent asks for a cleanup: it files exact
+operations as the same reviewable proposals. The agent reads the memories first
+(`recall`, `memory_read`), then sends the operations, naming each memory by its
+id or by its name:
+
+| Operation | Takes | Files |
+|---|---|---|
+| `merge` | `keep`, `drop` | a **merge**: `drop` is superseded by `keep`, which stays as it is |
+| `archive` | `target` | an **archive** |
+| `reproject` | `target`, `to` | a **reproject** to a project that already exists |
+| `rekind` | `target`, `kind` | a **rekind**, in place |
+| `consolidate` | `sources` (two or more), `name`, `kind`, `description`, `body` | a **consolidate**: one new memory, whose body the agent writes, supersedes every source |
+| `split` | `source`, `children` (two or more), `shared`, `assignments` | a **split** setup plus one **reproject** per assignment, reviewed as plan `split-<source>` |
+
+```json
+{"request": "tidy the deploy memories",
+ "ops": [{"op": "merge", "keep": "deploy-runbook", "drop": "deploy-steps-old",
+          "reason": "the runbook has every step"},
+         {"op": "archive", "target": "port-8080-note",
+          "reason": "the service moved to 8081"}]}
+```
+
+It calls no model and needs no provider. A call is all or nothing: when one
+operation is refused - an unknown memory, a project the session may not reach,
+two operations that contradict each other - the answer names every refused
+operation and why, and nothing is filed. An operation whose proposal already
+waits, or was decided before, files nothing and is listed under `skipped`, so
+repeating a call is safe. Every proposal it files names the session that filed
+it (`proposed_by`).
+
+A name is looked up in `project` (the session's project when omitted) and then
+in the global scope; a split's assignments are looked up in its source. The
+session must be able to read and write each memory where it sits, and to write
+into a move's destination: a project it may not reach is refused by that
+project's own rule. Every operation but `split` takes an optional `reason`, one
+line for you to read on the proposal, and `request` says in one line what the
+whole call is for.
+
 `gardener_request` takes a request in natural language ("fold the two console
 theme memories together") and turns it into the same reviewable proposals. It can
 also **reproject** a memory filed under the wrong project - moving it to a
@@ -94,7 +133,9 @@ project is an error, not an empty result.
 ## Splits are a different thing
 
 Moving a memory into a project that does not exist yet is not a reproject - it is
-a split, and `gardener_split` plans it. Splitting one project into new children
+a split. `gardener_propose` files one the agent planned itself (its `split`
+operation: the children, the shared parent, and where each memory goes), and
+`gardener_split` plans one from a sentence. Splitting one project into new children
 creates those projects and a shared parent, so it is planned as a unit rather
 than as a pile of individual moves.
 

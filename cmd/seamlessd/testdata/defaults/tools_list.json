@@ -1,5 +1,5 @@
 {
-  "count": 33,
+  "count": 34,
   "next_cursor": "",
   "tools": [
     {
@@ -154,6 +154,181 @@
         "type": "object"
       },
       "name": "gardener_proposals"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "File a reorganization of memory as exact operations: how an agent asks for a cleanup or a project split. Read the memories first (recall, memory_read), decide the operations, and this tool checks them and files each as a pending gardener proposal, like the ones the gardener's own passes raise. It NEVER changes a memory or creates a project, and it calls no model: review what it filed with gardener_proposals and resolve each with gardener_apply, or leave the decision to the owner on the console's Gardener screen. If the intended change is ambiguous, ask the user first. Operations: merge {keep, drop} -- drop is superseded by keep, which stays as it is; archive {target} -- retire a memory that no longer holds (it stays readable); reproject {target, to} -- move a memory to a project that ALREADY exists; rekind {target, kind} -- change a memory's kind in place; consolidate {sources, name, kind, description, body} -- replace two or more memories with ONE new memory whose body you write from theirs (once applied it cannot be undone); split {source, children, shared, assignments} -- divide a project into two or more new child projects, with an optional shared parent: it files one setup proposal plus one move per assignment, reviewed together as plan split-<source> (the applied setup cannot be undone and retires the source, so assign every memory of it). Every operation but split also takes reason, one line for the owner. Name a memory by its id (the ULID recall and memory_read return) or by its name, looked up in project and then in the global scope. All or nothing: if any operation is refused -- an unknown memory, a project you may not reach, two operations that contradict each other -- the answer names every refused operation and why, and nothing is filed. An operation already proposed, or already decided, files nothing and is named under skipped, so repeating a call is safe. Example: {\"request\": \"tidy the deploy memories\", \"ops\": [{\"op\": \"merge\", \"keep\": \"deploy-runbook\", \"drop\": \"deploy-steps-old\", \"reason\": \"the runbook has every step\"}, {\"op\": \"archive\", \"target\": \"port-8080-note\", \"reason\": \"the service moved to 8081\"}]}.",
+      "inputSchema": {
+        "properties": {
+          "ops": {
+            "description": "the operations to file: one object each, {op, ...} with the fields that op takes, as the description lists them. A field the operation does not take is refused.",
+            "items": {
+              "properties": {
+                "assignments": {
+                  "description": "split: where each memory of the source goes",
+                  "items": {
+                    "properties": {
+                      "memory": {
+                        "description": "a memory of the source (id or name)",
+                        "type": "string"
+                      },
+                      "reason": {
+                        "description": "why, in one line; optional",
+                        "type": "string"
+                      },
+                      "to": {
+                        "description": "the slug of a child, or of shared",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "memory",
+                      "to"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "body": {
+                  "description": "consolidate: the new memory's markdown body, written from the sources",
+                  "type": "string"
+                },
+                "children": {
+                  "description": "split: the two or more projects the source is divided into",
+                  "items": {
+                    "description": "one child project",
+                    "properties": {
+                      "label": {
+                        "description": "its name for people; defaults to the slug",
+                        "type": "string"
+                      },
+                      "slug": {
+                        "description": "the project's slug, in kebab-case",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "description": {
+                  "description": "consolidate: the new memory's one line, <=150 chars -- the only text shown in indexes",
+                  "type": "string"
+                },
+                "drop": {
+                  "description": "merge: the memory superseded by keep (id or name)",
+                  "type": "string"
+                },
+                "keep": {
+                  "description": "merge: the memory that stays (id or name)",
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "rekind: the new kind. consolidate: the new memory's kind",
+                  "enum": [
+                    "constraint",
+                    "convention",
+                    "runbook",
+                    "protocol",
+                    "gotcha",
+                    "decision",
+                    "refuted",
+                    "reference",
+                    "stage"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "description": "consolidate: the new memory's kebab-case name; not the name of an active memory in the project it is written to (the first source's project that is not global)",
+                  "type": "string"
+                },
+                "op": {
+                  "description": "the operation; it decides which other fields are read",
+                  "enum": [
+                    "merge",
+                    "archive",
+                    "reproject",
+                    "rekind",
+                    "consolidate",
+                    "split"
+                  ],
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "why, in one line of at most 500 characters, for the owner; optional",
+                  "type": "string"
+                },
+                "shared": {
+                  "description": "split: the optional parent project, for memories that apply to every child",
+                  "properties": {
+                    "label": {
+                      "description": "its name for people; defaults to the slug",
+                      "type": "string"
+                    },
+                    "slug": {
+                      "description": "the project's slug, in kebab-case",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug"
+                  ],
+                  "type": "object"
+                },
+                "source": {
+                  "description": "split: the slug of the project to divide",
+                  "type": "string"
+                },
+                "sources": {
+                  "description": "consolidate: the two or more memories replaced (ids or names)",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "target": {
+                  "description": "archive, reproject, rekind: the memory (id or name)",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "reproject: the slug of an existing project",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "op"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "project": {
+            "description": "where memory NAMES are looked up: a project slug (its memories, then the global ones) or \"global\". Omit to use the session's project. A memory named by id needs none.",
+            "type": "string"
+          },
+          "request": {
+            "description": "what was asked for, in one line of at most 500 characters: every proposal of the call shows it to the owner as where it came from",
+            "type": "string"
+          },
+          "session": {
+            "description": "the session to act as: the name session_start returned, the cc/<id> or cx/<id> on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ops"
+        ],
+        "type": "object"
+      },
+      "name": "gardener_propose"
     },
     {
       "annotations": {
