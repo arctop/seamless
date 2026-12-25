@@ -345,6 +345,11 @@ type Thread struct {
 	// day.
 	Progress *Progress `json:"progress,omitempty"`
 	Shipped  bool      `json:"shipped,omitempty"`
+	// Now is where a plan thread's plan stands as the day is read, whichever
+	// day the entry tells: Progress stops at the day's end, and a reader who
+	// goes on from a past day's thread needs the plan as it is. Nil for a
+	// project thread, and for a plan none of whose steps the handle holds.
+	Now *Standing `json:"now,omitempty"`
 	// Sessions is the thread's sessions, minor ones folded into Entry.Short.
 	Sessions []SessionDay `json:"sessions"`
 	// Minutes and Tokens are its sessions' usage on the day; a shared session
@@ -403,6 +408,17 @@ type Progress struct {
 type Count struct {
 	Closed int `json:"closed"`
 	Total  int `json:"total"`
+}
+
+// Standing is a plan's steps as the tasks table holds them when the day is
+// read, with no replay: closed (done or dropped) of all, as Count counts
+// them, and the rest split into those in progress and those open. Closed,
+// InProgress and Open add up to Total.
+type Standing struct {
+	Closed     int `json:"closed"`
+	Total      int `json:"total"`
+	InProgress int `json:"inProgress"`
+	Open       int `json:"open"`
 }
 
 // SessionDay is one session's part of a day.

@@ -603,7 +603,7 @@ func TestDiary_RenderedDay(t *testing.T) {
 		if n := d.data.Short.Count; n > 0 {
 			fold := main[strings.Index(main, `<details class="dy-short" id="dy-short">`):]
 			fold = fold[:strings.Index(fold, `</details>`)]
-			require.Equal(t, n, strings.Count(fold, `<li class="dy-sess">`), key)
+			require.Equal(t, n, strings.Count(fold, `<li class="dy-sess" `), key)
 			// The work column above the fold holds no line of a short session
 			// (the note naming the sessions with no token record may).
 			work := main[strings.Index(main, `<div class="dy-spot">`):strings.Index(main, `<details class="dy-short"`)]

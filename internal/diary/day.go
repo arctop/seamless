@@ -473,6 +473,7 @@ func (b *builder) threads() []*Thread {
 			t.Plan = &ref
 			if steps := b.s.steps[p]; len(steps) > 0 {
 				t.Progress = &Progress{Start: b.s.progressAt(steps, b.d.lo), End: b.s.progressAt(steps, b.d.hi)}
+				t.Now = b.s.standing(steps)
 			}
 			t.Shipped = shipped[key]
 		}
