@@ -2491,6 +2491,13 @@ The observability console is `html/template` + vanilla JS + SSE, served by
 every write is a `POST` route `Register` mounts (`internal/console/console.go`),
 and `docs-src/reference/console.md`'s "What the console can change" table has
 one row per route (`cmd/docsgen/console_routes_test.go` holds the two equal).
+
+Look at a console change as it renders before it lands, on a throwaway
+instance and never on a live one: `scripts/console-review/` builds the tree,
+serves four seeded instances on ports of their own and drives a headless
+Chrome over every page (`make console-review`, manual only; its README has
+the traps and the review the owner expects at each model release).
+
 The writes are the owner's overrides and curation actions:
 
 - knowledge: archive or restore a memory, delete a note, star or unstar an

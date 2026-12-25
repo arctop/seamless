@@ -201,6 +201,12 @@ scripts/fixture/   the shared throwaway fixture: make-myapp.sh (demo repo) +
                    harness.sh --mode record|bench (branding | benchmark arms)
 scripts/branding/  GH-Pages surface: record.sh, distill.py (verbatim-audited
                    scene data), console-shots.js -- see its README.md
+scripts/console-review/ the console review's harness (manual, Node 22+, no
+                   dependencies): instances.mjs (builds this tree, serves four
+                   throwaway instances and stops them by PID), shot.mjs (drives
+                   a headless Chrome: screenshots, page metrics, steps),
+                   pages.mjs + sweep.mjs (every page in dark, light and phone)
+                   -- see its README.md, also for a review at a model release
 scripts/example/   the site's /example/ page: corpus/ (a reviewed, read-only copy
                    of part of this project's own Seamless), page.html, and
                    build.py, which makes docs/example/index.html of them and
@@ -264,6 +270,7 @@ make site-check # fail if the hand-written landing page (docs/index.html) drifts
 make indexnow   # submit the sitemap's URLs to the IndexNow engines (manual,
                 # run after a deploy is live; DRY=1 previews the payload)
 make metrics    # GitHub stars + release-asset download counts (needs gh)
+make console-review # MANUAL ONLY: capture every console page on throwaway instances (scripts/console-review/README.md)
 
 # single test
 go test ./internal/validate -run TestTitle -v

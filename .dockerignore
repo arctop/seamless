@@ -9,6 +9,7 @@ sigs
 docs
 docs-src
 scripts/branding
+scripts/console-review
 .claude
 .DS_Store
 

@@ -163,6 +163,9 @@ help:
 	@echo "             prints with-vs-without uplift. SPENDS REAL API TOKENS; needs a 'claude'"
 	@echo "             binary + credentials. MANUAL ONLY -- not in check, CI, or any schedule."
 	@echo "             Unrelated to 'bench' above (see cmd/seambench/README.md)"
+	@echo "  console-review  capture every console page in dark, light and phone, with metrics, on"
+	@echo "             throwaway instances built from this tree. Needs Node 22+ and a headless Chrome."
+	@echo "             MANUAL ONLY -- not in check, CI, or any schedule (scripts/console-review/README.md)"
 	@echo "  check      the full gate: build, vet, cross-check, fmt, docs, installer, site, lint and vulncheck at once,"
 	@echo "             then test-race with -count=1"
 	@echo "  check-static  check's first stage alone (CI runs test-race in jobs of its own)"
@@ -313,6 +316,32 @@ seambench:
 	    $(if $(strip $(BASELINE)),--baseline $(BASELINE),) \
 	    $(RUN_ARGS)
 	$(GO) run ./cmd/seambench report $(SEAMBENCH_OUT) $(REPORT_ARGS)
+
+# The console review's page sweep (scripts/console-review): build this tree,
+# seed and serve four throwaway instances, capture every console page in dark,
+# light and phone with its metrics and visible text, and stop the instances.
+# It is where the console review the owner expects at each model release
+# starts; scripts/console-review/README.md has the rest of that review.
+#
+# MANUAL ONLY, as seambench above is: deliberately absent from `check`,
+# `check-fast`, .githooks/pre-commit, CI, the release flow, and every
+# schedule. It drives a browser, serves daemons on four ports and takes
+# minutes, and what it writes is for a reviewer to read, not a gate to pass.
+#
+#   make console-review                          into a new folder under the temp dir
+#   make console-review OUT=/a/folder/outside/the/repo
+#   make console-review OUT=... REVIEW_ARGS='--modes dark --keep'
+#
+# It needs Node 22 or later and a headless Chrome: REVIEW_ARGS='--chrome PATH',
+# SEAMLESS_REVIEW_CHROME, or a chrome-headless-shell on PATH. Nothing live is
+# touched: the instances get data dirs, keys and ports of their own under OUT,
+# and port 8081 is refused. OUT is the variable seambench reads too.
+REVIEW_ARGS ?=
+.PHONY: console-review
+console-review:
+	@command -v node >/dev/null 2>&1 \
+	    || { echo "ERROR: console-review needs Node 22 or later on PATH."; exit 1; }
+	node scripts/console-review/sweep.mjs $(if $(strip $(OUT)),--root $(OUT),) $(REVIEW_ARGS)
 
 lint:
 	@command -v golangci-lint >/dev/null \
