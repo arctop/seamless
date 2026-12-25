@@ -133,7 +133,7 @@
      been ready or untouched, its first blocker, who it waits on, when it
      closed. */}}
 {{define "task-row-line"}}
-{{- if eq .Need "gate"}}{{if .Kind}}gate &middot; {{end}}{{with .Gate}}waits on you: {{.What}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}
+{{- if eq .Need "gate"}}{{if .Kind}}gate &middot; {{end}}{{with .Gate}}waits on you: {{.What}}{{end}}{{if .ClaimLive}}{{with .Holder}} &middot; held by {{.Name}}{{end}}{{else if .LeaseLapsed}}{{with .Holder}} &middot; claim lapsed, was {{.Name}}{{end}}{{end}}{{if .Holds}} &middot; holds {{.Holds}} task{{if ne .Holds 1}}s{{end}}{{end}}
 {{- else if eq .Need "lapsed"}}{{with .LeaseExpiry}}{{timeAs . (print "claim lapsed " (agoPhrase .))}}{{else}}claim lapsed{{end}}{{with .Holder}} &middot; was {{.Name}}{{end}}
 {{- else if eq .Need "claimless"}}in progress, but nobody holds a claim{{with .Since}} &middot; {{timeAs . (print "started " (agoPhrase .))}}{{end}}
 {{- else if eq .Mark "proposed"}}<a href="/console/tasks/{{.ID}}#proposals" data-approve-link>waits for your approval</a>{{with .InState}} &middot; {{.}}{{end}}
