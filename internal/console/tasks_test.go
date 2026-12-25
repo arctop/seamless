@@ -333,9 +333,11 @@ func TestRwTasksPage_EveryRowCopiesItsWholeID(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/tasks")
 	for _, id := range f.all {
 		require.Len(t, id, 26)
-		require.Contains(t, tlRow(t, page, id),
-			`<button type="button" class="copy-btn tl-id" data-copy="`+id+`" title="Copies the whole id" aria-label="Copy the whole id"><span class="mono">`+shortID(id)+`</span></button>`,
+		row := tlRow(t, page, id)
+		require.Contains(t, row, `<button type="button" class="copy-btn id-chip" data-copy="`+id+`" data-work-id data-claim="`,
 			"row %s copies its whole id from its short one", id)
+		require.Contains(t, row, `title="Copies the whole id" aria-label="Copy the whole id of rw `, id)
+		require.Contains(t, row, `<span class="mono">`+shortID(id)+`</span></button><span class="id-trail" data-live-skip hidden></span>`, id)
 	}
 	held := tlRow(t, page, f.held)
 	require.Contains(t, held, `data-mark="live"`)

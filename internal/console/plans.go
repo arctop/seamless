@@ -286,6 +286,12 @@ type planTaskRef struct {
 	Waits  []planWaitRef `json:"waits,omitempty"`
 }
 
+// Work is the step as every list draws a task's id (tasks.go's workRow). The
+// step carries no kind, so a gate reads as an open task here.
+func (r planTaskRef) Work() workRow {
+	return workRow{ID: r.ID, Title: r.Title, Claim: claimOf(r.Status, false, r.Word.Key == wordInProgress)}
+}
+
 // planWaitRef is one open gate a step waits on: who must act, and what must
 // happen.
 type planWaitRef struct {

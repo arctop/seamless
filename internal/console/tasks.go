@@ -754,7 +754,10 @@ const (
 // lapsed claim, Mark done on a ready task and on one in progress that no
 // live claim holds. A live claim, a closed task, and everything else offer
 // none here (the task's own page offers the rest). Each is one actionsFor
-// offers the task too.
+// offers the task too. Mark as handled on a gate that asks a question is
+// drawn under the row, beside the owner's answer (the row's Work), for every
+// row whose own gate waits on the owner, a step a live claim holds
+// included; on a gate that asks nothing it stays the row's one-click action.
 func rowAction(r taskRow, need, group string) string {
 	switch {
 	case r.ClaimLive || core.TaskStatus(r.Status).Closed():
@@ -821,13 +824,188 @@ type taskListRow struct {
 	Holds int
 	// Href opens the task with the list's state, which its page places it
 	// in. Next is where the row's action returns: the list, at the row,
-	// wherever its new group puts it. PlanHref narrows the list to its plan.
+	// wherever its new group puts it (a gate's answer returns to the list
+	// with no row named: Work). PlanHref narrows the list to its plan.
 	Href, Next, PlanHref string
 }
 
 // MoreBlockers is how many unfinished blockers the row has past the first
 // it names.
 func (r taskListRow) MoreBlockers() int { return max(0, len(r.Blockers)-1) }
+
+// --- The work row (plan:console-next H3 and H2) ------------------------------
+
+// workRow is a task as every list that shows one draws its id and its gate
+// (task_shared.html's work-id and work-gate): a row of the Tasks list, a
+// plan's step on a plan card and on a project's tab, a row of the Overview's
+// Work in motion, a claim or a row on Now, and the task's peek. Each of those
+// models answers Work.
+type workRow struct {
+	ID, Title string
+	// Claim is what holds the task as the row shows it (the claim words
+	// below). shell.js's Work rows read it to say whether an id the owner copied
+	// was picked up.
+	Claim string
+	// Ask is the task's own open gate as a question, nil for none.
+	Ask *gateAsk
+}
+
+// The claim a work row shows (workRow.Claim).
+const (
+	claimOpen   = "open"   // not started: nothing holds it
+	claimLoose  = "loose"  // in progress, but no live claim holds it
+	claimLive   = "live"   // held by a live claim
+	claimClosed = "closed" // done or dropped
+	claimGate   = "gate"   // a gate: nobody claims it
+)
+
+// claimOf is the claim a task's row shows: its stored status, whether it is
+// a gate, and whether a live claim holds it (core.Task.ClaimLive).
+func claimOf(status string, gate, live bool) string {
+	switch {
+	case core.TaskStatus(status).Closed():
+		return claimClosed
+	case gate:
+		return claimGate
+	case live:
+		return claimLive
+	case core.TaskStatus(status) == core.TaskInProgress:
+		return claimLoose
+	}
+	return claimOpen
+}
+
+// gateAsk is a task's own open gate as the question a row shows and, while
+// the row takes it, answers: who must act and what must happen, the decision
+// the task's agent asks for, and when the task is ready.
+type gateAsk struct {
+	Who, What, Decision, ReadyWhen string
+	// Owner says the gate waits on the owner.
+	Owner bool
+	// Lead draws who and what as the block's first line, for a row whose own
+	// words do not say them (Now's rows).
+	Lead bool
+	// Answer says the row takes Mark as handled: the gate waits on the
+	// owner, and POST /console/tasks/{id}/gate/clear clears it as the task
+	// stands (what actionsFor offers as Handle). With a Decision it is the
+	// owner's answer in a field; a gate that asks nothing keeps the one-click
+	// action. Next is where it returns, and Kind the task's kind ("gate", ""
+	// for a step), for the button's hint.
+	Answer bool
+	Next   string
+	Kind   string
+	// Aside says the row draws that one-click action itself, in its own
+	// action place (the Tasks list's), so the block under it draws no form.
+	Aside bool
+}
+
+// Shown reports whether the gate has anything to draw under its row: Mark as
+// handled, the lead line, or a question the row's own words leave out.
+func (a *gateAsk) Shown() bool {
+	return a != nil && (a.Answer && !a.Aside || a.Lead || a.Decision != "" || a.ReadyWhen != "")
+}
+
+// askOf is the gate g of a task as its row's question, nil unless the gate
+// is open and the task is not closed. kind is the task's kind, live whether a
+// live claim holds it: a held step's gate is cleared over its holder's claim
+// (the gate waits on a person, not on the holder), a held gate's is not
+// (taskGateClear), so the row offers what actionsFor does.
+func askOf(g *taskGateView, kind string, closed, live bool, next string) *gateAsk {
+	if g == nil || !g.Open || closed {
+		return nil
+	}
+	a := &gateAsk{
+		Who: g.Who, What: g.What, Decision: g.Decision, ReadyWhen: g.ReadyWhen,
+		Owner: core.GateWhoMatches(g.Who, gateClearedByOwner), Next: next,
+	}
+	if kind == string(core.TaskKindGate) {
+		a.Kind = kind
+	}
+	a.Answer = a.Owner && (!live || a.Kind == "")
+	return a
+}
+
+// led is the row with who and what as its gate's first line.
+func (w workRow) led() workRow {
+	if w.Ask != nil {
+		w.Ask.Lead = true
+	}
+	return w
+}
+
+// At is the row with its gate's answer returning to next: a page that knows
+// its own address (Now under a scope) names it.
+func (w workRow) At(next string) workRow {
+	if w.Ask != nil {
+		ask := *w.Ask
+		ask.Next = next
+		w.Ask = &ask
+	}
+	return w
+}
+
+// Work is a task row as every list draws its id: a list that draws the row
+// with nothing under it (a project's came-from filter) shows no gate.
+func (r taskRow) Work() workRow {
+	return workRow{ID: r.ID, Title: r.Title, Claim: claimOf(r.Status, r.Kind != "", r.ClaimLive)}
+}
+
+// Work is the list's row as every list draws its id and its gate. The answer
+// returns to the list with no row to land on: the gate it handled leaves
+// Needs you, and the next one moves into its place. Who and what lead the
+// question on a row whose line says something else (a live claim's holder, a
+// lapsed claim): the lines of a gate on the owner and of a row waiting on
+// others say them already (task-row-line).
+func (r taskListRow) Work() workRow {
+	w := r.taskRow.Work()
+	next, _, _ := strings.Cut(r.Next, "#")
+	w.Ask = askOf(r.Gate, r.Kind, core.TaskStatus(r.Status).Closed(), r.ClaimLive, next)
+	if w.Ask != nil {
+		w.Ask.Lead = r.Need != rowNeedGate && r.Mark != taskGroupWaiting
+		// A gate that asks nothing keeps its one click where the row's
+		// action stands, unless the row needs another action there.
+		w.Ask.Aside = w.Ask.Answer && w.Ask.Decision == "" && (r.Act == "" || r.Act == rowActHandle)
+	}
+	return w
+}
+
+// Work is a live claim on Now as a work row: the claim is live, and its gate
+// is one the agent set on the step it holds.
+func (c nowClaimVM) Work() workRow {
+	return workRow{ID: c.ID, Title: c.Title, Claim: claimLive,
+		Ask: askOf(c.Gate, "", false, true, nowPath)}.led()
+}
+
+// Work is one of Now's loose ends as a work row: a quiet holder's claim is
+// still live, a lapsed or missing one is not.
+func (l nowLooseVM) Work() workRow {
+	live := l.State == "quiet-holder"
+	return workRow{ID: l.ID, Title: l.Title, Claim: claimOf(string(core.TaskInProgress), false, live),
+		Ask: askOf(l.Gate, "", false, live, nowPath)}.led()
+}
+
+// Work is a ready task on Now as a work row.
+func (r nowReadyVM) Work() workRow { return workRow{ID: r.ID, Title: r.Title, Claim: claimOpen} }
+
+// Work is a row of the Overview's Work in motion as a work row: a loose end
+// carries its word, a ready task none. The row shows no gate: the Overview's
+// Needs you cards answer those.
+func (m motionTask) Work() workRow {
+	w := workRow{ID: m.ID, Title: m.Title, Claim: claimOpen}
+	if m.Word != nil {
+		w.Claim = claimOf(string(core.TaskInProgress), false, m.Word.Key == wordInProgress)
+	}
+	return w
+}
+
+// Work is the task's peek and its own page as a work row: c copies its id
+// there too. Its gate is drawn by task-gate, with every line it has.
+func (d taskDetail) Work() workRow {
+	return workRow{ID: d.ID, Title: d.Title, Claim: claimOf(d.Status, d.Kind != "", d.ClaimLive)}
+}
+
+// nowPath is Now's address, where an answer given on Now returns.
+const nowPath = "/console/now"
 
 // buildTaskList draws data's rails as the list q names, at now: Needs you
 // (the gates on the owner, the lapsed claims, the claimless starts, each

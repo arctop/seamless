@@ -175,7 +175,8 @@
   {{/* Work in motion: Now's own model (nowWork) as one row -- the plans a
        live claim holds a step of, with who holds them, the loose ends, and
        what an agent could claim next -- a few rows each with the true count.
-       A link the level does not offer is plain text. */}}
+       A link the level does not offer is plain text. A task's row carries
+       its id as the chip every list draws (task_shared.html's work-id). */}}
   {{with .Motion}}{{$m := .}}
   <section class="ov2-motion" id="motion" aria-labelledby="motion-title">
     <header class="ov2-motion-head">
@@ -204,9 +205,9 @@
         {{if .Loose}}
         <ul class="ov2-motion-list">
           {{range .Loose}}
-          <li id="mo-lo-{{.ID}}">
+          <li id="mo-lo-{{.ID}}" data-work-row>
             <span class="ov2-motion-t" title="{{shownTitle .Title}}">{{if .Linked}}<a href="{{.Href}}">{{shownTitle .Title}}</a>{{else}}<span>{{shownTitle .Title}}</span>{{end}}</span>
-            <span class="ov2-motion-meta">{{with .Word}}{{taskChip .}} {{end}}{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .PlanSlug}} &middot; plan:{{.}}{{end}}</span>
+            <span class="ov2-motion-meta">{{template "work-id" .Work}}{{with .Word}}{{taskChip .}} {{end}}{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .PlanSlug}} &middot; plan:{{.}}{{end}}</span>
           </li>
           {{end}}
         </ul>
@@ -218,9 +219,9 @@
         {{if .Ready}}
         <ul class="ov2-motion-list">
           {{range .Ready}}
-          <li id="mo-rd-{{.ID}}">
+          <li id="mo-rd-{{.ID}}" data-work-row>
             <span class="ov2-motion-t" title="{{shownTitle .Title}}">{{if .Linked}}<a href="{{.Href}}">{{shownTitle .Title}}</a>{{else}}<span>{{shownTitle .Title}}</span>{{end}}</span>
-            <span class="ov2-motion-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .PlanSlug}} &middot; plan:{{.}}{{end}}</span>
+            <span class="ov2-motion-meta">{{template "work-id" .Work}}{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .PlanSlug}} &middot; plan:{{.}}{{end}}</span>
           </li>
           {{end}}
         </ul>

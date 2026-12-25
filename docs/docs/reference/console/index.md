@@ -37,7 +37,7 @@ nothing, and their rows say so.
 | Delete a note | `POST /console/notes/{id}/delete` | What `notes_delete` does, under the file's lock: the note's file and its index rows go for good, and `note.written` records it with `deleted`. A plan's narrative (the note a `plan:<slug>` composition leads with) also needs `narrative=<slug>` for each plan it narrates, the box beside **Delete**; without it the delete is refused (409), since a form posts on its first press without script. Refused too while [Held](#held) holds the note: its file is quarantined, or an agent's change to it waits there. Returns to the Notes list `next=` names, its filters kept. |
 | Force-release a task claim | `POST /console/tasks/{id}/release` | The owner override, **Release claim** on a task in progress, which asks in the page first on a task's own page, the reading panel and the Tasks list (a lapsed claim's strip on a plan card, Now's loose ends and the Overview's card for one lapsed or claimless claim release at once: no live holder is interrupted): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records `task.transition` with `released` and `by: console`. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools. |
 | Mark a task done, drop it, or reopen it | `POST /console/tasks/{id}/status` | **Mark done**, **Drop** (which asks in the page first) or **Reopen** on a task: `to=done`, `dropped` or `open`, through the update `tasks_update status=` makes, so a closed task unblocks the tasks that depend on it, and the last step of a plan closed as done settles the plan as an agent's close does. Records `task.transition` with `by: console`. Refused, naming the holder, while a live claim holds the task: release the claim first. Reopen is for a done or dropped task (one in progress reopens through **Release claim**); a move to the status the task has writes nothing. |
-| Mark a gate as handled | `POST /console/tasks/{id}/gate/clear` | **Mark as handled** on a task whose own gate is open, with an optional one-line `note=`: clears the gate as `tasks_update gate_clear` does, recording the owner as who cleared it and the note. A step's gate clears, and the step goes ahead once nothing else blocks it; a gate closes as done, which unblocks the tasks waiting on it. Records `task.transition` with `gate: cleared` and `by: console`. Refused (409) on a task with no gate, and refused while a live claim holds the task, from an agent's process on the peer_auth socket, and from a paired device; a gate already handled writes nothing. |
+| Mark a gate as handled | `POST /console/tasks/{id}/gate/clear` | **Mark as handled** on a task whose own gate is open, with an optional one-line `note=`: clears the gate as `tasks_update gate_clear` does, recording the owner as who cleared it and the note. A step's gate clears, and the step goes ahead once nothing else blocks it; a gate closes as done, which unblocks the tasks waiting on it. Records `task.transition` with `gate: cleared` and `by: console`. Refused (409) on a task with no gate, and refused while a live claim holds a gate (a step's gate clears over its holder's claim, which stays), from an agent's process on the peer_auth socket, and from a paired device; a gate already handled writes nothing. |
 | Say what a task waits on | `POST /console/tasks/{id}/gate` | **Waits on someone** on an open or in-progress task whose own gate is not open: `who=` and `what=` (one line each), with optional `decision=` and `ready_when=`. Sets the task's gate as `tasks_update gate_who` and `gate_what` do, so a ready step leaves the ready queue and waits on people until its gate is marked as handled; a gate already cleared opens again. Records `task.transition` with `gate: set` and `by: console`. Refused, naming the holder, while a live claim holds the task, and on a closed task; setting the gate the task already has writes nothing. |
 | Force-release a repo lock | `POST /console/locks/{id}/release` | [Repo locks](#locks): ends the hold a lock carries, live or lapsed, whoever holds it; the lock stays declared. What `seam lock release --force` sends. Refused when nobody holds it (409), from an agent's process on the peer_auth socket, and from a paired device. |
 | Approve a lock declaration | `POST /console/locks/{id}/approve` | Makes a restricted account's waiting declaration an active lock, which agents may then hold. With `next=` a console page (the Overview's **Approve**), it returns there; a lock decision without one returns to Locks. Refused for a lock already active (409), from an agent's process on the peer_auth socket, and from a paired device. |
@@ -491,6 +491,7 @@ a superseded or archived memory finds it here too, with its status.
 | `g` then a key | Go to a section (pressing `g` shows every key it can take, until your next key, `Esc` or a click): `a` Access requests, `k` Approvers, `o` Overview, `n` Now, `i` Interactions, `f` Mishaps, `d` Diary, `w` Projects, `p` Plans, `t` Tasks, `s` Sessions, `b` Locks, `j` Board, `m` Memories, `e` Notes, `r` Retrieval, `g` Gardener, `h` Held, `l` Labs, `x` Trials, `u` Warrants, `y` System, `v` Privacy, `z` Families, `c` Devices, `,` Settings |
 | `j` / `k` | Next / previous item in a library rail (Gardener, Labs, Trials), the Memories list, the Notes list or the Tasks list, or, on [an item's own page](#item-page), in the list it is in |
 | `Enter` | On the Memories, Notes or Tasks list, open the focused row's own page |
+| `c` | Copy the whole id of the task in focus: the row that holds the focus on the Tasks list, on a plan card, in the Overview's Work in motion or on Now; else the task the [reading panel](#read-in-place) shows; else the task whose own page is open. See [the id chip](#tasks) |
 | `p` | Open the project switcher on Memories, Notes, Tasks and Plans |
 | `a` / `x` | On the Gardener: apply / dismiss the open proposal. An apply that cannot be undone asks in the page first; press `a` again to confirm |
 | `[` | Collapse or expand the sidebar |
@@ -859,7 +860,8 @@ then whether stored knowledge is reaching your agents. Top to bottom:
 - **Work in motion** - the model [Now](#now) draws, as one row: the plans a
   live claim holds a step of, with the agents holding them; the loose ends
   (in progress, but no live agent carries them); and what an agent could claim
-  next, three of each with their true counts.
+  next, three of each with their true counts. A task's row carries
+  [its id chip](#tasks).
 - **Live now** - up to six live agents, each led by the task it holds with a
   live claim, else by its project, then how many more, and **All N live** to
   Now.
@@ -977,10 +979,13 @@ Top to bottom:
   harness+model pill and account under it; then its project, when it was last
   seen (cards are toned hot/warm/quiet by heartbeat age), how long it has been
   running, cumulative tokens, a star toggle, every claim it holds with a live
-  lease countdown, and a short trail of what it just produced. A claim it let
-  lapse reads on its card as it reads in Loose ends: "claim lapsed 12m ago:"
-  and the task's title. A live agent holding nothing says so: "holds no
-  claim".
+  lease countdown and [its id chip](#tasks), and a short trail of what it just
+  produced. When the agent set a gate on the step it holds, the claim shows
+  who it waits on, what must happen and the question, and, while it waits on
+  you, takes your answer beside **Mark as handled**: the agent is waiting for
+  it. A claim it let lapse reads on its card as it reads in Loose ends: "claim
+  lapsed 12m ago:" and the task's title. A live agent holding nothing says so:
+  "holds no claim".
 - **Loose ends** - `in_progress` tasks no live agent is carrying: a lapsed
   lease, a claimless start (`tasks_update status=in_progress` without a
   claim), or a holder that went quiet mid-lease. Each row says its state once,
@@ -988,7 +993,8 @@ Top to bottom:
   "in progress" with the quiet holder named and its lease counting down. A
   lapsed claim offers **release claim** with no confirmation - the lease is
   already dead, so there is no live holder to interrupt, only a stale claim to
-  clear.
+  clear. A row whose task has an open gate shows and answers it as a claim
+  does.
 - **Plans moved in 24h** - a horizontally scrolling rail of every incomplete
   plan across every project, done/in-flight progress bars and ready counts,
   headed by how many moved in the last 24 hours, cards dimmed once a plan has
@@ -996,7 +1002,8 @@ Top to bottom:
   for a plan with no narrative note in its project, to that project's Plans &
   tasks tab (the Plans board for the global scope).
 - **Up next** - the cross-project ready queue: claimable this instant, plan
-  steps included, each with how many unfinished tasks wait on it, through the whole chain.
+  steps included, each with how many unfinished tasks wait on it, through the
+  whole chain, and its id chip to copy.
 - **The wire** - the freshest business events, filtered by the project strip.
 
 Everything links onward - sessions, tasks, plans, projects, events - and the
@@ -1555,7 +1562,7 @@ bar, and a `?tab=` link still opens them, under the level note.
 
 | Tab | Shows |
 |---|---|
-| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days, with "ready work, nobody on it" when a step is claimable. A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's step timeline: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row is marked **Gate** and says what it holds ("holds 2 steps"). The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
+| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days, with "ready work, nobody on it" when a step is claimable. A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's step timeline: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row is marked **Gate** and says what it holds ("holds 2 steps"). A row whose own gate is open shows the gate's question under it and, while the gate waits on you, takes your answer beside **Mark as handled**, as [a row of the Tasks list](#tasks) does; the page stays where you were reading. The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and carries [the id chip](#tasks), which copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
 | Overview | The project's metrics, memory kinds, injection trend, its Isolation card, and its own recent events. |
 | Sessions | The project's sessions counted by state (live, idle, completed, expired), the newest 60 of them, and a link to all of them on the Sessions screen. Each row is titled as the Sessions screen titles it (the task a live session holds, else its first prompt), with its name under it, and a live session names each task it holds by title, linked to the task. |
 | Memories | The project's memories with a lineage cell - provenance session, or a supersession pointer - plus the memories it *inherits* from a parent that a strict per-slug count excludes. |
@@ -2105,17 +2112,36 @@ it: a gate's who and what, and how many tasks it holds; when a claim lapsed
 and whose it was; a live claim's holder, its lease and when it started; how
 long a task has been ready, or **untouched** once nothing changed on it for
 30 days; its first blocker, linked, and how many more; who it waits on; when
-it closed. Then the last 8 characters of its id, which copy the whole id,
-its project, its plan, and the one action the row needs: **Mark as handled**
-on a gate waiting on you, **Release claim** on a lapsed claim (it asks in the
-page first), and **Mark done** on a ready task or one in progress that no
-live claim holds. A row a live claim holds offers no action. Each posts to
-the route the task's own page posts to, and lands back on the list at the
-row, wherever its new group puts it, with the filters kept and a line that
-says what it did. The title, or a click on the row, opens the task in the
-[reading panel](#read-in-place); `j` and `k` move a focus ring through the
-titles, `Enter` opens the focused task's own page, `/` focuses the filter and
-`p` opens the switcher.
+it closed. Then its id chip (the last 8 characters of its id, which copy the
+whole id), its project, its plan, and the one action the row needs: **Release
+claim** on a lapsed claim (it asks in the page first), and **Mark done** on a
+ready task or one in progress that no live claim holds. A row a live claim
+holds offers neither. Each posts to the route the task's own page posts to,
+and lands back on the list at the row, wherever its new group puts it, with
+the filters kept and a line that says what it did. The title, or a click on
+the row, opens the task in the [reading panel](#read-in-place); `j` and `k`
+move a focus ring through the titles, `Enter` opens the focused task's own
+page, `c` copies its whole id, `/` focuses the filter and `p` opens the
+switcher.
+
+A row whose task has an open gate of its own shows the gate as a question
+under it: the decision its agent asks for, quoted in the agent's words, and
+when the task is ready, where the gate carries them. While the gate waits on
+you, the row takes your answer beside **Mark as handled**: one line (the
+field reads "Your answer: the agent reads it"), stored as the gate's note,
+which the waiting agent reads. The answer is offered, not required: an empty
+field still clears the gate, as `tasks_update gate_clear` does. A gate that
+asks nothing shows who and what and keeps the one-click **Mark as handled**,
+with no field, as the row's action; the task's own page takes a note on what
+was done. A step a live claim holds takes your answer too, in **In
+progress**, with who and what leading the question: its gate waits on you,
+not on its holder, and the claim stays. A gate on someone else shows its
+question and takes no answer on the row. Mark as handled returns to the list
+with no row to jump to: the page stays where you were reading, the handled
+gate leaves Needs you, and the next one moves into its place. A plan step,
+Now and the Overview's card show a gate and take its answer the same way.
+What you typed in an answer field stays there while the page updates, and
+when another action lands on the same page.
 
 The URL holds the filters, so a link keeps them: `?project=<slug>` (`global`
 for the global scope; the project switcher, the same one as on
@@ -2143,7 +2169,8 @@ both dependency directions, its **History**, and the owner's actions on the
 task, the same as the peek (the step dossier on a project's Plans & tasks tab):
 **Mark done** and **Drop** on an open or in-progress task (a gate whose gate is
 still open closes by **Mark as handled** instead of Mark done), **Reopen** on a
-closed one, **Mark as handled** with a note on an open gate, **Waits on
+closed one, **Mark as handled** on an open gate, with your answer to its
+question or a note when it asks none, **Waits on
 someone** on an open or in-progress task whose own gate is not open (who must
 act and what must happen, the decision and when it is ready optional: the
 task leaves the ready queue for the people's until its gate is marked as
@@ -2177,12 +2204,21 @@ A task's holder and creator are named by their session and link to its page
 when the console can read it. The lease reads `lease live, 12m left` while the
 claim holds and `lapsed 3m ago` once it runs out.
 
-Each task row - a row of the Tasks list, a plan step, an off-plan row, a
-dependency - shows the last 8 characters of the task's id and copies the
-whole id, the form you hand an agent (`run <id>`): on the Tasks list the
-short id is the copy button itself; elsewhere a copy button beside it stays
-quiet until you hover or focus the row, and on a touch screen it is always
-there. A plan copies as `plan:<slug>`.
+A task's id is the same chip wherever a list shows the task: a row of the
+Tasks list, a plan step and an off-plan row on a plan card and on a project's
+Plans & tasks tab, a row of the Overview's Work in motion, a claim and a row
+on Now, and the task's peek. The chip shows the last 8 characters of the id,
+is always visible, and copies the whole id, the form you hand an agent
+(`run <id>`), on a click, or on `c` while its row holds the focus. A toast
+names the task whose id was copied. The row then reads "copied 3m ago, not
+claimed yet" until it shows a claim: a mark this browser keeps for a week at
+most. Nothing is written to the server, so another browser does not show it.
+Copying an id that still carries the mark shows the mark first and copies
+nothing; press again within 8 seconds, or the toast's **Copy again**, to copy
+it again. In a task's Depends on and Blocks lists, and in a plan's steps in
+the reading panel, a copy button beside the short id stays quiet until you
+hover or focus the row, and on a touch screen it is always there. A plan
+copies as `plan:<slug>`.
 
 Hover a relative time (`3d`) to see the moment it names, in your browser's own
 time; without JavaScript the hover shows it in UTC.

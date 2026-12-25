@@ -28,12 +28,28 @@ func tlRowAction(row string) (action, next, button string, ok bool) {
 	return m[1], html.UnescapeString(m[2]), m[3], true
 }
 
+// tlAnswerRe reads a row's gate answer (task_shared.html's work-gate): its
+// route, its way back, and its field and button.
+var tlAnswerRe = regexp.MustCompile(`(?s)<form class="gate-handle work-gate-form" method="post" action="([^"]+)" data-gate-answer>\s*<input type="hidden" name="next" value="([^"]+)">(.*?)</form>`)
+
+// tlRowAnswer is the row's gate answer form, as tlRowAction reads an action.
+func tlRowAnswer(row string) (action, next, button string, ok bool) {
+	m := tlAnswerRe.FindStringSubmatch(row)
+	if m == nil {
+		return "", "", "", false
+	}
+	return m[1], html.UnescapeString(m[2]), m[3], true
+}
+
 // Each row offers the one action it needs, posted to the route the task's
-// own page posts it to, and lands back on the list at the row, its filters
-// kept, wherever its new group puts it: Mark as handled on a gate on the
-// owner, Release claim on a lapsed claim (asked in the page first), Mark
-// done on a ready task and on a claimless start. A row a live claim holds,
-// a blocked one, one waiting on others and a closed one offer none.
+// own page posts it to, with its filters kept: Release claim on a lapsed
+// claim (asked in the page first) and Mark done on a ready task and on a
+// claimless start land back on the list at the row, wherever its new group
+// puts it. Mark as handled on a gate on the owner stands under the row with
+// the answer field, and lands on the list with no row named: the handled
+// gate leaves Needs you and the next one moves into its place. A row a live
+// claim holds, a blocked one, one waiting on others and a closed one offer
+// none.
 func TestTlRowActionsPostAndReturnToTheRow(t *testing.T) {
 	db, mux := newConsole(t)
 	now := time.Now().UTC()
@@ -60,6 +76,8 @@ func TestTlRowActionsPostAndReturnToTheRow(t *testing.T) {
 	for _, id := range []string{held.ID, behind.ID, waiting.ID, done.ID} {
 		_, _, _, ok := tlRowAction(tlRow(t, page, id))
 		require.False(t, ok, "%s offers no action on its row", id)
+		_, _, _, ok = tlRowAnswer(tlRow(t, page, id))
+		require.False(t, ok, "%s takes no answer on its row", id)
 	}
 	require.NotContains(t, tlRow(t, page, held.ID), `data-task-act="done"`, "a live claim offers no Mark done")
 
@@ -77,10 +95,16 @@ func TestTlRowActionsPostAndReturnToTheRow(t *testing.T) {
 	} {
 		page := getHTMLBody(t, mux, list)
 		require.Contains(t, tlGroupIDs(page, tc.from), tc.task.ID, tc.task.Title)
-		action, next, button, ok := tlRowAction(tlRow(t, page, tc.task.ID))
+		read, wantNext, wantFragment := tlRowAction, list+"#tl-"+tc.task.ID, "tl-"+tc.task.ID
+		if tc.act == "handle" {
+			_, _, _, inAct := tlRowAction(tlRow(t, page, tc.task.ID))
+			require.False(t, inAct, "%s: Mark as handled stands with the gate's question", tc.task.Title)
+			read, wantNext, wantFragment = tlRowAnswer, list, ""
+		}
+		action, next, button, ok := read(tlRow(t, page, tc.task.ID))
 		require.True(t, ok, tc.task.Title)
 		require.Equal(t, "/console/tasks/"+tc.task.ID+tc.route, action, tc.task.Title)
-		require.Equal(t, list+"#tl-"+tc.task.ID, next, "%s: back to the list at the row", tc.task.Title)
+		require.Equal(t, wantNext, next, "%s: back to the list", tc.task.Title)
 		require.Contains(t, button, `data-task-act="`+tc.act+`"`, tc.task.Title)
 		require.Equal(t, tc.confirm, strings.Contains(button, "data-confirm="), "%s: asks in the page first", tc.task.Title)
 
@@ -97,7 +121,7 @@ func TestTlRowActionsPostAndReturnToTheRow(t *testing.T) {
 		landing, err := url.Parse(rr.Header().Get(locationHeader))
 		require.NoError(t, err)
 		require.Equal(t, "/console/tasks", landing.Path)
-		require.Equal(t, "tl-"+tc.task.ID, landing.Fragment, "%s: lands on the row", tc.task.Title)
+		require.Equal(t, wantFragment, landing.Fragment, "%s: lands on the row, a handled gate on the list", tc.task.Title)
 		require.Equal(t, "example-ops", landing.Query().Get("project"), "the filters are kept")
 		require.Equal(t, "newest", landing.Query().Get("sort"))
 		require.NotEmpty(t, landing.Query().Get("notice"), "%s: says what it did", tc.task.Title)

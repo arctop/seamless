@@ -336,8 +336,8 @@ func TestNwNow_ClampedTitlesKeepTheirWholeText(t *testing.T) {
 	body := getPeek(t, f.mux, "/console/now").Body.String()
 	title := "Rotate the backup encryption key with a title long enough to need a second line"
 	require.Contains(t, body, `<a class="now-agent-name" href="/console/sessions/`+f.holder+`" title="`+title+`">`+title+`</a>`)
-	require.Contains(t, body, `<span class="t" title="`+title+`">`+title+`</span>`)
-	require.Contains(t, body, `<span class="t" title="Move the metrics exporter to its new port">`)
+	require.Regexp(t, `<a class="t" href="/console/tasks/[0-9A-Z]{26}" title="`+title+`">`+title+`</a>`, body)
+	require.Regexp(t, `<a class="t" href="/console/tasks/[0-9A-Z]{26}" title="Move the metrics exporter to its new port">`, body)
 	require.Contains(t, body, `<span class="mono nm" title="plan:`+f.notedPlan+`">`)
 	require.Contains(t, body, `<span class="now-chip plan" title="plan:`+f.notedPlan+`">`)
 

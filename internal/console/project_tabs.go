@@ -286,6 +286,10 @@ type planStepVM struct {
 	// (the Plans board, a plan's page); "" on the project tab, whose rows
 	// land on the tab (ReleaseNext).
 	Return string
+	// Claim is what holds the step as its row shows it, and Ask its own open
+	// gate as a question, nil for none (tasks.go's workRow).
+	Claim string
+	Ask   *gateAsk
 	// deps is the task's own blockers, by id: groupSteps reads them to put
 	// a blocker above what it blocks.
 	deps []string
@@ -298,6 +302,21 @@ func (st planStepVM) ReleaseNext() string {
 		return st.Return + "#" + st.ID
 	}
 	return "/console/projects/" + st.Project + "?tab=tasks#" + st.ID
+}
+
+// page is the page that shows the row, with no row to land on: where an
+// answer to its gate returns. The step stays on the page, in the place its
+// new state gives it, and the page stays where the owner was reading.
+func (st planStepVM) page() string {
+	if st.Return != "" {
+		return st.Return
+	}
+	return "/console/projects/" + st.Project + "?tab=tasks"
+}
+
+// Work is the step as every list draws a task's id and its gate.
+func (st planStepVM) Work() workRow {
+	return workRow{ID: st.ID, Title: st.Title, Claim: st.Claim, Ask: st.Ask}
 }
 
 // LockedIn is the locked projects the step's locked blockers sit in, once each.
@@ -914,6 +933,9 @@ func (s *Service) planStep(ctx context.Context, t core.Task, pc planStepCtx) pla
 	if t.Status == core.TaskDone || t.Status == core.TaskDropped {
 		step.Closed = closedAt(t)
 	}
+	live := t.ClaimLive(pc.now)
+	step.Claim = claimOf(string(t.Status), t.IsGate(), live)
+	step.Ask = askOf(gateView(t), taskKind(t), t.Status.Closed(), live, step.page())
 	// A held row still names its holder once the lease runs out: that pairing --
 	// in_progress, a claimant, an expired lease -- is precisely the row an owner
 	// has to intervene on. core.Task.ClaimLive stays the authority on held-ness

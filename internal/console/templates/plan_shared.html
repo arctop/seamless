@@ -75,20 +75,24 @@
 
 <!-- One step row. A <details> so the dossier expands in place; the summary
      carries the grid the old div row had, and the state dot replaces the
-     disclosure triangle. The claim strip sits OUTSIDE the details on
-     purpose: a form nested in a summary would toggle the row on every click.
-     The copy button inside the summary does not: the shared copy handler
-     (layout.html) cancels the click's default, and with it the toggle. A
-     gate's row is marked as one, says who must act and what must happen, and
-     what it holds; a step a gate holds is waiting, and says on whom. -->
-{{define "plan-step"}}
+     disclosure triangle. The claim strip and the gate's question sit OUTSIDE
+     the details on purpose: a form nested in a summary would toggle the row
+     on every click. The id chip inside the summary (work-id, the one every
+     list draws) does not: the shared copy handler (layout.html) cancels the
+     click's default, and with it the toggle; c copies it while the row has
+     the focus (details.step is a work row to shell.js). A gate's row is marked as
+     one, says who must act and what must happen, and what it holds; a step a
+     gate holds is waiting, and says on whom. Under the row, the step's own
+     open gate is a question: what its agent asks and, while the gate waits
+     on the owner, the answer beside Mark as handled (work-gate). -->
+{{define "plan-step"}}{{$w := .Work}}
 <details class="step {{.State}}{{if .IsGate}} gate{{end}}{{if .Claimable}} ready{{end}}" id="{{.ID}}">
   <summary class="step-row">
     <span class="marker"><span class="dot"></span><span class="rail"></span></span>
     <span class="body">
       <span class="t">{{shownTitle .Title}}</span>
       <span class="meta">
-        <span class="mono">{{shortID .ID}}</span>{{copyBtn .ID}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
+        {{template "work-id" $w}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
         {{if .IsGate}}<span class="gate-kind" data-gate title="A gate: a person, or an event outside Seamless, must act before what depends on it goes ahead. Nobody claims a gate.">{{icon "flag"}}Gate</span>{{end}}
         {{if .ClaimedBy}}<span class="claim" title="The session that holds the claim">{{icon "terminal"}}{{if .ClaimedByID}}<a href="/console/sessions/{{.ClaimedByID}}">{{.ClaimedBy}}</a>{{else}}{{.ClaimedBy}}{{end}}</span>{{end}}
         {{if .LeaseExp}}<span class="lease{{if .LeaseLapsed}} lease-lapsed{{end}}" data-lease-exp="{{.LeaseExp}}" title="{{if .LeaseLapsed}}The claim's lease ran out{{else}}The claim's lease: time left{{end}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}
@@ -101,6 +105,7 @@
   </summary>
   <div class="step-dossier" id="dossier-{{.ID}}" data-live-skip data-dossier="/console/tasks/{{.ID}}"></div>
 </details>
+{{- template "work-gate" $w}}
 {{/* The claim strip: a step in progress that nobody's live claim holds,
      worded in the one task vocabulary. A lapsed claim is released here, with
      no confirm, unlike the dossier's: the lease is already gone, so any agent

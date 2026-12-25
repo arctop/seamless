@@ -1,9 +1,72 @@
 {{/* Shared by the tasks page (tasks.html: the list's rows and a task's own
-     page) and the task peek fragment (peek_task.html), which parse it beside
-     them (render.go). */}}
+     page), the task peek fragment (peek_task.html) and every page that lists
+     tasks (the project workspace, Plans, Now, the Overview), which parse it
+     beside them (render.go). */}}
+{{/* work-id is a task's id wherever a list shows the task (a workRow,
+     tasks.go): the last 8 characters as a chip that copies the whole id on a
+     click, or on c while its row has the focus (shell.js's Work rows), always
+     visible and at least 24 px tall. The chip names its task and what holds
+     it (data-claim: open, loose, live, closed or gate). The span after it is
+     where this browser says it copied the id and no claim came yet: a live
+     refresh leaves it alone (data-live-skip), and shell.js fills it from the
+     chip beside it. */}}
+{{define "work-id"}}<span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="{{.ID}}" data-work-id data-claim="{{.Claim}}" data-work-title="{{shownTitle .Title}}" title="Copies the whole id" aria-label="Copy the whole id of {{shownTitle .Title}}"><span class="mono">{{shortID .ID}}</span></button><span class="id-trail" data-live-skip hidden></span></span>{{end}}
+
+{{/* work-gate is a task's own open gate under its row (a workRow's Ask): the
+     question its agent asks, in the agent's words, as a quotation; when the
+     task is ready; and -- while the row takes it -- the owner's answer beside
+     Mark as handled (work-gate-form). Who and what lead the block where the
+     row's own words do not say them (Lead). A row that draws the one-click
+     action itself (Aside: the Tasks list's action column) draws no form
+     here. */}}
+{{define "work-gate"}}{{with .Ask}}{{if .Shown}}
+<div class="work-gate" id="ask-{{$.ID}}" data-gate-ask="{{$.ID}}"{{if .Owner}} data-gate-owner{{end}}>
+  {{- if .Lead}}
+  <p class="work-gate-lead" data-gate-who="{{.Who}}">{{icon "flag"}}{{if .Owner}}waits on you{{else}}waits on {{.Who}}{{end}}: {{.What}}</p>
+  {{- end}}
+  {{- with .Decision}}
+  <q class="work-gate-q" data-gate-decision title="{{.}}">{{.}}</q>
+  {{- end}}
+  {{- with .ReadyWhen}}
+  <p class="work-gate-ready" data-gate-ready>Ready when: {{.}}</p>
+  {{- end}}
+  {{- if and .Answer (not .Aside)}}
+  {{template "work-gate-form" $}}
+  {{- end}}
+</div>
+{{- end}}{{end}}{{end}}
+
+{{/* work-gate-form is Mark as handled on a row (a workRow whose Ask takes
+     the answer), posted to the route the task's own page posts to, back to
+     the page that shows the row. A gate that asks a question takes the
+     owner's answer in one field, stored as the gate's note, which the
+     waiting agent reads; an empty one still clears the gate, as
+     tasks_update's gate_clear does: the answer is offered, never required.
+     A gate that asks nothing keeps the one-click action, with no field. The
+     field keeps what the owner typed through a live refresh
+     (data-live-skip), keyed by the task so it never carries to another. */}}
+{{define "work-gate-form"}}{{with .Ask}}<form class="gate-handle work-gate-form" method="post" action="/console/tasks/{{$.ID}}/gate/clear" data-gate-answer>
+    <input type="hidden" name="next" value="{{.Next}}">
+    {{- if .Decision}}
+    <input class="gate-handle-note" id="gate-answer-{{$.ID}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
+    {{- end}}
+    <button class="ract" type="submit" data-task-act="handle" title="{{template "gate-handle-title" .}}">{{icon "check"}}Mark as handled</button>
+  </form>{{end}}{{end}}
+
+{{/* gate-note-words are the words on the field that takes the gate's note,
+     called with the gate's decision: an answer to the question the agent
+     asked, a note on what was done when it asked none. The waiting agent
+     reads either as the gate's note. */}}
+{{define "gate-note-words"}}{{if .}} placeholder="Your answer: the agent reads it" aria-label="Your answer to: {{.}}"{{else}} placeholder="Note (optional): what was done" aria-label="Note on what was done (optional)"{{end}}{{end}}
+
+{{/* gate-handle-title is what Mark as handled does, for the button's hint,
+     called with anything that has the gate's Decision and the task's Kind. */}}
+{{define "gate-handle-title"}}{{if .Decision}}The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it{{else if eq .Kind "gate"}}The gate is done: the tasks waiting on it go ahead{{else}}The gate is cleared: the step goes ahead once nothing else blocks it{{end}}{{end}}
+
 {{/* task-gate renders a task's gate (the taskDetail's Gate, nil for none):
      who and what, the optional lines, its clearance once cleared, and --
-     while it is open and the task offers it -- Mark as handled, with a note. */}}
+     while it is open and the task offers it -- Mark as handled, with the
+     owner's answer to its question, or a note when it asks none. */}}
 {{define "task-gate"}}{{with .Gate}}
   <section class="reader-links" data-gate="{{if .Open}}open{{else}}cleared{{end}}">
     <h3>{{if .Open}}Waits on {{.Who}}{{else}}Gate cleared{{end}}</h3>
@@ -20,8 +83,8 @@
          (data-live-skip), keyed by the task so it never carries to another. */}}
     <form class="gate-handle" method="post" action="/console/tasks/{{$.ID}}/gate/clear" data-gate-handle>
       {{- template "task-next" $}}
-      <input class="gate-handle-note" id="gate-note-{{$.ID}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="Note (optional): what was done" aria-label="Note on what was done (optional)">
-      <button class="ract" type="submit" data-task-act="handle" title="{{if eq $.Kind "gate"}}The gate is done: the tasks waiting on it go ahead{{else}}The gate is cleared: the step goes ahead once nothing else blocks it{{end}}">{{icon "check"}}Mark as handled</button>
+      <input class="gate-handle-note" id="gate-note-{{$.ID}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
+      <button class="ract" type="submit" data-task-act="handle" title="{{if .Decision}}The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it{{else if eq $.Kind "gate"}}The gate is done: the tasks waiting on it go ahead{{else}}The gate is cleared: the step goes ahead once nothing else blocks it{{end}}">{{icon "check"}}Mark as handled</button>
     </form>
     {{- end}}
   </section>
@@ -56,7 +119,8 @@
 {{/* The actions a task's own page, its peek and a row of the Tasks list
      share: each a form back to the surface's Next (task-next), called with
      anything that has the task's ID, Next and Kind. Release claim asks in
-     the page first; Mark done is undone by Reopen, so it does not. */}}
+     the page first; Mark done is undone by Reopen, so it does not. A row's
+     Mark as handled sits with its gate's question (work-gate). */}}
 {{define "task-act-done"}}<form method="post" action="/console/tasks/{{.ID}}/status">
     {{- template "task-next" .}}<input type="hidden" name="to" value="done">
     <button class="ract" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead">{{icon "check"}}Mark done</button>
@@ -65,14 +129,6 @@
 {{define "task-act-release"}}<form method="post" action="/console/tasks/{{.ID}}/release">
     {{- template "task-next" .}}
     <button class="ract danger" type="submit" data-task-act="release" data-confirm="Release the claim on this task? It reopens for any agent to claim." data-confirm-label="Release it" title="Owner override: takes the claim from whoever holds it">{{icon "undo-2"}}Release claim</button>
-  </form>{{end}}
-
-{{/* task-act-handle is Mark as handled without a note, for a row: the
-     task's own page and its peek offer it with the gate (task-gate), where a
-     note can go with it. */}}
-{{define "task-act-handle"}}<form method="post" action="/console/tasks/{{.ID}}/gate/clear">
-    {{- template "task-next" .}}
-    <button class="ract" type="submit" data-task-act="handle" title="{{if eq .Kind "gate"}}The gate is done: the tasks waiting on it go ahead{{else}}The gate is cleared: the step goes ahead once nothing else blocks it{{end}}">{{icon "check"}}Mark as handled</button>
   </form>{{end}}
 
 {{/* task-held says, while a live claim holds the task, who holds it and that

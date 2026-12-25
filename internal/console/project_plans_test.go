@@ -480,8 +480,9 @@ func TestRwProjectTab_StepRowsWordsAndCopy(t *testing.T) {
 		f.held: "in-progress", f.lapsed: "claim-lapsed", f.claimless: "unclaimed", f.done: "done", f.dropped: "dropped",
 	} {
 		row := step(id)
-		require.Contains(t, row, `<span class="mono">`+shortID(id)+`</span><button type="button" class="copy-btn" data-copy="`+id+`"`,
+		require.Contains(t, row, `<button type="button" class="copy-btn id-chip" data-copy="`+id+`" data-work-id`,
 			"step %s copies its whole id from inside its summary", id)
+		require.Contains(t, row, `<span class="mono">`+shortID(id)+`</span></button>`, "step %s: the chip shows the short id", id)
 		require.Contains(t, row, `<span class="kind`, id)
 		require.Contains(t, row, `data-word="`+word+`"`, "step %s reads %s", id, word)
 	}
@@ -498,8 +499,9 @@ func TestRwProjectTab_StepRowsWordsAndCopy(t *testing.T) {
 	queue := body[strings.Index(body, `id="offplan-ready"`):]
 	row := queue[strings.Index(queue, `id="`+offPlan+`"`):]
 	row = row[:strings.Index(row, "</summary>")]
-	require.Contains(t, row, `<span class="mono">`+shortID(offPlan)+`</span><button type="button" class="copy-btn" data-copy="`+offPlan+`"`,
+	require.Contains(t, row, `<button type="button" class="copy-btn id-chip" data-copy="`+offPlan+`" data-work-id`,
 		"an off-plan row copies its whole id, as a step row does")
+	require.Contains(t, row, `<span class="mono">`+shortID(offPlan)+`</span></button>`)
 	require.Contains(t, row, `data-word="ready"`)
 	require.Contains(t, queue, `id="dossier-`+offPlan+`" data-live-skip data-dossier="/console/tasks/`+offPlan+`"`,
 		"an off-plan row expands into the task's dossier")

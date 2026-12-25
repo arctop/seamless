@@ -291,6 +291,8 @@
     }
     if (e.key === 'g') { e.preventDefault(); startChord(); return; }
     if (e.key === '?') { e.preventDefault(); openKeys(); return; }
+    // c copies the whole id of the task in focus (the Work rows block below).
+    if (e.key === 'c' && !e.repeat && window.SeamRows && window.SeamRows.copyFocused()) { e.preventDefault(); return; }
     if (e.key === '[' && !phone()) { e.preventDefault(); setCollapsed(!collapsed()); }
   });
 
@@ -1247,4 +1249,187 @@
   document.addEventListener('visibilitychange', tickLeft);
   document.addEventListener('seam:content-updated', tickLeft);
   tickLeft();
+})();
+
+/* Work rows: a task's id chip wherever a list shows the task (templates/
+   task_shared.html's work-id: the Tasks list, a plan's steps, a project's
+   tab, the Overview's Work in motion, Now, a task's peek and its own page).
+   The owner hands a task to an agent by its id, so:
+
+   - c copies the whole id of the row that has the focus ([data-work-row],
+     or a plan's step, details.step), else of the task the reading panel
+     shows, else of the task whose own page this is. It presses the row's chip, so a key and a click take one
+     path: the copy handler in layout.html, which asks holds() first and
+     calls copied() after.
+   - the toast names what was copied.
+   - a copied id leaves a mark, in this browser only (localStorage: nothing
+     is written to the server): its row reads "copied 3m ago, not claimed
+     yet" until the row shows a claim, on every screen that draws the task.
+     The chip says what holds its task (data-claim); a mark made while the
+     task was open stands while it is open, one made while it was in
+     progress with no live claim stands until a live claim holds it.
+   - copying an id that already carries the mark shows the mark first and
+     copies nothing; a second press, or the toast's button, copies it again.
+     Nothing is handed out twice by accident.
+
+   The mark is drawn in the span after the chip (.id-trail), which the live
+   morph leaves alone (data-live-skip) and this block fills again after
+   every patch. One key, one place: a later key registry takes copyFocused. */
+(function () {
+  'use strict';
+
+  var KEY = 'seamless-copied-ids';
+  var KEEP_MS = 7 * 24 * 60 * 60 * 1000; // a mark older than a week says nothing
+  var KEEP_N = 200;
+  var AGAIN_MS = 8000;  // how long a second press copies again
+  var TICK_MS = 30000;  // the mark's "3m ago" keeps time while one shows
+  var CHIP = '.copy-btn[data-work-id]';
+  var ROW = '[data-work-row], details.step';
+  // What a copied id can still be waiting in, in the order a task moves.
+  var WAITS = { open: 0, loose: 1 };
+
+  function readMarks() {
+    try {
+      var marks = JSON.parse(localStorage.getItem(KEY) || '{}');
+      return marks && typeof marks === 'object' && !Array.isArray(marks) ? marks : {};
+    } catch (e) { return {}; }
+  }
+  function writeMarks(marks) {
+    var now = Date.now();
+    var ids = Object.keys(marks).filter(function (id) {
+      var m = marks[id];
+      return Array.isArray(m) && typeof m[0] === 'number' && now - m[0] < KEEP_MS;
+    });
+    ids.sort(function (a, b) { return marks[b][0] - marks[a][0]; });
+    var kept = {};
+    ids.slice(0, KEEP_N).forEach(function (id) { kept[id] = marks[id]; });
+    try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch (e) {}
+  }
+  // A mark is [when, what held the task then]. It stands while the row shows
+  // no claim that came after it.
+  function stands(mark, claim) {
+    if (!Array.isArray(mark) || Date.now() - mark[0] >= KEEP_MS) return false;
+    return Object.prototype.hasOwnProperty.call(WAITS, claim) && WAITS[claim] <= (WAITS[mark[1]] || 0);
+  }
+  function ago(at) {
+    var mins = Math.floor((Date.now() - at) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + 'm ago';
+    if (mins < 1440) return Math.floor(mins / 60) + 'h ago';
+    return Math.floor(mins / 1440) + 'd ago';
+  }
+  function markWords(mark) { return 'copied ' + ago(mark[0]) + ', not claimed yet'; }
+  function titleOf(chip) {
+    var title = chip.getAttribute('data-work-title') || 'the task';
+    return title.length > 70 ? title.slice(0, 69) + '\u2026' : title;
+  }
+  function say(message, action) {
+    if (window.SeamConsole && window.SeamConsole.flash) window.SeamConsole.flash(message, 'ok', action);
+  }
+
+  // paint draws every chip's mark, and forgets the marks whose task shows a
+  // claim. The chip is the fact: the span beside it is only where it shows.
+  var timer = 0;
+  function paint() {
+    if (timer) { clearTimeout(timer); timer = 0; }
+    var marks = readMarks();
+    var dropped = false;
+    var showing = 0;
+    document.querySelectorAll(CHIP).forEach(function (chip) {
+      var slot = chip.nextElementSibling;
+      if (!slot || !slot.classList.contains('id-trail')) return;
+      var id = chip.getAttribute('data-copy');
+      var mark = marks[id];
+      if (mark && !stands(mark, chip.getAttribute('data-claim'))) {
+        delete marks[id];
+        dropped = true;
+        mark = null;
+      }
+      var words = mark ? markWords(mark) : '';
+      if (slot.textContent !== words) slot.textContent = words;
+      if (slot.hidden !== !mark) slot.hidden = !mark;
+      if (mark) {
+        slot.title = 'You copied this id in this browser, and no claim holds the task yet';
+        showing++;
+      }
+    });
+    if (dropped) writeMarks(marks);
+    if (showing && document.visibilityState !== 'hidden') timer = setTimeout(paint, TICK_MS);
+  }
+
+  // holds reports that the copy of chip's id is held back this once: the id
+  // already carries the mark, so the mark is shown first.
+  var again = { id: '', until: 0 };
+  function holds(chip) {
+    if (!chip || !chip.matches || !chip.matches(CHIP)) return false;
+    var id = chip.getAttribute('data-copy');
+    var mark = readMarks()[id];
+    if (!mark || !stands(mark, chip.getAttribute('data-claim'))) return false;
+    if (again.id === id && Date.now() < again.until) return false;
+    again = { id: id, until: Date.now() + AGAIN_MS };
+    say('Already ' + markWords(mark) + ': ' + titleOf(chip) + '. Press again to copy it again.', {
+      label: 'Copy again',
+      run: function () {
+        var now = null;
+        document.querySelectorAll(CHIP).forEach(function (c) { if (!now && c.getAttribute('data-copy') === id) now = c; });
+        if (!now) return;
+        again = { id: id, until: Date.now() + AGAIN_MS };
+        now.click();
+      }
+    });
+    return true;
+  }
+  // copied records that chip's id went to the clipboard: the toast names the
+  // task, and the row carries the mark while the task waits for a claim.
+  function copied(chip) {
+    if (!chip || !chip.matches || !chip.matches(CHIP)) return;
+    var id = chip.getAttribute('data-copy');
+    var claim = chip.getAttribute('data-claim');
+    again = { id: '', until: 0 };
+    if (Object.prototype.hasOwnProperty.call(WAITS, claim)) {
+      var marks = readMarks();
+      marks[id] = [Date.now(), claim];
+      writeMarks(marks);
+    }
+    say('Copied the id of ' + titleOf(chip) + ' (' + id.slice(-8) + ')');
+    paint();
+  }
+
+  function focusedChip() {
+    var at = document.activeElement;
+    var row = at && at.closest ? at.closest(ROW) : null;
+    if (row) return row.querySelector(CHIP);
+    if (window.SeamPanel && window.SeamPanel.isOpen()) return document.querySelector('#read-panel ' + CHIP);
+    return document.querySelector('.item-page ' + CHIP);
+  }
+  // copyFocused presses the focused row's chip; false when no task is in focus.
+  function copyFocused() {
+    var chip = focusedChip();
+    if (!chip) return false;
+    chip.click();
+    return true;
+  }
+
+  window.SeamRows = { copyFocused: copyFocused, holds: holds, copied: copied, paint: paint };
+  document.addEventListener('seam:content-updated', paint);
+  document.addEventListener('visibilitychange', paint);
+  window.addEventListener('storage', function (e) { if (!e.key || e.key === KEY) paint(); });
+  // The reading panel and a step's dossier draw a task with no morph: their
+  // chips are painted when their content arrives.
+  if (window.MutationObserver) {
+    var due = 0;
+    new MutationObserver(function (records) {
+      if (due) return;
+      for (var i = 0; i < records.length; i++) {
+        var added = records[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          if (added[j].nodeType === 1 && (added[j].matches(CHIP) || added[j].querySelector(CHIP))) {
+            due = setTimeout(function () { due = 0; paint(); }, 0);
+            return;
+          }
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  paint();
 })();

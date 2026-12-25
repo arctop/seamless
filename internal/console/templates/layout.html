@@ -181,8 +181,13 @@
         <button class="btn small" type="button" data-level-banner-dismiss>Got it</button>
       </div>
     </div>{{end}}
-    {{if .Notice}}<div class="section notice" role="status" data-flash="ok">{{.Notice}}</div>{{end}}
-    {{if .FlashErr}}<div class="section login-err" role="alert" data-flash="error">{{.FlashErr}}</div>{{end}}
+    {{/* A landed action's notice or error (?notice=, ?error=) is drawn in a
+         place of its own that is always there and keyed. Drawn as an unkeyed
+         div ahead of the page's unkeyed root, a notice made the morph turn
+         the root into the notice and build the whole page again, and with it
+         every field the owner had typed in (data-live-skip). The slot draws
+         no box of its own (console.css), so an empty one takes no space. */}}
+    <div id="flash-slot">{{if .Notice}}<div class="section notice" role="status" data-flash="ok">{{.Notice}}</div>{{end}}{{if .FlashErr}}<div class="section login-err" role="alert" data-flash="error">{{.FlashErr}}</div>{{end}}</div>
     {{template "content" .}}
   </main>{{end}}
 </div>
@@ -263,6 +268,7 @@
           <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
           <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
           <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
           <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
         </dl>
       </section>
@@ -757,13 +763,19 @@
   /* Quick-copy: document-level delegation on .copy-btn[data-copy] so it keeps
      working after the reading panel or a detail pane swaps its content. Copies the
      FULL value, flashes a check for ~1s, and stops propagation so copying
-     inside a table row doesn't also select the row / navigate. */
+     inside a table row doesn't also select the row / navigate. A task's id
+     chip (shell.js's Work rows) is asked first, and told after: an id this
+     browser already copied, with no claim on its task yet, shows that
+     instead of copying again. A button that names what it copies (the chip
+     names its task) gets its own label back after the flash. */
   function flash(btn) {
+    var label = btn.getAttribute('aria-label');
+    if (label && label !== 'Copied') btn.seamCopyLabel = label;
     btn.classList.add('copied');
     btn.setAttribute('aria-label', 'Copied');
     setTimeout(function () {
       btn.classList.remove('copied');
-      btn.setAttribute('aria-label', 'Copy');
+      btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
   function fallbackCopy(text) {
@@ -783,12 +795,15 @@
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    var rows = window.SeamRows;
+    if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
+    var done = function () { flash(btn); if (rows) rows.copied(btn); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else {
       fallbackCopy(text);
-      flash(btn);
+      done();
     }
   });
 })();

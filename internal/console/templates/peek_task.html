@@ -1,7 +1,7 @@
 {{define "peek-body"}}
-<article class="peek-entity" data-panel-project="{{.Project}}"{{with .PlanSlug}} data-panel-plan="{{.}}"{{end}}>
+<article class="peek-entity" data-panel-project="{{.Project}}"{{with .PlanSlug}} data-panel-plan="{{.}}"{{end}} data-work-row>
   <header class="peek-head">
-    <span class="mono-id">{{shortID .ID}}</span>{{copyBtn .ID}}
+    {{template "work-id" .Work}}
     {{taskBadge .Word}}
     {{- if .Kind}}
     <span class="kind" data-kind="{{.Kind}}">{{.Kind}}</span>{{end}}
