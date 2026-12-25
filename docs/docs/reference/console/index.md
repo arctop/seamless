@@ -387,18 +387,20 @@ at any window height. The sidebar collapses to an icon rail (the header
 button, or `[`) and remembers that per browser; under 720px it becomes a
 drawer behind the menu button, with every section's label and badge.
 
-A number beside a section is one of two kinds:
+A number beside a section is one of three kinds:
 
 | Kind | Sections | Shows |
 |---|---|---|
-| **Waiting on you** | Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with [warrants](#warrants) on), Gardener (proposals waiting for review), Held | A pill while something waits, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count. |
+| **Waiting on you** | Access requests, Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with [warrants](#warrants) on), Held | A pill while an agent or a plan waits on you, and nothing at zero. Each counts what the Overview's matching **Needs you** cards count, and together they add up to the number in its heading. |
+| **To tend** | Mishaps (reports since you last marked them reviewed), Gardener (proposals waiting for review) | A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on. It is never part of the Overview's count. |
 | **Live** | Now | The agents live right now, dimmed at zero. |
 
 The other sections carry no number: their totals are on the
 [Overview](#overview) and at the head of each screen. On the collapsed rail a
-section with something waiting carries a dot on its icon, and on a phone the
-menu button carries one while anything in the drawer waits. The badges follow
-the live refresh like the rest of the page.
+section with something waiting on you carries a dot on its icon, and on a
+phone the menu button carries one while anything in the drawer waits on you.
+Housekeeping lights neither. The badges follow the live refresh like the rest
+of the page.
 
 Every screen title carries an (i) button that says, in one line, what the screen
 is for.
@@ -801,45 +803,59 @@ then whether stored knowledge is reaching your agents. Top to bottom:
 
 - **The level chooser** - on a fresh installation, the one-time welcome card
   (see [Choose how much you see](#choose-how-much-you-see)).
-- **Needs you** - one card per thing that waits on you, most urgent first.
-  The number beside the heading is how many items the cards stand for, their
-  counts added up (a card for 36 gates counts 36), plans at the finish line
-  aside; hover it for how many cards that is.
-  First what an agent is blocked on right now: access requests waiting for
-  you (while a project is locked or access requests are on), writes held for
-  your review (with write screening on, or restricted accounts' proposals),
-  lock declarations waiting for you (with repo locks on), open gates waiting
-  on you (then gates waiting on someone else, named), warrants waiting for
-  your signature (under peer_auth with [warrants](#warrants) on), captured plans
-  presented and awaiting your approval, claims that lapsed, and tasks marked in
-  progress with no claim. Then your own queues: mishaps to review, agent
-  statuses on the [message board](#board) that ask for you (with the board on),
-  an update
-  that failed, rolled back or paused itself, and backups that are failing,
-  stopped, missing, or older than a week. Then the knowledge queue: gardener
-  proposals, what automatic apply applied, memories going stale, and
-  [momentum's](#momentum) plans at the finish line. Each card is one sentence with its
-  count and a link to the screen that answers it; a card for a screen your
-  level does not show names it without a link. Where one step settles a
-  card, that step is on it - **Mark as handled** for one gate, **Approve**
-  for one plan or one lock declaration, **Release claim** for one lapsed or
-  claimless claim - posting to the same route the task, plan or lock page
-  posts to, and coming back here: the strip redraws in place, without a
-  reload. Access requests, held writes and warrants are decided on their own
-  pages (an approval or a signature is a passkey ceremony; a held write is read
-  first). A card
-  whose optional feature is off does not exist.
-- **Agent-reported mishaps** - the mishap card counts every report since you
-  last marked them reviewed on the [Mishaps](#mishaps) screen (every report
-  before your first review), at the true count, names the latest report's
-  type, age and project, and opens the Mishaps screen. **Mark reviewed** there
-  clears it until a new report arrives.
-- **Going stale** - the knowledge card counts the active memories with no
-  update, injection, or read in `gardener.staleness_days` (90 days by default,
-  the gardener's own staleness horizon), exactly the rows
+- **Needs you** - what waits on you, lane by lane. The number beside the
+  heading counts only what an agent or a plan is waiting on you for, the
+  first lane; hover it for what it counted. It is the sidebar's waiting
+  badges added up. With nothing in that lane the heading shows no number and
+  says that nothing waits on you.
+  - **Waiting on you** (counted): access requests waiting for you (while a
+    project is locked or access requests are on), writes held for your
+    review (with write screening on, or restricted accounts' proposals),
+    lock declarations waiting for you (with repo locks on), open gates
+    waiting on you, proposed tasks awaiting your approval (with family
+    fences on), warrants waiting for your signature (under peer_auth with
+    [warrants](#warrants) on), captured plans presented and awaiting your
+    approval, claims that lapsed, and tasks marked in progress with no
+    claim. Each thing is a card of its own, the lapsed claims first, and
+    the step that settles it is on its card however many wait beside it:
+    **Mark as handled** for a gate, **Approve** for a plan or a lock
+    declaration, **Release claim** for a lapsed or claimless claim. The
+    first three of a kind are cards; one more card counts the rest and
+    opens their list. A gate that asks a question shows it in the asking
+    agent's words, with a field for your answer beside **Mark as handled**:
+    the answer is stored as the gate's note, which the waiting agent reads.
+    A gate that asks nothing says what it waits for and keeps the one-click
+    action. Each action posts to the same route the task, plan or lock page
+    posts to and comes back here: the strip redraws in place, without a
+    reload. Access requests, held writes, proposed tasks and warrants are
+    decided on their own pages (an approval or a signature is a passkey
+    ceremony; a held write and a proposed task are read first).
+  - **Waiting on others** (not counted): the open gates that wait on
+    someone else, named, as one line. It opens the gate, where you can still
+    mark it as handled yourself, or the Tasks list's **Waiting on others**
+    when there are several.
+  - **To tend** (not counted): your upkeep, one quiet line each with its own
+    size: mishaps to review, an update that failed, rolled back or paused
+    itself, backups that are failing, stopped, missing, or older than a
+    week, gardener proposals, what automatic apply applied, memories going
+    stale, and [momentum's](#momentum) plans at the finish line. While more
+    than one row of cards waits on you, To tend keeps its first three lines,
+    trouble first, and folds the rest behind **Show all**.
+
+  A card or line for a screen your level does not show names it without a
+  link, and one whose optional feature is off does not exist.
+- **Agent-reported mishaps** - the mishap line, under To tend, counts every
+  report since you last marked them reviewed on the [Mishaps](#mishaps)
+  screen (every report before your first review), at the true count, names
+  the latest report's type, age and project, and opens the Mishaps screen.
+  **Mark reviewed** there clears it until a new report arrives.
+- **Going stale** - the stale line, under To tend, counts the active memories
+  with no update, injection, or read in `gardener.staleness_days` (90 days by
+  default, the gardener's own staleness horizon), exactly the rows
   [Retrieval](#retrieval)'s quiet-knowledge list shows, states the horizon,
-  and opens that list. Changing the setting moves the card, the list and their
-  labels together.
+  and opens that list. When a gardener proposal already waits for some of
+  those memories, the line says how many. Changing the setting moves the
+  line, the list and their labels together.
 - **Work in motion** - the model [Now](#now) draws, as one row: the plans a
   live claim holds a step of, with the agents holding them; the loose ends
   (in progress, but no live agent carries them); and what an agent could claim

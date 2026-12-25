@@ -2591,15 +2591,23 @@ lapsed, unclaimed, done or dropped, each with one tone; `taskBadge` and
 (a `<time data-clock="title">` whose UTC title shell.js turns into the
 browser's local time); a task claim is a claim, never a lock.
 
-A sidebar number asks for something or is live, never a total (`screens.go`'s
-`badgeKind`): a queue (Access requests, Mishaps, Plans, Tasks, Locks,
-Board, Warrants, Gardener, Held) is drawn only while something waits on the
-owner, and lights
-the collapsed
-rail's dot and the phone bar's menu button; the one pulse (Now) is drawn at
-every value. Each queue counts what the Overview's matching needs item counts
-(`needs.go`), from the same rows, with the predicates in `console.go` beside
-`navCounts` (`ownerGateOpen`, `looseClaim`, `planAwaitsApproval`), through the
+A sidebar number is one of three kinds, never a total (`screens.go`'s
+`badgeKind`), and only the first asks. A queue (Access requests, Plans,
+Tasks, Locks, Warrants, Held) is something an agent or a plan waits on the
+owner for: a pill drawn only while non-zero, which lights the collapsed
+rail's dot and the phone bar's menu button. A tend (Gardener, Mishaps) is
+housekeeping: its own number on its own row, drawn quietly only while
+non-zero, and it lights nothing. The one pulse (Now) is drawn at every
+value. The Board has no badge. One table decides which is which:
+`needBadges` in `needs.go` names every kind of needs card that blocks and
+the badge that counts it, `needsFor` sets each card's `Blocking` and `Lane`
+from it, and the Overview's head counts the blocking cards alone
+(`needsTotal`), so the head is the queue badges added up
+(`TestNcHead_EqualsTheQueueBadges`, `TestNcBadges_KindsFollowTheTable`). A
+new kind that waits on the owner goes in that table, never on one surface.
+Each badge counts what the Overview's matching needs cards count, from the
+same rows, with the predicates in `console.go` beside `navCounts`
+(`ownerGateOpen`, `looseClaim`, `planAwaitsApproval`), through the
 request's handle, one badge at a time: a read that fails costs its badge,
 never the page. A new badge names its kind
 (`TestSbBadges_EveryBadgeHasAKindAndAField`), and

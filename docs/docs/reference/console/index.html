@@ -1115,7 +1115,7 @@ beyond it, so the search field, Settings and the account row stay on screen
 at any window height. The sidebar collapses to an icon rail (the header
 button, or <code>[</code>) and remembers that per browser; under 720px it becomes a
 drawer behind the menu button, with every section's label and badge.</p>
-<p>A number beside a section is one of two kinds:</p>
+<p>A number beside a section is one of three kinds:</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -1128,8 +1128,13 @@ drawer behind the menu button, with every section's label and badge.</p>
 <tbody>
 <tr>
 <td><strong>Waiting on you</strong></td>
-<td>Access requests, Mishaps (reports since you last marked them reviewed), Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with <a href="#warrants">warrants</a> on), Gardener (proposals waiting for review), Held</td>
-<td>A pill while something waits, and nothing at zero. Each counts what the Overview's matching <strong>Needs you</strong> cards count.</td>
+<td>Access requests, Plans (captured plans awaiting your approval), Tasks (gates waiting on you, lapsed claims, tasks in progress with no claim, and, while family fences are on, proposed tasks awaiting your approval), Locks (declarations waiting for your approval), Warrants (warrants waiting for your signature, under peer_auth with <a href="#warrants">warrants</a> on), Held</td>
+<td>A pill while an agent or a plan waits on you, and nothing at zero. Each counts what the Overview's matching <strong>Needs you</strong> cards count, and together they add up to the number in its heading.</td>
+</tr>
+<tr>
+<td><strong>To tend</strong></td>
+<td>Mishaps (reports since you last marked them reviewed), Gardener (proposals waiting for review)</td>
+<td>A plain number while there is something to tend, and nothing at zero: the size of a housekeeping queue that no agent waits on. It is never part of the Overview's count.</td>
 </tr>
 <tr>
 <td><strong>Live</strong></td>
@@ -1141,9 +1146,10 @@ drawer behind the menu button, with every section's label and badge.</p>
 </div>
 <p>The other sections carry no number: their totals are on the
 <a href="#overview">Overview</a> and at the head of each screen. On the collapsed rail a
-section with something waiting carries a dot on its icon, and on a phone the
-menu button carries one while anything in the drawer waits. The badges follow
-the live refresh like the rest of the page.</p>
+section with something waiting on you carries a dot on its icon, and on a
+phone the menu button carries one while anything in the drawer waits on you.
+Housekeeping lights neither. The badges follow the live refresh like the rest
+of the page.</p>
 <p>Every screen title carries an (i) button that says, in one line, what the screen
 is for.</p>
 <h3 id="read-in-place">Read in place</h3>
@@ -1855,60 +1861,92 @@ expires.</p>
 <p>The check-in page. It answers what waits on you first, then what is in motion,
 then whether stored knowledge is reaching your agents. Top to bottom:</p>
 <ul>
-<li><strong>The level chooser</strong> - on a fresh installation, the one-time welcome card
-(see <a href="#choose-how-much-you-see">Choose how much you see</a>).</li>
-<li><strong>Needs you</strong> - one card per thing that waits on you, most urgent first.
-The number beside the heading is how many items the cards stand for, their
-counts added up (a card for 36 gates counts 36), plans at the finish line
-aside; hover it for how many cards that is.
-First what an agent is blocked on right now: access requests waiting for
-you (while a project is locked or access requests are on), writes held for
-your review (with write screening on, or restricted accounts' proposals),
-lock declarations waiting for you (with repo locks on), open gates waiting
-on you (then gates waiting on someone else, named), warrants waiting for
-your signature (under peer_auth with <a href="#warrants">warrants</a> on), captured plans
-presented and awaiting your approval, claims that lapsed, and tasks marked in
-progress with no claim. Then your own queues: mishaps to review, agent
-statuses on the <a href="#board">message board</a> that ask for you (with the board on),
-an update
-that failed, rolled back or paused itself, and backups that are failing,
-stopped, missing, or older than a week. Then the knowledge queue: gardener
-proposals, what automatic apply applied, memories going stale, and
-<a href="#momentum">momentum's</a> plans at the finish line. Each card is one sentence with its
-count and a link to the screen that answers it; a card for a screen your
-level does not show names it without a link. Where one step settles a
-card, that step is on it - <strong>Mark as handled</strong> for one gate, <strong>Approve</strong>
-for one plan or one lock declaration, <strong>Release claim</strong> for one lapsed or
-claimless claim - posting to the same route the task, plan or lock page
-posts to, and coming back here: the strip redraws in place, without a
-reload. Access requests, held writes and warrants are decided on their own
-pages (an approval or a signature is a passkey ceremony; a held write is read
-first). A card
-whose optional feature is off does not exist.</li>
-<li><strong>Agent-reported mishaps</strong> - the mishap card counts every report since you
-last marked them reviewed on the <a href="#mishaps">Mishaps</a> screen (every report
-before your first review), at the true count, names the latest report's
-type, age and project, and opens the Mishaps screen. <strong>Mark reviewed</strong> there
-clears it until a new report arrives.</li>
-<li><strong>Going stale</strong> - the knowledge card counts the active memories with no
-update, injection, or read in <code>gardener.staleness_days</code> (90 days by default,
-the gardener's own staleness horizon), exactly the rows
+<li>
+<p><strong>The level chooser</strong> - on a fresh installation, the one-time welcome card
+(see <a href="#choose-how-much-you-see">Choose how much you see</a>).</p>
+</li>
+<li>
+<p><strong>Needs you</strong> - what waits on you, lane by lane. The number beside the
+heading counts only what an agent or a plan is waiting on you for, the
+first lane; hover it for what it counted. It is the sidebar's waiting
+badges added up. With nothing in that lane the heading shows no number and
+says that nothing waits on you.</p>
+<ul>
+<li><strong>Waiting on you</strong> (counted): access requests waiting for you (while a
+project is locked or access requests are on), writes held for your
+review (with write screening on, or restricted accounts' proposals),
+lock declarations waiting for you (with repo locks on), open gates
+waiting on you, proposed tasks awaiting your approval (with family
+fences on), warrants waiting for your signature (under peer_auth with
+<a href="#warrants">warrants</a> on), captured plans presented and awaiting your
+approval, claims that lapsed, and tasks marked in progress with no
+claim. Each thing is a card of its own, the lapsed claims first, and
+the step that settles it is on its card however many wait beside it:
+<strong>Mark as handled</strong> for a gate, <strong>Approve</strong> for a plan or a lock
+declaration, <strong>Release claim</strong> for a lapsed or claimless claim. The
+first three of a kind are cards; one more card counts the rest and
+opens their list. A gate that asks a question shows it in the asking
+agent's words, with a field for your answer beside <strong>Mark as handled</strong>:
+the answer is stored as the gate's note, which the waiting agent reads.
+A gate that asks nothing says what it waits for and keeps the one-click
+action. Each action posts to the same route the task, plan or lock page
+posts to and comes back here: the strip redraws in place, without a
+reload. Access requests, held writes, proposed tasks and warrants are
+decided on their own pages (an approval or a signature is a passkey
+ceremony; a held write and a proposed task are read first).</li>
+<li><strong>Waiting on others</strong> (not counted): the open gates that wait on
+someone else, named, as one line. It opens the gate, where you can still
+mark it as handled yourself, or the Tasks list's <strong>Waiting on others</strong>
+when there are several.</li>
+<li><strong>To tend</strong> (not counted): your upkeep, one quiet line each with its own
+size: mishaps to review, an update that failed, rolled back or paused
+itself, backups that are failing, stopped, missing, or older than a
+week, gardener proposals, what automatic apply applied, memories going
+stale, and <a href="#momentum">momentum's</a> plans at the finish line. While more
+than one row of cards waits on you, To tend keeps its first three lines,
+trouble first, and folds the rest behind <strong>Show all</strong>.</li>
+</ul>
+<p>A card or line for a screen your level does not show names it without a
+link, and one whose optional feature is off does not exist.</p>
+</li>
+<li>
+<p><strong>Agent-reported mishaps</strong> - the mishap line, under To tend, counts every
+report since you last marked them reviewed on the <a href="#mishaps">Mishaps</a>
+screen (every report before your first review), at the true count, names
+the latest report's type, age and project, and opens the Mishaps screen.
+<strong>Mark reviewed</strong> there clears it until a new report arrives.</p>
+</li>
+<li>
+<p><strong>Going stale</strong> - the stale line, under To tend, counts the active memories
+with no update, injection, or read in <code>gardener.staleness_days</code> (90 days by
+default, the gardener's own staleness horizon), exactly the rows
 <a href="#retrieval">Retrieval</a>'s quiet-knowledge list shows, states the horizon,
-and opens that list. Changing the setting moves the card, the list and their
-labels together.</li>
-<li><strong>Work in motion</strong> - the model <a href="#now">Now</a> draws, as one row: the plans a
+and opens that list. When a gardener proposal already waits for some of
+those memories, the line says how many. Changing the setting moves the
+line, the list and their labels together.</p>
+</li>
+<li>
+<p><strong>Work in motion</strong> - the model <a href="#now">Now</a> draws, as one row: the plans a
 live claim holds a step of, with the agents holding them; the loose ends
 (in progress, but no live agent carries them); and what an agent could claim
-next, three of each with their true counts.</li>
-<li><strong>Live now</strong> - up to six live agents, each led by the task it holds with a
+next, three of each with their true counts.</p>
+</li>
+<li>
+<p><strong>Live now</strong> - up to six live agents, each led by the task it holds with a
 live claim, else by its project, then how many more, and <strong>All N live</strong> to
-Now.</li>
-<li><strong>Vitals</strong> (Standard and up) - see below - closed by the health line.</li>
-<li><strong>Recently active projects</strong> (Standard and up) - the top projects by recent
+Now.</p>
+</li>
+<li>
+<p><strong>Vitals</strong> (Standard and up) - see below - closed by the health line.</p>
+</li>
+<li>
+<p><strong>Recently active projects</strong> (Standard and up) - the top projects by recent
 activity, drawn from the same batched query the Projects board uses, so a
 row here reconciles with a row there exactly, beside the most reused
-knowledge.</li>
-<li><strong>Knowledge sky</strong> - a star chart of every active memory, with no cap,
+knowledge.</p>
+</li>
+<li>
+<p><strong>Knowledge sky</strong> - a star chart of every active memory, with no cap,
 below the projects. <strong>Fold</strong> puts it away; this browser remembers, and a
 folded sky stays folded on every visit. Each
 project (and the global scope) owns a wedge sized by its share of memories,
@@ -1939,8 +1977,11 @@ and wedges resize in steps rather than with every memory, so a refresh moves
 only what changed, and search, filters, and the selection survive it. The
 refresh downloads only what changed, too: the stars that changed, arrived, or
 left since the chart the page holds, and nothing of the sky when nothing in
-it did. It is HTML only - the JSON answer carries no sky.</li>
-<li><strong>Recent activity</strong> - the latest events, each linking to its detail page.</li>
+it did. It is HTML only - the JSON answer carries no sky.</p>
+</li>
+<li>
+<p><strong>Recent activity</strong> - the latest events, each linking to its detail page.</p>
+</li>
 </ul>
 <p>At Basic the health line comes right after the cards: which agent clients are
 working here, whether semantic recall is on, when the last briefing went out,

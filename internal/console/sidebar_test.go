@@ -73,17 +73,20 @@ func sbPage(t *testing.T, mux *http.ServeMux, path string) string {
 }
 
 // The product decision, transcribed on purpose (as the level matrix is):
-// which sections wait on the owner, which one is a pulse, and that every
-// other section carries no number at all.
+// which sections an agent or a plan waits on the owner for, which are
+// housekeeping with a size of their own (the owner's decision of
+// 2026-12-25, plan:console-next H1: the count means blocking), which one is
+// a pulse, and that every other section carries no number at all.
 var (
-	sbQueues = []string{"gardener", "held", "plans", "tasks", "locks", "access", "mishaps", "warrants"}
+	sbQueues = []string{"held", "plans", "tasks", "locks", "access", "warrants"}
+	sbTends  = []string{"gardener", "mishaps"}
 	sbPulses = []string{"now"}
 )
 
 // Every badge any screen can show has a kind and a navCounts field, and the
 // kinds are exactly the decision above: no inventory total is a badge.
 func TestSbBadges_EveryBadgeHasAKindAndAField(t *testing.T) {
-	var queues, pulses []string
+	var queues, tends, pulses []string
 	for _, sc := range knownScreens() {
 		switch {
 		case sc.Badge == "":
@@ -92,10 +95,12 @@ func TestSbBadges_EveryBadgeHasAKindAndAField(t *testing.T) {
 			continue
 		case sc.BadgeKind == badgeQueue:
 			queues = append(queues, sc.ID)
+		case sc.BadgeKind == badgeTend:
+			tends = append(tends, sc.ID)
 		case sc.BadgeKind == badgePulse:
 			pulses = append(pulses, sc.ID)
 		default:
-			t.Fatalf("%s shows badge %q with no kind (%q): give it badgeQueue or badgePulse", sc.ID, sc.Badge, sc.BadgeKind)
+			t.Fatalf("%s shows badge %q with no kind (%q): give it badgeQueue, badgeTend or badgePulse", sc.ID, sc.Badge, sc.BadgeKind)
 		}
 		_, ok := navCounts{}.count(sc.Badge)
 		require.True(t, ok, "%s shows badge %q, which no navCounts field answers", sc.ID, sc.Badge)
@@ -106,6 +111,8 @@ func TestSbBadges_EveryBadgeHasAKindAndAField(t *testing.T) {
 	want := slices.Clone(sbQueues)
 	slices.Sort(want)
 	require.Equal(t, want, queues)
+	slices.Sort(tends)
+	require.Equal(t, sbTends, tends)
 	require.Equal(t, sbPulses, pulses)
 }
 
@@ -231,9 +238,11 @@ func TestSbQueues_EqualTheNeedsModel(t *testing.T) {
 	require.Equal(t, 1, need(needLapsed))
 	require.Equal(t, 1, need(needUnclaimed), "the in-progress gate is counted once, with the gates")
 	require.Equal(t, 1, need(needMishaps))
-	for _, href := range []string{"/console/tasks", "/console/plans", "/console/gardener", "/console/held", "/console/locks",
-		"/console/mishaps"} {
+	for _, href := range []string{"/console/tasks", "/console/plans", "/console/held", "/console/locks"} {
 		require.Equal(t, "queue", badges[href].Kind, href)
+	}
+	for _, href := range []string{"/console/gardener", "/console/mishaps"} {
+		require.Equal(t, "tend", badges[href].Kind, href)
 	}
 }
 

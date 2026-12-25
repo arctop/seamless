@@ -40,11 +40,11 @@
     
     <button type="button" class="side-search" data-cmdk-open data-tip="Search" aria-label="Search or jump to (Cmd+K)"><span class="side-search-ico"><svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><span class="side-search-label">Search or jump to&hellip;</span><kbd class="kbd-hint">&#8984;K</kbd></button>
     
-    <nav class="nav" aria-label="Sections" data-scopes="memories notes tasks plans projects sessions" data-waiting>
+    <nav class="nav" aria-label="Sections" data-scopes="memories notes tasks plans projects sessions">
       <div class="nav-scroll">
         <div class="nav-sec">Live</div>
         <a href="/console/" data-key="o" data-tip="Overview" class="active"><svg class="ico ico-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span class="nav-label">Overview</span></a>
-        <a href="/console/mishaps" data-key="f" data-tip="Mishaps" class=""><svg class="ico ico-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span class="nav-label">Mishaps</span><span class="count" data-badge="queue" title="Mishaps reported since you last marked them reviewed">1</span></a>
+        <a href="/console/mishaps" data-key="f" data-tip="Mishaps" class=""><svg class="ico ico-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span class="nav-label">Mishaps</span><span class="count" data-badge="tend" title="Mishaps reported since you last marked them reviewed">1</span></a>
         <div class="nav-sec">Work</div>
         <a href="/console/projects" data-key="w" data-tip="Projects" class=""><svg class="ico ico-table-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg><span class="nav-label">Projects</span></a>
         <a href="/console/plans" data-key="p" data-tip="Plans" class=""><svg class="ico ico-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg><span class="nav-label">Plans</span></a>
@@ -675,7 +675,8 @@
     
     
 
-<div class="overview-page" data-overview>
+
+<div class="overview-page" data-overview id="overview-page">
 
   
   <header class="ov2-titlebar topbar">
@@ -738,23 +739,16 @@
   
   <section class="ov2-attn" id="needs" aria-label="Needs you">
     <header class="ov2-attn-head">
-      <span class="ov2-attn-label">Needs you<strong title="1 item on 1 card">1</strong></span>
-      <span class="ov2-attn-nav" hidden>
-        <button type="button" class="ov2-attn-btn" data-attn-prev aria-label="Scroll to earlier cards"><svg class="ico ico-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-        <button type="button" class="ov2-attn-btn" data-attn-next aria-label="Scroll to later cards"><svg class="ico ico-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-      </span>
+      <span class="ov2-attn-label">Needs you</span>
+      <span class="ov2-attn-lane">Nothing waits on you</span>
     </header>
-    <div class="ov2-attn-rail" data-attn-rail>
-      
-      <div class="ov2-attn-card" data-sev="danger" data-need="mishaps">
-        <a class="ov2-attn-main" href="/console/mishaps">
+    <div class="ov2-attn-head ov2-attn-lane-head"><span class="ov2-attn-lane">To tend</span><span class="ov2-attn-note">not counted</span></div>
+    <div class="ov2-attn-lines" data-need-lane="tend">
+      <div class="ov2-attn-line" id="need-mishaps" data-sev="danger" data-need="mishaps"><a class="ov2-attn-main" href="/console/mishaps">
           <span class="ov2-attn-ico"><svg class="ico ico-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
           <span class="ov2-attn-copy"><strong title="1 mishap to review">1 mishap to review</strong><span title="latest <age> in example-open-alpha · review recurrence, then mark them reviewed">latest <age> in example-open-alpha · review recurrence, then mark them reviewed</span></span>
           <svg class="ico ico-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </a>
-        
-      </div>
-      
+        </a></div>
     </div>
   </section>
   
@@ -1582,46 +1576,6 @@
 <script>
 (function () {
   'use strict';
-  
-
-  function parts() {
-    var rail = document.querySelector('[data-attn-rail]');
-    if (!rail) return null;
-    var sec = rail.closest('.ov2-attn');
-    return {
-      rail: rail,
-      nav: sec && sec.querySelector('.ov2-attn-nav'),
-      prev: sec && sec.querySelector('[data-attn-prev]'),
-      next: sec && sec.querySelector('[data-attn-next]')
-    };
-  }
-  function sync() {
-    var p = parts();
-    if (!p || !p.nav) return;
-    var overflow = p.rail.scrollWidth - p.rail.clientWidth > 4;
-    p.nav.hidden = !overflow;
-    if (!overflow) return;
-    if (p.prev) p.prev.disabled = p.rail.scrollLeft <= 2;
-    if (p.next) p.next.disabled = p.rail.scrollLeft >= p.rail.scrollWidth - p.rail.clientWidth - 2;
-  }
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest && e.target.closest('[data-attn-prev], [data-attn-next]');
-    if (!btn) return;
-    var p = parts();
-    if (!p) return;
-    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var dir = btn.hasAttribute('data-attn-next') ? 1 : -1;
-    p.rail.scrollBy({ left: dir * Math.max(p.rail.clientWidth * 0.9, 200), behavior: reduce ? 'auto' : 'smooth' });
-  });
-   
-  document.addEventListener('scroll', function (e) {
-    if (e.target && e.target.nodeType === 1 && e.target.hasAttribute('data-attn-rail')) sync();
-  }, true);
-  window.addEventListener('resize', sync);
-  window.addEventListener('load', sync);
-  document.addEventListener('seam:content-updated', sync);
-  sync();
-
   
 
   var SKY = 'seamless-sky';

@@ -623,8 +623,8 @@ a.brand .dot.on.ping::after { animation: orb-halo 1.6s var(--ease-out); }
 :root[data-sidebar="collapsed"] .nav-sec:first-child { margin-top: 2px; }
 /* A queue with something in it earns a mark on its icon, whichever section it
    is (screens.go's badgeKind; a queue at zero draws no badge at all). The live
-   pulse does not: on the rail a mark means "act". Desktop only: the phone
-   drawer always shows the badges themselves. */
+   pulse and a tend do not: on the rail a mark means "act". Desktop only: the
+   phone drawer always shows the badges themselves. */
 @media (min-width: 721px) {
   :root[data-sidebar="collapsed"] .nav a .count[data-badge="queue"] {
     display: block; position: absolute; top: 4px; right: 8px; min-width: 7px; height: 7px; padding: 0;
@@ -4289,39 +4289,28 @@ button.star.on .ico { fill: currentColor; }
 a.ov2-observed { text-decoration: none; }
 a.ov2-observed:hover { color: var(--brand); }
 
-/* attention strip -- severity-ordered, one card per non-empty bucket. The rail
-   scroll-snaps horizontally instead of wrapping: the finish-line bucket is
-   unbounded (a card per qualifying plan), and a ragged second row would push
-   the vitals below the fold. Chevrons ship hidden; the overview page script
-   reveals them only while the rail overflows. */
+/* needs strip -- lane by lane (needs.go). Waiting on you: one card per thing
+   an agent or a plan waits on the owner for, in a grid that wraps, so nothing
+   waits out of sight to the side. Waiting on others and To tend: one quiet
+   line per group. The head's number wears the sidebar's queue pill: they
+   count the same things. */
 .ov2-attn { margin-bottom: 18px; }
-.ov2-attn-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.ov2-attn-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
 .ov2-attn-label {
   display: inline-flex; align-items: baseline; gap: 7px;
   font-size: var(--text-2xs); font-weight: 600; text-transform: uppercase;
   letter-spacing: var(--tracking-wider); color: var(--text-muted);
 }
-.ov2-attn-label strong { font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: 600; color: var(--faint); }
-.ov2-attn-nav { margin-left: auto; display: inline-flex; gap: 4px; }
-.ov2-attn-nav[hidden] { display: none; } /* display beats the hidden attribute otherwise */
-.ov2-attn-btn {
-  display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
-  color: var(--text-muted); cursor: pointer;
-  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+.ov2-attn-label strong {
+  min-width: 20px; padding: 1px 6px; border-radius: var(--radius-pill); text-align: center;
+  background: var(--pop-soft); color: var(--pop-strong);
+  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 650; letter-spacing: 0;
 }
-.ov2-attn-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--border-strong); }
-.ov2-attn-btn:disabled { opacity: .35; cursor: default; }
-.ov2-attn-btn .ico { width: 14px; height: 14px; }
-.ov2-attn-rail {
-  display: flex; align-items: stretch; gap: 10px; overflow-x: auto;
-  scroll-snap-type: x proximity; scrollbar-width: none;
-  padding: 2px; margin: -2px; /* room for the cards' shadow and focus ring */
-}
-.ov2-attn-rail::-webkit-scrollbar { display: none; }
+.ov2-attn-lane { font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); }
+.ov2-attn-note { font-size: var(--text-xs); color: var(--faint); }
+.ov2-attn-waiting { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; }
 .ov2-attn-card {
-  flex: 1 0 300px; scroll-snap-align: start;
-  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 10px 12px; min-width: 0; padding: 12px 14px;
   background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--border-strong);
   border-radius: var(--radius-md); box-shadow: var(--shadow-xs); color: inherit; text-decoration: none;
   transition: box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
@@ -4333,18 +4322,39 @@ a.ov2-observed:hover { color: var(--brand); }
 .ov2-attn-card[data-sev="ok"]     { border-left-color: var(--ok); }
 .ov2-attn-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--radius-sm); }
 .ov2-attn-ico .ico { width: 16px; height: 16px; }
-.ov2-attn-card[data-sev="danger"] .ov2-attn-ico { background: var(--danger-soft); color: var(--danger); }
-.ov2-attn-card[data-sev="warn"]   .ov2-attn-ico { background: var(--warn-soft); color: var(--warn); }
-.ov2-attn-card[data-sev="info"]   .ov2-attn-ico { background: var(--brand-soft); color: var(--brand); }
-.ov2-attn-card[data-sev="ok"]     .ov2-attn-ico { background: var(--ok-soft); color: var(--ok); }
+[data-sev="danger"] > .ov2-attn-main .ov2-attn-ico { background: var(--danger-soft); color: var(--danger); }
+[data-sev="warn"]   > .ov2-attn-main .ov2-attn-ico { background: var(--warn-soft); color: var(--warn); }
+[data-sev="info"]   > .ov2-attn-main .ov2-attn-ico { background: var(--brand-soft); color: var(--brand); }
+[data-sev="ok"]     > .ov2-attn-main .ov2-attn-ico { background: var(--ok-soft); color: var(--ok); }
 .ov2-attn-copy { flex: 1; min-width: 0; }
 .ov2-attn-copy strong { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
 .ov2-attn-copy span {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   font-size: var(--text-xs); color: var(--text-muted);
 }
-.ov2-attn-card > .ico-arrow-right { flex: none; width: 14px; height: 14px; color: var(--faint); transition: transform var(--dur-fast) var(--ease-out); }
-.ov2-attn-card:hover > .ico-arrow-right { transform: translateX(2px); }
+/* A gate's question, in the asking agent's words: ink, where the line above
+   it is muted. */
+.ov2-attn-q { display: block; margin-top: 3px; font-size: var(--text-sm); color: var(--text-primary); overflow-wrap: anywhere; }
+/* The quiet lanes: one line per group, its sentence then what it says, cut
+   to the line; the tone stays on the icon alone. To tend folds its later
+   lines behind a details element while the cards above run long. */
+.ov2-attn-lane-head { margin-top: 12px; margin-bottom: 2px; }
+.ov2-attn-lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 0 18px; }
+.ov2-attn-fold > summary {
+  display: inline-block; padding: 4px 0; list-style: none; cursor: pointer;
+  font-size: var(--text-xs); font-weight: 600; color: var(--brand);
+}
+.ov2-attn-fold > summary::-webkit-details-marker { display: none; }
+.ov2-attn-fold > summary:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-sm); }
+.ov2-attn-fold[open] > summary .ov2-attn-fold-closed, .ov2-attn-fold:not([open]) > summary .ov2-attn-fold-open { display: none; }
+.ov2-attn-line { display: flex; min-width: 0; }
+.ov2-attn-line .ov2-attn-main { gap: 8px; padding: 4px 0; }
+.ov2-attn-line .ov2-attn-ico { width: 22px; height: 22px; }
+.ov2-attn-line .ov2-attn-ico .ico { width: 13px; height: 13px; }
+.ov2-attn-line .ov2-attn-copy { display: flex; align-items: baseline; gap: 8px; }
+.ov2-attn-line .ov2-attn-copy strong { display: block; flex: 0 1 auto; min-width: 0; font-size: var(--text-xs); white-space: nowrap; text-overflow: ellipsis; }
+.ov2-attn-line .ov2-attn-copy span { display: block; flex: 1 1 0; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.ov2-attn-line .mom-fin-bar { flex: none; align-self: center; width: 40px; margin-top: 0; }
 
 /* vitals -- number, comparison, denominator, verdict, shape. Each card is a
    drill-down link (same affordance as the attention cards); the label's arrow
@@ -4476,8 +4486,6 @@ a.ov2-observed:hover { color: var(--brand); }
   .ov2-titlebar { flex-wrap: wrap; }
   .ov2-window-tabs { order: 9; }
   .ov2-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* one card plus a peek of the next: the peek is what says "swipe" */
-  .ov2-attn-card { flex-basis: min(300px, 82vw); }
 }
 
 /* ===========================================================================
@@ -8396,15 +8404,26 @@ a.ov2-attn-main:hover { text-decoration: none; }
 a.ov2-attn-main:focus-visible { outline: none; box-shadow: var(--shadow-focus); border-radius: var(--radius-sm); }
 .ov2-attn-main > .ico-arrow-right { flex: none; width: 14px; height: 14px; color: var(--faint); transition: transform var(--dur-fast) var(--ease-out); }
 a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
-.ov2-attn-act { flex: none; margin: 0; }
-/* A card's title holds to two lines (its full text in the tooltip): the rail
-   stretches every card to its tallest, so one long title once made the whole
-   strip twenty lines tall. A card with an inline action starts wider, or the
-   button squeezed its title into a column one word wide. */
+/* A card's action sits beside its sentence while the card has room for
+   both, and under it in a narrower card. */
+.ov2-attn-card > .ov2-attn-main { flex-basis: 260px; }
+.ov2-attn-act { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; }
+/* A card's title holds to two lines (its full text in the tooltip): a row of
+   the grid is as tall as its tallest card, so one long title once made the
+   whole strip twenty lines tall. */
 .ov2-attn-copy strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ov2-attn-card:has(> .ov2-attn-act) { flex-basis: min(400px, 82vw); }
 .ov2-attn-act .btn { white-space: nowrap; }
 .ov2-attn-act .btn .ico { width: 13px; height: 13px; }
+/* A gate's answer sits beside its action, on a row of its own under the
+   question: the field takes the width the button leaves. */
+.ov2-attn-act:has(> .ov2-attn-answer) { flex: 1 1 100%; }
+.ov2-attn-answer {
+  flex: 1 1 auto; min-width: 0; height: 30px; padding: 0 10px;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  color: var(--text-primary); font: inherit; font-size: var(--text-sm);
+}
+.ov2-attn-answer::placeholder { color: var(--faint); }
+.ov2-attn-answer:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
 
 .ov2-motion {
   margin-bottom: 18px; padding: 12px 16px 14px;
@@ -8598,7 +8617,8 @@ a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
   mask-image: linear-gradient(to bottom, transparent, black var(--nav-fade-top, 0px), black calc(100% - var(--nav-fade-bottom, 0px)), transparent);
 }
 /* A queue (screens.go's badgeKind) is a pill while something waits; at zero
-   it draws nothing. The pulse (Now) keeps the quiet mono count. */
+   it draws nothing. The pulse (Now) keeps the quiet mono count, and so does
+   a tend (Gardener, Mishaps): housekeeping is a size, not something waiting. */
 .nav .count[data-badge="queue"] {
   min-width: 20px; padding: 1px 6px; border-radius: var(--radius-pill); text-align: center;
   background: var(--pop-soft); color: var(--pop-strong); font-weight: 650;

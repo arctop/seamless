@@ -123,15 +123,16 @@ func TestOverview_AttentionStripOrdersBySeverityAndLinksOut(t *testing.T) {
 	require.NotEqual(t, -1, warnAt)
 	require.Less(t, dangerAt, warnAt)
 
-	// The strip is one scroll-snap rail with chevron paging, not a wrapping
-	// grid: the finish-line bucket is unbounded, and a second row would push
-	// the vitals below the fold. The chevrons ship hidden -- the page script
-	// reveals them only when the rail overflows.
-	require.Contains(t, body, `class="ov2-attn-rail" data-attn-rail`)
-	require.Contains(t, body, `class="ov2-attn-nav" hidden`)
-	require.Contains(t, body, `data-attn-prev`)
-	require.Contains(t, body, `data-attn-next`)
-	require.Contains(t, body, `Needs you<strong title="2 items on 2 cards">2</strong>`)
+	// A mishap to review and a proposal are To tend (plan:console-next H1):
+	// each is a quiet line, neither is counted, and with nothing waiting on
+	// the owner the head shows no number and says so. The lanes wrap; the
+	// sideways rail and its chevrons are gone.
+	require.Contains(t, body, `class="ov2-attn-lines" data-need-lane="tend"`)
+	require.NotContains(t, body, `data-attn-rail`)
+	require.NotContains(t, body, `data-attn-prev`)
+	require.NotContains(t, body, `data-attn-next`)
+	require.Contains(t, body, `<span class="ov2-attn-label">Needs you</span>`)
+	require.Contains(t, body, `<span class="ov2-attn-lane">Nothing waits on you</span>`)
 }
 
 func TestOverview_LiveStripListsHeartbeatingSessions(t *testing.T) {
@@ -190,7 +191,7 @@ func TestOverview_StylesStayScopedAndStackResponsively(t *testing.T) {
 	require.NotEqual(t, -1, at)
 	block := css[at:]
 	for _, rule := range []string{
-		".ov2-titlebar {", ".ov2-attn {", ".ov2-attn-rail {", ".ov2-attn-btn {",
+		".ov2-titlebar {", ".ov2-attn {", ".ov2-attn-waiting {", ".ov2-attn-lines {",
 		".ov2-vitals {", ".ov2-live {",
 		".ov2-grid {", ".ov2-panel {", ".ov2-ledger {",
 	} {

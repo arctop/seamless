@@ -96,8 +96,8 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 		if sc.Badge != "" {
 			_, ok := navCounts{}.count(sc.Badge)
 			require.True(t, ok, "%s shows badge %q, which no navCounts field answers", sc.ID, sc.Badge)
-			require.Contains(t, []badgeKind{badgeQueue, badgePulse}, sc.BadgeKind,
-				"%s shows badge %q: say whether it is a queue or a pulse (plan:console-ux-pass UX 13)", sc.ID, sc.Badge)
+			require.Contains(t, []badgeKind{badgeQueue, badgeTend, badgePulse}, sc.BadgeKind,
+				"%s shows badge %q: say whether it is a queue, a tend or a pulse (plan:console-ux-pass UX 13, plan:console-next H1)", sc.ID, sc.Badge)
 		} else {
 			require.Empty(t, sc.BadgeKind, "%s has a badge kind and no badge", sc.ID)
 		}

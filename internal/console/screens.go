@@ -62,17 +62,25 @@ type screen struct {
 	Scope string
 }
 
-// badgeKind is what a sidebar number means (plan:console-ux-pass UX 13). A
-// number that never asks for anything trains the eye to ignore the ones that
-// do, so the sidebar shows two kinds and no totals.
+// badgeKind is what a sidebar number means (plan:console-ux-pass UX 13,
+// plan:console-next H1). A number that never asks for anything trains the
+// eye to ignore the ones that do, so the sidebar shows three kinds and no
+// totals, and only the first asks.
 type badgeKind string
 
 const (
-	// badgeQueue is something waiting on the owner: drawn as a pill while it
-	// is non-zero and not at all at zero. Any queue the sidebar shows lights
-	// the collapsed rail's dot on its entry and the phone bar's menu button
-	// (navSections.Waiting).
+	// badgeQueue is something an agent or a plan waits on the owner for:
+	// drawn as a pill while it is non-zero and not at all at zero. Any queue
+	// the sidebar shows lights the collapsed rail's dot on its entry and the
+	// phone bar's menu button (navSections.Waiting). A queue counts kinds of
+	// the needs model's needBadges, the ones the Overview's head counts.
 	badgeQueue badgeKind = "queue"
+	// badgeTend is housekeeping the owner tends when there is time (the
+	// gardener's proposals, the mishaps to review): its own size on its own
+	// row, drawn quietly while it is non-zero and not at all at zero. It is
+	// never an attention mark and never part of the Overview's count
+	// (needTendBadges).
+	badgeTend badgeKind = "tend"
 	// badgePulse is a live reading (the agents live now): drawn quietly at
 	// every value, dimmed at zero, and never an attention mark.
 	badgePulse badgeKind = "pulse"
@@ -102,10 +110,11 @@ var screens = []screen{
 	{ID: "interactions", Label: "Interactions", Icon: "activity", Href: "/console/interactions", Group: groupLive, Key: "i",
 		Min: levelAdvanced, NavRow: true},
 	// The Mishaps screen (mishaps.go): Basic, like the Overview's mishap
-	// item, and a queue of the reports since the owner last marked them
-	// reviewed -- the item's own count (unreviewedMishaps).
+	// line, with the size of what there is to tend: the reports since the
+	// owner last marked them reviewed -- the line's own count
+	// (unreviewedMishaps). No agent waits on a review.
 	{ID: "mishaps", Label: "Mishaps", Icon: "triangle-alert", Href: mishapsPath, Group: groupLive, Key: "f",
-		Min: levelBasic, NavRow: true, Badge: "mishaps", BadgeKind: badgeQueue,
+		Min: levelBasic, NavRow: true, Badge: "mishaps", BadgeKind: badgeTend,
 		BadgeTitle: "Mishaps reported since you last marked them reviewed"},
 	// The Diary (diary.go): one entry per day of work. Basic, and the Work
 	// group's first row, because "what happened today" is the first question
@@ -142,7 +151,7 @@ var screens = []screen{
 	{ID: "retrieval", Label: "Retrieval", Icon: "brain", Href: "/console/retrieval", Group: groupKnowledge, Key: "r",
 		Min: levelAdvanced, NavRow: true},
 	{ID: "gardener", Label: "Gardener", Icon: "sprout", Href: "/console/gardener", Group: groupKnowledge, Key: "g",
-		Min: levelBasic, NavRow: true, Badge: "proposals", BadgeKind: badgeQueue, BadgeTitle: "Proposals waiting for your review"},
+		Min: levelBasic, NavRow: true, Badge: "proposals", BadgeKind: badgeTend, BadgeTitle: "Proposals waiting for your review"},
 	// Basic, because an owner who turns write screening on at any level must
 	// be able to reach what it holds.
 	{ID: "held", Label: "Held", Icon: "lock", Href: "/console/held", Group: groupKnowledge, Key: "h",
@@ -329,14 +338,15 @@ type navEntry struct {
 	screen
 	// Count is the badge number (meaningful only when Badge is set).
 	Count int
-	// Shown says the badge is drawn: a queue while something waits, a pulse
-	// at every value.
+	// Shown says the badge is drawn: a queue or a tend while it is non-zero,
+	// a pulse at every value.
 	Shown bool
 	// LinkClass is the link's full class attribute value.
 	LinkClass string
 }
 
-// waiting reports a queue with something in it.
+// waiting reports a queue with something in it: something an agent or a
+// plan waits on the owner for. A tend never waits.
 func (e navEntry) waiting() bool { return e.BadgeKind == badgeQueue && e.Count > 0 }
 
 // navGroup is one sidebar section: a heading and its entries. The pinned tail
