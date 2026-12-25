@@ -8078,8 +8078,22 @@ a.ms-tile:hover { border-color: color-mix(in oklab, var(--chart-c, var(--ink)) 5
 .search-chip:hover { color: var(--brand-strong); border-color: var(--brand); }
 .search-empty .search-chip-clear { color: var(--muted); font-size: var(--text-xs); }
 .search-empty-retired { color: var(--muted); font-size: var(--text-sm); font-style: normal; }
-/* The palette's "More in Search" row closes a cut group. */
+/* Under the box: the words the search read as filters (a chip removes one),
+   the filters it offers, and, with no embedder, that every match is by
+   keyword: said once here, where every row used to say "Text match". */
+.search-reading { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: -2px 2px 12px; }
+.search-reading-chips { justify-content: flex-start; }
+.search-chip-offer { padding: 4px 10px 4px 6px; color: var(--muted); background: var(--surface-2); border-color: var(--border-strong); }
+.search-keyword-note { margin: 0; color: var(--muted); font-size: var(--text-xs); }
+.search-keyword-note a { font-weight: 650; }
+/* A session row's status, beside its kind, when its matched line took the
+   description's place; the empty state's nearest words. */
+.search-state { color: var(--ink-2); }
+.search-suggest { color: var(--muted); font-size: var(--text-sm); font-style: normal; }
+/* The palette's "More in Search" row closes a cut group; its one line that
+   names the filters the words became. */
 .cmdk-opt.cmdk-more .t { color: var(--brand); }
+.cmdk-note { padding: 6px 9px 2px; color: var(--muted); font-size: var(--text-xs); }
 
 /* UX 02: task rows */
 /* A copy button beside a name in a dense row stays quiet until its row is

@@ -335,11 +335,65 @@ func (s *Service) projectNames(ctx context.Context) (map[string]string, error) {
 	return names, nil
 }
 
-// scopeMatches reports whether a lowercased text filter names an item's
-// project: its slug, its display name, or "global" for the shared scope.
-func scopeMatches(project, name, q string) bool {
-	if project == "" {
-		return strings.Contains(validate.GlobalProject, q)
+// libFilter is a library screen's text filter (?q) as the console's finder
+// reads it (store/search.go): its words, in any order, so the box on Memories
+// and Notes finds what the same words find on Search and in the palette.
+//
+// An item passes when it holds every word, each one somewhere: in one of the
+// fields the list shows it by (its name or title, description, kind, tags,
+// project), as a part of the field in any case; or in the item's indexed
+// text, body included, as a whole word the way FTS stems it. A filter with no
+// word in it (punctuation) matches the fields as typed.
+type libFilter struct {
+	raw   string            // the filter, trimmed and lower-cased; "" passes everything
+	words []string          // store.SearchWords of it
+	text  []map[string]bool // per word, the ids of the kind's items whose text holds it
+}
+
+// libFilterOf reads q for a list of kind's items (core.ItemKindMemory or
+// core.ItemKindNote): one index lookup per word. The id sets are only ever
+// tested against rows the request already read through its own handle.
+func (s *Service) libFilterOf(ctx context.Context, q, kind string) (libFilter, error) {
+	f := libFilter{raw: strings.ToLower(strings.TrimSpace(q)), words: store.SearchWords(q)}
+	for _, w := range f.words {
+		ids, err := store.SearchWordItems(ctx, s.db(ctx), kind, w)
+		if err != nil {
+			return libFilter{}, err
+		}
+		f.text = append(f.text, ids)
 	}
-	return strings.Contains(strings.ToLower(project), q) || (name != "" && strings.Contains(strings.ToLower(name), q))
+	return f, nil
+}
+
+// matches reports whether the item id, shown by fields, passes the filter.
+func (f libFilter) matches(id string, fields ...string) bool {
+	if f.raw == "" {
+		return true
+	}
+	in := func(needle string) bool {
+		for _, field := range fields {
+			if strings.Contains(strings.ToLower(field), needle) {
+				return true
+			}
+		}
+		return false
+	}
+	if len(f.words) == 0 {
+		return in(f.raw)
+	}
+	for i, w := range f.words {
+		if !f.text[i][id] && !in(w) {
+			return false
+		}
+	}
+	return true
+}
+
+// scopeFields are the fields a text filter reads an item's project by: its
+// slug and its display name, or "global" for the shared scope.
+func scopeFields(project, name string) []string {
+	if project == "" {
+		return []string{validate.GlobalProject}
+	}
+	return []string{project, name}
 }

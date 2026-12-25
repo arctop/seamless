@@ -15,6 +15,12 @@
    Each group head wears its kind's accent (group.accent, muted for the
    retired memories), the same one the Search page's chips and rows wear.
 
+   The server reads the words the way the page does (console/search.go): a
+   word it took as a filter comes back in data.filters and is named in one
+   quiet line, a session row carries the line of its findings that matched,
+   and a search that found nothing may come back with data.suggestions, the
+   nearest indexed words, each a row that searches again without leaving.
+
    Inert when #cmdk is absent (the login page has no palette). */
 (function () {
   var overlay = document.getElementById('cmdk');
@@ -217,6 +223,12 @@
 
     (local || []).forEach(function (g) { group(g.label, g.rows.length, g.rows, 'local'); });
 
+    // The words the server read as filters ("gotcha": the memories of that
+    // kind), said once above what they narrowed.
+    if (remote && remote.filters && remote.filters.length && remote.groups && remote.groups.length) {
+      note('cmdk-note', 'Filtered by ' + remote.filters.map(function (f) { return f.label; }).join(', ') + '.');
+    }
+
     if (remote && remote.groups && remote.groups.length) {
       var scopes = visibleScopes();
       remote.groups.forEach(function (g) {
@@ -224,6 +236,9 @@
         var items = (g.rows || []).slice(0, PER_GROUP).map(function (r) {
           var bits = [];
           if (r.favorite) bits.push('starred');
+          // A session's matched line takes the place of its status, so the
+          // status moves beside the project.
+          if (r.kind === 'session' && r.snippetHtml && r.description) bits.push(r.description);
           if (r.retired) bits.push(r.supersededBy ? r.retired + ' by ' + r.supersededBy.name : r.retired);
           if (r.identifier && r.identifier !== r.title) bits.push(r.identifier);
           if (r.matchedId) bits.push(r.matchedId);
@@ -298,14 +313,30 @@
       li.addEventListener('mousemove', function () { if (sel !== idx) setSelected(idx); });
       li.addEventListener('click', function (e) { choose(rows[idx], e.metaKey || e.ctrlKey); });
       list.appendChild(li);
-      rows.push({ href: r.href, run: r.run });
+      rows.push({ href: r.href, run: r.run, keep: r.keep });
     });
   }
 
+  // A row that runs something closes the palette first, unless it keeps it
+  // open (a suggestion searches again in place).
   function choose(row, newTab) {
     if (!row) return;
-    if (row.run) { close(); row.run(); return; }
+    if (row.run) { if (!row.keep) close(); row.run(); return; }
     go(row.href, newTab);
+  }
+
+  // The nearest indexed words for a search that found nothing: each row
+  // types its query into the palette and searches again.
+  function suggestionGroup(data) {
+    var found = (data && data.suggestions) || [];
+    if (!found.length) return [];
+    return [{ label: 'Did you mean', rows: found.map(function (s) {
+      return { title: s.query, meta: 'search again', keep: true, run: function () {
+        input.value = s.query;
+        input.dispatchEvent(new Event('input'));
+        input.focus();
+      } };
+    }) }];
   }
 
   function go(href, newTab) {
@@ -332,7 +363,8 @@
       var local = localGroups(q);
       var scopes = visibleScopes();
       var none = !(data.groups || []).some(function (g) { return shown(g, scopes); });
-      render(local, data, none ? { cls: 'cmdk-empty', text: local.length ? 'No knowledge or work matches "' + q + '".' : 'No results for "' + q + '".' } : null);
+      var status = none ? { cls: 'cmdk-empty', text: local.length ? 'No knowledge or work matches "' + q + '".' : 'No results for "' + q + '".' } : null;
+      render(none ? local.concat(suggestionGroup(data)) : local, data, status);
     }).catch(function (err) {
       if (err && err.name === 'AbortError') return;
       if (ctl !== inflight) return;

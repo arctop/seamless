@@ -22,7 +22,7 @@
   {{end}}
   <form class="search lib-query" method="get" action="/console/notes" data-seam-query>
     {{icon "search"}}
-    <input name="q" aria-label="Filter notes by title, description, tag, or project" placeholder="Filter by title, description, tag or project" value="{{.Query}}">
+    <input name="q" aria-label="Filter notes by the words of their title, description, tags, project, or text" placeholder="Filter by title, tag, project or text" value="{{.Query}}">
     {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
     <kbd class="ml-slash" aria-hidden="true">/</kbd>
   </form>

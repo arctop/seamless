@@ -8,14 +8,23 @@ package console
 // never costs a remote embedding round-trip. The JSON shape is the palette's
 // contract and is CLI-visible, so its field names are stable surface.
 //
-// Coverage is deliberately partial. Memories and notes come through
-// retrieve.Search (fused, snippeted); tasks, plans, trials, projects, and
-// sessions have no FTS mirror and match by LIKE (store.Search*). Events are
-// excluded because the telemetry stream has its own Interactions surface and
-// would flood results. Superseded and archived memories, which every other
-// search leaves out, come from their own console-only lookup
-// (store.SearchRetiredMemories): by exact name or id always, by text with
-// "Include archived".
+// One finder. Every box reads a query by the rule in store/search.go: its
+// words, in any order; a whole id, the start or the end of one, and a whole
+// name or slug first, badged; a name that holds every word as a boost inside
+// the relevance order. Memories and notes come through retrieve.Search (fused,
+// snippeted, ranked); tasks, trials and sessions must hold every word, with
+// the rows that hold some as the fallback (store.Search*), and plans and
+// projects every word in their slug and title or name. A word that names a
+// memory kind or a project, alone in the box, becomes a filter chip, and so do
+// the kind:, project: and tag: operators (readSearchQuery). A search that
+// finds nothing offers the nearest indexed words (searchSuggestions). The
+// Memories and Notes filters use the same words (libFilter, library.go).
+//
+// Coverage is deliberately partial. Events are excluded because the telemetry
+// stream has its own Interactions surface and would flood results. Superseded
+// and archived memories, which every other search leaves out, come from their
+// own console-only lookup (store.SearchRetiredMemories): by exact name or id
+// always, by text with "Include archived".
 //
 // Counts are honest. Each kind is fetched one past what it shows, so a cut
 // kind says "20+" and offers Show more (?more=<kind>) instead of passing the
@@ -34,6 +43,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/arctop/seamless/internal/access"
 	"github.com/arctop/seamless/internal/config"
@@ -159,6 +170,12 @@ type searchRow struct {
 	// SupersededBy is the memory that replaced a superseded one, when this
 	// request may read it.
 	SupersededBy *searchRef `json:"supersededBy,omitempty"`
+	// Listed marks a row a filter chip listed with no words to match it by
+	// ("gotcha": the memories of that kind): it wears no match badge.
+	Listed bool `json:"listed,omitempty"`
+	// Badge is what the page's match column shows for the row (rowBadge):
+	// "identifier", "score", "text", "related", or "" for nothing.
+	Badge string `json:"-"`
 }
 
 // searchRef is a link to another item.
@@ -226,9 +243,24 @@ type searchData struct {
 	// Partial reports that some group was cut: Total is then a floor.
 	Partial bool `json:"partial,omitempty"`
 	// TooShort reports a query below searchQueryMin: nothing was searched.
-	TooShort bool        `json:"tooShort,omitempty"`
-	Rows     []searchRow `json:"-"` // unified, globally sorted page projection
-	Since    time.Time   `json:"-"`
+	TooShort bool `json:"tooShort,omitempty"`
+	// Filters are the words of the query read as filters (readSearchQuery):
+	// the chips under the box, each with the search without it.
+	Filters []searchFilter `json:"filters,omitempty"`
+	// Offers are the words that could narrow the search but were left as
+	// words: a chip each, which applies the filter (page only).
+	Offers []searchFilter `json:"offers,omitempty"`
+	// Suggestions are what a search that found nothing offers instead: the
+	// query with each word no row holds replaced by the nearest indexed one.
+	// Each finds something.
+	Suggestions []searchSuggestion `json:"suggestions,omitempty"`
+	// KeywordOnly reports that no embedder is configured: every match is by
+	// keyword. The page says it once, under the box (KeywordNote), instead of
+	// badging every row "Text match".
+	KeywordOnly bool        `json:"keywordOnly,omitempty"`
+	KeywordNote string      `json:"-"`
+	Rows        []searchRow `json:"-"` // unified, globally sorted page projection
+	Since       time.Time   `json:"-"`
 	// TrialsScope reports whether the research feature exposes the trials
 	// scope: while it is off, not even ?scope=all may reach past it.
 	TrialsScope bool `json:"-"`
@@ -260,6 +292,288 @@ type searchChip struct {
 	Label  string
 	Href   string
 	Accent string
+}
+
+// searchFilter is one word of the query read as a filter: a memory kind, a
+// project, or a tag. As a filter in force its Href is the search without it
+// (the word searched as a word, for one typed bare); as an offer, the search
+// with it applied.
+type searchFilter struct {
+	Type  string `json:"type"`  // kind | project | tag
+	Value string `json:"value"` // the kind, the project's slug, the tag
+	Label string `json:"label"` // "Kind: gotcha"
+	Href  string `json:"href"`
+	// Title says what the chip's link does.
+	Title string `json:"-"`
+	// Accent is the accent of the rows the filter narrows: memory for a kind.
+	Accent string `json:"-"`
+	// auto marks a filter read from a bare word: it steps back when it would
+	// leave nothing to show.
+	auto bool
+}
+
+// searchSuggestion is one query a search that found nothing offers instead.
+type searchSuggestion struct {
+	Query string `json:"query"`
+	Href  string `json:"href"`
+}
+
+// searchRead is a query as the finder reads it: the filters its words name,
+// and the words left to search by.
+type searchRead struct {
+	// Text is what every kind searches by: the query without its filters,
+	// quotes dropped.
+	Text string
+	// MemText is what the memories search by: Text, except that a bare word
+	// read as their kind is no word for them.
+	MemText string
+	// Kind is a memory kind (memories alone), Project a project's slug (every
+	// kind), Tag a tag (memories and notes). "" is no filter.
+	Kind, Project, Tag string
+	Filters            []searchFilter
+}
+
+// filter is the structured queries' filter under this reading.
+func (rd searchRead) filter(d searchData) store.SearchFilter {
+	f := store.SearchFilter{Since: d.Since, Starred: d.starred()}
+	if rd.Project != "" {
+		f.Projects = []string{rd.Project}
+	}
+	return f
+}
+
+// searches reports whether a kind that takes Text has anything to do: words
+// to match, or a project to list.
+func (rd searchRead) searches() bool { return rd.Text != "" || rd.Project != "" }
+
+// auto reports a reading whose filter came from a bare word.
+func (rd searchRead) auto() bool {
+	return slices.ContainsFunc(rd.Filters, func(f searchFilter) bool { return f.auto })
+}
+
+// plainRead is q read with every word a word: what a bare-word filter steps
+// back to when it would leave nothing to show.
+func plainRead(q string) searchRead {
+	text := strings.TrimSpace(strings.ReplaceAll(q, `"`, ""))
+	return searchRead{Text: text, MemText: text}
+}
+
+// searchKindWord reads a bare word as a memory kind: the kind itself, or its
+// plural ("gotchas").
+func searchKindWord(word string) (string, bool) {
+	word = strings.ToLower(word)
+	for _, w := range []string{word, strings.TrimSuffix(word, "s")} {
+		if core.MemoryKind(w).Valid() {
+			return w, true
+		}
+	}
+	return "", false
+}
+
+// searchOperator splits a token such as kind:gotcha into its key and value.
+// A quoted token is never an operator: quotes are how a word stays a word.
+func searchOperator(token string) (key, value string, ok bool) {
+	if strings.Contains(token, `"`) {
+		return "", "", false
+	}
+	key, value, ok = strings.Cut(token, ":")
+	key = strings.ToLower(key)
+	if !ok || value == "" || (key != "kind" && key != "project" && key != "tag") {
+		return "", "", false
+	}
+	return key, value, true
+}
+
+// readSearchQuery reads d.Query as the finder does. A token kind:<kind>,
+// project:<slug> or tag:<tag> is a filter when it names one this request can
+// read (the first of each type; anything else stays text). A bare word, alone
+// in the box, that names a memory kind or a project is a filter too: "gotcha"
+// lists the gotchas, with the word still searched in every other kind, and a
+// project's slug lists the project. In a longer query a bare word stays a
+// word, so "pricing decision" never loses a hit to a guess (searchOffers
+// offers the filter instead). A quoted word is never a filter.
+func (s *Service) readSearchQuery(ctx context.Context, d searchData) (searchRead, error) {
+	tokens := strings.Fields(d.Query)
+	var (
+		rd       searchRead
+		text     []string
+		projects map[string]string
+	)
+	project := func(word string) (string, error) {
+		if projects == nil {
+			var err error
+			if projects, err = s.projectNames(ctx); err != nil {
+				return "", err
+			}
+		}
+		for slug := range projects {
+			if strings.EqualFold(slug, word) {
+				return slug, nil
+			}
+		}
+		return "", nil
+	}
+	without := func(i int) string {
+		rest := slices.Delete(slices.Clone(tokens), i, i+1)
+		return strings.Join(rest, " ")
+	}
+	chip := func(typ, value, q string, auto bool) searchFilter {
+		l := d.link()
+		l.q, l.more = q, nil
+		f := searchFilter{Type: typ, Value: value, Label: titleWord(typ) + ": " + value, Href: l.href(), auto: auto,
+			Title: "Remove this filter"}
+		if auto {
+			f.Title = "Search for the word " + value + " instead"
+		}
+		if typ == "kind" {
+			f.Accent = "memory"
+		}
+		return f
+	}
+	knowledge := d.wants("memories") || d.wants("notes")
+	for i, token := range tokens {
+		key, value, ok := searchOperator(token)
+		if !ok {
+			text = append(text, strings.ReplaceAll(token, `"`, ""))
+			continue
+		}
+		switch {
+		case key == "kind" && rd.Kind == "" && d.wants("memories") && core.MemoryKind(strings.ToLower(value)).Valid():
+			rd.Kind = strings.ToLower(value)
+			rd.Filters = append(rd.Filters, chip("kind", rd.Kind, without(i), false))
+			continue
+		case key == "project" && rd.Project == "":
+			slug, err := project(value)
+			if err != nil {
+				return searchRead{}, err
+			}
+			if slug != "" {
+				rd.Project = slug
+				rd.Filters = append(rd.Filters, chip("project", slug, without(i), false))
+				continue
+			}
+		case key == "tag" && rd.Tag == "" && knowledge:
+			searchCtx, hidden := s.searchReach(ctx)
+			tags, err := store.KnowledgeTagsNamed(searchCtx, s.db(ctx), []string{value}, hidden)
+			if err != nil {
+				return searchRead{}, err
+			}
+			if len(tags) == 1 {
+				rd.Tag = tags[0]
+				rd.Filters = append(rd.Filters, chip("tag", rd.Tag, without(i), false))
+				continue
+			}
+		}
+		text = append(text, token)
+	}
+	rd.Text = strings.TrimSpace(strings.Join(text, " "))
+	rd.MemText = rd.Text
+
+	// One bare word, alone in the box.
+	if len(tokens) == 1 && len(rd.Filters) == 0 && !strings.Contains(tokens[0], `"`) {
+		word := tokens[0]
+		if kind, ok := searchKindWord(word); ok && d.wants("memories") {
+			rd.Kind, rd.MemText = kind, ""
+			rd.Filters = append(rd.Filters, chip("kind", kind, `"`+word+`"`, true))
+			return rd, nil
+		}
+		slug, err := project(word)
+		if err != nil {
+			return searchRead{}, err
+		}
+		if slug != "" {
+			rd.Project, rd.Text, rd.MemText = slug, "", ""
+			rd.Filters = append(rd.Filters, chip("project", slug, `"`+word+`"`, true))
+		}
+	}
+	return rd, nil
+}
+
+// searchOffersMax bounds the filters a page offers under its box.
+const searchOffersMax = 3
+
+// searchOffers lists the filters the query's bare words could become, for the
+// page to offer: a word that names a memory kind with a memory to show, a
+// project, or a tag. Each chip applies its filter (the word becomes its
+// operator). A type already filtered is not offered again.
+func (s *Service) searchOffers(ctx context.Context, d searchData, rd searchRead) ([]searchFilter, error) {
+	tokens := strings.Fields(d.Query)
+	searchCtx, hidden := s.searchReach(ctx)
+	var (
+		offers   []searchFilter
+		bare     []string
+		projects map[string]string
+	)
+	offer := func(i int, typ, value string) {
+		l := d.link()
+		swapped := slices.Clone(tokens)
+		swapped[i] = typ + ":" + value
+		l.q, l.more = strings.Join(swapped, " "), nil
+		f := searchFilter{Type: typ, Value: value, Label: titleWord(typ) + ": " + value, Href: l.href(),
+			Title: "Narrow the search to this " + typ}
+		if typ == "kind" {
+			f.Accent = "memory"
+		}
+		offers = append(offers, f)
+	}
+	taken := map[string]bool{"kind": rd.Kind != "" || !d.wants("memories"), "project": rd.Project != "",
+		"tag": rd.Tag != "" || !(d.wants("memories") || d.wants("notes"))}
+	for i, token := range tokens {
+		if strings.ContainsAny(token, `":`) {
+			continue
+		}
+		if kind, ok := searchKindWord(token); ok && !taken["kind"] {
+			some, err := store.ListKnowledge(searchCtx, s.db(ctx), core.ItemKindMemory, store.KnowledgeListing{
+				KnowledgeScope: store.KnowledgeScope{MemKind: kind}, Exclude: hidden}, 1)
+			if err != nil {
+				return nil, err
+			}
+			if len(some) > 0 {
+				offer(i, "kind", kind)
+				taken["kind"] = true
+				continue
+			}
+		}
+		if !taken["project"] {
+			if projects == nil {
+				var err error
+				if projects, err = s.projectNames(ctx); err != nil {
+					return nil, err
+				}
+			}
+			slug := ""
+			for known := range projects {
+				if strings.EqualFold(known, token) {
+					slug = known
+				}
+			}
+			if slug != "" {
+				offer(i, "project", slug)
+				taken["project"] = true
+				continue
+			}
+		}
+		// A word offered as one filter is not offered as another.
+		bare = append(bare, strings.ToLower(token))
+	}
+	if !taken["tag"] && len(bare) > 0 {
+		tags, err := store.KnowledgeTagsNamed(searchCtx, s.db(ctx), bare, hidden)
+		if err != nil {
+			return nil, err
+		}
+		if len(tags) > 0 {
+			for i, token := range tokens {
+				if strings.EqualFold(token, tags[0]) {
+					offer(i, "tag", tags[0])
+					break
+				}
+			}
+		}
+	}
+	if len(offers) > searchOffersMax {
+		offers = offers[:searchOffersMax]
+	}
+	return offers, nil
 }
 
 // searchLink is the state a search URL carries. href writes it in one fixed
@@ -498,6 +812,12 @@ func (s *Service) searchPage(w http.ResponseWriter, r *http.Request) {
 		Offered:     offered, ScopeNoun: searchScopeNoun(offered),
 		Sorts: searchSortOptions(sortKey),
 	}
+	if data.KeywordOnly = s.cfg.Retrieve == nil || !s.cfg.Retrieve.Semantic(); data.KeywordOnly {
+		data.KeywordNote = "Matching by meaning needs an embeddings key."
+		if s.cfg.Embedding.OverriddenOff {
+			data.KeywordNote = "Matching by meaning is switched off in Settings."
+		}
+	}
 	data.decorate()
 	// A scope above the level still searches (hidden, not locked), under the
 	// banner that names its screen.
@@ -522,34 +842,220 @@ func (s *Service) searchPage(w http.ResponseWriter, r *http.Request) {
 	if fast {
 		limit = searchFastLimit
 	}
-	// The queries run sequentially on purpose: the pool is SetMaxOpenConns(1),
-	// so fanning out over goroutines would serialize on the connection anyway
-	// while adding failure modes.
-	groups, err := s.searchGroups(ctx, data, limit)
+	rd, groups, err := s.runSearch(ctx, data, limit)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	data.Groups = groups
-	for i := range data.Groups {
-		g := &data.Groups[i]
-		data.Total += g.Count
-		data.Partial = data.Partial || g.More
-		g.MoreHref = data.moreHref(*g)
-		if g.More && g.MoreHref == "" && !data.Fast {
-			g.Capped = fmt.Sprintf("%s: showing the first %d. Narrow the search to see the rest.", g.Label, g.Count)
+	data.Filters = rd.Filters
+	data.setGroups(groups)
+	if !data.Fast {
+		if data.Offers, err = s.searchOffers(ctx, data, rd); err != nil {
+			s.serverError(w, r, err)
+			return
 		}
-		data.Rows = append(data.Rows, g.Rows...)
 	}
-	sortSearchRows(data.Rows, data.Sort)
+	if len(data.Rows) == 0 {
+		if data.Suggestions, err = s.searchSuggestions(ctx, data, rd); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	if len(data.Rows) == 0 && !data.Fast && !wantsJSON(r) {
-		if err := s.searchEmptyState(ctx, &data); err != nil {
+		if err := s.searchEmptyState(ctx, &data, rd); err != nil {
 			s.serverError(w, r, err)
 			return
 		}
 	}
 	pd.Data = data
 	s.render(w, r, "search", pd)
+}
+
+// runSearch reads d's query (readSearchQuery) and runs it (searchGroups). A
+// filter read from a bare word steps back when it leaves nothing to show: the
+// word is then searched as a word, like any other, so reading a word as a
+// filter never turns a search that finds something into one that finds
+// nothing.
+//
+// The queries run sequentially on purpose: the pool is SetMaxOpenConns(1), so
+// fanning out over goroutines would serialize on the connection anyway while
+// adding failure modes.
+func (s *Service) runSearch(ctx context.Context, d searchData, limit int) (searchRead, []searchGroup, error) {
+	rd, err := s.readSearchQuery(ctx, d)
+	if err != nil {
+		return searchRead{}, nil, err
+	}
+	groups, err := s.searchGroups(ctx, d, rd, limit)
+	if err != nil {
+		return searchRead{}, nil, err
+	}
+	if rd.auto() && searchDeadEnd(rd, groups) {
+		rd = plainRead(d.Query)
+		if groups, err = s.searchGroups(ctx, d, rd, limit); err != nil {
+			return searchRead{}, nil, err
+		}
+	}
+	return rd, groups, nil
+}
+
+// setGroups takes the search's groups: the totals, each cut group's way to
+// more, and the page's unified, sorted rows with the badge each one shows.
+func (d *searchData) setGroups(groups []searchGroup) {
+	d.Groups, d.Total, d.Partial, d.Rows = groups, 0, false, nil
+	for i := range d.Groups {
+		g := &d.Groups[i]
+		d.Total += g.Count
+		d.Partial = d.Partial || g.More
+		g.MoreHref = d.moreHref(*g)
+		if g.More && g.MoreHref == "" && !d.Fast {
+			g.Capped = fmt.Sprintf("%s: showing the first %d. Narrow the search to see the rest.", g.Label, g.Count)
+		}
+		d.Rows = append(d.Rows, g.Rows...)
+	}
+	for i := range d.Rows {
+		d.Rows[i].Badge = rowBadge(d.Rows[i], d.KeywordOnly)
+	}
+	sortSearchRows(d.Rows, d.Sort)
+}
+
+// rowBadge is what the page's match column shows for a row. An identifier
+// lookup says so. A semantic hit shows its similarity. A keyword hit says
+// "Text match" only while the semantic leg is on: with no embedder every row
+// would wear it, so the page says "Keyword search only" once, under the box,
+// and the rows say nothing. A row a filter chip listed matched no words.
+func rowBadge(r searchRow, keywordOnly bool) string {
+	switch {
+	case r.MatchKind != "":
+		return "identifier"
+	case r.Similarity > 0:
+		return "score"
+	case r.Listed || keywordOnly:
+		return ""
+	case r.Lexical:
+		return "text"
+	default:
+		return "related"
+	}
+}
+
+// searchDeadEnd reports that a bare-word filter leaves nothing to show: a
+// kind with no memory of it, a project with nothing in it.
+func searchDeadEnd(rd searchRead, groups []searchGroup) bool {
+	for _, f := range rd.Filters {
+		if !f.auto {
+			continue
+		}
+		switch f.Type {
+		case "kind":
+			if !slices.ContainsFunc(groups, func(g searchGroup) bool { return g.Kind == "memories" }) {
+				return true
+			}
+		case "project":
+			// The project's own row is no content.
+			if !slices.ContainsFunc(groups, func(g searchGroup) bool { return g.Kind != "projects" }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// searchSuggestionsMax bounds the queries an empty search offers instead.
+const searchSuggestionsMax = 3
+
+// searchSuggestions is what a search that found nothing offers instead: the
+// query with each word no readable row holds replaced by the nearest indexed
+// word (store.SuggestSearchWords: the FTS vocabulary and edit distance, no
+// model). With one such word, its nearest few make a suggestion each; with
+// several, each takes its nearest and they make one. A suggestion is kept
+// only when searching it finds something, so none is a second dead end.
+func (s *Service) searchSuggestions(ctx context.Context, d searchData, rd searchRead) ([]searchSuggestion, error) {
+	words := store.SearchWords(rd.Text)
+	if len(words) == 0 {
+		return nil, nil
+	}
+	searchCtx, hidden := s.searchReach(ctx)
+	var unknown []string
+	near := map[string][]string{}
+	for _, w := range words {
+		known, err := store.SearchWordIndexed(searchCtx, s.db(ctx), w, hidden)
+		if err != nil {
+			return nil, err
+		}
+		if known {
+			continue
+		}
+		alts, err := store.SuggestSearchWords(searchCtx, s.db(ctx), w, hidden, searchSuggestionsMax)
+		if err != nil {
+			return nil, err
+		}
+		if len(alts) > 0 {
+			unknown, near[w] = append(unknown, w), alts
+		}
+	}
+	var queries []string
+	switch len(unknown) {
+	case 0:
+		return nil, nil
+	case 1:
+		for _, alt := range near[unknown[0]] {
+			queries = append(queries, replaceSearchWord(d.Query, unknown[0], alt))
+		}
+	default:
+		q := d.Query
+		for _, w := range unknown {
+			q = replaceSearchWord(q, w, near[w][0])
+		}
+		queries = append(queries, q)
+	}
+	var out []searchSuggestion
+	for _, q := range queries {
+		probe := d
+		probe.Query, probe.Fast, probe.Expanded = q, true, nil
+		_, groups, err := s.runSearch(ctx, probe, 1)
+		if err != nil {
+			return nil, err
+		}
+		if len(groups) == 0 {
+			continue
+		}
+		l := d.link()
+		l.q, l.more = q, nil
+		out = append(out, searchSuggestion{Query: q, Href: l.href()})
+	}
+	return out, nil
+}
+
+// replaceSearchWord returns q with every occurrence of word, as one of
+// store.SearchWords' words (a whole run of letters and digits, any case),
+// replaced by with. Everything else in q stays as typed.
+func replaceSearchWord(q, word, with string) string {
+	var b strings.Builder
+	run := func(text string) {
+		if strings.EqualFold(text, word) {
+			b.WriteString(with)
+			return
+		}
+		b.WriteString(text)
+	}
+	start := -1
+	for i, r := range q {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			if start < 0 {
+				start = i
+			}
+			continue
+		}
+		if start >= 0 {
+			run(q[start:i])
+			start = -1
+		}
+		b.WriteRune(r)
+	}
+	if start >= 0 {
+		run(q[start:])
+	}
+	return b.String()
 }
 
 // decorate fills in the page's control hrefs from its state.
@@ -603,7 +1109,7 @@ func (d searchData) moreHref(g searchGroup) string {
 // (the scope, the window, Starred only) as a chip that removes it, one link
 // that removes them all, and -- when archived memories match where nothing
 // live does -- a line that includes them. Every link changes the search.
-func (s *Service) searchEmptyState(ctx context.Context, d *searchData) error {
+func (s *Service) searchEmptyState(ctx context.Context, d *searchData, rd searchRead) error {
 	all := d.link()
 	all.scope, all.window, all.fav = "all", "all", false
 	if d.Scope != "all" {
@@ -624,16 +1130,16 @@ func (s *Service) searchEmptyState(ctx context.Context, d *searchData) error {
 	if len(d.Chips) > 1 {
 		d.ClearHref = all.href()
 	}
-	if d.Archived || !d.wants("memories") {
+	if d.Archived || !d.wants("memories") || rd.MemText == "" {
 		return nil
 	}
 	searchCtx, _ := s.searchReach(ctx)
 	limit := d.limitFor(searchRetiredKind, searchPageLimit)
-	retired, err := store.SearchRetiredMemories(searchCtx, s.db(ctx), d.Query,
-		store.SearchFilter{Since: d.Since, Starred: d.starred()}, false, limit+1)
+	retired, err := store.SearchRetiredMemories(searchCtx, s.db(ctx), rd.MemText, rd.filter(*d), false, limit+1)
 	if err != nil {
 		return err
 	}
+	retired = rd.keepRetired(retired)
 	switch n := len(retired); {
 	case n > limit:
 		d.RetiredHint = fmt.Sprintf("%d+ archived or superseded memories match.", limit)
@@ -663,9 +1169,25 @@ func (s *Service) searchReach(ctx context.Context) (context.Context, []string) {
 	return ctx, nil
 }
 
-// searchGroups runs each in-scope entity query and returns the non-empty groups
-// in display order. Each kind is fetched one past its cap, and cut there.
-func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) ([]searchGroup, error) {
+// keepRetired keeps the retired memories a kind or a tag filter allows: the
+// retired lookup has neither, and its few rows are filtered here.
+func (rd searchRead) keepRetired(hits []store.RetiredMemoryHit) []store.RetiredMemoryHit {
+	if rd.Kind == "" && rd.Tag == "" {
+		return hits
+	}
+	return slices.DeleteFunc(hits, func(h store.RetiredMemoryHit) bool {
+		if rd.Kind != "" && string(h.Memory.Kind) != rd.Kind {
+			return true
+		}
+		return rd.Tag != "" && !slices.ContainsFunc(h.Memory.Tags, func(t string) bool { return strings.EqualFold(t, rd.Tag) })
+	})
+}
+
+// searchGroups runs each in-scope entity query under the reading rd and
+// returns the non-empty groups in display order. Each kind is fetched one past
+// its cap, and cut there. A kind searches by the words rd leaves it, inside
+// rd's filters; a kind with neither words nor a filter of its own is skipped.
+func (s *Service) searchGroups(ctx context.Context, data searchData, rd searchRead, limit int) ([]searchGroup, error) {
 	var groups []searchGroup
 	add := func(kind, label, scope string, rows []searchRow, shown int) {
 		if len(rows) == 0 {
@@ -678,54 +1200,78 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 		g.Rows, g.Count = rows, len(rows)
 		groups = append(groups, g)
 	}
-	filter := store.SearchFilter{Since: data.Since, Starred: data.starred()}
+	filter := rd.filter(data)
 	searchCtx, hidden := s.searchReach(ctx)
 
-	// Memories + notes: one retrieval, each kind ranked and capped on its own
-	// so neither crowds the other out of its count.
-	var notes []searchRow
-	noteLimit := data.limitFor("notes", limit)
-	if s.cfg.Retrieve != nil && (data.wants("memories") || data.wants("notes")) {
-		scope := "all"
-		if data.Scope == "memories" || data.Scope == "notes" {
-			scope = data.Scope
+	// Memories + notes: each kind ranked and capped on its own so neither
+	// crowds the other out of its count. They are one retrieval, unless a kind
+	// filter gives the memories words and a filter the notes do not share.
+	memLimit, noteLimit := data.limitFor("memories", limit), data.limitFor("notes", limit)
+	knowledge := func(scope, query, memKind string) ([]searchRow, error) {
+		if query == "" && memKind == "" && rd.Tag == "" && rd.Project == "" {
+			return nil, nil
 		}
-		memLimit := data.limitFor("memories", limit)
 		hits, err := s.cfg.Retrieve.Search(searchCtx, retrieve.SearchInput{
-			Query: data.Query, Scope: scope, Semantic: !data.Fast, Since: data.Since,
+			Query: query, Scope: scope, Semantic: !data.Fast, Since: data.Since,
 			PerKind: map[string]int{core.ItemKindMemory: memLimit + 1, core.ItemKindNote: noteLimit + 1},
 			Starred: data.starred(), Exclude: hidden,
+			Projects: filter.Projects, MemKind: memKind, Tag: rd.Tag,
 		})
 		if err != nil {
 			return nil, err
 		}
-		var mems []searchRow
+		rows := make([]searchRow, 0, len(hits))
 		for _, h := range hits {
 			// A belt: Exclude already left the hidden projects out, before
 			// the cap.
 			if slices.Contains(hidden, h.Project) {
 				continue
 			}
-			row := hitRow(h)
-			if h.Kind == "note" {
-				notes = append(notes, row)
-			} else {
-				mems = append(mems, row)
+			rows = append(rows, hitRow(h))
+		}
+		return rows, nil
+	}
+	var mems, notes []searchRow
+	if s.cfg.Retrieve != nil {
+		var err error
+		switch wantMems, wantNotes := data.wants("memories"), data.wants("notes"); {
+		case rd.Kind == "" && wantMems && wantNotes:
+			var both []searchRow
+			if both, err = knowledge("all", rd.Text, ""); err != nil {
+				return nil, err
+			}
+			for _, row := range both {
+				if row.Kind == core.ItemKindNote {
+					notes = append(notes, row)
+				} else {
+					mems = append(mems, row)
+				}
+			}
+		default:
+			if wantMems {
+				if mems, err = knowledge("memories", rd.MemText, rd.Kind); err != nil {
+					return nil, err
+				}
+			}
+			if wantNotes {
+				if notes, err = knowledge("notes", rd.Text, ""); err != nil {
+					return nil, err
+				}
 			}
 		}
-		add("memories", "Memories", "memories", mems, memLimit)
 	}
+	add("memories", "Memories", "memories", mems, memLimit)
 
 	// Superseded and archived memories: by exact name or id on every search,
 	// by text too with Include archived. The request's handle leaves out what
 	// it may not read.
-	if data.wants("memories") {
+	if data.wants("memories") && rd.MemText != "" {
 		retiredLimit := data.limitFor(searchRetiredKind, limit)
-		retired, err := store.SearchRetiredMemories(searchCtx, s.db(ctx), data.Query, filter, !data.Archived, retiredLimit+1)
+		retired, err := store.SearchRetiredMemories(searchCtx, s.db(ctx), rd.MemText, filter, !data.Archived, retiredLimit+1)
 		if err != nil {
 			return nil, err
 		}
-		rows, err := s.retiredRows(ctx, retired)
+		rows, err := s.retiredRows(ctx, rd.keepRetired(retired))
 		if err != nil {
 			return nil, err
 		}
@@ -733,9 +1279,9 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 	}
 	add("notes", "Notes", "notes", notes, noteLimit)
 
-	if data.wants("tasks") {
+	if data.wants("tasks") && rd.searches() {
 		taskLimit := data.limitFor("tasks", limit)
-		tasks, err := store.SearchTasksFiltered(ctx, s.db(ctx), data.Query, filter, taskLimit+1)
+		tasks, err := store.SearchTasksFiltered(ctx, s.db(ctx), rd.Text, filter, taskLimit+1)
 		if err != nil {
 			return nil, err
 		}
@@ -759,18 +1305,15 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 				Favorite: t.Favorite, Account: t.Account, Lexical: true, Peek: true,
 				MayContain: core.StampsShown(stamps[t.ID], t.ProjectSlug),
 			}
-			row.MatchKind = store.IDIdentifierMatch(data.Query, t.ID)
-			if row.MatchKind != "" {
-				row.MatchedID = t.ID
-			}
+			rd.mark(&row, t.ID, "")
 			rows = append(rows, row)
 		}
 		add("tasks", "Tasks", "tasks", rows, taskLimit)
 	}
 
-	if data.wants("plans") {
+	if data.wants("plans") && rd.searches() {
 		planLimit := data.limitFor("plans", limit)
-		plans, err := store.SearchPlansFiltered(ctx, s.db(ctx), data.Query, filter, planLimit+1)
+		plans, err := store.SearchPlansFiltered(ctx, s.db(ctx), rd.Text, filter, planLimit+1)
 		if err != nil {
 			return nil, err
 		}
@@ -782,7 +1325,7 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 				Age:        ago(p.Updated), Updated: p.Updated, Href: planHref(p.Project, p.Slug),
 				Favorite: p.Favorite, Account: p.Account, Lexical: true, Peek: true,
 			}
-			row.MatchKind = store.NaturalIdentifierMatch(data.Query, p.Slug)
+			rd.mark(&row, "", p.Slug)
 			rows = append(rows, row)
 		}
 		add("plans", "Plans", "plans", rows, planLimit)
@@ -790,9 +1333,9 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 
 	// Trials belong to the research feature: while it is off the scope is not
 	// even in the accepted enum, and ?scope=all must not reach past it either.
-	if data.TrialsScope && data.wants("trials") {
+	if data.TrialsScope && data.wants("trials") && rd.searches() {
 		trialLimit := data.limitFor("trials", limit)
-		trials, err := store.SearchTrialsFiltered(ctx, s.db(ctx), data.Query, filter, trialLimit+1)
+		trials, err := store.SearchTrialsFiltered(ctx, s.db(ctx), rd.Text, filter, trialLimit+1)
 		if err != nil {
 			return nil, err
 		}
@@ -808,20 +1351,22 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 				Description: desc, Updated: tr.CreatedAt,
 				Favorite: tr.Favorite, Account: tr.Account, Lexical: true, Peek: true,
 			}
-			row.MatchKind = store.IDIdentifierMatch(data.Query, tr.ID)
-			if row.MatchKind != "" {
-				row.MatchedID = tr.ID
-			}
+			rd.mark(&row, tr.ID, "")
 			rows = append(rows, row)
 		}
 		add("trials", "Trials", "trials", rows, trialLimit)
 	}
 
-	if data.wants("projects") {
+	if data.wants("projects") && rd.searches() {
 		projectLimit := data.limitFor("projects", limit)
-		projects, err := store.SearchProjectsFiltered(ctx, s.db(ctx), data.Query, filter, projectLimit+1)
-		if err != nil {
-			return nil, err
+		// A project filter with words left is no search for projects: the chip
+		// already names the project. With none it lists that project.
+		var projects []core.Project
+		if rd.Project == "" || rd.Text == "" {
+			var err error
+			if projects, err = store.SearchProjectsFiltered(ctx, s.db(ctx), rd.Text, filter, projectLimit+1); err != nil {
+				return nil, err
+			}
 		}
 		rows := make([]searchRow, 0, len(projects))
 		for _, p := range projects {
@@ -831,15 +1376,18 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 				Href:       "/console/projects/" + p.Slug, Description: p.Name,
 				Updated: p.UpdatedAt, Favorite: p.Favorite, Lexical: true, Peek: true,
 			}
-			row.MatchKind = store.NaturalIdentifierMatch(data.Query, p.Slug)
+			rd.mark(&row, "", p.Slug)
+			if rd.Project == p.Slug {
+				row.MatchKind = store.IdentifierMatchExactIdentifier
+			}
 			rows = append(rows, row)
 		}
 		add("projects", "Projects", "projects", rows, projectLimit)
 	}
 
-	if data.wants("sessions") {
+	if data.wants("sessions") && rd.searches() {
 		sessionLimit := data.limitFor("sessions", limit)
-		sessions, err := store.SearchSessionsFiltered(ctx, s.db(ctx), data.Query, filter, sessionLimit+1)
+		sessions, err := store.SearchSessionsFiltered(ctx, s.db(ctx), rd.Text, filter, sessionLimit+1)
 		if err != nil {
 			return nil, err
 		}
@@ -849,6 +1397,7 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 			ids[i] = sess.ID
 		}
 		stamps := s.stampsByID(ctx, core.ItemKindSession, ids)
+		words := store.SearchWords(rd.Text)
 		for _, sess := range sessions {
 			row := searchRow{
 				Kind: "session", ID: sess.ID, Title: sess.Name, Project: sess.ProjectSlug,
@@ -857,9 +1406,11 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 				Favorite: sess.Favorite, Account: sess.Account, Lexical: true, Peek: true,
 				MayContain: core.StampsShown(stamps[sess.ID], sess.ProjectSlug),
 			}
-			row.MatchKind = store.IDIdentifierMatch(data.Query, sess.ID)
-			if row.MatchKind != "" {
-				row.MatchedID = sess.ID
+			rd.mark(&row, sess.ID, sess.Name)
+			// The line of its findings that holds the words: why this session
+			// is here, where the row would only say "completed".
+			if line := matchedLine(sess.Findings, words); line != "" {
+				row.SnippetHTML = highlightSnippet(line)
 			}
 			rows = append(rows, row)
 		}
@@ -868,6 +1419,116 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, limit int) 
 
 	promoteIdentifierGroups(groups)
 	return groups, nil
+}
+
+// mark sets how the words name a structured row itself: its id (whole, its
+// start, or its end: the short id a row prints), or its whole name or slug.
+// Only such a reference is a MatchKind, so only it wears the identifier badge
+// and ranks first; a name that merely holds the words is the store's order to
+// decide. A row a filter listed with no words is Listed.
+func (rd searchRead) mark(row *searchRow, id, name string) {
+	if rd.Text == "" {
+		row.Listed, row.Lexical = true, false
+		return
+	}
+	if id != "" {
+		if row.MatchKind = store.IDIdentifierMatch(rd.Text, id); row.MatchKind != "" {
+			row.MatchedID = id
+			return
+		}
+	}
+	if name != "" && store.NaturalIdentifierMatch(rd.Text, name) == store.IdentifierMatchExactIdentifier {
+		row.MatchKind = store.IdentifierMatchExactIdentifier
+	}
+}
+
+// searchLineMax is how many characters of a matched line a session row shows.
+const searchLineMax = 180
+
+// matchedLine returns the line of text that holds the most of words (the
+// first of them on a tie), with every occurrence wrapped in the snippet marks
+// highlightSnippet turns into <mark>, or "" when no line holds any. It is raw
+// item text: the caller escapes it. A long line is cut to a window around its
+// first occurrence. The words match as typed, in any case: a row found only
+// through a stem ("deploys" for "deploy") has no line to show.
+func matchedLine(text string, words []string) string {
+	if len(words) == 0 || strings.TrimSpace(text) == "" {
+		return ""
+	}
+	best, bestCount := "", 0
+	for line := range strings.Lines(text) {
+		lower := strings.ToLower(line)
+		count := 0
+		for _, w := range words {
+			if strings.Contains(lower, w) {
+				count++
+			}
+		}
+		if count > bestCount {
+			best, bestCount = line, count
+		}
+	}
+	if bestCount == 0 {
+		return ""
+	}
+	// The item's own sentinels, if it has any, are not ours.
+	line := strings.NewReplacer(store.SnippetStartMark, "", store.SnippetEndMark, "").Replace(best)
+	line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "-*#>"))
+	lower := strings.ToLower(line)
+	if len(lower) != len(line) {
+		return line // a case fold that moved the offsets: the line, unmarked
+	}
+	// The occurrences, in order, never overlapping.
+	type span struct{ from, to int }
+	var spans []span
+	for at := 0; at < len(lower); {
+		next, width := -1, 0
+		for _, w := range words {
+			if i := strings.Index(lower[at:], w); i >= 0 && (next < 0 || at+i < next || (at+i == next && len(w) > width)) {
+				next, width = at+i, len(w)
+			}
+		}
+		if next < 0 {
+			break
+		}
+		spans = append(spans, span{next, next + width})
+		at = next + width
+	}
+	if len(spans) == 0 {
+		return ""
+	}
+	// A window around the first occurrence, cut on character boundaries.
+	from, to := 0, len(line)
+	if utf8.RuneCountInString(line) > searchLineMax {
+		from = spans[0].from
+		for back := 0; from > 0 && back < searchLineMax/4; back++ {
+			_, size := utf8.DecodeLastRuneInString(line[:from])
+			from -= size
+		}
+		to = from
+		for n := 0; to < len(line) && n < searchLineMax; n++ {
+			_, size := utf8.DecodeRuneInString(line[to:])
+			to += size
+		}
+	}
+	var b strings.Builder
+	if from > 0 {
+		b.WriteString("... ")
+	}
+	at := from
+	for _, sp := range spans {
+		if sp.from < from || sp.to > to {
+			continue
+		}
+		b.WriteString(line[at:sp.from])
+		b.WriteString(store.SnippetStartMark + line[sp.from:sp.to] + store.SnippetEndMark)
+		at = sp.to
+	}
+	b.WriteString(line[at:to])
+	if to < len(line) {
+		b.WriteString(" ...")
+	}
+	return b.String()
 }
 
 // retiredRows projects retired memories into result rows, each with its
@@ -897,9 +1558,13 @@ func (s *Service) retiredRows(ctx context.Context, hits []store.RetiredMemoryHit
 			Kind: "memory", ID: m.ID, Title: m.Name, Identifier: m.Name, Project: m.Project,
 			Age: ago(m.Updated), Href: "/console/memories/" + m.ID, Description: m.Description,
 			Updated: m.Updated, Favorite: m.Favorite, Account: m.Account, Peek: true,
-			MatchKind:  h.Match,
 			MayContain: core.StampsShown(stamps[m.ID], m.Project),
 			Retired:    "archived",
+		}
+		// Only a reference to the memory is a badge; a name that holds the
+		// words is a match like any other.
+		if h.Match.Promoted() {
+			row.MatchKind = h.Match
 		}
 		if m.SupersededBy != "" {
 			row.Retired = "superseded"
@@ -907,7 +1572,7 @@ func (s *Service) retiredRows(ctx context.Context, hits []store.RetiredMemoryHit
 				row.SupersededBy = &searchRef{ID: succ.ID, Name: succ.Name, Href: "/console/memories/" + succ.ID}
 			}
 		}
-		if h.Match == store.IdentifierMatchExactID || h.Match == store.IdentifierMatchIDPrefix {
+		if h.Match == store.IdentifierMatchExactID || h.Match == store.IdentifierMatchIDPrefix || h.Match == store.IdentifierMatchIDSuffix {
 			row.MatchedID = m.ID
 		}
 		if h.Snippet != "" {
@@ -921,15 +1586,23 @@ func (s *Service) retiredRows(ctx context.Context, hits []store.RetiredMemoryHit
 
 // hitRow projects a retrieval hit into a result row: the snippet when the
 // lexical leg quoted a match, the item's own description otherwise (a
-// semantic-only hit has no matched term to quote).
+// semantic-only hit has no matched term to quote). Only a reference to the
+// item -- its id, the start or the end of it, its whole name or slug -- is a
+// MatchKind; a name that holds the words (a name hit) is a lexical match like
+// any other, and a hit a filter listed with no words is Listed.
 func hitRow(h retrieve.Hit) searchRow {
 	row := searchRow{
 		Kind: h.Kind, ID: h.ID, Title: h.Title, Project: h.Project,
-		Identifier: h.Name, MatchKind: h.IdentifierMatch,
-		Age: h.Age, Description: h.Description, Updated: h.Updated,
+		Identifier: h.Name,
+		Age:        h.Age, Description: h.Description, Updated: h.Updated,
 		Favorite: h.Favorite, Account: h.Account, MayContain: h.MayContain, Peek: true,
+		Listed: h.Source == "browse",
 	}
-	if h.IdentifierMatch == store.IdentifierMatchExactID || h.IdentifierMatch == store.IdentifierMatchIDPrefix {
+	if h.IdentifierMatch.Promoted() {
+		row.MatchKind = h.IdentifierMatch
+	}
+	if h.IdentifierMatch == store.IdentifierMatchExactID || h.IdentifierMatch == store.IdentifierMatchIDPrefix ||
+		h.IdentifierMatch == store.IdentifierMatchIDSuffix {
 		row.MatchedID = h.ID
 	}
 	if h.Similarity > 0 {
