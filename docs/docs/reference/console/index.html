@@ -267,6 +267,14 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
 It is <code>html/template</code> plus vanilla JS plus SSE, served by <code>internal/console</code> from
 the same binary as everything else - no node, no npm, no React, no build step. It
 is not how Seamless is driven; it is how you watch it.</p>
+<p>Every file a console page loads comes from that binary too: the stylesheet, the
+scripts, the icons and the typefaces (Fraunces, Instrument Sans and IBM Plex
+Mono, under the SIL Open Font License). The console's own files name no other
+host, so it draws the same with no network. A link to this documentation opens
+only when you click it. One request can still go elsewhere, and it is an
+agent's doing: an image linked in text an agent wrote (a memory, a note, a task
+body, a session's findings) is fetched from the address the agent gave when you
+open that item.</p>
 <p>The console's own words use no double hyphen and no em or en dash. A title an
 agent wrote (a plan's, a task's, a note's, a trial's) shows its &quot; -- &quot; as a
 colon wherever the console draws it. That is display only: the stored title,

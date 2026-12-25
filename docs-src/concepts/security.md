@@ -67,6 +67,10 @@ Everything else is something you set up or an agent asked for:
   443, and refuses private, loopback and link-local addresses.
 - **Your own computers.** A networked Client talks to your Server.
 - **The Touch ID approver**, if you choose to download it.
+- **An image an agent linked.** The console is served whole by the daemon: its
+  pages, stylesheet, scripts and typefaces name no other host. But when you
+  open an item whose text an agent wrote with an image in it, your browser
+  fetches that image from the address the agent gave.
 
 Two things are outside Seamless's reach: what it puts in an agent's context
 travels to that agent's model provider with the rest of the conversation, and

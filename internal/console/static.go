@@ -3,6 +3,7 @@ package console
 import (
 	"bytes"
 	"crypto/sha256"
+	_ "embed" // the typefaces below
 	"encoding/hex"
 	"fmt"
 	"maps"
@@ -34,9 +35,11 @@ import (
 const staticPrefix = "/console/static/"
 
 const (
-	cssType = "text/css; charset=utf-8"
-	jsType  = "text/javascript; charset=utf-8"
-	svgType = "image/svg+xml"
+	cssType   = "text/css; charset=utf-8"
+	jsType    = "text/javascript; charset=utf-8"
+	svgType   = "image/svg+xml"
+	woff2Type = "font/woff2"
+	textType  = "text/plain; charset=utf-8"
 
 	// staticImmutable is a versioned file's lifetime: a year, and immutable,
 	// so a reload does not revalidate it either.
@@ -110,7 +113,57 @@ var staticFiles = staticSet{
 	// sign-in needs it and the service worker imports unversioned.
 	"passkey.js":    newStaticFile(jsType, passkeyJS),
 	"browserkey.js": newStaticFile(jsType, browserKeyJS),
+	// The typefaces, which the stylesheet links, and the license notice
+	// that travels with them (the embeds below).
+	"fonts/fraunces.woff2":                 newStaticFile(woff2Type, frauncesWOFF2),
+	"fonts/fraunces-italic.woff2":          newStaticFile(woff2Type, frauncesItalicWOFF2),
+	"fonts/instrument-sans.woff2":          newStaticFile(woff2Type, instrumentSansWOFF2),
+	"fonts/ibm-plex-mono-400.woff2":        newStaticFile(woff2Type, plexMono400WOFF2),
+	"fonts/ibm-plex-mono-400-italic.woff2": newStaticFile(woff2Type, plexMono400ItalicWOFF2),
+	"fonts/ibm-plex-mono-500.woff2":        newStaticFile(woff2Type, plexMono500WOFF2),
+	"fonts/OFL-NOTICE.txt":                 newStaticFile(textType, fontNoticeTXT),
 }
+
+// The typefaces. The console draws in three families -- Fraunces for titles
+// and hero numerals, Instrument Sans for the interface, IBM Plex Mono for
+// data -- and every face is a file of this binary (static/fonts/), declared
+// by an @font-face rule at the head of console.css. So a page asks no other
+// host for anything: it paints the same with no network, and opening the
+// console tells no third party that it was opened
+// (TestConsoleRequestsNoOtherOrigin).
+//
+// A face follows the path of every static file: it is in the set above, has
+// its own route, and is named by its version, so the browser fetches it once
+// and keeps it for good. A stylesheet has no template func to draw that
+// link, so each @font-face writes the version out, and the two faces every
+// page shows above the fold are preloaded under the same link (the layout's
+// head); fonts_test.go holds the stylesheet and the preloads to the files.
+// The service worker leaves /console/static/ alone, the faces included.
+//
+// The files are the latin subsets, under the SIL Open Font License 1.1.
+// OFL-NOTICE.txt, embedded and served beside them, carries their copyright
+// lines and names the license.
+
+//go:embed static/fonts/fraunces.woff2
+var frauncesWOFF2 []byte
+
+//go:embed static/fonts/fraunces-italic.woff2
+var frauncesItalicWOFF2 []byte
+
+//go:embed static/fonts/instrument-sans.woff2
+var instrumentSansWOFF2 []byte
+
+//go:embed static/fonts/ibm-plex-mono-400.woff2
+var plexMono400WOFF2 []byte
+
+//go:embed static/fonts/ibm-plex-mono-400-italic.woff2
+var plexMono400ItalicWOFF2 []byte
+
+//go:embed static/fonts/ibm-plex-mono-500.woff2
+var plexMono500WOFF2 []byte
+
+//go:embed static/fonts/OFL-NOTICE.txt
+var fontNoticeTXT []byte
 
 // url is the static template func: the link a page uses for the file called
 // name, its version included. A name that is no static file fails the page's

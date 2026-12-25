@@ -64,7 +64,7 @@ func TestStatic_EveryRouteServesItsVersionedFile(t *testing.T) {
 	slices.Sort(names)
 	require.Equal(t, names, routed, "every static route serves a file of the set, and every file has a route")
 
-	types := map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
+	types := map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 	for _, name := range names {
 		src, err := os.ReadFile("static/" + name)
 		require.NoError(t, err)
@@ -211,6 +211,9 @@ func TestStatic_TemplatesLinkByVersion(t *testing.T) {
 	})
 	require.NoError(t, err)
 	for name := range staticFiles {
+		if strings.HasPrefix(name, "fonts/") {
+			continue // the stylesheet links a typeface, not a template (fonts_test.go)
+		}
 		require.True(t, linked[name], "%s is linked from no template", name)
 	}
 }

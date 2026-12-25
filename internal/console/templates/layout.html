@@ -7,6 +7,12 @@
 <title>{{shownTitle .Title}} &middot; Seamless</title>
 <link rel="icon" type="image/svg+xml" href="{{static "favicon.svg"}}">
 <link rel="stylesheet" href="{{static "console.css"}}">
+{{/* The two typefaces every page shows above the fold, fetched beside the
+     stylesheet instead of after it is read. Each link is the one the
+     stylesheet's @font-face names, and crossorigin is how a browser fetches
+     a font, so the preloaded copy is the one it uses (fonts_test.go). */}}
+<link rel="preload" href="{{static "fonts/instrument-sans.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{static "fonts/fraunces.woff2"}}" as="font" type="font/woff2" crossorigin>
 <script>
 /* Apply a chosen theme, the sidebar state and a folded Knowledge sky before
    first paint, so none of them flashes. Only an explicit Light or Dark sets data-theme: with no choice

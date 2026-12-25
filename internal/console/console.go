@@ -343,6 +343,14 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/diary.js", staticFiles.serve)
 	handle("GET /console/static/board.js", staticFiles.serve)
 	handle("GET /console/sw.js", s.serveServiceWorker)
+	// The typefaces and their license notice (static.go).
+	handle("GET /console/static/fonts/fraunces.woff2", staticFiles.serve)
+	handle("GET /console/static/fonts/fraunces-italic.woff2", staticFiles.serve)
+	handle("GET /console/static/fonts/instrument-sans.woff2", staticFiles.serve)
+	handle("GET /console/static/fonts/ibm-plex-mono-400.woff2", staticFiles.serve)
+	handle("GET /console/static/fonts/ibm-plex-mono-400-italic.woff2", staticFiles.serve)
+	handle("GET /console/static/fonts/ibm-plex-mono-500.woff2", staticFiles.serve)
+	handle("GET /console/static/fonts/OFL-NOTICE.txt", staticFiles.serve)
 	handle("GET /console/login", s.loginForm)
 	handle("POST /console/login", s.parseForm(formBodySmall, s.loginSubmit))
 	// The key's sign-out, behind passkey sign-in's when that is on: a signed-in
