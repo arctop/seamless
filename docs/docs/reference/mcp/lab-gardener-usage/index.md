@@ -1,6 +1,6 @@
 # Lab, gardener & usage
 
-> Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the nine tools for keeping the store honest.
+> Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the ten tools for keeping the store honest.
 
 ## The research lab
 
@@ -66,6 +66,44 @@ waits.
 Constraints and pinned stages are never age-filtered or staleness-archived. A
 constraint does not become less true by sitting still.
 
+`gardener_propose` is how an agent asks for a cleanup: it files exact
+operations as the same reviewable proposals. The agent reads the memories first
+(`recall`, `memory_read`), then sends the operations, naming each memory by its
+id or by its name:
+
+| Operation | Takes | Files |
+|---|---|---|
+| `merge` | `keep`, `drop` | a **merge**: `drop` is superseded by `keep`, which stays as it is |
+| `archive` | `target` | an **archive** |
+| `reproject` | `target`, `to` | a **reproject** to a project that already exists |
+| `rekind` | `target`, `kind` | a **rekind**, in place |
+| `consolidate` | `sources` (two or more), `name`, `kind`, `description`, `body` | a **consolidate**: one new memory, whose body the agent writes, supersedes every source |
+| `split` | `source`, `children` (two or more), `shared`, `assignments` | a **split** setup plus one **reproject** per assignment, reviewed as plan `split-<source>` |
+
+```json
+{"request": "tidy the deploy memories",
+ "ops": [{"op": "merge", "keep": "deploy-runbook", "drop": "deploy-steps-old",
+          "reason": "the runbook has every step"},
+         {"op": "archive", "target": "port-8080-note",
+          "reason": "the service moved to 8081"}]}
+```
+
+It calls no model and needs no provider. A call is all or nothing: when one
+operation is refused - an unknown memory, a project the session may not reach,
+two operations that contradict each other - the answer names every refused
+operation and why, and nothing is filed. An operation whose proposal already
+waits, or was decided before, files nothing and is listed under `skipped`, so
+repeating a call is safe. Every proposal it files names the session that filed
+it (`proposed_by`).
+
+A name is looked up in `project` (the session's project when omitted) and then
+in the global scope; a split's assignments are looked up in its source. The
+session must be able to read and write each memory where it sits, and to write
+into a move's destination: a project it may not reach is refused by that
+project's own rule. Every operation but `split` takes an optional `reason`, one
+line for you to read on the proposal, and `request` says in one line what the
+whole call is for.
+
 `gardener_request` takes a request in natural language ("fold the two console
 theme memories together") and turns it into the same reviewable proposals. It can
 also **reproject** a memory filed under the wrong project - moving it to a
@@ -82,7 +120,9 @@ project is an error, not an empty result.
 ## Splits are a different thing
 
 Moving a memory into a project that does not exist yet is not a reproject - it is
-a split, and `gardener_split` plans it. Splitting one project into new children
+a split. `gardener_propose` files one the agent planned itself (its `split`
+operation: the children, the shared parent, and where each memory goes), and
+`gardener_split` plans one from a sentence. Splitting one project into new children
 creates those projects and a shared parent, so it is planned as a unit rather
 than as a pile of individual moves.
 
@@ -192,6 +232,17 @@ Plan a project SPLIT: divide one existing project into two or more NEW child pro
 |---|---|---|---|
 | `source` | string | **yes** | the project slug to split (its own memories are classified into the children/shared parent) |
 | `instruction` | string | no | optional guidance: which children, what stays shared |
+| `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
+
+## gardener_propose {#gardener_propose}
+
+File a reorganization of memory as exact operations: how an agent asks for a cleanup or a project split. Read the memories first (recall, memory_read), decide the operations, and this tool checks them and files each as a pending gardener proposal, like the ones the gardener's own passes raise. It NEVER changes a memory or creates a project, and it calls no model: review what it filed with gardener_proposals and resolve each with gardener_apply, or leave the decision to the owner on the console's Gardener screen. If the intended change is ambiguous, ask the user first. Operations: merge {keep, drop} -- drop is superseded by keep, which stays as it is; archive {target} -- retire a memory that no longer holds (it stays readable); reproject {target, to} -- move a memory to a project that ALREADY exists; rekind {target, kind} -- change a memory's kind in place; consolidate {sources, name, kind, description, body} -- replace two or more memories with ONE new memory whose body you write from theirs (once applied it cannot be undone); split {source, children, shared, assignments} -- divide a project into two or more new child projects, with an optional shared parent: it files one setup proposal plus one move per assignment, reviewed together as plan split-&lt;source&gt; (the applied setup cannot be undone and retires the source, so assign every memory of it). Every operation but split also takes reason, one line for the owner. Name a memory by its id (the ULID recall and memory_read return) or by its name, looked up in project and then in the global scope. All or nothing: if any operation is refused -- an unknown memory, a project you may not reach, two operations that contradict each other -- the answer names every refused operation and why, and nothing is filed. An operation already proposed, or already decided, files nothing and is named under skipped, so repeating a call is safe. Example: {"request": "tidy the deploy memories", "ops": [{"op": "merge", "keep": "deploy-runbook", "drop": "deploy-steps-old", "reason": "the runbook has every step"}, {"op": "archive", "target": "port-8080-note", "reason": "the service moved to 8081"}]}.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `ops` | array | **yes** | the operations to file: one object each, {op, ...} with the fields that op takes, as the description lists them. A field the operation does not take is refused. |
+| `project` | string | no | where memory NAMES are looked up: a project slug (its memories, then the global ones) or "global". Omit to use the session's project. A memory named by id needs none. |
+| `request` | string | no | what was asked for, in one line of at most 500 characters: every proposal of the call shows it to the owner as where it came from |
 | `session` | string | no | the session to act as: the name session_start returned, the cc/&lt;id&gt; or cx/&lt;id&gt; on your briefing's 'Seam session' line, or a session ULID. It scopes and credits this call. Defaults to this connection's session; pass it on every call when session_start reports the connection as stateless |
 
 ## gardener_apply {#gardener_apply}

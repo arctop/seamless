@@ -57,14 +57,15 @@ const (
 	// session_tell = 38; the message board's board_post, board_read and
 	// board_channel (tools_board.go) = 41; session_tell retired with the tell
 	// feature, which the message board replaced = 40; the repo locks' landing
-	// queue, locks_land (tools_locks_land.go) = 41.
+	// queue, locks_land (tools_locks_land.go) = 41; gardener_propose, the
+	// structured intake (tools_gardener_propose.go) = 42.
 	//
 	// It is the count of every server that registers no access_request: one
 	// under peer_auth that locks no project. A server that registers it
 	// (RegistersAccessRequest: a project locked, or no peer_auth, where it is
 	// listed only while access requests are on) also registers the tools in
 	// LockedOnlyTools: LockedToolCount.
-	ToolCount = 41
+	ToolCount = 42
 
 	// LockedToolCount is the number of MCP tools a server registers while it
 	// registers access_request (RegistersAccessRequest): ToolCount plus
@@ -673,6 +674,7 @@ func (s *Server) registerTools() {
 	s.addTool(gardenerProposalsTool(), s.handleGardenerProposals)
 	s.addTool(gardenerRequestTool(), s.handleGardenerRequest)
 	s.addTool(gardenerSplitTool(), s.handleGardenerSplit)
+	s.addTool(gardenerProposeTool(), s.handleGardenerPropose)
 	s.addTool(gardenerApplyTool(), s.handleGardenerApply)
 
 	s.addTool(captureURLTool(), s.handleCaptureURL)

@@ -624,6 +624,7 @@ func lmToolProbes(it lmItems) map[string][]map[string]any {
 		"gardener_proposals": {{}, {"kind": "archive"}},
 		"gardener_request":   {{"request": "tidy", "project": it.project}, {"request": "tidy", "project": "all"}},
 		"gardener_split":     {{"source": it.project}},
+		"gardener_propose":   lmProposeProbes(it),
 		"gardener_apply":     {{"id": it.proposalID}, {"id": it.proposalID, "action": "dismiss"}, {"id": it.proposalID, "action": "hide"}},
 		"capture_url":        {{"url": "https://example.invalid/x", "project": it.project}},
 		"usage_summary":      {{}, {"session": it.sessName}},
@@ -658,6 +659,20 @@ func lmToolProbes(it lmItems) map[string][]map[string]any {
 			{"to": "channel:" + it.plan, "text": "outsider message"}},
 		"board_read":    {{}, {"id": it.noteID}, {"channel": it.plan}},
 		"board_channel": {{"action": "list"}, {"action": "join", "name": it.plan}},
+	}
+}
+
+// lmProposeProbes are gardener_propose's probes: an exact operation on the
+// target's memory by id, by name in the project and by a bare name, and a
+// split of the project itself.
+func lmProposeProbes(it lmItems) []map[string]any {
+	archive := func(ref string) []any { return []any{map[string]any{"op": "archive", "target": ref}} }
+	return []map[string]any{
+		{"ops": archive(it.memID)},
+		{"project": it.project, "ops": archive(it.memName)},
+		{"ops": archive(it.memName)},
+		{"ops": []any{map[string]any{"op": "split", "source": it.project,
+			"children": []any{map[string]any{"slug": "lm-child-a"}, map[string]any{"slug": "lm-child-b"}}}}},
 	}
 }
 

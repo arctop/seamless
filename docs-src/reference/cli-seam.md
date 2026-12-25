@@ -1935,7 +1935,7 @@ Client-side checks, each reported `ok` or `FAIL`, exiting non-zero if any failed
 3. **mcp_tools** - `tools/list` returns the tool count this CLI was built to
    expect, minus the tools of any [optional
    feature](/reference/console/#optional-features) that is switched off (the
-   line reads `41 registered, 30 exposed (research, repo_locks, message_board
+   line reads `42 registered, 31 exposed (research, repo_locks, message_board
    disabled)`), and judged against one more registered tool when the list
    carries `access_request`. A mismatch that feature state does not explain
    means the running daemon is a different build.

@@ -281,8 +281,9 @@ agent or chat opens it.
   list, and a starred constraint or convention heads its own section. No trim
   or budget drops it.
 - `What does Seamless have on this project?` A quick inventory, by kind.
-- `Ask the Seamless gardener to find duplicate memories about deploys.`
-  `gardener_request` turns the request into proposals that wait for your
-  approval in the console. It needs an LLM configured
-  ([Configuration](/reference/configuration/)); see [the
-  gardener](/concepts/gardener/) for what it can propose.
+- `Find the duplicate memories about deploys in Seamless and propose a cleanup.`
+  The agent reads the memories with `recall` and `memory_read`, decides what to
+  merge or archive, and files exactly that with `gardener_propose`. Nothing
+  changes yet: each operation is a proposal that waits for your approval in the
+  console. No model key is needed; see [the gardener](/concepts/gardener/) for
+  what can be proposed.

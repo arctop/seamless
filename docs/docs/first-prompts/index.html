@@ -490,11 +490,12 @@ memory in its project's briefings: a runbook like this one heads the Memories
 list, and a starred constraint or convention heads its own section. No trim
 or budget drops it.</li>
 <li><code>What does Seamless have on this project?</code> A quick inventory, by kind.</li>
-<li><code>Ask the Seamless gardener to find duplicate memories about deploys.</code>
-<code>gardener_request</code> turns the request into proposals that wait for your
-approval in the console. It needs an LLM configured
-(<a href="../reference/configuration/">Configuration</a>); see <a href="../concepts/gardener/">the
-gardener</a> for what it can propose.</li>
+<li><code>Find the duplicate memories about deploys in Seamless and propose a cleanup.</code>
+The agent reads the memories with <code>recall</code> and <code>memory_read</code>, decides what to
+merge or archive, and files exactly that with <code>gardener_propose</code>. Nothing
+changes yet: each operation is a proposal that waits for your approval in the
+console. No model key is needed; see <a href="../concepts/gardener/">the gardener</a> for
+what can be proposed.</li>
 </ul>
 
 </article>

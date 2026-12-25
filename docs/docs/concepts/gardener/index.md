@@ -64,7 +64,8 @@ every decision is yours:
   process on the peer_auth socket and one from a paired device. Your browser,
   your own terminal and the bearer key keep working.
 
-Asking in words (`gardener_request`), planning a split (`gardener_split`) and
+Filing operations (`gardener_propose`), asking in words (`gardener_request`),
+planning a split (`gardener_split`) and
 **Run a pass now** stay open: they only propose, apart from the kinds you name
 for automatic apply (below), which any pass applies by itself. The switch stops an
 agent's ordinary calls; it is not a wall against an agent set on getting in,
@@ -257,6 +258,24 @@ never goes quiet. The stale-stage pass keys off the *update* time and the
 done, headerless, or unparseable is proposed for archiving once it has sat
 unchanged for `gardener.stale_stage_days`. Both passes respect `[[links]]`: a
 memory another body points at is not proposed.
+
+## Filing a cleanup as exact operations
+
+```text
+gardener_propose ops=[{"op": "merge", "keep": "console-theme", "drop": "console-theme-old"}]
+```
+
+An agent that has read the memories can say exactly what should change.
+`gardener_propose` takes a list of operations - merge, archive, reproject,
+rekind, consolidate, split - checks every one, and files them as the same
+reviewable proposals the timed passes raise, each naming the session that filed
+it. It calls no model, so it works with no provider configured. One operation
+it cannot file refuses the whole call and names every refused operation, so a
+cleanup is never half filed; an operation whose proposal already waits, or that
+you already decided, is skipped. What comes back is still a proposal: nothing
+changes until it is applied. The [tool
+reference](https://thereisnospoon.org/docs/reference/mcp/lab-gardener-usage/#gardener_propose) lists what each
+operation takes.
 
 ## Asking for it in words
 

@@ -52,25 +52,8 @@ func (s *Service) Split(ctx context.Context, source, instruction string) (Reques
 	}
 	instruction = strings.TrimSpace(instruction)
 
-	// An isolated source is excluded from the scan entirely: every assignment
-	// this pass could produce moves one of its memories out of the fence, and the
-	// setup proposal would hand it a family and children. A fenced family's
-	// member, plain or compartment, is one too: the children a split creates
-	// stand outside the family until the owner attaches them, so every move
-	// into one would be a release (store.RelocationReleases). Its children
-	// stay in the family by being attached first, as members.
-	fence, err := store.FenceOf(ctx, s.db, source)
-	if err != nil {
+	if err := s.splitSourceFence(ctx, source); err != nil {
 		return RequestResult{}, fmt.Errorf("gardener.Split: %w", err)
-	}
-	if fence.Family != "" {
-		return RequestResult{}, fmt.Errorf("gardener.Split: %w: %s is a member of fenced family %s -- the projects a split "+
-			"creates would stand outside the family: the owner attaches new projects to the family first, then memories "+
-			"move between its members", ErrIsolatedProject, source, fence.Family)
-	}
-	if iso := fence.Outer; iso.FencesOutbound() {
-		return RequestResult{}, fmt.Errorf("gardener.Split: %w: %s is %s -- set it back to open to split it",
-			ErrIsolatedProject, source, iso)
 	}
 
 	candidates, err := s.splitCandidates(ctx, source)
@@ -101,26 +84,15 @@ func (s *Service) Split(ctx context.Context, source, instruction string) (Reques
 	if err != nil {
 		return RequestResult{}, fmt.Errorf("gardener.Split: %w", err)
 	}
-	planSlug := "split-" + source
+	planSlug := splitPlanSlug(source)
 	res := RequestResult{ByKind: map[string]int{}}
 
 	// The setup proposal comes first so the plan group can apply it before the
 	// per-memory reprojects (though apply order is not enforced -- each is idempotent).
-	setupKey := "split:" + source
+	setupKey := splitSetupKey(source)
 	if !seen.blocked(setupKey) {
-		sharedObj := map[string]any{}
-		if shared.slug != "" {
-			sharedObj = map[string]any{"slug": shared.slug, "label": shared.label}
-		}
-		childObjs := make([]any, 0, len(children))
-		for _, c := range children {
-			childObjs = append(childObjs, map[string]any{"slug": c.slug, "label": c.label})
-		}
-		id, cerr := s.createProposal(ctx, store.ProposalSplit, setupKey, map[string]any{
-			"source_project": source, "children": childObjs, "shared": sharedObj,
-			"family": shared.slug, "retire_source": true, "plan": planSlug,
-			"source": "request", "request_text": instruction,
-		}, seen)
+		id, cerr := s.createProposal(ctx, store.ProposalSplit, setupKey,
+			splitSetupPayload(source, children, shared, planSlug, instruction), seen)
 		if cerr != nil {
 			return res, fmt.Errorf("gardener.Split: %w", cerr)
 		}
@@ -152,11 +124,8 @@ func (s *Service) Split(ctx context.Context, source, instruction string) (Reques
 			res.Skipped = append(res.Skipped, mem.Name+" is already proposed for a move")
 			continue
 		}
-		id, rerr := s.createProposal(ctx, store.ProposalReproject, key, map[string]any{
-			"id": mem.ID, "name": mem.Name, "from": source, "to": to,
-			"rationale": strings.TrimSpace(a.Rationale), "plan": planSlug,
-			"source": "request", "request_text": instruction,
-		}, seen)
+		id, rerr := s.createProposal(ctx, store.ProposalReproject, key,
+			splitMovePayload(mem, source, to, a.Rationale, planSlug, instruction), seen)
 		if rerr != nil {
 			return res, fmt.Errorf("gardener.Split: %w", rerr)
 		}
@@ -171,6 +140,66 @@ func (s *Service) Split(ctx context.Context, source, instruction string) (Reques
 		"created": res.Total, "reprojects": res.ByKind[store.ProposalReproject],
 	})
 	return res, nil
+}
+
+// splitSourceFence refuses a split of a source that is isolated, wrapping
+// ErrIsolatedProject. An isolated source is excluded entirely: every
+// assignment a split could produce moves one of its memories out of the
+// fence, and the setup proposal would hand it a family and children. A fenced
+// family's member, plain or compartment, is one too: the children a split
+// creates stand outside the family until the owner attaches them, so every
+// move into one would be a release (store.RelocationReleases). Its children
+// stay in the family by being attached first, as members.
+func (s *Service) splitSourceFence(ctx context.Context, source string) error {
+	fence, err := store.FenceOf(ctx, s.db, source)
+	if err != nil {
+		return err
+	}
+	if fence.Family != "" {
+		return fmt.Errorf("%w: %s is a member of fenced family %s -- the projects a split "+
+			"creates would stand outside the family: the owner attaches new projects to the family first, then memories "+
+			"move between its members", ErrIsolatedProject, source, fence.Family)
+	}
+	if iso := fence.Outer; iso.FencesOutbound() {
+		return fmt.Errorf("%w: %s is %s -- set it back to open to split it", ErrIsolatedProject, source, iso)
+	}
+	return nil
+}
+
+// splitPlanSlug is the plan a split's proposals share, so they review as one
+// batch.
+func splitPlanSlug(source string) string { return "split-" + source }
+
+// splitSetupKey is the dedup key of a split's setup proposal.
+func splitSetupKey(source string) string { return "split:" + source }
+
+// splitSetupPayload is the setup proposal of a split: the child projects and
+// the shared parent to create, the family that links them, and the source to
+// retire. children and shared are validateSplitTargets' output.
+func splitSetupPayload(source string, children []splitTarget, shared splitTarget, planSlug, text string) map[string]any {
+	sharedObj := map[string]any{}
+	if shared.slug != "" {
+		sharedObj = map[string]any{"slug": shared.slug, "label": shared.label}
+	}
+	childObjs := make([]any, 0, len(children))
+	for _, c := range children {
+		childObjs = append(childObjs, map[string]any{"slug": c.slug, "label": c.label})
+	}
+	return map[string]any{
+		"source_project": source, "children": childObjs, "shared": sharedObj,
+		"family": shared.slug, "retire_source": true, "plan": planSlug,
+		"source": "request", "request_text": text,
+	}
+}
+
+// splitMovePayload is one memory's move in a split: a reproject out of the
+// source into one of the split's targets, tagged with the split's plan.
+func splitMovePayload(mem core.Memory, source, to, rationale, planSlug, text string) map[string]any {
+	return map[string]any{
+		"id": mem.ID, "name": mem.Name, "from": source, "to": to,
+		"rationale": strings.TrimSpace(rationale), "plan": planSlug,
+		"source": "request", "request_text": text,
+	}
 }
 
 // splitCandidates loads the active memories that belong to source itself (not
@@ -281,11 +310,15 @@ func parseSplitPlan(raw string) (splitPlan, error) {
 // slugs (children + shared). It errors if there are not at least two distinct
 // children, or if any target slugifies to the source (a memory cannot be split
 // back into the project being emptied).
+//
+// A blank slug names no project: it is dropped before it is slugified, since
+// core.Slugify answers "untitled" for an empty string and an omitted shared
+// parent ("shared": {}) used to become a project of that name.
 func validateSplitTargets(plan splitPlan, source string) ([]splitTarget, splitTarget, map[string]bool, error) {
 	targets := map[string]bool{}
 	children := make([]splitTarget, 0, len(plan.Children))
 	for _, c := range plan.Children {
-		slug := core.Slugify(strings.TrimSpace(c.slug))
+		slug := splitSlug(c.slug)
 		if slug == "" || targets[slug] {
 			continue
 		}
@@ -304,7 +337,7 @@ func validateSplitTargets(plan splitPlan, source string) ([]splitTarget, splitTa
 	}
 
 	var shared splitTarget
-	if slug := core.Slugify(strings.TrimSpace(plan.Shared.slug)); slug != "" && slug != source && !targets[slug] {
+	if slug := splitSlug(plan.Shared.slug); slug != "" && slug != source && !targets[slug] {
 		label := strings.TrimSpace(plan.Shared.label)
 		if label == "" {
 			label = slug
@@ -313,6 +346,16 @@ func validateSplitTargets(plan splitPlan, source string) ([]splitTarget, splitTa
 		targets[slug] = true
 	}
 	return children, shared, targets, nil
+}
+
+// splitSlug is a split target's slug as given, normalized: "" for a blank one
+// (which core.Slugify would turn into "untitled").
+func splitSlug(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	return core.Slugify(raw)
 }
 
 // splitSummary renders a one-line outcome for a split interpretation.

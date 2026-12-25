@@ -422,6 +422,10 @@ func stripCodeFence(s string) string {
 // proposal (kind, dedup key, payload). A non-empty skip note means the op was
 // invalid and is dropped rather than fabricated. Keys match the gardener's own
 // passes (mergeKey / archive:<id>) so a request shares dedup state with them.
+//
+// What it files is built by the *Draft functions below, which Propose (the
+// structured intake, propose.go) calls too: an interpreted request and an
+// operation a caller supplied file the same proposal.
 func mapRequestOp(op reqOp, candidates []core.Memory, text string, known map[string]bool) (kind, key string, payload map[string]any, skip string) {
 	switch op.Op {
 	case store.ProposalReproject:
@@ -439,10 +443,8 @@ func mapRequestOp(op reqOp, candidates []core.Memory, text string, known map[str
 		if m.Project == to {
 			return "", "", nil, fmt.Sprintf("%s is already in %s", m.Name, projectLabel(to))
 		}
-		return store.ProposalReproject, "reproject:" + m.ID, map[string]any{
-			"id": m.ID, "name": m.Name, "from": m.Project, "to": to,
-			"rationale": strings.TrimSpace(op.Reason), "source": "request", "request_text": text,
-		}, ""
+		kind, key, payload = reprojectDraft(m, to, op.Reason, text)
+		return kind, key, payload, ""
 	case store.ProposalRekind:
 		m, ok := candidateAt(candidates, op.Target)
 		if !ok {
@@ -457,11 +459,8 @@ func mapRequestOp(op reqOp, candidates []core.Memory, text string, known map[str
 		if m.Kind == to {
 			return "", "", nil, fmt.Sprintf("%s is already a %s", m.Name, to)
 		}
-		return store.ProposalRekind, "rekind:" + m.ID + ":" + string(to), map[string]any{
-			"id": m.ID, "name": m.Name, "project": m.Project,
-			"from": string(m.Kind), "to": string(to),
-			"rationale": strings.TrimSpace(op.Reason), "source": "request", "request_text": text,
-		}, ""
+		kind, key, payload = rekindDraft(m, to, op.Reason, text)
+		return kind, key, payload, ""
 	case store.ProposalMerge:
 		keep, ok := candidateAt(candidates, op.Keep)
 		if !ok {
@@ -474,60 +473,108 @@ func mapRequestOp(op reqOp, candidates []core.Memory, text string, known map[str
 		if keep.ID == drop.ID {
 			return "", "", nil, "merge keep and drop are the same memory"
 		}
-		return store.ProposalMerge, mergeKey(keep.ID, drop.ID), map[string]any{
-			"keep":         requestBrief(keep),
-			"drop":         requestBrief(drop),
-			"source":       "request",
-			"request_text": text,
-		}, ""
+		kind, key, payload = mergeDraft(keep, drop, text)
+		return kind, key, payload, ""
 	case store.ProposalArchive:
 		target, ok := candidateAt(candidates, op.Target)
 		if !ok {
 			return "", "", nil, fmt.Sprintf("archive references memory #%d, which is not in the candidate list", op.Target)
 		}
-		reason := strings.TrimSpace(op.Reason)
-		if reason == "" {
-			reason = "requested"
-		}
-		return store.ProposalArchive, "archive:" + target.ID, map[string]any{
-			"id": target.ID, "name": target.Name, "project": target.Project,
-			"kind": string(target.Kind), "description": target.Description,
-			"reason": reason, "source": "request", "request_text": text,
-		}, ""
+		kind, key, payload = archiveDraft(target, op.Reason, text)
+		return kind, key, payload, ""
 	case store.ProposalConsolidate:
 		name := strings.TrimSpace(op.Name)
 		body := strings.TrimSpace(op.Body)
 		if name == "" || body == "" {
 			return "", "", nil, "consolidate op is missing a name or body"
 		}
-		var (
-			srcObjs []map[string]any
-			srcIDs  []string
-			project string
-		)
+		sources := make([]core.Memory, 0, len(op.Sources))
 		for _, n := range op.Sources {
 			m, ok := candidateAt(candidates, n)
 			if !ok {
 				continue // skip an out-of-range source reference
 			}
-			if project == "" {
-				project = m.Project // the unified memory lives with its first source
-			}
-			srcObjs = append(srcObjs, map[string]any{"id": m.ID, "name": m.Name})
-			srcIDs = append(srcIDs, m.ID)
+			sources = append(sources, m)
 		}
-		if len(srcIDs) == 0 {
+		if len(sources) == 0 {
 			return "", "", nil, "consolidate op references no valid source memories"
 		}
-		slices.Sort(srcIDs) // canonical key regardless of source order
-		return store.ProposalConsolidate, "consolidate:" + strings.Join(srcIDs, "|"), map[string]any{
-			"name": name, "kind": normalizeKind(op.Kind), "project": project,
-			"description": strings.TrimSpace(op.Description), "body": body,
-			"sources": srcObjs, "source": "request", "request_text": text,
-		}, ""
+		kind, key, payload = consolidateDraft(name, normalizeKind(op.Kind), op.Description, body, sources, text)
+		return kind, key, payload, ""
 	default:
 		return "", "", nil, fmt.Sprintf("unknown operation %q", op.Op)
 	}
+}
+
+// reprojectDraft is the proposal that moves m to project to.
+func reprojectDraft(m core.Memory, to, reason, text string) (kind, key string, payload map[string]any) {
+	return store.ProposalReproject, "reproject:" + m.ID, map[string]any{
+		"id": m.ID, "name": m.Name, "from": m.Project, "to": to,
+		"rationale": strings.TrimSpace(reason), "source": "request", "request_text": text,
+	}
+}
+
+// rekindDraft is the proposal that changes m's kind to to.
+func rekindDraft(m core.Memory, to core.MemoryKind, reason, text string) (kind, key string, payload map[string]any) {
+	return store.ProposalRekind, "rekind:" + m.ID + ":" + string(to), map[string]any{
+		"id": m.ID, "name": m.Name, "project": m.Project,
+		"from": string(m.Kind), "to": string(to),
+		"rationale": strings.TrimSpace(reason), "source": "request", "request_text": text,
+	}
+}
+
+// mergeDraft is the proposal that supersedes drop by keep.
+func mergeDraft(keep, drop core.Memory, text string) (kind, key string, payload map[string]any) {
+	return store.ProposalMerge, mergeKey(keep.ID, drop.ID), map[string]any{
+		"keep":         requestBrief(keep),
+		"drop":         requestBrief(drop),
+		"source":       "request",
+		"request_text": text,
+	}
+}
+
+// archiveDraft is the proposal that archives target. A request that gives no
+// reason is recorded as "requested".
+func archiveDraft(target core.Memory, reason, text string) (kind, key string, payload map[string]any) {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		reason = "requested"
+	}
+	return store.ProposalArchive, "archive:" + target.ID, map[string]any{
+		"id": target.ID, "name": target.Name, "project": target.Project,
+		"kind": string(target.Kind), "description": target.Description,
+		"reason": reason, "source": "request", "request_text": text,
+	}
+}
+
+// consolidateDraft is the proposal that writes one new memory (name, kind,
+// description, body) and supersedes every source by it. The new memory lives
+// with its sources: in the project of the first source that has one, the
+// global scope when every source is global (consolidateProject).
+func consolidateDraft(name, kind, description, body string, sources []core.Memory, text string) (string, string, map[string]any) {
+	srcObjs := make([]map[string]any, 0, len(sources))
+	srcIDs := make([]string, 0, len(sources))
+	for _, m := range sources {
+		srcObjs = append(srcObjs, map[string]any{"id": m.ID, "name": m.Name})
+		srcIDs = append(srcIDs, m.ID)
+	}
+	slices.Sort(srcIDs) // canonical key regardless of source order
+	return store.ProposalConsolidate, "consolidate:" + strings.Join(srcIDs, "|"), map[string]any{
+		"name": name, "kind": kind, "project": consolidateProject(sources),
+		"description": strings.TrimSpace(description), "body": body,
+		"sources": srcObjs, "source": "request", "request_text": text,
+	}
+}
+
+// consolidateProject is the project a consolidated memory is written to: the
+// first source's that is not the global scope, "" (global) when all are.
+func consolidateProject(sources []core.Memory) string {
+	for _, m := range sources {
+		if m.Project != "" {
+			return m.Project
+		}
+	}
+	return ""
 }
 
 // normalizeKind validates a memory kind for a consolidated memory, defaulting to

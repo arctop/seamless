@@ -228,7 +228,11 @@ func (s *Server) handleGardenerApply(ctx context.Context, req mcp.CallToolReques
 		var session string
 		if s.screeningOn(ctx) && p.Status == store.ProposalPending {
 			session = s.boundSession(ctx)
-			hold, j, sc, herr := s.judgeGardenerApply(ctx, p, session, s.sessionTainted(ctx, session))
+			// A proposal filed through gardener_propose by a session that
+			// carried the outside-text mark is that session's change, whoever
+			// applies it: the mark rides on the proposal (handleGardenerPropose).
+			marked, _ := p.Payload[gardener.PayloadOutsideText].(bool)
+			hold, j, sc, herr := s.judgeGardenerApply(ctx, p, session, marked || s.sessionTainted(ctx, session))
 			if herr != nil {
 				return errResult("gardener_apply", herr)
 			}
