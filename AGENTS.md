@@ -2529,6 +2529,25 @@ The writes are the owner's overrides and curation actions:
 Keep pages self-contained and dependency-free so an agent can edit
 them without a toolchain.
 
+The console asks no other origin for anything. Its typefaces are files of the
+binary: `internal/console/static/fonts/` holds the WOFF2 faces and their
+license notice, `static.go` embeds them into `staticFiles`, `console.go`
+routes each one, the `@font-face` rules at the head of `console.css` name each
+by its versioned link (`?v=` its SHA-256, written out), and the layout
+preloads the two every page shows above the fold.
+`TestConsoleRequestsNoOtherOrigin` (`external_origin_test.go`) reads every
+template and static file, comments included, and fails on a URL of another
+origin anywhere but the `href` of an `<a>` to the documentation site, an XML
+namespace, or a listed text notice; it also holds the speculation rules to
+this origin's paths. `fonts_test.go` holds the stylesheet, the preloads and
+the files to one another. To add or replace a face: put the file in
+`static/fonts/`, embed it and add it to `staticFiles`, add its route, declare
+it in `console.css` under its digest, and record its digest and axes in
+`fontsFiles`. Text an agent wrote is the one exception still open: an image
+linked in a memory or note body is fetched from its own address when the item
+is opened (`internal/markdown`), until the renderer stops emitting remote
+images.
+
 Chart color does one job per chart (`internal/console/charts_marks.go`). A
 series -- an agent -- wears a slot the caller picks once for the whole span it
 shows (`assignSlots`: the span's five busiest, in order), never its position

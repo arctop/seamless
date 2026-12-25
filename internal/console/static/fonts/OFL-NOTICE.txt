@@ -1,0 +1,2 @@
+Fraunces (c) The Fraunces Project Authors (Undercase Type); Instrument Sans (c) The Instrument Sans Project Authors; IBM Plex Mono (c) IBM Corp.
+All three are licensed under the SIL Open Font License 1.1 (https://openfontlicense.org) and served from this folder as woff2 subsets (latin).
