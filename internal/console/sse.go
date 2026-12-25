@@ -1,11 +1,14 @@
 package console
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
@@ -20,6 +23,169 @@ const ssePingInterval = 25 * time.Second
 // sseBuildEvent is the named event that opens every stream: its data is this
 // daemon's build (consoleBuild).
 const sseBuildEvent = "build"
+
+// The page frames (plan:console-next G6): two more named events, which a
+// page's onmessage never sees, for the live script in layout.html. A page
+// draws itself again only for the events that change it (screen_events.go),
+// so what every page shows whatever the event, and what a page missed before
+// it was listening, travel on the stream itself.
+//
+// They go to a client that asks for an event stream by name (pageFrames),
+// which a browser's EventSource always does, on the default feed only. Any
+// other reader of the stream gets the build and the rows, as before.
+const (
+	// sseCountsEvent carries the sidebar's badges (navBadgeFrame): as the
+	// stream opens, and after events whenever they changed.
+	sseCountsEvent = "counts"
+	// sseRecentEvent opens the stream, after the build, with what was
+	// recorded lately and when (recentFrame): a page drawn before some of
+	// it, that shows it, joined its stream late and draws itself again,
+	// once.
+	sseRecentEvent = "recent"
+)
+
+// sseCountsDelay is how long after an event the stream reads the badges
+// again: one read answers a whole burst of events, and a stream no event
+// reaches reads nothing.
+const sseCountsDelay = 500 * time.Millisecond
+
+// sseRecentRows is how many of the newest events the recent frame is built
+// from. A log with more than that says how far back the frame reaches
+// (recentFrame.From).
+const sseRecentRows = 128
+
+// pageFrames reports whether a stream gets the page frames: the default
+// feed, asked for as an event stream.
+func pageFrames(r *http.Request, interactions bool) bool {
+	return !interactions && strings.Contains(r.Header.Get("Accept"), "text/event-stream")
+}
+
+// navBadgeFrame is the counts frame: what the server draws on the sidebar
+// for this request, so the script applies it and decides nothing.
+type navBadgeFrame struct {
+	// Waiting is the nav's data-waiting mark: a queue on the sidebar has
+	// something in it (navSections.Waiting).
+	Waiting bool `json:"waiting"`
+	// Links are the sidebar links that can carry a badge, one after the
+	// other, each drawn by the layout's own "nav-link" template from the
+	// values navGroups computes for a page, without its icon. The script
+	// takes each link's badge, or its absence, as it is: the number, the
+	// kind and the tooltip are whatever the template draws.
+	Links string `json:"links"`
+}
+
+// navBadges is the counts frame for the request in ctx: the same counts
+// (navCounts), screens (offeredScreens) and layout (navGroups) a page's
+// sidebar is drawn from, read through the same handle.
+func (s *Service) navBadges(ctx context.Context) ([]byte, error) {
+	tmpl := s.navLinkTemplate()
+	if tmpl == nil {
+		return nil, errors.New("console: no nav-link template")
+	}
+	feats := s.effectiveFeatures(ctx)
+	groups := navGroups(s.offeredScreens(ctx, feats, s.consoleLevel(ctx).Level), "", s.navCounts(ctx, feats))
+	var links bytes.Buffer
+	for _, group := range groups {
+		for _, entry := range group.Entries {
+			if entry.Badge == "" {
+				continue
+			}
+			entry.Icon = "" // the page keeps the icon it has
+			if err := tmpl.ExecuteTemplate(&links, "nav-link", entry); err != nil {
+				return nil, fmt.Errorf("console: nav badges: %w", err)
+			}
+		}
+	}
+	return json.Marshal(navBadgeFrame{Waiting: groups.Waiting() > 0, Links: links.String()})
+}
+
+// navLinkTemplate is a page template set that holds the layout's "nav-link":
+// every layout-wrapped page's does.
+func (s *Service) navLinkTemplate() interface {
+	ExecuteTemplate(io.Writer, string, any) error
+} {
+	if t, ok := s.pages["overview"]; ok && t.Lookup("nav-link") != nil {
+		return t
+	}
+	for _, t := range s.pages {
+		if t.Lookup("nav-link") != nil {
+			return t
+		}
+	}
+	return nil
+}
+
+// recentFrame is the recent frame: when each kind of news was last recorded,
+// among the newest sseRecentRows events the request may see, transport rows
+// aside. Times are this daemon's clock in Unix milliseconds. A page works
+// out how long ago it was drawn on its own clock and counts back from Now,
+// so the two clocks are never compared.
+type recentFrame struct {
+	// Now is the daemon's clock as the frame is sent.
+	Now int64 `json:"now"`
+	// From is how far back the frame reaches: the oldest event it was built
+	// from, when the log holds more than it read; 0 when it read them all.
+	// A page drawn before From cannot tell what it missed.
+	From int64 `json:"from"`
+	// Groups maps a sorted group (screen_events.go) to its newest event.
+	Groups map[string]int64 `json:"groups"`
+	// Other is the newest event of a kind no group sorts, which every page
+	// draws itself again for; 0 when there is none.
+	Other int64 `json:"other"`
+}
+
+// recentKinds builds the recent frame through the request's handle, so an
+// event the console's pages may not read is not in it.
+func (s *Service) recentKinds(ctx context.Context) (recentFrame, error) {
+	frame := recentFrame{Now: time.Now().UnixMilli(), Groups: map[string]int64{}}
+	evs, err := s.eventLog(ctx).RecentExcluding(ctx, sseRecentRows, core.EventToolCall, core.EventHookPrompt)
+	if err != nil {
+		return frame, err
+	}
+	for _, e := range evs { // newest first
+		at := e.TS.UnixMilli()
+		if group := eventGroupOf(e.Kind); group == "" {
+			frame.Other = max(frame.Other, at)
+		} else if _, seen := frame.Groups[group]; !seen {
+			frame.Groups[group] = at
+		}
+	}
+	if len(evs) == sseRecentRows {
+		frame.From = evs[len(evs)-1].TS.UnixMilli()
+	}
+	return frame, nil
+}
+
+// streamRow is one event as the default feed sends it: the display row, and
+// the sorted group of its kind (screen_events.go) when it has one, by which
+// a page knows whether the event changes what it shows.
+type streamRow struct {
+	eventRow
+	Group string `json:"group,omitempty"`
+}
+
+// writeNamed writes one named event. The payload is JSON, so it is one line.
+func writeNamed(w io.Writer, name string, payload []byte) {
+	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, payload)
+}
+
+// writeCounts sends the counts frame when it differs from last, the one this
+// stream sent before, and returns what the stream has now sent. A read that
+// fails sends nothing: the badges stay as the page has them.
+func (s *Service) writeCounts(ctx context.Context, w io.Writer, last []byte) []byte {
+	frame, err := s.navBadges(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.logger.Warn("console: sse counts", "error", err)
+		}
+		return last
+	}
+	if bytes.Equal(frame, last) {
+		return last
+	}
+	writeNamed(w, sseCountsEvent, frame)
+	return frame
+}
 
 // accessRequestSignal is the live row of an access request the console's
 // filter hides (liveEventVisible): that one arrived, or that its agent
@@ -46,7 +212,8 @@ func reducedAccessRequestRow(e core.Event) (row accessRequestSignal, ok bool) {
 
 // sse streams the live event feed as Server-Sent Events. Each recorded event is
 // sent as one JSON `data:` frame (the display projection, matching the overview
-// table). The stream stays open until the client disconnects.
+// table). A page's stream also carries the page frames, as named events (see
+// sseCountsEvent). The stream stays open until the client disconnects.
 func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Events == nil {
 		http.Error(w, "live feed unavailable", http.StatusServiceUnavailable)
@@ -92,6 +259,28 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", sseBuildEvent, consoleBuild)
 	flusher.Flush()
 
+	// The page frames. The subscription above is live already, so nothing
+	// falls between what the recent frame names and the rows that follow.
+	// The badges go out once now (a page drawn a while ago, a prefetched
+	// one, shows old ones) and again after events, when they changed.
+	paged := pageFrames(r, interactions)
+	var counts []byte
+	if paged {
+		if recent, err := s.recentKinds(ctx); err != nil {
+			s.logger.Warn("console: sse recent", "error", err)
+		} else if payload, err := json.Marshal(recent); err == nil {
+			writeNamed(w, sseRecentEvent, payload)
+		}
+		counts = s.writeCounts(ctx, w, nil)
+		flusher.Flush()
+	}
+	// recount fires sseCountsDelay after the first event since the badges
+	// were last read; nil, it never fires.
+	var recount <-chan time.Time
+	recountTimer := time.NewTimer(time.Hour)
+	recountTimer.Stop()
+	defer recountTimer.Stop()
+
 	ping := time.NewTicker(ssePingInterval)
 	defer ping.Stop()
 
@@ -113,6 +302,10 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-ping.C:
 			fmt.Fprint(w, ": ping\n\n")
+			flusher.Flush()
+		case <-recount:
+			recount = nil
+			counts = s.writeCounts(ctx, w, counts)
 			flusher.Flush()
 		case e, open := <-ch:
 			if !open {
@@ -141,7 +334,7 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 				// with gap-filled rows built from fresh lookups.
 				payload, err = json.Marshal(toInteractionRow(e, s.sessionNamer(ctx)))
 			} else {
-				payload, err = json.Marshal(toEventRow(e))
+				payload, err = json.Marshal(streamRow{eventRow: toEventRow(e), Group: eventGroupOf(e.Kind)})
 			}
 			if err != nil {
 				s.logger.Warn("console: sse marshal", "error", err)
@@ -149,6 +342,13 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 			}
 			fmt.Fprintf(w, "data: %s\n\n", payload)
 			flusher.Flush()
+			// Any row a page would have drawn itself for may have moved a
+			// badge: read them once the burst has passed. A transport row
+			// never drew a page, and reads none now.
+			if paged && recount == nil && e.Kind != core.EventToolCall && e.Kind != core.EventHookPrompt {
+				recountTimer.Reset(sseCountsDelay)
+				recount = recountTimer.C
+			}
 		}
 	}
 }

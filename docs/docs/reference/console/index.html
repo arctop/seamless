@@ -1296,7 +1296,11 @@ sidebar - takes its shortcut with it, and brings it back when it returns.</p>
 <p>Moving between screens keeps the sidebar in place and settles the new content
 in (cross-document view transitions, where the browser supports them), and
 hovering a console link prefetches its page. Neither runs any code of the
-destination page early; both degrade to a plain navigation.</p>
+destination page early; both degrade to a plain navigation. An item's own
+page is not prefetched: a click on its link <a href="#read-in-place">reads it in place</a>,
+so the page would be fetched for nothing. A prefetched page was drawn when you
+hovered its link: if something it shows changed since, it refreshes once as it
+opens.</p>
 <h3 id="ambient-signals">Ambient signals</h3>
 <p>The console shows activity without asking to be read. The line along the
 sidebar's edge - the Seam - carries each event from the live stream as a spark
@@ -1794,6 +1798,19 @@ the tap-to-refresh pill. Under <code>peer_auth</code> the stream leaves out ever
 about a locked project this browser has not unlocked, with one exception: an
 agent's access request for one, and its withdrawal, arrive as their kind, id
 and time alone, so the open page refreshes its Access requests count.</p>
+<p>A page refreshes only for the events that change what it shows. Each screen
+lists them: a starred memory refreshes Memories and not Sessions or Locks, and
+an agent's read, which only moves a reach number, refreshes Memories and
+Retrieval and not Tasks or Plans. The Overview, Now and a few other screens
+show every kind of event and refresh for all of them, and an event of a kind
+no screen has sorted refreshes every page. A sorted event's frame names its
+<code>group</code>, which is what a page goes by. The sidebar's counts do not wait for a
+refresh: the stream carries them to a browser page as a named <code>counts</code> event,
+when it opens and after events whenever they changed. It also opens with a
+named <code>recent</code> event, the time of each group's newest event, so a page drawn
+before an event it shows (a prefetched page, or one whose stream opened a
+moment late) refreshes once. A refresh leaves alone every part of the page
+the server did not change, and a refresh that changed nothing writes nothing.</p>
 <p>A live refresh changes the page without a word; only a refresh you ask for
 with the pill says <strong>Updated</strong>. Three events also raise a toast that links to
 the screen that acts on them: an agent asking for access (<strong>Access

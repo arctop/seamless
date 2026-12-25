@@ -25,9 +25,15 @@
 </script>
 {{/* Hover prefetch for console pages (Chromium; ignored elsewhere). It only
      fetches the document, never runs it, and skips the SSE stream, sign-out,
-     in-place query links, and downloads -- so it is a cache warm, not an action. */}}
+     in-place query links, and downloads -- so it is a cache warm, not an action.
+     It also skips an item's own page, the kinds static/panel.js lists
+     (ITEM): the reading panel takes a plain click on such a link and reads
+     the item's ?peek=1 fragment in place, so its page was fetched for
+     nothing on every press. A guard test holds the pattern to panel.js's
+     list. A prefetched page that was drawn before something changed catches
+     up as its stream opens (the live script below). */}}
 <script type="speculationrules">
-{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/console/*"},{"not":{"href_matches":"/console/events"}},{"not":{"href_matches":"/console/logout"}},{"not":{"href_matches":"/console/static/*"}},{"not":{"selector_matches":"[data-seam-query] a, a[data-seam-query], a[download], a[target], a[data-no-prefetch]"}}]},"eagerness":"moderate"}]}
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/console/*"},{"not":{"href_matches":"/console/events"}},{"not":{"href_matches":"/console/logout"}},{"not":{"href_matches":"/console/static/*"}},{"not":{"selector_matches":"[data-seam-query] a, a[data-seam-query], a[download], a[target], a[data-no-prefetch]"}},{"not":{"href_matches":"/console/(memories|notes|tasks|plans|sessions|events|trials)/:item"}}]},"eagerness":"moderate"}]}
 </script>
 </head>
 <body>
@@ -107,7 +113,7 @@
        event the SSE stream carries down it as a spark that lands on the section
        it belongs to. Decorative: aria-hidden, and still under reduced motion. */}}
   <div class="seam" id="seam" aria-hidden="true"></div>
-  {{block "chrome-main" .}}<main class="main" id="main" tabindex="-1">
+  {{block "chrome-main" .}}<main class="main" id="main" tabindex="-1"{{with .LiveQuiet}} data-live-quiet="{{.}}"{{end}}>
     {{/* For a day after the daemon upgraded, every page says so. A banner, not
          a toast: the tab's live stream is reconnecting right after the
          restart. Built from parsed versions and the constant release URL only
@@ -289,6 +295,7 @@
 {{/* build.js reloads the page once a new build is serving and nothing is in
      progress. It only listens for navigation.js's seam:build-changed, so it
      loads ahead of the scripts whose order is load-bearing. */}}
+<script>window.SeamArrived = (function (m) { return m ? { live: m.querySelectorAll('*'), copy: m.cloneNode(true) } : null; })(document.querySelector('.main'));</script>
 <script src="{{static "build.js"}}"></script>
 <script src="{{static "interactions.js"}}"></script>
 <script src="{{static "search.js"}}"></script>
@@ -323,6 +330,17 @@
   var debounce = null;
   var toastTimer = null;
   var toastHold = 0;    // until when an event's own toast keeps the toast line
+
+  {{/* What this page shows (screen_events.go). The stream names each sorted
+       event's group on its row, and the page's main element names the groups
+       that change nothing on it (data-live-quiet): the page is not drawn
+       again for those. navigation.js reads the list (watch) from the view
+       shown, so it follows an in-place load, and while the address and the
+       view disagree every event counts, as before. Nothing here differs
+       from page to page: this script is part of the shell every page
+       shares. The sidebar's badges do not wait for a refresh: the stream
+       carries them (watch.join, below). */}}
+  var watch = window.SeamConsole && window.SeamConsole.watch();
 
   function fieldFocused() { var a = document.activeElement; return !!(a && a.matches && a.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]')); }
   function selecting() { var s = window.getSelection && window.getSelection(); return !!(s && s.type === 'Range' && String(s).trim()); }
@@ -465,6 +483,19 @@
     es.addEventListener('build', function (ev) {
       if (window.SeamConsole && window.SeamConsole.noticeBuild) window.SeamConsole.noticeBuild(ev.data);
     });
+    {{/* The stream's two page frames (sse.go), read in navigation.js. The
+         counts frame is the sidebar's badges as the server draws them, as
+         the stream opens and after events whenever they changed: applied on
+         every page, whether or not the page draws itself again for the
+         event. The recent frame says what was recorded lately and when:
+         navigation.js works out how many kinds of news this document missed
+         because it was drawn before them (a prefetched document was drawn
+         when its link was hovered; any document a moment before its stream
+         opened) and hands the count here, once per document and only on the
+         first stream it joins: they count as events just heard, and the page
+         refreshes like for any other. Later streams of the same document are
+         the gap's (missed, above). */}}
+    if (watch) watch.join(es, function (late) { n += late; schedule(); });
     es.onmessage = function (ev) {
       // Ignore transport-level rows (tool.call / hook.prompt): those live on the
       // Interactions screen and would fire a refresh on every tool call. A page
@@ -490,6 +521,8 @@
       // via window.SEAM_NO_LIVE_REFRESH. Checked lazily so per-page scripts (which
       // run after this one) have set the flag by the time the first event lands.
       if (window.SEAM_NO_LIVE_REFRESH) return;
+      // An event of a group this page does not show changes nothing here.
+      if (watch && !watch.shows(d)) return;
       n++; schedule();
     };
     es.onerror = function () { connected = false; setOrb(false); setLive(false); missed = true; };
@@ -514,6 +547,7 @@
   // seam:stream-resumed; any other page refreshes once, through trigger, so
   // it waits for the same safe moment as any live refresh, with no toast.
   function catchUp() {
+    if (watch) watch.caughtUp(); // nothing left to learn from the stream's opening frame
     document.dispatchEvent(new CustomEvent('seam:stream-resumed'));
     if (window.SEAM_NO_LIVE_REFRESH) return;
     trigger();
