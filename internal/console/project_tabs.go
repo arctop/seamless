@@ -477,9 +477,10 @@ const projectRecentRows = 8
 // Query budget: one rollup query, one ListTasksForPlan per ACTIVE plan (a
 // completed plan renders from its rollup alone), five for the off-plan tasks
 // (readOffPlan), then exactly one query each for the plan notes, the
-// transition ledger and the pending settlements, and one per open gate, a
-// plan's or an off-plan one, for what it holds (gateHolds). No per-step or
-// per-plan lookup beyond the dependency walk's cache misses.
+// transition ledger and the pending settlements, and one batched read per
+// card with an open gate, a plan's or the off-plan one, for what its gates
+// hold through the whole chain (gateHolds). No per-step or per-plan lookup
+// beyond the dependency walk's cache misses.
 func (s *Service) fillTasksTab(ctx context.Context, data *projectWorkspaceData, slug string, now time.Time) error {
 	rollups, err := store.PlanRollupsForProject(ctx, s.db(ctx), slug)
 	if err != nil {
@@ -704,25 +705,29 @@ func planStalled(last, now time.Time, open, held int) (stalled bool, days int) {
 	return store.PlanStalled(last, now, open, held, planStalledAfter)
 }
 
-// gateHolds fills what each unfinished gate among rows holds: the unfinished
-// tasks that depend on it, wherever they are, read through the request's
-// handle, so a dependent in a locked project the request does not read is
-// absent from the read and never counted. One query per open gate.
+// gateHolds fills what each unfinished gate among rows holds: every
+// unfinished task that waits for it through the whole chain, wherever it is,
+// nearest first (waitingBehind), read through the request's handle, so a
+// task in a locked project the request does not read is absent from the read
+// and never counted. One batched read for all the gates among rows.
 func (s *Service) gateHolds(ctx context.Context, rows []planStepVM, pc planStepCtx) error {
+	var gates []string
+	for i := range rows {
+		if rows[i].IsGate && rows[i].State != "done" {
+			gates = append(gates, rows[i].ID)
+		}
+	}
+	held, err := s.waitingBehind(ctx, gates)
+	if err != nil {
+		return err
+	}
 	for i := range rows {
 		if !rows[i].IsGate || rows[i].State == "done" {
 			continue
 		}
-		held, err := store.TasksBlockedBy(ctx, s.db(ctx), rows[i].ID)
-		if err != nil {
-			return err
-		}
 		rows[i].Unblocks, rows[i].UnblocksTitle = nil, ""
-		titles := make([]string, 0, len(held))
-		for _, d := range held {
-			if d.Status.Closed() {
-				continue
-			}
+		titles := make([]string, 0, len(held[rows[i].ID]))
+		for _, d := range held[rows[i].ID] {
 			rows[i].Unblocks = append(rows[i].Unblocks, depChip(d, pc.onPage[d.ID]))
 			titles = append(titles, d.Title)
 		}

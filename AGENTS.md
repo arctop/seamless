@@ -2591,6 +2591,21 @@ lapsed, unclaimed, done or dropped, each with one tone; `taskBadge` and
 (a `<time data-clock="title">` whose UTC title shell.js turns into the
 browser's local time); a task claim is a claim, never a lock.
 
+What a gate holds and what a task unblocks are counted through the whole
+chain, by one pass over one read, never a query per row
+(`internal/plans/graph.go`, `internal/console/plan_graph.go`).
+`plans.BuildGraph` is pure: steps and edges in; the layers, what can start
+now, each task's whole-chain count, each gate's holds, the longest chain left
+and the ready steps with no dependency path between them out. Its input is
+one statement through the request's handle (`store.PlanGraph` for a plan,
+`store.PlanGraphs` for many, `store.TaskGraph` for a set of tasks), so a
+locked project is absent from the walk itself. A console surface asks
+`planGraphsOf` (or `planGraphOf`) and then `graph(project, slug)`, or
+`waitingBehind` for tasks that are no one plan. The pass never says two steps
+are safe to run together, since a task records no files: the words are "no
+dependency between them". `TestPgQueries_OneReadAndNonePerRow` and
+`TestPgQueries_NowReadsItsReadyRowsOnce` count the statements.
+
 A sidebar number is one of three kinds, never a total (`screens.go`'s
 `badgeKind`), and only the first asks. A queue (Access requests, Plans,
 Tasks, Locks, Warrants, Held) is something an agent or a plan waits on the

@@ -186,6 +186,8 @@ type nowHolderVM struct {
 }
 
 // nowReadyVM is one cross-project ready-queue row: claimable this instant.
+// Unblocks counts the unfinished tasks that wait on it through the whole
+// chain (the graph pass: plan_graph.go), not only the ones that name it.
 type nowReadyVM struct {
 	ID       string    `json:"id"`
 	Title    string    `json:"title"`
@@ -565,11 +567,22 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 		if len(data.UpNext) >= 12 {
 			continue
 		}
-		vm := nowReadyVM{ID: t.ID, Title: t.Title, Project: t.ProjectSlug, PlanSlug: t.PlanSlug, Created: t.CreatedAt}
-		if unblocked, uerr := store.TasksBlockedBy(ctx, s.db(ctx), t.ID); uerr == nil {
-			vm.Unblocks = len(unblocked)
-		}
-		data.UpNext = append(data.UpNext, vm)
+		data.UpNext = append(data.UpNext, nowReadyVM{ID: t.ID, Title: t.Title, Project: t.ProjectSlug,
+			PlanSlug: t.PlanSlug, Created: t.CreatedAt})
+	}
+	// What closing each row unblocks, through the whole chain: one batched
+	// read for the rows shown (waitingBehind), not a query per row. The chip
+	// is decoration, so a read that fails costs it and nothing else.
+	upNext := make([]string, 0, len(data.UpNext))
+	for _, vm := range data.UpNext {
+		upNext = append(upNext, vm.ID)
+	}
+	behind, err := s.waitingBehind(ctx, upNext)
+	if err != nil {
+		s.logger.Warn("console: now up next", "error", err)
+	}
+	for i := range data.UpNext {
+		data.UpNext[i].Unblocks = len(behind[data.UpNext[i].ID])
 	}
 	return data, nil
 }

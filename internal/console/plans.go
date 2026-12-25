@@ -299,7 +299,9 @@ type planWaitRef struct {
 // project: no body, no note to link or star, nothing to approve. Card is the
 // plan's card with every step row, which the page and the reader render.
 // Lead is a composed plan's narrative description, the page's lead (a
-// capture's description only restates its facts); HTML only.
+// capture's description only restates its facts); HTML only. Graph is the
+// plan's dependency facts (plan_graph.go): its edges and what the graph pass
+// reads from them; nil for a plan with no step.
 type planDetailData struct {
 	Row        planRow        `json:"plan"`
 	Body       template.HTML  `json:"-"`
@@ -307,6 +309,7 @@ type planDetailData struct {
 	BodyLoaded bool           `json:"bodyAvailable"`
 	Attached   []planNoteRef  `json:"attached,omitempty"`
 	Tasks      []planTaskRef  `json:"tasks,omitempty"`
+	Graph      *planGraphJSON `json:"graph,omitempty"`
 	CanApprove bool           `json:"canApprove"`
 	NoNote     bool           `json:"noNote,omitempty"`
 	Card       planTimelineVM `json:"-"`
@@ -729,8 +732,9 @@ func (s *Service) planRowOf(e planEntry, in *planInputs, withIteration bool) pla
 
 // planCardOf builds a plan's card (planTimelineVM) and its step rows: the
 // head from its narrative note and rollup, its project chip, its tokens, the
-// rows in their words, the head's counts and the stalled mark. The rows'
-// groups, gate holds and ledger are the caller's (finishCard), once it knows
+// rows in their words, the head's counts and the stalled mark. What each
+// gate holds comes from pc, counted through the whole chain (stepCtx).
+// The rows' groups and ledger are the caller's (finishCard), once it knows
 // the card opens with its steps.
 func (s *Service) planCardOf(ctx context.Context, e planEntry, steps []core.Task, pc planStepCtx, in *planInputs) (planTimelineVM, []planStepVM) {
 	tl := planTimelineVM{Slug: e.Slug, Project: e.Project, Title: e.Slug, Anchor: planAnchor(e.Project, e.Slug),
@@ -813,15 +817,12 @@ func planPageCtx(steps []core.Task, cache map[string]core.Task, lockedBy map[str
 		lockedBy: lockedBy, ret: ret}
 }
 
-// finishCard fills what an open card renders beyond its head: what each of
-// its gates holds (one query per open gate) and its rows grouped so a long
-// run of closed steps folds away, in dependency order (groupSteps).
-func (s *Service) finishCard(ctx context.Context, tl *planTimelineVM, rows []planStepVM, pc planStepCtx) error {
-	if err := s.gateHolds(ctx, rows, pc); err != nil {
-		return err
-	}
+// finishCard fills what an open card renders beyond its head: its rows
+// grouped so a long run of closed steps folds away, in dependency order
+// (groupSteps). What each gate holds is on its row already, from the plan's
+// graph (planGraphs.stepCtx): no query per gate.
+func finishCard(tl *planTimelineVM, rows []planStepVM) {
 	tl.Groups = groupSteps(rows)
-	return nil
 }
 
 func (s *Service) plansList(w http.ResponseWriter, r *http.Request) {
@@ -869,10 +870,12 @@ func (s *Service) planProjectKnown(ctx context.Context, project string) (bool, e
 
 // plansBoard assembles the board for state q as of now. Query budget: one
 // rollup query, one note-tag query, the page inputs (tokens, agent caches,
-// dropped steps, pending settlements, projects), one ListTasksForPlan per
-// ACTIVE plan the filters keep (a shipped plan renders from its rollup), the
-// dependency walk's cache misses, one query per open gate on an open card,
-// and one transition-ledger read per project with an open card.
+// dropped steps, pending settlements, projects), one graph read for every
+// ACTIVE plan the filters keep (planGraphsOf, one statement for all of
+// them: a shipped plan renders from its rollup), and one transition-ledger
+// read per project with an open card. Nothing is read per plan, per step or
+// per gate: the graph read brings the blockers and dependents outside each
+// plan, so the dependency walk never misses its cache.
 func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, withIteration bool) (plansData, error) {
 	entries, err := s.planEntries(ctx)
 	if err != nil {
@@ -922,30 +925,26 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 		return plansData{}, err
 	}
 
-	// Every active plan's steps first: the dependency walk and the
-	// locked-blocker index read the same in-memory set.
-	steps := make(map[string][]core.Task, len(active))
-	cache := map[string]core.Task{}
+	// Every active plan's graph first, in one statement: the dependency
+	// walk and the locked-blocker index read the same in-memory set, the
+	// plans' steps and the tasks outside them their edges reach.
+	var withSteps []store.PlanRef
 	for _, e := range active {
-		if e.Rollup == nil {
-			continue
-		}
-		list, err := store.ListTasksForPlan(ctx, s.db(ctx), e.Project, "", e.Slug)
-		if err != nil {
-			return plansData{}, err
-		}
-		steps[e.key()] = list
-		for _, t := range list {
-			cache[t.ID] = t
+		if e.Rollup != nil {
+			withSteps = append(withSteps, e.ref())
 		}
 	}
-	lockedBy, err := s.lockedBlockersOf(ctx, cache)
+	graphs, err := s.planGraphsOf(ctx, withSteps)
 	if err != nil {
 		return plansData{}, err
 	}
+	steps := make(map[string][]core.Task, len(graphs.reads))
+	for key, read := range graphs.reads {
+		steps[key] = read.steps
+	}
 	groups := slices.Clone(planGroupDefs)
 	for _, e := range active {
-		pc := planPageCtx(steps[e.key()], cache, lockedBy, in, ret)
+		pc := graphs.stepCtx(graphs.read(e.Project, e.Slug), graphs.graph(e.Project, e.Slug), in, ret)
 		tl, rows := s.planCardOf(ctx, e, steps[e.key()], pc, in)
 		tl.Return = ret
 		tl.State = planStateOf(tl, rows, false)
@@ -953,16 +952,14 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 		switch {
 		case tl.NoteOnly:
 		case groups[gi].Open:
-			// An open card renders its rows: what its gates hold, and its
-			// groups in dependency order. On the board a row names its
-			// nearest blocker only (the rows above it are the rest of the
-			// chain); the plan's page names the whole chain.
+			// An open card renders its rows, in groups in dependency order.
+			// On the board a row names its nearest blocker only (the rows
+			// above it are the rest of the chain); the plan's page names the
+			// whole chain.
 			for i := range rows {
 				rows[i].Chain = rows[i].Chain[:min(len(rows[i].Chain), 1)]
 			}
-			if err := s.finishCard(ctx, &tl, rows, pc); err != nil {
-				return plansData{}, err
-			}
+			finishCard(&tl, rows)
 		default:
 			tl.Lazy = true
 			tl.StepsURL = planHref(e.Project, e.Slug) + "&steps=1"
@@ -1111,8 +1108,10 @@ func planProjectsOf(ctx context.Context, db *sql.DB, slug string) ([]string, err
 
 // planDetailIn assembles one plan's page as of now: its row, its card with
 // every step row (in dependency order, with the gates' holds and the recent
-// transitions), the rendered body, the attached notes, and the steps as
-// refs. found=false means the project holds neither a note tagged
+// transitions), the rendered body, the attached notes, the steps as refs,
+// and the plan's graph. Its steps, and the tasks outside the plan their
+// edges reach, are one statement (planGraphOf); nothing is read per step
+// or per gate. found=false means the project holds neither a note tagged
 // plan:<slug> nor a step of it on the request's handle.
 func (s *Service) planDetailIn(ctx context.Context, project, slug string, now time.Time) (planDetailData, bool, error) {
 	db := s.db(ctx)
@@ -1120,10 +1119,12 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug string, now ti
 	if err != nil {
 		return planDetailData{}, false, err
 	}
-	tasks, err := store.ListTasksForPlan(ctx, db, project, "", slug)
+	graphs, err := s.planGraphOf(ctx, project, slug)
 	if err != nil {
 		return planDetailData{}, false, err
 	}
+	read := graphs.read(project, slug)
+	tasks := read.steps
 	if !hasNote && len(tasks) == 0 {
 		return planDetailData{}, false, nil
 	}
@@ -1151,25 +1152,23 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug string, now ti
 		}
 	}
 	ret := planHref(project, slug)
-	cache := make(map[string]core.Task, len(tasks))
+	own := make(map[string]core.Task, len(tasks))
 	for _, t := range tasks {
-		cache[t.ID] = t
+		own[t.ID] = t
 	}
-	lockedBy, err := s.lockedBlockersOf(ctx, cache)
-	if err != nil {
-		return planDetailData{}, false, err
-	}
-	pc := planPageCtx(tasks, cache, lockedBy, in, ret)
+	graph := graphs.graph(project, slug)
+	pc := graphs.stepCtx(read, graph, in, ret)
 	tl, rows := s.planCardOf(ctx, e, tasks, pc, in)
 	tl.Return = ret
 	tl.State = planStateOf(tl, rows, e.shipped())
 	if !tl.NoteOnly {
-		if err := s.finishCard(ctx, &tl, rows, pc); err != nil {
-			return planDetailData{}, false, err
-		}
-		tl.Recent = s.planLedger(ctx, project, cache, in.namer)[slug]
+		finishCard(&tl, rows)
+		tl.Recent = s.planLedger(ctx, project, own, in.namer)[slug]
 	}
 	d := planDetailData{Row: s.planRowOf(e, in, true), Card: tl, CanApprove: tl.CanApprove, NoNote: !hasNote, Return: ret}
+	if len(tasks) > 0 {
+		d.Graph = planGraphOut(read, graph, pc, now)
+	}
 	if hasNote && !e.capture() {
 		d.Lead = strings.TrimSpace(primary.Description)
 	}

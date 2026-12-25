@@ -133,7 +133,9 @@ internal/gardener/ the propose-only passes (dedup, staleness, stale-stage,
                    (Housekeep: session reaping, event and delivered-notice
                    pruning, retrieval stats) on the same schedule, which runs
                    whatever gardener.enabled says                          [P4]
-internal/plans/    captured CC plan vocabulary: tags, statuses, tracking task
+internal/plans/    captured CC plan vocabulary: tags, statuses, tracking task;
+                   graph.go is the graph pass: one pure computation over a
+                   plan's dependency edges
 internal/warrants/ the warrants optional feature (needs peer_auth): requesters,
                    executors and the R5 cleared_for hook (principal.go), the
                    request/claim/receipt/catalog lifecycle over store's

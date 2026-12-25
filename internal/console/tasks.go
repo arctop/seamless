@@ -896,9 +896,14 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 			gateIDs = append(gateIDs, r.ID)
 		}
 	}
-	holds, err := store.OpenDependentCounts(ctx, s.db(ctx), gateIDs)
+	// What each gate holds through the whole chain: one batched read.
+	behind, err := s.waitingBehind(ctx, gateIDs)
 	if err != nil {
 		return err
+	}
+	holds := make(map[string]int, len(behind))
+	for id, held := range behind {
+		holds[id] = len(held)
 	}
 
 	const list = "/console/tasks"

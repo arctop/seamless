@@ -27287,7 +27287,7 @@ Top to bottom:
   for a plan with no narrative note in its project, to that project's Plans &
   tasks tab (the Plans board for the global scope).
 - **Up next** - the cross-project ready queue: claimable this instant, plan
-  steps included, each naming what closing it would unblock.
+  steps included, each with how many unfinished tasks wait on it, through the whole chain.
 - **The wire** - the freshest business events, filtered by the project strip.
 
 Everything links onward - sessions, tasks, plans, projects, events - and the
@@ -27846,7 +27846,7 @@ bar, and a `?tab=` link still opens them, under the level note.
 
 | Tab | Shows |
 |---|---|
-| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days, with "ready work, nobody on it" when a step is claimable. A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's step timeline: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row is marked **Gate** and says what it holds ("holds 2 steps"). The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: the unfinished tasks that depend on it) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
+| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days, with "ready work, nobody on it" when a step is claimable. A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's step timeline: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row is marked **Gate** and says what it holds ("holds 2 steps"). The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
 | Overview | The project's metrics, memory kinds, injection trend, its Isolation card, and its own recent events. |
 | Sessions | The project's sessions counted by state (live, idle, completed, expired), the newest 60 of them, and a link to all of them on the Sessions screen. Each row is titled as the Sessions screen titles it (the task a live session holds, else its first prompt), with its name under it, and a live session names each task it holds by title, linked to the task. |
 | Memories | The project's memories with a lineage cell - provenance session, or a supersession pointer - plus the memories it *inherits* from a parent that a strict per-slug count excludes. |
@@ -28677,6 +28677,29 @@ order, with its `state` and `href`), the group counts (`needsYou`,
 lists, `shippedAll`), `total`, `projects` (the menu) and `filter`; a plan's
 page is its row, body, attached notes and `tasks` (its steps in the page's
 order, each with its word, holder and the gates it waits on).
+
+A plan with a step also carries `graph`: its dependency edges, and what one
+pass over them says, counted through the whole chain and not one edge at a
+time. `edges` is every dependency (`task` waits on `dependsOn`), a finished
+step's included. `layers` is the unfinished work in dependency order: the
+first layer waits on nothing unfinished, each later one on the layer before
+it. `start` is the steps an agent could claim now, and `noDependencyBetween`
+the steps of `start` with no dependency path between any two of them
+(`startPaths` names the pairs that do have one, through finished steps). That
+is all it says: a task does not record the files it touches. `steps` gives
+each unfinished task its `layer` (-1 for a task outside the plan that only
+waits on it), whether it is `ready`, how many tasks it `unblocks` through the
+whole chain, and the gates it is `heldBy`. `gates` is
+each open gate with everything it `holds`, nearest first; `own` marks a
+step's own gate, which holds the step first. `longestChain` is the longest
+run of unfinished tasks left, first to last. `outside` lists the tasks the
+graph names that are no step of the plan (a blocker elsewhere, or a task
+that waits on a step), each with its project, plan and word. A done and a
+dropped step read alike: finished, in no layer and no count. A task in a
+locked project this browser has not unlocked is absent from the graph, and
+a step such a task blocks is not in `start`. `cycle` and `unknown` appear
+only when the stored edges are damaged: the tasks on a dependency cycle or
+behind one, and the edges that name a task the read did not return.
 
 Each plan also carries a **model tokens** rollup - the cumulative transcript
 tokens of every session attributed to the plan (any session that moved a step,

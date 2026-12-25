@@ -1,0 +1,234 @@
+package console
+
+// The graph pass on the console (plan:console-next, step P1). A plan's card,
+// its page and its JSON read one computation over the plan's dependency
+// edges (internal/plans/graph.go) instead of one edge at a time: what a gate
+// holds and what a step unblocks are counted through the whole chain, and a
+// plan's page says in its JSON what can start now, what follows, and which
+// steps have no dependency between them.
+//
+// The reads are one statement for a plan (planGraphOf), one for every plan
+// of a page (planGraphsOf) and one for a set of tasks (waitingBehind),
+// through the request's handle: a locked project this request does not read
+// is absent from the walk itself, so a blocker or a dependent there is never
+// counted and never named. What the handle hides of a step's blockers still
+// keeps the step from starting: the main handle says how many it has, by
+// project only (lockedBlockersOf), and the pass reads that count and nothing
+// else.
+
+import (
+	"context"
+	"time"
+
+	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/plans"
+	"github.com/arctop/seamless/internal/store"
+)
+
+// planGraphRead is one plan's tasks as the graph pass needs them: steps, the
+// plan's own steps newest created first (the order store.ListTasksForPlan
+// yields), and tasks, everything the read reached, oldest first: the steps,
+// and the tasks outside the plan their dependency edges lead to.
+type planGraphRead struct {
+	project, slug string
+	steps         []core.Task
+	tasks         []core.Task
+}
+
+// newPlanGraphRead splits what a graph read returned for a plan (oldest
+// first) into the plan's own steps, newest first, and everything.
+func newPlanGraphRead(project, slug string, tasks []core.Task) planGraphRead {
+	read := planGraphRead{project: project, slug: slug, tasks: tasks}
+	for i := len(tasks) - 1; i >= 0; i-- {
+		if read.own(tasks[i]) {
+			read.steps = append(read.steps, tasks[i])
+		}
+	}
+	return read
+}
+
+// own reports a step of the plan: its project and its slug, both.
+func (r planGraphRead) own(t core.Task) bool {
+	return t.ProjectSlug == r.project && t.PlanSlug == r.slug
+}
+
+// planGraphs is the dependency graphs of the plans one page shows, read
+// together through the request's handle. It is how a console surface gets
+// the pass's facts: planGraphsOf for many plans (one statement for all of
+// them), planGraphOf for one, then graph for each plan's plans.Graph.
+type planGraphs struct {
+	// reads is each plan's read, keyed as planKey keys a plan.
+	reads map[string]planGraphRead
+	// cache is every task the reads reached, by id: the plans' steps and the
+	// tasks outside them. The dependency walk of a step row reads it, and
+	// misses nothing.
+	cache map[string]core.Task
+	// lockedBy is each open task's blockers in locked projects the request
+	// does not read, by project (lockedBlockersOf); nil while nothing is
+	// locked. hidden is how many each has, which is all the pass is told.
+	lockedBy map[string][]string
+	hidden   map[string]int
+}
+
+// planGraphsOf reads the graphs of many plans, each named by its project
+// and slug: one statement for all of them (store.PlanGraphs), and one more,
+// on the main handle, only while a project is locked. A plan with no step
+// has an empty read and an empty graph.
+func (s *Service) planGraphsOf(ctx context.Context, refs []store.PlanRef) (*planGraphs, error) {
+	tasks, err := store.PlanGraphs(ctx, s.db(ctx), refs)
+	if err != nil {
+		return nil, err
+	}
+	reads := make(map[string]planGraphRead, len(refs))
+	for _, r := range refs {
+		reads[planKey(r.Project, r.Slug)] = newPlanGraphRead(r.Project, r.Slug, tasks[r])
+	}
+	return s.newPlanGraphs(ctx, reads)
+}
+
+// planGraphOf is planGraphsOf for one plan: one statement (store.PlanGraph).
+func (s *Service) planGraphOf(ctx context.Context, project, slug string) (*planGraphs, error) {
+	tasks, err := store.PlanGraph(ctx, s.db(ctx), project, slug)
+	if err != nil {
+		return nil, err
+	}
+	return s.newPlanGraphs(ctx, map[string]planGraphRead{planKey(project, slug): newPlanGraphRead(project, slug, tasks)})
+}
+
+// newPlanGraphs indexes the reads' tasks and asks what the request's handle
+// hides of their blockers.
+func (s *Service) newPlanGraphs(ctx context.Context, reads map[string]planGraphRead) (*planGraphs, error) {
+	pg := &planGraphs{reads: reads, cache: map[string]core.Task{}}
+	for _, read := range reads {
+		for _, t := range read.tasks {
+			pg.cache[t.ID] = t
+		}
+	}
+	var err error
+	if pg.lockedBy, err = s.lockedBlockersOf(ctx, pg.cache); err != nil {
+		return nil, err
+	}
+	if len(pg.lockedBy) > 0 {
+		pg.hidden = make(map[string]int, len(pg.lockedBy))
+		for id, by := range pg.lockedBy {
+			pg.hidden[id] = len(by)
+		}
+	}
+	return pg, nil
+}
+
+// read is one plan's read: empty for a plan with no step, and for one the
+// graphs were not read for.
+func (pg *planGraphs) read(project, slug string) planGraphRead {
+	if read, ok := pg.reads[planKey(project, slug)]; ok {
+		return read
+	}
+	return planGraphRead{project: project, slug: slug}
+}
+
+// graph runs the pass for one of the plans. The pass is told how many
+// blockers the request's handle hides of each task, never which.
+func (pg *planGraphs) graph(project, slug string) plans.Graph {
+	return plans.GraphForPlan(project, slug, pg.read(project, slug).tasks, pg.hidden)
+}
+
+// stepCtx is the step context of one plan's card: planPageCtx's, with what
+// each gate holds counted through the whole chain. It carries the page's
+// shared task cache and locked-blocker index, the card's own rows as the
+// ones a chip jumps to, and the reverse edges: for a step, the steps of the
+// card that name it, as before; for an unfinished gate, every unfinished
+// task that waits for it, wherever it is, nearest first. A gate's row reads
+// that list as what it holds, so an open card needs no query per gate.
+//
+// A step's own chip still counts the steps that name it, not the chain: its
+// title names each of them, and naming a whole chain on every row is page
+// weight the board has no room for. The whole-chain count is the graph's
+// (plans.GraphFacts.Unblocks), in the plan page's JSON and on Now.
+func (pg *planGraphs) stepCtx(read planGraphRead, g plans.Graph, in *planInputs, ret string) planStepCtx {
+	pc := planPageCtx(read.steps, pg.cache, pg.lockedBy, in, ret)
+	for _, t := range read.steps {
+		if !t.IsGate() || t.Status.Closed() {
+			continue
+		}
+		var held []depChipVM
+		for _, id := range g.Behind(t.ID) {
+			if d, ok := pg.cache[id]; ok {
+				held = append(held, depChip(d, pc.onPage[id]))
+			}
+		}
+		if held == nil {
+			delete(pc.unblocks, t.ID)
+			continue
+		}
+		pc.unblocks[t.ID] = held
+	}
+	return pc
+}
+
+// planGraphJSON is a plan's dependency facts in its page's JSON: the pass's
+// result (its edges, layers, what can start, the steps with no dependency
+// between them, each unfinished task's facts, the gates and what they hold,
+// the longest chain left), and Outside, the tasks it names that are no step
+// of the plan, which the page's tasks do not list.
+type planGraphJSON struct {
+	plans.Graph
+	Outside []planGraphTask `json:"outside,omitempty"`
+}
+
+// planGraphTask is a task outside the plan that its graph names: a blocker
+// of one of its steps, or a task that waits on one. Its word is the one
+// every task surface prints (taskwords.go).
+type planGraphTask struct {
+	ID      string   `json:"id"`
+	Title   string   `json:"title"`
+	Project string   `json:"project,omitempty"`
+	Plan    string   `json:"plan,omitempty"`
+	Status  string   `json:"status"`
+	Word    taskWord `json:"word"`
+}
+
+// planGraphOut projects a plan's graph for its page's JSON.
+func planGraphOut(read planGraphRead, g plans.Graph, pc planStepCtx, now time.Time) *planGraphJSON {
+	out := &planGraphJSON{Graph: g}
+	for _, t := range read.tasks {
+		if read.own(t) {
+			continue
+		}
+		out.Outside = append(out.Outside, planGraphTask{
+			ID: t.ID, Title: t.Title, Project: t.ProjectSlug, Plan: t.PlanSlug, Status: string(t.Status),
+			Word: wordFor(factsOf(t, pc.lookup, len(pc.lockedBy[t.ID]), now)),
+		})
+	}
+	return out
+}
+
+// waitingBehind answers, for each task among ids, the unfinished tasks that
+// wait on it through the whole chain, nearest first: what closing it
+// unblocks in the end, and what a gate holds. One batched read through the
+// request's handle (store.TaskGraph) and one pass, however many ids: a task
+// in a locked project this request does not read is absent from the walk, so
+// it is never counted. A task nothing waits on is absent from the answer.
+func (s *Service) waitingBehind(ctx context.Context, ids []string) (map[string][]core.Task, error) {
+	out := make(map[string][]core.Task)
+	if len(ids) == 0 {
+		return out, nil
+	}
+	tasks, err := store.TaskGraph(ctx, s.db(ctx), ids)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]core.Task, len(tasks))
+	for _, t := range tasks {
+		byID[t.ID] = t
+	}
+	g := plans.GraphForTasks(ids, tasks, nil)
+	for _, id := range ids {
+		if _, done := out[id]; done {
+			continue // an id named twice
+		}
+		for _, behind := range g.Behind(id) {
+			out[id] = append(out[id], byID[behind])
+		}
+	}
+	return out, nil
+}
