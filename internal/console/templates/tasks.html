@@ -75,7 +75,7 @@
     {{- end}}
   </footer>
 </section>
-<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the task</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span><span>The short id copies the whole one</span></p>
+<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the task</span><span><kbd>c</kbd> copies its whole id</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 {{- else}}{{template "tasks-none" $d}}{{end}}{{else}}{{template "tasks-none" $d}}{{end}}
 </div><!-- .lib-page -->
 {{end}}
@@ -98,20 +98,23 @@
 {{- end}}
 
 {{/* task-row is one row of the list (a taskListRow): the state mark, the
-     title with the line that says what holds the task, the short id that
-     copies the whole one, the project, the plan chip of a plan step, and the
-     one action the row needs. The row is no link itself, so its action's
-     form stands beside the title's link: a click on the row's blank space
-     reads the task in place (.row-link, layout.html), and j, k and Enter move
-     through the titles (library.js, a[data-list-row]). */}}
-{{define "task-row"}}
-    <div class="tl-row row-link" id="tl-{{.ID}}" data-href="{{.Href}}" data-mark="{{.Mark}}"{{with .Need}} data-need="{{.}}"{{end}}>
+     title with the line that says what holds the task, the id chip every
+     list draws (work-id), the project, the plan chip of a plan step, the one
+     action the row needs, and under them its own open gate as a question,
+     with the owner's answer (work-gate; a gate that asks nothing keeps the
+     one-click Mark as handled as the row's action). The row is no link itself, so its
+     action's form stands beside the title's link: a click on the row's blank
+     space reads the task in place (.row-link, layout.html), j, k and Enter
+     move through the titles (library.js, a[data-list-row]), and c copies the
+     focused row's id (data-work-row, shell.js). */}}
+{{define "task-row"}}{{$w := .Work}}
+    <div class="tl-row row-link" id="tl-{{.ID}}" data-href="{{.Href}}" data-mark="{{.Mark}}"{{with .Need}} data-need="{{.}}"{{end}} data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{shownTitle .Title}}</a>
         <span class="tl-line"{{with .Tone}} data-tone="{{.}}"{{end}} data-word="{{.Word.Key}}">{{template "task-row-line" .}}</span>
       </span>
-      <button type="button" class="copy-btn tl-id" data-copy="{{.ID}}" title="Copies the whole id" aria-label="Copy the whole id"><span class="mono">{{shortID .ID}}</span></button>
+      {{template "work-id" $w}}
       <span class="ml-proj tl-proj">{{if .Project}}{{.Project}}{{else}}global{{end}}</span>
       {{- with .Plan}}
       <a class="tl-plan" href="{{$.PlanHref}}" data-plan="{{.}}" data-seam-query title="Show this plan's steps">plan:{{.}}</a>
@@ -119,7 +122,8 @@
       {{- with .Account}}
       <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>
       {{- end}}
-      <span class="tl-act">{{template "task-row-act" .}}</span>
+      <span class="tl-act">{{if and $w.Ask $w.Ask.Aside}}{{template "work-gate-form" $w}}{{else}}{{template "task-row-act" .}}{{end}}</span>
+      {{- template "work-gate" $w}}
     </div>
 {{- end}}
 
@@ -142,19 +146,21 @@
 {{- end}}
 
 {{/* task-row-act is the row's one action (taskListRow.Act), posted to the
-     route the task's own page posts it to, back to the row (Next). */}}
+     route the task's own page posts it to, back to the row (Next). Mark as
+     handled is not drawn here: with a question it stands under the row,
+     beside the owner's answer (work-gate); on a gate that asks nothing it is
+     the one-click action in this place (work-gate-form, the row's Aside). */}}
 {{define "task-row-act"}}
-{{- if eq .Act "handle"}}{{template "task-act-handle" .}}
-{{- else if eq .Act "release"}}{{template "task-act-release" .}}
+{{- if eq .Act "release"}}{{template "task-act-release" .}}
 {{- else if eq .Act "done"}}{{template "task-act-done" .}}
 {{- end}}
 {{- end}}
 
 {{define "task-reader"}}
-<article class="reader-sheet">
+<article class="reader-sheet" data-work-row>
   <header class="reader-head">
     <div class="reader-eyebrow">
-      <span class="mono-id">{{shortID .ID}}</span>{{copyBtn .ID}}
+      {{template "work-id" .Work}}
       {{taskBadge .Word}}
       {{- if .Kind}}
       <span class="kind" data-kind="{{.Kind}}" title="A gate: what a person, or an event outside Seamless, must do before the tasks that depend on it go ahead. Nobody claims it; clearing it closes it.">{{.Kind}}</span>{{end}}
@@ -219,7 +225,7 @@
 {{end}}{{end}}
 
 {{define "item-facts"}}{{with .Task}}{{$t := .}}
-      <span class="item-id" data-item-whole-id="{{.ID}}"><span class="mono">{{.ID}}</span><button type="button" class="copy-btn item-copy-id" data-copy="{{.ID}}" aria-label="Copy id" title="Copies the whole id, the form an agent takes">{{icon "copy"}}{{icon "check"}}<span>Copy id</span></button></span>
+      <span class="item-id" data-item-whole-id="{{.ID}}"><span class="mono">{{.ID}}</span><button type="button" class="copy-btn item-copy-id" data-copy="{{.ID}}" aria-label="Copy id" title="Copies the whole id, the form an agent takes" data-work-id data-claim="{{.Work.Claim}}" data-work-title="{{shownTitle .Title}}">{{icon "copy"}}{{icon "check"}}<span>Copy id</span></button><span class="id-trail" data-live-skip hidden></span></span>
       {{taskBadge .Word}}
       {{- if .Kind}}
       <span class="kind" data-kind="{{.Kind}}" title="A gate: what a person, or an event outside Seamless, must do before the tasks that depend on it go ahead. Nobody claims it; clearing it closes it.">{{.Kind}}</span>{{end}}

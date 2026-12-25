@@ -240,7 +240,7 @@ func TestRwTemplatesPrintNoRawTaskStatus(t *testing.T) {
 		for _, block := range steps {
 			require.NotRegexp(t, raw, block, "%s.html prints a step's raw status", name)
 			require.Contains(t, block, "{{taskBadge .Word}}")
-			require.Contains(t, block, "{{copyBtn .ID}}", "a step copies its whole id")
+			require.Contains(t, block, `{{template "work-id" .Work}}`, "a step copies its whole id, by the id chip every work row has")
 		}
 	}
 	for _, name := range []string{"projectdetail", "plan_shared", "plans"} {

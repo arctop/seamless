@@ -122,6 +122,9 @@ type nowClaimVM struct {
 	PlanSlug  string `json:"planSlug,omitempty"`
 	LeaseExp  string `json:"leaseExp,omitempty"` // RFC3339 for the countdown ticker
 	LeaseLeft string `json:"leaseLeft,omitempty"`
+	// Gate is the step's own gate, nil for none: the question its row shows
+	// and answers (tasks.go's workRow).
+	Gate *taskGateView `json:"gate,omitempty"`
 }
 
 // nowContribVM is what one agent shipped today (judged from its own events).
@@ -156,6 +159,9 @@ type nowLooseVM struct {
 	// Releasable marks the states whose claim can be cleared without a confirm:
 	// the lease is already dead, so there is no live holder to interrupt.
 	Releasable bool `json:"releasable"`
+	// Gate is the task's own gate, nil for none: the question its row shows
+	// and answers (tasks.go's workRow).
+	Gate *taskGateView `json:"gate,omitempty"`
 }
 
 // nowPlanVM is one moving-plans rail card.
@@ -404,7 +410,7 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 	for _, t := range looseTasks {
 		loose := nowLooseVM{
 			ID: t.ID, Title: t.Title, Project: t.ProjectSlug, PlanSlug: t.PlanSlug,
-			Since: t.UpdatedAt, Word: words[t.ID],
+			Since: t.UpdatedAt, Word: words[t.ID], Gate: gateView(t),
 		}
 		// looseClaim (console.go) is the one rule the Tasks badge counts by too.
 		switch looseClaim(t, now) {
@@ -473,7 +479,7 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 		}
 		vm.Title = cmp.Or(heads[sess.ID].Text, vm.Name)
 		for _, t := range claims[sess.ID] {
-			claim := nowClaimVM{ID: t.ID, Title: t.Title, Project: t.ProjectSlug, PlanSlug: t.PlanSlug}
+			claim := nowClaimVM{ID: t.ID, Title: t.Title, Project: t.ProjectSlug, PlanSlug: t.PlanSlug, Gate: gateView(t)}
 			if t.LeaseExpiresAt != nil {
 				claim.LeaseExp = t.LeaseExpiresAt.UTC().Format(time.RFC3339)
 				claim.LeaseLeft = durUntil(*t.LeaseExpiresAt, now)

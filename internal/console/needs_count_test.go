@@ -488,11 +488,12 @@ func TestNcGate_IsDrawnAsItsQuestion(t *testing.T) {
 	require.NotContains(t, landed, `id="need-gates-`+asked+`"`)
 	require.Contains(t, landed, `id="need-gates-`+plain+`"`)
 	require.Equal(t, 1, ncRead(t, c.mux).NeedsTotal)
-	// It lands with its notice drawn ahead of the page's root, and the root
-	// is keyed: the morph matches it by id and puts the notice in beside it.
-	// Unkeyed, the root was morphed into the notice and the page built
-	// again, which dropped an answer typed into another gate's field.
-	require.Regexp(t, `<div class="section notice" role="status" data-flash="ok">[^<]*</div>\s*<div class="overview-page" data-overview id="overview-page">`, landed)
+	// It lands with its notice in the layout's keyed slot, which is always
+	// there, ahead of the page's root, and the root is keyed too: the morph
+	// matches both by id. With an unkeyed notice ahead of an unkeyed root,
+	// the root was morphed into the notice and the page built again, which
+	// dropped an answer typed into another gate's field.
+	require.Regexp(t, `<div id="flash-slot"><div class="section notice" role="status" data-flash="ok">[^<]*</div>\s*</div>\s*<div class="overview-page" data-overview id="overview-page">`, landed)
 
 	// The one-click action clears a gate with no note.
 	rr = ndAct(t, c.mux, p)

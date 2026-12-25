@@ -662,7 +662,9 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		if name == "settings" {
 			files = append(files, settingsPartials...)
 		}
-		if name == "tasks" {
+		// The task blocks (task_shared.html): the tasks page's own, and the
+		// id chip and the gate's question every page that lists tasks draws.
+		if name == "tasks" || name == "projectdetail" || name == "plans" || name == "now" || name == "overview" {
 			files = append(files, "templates/task_shared.html")
 		}
 		// A scope warrant's renewal chain, beside the warrant's page
@@ -700,7 +702,7 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 	for _, name := range peekNames {
 		t := template.New("peek_" + name).Funcs(funcs)
 		files := []string{"templates/peek_" + name + ".html"}
-		if name == "task" {
+		if name == "task" || name == "plan" {
 			files = append(files, "templates/task_shared.html")
 		}
 		t, perr := t.ParseFS(templateFS, files...)

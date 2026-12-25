@@ -144,6 +144,7 @@
           <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
           <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
           <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
           <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
         </dl>
       </section>
@@ -621,11 +622,13 @@
   
 
   function flash(btn) {
+    var label = btn.getAttribute('aria-label');
+    if (label && label !== 'Copied') btn.seamCopyLabel = label;
     btn.classList.add('copied');
     btn.setAttribute('aria-label', 'Copied');
     setTimeout(function () {
       btn.classList.remove('copied');
-      btn.setAttribute('aria-label', 'Copy');
+      btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
   function fallbackCopy(text) {
@@ -645,12 +648,15 @@
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    var rows = window.SeamRows;
+    if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
+    var done = function () { flash(btn); if (rows) rows.copied(btn); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else {
       fallbackCopy(text);
-      flash(btn);
+      done();
     }
   });
 })();
@@ -672,7 +678,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -787,19 +793,19 @@
         
         <ul class="ov2-motion-list">
           
-          <li id="mo-rd-<id:10>">
+          <li id="mo-rd-<id:10>" data-work-row>
             <span class="ov2-motion-t" title="Example: promote the deploy"><a href="/console/tasks/<id:10>">Example: promote the deploy</a></span>
-            <span class="ov2-motion-meta">example-open-alpha</span>
+            <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-open-alpha</span>
           </li>
           
-          <li id="mo-rd-<id:12>">
+          <li id="mo-rd-<id:12>" data-work-row>
             <span class="ov2-motion-t" title="Example: wave one"><a href="/console/tasks/<id:12>">Example: wave one</a></span>
-            <span class="ov2-motion-meta">example-open-alpha &middot; plan:example-rollout</span>
+            <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-open-alpha &middot; plan:example-rollout</span>
           </li>
           
-          <li id="mo-rd-<id:23>">
+          <li id="mo-rd-<id:23>" data-work-row>
             <span class="ov2-motion-t" title="Example: close the confidential ledger"><a href="/console/tasks/<id:23>">Example: close the confidential ledger</a></span>
-            <span class="ov2-motion-meta">example-confidential</span>
+            <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-confidential</span>
           </li>
           
         </ul>
@@ -1061,6 +1067,7 @@
           <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
           <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
           <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
           <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
         </dl>
       </section>
@@ -1538,11 +1545,13 @@
   
 
   function flash(btn) {
+    var label = btn.getAttribute('aria-label');
+    if (label && label !== 'Copied') btn.seamCopyLabel = label;
     btn.classList.add('copied');
     btn.setAttribute('aria-label', 'Copied');
     setTimeout(function () {
       btn.classList.remove('copied');
-      btn.setAttribute('aria-label', 'Copy');
+      btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
   function fallbackCopy(text) {
@@ -1562,12 +1571,15 @@
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    var rows = window.SeamRows;
+    if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
+    var done = function () { flash(btn); if (rows) rows.copied(btn); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else {
       fallbackCopy(text);
-      flash(btn);
+      done();
     }
   });
 })();
@@ -1618,7 +1630,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -1921,6 +1933,7 @@
           <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
           <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
           <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
           <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
         </dl>
       </section>
@@ -2398,11 +2411,13 @@
   
 
   function flash(btn) {
+    var label = btn.getAttribute('aria-label');
+    if (label && label !== 'Copied') btn.seamCopyLabel = label;
     btn.classList.add('copied');
     btn.setAttribute('aria-label', 'Copied');
     setTimeout(function () {
       btn.classList.remove('copied');
-      btn.setAttribute('aria-label', 'Copy');
+      btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
   function fallbackCopy(text) {
@@ -2422,12 +2437,15 @@
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    var rows = window.SeamRows;
+    if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
+    var done = function () { flash(btn); if (rows) rows.copied(btn); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else {
       fallbackCopy(text);
-      flash(btn);
+      done();
     }
   });
 })();
@@ -2489,7 +2507,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 <div class="crumb"><a href="/console/projects">All projects</a> <span class="faint">/</span> <b>example-open-alpha</b> <button type="button" class="copy-btn" data-copy="example-open-alpha" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
@@ -2581,7 +2599,7 @@
     <span class="body">
       <span class="t">Implement plan: Example deploy plan</span>
       <span class="meta">
-        <span class="mono"><id:30>~8</span><button type="button" class="copy-btn" data-copy="<id:30>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:30>" data-work-id data-claim="open" data-work-title="Implement plan: Example deploy plan" title="Copies the whole id" aria-label="Copy the whole id of Implement plan: Example deploy plan"><span class="mono"><id:30>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
         
         
         
@@ -2643,7 +2661,7 @@
     <span class="body">
       <span class="t">Example: wave one</span>
       <span class="meta">
-        <span class="mono"><id:12>~8</span><button type="button" class="copy-btn" data-copy="<id:12>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
         
         
         
@@ -2684,7 +2702,7 @@
     <span class="body">
       <span class="t">Example: promote the deploy</span>
       <span class="meta">
-        <span class="mono"><id:10>~8</span><button type="button" class="copy-btn" data-copy="<id:10>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
         
         
         
@@ -2712,7 +2730,7 @@
     <span class="body">
       <span class="t">Example: stage the deploy</span>
       <span class="meta">
-        <span class="mono"><id:9>~8</span><button type="button" class="copy-btn" data-copy="<id:9>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:9>" data-work-id data-claim="closed" data-work-title="Example: stage the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: stage the deploy"><span class="mono"><id:9>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
         
         
         
@@ -2816,6 +2834,7 @@
           <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
           <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
           <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
           <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
         </dl>
       </section>
@@ -3293,11 +3312,13 @@
   
 
   function flash(btn) {
+    var label = btn.getAttribute('aria-label');
+    if (label && label !== 'Copied') btn.seamCopyLabel = label;
     btn.classList.add('copied');
     btn.setAttribute('aria-label', 'Copied');
     setTimeout(function () {
       btn.classList.remove('copied');
-      btn.setAttribute('aria-label', 'Copy');
+      btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
   function fallbackCopy(text) {
@@ -3317,12 +3338,15 @@
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    var rows = window.SeamRows;
+    if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
+    var done = function () { flash(btn); if (rows) rows.copied(btn); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else {
       fallbackCopy(text);
-      flash(btn);
+      done();
     }
   });
 })();
@@ -3513,7 +3537,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 <div class="crumb"><a href="/console/projects">All projects</a> <span class="faint">/</span> <b>example-confidential</b> <button type="button" class="copy-btn" data-copy="example-confidential" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
@@ -3584,7 +3608,7 @@
     <span class="body">
       <span class="t">Example: close the confidential ledger</span>
       <span class="meta">
-        <span class="mono"><id:23>~8</span><button type="button" class="copy-btn" data-copy="<id:23>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
         
         
         
@@ -3606,7 +3630,7 @@
     <span class="body">
       <span class="t">Example: inbound confidential task</span>
       <span class="meta">
-        <span class="mono"><id:24>~8</span><button type="button" class="copy-btn" data-copy="<id:24>" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:24>" data-work-id data-claim="open" data-work-title="Example: inbound confidential task" title="Copies the whole id" aria-label="Copy the whole id of Example: inbound confidential task"><span class="mono"><id:24>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
         
         
         
@@ -3657,7 +3681,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 <div class="crumb"><a href="/console/projects">All projects</a> <span class="faint">/</span> <b>example-sealed</b> <button type="button" class="copy-btn" data-copy="example-sealed" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
@@ -3752,7 +3776,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -3885,7 +3909,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -3989,7 +4013,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -4047,37 +4071,37 @@
 <section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list>
   <section class="ml-group tl-group" id="tl-g-ready" data-group="ready" aria-labelledby="tl-gh-ready">
     <header class="ml-group-hd"><h2 id="tl-gh-ready">Ready</h2><p class="ml-gloss">an agent can claim it now</p><span class="ml-note">3</span></header>
-    <div class="tl-row row-link" id="tl-<id:10>" data-href="/console/tasks/<id:10>" data-mark="ready">
+    <div class="tl-row row-link" id="tl-<id:10>" data-href="/console/tasks/<id:10>" data-mark="ready" data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:10>" href="/console/tasks/<id:10>" data-peek data-list-row>Example: promote the deploy</a>
         <span class="tl-line" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
       </span>
-      <button type="button" class="copy-btn tl-id" data-copy="<id:10>" title="Copies the whole id" aria-label="Copy the whole id"><span class="mono"><id:10>~8</span></button>
+      <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       <span class="ml-proj tl-proj">example-open-alpha</span>
       <span class="tl-act"><form method="post" action="/console/tasks/<id:10>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:10>"><input type="hidden" name="to" value="done">
     <button class="ract" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
   </form></span>
     </div>
-    <div class="tl-row row-link" id="tl-<id:23>" data-href="/console/tasks/<id:23>" data-mark="ready">
+    <div class="tl-row row-link" id="tl-<id:23>" data-href="/console/tasks/<id:23>" data-mark="ready" data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:23>" href="/console/tasks/<id:23>" data-peek data-list-row>Example: close the confidential ledger</a>
         <span class="tl-line" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
       </span>
-      <button type="button" class="copy-btn tl-id" data-copy="<id:23>" title="Copies the whole id" aria-label="Copy the whole id"><span class="mono"><id:23>~8</span></button>
+      <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       <span class="ml-proj tl-proj">example-confidential</span>
       <span class="tl-act"><form method="post" action="/console/tasks/<id:23>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:23>"><input type="hidden" name="to" value="done">
     <button class="ract" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
   </form></span>
     </div>
-    <div class="tl-row row-link" id="tl-<id:24>" data-href="/console/tasks/<id:24>" data-mark="ready">
+    <div class="tl-row row-link" id="tl-<id:24>" data-href="/console/tasks/<id:24>" data-mark="ready" data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:24>" href="/console/tasks/<id:24>" data-peek data-list-row>Example: inbound confidential task</a>
         <span class="tl-line" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
       </span>
-      <button type="button" class="copy-btn tl-id" data-copy="<id:24>" title="Copies the whole id" aria-label="Copy the whole id"><span class="mono"><id:24>~8</span></button>
+      <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:24>" data-work-id data-claim="open" data-work-title="Example: inbound confidential task" title="Copies the whole id" aria-label="Copy the whole id of Example: inbound confidential task"><span class="mono"><id:24>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       <span class="ml-proj tl-proj">example-confidential</span>
       <span class="tl-act"><form method="post" action="/console/tasks/<id:24>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:24>"><input type="hidden" name="to" value="done">
     <button class="ract" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
@@ -4086,26 +4110,26 @@
   </section>
   <section class="ml-group tl-group" id="tl-g-blocked" data-group="blocked" aria-labelledby="tl-gh-blocked">
     <header class="ml-group-hd"><h2 id="tl-gh-blocked">Blocked</h2><p class="ml-gloss">waits for unfinished work</p><span class="ml-note">1</span></header>
-    <div class="tl-row row-link" id="tl-<id:11>" data-href="/console/tasks/<id:11>" data-mark="blocked">
+    <div class="tl-row row-link" id="tl-<id:11>" data-href="/console/tasks/<id:11>" data-mark="blocked" data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:11>" href="/console/tasks/<id:11>" data-peek data-list-row>Example: announce the promoted deploy</a>
         <span class="tl-line" data-word="blocked">blocked by <a href="/console/tasks/<id:10>" data-first-blocker="<id:10>">Example: promote the deploy</a></span>
       </span>
-      <button type="button" class="copy-btn tl-id" data-copy="<id:11>" title="Copies the whole id" aria-label="Copy the whole id"><span class="mono"><id:11>~8</span></button>
+      <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:11>" data-work-id data-claim="open" data-work-title="Example: announce the promoted deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: announce the promoted deploy"><span class="mono"><id:11>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       <span class="ml-proj tl-proj">example-open-beta</span>
       <span class="tl-act"></span>
     </div>
   </section>
   <details class="ml-group tl-group tl-fold" id="tl-g-closed" data-group="closed">
     <summary class="ml-group-hd"><h2>Recently closed</h2><span class="ml-gloss">closed in the last 7 days</span><span class="ml-note">1</span></summary>
-    <div class="tl-row row-link" id="tl-<id:9>" data-href="/console/tasks/<id:9>" data-mark="done">
+    <div class="tl-row row-link" id="tl-<id:9>" data-href="/console/tasks/<id:9>" data-mark="done" data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:9>" href="/console/tasks/<id:9>" data-peek data-list-row>Example: stage the deploy</a>
         <span class="tl-line" data-word="done"><time datetime="<time>" data-clock="title" title="<time> UTC">done <age></time></span>
       </span>
-      <button type="button" class="copy-btn tl-id" data-copy="<id:9>" title="Copies the whole id" aria-label="Copy the whole id"><span class="mono"><id:9>~8</span></button>
+      <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:9>" data-work-id data-claim="closed" data-work-title="Example: stage the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: stage the deploy"><span class="mono"><id:9>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       <span class="ml-proj tl-proj">example-open-alpha</span>
       <span class="tl-act"></span>
     </div>
@@ -4114,7 +4138,7 @@
     <span>Oldest first, as agents claim</span>
   </footer>
 </section>
-<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the task</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span><span>The short id copies the whole one</span></p>
+<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the task</span><span><kbd>c</kbd> copies its whole id</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 </div>
 
 
@@ -4133,7 +4157,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -4328,7 +4352,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 <div class="lib-page" data-library="plans">
@@ -4510,6 +4534,7 @@
           <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
           <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
           <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
           <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
         </dl>
       </section>
@@ -4987,11 +5012,13 @@
   
 
   function flash(btn) {
+    var label = btn.getAttribute('aria-label');
+    if (label && label !== 'Copied') btn.seamCopyLabel = label;
     btn.classList.add('copied');
     btn.setAttribute('aria-label', 'Copied');
     setTimeout(function () {
       btn.classList.remove('copied');
-      btn.setAttribute('aria-label', 'Copy');
+      btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
   function fallbackCopy(text) {
@@ -5011,12 +5038,15 @@
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    var rows = window.SeamRows;
+    if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
+    var done = function () { flash(btn); if (rows) rows.copied(btn); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else {
       fallbackCopy(text);
-      flash(btn);
+      done();
     }
   });
 })();
@@ -5192,7 +5222,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 <section class="feature-off" data-feature-off="screening">
@@ -5219,7 +5249,7 @@
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -5342,6 +5372,7 @@
           <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
           <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
           <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
           <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
         </dl>
       </section>
@@ -5819,11 +5850,13 @@
   
 
   function flash(btn) {
+    var label = btn.getAttribute('aria-label');
+    if (label && label !== 'Copied') btn.seamCopyLabel = label;
     btn.classList.add('copied');
     btn.setAttribute('aria-label', 'Copied');
     setTimeout(function () {
       btn.classList.remove('copied');
-      btn.setAttribute('aria-label', 'Copy');
+      btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
   function fallbackCopy(text) {
@@ -5843,12 +5876,15 @@
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    var rows = window.SeamRows;
+    if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
+    var done = function () { flash(btn); if (rows) rows.copied(btn); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else {
       fallbackCopy(text);
-      flash(btn);
+      done();
     }
   });
 })();
@@ -5923,7 +5959,7 @@ window.SEAM_NO_BUILD_RELOAD = true;
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 <div class="settings-page" data-settings data-section="experience">
@@ -6485,6 +6521,7 @@ window.SEAM_NO_LIVE_REFRESH = true;
           <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
           <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
           <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
           <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
         </dl>
       </section>
@@ -6962,11 +6999,13 @@ window.SEAM_NO_LIVE_REFRESH = true;
   
 
   function flash(btn) {
+    var label = btn.getAttribute('aria-label');
+    if (label && label !== 'Copied') btn.seamCopyLabel = label;
     btn.classList.add('copied');
     btn.setAttribute('aria-label', 'Copied');
     setTimeout(function () {
       btn.classList.remove('copied');
-      btn.setAttribute('aria-label', 'Copy');
+      btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
   function fallbackCopy(text) {
@@ -6986,12 +7025,15 @@ window.SEAM_NO_LIVE_REFRESH = true;
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
+    var rows = window.SeamRows;
+    if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
+    var done = function () { flash(btn); if (rows) rows.copied(btn); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { flash(btn); }, function () { fallbackCopy(text); flash(btn); });
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
     } else {
       fallbackCopy(text);
-      flash(btn);
+      done();
     }
   });
 })();
@@ -7016,7 +7058,7 @@ window.SEAM_NO_LIVE_REFRESH = true;
     
     
     
-    
+    <div id="flash-slot"></div>
     
 
 <header class="mv2-bar">
@@ -7422,7 +7464,7 @@ Wave one is the staging ... </div>
       </div>
     </div>
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -7557,7 +7599,7 @@ Wave one is the staging ... </div>
       </div>
     </div>
     
-    
+    <div id="flash-slot"></div>
     
 
 
@@ -7662,7 +7704,7 @@ Wave one is the staging ... </div>
       </div>
     </div>
     
-    
+    <div id="flash-slot"></div>
     
 
 <div class="retrieval-page" data-retrieval>
@@ -8024,7 +8066,7 @@ Wave one is the staging ... </div>
       </div>
     </div>
     
-    
+    <div id="flash-slot"></div>
     
 
 <div class="crumb"><a href="/console/projects">All projects</a> <span class="faint">/</span> <b>context</b></div>
