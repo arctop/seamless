@@ -48,6 +48,89 @@
     document.querySelectorAll('.main [data-live-v]').forEach(function (el) { el.removeAttribute('data-live-v'); });
   }
 
+  /* What the server last said. A live refresh draws the same view again, and
+     most of it is the same each time. The page's scripts, meanwhile, have
+     changed the nodes they look after: a clock's title, a chart cell's
+     tooltip, a menu's roles. Compared with the page, the server's markup
+     always differed there, so each refresh took those changes off and the
+     scripts put them back: hundreds of writes for a view that had not
+     changed.
+
+     So a live refresh compares the server's markup with what the server said
+     last time, not with the page. Each element of the page has a twin
+     (told): the same element in the server's markup as it was last applied
+     there. A live refresh then:
+
+       - leaves an element and everything under it as the page has it, when
+         the answer's element equals its twin (isEqualNode: the server says
+         what it said last time);
+       - leaves an element's attributes as the page has them, when the
+         answer's attributes equal the twin's, and goes on into its children;
+       - writes what changed, as before, everywhere else.
+
+     Only a live refresh (source 'live') skips on the twins. A load the owner
+     started, a query or a posted form, is drawn as the server says, whole,
+     as before: a form just sent comes back empty. Every patch records them.
+
+     The twins live in one tree: the last answer. An element the morph
+     applies takes the answer's element as its twin; one it skips keeps its
+     twin, which is moved into the answer in the equal element's place, so
+     the answer before it holds nothing and goes. The page as it arrives is
+     the first thing the server said: remember() twins it with a copy of
+     itself when this script loads, before the scripts that load after it
+     have changed anything. An element with no twin (one a script changed or
+     made before this script ran) is morphed as before, once, and has one
+     from then on.
+
+     An answer drawn against a held view (the markers above) is the server's
+     markup like any other: a stub that equals the stub before it says the
+     same thing. When an answer turns out not to apply (StaleView), every
+     twin is forgotten with the held views, and the whole answer that follows
+     is morphed as before.
+
+     A live refresh that changed nothing says nothing: patchPage sends
+     seam:content-updated only when the morph wrote something, so the page's
+     scripts do not enhance again a page that is as they left it. */
+  var told = new WeakMap();   // an element of the page -> its twin in the server's last markup
+  var tracking = false;       // patchPage is applying an answer: the twins follow it
+  var lean = false;           // that answer is a live refresh: equal twins are skipped
+  var writes = window.MutationObserver ? new MutationObserver(function () {}) : null;
+  // twin pairs live, and every element under it, with the same element under
+  // markup: the two are the same markup when this is called.
+  function twin(live, markup) {
+    var a = live.querySelectorAll('*');
+    var b = markup.querySelectorAll('*');
+    if (a.length !== b.length) return;
+    told.set(live, markup);
+    for (var i = 0; i < a.length; i++) told.set(a[i], b[i]);
+  }
+  // remember twins the page as it arrived. A script that loads before this
+  // one may already have changed what it looks after, and those elements
+  // then differ from the server's markup until their first morph. A page
+  // that notes itself before any script runs (window.SeamArrived = { live:
+  // its elements in document order, copy: a deep copy of root }) is twinned
+  // with that note instead.
+  function remember(root) {
+    if (!root) return;
+    var arrived = window.SeamArrived;
+    var copies = arrived && arrived.copy ? arrived.copy.querySelectorAll('*') : null;
+    if (!copies || !arrived.live || arrived.live.length !== copies.length) {
+      twin(root, root.cloneNode(true));
+      return;
+    }
+    told.set(root, arrived.copy);
+    for (var i = 0; i < copies.length; i++) told.set(arrived.live[i], copies[i]);
+    window.SeamArrived = null;
+  }
+  function sameAttrs(a, b) {
+    var names = a.getAttributeNames();
+    if (names.length !== b.getAttributeNames().length) return false;
+    for (var i = 0; i < names.length; i++) {
+      if (a.getAttribute(names[i]) !== b.getAttribute(names[i])) return false;
+    }
+    return true;
+  }
+
   /* The build. The daemon names its build -- one digest over its static
      files (static.go) -- in each page's head (meta seamless-build), on each
      page and patch it draws (the X-Seam-Build header), and at the start of
@@ -81,7 +164,10 @@
     // has; one this page lacks means it does not hold that view.
     if (marked(node)) throw new StaleView();
     var copy = imported(node);
-    if (copy.nodeType === 1) copy.classList.add('live-in');
+    if (copy.nodeType === 1) {
+      if (tracking) twin(copy, node);
+      copy.classList.add('live-in');
+    }
     return copy;
   }
   function keyOf(node) {
@@ -126,6 +212,15 @@
     }
     if (from.hasAttribute('data-live-skip')) return;
     if (to.hasAttribute('data-live-base') && to.getAttribute('data-live-base') !== from.getAttribute('data-live-v')) throw new StaleView();
+    // The twin: what the server said here last time (see told). Outside
+    // patchPage the markup is no answer, and the element's twin goes.
+    var before = lean ? told.get(from) : null;
+    if (before && before.isEqualNode(to)) {
+      to.replaceWith(before);
+      return;
+    }
+    if (tracking) told.set(from, to);
+    else told.delete(from);
     if (to.hasAttribute('data-live-keep') || to.hasAttribute('data-live-patch')) {
       // A stub must land on the node it names, never on whatever unkeyed
       // node happens to stand in its place.
@@ -135,7 +230,7 @@
       patchChildren(from, to);
       return;
     }
-    syncAttrs(from, to);
+    if (!before || !sameAttrs(before, to)) syncAttrs(from, to);
     morphChildren(from, to);
     syncControl(from, to);
   }
@@ -144,7 +239,9 @@
   // and a new one goes in id order (the order the server keeps them in). The
   // children it does not mention are unchanged and stay as they are.
   function patchChildren(from, to) {
-    for (var fresh = to.firstElementChild; fresh; fresh = fresh.nextElementSibling) {
+    var next;
+    for (var fresh = to.firstElementChild; fresh; fresh = next) {
+      next = fresh.nextElementSibling; // the morph may put fresh's twin in its place
       if (!fresh.id) throw new StaleView();
       var current = document.getElementById(fresh.id);
       if (current && current.parentNode !== from) throw new StaleView();
@@ -272,6 +369,147 @@
     bump(current);
   }
 
+  // syncBadges applies the sidebar's badges as the event stream carries them
+  // (sse.go's counts frame; layout.html hands it here), so a page that does
+  // not draw itself again for an event still shows the right counts. The
+  // frame holds the sidebar links that can carry a badge, each as the
+  // server draws it, and whether the nav is marked waiting. This applies
+  // them and decides nothing: a link's badge, or its absence, is taken as it
+  // is drawn (syncCount), whatever its kind. A link this sidebar does not
+  // have is left for the next patch, which carries the whole nav.
+  function syncBadges(frame) {
+    var nav = document.querySelector('nav.nav');
+    if (!nav || !frame || typeof frame.links !== 'string') return;
+    var holder = document.createElement('template');
+    holder.innerHTML = frame.links;
+    var links = nav.querySelectorAll('a[href]');
+    Array.prototype.forEach.call(holder.content.querySelectorAll('a[href]'), function (fresh) {
+      for (var i = 0; i < links.length; i++) {
+        if (links[i].getAttribute('href') !== fresh.getAttribute('href')) continue;
+        syncCount(links[i], fresh);
+        return;
+      }
+    });
+    if (nav.hasAttribute('data-waiting') !== !!frame.waiting) nav.toggleAttribute('data-waiting', !!frame.waiting);
+    stripAnimations();
+  }
+
+  /* The live watch: what layout.html's live script asks about the stream it
+     holds (it keeps the stream, the counters and the refresh; the frames are
+     read here, so a page carries a few lines for it).
+
+     The groups of event that change nothing on the view shown are named on
+     its main element (data-live-quiet, screen_events.go). Every patch answer
+     carries that element and the morph syncs it, so the list is always the
+     one drawn with the view: after an in-place load it is the new view's.
+     It counts only while the address is the one that view was drawn for
+     (currentViewURL) and the view is whole: with a load in flight after
+     Back, after the library reader has moved the address by itself, or
+     after a morph that stopped part way, every event changes the page, as
+     before. watch() returns:
+
+       shows(row)         whether the event on that stream row changes the
+                          view shown. A row with no group does.
+       join(stream, late) reads the stream's two page frames (sse.go). The
+                          counts frame goes to syncBadges. For the recent
+                          frame of the first stream the document joins,
+                          late(n) is called when the document missed n kinds
+                          of news because it was drawn before them. Never on
+                          a page that keeps itself live.
+       caughtUp()         the page caught up after a gap: the next recent
+                          frame has nothing to tell it.
+
+     Whether a document was drawn before an event is worked out without
+     comparing two clocks. The recent frame gives the server's time now and
+     the time of each group's newest event; this browser knows how long ago
+     the document was asked for (drawnAgo); the difference is counted on the
+     server's clock. A document the browser prefetched was asked for when its
+     link was first hovered, which the page before it noted (noteLink); its
+     own timing says nothing of that. A document whose age cannot be told (a
+     prefetch nobody noted, a cached copy) counts as late. */
+  var PREFETCH_LIFE = 5 * 60 * 1000; // how long a browser may keep a prefetched page
+  var HOVERED = 'seamless-hovered';
+  var noted = {};
+  function address(href) { return href.split('#')[0]; }
+  function hovered() {
+    try { return JSON.parse(sessionStorage.getItem(HOVERED)) || {}; } catch (e) { return {}; }
+  }
+  // noteLink keeps, for this tab, when each console link was first pointed
+  // at: no earlier than that can the browser have prefetched its page.
+  function noteLink(event) {
+    var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+    if (!a || a.origin !== location.origin || !a.pathname || a.pathname.indexOf('/console/') !== 0) return;
+    var key = address(a.href);
+    if (noted[key]) return;
+    noted[key] = true;
+    var now = Date.now();
+    var map = hovered();
+    var keys = Object.keys(map).filter(function (k) { return now - map[k] < PREFETCH_LIFE; });
+    keys.sort(function (x, y) { return map[y] - map[x]; });
+    var kept = {};
+    keys.slice(0, 40).forEach(function (k) { kept[k] = map[k]; });
+    if (!kept[key]) kept[key] = now;
+    try { sessionStorage.setItem(HOVERED, JSON.stringify(kept)); } catch (e) {}
+  }
+  document.addEventListener('pointerover', noteLink, { passive: true });
+  document.addEventListener('pointerdown', noteLink, { passive: true });
+  // drawnAgo is how long ago, on this browser's clock, this document was
+  // asked for; -1 when that cannot be told.
+  function drawnAgo() {
+    var entry = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    if (!entry) return -1;
+    if (entry.deliveryType === 'navigational-prefetch') {
+      var at = hovered()[address(location.href)];
+      return at && Date.now() - at < PREFETCH_LIFE ? Date.now() - at : -1;
+    }
+    if (entry.deliveryType === 'cache' || !(entry.requestStart > 0)) return -1;
+    return performance.now() - entry.requestStart;
+  }
+  function lateCount(frame, shows) {
+    var ago = drawnAgo();
+    if (ago < 0) return 1;
+    var since = frame.now - ago - 50;
+    if (frame.from && since < frame.from) return 1;
+    var late = frame.other >= since ? 1 : 0;
+    for (var group in frame.groups) {
+      if (frame.groups[group] >= since && shows({ group: group })) late++;
+    }
+    return late;
+  }
+  var torn = false; // a morph stopped part way: the view is not one the server drew
+  // quietGroups is the list on the view shown; null when the address is not
+  // that view's, or the view is torn.
+  function quietGroups() {
+    if (torn || location.pathname !== currentViewURL.pathname) return null;
+    var main = document.querySelector('.main');
+    var list = main && main.getAttribute('data-live-quiet');
+    return list ? list.split(' ') : [];
+  }
+  function watch() {
+    var level = false; // this document is level with a stream: it joined one in time, or caught up
+    function shows(row) {
+      var quiet = quietGroups();
+      return !quiet || !row || quiet.indexOf(row.group) < 0;
+    }
+    return {
+      shows: shows,
+      caughtUp: function () { level = true; },
+      join: function (stream, late) {
+        stream.addEventListener('counts', function (ev) {
+          try { syncBadges(JSON.parse(ev.data)); } catch (e) {}
+        });
+        stream.addEventListener('recent', function (ev) {
+          if (level) return;
+          level = true;
+          if (window.SEAM_NO_LIVE_REFRESH) return;
+          var missed = 1; // a frame that cannot be read says nothing: count as late
+          try { missed = lateCount(JSON.parse(ev.data), shows); } catch (e) {}
+          if (missed) late(missed);
+        });
+      }
+    };
+  }
+
   // patchPage morphs a fetched console document into this one. build is the
   // answer's X-Seam-Build header when the caller read one (load); a caller
   // that hands over only the document (the live refresh in layout.html, a
@@ -284,14 +522,28 @@
     if (!freshMain || !currentMain || !freshNav || !currentNav) return false;
     noticeBuild(build || buildOf(doc));
 
+    // The answer is what the server says now: the twins follow it (see
+    // told). Only a live refresh skips on them, and only a live refresh is
+    // watched for whether it wrote anything at all.
+    tracking = true;
+    lean = source === 'live';
+    var watched = lean && writes;
+    if (watched) writes.observe(document.documentElement, { attributes: true, childList: true, characterData: true, subtree: true });
     try {
       morphNode(currentMain, freshMain);
     } catch (error) {
+      tracking = lean = false;
+      // The morph stopped part way: no twin can be trusted to say what the
+      // page holds, so the next answer is morphed whole, and the view is
+      // torn until one lands.
+      told = new WeakMap();
+      torn = true;
       // An answer drawn against a held view cannot stand in for the page: if
       // it does not apply, forget the held views and let the caller fetch the
       // whole view. The morph may have stopped part way, which that fetch
       // repairs.
       if (stale(error) || marked(freshMain)) {
+        if (watched) writes.disconnect();
         forgetHeldViews();
         throw stale(error) ? error : new StaleView();
       }
@@ -300,6 +552,8 @@
       var children = Array.prototype.slice.call(freshMain.childNodes).map(function (node) { return imported(node); });
       currentMain.replaceChildren.apply(currentMain, children);
     }
+    tracking = lean = false;
+    torn = false;
     syncNav(currentNav, freshNav);
     // The account row names the console level: a level switch must reach it
     // too. Only its copy is morphed -- the theme toggle beside it keeps the
@@ -315,7 +569,12 @@
       var current = document.querySelector(selector);
       if (fresh && current) syncAttrs(current, fresh);
     });
-    if (doc.title) document.title = doc.title;
+    if (doc.title && document.title !== doc.title) document.title = doc.title;
+    if (watched) {
+      var wrote = writes.takeRecords().length > 0;
+      writes.disconnect();
+      if (!wrote) return true;
+    }
     try {
       if (window.IX && window.IX.enhance) window.IX.enhance(currentMain);
     } catch (e) {}
@@ -618,6 +877,9 @@
     history.replaceState(initial, '', location.href);
   } catch (e) {}
 
+  // The page as it arrived is the first thing the server said (see told).
+  remember(document.querySelector('.main'));
+
   window.SeamConsole = {
     flash: flash,
     heldViews: heldViews,
@@ -626,6 +888,8 @@
     needsView: needsView,
     noticeBuild: noticeBuild,
     patchPage: patchPage,
-    stale: stale
+    stale: stale,
+    syncBadges: syncBadges,
+    watch: watch
   };
 })();
