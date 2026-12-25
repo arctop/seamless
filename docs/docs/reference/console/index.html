@@ -1223,7 +1223,12 @@ projects, and sessions through the same route as <a href="#search">Search</a>, s
 groups the level offers. Each group shows up to five, starred matches first and
 marked starred; a group with more shows its count as <strong>5+</strong> and ends with
 <strong>More in Search</strong>, which opens Search narrowed to that kind. An exact name of
-a superseded or archived memory finds it here too, with its status.</p>
+a superseded or archived memory finds it here too, with its status. The
+palette reads the words the way Search does: the short ID a task row prints
+finds its task, a kind or a project named alone filters (one line says so), a
+session shows the line that matched, and a query that finds nothing offers the
+nearest indexed words under <strong>Did you mean</strong>; choosing one searches again
+without closing the palette.</p>
 <h3 id="keyboard">Keyboard</h3>
 <div class="table-wrap">
 <table>
@@ -2139,8 +2144,19 @@ twins are kept on purpose, as feed markers.</p>
 <p><code>/console/search</code></p>
 <p>One query across every entity the console can link to. Memories and notes come
 through the same fused FTS + semantic retrieval that <a href="../../concepts/recall/">recall</a>
-uses, with snippets; tasks, plans, trials, projects, and sessions have no FTS
-mirror and match by <code>LIKE</code>.</p>
+uses, with snippets; tasks, trials, and sessions match word by word, through
+the same full-text index and over their own text; plans and projects match
+word by word over their slug and title or name.</p>
+<p>The search reads a query as its words, in any order: a hyphen, a slash and a
+space split alike, so <code>pipeline deploy</code>, <code>deploy pipeline</code> and
+<code>deploy-pipeline</code> answer the same. A task, session or trial is found when it
+holds every word, in its title or its text, and a plan or a project when its
+slug and title or name do; the rows whose title holds them all come first,
+newest first. When no task, session or trial holds every word, the ones that
+hold some are shown instead, those with more of the words first, so a query
+one word too long is not a dead end. A word still being typed finds the title
+that holds it. Memories and notes are ranked rather than filtered: every item
+with any of the words, best first.</p>
 <p>Counts are honest. Each kind shows up to 20 results and is fetched one
 further, so a kind with more says so: its count reads <strong>20+</strong> and its <strong>Show
 more</strong> opens up to 200 of that kind (<code>?more=tasks</code>, comma-separated for
@@ -2167,15 +2183,38 @@ retired memories stay out, like the rest of its content.</p>
 nothing lists each restriction in force - the type, the Updated window,
 Starred only - as a chip that removes it, with <strong>Clear all filters</strong> when there
 are two or more; when archived or superseded memories match where nothing live
-does, it says how many and offers <strong>Include archived</strong>.</p>
-<p>Stable references get their own lookup lane. An exact memory name or note slug
-ranks ahead of token-overlap matches and is shown beside the result's display
-title. A full memory, note, task, session, or trial ULID works
-case-insensitively; an 8-character-or-longer ULID prefix finds every match of
-those kinds without
-letting a short prefix such as <code>01</code> flood the page. Identifier matches keep the
-canonical ID-based detail link and are labeled separately from keyword and
-semantic matches.</p>
+does, it says how many and offers <strong>Include archived</strong>. When a word of the
+query is in no item you can read, it also asks <strong>Did you mean</strong> with the
+nearest words that are: they come from the search index and an edit distance
+(one changed, missing, added or swapped letter for a word of four or five
+letters, two for a longer one), not from a model, and each is offered only
+when searching it finds something.</p>
+<p>Stable references get their own lookup lane. An exact memory name, note slug,
+plan slug, project slug or session name ranks ahead of every other match and is
+shown beside the result's display title. A full memory, note, task, session, or
+trial ULID works case-insensitively; so do the first 8 or more characters of
+one and the last 8 or more, which is the short ID a task row prints, without
+letting a short piece such as <code>01</code> flood the page. These alone are labeled as
+identifier matches (<strong>Exact ID</strong>, <strong>Exact identifier</strong>, <strong>ID prefix</strong>,
+<strong>Short ID</strong>) and keep the canonical ID-based detail link. A memory name or
+note slug that merely holds every word of the query is not a reference: it
+counts as one more vote for the item inside the relevance order, beside its
+text and its meaning, and wears no label.</p>
+<p>A word that names a memory kind or a project, alone in the box, becomes a
+filter, shown as a chip under the box: <code>gotcha</code> lists the memories of that kind
+(every other type still searches the word), and a project's slug lists that
+project. The chip's link searches the word as a word instead, which is what
+quoting it does (<code>&quot;gotcha&quot;</code>). A filter that would leave nothing to show is not
+applied. In a longer query a word stays a word, and the filter it could be -
+a kind, a project, or a tag - is offered as a chip instead. <code>kind:&lt;kind&gt;</code>,
+<code>project:&lt;slug&gt;</code> and <code>tag:&lt;tag&gt;</code> narrow on purpose: a kind narrows the
+memories, a tag the memories and notes, a project everything.</p>
+<p>A session result shows the line of its findings that holds the words, marked,
+beside its status.</p>
+<p>While no embeddings provider is set up the page says so once, under the box:
+<strong>Keyword search only</strong>. Its results then carry no match label of their own;
+with embeddings on, a result the keyword leg alone found reads <strong>Text match</strong>
+beside the ones that show a similarity.</p>
 <p>The command palette (⌘K, available on every page) fetches this same route with
 <code>?format=json&amp;fast=1</code>, which drops the semantic leg - a query per keystroke must
 never cost a remote embedding round-trip.</p>
@@ -3096,8 +3135,10 @@ context, from the Standard level), <strong>Sort</strong>, and <strong>N archived
 superseded</strong>. Under it the kind chips filter by kind: <strong>All kinds</strong>, then each
 kind with a match. The filters combine, and every chip, toggle and switcher
 row counts what choosing it would show, the other filters applied. The text
-box matches a substring of the name, the description, the kind, a tag, or the
-project's slug or name. While anything is filtered the header reads &quot;3 of 128
+box reads its words the way <a href="#search">Search</a> does, in any order: a memory is
+listed when it holds every word, each one as a part of its name, its
+description, its kind, a tag, or its project's slug or name, or as a word of
+its text, body included. While anything is filtered the header reads &quot;3 of 128
 active&quot; beside a <strong>Clear</strong> link; when nothing matches, the list says so and
 offers Clear and <strong>Search everything</strong> for the same text on <a href="#search">Search</a>.</p>
 <p><strong>N archived and superseded</strong> switches the list to the memories that were
@@ -3171,9 +3212,10 @@ of its tags and how many more, the project (on the All projects list only),
 its length in words and how long since it changed. A note written by a
 restricted local account says so on its row.</p>
 <p>The bar holds the project switcher (the same one as on Memories, where the
-global scope reads <strong>Global inbox</strong>), the text filter (<code>/</code> focuses it; a
-substring of the title, the description, a tag, or the project's slug or
-name), <strong>Starred</strong> and <strong>Sort</strong>. Under it the tag chips filter by tag:
+global scope reads <strong>Global inbox</strong>), the text filter (<code>/</code> focuses it; it
+reads its words as the Memories filter does: every word, each one a part of
+the title, the description, a tag, or the project's slug or name, or a word of
+the note's text), <strong>Starred</strong> and <strong>Sort</strong>. Under it the tag chips filter by tag:
 <strong>Everything</strong>, <strong>plan narratives</strong> (the notes tagged <code>plan:&lt;slug&gt;</code>), then
 the tags written for people that most notes in view carry, up to twelve; any
 other tag is found by typing it. The tags software adds - <code>created-by:*</code>,

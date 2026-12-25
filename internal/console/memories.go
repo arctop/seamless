@@ -391,7 +391,10 @@ func (s *Service) memoriesPage(ctx context.Context, lq libQuery, v memoryView) (
 // Every read goes through the request's handle, so a locked project's
 // memories are absent from all of it.
 func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView, now time.Time) (memoriesData, error) {
-	q := strings.ToLower(lq.Q)
+	filter, err := s.libFilterOf(ctx, lq.Q, core.ItemKindMemory)
+	if err != nil {
+		return memoriesData{}, err
+	}
 	s.freshRetrievalStats(ctx)
 	mems, err := store.AllMemoriesIncludingInvalid(ctx, s.db(ctx))
 	if err != nil {
@@ -422,7 +425,7 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	kindCounts, projectCounts := map[string]int{}, map[string]int{}
 	for _, m := range mems {
 		st := stats[m.ID]
-		text := memoryMatches(m, q, names[m.Project])
+		text := memoryMatches(m, filter, names[m.Project])
 		kind := lq.Kind == "" || string(m.Kind) == lq.Kind
 		scope := lq.inScope(m.Project)
 		fav := !lq.Fav || m.Favorite
@@ -577,24 +580,15 @@ func (s *Service) memoryLibraryPage(w http.ResponseWriter, r *http.Request, d me
 	s.memoryItemPage(w, r, d, lq, v)
 }
 
-// memoryMatches reports whether a memory satisfies the ?q text filter (empty q
-// matches all): a case-insensitive substring of name, description, kind, any
-// tag, or its project's slug or name (projectName).
-func memoryMatches(m core.Memory, q, projectName string) bool {
-	if q == "" {
-		return true
-	}
-	if strings.Contains(strings.ToLower(m.Name), q) ||
-		strings.Contains(strings.ToLower(m.Description), q) ||
-		strings.Contains(strings.ToLower(string(m.Kind)), q) {
-		return true
-	}
-	for _, t := range m.Tags {
-		if strings.Contains(strings.ToLower(t), q) {
-			return true
-		}
-	}
-	return scopeMatches(m.Project, projectName, q)
+// memoryMatches reports whether a memory satisfies the ?q text filter (an
+// empty one matches all): every word of it is part of the memory's name,
+// description, kind, a tag, or its project's slug or name (projectName), or is
+// in the memory's indexed text (libFilter).
+func memoryMatches(m core.Memory, f libFilter, projectName string) bool {
+	fields := make([]string, 0, 5+len(m.Tags))
+	fields = append(fields, m.Name, m.Description, string(m.Kind))
+	fields = append(fields, m.Tags...)
+	return f.matches(m.ID, append(fields, scopeFields(m.Project, projectName)...)...)
 }
 
 func toMemoryRow(m core.Memory, stat store.RetrievalStat, nameByID map[string]string, dataDir string) memoryRow {

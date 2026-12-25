@@ -20,6 +20,15 @@
   {{if .Fav}}<input type="hidden" name="fav" value="1">{{end}}{{if .Archived}}<input type="hidden" name="archived" value="1">{{end}}{{/* no more: a new query starts with every Show more closed */}}
   <button class="search-submit" type="submit">Search</button>
 </form>
+{{if or .Filters .Offers .KeywordNote}}
+<div class="search-reading">
+  {{if or .Filters .Offers}}<div class="search-chips search-reading-chips" role="group" aria-label="How the search read your words" data-seam-query>
+    {{range .Filters}}<a class="search-chip" href="{{.Href}}" aria-label="{{.Title}}: {{.Label}}" title="{{.Title}}" data-search-filter="{{.Type}}"{{with .Accent}} data-search-kind="{{.}}"{{end}}>{{.Label}}{{icon "x"}}</a>{{end}}
+    {{range .Offers}}<a class="search-chip search-chip-offer" href="{{.Href}}" title="{{.Title}}" data-search-offer="{{.Type}}">{{icon "plus"}}{{.Label}}</a>{{end}}
+  </div>{{end}}
+  {{with .KeywordNote}}<p class="search-keyword-note">Keyword search only. {{.}} <a href="/console/settings?s=setup">Your setup</a></p>{{end}}
+</div>
+{{end}}
 
 <section class="search-filterbar" aria-label="Search filters and sorting">
   <div class="search-control search-control-types">
@@ -88,7 +97,8 @@
           </div>
           {{if .SnippetHTML}}<div class="search-result-desc">{{.SnippetHTML}}</div>{{else if .Description}}<div class="search-result-desc">{{.Description}}</div>{{end}}
           <div class="search-result-meta">
-            <span class="search-kind">{{.Kind}}</span>{{with .Retired}}
+            <span class="search-kind">{{.Kind}}</span>{{if and .SnippetHTML .Description (eq .Kind "session")}}
+            <span class="search-state">{{.Description}}</span>{{end}}{{with .Retired}}
             <span class="badge{{if eq . "superseded"}} warn{{end}} search-retired">{{.}}</span>{{end}}{{with .SupersededBy}}<span class="search-successor">by <a href="{{.Href}}" data-peek>{{.Name}}</a></span>{{end}}
             {{if and .Identifier (ne .Identifier .Title)}}<span class="search-identifier">{{.Identifier}}</span>{{end}}
             {{if .MatchedID}}<span class="search-identifier search-matched-id">{{.MatchedID}}</span>{{end}}
@@ -96,25 +106,25 @@
             <span class="search-age">{{icon "timer"}}updated {{.Age}}</span>{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
           </div>
         </div>
-        <div class="search-match">
-          {{if .MatchKind}}
-          <div class="search-identifier-match" title="The query matches this result's stable identifier">
-            {{icon "search"}}<span><strong>{{if eq .MatchKind "exact_id"}}Exact ID{{else if eq .MatchKind "exact_identifier"}}Exact identifier{{else if eq .MatchKind "id_prefix"}}ID prefix{{else}}Identifier match{{end}}</strong><small>{{if or (eq .MatchKind "exact_id") (eq .MatchKind "exact_identifier")}}Direct lookup{{else}}Stable reference{{end}}</small></span>
+        {{if .Badge}}<div class="search-match">
+          {{if eq .Badge "identifier"}}
+          <div class="search-identifier-match" title="The query names this result itself">
+            {{icon "search"}}<span><strong>{{if eq .MatchKind "exact_id"}}Exact ID{{else if eq .MatchKind "exact_identifier"}}Exact identifier{{else if eq .MatchKind "id_prefix"}}ID prefix{{else}}Short ID{{end}}</strong><small>{{if or (eq .MatchKind "exact_id") (eq .MatchKind "exact_identifier")}}Direct lookup{{else}}Stable reference{{end}}</small></span>
           </div>
-          {{else if .Similarity}}
+          {{else if eq .Badge "score"}}
           <div class="search-score {{.ScoreTone}}" title="Semantic similarity to the query; this is match strength, not model certainty">
             <div class="search-score-value"><span>Match</span><strong>{{.Similarity}}%</strong></div>
             <meter min="0" max="100" value="{{.Similarity}}">{{.Similarity}}%</meter>
             <small>{{if .Lexical}}Text + semantic{{else}}Semantic{{end}}</small>
           </div>
-          {{else if .Lexical}}
+          {{else if eq .Badge "text"}}
           <div class="search-text-match" title="The query appears in this result">
             {{icon "search"}}<span><strong>Text match</strong><small>Keyword</small></span>
           </div>
           {{else}}
           <div class="search-related"><strong>Related</strong><small>Semantic</small></div>
           {{end}}
-        </div>
+        </div>{{end}}
       </article>
       {{end}}
     </section>{{range .Groups}}{{with .Capped}}
@@ -124,6 +134,7 @@
 {{else if .Query}}
     <div class="empty dotgrid search-empty"><span class="empty-ico">{{icon "search"}}</span>
       <div>Nothing matches &ldquo;{{.Query}}&rdquo;{{if .Chips}} with {{if gt (len .Chips) 1}}these filters{{else}}this filter{{end}}{{end}}.</div>
+      {{if .Suggestions}}<div class="search-suggest" data-seam-query>Did you mean {{range $i, $s := .Suggestions}}{{if $i}}{{if eq (len $.Data.Suggestions) 2}} or {{else}}, {{end}}{{end}}<a href="{{$s.Href}}">{{$s.Query}}</a>{{end}}?</div>{{end}}
       {{if .Chips}}<div class="search-chips" aria-label="Active filters" data-seam-query>
         {{range .Chips}}<a class="search-chip" href="{{.Href}}" aria-label="Remove the filter: {{.Label}}" title="Remove this filter"{{with .Accent}} data-search-kind="{{.}}"{{end}}>{{.Label}}{{icon "x"}}</a>{{end}}
         {{with .ClearHref}}<a class="search-chip-clear" href="{{.}}">Clear all filters</a>{{end}}

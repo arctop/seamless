@@ -403,20 +403,34 @@ func TestSearch_SemanticHitCarriesSimilarityPercent(t *testing.T) {
 }
 
 // A lexical-only hit has no vector distance: its row must omit the similarity
-// cell rather than render a zero.
+// cell rather than render a zero. While the semantic leg is on it says "Text
+// match"; with no embedder every row would, so no row does and the page says
+// "Keyword search only" once instead (TestFinderSearch_KeywordOnlyIsSaidOnce).
 func TestSearch_LexicalHitOmitsSimilarity(t *testing.T) {
-	db, mux := newConsole(t)
-	seedSearchMemory(t, db, "01MEM", "boot-race", "daemon health", "seam", "chroma body")
+	for name, build := range map[string]func(*testing.T) (*sql.DB, *http.ServeMux){
+		"no embedder":      newConsole,
+		"the semantic leg": func(t *testing.T) (*sql.DB, *http.ServeMux) { return newSemanticConsole(t, []float32{1, 0, 0}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, mux := build(t)
+			seedSearchMemory(t, db, "01MEM", "boot-race", "daemon health", "seam", "chroma body")
 
-	var data searchData
-	getJSON(t, mux, "/console/search?format=json&q=chroma&scope=memories", &data)
-	require.Len(t, data.Groups, 1)
-	require.Zero(t, data.Groups[0].Rows[0].Similarity)
+			var data searchData
+			getJSON(t, mux, "/console/search?format=json&q=chroma&scope=memories", &data)
+			require.Len(t, data.Groups, 1)
+			require.Zero(t, data.Groups[0].Rows[0].Similarity)
+			require.True(t, data.Groups[0].Rows[0].Lexical)
 
-	rr := getSearch(t, mux, "/console/search?q=chroma&scope=memories")
-	require.NotContains(t, rr.Body.String(), "semantic similarity",
-		"a lexical-only page must not render the similarity tooltip span")
-	require.Contains(t, rr.Body.String(), "Text match")
+			rr := getSearch(t, mux, "/console/search?q=chroma&scope=memories")
+			require.NotContains(t, rr.Body.String(), "semantic similarity",
+				"a lexical-only page must not render the similarity tooltip span")
+			if name == "no embedder" {
+				require.NotContains(t, rr.Body.String(), "Text match")
+				return
+			}
+			require.Contains(t, rr.Body.String(), "Text match")
+		})
+	}
 }
 
 func TestSortSearchRows(t *testing.T) {

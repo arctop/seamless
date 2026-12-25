@@ -361,7 +361,10 @@ func (s *Service) notesPage(ctx context.Context, lq libQuery, v noteView) (notes
 // goes through the request's handle, so a locked project's notes are absent
 // from all of it.
 func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now time.Time) (notesData, error) {
-	q := strings.ToLower(lq.Q)
+	filter, err := s.libFilterOf(ctx, lq.Q, core.ItemKindNote)
+	if err != nil {
+		return notesData{}, err
+	}
 	notes, err := store.ListNotes(ctx, s.db(ctx))
 	if err != nil {
 		return notesData{}, err
@@ -383,7 +386,7 @@ func (s *Service) notesPageAt(ctx context.Context, lq libQuery, v noteView, now 
 		// Each control counts what its own choice would show: the other
 		// filters applied, its own left open. A folded working copy counts
 		// nowhere but in the fold's line.
-		text, scope, fav := noteMatches(row, q, names[n.Project]), lq.inScope(n.Project), !lq.Fav || n.Favorite
+		text, scope, fav := noteMatches(row, filter, names[n.Project]), lq.inScope(n.Project), !lq.Fav || n.Favorite
 		plan := inSomePlan(n.Tags)
 		chip := (v.Tag == "" || slices.Contains(n.Tags, v.Tag)) && (!v.Plans || plan)
 		drawn := !row.Cache || v.Caches
@@ -601,23 +604,15 @@ func (s *Service) noteLibraryPage(w http.ResponseWriter, r *http.Request, d note
 	s.noteItemPage(w, r, d, lq, v)
 }
 
-// noteMatches reports whether a note row satisfies the ?q text filter (empty q
-// matches all): a case-insensitive substring of title, description, any tag,
-// or its project's slug or name (projectName).
-func noteMatches(row noteRow, q, projectName string) bool {
-	if q == "" {
-		return true
-	}
-	if strings.Contains(strings.ToLower(row.Title), q) ||
-		strings.Contains(strings.ToLower(row.Description), q) {
-		return true
-	}
-	for _, t := range row.Tags {
-		if strings.Contains(strings.ToLower(t), q) {
-			return true
-		}
-	}
-	return scopeMatches(row.Project, projectName, q)
+// noteMatches reports whether a note row satisfies the ?q text filter (an
+// empty one matches all): every word of it is part of the note's title,
+// description, a tag, or its project's slug or name (projectName), or is in
+// the note's indexed text (libFilter).
+func noteMatches(row noteRow, f libFilter, projectName string) bool {
+	fields := make([]string, 0, 4+len(row.Tags))
+	fields = append(fields, row.Title, row.Description)
+	fields = append(fields, row.Tags...)
+	return f.matches(row.ID, append(fields, scopeFields(row.Project, projectName)...)...)
 }
 
 // buildNoteGroups orders the project->notes map: global ("") first, then

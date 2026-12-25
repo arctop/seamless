@@ -1798,6 +1798,11 @@ docs-src/concepts/memory.md#triggers.
   results, never as an unfiltered query.
 - User text in `LIKE` goes through `escapeLikePrefix` (`\`, `%`, `_`, in that
   order, with `ESCAPE '\'`). Never LIKE-escape a value compared with `=`.
+- The console's finder (`store/search.go`) reads a query through `SearchWords`
+  and matches the work record per word: each word through `ftsQuery`, or
+  through LIKE over the row's own columns, so a row the FTS mirror never held
+  is still found. A new console search box uses `SearchWords` and those
+  helpers rather than a phrase LIKE.
 
 ### LLM degradation: remote vs local (`internal/llm`, `internal/retrieve`)
 

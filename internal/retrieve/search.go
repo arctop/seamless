@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/access"
+	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/llm"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -55,6 +57,19 @@ type SearchInput struct {
 	// fill a leg's depth: the caller's view is what keeps a project out of
 	// the legs themselves.
 	Exclude []string
+	// MemKind keeps the memories of one frontmatter kind (the console's kind
+	// chip). A note has no such kind, so it leaves the notes out. Like
+	// Projects it runs inside the candidate queries, before any cap.
+	MemKind string
+	// Tag keeps the memories and notes that carry the tag (the console's tag
+	// chip). The tagged items are ranked on their own, whole, the way the
+	// starred ones are, so no depth and no cap is taken by an untagged match.
+	// It needs PerKind.
+	//
+	// With MemKind, Tag or Projects set, Query may be empty: the items are then
+	// listed newest first (starred first under StarredFirst), not ranked, and
+	// their Source is "browse". That needs PerKind too.
+	Tag string
 }
 
 // Search finds memories and notes for a human searching the console. It shares
@@ -96,6 +111,9 @@ func (s *Service) Search(ctx context.Context, in SearchInput) ([]Hit, error) {
 	if in.Starred != store.StarredAny {
 		return nil, errors.New("retrieve.Search: Starred needs PerKind")
 	}
+	if in.Tag != "" {
+		return nil, errors.New("retrieve.Search: Tag needs PerKind")
+	}
 
 	acc, err := s.searchCandidates(ctx, in, scopeKinds(in.Scope), searchSourceDepth)
 	if err != nil {
@@ -111,31 +129,60 @@ func (s *Service) Search(ctx context.Context, in SearchInput) ([]Hit, error) {
 	return out, nil
 }
 
+// nameVote is the weight of a name hit's vote in the fusion: the same
+// reciprocal-rank vote a candidate leg gives, at this weight. A memory name or
+// a note slug that holds every word of the query says the item is about it,
+// so it counts; it counts for less than the text or the meaning of the item,
+// because a name is a few words and the leg behind it has no measure of how
+// well the rest of the item answers.
+const nameVote = 0.5
+
 // searchCandidates runs the identifier lane and both candidate legs over kinds
 // at depth, and fuses them into one accumulator.
 func (s *Service) searchCandidates(ctx context.Context, in SearchInput, kinds []string, depth int) (map[string]*fusedItem, error) {
-	identifierHits, err := store.SearchKnowledgeIdentifiersSince(ctx, s.db, in.Query, kinds, in.Projects, in.Since, depth)
+	identifierHits, err := store.SearchKnowledgeIdentifiersIn(ctx, s.db, in.Query, store.KnowledgeScope{
+		Kinds: kinds, Projects: in.Projects, MemKind: in.MemKind, Since: in.Since,
+	}, depth)
 	if err != nil {
 		return nil, err
 	}
 	// The console's search speaks for no bound session, and its kinds are
 	// knowledge alone (scopeKinds), so it searches as the project-less caller.
-	acc, err := s.candidates(ctx, in.Query, "", kinds, in.Projects, "", in.Since, depth, in.Semantic, "retrieve.Search")
+	acc, err := s.candidates(ctx, in.Query, "", kinds, in.Projects, in.MemKind, in.Since, depth, in.Semantic, "retrieve.Search")
 	if err != nil {
 		return nil, err
 	}
-	for i, hit := range identifierHits {
+	fuseIdentifiers(acc, identifierHits)
+	return acc, nil
+}
+
+// fuseIdentifiers adds the identifier lane's hits (in the store's order) to
+// acc. A promoted match -- a whole id, the start or the end of one, a whole
+// name or slug -- marks its item for the lane rankSearch puts first. A name
+// hit is no reference: it adds a vote to the item's fused score (nameVote), in
+// the order the store ranked the names, so it is a boost inside the relevance
+// order and nothing more.
+func fuseIdentifiers(acc map[string]*fusedItem, hits []store.KnowledgeIdentifierHit) {
+	named := 0
+	for i, hit := range hits {
 		f := acc[hit.ItemID]
 		if f == nil {
 			f = &fusedItem{kind: hit.Kind}
 			acc[hit.ItemID] = f
 		}
-		if f.identifierMatch == "" || store.IdentifierMatchPriority(hit.Match) < store.IdentifierMatchPriority(f.identifierMatch) {
+		if !hit.Match.Promoted() {
+			f.score += nameVote / float64(rrfK+named+1)
+			named++
+			if f.identifierMatch == "" {
+				f.identifierMatch = hit.Match
+			}
+			continue
+		}
+		if !f.identifierMatch.Promoted() || store.IdentifierMatchPriority(hit.Match) < store.IdentifierMatchPriority(f.identifierMatch) {
 			f.identifierMatch = hit.Match
 			f.identifierOrder = i
 		}
 	}
-	return acc, nil
 }
 
 // takeHits walks ordered (rankSearch's order) and keeps up to limit hits: a
@@ -167,9 +214,12 @@ func (s *Service) takeHits(ctx context.Context, ordered []string, acc map[string
 		if !ok || !access.Visible(ctx, h.Project) || slices.Contains(exclude, h.Project) {
 			continue
 		}
-		if f.identifierMatch != "" {
+		// IdentifierMatch carries a name hit too (store.IdentifierMatchIdentifier),
+		// so the caller can say the query is in the item's name; only a promoted
+		// match is an identifier lookup.
+		h.IdentifierMatch = f.identifierMatch
+		if f.identifierMatch.Promoted() {
 			h.Source = "identifier"
-			h.IdentifierMatch = f.identifierMatch
 		} else {
 			h.Source = fusedSource(f)
 		}
@@ -188,11 +238,15 @@ func (s *Service) takeHits(ctx context.Context, ordered []string, acc map[string
 //
 // The legs run at a depth of at least the kind's cap. That is what makes a
 // short count whole: a kind with fewer matches than its cap has all of them
-// inside every leg's depth -- all its lexical matches, and all its semantic
-// neighbors above the floor, since the cosine leg is ordered by similarity --
-// so the caller can tell "12" from "12 and the depth ran out". Without the
-// semantic leg the order is the identifier lane then the FTS rank, which a
-// depth of exactly the cap already decides.
+// inside every leg's depth -- all its lexical matches, all its name hits, and
+// all its semantic neighbors above the floor, since the cosine leg is ordered
+// by similarity -- so the caller can tell "12" from "12 and the depth ran
+// out".
+//
+// A kind reads one of three ways. With a Tag, its tagged items are a list
+// ranked whole (searchWithin), like the starred lane. With no Query, the
+// items the filters keep are listed newest first. Otherwise the candidate
+// legs rank it.
 func (s *Service) searchPerKind(ctx context.Context, in SearchInput, limit int) ([]Hit, error) {
 	run := s
 	if s.embedder != nil && in.Semantic {
@@ -201,34 +255,68 @@ func (s *Service) searchPerKind(ctx context.Context, in SearchInput, limit int) 
 		cp.embedder = &onceEmbedder{inner: s.embedder, slot: &cp.embedder}
 		run = &cp
 	}
+	in.Query = strings.TrimSpace(in.Query)
+	if in.Query == "" && in.MemKind == "" && in.Tag == "" && len(in.Projects) == 0 {
+		// Nothing to rank by and nothing to list: no hits, as an empty query
+		// always answered.
+		return nil, nil
+	}
 	var out []Hit
 	for _, kind := range scopeKinds(in.Scope) {
+		if in.MemKind != "" && kind != core.ItemKindMemory {
+			continue
+		}
 		kindLimit := limit
 		if n := in.PerKind[kind]; n > 0 {
 			kindLimit = n
+		}
+		listing := store.KnowledgeListing{
+			KnowledgeScope: store.KnowledgeScope{Projects: in.Projects, MemKind: in.MemKind, Since: in.Since},
+			Tag:            in.Tag, Exclude: in.Exclude,
 		}
 		var hits []Hit
 		var starred map[string]bool
 		if in.Starred != store.StarredAny {
 			var err error
-			if hits, starred, err = run.searchStarred(ctx, in, kind, kindLimit); err != nil {
+			if hits, starred, err = run.searchStarred(ctx, in, kind, listing, kindLimit); err != nil {
 				return nil, err
 			}
 		}
 		if in.Starred != store.StarredOnly && len(hits) < kindLimit {
-			depth := kindLimit
-			if in.Semantic {
-				depth = max(searchSourceDepth, kindLimit)
+			var (
+				rest []Hit
+				err  error
+			)
+			switch {
+			case in.Tag != "" || in.Query == "":
+				// A list of its own: the tagged items, ranked whole, or -- with no
+				// words to rank by -- the newest of what the filters keep. The
+				// starred lane already placed the starred ones.
+				scan := 0
+				if in.Tag == "" {
+					scan = kindLimit + len(starred)
+				}
+				var items []store.StarredItem
+				if items, err = store.ListKnowledge(ctx, s.db, kind, listing, scan); err != nil {
+					return nil, err
+				}
+				items = slices.DeleteFunc(items, func(it store.StarredItem) bool { return starred[it.ID] })
+				rest, err = run.searchWithin(ctx, in, kind, items, kindLimit-len(hits))
+			default:
+				depth := kindLimit
+				if in.Semantic {
+					depth = max(searchSourceDepth, kindLimit)
+				}
+				var acc map[string]*fusedItem
+				if acc, err = run.searchCandidates(ctx, in, []string{kind}, depth); err != nil {
+					return nil, err
+				}
+				// The starred lane already placed every starred item of this kind.
+				for id := range starred {
+					delete(acc, id)
+				}
+				rest, err = run.takeHits(ctx, rankSearch(acc), acc, kindLimit-len(hits), in.Exclude)
 			}
-			acc, err := run.searchCandidates(ctx, in, []string{kind}, depth)
-			if err != nil {
-				return nil, err
-			}
-			// The starred lane already placed every starred item of this kind.
-			for id := range starred {
-				delete(acc, id)
-			}
-			rest, err := run.takeHits(ctx, rankSearch(acc), acc, kindLimit-len(hits), in.Exclude)
 			if err != nil {
 				return nil, err
 			}
@@ -242,22 +330,51 @@ func (s *Service) searchPerKind(ctx context.Context, in SearchInput, limit int) 
 	return out, nil
 }
 
-// searchStarred ranks one kind's starred items alone: the same identifier
-// lane, lexical and semantic legs, and reciprocal-rank fusion as the full
-// search, over the starred set only, which is small enough to score whole --
-// so no depth can cut a starred match. It returns the hits (up to limit) and
-// every starred id of the kind, for the unstarred lane to leave out.
-func (s *Service) searchStarred(ctx context.Context, in SearchInput, kind string, limit int) ([]Hit, map[string]bool, error) {
-	items, err := store.StarredKnowledge(ctx, s.db, kind, in.Projects, in.Since)
+// searchStarred ranks one kind's starred items alone (searchWithin), so no
+// depth can cut a starred match. It returns the hits (up to limit) and every
+// starred id of the kind that listing keeps, for the unstarred lane to leave
+// out.
+func (s *Service) searchStarred(ctx context.Context, in SearchInput, kind string, listing store.KnowledgeListing, limit int) ([]Hit, map[string]bool, error) {
+	listing.Starred = store.StarredOnly
+	items, err := store.ListKnowledge(ctx, s.db, kind, listing, 0)
 	if err != nil || len(items) == 0 {
 		return nil, nil, err
 	}
 	starred := make(map[string]bool, len(items))
-	ids := make([]string, len(items))
-	for i, it := range items {
-		starred[it.ID], ids[i] = true, it.ID
+	for _, it := range items {
+		starred[it.ID] = true
 	}
-	acc := make(map[string]*fusedItem)
+	hits, err := s.searchWithin(ctx, in, kind, items, limit)
+	return hits, starred, err
+}
+
+// searchWithin ranks items -- one kind's, a list small enough to score whole
+// -- by the same identifier lane, name votes, lexical and semantic legs, and
+// reciprocal-rank fusion as the full search, and returns up to limit hits.
+// With no Query there is nothing to rank by: the hits are items in the order
+// given (the store lists newest first).
+func (s *Service) searchWithin(ctx context.Context, in SearchInput, kind string, items []store.StarredItem, limit int) ([]Hit, error) {
+	if len(items) == 0 || limit <= 0 {
+		return nil, nil
+	}
+	ids := make([]string, len(items))
+	acc := make(map[string]*fusedItem, len(items))
+	for i, it := range items {
+		ids[i] = it.ID
+	}
+	if in.Query == "" {
+		// Listed, not ranked: no leg ran, so there is no floor to apply and
+		// the source is the listing itself.
+		ids = ids[:min(len(ids), limit)]
+		for _, id := range ids {
+			acc[id] = &fusedItem{kind: kind}
+		}
+		hits, err := s.takeHits(ctx, ids, acc, limit, in.Exclude)
+		for i := range hits {
+			hits[i].Source = "browse"
+		}
+		return hits, err
+	}
 	entry := func(id string) *fusedItem {
 		f := acc[id]
 		if f == nil {
@@ -267,40 +384,9 @@ func (s *Service) searchStarred(ctx context.Context, in SearchInput, kind string
 		return f
 	}
 
-	// The identifier lane, in SearchKnowledgeIdentifiersSince's order:
-	// strongest match first, then newest.
-	type identified struct {
-		item  store.StarredItem
-		match store.IdentifierMatchKind
-	}
-	var named []identified
-	for _, it := range items {
-		m := store.IDIdentifierMatch(in.Query, it.ID)
-		if m == "" {
-			m = store.NaturalIdentifierMatch(in.Query, it.Identifier)
-		}
-		if m != "" {
-			named = append(named, identified{it, m})
-		}
-	}
-	sort.SliceStable(named, func(i, j int) bool {
-		pi, pj := store.IdentifierMatchPriority(named[i].match), store.IdentifierMatchPriority(named[j].match)
-		if pi != pj {
-			return pi < pj
-		}
-		if !named[i].item.Updated.Equal(named[j].item.Updated) {
-			return named[i].item.Updated.After(named[j].item.Updated)
-		}
-		return named[i].item.ID < named[j].item.ID
-	})
-	for i, n := range named {
-		f := entry(n.item.ID)
-		f.identifierMatch, f.identifierOrder = n.match, i
-	}
-
 	lexical, err := store.FTSSearchSnippetsWithin(ctx, s.db, in.Query, ids)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	for rank, h := range lexical {
 		f := entry(h.ItemID)
@@ -314,12 +400,12 @@ func (s *Service) searchStarred(ctx context.Context, in SearchInput, kind string
 	if in.Semantic && s.embedder != nil {
 		qvec, err := s.searchVector(ctx, in.Query)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if qvec != nil {
 			vecs, err := store.EmbeddingsFor(ctx, s.db, s.embedder.Model(), ids)
 			if err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 			type scored struct {
 				id  string
@@ -345,8 +431,10 @@ func (s *Service) searchStarred(ctx context.Context, in SearchInput, kind string
 		}
 	}
 
-	hits, err := s.takeHits(ctx, rankSearch(acc), acc, limit, in.Exclude)
-	return hits, starred, err
+	// The identifier lane, in SearchKnowledgeIdentifiersIn's order.
+	fuseIdentifiers(acc, store.RankKnowledgeIdentifiers(in.Query, items))
+
+	return s.takeHits(ctx, rankSearch(acc), acc, limit, in.Exclude)
 }
 
 // searchVector embeds the query for the starred lane under candidates'
@@ -394,11 +482,13 @@ func (e *onceEmbedder) Embed(ctx context.Context, text string) ([]float32, error
 	return e.vec, e.err
 }
 
-// rankSearch promotes stable-identifier matches ahead of the ordinary RRF
-// ordering. The identifier source already sorted exact ids, exact names/slugs,
-// id prefixes, and identifier substrings; its ordinal preserves deterministic
-// newest/id ordering within each tier. Non-identifier candidates retain the
-// exact score/id ordering used by Recall.
+// rankSearch promotes the identifier lane ahead of the fused relevance order.
+// The lane is the promoted matches alone -- a whole id, a whole name or slug,
+// the start or the end of an id -- and the store already ordered it; its
+// ordinal preserves the deterministic newest/id ordering within each tier.
+// Every other candidate, a name hit included, is ordered by its fused score
+// (the text and semantic legs, plus the name vote), then by id, as Recall
+// orders its own.
 func rankSearch(acc map[string]*fusedItem) []string {
 	ids := make([]string, 0, len(acc))
 	for id := range acc {
@@ -411,7 +501,7 @@ func rankSearch(acc map[string]*fusedItem) []string {
 		if pa != pb {
 			return pa < pb
 		}
-		if a.identifierMatch != "" && a.identifierOrder != b.identifierOrder {
+		if a.identifierMatch.Promoted() && a.identifierOrder != b.identifierOrder {
 			return a.identifierOrder < b.identifierOrder
 		}
 		if a.score != b.score {
@@ -421,3 +511,8 @@ func rankSearch(acc map[string]*fusedItem) []string {
 	})
 	return ids
 }
+
+// Semantic reports whether this service can match by meaning: an embedder is
+// configured. Without one every search is by keyword alone, which the console
+// says once under its search box instead of on every row.
+func (s *Service) Semantic() bool { return s.embedder != nil }
