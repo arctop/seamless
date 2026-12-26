@@ -1398,6 +1398,7 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, rd searchRe
 		}
 		stamps := s.stampsByID(ctx, core.ItemKindSession, ids)
 		words := store.SearchWords(rd.Text)
+		var unlined []string // found by the words, with no line of findings to show
 		for _, sess := range sessions {
 			row := searchRow{
 				Kind: "session", ID: sess.ID, Title: sess.Name, Project: sess.ProjectSlug,
@@ -1411,8 +1412,32 @@ func (s *Service) searchGroups(ctx context.Context, data searchData, rd searchRe
 			// is here, where the row would only say "completed".
 			if line := matchedLine(sess.Findings, words); line != "" {
 				row.SnippetHTML = highlightSnippet(line)
+			} else if len(words) > 0 && row.MatchKind == "" {
+				unlined = append(unlined, sess.ID)
 			}
 			rows = append(rows, row)
+		}
+		// A session the index found through a stem ("deploys" for "deploy")
+		// has no line that holds the word as typed: the index's own snippet
+		// says why it is here, unless it is the name the row already shows.
+		// A failed read costs those rows their text, never the results.
+		if len(unlined) > 0 {
+			hits, serr := store.FTSSearchSnippetsWithin(ctx, s.db(ctx), rd.Text, unlined)
+			if serr != nil {
+				s.logger.Warn("console: session search snippets", "error", serr)
+			}
+			stemmed := make(map[string]string, len(hits))
+			for _, h := range hits {
+				stemmed[h.ItemID] = h.Snippet
+			}
+			unmark := strings.NewReplacer(store.SnippetStartMark, "", store.SnippetEndMark, "")
+			for i := range rows {
+				snippet := stemmed[rows[i].ID]
+				if snippet == "" || rows[i].SnippetHTML != "" || unmark.Replace(snippet) == rows[i].Title {
+					continue
+				}
+				rows[i].SnippetHTML = highlightSnippet(snippet)
+			}
 		}
 		add("sessions", "Sessions", "sessions", rows, sessionLimit)
 	}
@@ -1450,7 +1475,8 @@ const searchLineMax = 180
 // highlightSnippet turns into <mark>, or "" when no line holds any. It is raw
 // item text: the caller escapes it. A long line is cut to a window around its
 // first occurrence. The words match as typed, in any case: a row found only
-// through a stem ("deploys" for "deploy") has no line to show.
+// through a stem ("deploys" for "deploy") has no such line, and the caller
+// asks the index for its snippet instead.
 func matchedLine(text string, words []string) string {
 	if len(words) == 0 || strings.TrimSpace(text) == "" {
 		return ""

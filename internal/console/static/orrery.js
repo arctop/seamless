@@ -1617,8 +1617,9 @@
 
     function mat(role, hue, grey, alpha) {
       var accent = pal[hue] || pal.brand, c, e = [0, 0, 0], emit = 0, gloss = 0.4, rim = pal.dark ? 0.35 : 0.15, flat = 0, a = alpha;
-      var body = pal.dark ? O.rgbMix(pal.s3, pal.ink, 0.08) : O.rgbMix(pal.surface, pal.s2, 0.5);
-      var metal = pal.dark ? O.rgbMix(pal.s3, pal.muted, 0.32) : O.rgbMix(pal.s3, pal.muted, 0.18);
+      // Light: a mid tone, or the lit faces clip to white on the white deck.
+      var body = pal.dark ? O.rgbMix(pal.s3, pal.ink, 0.08) : O.rgbMix(pal.s3, pal.muted, 0.42);
+      var metal = pal.dark ? O.rgbMix(pal.s3, pal.muted, 0.32) : O.rgbMix(pal.s3, pal.muted, 0.62);
       if (role === 'body') { c = body; gloss = 0.5; }
       else if (role === 'metal' || role === 'metalFlat') { c = metal; gloss = 0.75; flat = role === 'metalFlat' ? 1 : 0; }
       else if (role === 'accent') {
@@ -1852,7 +1853,7 @@
   // selected and hovered ones always show). Hidden labels stay reachable
   // from the parts index under the view.
   Scene.prototype._placeLabels = function (m, W, H) {
-    var self = this, zoomed = this.cam.dist < 40, list = [];
+    var self = this, list = [];
     this.parts.forEach(function (n) {
       var b = n.label;
       if (!b) return;
@@ -1878,8 +1879,7 @@
       placed.push([x0, y0, x1, y1]);
       b.style.visibility = '';
       b.style.transform = 'translate(' + Math.round(it.s.x) + 'px,' + Math.round(it.s.y) + 'px) translate(-50%,-100%)';
-      var depth = O.clamp((it.s.w - 20) / 100, 0, 1);
-      b.style.opacity = it.pri ? String(O.mix(1, zoomed ? 0.88 : 0.72, depth)) : '1';
+      // No fade with depth: at 72% a label read under 4.5:1.
       b.style.zIndex = String(1000 - Math.round(it.s.w));
     });
   };

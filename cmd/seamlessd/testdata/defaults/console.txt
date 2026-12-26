@@ -5326,7 +5326,7 @@
       <span class="gardener-contract-copy">A proposal changes nothing until it is applied. You and your agents may apply one, and the decision history shows who did. None applies automatically. <a href="/console/settings?s=gardener#settings-gardener">Settings &rsaquo; Gardener</a></span>
     </p>
     
-    <p class="gardener-ask-off"><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg> Asking for a cleanup in words needs a chat model. <a href="/console/settings">Settings</a></p>
+    <p class="gardener-ask-off"><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg> Asking for a cleanup in words needs a chat model.</p>
     
   </div>
 
@@ -8066,14 +8066,14 @@ Wave one is the staging ... </div>
       </div>
     </article>
 
-    <article class="retrieval-panel retrieval-deadweight-panel healthy">
+    <article class="retrieval-panel retrieval-deadweight-panel quiet">
       <header class="retrieval-panel-head">
-        <span class="retrieval-panel-icon ok"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <span class="retrieval-panel-icon"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
         <div><span>Exposure without demand</span><h3>No dead weight</h3></div>
         <small>every briefed memory earned demand</small>
       </header>
       
-      <div class="retrieval-healthy-state"><span class="retrieval-healthy-mark"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><strong>Everything briefings push has been pulled.</strong><p>No memory surfaced in this window went 30 days without a recall hit, prompt match, or read.</p></div>
+      <p class="retrieval-quiet"><strong>Everything briefings push has been pulled.</strong> No memory surfaced in this window went 30 days without a recall hit, prompt match, or read.</p>
       
     </article>
   </section>

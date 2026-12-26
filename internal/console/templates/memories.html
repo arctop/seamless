@@ -32,6 +32,8 @@
   <div class="lib-flags" data-seam-query>
     <a class="lib-flag{{if .FavLink.On}} on{{end}}" href="{{.FavLink.Href}}" title="{{if .FavLink.On}}Show every memory again{{else}}Show only starred memories{{end}}">{{icon "star"}}Starred{{with .FavLink.Count}}<span class="n">{{.}}</span>{{end}}</a>
     {{if $.Level.AtLeast "standard"}}<a class="lib-flag{{if .NeverLink.On}} on{{end}}" href="{{.NeverLink.Href}}" title="{{if .NeverLink.On}}Show every memory again{{else}}Show only memories that have never reached an agent's context{{end}}">{{icon "eye-off"}}Never surfaced{{with .NeverLink.Count}}<span class="n">{{.}}</span>{{end}}</a>{{end}}
+    {{- if or .StaleLink.On .StaleLink.Count}}
+    <a class="lib-flag{{if .StaleLink.On}} on{{end}}" href="{{.StaleLink.Href}}" title="{{if .StaleLink.On}}Show every memory again{{else}}Show only memories going stale: {{.StaleLink.Title}}{{end}}">{{icon "timer"}}{{.StaleLink.Label}}{{with .StaleLink.Count}}<span class="n">{{.}}</span>{{end}}</a>{{end}}
   </div>
   <details class="menu sort-menu">
     <summary class="menu-btn" aria-label="Sort: {{sortLabel .Sort}}">{{icon "arrow-up-down"}}<span class="menu-k">Sort</span><strong>{{sortLabel .Sort}}</strong>{{icon "chevron-down"}}</summary>
@@ -142,7 +144,7 @@
         <button class="star{{if .Favorite}} on{{end}}" type="submit" aria-pressed="{{if .Favorite}}true{{else}}false{{end}}" title="{{if .Favorite}}Unstar{{else}}Star{{end}} this memory">{{icon "star"}}</button>
       </form>
     </h2>
-    {{if .Description}}<p class="reader-desc">{{.Description}}</p>{{end}}
+    {{with .Lead}}<p class="reader-desc">{{.}}</p>{{end}}
     <div class="mv2-facts">
       {{template "memory-utility" .}}
       {{template "memory-surfaced-chip" .}}

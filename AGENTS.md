@@ -2682,9 +2682,9 @@ A list screen is built from the list kit (UX 43, `console.css`'s "Board,
 Warrants and Families on one kit" section) rather than from classes of its
 own: `.kit-page` holds the `.mv2-bar` head and one `.kit-sec` card per
 section; a card is a `.kit-head` (an `h2` with its icon, a `.kit-gloss`, and a
-`.kit-count` or a control at the end) over `.kit-rows` of `.kit-row` (a
-`.kit-ico` tile, `.kit-main` with `.kit-title`, `.kit-sub` and `.kit-chips`,
-and `.kit-end` for badges, the time and the row's action), with `.kit-empty`
+`.kit-count` or a control at the end) over `.kit-rows` of `.kit-row`
+(`.kit-main` with `.kit-title` and `.kit-sub`, and `.kit-end` for badges, the
+time and the row's action), with `.kit-empty`
 for an empty section and `.kit-add` for an "add one" form at the card's foot.
 Its controls are `.kit-select`, `.kit-input`, a labeled `.kit-filter` and the
 `.kit-check` pill; a choice of two or three is a `.set-seg`, never a select.

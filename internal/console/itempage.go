@@ -222,7 +222,7 @@ func (s *Service) memoryItemPage(w http.ResponseWriter, r *http.Request, d memor
 	sel.QS = qs
 	active := d.Status == "active"
 	page := &itemPage{
-		Kind: "memory", ID: d.ID, Title: d.Name, Mono: true, Lead: d.Description,
+		Kind: "memory", ID: d.ID, Title: d.Name, Mono: true, Lead: d.Lead(),
 		Star: itemStar{Action: "/console/favorites/memory/" + d.ID, Next: memoriesListPath + "/" + d.ID + qs,
 			On: d.Favorite, Noun: "memory"},
 	}

@@ -65,7 +65,7 @@ func (s *Service) noteItemPage(w http.ResponseWriter, r *http.Request, d noteDet
 	}
 	sel := s.noteReaderOf(ctx, d, lq)
 	page := &itemPage{
-		Kind: "note", ID: d.ID, Title: d.Title, Lead: d.Description,
+		Kind: "note", ID: d.ID, Title: d.Title, Lead: d.Lead(),
 		Star: itemStar{Action: "/console/favorites/note/" + d.ID, Next: notesListPath + "/" + d.ID + qs,
 			On: d.Favorite, Noun: "note"},
 	}

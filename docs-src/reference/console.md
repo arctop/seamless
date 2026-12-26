@@ -424,8 +424,8 @@ list or a project's tabs does the same. A project link still opens the project.
   opens that item in it, a step that Back takes back.
 - The address carries `#peek=` and the item, so a reload opens the panel
   again.
-- An action inside it (**Mark done**, the star, **Archive** and the rest)
-  applies there: its message shows, and the panel shows the item as it is
+- An action inside it (**Mark done**, the star on a memory, a note or a
+  task, **Archive** and the rest) applies there: its message shows, and the panel shows the item as it is
   now, or closes when the item is gone (a deleted note). The page behind
   catches up through its live refresh.
 - A `Cmd`/`Ctrl`-click, a middle click, or a link from outside the console (an
@@ -861,7 +861,10 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   to light only the matches (name, description, tag, project, or kind) and list
   them, with the arrow keys and Enter to step through; click a ring, the going-
   stale line, a project, or a kind chip to filter the same way, and point at one
-  to preview it. When an injection or a read lands on the live stream, each
+  to preview it. The list shows the first 80 matches; with the going-stale
+  line chosen it links to the same memories in [Memories](#memories)
+  (`?stale=1`, with the project and the one kind chosen beside it), where
+  every one is listed. When an injection or a read lands on the live stream, each
   memory it names sends a beam into the core, and the refresh that follows
   glides the star to its new ring; a newly written memory appears with a flare.
   A star keeps its place while its project and ring are unchanged, and the rings
@@ -1918,7 +1921,8 @@ Every item reads the same way:
     and opens those reports;
   - a note: **On this page** (its h2 and h3 headings as links, once there are
     two), the plans it is **part of** with their progress, more notes in its
-    project (its working copies left out, as on the list), and its file path;
+    project (its working copies left out, as on the list), and its file path.
+    Beside the body, this column stays in view while a long note scrolls;
   - a task: its plan as a small card with every step and this one marked,
     what it depends on and what it blocks. Its history and earlier versions
     follow the body;
@@ -1969,8 +1973,10 @@ surfaced". A memory written by a restricted local account says so on its row.
 
 The bar holds the project switcher, the text filter (`/` focuses it),
 **Starred**, **Never surfaced** (memories that have never reached an agent's
-context, from the Standard level), **Sort**, and **N archived and
-superseded**. Under it the kind chips filter by kind: **All kinds**, then each
+context, from the Standard level), **Going stale** (memories with no update
+and no read, that reached no agent, within the staleness horizon: the
+knowledge sky's going-stale count; drawn while there is one), **Sort**, and
+**N archived and superseded**. Under it the kind chips filter by kind: **All kinds**, then each
 kind with a match. The filters combine, and every chip, toggle and switcher
 row counts what choosing it would show, the other filters applied. The text
 box reads its words the way [Search](#search) does, in any order: a memory is
@@ -2002,13 +2008,14 @@ lock and no count, and links to its unlock page. Without script the switcher
 is a plain menu of the same links.
 
 The whole state is in the URL: `?sort=`, `?kind=`, `?project=` (a slug, or
-`global`), `?fav=1`, `?surfaced=never`, `?q=`, `?status=inactive` and
-`?show=`. A value the screen cannot read is a 400 naming the values it takes.
+`global`), `?fav=1`, `?surfaced=never`, `?stale=1`, `?q=`, `?status=inactive`
+and `?show=`. A value the screen cannot read is a 400 naming the values it takes.
 `?group=project`, from the list before, is still read and kept on links, and
 changes nothing: choosing a project replaces it. Each row's link carries the
 list's state (`?sort=recent` on the default list), so the memory's page places
-it in this list and its `k` / `j` walk it; a new filter, sort or project
-starts again at the first 50 rows. Starring, archiving and restoring on the
+it in this list and its `k` / `j` walk it (a row of the going-stale list
+carries none, and its memory's page places it in its project and kind); a new
+filter, sort or project starts again at the first 50 rows. Starring, archiving and restoring on the
 memory's page return to that page with the list's state kept. `?format=json`
 answers every match, unpaged, in project and kind groups with the archived and
 superseded ones beside them, whatever the page draws.
@@ -2726,8 +2733,11 @@ proposal (its chip reads **Agents may apply** or **Only you apply**, the
 Settings switch's own words, or **Some apply automatically**) and which kinds
 apply automatically, with a link to **Settings ›
 Gardener**, and **Ask for a cleanup** is a button that unfolds the ask box
-(with no chat model configured it is one line pointing at Settings); the queue
-follows, as a rail of proposals beside the reader. From the Standard level,
+(with no chat model configured it is one line saying so); the queue
+follows, as a rail of proposals beside the reader. The head counts the whole
+queue (pending, asked by you, background) whatever the filters show, and the
+reader's decision bar (Dismiss, Hide forever, Apply) stays at the foot of the
+window while the evidence scrolls. From the Standard level,
 **Type** (All, Split plans, Errors & gaps, Memory cleanup, Plan settlements,
 Task cleanup, Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
 narrow the rail. The

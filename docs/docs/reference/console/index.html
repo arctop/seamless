@@ -1167,8 +1167,8 @@ and focus goes back to the link that opened it. A link inside the panel
 opens that item in it, a step that Back takes back.</li>
 <li>The address carries <code>#peek=</code> and the item, so a reload opens the panel
 again.</li>
-<li>An action inside it (<strong>Mark done</strong>, the star, <strong>Archive</strong> and the rest)
-applies there: its message shows, and the panel shows the item as it is
+<li>An action inside it (<strong>Mark done</strong>, the star on a memory, a note or a
+task, <strong>Archive</strong> and the rest) applies there: its message shows, and the panel shows the item as it is
 now, or closes when the item is gone (a deleted note). The page behind
 catches up through its live refresh.</li>
 <li>A <code>Cmd</code>/<code>Ctrl</code>-click, a middle click, or a link from outside the console (an
@@ -2018,7 +2018,10 @@ a link to open it; double-click to open it directly. Type in <strong>Find a memo
 to light only the matches (name, description, tag, project, or kind) and list
 them, with the arrow keys and Enter to step through; click a ring, the going-
 stale line, a project, or a kind chip to filter the same way, and point at one
-to preview it. When an injection or a read lands on the live stream, each
+to preview it. The list shows the first 80 matches; with the going-stale
+line chosen it links to the same memories in <a href="#memories">Memories</a>
+(<code>?stale=1</code>, with the project and the one kind chosen beside it), where
+every one is listed. When an injection or a read lands on the live stream, each
 memory it names sends a beam into the core, and the refresh that follows
 glides the star to its new ring; a newly written memory appears with a flare.
 A star keeps its place while its project and ring are unchanged, and the rings
@@ -3138,7 +3141,8 @@ reports&quot;, the Mishaps page's count for it), with no band and no change,
 and opens those reports;</li>
 <li>a note: <strong>On this page</strong> (its h2 and h3 headings as links, once there are
 two), the plans it is <strong>part of</strong> with their progress, more notes in its
-project (its working copies left out, as on the list), and its file path;</li>
+project (its working copies left out, as on the list), and its file path.
+Beside the body, this column stays in view while a long note scrolls;</li>
 <li>a task: its plan as a small card with every step and this one marked,
 what it depends on and what it blocks. Its history and earlier versions
 follow the body;</li>
@@ -3185,8 +3189,10 @@ since it changed, and, from the Standard level, &quot;surfaced 43×&quot; or &qu
 surfaced&quot;. A memory written by a restricted local account says so on its row.</p>
 <p>The bar holds the project switcher, the text filter (<code>/</code> focuses it),
 <strong>Starred</strong>, <strong>Never surfaced</strong> (memories that have never reached an agent's
-context, from the Standard level), <strong>Sort</strong>, and <strong>N archived and
-superseded</strong>. Under it the kind chips filter by kind: <strong>All kinds</strong>, then each
+context, from the Standard level), <strong>Going stale</strong> (memories with no update
+and no read, that reached no agent, within the staleness horizon: the
+knowledge sky's going-stale count; drawn while there is one), <strong>Sort</strong>, and
+<strong>N archived and superseded</strong>. Under it the kind chips filter by kind: <strong>All kinds</strong>, then each
 kind with a match. The filters combine, and every chip, toggle and switcher
 row counts what choosing it would show, the other filters applied. The text
 box reads its words the way <a href="#search">Search</a> does, in any order: a memory is
@@ -3215,13 +3221,14 @@ projects. A locked project this browser has not unlocked is listed with a
 lock and no count, and links to its unlock page. Without script the switcher
 is a plain menu of the same links.</p>
 <p>The whole state is in the URL: <code>?sort=</code>, <code>?kind=</code>, <code>?project=</code> (a slug, or
-<code>global</code>), <code>?fav=1</code>, <code>?surfaced=never</code>, <code>?q=</code>, <code>?status=inactive</code> and
-<code>?show=</code>. A value the screen cannot read is a 400 naming the values it takes.
+<code>global</code>), <code>?fav=1</code>, <code>?surfaced=never</code>, <code>?stale=1</code>, <code>?q=</code>, <code>?status=inactive</code>
+and <code>?show=</code>. A value the screen cannot read is a 400 naming the values it takes.
 <code>?group=project</code>, from the list before, is still read and kept on links, and
 changes nothing: choosing a project replaces it. Each row's link carries the
 list's state (<code>?sort=recent</code> on the default list), so the memory's page places
-it in this list and its <code>k</code> / <code>j</code> walk it; a new filter, sort or project
-starts again at the first 50 rows. Starring, archiving and restoring on the
+it in this list and its <code>k</code> / <code>j</code> walk it (a row of the going-stale list
+carries none, and its memory's page places it in its project and kind); a new
+filter, sort or project starts again at the first 50 rows. Starring, archiving and restoring on the
 memory's page return to that page with the list's state kept. <code>?format=json</code>
 answers every match, unpaged, in project and kind groups with the archived and
 superseded ones beside them, whatever the page draws.</p>
@@ -3920,8 +3927,11 @@ proposal (its chip reads <strong>Agents may apply</strong> or <strong>Only you a
 Settings switch's own words, or <strong>Some apply automatically</strong>) and which kinds
 apply automatically, with a link to <strong>Settings ›
 Gardener</strong>, and <strong>Ask for a cleanup</strong> is a button that unfolds the ask box
-(with no chat model configured it is one line pointing at Settings); the queue
-follows, as a rail of proposals beside the reader. From the Standard level,
+(with no chat model configured it is one line saying so); the queue
+follows, as a rail of proposals beside the reader. The head counts the whole
+queue (pending, asked by you, background) whatever the filters show, and the
+reader's decision bar (Dismiss, Hide forever, Apply) stays at the foot of the
+window while the evidence scrolls. From the Standard level,
 <strong>Type</strong> (All, Split plans, Errors &amp; gaps, Memory cleanup, Plan settlements,
 Task cleanup, Digests: <code>?group=</code>) and <strong>Source</strong> (All, Asked by you, Background: <code>?src=</code>)
 narrow the rail. The
