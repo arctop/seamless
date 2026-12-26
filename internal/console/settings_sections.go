@@ -276,12 +276,24 @@ func setupState(short, full string, emb embeddingsPanel) sectionState {
 	return st
 }
 
+// gardenerWhoApplies names who may apply a gardener proposal, in the words of
+// the switch that decides it (Settings > Gardener, "Agents may apply
+// proposals"). The state has one name wherever a chip says it: the Gardener
+// screen's chip (gardenerContract), the Settings menu's (gardenerState) and
+// Your setup's row (SetupGardener, in that row's lower case).
+func gardenerWhoApplies(sw gardenerSwitches) string {
+	if sw.AgentsMayApply {
+		return "Agents may apply"
+	}
+	return "Only you apply"
+}
+
 // gardenerState is the Gardener section's chip: what the gardener may change
 // without the owner. Switches that could not be read come first (agents are
 // barred meanwhile), then suggestions off (no pass proposes anything, so the
 // switches decide nothing), then the kinds that apply by themselves ("2 of 4
-// automatic", accent, as Features' "on" count is), then agents barred ("Only
-// you decide"), else "Proposes only", the Gardener screen's own words for it.
+// automatic", accent, as Features' "on" count is), else who may apply a
+// proposal (gardenerWhoApplies), the Gardener screen's own words for it.
 func gardenerState(cfg config.Gardener, sw gardenerSwitches) sectionState {
 	switch {
 	case sw.ReadFailed:
@@ -292,10 +304,8 @@ func gardenerState(cfg config.Gardener, sw gardenerSwitches) sectionState {
 			Why: "gardener.enabled is false, so no pass proposes anything."}
 	case len(sw.AutoApply) > 0:
 		return sectionState{Word: fmt.Sprintf("%d of %d automatic", len(sw.AutoApply), len(gardener.AutoSafeKinds())), Tone: "accent"}
-	case !sw.AgentsMayApply:
-		return sectionState{Word: "Only you decide", Tone: "quiet"}
 	}
-	return sectionState{Word: "Proposes only", Tone: "quiet"}
+	return sectionState{Word: gardenerWhoApplies(sw), Tone: "quiet"}
 }
 
 // briefingState names the preset the briefing in force equals, else Custom.

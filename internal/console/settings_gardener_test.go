@@ -333,7 +333,7 @@ func TestAaSettingsGardener_Renders(t *testing.T) {
 		require.Contains(t, page, `<input type="checkbox" role="switch" name="auto" value="`+k+`" aria-labelledby="gs-auto-`+k+`">`, k)
 	}
 	require.Equal(t, len(gardener.AutoSafeKinds()), strings.Count(page, `name="auto" value=`))
-	require.Contains(t, get("setup"), `<span class="badge compact quiet">agents apply</span>`)
+	require.Contains(t, get("setup"), `<span class="badge compact quiet">agents may apply</span>`)
 	require.NotContains(t, get("setup"), "by themselves</span>", "nothing applies by itself")
 
 	ctx := context.Background()

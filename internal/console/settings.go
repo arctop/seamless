@@ -333,7 +333,7 @@ func (s *Service) settingsLevelReset(w http.ResponseWriter, r *http.Request) {
 	}
 	after := s.baseLevel
 	s.recordLevelChange(ctx, before.Level, after, true)
-	http.Redirect(w, r, redirectAfterLevelChange(screenRegistry(), after, levelReturn(r).RequestURI()), http.StatusSeeOther)
+	http.Redirect(w, r, redirectAfterLevelReset(screenRegistry(), before.Level, after, levelReturn(r).RequestURI()), http.StatusSeeOther)
 }
 
 // settingsLevelWelcome dismisses the Home welcome card without changing the

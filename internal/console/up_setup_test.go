@@ -75,7 +75,7 @@ func TestUpSetup_OneCardOfRows(t *testing.T) {
 	require.Contains(t, sec, `<span class="badge compact warn">keywords only</span>`)
 	require.Contains(t, sec, "Add an OpenAI key (or point Ollama at a local model) in the config file, then restart.", "the fix, in a hint")
 	require.NotContains(t, sec, "api_key is empty", "the daemon's error stays in its log")
-	require.Contains(t, sec, `<span class="badge compact quiet">agents apply</span>`)
+	require.Contains(t, sec, `<span class="badge compact quiet">agents may apply</span>`)
 	require.Contains(t, sec, "The gardener suggests cleanups every 60 minutes.")
 	require.Contains(t, sec, "as its own account, <span class=\"mono\">_seamless</span>")
 	require.Contains(t, sec, "<span>None yet</span>")

@@ -667,6 +667,8 @@ What each level shows, generated from the console's own registries:
 | **Overview: the observation window** | - | shown | shown |
 | **Overview: the vitals** | - | shown | shown |
 | **Overview: the projects table and the knowledge rail** | - | shown | shown |
+| **Projects: knowledge reach, the Reach sort and the Reach window** | - | shown | shown |
+| **Projects: the links to the Context screen** | - | - | shown |
 | **Sessions: the Retained filter** | - | shown | shown |
 | **Sessions: the Sort menu** | - | shown | shown |
 | **Sessions: a session's review signals** | - | shown | shown |
@@ -1572,7 +1574,10 @@ every plan with a step open, the rest stalled), then the knowledge base and
 its reach, judged against its 55% target over the **Reach window** the header
 picks (`?w=`). A locked project's memories count in the knowledge base, which
 says how many, but not in the reach, which reads only what is outside locked
-projects.
+projects. Reach is drawn from the Standard level up: at Basic the board has no
+reach tile, no Reach sort or window, and no reach figure on a band or a row,
+whose last figure is then its memory count. The sort and the window still
+answer by URL, and the JSON is the same at every level.
 
 Each project is one compact row: its name, with its star and badges
 (isolation, a lock, live agents, and what needs attention), a work line in the
@@ -1607,8 +1612,10 @@ the Activity view, Recent puts starred projects first, then those with a live
 agent, then the most recent.
 
 The global (`""`) scope is not a project, so no view lists it. It is one line
-under the summary tiles, "Shared context: N memories, N notes, reach N%",
-linking to [Context](#context).
+under the summary tiles, "Shared context: N memories, N notes, reach N%"
+(without the reach at Basic). At Advanced, where the [Context](#context)
+screen is offered, the line links to it and the header has a **Context**
+button; below Advanced the line is plain text and the button is not drawn.
 
 Under `peer_auth`, a locked project this browser has not unlocked is a row in
 the same bands, sorted with the others, with a lock badge: its name, its
@@ -2784,7 +2791,9 @@ Split batches are grouped by plan and reviewed together, setup card first, with
 **Apply whole plan** and **Dismiss all N**.
 
 Under the head and its status line (below), one line says who may apply a
-proposal and which kinds apply automatically, with a link to **Settings ›
+proposal (its chip reads **Agents may apply** or **Only you apply**, the
+Settings switch's own words, or **Some apply automatically**) and which kinds
+apply automatically, with a link to **Settings ›
 Gardener**, and **Ask for a cleanup** is a button that unfolds the ask box
 (with no chat model configured it is one line pointing at Settings); the queue
 follows, as a rail of proposals beside the reader. From the Standard level,
@@ -3374,7 +3383,9 @@ carries out once you approve it: the `warrant_request`, `warrant_withdraw`,
 `warrant_list`, `warrant_claim`, `warrant_receipt` and `warrant_catalog` MCP
 tools and the [`seam warrant`](https://thereisnospoon.org/docs/reference/cli-seam/#seam_warrant_request)
 commands. It needs peer_auth: every requester and executor is an OS account the
-socket names, so with peer_auth off nothing registers and its row says so. With
+socket names, so with peer_auth off nothing registers and its row says so, in
+the [Privacy](#privacy) screen's words for peer_auth, **Needs Seamless in its
+own account**, with a link to [the guide](https://thereisnospoon.org/docs/guides/peer-auth/). With
 peer_auth on, the tools are registered and answer only while it is on; an
 executor's connection is offered those tools and no other. You sign, decline and
 revoke warrants on the [Warrants](#warrants) screen, and Approvers offers
@@ -3447,7 +3458,7 @@ to the section that changes it:
   row links to [Knowledge engine](#knowledge-engine);
 - **Backups**, where a backup service runs: the Backups section's state chip,
   how often they run and how many are kept, and a link to [Backups](#backups);
-- **Gardener**: **agents apply** or **only you apply**, how many kinds apply by
+- **Gardener**: **agents may apply** or **only you apply**, how many kinds apply by
   themselves, and **suggestions off** while its passes are off - its cadence in
   a hint - with a link to the Gardener section.
 
@@ -3676,9 +3687,11 @@ with no restart.
   then a restart.
 
 The section's sub-nav state says what the gardener may change without you:
-**Proposes only**, **Only you decide** (agents may not apply), **2 of 4
+**Agents may apply**, **Only you apply** (agents may not), **2 of 4
 automatic**, **Suggestions off**, or **Unreadable** (amber) while the stored
-switches cannot be read. An old link to the switches' place in Knowledge
+switches cannot be read. Who may apply has one name wherever a chip says it:
+here, on the [Gardener](#gardener) screen's own line, and on **Your setup**.
+An old link to the switches' place in Knowledge
 engine (`?s=engine#settings-gardener`) opens this section. **Your setup**
 shows both as chips, with a link to this section.
 

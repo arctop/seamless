@@ -282,7 +282,7 @@ func TestOverview_AdvancedKeepsTheAnalyticsAndAQuietHealthLine(t *testing.T) {
 	}
 	require.NotContains(t, body, "ov-health lead")
 	require.Contains(t, body, "semantic recall off")
-	require.Contains(t, body, `title="Recall is keyword-only: api_key is empty"`)
+	require.Contains(t, body, `title="`+embedOffFix+`"`)
 	require.Less(t, strings.Index(body, `class="ov2-vitals"`), strings.Index(body, "ov-health quiet"))
 }
 

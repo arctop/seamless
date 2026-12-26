@@ -95,6 +95,10 @@ type projectRowVM struct {
 	Surfaced  int
 	Active    int
 	HasReach  bool // the project has >=1 active memory (a reach denominator)
+	// ShowReach says the row draws its reach: the page's level gate
+	// (projectsShowReach), carried here because the row's template sees only
+	// the row. Without it the row's last figure is its memory count alone.
+	ShowReach bool `json:"-"`
 	// LastActive is the project's last activity: its latest session update or
 	// task change, whichever is later. A locked row's is the tally's latest
 	// session start or end.
@@ -138,6 +142,7 @@ type projectGroupVM struct {
 	TokensTotal  int
 	ReachRate    int
 	HasReach     bool
+	ShowReach    bool `json:"-"` // the band's head draws its reach (projectsShowReach)
 	Unregistered int
 }
 
@@ -282,6 +287,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		Group: group, Sort: sortKey, Query: query, Show: show,
 		Window: win.Key, WindowLabel: win.Label, Windows: windowOptions(win.Key),
 	}
+	showReach := projectsShowReach(s.consoleLevel(ctx).Level)
 	vmBySlug := make(map[string]projectRowVM, len(board))
 	var rows []projectRowVM // every project row the filter keeps, locked ones included
 	count := func(vm projectRowVM) {
@@ -310,6 +316,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 	for _, b := range board {
 		p := meta[b.Project]
 		vm := newProjectRowVM(b, p, isParent[b.Project])
+		vm.ShowReach = showReach
 		if p.ParentSlug != "" {
 			vm.Inherited = memoriesBySlug[p.ParentSlug]
 		}
@@ -401,8 +408,22 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 	default:
 		data.Groups = activityGroups(rows, now, less, filtered)
 	}
+	for i := range data.Groups {
+		data.Groups[i].ShowReach = showReach
+	}
 	s.render(w, r, "projects", pageData{Title: "Projects", Active: "projects", Data: data})
 }
+
+// projectsShowReach reports whether the board draws knowledge reach at lvl:
+// the tile with its target, the Reach sort and window, each band's and each
+// row's figure. Reach is a judged number, and Basic draws it on no other
+// screen (Memories hides how often a memory surfaced, the Overview its
+// vitals), so the board draws it from Standard up. The page's template gates
+// its own parts with the same level (templates/projects.html, registered in
+// screens.go surfaces); this is the answer its rows and bands carry. The
+// level only removes: a JSON caller, the sort and the window by URL are the
+// same at every level.
+func projectsShowReach(lvl level) bool { return lvl >= levelStandard }
 
 // activityGroups is the default view: Active (a live agent, or a session or
 // task touched within projectQuietAfter), then Quiet, then Retired. Quiet and

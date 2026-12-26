@@ -642,7 +642,7 @@ func TestGtDecisions_AppliedAutomaticallyLockedProjectIsAbsent(t *testing.T) {
 func TestGtContract_SaysWhatTheSwitchesSay(t *testing.T) {
 	def := gardenerContract(gardenerSwitches{AgentsMayApply: true})
 	require.False(t, def.Auto)
-	require.Equal(t, "Proposes only", def.Badge)
+	require.Equal(t, "Agents may apply", def.Badge)
 	require.Equal(t, "A proposal changes nothing until it is applied. You and your agents may apply one, and the decision history shows who did. None applies automatically.", def.Copy)
 	require.Equal(t, gardenerSettingsHref, def.Href)
 

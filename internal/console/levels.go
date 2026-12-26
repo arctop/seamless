@@ -173,6 +173,24 @@ func redirectAfterLevelChange(reg []screen, newLevel level, returnPath string) s
 	return withNotice(target, switched)
 }
 
+// redirectAfterLevelReset decides where a reset lands. A reset hands the level
+// back to the config file and its environment variables. When that is another
+// level than the one in force, it is a level change like any other and lands
+// as one (redirectAfterLevelChange). When it is the same level -- the owner
+// chose Basic on a server whose file says Basic -- nothing on screen changed,
+// so the owner stays where they were and the notice says what did change: who
+// decides the level. It never says "Switched to" a level the owner was on.
+func redirectAfterLevelReset(reg []screen, before, after level, returnPath string) string {
+	if before != after {
+		return redirectAfterLevelChange(reg, after, returnPath)
+	}
+	target, err := url.Parse(safeNext(returnPath))
+	if err != nil {
+		target = &url.URL{Path: "/console/"}
+	}
+	return withNotice(target, "Staying on "+after.Label()+". The level follows the config file again.")
+}
+
 // withNotice sets the one-shot notice on a console URL (dropping any stale
 // error and fragment) and returns it as a redirect target.
 func withNotice(target *url.URL, notice string) string {

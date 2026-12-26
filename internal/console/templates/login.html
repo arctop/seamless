@@ -6,6 +6,10 @@
 <title>Sign in &middot; Seamless</title>
 <link rel="icon" type="image/svg+xml" href="{{static "favicon.svg"}}">
 <link rel="stylesheet" href="{{static "console.css"}}">
+{{/* The layout's two preloads (layout.html): this page has a head of its own,
+     and shows the same two faces above the fold. */}}
+<link rel="preload" href="{{static "fonts/instrument-sans.woff2"}}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{static "fonts/fraunces.woff2"}}" as="font" type="font/woff2" crossorigin>
 <script>
 /* The layout's rule: only an explicit Light or Dark sets data-theme; with no
    choice the stylesheet follows the OS. */

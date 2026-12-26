@@ -1880,7 +1880,7 @@ var contractKindWords = map[string]string{
 // gardenerContract says what is true for these switches: whether agents may
 // apply a proposal, and which kinds apply as soon as a pass finds them.
 func gardenerContract(sw gardenerSwitches) gardenerContractView {
-	v := gardenerContractView{Badge: "Proposes only", Href: gardenerSettingsHref}
+	v := gardenerContractView{Badge: gardenerWhoApplies(sw), Href: gardenerSettingsHref}
 	who := "You and your agents may apply one, and the decision history shows who did."
 	if !sw.AgentsMayApply {
 		who = "Only you may apply one; agents are refused, and the decision history shows each decision."

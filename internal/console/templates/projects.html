@@ -1,9 +1,15 @@
 {{define "content"}}
 {{with .Data}}
 {{$group := .Group}}{{$sort := .Sort}}{{$query := .Query}}{{$attn := eq .Show "attention"}}
+{{- /* The board's two level gates, each read once (screens.go surfaces):
+     knowledge reach is drawn from Standard up, the same level as Memories'
+     reach, and the links into the Context screen only where that screen is
+     offered (Advanced). A row and a band are drawn by templates that see
+     only themselves, so they carry the first answer (ShowReach, projects.go). */ -}}
+{{$reach := $.Level.AtLeast "standard"}}{{$context := $.Level.AtLeast "advanced"}}
 <div class="ops-page" data-ops="projects" data-board-group="{{.Group}}" data-board-sort="{{.Sort}}">
 <header class="mv2-bar">
-  <h1>{{icon "table-2"}}Projects</h1>{{about "Where the work is: live agents, plans and tasks in each project, what needs your attention, then what each project knows and how often that knowledge comes back."}}
+  <h1>{{icon "table-2"}}Projects</h1>{{if $reach}}{{about "Where the work is: live agents, plans and tasks in each project, what needs your attention, then what each project knows and how often that knowledge comes back."}}{{else}}{{about "Where the work is: live agents, plans and tasks in each project, what needs your attention, then what each project knows."}}{{end}}
   <span class="mv2-count" aria-label="{{.Projects}} project{{if ne .Projects 1}}s{{end}}">
     <strong>{{.Projects}}</strong>project{{if ne .Projects 1}}s{{end}}<small>{{if .Working}}{{.Working}} agent{{if ne .Working 1}}s{{end}} working{{if .LiveScopes}} across {{.LiveScopes}} project{{if ne .LiveScopes 1}}s{{end}}{{end}}{{else}}no agents working now{{end}}{{if .Retired}} &middot; {{.Retired}} retired{{end}}</small>
   </span>
@@ -31,18 +37,18 @@
     <summary class="menu-btn" aria-label="Sort: {{sortLabel .Sort}}">{{icon "arrow-up-down"}}<span class="menu-k">Sort</span><strong>{{sortLabel .Sort}}</strong>{{icon "chevron-down"}}</summary>
     <div class="menu-list" data-seam-query>
       <a class="{{if eq .Sort "recent"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=recent&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Recent</a>
-      <a class="{{if eq .Sort "coverage"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=coverage&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Reach</a>
+      {{if $reach}}<a class="{{if eq .Sort "coverage"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=coverage&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Reach</a>{{end}}
       <a class="{{if eq .Sort "name"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=name&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Name</a>
       <a class="{{if eq .Sort "favorites"}}on{{end}}" href="/console/projects?group={{.Group}}&amp;sort=favorites&amp;q={{.Query}}&amp;w={{.Window}}{{if $attn}}&amp;show=attention{{end}}">Starred</a>
     </div>
   </details>
-  <div class="mv2-sort">
+  {{if $reach}}<div class="mv2-sort">
     <span class="mv2-sort-label">Reach window</span>
     <div class="seg" data-seam-query>
       {{range .Windows}}<a class="{{if .Active}}on{{end}}" href="/console/projects?group={{$group}}&amp;sort={{$sort}}&amp;q={{$query}}&amp;w={{.Key}}{{if $attn}}&amp;show=attention{{end}}">{{.Label}}</a>{{end}}
     </div>
-  </div>
-  <a class="btn small" href="/console/context" title="Global, parent, family, and split-lineage context flow">{{icon "share-2"}}<span>Context</span></a>
+  </div>{{end}}
+  {{if $context}}<a class="btn small" href="/console/context" title="Global, parent, family, and split-lineage context flow">{{icon "share-2"}}<span>Context</span></a>{{end}}
   </div>
 </header>
 
@@ -63,12 +69,12 @@
     <span class="project-summary-icon">{{icon "database"}}</span>
     <div class="project-summary-copy"><span>Knowledge base</span><strong>{{.Memories}}</strong><small>active memories{{with .LockedMemories}} ({{.}} in locked projects){{end}} &middot; {{.Notes}} notes</small></div>
   </article>
-  <article class="project-summary-card">
+  {{if $reach}}<article class="project-summary-card">
     <span class="project-summary-icon">{{icon "gauge"}}</span>
     <div class="project-summary-copy"><span>Knowledge reach</span><strong>{{if .HasReach}}{{.ReachRate}}%{{else}}n/a{{end}}</strong><small>{{if .HasReach}}{{.Surfaced}} of {{.Active}} surfaced{{if .LockedMemories}} outside locked projects{{end}} &middot; {{.WindowLabel}}{{else}}no active memories yet{{end}}</small>{{with bandLine .ReachBand}}<div class="project-summary-band">{{.}}</div>{{end}}</div>
-  </article>
+  </article>{{end}}
 </section>
-{{with .Global}}<a class="project-global-line" href="/console/context" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Shared context:</strong> {{.Line}}</span></a>{{end}}
+{{with .Global}}{{if $context}}<a class="project-global-line" href="/console/context" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Shared context:</strong> {{.Line}}</span></a>{{else}}<div class="project-global-line" title="The global scope: knowledge every project&rsquo;s briefing draws on">{{icon "database"}}<span><strong>Shared context:</strong> {{if $reach}}{{.Line}}{{else}}{{plural .Memories "memory" "memories"}}, {{plural .Notes "note" "notes"}}{{end}}</span></div>{{end}}{{end}}
 
 <section class="ops-stage projects-stage" aria-label="Project map">
   <header class="ops-stage-head">
@@ -78,7 +84,7 @@
       <strong>Every project in one sortable list</strong>{{else}}<span class="ops-stage-eyebrow">Projects by activity</span>
       <strong>Active first; quiet and retired projects folded</strong>{{end}}
     </div>
-    <div class="ops-stage-meta">{{if eq .Show "attention"}}<span class="project-meta-warn">Only the projects that need attention</span><span class="ops-stage-dot">&middot;</span>{{end}}<span>Reach = active memories surfaced</span><span class="ops-stage-dot">&middot;</span><span>{{.WindowLabel}}</span>{{if .Unregistered}}<span class="ops-stage-dot">&middot;</span><span class="project-meta-warn">{{.Unregistered}} unregistered</span>{{end}}</div>
+    <div class="ops-stage-meta">{{if eq .Show "attention"}}<span class="project-meta-warn">Only the projects that need attention</span>{{if or $reach .Unregistered}}<span class="ops-stage-dot">&middot;</span>{{end}}{{end}}{{if $reach}}<span>Reach = active memories surfaced</span><span class="ops-stage-dot">&middot;</span><span>{{.WindowLabel}}</span>{{if .Unregistered}}<span class="ops-stage-dot">&middot;</span>{{end}}{{end}}{{if .Unregistered}}<span class="project-meta-warn">{{.Unregistered}} unregistered</span>{{end}}</div>
   </header>
   <div class="project-board">
     {{if eq .Group "flat"}}
@@ -112,7 +118,7 @@
             {{if .OpenTasks}}<span>{{.OpenTasks}} open</span>{{end}}
             {{if .Attention}}<span class="warn">{{.Attention}} need{{if eq .Attention 1}}s{{end}} attention</span>{{end}}
             {{if .Unregistered}}<span class="warn">{{.Unregistered}} unregistered</span>{{end}}
-            {{if .HasReach}}<span class="brand">{{.ReachRate}}% reach</span>{{end}}
+            {{if and .ShowReach .HasReach}}<span class="brand">{{.ReachRate}}% reach</span>{{end}}
             <span>{{.Memories}} mem &middot; {{.Notes}} notes</span>
             {{if .TokensTotal}}<span>{{compactNum .TokensTotal}} tokens</span>{{end}}
           </div>
@@ -135,7 +141,7 @@
   </div>
   <div class="project-row-fig project-row-tasks"><strong>{{.OpenTasks}}</strong><span>open task{{if ne .OpenTasks 1}}s{{end}}</span></div>
   <div class="project-row-fig project-row-when"><strong>{{agoTime .LastActive}}</strong><span>{{if .Working}}active now{{else}}last activity{{end}}</span></div>
-  <div class="project-row-fig project-row-reach" title="{{if .HasReach}}{{.Surfaced}} of {{.Active}} active memories surfaced{{else}}No active memories{{end}}"><strong>{{if .HasReach}}{{.ReachRate}}%{{else}}n/a{{end}}</strong><span>reach &middot; {{.Memories}} mem</span></div>
+  {{if .ShowReach}}<div class="project-row-fig project-row-reach" title="{{if .HasReach}}{{.Surfaced}} of {{.Active}} active memories surfaced{{else}}No active memories{{end}}"><strong>{{if .HasReach}}{{.ReachRate}}%{{else}}n/a{{end}}</strong><span>reach &middot; {{.Memories}} mem</span></div>{{else}}<div class="project-row-fig project-row-reach"><strong>{{.Memories}}</strong><span>memor{{if eq .Memories 1}}y{{else}}ies{{end}}</span></div>{{end}}
 </article>
 {{end}}{{end}}
 
@@ -161,7 +167,8 @@
      path (navigation.js), never a reload. The page names what it shows in its
      data-board-* attributes, which every morph keeps current, so this runs
      again after each in-place load. Storage can be off (a private window):
-     then the server's default stands. */
+     then the server's default stands, as it does for a kept sort this level
+     does not offer (Basic has no Reach). */
   var KEYS = { group: 'seamless-projects-view', sort: 'seamless-projects-sort' };
   var VALID = { group: ['activity', 'family', 'flat'], sort: ['recent', 'coverage', 'name', 'favorites'] };
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
@@ -184,7 +191,7 @@
     ['group', 'sort'].forEach(function (p) {
       if (url.searchParams.has(p)) return;
       var kept = read(KEYS[p]);
-      if (kept && VALID[p].indexOf(kept) >= 0 && kept !== page.getAttribute('data-board-' + p)) {
+      if (kept && VALID[p].indexOf(kept) >= 0 && kept !== page.getAttribute('data-board-' + p) && page.querySelector('a[href*="' + p + '=' + kept + '&"]')) {
         url.searchParams.set(p, kept);
         changed = true;
       }

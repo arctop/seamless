@@ -1654,7 +1654,7 @@
 
 <div class="ops-page" data-ops="projects" data-board-group="activity" data-board-sort="recent">
 <header class="mv2-bar">
-  <h1><svg class="ico ico-table-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>Projects</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Where the work is: live agents, plans and tasks in each project, what needs your attention, then what each project knows and how often that knowledge comes back.</p></details>
+  <h1><svg class="ico ico-table-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>Projects</h1><details class="page-about"><summary aria-label="About this page" title="About this page"><svg class="ico ico-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary><p class="page-about-pop" role="note">Where the work is: live agents, plans and tasks in each project, what needs your attention, then what each project knows.</p></details>
   <span class="mv2-count" aria-label="6 projects">
     <strong>6</strong>projects<small>1 agent working across 1 project</small>
   </span>
@@ -1682,18 +1682,13 @@
     <summary class="menu-btn" aria-label="Sort: Recent"><svg class="ico ico-arrow-up-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></svg><span class="menu-k">Sort</span><strong>Recent</strong><svg class="ico ico-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
     <div class="menu-list" data-seam-query>
       <a class="on" href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=24h">Recent</a>
-      <a class="" href="/console/projects?group=activity&amp;sort=coverage&amp;q=&amp;w=24h">Reach</a>
+      
       <a class="" href="/console/projects?group=activity&amp;sort=name&amp;q=&amp;w=24h">Name</a>
       <a class="" href="/console/projects?group=activity&amp;sort=favorites&amp;q=&amp;w=24h">Starred</a>
     </div>
   </details>
-  <div class="mv2-sort">
-    <span class="mv2-sort-label">Reach window</span>
-    <div class="seg" data-seam-query>
-      <a class="on" href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=24h">24h</a><a class="" href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=7d">7d</a><a class="" href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=30d">30d</a><a class="" href="/console/projects?group=activity&amp;sort=recent&amp;q=&amp;w=all">All time</a>
-    </div>
-  </div>
-  <a class="btn small" href="/console/context" title="Global, parent, family, and split-lineage context flow"><svg class="ico ico-share-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg><span>Context</span></a>
+  
+  
   </div>
 </header>
 
@@ -1714,12 +1709,9 @@
     <span class="project-summary-icon"><svg class="ico ico-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg></span>
     <div class="project-summary-copy"><span>Knowledge base</span><strong>6</strong><small>active memories &middot; 3 notes</small></div>
   </article>
-  <article class="project-summary-card">
-    <span class="project-summary-icon"><svg class="ico ico-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
-    <div class="project-summary-copy"><span>Knowledge reach</span><strong>83%</strong><small>5 of 6 surfaced &middot; 24h</small><div class="project-summary-band"><span class="band ok">at or above 55% target</span></div></div>
-  </article>
+  
 </section>
-<a class="project-global-line" href="/console/context" title="The global scope: knowledge every project&rsquo;s briefing draws on"><svg class="ico ico-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg><span><strong>Shared context:</strong> 1 memory, 0 notes, reach 100%</span></a>
+<div class="project-global-line" title="The global scope: knowledge every project&rsquo;s briefing draws on"><svg class="ico ico-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg><span><strong>Shared context:</strong> 1 memory, 0 notes</span></div>
 
 <section class="ops-stage projects-stage" aria-label="Project map">
   <header class="ops-stage-head">
@@ -1727,7 +1719,7 @@
       <span class="ops-stage-eyebrow">Projects by activity</span>
       <strong>Active first; quiet and retired projects folded</strong>
     </div>
-    <div class="ops-stage-meta"><span>Reach = active memories surfaced</span><span class="ops-stage-dot">&middot;</span><span>24h</span></div>
+    <div class="ops-stage-meta"></div>
   </header>
   <div class="project-board">
     
@@ -1745,7 +1737,7 @@
             <span>6 open</span>
             
             
-            <span class="brand">80% reach</span>
+            
             <span>5 mem &middot; 3 notes</span>
             
           </div>
@@ -1765,7 +1757,7 @@
   </div>
   <div class="project-row-fig project-row-tasks"><strong>3</strong><span>open tasks</span></div>
   <div class="project-row-fig project-row-when"><strong><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></strong><span>active now</span></div>
-  <div class="project-row-fig project-row-reach" title="3 of 3 active memories surfaced"><strong>100%</strong><span>reach &middot; 3 mem</span></div>
+  <div class="project-row-fig project-row-reach"><strong>3</strong><span>memories</span></div>
 </article>
 
 <article id="p-example-confidential" class="project-row row-link" data-href="/console/projects/example-confidential">
@@ -1782,7 +1774,7 @@
   </div>
   <div class="project-row-fig project-row-tasks"><strong>2</strong><span>open tasks</span></div>
   <div class="project-row-fig project-row-when"><strong><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></strong><span>last activity</span></div>
-  <div class="project-row-fig project-row-reach" title="1 of 1 active memories surfaced"><strong>100%</strong><span>reach &middot; 1 mem</span></div>
+  <div class="project-row-fig project-row-reach"><strong>1</strong><span>memory</span></div>
 </article>
 
 <article id="p-example-open-beta" class="project-row row-link" data-href="/console/projects/example-open-beta">
@@ -1799,7 +1791,7 @@
   </div>
   <div class="project-row-fig project-row-tasks"><strong>1</strong><span>open task</span></div>
   <div class="project-row-fig project-row-when"><strong><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></strong><span>last activity</span></div>
-  <div class="project-row-fig project-row-reach" title="No active memories"><strong>n/a</strong><span>reach &middot; 0 mem</span></div>
+  <div class="project-row-fig project-row-reach"><strong>0</strong><span>memories</span></div>
 </article>
 
 <article id="p-example-sealed" class="project-row row-link" data-href="/console/projects/example-sealed">
@@ -1816,7 +1808,7 @@
   </div>
   <div class="project-row-fig project-row-tasks"><strong>0</strong><span>open tasks</span></div>
   <div class="project-row-fig project-row-when"><strong><time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></strong><span>last activity</span></div>
-  <div class="project-row-fig project-row-reach" title="0 of 1 active memories surfaced"><strong>0%</strong><span>reach &middot; 1 mem</span></div>
+  <div class="project-row-fig project-row-reach"><strong>1</strong><span>memory</span></div>
 </article>
 </div>
       </section>
@@ -1854,7 +1846,7 @@
   </div>
   <div class="project-row-fig project-row-tasks"><strong>0</strong><span>open tasks</span></div>
   <div class="project-row-fig project-row-when"><strong>-</strong><span>last activity</span></div>
-  <div class="project-row-fig project-row-reach" title="No active memories"><strong>n/a</strong><span>reach &middot; 0 mem</span></div>
+  <div class="project-row-fig project-row-reach"><strong>0</strong><span>memories</span></div>
 </article>
 
 <article id="p-example-open-gamma" class="project-row row-link" data-href="/console/projects/example-open-gamma">
@@ -1871,7 +1863,7 @@
   </div>
   <div class="project-row-fig project-row-tasks"><strong>0</strong><span>open tasks</span></div>
   <div class="project-row-fig project-row-when"><strong>-</strong><span>last activity</span></div>
-  <div class="project-row-fig project-row-reach" title="No active memories"><strong>n/a</strong><span>reach &middot; 0 mem</span></div>
+  <div class="project-row-fig project-row-reach"><strong>0</strong><span>memories</span></div>
 </article>
 </div>
       </details>
@@ -2504,7 +2496,7 @@
     ['group', 'sort'].forEach(function (p) {
       if (url.searchParams.has(p)) return;
       var kept = read(KEYS[p]);
-      if (kept && VALID[p].indexOf(kept) >= 0 && kept !== page.getAttribute('data-board-' + p)) {
+      if (kept && VALID[p].indexOf(kept) >= 0 && kept !== page.getAttribute('data-board-' + p) && page.querySelector('a[href*="' + p + '=' + kept + '&"]')) {
         url.searchParams.set(p, kept);
         changed = true;
       }
@@ -5330,7 +5322,7 @@
   
   <div class="gardener-tools">
     <p class="gardener-contract">
-      <span class="gardener-contract-badge"><svg class="ico ico-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Proposes only</span>
+      <span class="gardener-contract-badge"><svg class="ico ico-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Agents may apply</span>
       <span class="gardener-contract-copy">A proposal changes nothing until it is applied. You and your agents may apply one, and the decision history shows who did. None applies automatically. <a href="/console/settings?s=gardener#settings-gardener">Settings &rsaquo; Gardener</a></span>
     </p>
     
@@ -6055,10 +6047,10 @@ window.SEAM_NO_BUILD_RELOAD = true;
         <span class="badge compact quiet settings-subnav-state" data-section-state>Not running</span>
       </a>
       
-      <a href="/console/settings?s=gardener" data-section-link="gardener" class="" title="Who may apply what the gardener suggests, and what applies by itself" aria-label="Gardener, proposes only">
+      <a href="/console/settings?s=gardener" data-section-link="gardener" class="" title="Who may apply what the gardener suggests, and what applies by itself" aria-label="Gardener, agents may apply">
         <span class="settings-subnav-ico"><svg class="ico ico-sprout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg></span>
         <span class="settings-subnav-label">Gardener</span>
-        <span class="badge compact quiet settings-subnav-state" data-section-state>Proposes only</span>
+        <span class="badge compact quiet settings-subnav-state" data-section-state>Agents may apply</span>
       </a>
       
     </nav>
@@ -6090,7 +6082,7 @@ window.SEAM_NO_BUILD_RELOAD = true;
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Standard</h3></header>
           <p class="level-card-line">Watch your agents live, curate knowledge and look after the server.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><ul aria-labelledby="level-lead-standard"><li>Now</li><li>Labs</li><li>Trials</li><li>System</li><li>Privacy</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Briefing</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Workspaces</li><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-74d65dc7">+6 details</button><span class="hint-pop" id="hint-74d65dc7" role="tooltip"><span class="level-card-detail">Overview: the observation window, the vitals, and the projects table and the knowledge rail</span><span class="level-card-detail">Sessions: the Retained filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Utility sorts, how often each memory surfaced, the Never surfaced filter, and the utility score in the reader</span><span class="level-card-detail">Gardener: the Type and Source filters, the project-split example, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><ul aria-labelledby="level-lead-standard"><li>Now</li><li>Labs</li><li>Trials</li><li>System</li><li>Privacy</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Briefing</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Workspaces</li><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-7cec441b">+7 details</button><span class="hint-pop" id="hint-7cec441b" role="tooltip"><span class="level-card-detail">Overview: the observation window, the vitals, and the projects table and the knowledge rail</span><span class="level-card-detail">Projects: knowledge reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Retained filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Utility sorts, how often each memory surfaced, the Never surfaced filter, and the utility score in the reader</span><span class="level-card-detail">Gardener: the Type and Source filters, the project-split example, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Standard</button>
         </form>
         
@@ -6099,7 +6091,7 @@ window.SEAM_NO_BUILD_RELOAD = true;
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Advanced</h3></header>
           <p class="level-card-line">Every screen, every knob, every number.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-advanced">Adds</span><ul aria-labelledby="level-lead-advanced"><li>Interactions</li><li>Retrieval</li><li>Context</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Knowledge engine</li><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-d02d80d2">+2 details</button><span class="hint-pop" id="hint-d02d80d2" role="tooltip"><span class="level-card-detail">Settings › Workspaces: each repo route&#39;s host and the repo routes with no project</span><span class="level-card-detail">Event pages: the decoded payload fields and the raw payload</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-advanced">Adds</span><ul aria-labelledby="level-lead-advanced"><li>Interactions</li><li>Retrieval</li><li>Context</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Knowledge engine</li><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-7375336d">+3 details</button><span class="hint-pop" id="hint-7375336d" role="tooltip"><span class="level-card-detail">Projects: the links to the Context screen</span><span class="level-card-detail">Settings › Workspaces: each repo route&#39;s host and the repo routes with no project</span><span class="level-card-detail">Event pages: the decoded payload fields and the raw payload</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Advanced</button>
         </form>
         
