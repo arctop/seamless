@@ -101,6 +101,11 @@ var diaryJS []byte
 //go:embed static/board.js
 var boardJS []byte
 
+// attentionJS says what waits on the owner (attention.go).
+//
+//go:embed static/attention.js
+var attentionJS []byte
+
 // pageNames are the page templates; each is parsed together with the shared
 // layout so it can supply the "content" (and optional "scripts") blocks. Pages
 // are added here as their handlers land, phase by phase.
@@ -642,6 +647,7 @@ func taskTone(status string) string { return statusWord(status).Tone }
 // with templates/settings.html, which dispatches to them.
 var settingsPartials = []string{
 	"templates/settings_experience.html",
+	"templates/settings_attention.html",
 	"templates/settings_features.html",
 	"templates/settings_setup.html",
 	"templates/settings_updates.html",

@@ -395,10 +395,12 @@ window.SEAM_NO_LIVE_REFRESH = true; // preserve unsaved form state on this contr
 
 {{/* The passkey ceremonies' shared helpers and Settings > Backups' script:
      loaded on every Settings page, since the sub-nav swaps sections in place.
-     Both are inert without their markup. */}}
+     Both are inert without their markup, as is attention.js, which works
+     Experience's Notifications row (settings_attention.html). */}}
 {{define "scripts"}}
 <script src="{{static "passkey.js"}}"></script>
 <script src="{{static "backups.js"}}"></script>
+<script src="{{static "attention.js"}}"></script>
 {{end}}
 
 {{/* The briefing preview's fragments (briefing_preview.go), fetched into the

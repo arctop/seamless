@@ -81,6 +81,7 @@ func TestActivityTracker_ExemptionsFollowTheRoutes(t *testing.T) {
 		// serves HEAD through, so both hold the stream open.
 		{"feed", http.MethodGet, "/console/events", "GET /console/events", true},
 		{"feed with a query", http.MethodGet, "/console/events?feed=interactions", "GET /console/events", true},
+		{"one badge frame", http.MethodGet, "/console/events?feed=counts", "GET /console/events", true},
 		{"feed by HEAD", http.MethodHead, "/console/events", "GET /console/events", true},
 		{"feed with an escaped letter", http.MethodGet, "/console/%65vents", "GET /console/events", true},
 		{"feed path by POST", http.MethodPost, "/console/events", "", false},

@@ -98,7 +98,9 @@ func (a *activityTracker) snapshot() (inFlight int64, last time.Time) {
 //     MCP client's standing notification stream (mcp-go, legacy protocol).
 //     Both stay open until the client goes away, so counting them would keep
 //     the in-flight count above zero for as long as a console tab or an agent
-//     is connected, and no update would ever find the daemon idle.
+//     is connected, and no update would ever find the daemon idle. The
+//     feed's ?feed=counts answers one frame and ends; a hidden tab asks for
+//     it once a minute, which would keep the daemon from looking quiet too.
 //   - /healthz is what the installer and the updater poll while an update is
 //     under way, and what `seam status` and doctor probe; counting it would
 //     keep the last activity fresh with the update's own health checks.

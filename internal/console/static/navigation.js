@@ -403,6 +403,8 @@
     if (nav.hasAttribute('data-waiting') !== !!frame.waiting) nav.toggleAttribute('data-waiting', !!frame.waiting);
     sayWaiting();
     stripAnimations();
+    if (line && !heard) line.postMessage(frame);
+    learn(frame.needs || {});
   }
 
   /* What waits, said aloud (#live-say): one polite line when the sidebar's
@@ -420,9 +422,54 @@
     var now = waitingNow();
     if (now === waiting) return;
     waiting = now;
+    tabTitle();
+    attend();
     var say = document.getElementById('live-say');
     if (say) say.textContent = now ? 'Needs you: ' + now + '.' : 'Nothing waits on you.';
   }
+
+  /* The tab says it too: "(3) Overview · Seamless". pageName is the page's own
+     title and never holds the count: whatever sets it (a patch, the library's
+     reader) or reads it (the recent pages, the panel's way back) asks here. */
+  var pageName = document.title;
+  function tabTitle(name) {
+    if (name) pageName = name;
+    var shown = (waiting ? '(' + waiting + ') ' : '') + pageName;
+    if (document.title !== shown) document.title = shown;
+    return pageName;
+  }
+
+  /* The page's part of static/attention.js, which says what waits beyond this
+     page: news is how many of each kind waited, each time that changed, and
+     line carries every counts frame to the browser's other console tabs and
+     answers one that asks whether a console tab is in sight. SeamAttend
+     (layout.html) loads the file, or tells it to look: once something waits,
+     as the news moves, and as the page goes out of sight. */
+  var news = [];
+  var line = null;
+  var heard = false; // the frame at hand came over the line
+  var attend = window.SeamAttend || function () {};
+  function learn(needs) {
+    var last = news[news.length - 1];
+    if (last && JSON.stringify(last.needs) === JSON.stringify(needs)) return;
+    news.push({ at: Date.now(), needs: needs });
+    if (last) attend();
+  }
+  function listen() {
+    if (document.hidden) attend();
+    if (!window.BroadcastChannel) return;
+    line = new BroadcastChannel('seamless-counts');
+    line.onmessage = function (event) {
+      if (event.data === 'seen?') { if (!document.hidden) line.postMessage('seen'); return; }
+      heard = true;
+      try { syncBadges(event.data); } finally { heard = false; }
+    };
+  }
+  listen();
+  if (waiting) { tabTitle(); attend(); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) attend(); });
+  window.addEventListener('pagehide', function () { if (line) line.close(); line = null; });
+  window.addEventListener('pageshow', function (event) { if (event.persisted) listen(); });
 
   /* The live watch: what layout.html's live script asks about the stream it
      holds (it keeps the stream, the counters and the refresh; the frames are
@@ -600,7 +647,7 @@
       var current = document.querySelector(selector);
       if (fresh && current) syncAttrs(current, fresh);
     });
-    if (doc.title && document.title !== doc.title) document.title = doc.title;
+    if (doc.title) tabTitle(doc.title);
     if (watched) {
       var wrote = writes.takeRecords().length > 0;
       writes.disconnect();
@@ -997,10 +1044,13 @@
     load: load,
     morph: morphNode,
     needsView: needsView,
+    news: news,
     noticeBuild: noticeBuild,
     patchPage: patchPage,
     stale: stale,
     syncBadges: syncBadges,
+    title: tabTitle,
+    waiting: waitingNow,
     watch: watch
   };
 })();

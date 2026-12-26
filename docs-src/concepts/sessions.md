@@ -303,6 +303,16 @@ Line by line:
   [lease](/guides/peer-auth/#leases-and-the-process-tree) on it. It competes
   for budget right after the `awaiting approval` rows. A restricted account's
   or an executor's session never gets it.
+- **`NEEDS YOU: 3 answers, 1 lock declaration -- the owner answers at /console/#needs`**
+  comes next in the owner's own sessions, only when something waits on the
+  owner: gates to answer, access requests, held writes,
+  lock declarations, proposed tasks, plans to approve, and claims that lapsed
+  or that no session holds. It is the count the console's sidebar and tab show,
+  across every project the session may see, less the warrants, which have their
+  own line. It names kinds and numbers only. It competes for budget right after
+  the `WARRANTS` line, and a restricted account's or an executor's session
+  never gets it. It is for the owner: an agent passes it on, and leaves the
+  gates to them.
 - **The Conventions section** follows: project-local choices and layout facts
   (`kind: convention`) - binding, but topically triggered, so unlike
   constraints they compete for budget. The top `briefing.convention_max_full`

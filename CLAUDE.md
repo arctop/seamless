@@ -103,6 +103,10 @@ internal/board/    the message board's typed messages: the versioned control/1
                    tools and seam import. The board's edge policy is
                    store.BoardEdge (store/board_edge.go), beside the matrix
 internal/llm/      OpenAI (default), Ollama, Anthropic chat + embeddings   [P1]
+internal/ownerneeds/ what waits on the owner: the predicates (GateOpen, Reason,
+                   LooseClaim, PlanAwaits) and the count by kind, once for the
+                   console's badges and tab title and for the briefing's NEEDS
+                   YOU line. A leaf: imports neither the console nor retrieve
 internal/retrieve/ briefing assembler, prompt-context matcher, recall (RRF),
                    console search                                          [P2/P4]
 internal/lifecycle/ supersession, archival, provenance                     [P3]

@@ -4757,6 +4757,16 @@ Line by line:
   [lease](/guides/peer-auth/#leases-and-the-process-tree) on it. It competes
   for budget right after the `awaiting approval` rows. A restricted account's
   or an executor's session never gets it.
+- **`NEEDS YOU: 3 answers, 1 lock declaration -- the owner answers at /console/#needs`**
+  comes next in the owner's own sessions, only when something waits on the
+  owner: gates to answer, access requests, held writes,
+  lock declarations, proposed tasks, plans to approve, and claims that lapsed
+  or that no session holds. It is the count the console's sidebar and tab show,
+  across every project the session may see, less the warrants, which have their
+  own line. It names kinds and numbers only. It competes for budget right after
+  the `WARRANTS` line, and a restricted account's or an executor's session
+  never gets it. It is for the owner: an agent passes it on, and leaves the
+  gates to them.
 - **The Conventions section** follows: project-local choices and layout facts
   (`kind: convention`) - binding, but topically triggered, so unlike
   constraints they compete for budget. The top `briefing.convention_max_full`
@@ -27164,17 +27174,50 @@ show every kind of event and refresh for all of them, and an event of a kind
 no screen has sorted refreshes every page. A sorted event's frame names its
 `group`, which is what a page goes by. The sidebar's counts do not wait for a
 refresh: the stream carries them to a browser page as a named `counts` event,
-when it opens and after events whenever they changed. It also opens with a
-named `recent` event, the time of each group's newest event, so a page drawn
+when it opens, after events whenever they changed, and as a claim's lease runs
+out, which no event says. It also opens with a named `recent` event, the time of each group's newest event, so a page drawn
 before an event it shows (a prefetched page, or one whose stream opened a
 moment late) refreshes once. A refresh leaves alone every part of the page
 the server did not change, and a refresh that changed nothing writes nothing.
 
 A live refresh changes the page without a word; only a refresh you ask for
-with the pill says **Updated**. Three events also raise a toast that links to
-the screen that acts on them: an agent asking for access (**Access
-requests**), a write held for review (**Held writes**) and a reported mishap
-(**Mishaps**).
+with the pill says **Updated**. A reported mishap also raises a toast that
+links to **Mishaps**, and so does anything new that waits on you, with the
+screen that acts on it.
+
+### What waits on you, beyond the page {#attention}
+
+The number of things waiting on you - the sidebar's queue badges added up,
+which is the Overview's **Needs you** count - is also in the browser tab: ahead
+of the page's name ("(3) Overview · Seamless"), and on the tab's icon, where a
+number past 99 is a dot. At nothing, both are plain again. The number is only
+in the tab: a page keeps its own name in the recent pages and everywhere else.
+
+When one more of a kind waits than before, a toast says so in fixed words, with
+a link to the screen that acts on it: a gate on you, an access request, a held
+write, a lock declaration, a proposed task, a warrant to sign, a plan awaiting
+your approval, a lapsed claim, a task in progress with no claim. It never
+carries an agent's words or a name. What was waiting when the page loaded is
+not said again, and a kind that falls and comes back within a minute is not
+new.
+
+A tab you cannot see holds no stream, so one of a browser's hidden console tabs
+asks for the counts instead, once a minute, with `GET
+/console/events?feed=counts`: the `counts` event's own data as one JSON
+document, which ends. It hands the answer to the others, asks nothing while any
+console tab is in sight, waits longer after each failure, and stops while the
+browser is signed out. A browser slows the timers of a tab that has been hidden
+for some minutes, so the number can be a couple of minutes behind there. The
+request does not count as you being there: it moves no **Caught up** mark,
+extends no sign-in or unlock, and does not hold back an automatic update.
+Browsers allow this only over https or on the computer that runs Seamless; at a
+plain http address from another computer the tab keeps the number it had when
+you left it.
+
+[Notifications](#experience) say the same things on your desktop, once you turn
+them on. Your own agents hear the count too, as the
+[`NEEDS YOU` line](/concepts/sessions/#an-actual-briefing-annotated) of their
+briefings.
 
 ## Momentum {#momentum}
 
@@ -29726,15 +29769,27 @@ something the level does not do. Choosing one is the card's **Use** button
 hides the screen you were on you land on the Overview with a note. The source chip
 says **Config file**, or **Set here** once a level is stored, whether you chose it
 in this console or the upgrade set it (its hint says which); **Reset** hands the
-choice back to `console.level`. Below the cards, one card holds three rows:
+choice back to `console.level`. Below the cards, one card holds four rows:
 **Theme**, **Keyboard** (`?` for every shortcut, `⌘K` to search or jump,
-and **Show shortcuts**, which opens the shortcut sheet), and **Sidebar byline**.
+and **Show shortcuts**, which opens the shortcut sheet), **Notifications**, and
+**Sidebar byline**.
 The theme is
 **System**, **Light**, or **Dark**, kept per browser. System is what a browser
 starts on: it follows your computer's light or dark appearance, and follows it
 live when it changes. Light and Dark pin one theme. The sidebar's sun and moon
 switch the same setting: under System they pin the theme opposite the one on
 screen, and picking System here goes back to following the computer.
+**Notifications** are off until you press **Turn on**, which is the only time
+the console asks your browser's permission, and are kept per browser. On, the
+browser tells you when something new [waits on you](#attention) while no
+console tab is in sight: the toast's fixed words, one notification a kind until
+you look, and never a name, a project or an agent's words. Click one to go to
+the tab, on the screen that acts on it. At least one console tab must stay open.
+If the row says **Blocked**, the browser was told not to show notifications
+from this address, and only you can undo that: open the site settings from the
+icon beside the address, set Notifications to Allow, and reload the page. At a
+plain http address from another computer a browser offers none, and the row says
+so.
 **Sidebar byline** is one switch, **Show "by Arctop" under the Seamless name**,
 on by default. Turned off, the small "by Arctop" line under the Seamless name
 at the top of the sidebar goes, and so does "by Arctop" in the name's tooltip.

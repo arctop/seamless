@@ -43,7 +43,7 @@ import (
 	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/gardener"
-	"github.com/arctop/seamless/internal/plans"
+	"github.com/arctop/seamless/internal/ownerneeds"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/screening"
 	"github.com/arctop/seamless/internal/store"
@@ -344,6 +344,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/backups.js", staticFiles.serve)
 	handle("GET /console/static/diary.js", staticFiles.serve)
 	handle("GET /console/static/board.js", staticFiles.serve)
+	handle("GET /console/static/attention.js", staticFiles.serve)
 	handle("GET /console/sw.js", s.serveServiceWorker)
 	// The typefaces and their license notice (static.go).
 	handle("GET /console/static/fonts/fraunces.woff2", staticFiles.serve)
@@ -1686,18 +1687,20 @@ func sumValues(m map[string]int) int {
 // review), and the live-agent pulse. No inventory total is a badge; those
 // stay on the Overview and in each screen's head.
 //
-// Each badge counts what the Overview's matching needs cards count
-// (needs.go: needBadges names each queue's kinds, needTendBadges each
-// housekeeping size's), from the same rows and through the same predicates
-// (ownerGateOpen, looseClaim, planAwaitsApproval, unreviewedMishaps), without
-// building the cards: the sidebar is drawn on every page and every live
-// refresh. So the queues add up to the Overview's head. The Tasks badge is
-// the sum of three kinds: the gates waiting on the owner, the lapsed claims
-// and the claimless starts.
+// The queues are counted by internal/ownerneeds, kind by kind, which the
+// owner's briefings read too (retrieve's NEEDS YOU line). Each badge counts
+// what the Overview's matching needs cards count (needs.go: needBadges names
+// each queue's kinds, needTendBadges each housekeeping size's), from the same
+// rows and through the same predicates (ownerGateOpen, looseClaim,
+// planAwaitsApproval, unreviewedMishaps), without building the cards: the
+// sidebar is drawn on every page and every live refresh. So the queues add up
+// to the Overview's head. The Tasks badge is the sum of four kinds: the gates
+// waiting on the owner, the lapsed claims, the claimless starts and, under
+// family fences, the proposed tasks.
 //
 // Every read goes through the request's handle, so a locked project's gates,
 // claims, plans, proposals and mishaps are absent from the read itself. A badge whose
-// optional feature is off is not read at all. Best-effort one badge at a
+// optional feature is off is not read at all. Best-effort one read at a
 // time: a read that fails costs its badge, which then draws nothing, never
 // the page.
 func (s *Service) navCounts(ctx context.Context, feats config.Features) navCounts {
@@ -1713,62 +1716,13 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 		*dest = n
 	}
 	read("gardener proposals", &counts.Proposals, func() (int, error) { return store.CountPendingProposals(ctx, db) })
-	read("task queue", &counts.Tasks, func() (int, error) {
-		tasks, err := store.OwnerQueueTasks(ctx, db)
-		n := 0
-		for _, t := range tasks {
-			if ownerNeed(t, now) != "" {
-				n++
-			}
+	counts.Needs, counts.NextLapse = ownerneeds.Reader{DB: db, Now: now, Failed: func(what string, err error) {
+		s.logger.Warn("console: nav "+what, "error", err)
+	}}.Count(ctx, s.ownerQueues(feats))
+	for kind, badge := range needBadges {
+		if dest := counts.queue(badge); dest != nil {
+			*dest += counts.Needs[kind]
 		}
-		return n, err
-	})
-	// The proposed tasks waiting for the owner's approval join the Tasks
-	// badge while family fences are on, as the Overview's step-approval item
-	// counts them (needProposedSteps).
-	if features.Enabled(feats, features.FamilyFences) {
-		read("proposed tasks", &counts.Tasks, func() (int, error) {
-			tasks, err := s.proposedSteps(ctx)
-			return counts.Tasks + len(tasks), err
-		})
-	}
-	read("plans awaiting approval", &counts.Plans, func() (int, error) {
-		captures, err := store.NotesByTag(ctx, db, "", plans.TagPlan)
-		n := 0
-		for _, c := range captures {
-			if planAwaitsApproval(c) {
-				n++
-			}
-		}
-		return n, err
-	})
-	// The held queue is counted only while its screen is offered: off, the
-	// table is not consulted at all. With screening off and restricted
-	// accounts configured, the screen shows proposals only, and so does the
-	// count.
-	switch s.heldModeFor(feats) {
-	case heldScreening:
-		read("held writes", &counts.Held, func() (int, error) { return store.CountPendingHolds(ctx, db) })
-	case heldProposals:
-		read("held proposals", &counts.Held, func() (int, error) {
-			held, err := s.pendingProposals(ctx)
-			return len(held), err
-		})
-	}
-	// The Access requests badge counts what waits for the owner while a
-	// project is locked or read grants are on (isolation.requests); with
-	// neither, the query does not run.
-	if s.cfg.Approvals != nil || s.grantsOnWith(feats) {
-		read("access requests", &counts.Access, func() (int, error) {
-			pending, err := store.PendingAccessApprovals(ctx, db, now)
-			return len(pending), err
-		})
-	}
-	// The Warrants badge counts the warrants waiting for the owner's
-	// signature (store.Warrant.AwaitsSignature, the queue's own predicate),
-	// only while the screen is offered.
-	if s.warrantsOn(feats) {
-		read("warrants awaiting a signature", &counts.Warrants, func() (int, error) { return warrantsAwaiting(ctx, db, now) })
 	}
 	// The Mishaps badge counts the reports since the owner last marked them
 	// reviewed, through the Overview's mishap item's own read.
@@ -1776,14 +1730,6 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 		read("mishaps to review", &counts.Mishaps, func() (int, error) {
 			n, _, _, err := s.unreviewedMishaps(ctx, db)
 			return n, err
-		})
-	}
-	// The Locks badge counts the declarations waiting for the owner's
-	// approval, only while its screen is offered.
-	if features.Enabled(feats, features.RepoLocks) {
-		read("lock declarations", &counts.Locks, func() (int, error) {
-			_, waiting, err := store.CountRepoLocks(ctx, db)
-			return waiting, err
 		})
 	}
 	// The Now badge is the live agent count: the sidebar's one pulse.
@@ -1795,70 +1741,45 @@ func (s *Service) navCounts(ctx context.Context, feats config.Features) navCount
 	return counts
 }
 
-// ownerGateOpen reports whether t waits on the owner as the Overview's "gates
-// wait on you" item counts it (needOpenGates): a gate not yet closed, or a
-// step not yet closed whose own gate is open, whose gate names the owner. A
-// step counts while it is open and while it is in progress, whatever became
-// of its claim: an agent that needs the owner's answer gates the step it
-// holds, keeps its claim and waits, and that wait is what the count is for.
-// A done or dropped step never counts. A step held only by a gate it depends
-// on is counted through that gate.
-func ownerGateOpen(t core.Task) bool {
-	if t.Status != core.TaskOpen && t.Status != core.TaskInProgress {
-		return false
-	}
-	return (t.IsGate() || t.Gate.Open()) && core.GateWhoMatches(t.Gate.Who, gateClearedByOwner)
+// ownerQueues says which of the owner's queues exist on this console under
+// feats (ownerneeds.SourcesFor): a queue whose screen is not offered is not
+// read. With write screening off and restricted accounts configured, the held
+// queue is their proposals alone, as its screen is (heldModeFor).
+func (s *Service) ownerQueues(feats config.Features) ownerneeds.Sources {
+	return ownerneeds.SourcesFor(feats, ownerneeds.Daemon{
+		Locked: s.cfg.Approvals != nil, Grants: s.cfg.Grants != nil, Requests: s.cfg.IsolationRequests,
+		Restricted: s.cfg.RestrictedAccounts, Warrants: s.cfg.Warrants != nil,
+	})
 }
+
+// ownerGateOpen reports whether t waits on the owner as the Overview's "gates
+// wait on you" item counts it (needOpenGates): ownerneeds.GateOpen, which the
+// owner's briefings count by too.
+func ownerGateOpen(t core.Task) bool { return ownerneeds.GateOpen(t) }
 
 // The reasons a task waits on the owner (ownerNeed).
 const (
-	ownerNeedGate      = "gate"      // a gate on the owner (ownerGateOpen)
-	ownerNeedLapsed    = "lapsed"    // a claim whose lease ran out (looseClaim)
-	ownerNeedClaimless = "claimless" // in progress with no claim (looseClaim)
+	ownerNeedGate      = ownerneeds.ReasonGate      // a gate on the owner (ownerGateOpen)
+	ownerNeedLapsed    = ownerneeds.ReasonLapsed    // a claim whose lease ran out (looseClaim)
+	ownerNeedClaimless = ownerneeds.ReasonClaimless // in progress with no claim (looseClaim)
 )
 
-// ownerNeed says why t waits on the owner, once: the gate on the owner
-// first (ownerGateOpen), else its loose claim (looseClaim), else "". A step
-// in progress whose own gate waits on the owner is one thing to answer,
-// whatever became of its holder's claim: it is a gate, and never also a
-// lapsed or claimless claim. The strip (needOpenGates, needClaims), the
-// Tasks badge (navCounts) and the Tasks list's Needs you (taskNeed) all take
-// a task this way, so the head stays the queue badges added up.
-func ownerNeed(t core.Task, now time.Time) string {
-	if ownerGateOpen(t) {
-		return ownerNeedGate
-	}
-	return looseClaim(t, now)
-}
+// ownerNeed says why t waits on the owner, once (ownerneeds.Reason): the gate
+// on the owner first, else its loose claim, else "". The strip
+// (needOpenGates, needClaims), the Tasks badge (navCounts) and the Tasks
+// list's Needs you (taskNeed) all take a task this way, so the head stays the
+// queue badges added up.
+func ownerNeed(t core.Task, now time.Time) string { return ownerneeds.Reason(t, now) }
 
 // looseClaim names the claim the Overview's claims items count for t
-// (needClaims, over Now's loose ends): "lapsed" for a task in progress whose
-// holder's lease ran out, "claimless" for one in progress that no claim
-// names, and "" for every other task -- a live claim is no item, whether or
-// not its holder is still live (core.Task.ClaimLive, the lease boundary
-// included). A gate is never claimed: one someone marked in progress stays
-// with the gates (ownerGateOpen), as the Tasks page keeps it, and is no loose
-// claim, or the strip and the badge would count it twice. A step in progress
-// whose own gate waits on the owner can still name a loose claim here, as
-// Now lists it; what counts takes it as the gate alone (ownerNeed).
-func looseClaim(t core.Task, now time.Time) string {
-	switch {
-	case t.Status != core.TaskInProgress, t.IsGate():
-		return ""
-	case t.ClaimedBy == "":
-		return "claimless"
-	case !t.ClaimLive(now):
-		return "lapsed"
-	}
-	return ""
-}
+// (needClaims, over Now's loose ends): ownerneeds.LooseClaim. A step in
+// progress whose own gate waits on the owner can still name a loose claim
+// here, as Now lists it; what counts takes it as the gate alone (ownerNeed).
+func looseClaim(t core.Task, now time.Time) string { return ownerneeds.LooseClaim(t, now) }
 
 // planAwaitsApproval reports whether a captured plan waits on the owner's
-// approval, as the Overview's plan item counts it (needPlanApprovals): it was
-// presented, and it has a slug to approve it by.
-func planAwaitsApproval(n core.Note) bool {
-	return plans.StatusFromTags(n.Tags) == plans.StatusPresented && plans.SlugFromTags(n.Tags) != ""
-}
+// approval, as the Overview's plan item counts it (needPlanApprovals).
+func planAwaitsApproval(n core.Note) bool { return ownerneeds.PlanAwaits(n) }
 
 // navCounts are the sidebar badge numbers. Every one but Labs and Trials is a
 // registry badge (screens.go's count maps the names); those two are no
@@ -1876,4 +1797,30 @@ type navCounts struct {
 	Mishaps   int // tend: agent-reported mishaps since the owner last marked them reviewed
 	Labs      int // the Settings feature card's data line only
 	Trials    int // the Settings feature card's data line only
+
+	// Needs is what waits on the owner kind by kind, which the queues above
+	// add up (needBadges), and NextLapse when the next live claim's lease
+	// runs out: what the event stream tells an open page (sse.go).
+	Needs     ownerneeds.Counts
+	NextLapse time.Time
+}
+
+// queue is the field a queue badge of needBadges counts into, nil for a name
+// that has none.
+func (n *navCounts) queue(badge string) *int {
+	switch badge {
+	case "tasks":
+		return &n.Tasks
+	case "plans":
+		return &n.Plans
+	case "held":
+		return &n.Held
+	case "access":
+		return &n.Access
+	case "warrants":
+		return &n.Warrants
+	case "locks":
+		return &n.Locks
+	}
+	return nil
 }

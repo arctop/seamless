@@ -267,7 +267,7 @@ func TestPnTheItemPageNamesTheWayBack(t *testing.T) {
 	lvInOrder(t, remember, "var url = itemURL(to);", "var title = pageTitle();",
 		"if (here.hash.indexOf(HASH) === 0) here.hash = '';",
 		"sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here.pathname + here.search + here.hash, title: title.slice(0, 80), to: url.pathname }));")
-	require.Contains(t, js, "function pageTitle() { return (document.title || '').replace(/\\s*·\\s*Seamless$/, '').trim(); }")
+	require.Contains(t, js, "function pageTitle() { return (window.SeamConsole ? window.SeamConsole.title() : document.title).replace(/\\s*·\\s*Seamless$/, '').trim(); }")
 	apply := lvBody(t, js, "function applyWayBack() {")
 	lvInOrder(t, apply, "document.querySelector('.main a[data-item-back]')", "if (rec.to !== location.pathname) {",
 		"a.setAttribute('href', rec.href);", "label.textContent = 'Back to ' + rec.title;")

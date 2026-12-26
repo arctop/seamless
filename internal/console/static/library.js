@@ -209,7 +209,7 @@
         var sel = mark(href);
         if (sel) {
           var t = sel.getAttribute('data-title');
-          if (t) document.title = t + ' · Seamless';
+          if (t && window.SeamConsole) window.SeamConsole.title(t + ' · Seamless');
           revealInRail(sel);
           if (focus) sel.focus({ preventScroll: true });
         }

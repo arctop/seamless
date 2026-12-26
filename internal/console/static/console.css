@@ -9994,6 +9994,7 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .experience-row-note .hint { vertical-align: 0; }
 .experience-keys { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .experience-row > .btn { margin-left: auto; }
+.experience-row > .btn[hidden] { display: none; }
 /* Sidebar byline: its switch, the words it shows or hides, and the note. With
    script the switch is the save, so the button goes. */
 .experience-byline-text { cursor: pointer; }
