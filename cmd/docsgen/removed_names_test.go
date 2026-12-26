@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -23,14 +24,23 @@ import (
 // removedTools are the two MCP tools that asked a chat model.
 var removedTools = []string{"gardener_request", "gardener_split"}
 
+// removedName is one pattern the guard refuses, with a lowercase text that
+// every match of it holds. A text without the literal cannot match, and looking
+// for it first is what keeps the guard fast: the files are six megabytes, and
+// thirty patterns over each line took two minutes under the race detector.
+type removedName struct {
+	literal string
+	re      *regexp.Regexp
+}
+
 // removedNames are the patterns of the removed tools, passes and settings. The
 // settings come from config.RetiredChatKeys: the dotted key, its environment
 // variable, and the key's last part where that part names nothing else.
-func removedNames() []*regexp.Regexp {
-	word := func(name string) *regexp.Regexp {
-		return regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(name) + `($|[^A-Za-z0-9_])`)
+func removedNames() []removedName {
+	word := func(name string) removedName {
+		return removedName{strings.ToLower(name), regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(name) + `($|[^A-Za-z0-9_])`)}
 	}
-	var out []*regexp.Regexp
+	var out []removedName
 	for _, name := range removedTools {
 		out = append(out, word(name))
 	}
@@ -39,8 +49,8 @@ func removedNames() []*regexp.Regexp {
 		// "digest" alone also names a hash and a kind of proposal an older
 		// release may have left waiting, so the pass is found by its row in a
 		// table of passes and by what it wrote.
-		regexp.MustCompile(`\|\s*\**digest\**\s*\|`),
-		regexp.MustCompile(`(?i)\b(digest pass|monthly (session )?digests?)\b`),
+		removedName{"digest", regexp.MustCompile(`\|\s*\**digest\**\s*\|`)},
+		removedName{"digest", regexp.MustCompile(`(?i)\b(digest pass|monthly (session )?digests?)\b`)},
 	)
 	seen := map[string]bool{}
 	for _, k := range config.RetiredChatKeys {
@@ -76,11 +86,16 @@ var removedNamesPages = []string{
 
 // removedNameHits returns one "path:line: name" per line of text that says a
 // removed name.
-func removedNameHits(file, text string, names []*regexp.Regexp) []string {
+func removedNameHits(file, text string, names []removedName) []string {
+	lower := strings.ToLower(text)
+	names = slices.DeleteFunc(slices.Clone(names), func(n removedName) bool { return !strings.Contains(lower, n.literal) })
+	if len(names) == 0 {
+		return nil
+	}
 	var hits []string
 	for i, line := range strings.Split(text, "\n") {
-		for _, re := range names {
-			if m := re.FindString(line); m != "" {
+		for _, n := range names {
+			if m := n.re.FindString(line); m != "" {
 				hits = append(hits, file+":"+strconv.Itoa(i+1)+": "+strings.TrimSpace(m))
 				break
 			}
