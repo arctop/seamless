@@ -322,7 +322,7 @@ func TestPnTheLiveRefreshGoesOnBehindThePanel(t *testing.T) {
 	require.NotContains(t, live, "read-panel")
 	js := pnJS()
 	resumed := lvBody(t, js, "document.addEventListener('seam:stream-resumed', function () {")
-	require.Contains(t, resumed, "if (isOpen() && current) load(current, true);")
+	require.Contains(t, resumed, "if (isOpen() && current) load(current, true, true);")
 	require.Contains(t, lvBody(t, js, "document.addEventListener('seam:content-updated', function () {"), "markRow();")
 	require.NotContains(t, js, "new EventSource(", "no stream of its own")
 }

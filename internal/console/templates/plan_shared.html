@@ -108,7 +108,7 @@
     <div class="offplan-hd" title="{{.Hint}}">{{.Label}} <span class="n">{{len .Steps}}</span></div>
     {{- range .Shown}}{{template "plan-step" .}}{{end}}
     {{- with .Folded}}
-    <details class="step-run" id="run-{{(index . 0).ID}}">
+    <details class="step-run" id="run-{{$.CardID}}-{{$c.Key}}">
       <summary>{{if $c.Done}}{{len .}} completed steps{{with $c.LastTitle}} &middot; last: {{.}}{{end}}{{if not $c.LastClosed.IsZero}} {{agoTime $c.LastClosed}}{{end}}{{else}}{{len .}} more step{{if ne (len .) 1}}s{{end}}{{end}}</summary>
       {{range .}}{{template "plan-step" .}}{{end}}
     </details>

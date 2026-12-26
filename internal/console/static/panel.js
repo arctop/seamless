@@ -247,6 +247,14 @@
 
   /* ---- Showing an item ------------------------------------------------------ */
 
+  // inUse: the cursor is in a field of the panel, or one holds what was not
+  // sent yet.
+  function inUse(b) {
+    return Array.prototype.some.call(b.querySelectorAll('input, textarea'), function (el) {
+      return el === document.activeElement || el.value !== el.defaultValue || el.checked !== el.defaultChecked;
+    });
+  }
+
   // show draws href in the panel. how says what history does: push (opened
   // from the page, or a link inside the panel: one more entry), replace (k /
   // j, or a new opener while open), none (Back, Forward, a reload).
@@ -286,8 +294,9 @@
   // load fetches the fragment. A new item starts at its top; the same item
   // drawn again (after an action, or once the stream is back) keeps the
   // panel's scroll. again is such a redraw: an item gone by then (a 404) is
-  // left undrawn, for the caller to close.
-  function load(href, again) {
+  // left undrawn, for the caller to close. unasked is one the owner did not
+  // cause: it is left out while a field in the panel is in use.
+  function load(href, again, unasked) {
     var b = body();
     if (!b) return Promise.resolve(null);
     var mine = ++seq;
@@ -311,6 +320,7 @@
       .then(function (answer) {
         if (!answer || mine !== seq || current !== href) return answer;
         if (again && answer.status === 404) return answer;
+        if (unasked && inUse(b)) return answer;
         var top = b.scrollTop;
         // A redraw takes the focused control away: the focus stays in the panel.
         var held = b.contains(document.activeElement);
@@ -642,7 +652,7 @@
   });
   // Back in sight after a while, the item may have changed meanwhile.
   document.addEventListener('seam:stream-resumed', function () {
-    if (isOpen() && current) load(current, true);
+    if (isOpen() && current) load(current, true, true);
   });
 
   // A reload with #peek= opens the panel again, adding no entry: the entry

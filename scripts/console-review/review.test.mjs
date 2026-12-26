@@ -7,17 +7,17 @@
 // They are not part of `make check`: the repository's gate runs no Node.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { LIVE_PORT, LOCK_NAME, Refusal, checkDataDir, checkPort, checkRoot, checkTarget, physical } from './guard.mjs';
-import { INSTANCES, WORKTREE, daemonEnv, down, featureSwitches, layout, parseFlags, readState } from './instances.mjs';
+import { LIVE_PORT, LOCK_NAME, Refusal, checkDataDir, checkInside, checkPort, checkRecord, checkRoot, checkTarget, physical } from './guard.mjs';
+import { INSTANCES, WORKTREE, daemonEnv, down, featureSwitches, layout, parseFlags, readState, written } from './instances.mjs';
 import { MODES, PAGES, fill, firstItem, jobFor } from './pages.mjs';
 import { address, checkJob, chromeArgs, parseArgs, resolveChrome, target } from './shot.mjs';
-import { judge } from './sweep.mjs';
+import { judge, sweepFiles } from './sweep.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const made = [];
@@ -113,6 +113,51 @@ test("a data dir that holds a daemon's lock is refused, and so is one that holds
   rmSync(path.join(data, 'seam.db'));
   writeFileSync(path.join(root, 'a-home', LOCK_NAME), '4242\n');
   refuses(() => checkDataDir(root, data), /holds a daemon's lock/);
+});
+
+test('a path is followed the way the kernel follows it, a link that leads to nothing included', () => {
+  const base = scratch();
+  const root = path.join(base, 'root');
+  mkdirSync(path.join(root, 'in'), { recursive: true });
+  const link = (to, name) => {
+    symlinkSync(to, path.join(root, name));
+    return path.join(root, name);
+  };
+  assert.equal(physical(path.join(root, 'new', 'file')), path.join(root, 'new', 'file'));
+  assert.equal(physical(link(path.join(base, 'not-there.yaml'), 'dangling')), path.join(base, 'not-there.yaml'));
+  assert.equal(physical(link('../not-there', 'relative')), path.join(base, 'not-there'));
+  assert.equal(physical(path.join(link('dangling', 'chain'), 'below')), path.join(base, 'not-there.yaml', 'below'));
+  assert.equal(physical(path.join(link('in', 'inner'), 'x')), path.join(root, 'in', 'x'));
+  link('loop-b', 'loop-a');
+  refuses(() => physical(link('loop-a', 'loop-b')), /more than 40 links/);
+
+  assert.doesNotThrow(() => checkInside(root, [path.join(root, 'a'), path.join(root, 'inner', 'x')]));
+  for (const out of [root, base, path.join(root, '..', 'x'), path.join(root, 'dangling'), path.join(root, 'relative', 'x')]) {
+    refuses(() => checkInside(root, [path.join(root, 'a'), out]), /outside the scratch root/);
+  }
+});
+
+test('a record is read only as the one of its own root', () => {
+  const root = path.join(scratch(), 'root');
+  mkdirSync(root);
+  const record = (over = {}, inst = {}) => ({ root, bin: path.join(root, 'bin', 'seamlessd'), instances: [{ letter: 'A', base: 'http://127.0.0.1:8093', data: path.join(root, 'a-home', '.seamless'), ...inst }], ...over });
+  assert.deepEqual(checkRecord(root, record()), record());
+  refuses(() => checkRecord(root, {}), /is not one instances\.mjs wrote/);
+  refuses(() => checkRecord(root, record({ root: '/elsewhere' })), /names another root \(\/elsewhere\)/);
+  refuses(() => checkRecord(root, record({ bin: '/usr/local/bin/seamlessd' })), /outside the scratch root/);
+  refuses(() => checkRecord(root, record({}, { data: path.join(os.homedir(), '.seamless') })), /outside the scratch root/);
+  refuses(() => checkRecord(root, record({}, { data: undefined })), /outside the scratch root/);
+  refuses(() => checkRecord(root, record({}, { seedLog: '/etc/hosts' })), /outside the scratch root/);
+  refuses(() => checkRecord(root, record({}, { base: 'http://127.0.0.1:8081' })), /8081 is refused/);
+  refuses(() => checkRecord(root, record({}, { base: 'http://192.168.1.20:8093' })), /only throwaway instances on this computer/);
+  // What down, status and a sweep of a used root read goes through it.
+  writeFileSync(path.join(root, 'instances.json'), JSON.stringify(record({ root: '/elsewhere' })));
+  refuses(() => readState(root), /names another root/);
+  for (const [script, args] of [['instances.mjs', ['down']], ['instances.mjs', ['status']], ['sweep.mjs', ['--chrome', process.execPath]]]) {
+    const r = spawnSync(process.execPath, [path.join(HERE, script), ...args, '--root', root], { encoding: 'utf8', timeout: 60_000 });
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /names another root/);
+  }
 });
 
 // ---- instances.mjs
@@ -220,6 +265,32 @@ test('up refuses a data dir that resolves outside the scratch root', () => {
   assert.match(r.stderr, /b-home\/\.seamless resolves to .*elsewhere\/\.seamless, outside the scratch root/);
   assert.deepEqual(readdirNames(elsewhere), [], 'nothing was written outside the root');
   assert.equal(existsSync(path.join(root, 'bin')), false, 'nothing was built');
+});
+
+test('up refuses a link at any path it writes, and a file that is there already', () => {
+  const key = 'k';
+  const names = written({ root: '/r', bin: '/r/bin/seamlessd', seeder: '/r/bin/demoseed', instances: INSTANCES.map((spec, i) => layout('/r', spec, 18093 + i, key)) }).map((p) => path.relative('/r', p));
+  for (const name of ['bin/demoseed', 'instances.json.tmp', 'a-home', 'tmp-d', 'b.yaml', 'e.log', 'seed-a.txt', 'seed-d.txt', 'seed-b.txt']) assert.ok(names.includes(name), `${name} is checked`);
+  const outside = path.join(scratch(), 'not-there');
+  const victim = path.join(scratch(), 'victim.txt');
+  writeFileSync(victim, 'precious');
+  for (const [name, to] of [['a.yaml', outside], ['seed-a.txt', victim], ['instances.json.tmp', victim], ['bin', path.dirname(victim)], ['e.log', outside]]) {
+    const root = path.join(scratch(), 'root');
+    mkdirSync(root);
+    symlinkSync(to, path.join(root, name));
+    const r = runUp(root, 18093);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /outside the scratch root/, name);
+  }
+  // A second name of a file outside is no link to follow: a file up would make is never there before it.
+  const root = path.join(path.dirname(victim), 'root');
+  mkdirSync(root);
+  linkSync(victim, path.join(root, 'seed-b.txt'));
+  const r = runUp(root, 18093);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /seed-b\.txt exists: a root is used once/);
+  assert.equal(readFileSync(victim, 'utf8'), 'precious');
+  assert.equal(existsSync(outside), false, 'nothing was made outside the root');
 });
 
 function readdirNames(dir) {
@@ -392,12 +463,115 @@ test('only a full browser is asked for its headless mode', () => {
   for (const bin of ['/x/chrome-headless-shell', '/x/chromium']) {
     const args = chromeArgs(bin, '/p');
     assert.ok(args.includes('--user-data-dir=/p'));
-    assert.ok(args.includes('--remote-debugging-port=0'));
     assert.equal(args.at(-1), 'about:blank');
   }
 });
 
+test('the browser is driven over a pipe, with no debugging port, and has no address for the live port', () => {
+  for (const bin of ['/x/chrome-headless-shell', '/x/chromium']) {
+    const args = chromeArgs(bin, '/p');
+    assert.ok(args.includes('--remote-debugging-pipe'));
+    assert.equal(args.some((a) => a.startsWith('--remote-debugging-port')), false, 'any process could attach to a port');
+    assert.ok(args.includes('--host-resolver-rules=MAP *:8081 ~NOTFOUND'));
+  }
+});
+
+// A stand-in for the browser: it speaks the protocol on descriptors 3 and 4 as
+// a browser does, a capture in many pieces, and says where each page led.
+function standIn(dir, leads) {
+  const file = path.join(dir, 'chrome-headless-shell');
+  writeFileSync(file, `#!${process.execPath}
+const fs = require('node:fs');
+const out = fs.createWriteStream(null, { fd: 4 });
+const say = (m) => out.write(JSON.stringify(m) + '\\0');
+const log = (line) => fs.appendFileSync(${JSON.stringify(path.join(dir, 'log'))}, line + '\\n');
+const leads = ${JSON.stringify(leads)};
+const results = { 'Target.createTarget': { targetId: 't' }, 'Target.attachToTarget': { sessionId: 's' }, 'Page.getFrameTree': { frameTree: { frame: { id: 'f' } } },
+  'Runtime.evaluate': { result: { value: 'x'.repeat(3000000) + '\u00e9' } } };
+let waiting = null;
+const loaded = (id) => { say({ id, result: {} }); say({ method: 'Page.loadEventFired', sessionId: 's', params: {} }); };
+let text = '';
+fs.createReadStream(null, { fd: 3, encoding: 'utf8' }).on('data', (chunk) => {
+  text += chunk;
+  for (let end; (end = text.indexOf('\\0')) >= 0; text = text.slice(end + 1)) {
+    const m = JSON.parse(text.slice(0, end));
+    if (m.method === 'Browser.close') process.exit(0);
+    if (m.method === 'Page.navigate') {
+      log('navigate ' + m.params.url);
+      waiting = m.id;
+      say({ method: 'Fetch.requestPaused', sessionId: 's', params: { requestId: 'r', resourceType: 'Document', request: { url: leads || m.params.url } } });
+      continue;
+    }
+    if (m.method.startsWith('Fetch.') && m.method !== 'Fetch.enable') {
+      log(m.method);
+      if (m.method === 'Fetch.failRequest') say({ id: waiting, result: { errorText: 'net::ERR_BLOCKED_BY_CLIENT' } });
+      else loaded(waiting);
+    }
+    say({ id: m.id, result: results[m.method] || {} });
+  }
+}).on('end', () => process.exit(0));
+`);
+  chmodSync(file, 0o755);
+  return file;
+}
+function shoot(leads) {
+  const dir = scratch();
+  const text = path.join(dir, 'page.txt');
+  const r = spawnSync(process.execPath, [path.join(HERE, 'shot.mjs'), '--chrome', standIn(dir, leads), '--base', 'http://127.0.0.1:8093', '--key', 'k', '--url', '/console/', '--wait', '0', '--text', text], { encoding: 'utf8', timeout: 60_000 });
+  return { ...r, log: readFileSync(path.join(dir, 'log'), 'utf8').trim().split('\n'), text: existsSync(text) ? readFileSync(text, 'utf8') : null };
+}
+
+test('the tool and the browser talk over the pipe, a long answer in pieces included', () => {
+  const r = shoot('');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(r.log, ['navigate http://127.0.0.1:8093/console/', 'Fetch.continueRequest']);
+  assert.equal(r.text.length, 3000001);
+  assert.equal(r.text.at(-1), '\u00e9', 'a letter of two bytes, whole');
+});
+
+test('a page that leads outside the rules is stopped before it is asked for, and the job fails', () => {
+  for (const [leads, words] of [
+    ['http://127.0.0.1:8081/console/', /FAILED \/console\/: the page led to .*8081 is refused/],
+    ['http://example.com/', /FAILED \/console\/: the page led to .*only throwaway instances on this computer/],
+    ['http://127.0.0.1:8093/console/events', /FAILED \/console\/: the page led to .*never ends/],
+  ]) {
+    const r = shoot(leads);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, words);
+    assert.deepEqual(r.log.slice(1), ['Fetch.failRequest']);
+    assert.equal(r.text, null, 'nothing was captured');
+  }
+});
+
+test('a browser that does not start is said to be the reason', () => {
+  const dir = scratch();
+  const file = path.join(dir, 'chrome-headless-shell');
+  writeFileSync(file, '#!/bin/sh\nexit 3\n');
+  chmodSync(file, 0o755);
+  const r = spawnSync(process.execPath, [path.join(HERE, 'shot.mjs'), '--chrome', file, '--base', 'http://127.0.0.1:8093', '--key', 'k', '--url', '/console/'], { encoding: 'utf8', timeout: 60_000 });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /the browser did not start .*chrome-headless-shell.*: the browser ended \(exit 3\)/);
+});
+
 // ---- sweep.mjs
+
+test('every file a sweep writes is held inside its root', () => {
+  const root = path.join(scratch(), 'root');
+  const dir = path.join(root, 'sweep');
+  const files = sweepFiles(dir, ['dark', 'phone'], PAGES.slice(0, 2));
+  for (const mode of ['dark', 'phone']) {
+    for (const p of PAGES.slice(0, 2)) {
+      const job = jobFor(p, p.url, mode, dir);
+      for (const f of [job.out, job.full, job.metrics, job.text]) assert.ok(files.includes(f), f);
+    }
+    for (const f of [`jobs-${mode}.json`, `report-${mode}.json`, `log-${mode}.txt`, `result-${mode}.json`]) assert.ok(files.includes(path.join(dir, f)), f);
+  }
+  for (const f of ['pages.json', 'summary.json', 'summary.txt', 'jobs-probe.json', 'report-probe.json', 'log-probe.txt', path.join('probe', 'dark', `${PAGES[0].name}.png`)]) assert.ok(files.includes(path.join(dir, f)), f);
+  assert.doesNotThrow(() => checkInside(root, files));
+  mkdirSync(dir, { recursive: true });
+  symlinkSync(path.join(root, '..', 'not-there'), path.join(dir, 'phone'));
+  refuses(() => checkInside(root, files), /sweep\/phone\/.* outside the scratch root/);
+});
 
 test('a capture is judged by its status, its load and its files', () => {
   const dir = scratch();

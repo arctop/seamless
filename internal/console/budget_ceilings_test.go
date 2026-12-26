@@ -38,15 +38,15 @@ const (
 	budgetShellStylesheetBytes = 800_912
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
-	budgetShellScriptBytes = 267_382
+	budgetShellScriptBytes = 274_711
 	// The scripts the layout carries inline: sent again with every document,
 	// and never cached.
-	budgetShellInlineScriptBytes = 18_678
+	budgetShellInlineScriptBytes = 17_825
 	// Every .css file under static/.
 	budgetStylesheetBytes = 800_912
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 507_052
+	budgetScriptBytes = 514_603
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes

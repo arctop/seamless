@@ -293,7 +293,7 @@ func TestDcFocus_MovesWithTheWork(t *testing.T) {
 	require.Contains(t, js, `var FILTER = '.main [data-page-filter], .main .lib-query input[name="q"]';`, "the filter / focuses (search.js)")
 	require.Contains(t, string(searchJS), `.main [data-page-filter], .main .lib-query input[name="q"]`)
 
-	require.Contains(t, lvBody(t, string(panelJS), "function load(href, again) {"),
+	require.Contains(t, lvBody(t, string(panelJS), "function load(href, again, unasked) {"),
 		"if (held) { try { panel().focus({ preventScroll: true }); } catch (e) {} }", "a redraw of the panel keeps the focus in it")
 }
 
@@ -314,12 +314,12 @@ func TestDcToast_OneToastCarriesTheUndo(t *testing.T) {
 		"label: 'Undo',",
 		"load(undo.pathname, { method: 'POST', body: new URLSearchParams(undo.search), history: 'replace', source: 'mutation', undoing: true, outcome: outcome })",
 		"new CustomEvent('seam:submitted', {")
-	flash := lvBody(t, js, "function flash(message, tone, action) {")
+	flash := lvBody(t, js, "function flash(message, tone, action, event) {")
 	lvInOrder(t, flash,
 		"if (!action && tone !== 'error') action = offered;",
 		"offered = null;",
 		"liftToast(toast);",
-		"holdToast(toast, button ? ACTION_MS : TOAST_MS);")
+		"holdToast(toast, button || (event && event.href) ? ACTION_MS : TOAST_MS);")
 	lift := lvBody(t, js, "function liftToast(toast) {")
 	require.Contains(t, js, "var TOAST_BARS = '.main button[data-reader-key]';")
 	lvInOrder(t, lift, "document.querySelectorAll(TOAST_BARS)", "top = Math.min(top, bar.top);",

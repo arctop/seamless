@@ -158,6 +158,84 @@
     document.dispatchEvent(new CustomEvent('seam:build-changed', { detail: { build: answerBuild } }));
   }
 
+  /* Moves. The server may draw a keyed element under another parent than
+     before: a plan's step in the next column. The element itself then goes
+     there and is morphed there, so its open details and what is typed in it
+     stay. survey notes what can move: the region's own elements, never one
+     outside it or in a part a script keeps (data-live-skip), whose id stands
+     once on the page's side and once on the answer's. take hands each out
+     once. drop leaves in place what holds one still to be asked for, and
+     settle removes it. moveBefore keeps the focus and the selection; settle
+     gives them back where a browser has no moveBefore. */
+  var moving = {};        // key -> the element of the region the answer has too
+  var parked = new Set(); // dropped, and holding one of them
+  var refocus = null;
+  function once(root) {
+    var seen = {};
+    root.querySelectorAll('[id]:not([id=""])').forEach(function (el) {
+      var key = keyOf(el);
+      seen[key] = key in seen || el.matches(MARKED) ? null : el;
+    });
+    return seen;
+  }
+  function survey(from, to) {
+    var there = once(to);
+    var here = once(from);
+    Object.keys(here).forEach(function (key) {
+      if (here[key] && there[key] && !here[key].parentNode.closest('[data-live-skip]')) moving[key] = here[key];
+    });
+    var el = document.activeElement;
+    var start = el && el.selectionStart;
+    var end = el && el.selectionEnd;
+    refocus = function () {
+      if (!el || !el.isConnected || el === document.activeElement) return;
+      el.focus({ preventScroll: true });
+      if (typeof start === 'number') el.setSelectionRange(start, end);
+    };
+  }
+  function settle() {
+    parked.forEach(function (node) { node.remove(); });
+    parked.clear();
+    moving = {};
+    refocus();
+  }
+  function take(key) {
+    var el = moving[key];
+    delete moving[key];
+    parked.delete(el);
+    return el;
+  }
+  function move(parent, el, before) {
+    if (parent.moveBefore) parent.moveBefore(el, before);
+    else parent.insertBefore(el, before);
+  }
+  function drop(node) {
+    if (Object.keys(moving).some(function (key) { return node.contains(moving[key]); })) parked.add(node);
+    else node.remove();
+  }
+  function unparked(node) {
+    while (node && parked.has(node)) node = node.nextSibling;
+    return node;
+  }
+  // build puts a copy of the answer's node in the page, and what the page
+  // already has of it in the copy.
+  function build(parent, node, before) {
+    var copy = parent.insertBefore(inserted(node), before);
+    if (copy.nodeType !== 1) return;
+    var drawn = node.querySelectorAll('[id]');
+    copy.querySelectorAll('[id]').forEach(function (el, i) {
+      var own = copy.contains(el) && take(keyOf(el));
+      if (!own) return;
+      move(el.parentNode, own, el);
+      el.remove();
+      morphNode(own, drawn[i]);
+    });
+  }
+  function morph(from, to) {
+    survey(from, to);
+    try { morphNode(from, to); } finally { settle(); }
+  }
+
   function imported(node) { return document.importNode(node, true); }
   function inserted(node) {
     // An answer drawn against a held view only ever refers to nodes the page
@@ -204,7 +282,8 @@
   function morphNode(from, to) {
     if (from.nodeType !== to.nodeType ||
         (from.nodeType === 1 && from.nodeName !== to.nodeName)) {
-      from.replaceWith(inserted(to));
+      build(from.parentNode, to, from);
+      drop(from);
       return;
     }
     if (from.nodeType !== 1) {
@@ -251,7 +330,7 @@
       } else if (current) {
         morphNode(current, fresh);
       } else {
-        from.insertBefore(inserted(fresh), childAfter(from, fresh.id));
+        build(from, fresh, childAfter(from, fresh.id));
       }
     }
   }
@@ -262,48 +341,47 @@
     return null;
   }
   function morphChildren(from, to) {
+    var stays = {};
     var keyed = {};
-    var old;
-    for (old = from.firstChild; old; old = old.nextSibling) {
-      var key = keyOf(old);
-      if (key) keyed[key] = old;
+    var child;
+    var after;
+    var key;
+    for (child = to.firstChild; child; child = child.nextSibling) stays[keyOf(child)] = true;
+    // A keyed child that no longer stands here goes first, and so does the
+    // blank text before a match (below): with either in the way every row
+    // after it would move.
+    for (child = from.firstChild; child; child = after) {
+      after = child.nextSibling;
+      key = keyOf(child);
+      if (key && stays[key]) keyed[key] = child;
+      else if (key) drop(child);
     }
 
-    var oldChild = from.firstChild;
+    var oldChild = unparked(from.firstChild);
+    function step() {
+      var node = oldChild;
+      oldChild = unparked(node.nextSibling);
+      return node;
+    }
     var newChild = to.firstChild;
     while (newChild) {
       var nextNew = newChild.nextSibling;
-      var newKey = keyOf(newChild);
-      if (newKey && keyed[newKey]) {
-        var match = keyed[newKey];
-        delete keyed[newKey];
-        if (match === oldChild) oldChild = oldChild.nextSibling;
-        else from.insertBefore(match, oldChild);
+      key = keyOf(newChild);
+      var match = key && (keyed[key] || take(key));
+      if (match) {
+        delete keyed[key];
+        while (oldChild && oldChild.nodeType === 3 && !oldChild.nodeValue.trim()) step().remove();
+        if (match === oldChild) step();
+        else move(from, match, oldChild);
         morphNode(match, newChild);
-      } else if (oldChild) {
-        var oldKey = keyOf(oldChild);
-        if (oldKey && keyed[oldKey]) {
-          from.insertBefore(inserted(newChild), oldChild);
-        } else if (!oldKey && oldChild.nodeType === newChild.nodeType &&
-                   (oldChild.nodeType !== 1 || oldChild.nodeName === newChild.nodeName)) {
-          morphNode(oldChild, newChild);
-          oldChild = oldChild.nextSibling;
-        } else {
-          from.insertBefore(inserted(newChild), oldChild);
-        }
+      } else if (oldChild && !keyOf(oldChild) && oldChild.nodeType === newChild.nodeType && oldChild.nodeName === newChild.nodeName) {
+        morphNode(step(), newChild);
       } else {
-        from.appendChild(inserted(newChild));
+        build(from, newChild, oldChild);
       }
       newChild = nextNew;
     }
-    while (oldChild) {
-      var nextOld = oldChild.nextSibling;
-      from.removeChild(oldChild);
-      oldChild = nextOld;
-    }
-    Object.keys(keyed).forEach(function (key) {
-      if (keyed[key].parentNode === from) from.removeChild(keyed[key]);
-    });
+    while (oldChild) drop(step());
   }
 
   function stripAnimations() {
@@ -335,6 +413,7 @@
   // in Settings would leave the sidebar offering its screens until the next
   // full page load, and switching one on would hide them just as long.
   function syncNav(currentNav, freshNav) {
+    offNav = null;
     if (navShape(currentNav) !== navShape(freshNav)) {
       morphNode(currentNav, freshNav);
       return;
@@ -386,7 +465,8 @@
   // server draws it, and whether the nav is marked waiting. This applies
   // them and decides nothing: a link's badge, or its absence, is taken as it
   // is drawn (syncCount), whatever its kind. A link this sidebar does not
-  // have is left for the next patch, which carries the whole nav.
+  // have is left for the next patch, which carries the whole nav; until then
+  // offNav holds it, and what waits there counts.
   function syncBadges(frame) {
     var nav = document.querySelector('nav.nav');
     if (!nav || !frame || typeof frame.links !== 'string') return;
@@ -397,9 +477,11 @@
       for (var i = 0; i < links.length; i++) {
         if (links[i].getAttribute('href') !== fresh.getAttribute('href')) continue;
         syncCount(links[i], fresh);
+        fresh.remove();
         return;
       }
     });
+    offNav = holder.content;
     if (nav.hasAttribute('data-waiting') !== !!frame.waiting) nav.toggleAttribute('data-waiting', !!frame.waiting);
     sayWaiting();
     stripAnimations();
@@ -409,12 +491,14 @@
 
   /* What waits, said aloud (#live-say): one polite line when the sidebar's
      queue badges, added up (the Overview's Needs you count), change. Read
-     off the nav after a patch or a counts frame; silent while it stands. */
+     off the nav (and offNav) after a patch or a counts frame; silent while it
+     stands. */
+  var offNav = null; // the last frame's links that this sidebar has no row for
   function waitingNow() {
     var total = 0;
-    document.querySelectorAll('nav.nav .count[data-badge="queue"]').forEach(function (count) {
-      total += parseInt(count.textContent, 10) || 0;
-    });
+    function add(count) { total += parseInt(count.textContent, 10) || 0; }
+    document.querySelectorAll('nav.nav .count[data-badge="queue"]').forEach(add);
+    if (offNav) offNav.querySelectorAll('.count[data-badge="queue"]').forEach(add);
     return total;
   }
   var waiting = waitingNow();
@@ -467,9 +551,10 @@
   }
   listen();
   if (waiting) { tabTitle(); attend(); }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) attend(); });
-  window.addEventListener('pagehide', function () { if (line) line.close(); line = null; });
-  window.addEventListener('pageshow', function (event) { if (event.persisted) listen(); });
+  var left = false; // hidden comes after pagehide too, and a page being left asks for nothing
+  document.addEventListener('visibilitychange', function () { if (document.hidden && !left) attend(); });
+  window.addEventListener('pagehide', function () { left = true; if (line) line.close(); line = null; });
+  window.addEventListener('pageshow', function (event) { left = false; if (event.persisted) listen(); });
 
   /* The live watch: what layout.html's live script asks about the stream it
      holds (it keeps the stream, the counters and the refresh; the frames are
@@ -606,10 +691,12 @@
     lean = source === 'live';
     var watched = lean && writes;
     if (watched) writes.observe(document.documentElement, { attributes: true, childList: true, characterData: true, subtree: true });
+    survey(currentMain, freshMain);
     try {
       morphNode(currentMain, freshMain);
     } catch (error) {
       tracking = lean = false;
+      settle();
       // The morph stopped part way: no twin can be trusted to say what the
       // page holds, so the next answer is morphed whole, and the view is
       // torn until one lands.
@@ -631,6 +718,7 @@
     }
     tracking = lean = false;
     torn = false;
+    settle();
     syncNav(currentNav, freshNav);
     sayWaiting();
     // The account row names the console level: a level switch must reach it
@@ -672,6 +760,12 @@
      whose own second chance lasts as long); any toast stays while the
      pointer or focus is on it, and goes soon after focus leaves it.
 
+     flash is for the owner's own acts, and shows at once. An event has its
+     say through tell({text, href, label}), with a link to the screen that acts
+     on it unless that is this page: it waits while a toast is up, an Undo above
+     all, then they show one by one in the order they came, the same words once.
+     One that an act took down early is said again.
+
      A decision that can be taken back names its undo on its answer
      (X-Seam-Undo): load() hands it to offerUndo, and the notice that follows
      carries Undo as its action. Undo posts the named fields to the named
@@ -690,6 +784,8 @@
   var TOAST_BARS = '.main button[data-reader-key]';
   var TOAST_GAP = 12;
   var offered = null; // the Undo the last decision's answer named, until its notice shows
+  var unsaid = [];    // what events have to say, while a toast is up
+  var saying = null;  // the event whose toast is up
   function offerUndo(raw) {
     offered = null;
     if (!raw) return;
@@ -745,16 +841,41 @@
   function dropToast(toast) {
     if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
     toast.classList.remove('show');
-    setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
+    setTimeout(function () {
+      if (toast.classList.contains('show')) return;
+      toast.hidden = true;
+      sayNext();
+    }, 300);
   }
-  function flash(message, tone, action) {
+  function tell(event) {
+    if (!unsaid.some(function (other) { return other.text === event.text; })) unsaid.push(event);
+    sayNext();
+  }
+  function sayNext() {
+    var toast = document.getElementById('live-toast');
+    if (!toast || !toast.hidden || !unsaid.length) return;
+    var event = unsaid.shift();
+    flash(event.text, 'ok', event.href && location.pathname !== event.href ? event : null, event);
+  }
+  function flash(message, tone, action, event) {
     var toast = document.getElementById('live-toast');
     // The Undo a decision's answer named goes with the notice that follows it.
-    if (!action && tone !== 'error') action = offered;
-    offered = null;
+    if (!event) {
+      if (!action && tone !== 'error') action = offered;
+      offered = null;
+    }
     if (!toast) return;
+    if (saying && !toast.hidden && Date.now() - saying.at < TOAST_MS) unsaid.unshift(saying.event);
+    saying = event ? { event: event, at: Date.now() } : null;
     toast.textContent = message;
     var button = null;
+    if (action && action.href) {
+      var link = document.createElement('a');
+      link.href = action.href;
+      link.textContent = action.label;
+      toast.appendChild(document.createTextNode(' '));
+      toast.appendChild(link);
+    }
     if (action && action.label && typeof action.run === 'function') {
       button = document.createElement('button');
       button.type = 'button';
@@ -774,7 +895,7 @@
     toast.classList.add('show');
     liftToast(toast);
     requestAnimationFrame(function () { liftToast(toast); });
-    holdToast(toast, button ? ACTION_MS : TOAST_MS);
+    holdToast(toast, button || (event && event.href) ? ACTION_MS : TOAST_MS);
   }
   flash.ACTION_MS = ACTION_MS;
   (function () {
@@ -845,6 +966,9 @@
     // page now: a load that only draws it again keeps the scroll where it is.
     var landing = target;
     var shown = currentViewURL.href;
+    // posted is where a mutation's answer sent us: it was made, or refused in
+    // ?error='s words, whatever becomes of the GET after it.
+    var posted = options.posted || null;
     var signal = controller ? controller.signal : undefined;
     return fetch(target.href, {
       method: method,
@@ -860,6 +984,7 @@
       landing = new URL(named, target.href);
       if (!landing.hash) landing.hash = target.hash;
       if (landing.origin !== location.origin) throw new Error('redirect away from the console');
+      posted = landing;
       return fetch(landing.href, {
         credentials: 'same-origin',
         headers: { Accept: 'text/html', 'X-Seam-Partial': '1' },
@@ -926,9 +1051,21 @@
         }
         return load(rawURL, whole);
       }
+      document.dispatchEvent(new CustomEvent('seam:content-error', { detail: { error: error } }));
+      if (posted) {
+        var undo = offered;
+        outcome.undrawn = true;
+        outcome.error = posted.searchParams.get('error') || '';
+        flash((outcome.error || posted.searchParams.get('notice') || 'Saved.') + ' This page could not be refreshed.', outcome.error ? 'error' : 'ok', {
+          label: 'Reload', run: function () {
+            offered = undo;
+            load(posted.href, { history: options.history, source: 'mutation', posted: posted });
+          }
+        });
+        return true;
+      }
       if (!outcome.error) outcome.error = 'Seamless did not answer.';
       flash('Could not update this view. The current data is unchanged.', 'error');
-      document.dispatchEvent(new CustomEvent('seam:content-error', { detail: { error: error } }));
       return false;
     }).finally(function () {
       if (seq !== requestSeq) return;
@@ -993,14 +1130,15 @@
     // A form that saves at once (data-autosave, shell.js) changes no view:
     // its answer replaces the history entry instead of adding one per
     // switch. Every in-place POST ends with seam:submitted on the document:
-    // the form, whether it landed with no error, and if not, why.
+    // the form, whether it landed with no error, and if not, why; undrawn
+    // when the page could not be drawn after it, which the toast then says.
     var autosave = form.hasAttribute('data-autosave');
     var outcome = {};
     load(target.href, { method: 'POST', body: body, history: autosave ? 'replace' : 'push', source: 'mutation', outcome: outcome })
       .then(function (landed) {
         if (landed === null) return; // signed out: the page is leaving for the sign-in
         document.dispatchEvent(new CustomEvent('seam:submitted', {
-          detail: { form: form, ok: landed === true && !outcome.error, error: outcome.error || '' }
+          detail: { form: form, ok: landed === true && !outcome.error, error: outcome.error || '', undrawn: !!outcome.undrawn }
         }));
       });
   });
@@ -1042,13 +1180,14 @@
     flash: flash,
     heldViews: heldViews,
     load: load,
-    morph: morphNode,
+    morph: morph,
     needsView: needsView,
     news: news,
     noticeBuild: noticeBuild,
     patchPage: patchPage,
     stale: stale,
     syncBadges: syncBadges,
+    tell: tell,
     title: tabTitle,
     waiting: waitingNow,
     watch: watch

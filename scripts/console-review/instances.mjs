@@ -20,20 +20,22 @@
 //
 // What it refuses, before it builds or writes anything: port 8081 (anywhere in
 // the four), a port something already listens on, a root inside the
-// repository or a Seamless data dir, a data dir that resolves outside the
-// root, a data dir that holds a daemon's lock (seamlessd.lock), and a data
-// dir that is not empty. `down` signals only the process ids `up` recorded,
-// and only while each is still the daemon it started.
+// repository or a Seamless data dir, a data dir or any other file it writes
+// that resolves outside the root, a data dir that holds a daemon's lock
+// (seamlessd.lock), and a data dir that is not empty. The files it makes are
+// made new, never written over. `down` signals only the process ids `up`
+// recorded, and only while each is still the daemon it started; a record that
+// names another root, or a path outside its own, is refused.
 //
 // Node 22 or later, built-ins only. macOS and Linux. See README.md.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOCK_NAME, Refusal, checkDataDir, checkPort, checkRoot, inside, physical } from './guard.mjs';
+import { LOCK_NAME, Refusal, checkDataDir, checkInside, checkPort, checkRecord, checkRoot, physical } from './guard.mjs';
 
 export const WORKTREE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DEFAULT_PORT = 8093;
@@ -142,14 +144,23 @@ export function statePath(root) {
 export function readState(root) {
   const file = statePath(root);
   if (!existsSync(file)) return null;
-  return JSON.parse(readFileSync(file, 'utf8'));
+  checkInside(root, [file]);
+  return checkRecord(root, JSON.parse(readFileSync(file, 'utf8')));
 }
 
 function writeState(state) {
   const file = statePath(state.root);
   const tmp = `${file}.tmp`;
-  writeFileSync(tmp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
+  rmSync(tmp, { force: true });
+  writeFileSync(tmp, JSON.stringify(state, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
   renameSync(tmp, file);
+}
+
+// written lists every path `up` writes itself; the data dirs have a check of
+// their own (checkDataDir), and what is under them is the daemons'.
+export function written(state) {
+  const file = statePath(state.root);
+  return [state.bin, state.seeder, file, `${file}.tmp`, ...state.instances.flatMap((i) => [i.home, i.tmp, i.config, i.log, i.seedLog])].filter(Boolean);
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -223,6 +234,7 @@ function build(state, log) {
   const env = { ...process.env, CGO_ENABLED: '0', GOFLAGS: goflags.join(' ') };
   const go = process.env.GO || 'go';
   mkdirSync(path.dirname(state.bin), { recursive: true, mode: 0o700 });
+  for (const bin of [state.bin, state.seeder]) rmSync(bin, { force: true }); // a build that failed before left them
   log(`building seamlessd and demoseed from ${state.build.worktree}`);
   run(go, ['build', '-tags', 'osusergo', '-o', state.bin, './cmd/seamlessd'], { cwd: state.build.worktree, env, stdio: 'inherit' }, 'go build ./cmd/seamlessd');
   run(go, ['build', '-o', state.seeder, './cmd/demoseed'], { cwd: state.build.worktree, env, stdio: 'inherit' }, 'go build ./cmd/demoseed');
@@ -231,13 +243,13 @@ function build(state, log) {
 function seed(state, inst, log) {
   mkdirSync(inst.home, { recursive: true, mode: 0o700 });
   mkdirSync(inst.tmp, { recursive: true, mode: 0o700 });
-  writeFileSync(inst.config, '', { mode: 0o600 });
+  writeFileSync(inst.config, '', { mode: 0o600, flag: 'wx' });
   if (!inst.seed) {
     mkdirSync(inst.data, { recursive: true, mode: 0o700 });
     return;
   }
   log(`seeding ${inst.letter} (${inst.what}): demoseed ${inst.seed.join(' ')}`);
-  const out = openSync(inst.seedLog, 'w', 0o600);
+  const out = openSync(inst.seedLog, 'wx', 0o600);
   try {
     const env = { PATH: '/usr/bin:/bin', HOME: inst.home, USER: 'owner', TMPDIR: inst.tmp };
     run(state.seeder, [...inst.seed, '-data', inst.data], { cwd: inst.home, env, stdio: ['ignore', out, out], timeout: 15 * 60 * 1000 }, `demoseed for ${inst.letter} (see ${inst.seedLog})`);
@@ -247,7 +259,7 @@ function seed(state, inst, log) {
 }
 
 async function serve(state, inst, switches, log) {
-  const out = openSync(inst.log, 'a', 0o600);
+  const out = openSync(inst.log, 'ax', 0o600);
   let child;
   try {
     child = spawn(state.bin, ['serve'], { cwd: inst.home, env: daemonEnv(inst, switches), detached: true, stdio: ['ignore', out, out] });
@@ -316,8 +328,9 @@ export async function up(opts = {}) {
   };
   // Everything else the run writes stays under the root too: a link planted
   // at one of these names would lead a write out of it.
-  for (const p of [state.bin, ...instances.flatMap((i) => [i.tmp, i.config, i.log])]) {
-    if (!inside(root, physical(p))) throw new Refusal(`${p} resolves to ${physical(p)}, outside the scratch root ${root}`);
+  checkInside(root, written(state));
+  for (const p of instances.flatMap((i) => [i.config, i.log, i.seedLog])) {
+    if (p && existsSync(p)) throw new Refusal(`${p} exists: a root is used once. Give a new one`);
   }
   for (const port of ports) {
     if (!(await portFree(port))) throw new Refusal(`port ${port} is in use: give another --port (four in a row are needed)`);

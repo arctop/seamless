@@ -196,8 +196,8 @@ func TestLvLayout_ShownAgainItReconnectsAndCatchesUpOnce(t *testing.T) {
 	// and a deferred one's (the interval) say nothing.
 	lvInOrder(t, lvBody(t, js, "function apply(manual) {"),
 		"n = 0; pending = false; hidePill();",
-		"if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');")
-	require.Equal(t, 1, strings.Count(js, "flashToast('Updated')"))
+		"if (manual === true && toast && toast.hidden) tell({ text: 'Updated' });")
+	require.Equal(t, 1, strings.Count(js, "'Updated'"))
 	require.Equal(t, 1, strings.Count(js, "apply(true)"), "the pill alone asks for a manual refresh")
 	require.Equal(t, []string{"(safe())", "safe())"}, lvCallers(js, "apply();"), "trigger and the interval refresh without a word")
 

@@ -150,6 +150,21 @@ func TestAttention_AFrameCountsWhatItsSidebarOffers(t *testing.T) {
 
 // A browser that is signed out is told so in one answer the script can read:
 // 401, and it stops. Nothing of the count is in it.
+// A frame may carry a link this page's sidebar has no row for yet (a screen
+// that shows once something waits there): only a patch adds the row, and a
+// hidden tab gets none. Its queue counts from the frame until then. Each frame
+// says it anew, and a patch, which brings the whole nav, ends it.
+func TestAttention_ALinkTheSidebarLacksStillCounts(t *testing.T) {
+	nav := string(navigationJS)
+	lvInOrder(t, lvBody(t, nav, "function syncBadges(frame) {"),
+		"holder.innerHTML = frame.links;",
+		"syncCount(links[i], fresh);", "fresh.remove();", "return;", // one the sidebar has counts there alone
+		"offNav = holder.content;",
+		"sayWaiting();")
+	require.Contains(t, lvBody(t, nav, "function waitingNow() {"), `if (offNav) offNav.querySelectorAll('.count[data-badge="queue"]').forEach(add);`)
+	lvInOrder(t, lvBody(t, nav, "function syncNav(currentNav, freshNav) {"), "offNav = null;", "navShape(currentNav) !== navShape(freshNav)")
+}
+
 func TestAttention_ASignedOutBrowserGetsNoCount(t *testing.T) {
 	c := ndNew(t, "advanced", ndAllOn)
 	ndFixture(t, c)

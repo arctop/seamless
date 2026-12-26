@@ -351,8 +351,6 @@
   var busy = false;     // a fetch is in flight
   var again = false;    // events arrived mid-fetch -> refresh once more after
   var debounce = null;
-  var toastTimer = null;
-  var toastHold = 0;    // until when an event's own toast keeps the toast line
 
   {{/* What this page shows (screen_events.go). The stream names each sorted
        event's group on its row, and the page's main element names the groups
@@ -376,48 +374,16 @@
   // have gone by while the stream was down.
   function showPill() { if (!pill) return; pill.textContent = (n ? n + ' update' + (n > 1 ? 's' : '') : 'may be out of date') + ' · tap to refresh'; pill.hidden = false; }
   function hidePill() { if (pill) pill.hidden = true; }
-  // ask, when given, is something that now waits on the owner (ASKS): the
-  // toast links to the screen that acts on it, unless that is this page, and
-  // stays for ASK_MS, and while the pointer or focus is on it.
-  var ASK_MS = 8000;
-  function flashToast(msg, ask) {
-    if (!toast) return;
-    toast.textContent = msg; toast.hidden = false;
-    toast.classList.remove('error');
-    if (ask && location.pathname !== ask.href) {
-      var a = document.createElement('a');
-      a.href = ask.href; a.textContent = ask.label;
-      toast.appendChild(document.createTextNode(' '));
-      toast.appendChild(a);
-    }
-    toast.classList.remove('show'); void toast.offsetWidth; toast.classList.add('show'); // restart the enter transition
-    holdToast(ask ? ASK_MS : 2600);
-  }
-  function holdToast(ms) {
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }
-      toast.classList.remove('show');
-      setTimeout(function () { if (!toast.classList.contains('show')) toast.hidden = true; }, 300);
-    }, ms);
-  }
-  // An event that carries its own line (a first reuse, a new release) holds
-  // the toast for its full time: a refresh the owner taps for meanwhile must
-  // not replace it with the generic "Updated".
-  function eventToast(msg) { flashToast(msg); toastHold = Date.now() + 2600; }
+  // The toast and its timer are navigation.js's (SeamConsole.flash, tell):
+  // what an event says here waits there while a toast is up, so it never
+  // takes an Undo down.
+  function tell(event) { if (window.SeamConsole) window.SeamConsole.tell(event); }
   // An event the owner should read of: fixed words and the screen that acts
   // on it, never the event's own text. What waits on the owner is no event
-  // here: attention.js says it from the badges' counts (seam:ask).
+  // here: attention.js says it from the badges' counts.
   var ASKS = {
     'agent.mishap': { text: 'An agent reported a mishap.', href: '/console/mishaps', label: 'Review mishaps' }
   };
-  function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }
-  document.addEventListener('seam:ask', function (e) { askToast(e.detail); });
-  // An owner action's own line (the notice or error it redirects back with,
-  // shown through SeamConsole.flash) keeps the toast the same way, while it is
-  // on screen: the action's event schedules a refresh too. The toast's own
-  // timer ends it, so this holds "Updated" back for one toast at most.
-  function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }
 
   // A refresh with no answer after LIVE_TIMEOUT is given up. Its fetch waits
   // for one of the few connections a browser opens to the console, and while
@@ -437,11 +403,15 @@
     // so the answer carries only what changed in them.
     var headers = { 'X-Seam-Live': '1' };
     if (window.SeamConsole) window.SeamConsole.heldViews(headers);
+    var view = location.pathname + location.search;
     var stop = window.AbortController ? new AbortController() : null;
     var limit = stop ? setTimeout(function () { stop.abort(); }, LIVE_TIMEOUT) : null;
     fetch(location.href, { credentials: 'same-origin', headers: headers, signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
       .then(function (html) {
+        // An answer about the view the page showed before an in-place load
+        // says nothing of the one it shows now: ask again.
+        if (location.pathname + location.search !== view) { again = true; return; }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         if (!doc.querySelector('.sidebar')) {
           // Authentication is a real view transition, not a data refresh.
@@ -451,7 +421,7 @@
         if (!window.SeamConsole || !window.SeamConsole.patchPage(doc, 'live')) throw new Error('invalid console document');
         setLive(connected); // the morph may have swapped the topbar's live indicator
         n = 0; pending = false; hidePill();
-        if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');
+        if (manual === true && toast && toast.hidden) tell({ text: 'Updated' }); // any other line is worth more
         // strip enter/pulse markers once their animations have played (longest
         // is the count pulse at 450ms) so nothing replays on a later reveal
         setTimeout(function () {
@@ -529,12 +499,12 @@
         if ((k === 'tool.call' || k === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return;
         // Momentum payoff moment: one quiet toast line, only while the console
         // happens to be open. The event's summary already carries the copy.
-        if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);
+        if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });
         // A newer release was seen ("Seamless v0.7.3 is available ..."): the
         // summary is built server-side from the parsed version, never from the
         // release's own text (eventSummary).
-        if (k === 'update.available' && d.summary) eventToast(d.summary);
-        if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);
+        if (k === 'update.available' && d.summary) tell({ text: d.summary });
+        if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);
       } catch (e) {}
       // Pages that own their liveness (live feeds, forms, JS-built islands) opt out
       // via window.SEAM_NO_LIVE_REFRESH. Checked lazily so per-page scripts (which
@@ -831,7 +801,11 @@
       btn.setAttribute('aria-label', btn.seamCopyLabel || 'Copy');
     }, 1100);
   }
+  // fallbackCopy copies where the page has no clipboard API (plain http from
+  // another computer), and answers whether it did. The focus stays where it was.
   function fallbackCopy(text) {
+    var ok = false;
+    var at = document.activeElement;
     var ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
@@ -840,8 +814,10 @@
     ta.style.opacity = '0';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    try { ok = document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
+    if (at && at.focus) at.focus({ preventScroll: true });
+    return ok;
   }
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('.copy-btn[data-copy]') : null;
@@ -852,12 +828,12 @@
     if (rows && rows.holds(btn)) return;
     var text = btn.getAttribute('data-copy');
     var done = function () { flash(btn); if (rows) rows.copied(btn); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
-    } else {
-      fallbackCopy(text);
-      done();
-    }
+    var fallback = function () {
+      if (fallbackCopy(text)) done();
+      else if (window.SeamConsole) window.SeamConsole.flash('Could not copy. The clipboard is unchanged.', 'error');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
   });
 })();
 </script>

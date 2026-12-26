@@ -2,7 +2,7 @@
 // before a script builds, seeds, serves or opens anything, so a refused run
 // leaves nothing behind. A refusal is a Refusal error; the scripts print its
 // message and exit 2.
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 
 // LIVE_PORT is the port an installed Seamless serves on unless its config says
@@ -64,25 +64,61 @@ export function checkTarget(url, what = 'url') {
   return u;
 }
 
-// physical resolves p the way the kernel will: the symlinks of its deepest
-// existing ancestor resolved, the parts that do not exist yet appended as
-// they are (a part that does not exist cannot be a link).
+// physical resolves p the way the kernel will: every symlink on the way
+// followed, one that leads to nothing included (a write through it would make
+// what it names), and the parts that do not exist yet appended as they are.
 export function physical(p) {
-  let head = path.resolve(p);
-  const tail = [];
-  for (;;) {
-    if (existsSync(head)) return path.join(realpathSync(head), ...tail);
-    const up = path.dirname(head);
-    if (up === head) return path.join(head, ...tail);
-    tail.unshift(path.basename(head));
-    head = up;
+  const full = path.resolve(p);
+  let real = path.parse(full).root;
+  let rest = full.slice(real.length).split(path.sep).filter(Boolean);
+  for (let links = 0; rest.length > 0; ) {
+    const next = path.join(real, rest[0]);
+    rest = rest.slice(1);
+    let link = '';
+    try {
+      if (lstatSync(next).isSymbolicLink()) link = readlinkSync(next);
+    } catch (err) {
+      if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return path.join(next, ...rest);
+      throw new Refusal(`cannot look at ${next}: ${err.message}`);
+    }
+    if (!link) {
+      real = next;
+      continue;
+    }
+    if (++links > 40) throw new Refusal(`${p} leads through more than 40 links`);
+    const to = path.resolve(real, link);
+    real = path.parse(to).root;
+    rest = [...to.slice(real.length).split(path.sep).filter(Boolean), ...rest];
   }
+  return real;
 }
 
 // inside reports whether p is dir itself or below it. Both are physical paths.
 export function inside(dir, p) {
   const rel = path.relative(dir, p);
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+// checkInside refuses the first of paths that a write would take out of root,
+// a physical path: one that is outside it, or a link that leads out of it.
+export function checkInside(root, paths) {
+  for (const p of paths) {
+    const real = physical(p);
+    if (real === root || !inside(root, real)) throw new Refusal(`${p} resolves to ${real}, outside the scratch root ${root}`);
+  }
+}
+
+// checkRecord returns state, the record instances.mjs left under root, or
+// refuses it: a record that names another root, a daemon or a data dir outside
+// this one, or an address no script here opens was not written for this root.
+// Every reuse of a root (down, status, a later sweep) reads it through here.
+export function checkRecord(root, state) {
+  const what = `the record under ${root}`;
+  if (!state || typeof state !== 'object' || !Array.isArray(state.instances)) throw new Refusal(`${what} is not one instances.mjs wrote`);
+  if (state.root !== root) throw new Refusal(`${what} names another root (${state.root})`);
+  checkInside(root, [state.bin, ...state.instances.flatMap((i) => [i.data, ...(i.seedLog ? [i.seedLog] : [])])].map(String));
+  for (const inst of state.instances) if (inst.base !== undefined) checkTarget(inst.base, `${what}: instance ${inst.letter}:`);
+  return state;
 }
 
 // dataDirAbove names the nearest folder at or above p that holds a daemon's

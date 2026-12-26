@@ -32,19 +32,16 @@ func TestChToastsLinkWhatWaitsOnTheOwner(t *testing.T) {
 
 	onmessage := lvBody(t, js, "es.onmessage = function (ev) {")
 	lvInOrder(t, onmessage,
-		"if (Object.prototype.hasOwnProperty.call(ASKS, k)) askToast(ASKS[k]);",
+		"if (Object.prototype.hasOwnProperty.call(ASKS, k)) tell(ASKS[k]);",
 		"if (window.SEAM_NO_LIVE_REFRESH) return;") // a page that keeps its own view live still toasts
-	require.NotContains(t, lvBody(t, js, "function flashToast(msg, ask) {"), "innerHTML", "the link is built, never parsed")
-	lvInOrder(t, lvBody(t, js, "function flashToast(msg, ask) {"),
-		"toast.textContent = msg;",
-		"if (ask && location.pathname !== ask.href) {",
-		"a.href = ask.href; a.textContent = ask.label;",
-		"holdToast(ask ? ASK_MS : 2600);")
-	require.Equal(t, 8000, lvConst(t, js, "ASK_MS"))
-	require.Contains(t, lvBody(t, js, "function holdToast(ms) {"), "if (toast.matches(':hover, :focus-within')) { holdToast(1500); return; }",
-		"a toast stays while the owner is reaching for its link")
-	require.Contains(t, js, "function askToast(ask) { flashToast(ask.text, ask); toastHold = Date.now() + ASK_MS; }",
-		"a refresh the owner taps for meanwhile does not replace it")
+	// The toast is navigation.js's (toast_owner_test.go): the link is built,
+	// never parsed, and stays as long as an action does.
+	flash := lvBody(t, string(navigationJS), "function flash(message, tone, action, event) {")
+	require.NotContains(t, flash, "innerHTML", "the link is built, never parsed")
+	lvInOrder(t, flash,
+		"toast.textContent = message;",
+		"link.href = action.href;", "link.textContent = action.label;",
+		"holdToast(toast, button || (event && event.href) ? ACTION_MS : TOAST_MS);")
 
 	css := string(consoleCSS)
 	require.Contains(t, css, "#live-toast:has(a) { pointer-events: auto; }", "a linked toast takes the pointer; a plain one lets clicks through")

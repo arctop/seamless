@@ -11,7 +11,7 @@
   {{if .Cards}}
   <ul class="ax-cards">
     {{range .Cards}}
-    <li class="ax-card" data-request="{{.ID}}">
+    <li class="ax-card" id="access-{{.ID}}" data-request="{{.ID}}">
       <span class="ax-avatar" aria-hidden="true">{{icon "bot"}}</span>
       <div class="ax-card-main">
         <p class="ax-card-ask">{{if .PID}}<span class="ax-prog">{{if .Who}}{{.Who}}{{else}}a process{{end}}</span> <span class="ax-quiet">pid {{.PID}}</span>{{else if .Session}}<span class="ax-prog">{{.Session}}</span>{{else}}A session{{end}} asks to <strong>{{.Asks}}</strong> <strong>{{.Project}}</strong>{{if eq .Kind "grant"}} <span class="ax-quiet">for {{.From}}</span>{{else if eq .Kind "move"}} <span class="ax-quiet">from {{if .From}}{{.From}}{{else}}the global scope{{end}}</span>{{end}}</p>
@@ -38,7 +38,7 @@
   {{if .OpenShown}}
   <ul class="ax-open">
     {{range .OpenShown}}
-    <li class="ax-open-row is-{{.Kind}}" data-open="{{.Kind}}"{{if eq .Kind "lease"}} data-lease="{{.ID}}"{{else if eq .Kind "grant"}} data-grant="{{.ID}}"{{else}} data-unlock-row="{{.ID}}"{{end}}>
+    <li class="ax-open-row is-{{.Kind}}" id="open-{{.Kind}}-{{.ID}}" data-open="{{.Kind}}"{{if eq .Kind "lease"}} data-lease="{{.ID}}"{{else if eq .Kind "grant"}} data-grant="{{.ID}}"{{else}} data-unlock-row="{{.ID}}"{{end}}>
       <span class="ax-open-icon" aria-hidden="true">{{icon .Icon}}</span>
       <div class="ax-open-main">
         <p class="ax-open-who"><strong>{{.Who}}</strong> <span class="ax-quiet">reads</span> <strong>{{.Project}}</strong>{{with .For}} <span class="ax-quiet">for {{.}}</span>{{end}}</p>

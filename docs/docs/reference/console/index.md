@@ -481,7 +481,8 @@ Settings and the lock screens share a few parts.
   same in-place path as every other console write, and waits, disabled, for
   Seamless to answer. The toast then names the change ("Diary is off.")
   with **Undo**, which posts the values from before it. A save that fails puts
-  the switch back and says why, with **Try again**. Typing never saves: a form
+  the switch back and says why, with **Try again**. One that was saved while
+  the page could not be refreshed says so, with **Reload**. Typing never saves: a form
   with a typed value (a number, a folder) keeps its **Save** bar. A toast with
   a button stays for eight seconds, and for as long as the pointer or focus is
   on it.
@@ -827,7 +828,8 @@ When one more of a kind waits than before, a toast says so in fixed words, with
 a link to the screen that acts on it: a gate on you, an access request, a held
 write, a lock declaration, a proposed task, a warrant to sign, a plan awaiting
 your approval, a lapsed claim, a task in progress with no claim. It never
-carries an agent's words or a name. What was waiting when the page loaded is
+carries an agent's words or a name. It waits while another toast is up, so it
+never takes an **Undo** away. What was waiting when the page loaded is
 not said again, and a kind that falls and comes back within a minute is not
 new.
 

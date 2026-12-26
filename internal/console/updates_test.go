@@ -768,10 +768,9 @@ func TestLayout_ToastsANewRelease(t *testing.T) {
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
 	src := string(layout)
-	require.Contains(t, src, "if (k === 'update.available' && d.summary) eventToast(d.summary);")
-	require.Contains(t, src, "if (k === 'memory.first_reuse' && d.summary) eventToast(d.summary);")
-	require.Contains(t, src, "function actionToastUp() { return !!(toast && !toast.hidden && toast.classList.contains('show') && toast.textContent !== 'Updated'); }")
-	require.Contains(t, src, "if (manual === true && Date.now() >= toastHold && !actionToastUp()) flashToast('Updated');")
+	require.Contains(t, src, "if (k === 'update.available' && d.summary) tell({ text: d.summary });")
+	require.Contains(t, src, "if (k === 'memory.first_reuse' && d.summary) tell({ text: d.summary });")
+	require.Contains(t, src, "if (manual === true && toast && toast.hidden) tell({ text: 'Updated' });", "Updated takes no other line's place")
 	require.NotContains(t, src, "d.itemId", "the toast never interpolates the raw item id")
 }
 
