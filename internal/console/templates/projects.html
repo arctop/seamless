@@ -9,7 +9,7 @@
 {{$reach := $.Level.AtLeast "standard"}}{{$context := $.Level.AtLeast "advanced"}}
 <div class="ops-page" data-ops="projects" data-board-group="{{.Group}}" data-board-sort="{{.Sort}}">
 <header class="mv2-bar">
-  <h1>{{icon "table-2"}}Projects</h1>{{if $reach}}{{about "Where the work is: live agents, plans and tasks in each project, what needs your attention, then what each project knows and how often that knowledge comes back."}}{{else}}{{about "Where the work is: live agents, plans and tasks in each project, what needs your attention, then what each project knows."}}{{end}}
+  <h1>{{icon "table-2"}}Projects</h1>{{about "projects"}}
   <span class="mv2-count" aria-label="{{.Projects}} project{{if ne .Projects 1}}s{{end}}">
     <strong>{{.Projects}}</strong>project{{if ne .Projects 1}}s{{end}}<small>{{if .Working}}{{.Working}} agent{{if ne .Working 1}}s{{end}} working{{if .LiveScopes}} across {{.LiveScopes}} project{{if ne .LiveScopes 1}}s{{end}}{{end}}{{else}}no agents working now{{end}}{{if .Retired}} &middot; {{.Retired}} retired{{end}}</small>
   </span>

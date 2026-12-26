@@ -10,7 +10,7 @@
   {{/* .topbar carries the live pill the SSE refresher toggles (layout.html
        queries `.topbar .live`); keep both classes together if this moves. */}}
   <header class="ov2-titlebar topbar">
-    <h1>{{icon "layout-dashboard"}}Overview</h1>{{about "The check-in page: what needs you, the work in motion and who is doing it, whether stored knowledge is reaching your agents, and what just happened."}}
+    <h1>{{icon "layout-dashboard"}}Overview</h1>{{about "overview"}}
     <span class="live ov2-title-live"><span class="live-dot"></span>system live</span>
     <span class="ov2-title-spacer"></span>
     {{if $.Level.AtLeast "standard"}}
@@ -160,6 +160,7 @@
   {{if and .Health .HealthLead}}
   <section class="ov-health lead" aria-label="Is it working">{{template "overview-health" .Health}}</section>
   {{end}}
+  {{template "vitals-line" .VitalsLine}}
 
   {{/* "Since you caught up": the stamp is the server's, one for every browser
        (since.go), and moves only when the owner presses Caught up. The form

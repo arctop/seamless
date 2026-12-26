@@ -121,6 +121,8 @@ var pageNames = []string{
 	// A board conversation's page (board_conversations.go).
 	"board_conversation",
 	"inbox", // Home: the queue, decided in place (inbox.go)
+	// The guide, and the ? dialog's fragment (help.go).
+	"help",
 }
 
 // peekNames are the entity detail templates. Each templates/peek_<name>.html
@@ -196,6 +198,9 @@ type pageData struct {
 	// Jumps are the palette's Jump to rows that have no sidebar link: the
 	// screens without a nav row and the Settings sections this level offers.
 	Jumps []jumpEntry
+	// More is the quiet row at the sidebar's foot: how many screens and
+	// Settings sections the levels above this one add; nil draws none.
+	More *moreScreens
 	// Since is the request's "since you caught up" view (since.go): the
 	// owner's last-seen stamp and what moved since it, read only when a
 	// template asks. A handler sets it to narrow what it reads to the page
@@ -229,7 +234,7 @@ func jumpEntries(visible []screen, lvl level) []jumpEntry {
 	var out []jumpEntry
 	for _, sc := range visible {
 		if !sc.NavRow {
-			out = append(out, jumpEntry{Title: sc.Label, Hint: sc.Hint, Href: sc.Href, Icon: sc.Icon})
+			out = append(out, jumpEntry{Title: sc.Label, Hint: brief(sc.Purpose), Href: sc.Href, Icon: sc.Icon})
 		}
 	}
 	for _, sec := range visibleSettingsSections(lvl) {
@@ -290,6 +295,7 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.VisibleScopes = strings.Join(slices.DeleteFunc(searchScopesFor(pd.Features, pd.Level),
 		func(scope string) bool { return scope == "all" }), " ")
 	pd.Jumps = jumpEntries(pd.Screens, pd.Level)
+	pd.More = moreAbove(pd.Features, pd.Screens, pd.Level)
 	if pd.LevelBanner == nil {
 		id := pd.Screen
 		if id == "" {
@@ -390,6 +396,11 @@ var funcs = template.FuncMap{
 	"coverageTrend":  coverageTrend,
 	"evtLabel":       evtLabel,
 	"about":          pageAbout,
+	// guide is a page or a section of the guide, in the console (help.go);
+	// aboveLevel names the level of a screen or a Settings section this one
+	// hides, for a link that leads there (levels.go).
+	"guide":      docHref,
+	"aboveLevel": aboveLevel,
 	// famGates is what crosses a family's fence at a level: the Families
 	// screen's three marks (families_open.go).
 	"famGates": famGates,
@@ -411,18 +422,6 @@ var funcs = template.FuncMap{
 	// joinAnd lists names as a sentence does ("a, b and c"): the access
 	// pages' carry.
 	"joinAnd": approval.JoinAnd,
-}
-
-// pageAbout renders a page's one-line purpose as an (i) disclosure beside its
-// h1. The compact title bar keeps the purpose off the screen until asked for,
-// but a title attribute was the only way to ask -- invisible to touch, and to
-// anyone who never hovers a heading. A <details> needs no script, survives the
-// live morph open (navigation.js keeps a DETAILS element's open state), and is
-// announced as a button by assistive tech.
-func pageAbout(text string) template.HTML {
-	esc := template.HTMLEscapeString(text)
-	return template.HTML(`<details class="page-about"><summary aria-label="About this page" title="About this page">` +
-		string(icon("info")) + `</summary><p class="page-about-pop" role="note">` + esc + `</p></details>`)
 }
 
 // normHost folds a hostname to the form two machines' reports can be compared
@@ -711,6 +710,8 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		// The shared parts of Settings and the lock screens (kit_shared.html:
 		// the source chip, the steps list), beside every page.
 		files = append(files, "templates/kit_shared.html")
+		// The vitals in one line (help_vitals.go), beside every page.
+		files = append(files, "templates/vitals_shared.html")
 		// The shared empty state (empty_shared.html, kit.go's emptyState),
 		// beside every page.
 		files = append(files, "templates/empty_shared.html")

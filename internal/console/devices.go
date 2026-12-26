@@ -51,6 +51,8 @@ type DevicesView interface {
 // sidebar, palette and docs matrix never name it. withDevicesScreen places it.
 // Its chord is c (the computers it pairs): d is the Diary's.
 var devicesScreen = screen{ID: "devices", Label: "Devices", Icon: "link", Href: "/console/devices", Group: groupServer, Key: "c",
+	Purpose: "The other computers that use this server, each with a credential of its own. A device pairs once, with a one-time code you get here, and revoking it ends its credential at once.",
+	Doc:     "reference/console#devices", Words: []string{"Pairing", "Server", "Client", "Relay"},
 	Min: levelBasic, NavRow: true}
 
 // withDevicesScreen returns visible with the Devices screen inserted ahead of

@@ -17,7 +17,7 @@
 {{define "plan-board"}}
 {{$v := .View}}
 <header class="mv2-bar">
-  <h1>{{icon "map"}}Plans</h1>{{about "Every project's plans, one card each, grouped by what state the plan is in: what needs you, what is in progress, what stalled, what is ready, and what shipped."}}
+  <h1>{{icon "map"}}Plans</h1>{{about "plans"}}
   <span class="mv2-count" aria-label="{{.Active}} active plans">
     <strong>{{.Active}}</strong>active<small>{{.ShippedAll}} shipped{{if .Total}} &middot; {{.Total}} in all{{end}}</small>
   </span>

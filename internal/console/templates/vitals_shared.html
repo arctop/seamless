@@ -1,0 +1,4 @@
+{{/* The vitals in one plain line, for a level that shows no vitals: what agents
+     got of the knowledge base in the last day (help_vitals.go, a *vitalsLine).
+     Parsed beside every page, so any page with the model can draw it. */}}
+{{define "vitals-line"}}{{with .}}<p class="ov-health quiet" data-vitals-line>{{icon "gauge"}}<span>{{.Text}}</span></p>{{end}}{{end}}

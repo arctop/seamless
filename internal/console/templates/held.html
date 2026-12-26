@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="held-page" data-held>
 <header class="mv2-bar">
-  <h1>{{icon "pause"}}Held writes</h1>{{if .ProposalsOnly}}{{about "Proposals from restricted accounts: their changes to constraints, conventions, protocols and stages, kept out of briefings, recall and the gardener until you decide. Promote one to let it land exactly as the account wrote it; discard it to erase it."}}{{else}}{{about "Agent writes kept out of briefings, recall and the gardener until you decide. Release one to let it land exactly as the agent wrote it; discard it to erase it."}}{{end}}
+  <h1>{{icon "pause"}}Held writes</h1>{{if .ProposalsOnly}}{{about "held" "Proposals from restricted accounts, kept out of briefings, recall and the gardener until you decide. Promote one to let it land exactly as the account wrote it; discard it to erase it."}}{{else}}{{about "held"}}{{end}}
   <span class="mv2-count" aria-label="{{len .Pending}} writes waiting"><strong>{{len .Pending}}</strong>waiting</span>
 </header>
 

@@ -325,7 +325,17 @@ func (d systemData) RingOn(ring string) int {
 const systemSparkMinutes = 30
 
 func (s *Service) systemPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, "system", pageData{Title: "System", Active: "system", Data: s.systemData(r.Context(), time.Now())})
+	data := s.systemData(r.Context(), time.Now())
+	if !wantsJSON(r) {
+		// A part's way into a screen above this level names the level.
+		lvl := s.consoleLevel(r.Context()).Level
+		for i := range data.Parts {
+			if above := aboveLevel(data.Parts[i].Href, lvl); above != "" {
+				data.Parts[i].HrefLabel += " (" + above + ")"
+			}
+		}
+	}
+	s.render(w, r, "system", pageData{Title: "System", Active: "system", Data: data})
 }
 
 // partActivity is one part's recent event activity, read from the log.

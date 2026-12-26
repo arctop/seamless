@@ -1,0 +1,101 @@
+{{/* Help (help.go, plan:console-next S11): the guide as a page of the console
+     ("content"), one of its pages or sections as the reading panel draws it
+     ("help-peek"), and the ? dialog ("help-sheet"). help.css is linked by
+     each of the three and by no other page. */}}
+
+{{/* help-text is a page's or a section's own text, then the sections it left
+     out for its length. */}}
+{{define "help-text"}}<div class="prose doc">{{.Text}}</div>
+{{with .Parts}}<nav class="help-parts" aria-label="Sections"><ul>{{range .}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}</ul></nav>{{end}}{{end}}
+
+{{/* help-foot says which version of the text this is, and where the newest is. */}}
+{{define "help-foot"}}<p class="help-foot">This is the guide of the version that is running, and it needs no network. <a href="{{.Site}}" target="_blank" rel="noopener">The latest on the website {{icon "external-link"}}</a></p>{{end}}
+
+{{define "help-groups"}}{{range .Groups}}<section class="help-group">
+  <h2>{{.Title}}</h2>
+  <ul>{{range .Pages}}<li><a href="{{.Href}}">{{.Name}}</a><span>{{.About}}</span></li>{{end}}</ul>
+</section>
+{{end}}{{end}}
+
+{{define "content"}}
+{{with .Data}}
+<link rel="stylesheet" href="{{static "help.css"}}">
+<div class="help-page{{if .Contents}} has-contents{{end}}" data-no-panel>
+<header class="mv2-bar">
+  <h1>{{icon "book-open"}}Help</h1>
+  <button class="btn small" type="button" data-help-open="words">Words</button>
+  <button class="btn small" type="button" data-help-open="keys">{{icon "keyboard"}} Keys</button>
+</header>
+{{if .Page}}
+<article class="help-doc">
+  <p class="help-up"><a href="/console/help">Help</a>{{range .Up}} <span aria-hidden="true">&rsaquo;</span> <a href="{{.Href}}">{{.Name}}</a>{{end}}</p>
+  <h2 class="help-title">{{if .Name}}{{.Name}}{{else}}{{.Title}}{{end}}</h2>
+  {{if not .Section}}<p class="help-about">{{.About}}</p>{{end}}
+  {{template "help-text" .}}
+  {{template "help-foot" .}}
+</article>
+{{with .Contents}}<nav class="help-contents" aria-label="On this page">
+  <h2>On this page</h2>
+  <ul>{{range .}}<li><a href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}</a></li>{{end}}</ul>
+</nav>{{end}}
+{{else}}
+<div class="help-doc">
+{{template "help-groups" .}}
+{{template "help-foot" .}}
+</div>
+{{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "scripts"}}<script src="{{static "page-no-live-refresh.js"}}"></script>{{end}}
+
+{{define "help-peek"}}<article class="peek-entity help-peek">
+  <link rel="stylesheet" href="{{static "help.css"}}">
+  {{if .Up}}<p class="help-up">{{range $i, $up := .Up}}{{if $i}} <span aria-hidden="true">&rsaquo;</span> {{end}}<a href="{{$up.Href}}">{{$up.Name}}</a>{{end}}</p>{{end}}
+  <h2 class="peek-title">{{if .Name}}{{.Name}}{{else}}{{.Title}}{{end}}</h2>
+  {{if not .Section}}{{with .About}}<p class="peek-desc">{{.}}</p>{{end}}{{end}}
+  {{if .Page}}{{template "help-text" .}}{{else}}{{template "help-groups" .}}{{end}}
+  {{template "help-foot" .}}
+</article>
+{{end}}
+
+{{/* The dialog. Its tabs are one tablist (help.js moves between them with the
+     arrow keys). Keys is the key registry's own sheet: help.js has
+     static/keys.js fill #keys-list, this page's keys first, and fills Go to
+     from the sidebar's links, so both say what the keys do and nothing else. */}}
+{{define "help-sheet"}}
+<div class="keys help" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <header class="keys-head">
+    <h2 id="help-title">Help</h2>
+    <div class="seg" role="tablist" aria-label="Help">
+      <button type="button" role="tab" id="help-tab-screen" data-help-tab="screen" aria-controls="help-screen">This screen</button>
+      <button type="button" role="tab" id="help-tab-words" data-help-tab="words" aria-controls="help-words">Words</button>
+      <button type="button" role="tab" id="help-tab-keys" data-help-tab="keys" aria-controls="help-keys">Keys</button>
+    </div>
+    <button type="button" class="keys-close" data-help-close aria-label="Close" aria-keyshortcuts="Escape">{{icon "x"}}</button>
+  </header>
+  <div class="help-tab" role="tabpanel" id="help-screen" aria-labelledby="help-tab-screen" hidden>
+    {{if .Name}}<h3 class="help-name">{{icon .Icon}}{{.Name}}</h3>
+    <p class="help-purpose">{{.Purpose}}</p>
+    <p><a class="btn small primary" href="{{.More}}">Read more about {{.Name}}</a></p>
+    {{else}}<p class="help-purpose">This page belongs to no screen of the sidebar. The guide covers the rest of the console.</p>{{end}}
+    {{with .Used}}<h4>Words on this screen</h4>
+    <dl class="help-words">{{range .}}<div><dt><button type="button" data-help-word="{{.Name}}">{{.Name}}</button></dt><dd>{{.Line}}</dd></div>{{end}}</dl>{{end}}
+    <h4>The guide</h4>
+    <ul class="help-start">{{range .Start}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}<li><a href="{{.All}}">Everything in Help</a></li></ul>
+  </div>
+  <div class="help-tab" role="tabpanel" id="help-words" aria-labelledby="help-tab-words" hidden>
+    <div class="help-filter"><input type="search" id="help-filter" aria-label="Filter the words" placeholder="Filter the words" autocomplete="off" spellcheck="false"><span id="help-count" role="status">{{len .Words}} words</span></div>
+    <dl class="help-words is-all" id="help-list">{{range .Words}}<div data-word="{{.Name}}"><dt>{{.Name}}</dt><dd>{{.Text}}</dd></div>{{end}}</dl>
+  </div>
+  <div class="help-tab" role="tabpanel" tabindex="0" id="help-keys" aria-labelledby="help-tab-keys" hidden>
+    <div class="keys-body" id="keys-list">
+      <section>
+        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
+        <dl id="keys-goto"></dl>
+      </section>
+    </div>
+  </div>
+</div>
+{{end}}

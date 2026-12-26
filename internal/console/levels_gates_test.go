@@ -109,8 +109,9 @@ func TestLevelGates_Memories(t *testing.T) {
 
 	setLevel(t, db, "basic")
 	list := getPeek(t, mux, "/console/memories").Body.String()
-	absent(t, list, "sort=reach", "sort=utility", "never reached", "surfaced=never")
+	absent(t, list, "sort=reach", "sort=utility", "surfaced=never")
 	present(t, list, "sort=recent", "sort=name", "sort=favorites")
+	present(t, list, `<span class="ml-reach">never reached</span>`)
 	reader := getPeek(t, mux, "/console/memories/"+mem.ID+"?reader=1").Body.String()
 	absent(t, reader, "<span>asked-for score</span>")
 	present(t, reader, "never<span>reached</span>")

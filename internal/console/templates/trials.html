@@ -4,7 +4,7 @@
 {{$qs := .QS}}
 <div class="lib-page" data-library="trials">
 <header class="mv2-bar">
-  <h1>{{icon "test-tube"}}Trials</h1>{{about "Expected-versus-actual records, outcomes, and structured metrics. Newest first, grouped by lab."}}
+  <h1>{{icon "test-tube"}}Trials</h1>{{about "trials"}}
   <span class="mv2-count" aria-label="{{.Total}} trials">
     <strong>{{.Total}}</strong>trial{{if ne .Total 1}}s{{end}}{{if gt .Total .Count}}<small>newest {{.Count}} shown</small>{{else if .Groups}}<small>across {{len .Groups}} lab{{if ne (len .Groups) 1}}s{{end}}</small>{{end}}
   </span>

@@ -9,7 +9,7 @@
            one line between them, which opens to the tiles and the rhythm. */}}
       <header class="dy-head dy-char-{{.CharTone}}">
         <div class="dy-head-top">
-          <p class="dy-eyebrow">{{icon "book-open"}}<span>{{.Weekday}}</span>{{if .Today}}<span class="dy-live"><span class="live-dot"></span>today, so far</span>{{end}}</p>{{about "A page for each day of work: what was worked on, which agents did it, and what it took. Short question-and-answer sessions are folded away; everything named opens beside the page."}}
+          <p class="dy-eyebrow">{{icon "book-open"}}<span>{{.Weekday}}</span>{{if .Today}}<span class="dy-live"><span class="live-dot"></span>today, so far</span>{{end}}</p>{{about "diary"}}
           <nav class="dy-nav" aria-label="Days" data-seam-query>
             <a class="dy-nav-step" href="{{.PrevHref}}" data-diary-prev aria-keyshortcuts="ArrowLeft" aria-label="Previous day, {{.PrevLabel}}">{{icon "chevron-left"}}<span>{{.PrevLabel}}</span></a>
             {{- if not .TodayIsShown}}<a class="dy-nav-today" href="{{.TodayHref}}" data-diary-today aria-keyshortcuts="t">Today</a>{{end}}

@@ -56,8 +56,16 @@ type screen struct {
 	// NavRow is false for screens that are real pages with no sidebar entry
 	// (Search, Context): the palette and the docs matrix still know them.
 	NavRow bool
-	// Hint is the palette's one-line description for a screen with no nav row.
-	Hint string
+	// Purpose says what the screen is for in at most two sentences: the (i)
+	// beside its title (pageAbout) and Help's This screen tab. Its first
+	// sentence stands alone (brief): the palette's line for the screen and
+	// the Experience card's.
+	Purpose string
+	// Doc is the guide's section on the screen, "<page>#<anchor>" of docs-src/
+	// ("reference/console#mishaps"): where the (i)'s Read more leads (help.go).
+	Doc string
+	// Words are the glossary's terms the screen uses, for the same tab.
+	Words []string
 	// Scope is the search scope this screen owns ("" = none): the scope is
 	// offered wherever the screen is visible (see searchScopesFor).
 	Scope string
@@ -105,39 +113,59 @@ const (
 // screens is the ordered registry: the sidebar order at every level.
 var screens = []screen{
 	{ID: "overview", Label: "Overview", Icon: "layout-dashboard", Href: "/console/", Group: groupLive, Key: "o",
+		Purpose: "The check-in page: what needs you, the work in motion and who is doing it. Below that, whether stored knowledge reaches your agents, and what just happened.",
+		Doc:     "reference/console#overview", Words: []string{"waits on you", "claim lapsed", "Gate", "Session", "reached"},
 		Min: levelBasic, NavRow: true},
 	{ID: "now", Label: "Now", Icon: "radar", Href: "/console/now", Group: groupLive, Key: "n",
+		Purpose: "Every live agent across every project, with the claims it holds. Around them: what they just produced, the loose ends nobody is carrying, and the work ready to pick up next.",
+		Doc:     "reference/console#now", Words: []string{"Session", "claimed by", "claim lapsed", "Ready"},
 		Min: levelStandard, NavRow: true, Badge: "now", BadgeKind: badgePulse, BadgeTitle: "Agents live now"},
 	{ID: "interactions", Label: "Interactions", Icon: "activity", Href: "/console/interactions", Group: groupLive, Key: "i",
+		Purpose: "A live stream of prompts, tool calls, context reaching agents, session changes and plan activity. The newest arrives at the top.",
+		Doc:     "reference/console#interactions", Words: []string{"Session", "reached", "asked for"},
 		Min: levelAdvanced, NavRow: true},
 	// The Mishaps screen (mishaps.go): Basic, like the Overview's mishap
 	// line, with the size of what there is to tend: the reports since the
 	// owner last marked them reviewed -- the line's own count
 	// (unreviewedMishaps). No agent waits on a review.
 	{ID: "mishaps", Label: "Mishaps", Icon: "triangle-alert", Href: mishapsPath, Group: groupLive, Key: "f",
+		Purpose: "What agents reported going wrong, what each report cost, and what to change so it stops. Hazard rates a kind of mishap by its type; impact is what one report actually cost.",
+		Doc:     "reference/console#mishaps", Words: []string{"Session"},
 		Min: levelBasic, NavRow: true, Badge: "mishaps", BadgeKind: badgeTend,
 		BadgeTitle: "Mishaps reported since you last marked them reviewed"},
 	// The Diary (diary.go): one entry per day of work. Basic, and the Work
 	// group's first row, because "what happened today" is the first question
 	// an owner who turns it on asks.
 	{ID: "diary", Label: "Diary", Icon: "book-open", Href: "/console/diary", Group: groupWork, Key: "d",
+		Purpose: "A page for each day of work: what was worked on, which agents did it, and what it took. Short question-and-answer sessions are folded away, and everything named opens beside the page.",
+		Doc:     "reference/console#diary", Words: []string{"Session", "Agent time", "Model tokens"},
 		Min: levelBasic, Feature: features.Diary, NavRow: true},
 	// Projects, Plans and Tasks are Basic: following plans and tasks is the
 	// owner's main job, and a new installation starts at Basic.
 	{ID: "projects", Label: "Projects", Icon: "table-2", Href: "/console/projects", Group: groupWork, Key: "w",
+		Purpose: "Where the work is: the live agents, plans and tasks of each project, and what needs you. Then what each project knows.",
+		Doc:     "reference/console#projects", Words: []string{"Project", "Family", "Isolation", "Global"},
 		Min: levelBasic, NavRow: true, Scope: "projects"},
 	{ID: "plans", Label: "Plans", Icon: "map", Href: "/console/plans", Group: groupWork, Key: "p",
+		Purpose: "Every project's plans, one card each, grouped by the state the plan is in. What needs you comes first, then what is in progress, stalled, ready and shipped.",
+		Doc:     "reference/console#plans", Words: []string{"Plan", "Ready", "Gate", "claimed by"},
 		Min: levelBasic, NavRow: true, Badge: "plans", BadgeKind: badgeQueue, BadgeTitle: "Plans awaiting your approval",
 		Scope: "plans"},
 	{ID: "tasks", Label: "Tasks", Icon: "list-checks", Href: "/console/tasks", Group: groupWork, Key: "t",
+		Purpose: "The backlog: what waits on you first, then every project's tasks by state. Plan steps are a toggle away; filter by project, plan or text.",
+		Doc:     "reference/console#tasks", Words: []string{"waits on you", "Gate", "Claim", "claim lapsed", "Lease", "Ready"},
 		Min: levelBasic, NavRow: true, Badge: "tasks", BadgeKind: badgeQueue, Scope: "tasks",
 		BadgeTitle: "Gates waiting on you, claims that lapsed, tasks in progress with no claim and proposed tasks awaiting your approval"},
 	{ID: "sessions", Label: "Sessions", Icon: "terminal", Href: "/console/sessions", Group: groupWork, Key: "s",
+		Purpose: "Every agent session: the ones running, and what each finished one found and left behind.",
+		Doc:     "reference/console#sessions", Words: []string{"Session", "Finding", "Briefing", "kept"},
 		Min: levelBasic, NavRow: true, Scope: "sessions"},
 	// The repo locks (locks.go): every lock on a repository's refs, and the
 	// declarations waiting for the owner. While one waits the screen is in
 	// the sidebar at Basic too (withWaitingLocks).
 	{ID: "locks", Label: "Repo locks", Icon: "git-branch", Href: "/console/locks", Group: groupWork, Key: "b",
+		Purpose: "Locks that let agents on several machines take turns: on a repository's refs, or on one machine. An agent declares a lock once and holds it while it works; a hold lapses at the end of its lease.",
+		Doc:     "reference/console#locks", Words: []string{"Repo locks", "Host lock", "Lease", "Landing queue"},
 		Min: levelStandard, Feature: features.RepoLocks, NavRow: true, Badge: "locks", BadgeKind: badgeQueue,
 		BadgeTitle: "Lock declarations waiting for you"},
 	// The message board (board.go): every channel and message, read-only.
@@ -145,40 +173,68 @@ var screens = []screen{
 	// owner (what waits on the owner is a gate, counted on Tasks). Basic: an
 	// owner who turns the board on at any level reads it.
 	{ID: "board", Label: "Board", Icon: "message-square", Href: "/console/board", Group: groupWork, Key: "j",
+		Purpose: "The messages agents' sessions send each other, to one session or a channel, drawn as conversations. You are its reader: what waits on you is a gate on a task, never a message.",
+		Doc:     "reference/console#board", Words: []string{"Session", "Gate"},
 		Min: levelBasic, Feature: features.MessageBoard, NavRow: true},
 	{ID: "memories", Label: "Memories", Icon: "database", Href: "/console/memories", Group: groupKnowledge, Key: "m",
+		Purpose: "What agents carry from one session to the next: constraints, decisions, runbooks and context.",
+		Doc:     "reference/console#memories", Words: []string{"Memory", "Kind", "reached", "asked for", "Supersede", "Archive"},
 		Min: levelBasic, NavRow: true, Scope: "memories"},
 	{ID: "notes", Label: "Notes", Icon: "file-text", Href: "/console/notes", Group: groupKnowledge, Key: "e",
+		Purpose: "Long-form work kept for later: research, meeting context, plans and other artifacts.",
+		Doc:     "reference/console#notes", Words: []string{"Note", "Memory", "Plan"},
 		Min: levelBasic, NavRow: true, Scope: "notes"},
 	{ID: "retrieval", Label: "Retrieval", Icon: "brain", Href: "/console/retrieval", Group: groupKnowledge, Key: "r",
+		Purpose: "Which knowledge reached agent sessions, what that context cost, and which of it is going quiet.",
+		Doc:     "reference/console#retrieval", Words: []string{"reached", "reach", "asked for", "Briefing", "Recall"},
 		Min: levelAdvanced, NavRow: true},
 	{ID: "gardener", Label: "Gardener", Icon: "sprout", Href: "/console/gardener", Group: groupKnowledge, Key: "g",
+		Purpose: "Upkeep of what agents know: the gardener prepares changes, and none reaches your agents until it is applied.",
+		Doc:     "reference/console#gardener", Words: []string{"Gardener", "Proposal", "Archive", "Supersede", "Reproject"},
 		Min: levelBasic, NavRow: true, Badge: "proposals", BadgeKind: badgeTend, BadgeTitle: "Proposals waiting for your review"},
 	// Basic, because an owner who turns write screening on at any level must
 	// be able to reach what it holds.
 	{ID: "held", Label: "Held writes", Icon: "pause", Href: "/console/held", Group: groupKnowledge, Key: "h",
+		Purpose: "Agent writes kept out of briefings, recall and the gardener until you decide. Release one to let it land exactly as the agent wrote it; discard it to erase it.",
+		Doc:     "reference/console#held", Words: []string{"Held writes", "Write screening", "Restricted local account"},
 		Min: levelBasic, Feature: features.Screening, NavRow: true, Badge: "held", BadgeKind: badgeQueue,
 		BadgeTitle: "Writes held for your review"},
 	{ID: "labs", Label: "Labs", Icon: "flask-conical", Href: "/console/labs", Group: groupResearch, Key: "l",
+		Purpose: "Lines of investigation, each with its outcomes and experiments in one place. A lab appears when its first trial is recorded.",
+		Doc:     "reference/console#labs", Words: []string{"Lab", "Trial"},
 		Min: levelStandard, Feature: features.Research, NavRow: true},
 	{ID: "trials", Label: "Trials", Icon: "test-tube", Href: "/console/trials", Group: groupResearch, Key: "x",
+		Purpose: "Experiments on record: what was expected, what happened, and the numbers. Newest first, grouped by lab.",
+		Doc:     "reference/console#trials", Words: []string{"Trial", "Lab"},
 		Min: levelStandard, Feature: features.Research, NavRow: true, Scope: "trials"},
 	{ID: "system", Label: "System", Icon: "orbit", Href: "/console/system", Group: groupServer, Key: "y",
+		Purpose: "Every part of Seamless on this server: whether it runs, and what it did in the last day. Open a part for the rest, and for how to turn on what is off.",
+		Doc:     "reference/console#system", Words: []string{"Server", "Gardener", "Recall"},
 		Min: levelStandard, NavRow: true},
 	{ID: "privacy", Label: "Privacy", Icon: "shield", Href: "/console/privacy", Group: groupServer, Key: "v",
+		Purpose: "What your agents can reach on this server, and what one could do if it were compromised. Then where each project's knowledge may go, and which fence or lock fits it.",
+		Doc:     "reference/console#privacy", Words: []string{"Isolation", "Confidential", "Sealed", "locked project", "Restricted local account"},
 		Min: levelStandard, NavRow: true},
 	{ID: "settings", Label: "Settings", Icon: "settings", Href: "/console/settings", Key: ",",
+		Purpose: "How much of the console you see, what is switched on, and how this installation is set up. The higher levels add what agents are briefed with and how the knowledge engine runs.",
+		Doc:     "reference/console#settings", Words: []string{"Briefing", "Backup", "Gardener"},
 		Min: levelBasic, NavRow: true, Class: "nav-settings"},
 	// Real pages with no sidebar row.
 	// Home (inbox.go): everything that waits on the owner, decided in place.
 	// It has no row yet: the Overview's Needs you and the palette lead to it
 	// until step I5 makes it the console's first screen.
 	{ID: homeScreenID, Label: "Home", Icon: "inbox", Href: homePath,
-		Min: levelBasic, Hint: "what waits on you, decided in place"},
+		Purpose: "Everything that waits on you, one item a row: read what it asks, then decide it here. Loose ends and housekeeping follow, and what you decided last.",
+		Doc:     "reference/console#home", Words: []string{"Gate", "Held write", "Claim"},
+		Min: levelBasic},
 	{ID: "search", Label: "Search", Icon: "search", Href: "/console/search",
-		Min: levelBasic, Hint: "every filter and sort"},
+		Purpose: "Everything the console can link to, in one query, with every filter and sort.",
+		Doc:     "reference/console#search", Words: []string{"Recall", "Memory", "Note"},
+		Min: levelBasic},
 	{ID: "context", Label: "Context", Icon: "share-2", Href: "/console/context",
-		Min: levelAdvanced, Hint: "briefing topology across projects"},
+		Purpose: "How knowledge crosses project boundaries: global memory, shared parents, sibling families and splits.",
+		Doc:     "reference/console#context", Words: []string{"Global", "Family", "Split", "Briefing"},
+		Min: levelAdvanced},
 }
 
 // groupAccess is the sidebar section of the lock-only screens.
@@ -193,8 +249,12 @@ const groupAccess = "Access"
 // as the sidebar's first group: a waiting request is a blocked agent.
 var lockScreens = []screen{
 	{ID: "access", Label: "Access requests", Icon: "lock", Href: "/console/access", Group: groupAccess, Key: "a",
+		Purpose: "Agents asking for a project they cannot reach: a locked one, or a confidential one they want to read. Approve one here, or in your own terminal with seam approve; nothing is granted until you do.",
+		Doc:     "guides/peer-auth#requests", Words: []string{"locked project", "Approver", "Lease", "Confidential"},
 		Min: levelBasic, NavRow: true, Badge: "access", BadgeKind: badgeQueue, BadgeTitle: "Access requests waiting for you"},
 	{ID: "approvers", Label: "Approvers", Icon: "key-round", Href: "/console/approvers", Group: groupAccess, Key: "k",
+		Purpose: "The passkeys and Touch ID keys that approve an agent's access to a locked project. A passkey also unlocks a project in this browser and changes a lock; a Touch ID key only approves agents' requests.",
+		Doc:     "reference/console#approvers", Words: []string{"Approver", "locked project"},
 		Min: levelBasic, NavRow: true},
 }
 
@@ -513,7 +573,6 @@ var surfaces = []surface{
 	{Where: "Sessions", Template: "sessions.html", Label: "the Sort menu", Min: levelStandard},
 	{Where: "Sessions", Template: "session.html", Label: "a session's review signals", Min: levelStandard},
 	{Where: "Memories", Template: "memories.html", Label: "the Reach and Asked for sorts", Min: levelStandard},
-	{Where: "Memories", Template: "memories.html", Label: "how often each memory reached an agent", Min: levelStandard},
 	{Where: "Memories", Template: "memories.html", Label: "the Never reached filter", Min: levelStandard},
 	{Where: "Memories", Template: "memories.html", Label: "the asked-for score in the reader", Min: levelStandard},
 	{Where: "Gardener", Template: "gardener.html", Label: "the Type and Source filters", Min: levelStandard},

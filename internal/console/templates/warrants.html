@@ -12,7 +12,7 @@
 {{define "wr-queue"}}
 <div class="wr-page kit-page" data-warrants>
 <header class="mv2-bar">
-  <h1>{{icon "shield-check"}}Warrants</h1>{{about "A warrant asks to run one action of an executor's catalog: a program outside Seamless that verifies your signature offline against the keys it pinned, claims the warrant once, acts, and reports a receipt. Seamless records and shows warrants; it never runs an action. Read each one on its own page before you sign it."}}
+  <h1>{{icon "shield-check"}}Warrants</h1>{{about "warrants"}}
   <span class="mv2-count" aria-label="{{len .Awaiting}} waiting for your signature"><strong>{{len .Awaiting}}</strong>waiting</span>
 </header>
 <p class="kit-lede">Agents ask; you sign with a passkey or an SSH key; the executor checks your signature and runs the action once.</p>

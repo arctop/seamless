@@ -336,8 +336,10 @@ tool calls, so silence there is expected.
 your sidebar - it is the console's
 [experience level](/reference/console/#choose-how-much-you-see), not a switched-off
 feature. A fresh installation starts at Basic, which keeps the sidebar to the
-essentials. Levels only change what the console shows: your agents get the same
-tools and briefings at every level.
+essentials. The search field at the top of the sidebar still finds it by name
+and says where it lives: "a Standard screen", or the switch of an optional
+feature that is off. Levels only change what the console shows: your agents get
+the same tools and briefings at every level.
 
 **Fix.** Choose a level in the console under Settings → Experience (the note's
 **Switch** button does it in one click), or set `console.level` in YAML /

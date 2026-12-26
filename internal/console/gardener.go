@@ -396,6 +396,9 @@ type gardenerStatusView struct {
 	// garden tidy: only after a pass that ran every check.
 	Empty string `json:"empty"`
 	Tidy  bool   `json:"tidy"`
+	// EngineLevel names the level of Settings > Knowledge engine while this
+	// page's does not show it, for the link the empty queue draws there.
+	EngineLevel string `json:"-"`
 }
 
 // hiddenRow is one entry in the rail's "Hidden forever" section: a pattern the
@@ -730,7 +733,7 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 		Groups:          groups,
 		Cards:           ungroupedRows(sections),
 		Sections:        sections,
-		Status:          s.gardenerStatus(),
+		Status:          s.gardenerStatus().at(s.consoleLevel(ctx).Level),
 		Contract:        gardenerContract(s.gardenerSwitches(ctx)),
 		Unruled:         s.unruledMemories(ctx),
 		Recent:          recent,
@@ -1183,6 +1186,12 @@ func (s *Service) produced(ctx context.Context, result map[string]any) []produce
 		}
 	}
 	return out
+}
+
+// at is the status as a page at this level shows it.
+func (v *gardenerStatusView) at(lvl level) *gardenerStatusView {
+	v.EngineLevel = aboveLevel("/console/settings?s=engine", lvl)
+	return v
 }
 
 // gardenerStatus builds the status line from the gardener's bookkeeping.

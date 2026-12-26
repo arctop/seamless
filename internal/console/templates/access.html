@@ -2,7 +2,7 @@
 {{with .Data}}
 <div class="ax-page" data-access>
 <header class="mv2-bar ax-bar">
-  <h1>{{icon "lock"}}Access requests</h1>{{if not .GrantsOn}}{{hintFor "Access requests" "Agents asking for a locked project. Approve one with a passkey here, or in your own terminal with seam approve. Nothing is granted until you do."}}{{else if .LockOn}}{{hintFor "Access requests" "Agents asking for a locked project, or to read a confidential one. Approve one with a passkey here, or in your own terminal with seam approve. Nothing is granted until you do."}}{{else}}{{hintFor "Access requests" "Agents asking to read a confidential project. Approve one here, or in your own terminal with seam approve. Nothing is granted until you do."}}{{end}}
+  <h1>{{icon "lock"}}Access requests</h1>{{about "access"}}
   {{if .Requests}}<span class="badge warn" aria-label="{{len .Requests}} waiting">{{len .Requests}} waiting</span>{{end}}{{if .Advisory}}<span class="ax-advisory"><span class="badge quiet">advisory</span>{{hintFor "the advisory tier" "Without peer_auth these approvals are advisory: any process holding the bearer key can make one."}}</span>{{end}}
 </header>
 

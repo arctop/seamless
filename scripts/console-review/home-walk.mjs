@@ -53,6 +53,8 @@ const INIT = `(() => {
   W.pane = () => { const s = document.querySelector('#lib-reader [data-home-item]'); return s ? s.getAttribute('data-home-item') : ''; };
   W.aimed = () => { const a = W.ae(); return !!a && a.matches('a.rail-item.selected') && a.getAttribute('data-home-id') === W.pane(); };
   W.top = () => Math.round(W.ae().getBoundingClientRect().top);
+  // The aimed row's place once it stands: the same for ten frames (a busy computer draws a transition late).
+  W.still = () => new Promise((done) => { let last = NaN, n = 0; const t = setInterval(() => { const y = W.top(); n = y === last ? n + 1 : 0; last = y; if (n >= 10) { clearInterval(t); done('stands at ' + y); } }, 50); });
   W.head = () => { const m = document.querySelector('.mv2-count strong'); return m ? Number(m.textContent) : 0; };
   W.line = () => { const l = document.querySelector('[data-home-new]'); return l && !l.hidden ? l.firstChild.textContent : ''; };
   W.answer = () => document.querySelector('#lib-reader input[data-home-answer]');
@@ -158,7 +160,7 @@ function jobs(out) {
         { eval: 'W.newGate("walk ask one").then((s) => W.ok("live: a new gate arrives (Tasks\' own route)", s === 204, s))' },
         { wait: 4000 },
         check('live: while an answer is typed nothing is redrawn: the answer, the caret and the queue stay', 'W.ae() === W.answer() && W.answer().value === "half an ans" && W.ids() === W.s.order', 'W.answer() && W.answer().value'),
-        { key: 'Escape', after: 300 }, stash('top', 'W.top()'),
+        { key: 'Escape', after: 300 }, { eval: 'W.still()' }, stash('top', 'W.top()'),
         check('live: Esc leaves the answer for its row', 'W.aimed() && W.pane() === W.s.at', 'W.ae().id'),
         { wait: 3500 },
         check('live: the refresh that waited leaves the aimed row where it was', 'W.aimed() && W.pane() === W.s.at && W.top() === W.s.top && W.ids().replace(/\\(gone\\)/g, "") === W.s.order', 'W.top() + " was " + W.s.top'),

@@ -73,6 +73,8 @@ type WarrantsView interface {
 // sidebar, palette and docs matrix never name it. withWarrantsScreen places
 // it, in the Work group, while the feature is on. Its chord is u.
 var warrantsScreen = screen{ID: "warrants", Label: "Warrants", Icon: "shield-check", Href: warrantsPath, Group: groupWork, Key: "u",
+	Purpose: "Requests to run one action of a program outside Seamless, each waiting for your signature. Seamless records and shows a warrant and never runs its action, so read it on its own page before you sign.",
+	Doc:     "reference/console#warrants", Words: []string{"Approver"},
 	Min: levelBasic, Feature: features.Warrants, NavRow: true, Badge: "warrants", BadgeKind: badgeQueue,
 	BadgeTitle: "Warrants waiting for your signature"}
 

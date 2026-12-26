@@ -24,7 +24,7 @@
      list. A prefetched page that was drawn before something changed catches
      up as its stream opens (the live script below). */}}
 <script type="speculationrules">
-{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/console/*"},{"not":{"href_matches":"/console/events"}},{"not":{"href_matches":"/console/logout"}},{"not":{"href_matches":"/console/static/*"}},{"not":{"selector_matches":"[data-seam-query] a, a[data-seam-query], a[download], a[target], a[data-no-prefetch]"}},{"not":{"href_matches":"/console/(memories|notes|tasks|plans|sessions|events|trials)/:item"}}]},"eagerness":"moderate"}]}
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/console/*"},{"not":{"href_matches":"/console/events"}},{"not":{"href_matches":"/console/logout"}},{"not":{"href_matches":"/console/static/*"}},{"not":{"selector_matches":"[data-seam-query] a, a[data-seam-query], a[download], a[target], a[data-no-prefetch]"}},{"not":{"href_matches":"/console/(memories|notes|tasks|plans|sessions|events|trials)/:item"}},{"not":{"href_matches":"/console/help/*"}}]},"eagerness":"moderate"}]}
 </script>
 </head>
 <body>
@@ -56,10 +56,12 @@
          the groups, and what this level and feature state offer: grouped by the
          owner's job, not by table -- what is happening (Live), what the fleet
          knows and how it circulates (Knowledge), what is being done (Work).
-         data-key is the g-chord (g then key) shell.js binds and lists in the ?
-         sheet, and search.js's Jump to reads the same links, so the shortcut
-         map and the palette follow the registry with no list of their own. A
-         screen missing here still works by URL.
+         data-key is the g-chord (g then key) shell.js binds and Help lists,
+         and search.js's Jump to reads the same links, so the shortcut map and
+         the palette follow the registry with no list of their own. A screen
+         missing here still works by URL, the palette names it with where it
+         lives (help.go), and the quiet row above Settings counts what the
+         levels above this one add (data-more).
 
          Only the sections scroll (.nav-scroll); the pinned tail (Settings)
          sits below them with the account row, so neither ever falls below the
@@ -76,6 +78,7 @@
       </div>
 {{- range .NavGroups}}{{if .Pinned}}
       <div class="nav-pinned">
+        {{with $.More}}<a href="/console/settings?s=experience" data-more data-tip="{{plural .Count "more screen" "more screens"}}" title="{{.Title}}" style="color:var(--muted)">{{icon "eye-off"}}<span class="nav-label">{{plural .Count "more screen" "more screens"}}</span></a>{{end}}
 {{- range .Entries}}
         {{template "nav-link" .}}
 {{- end}}
@@ -93,6 +96,7 @@
              ("Light theme" / "Dark theme"), so every theme flip resized the
              sidebar footer under the cursor that had just clicked it. */}}
         <button class="account-act theme-toggle" type="button" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme"><span class="tt-ico ico-light">{{icon "sun"}}</span><span class="tt-ico ico-dark">{{icon "moon"}}</span></button>
+        <button class="account-act" type="button" data-help-open aria-label="Help" title="Help (?)" aria-keyshortcuts="?" style="margin-left:0">?</button>
         <form method="post" action="/console/logout">
           <button class="account-act" type="submit" aria-label="Sign out" title="Sign out">{{icon "log-out"}}</button>
         </form>
@@ -252,29 +256,16 @@
     <div class="cmdk-foot">
       <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
       <span><kbd>&crarr;</kbd> open</span>
-      <span><kbd>?</kbd> shortcuts</span>
+      <span><kbd>?</kbd> help</span>
       <a class="sp" id="cmdk-all" href="/console/search">See all results</a>
     </div>
   </div>
 </div>
-{{/* The ? sheet. Its rows are the key registry's (static/keys.js fill): the
-     keys of this page first, then the rest by group, drawn when it opens.
-     shell.js fills the "Go to" group from the nav's data-key links, so it
-     always matches the sections this console exposes. */}}
-<div id="keys" class="keys-overlay" hidden>
-  <div class="keys" role="dialog" aria-modal="true" aria-labelledby="keys-title">
-    <header class="keys-head">
-      <h2 id="keys-title">{{icon "keyboard"}}Keyboard shortcuts</h2>
-      <button type="button" class="keys-close" data-keys-close aria-label="Close">{{icon "x"}}</button>
-    </header>
-    <div class="keys-body" id="keys-list">
-      <section>
-        <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
-        <dl id="keys-goto"></dl>
-      </section>
-    </div>
-  </div>
-</div>
+{{/* Help, which ? opens: a page carries this empty layer and the addresses of
+     Help's script and stylesheet, and nothing else of it. shell.js loads the
+     two the first time Help opens, and static/help.js draws the dialog that
+     GET /console/help/sheet answers for the page behind (help.go). */}}
+<div id="help" class="keys-overlay" data-js="{{static "help.js"}}" data-css="{{static "help.css"}}" hidden></div>
 {{/* build.js reloads the page once a new build is serving and nothing is in
      progress. It only listens for navigation.js's seam:build-changed, so it
      loads ahead of the scripts whose order is load-bearing. */}}

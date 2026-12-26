@@ -380,6 +380,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/page-theme.js", staticFiles.serve)
 	handle("GET /console/static/page-unlock.js", staticFiles.serve)
 	handle("GET /console/static/page-warrants.js", staticFiles.serve)
+	handle("GET /console/static/help.js", staticFiles.serve)
+	handle("GET /console/static/help.css", staticFiles.serve)
 	handle("GET /console/sw.js", s.serveServiceWorker)
 	// The typefaces and their license notice (static.go).
 	handle("GET /console/static/fonts/fraunces.woff2", staticFiles.serve)
@@ -420,6 +422,12 @@ func (s *Service) Register(mux *http.ServeMux) {
 	// reads (since.go): what the owner has seen is the owner's to say.
 	post("POST /console/since", formBodySmall, ownerHands(s.sinceCaughtUp))
 	handle("GET /console/search", s.auth(s.searchPage))
+	// Help (help.go): the guide, from the binary, the ? dialog for a page, and
+	// what the palette says of the places the sidebar leaves out.
+	handle("GET /console/help", s.auth(s.helpPageRoute))
+	handle("GET /console/help/{page...}", s.auth(s.helpPageRoute))
+	handle("GET /console/help/sheet", s.auth(s.helpSheetRoute))
+	handle("GET /console/help/find", s.auth(s.helpFindRoute))
 	handle("GET /console/interactions", s.auth(s.interactions))
 	handle("GET /console/system", s.auth(s.systemPage))
 	handle("GET /console/privacy", s.auth(s.privacyPage))
@@ -1114,6 +1122,10 @@ type overviewData struct {
 	// quiet line under the vitals: placement, not a gate -- both levels show it.
 	HealthLead bool `json:"-"`
 
+	// VitalsLine is the vitals in one plain sentence or two (HTML only), at
+	// the level that shows no vitals (help_vitals.go).
+	VitalsLine *vitalsLine `json:"-"`
+
 	// Welcome is the one-time level picker (HTML only), shown until the owner
 	// chooses a level or dismisses it; nil once they have.
 	Welcome *welcomeCard `json:"-"`
@@ -1472,6 +1484,9 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
 		data.CheckinOffer = checkinOffer(offer)
 		data.Health = s.healthFacts(ctx)
 		data.HealthLead = lvl < levelStandard
+		if data.HealthLead {
+			data.VitalsLine = s.vitalsLineFor(ctx, now)
+		}
 		if !lvlState.Welcomed {
 			feats := s.effectiveFeatures(ctx)
 			data.Welcome = &welcomeCard{

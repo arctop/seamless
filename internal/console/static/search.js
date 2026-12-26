@@ -3,7 +3,10 @@
    page. It answers in three layers:
 
    - instantly, from the page itself: the sidebar's sections ("Jump to"), a few
-     actions, and the recently opened entities shell.js remembers;
+     actions, and the recently opened entities shell.js remembers; and, from
+     one read as it opens (GET /console/help/find, help.go), what the sidebar
+     leaves out -- a screen or a Settings section above the level, an optional
+     feature that is off -- each with where it lives, and the glossary's words;
    - after two characters, from GET /console/search?format=json&fast=1 -- the
      same route the Search page uses, with fast=1 so a query per keystroke never
      triggers a remote embedding call (see console/search.go).
@@ -34,6 +37,9 @@
   // A title as the console shows it (render.go's shownTitle): its spaced
   // double hyphen a colon. The search answer carries the stored title.
   function shownTitle(t) { return String(t || '').replace(/ -{2} /g, ': '); }
+
+  // shell.js, which opens Help, loads after this file.
+  var shell = { openHelp: function (tab, word) { window.SeamShell.openHelp(tab, word); } };
 
   var MIN_CHARS = 2;      // matches the server's floor (store's ftsQuery drops 1-char tokens)
   var DEBOUNCE_MS = 180;
@@ -75,23 +81,39 @@
 
   /* ---- Local sources: pages, actions, recents ------------------------------ */
 
-  // Pages come from the sidebar, so a feature switched off in Settings -- or a
-  // screen above the console level -- is not offered here either. The pages
-  // with no nav row (Search, Context) and the Settings sections ride along as
-  // hidden [data-jump] links inside the same nav, rendered from the registries.
+  // Pages come from the sidebar. The pages with no nav row (Search, Context)
+  // and the Settings sections ride along as hidden [data-jump] links inside
+  // the same nav, rendered from the registries. What the sidebar does not
+  // offer comes from the server (askFind), named with where it lives.
   function pages() {
     var out = [];
     document.querySelectorAll('nav.nav a[href]').forEach(function (a) {
+      if (a.hasAttribute('data-more')) return;
       var label = a.querySelector('.nav-label');
       out.push({
         title: a.getAttribute('data-jump') || (label ? label.textContent : a.getAttribute('data-tip') || a.getAttribute('href')),
         hint: a.getAttribute('data-hint') || '',
+        about: a.getAttribute('data-hint') || found.screens[a.getAttribute('href')] || '',
         href: a.getAttribute('href'),
         key: a.getAttribute('data-key'),
         icon: a.querySelector('svg')
       });
     });
     return out;
+  }
+  // found is GET /console/help/find's last answer. It is asked for again each
+  // time the palette opens, so it follows the level and the features; until it
+  // arrives the palette answers from the page alone.
+  var found = { places: [], words: [], screens: {} };
+  function askFind() {
+    fetch('/console/help/find', { headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('find failed: ' + r.status); return r.json(); })
+      .then(function (data) {
+        found = { places: data.places || [], words: data.words || [], screens: data.screens || {} };
+        var q = input.value.trim();
+        if (isOpen() && q) render(localGroups(q), last.remote, last.status);
+      })
+      .catch(function () {});
   }
   function actions() {
     var out = [];
@@ -104,13 +126,16 @@
     // What the keys would do now on the page behind (keys.js): the shell's,
     // and the focused row's ("Mark as handled: <task>", "Copy the id").
     out = out.concat(window.SeamKeys.actions());
+    out.push({ title: 'Words: what the console\u2019s terms mean', run: function () { shell.openHelp('words'); } });
+    out.push({ title: 'Keyboard shortcuts', run: function () { shell.openHelp('keys'); } });
     // A navigation, not a run(): the level is chosen on its own Settings page.
     out.push({ title: 'Change experience level', href: '/console/settings?s=experience' });
     // A lock is set on each project's own page, which exists only under
     // peer_auth; Privacy's Locked card says what locking needs here and links
-    // the projects ready for it. Offered while the level shows Privacy.
-    if (document.querySelector('nav.nav a[href="/console/privacy"]')) {
-      out.push({ title: 'Lock a project', href: '/console/privacy#pv-fence-locked' });
+    // the projects ready for it. Where the level hides Privacy the row says so.
+    var privacy = found.places.filter(function (p) { return p.href === '/console/privacy'; })[0];
+    if (privacy || document.querySelector('nav.nav a[href="/console/privacy"]')) {
+      out.push({ title: 'Lock a project', meta: privacy ? 'on ' + privacy.title + ', ' + privacy.where : '', href: '/console/privacy#pv-fence-locked' });
     }
     return out;
   }
@@ -133,29 +158,55 @@
     for (var j = 0; j < text.length && i < q.length; j++) if (text.charAt(j) === q.charAt(i)) i++;
     return i === q.length ? 1 : 0;
   }
+  // starts says a word of text begins with q.
+  function starts(text, q) { return (' ' + (text || '').toLowerCase()).indexOf(' ' + q.toLowerCase()) >= 0; }
+  // ranked keeps what q names, best first: by its title, or by a word of the
+  // line that says what it is for ("version" finds Your setup), which counts
+  // for more than letters scattered over a title. A line counts only while no
+  // title fits, and strict drops the scattered letters.
+  function ranked(items, q, strict) {
+    var named = items.some(function (it) { return score(it.title, q) >= 2; });
+    return items.map(function (it) {
+      var s = score(it.title, q);
+      if (s < 2 && !named && q.length >= MIN_CHARS && starts(it.about, q)) s = 1.5;
+      return { it: it, s: s === 1 && strict ? 0 : s };
+    }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; });
+  }
+  function items(list) { return list.map(function (x) { return x.it; }); }
   function localGroups(q) {
     var groups = [];
-    var jump = pages().map(function (p) { return { p: p, s: score(p.title, q) }; })
-      .filter(function (x) { return x.s > 0; })
-      .sort(function (a, b) { return b.s - a.s; })
-      .map(function (x) { return x.p; });
+    var jump = ranked(pages(), q);
     var acts = actions().filter(function (a) { return score(a.title, q) > 0; });
     if (!q) {
       var rec = recents();
       if (rec.length) groups.push({ label: 'Recent', icon: 'history', rows: rec.map(function (r) { return { title: r.title, meta: r.kind, href: r.href }; }) });
-      groups.push({ label: 'Jump to', icon: 'compass', rows: jump.map(pageRow) });
+      groups.push({ label: 'Jump to', icon: 'compass', rows: items(jump).map(pageRow) });
       if (acts.length) groups.push({ label: 'Actions', icon: 'zap', rows: acts.map(actionRow) });
       return groups;
     }
-    if (jump.length) groups.push({ label: 'Jump to', icon: 'compass', rows: jump.slice(0, 4).map(pageRow) });
+    // A screen the sidebar leaves out goes first when its name fits better.
+    var away = q.length < MIN_CHARS ? [] : ranked(found.places.map(function (p) {
+      return { title: p.title, about: p.line, where: p.where, href: p.href };
+    }), q, true);
+    if (jump.length) groups.push({ label: 'Jump to', icon: 'compass', rows: items(jump).slice(0, 4).map(pageRow) });
+    if (away.length) {
+      var row = { label: 'Not in your sidebar', icon: 'eye-off', rows: items(away).slice(0, 4).map(placeRow) };
+      if (jump.length && away[0].s <= jump[0].s) groups.push(row); else groups.unshift(row);
+    }
     if (acts.length) groups.push({ label: 'Actions', icon: 'zap', rows: acts.slice(0, 3).map(actionRow) });
+    var terms = q.length < 3 ? [] : found.words.filter(function (w) { return w.title.toLowerCase().indexOf(q.toLowerCase()) === 0; });
+    if (terms.length) groups.push({ label: 'Words', icon: 'book-open', rows: terms.slice(0, 2).map(wordRow) });
     return groups;
   }
   function pageRow(p) {
     return { title: p.title, meta: p.hint || '', key: p.key ? 'g ' + p.key : '', href: p.href, svg: p.icon };
   }
+  function placeRow(p) { return { title: p.title, desc: p.about, meta: p.where, href: p.href }; }
+  function wordRow(w) {
+    return { title: w.title, desc: w.line, meta: 'open in Help', run: function () { shell.openHelp('words', w.title); } };
+  }
   function actionRow(a) {
-    return { title: a.title, key: a.hint || '', run: a.run, href: a.href };
+    return { title: a.title, meta: a.meta || '', key: a.hint || '', run: a.run, href: a.href };
   }
 
   /* ---- Open / close -------------------------------------------------------- */
@@ -169,6 +220,7 @@
     allLink.setAttribute('href', searchHref(''));
     render(localGroups(''), null);
     input.focus();
+    askFind();
   }
 
   function close() {
@@ -216,7 +268,9 @@
      in this file: it is server-generated HTML from console/search.go's
      highlightSnippet, which escapes the item text before substituting <mark>.
      The page icons are cloned nodes from the sidebar, never strings. */
+  var last = {};
   function render(local, remote, status) {
+    last = { remote: remote, status: status };
     rows = [];
     sel = -1;
     input.removeAttribute('aria-activedescendant');

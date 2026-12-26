@@ -20,9 +20,9 @@ import (
 func TestFsLevelCards_ChipsComeFromTheRegistries(t *testing.T) {
 	feats := config.Features{Research: true}
 	for _, c := range levelCards(feats, levelStandard) {
-		want := append([]string(nil), c.Screens...)
+		want := levelItemNames(c.Screens)
 		if len(c.Sections) > 0 {
-			want = append(want, "Settings: "+joinWithAnd(c.Sections))
+			want = append(want, "Settings: "+joinWithAnd(levelItemNames(c.Sections)))
 		}
 		require.Equal(t, want, c.Items, "%s: the chips are the items", c.Level)
 
@@ -32,9 +32,10 @@ func TestFsLevelCards_ChipsComeFromTheRegistries(t *testing.T) {
 				sections = append(sections, sec.Label)
 			}
 		}
-		require.Equal(t, sections, c.Sections, "%s: the sections the sub-nav's registry puts at this level", c.Level)
+		require.Equal(t, sections, levelItemNames(c.Sections), "%s: the sections the sub-nav's registry puts at this level", c.Level)
 		for _, s := range c.Screens {
-			require.NotContains(t, s, "Settings:", "%s: a screen chip is one screen", c.Level)
+			require.NotContains(t, s.Name, "Settings:", "%s: a screen chip is one screen", c.Level)
+			require.NotEmpty(t, s.Line, "%s: %s says what it is for", c.Level, s.Name)
 		}
 
 		require.Equal(t, levelAddsSurfaces(c.Level), c.Details)
@@ -48,8 +49,8 @@ func TestFsLevelCards_ChipsComeFromTheRegistries(t *testing.T) {
 	}
 	cards := levelCards(feats, levelBasic)
 	require.NotEqual(t, cards[1].DetailsID, cards[2].DetailsID, "each level's hint has its own id")
-	require.Contains(t, cards[1].Screens, "Labs")
-	require.NotContains(t, levelCards(config.Features{}, levelBasic)[1].Screens, "Labs", "a screen whose feature is off is no chip")
+	require.Contains(t, levelItemNames(cards[1].Screens), "Labs")
+	require.NotContains(t, levelItemNames(levelCards(config.Features{}, levelBasic)[1].Screens), "Labs", "a screen whose feature is off is no chip")
 }
 
 // The Experience page: three cards in one grid (its rows stretch them to one

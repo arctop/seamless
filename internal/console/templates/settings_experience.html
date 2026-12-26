@@ -16,10 +16,12 @@
       </header>
 
       {{/* Three cards of equal height (levels.go levelCards): the pitch, what
-           the level shows or adds as chips (its screens, then its Settings
-           sections), and its finer details behind a "+N details" chip that
-           opens them in a hint (the .hint parts, shell.js). Choosing a level
-           is the card's button. */ -}}
+           the level shows or adds (its screens, then its Settings sections),
+           and its finer details behind a "+N details" chip that opens them in
+           a hint (the .hint parts, shell.js). A level above the one in use
+           says what each name is for, from its registry entry: the sidebar's
+           "N more screens" leads here. Choosing a level is the card's
+           button. */ -}}
       <div class="level-cards">
         {{range .LevelCards}}
         <form class="level-card{{if .Current}} is-current{{end}}" method="post" action="/console/settings/level" data-level-card="{{.Level}}">
@@ -27,7 +29,7 @@
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>{{.Level.Label}}</h3>{{if .Current}}<span class="badge ok">In use</span>{{end}}</header>
           <p class="level-card-line">{{.Line}}</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-{{.Level}}">{{.Lead}}</span><ul aria-labelledby="level-lead-{{.Level}}">{{range .Screens}}<li>{{.}}</li>{{end}}{{range .Sections}}<li class="level-card-section">{{icon "settings"}}<span class="level-card-sr">Settings: </span>{{.}}</li>{{end}}{{if .DetailsLabel}}<li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="{{.DetailsID}}">+{{.DetailsLabel}}</button><span class="hint-pop" id="{{.DetailsID}}" role="tooltip">{{range .Details}}<span class="level-card-detail">{{.}}</span>{{end}}</span></span></li>{{end}}</ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-{{.Level}}">{{.Lead}}</span>{{if .Above}}<dl style="display:grid;gap:9px;margin:0 0 10px;line-height:1.45">{{range .Screens}}{{template "level-adds" .}}{{end}}{{range .Sections}}{{template "level-adds" .}}{{end}}</dl>{{end}}<ul aria-labelledby="level-lead-{{.Level}}">{{if not .Above}}{{range .Screens}}<li title="{{.Line}}">{{.Name}}</li>{{end}}{{range .Sections}}<li class="level-card-section" title="{{.Line}}">{{icon "settings"}}<span class="level-card-sr">Settings: </span>{{.Name}}</li>{{end}}{{end}}{{if .DetailsLabel}}<li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="{{.DetailsID}}">+{{.DetailsLabel}}</button><span class="hint-pop" id="{{.DetailsID}}" role="tooltip">{{range .Details}}<span class="level-card-detail">{{.}}</span>{{end}}</span></span></li>{{end}}</ul></div>
           {{if not .Current}}<button class="btn small" type="submit">Use {{.Level.Label}}</button>{{end}}
         </form>
         {{end}}
@@ -76,3 +78,7 @@
       </div>
     </section>
 {{end}}{{end}}
+
+{{/* What a level above the one in use adds: a screen, or a Settings section, by
+     name, and what it is for. */}}
+{{define "level-adds"}}<div data-level-adds="{{.Name}}"><dt style="color:var(--ink);font-weight:600">{{if .Section}}Settings &rsaquo; {{end}}{{.Name}}</dt><dd style="margin:0">{{.Line}}</dd></div>{{end}}

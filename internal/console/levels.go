@@ -11,9 +11,15 @@ package console
 //
 // Three rules shape everything that reads it:
 //
-//   - Hidden, not locked. A screen above the level leaves the sidebar, the
-//     palette, and the shortcut map, but its URL keeps working (with a soft
-//     banner offering the switch), and JSON callers never see a difference.
+//   - Hidden, not locked, and never a dead end. A screen above the level
+//     leaves the sidebar and the shortcut map; its URL keeps working (with a
+//     soft banner offering the switch), and JSON callers never see a
+//     difference. The palette names it and says where it lives ("Briefing: a
+//     Settings section at Standard"), as it names an optional feature that is
+//     off with where its switch is (help.go hiddenPlaces): the owner who types
+//     a screen's name knows it exists, and "No results" would say it does not.
+//     The sidebar's foot counts what the levels above add (moreAbove), and no
+//     other link leads into a hidden screen without naming its level.
 //   - Monotonic. Each level shows everything the previous one does; the
 //     registry guard tests assert the nesting.
 //   - Failure-soft, like features. The stored level is resolved live per
@@ -28,6 +34,7 @@ import (
 	"strings"
 
 	"github.com/arctop/seamless/internal/config"
+	"github.com/arctop/seamless/internal/features"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -215,17 +222,38 @@ type levelCard struct {
 	// promise what the gates do not do.
 	Items   []string
 	Details []string
-	// Screens and Sections are Items as the Experience card's chips: the
-	// screens, then each Settings section by its own name.
-	Screens  []string
-	Sections []string
+	// Screens and Sections are Items as the Experience card lists them, each
+	// with its one line: the screens, then each Settings section by its own
+	// name.
+	Screens  []levelItem
+	Sections []levelItem
 	// DetailsLabel counts Details for the chip that opens them in a hint
 	// ("6 details", drawn "+6 details"), and DetailsID is that hint's id;
 	// both are empty when there are none.
 	DetailsLabel string
 	DetailsID    string
-	// Current marks the level in force.
+	// Current marks the level in force, and Above a level above it, whose
+	// card says what each name is for: the sidebar's foot leads there.
 	Current bool
+	Above   bool
+}
+
+// levelItem is a screen or a Settings section on a level's card: its name and
+// what it is for, from its registry entry.
+type levelItem struct {
+	Name string
+	Line string
+	// Section marks a Settings section.
+	Section bool
+}
+
+// levelItemNames are the names alone.
+func levelItemNames(items []levelItem) []string {
+	var out []string
+	for _, it := range items {
+		out = append(out, it.Name)
+	}
+	return out
 }
 
 // levelPitches are the one-line pitches, by level.
@@ -240,7 +268,7 @@ var levelPitches = map[level]string{
 func levelCards(feats config.Features, current level) []levelCard {
 	out := make([]levelCard, 0, len(config.ConsoleLevels))
 	for _, lvl := range allLevels() {
-		card := levelCard{Level: lvl, Line: levelPitches[lvl], Lead: "Adds", Current: lvl == current}
+		card := levelCard{Level: lvl, Line: levelPitches[lvl], Lead: "Adds", Current: lvl == current, Above: lvl > current}
 		if lvl == levelBasic {
 			card.Lead = "Shows"
 		}
@@ -264,30 +292,62 @@ func levelAdds(feats config.Features, lvl level) []string {
 
 // levelAddsScreens names the screens and Settings sections lvl adds.
 func levelAddsScreens(feats config.Features, lvl level) []string {
-	items := levelScreens(feats, lvl)
-	if sections := levelSections(lvl); len(sections) > 0 {
+	items := levelItemNames(levelScreens(feats, lvl))
+	if sections := levelItemNames(levelSections(lvl)); len(sections) > 0 {
 		items = append(items, "Settings: "+joinWithAnd(sections))
 	}
 	return items
 }
 
+// levelRegistry is the registry with the Families screen at its place, as the
+// levels show it: from Standard, or at every level while family fences are on
+// (families.go familiesNav).
+func levelRegistry(feats config.Features) []screen {
+	families := familiesCoreScreen
+	if features.Enabled(feats, features.FamilyFences) {
+		families = familiesScreen
+	}
+	return placeFamiliesScreen(screens, families, true)
+}
+
+// aboveLevel names the level that first shows the screen or the Settings
+// section href leads to, when lvl does not: "Advanced". A link into a hidden
+// place says it, so the owner knows the way there is not in the sidebar.
+func aboveLevel(href string, lvl level) string {
+	u, err := url.Parse(href)
+	if err != nil {
+		return ""
+	}
+	sc, _ := screenForPath(knownScreens(), u.Path)
+	least := sc.Min
+	if sc.ID == "settings" {
+		if sec, ok := settingsSectionByID(u.Query().Get("s")); ok {
+			least = sec.Min
+		}
+	}
+	if lvl >= least {
+		return ""
+	}
+	return least.Label()
+}
+
 // levelScreens names the screens lvl adds, in sidebar order.
-func levelScreens(feats config.Features, lvl level) []string {
-	var items []string
-	for _, sc := range screens {
+func levelScreens(feats config.Features, lvl level) []levelItem {
+	var items []levelItem
+	for _, sc := range levelRegistry(feats) {
 		if sc.Min == lvl && sc.visibleAt(feats, lvl) {
-			items = append(items, sc.Label)
+			items = append(items, levelItem{Name: sc.Label, Line: brief(sc.Purpose)})
 		}
 	}
 	return items
 }
 
 // levelSections names the Settings sections lvl adds, in sub-nav order.
-func levelSections(lvl level) []string {
-	var sections []string
+func levelSections(lvl level) []levelItem {
+	var sections []levelItem
 	for _, sec := range settingsSections {
 		if sec.Min == lvl {
-			sections = append(sections, sec.Label)
+			sections = append(sections, levelItem{Name: sec.Label, Line: sec.Blurb, Section: true})
 		}
 	}
 	return sections

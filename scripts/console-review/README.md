@@ -200,7 +200,7 @@ node scripts/console-review/keys-walk.mjs --instances /the/root/instances.json -
 ```
 
 It walks Overview, Tasks, Plans, a project's Plans & tasks and the Diary with
-keys only (move, read, back, copy, decide, undo), then the `?` sheet against
+keys only (move, read, back, copy, decide, undo), then Help (`?`) and its keys against
 the key registry, the palette's Actions, and the cases in which no key may act
 (typing, a modifier, an editable element, an input method composing). Each
 step prints `ok` or `FAIL` and the run exits 1 on a failure; the captures, the

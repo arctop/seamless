@@ -93,6 +93,8 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 		require.NotEmpty(t, string(icon(sc.Icon)), "%s names icon %q, which the icon set does not have", sc.ID, sc.Icon)
 		require.True(t, strings.HasPrefix(sc.Href, "/console/"), "%s href %q", sc.ID, sc.Href)
 		require.Contains(t, allLevels(), sc.Min, "%s has an unknown minimum level", sc.ID)
+		require.NotEmpty(t, sc.Purpose, "%s says what it is for (the (i), Help, the palette, the level cards)", sc.ID)
+		require.NotEmpty(t, sc.Doc, "%s names its section of the guide", sc.ID)
 		if sc.Badge != "" {
 			_, ok := navCounts{}.count(sc.Badge)
 			require.True(t, ok, "%s shows badge %q, which no navCounts field answers", sc.ID, sc.Badge)
@@ -106,7 +108,6 @@ func TestScreenRegistry_WellFormed(t *testing.T) {
 			require.False(t, keys[sc.Key], "g-chord %q is bound twice", sc.Key)
 			keys[sc.Key] = true
 		} else {
-			require.NotEmpty(t, sc.Hint, "palette-only page %s needs a one-line hint", sc.ID)
 			require.Empty(t, sc.Key, "palette-only page %s has no nav link to carry a chord", sc.ID)
 		}
 	}
@@ -653,24 +654,29 @@ func TestExperienceSection_CardsAreGenerated(t *testing.T) {
 	require.Contains(t, standard, `<button class="btn small" type="submit">Use Standard</button>`)
 	for _, item := range []string{"Overview", "Mishaps", "Projects", "Plans", "Tasks", "Sessions", "Memories", "Notes",
 		"Gardener", "Settings", "Search"} {
-		require.Contains(t, basic, "<li>"+item+"</li>")
+		require.Contains(t, basic, ">"+item+"</li>")
 	}
 	for _, item := range []string{"Now", "Labs", "Trials", "System", "Privacy"} {
-		require.Contains(t, standard, "<li>"+item+"</li>")
+		require.Contains(t, standard, `<div data-level-adds="`+item+`">`)
 	}
 	for _, item := range []string{"Projects", "Plans", "Tasks"} {
-		require.NotContains(t, standard, "<li>"+item+"</li>", "Basic shows %s, so Standard does not add it", item)
+		require.NotContains(t, standard, `data-level-adds="`+item+`"`, "Basic shows %s, so Standard does not add it", item)
 	}
 	// Each Settings section is a chip of its own on the card of the level
 	// that adds it, read from the sub-nav's registry (never a list here).
-	section := func(label string) string {
-		return `<li class="level-card-section">` + string(icon("settings")) + `<span class="level-card-sr">Settings: </span>` +
-			template.HTMLEscapeString(label) + `</li>`
+	// On a card above the level in use it says what it is for.
+	section := func(sec settingsSection, above bool) string {
+		if above {
+			return `<div data-level-adds="` + sec.Label + `"><dt style="color:var(--ink);font-weight:600">Settings &rsaquo; ` +
+				template.HTMLEscapeString(sec.Label) + `</dt><dd style="margin:0">` + template.HTMLEscapeString(sec.Blurb) + `</dd></div>`
+		}
+		return `<li class="level-card-section" title="` + template.HTMLEscapeString(sec.Blurb) + `">` + string(icon("settings")) +
+			`<span class="level-card-sr">Settings: </span>` + template.HTMLEscapeString(sec.Label) + `</li>`
 	}
 	cards := map[level]string{levelBasic: basic, levelStandard: standard, levelAdvanced: advanced}
 	for _, sec := range settingsSections {
 		for lvl, c := range cards {
-			require.Equal(t, sec.Min == lvl, strings.Contains(c, section(sec.Label)), "%s on the %s card", sec.Label, lvl)
+			require.Equal(t, sec.Min == lvl, strings.Contains(c, section(sec, lvl > levelBasic)), "%s on the %s card", sec.Label, lvl)
 		}
 	}
 	require.NotContains(t, basic, "<li>Settings: ", "no section list in one chip")
@@ -678,9 +684,9 @@ func TestExperienceSection_CardsAreGenerated(t *testing.T) {
 	require.Contains(t, basic, "Just the essentials: the work you follow and what your agents remember.")
 	require.Contains(t, standard, "Watch your agents live, curate knowledge and look after the server.")
 	for _, item := range []string{"Interactions", "Retrieval", "Context"} {
-		require.Contains(t, advanced, "<li>"+item+"</li>")
+		require.Contains(t, advanced, `<div data-level-adds="`+item+`">`)
 	}
-	require.NotContains(t, standard, "<li>Interactions</li>", "each card lists what IT adds")
+	require.NotContains(t, standard, `data-level-adds="Interactions"`, "each card lists what IT adds")
 	// The finer details fold into a "+N details" chip whose hint lists them;
 	// Basic has none, so no chip.
 	require.NotContains(t, basic, "level-card-more")
@@ -702,7 +708,8 @@ func TestExperienceSection_CardsAreGenerated(t *testing.T) {
 	// Research off: its screens leave the lists, like they leave the sidebar.
 	_, muxOff := newConsoleLevel(t, config.Features{}, "basic")
 	offPage := getPeek(t, muxOff, "/console/settings?s=experience").Body.String()
-	require.NotContains(t, offPage, "<li>Labs</li>")
+	require.NotContains(t, offPage, ">Labs<")
+	require.NotContains(t, offPage, `data-level-adds="Labs"`)
 
 	setLevel(t, db, "standard")
 	page = getPeek(t, mux, "/console/settings?s=experience").Body.String()
@@ -787,7 +794,7 @@ func TestSetupSection_Facts(t *testing.T) {
 		"<dt>Agents connected</dt>", "Claude Code", "last active 10m ago",
 		"<dt>Semantic recall</dt>", "Add an OpenAI key", "recall-returns-junk-or-misses-what-you-just-wrote",
 		"<dt>Gardener</dt>", "suggests cleanups every 60 minutes",
-		"https://thereisnospoon.org/docs/quickstart/",
+		`<a href="/console/help/quickstart">Quickstart</a>`, "https://thereisnospoon.org/docs/reference/configuration/",
 	} {
 		require.Contains(t, page, want)
 	}

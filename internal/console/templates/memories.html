@@ -8,7 +8,7 @@
 {{$byKind := .List.ByKind}}{{$rowqs := .List.RowQS}}
 <div class="lib-page" data-library="memories">
 <header class="mv2-bar">
-  <h1>{{icon "database"}}Memories</h1>{{about "Constraints, decisions, runbooks, and context that agents carry between sessions."}}
+  <h1>{{icon "database"}}Memories</h1>{{about "memories"}}
   {{if .View.Inactive}}
   <span class="mv2-count" aria-label="{{.InactiveCount}}{{if .Filtered}} of {{.RetiredTotal}}{{end}} archived and superseded memories{{if .Filtered}} match{{end}}">
     <strong>{{.InactiveCount}}</strong>{{if .Filtered}}of {{.RetiredTotal}} {{end}}archived &amp; superseded
@@ -79,9 +79,7 @@
       <span class="ml-proj">{{.ScopeLabel}}</span>
       {{- end}}
       <span class="ml-when">{{agoTime .Updated}}</span>
-      {{- if $.Level.AtLeast "standard"}}
       <span class="ml-reach">{{if .Injects}}reached {{.Injects}}&times;{{else}}never reached{{end}}</span>
-      {{- end}}
     </a>
     {{- end}}
   </section>

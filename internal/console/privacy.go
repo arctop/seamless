@@ -147,7 +147,7 @@ func (d privacyData) Fence(key string) privacyFence {
 const (
 	ownAccountName  = "Seamless in its own account"
 	needsOwnAccount = "Needs " + ownAccountName
-	peerAuthGuide   = "https://thereisnospoon.org/docs/guides/peer-auth/"
+	peerAuthGuide   = helpPath + "/guides/peer-auth"
 )
 
 func (s *Service) privacyPage(w http.ResponseWriter, r *http.Request) {
@@ -344,7 +344,7 @@ func privacySteps(d privacyData) []privacyStep {
 	} else {
 		out = append(out, privacyStep{State: "warn", Title: "Seamless answers on your network", Sub: orDash(d.Addr),
 			Text: "Anything on the network that holds the bearer key acts as you. Keep TLS on (it is " + onOff(d.TLS) + " here) and allow only the hosts you use.",
-			Link: "https://thereisnospoon.org/docs/guides/network-install/", LinkLabel: "Network install guide"})
+			Link: docHref("guides/network-install"), LinkLabel: "Network install guide"})
 	}
 	if d.Fenced > 0 {
 		out = append(out, privacyStep{State: "done", Title: plural(d.Fenced, "project", "projects") + " fenced", Sub: "confidential, sealed or locked",
@@ -388,7 +388,7 @@ func privacySteps(d privacyData) []privacyStep {
 	case d.Dedicated():
 		out = append(out, privacyStep{State: "todo", Title: "Give unattended agents a restricted account", Sub: "they reach only open, unlocked projects",
 			Text: "List the account under peer_auth.restricted and install its hooks as that account.", Code: "peer_auth:\n  restricted: [_example_agent]",
-			Link: peerAuthGuide + "#restricted-local-accounts", LinkLabel: "Restricted local accounts"})
+			Link: docHref("guides/peer-auth#restricted-local-accounts"), LinkLabel: "Restricted local accounts"})
 	default:
 		out = append(out, privacyStep{State: "later", Title: "Give unattended agents a restricted account", Sub: "after Seamless has its own account",
 			Text: "A restricted account connects through the peer_auth socket, so it needs the daemon in its own account first."})

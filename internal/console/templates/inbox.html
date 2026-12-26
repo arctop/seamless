@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="{{static "screen-home.css"}}">
 <div class="lib-page home-page" data-library="home" data-home-order="{{.Order}}">
   <header class="mv2-bar">
-    <h1 id="home-title">{{icon "inbox"}}Home</h1>{{about "Everything that waits on you, one item a row: read what it asks, then decide it here."}}
+    <h1 id="home-title">{{icon "inbox"}}Home</h1>{{about "home"}}
     {{if .Count}}<span class="mv2-count" title="{{.CountTip}}" aria-label="{{.Count}} waiting on you"><strong>{{.Count}}</strong>{{if eq .Count 1}}waits{{else}}wait{{end}} on you</span>{{else}}<span class="mv2-count">Nothing waits on you</span>{{end}}
     <span class="mv2-spacer"></span>
   </header>

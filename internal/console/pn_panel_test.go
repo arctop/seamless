@@ -129,13 +129,16 @@ func pnItem(t *testing.T) *regexp.Regexp {
 func TestPnReadsTheItemKindsOnly(t *testing.T) {
 	item := pnItem(t)
 	for path, reads := range map[string]bool{
-		"/console/memories/01M7W4E7NMFYPK6RT63ZCBRRZC":            true,
-		"/console/notes/01M7CSFS9M52S4SYJ76QFK7B40":               true,
-		"/console/tasks/01M7CWXMXMQ234P3FYZBXR5ZXB":               true,
-		"/console/plans/ops-dns-cutover":                          true,
-		"/console/sessions/01M81BGXDMBN42FMSSS3E2YNBH":            true,
-		"/console/events/01M81BGXDMBN42FMSSS3E2YNBH":              true,
-		"/console/trials/01M81BGXDMBN42FMSSS3E2YNBH":              true,
+		"/console/memories/01M7W4E7NMFYPK6RT63ZCBRRZC": true,
+		"/console/notes/01M7CSFS9M52S4SYJ76QFK7B40":    true,
+		"/console/tasks/01M7CWXMXMQ234P3FYZBXR5ZXB":    true,
+		"/console/plans/ops-dns-cutover":               true,
+		"/console/sessions/01M81BGXDMBN42FMSSS3E2YNBH": true,
+		"/console/events/01M81BGXDMBN42FMSSS3E2YNBH":   true,
+		"/console/trials/01M81BGXDMBN42FMSSS3E2YNBH":   true,
+		"/console/help":                                           true,
+		"/console/help/reference/console":                         true,
+		"/console/helpful":                                        false,
 		"/console/projects/example-ops":                           false,
 		"/console/sessions/01M81BGXDMBN42FMSSS3E2YNBH/transcript": false,
 
@@ -182,7 +185,8 @@ func TestPnClicksLeaveTheirOwnersAlone(t *testing.T) {
 		"var a = t.closest('a[href]');",
 		"if (!a || a.target || a.hasAttribute('download')) return;",
 		"var url = itemURL(a.getAttribute('href'));",
-		"if (!url || t.closest('form, button, .copy-btn')) return;",
+		"if (!url || t.closest('button, .copy-btn')) return;",
+		"if (t.closest('form') && kindOf(url.pathname) !== 'help') return;", // the guide loses nothing typed
 		"if (a.closest(FULL)) { rememberWayBack(url.href); return; }",
 		"if (a.closest(INPLACE)) return;",
 		"if (!isOpen() && pathOf(url) === location.pathname + location.search) return;",
@@ -219,11 +223,12 @@ func TestPnKeysTakeEscJAndKOnly(t *testing.T) {
 	// What sits above the panel takes Esc first: each is a scope of a
 	// higher rank, and Esc closes the top one alone.
 	for _, above := range []string{
-		"K.scope({ name: 'sheet', rank: 80,", "K.scope({\n    name: 'chord', rank: 70,", "K.scope({\n    name: 'menu', rank: 60,",
+		"K.scope({\n    name: 'chord', rank: 70,", "K.scope({\n    name: 'menu', rank: 60,",
 		"K.scope({ name: 'hint', rank: 55,", "K.scope({ name: 'confirm', rank: 50,", "K.scope({ name: 'drawer', rank: 45,",
 	} {
-		require.Contains(t, string(shellJS), above, "the sheet, a g-chord, a menu, a hint, an armed confirm and the drawer rank above the panel")
+		require.Contains(t, string(shellJS), above, "a g-chord, a menu, a hint, an armed confirm and the drawer rank above the panel")
 	}
+	require.Contains(t, string(helpJS), "K.scope({\n    name: 'sheet', rank: 80, kind: 'modal', isOpen: isOpen, close: close,", "and so does Help")
 	require.Contains(t, string(searchJS), "K.scope({ name: 'palette', rank: 90, kind: 'modal', isOpen: isOpen, close: close });")
 	esc := lvBody(t, string(keysJS), "if (c === 'Escape') {")
 	lvInOrder(t, esc, "if (!s.close || (busy && s.typing === false)) continue;", "s.close();", "done(e);", "return;")

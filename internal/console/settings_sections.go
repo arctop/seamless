@@ -32,6 +32,8 @@ type settingsSection struct {
 	// Blurb is one line saying what the section is for: the sub-nav row's
 	// title and the palette's hint.
 	Blurb string
+	// Doc is the guide's section on it, as a screen's is (screens.go).
+	Doc string
 	// Min is the lowest level whose sub-nav offers the section.
 	Min level
 	// Anchor is the element id the section's content carries -- the fragment
@@ -42,23 +44,23 @@ type settingsSection struct {
 // settingsSections is the ordered registry: the sub-nav order at every level.
 var settingsSections = []settingsSection{
 	{ID: "experience", Label: "Experience", Icon: "sliders", Min: levelBasic, Anchor: "experience",
-		Blurb: "How much of the console you see, and how it looks"},
+		Doc: "reference/console#experience", Blurb: "How much of the console you see, and how it looks"},
 	{ID: "features", Label: "Features", Icon: "toggle-right", Min: levelBasic, Anchor: "features",
-		Blurb: "Optional features, for the console and agents alike"},
+		Doc: "reference/console#optional-features", Blurb: "Optional features, for the console and agents alike"},
 	{ID: "setup", Label: "Your setup", Icon: "server", Min: levelBasic, Anchor: "setup",
-		Blurb: "Version, files, and what is connected"},
+		Doc: "reference/console#your-setup", Blurb: "Version, files, and what is connected"},
 	{ID: "updates", Label: "Updates", Icon: "refresh-cw", Min: levelBasic, Anchor: "updates",
-		Blurb: "New releases, and whether this install checks for and installs them"},
+		Doc: "reference/console#updates", Blurb: "New releases, and whether this install checks for and installs them"},
 	{ID: "backups", Label: "Backups", Icon: "archive", Min: levelBasic, Anchor: "backups",
-		Blurb: "Automatic backups, the folder they go to, and restoring one"},
+		Doc: "reference/console#backups", Blurb: "Automatic backups, the folder they go to, and restoring one"},
 	{ID: "gardener", Label: "Gardener", Icon: "sprout", Min: levelBasic, Anchor: "settings-gardener",
-		Blurb: "Who may apply what the gardener suggests, and what applies by itself"},
+		Doc: "reference/console#settings-gardener", Blurb: "Who may apply what the gardener suggests, and what applies by itself"},
 	{ID: "briefing", Label: "Briefing", Icon: "brain", Min: levelStandard, Anchor: "briefing-recipe",
-		Blurb: "What every new agent session starts with"},
+		Doc: "reference/console#briefing", Blurb: "What every new agent session starts with"},
 	{ID: "workspaces", Label: "Workspaces", Icon: "folder-tree", Min: levelStandard, Anchor: "workspace-registry",
-		Blurb: "Projects, repo routes, and families"},
+		Doc: "reference/console#workspaces", Blurb: "Projects, repo routes, and families"},
 	{ID: "engine", Label: "Knowledge engine", Icon: "gauge", Min: levelAdvanced, Anchor: "knowledge-engine",
-		Blurb: "Semantic index, ranking, storage, and policy"},
+		Doc: "reference/console#knowledge-engine", Blurb: "Semantic index, ranking, storage, and policy"},
 }
 
 // defaultSettingsSection is the section an unqualified /console/settings opens.

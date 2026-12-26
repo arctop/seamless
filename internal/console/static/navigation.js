@@ -392,12 +392,13 @@
     }, 600);
   }
 
-  // navShape is the sidebar's link set. It is stable across ordinary navigation
-  // and changes only when an optional feature is toggled in Settings and its
+  // navShape is the sidebar's link set, with the count of the row that says how
+  // much the levels above add. It is stable across ordinary navigation and
+  // changes only when an optional feature is toggled in Settings and its
   // entries appear or disappear.
   function navShape(nav) {
     return Array.prototype.map.call(nav.querySelectorAll('a'), function (link) {
-      return link.getAttribute('href');
+      return link.getAttribute('href') + (link.hasAttribute('data-more') ? link.textContent : '');
     }).join('\n');
   }
 

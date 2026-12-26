@@ -11,24 +11,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Every row of the ? sheet sits in one of its sections' lists. Two rows
+// Every row of Help's Keys tab sits in one of its sections' lists. Two rows
 // added beside the sheet's card instead (p, then Enter) rendered as stray
 // text in the overlay, outside every <dl>.
 func TestKeysSheet_EveryRowSitsInItsList(t *testing.T) {
-	b, err := templateFS.ReadFile("templates/layout.html")
-	require.NoError(t, err)
-	layout := string(b)
-	start := strings.Index(layout, `<div id="keys" class="keys-overlay"`)
-	require.GreaterOrEqual(t, start, 0, "the layout draws the ? sheet")
-	end := strings.Index(layout[start:], `<script src=`)
-	require.Greater(t, end, 0, "the scripts follow the sheet")
-	sheet := layout[start : start+end]
+	sheet := lvBetween(t, lvTemplate(t, "help.html"), `<div class="help-tab" role="tabpanel" tabindex="0" id="help-keys"`, "{{end}}")
 	last := strings.LastIndex(sheet, "</dl>")
 	require.Greater(t, last, 0)
 	require.NotContains(t, sheet[last:], "<dt>", "a row after the sheet's last list sits outside every list")
-	// The rows are the registry's, drawn when the sheet opens (keys.js
-	// fill): the layout writes none but the "Go to" list shell.js fills.
-	require.NotContains(t, sheet, "<dt>", "the layout writes no key row of its own")
+	// The rows are the registry's, drawn when Help opens (keys.js fill): the
+	// template writes none but the "Go to" list help.js fills.
+	require.NotContains(t, sheet, "<dt>", "the template writes no key row of its own")
 	require.Equal(t, 1, strings.Count(sheet, `<dl id="keys-goto"></dl>`))
 	require.Contains(t, sheet, `<div class="keys-body" id="keys-list">`)
 	lists := regexp.MustCompile(`(?s)<dl[^>]*>.*?</dl>`).FindAllString(sheet, -1)

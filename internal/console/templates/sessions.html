@@ -3,7 +3,7 @@
 {{$filter := .Filter}}{{$sort := .Sort}}{{$query := .Query}}{{$day := .Day}}{{$retained := .Retained}}{{$verdict := .Verdict}}{{$w := .WindowParam}}{{$project := .Project}}
 <div class="ops-page" data-ops="sessions">
 <header class="mv2-bar">
-  <h1>{{icon "terminal"}}Sessions</h1>{{about "Follow active runs, reopen completed findings, and inspect the work each agent left behind."}}
+  <h1>{{icon "terminal"}}Sessions</h1>{{about "sessions"}}
   <span class="mv2-count" aria-label="{{.Total}} sessions, {{.Active}} live">
     <strong>{{.Total}}</strong>recorded<small>{{.Active}} live{{if .Idle}} &middot; {{.Idle}} idle{{end}} &middot; {{if .Day}}{{.DayLabel}}{{else}}{{.WindowLabel}}{{end}} view</small>
   </span>{{with .Project}}

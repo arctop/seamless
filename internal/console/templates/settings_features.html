@@ -34,7 +34,7 @@
           <div class="feature-row-text">
             <div class="feature-row-head"><strong class="feature-row-name">{{.Label}}</strong>{{if $.Level.AtLeast "standard"}}{{hintFor .Label .Hint}}{{else}}{{hintFor .Label .HintPlain}}{{end}}{{with .Kept}}<span class="badge compact quiet feature-row-kept">{{.}}</span>{{end}}</div>
             <p class="feature-row-line" id="feature-line-{{.Key}}">{{.Line}}</p>
-            {{if .Needs}}<p class="feature-row-needs">{{.Needs}}{{with .NeedsHref}} <a href="{{.}}" target="_blank" rel="noopener">How to set that up &nearr;</a>{{end}}</p>{{end}}
+            {{if .Needs}}<p class="feature-row-needs">{{.Needs}}{{with .NeedsHref}} <a href="{{.}}">How to set that up</a>{{end}}</p>{{end}}
           </div>
           {{with .Screens}}<span class="feature-row-screens">{{range .}}<a class="btn small" href="{{.Href}}" data-feature-screen="{{.Href}}">Open {{.Label}} {{icon "arrow-right"}}</a>{{end}}</span>{{end}}
           <label class="set-switch"><input type="checkbox" role="switch" name="{{.Field}}" value="1" aria-label="{{.Label}}" aria-describedby="feature-line-{{.Key}}"{{if .Enabled}} checked{{end}}><span class="brief-switch" aria-hidden="true"></span></label>

@@ -13,7 +13,8 @@ Every file a console page loads comes from that binary too: the stylesheet, the
 scripts, the icons and the typefaces (Fraunces, Instrument Sans and IBM Plex
 Mono, under the SIL Open Font License). The console's own files name no other
 host, so it draws the same with no network. A link to this documentation opens
-only when you click it. An image in text an agent wrote (a memory, a note, a
+it in the console ([Help](#help)), or, for a page that is not in the binary,
+the website, and only when you click it. An image in text an agent wrote (a memory, a note, a
 task body, a session's findings) is shown as a link too: nothing is fetched
 until you click it.
 
@@ -403,8 +404,9 @@ agent: Locks while a declaration waits for your approval, Held while a
 restricted account's proposal does, so the badges add up to the Overview's
 number at every level.
 Above the groups, a **Search or jump to** field opens the command palette;
+a quiet row that counts what the levels above yours add (**10 more screens**),
 Settings and the account row (the server the console runs on, by its machine
-name, the theme, sign out) close the sidebar. Only the groups scroll, with a fade at an edge that has more
+name, the theme, [Help](#help), sign out) close the sidebar. Only the groups scroll, with a fade at an edge that has more
 beyond it, so the search field, Settings and the account row stay on screen
 at any window height. The sidebar collapses to an icon rail (the header
 button, or `\`) and remembers that per browser. In a window between 721 and
@@ -429,14 +431,40 @@ phone the menu button carries one while anything in the drawer waits on you.
 Housekeeping lights neither. The badges follow the live refresh like the rest
 of the page.
 
-Every screen title carries an (i) button that says, in one line, what the screen
-is for.
+Every screen title carries an (i) button that says, in a sentence or two, what
+the screen is for. It ends with **Read more**, which opens this guide's section
+on the screen beside the page.
+
+### Help {#help}
+
+`?`, or the **?** in the account row, opens Help over any screen, with three
+tabs:
+
+- **This screen** - what the screen is for, **Read more** to its section of
+  this guide, and the glossary's words the screen uses, each with its line. On
+  a Settings section it is that section's.
+- **Words** - the [glossary](/reference/glossary/), every term of it, with a
+  filter.
+- **Keys** - the [keys](#keyboard): this page's first, then the rest.
+
+The arrow keys move between the tabs. A second `?`, `Esc`, the close button or
+a click beside it closes Help, and the focus goes back to where it was.
+
+The guide is in the binary: this page, the glossary, the quickstart, the first
+prompts, the concepts and the guides the console's screens lead to. They are
+the text of the version that is running and need no network. `/console/help`
+lists them, `/console/help/<page>` is one, and `?s=<anchor>` is one section of
+it; a link from a screen opens in the [reading panel](#read-in-place). A page
+as long as this one opens on its contents. A page that is not in the binary
+opens on the documentation website, in a tab of its own, and its link says
+**(website)**. The website has the latest text of every page.
 
 
 ### Read in place {#read-in-place}
 
 A plain click on a link to a memory, a note, a task, a plan, a session, an
-event or a trial opens it in a wide panel over the page. The page stays as it
+event or a trial, or to a section of [the guide](#help), opens it in a wide
+panel over the page. The page stays as it
 was behind it: never reloaded, its scroll and open folds kept, its live
 updates going on. A click on a row of Sessions, Search, Mishaps, the Tasks
 list or a project's tabs does the same. A project link still opens the project.
@@ -518,9 +546,16 @@ memories, notes, tasks, plans, sessions, projects, labs and trials you last
 opened in this browser, by their titles; an event page is never kept), **Jump
 to** (every section the sidebar offers, with its shortcut, plus Search,
 Context, and each Settings section the level shows), and **Actions** (switch
-theme, collapse the sidebar, the shortcut sheet, change the experience level,
-and, while the level shows Privacy, lock a project: Privacy's Locked card).
-Typing matches sections and actions instantly;
+theme, collapse the sidebar, [Help](#help), its words, the keyboard shortcuts,
+change the experience level, and lock a project: Privacy's Locked card).
+Typing matches sections and actions instantly, and a section also by a word of
+the line that says what it is for: "version" finds Settings > Your setup. What
+the sidebar leaves out is named under **Not in your sidebar**, with where it
+lives: a screen or a Settings section above your
+[level](#choose-how-much-you-see) ("Briefing: a Settings section at Standard"),
+which opens under the level note, and an [optional feature](#optional-features)
+that is off, which opens its switch. A word of the [glossary](/reference/glossary/)
+answers with its line, and opens Help at it;
 from two characters on it also searches memories, notes, tasks, plans, trials,
 projects, and sessions through the same route as [Search](#search), showing the
 groups the level offers. Each group shows up to five, starred matches first and
@@ -563,9 +598,9 @@ tasks, the Diary, and the Memories and Notes lists.
 | `n`, `Esc` | On [Home](#home): put the caret in the answer of the gate shown / leave the answer, back to its row; what you typed stays |
 | `j` / `k` | In a library rail (Home, Gardener, Labs, Trials): the next / previous item. On [an item's own page](#item-page): the next / previous item of the list it is in |
 | `\` | Collapse or expand the sidebar |
-| `?` | The shortcut sheet: this page's keys first, then the rest |
+| `?` | [Help](#help): what this screen is for, the words, and these keys, this page's first. `?` again closes it |
 | `Esc` / `k` / `j` | In the [reading panel](#read-in-place): close it, back to the row / the previous / the next item of the list it was opened from |
-| `Esc` | Close the top thing, one at a time: the palette, the sheet, a menu, a [hint](#shared-parts), an armed Confirm, the drawer, the reading panel |
+| `Esc` | Close the top thing, one at a time: the palette, Help, a menu, a [hint](#shared-parts), an armed Confirm, the drawer, the reading panel |
 
 A decision key acts only on the row that shows the focus ring, and only on a
 button you can see: a plan step's actions are inside the step, so open it
@@ -578,7 +613,7 @@ The `g` map is read from the sidebar itself, so a section switched off in
 Settings - or one the [level](#choose-how-much-you-see) leaves out of the
 sidebar - takes its shortcut with it, and brings it back when it returns.
 
-While the shortcut sheet or the phone drawer is open, Tab stays inside it and
+While Help or the phone drawer is open, Tab stays inside it and
 the page behind takes no focus; `Esc` closes it and gives the focus back.
 
 ### Screen readers, touch and contrast {#screen-readers-touch-contrast}
@@ -661,7 +696,8 @@ Claude Code or Codex and wants to know it works: the work the agents follow
 or decline (Gardener), and an Overview whose health strip, right under what
 needs you, says which agent clients are working here, whether semantic recall
 is on, when the last briefing went out, and the version (which says when a
-newer release is out) - plus the Experience, Features, Your setup, Updates,
+newer release is out), with one line under it for how much of what they
+remember reached them in the last day - plus the Experience, Features, Your setup, Updates,
 Backups and Gardener settings.
 
 **Standard** adds watching the agents live and looking after the server: Now
@@ -687,11 +723,15 @@ board](#optional-features) carries messages between their sessions; a
 fences](#family-fences)); once the card is gone, Settings > Features is the way
 in.
 **Settings > Experience** shows the level you are on, with the three levels side
-by side and the list of what each one shows. The palette's **Change experience
-level** action goes there too.
+by side, the list of what each one shows, and for a level above yours a line on
+what each screen is for. The row at the foot of the sidebar (**10 more
+screens**) and the palette's **Change experience level** action go there too.
 
-**Hidden, not locked.** A level removes screens from the sidebar, the palette,
-and the shortcut map; it never locks them. A link to a screen above your level -
+**Hidden, not locked, and never a dead end.** A level removes screens from the
+sidebar and the shortcut map; it never locks them. [The
+palette](#the-command-palette) still names them, with where they live
+("Privacy: a Standard screen"), and so does every link that leads to one. A link
+to a screen above your level -
 from these docs, an agent's finding, a briefing, a bookmark - still opens it,
 under a note saying it is not in your sidebar, with a button to switch;
 **Got it** sets the note aside for that screen in this browser. JSON
@@ -1007,7 +1047,10 @@ then whether stored knowledge is reaching your agents. Top to bottom:
 At Basic the health line comes right after the cards: which agent clients are
 working here, whether semantic recall is on, when the last briefing went out,
 a warning while there is no backup or the newest is older than a week, and the
-version.
+version. One plain line under it says what the knowledge did in the last 24
+hours: "45 of 147 memories reached an agent in the last 24 hours. 51 of 58
+sessions got at least one." They are the numbers of the vitals Memory reach and
+Sessions reached, which the higher levels draw in full.
 
 The four judged vitals (memory reach, knowledge kept, times
 reached, sessions reached) are drill-down links carrying the selected
@@ -2279,7 +2322,7 @@ that kind holds, and each kind in the sort's order.
 
 A row is one link: the kind as a word behind its colored dot, the name in mono, the
 description on one line, the project (on the All projects list only), how long
-since it changed, and, from the Standard level, "reached 43×" or "never
+since it changed, and "reached 43×" or "never
 reached". A memory written by a restricted local account says so on its row.
 
 The bar holds the project switcher, the text filter (`/` focuses it),
@@ -3524,8 +3567,9 @@ plus `consoleLevel`, `consoleLevelOverridden`, `consoleLevelSource`, and
 
 The three [levels](#choose-how-much-you-see) side by side - Basic, Standard,
 Advanced - as cards of one height, the one in force marked **In use**. Each has
-a one-line pitch and chips for what it shows (Basic) or adds (the others): its
-screens, then its Settings sections, each with a gear. The finer controls a
+a one-line pitch and what it shows (Basic) or adds (the others): its
+screens, then its Settings sections. Up to the level in force they are chips; a
+level above it gives each name a line on what it is for. The finer controls a
 level adds inside pages fold into a **+N details** chip, whose
 [hint](#shared-parts) lists them. All of it is generated from the same
 registries the sidebar and the page gates read, so a card cannot promise
@@ -3536,7 +3580,7 @@ says **Config file**, or **Set here** once a level is stored, whether you chose 
 in this console or the upgrade set it (its hint says which); **Reset** hands the
 choice back to `console.level`. Below the cards, one card holds four rows:
 **Theme**, **Keyboard** (`?` for every shortcut, `⌘K` to search or jump,
-and **Show shortcuts**, which opens the shortcut sheet), **Notifications**, and
+and **Show shortcuts**, which opens [Help](#help) at its keys), **Notifications**, and
 **Sidebar byline**.
 The theme is
 **System**, **Light**, or **Dark**, kept per browser. System is what a browser
@@ -3760,7 +3804,8 @@ to the section that changes it:
   with when it was last active;
 - **Semantic recall**: **semantic** and the model, or **keywords only**, with
   what to do about it in a hint and a link to the troubleshooting guide; the
-  row links to [Knowledge engine](#knowledge-engine);
+  row links to [Knowledge engine](#knowledge-engine), naming its level while
+  yours does not show it;
 - **Backups**, where a backup service runs: the Backups section's state chip,
   how often they run and how many are kept, and a link to [Backups](#backups);
 - **Gardener**: **agents may apply** or **only you apply**, how many kinds apply by

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The keyboard walk: each daily screen with keys only (move, read, back,
-// copy, decide, undo), the ? sheet against the key registry, the palette's
+// copy, decide, undo), Help's three tabs and its keys against the key
+// registry, the palette's
 // Actions, and the registry's refusals (typing, a modifier, an editable
 // element, an input method composing). It is a batch of steps for shot.mjs:
 // real key presses, and after each a check read from the page.
@@ -208,8 +209,20 @@ function jobs(out) {
       url: '/console/tasks', name: 'sheet', steps: [
         { eval: INIT },
         { keys: 'j' },
-        { key: '?', after: 500 },
-        check('Sheet: ? opens it over the page', 'SeamKeys.top() === "sheet"'),
+        // The script and the stylesheet arrive with the first ?.
+        { key: '?', after: 1500 },
+        check('Help: ? opens it over the page', 'SeamKeys.top() === "sheet"'),
+        check('Help: on This screen, which is the page\'s own', 'W.ae().id === "help-tab-screen" && document.querySelector("#help-screen .help-name").textContent === "Tasks"', 'W.ae().id'),
+        shot('help-screen'),
+        { key: 'ArrowRight' },
+        check('Help: Right goes to Words, the whole glossary', 'W.ae().id === "help-tab-words" && !document.getElementById("help-words").hidden && document.querySelectorAll("#help-list > div:not([hidden])").length > 60', 'document.getElementById("help-count").textContent'),
+        { keys: 'Tab Tab' }, { type: 'lease?' },
+        check('Help: a ? typed in the filter is text', 'SeamKeys.top() === "sheet" && W.ae().value === "lease?"', 'W.ae().value'),
+        { key: 'Backspace' },
+        check('Help: the filter keeps the words that hold it, the one named so first', 'document.querySelector("#help-list > div:not([hidden])").dataset.word === "Lease" && document.querySelectorAll("#help-list > div:not([hidden])").length < 30', 'document.getElementById("help-count").textContent'),
+        shot('help-words'),
+        { press: 'Shift+Tab' }, { press: 'Shift+Tab' }, { key: 'End' },
+        check('Help: End goes to the last tab, Keys', 'W.ae().id === "help-tab-keys" && !document.getElementById("help-keys").hidden', 'W.ae().id'),
         // Every key of the registry, and nothing else.
         { eval: `(() => { const l = SeamKeys.list(); const want = l.here.concat(l.rest).map(k => k.keys.join(' ') + '=' + k.label).sort(); const got = [...document.querySelectorAll('#keys-list section[data-keys] [data-key]')].map(d => d.dataset.key + '=' + d.querySelector('dd').textContent).sort(); return W.ok('Sheet: it lists exactly what the registry holds (' + want.length + ' keys)', want.length > 20 && JSON.stringify(want) === JSON.stringify(got), got.length + ' rows'); })()` },
         check('Sheet: this page\'s keys come first', 'document.querySelector("#keys-list section").querySelector("h3").textContent === "On this page" && document.querySelector("#keys-list section [data-key=\\"j ArrowDown\\"]")'),
@@ -218,9 +231,21 @@ function jobs(out) {
         { key: 'j' },
         check('Sheet: a page key does nothing while it is open', 'SeamKeys.top() === "sheet"'),
         { key: 'Tab' }, { key: 'Tab' }, { key: 'Tab' },
-        check('Sheet: Tab stays inside it', 'document.getElementById("keys").contains(W.ae())', 'W.ae().tagName'),
+        check('Sheet: Tab stays inside it', 'document.getElementById("help").contains(W.ae())', 'W.ae().tagName'),
         { key: 'Escape', after: 400 },
         check('Sheet: Esc closes it alone and gives the focus back to the row', 'SeamKeys.top() === "page" && W.ring()', 'W.rid()'),
+        { key: '?', after: 700 },
+        check('Help: it opens again', 'SeamKeys.top() === "sheet"'),
+        { key: '?', after: 400 },
+        check('Help: a second ? closes it, back on the row', 'SeamKeys.top() === "page" && W.ring()', 'W.rid()'),
+        // Read more, by keys: the guide's section in the panel, then back.
+        { key: '?', after: 700 },
+        { eval: 'document.querySelector("#help-screen a.btn").focus(), "on Read more"' },
+        { key: 'Enter', after: 1500 },
+        check('Help: Read more opens the screen\'s section in the reading panel', 'SeamKeys.top() === "panel" && document.querySelector("#read-panel-body h2").textContent === "Tasks" && location.pathname === "/console/tasks"', 'location.hash'),
+        shot('help-panel'),
+        { key: 'Escape', after: 900 },
+        check('Help: Esc leaves the guide, back on the row', 'SeamKeys.top() === "page" && !!W.row()', 'W.rid() + " " + W.ae().tagName'),
         // The palette's Actions are the registry's, for the focused row.
         { press: 'Meta+k', after: 600 },
         check('Palette: Cmd-K opens it', 'SeamKeys.top() === "palette"'),
