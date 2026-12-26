@@ -178,3 +178,89 @@ func sourceChip(source, note, reset string, confirm ...string) (srcChip, error) 
 	}
 	return c, nil
 }
+
+// emptyState is the shared empty state's model (templates/empty_shared.html,
+// "empty"): what appears here, how it gets here, and optionally a prompt for
+// the agent with its Copy button and a link. A list with nothing in it says
+// what the list is for instead of naming the tool that fills it. The Copy
+// button is the console's one copy control (.copy-btn, layout.html), in the
+// box Settings > Features draws its prompt in.
+type emptyState struct {
+	// ID names the state in the page (data-empty), for tests and captures.
+	ID string
+	// Icon is the panel's icon.
+	Icon string
+	// What says that nothing is here yet, in the list's own noun.
+	What string
+	// How says what appears here and how it gets here.
+	How string
+	// Prompt is a sentence the owner can hand an agent to make the first one.
+	Prompt string
+	// Link is one way on: a setting to turn on, a page that explains.
+	Link *emptyLink
+	// Panel draws the state inside a panel of the Overview, in that panel's
+	// own empty line, instead of as a panel of its own.
+	Panel bool
+	// Title draws What as the page's heading: a screen that is only this.
+	Title bool
+}
+
+// emptyLink is an empty state's link.
+type emptyLink struct {
+	Label, Href string
+	// Primary draws the link as the state's main button.
+	Primary bool
+}
+
+// emptyStates are the lists' empty states, by name. Each sentence is held to
+// the code by kit_empty_test.go: what it says happens is what happens.
+var emptyStates = map[string]emptyState{
+	"activity": {Icon: "activity", Panel: true,
+		What: "Nothing has happened yet.",
+		How:  "The first line appears when an agent starts a session."},
+	"projects": {Icon: "folder-tree",
+		What: "No projects yet.",
+		How:  "A project appears the first time an agent starts in a git repository. Seamless names it after the folder."},
+	"sessions": {Icon: "terminal",
+		What: "No sessions yet.",
+		How:  "Each time Claude Code or Codex starts, its session appears here."},
+	// Sessions exist, none in the view: the page writes the sentence (the
+	// project, the status, the window) and offers the wider windows below it.
+	"sessions-window": {Icon: "terminal", What: "No sessions in this view."},
+	"memories": {Icon: "brain",
+		What:   "No memories yet.",
+		How:    "A memory is one thing your agents should keep knowing: a rule, a decision, a trap.",
+		Prompt: "Save this to Seamless as a constraint: <your rule>"},
+	"notes": {Icon: "file-text",
+		What:   "No notes yet.",
+		How:    "A note is a longer write-up an agent keeps: research, a decision record, a summary.",
+		Prompt: "Save what we just worked out as a Seamless note."},
+	"tasks": {Icon: "list-checks",
+		What:   "No tasks yet.",
+		How:    "A task is a piece of work an agent can pick up.",
+		Prompt: "Add a Seamless task: <what needs doing>"},
+	"plans": {Icon: "map",
+		What: "No plans yet.",
+		How: "A plan is a write-up and its steps. A plan your agent makes in Claude Code's plan mode appears " +
+			"here by itself and waits for your approval."},
+	"mishaps": {Icon: "check",
+		What: "No mishaps reported.",
+		How: "When something goes wrong in a session, such as a command that hit the wrong target, the agent " +
+			"reports it here when the session ends."},
+}
+
+// emptyFor is the named empty state, for {{template "empty" (emptyFor
+// "memories")}}. A second argument replaces What, for a page that scopes the
+// sentence ("No mishaps reported in example-ops."). A name the table does not
+// have is a template mistake and fails the render.
+func emptyFor(name string, what ...string) (emptyState, error) {
+	e, ok := emptyStates[name]
+	if !ok {
+		return emptyState{}, fmt.Errorf("emptyFor: no empty state %q (kit.go's emptyStates)", name)
+	}
+	e.ID = name
+	if len(what) > 0 && strings.TrimSpace(what[0]) != "" {
+		e.What = what[0]
+	}
+	return e, nil
+}

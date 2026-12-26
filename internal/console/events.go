@@ -511,7 +511,7 @@ func eventBodyLabels(kind core.EventKind) (request, response string) {
 	case core.EventHookPrompt:
 		return "Prompt", ""
 	case core.EventInjected:
-		return "Prompt", "Injected context"
+		return "Prompt", "Context that reached the agent"
 	case core.EventRecallMiss:
 		return "Query", ""
 	case core.EventHookError:

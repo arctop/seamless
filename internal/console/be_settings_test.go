@@ -301,7 +301,7 @@ func TestBeUtilityRankingOf(t *testing.T) {
 func TestBeUtilityRow_WhyAndMeter(t *testing.T) {
 	r := utilityProjectRow{Project: "p", Status: "active", RecentEvents: 1, RecentMemories: 1, AgeDays: 40,
 		AgeOK: true}
-	require.Equal(t, "1 use · 1 memory · 40 days", r.Why())
+	require.Equal(t, "asked for 1 time · 1 memory · 40 days", r.Why())
 	m := r.Meter()
 	require.Len(t, m, 3)
 	require.Equal(t, utilityBar{Pct: 100, Met: true}, m[2], "past the threshold the bar stays full")

@@ -440,7 +440,7 @@ fatal: in 'prepared' phase, update aborted by the reference-transaction hook
   `git reset --merge`, which keeps your unstaged edits to other files.
 
 `--no-verify` does not skip reference-transaction. The owner's override is a
-force-release, on the console's Locks page or with `seam lock release --force`.
+force-release, on the console's Repo locks page or with `seam lock release --force`.
 Like the lock itself, the hooks keep cooperating agents in step; they are not
 access control.
 

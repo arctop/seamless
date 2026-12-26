@@ -52,7 +52,7 @@
     <label class="level-welcome-optin" data-welcome-optin="screening">
       <input type="checkbox" name="{{.ScreeningField}}" value="1">
       <span><strong>Also turn on write screening</strong>
-        <small>Agent writes to memories and notes are screened, and suspicious ones are held until you release them on the Held screen. This changes what your agents receive, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
+        <small>Agent writes to memories and notes are screened, and suspicious ones are held until you release them on the Held writes screen. This changes what your agents receive, unlike the level. Off by default; Settings &rarr; Features turns it off again, and nothing is deleted either way.</small></span>
     </label>
     {{end}}
     {{if .OfferMessageBoard}}
@@ -204,12 +204,12 @@
           <li id="mo-pl-{{.Project}}-{{.Slug}}">
             <span class="ov2-motion-t" title="plan:{{.Slug}}">{{if .Linked}}<a class="mono" href="{{.Href}}">plan:{{.Slug}}</a>{{else}}<span class="mono">plan:{{.Slug}}</span>{{end}}</span>
             <span class="now-bar"><i class="done" style="width:{{.DonePct}}%"></i><i class="doing" style="width:{{.DoingPct}}%"></i></span>
-            <span class="ov2-motion-meta">{{if .Project}}{{.Project}}{{else}}global{{end}} &middot; {{.Done}}/{{.Total}} done &middot; held by {{range $i, $h := .Holders}}{{if $i}}, {{end}}<a href="/console/sessions/{{$h.ID}}">{{$h.Name}}</a>{{end}}</span>
+            <span class="ov2-motion-meta">{{if .Project}}{{.Project}}{{else}}global{{end}} &middot; {{.Done}}/{{.Total}} done &middot; claimed by {{range $i, $h := .Holders}}{{if $i}}, {{end}}<a href="/console/sessions/{{$h.ID}}">{{$h.Name}}</a>{{end}}</span>
           </li>
           {{end}}
         </ul>
         {{if gt .PlansHeld (len .Plans)}}<p class="ov2-motion-more">+{{sub .PlansHeld (len .Plans)}} more{{if .NowLinked}} on <a href="/console/now">Now</a>{{end}}</p>{{end}}
-        {{else}}<p class="ov2-motion-none">No plan step is held by a live claim.</p>{{end}}
+        {{else}}<p class="ov2-motion-none">No plan step is claimed.</p>{{end}}
       </div>
       <div class="ov2-motion-col" data-motion="loose">
         <h3>Loose ends<strong>{{.LooseN}}</strong></h3>
@@ -280,7 +280,7 @@
       {{if .Projects}}
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Project</th><th>Context reach</th><th class="num">Sessions</th><th class="num">Open tasks</th></tr></thead>
+          <thead><tr><th>Project</th><th>Memory reach</th><th class="num">Sessions</th><th class="num">Open tasks</th></tr></thead>
           <tbody>
             {{range .Projects}}
             <tr id="p-{{.Slug}}" class="row-link" data-href="/console/projects/{{.Slug}}">
@@ -307,13 +307,13 @@
     </section>
 
     <aside class="ov2-rail">
-      <section class="ov2-panel" aria-label="Most reused knowledge">
-        <header class="ov2-panel-head"><h2>Most reused knowledge</h2></header>
+      <section class="ov2-panel" aria-label="Reached agents most">
+        <header class="ov2-panel-head"><h2>Reached agents most</h2></header>
         {{if .TopInjected}}
         <ol class="ov2-reuse">
           {{range .TopInjected}}<li><a href="/console/memories/{{.ID}}" title="{{.Name}}">{{.Name}}</a><strong>{{.Count}}&times;</strong></li>{{end}}
         </ol>
-        {{else}}<div class="ov2-panel-empty">{{icon "brain"}}<span>No memory has been surfaced yet.</span></div>{{end}}
+        {{else}}<div class="ov2-panel-empty">{{icon "brain"}}<span>No memory has reached an agent yet.</span></div>{{end}}
       </section>
       {{with .Spotlight}}
       <section class="ov2-panel mom-spot" aria-label="Memory of the month">
@@ -324,7 +324,7 @@
           <span class="mom-spot-meta">{{.Memory.Kind}}{{if .Memory.Project}} &middot; {{.Memory.Project}}{{end}}</span>
           <span class="mom-spot-line">{{.Line}}</span>
         </a>
-        {{else}}<div class="ov2-panel-empty">{{icon "brain"}}<span>No memory earned reuse in the last 30 days yet.</span></div>{{end}}
+        {{else}}<div class="ov2-panel-empty">{{icon "brain"}}<span>No memory was read by an agent in the last 30 days yet.</span></div>{{end}}
       </section>
       {{end}}
       {{if not .Sky}}
@@ -377,7 +377,7 @@
         <div class="sky-view" data-live-skip aria-live="polite"></div>
         {{if .KeepReadout}}<div class="sky-summary" id="sky-summary" data-live-keep></div>{{else}}
         <div class="sky-summary" id="sky-summary">
-          <h3 class="sky-eyebrow">Last surfaced to an agent</h3>
+          <h3 class="sky-eyebrow">Last reached an agent</h3>
           <div class="sky-bands">
             {{range .Bands}}
             <button type="button" class="sky-band" data-sky-band="{{.Band}}" data-b="{{.Band}}" aria-pressed="false">
@@ -390,7 +390,7 @@
           </div>
           {{if .Stale}}
           <button type="button" class="sky-stale" data-sky-stale aria-pressed="false">
-            {{icon "timer"}}<span><strong>{{.Stale}}</strong> going stale</span><small>no update, injection, or read in {{.StaleDays}} days</small>
+            {{icon "timer"}}<span><strong>{{.Stale}}</strong> going stale</span><small>not updated, not read and reached no agent in {{.StaleDays}} days</small>
           </button>
           {{end}}
           <h3 class="sky-eyebrow">Projects <span>{{len .Scopes}}</span></h3>
@@ -416,8 +416,8 @@
            answer drawn against a held chart keeps them as they are. */}}
       {{if .Base}}<div class="sky-key" id="sky-key" data-live-keep></div>{{else}}
       <div class="sky-key" id="sky-key" aria-hidden="true">
-        <span><svg viewBox="-9 -6 18 12"><circle class="k-dot" cx="-5" r="1.6"/><circle class="k-dot" cx="3" r="3.8"/></svg>bigger: agents pull it more</span>
-        <span><svg viewBox="-6 -6 12 12"><circle class="k-hollow" r="3.2"/></svg>never surfaced</span>
+        <span><svg viewBox="-9 -6 18 12"><circle class="k-dot" cx="-5" r="1.6"/><circle class="k-dot" cx="3" r="3.8"/></svg>bigger: agents ask for it more</span>
+        <span><svg viewBox="-6 -6 12 12"><circle class="k-hollow" r="3.2"/></svg>never reached an agent</span>
         <span><svg viewBox="-6 -6 12 12"><circle class="k-dot" r="2.2"/><circle class="k-ring" r="4.8"/></svg>starred</span>
         <span><svg viewBox="-6 -6 12 12"><circle class="k-dot" r="1.8"/><path class="k-spk" d="M-5 0H5M0 -5V5"/></svg>new today</span>
       </div>{{end}}
@@ -440,7 +440,7 @@
       </a>
       {{end}}
     </div>
-    {{else}}<div class="ov2-panel-empty">{{icon "activity"}}<span>No activity yet. Sessions, memory writes, and injections land here.</span></div>{{end}}
+    {{else}}{{template "empty" (emptyFor "activity")}}{{end}}
   </section>
 
 </div><!-- .overview-page -->

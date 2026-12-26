@@ -222,7 +222,7 @@ func kindBars(rows []store.KindReach) template.HTML {
 		fmt.Fprintf(&b, `<div class="kindbar"><span class="kind">%s</span><div class="bars"><div class="track"><span class="inj" style="width:%d%%"></span></div></div><span class="nums">%d &middot; %d mem</span></div>`,
 			template.HTMLEscapeString(r.Kind), percent(r.Injects, maxV), r.Injects, r.Memories)
 	}
-	b.WriteString(`</div><div class="kindbar-legend"><span><i style="background:var(--brand)"></i> injections</span><span class="kb-note">&middot; distinct memories surfaced</span></div>`)
+	b.WriteString(`</div><div class="kindbar-legend"><span><i style="background:var(--brand)"></i> times reached</span><span class="kb-note">&middot; distinct memories that reached an agent</span></div>`)
 	return template.HTML(b.String())
 }
 
@@ -321,11 +321,11 @@ func areaChart(points []store.TrendBucket) template.HTML {
 	for i, p := range points {
 		hov = append(hov, hoverPoint{
 			X: x(i), Y: y(p.Count), Label: p.Label,
-			Value: plural(p.Count, "injection", "injections"),
+			Value: plural(p.Count, "time reached", "times reached"),
 		})
 	}
 
-	alt := fmt.Sprintf("Injection trend across %d periods; peak %d at %s", n, points[peak].Count, points[peak].Label)
+	alt := fmt.Sprintf("Memories reaching agents across %d periods; peak %d at %s", n, points[peak].Count, points[peak].Label)
 	var b strings.Builder
 	fmt.Fprintf(&b, `<div class="area"%s>`, hoverAttr(w, h, padT, padT+ph, hov))
 	fmt.Fprintf(&b, `<svg viewBox="0 0 %g %g" class="area-svg" style="color:var(--brand)" role="img" aria-label="%s" tabindex="0">`, w, h, template.HTMLEscapeString(alt))
@@ -435,7 +435,7 @@ func coverageTrend(buckets []store.CoverageBucket) template.HTML {
 			p.Value = "No sessions"
 		} else {
 			p.Value = fmt.Sprintf("%d%% covered", int(pctOf(d)+0.5))
-			p.Sub = fmt.Sprintf("%d of %s retained knowledge", d.Covered, plural(d.Total, "session", "sessions"))
+			p.Sub = fmt.Sprintf("%d of %s kept knowledge", d.Covered, plural(d.Total, "session", "sessions"))
 		}
 		hov = append(hov, p)
 	}

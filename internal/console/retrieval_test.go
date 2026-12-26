@@ -111,7 +111,7 @@ func TestRetrievalPage_LoopHealth(t *testing.T) {
 	require.Equal(t, noise.ID, data.DeadWeight[0].ID)
 
 	body := getHTMLBody(t, mux, "/console/retrieval")
-	require.Contains(t, body, "Demand rate")
+	require.Contains(t, body, "Asked-for rate")
 	require.Contains(t, body, "Waste share")
 	require.Contains(t, body, "Dead weight")
 	require.Contains(t, body, "noise-memory")
@@ -172,8 +172,8 @@ func TestRetrievalPage_FunnelBySurface(t *testing.T) {
 	require.Contains(t, body, `class="retrieval-panel retrieval-funnel-panel"`)
 	require.Contains(t, body, "session-start")
 	require.Contains(t, body, "subagent-start")
-	require.Contains(t, body, "1 of 2 pulled")
-	require.Contains(t, body, "1 of 1 pulled")
+	require.Contains(t, body, "1 of 2 read")
+	require.Contains(t, body, "1 of 1 read")
 }
 
 // Scopes without any window activity collapse into the quiet strip instead of
@@ -198,7 +198,7 @@ func TestRetrievalPage_QuietScopesCollapse(t *testing.T) {
 	body := getHTMLBody(t, mux, "/console/retrieval")
 	require.Contains(t, body, `class="retrieval-scope-quiet"`)
 	require.Contains(t, body, "1 quiet project")
-	require.Contains(t, body, `title="0 of 1 active memories surfaced">beta<small>1</small></a>`)
+	require.Contains(t, body, `title="0 of 1 active memories reached an agent">beta<small>1</small></a>`)
 	require.Contains(t, body, `href="/console/projects/alpha"`, "the touched scope keeps its full row")
 
 	var data retrievalData
@@ -283,7 +283,7 @@ type stOverview struct {
 	Attention   []attnCard
 }
 
-var stChipRe = regexp.MustCompile(`<span class="mv2-fact-hi"(?: data-tone="(\w+)")? title="[^"]*">([^<]*)<span>since surfaced</span>`)
+var stChipRe = regexp.MustCompile(`<span class="mv2-fact-hi"(?: data-tone="(\w+)")? title="[^"]*">([^<]*)<span>since reached</span>`)
 
 // stChipTone reads the memory reader's "since surfaced" chip off its page.
 func stChipTone(t *testing.T, mux *http.ServeMux, id string) (age, tone string) {
@@ -336,9 +336,9 @@ func TestStStaleness_FollowsTheConfiguredHorizon(t *testing.T) {
 			for _, row := range ret.Stale {
 				listed = append(listed, row.Name)
 			}
-			require.ElementsMatch(t, tc.stale, listed, "Retrieval lists what has had no update, injection, or read in %dd", tc.days)
+			require.ElementsMatch(t, tc.stale, listed, "Retrieval lists what has had not updated, not read and reached no agent in %dd", tc.days)
 			page := getHTMLBody(t, mux, "/console/retrieval")
-			require.Contains(t, page, fmt.Sprintf("stale = no update, injection, or read in %dd</span>", tc.days))
+			require.Contains(t, page, fmt.Sprintf("stale = not updated, not read and reached no agent in %dd</span>", tc.days))
 
 			var ov stOverview
 			getJSON(t, mux, "/console/?format=json", &ov)
@@ -352,10 +352,10 @@ func TestStStaleness_FollowsTheConfiguredHorizon(t *testing.T) {
 			}
 			require.NotNil(t, card)
 			require.Equal(t, plural(len(tc.stale), "memory going stale", "memories going stale"), card.Title)
-			require.Equal(t, fmt.Sprintf("no update, injection, or read in %dd · consider retiring", tc.days), card.Sub)
+			require.Equal(t, fmt.Sprintf("not updated, not read and reached no agent in %dd · consider retiring", tc.days), card.Sub)
 
 			home := getHTMLBody(t, mux, "/console/")
-			require.Contains(t, home, fmt.Sprintf("<strong>%d</strong> going stale</span><small>no update, injection, or read in %d days</small>",
+			require.Contains(t, home, fmt.Sprintf("<strong>%d</strong> going stale</span><small>not updated, not read and reached no agent in %d days</small>",
 				len(tc.stale), tc.days), "the sky's readout")
 			require.Contains(t, home, fmt.Sprintf("Over %d days ago", tc.days), "the sky's stale ring")
 

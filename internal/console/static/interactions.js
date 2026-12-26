@@ -221,7 +221,7 @@
     if (d.project) { wrap.appendChild(chip('project', d.project)); n++; }
     if (d.ambient) { wrap.appendChild(chip('mode', 'ambient')); n++; }
     if (d.durationMs) { wrap.appendChild(chip('took', d.durationMs + 'ms')); n++; }
-    if (d.items) { wrap.appendChild(chip('surfaced', d.items + (d.items === 1 ? ' memory' : ' memories'))); n++; }
+    if (d.items) { wrap.appendChild(chip('reached', d.items + (d.items === 1 ? ' memory' : ' memories'))); n++; }
     if (d.isError) { wrap.appendChild(chip('status', 'error', 'danger')); n++; }
     return n ? wrap : null;
   }
@@ -379,7 +379,7 @@
     if (d.request) body.appendChild(section(d.kind === 'subagent.captured' ? 'Prompt' : 'Request', d.request));
     if (d.response) {
       var rh = 'Response';
-      if (d.kind === 'retrieval.injected') rh = 'Injected content';
+      if (d.kind === 'retrieval.injected') rh = 'Context that reached the agent';
       else if (d.kind.indexOf('plan.') === 0) rh = 'Plan content';
       else if (d.kind === 'subagent.captured') rh = 'Report';
       body.appendChild(section(rh, d.response));
@@ -445,7 +445,7 @@
   var VOL_CATS = ['tool', 'inject', 'prompt', 'session', 'plan'];
   var VOL_META = {
     tool: 'Tools',
-    inject: 'Injections',
+    inject: 'Reached the agent',
     prompt: 'Prompts',
     session: 'Sessions',
     plan: 'Plans'

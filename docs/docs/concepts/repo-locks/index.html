@@ -277,7 +277,7 @@ as long as a command runs.</p>
 <p>Repo locks are an <a href="../../reference/console/#optional-features">optional feature</a>,
 off by default. Turn them on in the console under <strong>Settings → Features</strong>
 (<strong>Repo locks</strong>), or in the configuration file with <code>features.repo_locks: true</code>, or with <code>SEAMLESS_FEATURES_REPO_LOCKS=true</code>. While the feature is off,
-the five <code>locks_*</code> tools are neither listed nor callable, the Locks screen is
+the five <code>locks_*</code> tools are neither listed nor callable, the Repo locks screen is
 gone, and <code>seam lock</code> says the feature is off. Turning it off deletes no lock.</p>
 <h2 id="a-lock-belongs-to-a-repository">A lock belongs to a repository</h2>
 <p>A lock is never a project's. Project mappings are path prefixes, not
@@ -320,7 +320,7 @@ never the checkout's default; a restricted account's declaration adds none;
 and no declaration removes a project. This holds for host locks too.</p>
 <p>A declaration from a <a href="../../guides/peer-auth/">restricted account</a> waits for the
 owner: it is stored as requested, nobody can hold it, and the owner approves
-or discards it on the console's Locks page. It must list a project the account
+or discards it on the console's Repo locks page. It must list a project the account
 may write, or the account could not see its own lock. Everyone else declares
 directly.</p>
 <p>A declaration writes its refs and the checkout's identity where every caller
@@ -341,7 +341,7 @@ hold keeps the time it began.</li>
 out; at the moment it expires, another session may take the lock, and the
 answer says it took over a lapsed hold.</li>
 <li><strong>Release</strong> lets the lock go; only the holder may.</li>
-<li><strong>Force-release</strong> is the owner's override, on the console's Locks page (or
+<li><strong>Force-release</strong> is the owner's override, on the console's Repo locks page (or
 <code>seam lock release --force</code>): it ends any hold, live or lapsed.</li>
 <li><strong>A hold keeps its session live.</strong> While its lease is live, the idle reaper
 does not end the session holding it, however quiet its landing goes, as with
@@ -383,7 +383,7 @@ too. A session's places end with the session, as its holds do.</li>
 <p><code>seam lock acquire --wait</code> is made for an agent harness's background mode: it
 prints its place on stderr when the place changes, and exits 0 once the
 session holds the lock, so the agent is re-invoked then. <code>seam lock list</code> and
-the console's Locks page show each lock's queue: how many sessions wait, and
+the console's Repo locks page show each lock's queue: how many sessions wait, and
 which is next (named where the reader may see that session).</p>
 <h2 id="the-landing-queue">The landing queue</h2>
 <p>When every tree on a branch must have passed the full gate exactly as it is,

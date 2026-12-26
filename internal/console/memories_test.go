@@ -193,8 +193,8 @@ func TestMemoryReader_RanksFactsAndRefusesToEchoTheDescription(t *testing.T) {
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 	require.Contains(t, body, `class="mv2-facts"`)
-	require.Contains(t, body, "<span>utility</span>")
-	require.Contains(t, body, "never<span>surfaced</span>", "a memory that never surfaced says so")
+	require.Contains(t, body, "<span>asked-for score</span>")
+	require.Contains(t, body, "never<span>reached</span>", "a memory that never surfaced says so")
 	require.Contains(t, body, `class="mv2-facts-rest"`)
 	require.NotContains(t, body, `class="reader-facts"`, "the memory reader no longer uses the flat fact row")
 	require.Contains(t, body, "body of has-body")
@@ -232,5 +232,5 @@ func TestMemoryReader_RanksFactsAndRefusesToEchoTheDescription(t *testing.T) {
 	frame := own[strings.Index(own, `<div class="item-page"`):]
 	require.Contains(t, frame, `class="mv2-nobody"`)
 	require.Equal(t, 1, strings.Count(frame, "Backfill the dedupe store from the outbox after an outage"))
-	require.Contains(t, frame, `<span class="mv2-fact-hi" title="Has never entered an agent context">never<span>surfaced</span></span>`)
+	require.Contains(t, frame, `<span class="mv2-fact-hi" title="Has never entered an agent context">never<span>reached</span></span>`)
 }

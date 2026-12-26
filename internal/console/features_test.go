@@ -44,8 +44,8 @@ func TestGatedRoutes_RenderTheDisabledPageForBrowsers(t *testing.T) {
 		require.Equal(t, http.StatusOK, rr.Code, "%s: a switched-off feature is an explanation, not an error", path)
 		body := rr.Body.String()
 		require.Contains(t, body, `data-feature-off="research"`, path)
-		require.Contains(t, body, "Research labs &amp; trials is switched off", path)
-		require.Contains(t, body, "Nothing was deleted", path)
+		require.Contains(t, body, "Research labs &amp; trials is off.", path)
+		require.Contains(t, body, "Nothing was deleted: 1 trial kept.", "%s: the feature holds a trial from an earlier time", path)
 		require.Contains(t, body, `href="/console/settings?s=features"`, path)
 		// The gated screen's own content must not leak through.
 		require.NotContains(t, body, "boot loop trial", path)
@@ -77,7 +77,10 @@ func TestGatedRoutes_PeekFetchGetsAFragment(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code)
 	body := rr.Body.String()
 	require.Contains(t, body, `class="peek-entity"`)
-	require.Contains(t, body, "switched off")
+	require.Contains(t, body, `data-feature-off="research"`)
+	require.Contains(t, body, "is off.")
+	require.Contains(t, body, "Nothing was deleted: ", "it holds a trial")
+	require.Contains(t, body, `href="/console/settings?s=features#feature-research"`)
 	require.NotContains(t, body, "<html")
 }
 
@@ -454,7 +457,7 @@ func TestOverviewSpotlight_NamesTheMonthsMemory(t *testing.T) {
 	require.NoError(t, err)
 	page = getPeek(t, mux, "/console/").Body.String()
 	require.Contains(t, page, "Memory of the month")
-	require.Contains(t, page, "No memory earned reuse in the last 30 days yet.")
+	require.Contains(t, page, "No memory was read by an agent in the last 30 days yet.")
 }
 
 // The capture calendar is a momentum surface on the Sessions page: the grid
@@ -609,7 +612,7 @@ func TestDiary_FollowsTheDiaryFeature(t *testing.T) {
 	rr := getPeek(t, mux, "/console/diary")
 	require.Equal(t, http.StatusOK, rr.Code)
 	require.Contains(t, rr.Body.String(), `data-feature-off="diary"`)
-	require.Contains(t, rr.Body.String(), "Diary is switched off")
+	require.Contains(t, rr.Body.String(), "Diary is off.")
 	require.NotContains(t, rr.Body.String(), "dy-page")
 	req := httptest.NewRequest(http.MethodGet, "/console/diary?format=json", nil)
 	req.Header.Set("Authorization", "Bearer "+testKey)
@@ -772,9 +775,9 @@ func TestFeatureCards_ScreeningLineWithRestrictedAccounts(t *testing.T) {
 		want       string
 	}{
 		{"no restricted accounts", false, "Turning this off hides " + marks + ", and the Held screen."},
-		{"restricted accounts keep the Held screen", true, "Turning this off hides " + marks + ", and the Held screen's screening parts " +
+		{"restricted accounts keep the Held screen", true, "Turning this off hides " + marks + ", and the Held writes screen's screening parts " +
 			"(lockdown, the corpus review, drift, session marks, and the writes screening held). " +
-			"The Held screen stays, for restricted accounts' proposals."},
+			"The Held writes screen stays, for restricted accounts' proposals."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, on := range []bool{false, true} {
@@ -1038,7 +1041,8 @@ func TestFeatureStyles_ZoneAndDisabledPage(t *testing.T) {
 
 	require.Contains(t, css, ".feature-rows")
 	require.Contains(t, css, ".feature-row {")
-	require.Contains(t, css, ".feature-off")
+	require.NotContains(t, css, ".feature-off", "the disabled page is the shared empty state: its own rules left")
+	require.Contains(t, css, ".blank-body")
 	require.Contains(t, css, ".settings-subnav", "Settings is one section at a time, with a sub-nav")
 	for _, gone := range []string{".features-workbench", ".features-grid", ".feature-card", ".feature-state-pill", ".feature-blurb",
 		".feature-toggle", ".feature-data"} {
@@ -1070,7 +1074,7 @@ func TestFeatureOffPage_StaysOnTheSharedNoReloadPath(t *testing.T) {
 
 	require.NotContains(t, page, "<form")
 	require.NotContains(t, page, "location.")
-	require.Contains(t, page, `href="{{.SettingsHref}}"`)
+	require.Contains(t, page, `{{template "empty" (featureOffEmpty .Key .Label .SettingsHref .Kept)}}`)
 	require.Contains(t, strings.Join(pageNames, ","), "feature_off",
 		"the page must be parsed with the layout like every other page")
 }
@@ -1099,7 +1103,7 @@ func TestSettingsFeatures_RowsLinkTheirScreens(t *testing.T) {
 	_, mux := newConsoleFeatures(t, featuresAll(true))
 	page := getHTMLBody(t, mux, "/console/settings?s=features")
 	for href, label := range map[string]string{"/console/labs": "Labs", "/console/trials": "Trials",
-		"/console/held": "Held", "/console/locks": "Locks", "/console/diary": "Diary", "/console/board": "Board",
+		"/console/held": "Held writes", "/console/locks": "Repo locks", "/console/diary": "Diary", "/console/board": "Board",
 		"/console/families": "Families"} {
 		require.Contains(t, page, link(href, label))
 	}

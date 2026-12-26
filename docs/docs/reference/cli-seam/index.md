@@ -543,7 +543,7 @@ second declaration from any project or machine reports the existing lock, its
 refs unchanged. `--name` defaults to `main`, `--refs` (comma-separated full ref
 names or one-`*` patterns) to `refs/heads/<name>`, and `--projects` to the
 project the checkout maps to. A restricted account's declaration waits for the
-owner's approval on the console's Locks page. `--host-lock NAME` declares a
+owner's approval on the console's Repo locks page. `--host-lock NAME` declares a
 host lock on this machine instead, with `--slots N` sessions holding it at once
 (1 by default, at most 64), and no refs; `--projects` then lists only the
 projects you name.
@@ -1387,7 +1387,7 @@ names the socket, and which Touch ID keys the daemon has enrolled.
 A [restricted local account](https://thereisnospoon.org/docs/guides/peer-auth/#restricted-local-accounts)
 (`peer_auth.restricted`) cannot change a constraint, convention, protocol or
 stage on its own: each such change waits as a **proposal** on the console's
-Held screen, out of every briefing, recall and gardener pass, until you promote
+Held writes screen, out of every briefing, recall and gardener pass, until you promote
 it. These commands are yours, over the console's JSON endpoints with the bearer
 key; the account has no console, so it cannot run them. A proposal is named by
 its full id or a unique prefix of it.
@@ -1789,8 +1789,8 @@ scope and window; with `--days`, once the reports reach back far enough, the
 total and each hazard also say how many the window of the same length before
 it held (`(was 4)`). It reads `/console/mishaps?format=json`; `--json` prints
 that answer as-is, the reports over time and by project included.
-Each memory's line reads "named in 3 reports, surfaced 41 times": the reports
-that named it, and the times it surfaced to agents in the window. All time,
+Each memory's line reads `named in 3 reports, surfaced 41 times`: the reports
+that named it, and the times it reached agents in the window. All time,
 that is the retrieval statistics as of their last rebuild, the count the
 memory's console page shows; with `--days`, it is counted from the event log.
 A report relayed for a subagent ends with who it is for,

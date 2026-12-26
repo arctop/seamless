@@ -77,6 +77,9 @@
 </a>
 {{end}}{{end}}
 
+{{/* No report in this view: the levels are five zeros, so they wait for the
+     first one and the empty state below says what lands here. */}}
+{{if $d.Total}}
 <section class="ms-card ms-sev" aria-labelledby="ms-sev-h">
   <header class="ms-card-head">
     <div>
@@ -98,6 +101,7 @@
   </nav>
   {{range .Levels}}{{with .Ask}}<p class="ms-ask">{{icon "sparkles"}}<span><strong>{{digits (sub $d.Total $d.Rated)}}</strong> of {{digits $d.Total}} reports are not rated yet.</span> <a href="{{.}}" data-seam-query>Rate them with the impact review {{icon "arrow-right"}}</a></p>{{end}}{{end}}
 </section>
+{{end}}
 
 {{if .TimelineChart}}
 <div class="ms-grid">
@@ -130,7 +134,7 @@
 <section class="ms-card ms-mems" aria-labelledby="ms-mem-h">
   <header class="ms-card-head">
     <div><h2 id="ms-mem-h">Memories that did not prevent it</h2>
-    <p class="ms-gloss">named in the reports, against how often each surfaced to agents ({{$d.WindowLabel}}){{if .NotHeeded}}: <strong>{{.NotHeeded}}</strong> seen and not heeded{{end}}</p></div>
+    <p class="ms-gloss">named in the reports, against how often each reached agents ({{$d.WindowLabel}}){{if .NotHeeded}}: <strong>{{.NotHeeded}}</strong> seen and not heeded{{end}}</p></div>
   </header>
   {{if .Memories}}
   <ol class="ms-mem-list">
@@ -143,7 +147,8 @@
 </section>
 </div>
 {{else}}
-<div class="empty dotgrid"><span class="empty-ico">{{icon "check"}}</span><div>No mishaps reported{{with $d.Project}} in {{.}}{{end}}{{if $d.Since.IsZero}} yet{{else}} in the {{$d.WindowLabel}}{{end}}. Agents self-report them at session end, one entry per incident.</div></div>
+{{$what := "No mishaps reported"}}{{with $d.Project}}{{$what = print $what " in " .}}{{end}}{{if $d.Since.IsZero}}{{$what = print $what " yet"}}{{else}}{{$what = print $what " in the " $d.WindowLabel}}{{end}}
+{{template "empty" (emptyFor "mishaps" (print $what "."))}}
 {{end}}
 {{end}}
 {{end}}
@@ -157,7 +162,7 @@
   </div>
   <div class="ms-mem-figs">
     {{if .ReportsHref}}<a href="{{.ReportsHref}}" data-seam-query title="The reports that named it"><strong>{{.Count}}</strong> {{if eq .Count 1}}report{{else}}reports{{end}}</a>{{else}}<span><strong>{{.Count}}</strong> {{if eq .Count 1}}report{{else}}reports{{end}}</span>{{end}}
-    <span title="Times it entered an agent's context: briefings, prompt-matched recall, recall answers">surfaced <strong>{{digits .Surfaced}}</strong>&times;</span>
+    <span title="Times it entered an agent's context: briefings, prompt-matched recall, recall answers">reached agents <strong>{{digits .Surfaced}}</strong>&times;</span>
   </div>
 </li>
 {{end}}
@@ -242,7 +247,7 @@
   </nav>
   {{end}}{{end}}
   {{else}}
-  <div class="empty dotgrid"><span class="empty-ico">{{icon "search"}}</span><div>{{if .Filtered}}No report matches these filters. {{with .Filters}}<a href="{{.Clear}}" data-seam-query>Clear them</a>{{end}}{{else}}No mishaps reported{{with .Project}} in {{.}}{{end}}{{if .Since.IsZero}} yet{{else}} in the {{.WindowLabel}}{{end}}. Agents self-report them at session end, one entry per incident.{{end}}</div></div>
+  <div class="empty dotgrid"><span class="empty-ico">{{icon "search"}}</span><div>{{if .Filtered}}No report matches these filters. {{with .Filters}}<a href="{{.Clear}}" data-seam-query>Clear them</a>{{end}}{{else}}No mishaps reported{{with .Project}} in {{.}}{{end}}{{if .Since.IsZero}} yet{{else}} in the {{.WindowLabel}}{{end}}. An agent reports one when its session ends, one entry for each incident.{{end}}</div></div>
   {{end}}
 </section>
 {{end}}

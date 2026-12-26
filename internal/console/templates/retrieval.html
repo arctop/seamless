@@ -3,8 +3,8 @@
 <div class="retrieval-page" data-retrieval>
   <header class="mv2-bar">
     <h1>{{icon "brain"}}Retrieval</h1>{{about "See which durable knowledge reached active agent sessions, what that context cost, and where the knowledge base is going quiet."}}
-    <span class="mv2-count" aria-label="{{.Injections}} memory injections across {{len .ByProject}} knowledge bases in {{.WindowLabel}}">
-      <strong>{{.Injections}}</strong>injection{{if ne .Injections 1}}s{{end}}<small>{{len .ByProject}} knowledge base{{if ne (len .ByProject) 1}}s{{end}} measured &middot; {{.WindowLabel}} view</small>
+    <span class="mv2-count" aria-label="memories reached agents {{.Injections}} times across {{len .ByProject}} knowledge bases in {{.WindowLabel}}">
+      <strong>{{.Injections}}</strong>time{{if ne .Injections 1}}s{{end}} reached<small>{{len .ByProject}} knowledge base{{if ne (len .ByProject) 1}}s{{end}} measured &middot; {{.WindowLabel}} view</small>
     </span>
     {{if .Stale}}<a class="retrieval-stale-jump" href="#retrieval-pressure-title">{{icon "triangle-alert"}}<span>{{len .Stale}} stale memor{{if eq (len .Stale) 1}}y{{else}}ies{{end}}</span></a>{{end}}
     <button type="button" class="mv2-filter-toggle" data-filters-toggle aria-expanded="false" aria-controls="mv2-controls">{{icon "sliders"}}<span>Filters</span></button>
@@ -19,20 +19,20 @@
     </div>
 </header>
 
-  <section class="retrieval-instrument" aria-label="{{if .ActiveMemories}}{{.ReachRate}} percent knowledge reach in the {{.WindowLabel}} window{{else}}No active memories to measure{{end}}">
+  <section class="retrieval-instrument" aria-label="{{if .ActiveMemories}}{{.ReachRate}} percent memory reach in the {{.WindowLabel}} window{{else}}No active memories to measure{{end}}">
     <div class="retrieval-reach-ring" style="--reach:{{.ReachRate}}">
       <div class="retrieval-reach-core"><strong>{{if .ActiveMemories}}{{.ReachRate}}%{{else}}n/a{{end}}</strong><span>reach</span></div>
     </div>
     <div class="retrieval-instrument-copy">
       <span>Window reach</span>
-      {{if .ActiveMemories}}<strong>{{.MemoriesSurfaced}} of {{.ActiveMemories}} active memories surfaced</strong>{{else}}<strong>No active memories yet</strong>{{end}}
+      {{if .ActiveMemories}}<strong>{{.MemoriesSurfaced}} of {{.ActiveMemories}} active memories reached an agent</strong>{{else}}<strong>No active memories yet</strong>{{end}}
       <div class="judged-row">{{deltaChip .ReachDelta}}{{bandLine .ReachBand}}</div>
       <small>{{.WindowLabel}} observation window{{if .PriorLabel}} &middot; {{.PriorLabel}}{{end}}{{if .CreatedInWindow}} &middot; +{{.CreatedInWindow}} new{{end}}{{if .RetiredInWindow}} &middot; &minus;{{.RetiredInWindow}} retired{{end}}</small>
     </div>
     <div class="retrieval-instrument-metrics" aria-label="Retrieval volume and cost">
-      <div><div class="judged-row"><strong>{{.Injections}}</strong>{{deltaChip .InjectionsDelta}}</div><span>memory injections</span><div class="judged-band">{{bandLine .VolumeBand}}</div></div>
+      <div><div class="judged-row"><strong>{{.Injections}}</strong>{{deltaChip .InjectionsDelta}}</div><span>times a memory reached an agent</span><div class="judged-band">{{bandLine .VolumeBand}}</div></div>
       <div><div class="judged-row"><strong>{{.SessionsReached}}</strong>{{deltaChip .SessionsDelta}}</div><span>sessions reached</span><div class="judged-band">{{bandLine .VolumeBand}}</div></div>
-      <div><div class="judged-row"><strong>{{if .Injections}}~{{compactNum .InjectedTokens}}{{else}}n/a{{end}}</strong>{{deltaChip .TokensDelta}}</div><span>est. tokens injected</span><div class="judged-band">{{if .Injections}}{{bandLine .VolumeBand}}{{end}}</div></div>
+      <div><div class="judged-row"><strong>{{if .Injections}}~{{compactNum .InjectedTokens}}{{else}}n/a{{end}}</strong>{{deltaChip .TokensDelta}}</div><span>est. tokens reached agents</span><div class="judged-band">{{if .Injections}}{{bandLine .VolumeBand}}{{end}}</div></div>
     </div>
   </section>
 
@@ -52,14 +52,14 @@
         <li class="injections">
           <div class="retrieval-flow-top"><span class="retrieval-flow-icon">{{icon "arrow-down-to-line"}}</span><small>01</small></div>
           <strong>{{.Injections}}</strong>
-          <h3>Memory injections</h3>
-          <p>Item-level context placements delivered during the window.</p>
+          <h3>Times reached</h3>
+          <p>Each time one memory reached one agent during the window.</p>
         </li>
         <li class="memories">
           <div class="retrieval-flow-top"><span class="retrieval-flow-icon">{{icon "brain"}}</span><small>02</small></div>
           <div class="judged-row"><strong>{{.MemoriesSurfaced}}</strong>{{deltaChip .SurfacedOf}}</div>
           <h3>Distinct memories</h3>
-          <p>Active memories that surfaced at least once.</p>
+          <p>Active memories that reached an agent at least once.</p>
         </li>
         <li class="sessions">
           <div class="retrieval-flow-top"><span class="retrieval-flow-icon">{{icon "terminal"}}</span><small>03</small></div>
@@ -73,7 +73,7 @@
           <span>Knowledge-base coverage</span>
           {{if .ActiveMemories}}<strong>{{.ReachRate}}%</strong><small>{{sub .ActiveMemories .MemoriesSurfaced}} active memor{{if eq (sub .ActiveMemories .MemoriesSurfaced) 1}}y is{{else}}ies are{{end}} still waiting to surface</small>{{else}}<strong>n/a</strong><small>Add active memories to establish a reach baseline</small>{{end}}
         </div>
-        <div class="retrieval-coverage-meter" role="img" aria-label="{{if .ActiveMemories}}{{.MemoriesSurfaced}} of {{.ActiveMemories}} active memories surfaced{{else}}No active memories{{end}}"><span style="width:{{.ReachRate}}%"></span></div>
+        <div class="retrieval-coverage-meter" role="img" aria-label="{{if .ActiveMemories}}{{.MemoriesSurfaced}} of {{.ActiveMemories}} active memories reached an agent{{else}}No active memories{{end}}"><span style="width:{{.ReachRate}}%"></span></div>
         <div class="retrieval-coverage-end"><strong>{{.ActiveMemories}}</strong><span>active total</span></div>
       </div>
     </article>
@@ -87,26 +87,26 @@
         <h2 id="retrieval-pattern-title">Circulation pattern</h2>
         <p>Read the rhythm of retrieval over time and the kinds of memory carrying it.</p>
       </div>
-      <span class="retrieval-zone-meta">{{.Injections}} injection{{if ne .Injections 1}}s{{end}}</span>
+      <span class="retrieval-zone-meta">reached {{.Injections}} time{{if ne .Injections 1}}s{{end}}</span>
     </header>
 
     <div class="retrieval-analysis-grid">
       <article class="retrieval-panel retrieval-trend-panel">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon brand">{{icon "activity"}}</span>
-          <div><span>Injection cadence</span><h3>Context traffic</h3></div>
+          <div><span>When memories reached agents</span><h3>Context traffic</h3></div>
           {{if .TrendMax}}<small>Peak bucket <strong>{{.TrendMax}}</strong></small>{{end}}
         </header>
-        {{if .Trend}}<div class="retrieval-chart">{{areaChart .Trend}}</div>{{else}}<div class="retrieval-panel-empty"><span>{{icon "activity"}}</span><strong>No traffic in this window</strong><small>Injection activity will draw the circulation curve.</small></div>{{end}}
+        {{if .Trend}}<div class="retrieval-chart">{{areaChart .Trend}}</div>{{else}}<div class="retrieval-panel-empty"><span>{{icon "activity"}}</span><strong>No traffic in this window</strong><small>Memories reaching agents will draw the circulation curve.</small></div>{{end}}
       </article>
 
       <article class="retrieval-panel retrieval-kind-panel">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon pop">{{icon "database"}}</span>
           <div><span>Memory mix</span><h3>Traffic by kind</h3></div>
-          <small>injections &middot; distinct memory</small>
+          <small>times reached &middot; distinct memory</small>
         </header>
-        {{if .ByKind}}{{kindBars .ByKind}}{{else}}<div class="retrieval-panel-empty"><span>{{icon "database"}}</span><strong>No kinds surfaced</strong><small>The first retrieved memory will establish the mix.</small></div>{{end}}
+        {{if .ByKind}}{{kindBars .ByKind}}{{else}}<div class="retrieval-panel-empty"><span>{{icon "database"}}</span><strong>No kind has reached an agent</strong><small>The first retrieved memory will establish the mix.</small></div>{{end}}
       </article>
     </div>
   </section>
@@ -117,7 +117,7 @@
       <div>
         <div class="retrieval-zone-kicker">Project coverage</div>
         <h2 id="retrieval-scopes-title">Where knowledge reached</h2>
-        <p>Compare each project&rsquo;s surfaced memories with its active knowledge base.</p>
+        <p>Compare the memories of each project that reached an agent with its active knowledge base.</p>
       </div>
       <span class="retrieval-zone-meta">{{len .ByProject}} project{{if ne (len .ByProject) 1}}s{{end}}</span>
     </header>
@@ -129,13 +129,13 @@
       <article class="retrieval-scope-row">
         <div class="retrieval-scope-identity">
           <span class="retrieval-scope-icon">{{if .Project}}{{icon "box"}}{{else}}{{icon "database"}}{{end}}</span>
-          <div>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}<strong>Global context</strong>{{end}}<small>{{.Surfaced}} of {{.Active}} active memories surfaced{{if .Created}} &middot; +{{.Created}} new{{end}}{{if .Retired}} &middot; &minus;{{.Retired}} retired{{end}}</small></div>
+          <div>{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek>{{.Project}}</a>{{else}}<strong>Global context</strong>{{end}}<small>{{.Surfaced}} of {{.Active}} active memories reached an agent{{if .Created}} &middot; +{{.Created}} new{{end}}{{if .Retired}} &middot; &minus;{{.Retired}} retired{{end}}</small></div>
         </div>
         <div class="retrieval-scope-reach">
           <div><strong>{{.ReachRate}}%</strong><span>reach</span></div>
           <div class="retrieval-scope-meter" role="img" aria-label="{{.ReachRate}} percent reach"><span style="width:{{.ReachRate}}%"></span></div>
         </div>
-        <div class="retrieval-scope-volume"><strong>{{.Injects}}</strong><span>injections</span></div>
+        <div class="retrieval-scope-volume"><strong>{{.Injects}}</strong><span>times reached</span></div>
       </article>
       {{end}}
     </div>
@@ -147,7 +147,7 @@
         <div><strong>{{len .ScopesQuiet}} quiet project{{if ne (len .ScopesQuiet) 1}}s{{end}}</strong><small>No retrieval reached these knowledge bases in the {{.WindowLabel}} window.</small></div>
       </div>
       <div class="retrieval-scope-quiet-chips">
-        {{range .ScopesQuiet}}{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek title="0 of {{.Active}} active memories surfaced">{{.Project}}<small>{{.Active}}</small></a>{{else}}<span title="0 of {{.Active}} active memories surfaced">Global context<small>{{.Active}}</small></span>{{end}}{{end}}
+        {{range .ScopesQuiet}}{{if .Project}}<a href="/console/projects/{{.Project}}" data-peek title="0 of {{.Active}} active memories reached an agent">{{.Project}}<small>{{.Active}}</small></a>{{else}}<span title="0 of {{.Active}} active memories reached an agent">Global context<small>{{.Active}}</small></span>{{end}}{{end}}
       </div>
     </div>
     {{end}}
@@ -164,14 +164,14 @@
         <h2 id="retrieval-pressure-title">What is hot, and what is quiet</h2>
         <p>Frequent retrieval reveals trusted context; long silence marks knowledge worth reviewing.</p>
       </div>
-      <span class="retrieval-zone-meta" title="The gardener's staleness horizon (gardener.staleness_days): it proposes archiving what passes it">stale = no update, injection, or read in {{.StaleDays}}d</span>
+      <span class="retrieval-zone-meta" title="The gardener's staleness horizon (gardener.staleness_days): it proposes archiving what passes it">stale = not updated, not read and reached no agent in {{.StaleDays}}d</span>
     </header>
 
     <div class="retrieval-pressure-grid">
       <article class="retrieval-panel retrieval-hot-panel">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon pop">{{icon "brain"}}</span>
-          <div><span>{{.WindowLabel}}</span><h3>Most injected</h3></div>
+          <div><span>{{.WindowLabel}}</span><h3>Reached agents most</h3></div>
           <small>{{len .TopInjected}} memor{{if eq (len .TopInjected) 1}}y{{else}}ies{{end}}</small>
         </header>
         {{if .TopInjected}}
@@ -180,7 +180,7 @@
           <li>
             <span class="retrieval-memory-rank">{{add $index 1}}</span>
             <div class="retrieval-memory-copy"><a href="/console/memories/{{$memory.ID}}" data-peek>{{$memory.Name}}</a><span><i class="kind">{{$memory.Kind}}</i>{{if $memory.Project}}<a href="/console/projects/{{$memory.Project}}" data-peek>{{$memory.Project}}</a>{{else}}global{{end}}</span></div>
-            <div class="retrieval-memory-metrics"><strong>{{$memory.Injects}}</strong><span>inj</span><strong>{{$memory.Sessions}}</strong><span>sessions</span></div>
+            <div class="retrieval-memory-metrics"><strong>{{$memory.Injects}}</strong><span>reached</span><strong>{{$memory.Sessions}}</strong><span>sessions</span></div>
           </li>
           {{end}}
         </ol>
@@ -204,7 +204,7 @@
           {{end}}
         </div>
         {{else}}
-        <div class="retrieval-healthy-state"><span class="retrieval-healthy-mark">{{icon "check"}}</span><strong>Everything has been touched recently.</strong><p>No active memory has gone {{.StaleDays}} days without an update, injection, or read.</p></div>
+        <div class="retrieval-healthy-state"><span class="retrieval-healthy-mark">{{icon "check"}}</span><strong>Everything has been touched recently.</strong><p>No active memory has gone {{.StaleDays}} days without an update, a read or reaching an agent.</p></div>
         {{end}}
       </article>
     </div>
@@ -215,8 +215,8 @@
       <div class="retrieval-zone-index">05</div>
       <div>
         <div class="retrieval-zone-kicker">Loop health</div>
-        <h2 id="retrieval-loop-title">Push versus pull</h2>
-        <p>Briefings push context; demand is an agent pulling it back: a recall hit, a prompt match, an explicit read. Healthy retrieval pushes what gets pulled.</p>
+        <h2 id="retrieval-loop-title">Handed versus asked for</h2>
+        <p>Briefings hand context over; an agent asks for it with a recall hit, a prompt match or an explicit read. Healthy retrieval hands over what gets asked for.</p>
       </div>
       <span class="retrieval-zone-meta">{{.WindowLabel}}</span>
     </header>
@@ -225,19 +225,19 @@
       <article class="retrieval-panel retrieval-loop-stat">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon brand">{{icon "trending-up"}}</span>
-          <div><span>{{.WindowLabel}}</span><h3>Demand rate</h3></div>
+          <div><span>{{.WindowLabel}}</span><h3>Asked-for rate</h3></div>
         </header>
         <div class="retrieval-loop-value"><strong>{{if .BriefingSurfaced}}{{.DemandRate}}%{{else}}n/a{{end}}</strong><div class="judged-band">{{bandLine .DemandBand}}</div></div>
-        <p>{{if .BriefingSurfaced}}{{.DemandedOfSurfaced}} of {{.BriefingSurfaced}} briefed memories were also pulled by a query. Rising = briefings carry what agents want.{{else}}No briefing injections in this window yet.{{end}}</p>
+        <p>{{if .BriefingSurfaced}}{{.DemandedOfSurfaced}} of {{.BriefingSurfaced}} briefed memories were also asked for. Rising = briefings carry what agents want.{{else}}No briefing reached an agent in this window yet.{{end}}</p>
       </article>
 
       <article class="retrieval-panel retrieval-loop-stat">
         <header class="retrieval-panel-head">
           <span class="retrieval-panel-icon pop">{{icon "gauge"}}</span>
-          <div><span>vs 30d demand</span><h3>Waste share</h3></div>
+          <div><span>vs 30d asked for</span><h3>Waste share</h3></div>
         </header>
         <div class="retrieval-loop-value"><strong>{{if .InjectedTokens}}{{.WasteShare}}%{{else}}n/a{{end}}</strong><div class="judged-band">{{bandLine .WasteBand}}</div></div>
-        <p>{{if .InjectedTokens}}Share of injected tokens spent on memories with no query-gated demand in 30 days. Falling = less irrelevant context.{{else}}No injected tokens in this window yet.{{end}}</p>
+        <p>{{if .InjectedTokens}}Share of the tokens handed to agents that went to memories no agent asked for in 30 days. Falling = less irrelevant context.{{else}}No tokens reached an agent in this window yet.{{end}}</p>
       </article>
 
       <article class="retrieval-panel retrieval-loop-stat">
@@ -262,15 +262,15 @@
     <article class="retrieval-panel retrieval-funnel-panel">
       <header class="retrieval-panel-head">
         <span class="retrieval-panel-icon brand">{{icon "arrow-down-to-line"}}</span>
-        <div><span>Read-after-inject</span><h3>Funnel by surface</h3></div>
-        <small>{{.WindowLabel}} injects &middot; pulled within {{.FunnelFollowHours}}h</small>
+        <div><span>Read after it reached the agent</span><h3>Funnel by surface</h3></div>
+        <small>reached in {{.WindowLabel}} &middot; read within {{.FunnelFollowHours}}h</small>
       </header>
       <div class="retrieval-funnel-list">
         {{range .FunnelBySurface}}
         <div class="retrieval-funnel-row">
-          <div class="retrieval-funnel-copy"><strong>{{.Surface}}</strong><span>{{.Injections}} injection{{if ne .Injections 1}}s{{end}} &middot; {{.Items}} distinct memor{{if eq .Items 1}}y{{else}}ies{{end}}</span></div>
-          <div class="retrieval-scope-meter" role="img" aria-label="{{.ReadRate}} percent of memories injected via {{.Surface}} were pulled back"><span style="width:{{.ReadRate}}%"></span></div>
-          <div class="retrieval-funnel-metrics"><strong>{{if .Items}}{{.ReadRate}}%{{else}}n/a{{end}}</strong><span>{{.ItemsRead}} of {{.Items}} pulled</span></div>
+          <div class="retrieval-funnel-copy"><strong>{{.Surface}}</strong><span>reached {{.Injections}} time{{if ne .Injections 1}}s{{end}} &middot; {{.Items}} distinct memor{{if eq .Items 1}}y{{else}}ies{{end}}</span></div>
+          <div class="retrieval-scope-meter" role="img" aria-label="{{.ReadRate}} percent of memories that reached an agent via {{.Surface}} were read afterward"><span style="width:{{.ReadRate}}%"></span></div>
+          <div class="retrieval-funnel-metrics"><strong>{{if .Items}}{{.ReadRate}}%{{else}}n/a{{end}}</strong><span>{{.ItemsRead}} of {{.Items}} read</span></div>
         </div>
         {{end}}
       </div>
@@ -279,8 +279,8 @@
     <article class="retrieval-panel retrieval-deadweight-panel{{if not .DeadWeight}} quiet{{end}}">
       <header class="retrieval-panel-head">
         <span class="retrieval-panel-icon{{if .DeadWeight}} warn{{end}}">{{if .DeadWeight}}{{icon "triangle-alert"}}{{else}}{{icon "check"}}{{end}}</span>
-        <div><span>Exposure without demand</span><h3>{{if .DeadWeight}}Dead weight{{else}}No dead weight{{end}}</h3></div>
-        <small>{{if .DeadWeight}}{{len .DeadWeight}} memor{{if eq (len .DeadWeight) 1}}y{{else}}ies{{end}} &middot; gardener proposes, you dispose{{else}}every briefed memory earned demand{{end}}</small>
+        <div><span>Reached, never asked for</span><h3>{{if .DeadWeight}}Dead weight{{else}}No dead weight{{end}}</h3></div>
+        <small>{{if .DeadWeight}}{{len .DeadWeight}} memor{{if eq (len .DeadWeight) 1}}y{{else}}ies{{end}} &middot; gardener proposes, you dispose{{else}}every briefed memory was asked for{{end}}</small>
       </header>
       {{if .DeadWeight}}
       <div class="retrieval-stale-list">
@@ -294,7 +294,7 @@
         {{end}}
       </div>
       {{else}}
-      <p class="retrieval-quiet"><strong>Everything briefings push has been pulled.</strong> No memory surfaced in this window went 30 days without a recall hit, prompt match, or read.</p>
+      <p class="retrieval-quiet"><strong>Everything briefings hand over has been asked for.</strong> No memory that reached an agent in this window went 30 days without a recall hit, prompt match, or read.</p>
       {{end}}
     </article>
   </section>

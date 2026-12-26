@@ -474,7 +474,7 @@ func bdOneLine(s string, n int) string {
 
 // bdWords turns a reason or state code into words.
 var bdWords = map[string]string{
-	"gate_open": "a gate is open", "dependency": "a dependency", "conflict": "a conflict",
+	"gate_open": "a gate waits on someone", "dependency": "a dependency", "conflict": "a conflict",
 	"test_failure": "a test failure", "build_failure": "a build failure", "budget": "the budget",
 	"rate_limited": "rate limited", "needs_review": "needs a review", "needs_decision": "needs a decision",
 	"control_received": "a control message", "error": "an error", "owner_request": "your request",

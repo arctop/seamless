@@ -1207,7 +1207,7 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 	add(taskGroup{Key: taskGroupNeeds, Label: "Needs you", Gloss: "a gate waits on you, or a claim lapsed",
 		Pill: needsPill, PillClass: "status-blocked", Rows: rows(needs, taskGroupNeeds), Total: len(needs)})
 	add(proposedGroup(rows(data.Proposed, taskGroupProposed)))
-	add(taskGroup{Key: taskGroupInProgress, Label: "In progress", Gloss: "held by a live claim",
+	add(taskGroup{Key: taskGroupInProgress, Label: "In progress", Gloss: "claimed by an agent",
 		Pill: "in progress", PillClass: "status-live", Rows: rows(live, taskGroupInProgress), Total: len(live)})
 	ready := taskGroup{Key: taskGroupReady, Label: "Ready", Gloss: "an agent can claim it now",
 		Pill: "ready", PillClass: "status-ready", Total: len(data.Ready)}
@@ -1865,7 +1865,7 @@ func (s *Service) taskGateSet(w http.ResponseWriter, r *http.Request) {
 	}
 	held := func(task core.Task) {
 		s.taskAnswer(w, r, task.ID, next, http.StatusConflict, "error",
-			s.holderName(ctx, task)+" holds a live claim on this task: release the claim first, then say what it waits on.")
+			s.holderName(ctx, task)+" has a live claim on this task: release the claim first, then say what it waits on.")
 	}
 	if t.ClaimLive(time.Now().UTC()) {
 		held(t)
@@ -1980,7 +1980,7 @@ func (s *Service) refusedHeld(w http.ResponseWriter, r *http.Request, t core.Tas
 
 // heldLine says who holds a task's live claim and what the owner does first.
 func (s *Service) heldLine(ctx context.Context, t core.Task) string {
-	return s.holderName(ctx, t) + " holds a live claim on this task: release the claim first, then close it."
+	return s.holderName(ctx, t) + " has a live claim on this task: release the claim first, then close it."
 }
 
 // holderName names who holds a task's claim: its session, or an agent.

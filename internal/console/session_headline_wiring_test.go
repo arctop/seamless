@@ -28,7 +28,7 @@ func TestFuProjectSessionsTab_RowsWearTheHeadline(t *testing.T) {
 
 	body := getHTMLBody(t, mux, "/console/projects/demo?tab=sessions")
 	require.Contains(t, body, `class="sess-headline" href="/console/sessions/`+holder.ID+`">Fix the watcher race</a>`)
-	require.Contains(t, body, `<span class="mono">cc/fu000001</span> &middot; holds this task`)
+	require.Contains(t, body, `<span class="mono">cc/fu000001</span> &middot; has claimed this task`)
 	require.Contains(t, body, `class="sess-headline is-prompt" href="/console/sessions/`+asker.ID+`">Add a retry to the uploader</a>`)
 	require.Contains(t, body, `<span class="mono">cc/fu000002</span> &middot; its first prompt`)
 	require.Contains(t, body, `">cc/fu000003</a>`, "a session with no task and no prompt keeps its name")

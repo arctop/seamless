@@ -95,7 +95,7 @@
       <header class="session-card-head"><div><span class="session-card-eyebrow">At a glance</span><h2>Review signals</h2></div></header>
       <div class="session-review-metrics">
         <div class="session-review-metric"><span>Interactions</span><strong>{{len .Interactions}}</strong><small>{{.ToolCalls}} tool call{{if ne .ToolCalls 1}}s{{end}}</small></div>
-        <div class="session-review-metric"><span>Context used</span><strong>{{.Injected}}</strong><small>{{if .Injected}}{{.ReadBack}} read back &middot; {{pct .ReadBack .Injected}}%{{else}}none injected{{end}}</small></div>
+        <div class="session-review-metric"><span>Context used</span><strong>{{.Injected}}</strong><small>{{if .Injected}}{{.ReadBack}} read back &middot; {{pct .ReadBack .Injected}}%{{else}}none reached it{{end}}</small></div>
         <div class="session-review-metric"><span>Memory activity</span><strong>{{add .Reads .Writes}}</strong><small>{{.Writes}} writes &middot; {{.Reads}} reads</small></div>
         <div class="session-review-metric"><span>Model tokens</span><strong>{{if .Session.Tokens.Total}}{{compactNum .Session.Tokens.Total}}{{else}}n/a{{end}}</strong><small>{{if .Session.Tokens.Total}}{{compactNum .Session.Tokens.Output}} output{{else}}not harvested{{end}}</small></div>
       </div>
@@ -112,7 +112,7 @@
            inspector cards continue to refresh live. -->
       <section class="card session-timeline-card" data-live-skip>
         <header class="session-card-head session-timeline-head">
-          <div><span class="session-card-eyebrow">Trace</span><h2>Activity timeline</h2><p>Inspect calls, injected context, plans, and errors, newest first.</p></div>
+          <div><span class="session-card-eyebrow">Trace</span><h2>Activity timeline</h2><p>Inspect calls, the context that reached the agent, plans, and errors, newest first.</p></div>
           <span class="session-card-count">{{len .Interactions}} interaction{{if ne (len .Interactions) 1}}s{{end}}</span>
         </header>
         {{if .TimelineCapped}}
@@ -128,7 +128,7 @@
           {{ptlTrack .Strip}}
           <div class="ptl-scale">{{range .Strip.Scale}}<span>{{.}}</span>{{end}}</div>
           <div class="ptl-legend">
-            <span><i data-class="inject"></i>injection</span>
+            <span><i data-class="inject"></i>reached the agent</span>
             <span><i data-class="tool"></i>calls &amp; activity</span>
             <span><i data-class="error"></i>error</span>
             <span><i data-class="write"></i>knowledge write</span>
@@ -141,7 +141,7 @@
             <button class="ix-seg active" type="button" data-cat="all">All <span class="n">{{len .Interactions}}</span></button>
             <button class="ix-seg err" type="button" data-cat="__err__"><span class="dot err"></span>Errors</button>
             <button class="ix-seg" type="button" data-cat="tool"><span class="dot tool"></span>Tools</button>
-            <button class="ix-seg" type="button" data-cat="inject"><span class="dot inject"></span>Injections</button>
+            <button class="ix-seg" type="button" data-cat="inject"><span class="dot inject"></span>Reached the agent</button>
             <button class="ix-seg" type="button" data-cat="session"><span class="dot session"></span>Sessions</button>
             <button class="ix-seg" type="button" data-cat="plan"><span class="dot plan"></span>Plans</button>
           </div>
@@ -154,12 +154,12 @@
               {{if or .DurationMS .Items .IsError}}
               <div class="ix-highlights">
                 {{if .DurationMS}}<span class="ix-chip"><span class="ix-chip-k">took</span><span class="ix-chip-v">{{.DurationMS}}ms</span></span>{{end}}
-                {{if .Items}}<span class="ix-chip"><span class="ix-chip-k">surfaced</span><span class="ix-chip-v">{{.Items}}</span></span>{{end}}
+                {{if .Items}}<span class="ix-chip"><span class="ix-chip-k">reached</span><span class="ix-chip-v">{{.Items}}</span></span>{{end}}
                 {{if .IsError}}<span class="ix-chip danger"><span class="ix-chip-k">status</span><span class="ix-chip-v">error</span></span>{{end}}
               </div>
               {{end}}
               {{if .Request}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "subagent.captured"}}Prompt{{else}}Request{{end}}">{{.Request}}</pre>{{end}}
-              {{if .Response}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "retrieval.injected"}}Injected content{{else if hasPrefix .Kind "plan."}}Plan content{{else if eq .Kind "subagent.captured"}}Report{{else}}Response{{end}}">{{.Response}}</pre>{{end}}
+              {{if .Response}}<pre class="ix-raw" data-ix-title="{{if eq .Kind "retrieval.injected"}}What reached the agent{{else if hasPrefix .Kind "plan."}}Plan content{{else if eq .Kind "subagent.captured"}}Report{{else}}Response{{end}}">{{.Response}}</pre>{{end}}
               <div class="ix-links"><a href="/console/events/{{.ID}}" data-peek>event &rarr;</a></div>
             </div>
           </details>

@@ -345,8 +345,8 @@ func memoryDay(t, now time.Time) int {
 
 // memoryOrders say how the list orders its rows, by sort key.
 var memoryOrders = map[string]string{
-	"recent": "newest first", "name": "A to Z", "reach": "most surfaced first",
-	"utility": "highest utility first", "favorites": "starred first",
+	"recent": "newest first", "name": "A to Z", "reach": "most reached first",
+	"utility": "most asked for first", "favorites": "starred first",
 }
 
 // buildMemoryList draws rows, the matches of the list's status, as the page
@@ -559,7 +559,7 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	if lq.Surfaced == "" {
 		never.Surfaced = "never"
 	}
-	data.NeverLink = libLink{Label: "Never surfaced", Href: memoryListHref(never, memoryView{Inactive: v.Inactive, Stale: v.Stale}),
+	data.NeverLink = libLink{Label: "Never reached", Href: memoryListHref(never, memoryView{Inactive: v.Inactive, Stale: v.Stale}),
 		Count: nevers, On: lq.Surfaced != ""}
 	data.StatusLink = libLink{Label: "archived and superseded", Href: memoryListHref(lq, memoryView{Inactive: !v.Inactive, Stale: v.Stale}),
 		Count: len(inactive), On: v.Inactive}
@@ -998,9 +998,9 @@ func memoryLookup(db *sql.DB) lifecycle.MemoryLookup {
 // What the Held screen keeps a restore or a delete from doing here
 // (heldBlock).
 const (
-	heldDrifted = "Its file changed outside Seamless and is quarantined: accept it on Held first."
-	heldFlagged = "The review flagged it: mark it safe on Held before you restore it."
-	heldPending = "An agent's change to it waits on Held: release or discard that first."
+	heldDrifted = "Its file changed outside Seamless and is quarantined: accept it on Held writes first."
+	heldFlagged = "The review flagged it: mark it safe on Held writes before you restore it."
+	heldPending = "An agent's change to it waits on Held writes: release or discard that first."
 )
 
 // heldBlock says why the Held screen keeps the item with this id and file

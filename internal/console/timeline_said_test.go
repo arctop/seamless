@@ -152,7 +152,7 @@ func TestWkSession_TimelineSaysNewestFirst(t *testing.T) {
 	}
 
 	page := getHTMLBody(t, mux, "/console/sessions/"+sess.ID)
-	require.Contains(t, page, "<h2>Activity timeline</h2><p>Inspect calls, injected context, plans, and errors, newest first.</p>")
+	require.Contains(t, page, "<h2>Activity timeline</h2><p>Inspect calls, the context that reached the agent, plans, and errors, newest first.</p>")
 	require.NotContains(t, page, "execution order")
 	feed := page[strings.Index(page, `id="ix-sfeed"`):]
 	var drawn []string

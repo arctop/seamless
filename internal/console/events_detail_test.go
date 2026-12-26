@@ -70,7 +70,7 @@ func TestEventDetail_InjectionContentAndItems(t *testing.T) {
 	body := rr.Body.String()
 	require.Contains(t, body, `class="event-detail-hero tone-brand"`)
 	require.Contains(t, body, `class="event-workspace"`)
-	require.Contains(t, body, "Injected context")
+	require.Contains(t, body, "Context that reached the agent")
 	require.Contains(t, body, "seam-recall")
 	require.Contains(t, body, "watcher-race")
 	require.Contains(t, body, `class="event-memory-grid"`)

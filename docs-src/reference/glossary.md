@@ -1,6 +1,7 @@
 ---
 title: Glossary
 description: The vocabulary, with the distinctions that actually matter - memory vs note vs finding, briefing vs recall, archive vs supersede vs delete.
+generate: console-words
 ---
 
 Terms are listed alphabetically. The ones worth reading even if you think you
@@ -101,7 +102,7 @@ scope](/concepts/projects/).
 internal error still returns success. The cost is that failure is silent.
 
 **Finding** - what a Seamless session learned, passed to `session_end` and
-surfaced in later briefings. Not a memory: a finding is what *happened*, a
+shown in later briefings. Not a memory: a finding is what *happened*, a
 memory is what is *true*.
 
 **FTS5** - SQLite's built-in full-text search engine, the keyword half of
@@ -126,7 +127,7 @@ scope at all is refused rather than defaulted here (see *fail closed*).
 one that failed a screen, a change to a binding rule from a session that read
 outside text, or a supersede, delete or demotion of a constraint. It waits in a
 queue in the database, never under `memory/` or `notes/`, until you release or
-discard it on the console's **Held** screen. The agent is told it is held.
+discard it on the console's **Held writes** screen. The agent is told it is held.
 
 **Host lock** - a Seamless *repo lock*'s kind for one machine instead of one
 repository: `HOST example-host gate`, declared once per machine and name, with
@@ -298,11 +299,22 @@ encoded blobs and unlisted links, and keeps the suspicious ones as *held
 writes* for you to release. Off by default. See [Screen writes and hold the
 suspicious ones](/guides/write-screening/).
 
+## Words the console uses {#console-words}
+
+The console says one name for each of these ideas, on every screen, and a
+label that says one opens its sentence on a click, a tap or keyboard focus.
+This section is generated from the console's own table
+(`internal/console/words.go`), which also draws those hints and feeds the test
+that keeps an earlier name out of a label. Only labels follow it: JSON keys,
+routes, event kinds, MCP tool names and the CLI's words stay as they are.
+
+<!-- generate here -->
+
 ## Four distinctions worth getting right
 
 **Memory vs. note vs. finding.** A *memory* is what is true (injected into
 briefings). A *note* is what you produced (found by searching). A *finding* is
-what a session learned (surfaced as recent activity). The test for the first
+what a session learned (shown as recent activity). The test for the first
 two: would a future agent need this injected before it starts? Then it is a
 memory.
 

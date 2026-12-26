@@ -104,7 +104,7 @@
 </section>
 <p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the note</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 {{else}}
-<div class="empty dotgrid"><span class="empty-ico">{{icon "file-text"}}</span><div>No notes yet. Agents capture research, decisions, and summaries here with notes_create.</div></div>
+{{template "empty" (emptyFor "notes")}}
 {{end}}
 </div><!-- .lib-page -->
 {{end}}
@@ -116,7 +116,7 @@
   {{- with .Delete.Blocked}}
   <aside class="reader-status-banner muted" role="note">
     {{icon "info"}}
-    <div><strong>Held keeps this note.</strong> {{.}} <a href="/console/held">Open Held</a></div>
+    <div><strong>Held writes keeps this note.</strong> {{.}} <a href="/console/held">Open Held writes</a></div>
   </aside>
   {{- end}}
   <header class="reader-head">
@@ -173,7 +173,7 @@
 {{define "item-banner"}}{{with .Note}}{{with .Delete.Blocked}}
   <aside class="reader-status-banner muted item-banner" role="note">
     {{icon "info"}}
-    <div><strong>Held keeps this note.</strong> {{.}} <a href="/console/held">Open Held</a></div>
+    <div><strong>Held writes keeps this note.</strong> {{.}} <a href="/console/held">Open Held writes</a></div>
   </aside>
 {{- end}}{{end}}{{end}}
 

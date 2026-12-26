@@ -179,7 +179,7 @@ func TestGardenerReader_StaleCopyArchive(t *testing.T) {
 	require.Contains(t, reader, "Retire a stale copy")
 	require.Contains(t, reader, "Sources that changed")
 	require.Contains(t, reader, `<a href="/console/projects/example-legal" data-peek>example-legal:`+src+`</a> &middot; memory &middot; changed`)
-	require.Contains(t, reader, "stop surfacing the stale copy")
+	require.Contains(t, reader, "stop carrying the stale copy")
 	require.Contains(t, reader, `class="gardener-fenced-note"`, "the copy's own confidential project is marked")
 	note := reader[strings.Index(reader, `class="gardener-fenced-note"`):]
 	note = note[:strings.Index(note, "</div>")]

@@ -24,7 +24,7 @@
     {{if .Trace.Response}}
     <section class="card event-content-card event-response-card">
       <header class="event-card-head">
-        <div><span class="event-card-eyebrow">{{if eq .Event.Kind "retrieval.injected"}}Delivered{{else}}Output{{end}}</span><h2>{{.ResponseLabel}}</h2></div>
+        <div><span class="event-card-eyebrow">{{if eq .Event.Kind "retrieval.injected"}}Reached the agent{{else}}Output{{end}}</span><h2>{{.ResponseLabel}}</h2></div>
       </header>
       <pre class="ix-raw" data-ix-title="">{{.Trace.Response}}</pre>
     </section>
@@ -33,7 +33,7 @@
     {{if .Items}}
     <section class="card event-memory-card">
       <header class="event-card-head">
-        <div><span class="event-card-eyebrow">Context set</span><h2>Surfaced memories</h2><p>The durable knowledge included in this delivery, in emitted order.</p></div>
+        <div><span class="event-card-eyebrow">Context set</span><h2>Memories that reached the agent</h2><p>The durable knowledge included in this delivery, in emitted order.</p></div>
         <span class="event-card-count">{{len .Items}}</span>
       </header>
       <div class="event-memory-grid">

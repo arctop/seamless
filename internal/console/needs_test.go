@@ -651,7 +651,7 @@ func TestNdWorkInMotion_IsNowsModel(t *testing.T) {
 
 	body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
 	require.Contains(t, body, `<h2 id="motion-title">Work in motion</h2>`)
-	require.Contains(t, body, `held by <a href="/console/sessions/`+s.liveID+`">cc/nd-live</a>`)
+	require.Contains(t, body, `claimed by <a href="/console/sessions/`+s.liveID+`">cc/nd-live</a>`)
 	require.Contains(t, body, `<a href="/console/tasks/`+s.lapsedID+`">Move the exporter</a>`)
 	require.Contains(t, body, `<a class="ov2-live-all" href="/console/now">All 2 live`)
 	// Page order: needs you, work in motion, live, vitals, projects, sky.

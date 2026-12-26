@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#az">A–Z</a></li><li class="lvl-2"><a href="#four-distinctions-worth-getting-right">Four distinctions worth getting right</a></li>
+      <li class="lvl-2"><a href="#az">A–Z</a></li><li class="lvl-2"><a href="#console-words">Words the console uses</a></li><li class="lvl-3"><a href="#word-reached">Reached</a></li><li class="lvl-3"><a href="#word-reach">Reach</a></li><li class="lvl-3"><a href="#word-asked-for">Asked for</a></li><li class="lvl-3"><a href="#word-kept">Kept</a></li><li class="lvl-3"><a href="#word-claimed-by">Claimed by</a></li><li class="lvl-3"><a href="#word-claim-lapsed">Claim lapsed</a></li><li class="lvl-3"><a href="#word-waits-on-you">Waits on you</a></li><li class="lvl-3"><a href="#word-held-writes">Held writes</a></li><li class="lvl-3"><a href="#word-repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#word-locked-project">Locked project</a></li><li class="lvl-2"><a href="#four-distinctions-worth-getting-right">Four distinctions worth getting right</a></li>
     </ul>
   </details>
   <p>Terms are listed alphabetically. The ones worth reading even if you think you
@@ -338,7 +338,7 @@ scope</a>.</p>
 <p><strong>Fail open</strong> - the Seamless rule that a hook never blocks an agent: an
 internal error still returns success. The cost is that failure is silent.</p>
 <p><strong>Finding</strong> - what a Seamless session learned, passed to <code>session_end</code> and
-surfaced in later briefings. Not a memory: a finding is what <em>happened</em>, a
+shown in later briefings. Not a memory: a finding is what <em>happened</em>, a
 memory is what is <em>true</em>.</p>
 <p><strong>FTS5</strong> - SQLite's built-in full-text search engine, the keyword half of
 Seamless recall.</p>
@@ -357,7 +357,7 @@ scope at all is refused rather than defaulted here (see <em>fail closed</em>).</
 one that failed a screen, a change to a binding rule from a session that read
 outside text, or a supersede, delete or demotion of a constraint. It waits in a
 queue in the database, never under <code>memory/</code> or <code>notes/</code>, until you release or
-discard it on the console's <strong>Held</strong> screen. The agent is told it is held.</p>
+discard it on the console's <strong>Held writes</strong> screen. The agent is told it is held.</p>
 <p><strong>Host lock</strong> - a Seamless <em>repo lock</em>'s kind for one machine instead of one
 repository: <code>HOST example-host gate</code>, declared once per machine and name, with
 optional slots (several holders at once), so jobs that saturate the machine,
@@ -491,10 +491,56 @@ write to a memory or note for secrets, injection markers, hidden characters,
 encoded blobs and unlisted links, and keeps the suspicious ones as <em>held
 writes</em> for you to release. Off by default. See <a href="../../guides/write-screening/">Screen writes and hold the
 suspicious ones</a>.</p>
+<h2 id="console-words">Words the console uses</h2>
+<p>The console says one name for each of these ideas, on every screen, and a
+label that says one opens its sentence on a click, a tap or keyboard focus.
+This section is generated from the console's own table
+(<code>internal/console/words.go</code>), which also draws those hints and feeds the test
+that keeps an earlier name out of a label. Only labels follow it: JSON keys,
+routes, event kinds, MCP tool names and the CLI's words stay as they are.</p>
+<h3 id="word-reached">Reached</h3>
+<p>A memory reached an agent when Seamless put it in front of the agent: in the briefing at a session's start, beside a prompt it matched, or in a recall answer.</p>
+<p>On screen: &quot;reached 84×&quot;, &quot;never reached an agent&quot;, &quot;last reached 13m ago&quot;.</p>
+<p>Earlier names, which labels no longer say: surfaced, injected, delivered, placements, reused, in use.</p>
+<h3 id="word-reach">Reach</h3>
+<p>The share of active memories that reached an agent in the window the page shows.</p>
+<p>On screen: &quot;Memory reach 31%&quot;, &quot;31% reach&quot;.</p>
+<p>Earlier names, which labels no longer say: context reach, knowledge reach, shared context.</p>
+<h3 id="word-asked-for">Asked for</h3>
+<p>An agent's own words brought the memory up: a recall found it, a prompt matched it, or the agent read it. A briefing hands memories over unasked.</p>
+<p>On screen: &quot;asked for 12 times&quot;, &quot;reached, never asked for&quot;.</p>
+<p>Earlier names, which labels no longer say: pulled, uses, utility, demand.</p>
+<h3 id="word-kept">Kept</h3>
+<p>A session kept knowledge when it left something durable behind: a finding, a memory, a note or a trial.</p>
+<p>On screen: &quot;51 of 58 sessions kept knowledge&quot;, &quot;kept nothing&quot;.</p>
+<p>Earlier names, which labels no longer say: knowledge continuity, retained.</p>
+<h3 id="word-claimed-by">Claimed by</h3>
+<p>The agent session that has the task. Nobody else can take it until the session releases the claim, finishes the task, ends, or lets the claim lapse.</p>
+<p>On screen: &quot;claimed by cc/7c31a9e2&quot;.</p>
+<p>Earlier names, which labels no longer say: held by, holds this task.</p>
+<h3 id="word-claim-lapsed">Claim lapsed</h3>
+<p>The claim's lease ran out with the task unfinished, so nobody is on it: any agent can claim it again.</p>
+<p>On screen: &quot;claim lapsed, was cc/7c31a9e2&quot;.</p>
+<p>Earlier names, which labels no longer say: went stale, stale claim, lapsed claim.</p>
+<h3 id="word-waits-on-you">Waits on you</h3>
+<p>A gate: the task waits on a person to do something outside Seamless, and no agent can move it until the gate is marked as handled. Needs you, on the Overview, lists what waits on you.</p>
+<p>On screen: &quot;3 gates wait on you&quot;, &quot;waits on the owner: sign the release&quot;.</p>
+<p>Earlier names, which labels no longer say: open gates, a gate is open.</p>
+<h3 id="word-held-writes">Held writes</h3>
+<p>Writes that write screening kept out of what agents read, until you release or discard each one. A held write is not a locked project, so it carries no padlock.</p>
+<p>On screen: &quot;Held writes&quot;, &quot;2 writes held for your review&quot;.</p>
+<p>Earlier names, which labels no longer say: Held (the screen's bare name).</p>
+<h3 id="word-repo-locks">Repo locks</h3>
+<p>Locks on a repository's refs that agents take in turn, so one session lands at a time. A repo lock is not a locked project.</p>
+<p>On screen: &quot;Repo locks&quot;.</p>
+<p>Earlier names, which labels no longer say: Locks (the screen's bare name).</p>
+<h3 id="word-locked-project">Locked project</h3>
+<p>A project closed to every agent until you approve its access. It is the only thing a padlock marks.</p>
+<p>On screen: &quot;a locked project&quot;.</p>
 <h2 id="four-distinctions-worth-getting-right">Four distinctions worth getting right</h2>
 <p><strong>Memory vs. note vs. finding.</strong> A <em>memory</em> is what is true (injected into
 briefings). A <em>note</em> is what you produced (found by searching). A <em>finding</em> is
-what a session learned (surfaced as recent activity). The test for the first
+what a session learned (shown as recent activity). The test for the first
 two: would a future agent need this injected before it starts? Then it is a
 memory.</p>
 <p><strong>Briefing vs. recall injection vs. recall call.</strong> All three end with the agent
@@ -530,7 +576,7 @@ things that stopped being true; archive is for things that stopped mattering.</p
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#az">A–Z</a></li><li class="lvl-2"><a href="#four-distinctions-worth-getting-right">Four distinctions worth getting right</a></li>
+      <li class="lvl-2"><a href="#az">A–Z</a></li><li class="lvl-2"><a href="#console-words">Words the console uses</a></li><li class="lvl-3"><a href="#word-reached">Reached</a></li><li class="lvl-3"><a href="#word-reach">Reach</a></li><li class="lvl-3"><a href="#word-asked-for">Asked for</a></li><li class="lvl-3"><a href="#word-kept">Kept</a></li><li class="lvl-3"><a href="#word-claimed-by">Claimed by</a></li><li class="lvl-3"><a href="#word-claim-lapsed">Claim lapsed</a></li><li class="lvl-3"><a href="#word-waits-on-you">Waits on you</a></li><li class="lvl-3"><a href="#word-held-writes">Held writes</a></li><li class="lvl-3"><a href="#word-repo-locks">Repo locks</a></li><li class="lvl-3"><a href="#word-locked-project">Locked project</a></li><li class="lvl-2"><a href="#four-distinctions-worth-getting-right">Four distinctions worth getting right</a></li>
     </ul>
   </aside>
   

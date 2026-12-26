@@ -534,11 +534,11 @@ func TestMishapsPage_AttributionAndSurfacedCounts(t *testing.T) {
 	require.Equal(t, 1, strings.Count(body, `class="mishap-attribution"`), "only the relayed report names whom it is about")
 	mem := msSection(t, getHTMLBody(t, mux, "/console/mishaps?w=7d"), `<ol class="ms-mem-list">`, `</ol>`)
 	require.Contains(t, mem, `<strong>3</strong> reports</a>`)
-	require.Contains(t, mem, `surfaced <strong>2</strong>&times;`)
+	require.Contains(t, mem, `reached agents <strong>2</strong>&times;`)
 	require.NotContains(t, mem, `class="delta"`, "a count with no target carries no delta")
 	require.Contains(t, mem, `<span class="ms-verdict">Not reaching agents</span>`, "surfaced fewer times than the reports that named it")
 	allTime := msSection(t, getHTMLBody(t, mux, "/console/mishaps"), `<ol class="ms-mem-list">`, `</ol>`)
-	require.Contains(t, allTime, `surfaced <strong>3</strong>&times;`, "all time: the retrieval statistics' count")
+	require.Contains(t, allTime, `reached agents <strong>3</strong>&times;`, "all time: the retrieval statistics' count")
 
 	// An injection recorded since the rebuild: the window counts it at once,
 	// all time once the statistics are next rebuilt.
@@ -617,7 +617,7 @@ func TestMishapsItemPage_NamedInMishapReports(t *testing.T) {
 			`<section class="item-card" data-item-card="in-use">`, `</section>`)
 	}
 	line := func(m core.Memory, n, noun string) string {
-		return `<h2 class="item-card-hd">In use</h2>
+		return `<h2 class="item-card-hd">Reached agents</h2>
         <p class="item-card-sub item-in-use-mishaps" data-in-use="mishaps"><a href="/console/mishaps?tab=reports&amp;q=` + m.Name +
 			`" title="The mishap reports that named this memory by its exact name: one many reports name is not preventing its mishap">named in ` +
 			n + ` mishap ` + noun + `</a></p>`
@@ -631,7 +631,7 @@ func TestMishapsItemPage_NamedInMishapReports(t *testing.T) {
 
 	// The memory's own page counts every injection the statistics read, the
 	// locked project's too, on either console.
-	require.Contains(t, card(locked, shared), `<strong>2&times;</strong><span>surfaced to agents</span>`)
+	require.Contains(t, card(locked, shared), `<strong>2&times;</strong><span class="hint term">`)
 
 	// The page's count is the Mishaps page's, and so is the lock's absence:
 	// [named in, surfaced] per memory, all time and in a window. The memory

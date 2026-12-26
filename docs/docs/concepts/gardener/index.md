@@ -172,7 +172,7 @@ is one of Seamless's MCP tools (`tasks_update commits=[...]`) is a tool call,
 which the Bash hook never sees, so a pattern that matches only such quotes is
 dropped; `seam call tasks_update ...` runs in the shell and counts. The card
 shows the pattern, the model's line, how often the memory was named and how
-often briefings and recall surfaced it in the same window, the reports, and
+often it reached an agent in the same window, the reports, and
 each quoted command with whether the pattern matches it.
 
 - Applying adds the trigger with mode `warn`, whatever the proposal says: a
@@ -316,7 +316,7 @@ event (`by`):
 
 | Recorded | Who |
 |---|---|
-| `owner` | you, on the console (the event says `console`); a held agent apply you release from **Held** counts as yours |
+| `owner` | you, on the console (the event says `console`); a held agent apply you release from **Held writes** counts as yours |
 | a session's name | an agent, through `gardener_apply`; `agent` when no session names the call |
 | `gardener` | the gardener's upkeep, settling a proposal whose memory went inactive or whose task or plan moved on |
 | `auto` | automatic apply (`gardener.auto_apply`), applying a new proposal of a kind you named |

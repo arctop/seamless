@@ -121,7 +121,7 @@ notices. Write screening checks every agent write to a memory or note, on your
 computer, for secrets, instructions aimed at agents, hidden text and
 characters, long encoded blobs and links outside an allowlist.
 
-- A write that fails waits on the console's **Held** screen until you release
+- A write that fails waits on the console's **Held writes** screen until you release
   or discard it, and the agent is told not to rephrase its way past the hold.
 - A supersede or delete of a constraint is always held, and so is a change to
   a rule from a session that read outside text.
@@ -167,7 +167,7 @@ Run unattended agents as an operating-system account of their own and list it
 under `peer_auth.restricted`. That account reaches the open, unlocked projects,
 or only the ones you name. It reads global memories without writing them,
 cannot create projects or ask for access, and its changes to binding rules wait
-for you on the Held screen
+for you on the Held writes screen
 ([restricted local accounts](/guides/peer-auth/#restricted-local-accounts)).
 
 ## Your other computers {#networked}

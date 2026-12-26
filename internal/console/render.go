@@ -429,7 +429,7 @@ func sameHost(a, b string) bool {
 // spelling out an if-chain. An unknown key renders as itself.
 var sortLabels = map[string]string{
 	"recent": "Recent", "name": "Name", "title": "Title", "reach": "Reach", "coverage": "Reach",
-	"utility": "Utility", "favorites": "Starred", "relevance": "Relevance", "newest": "Newest",
+	"utility": "Asked for", "favorites": "Starred", "relevance": "Relevance", "newest": "Newest",
 	"oldest": "Oldest", "project": "Project", "confidence": "Confidence",
 }
 
@@ -492,14 +492,14 @@ var eventLabels = map[string]string{
 	"memory.superseded":          "Memory superseded",
 	"memory.archived":            "Memory archived",
 	"memory.moved":               "Memory moved",
-	"memory.first_reuse":         "First reuse",
+	"memory.first_reuse":         "First read by another session",
 	"repo.moved":                 "Repo moved",
 	"favorite.changed":           "Star changed",
 	"note.written":               "Note written",
 	"note.read":                  "Note read",
 	"trial.recorded":             "Trial recorded",
 	"task.transition":            "Task moved",
-	"retrieval.injected":         "Context injected",
+	"retrieval.injected":         "Reached an agent",
 	"gardener.action":            "Gardener",
 	"tool.call":                  "Tool call",
 	"hook.prompt":                "Unmatched prompt",
@@ -693,6 +693,9 @@ func parseTemplates() (pages, fragments map[string]*template.Template, err error
 		// The shared parts of Settings and the lock screens (kit_shared.html:
 		// the source chip, the steps list), beside every page.
 		files = append(files, "templates/kit_shared.html")
+		// The shared empty state (empty_shared.html, kit.go's emptyState),
+		// beside every page.
+		files = append(files, "templates/empty_shared.html")
 		if entityPeekPages[name] {
 			files = append(files, "templates/peek_"+name+".html")
 		}

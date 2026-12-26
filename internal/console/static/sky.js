@@ -267,7 +267,7 @@
     if (d < 86400 * 365) return Math.floor(d / (86400 * 30)) + 'mo ago';
     return Math.floor(d / (86400 * 365)) + 'y ago';
   }
-  function surfaced(s) { return s.t ? 'surfaced ' + ago(s.t) : 'never surfaced'; }
+  function surfaced(s) { return s.t ? 'reached an agent ' + ago(s.t) : 'never reached an agent'; }
   function count(n) { return Number(n).toLocaleString(); }
 
   // The chart's screen transform, cached: getScreenCTM() forces a synchronous
@@ -428,8 +428,8 @@
     if (s.d) c.appendChild(node('p', 'sky-card-desc', s.d));
 
     var dl = node('dl', 'sky-card-facts');
-    fact(dl, 'Last surfaced', s.t ? ago(s.t) : 'never');
-    fact(dl, 'Surfaced', count(s.i) + '\u00d7');
+    fact(dl, 'Last reached', s.t ? ago(s.t) : 'never');
+    fact(dl, 'Reached', count(s.i) + '\u00d7');
     fact(dl, 'Read by agents', count(s.r) + '\u00d7');
     fact(dl, 'Written', s.c ? ago(s.c) : 'unknown');
     c.appendChild(dl);
@@ -518,7 +518,7 @@
       row.appendChild(node('i', 'sky-row-dot' + (s.t ? '' : ' hollow')));
       var main = node('span', 'sky-row-main');
       main.appendChild(node('span', 'sky-row-name', s.n));
-      main.appendChild(node('span', 'sky-row-meta', scopeName(s.p) + ' \u00b7 ' + (s.t ? ago(s.t) : 'never surfaced')));
+      main.appendChild(node('span', 'sky-row-meta', scopeName(s.p) + ' \u00b7 ' + (s.t ? ago(s.t) : 'never reached')));
       row.appendChild(main);
       rows.appendChild(row);
     });

@@ -33,11 +33,11 @@
   </div>
   {{if $.Level.AtLeast "standard"}}
   <div class="mv2-sort">
-    <span class="mv2-sort-label">Retained</span>
+    <span class="mv2-sort-label">{{term "kept" "Kept"}}</span>
     <div class="seg" data-seam-query>
       <a class="{{if eq .Retained ""}}on{{end}}" href="/console/sessions?status={{.Filter}}{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">All</a>
       <a class="{{if eq .Retained "yes"}}on{{end}}" title="Sessions that left a durable artifact behind: findings, a memory, a note, or a trial" href="/console/sessions?status={{.Filter}}{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained=yes{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">Knowledge</a>
-      <a class="{{if eq .Retained "no"}}on{{end}}" title="Sessions that retained nothing durable" href="/console/sessions?status={{.Filter}}{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained=no{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">Nothing</a>
+      <a class="{{if eq .Retained "no"}}on{{end}}" title="Sessions that kept nothing durable" href="/console/sessions?status={{.Filter}}{{with $w}}&amp;w={{.}}{{end}}&amp;sort={{.Sort}}&amp;q={{.Query}}&amp;day={{.Day}}&amp;retained=no{{with $verdict}}&amp;verdict={{.}}{{end}}{{with $project}}&amp;project={{.}}{{end}}">Nothing</a>
     </div>
   </div>
   {{end}}
@@ -107,7 +107,7 @@
         <span class="sess-state {{if .Live}}live{{else}}idle{{end}}" aria-hidden="true"></span>
         <div class="sess-copy">
           <div class="id-line"><a{{if .Headline}} class="sess-headline{{if eq .HeadlineFrom "prompt"}} is-prompt{{end}}"{{end}} href="/console/sessions/{{.ID}}" data-peek>{{.Heading}}</a>{{copyBtn .ID}}{{agentPill .Harness .Model}}{{if .Verdict}} <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{if not (sameHost .Host $.HostName)}}<span class="kind faint" title="Ran on another machine">{{.Host}}</span>{{end}}{{if and .Source (ne .Source "startup")}}<span class="kind faint" title="How this session began">{{.Source}}</span>{{end}}{{if .Tokens}}<span class="kind faint" title="Real model tokens consumed this session, harvested from the transcript">{{compactNum .Tokens}} tok</span>{{end}}{{if not .Live}}<span class="kind faint" title="No activity within the idle window and no live claim; the reaper will mark it expired">idle</span>{{end}}</div>{{if .Headline}}
-          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}holds this task{{else}}its first prompt{{end}}</div>{{end}}
+          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}has claimed this task{{else}}its first prompt{{end}}</div>{{end}}
           {{if .Verdict}}{{with .Reason}}<div class="find flag-reason">{{icon "flag"}}{{.}}</div>{{end}}{{end}}{{if .Findings}}<div class="find">{{.Findings}}</div>{{else if not .Headline}}<div class="find faint">Work in progress: no findings yet</div>{{end}}
         </div>
       </div>
@@ -122,7 +122,7 @@
 {{if or (eq .Filter "") (eq .Filter "completed")}}
 {{if .Completed}}
 <div class="sess-group state-completed">
-  <h2><span class="sess-group-title">Completed <span class="count">{{.Completed}}</span></span><span class="sess-group-note">Findings retained for future work</span></h2>
+  <h2><span class="sess-group-title">Completed <span class="count">{{.Completed}}</span></span><span class="sess-group-note">Findings kept for future work</span></h2>
   <div class="sess-list">
     {{range .Sessions}}{{if eq .Status "completed"}}
     <div id="{{.ID}}" class="sess-row row-link" data-href="/console/sessions/{{.ID}}" data-peek>
@@ -130,7 +130,7 @@
         <span class="sess-state completed" aria-hidden="true"></span>
         <div class="sess-copy">
           <div class="id-line"><a{{if .Headline}} class="sess-headline{{if eq .HeadlineFrom "prompt"}} is-prompt{{end}}"{{end}} href="/console/sessions/{{.ID}}" data-peek>{{.Heading}}</a>{{copyBtn .ID}}{{agentPill .Harness .Model}}{{if .Verdict}} <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{if not (sameHost .Host $.HostName)}}<span class="kind faint" title="Ran on another machine">{{.Host}}</span>{{end}}{{if and .Source (ne .Source "startup")}}<span class="kind faint" title="How this session began">{{.Source}}</span>{{end}}{{if .Tokens}}<span class="kind faint" title="Real model tokens consumed this session, harvested from the transcript">{{compactNum .Tokens}} tok</span>{{end}}</div>{{if .Headline}}
-          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}holds this task{{else}}its first prompt{{end}}</div>{{end}}
+          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}has claimed this task{{else}}its first prompt{{end}}</div>{{end}}
           {{if .Verdict}}{{with .Reason}}<div class="find flag-reason">{{icon "flag"}}{{.}}</div>{{end}}{{end}}<div class="find">{{if .Findings}}{{.Findings}}{{else}}No findings recorded{{end}}</div>
         </div>
       </div>
@@ -154,7 +154,7 @@
         <span class="sess-state expired" aria-hidden="true"></span>
         <div class="sess-copy">
           <div class="id-line"><a{{if .Headline}} class="sess-headline{{if eq .HeadlineFrom "prompt"}} is-prompt{{end}}"{{end}} href="/console/sessions/{{.ID}}" data-peek>{{.Heading}}</a>{{copyBtn .ID}}{{agentPill .Harness .Model}}{{if .Verdict}} <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}{{if .Kept}} &middot; transcript copy kept{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{if not (sameHost .Host $.HostName)}}<span class="kind faint" title="Ran on another machine">{{.Host}}</span>{{end}}{{if and .Source (ne .Source "startup")}}<span class="kind faint" title="How this session began">{{.Source}}</span>{{end}}{{if .Tokens}}<span class="kind faint" title="Real model tokens consumed this session, harvested from the transcript">{{compactNum .Tokens}} tok</span>{{end}}<span class="kind faint" title="Reaped after going idle without a graceful session_end">reaped</span></div>{{if .Headline}}
-          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}holds this task{{else}}its first prompt{{end}}</div>{{end}}
+          <div class="find sess-name"><span class="mono">{{.NameOrID}}</span> &middot; {{if eq .HeadlineFrom "task"}}has claimed this task{{else}}its first prompt{{end}}</div>{{end}}
           {{if .Verdict}}{{with .Reason}}<div class="find flag-reason">{{icon "flag"}}{{.}}</div>{{end}}{{end}}<div class="find">{{if .Findings}}{{.Findings}}{{else}}No findings recorded{{end}}</div>
         </div>
       </div>
@@ -169,14 +169,20 @@
 
 {{end}}
 {{if not .Sessions}}
-{{if .Query}}
-<div class="empty dotgrid"><span class="empty-ico">{{icon "terminal"}}</span><div>No sessions match &ldquo;{{.Query}}&rdquo;{{with .Project}} in {{if eq . "global"}}the global scope{{else}}{{.}}{{end}}{{end}}{{if .Filter}} with status "{{.Filter}}"{{end}}{{if eq .Retained "yes"}} that retained knowledge{{else if eq .Retained "no"}} that retained nothing{{end}}{{if eq .Verdict "flagged"}} flagged{{else if .Verdict}} flagged {{.Verdict}}{{end}}{{if .Day}} on {{.DayLabel}}{{else if ne .Window "all"}} in the last {{.WindowLabel}}{{end}}.</div></div>
+{{if not .Total}}
+{{/* None ever recorded: the shared empty state, and no window to widen. */}}
+{{template "empty" (emptyFor "sessions")}}
+{{else if .Query}}
+<div class="empty dotgrid"><span class="empty-ico">{{icon "terminal"}}</span><div>No sessions match &ldquo;{{.Query}}&rdquo;{{with .Project}} in {{if eq . "global"}}the global scope{{else}}{{.}}{{end}}{{end}}{{if .Filter}} with status "{{.Filter}}"{{end}}{{if eq .Retained "yes"}} that kept knowledge{{else if eq .Retained "no"}} that kept nothing{{end}}{{if eq .Verdict "flagged"}} flagged{{else if .Verdict}} flagged {{.Verdict}}{{end}}{{if .Day}} on {{.DayLabel}}{{else if ne .Window "all"}} in the last {{.WindowLabel}}{{end}}.</div></div>
 {{else if eq .Retained "no"}}
-{{/* The continuity vital links here; an empty list is the GOOD outcome and
-     must read as one, not as a dead end. */}}
-<div class="empty dotgrid"><span class="empty-ico">{{icon "brain"}}</span><div>Nothing dropped: every session{{with .Project}} in {{if eq . "global"}}the global scope{{else}}{{.}}{{end}}{{end}}{{if .Filter}} with status "{{.Filter}}"{{end}}{{if .Day}} on {{.DayLabel}}{{else if ne .Window "all"}} in the last {{.WindowLabel}}{{end}} retained knowledge.</div></div>
+{{/* The Knowledge kept vital links here; an empty list is the GOOD outcome
+     and must read as one, not as a dead end. */}}
+<div class="empty dotgrid"><span class="empty-ico">{{icon "brain"}}</span><div>Nothing dropped: every session{{with .Project}} in {{if eq . "global"}}the global scope{{else}}{{.}}{{end}}{{end}}{{if .Filter}} with status "{{.Filter}}"{{end}}{{if .Day}} on {{.DayLabel}}{{else if ne .Window "all"}} in the last {{.WindowLabel}}{{end}} kept knowledge.</div></div>
 {{else}}
-<div class="empty dotgrid"><span class="empty-ico">{{icon "terminal"}}</span><div>No sessions{{with .Project}} in {{if eq . "global"}}the global scope{{else}}{{.}}{{end}}{{end}}{{if .Filter}} with status "{{.Filter}}"{{end}}{{if eq .Retained "yes"}} that retained knowledge{{end}}{{if eq .Verdict "flagged"}} flagged{{else if .Verdict}} flagged {{.Verdict}}{{end}}{{if .Day}} on {{.DayLabel}}{{else if ne .Window "all"}} in the last {{.WindowLabel}}{{else}} yet{{end}}. Each hooked agent run records a session here.</div></div>
+{{/* Sessions exist, none in this view: the sentence names the view, and the
+     widen row below offers the wider windows. */}}
+{{$what := "No sessions"}}{{with .Project}}{{if eq . "global"}}{{$what = print $what " in the global scope"}}{{else}}{{$what = print $what " in " .}}{{end}}{{end}}{{if .Filter}}{{$what = printf "%s with status %q" $what .Filter}}{{end}}{{if eq .Retained "yes"}}{{$what = print $what " that kept knowledge"}}{{end}}{{if eq .Verdict "flagged"}}{{$what = print $what " flagged"}}{{else if .Verdict}}{{$what = print $what " flagged " .Verdict}}{{end}}{{if .Day}}{{$what = print $what " on " .DayLabel}}{{else if ne .Window "all"}}{{$what = print $what " in the last " .WindowLabel}}{{end}}
+{{template "empty" (emptyFor "sessions-window" (print $what "."))}}
 {{end}}
 {{end}}
 {{/* A capped list says so: the newest of how many, and that the search and
@@ -189,7 +195,7 @@
 {{end -}}
 {{/* A windowed list must never read as "that's everything": say what the
      window left out and offer the wider ones in place. */}}
-{{if and (ne .Window "all") (not .Day)}}
+{{if and .Total (ne .Window "all") (not .Day)}}
 <div class="widen" role="note">
   {{icon "history"}}
   <span>{{if and .Sessions (not .Filter) (not .Query) (not .Retained) (not .Verdict) (not .Project) (not .Capped)}}{{len .Sessions}} of {{.Total}} sessions were active in the last {{.WindowLabel}}.{{else}}Showing sessions active in the last {{.WindowLabel}}.{{end}}</span>

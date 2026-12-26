@@ -266,7 +266,7 @@ func (s *Service) locksPage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, d)
 		return
 	}
-	s.render(w, r, "locks", pageData{Title: "Locks", Active: "locks", Data: d})
+	s.render(w, r, "locks", pageData{Title: "Repo locks", Active: "locks", Data: d})
 }
 
 // lockDetail is GET /console/locks/{id}: one lock's row for a JSON caller, the

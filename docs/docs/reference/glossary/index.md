@@ -100,7 +100,7 @@ scope](https://thereisnospoon.org/docs/concepts/projects/).
 internal error still returns success. The cost is that failure is silent.
 
 **Finding** - what a Seamless session learned, passed to `session_end` and
-surfaced in later briefings. Not a memory: a finding is what *happened*, a
+shown in later briefings. Not a memory: a finding is what *happened*, a
 memory is what is *true*.
 
 **FTS5** - SQLite's built-in full-text search engine, the keyword half of
@@ -125,7 +125,7 @@ scope at all is refused rather than defaulted here (see *fail closed*).
 one that failed a screen, a change to a binding rule from a session that read
 outside text, or a supersede, delete or demotion of a constraint. It waits in a
 queue in the database, never under `memory/` or `notes/`, until you release or
-discard it on the console's **Held** screen. The agent is told it is held.
+discard it on the console's **Held writes** screen. The agent is told it is held.
 
 **Host lock** - a Seamless *repo lock*'s kind for one machine instead of one
 repository: `HOST example-host gate`, declared once per machine and name, with
@@ -297,11 +297,98 @@ encoded blobs and unlisted links, and keeps the suspicious ones as *held
 writes* for you to release. Off by default. See [Screen writes and hold the
 suspicious ones](https://thereisnospoon.org/docs/guides/write-screening/).
 
+## Words the console uses {#console-words}
+
+The console says one name for each of these ideas, on every screen, and a
+label that says one opens its sentence on a click, a tap or keyboard focus.
+This section is generated from the console's own table
+(`internal/console/words.go`), which also draws those hints and feeds the test
+that keeps an earlier name out of a label. Only labels follow it: JSON keys,
+routes, event kinds, MCP tool names and the CLI's words stay as they are.
+
+### Reached {#word-reached}
+
+A memory reached an agent when Seamless put it in front of the agent: in the briefing at a session's start, beside a prompt it matched, or in a recall answer.
+
+On screen: "reached 84×", "never reached an agent", "last reached 13m ago".
+
+Earlier names, which labels no longer say: surfaced, injected, delivered, placements, reused, in use.
+
+### Reach {#word-reach}
+
+The share of active memories that reached an agent in the window the page shows.
+
+On screen: "Memory reach 31%", "31% reach".
+
+Earlier names, which labels no longer say: context reach, knowledge reach, shared context.
+
+### Asked for {#word-asked-for}
+
+An agent's own words brought the memory up: a recall found it, a prompt matched it, or the agent read it. A briefing hands memories over unasked.
+
+On screen: "asked for 12 times", "reached, never asked for".
+
+Earlier names, which labels no longer say: pulled, uses, utility, demand.
+
+### Kept {#word-kept}
+
+A session kept knowledge when it left something durable behind: a finding, a memory, a note or a trial.
+
+On screen: "51 of 58 sessions kept knowledge", "kept nothing".
+
+Earlier names, which labels no longer say: knowledge continuity, retained.
+
+### Claimed by {#word-claimed-by}
+
+The agent session that has the task. Nobody else can take it until the session releases the claim, finishes the task, ends, or lets the claim lapse.
+
+On screen: "claimed by cc/7c31a9e2".
+
+Earlier names, which labels no longer say: held by, holds this task.
+
+### Claim lapsed {#word-claim-lapsed}
+
+The claim's lease ran out with the task unfinished, so nobody is on it: any agent can claim it again.
+
+On screen: "claim lapsed, was cc/7c31a9e2".
+
+Earlier names, which labels no longer say: went stale, stale claim, lapsed claim.
+
+### Waits on you {#word-waits-on-you}
+
+A gate: the task waits on a person to do something outside Seamless, and no agent can move it until the gate is marked as handled. Needs you, on the Overview, lists what waits on you.
+
+On screen: "3 gates wait on you", "waits on the owner: sign the release".
+
+Earlier names, which labels no longer say: open gates, a gate is open.
+
+### Held writes {#word-held-writes}
+
+Writes that write screening kept out of what agents read, until you release or discard each one. A held write is not a locked project, so it carries no padlock.
+
+On screen: "Held writes", "2 writes held for your review".
+
+Earlier names, which labels no longer say: Held (the screen's bare name).
+
+### Repo locks {#word-repo-locks}
+
+Locks on a repository's refs that agents take in turn, so one session lands at a time. A repo lock is not a locked project.
+
+On screen: "Repo locks".
+
+Earlier names, which labels no longer say: Locks (the screen's bare name).
+
+### Locked project {#word-locked-project}
+
+A project closed to every agent until you approve its access. It is the only thing a padlock marks.
+
+On screen: "a locked project".
+
 ## Four distinctions worth getting right
 
 **Memory vs. note vs. finding.** A *memory* is what is true (injected into
 briefings). A *note* is what you produced (found by searching). A *finding* is
-what a session learned (surfaced as recent activity). The test for the first
+what a session learned (shown as recent activity). The test for the first
 two: would a future agent need this injected before it starts? Then it is a
 memory.
 

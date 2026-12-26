@@ -3,6 +3,7 @@ package main
 import (
 	"maps"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -198,7 +199,7 @@ func TestConfigTypeAndDefault(t *testing.T) {
 
 func TestGenerateUnknown(t *testing.T) {
 	_, err := generate("nope", &Page{}, "docs-src")
-	require.ErrorContains(t, err, "unknown generator (known: config, console-levels, mcp-tools)")
+	require.ErrorContains(t, err, "unknown generator (known: config, console-levels, console-words, mcp-tools)")
 }
 
 func TestEscapeCell(t *testing.T) {
@@ -237,6 +238,47 @@ func TestGenerateConsoleLevels_MatchesTheRegistries(t *testing.T) {
 		require.Contains(t, out, " | "+strings.Join(cells, " | ")+" |", row.Name)
 	}
 	require.Equal(t, 1, strings.Count(out, "**Retrieval**"), "each row once")
+}
+
+// The glossary's "Words the console uses" section is the console's canon
+// (console.Words): every word once, under an anchor of its own, with its
+// sentence, and the names it replaced listed as earlier names.
+func TestGenerateConsoleWords_MatchesTheCanon(t *testing.T) {
+	out, err := generateConsoleWords(nil, "")
+	require.NoError(t, err)
+	words := console.Words()
+	require.NotEmpty(t, words)
+	anchors := map[string]bool{}
+	for _, w := range words {
+		anchor := wordAnchor(w.Say)
+		require.False(t, anchors[anchor], "%q: two words share the anchor %s", w.Say, anchor)
+		anchors[anchor] = true
+		require.Equal(t, 1, strings.Count(out, "{#"+anchor+"}\n"), "%q once, under its anchor", w.Say)
+		require.Contains(t, out, escapeText(w.Means), w.Say)
+		for _, e := range w.Examples {
+			require.Contains(t, out, "\""+escapeText(e)+"\"", w.Say)
+		}
+		for _, r := range w.Retired {
+			require.Contains(t, out, escapeText(r), "%q: an earlier name is listed", w.Say)
+		}
+	}
+	require.Equal(t, len(words), strings.Count(out, "### "), "a heading for each word and no other")
+	require.Equal(t, "word-claim-lapsed", wordAnchor("claim lapsed"))
+	require.Equal(t, "word-held-writes", wordAnchor("Held writes"))
+	require.Contains(t, out, "### Reached {#word-reached}\n")
+}
+
+// The glossary page asks for the generator, at a marker of its own, so the
+// section sits before the distinctions and not after them.
+func TestGlossaryPage_GeneratesTheConsolesWords(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "docs-src", "reference", "glossary.md"))
+	require.NoError(t, err)
+	meta, body, err := splitFrontmatter(src)
+	require.NoError(t, err)
+	require.Equal(t, "console-words", meta.Generate)
+	require.Equal(t, 1, strings.Count(body, generateHere))
+	require.Less(t, strings.Index(body, "## Words the console uses"), strings.Index(body, generateHere))
+	require.Less(t, strings.Index(body, generateHere), strings.Index(body, "## Four distinctions worth getting right"))
 }
 
 func TestPlaceGenerated(t *testing.T) {

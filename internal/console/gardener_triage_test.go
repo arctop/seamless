@@ -158,7 +158,7 @@ func TestGtMerge_BothBodiesAndSwap(t *testing.T) {
 	require.Contains(t, reader, "<em>never</em>", "the retired memory's body, rendered")
 	require.Contains(t, reader, "Stays active")
 	require.Contains(t, reader, "Retired, pointing at the kept one")
-	require.Contains(t, reader, "Last delivered")
+	require.Contains(t, reader, "Last reached an agent")
 	require.Contains(t, reader, "<dd>3 times</dd>", "how often agents were given the retired one")
 	require.Contains(t, reader, "<dd>never</dd>", "the kept one was never delivered")
 	require.Contains(t, reader, `href="/console/sessions/`+sessID+`"`, "who wrote it, linked")

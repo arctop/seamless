@@ -363,7 +363,7 @@ notices. Write screening checks every agent write to a memory or note, on your
 computer, for secrets, instructions aimed at agents, hidden text and
 characters, long encoded blobs and links outside an allowlist.</p>
 <ul>
-<li>A write that fails waits on the console's <strong>Held</strong> screen until you release
+<li>A write that fails waits on the console's <strong>Held writes</strong> screen until you release
 or discard it, and the agent is told not to rephrase its way past the hold.</li>
 <li>A supersede or delete of a constraint is always held, and so is a change to
 a rule from a session that read outside text.</li>
@@ -403,7 +403,7 @@ else (<a href="../../guides/peer-auth/">locked projects</a>).</p>
 under <code>peer_auth.restricted</code>. That account reaches the open, unlocked projects,
 or only the ones you name. It reads global memories without writing them,
 cannot create projects or ask for access, and its changes to binding rules wait
-for you on the Held screen
+for you on the Held writes screen
 (<a href="../../guides/peer-auth/#restricted-local-accounts">restricted local accounts</a>).</p>
 <h2 id="networked">Your other computers</h2>
 <p>Networked mode shares one daemon across your computers with no service in

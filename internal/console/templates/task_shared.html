@@ -137,7 +137,7 @@
      the claim is released before the task closes: the console never closes a
      task over its holder's head. */}}
 {{define "task-held"}}{{if .Actions.Held}}
-  <p class="task-held" data-held-live>{{with .Holder}}{{template "task-session" .}}{{else}}An agent{{end}} holds a live claim on this task{{with .Lease}} ({{timeAs $.LeaseExpiry .}}){{end}}. Release the claim before you mark it done or drop it.</p>
+  <p class="task-held" data-held-live>{{with .Holder}}{{template "task-session" .}}{{else}}An agent{{end}} has a live claim on this task{{with .Lease}} ({{timeAs $.LeaseExpiry .}}){{end}}. Release the claim before you mark it done or drop it.</p>
 {{end}}{{end}}
 
 {{/* task-next carries the surface's Next into an action's form. */}}

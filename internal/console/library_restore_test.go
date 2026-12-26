@@ -391,7 +391,7 @@ func TestLrHeldKeepsRestoreAndDelete(t *testing.T) {
 	} {
 		page := lrReaderSheet(t, lrGet(t, mux, tc.path).Body.String())
 		require.Contains(t, page, html2(tc.why), tc.name)
-		require.Contains(t, page, `<a href="/console/held">Open Held</a>`, tc.name)
+		require.Contains(t, page, `<a href="/console/held">Open Held writes</a>`, tc.name)
 		require.NotContains(t, page, `/restore">`, tc.name)
 		require.NotContains(t, page, `/delete">`, tc.name)
 		action := "/restore"

@@ -4053,7 +4053,7 @@ notices. Write screening checks every agent write to a memory or note, on your
 computer, for secrets, instructions aimed at agents, hidden text and
 characters, long encoded blobs and links outside an allowlist.
 
-- A write that fails waits on the console's **Held** screen until you release
+- A write that fails waits on the console's **Held writes** screen until you release
   or discard it, and the agent is told not to rephrase its way past the hold.
 - A supersede or delete of a constraint is always held, and so is a change to
   a rule from a session that read outside text.
@@ -4099,7 +4099,7 @@ Run unattended agents as an operating-system account of their own and list it
 under `peer_auth.restricted`. That account reaches the open, unlocked projects,
 or only the ones you name. It reads global memories without writing them,
 cannot create projects or ask for access, and its changes to binding rules wait
-for you on the Held screen
+for you on the Held writes screen
 ([restricted local accounts](/guides/peer-auth/#restricted-local-accounts)).
 
 ## Your other computers {#networked}
@@ -4953,7 +4953,7 @@ release that does not know a newer type counts that type's reports as untyped.
 The [Mishaps](/reference/console/#mishaps) screen and
 [`seam mishaps`](/reference/cli-seam/#seam_mishaps) count reports by hazard,
 by type and by the memories they named (the screen also over time and by
-project), with how many times each of those memories surfaced
+project), with how many times each of those memories reached
 to agents in the same window.
 
 Hazard rates a kind of mishap; what one report actually cost is its impact:
@@ -5088,7 +5088,7 @@ with the agent knowing something.
 
 The first two are **ambient**: they happen whether or not the agent thinks to
 ask. That is the whole point of the hooks. An agent that never calls a Seamless
-tool still starts with your constraints and still gets relevant memories surfaced
+tool still starts with your constraints and still gets relevant memories put in front of it
 when its prompt touches them.
 
 The third is what an agent does when it wants something specific. Before you go
@@ -6569,7 +6569,7 @@ is one of Seamless's MCP tools (`tasks_update commits=[...]`) is a tool call,
 which the Bash hook never sees, so a pattern that matches only such quotes is
 dropped; `seam call tasks_update ...` runs in the shell and counts. The card
 shows the pattern, the model's line, how often the memory was named and how
-often briefings and recall surfaced it in the same window, the reports, and
+often it reached an agent in the same window, the reports, and
 each quoted command with whether the pattern matches it.
 
 - Applying adds the trigger with mode `warn`, whatever the proposal says: a
@@ -6713,7 +6713,7 @@ event (`by`):
 
 | Recorded | Who |
 |---|---|
-| `owner` | you, on the console (the event says `console`); a held agent apply you release from **Held** counts as yours |
+| `owner` | you, on the console (the event says `console`); a held agent apply you release from **Held writes** counts as yours |
 | a session's name | an agent, through `gardener_apply`; `agent` when no session names the call |
 | `gardener` | the gardener's upkeep, settling a proposal whose memory went inactive or whose task or plan moved on |
 | `auto` | automatic apply (`gardener.auto_apply`), applying a new proposal of a kind you named |
@@ -6945,7 +6945,7 @@ Repo locks are an [optional feature](/reference/console/#optional-features),
 off by default. Turn them on in the console under **Settings → Features**
 (**Repo locks**), or in the configuration file with `features.repo_locks:
 true`, or with `SEAMLESS_FEATURES_REPO_LOCKS=true`. While the feature is off,
-the five `locks_*` tools are neither listed nor callable, the Locks screen is
+the five `locks_*` tools are neither listed nor callable, the Repo locks screen is
 gone, and `seam lock` says the feature is off. Turning it off deletes no lock.
 
 ## A lock belongs to a repository
@@ -6996,7 +6996,7 @@ and no declaration removes a project. This holds for host locks too.
 
 A declaration from a [restricted account](/guides/peer-auth/) waits for the
 owner: it is stored as requested, nobody can hold it, and the owner approves
-or discards it on the console's Locks page. It must list a project the account
+or discards it on the console's Repo locks page. It must list a project the account
 may write, or the account could not see its own lock. Everyone else declares
 directly.
 
@@ -7020,7 +7020,7 @@ does, with the same compare-and-set:
   out; at the moment it expires, another session may take the lock, and the
   answer says it took over a lapsed hold.
 - **Release** lets the lock go; only the holder may.
-- **Force-release** is the owner's override, on the console's Locks page (or
+- **Force-release** is the owner's override, on the console's Repo locks page (or
   `seam lock release --force`): it ends any hold, live or lapsed.
 - **A hold keeps its session live.** While its lease is live, the idle reaper
   does not end the session holding it, however quiet its landing goes, as with
@@ -7063,7 +7063,7 @@ and asks again every few seconds until the lock is the session's:
 `seam lock acquire --wait` is made for an agent harness's background mode: it
 prints its place on stderr when the place changes, and exits 0 once the
 session holds the lock, so the agent is re-invoked then. `seam lock list` and
-the console's Locks page show each lock's queue: how many sessions wait, and
+the console's Repo locks page show each lock's queue: how many sessions wait, and
 which is next (named where the reader may see that session).
 
 ## The landing queue {#the-landing-queue}
@@ -9004,7 +9004,7 @@ fatal: in 'prepared' phase, update aborted by the reference-transaction hook
   `git reset --merge`, which keeps your unstaged edits to other files.
 
 `--no-verify` does not skip reference-transaction. The owner's override is a
-force-release, on the console's Locks page or with `seam lock release --force`.
+force-release, on the console's Repo locks page or with `seam lock release --force`.
 Like the lock itself, the hooks keep cooperating agents in step; they are not
 access control.
 
@@ -9151,7 +9151,7 @@ Plans:
 ```
 
 This is deliberate. A plan that was designed, presented, and then forgotten is
-the most expensive kind of lost work - the thinking already happened. Surfacing
+the most expensive kind of lost work - the thinking already happened. Showing
 it costs one briefing line and makes the decision explicit: pick it up, or
 abandon it on purpose.
 
@@ -11942,7 +11942,7 @@ under the relay's name, with their paths on that computer
 [another computer's clone](/reference/cli-seamlessd/#another-computers-clone)),
 and a session it starts in one is recorded in that project.
 Its writes carry the label `_example_agent@example-laptop`, the account and the
-host, and its constraints, conventions, protocols and stages wait on the Held
+host, and its constraints, conventions, protocols and stages wait on the Held writes
 screen for you. Root and your own uid there are never restricted, and the relay
 never forwards its own account.
 
@@ -12278,7 +12278,7 @@ description or task body counts as yours.
 steers every session's briefing, so one from a restricted account does not land
 on its own. When the account writes one, or edits, appends to, supersedes,
 overwrites or deletes one (yours or its own), the write waits on the console's
-Held screen as a proposal, "proposed by account _example_agent", and nothing in
+Held writes screen as a proposal, "proposed by account _example_agent", and nothing in
 the corpus changes. It is in no briefing or recall, the account's own included,
 until you promote it:
 
@@ -12443,7 +12443,7 @@ who sees and holds one instead:
 - **A restricted account sees and holds a lock only through a listed project
   it may write.** The listed projects are yours to set: your declaration lists
   them, or an account's waiting declaration does once you approve it on the
-  console's Locks page, and declaring the lock again with `projects`
+  console's Repo locks page, and declaring the lock again with `projects`
   (`seam lock declare --projects`) adds the ones you name. Nothing the account says
   about its checkout, or in its own declaration, widens them. It is judged on every request, as its reach is. A relay's restricted
   account is judged the same way, within the reach its entry there gives it.
@@ -12452,8 +12452,8 @@ who sees and holds one instead:
   repository, is refused in the words a missing lock gets.
 - **A restricted holder has bounds.** Its lease has the same 4-hour ceiling as
   every hold, it waits its turn in the lock's queue, you can force-release its
-  hold on the Locks page, and every acquire and release it makes is recorded
-  with its account, which the Locks page shows beside its session.
+  hold on the Repo locks page, and every acquire and release it makes is recorded
+  with its account, which the Repo locks page shows beside its session.
 - **A restricted reader sees a lock's label, refs, state and times.** It sees
   the holding (or next waiting) session's name only for its own sessions, and
   "another session" otherwise. It sees no repository identity (alias) at all.
@@ -13727,7 +13727,7 @@ these things:
    [tool-time rules](/reference/hooks/#tool-time-rules) on, a change that
    leaves a memory with a refuse trigger are kept out of the corpus - out of
    briefings, recall, prompt injection and the gardener - until you release
-   them on the console's **Held** screen.
+   them on the console's **Held writes** screen.
 3. **Marks provenance** on what agents read: every injected memory line says
    whether you confirmed its content or an agent wrote it, and in which
    session.
@@ -13871,9 +13871,9 @@ in the corpus changed and the owner decides. It is a success answer, not an
 error an agent would retry. `memory_read` and `notes_read` keep serving the
 corpus as it stands - the held text reaches no agent.
 
-## Review on the Held screen
+## Review on the Held writes screen {#review-on-the-held-screen}
 
-**Held** (in the sidebar while the feature is on, at every console level)
+**Held writes** (in the sidebar while the feature is on, at every console level)
 lists each waiting write with what it would do, who wrote it, the reason codes
 in plain words, and the text exactly as an agent would read it: every hidden
 character is spelled out (`[U+200B]`), and secrets are redacted, so the screen
@@ -13901,7 +13901,7 @@ under peer_auth, your promotion of a [restricted account's
 proposal](/guides/peer-auth/#restricted-local-accounts), which the same Held
 queue serves), so with write screening off a refuse trigger only ever warns.
 With it on, an agent's write that leaves a refuse trigger is held
-(`trigger.refuse`), with the change - triggers included - on the Held
+(`trigger.refuse`), with the change - triggers included - on the Held writes
 screen: **Release** lands it and confirms it, and the rule refuses from then
 on; **Discard** leaves the memory as it was, still confirmed if it was.
 Without the hold, the change would land and lapse your confirmation
@@ -13909,7 +13909,7 @@ silently, and the rule would go on only warning.
 
 A memory's kind and project are part of what you confirm, so the gardener is
 held the same way: an agent's `gardener_apply` of a `rekind`, `reproject` or
-`relocate` on a memory with a refuse trigger waits on Held, and the proposal
+`relocate` on a memory with a refuse trigger waits on Held writes, and the proposal
 stays pending. **Release** applies it and confirms the memory as the apply
 leaves it; if the memory changed after the apply was held, the release
 confirms nothing, and **Confirm this content** on its page does. Your own
@@ -13920,7 +13920,7 @@ A memory with a refuse trigger and nothing held for it - one changed before
 these writes were held, or while this feature was off - reads unconfirmed. Its
 console page offers **Confirm this content**: it confirms the memory exactly as
 the page shows it, and refuses if the memory changed since the page was drawn,
-or if it is quarantined as changed outside Seamless (**Accept** on Held is the
+or if it is quarantined as changed outside Seamless (**Accept** on Held writes is the
 way out of that, and confirms it too).
 
 ## The outside-text mark
@@ -13952,7 +13952,7 @@ the "session tainted" warning. A process outside the agent's process tree
 finds no such session, as with every other hook.
 
 Setting the mark only lowers trust, so a session's own hook may set it.
-Clearing it is yours: the Held screen lists every marked session with a
+Clearing it is yours: the Held writes screen lists every marked session with a
 **Clear mark** button, and nothing else - no endpoint, flag or MCP tool -
 clears one. A new session starts unmarked.
 
@@ -13993,7 +13993,7 @@ gets a verdict:
   fingerprint of what the item says (its kind, scope, name, description and
   body), and holds only while it still says exactly that: an agent's later
   change lapses it on its own. A star or a tag change does not.
-- **flagged** - a holding code fired. The Held screen lists flagged items
+- **flagged** - a holding code fired. The Held writes screen lists flagged items
   under **Review**, each with its codes, the sessions it was already injected
   into, and its text as an agent reads it, so you can decide.
 
@@ -14028,7 +14028,7 @@ quarantined memory is screened against nothing, so the drifted text cannot
 ride in as if it were already there, and the quarantine stays until you act.
 A missing file is reported and nothing is restored.
 
-The Held screen lists quarantined files under **Changed outside Seamless**,
+The Held writes screen lists quarantined files under **Changed outside Seamless**,
 with their codes, the sessions they reached before they changed, and their
 text as an agent reads it. **Accept** records the file as it stands, lifts the
 quarantine and, for a memory, stamps it owner-confirmed. If it should not
@@ -14056,7 +14056,7 @@ only ever narrows what agents receive. While it is on:
 
 Two things turn it on, and either keeps it on:
 
-- the switch on the Held screen (`lockdown.changed`, source `console`);
+- the switch on the Held writes screen (`lockdown.changed`, source `console`);
 - the file `screening.lockdown_file` existing. Another program - a security
   monitor during an incident - can create it. The console cannot lift a
   lockdown the file holds; it lifts when the file goes. A file that exists but
@@ -16765,14 +16765,14 @@ config file is not the last word, and it exists so you can tune what agents get
 injected while they are running. See
 [Configuration](/reference/configuration/).
 
-## A tool is missing, or a console screen says it is switched off
+## A tool is missing, or a console screen says it is off {#a-tool-is-missing-or-a-console-screen-says-it-is-switched-off}
 
 **What is happening.** It belongs to an
 [optional feature](/reference/console/#optional-features), and optional features
 ship **off**. Nothing is broken and nothing was deleted - the feature's data is
 untouched, and every surface returns the moment it is switched back on. Tools
 and whole screens belong to research (the Labs and Trials screens, the trials
-search scope, and `lab_open`, `trial_record`, `trial_query`); the Locks
+search scope, and `lab_open`, `trial_record`, `trial_query`); the Repo locks
 screen, the `locks_*` tools and `seam lock` belong to repo locks; the Diary
 screen, with its Open in Diary link on a Sessions day view, belongs to the
 Diary; and the Board screen, the `board_*` tools and `seam board` belong to
@@ -17653,7 +17653,7 @@ missing memory.
 
 It degrades rather than fails: if the embedding provider is unreachable, recall
 falls back to keyword-only results instead of erroring. A local misconfiguration
-is surfaced instead of hidden - the two cases are deliberately not treated alike.
+is reported instead of hidden - the two cases are deliberately not treated alike.
 
 ## Results and failures
 
@@ -19804,7 +19804,7 @@ second declaration from any project or machine reports the existing lock, its
 refs unchanged. `--name` defaults to `main`, `--refs` (comma-separated full ref
 names or one-`*` patterns) to `refs/heads/<name>`, and `--projects` to the
 project the checkout maps to. A restricted account's declaration waits for the
-owner's approval on the console's Locks page. `--host-lock NAME` declares a
+owner's approval on the console's Repo locks page. `--host-lock NAME` declares a
 host lock on this machine instead, with `--slots N` sessions holding it at once
 (1 by default, at most 64), and no refs; `--projects` then lists only the
 projects you name.
@@ -20648,7 +20648,7 @@ names the socket, and which Touch ID keys the daemon has enrolled.
 A [restricted local account](/guides/peer-auth/#restricted-local-accounts)
 (`peer_auth.restricted`) cannot change a constraint, convention, protocol or
 stage on its own: each such change waits as a **proposal** on the console's
-Held screen, out of every briefing, recall and gardener pass, until you promote
+Held writes screen, out of every briefing, recall and gardener pass, until you promote
 it. These commands are yours, over the console's JSON endpoints with the bearer
 key; the account has no console, so it cannot run them. A proposal is named by
 its full id or a unique prefix of it.
@@ -21050,8 +21050,8 @@ scope and window; with `--days`, once the reports reach back far enough, the
 total and each hazard also say how many the window of the same length before
 it held (`(was 4)`). It reads `/console/mishaps?format=json`; `--json` prints
 that answer as-is, the reports over time and by project included.
-Each memory's line reads "named in 3 reports, surfaced 41 times": the reports
-that named it, and the times it surfaced to agents in the window. All time,
+Each memory's line reads `named in 3 reports, surfaced 41 times`: the reports
+that named it, and the times it reached agents in the window. All time,
 that is the retrieval statistics as of their last rebuild, the count the
 memory's console page shows; with `--days`, it is counted from the event log.
 A report relayed for a subagent ends with who it is for,
@@ -24897,7 +24897,7 @@ writes the status to stderr and nothing to stdout, which a client reads as
 continue too.
 
 Nothing clears a mark through a hook, a flag or an MCP tool: only the owner,
-on the console's Held screen.
+on the console's Held writes screen.
 
 ## Claim notices {#claim-notices}
 
@@ -26395,9 +26395,9 @@ nothing, and their rows say so.
 | Action | Route | Effect |
 |---|---|---|
 | Archive a memory | `POST /console/memories/{id}/archive` | Routes through `lifecycle.Archive`: the memory is stamped invalid and leaves briefings, recall and every index. Its file stays on disk with a line saying when it was archived, its history stays readable here, and **Restore a memory** brings it back. Records `memory.archived` with `by: console`. Returns to the Memories list or the memory's own page `next=` names, its filters kept; any other `next` returns to the plain list. An archived memory is left as it is. |
-| Restore a memory | `POST /console/memories/{id}/restore` | Routes through `lifecycle.Restore`, under the file's lock: an archived memory, or a superseded one that nothing active replaced, comes back into briefings, recall and the indexes, and the line its retirement added to the body comes off. Refused (409), with nothing written, while a memory that replaced it is still active (the answer names that memory when you can read it), and while [Held](#held) holds it: with write screening on, its file is quarantined or the review flagged it, and, whenever the held queue is served, an agent's change to it waits there. An active memory is left as it is. Records `memory.written` with `restored`. Returns to the memory's own page `next=` names, its filters kept. |
-| Confirm a memory's content | `POST /console/held/memories/{id}/confirm` | Only with [write screening](#held) on: **Confirm this content** on a memory's own page, offered while [tool-time rules](#optional-features) are on too for an active memory with a refuse trigger whose content you have not confirmed. `digest=` the fingerprint of the content the page showed. Under the file's lock, stamps the memory owner-confirmed as it reads now (`owner_confirmations.via` `page`) and marks it safe, as **Mark safe** does, so its refuse triggers refuse; records `corpus.confirmed` with `via: page`. Refused (409, nothing recorded) when the memory changed after the page showed it, is no longer active, or is quarantined as changed outside Seamless (**Accept** on Held confirms that). Refused from an agent's process and from a paired device. Returns to the memory's own page `next=` names. |
-| Delete a note | `POST /console/notes/{id}/delete` | What `notes_delete` does, under the file's lock: the note's file and its index rows go for good, and `note.written` records it with `deleted`. A plan's narrative (the note a `plan:<slug>` composition leads with) also needs `narrative=<slug>` for each plan it narrates, the box beside **Delete**; without it the delete is refused (409), since a form posts on its first press without script. Refused too while [Held](#held) holds the note: its file is quarantined, or an agent's change to it waits there. Returns to the Notes list `next=` names, its filters kept. |
+| Restore a memory | `POST /console/memories/{id}/restore` | Routes through `lifecycle.Restore`, under the file's lock: an archived memory, or a superseded one that nothing active replaced, comes back into briefings, recall and the indexes, and the line its retirement added to the body comes off. Refused (409), with nothing written, while a memory that replaced it is still active (the answer names that memory when you can read it), and while [Held writes](#held) holds it: with write screening on, its file is quarantined or the review flagged it, and, whenever the held queue is served, an agent's change to it waits there. An active memory is left as it is. Records `memory.written` with `restored`. Returns to the memory's own page `next=` names, its filters kept. |
+| Confirm a memory's content | `POST /console/held/memories/{id}/confirm` | Only with [write screening](#held) on: **Confirm this content** on a memory's own page, offered while [tool-time rules](#optional-features) are on too for an active memory with a refuse trigger whose content you have not confirmed. `digest=` the fingerprint of the content the page showed. Under the file's lock, stamps the memory owner-confirmed as it reads now (`owner_confirmations.via` `page`) and marks it safe, as **Mark safe** does, so its refuse triggers refuse; records `corpus.confirmed` with `via: page`. Refused (409, nothing recorded) when the memory changed after the page showed it, is no longer active, or is quarantined as changed outside Seamless (**Accept** on Held writes confirms that). Refused from an agent's process and from a paired device. Returns to the memory's own page `next=` names. |
+| Delete a note | `POST /console/notes/{id}/delete` | What `notes_delete` does, under the file's lock: the note's file and its index rows go for good, and `note.written` records it with `deleted`. A plan's narrative (the note a `plan:<slug>` composition leads with) also needs `narrative=<slug>` for each plan it narrates, the box beside **Delete**; without it the delete is refused (409), since a form posts on its first press without script. Refused too while [Held writes](#held) holds the note: its file is quarantined, or an agent's change to it waits there. Returns to the Notes list `next=` names, its filters kept. |
 | Force-release a task claim | `POST /console/tasks/{id}/release` | The owner override, **Release claim** on a task in progress, which asks in the page first on a task's own page, the reading panel, the Tasks list and the Overview's card for a lapsed or claimless claim, since a release cannot be taken back (a lapsed claim's strip on a plan card and Now's loose ends still release at once): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records `task.transition` with `released` and `by: console`. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools. |
 | Mark a task done, drop it, or reopen it | `POST /console/tasks/{id}/status` | **Mark done**, **Drop** (which asks in the page first) or **Reopen** on a task: `to=done`, `dropped` or `open`, through the update `tasks_update status=` makes, so a closed task unblocks the tasks that depend on it, and the last step of a plan closed as done settles the plan as an agent's close does. Records `task.transition` with `by: console`. Refused, naming the holder, while a live claim holds the task: release the claim first. Reopen is for a done or dropped task (one in progress reopens through **Release claim**); a move to the status the task has writes nothing. |
 | Mark a gate as handled | `POST /console/tasks/{id}/gate/clear` | **Mark as handled** on a task whose own gate is open, with an optional one-line `note=`: clears the gate as `tasks_update gate_clear` does, recording the owner as who cleared it and the note. A step's gate clears, and the step goes ahead once nothing else blocks it; a gate closes as done, which unblocks the tasks waiting on it. Records `task.transition` with `gate: cleared` and `by: console`. Refused (409) on a task with no gate, and refused while a live claim holds a gate (a step's gate clears over its holder's claim, which stays), from an agent's process on the peer_auth socket, and from a paired device; a gate already handled writes nothing. |
@@ -26961,7 +26961,7 @@ board**, **Also turn on tool-time rules**, **Also turn on family fences** and,
 under peer_auth, **Also turn on warrants**, each while its feature is off: each
 rides with whichever button you press, and unticked it changes nothing at any
 level. They are features, not part of a level, because they change what your
-agents receive (see [Held](#held)), can do (the [message
+agents receive (see [Held writes](#held)), can do (the [message
 board](#optional-features) carries messages between their sessions; a
 [warrant](#warrants) asks for an action you sign) or can reach ([family
 fences](#family-fences)); once the card is gone, Settings > Features is the way
@@ -27005,13 +27005,13 @@ What each level shows, generated from the console's own registries:
 | **Plans** | shown | shown | shown |
 | **Tasks** | shown | shown | shown |
 | **Sessions** | shown | shown | shown |
-| **Locks** - while the repo_locks feature is on | - | shown | shown |
+| **Repo locks** - while the repo_locks feature is on | - | shown | shown |
 | **Board** - while the message_board feature is on | shown | shown | shown |
 | **Memories** | shown | shown | shown |
 | **Notes** | shown | shown | shown |
 | **Retrieval** | - | - | shown |
 | **Gardener** | shown | shown | shown |
-| **Held** - while the screening feature is on | shown | shown | shown |
+| **Held writes** - while the screening feature is on | shown | shown | shown |
 | **Labs** - while the research feature is on | - | shown | shown |
 | **Trials** - while the research feature is on | - | shown | shown |
 | **System** | - | shown | shown |
@@ -27041,15 +27041,15 @@ What each level shows, generated from the console's own registries:
 | **Overview: the observation window** | - | shown | shown |
 | **Overview: the vitals** | - | shown | shown |
 | **Overview: the projects table and the knowledge rail** | - | shown | shown |
-| **Projects: knowledge reach, the Reach sort and the Reach window** | - | shown | shown |
+| **Projects: reach, the Reach sort and the Reach window** | - | shown | shown |
 | **Projects: the links to the Context screen** | - | - | shown |
-| **Sessions: the Retained filter** | - | shown | shown |
+| **Sessions: the Kept filter** | - | shown | shown |
 | **Sessions: the Sort menu** | - | shown | shown |
 | **Sessions: a session's review signals** | - | shown | shown |
-| **Memories: the Reach and Utility sorts** | - | shown | shown |
-| **Memories: how often each memory surfaced** | - | shown | shown |
-| **Memories: the Never surfaced filter** | - | shown | shown |
-| **Memories: the utility score in the reader** | - | shown | shown |
+| **Memories: the Reach and Asked for sorts** | - | shown | shown |
+| **Memories: how often each memory reached an agent** | - | shown | shown |
+| **Memories: the Never reached filter** | - | shown | shown |
+| **Memories: the asked-for score in the reader** | - | shown | shown |
 | **Gardener: the Type and Source filters** | - | shown | shown |
 | **Gardener: the project-split example** | - | shown | shown |
 | **Gardener: the Hidden forever list** | - | shown | shown |
@@ -27099,7 +27099,7 @@ carries no such header, and neither do the static files.
 
 `GET /console/events` is the SSE stream: every recorded event as one JSON `data:`
 frame, with a ping every 25 seconds. A `retrieval.injected` frame also lists the
-memories it surfaced as `itemIds` (capped at 48), which is what lets a page point
+memories that reached the agent as `itemIds` (capped at 48), which is what lets a page point
 at exactly what reached an agent. `?feed=interactions` opts into the richer
 transport-level rows the Interactions screen consumes. A console tab holds its
 stream only while you can see it: 10 seconds after it goes out of sight (a
@@ -27130,7 +27130,7 @@ the server did not change, and a refresh that changed nothing writes nothing.
 A live refresh changes the page without a word; only a refresh you ask for
 with the pill says **Updated**. Three events also raise a toast that links to
 the screen that acts on them: an agent asking for access (**Access
-requests**), a write held for review (**Held**) and a reported mishap
+requests**), a write held for review (**Held writes**) and a reported mishap
 (**Mishaps**).
 
 ## Momentum {#momentum}
@@ -27219,7 +27219,7 @@ then whether stored knowledge is reaching your agents. Top to bottom:
   - **Waiting on you** (counted): access requests waiting for you (while a
     project is locked or access requests are on), writes held for your
     review (with write screening on, or restricted accounts' proposals),
-    lock declarations waiting for you (with repo locks on), open gates
+    lock declarations waiting for you (with repo locks on), gates
     waiting on you (a step an agent still holds while it waits for your
     answer included: it counts once, as the gate, whatever became of the
     claim), proposed tasks awaiting your approval (with family
@@ -27242,7 +27242,7 @@ then whether stored knowledge is reaching your agents. Top to bottom:
     reload. Access requests, held writes, proposed tasks and warrants are
     decided on their own pages (an approval or a signature is a passkey
     ceremony; a held write and a proposed task are read first).
-  - **Waiting on others** (not counted): the open gates that wait on
+  - **Waiting on others** (not counted): the gates that wait on
     someone else, named, as one line. It opens the gate, where you can still
     mark it as handled yourself, or the Tasks list's **Waiting on others**
     when there are several.
@@ -27280,19 +27280,19 @@ then whether stored knowledge is reaching your agents. Top to bottom:
 - **Vitals** (Standard and up) - see below - closed by the health line.
 - **Recently active projects** (Standard and up) - the top projects by recent
   activity, drawn from the same batched query the Projects board uses, so a
-  row here reconciles with a row there exactly, beside the most reused
-  knowledge.
+  row here reconciles with a row there exactly, beside the
+  knowledge that reached agents most.
 - **Knowledge sky** - a star chart of every active memory, with no cap,
   below the projects. **Fold** puts it away; this browser remembers, and a
   folded sky stays folded on every visit. Each
   project (and the global scope) owns a wedge sized by its share of memories,
-  largest first. Distance from the center is when the memory last surfaced to an
+  largest first. Distance from the center is when the memory last reached an
   agent: the core holds the last 24 hours, rings mark 7 days and the staleness
   horizon, `gardener.staleness_days` (90 days by default; the same fresh and
-  stale lines the memory reader's "since surfaced" chip uses), and
-  the rim belt holds memories that have never surfaced. Color is kind; size is
-  demand (the query-gated utility score, so a big star is one agents pull, not
-  one the briefing merely shows). Hollow stars have never surfaced, a ring marks
+  stale lines the memory reader's "since reached" chip uses), and
+  the rim belt holds memories that have never reached an agent. Color is kind; size is
+  how much agents ask for it (the query-gated utility score, so a big star is one agents ask for, not
+  one the briefing merely shows). Hollow stars have never reached an agent, a ring marks
   a starred memory, spikes mark one written today, and today's stars twinkle as
   the chart appears.
   Beside the chart, a readout states the same picture as text: each ring's
@@ -27324,11 +27324,11 @@ working here, whether semantic recall is on, when the last briefing went out,
 a warning while there is no backup or the newest is older than a week, and the
 version.
 
-The four judged vitals (memory reach, knowledge continuity, context
-injections, sessions reached) are drill-down links carrying the selected
-window: reach, injections, and sessions reached land on the Retrieval screen
+The four judged vitals (memory reach, knowledge kept, times
+reached, sessions reached) are drill-down links carrying the selected
+window: reach, times reached, and sessions reached land on the Retrieval screen
 whose hero and delivery funnel are the same numbers over the same report, and
-continuity lands on the Sessions list filtered to `?retained=no` - the
+knowledge kept lands on the Sessions list filtered to `?retained=no` - the
 sessions that kept nothing. An empty-state card stays linked, because the
 destination explains why there is nothing. Below Advanced, where Retrieval is
 not in the sidebar, the three Retrieval vitals are plain cards.
@@ -28018,7 +28018,7 @@ the Activity view, Recent puts starred projects first, then those with a live
 agent, then the most recent.
 
 The global (`""`) scope is not a project, so no view lists it. It is one line
-under the summary tiles, "Shared context: N memories, N notes, reach N%"
+under the summary tiles, "Global scope: N memories, N notes, reach N%"
 (without the reach at Basic). At Advanced, where the [Context](#context)
 screen is offered, the line links to it and the header has a **Context**
 button; below Advanced the line is plain text and the button is not drawn.
@@ -28127,7 +28127,7 @@ from **idle** (active but gone quiet past it, awaiting the reaper) from
 filterable by retention (`?retained=yes|no`): whether the session left a
 durable artifact behind - non-empty findings, or a written memory, note, or
 recorded trial, the same covered-ness test the coverage numbers apply. The
-Overview's continuity vital links straight to `?retained=no`, so its click
+Overview's Knowledge kept vital links straight to `?retained=no`, so its click
 answers "which sessions dropped knowledge".
 
 A row is titled by what the session is doing: the task it holds with a live
@@ -28266,13 +28266,13 @@ newest report the page drew, so one that arrives while you read stays new.
   drawn and the rest counted under them; a bar opens that project's reports.
 - **By type** - a bar per type in its hazard's color; a bar opens its reports.
 - **Memories that did not prevent it** - every memory the reports named, how
-  many reports named it, and how many times it surfaced to agents in the
+  many reports named it, and how many times it reached agents in the
   window (all time from the retrieval statistics as of their last rebuild; a
   narrower window from the event log). A verdict reads the two together:
-  **Seen, not heeded** when it surfaced five times or more per report naming
+  **Seen, not heeded** when it reached agents five times or more per report naming
   it (a [tool-time trigger](/reference/hooks/#tool-time-rules) puts it in front
   of the agent at the command itself), **Not reaching agents** when it
-  surfaced fewer times than the reports that named it. The eight most named
+  reached agents fewer times than the reports that named it. The eight most named
   show, the rest fold away; each count opens the reports that named it.
 
 ### Reports
@@ -28384,11 +28384,11 @@ Every item reads the same way:
   agent.
 - **The body** in one reading column, and **a context column** beside it,
   which moves under the body on a narrow screen:
-  - a memory: **In use** (how often it surfaced, how long ago, its utility
-    score, the sessions it surfaced to), what replaced it and what it
+  - a memory: **Reached agents** (how often it reached an agent, how long ago, its asked-for
+    score, the sessions it reached), what replaced it and what it
     replaces, up to five more of its kind in its project with a link to all,
     and its file path. Once a [mishap report](#mishaps) has named the
-    memory, **In use** opens with how many have ("named in 3 mishap
+    memory, **Reached agents** opens with how many have ("named in 3 mishap
     reports", the Mishaps page's count for it), with no band and no change,
     and opens those reports;
   - a note: **On this page** (its h2 and h3 headings as links, once there are
@@ -28405,18 +28405,18 @@ Every item reads the same way:
 
 While [tool-time rules](#optional-features) are on, a memory's facts also
 show its triggers (`Bash: make\s+install (refuse)`, or `trigger 2: skipped`
-with the reason in its tooltip), and its **In use** card says how many times
+with the reason in its tooltip), and its **Reached agents** card says how many times
 they matched ("matched 3 times"). With [write screening](#held) on too, an
 active memory with a refuse trigger whose content you have not confirmed
 offers **Confirm this content** beside **Edit in editor**, after an in-page
 confirm: a refuse trigger stops a command only on content you confirmed, and
-an agent's change to such a memory waits on [Held](#held), whose release
+an agent's change to such a memory waits on [Held writes](#held), whose release
 confirms it. This is for a memory with nothing held for it - one changed
 before those changes were held. It confirms the memory as the page shows it,
 and refuses if it changed since.
 
 An archived or superseded memory keeps its banner and **Restore** at the top
-of the page, and a note [Held](#held) keeps says so there. A locked project's
+of the page, and a note [Held writes](#held) keeps says so there. A locked project's
 item answers as it always did, and its items are absent from every other
 item's place. `?format=json`, `?peek=1` and `?reader=1` answer as before.
 
@@ -28432,7 +28432,7 @@ each heading saying how many matches it holds. Days are counted in the
 daemon's time zone, as the [Diary](#diary) counts them. The list draws 50 rows
 at a time, and **Show 50 more** adds the next rows in place, without reloading
 the page; the address keeps how many are shown (`?show=`). The other sorts,
-**Name**, **Reach** (how often a memory surfaced), **Utility** and
+**Name**, **Reach** (how often a memory reached an agent), **Asked for** and
 **Starred**, draw the matches as one group in that order, 50 at a time. With a
 project chosen in the switcher, the list is the whole project, grouped by kind
 in the canonical order, each kind's heading with the one line that says what
@@ -28440,11 +28440,11 @@ that kind holds, and each kind in the sort's order.
 
 A row is one link: the kind as a colored word, the name in mono, the
 description on one line, the project (on the All projects list only), how long
-since it changed, and, from the Standard level, "surfaced 43×" or "never
-surfaced". A memory written by a restricted local account says so on its row.
+since it changed, and, from the Standard level, "reached 43×" or "never
+reached". A memory written by a restricted local account says so on its row.
 
 The bar holds the project switcher, the text filter (`/` focuses it),
-**Starred**, **Never surfaced** (memories that have never reached an agent's
+**Starred**, **Never reached** (memories that have never reached an agent's
 context, from the Standard level), **Going stale** (memories with no update
 and no read, that reached no agent, within the staleness horizon: the
 knowledge sky's going-stale count; drawn while there is one), **Sort**, and
@@ -28492,17 +28492,17 @@ memory's page return to that page with the list's state kept. `?format=json`
 answers every match, unpaged, in project and kind groups with the archived and
 superseded ones beside them, whatever the page draws.
 
-What reaches an agent's context is **surfaced** here, the word the Overview
-and the knowledge sky use: a row reads "surfaced 43×" or "never surfaced", and
-a memory's page leads with how long since it last surfaced, or says it never
+What reaches an agent's context has **reached** it here, the word the Overview
+and the knowledge sky use: a row reads "reached 43×" or "never reached", and
+a memory's page leads with how long since it last reached an agent, or says it never
 has. A kind's tooltip, on a row or a chip, is the same one-line meaning its
 group heading shows in a project's list.
 
 A memory's [own page](#item-page) renders the body uncapped (through the
 markdown layer, with raw HTML disabled and a sanitizer on the output), the
 metadata (kind, project, tags, timestamps, the session that produced it), how
-often it surfaced and was read, the sessions it surfaced to, its
-[utility score](/concepts/recall/#the-utility-nudge) with the per-signal
+often it reached an agent and was read, the sessions it reached, its
+[asked-for score](/concepts/recall/#the-utility-nudge) with the per-signal
 demand breakdown behind it, the `vscode://` link straight to the file, and its
 supersession neighbors in **both** directions: what replaced it, and what it
 replaced. Its actions are the **star**, the flag that pins it into briefings
@@ -28511,7 +28511,7 @@ happens: the memory leaves briefings and recall, its history stays readable,
 and it can be restored. An archived or superseded memory says so in a banner
 at the top of the page, and the banner carries **Restore**, unless a memory
 that replaced it is still active, which the banner links instead, or
-[Held](#held) holds it, which the banner says.
+[Held writes](#held) holds it, which the banner says.
 
 `j` and `k` move a focus ring through the rows, `Enter` opens the focused
 memory's page, `/` focuses the filter and `p` opens the switcher. A memory
@@ -28574,7 +28574,7 @@ their status, its tags (the ones software adds fold behind a **+N** chip),
 its length and reading time, its source URL, and the file path with an
 editor link. Its actions are the **star** and **Delete**. Delete asks in the
 page first and removes the note for good. A note that is a plan's narrative
-says so, and also needs the box beside Delete ticked; while [Held](#held)
+says so, and also needs the box beside Delete ticked; while [Held writes](#held)
 holds the note, the page says why instead.
 
 `j` and `k` move a focus ring through the rows, `Enter` opens the focused
@@ -28599,7 +28599,7 @@ under the bar jump to them:
   steps included whatever **Plan steps too** says. A proposed step already in
   progress (one whose content changed after its approval) stays with the
   steps in progress; its own page still shows it for approval.
-- **In progress**: held by a live claim.
+- **In progress**: claimed by an agent.
 - **Ready**: the first 10 in the sort's order, then "N more ready - show
   them", which draws every one (`?ready=all`).
 - **Blocked**: waiting on unfinished work, a step that only your own gates
@@ -28699,7 +28699,7 @@ the project workspace and Plans:
 | Word | Means |
 |---|---|
 | **ready** | Open, with nothing unfinished before it: an agent can claim it now. |
-| **in progress** | Held by a live claim. |
+| **in progress** | Claimed by an agent session. |
 | **blocked** | Open, waiting on unfinished work before it. |
 | **waiting on** *who* | A gate, or a step an open gate holds - its own, or a gate it depends on - named by who must act (`waiting on owner`). |
 | **claim lapsed** | In progress, but its holder's lease ran out: any agent can claim it. |
@@ -28738,7 +28738,7 @@ Opening a plan or a session
 that lives in a locked project takes you to that project's unlock page, which
 says the item is there and links back once you unlock it.
 
-## Locks {#locks}
+## Repo locks {#locks}
 
 `/console/locks`, `/console/locks/{id}`
 
@@ -29132,13 +29132,13 @@ Reachable from the Projects board.
 
 The circulation report: is stored knowledge actually reaching agents, and at
 what cost? The hero pairs the **reach ring** (distinct active memories that
-surfaced, over all active memories) with the window's volume and cost -
-injections, sessions reached, and **estimated tokens injected**. Everything
+reached an agent, over all active memories) with the window's volume and cost -
+times reached, sessions reached, and **estimated tokens that reached agents**. Everything
 follows the selectable observation window except where a panel says otherwise.
 
 Five zones below it:
 
-1. **Delivery path** - the funnel as a flow: injections → distinct memories →
+1. **Delivery path** - the funnel as a flow: times reached → distinct memories →
    sessions reached, ending in the knowledge-base coverage meter (how many
    active memories are still waiting to surface).
 2. **Circulation pattern** - the injection trend chart and the traffic-by-kind
@@ -29155,26 +29155,26 @@ Five zones below it:
    to that proposal: **proposal waiting**. The staleness pass never proposes
    archiving a constraint, a stage, or a memory another memory links to, so
    such a row can stand without one.
-5. **Loop health** - push versus pull: is what briefings push also what agents
-   pull? **Demand rate** is the share of briefed memories that were also pulled
-   by a query; **waste share** is the share of injected tokens spent on memories
-   with no query-gated demand, judged against a fixed trailing 30 days whatever
+5. **Loop health** - handed versus asked for: is what briefings hand over also what agents
+   ask for? **Asked-for rate** is the share of briefed memories that an agent also asked for
+   (a recall hit, a prompt match or a read); **waste share** is the share of the tokens handed to agents that went to memories
+   no agent asked for, judged against a fixed trailing 30 days whatever
    the window. Two miss stats sit side by side and measure different paths:
    the **recall-miss rate** is ambient - prompts that matched no memory on the
    [`<seam-recall>` path](/concepts/recall/#the-recall-triad) - while **agent
    search misses** are deliberate `recall` calls that found nothing; recurring
    ones feed the gardener's
    [memory-wanted pass](/concepts/gardener/#what-it-looks-for). **Funnel by
-   surface** splits the read-after-inject funnel by injection surface -
+   surface** splits the funnel of what was read after it reached the agent by surface -
    session-start briefings versus subagent-start child injections - each with
-   its injections, distinct memories, and the share pulled by a query-gated
+   its times reached, distinct memories, and the share read by a query-gated
    read within the following 24 hours. The zone closes
    with the **dead weight** panel: memories briefings kept injecting without a
    single recall hit, prompt match, or read in 30 days (constraints and stages
    exempt as pinned-by-design) - the evidence behind the gardener's dead-weight
    archive proposals. Its rows link to a waiting proposal the same way.
 
-Reachable from the Overview's reach, injections and sessions-reached vitals
+Reachable from the Overview's reach, times-reached and sessions-reached vitals
 and its going-stale card, at Advanced.
 
 ## Gardener
@@ -29193,7 +29193,7 @@ opens a task; nothing is written until someone writes the memory. A
 [tool-time rules](/reference/hooks/#tool-time-rules) are on, under Errors &
 gaps) shows the memory agents' mishap reports keep naming, the trigger
 pattern the chat model drafted and what it catches, how often the memory was
-named and surfaced in the window, the reports, and each command they quote
+named and reached an agent in the window, the reports, and each command they quote
 with whether the pattern matches it; applying adds the trigger with mode
 `warn`, and Undo removes it.
 
@@ -29239,7 +29239,7 @@ the last pass ran and when the next one is due, each check a pass skips and why
 (dedup with no embeddings, digest and mishap-trigger with no chat model, a pass
 the config turns off), and any check that failed. The mishap-trigger check
 exists only while tool-time rules are on, so with them off it is neither run
-nor listed. An empty queue reads "The garden is tidy" only
+nor listed. An empty queue reads "Nothing to review: the garden is tidy" only
 after a pass that ran every check; otherwise it says what did not run. **Run a
 pass now** starts the passes without waiting for the next one; it is refused
 while a pass runs. With `gardener.enabled: false` the line reads "Suggestions
@@ -29291,7 +29291,7 @@ themselves: one already waiting, or one you undid, stays for you.
 
 See [The gardener](/concepts/gardener/) for what each proposal type means.
 
-## Held {#held}
+## Held writes {#held}
 
 `/console/held` - while [write screening](/guides/write-screening/) is on, at
 every level (whoever turns it on must reach what it holds).
@@ -29705,15 +29705,15 @@ agent never sees a tool for a screen you switched off.
 shows. On, every agent write to a memory or note
 is screened, the suspicious ones - and any change to a binding rule by a
 session that read outside text, and any supersede or delete of a constraint -
-wait on the [Held](#held) screen instead of landing, and briefing and recall
+wait on the [Held writes](#held) screen instead of landing, and briefing and recall
 lines carry owner-confirmed or agent-written marks. Its row's chip counts
 the writes waiting; turning it off stops screening new writes and releases
 none of them. With restricted local accounts configured, the row's hint says the
-Held screen stays for their proposals and only its screening parts go. The
+Held writes screen stays for their proposals and only its screening parts go. The
 [write screening guide](/guides/write-screening/) has the screens, the reasons
 and the events.
 
-**Repo locks** owns the [Locks](#locks) screen, the `locks_list`,
+**Repo locks** owns the [Repo locks](#locks) screen, the `locks_list`,
 `locks_declare`, `locks_acquire` and `locks_release` MCP tools, and `seam
 lock`: [locks on a repository's refs](/concepts/repo-locks/) that agents
 declare once and hold while they land changes. Turning it off deletes no lock
@@ -29743,7 +29743,7 @@ patterns over the Bash commands agents run. While it is on, Claude Code's
 command against them and shows the agent the memory a command matched
 (warn), or refuses the command when the memory's trigger says refuse and the
 owner confirmed the memory, which takes write screening on too (an agent's
-write that leaves a refuse trigger waits on [Held](#held), and a memory's page
+write that leaves a refuse trigger waits on [Held writes](#held), and a memory's page
 offers **Confirm this content**). It owns the `triggers` argument of `memory_write`
 and `memory_edit`, a memory's triggers on its [own page](#item-page), and the
 hook itself, which `seamlessd install-hooks` writes only while the feature is
@@ -30235,7 +30235,7 @@ See [Configuration](/reference/configuration/) for what each knob does, and
 
 What a Recent-activity or timeline row links to: a compact event review workspace
 with the event's agent/session attribution, verbatim injected or transport
-content, surfaced memories resolved to their live index entries (or flagged
+content, the memories that reached the agent resolved to their live index entries (or flagged
 missing), remaining payload fields, and raw JSON (the last two at the Advanced
 level; `?format=json` always carries them). The Interactions inspector
 uses the same content model in a side pane; opening the full page adds context
@@ -30778,7 +30778,7 @@ scope](/concepts/projects/).
 internal error still returns success. The cost is that failure is silent.
 
 **Finding** - what a Seamless session learned, passed to `session_end` and
-surfaced in later briefings. Not a memory: a finding is what *happened*, a
+shown in later briefings. Not a memory: a finding is what *happened*, a
 memory is what is *true*.
 
 **FTS5** - SQLite's built-in full-text search engine, the keyword half of
@@ -30803,7 +30803,7 @@ scope at all is refused rather than defaulted here (see *fail closed*).
 one that failed a screen, a change to a binding rule from a session that read
 outside text, or a supersede, delete or demotion of a constraint. It waits in a
 queue in the database, never under `memory/` or `notes/`, until you release or
-discard it on the console's **Held** screen. The agent is told it is held.
+discard it on the console's **Held writes** screen. The agent is told it is held.
 
 **Host lock** - a Seamless *repo lock*'s kind for one machine instead of one
 repository: `HOST example-host gate`, declared once per machine and name, with
@@ -30975,11 +30975,98 @@ encoded blobs and unlisted links, and keeps the suspicious ones as *held
 writes* for you to release. Off by default. See [Screen writes and hold the
 suspicious ones](/guides/write-screening/).
 
+## Words the console uses {#console-words}
+
+The console says one name for each of these ideas, on every screen, and a
+label that says one opens its sentence on a click, a tap or keyboard focus.
+This section is generated from the console's own table
+(`internal/console/words.go`), which also draws those hints and feeds the test
+that keeps an earlier name out of a label. Only labels follow it: JSON keys,
+routes, event kinds, MCP tool names and the CLI's words stay as they are.
+
+### Reached {#word-reached}
+
+A memory reached an agent when Seamless put it in front of the agent: in the briefing at a session's start, beside a prompt it matched, or in a recall answer.
+
+On screen: "reached 84×", "never reached an agent", "last reached 13m ago".
+
+Earlier names, which labels no longer say: surfaced, injected, delivered, placements, reused, in use.
+
+### Reach {#word-reach}
+
+The share of active memories that reached an agent in the window the page shows.
+
+On screen: "Memory reach 31%", "31% reach".
+
+Earlier names, which labels no longer say: context reach, knowledge reach, shared context.
+
+### Asked for {#word-asked-for}
+
+An agent's own words brought the memory up: a recall found it, a prompt matched it, or the agent read it. A briefing hands memories over unasked.
+
+On screen: "asked for 12 times", "reached, never asked for".
+
+Earlier names, which labels no longer say: pulled, uses, utility, demand.
+
+### Kept {#word-kept}
+
+A session kept knowledge when it left something durable behind: a finding, a memory, a note or a trial.
+
+On screen: "51 of 58 sessions kept knowledge", "kept nothing".
+
+Earlier names, which labels no longer say: knowledge continuity, retained.
+
+### Claimed by {#word-claimed-by}
+
+The agent session that has the task. Nobody else can take it until the session releases the claim, finishes the task, ends, or lets the claim lapse.
+
+On screen: "claimed by cc/7c31a9e2".
+
+Earlier names, which labels no longer say: held by, holds this task.
+
+### Claim lapsed {#word-claim-lapsed}
+
+The claim's lease ran out with the task unfinished, so nobody is on it: any agent can claim it again.
+
+On screen: "claim lapsed, was cc/7c31a9e2".
+
+Earlier names, which labels no longer say: went stale, stale claim, lapsed claim.
+
+### Waits on you {#word-waits-on-you}
+
+A gate: the task waits on a person to do something outside Seamless, and no agent can move it until the gate is marked as handled. Needs you, on the Overview, lists what waits on you.
+
+On screen: "3 gates wait on you", "waits on the owner: sign the release".
+
+Earlier names, which labels no longer say: open gates, a gate is open.
+
+### Held writes {#word-held-writes}
+
+Writes that write screening kept out of what agents read, until you release or discard each one. A held write is not a locked project, so it carries no padlock.
+
+On screen: "Held writes", "2 writes held for your review".
+
+Earlier names, which labels no longer say: Held (the screen's bare name).
+
+### Repo locks {#word-repo-locks}
+
+Locks on a repository's refs that agents take in turn, so one session lands at a time. A repo lock is not a locked project.
+
+On screen: "Repo locks".
+
+Earlier names, which labels no longer say: Locks (the screen's bare name).
+
+### Locked project {#word-locked-project}
+
+A project closed to every agent until you approve its access. It is the only thing a padlock marks.
+
+On screen: "a locked project".
+
 ## Four distinctions worth getting right
 
 **Memory vs. note vs. finding.** A *memory* is what is true (injected into
 briefings). A *note* is what you produced (found by searching). A *finding* is
-what a session learned (surfaced as recent activity). The test for the first
+what a session learned (shown as recent activity). The test for the first
 two: would a future agent need this injected before it starts? Then it is a
 memory.
 

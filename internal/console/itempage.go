@@ -327,7 +327,7 @@ func memoryListWords(l store.MemoryList, n int) string {
 	}
 	b.WriteString(memoryNoun(l.Kind, n))
 	if l.Never {
-		b.WriteString(" never surfaced")
+		b.WriteString(" that never reached an agent")
 	}
 	b.WriteString(scopeWords(l.Project, l.ByProject, "shared globally"))
 	b.WriteString(queryWords(l.Query))

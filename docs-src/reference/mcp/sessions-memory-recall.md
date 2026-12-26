@@ -224,7 +224,7 @@ missing memory.
 
 It degrades rather than fails: if the embedding provider is unreachable, recall
 falls back to keyword-only results instead of erroring. A local misconfiguration
-is surfaced instead of hidden - the two cases are deliberately not treated alike.
+is reported instead of hidden - the two cases are deliberately not treated alike.
 
 ## Results and failures
 

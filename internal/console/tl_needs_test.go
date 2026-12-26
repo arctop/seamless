@@ -35,7 +35,7 @@ func tlNeedCards(t *testing.T, mux *http.ServeMux) map[string]attnCard {
 }
 
 // tlBadgeRe is the sidebar's Tasks badge.
-var tlBadgeRe = regexp.MustCompile(`title="Gates waiting on you, lapsed claims, tasks in progress with no claim and proposed tasks awaiting your approval">(\d+)<`)
+var tlBadgeRe = regexp.MustCompile(`title="Gates waiting on you, claims that lapsed, tasks in progress with no claim and proposed tasks awaiting your approval">(\d+)<`)
 
 // tlNeedsMatch checks the Tasks list's Needs you against the needs model on
 // mux: as many of each kind as the Overview's item counts (gates on the
@@ -219,7 +219,7 @@ func tlReviewStatesInTheirGroups(t *testing.T, mux *http.ServeMux, fx demokit.Re
 	require.Contains(t, lapsed, ">claim lapsed ")
 	require.Contains(t, lapsed, `data-task-act="release"`)
 	claimless := in("needs", item(demokit.ReviewTaskClaimless).IDs[0])
-	require.Contains(t, claimless, "in progress, but nobody holds a claim")
+	require.Contains(t, claimless, "in progress, but nobody has claimed it")
 	require.Contains(t, claimless, `data-task-act="done"`)
 	blocked := item(demokit.ReviewTaskBlocked)
 	require.Contains(t, in("blocked", blocked.IDs[0]), `data-first-blocker="`+blocked.IDs[1]+`"`)

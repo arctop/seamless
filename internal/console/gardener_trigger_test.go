@@ -57,13 +57,13 @@ func TestMtGardenerReader_AddTriggerCard(t *testing.T) {
 	require.NotContains(t, reader, ">refuse<")
 	require.Contains(t, reader, "catches make install on any host")
 	require.Contains(t, reader, "Drafted by example-model.")
-	require.Contains(t, reader, "Named in 3 mishap reports in the last 30 days; briefings and recall surfaced it 12 times in that time.")
+	require.Contains(t, reader, "Named in 3 mishap reports in the last 30 days; it reached an agent 12 times in that time.")
 	require.Contains(t, reader, "2026-11-30 &middot; example-ops &middot; shell-trap: ran `make install` on the shared host")
 	require.Contains(t, reader, "2026-11-20 &middot; example-ops &middot; live-state: the live daemon was replaced",
 		"a report whose text does not open with its type is led by it")
 	require.Contains(t, reader, "make install &middot; matches")
 	require.Contains(t, reader, "make test &middot; does not match")
-	require.Contains(t, reader, "Agents&#39; mishap reports named this memory 3 times in the last 30 days, though briefings and recall surfaced it 12 times in that time.")
+	require.Contains(t, reader, "Agents&#39; mishap reports named this memory 3 times in the last 30 days, though it reached an agent 12 times in that time.")
 	require.Contains(t, reader, "Adds the trigger with mode warn")
 	require.NotContains(t, reader, "data-confirm=", "undoable: no confirm")
 

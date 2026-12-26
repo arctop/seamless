@@ -171,9 +171,9 @@ func TestBdAttentionMeansWaitingOnYouOrStuck(t *testing.T) {
 
 	body := getHTMLBody(t, mux, "/console/projects?group=flat")
 	for _, want := range []string{
-		`data-need="claim-lapsed" title="In progress, but its holder&#39;s lease ran out: any agent can claim it">1 lapsed claim</span>`,
+		`data-need="claim-lapsed" title="In progress, but its holder&#39;s lease ran out: any agent can claim it">1 claim lapsed</span>`,
 		`data-need="unclaimed" title="Marked in progress without a claim: any agent can claim it">1 unclaimed task</span>`,
-		`data-need="gate" title="Waits on a person, or an event outside Seamless">1 open gate</span>`,
+		`data-need="gate" title="Waits on a person, or an event outside Seamless">1 gate waiting</span>`,
 		`data-need="approval" title="A captured plan, presented and awaiting your approval">1 plan awaiting approval</span>`,
 		`<span class="project-state danger" data-need="claim-lapsed"`,
 		`<article id="p-p-gate" class="project-row row-link attention" data-href="/console/projects/p-gate">`,
@@ -185,7 +185,7 @@ func TestBdAttentionMeansWaitingOnYouOrStuck(t *testing.T) {
 	seqRow := body[strings.Index(body, `id="p-p-sequenced"`):]
 	seqRow = seqRow[:strings.Index(seqRow, "</article>")]
 	require.NotContains(t, seqRow, "data-need=", "a sequenced project carries no attention badge")
-	require.Contains(t, seqRow, `<span data-word="in-progress" title="Held by a live claim">1 in progress</span>`)
+	require.Contains(t, seqRow, `<span data-word="in-progress" title="Claimed by an agent">1 in progress</span>`)
 	require.Contains(t, seqRow, `>2 blocked</span>`)
 }
 
@@ -350,7 +350,7 @@ func TestBdRowsLeadWithWork(t *testing.T) {
 	tiles := body[strings.Index(body, `class="project-summary-grid"`):]
 	tiles = tiles[:strings.Index(tiles, "</section>")]
 	var order []int
-	for _, label := range []string{"<span>Agents live</span>", "<span>Open tasks</span>", "<span>Plans moving</span>", "<span>Knowledge base</span>", "<span>Knowledge reach</span>"} {
+	for _, label := range []string{"<span>Agents live</span>", "<span>Open tasks</span>", "<span>Plans moving</span>", "<span>Knowledge base</span>", "<span>Memory reach</span>"} {
 		at := strings.Index(tiles, label)
 		require.NotEqual(t, -1, at, label)
 		order = append(order, at)
@@ -438,5 +438,5 @@ func TestBdLockedProjectKeepsToCounts(t *testing.T) {
 	require.Contains(t, html, "4 in locked projects</small>")
 	require.Equal(t, data.Memories-data.LockedMemories, data.Active, "the reach reads every memory outside locked projects")
 	require.Contains(t, html, "active memories (1 in locked projects)")
-	require.Contains(t, html, "surfaced outside locked projects")
+	require.Contains(t, html, "reached an agent outside locked projects")
 }

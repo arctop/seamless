@@ -289,14 +289,14 @@ config file is not the last word, and it exists so you can tune what agents get
 injected while they are running. See
 [Configuration](/reference/configuration/).
 
-## A tool is missing, or a console screen says it is switched off
+## A tool is missing, or a console screen says it is off {#a-tool-is-missing-or-a-console-screen-says-it-is-switched-off}
 
 **What is happening.** It belongs to an
 [optional feature](/reference/console/#optional-features), and optional features
 ship **off**. Nothing is broken and nothing was deleted - the feature's data is
 untouched, and every surface returns the moment it is switched back on. Tools
 and whole screens belong to research (the Labs and Trials screens, the trials
-search scope, and `lab_open`, `trial_record`, `trial_query`); the Locks
+search scope, and `lab_open`, `trial_record`, `trial_query`); the Repo locks
 screen, the `locks_*` tools and `seam lock` belong to repo locks; the Diary
 screen, with its Open in Diary link on a Sessions day view, belongs to the
 Diary; and the Board screen, the `board_*` tools and `seam board` belong to
