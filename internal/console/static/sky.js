@@ -497,6 +497,14 @@
       wrap.appendChild(node('p', 'sky-results-empty', 'Nothing in the sky matches. Try fewer words or another filter.'));
       return wrap;
     }
+    var all = staleListHref();
+    if (all) {
+      var open = node('a', 'sky-results-open', (listed.length > 1 ? 'All ' + count(listed.length) : 'This one') + ' in Memories');
+      open.href = all;
+      open.setAttribute('data-sky-list', '');
+      open.appendChild(icon('arrow-right'));
+      wrap.appendChild(open);
+    }
     var rows = node('div', 'sky-rows');
     rows.setAttribute('role', 'list');
     listed.slice(0, LIST_MAX).forEach(function (s, i) {
@@ -516,9 +524,20 @@
     });
     wrap.appendChild(rows);
     if (listed.length > LIST_MAX) {
-      wrap.appendChild(node('p', 'sky-results-more', count(listed.length - LIST_MAX) + ' more not listed; narrow with a search, a ring, or a kind.'));
+      wrap.appendChild(node('p', 'sky-results-more', count(listed.length - LIST_MAX) + ' more not listed; ' + (all ? 'Memories lists them all, or ' : '') + 'narrow with a search, a ring, or a kind.'));
     }
     return wrap;
+  }
+
+  // Memories has the going-stale filter too (?stale=1) and lists what this
+  // list cuts off. The link carries the project and the one kind chosen; a
+  // ring, a search or several kinds are the sky's alone: no link then.
+  function staleListHref() {
+    if (!state.stale || state.band >= 0 || state.q.trim() || state.kinds.length > 1) return '';
+    var qs = 'stale=1';
+    if (state.scope !== null) qs += '&project=' + encodeURIComponent(state.scope || 'global');
+    if (state.kinds.length) qs += '&kind=' + encodeURIComponent(state.kinds[0]);
+    return '/console/memories?' + qs;
   }
 
   function cssString(v) { return String(v).replace(/["\\]/g, '\\$&').replace(/[\n\r\f]/g, ' '); }

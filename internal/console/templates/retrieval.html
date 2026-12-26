@@ -276,9 +276,9 @@
       </div>
     </article>
 
-    <article class="retrieval-panel retrieval-deadweight-panel{{if not .DeadWeight}} healthy{{end}}">
+    <article class="retrieval-panel retrieval-deadweight-panel{{if not .DeadWeight}} quiet{{end}}">
       <header class="retrieval-panel-head">
-        <span class="retrieval-panel-icon {{if .DeadWeight}}warn{{else}}ok{{end}}">{{if .DeadWeight}}{{icon "triangle-alert"}}{{else}}{{icon "check"}}{{end}}</span>
+        <span class="retrieval-panel-icon{{if .DeadWeight}} warn{{end}}">{{if .DeadWeight}}{{icon "triangle-alert"}}{{else}}{{icon "check"}}{{end}}</span>
         <div><span>Exposure without demand</span><h3>{{if .DeadWeight}}Dead weight{{else}}No dead weight{{end}}</h3></div>
         <small>{{if .DeadWeight}}{{len .DeadWeight}} memor{{if eq (len .DeadWeight) 1}}y{{else}}ies{{end}} &middot; gardener proposes, you dispose{{else}}every briefed memory earned demand{{end}}</small>
       </header>
@@ -294,7 +294,7 @@
         {{end}}
       </div>
       {{else}}
-      <div class="retrieval-healthy-state"><span class="retrieval-healthy-mark">{{icon "check"}}</span><strong>Everything briefings push has been pulled.</strong><p>No memory surfaced in this window went 30 days without a recall hit, prompt match, or read.</p></div>
+      <p class="retrieval-quiet"><strong>Everything briefings push has been pulled.</strong> No memory surfaced in this window went 30 days without a recall hit, prompt match, or read.</p>
       {{end}}
     </article>
   </section>

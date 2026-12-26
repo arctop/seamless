@@ -702,8 +702,11 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 
 	visible := filterCards(all, typeFilter, srcFilter)
 	groups, sections := buildQueue(visible, gardenerQS(typeFilter, srcFilter))
+	// The head counts the queue, whatever the filters show of it: under
+	// "Asked by you" with nothing asked it read "0 pending, 0 background"
+	// while every proposal waited. The rail's sections count what is shown.
 	requested := 0
-	for _, c := range visible {
+	for _, c := range all {
 		if c.Source == "request" {
 			requested++
 		}
@@ -718,9 +721,9 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 		Recent:          recent,
 		Decided:         decided,
 		Hidden:          s.hiddenPatterns(ctx),
-		PendingCount:    len(visible),
+		PendingCount:    len(all),
 		RequestedCount:  requested,
-		BackgroundCount: len(visible) - requested,
+		BackgroundCount: len(all) - requested,
 		TotalPending:    len(all),
 		CanAct:          s.cfg.Gardener != nil,
 		CanRequest:      s.cfg.Gardener != nil && s.cfg.Gardener.CanRequest(),

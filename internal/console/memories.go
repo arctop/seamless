@@ -103,6 +103,7 @@ type memoriesData struct {
 	Project    string `json:"project,omitempty"`
 	Fav        bool   `json:"fav,omitempty"`
 	Surfaced   string `json:"surfaced,omitempty"`
+	Stale      bool   `json:"stale,omitempty"`
 	CanArchive bool   `json:"-"`
 	// View is the list's own state: which memories it lists and how many
 	// rows it draws. RetiredTotal is every archived and superseded memory
@@ -117,6 +118,7 @@ type memoriesData struct {
 	KindChips  []libLink `json:"-"`
 	NeverLink  libLink   `json:"-"`
 	StatusLink libLink   `json:"-"`
+	StaleLink  libLink   `json:"-"` // the Going stale toggle (memoryView.Stale)
 	libView    `json:"-"`
 	// Item is a memory's own page (itempage.go): set, the screen draws it
 	// instead of the list. HTML only.
@@ -131,6 +133,9 @@ type memoryView struct {
 	Inactive bool
 	// Show is the rows to draw, 0 for memoryPageSize.
 	Show int
+	// Stale keeps only the memories going stale (?stale=1): the Knowledge
+	// sky's filter, carried to the list (skyCuts.stale is the predicate).
+	Stale bool
 }
 
 // size is how many rows the list across every project draws.
@@ -158,6 +163,13 @@ func parseMemoryView(q url.Values) (memoryView, error) {
 			return v, fmt.Errorf("invalid show %q: a number of rows, 1 or more", raw)
 		}
 		v.Show = n
+	}
+	switch st := q.Get("stale"); st {
+	case "":
+	case "1":
+		v.Stale = true
+	default:
+		return v, fmt.Errorf("invalid stale %q: valid values are 1 (or omit)", st)
 	}
 	return v, nil
 }
@@ -187,6 +199,9 @@ func memoryValues(lq libQuery, v memoryView, forceSort bool) url.Values {
 	if v.Show > 0 {
 		q.Set("show", strconv.Itoa(v.Show))
 	}
+	if v.Stale {
+		q.Set("stale", "1")
+	}
 	return q
 }
 
@@ -200,6 +215,13 @@ func memoryListHref(lq libQuery, v memoryView) string {
 // state without its page size, and on the default list its sort, so the
 // page knows it came from a list at all (namesMemoryList).
 func memoryListQS(lq libQuery, v memoryView) string {
+	// A going-stale list's rows name no list: the place query
+	// (store.MemoryPlace) does not know that filter, and a place that walked
+	// another list than the one left would be wrong. Such a memory's page
+	// places it in its project and kind.
+	if v.Stale {
+		return ""
+	}
 	v.Show = 0
 	if qs := encodeQS(memoryValues(lq, v, false)); qs != "" {
 		return qs
@@ -225,10 +247,11 @@ func namesMemoryList(q url.Values) bool {
 
 // carryStatus is href, a link the library code drew from a libQuery, with
 // the list's status kept: a filter, a sort or a project chosen in the
-// archived and superseded list stays there. The page size is not kept: a
+// archived and superseded list stays there, and one chosen among the
+// memories going stale stays among them. The page size is not kept: a
 // new choice starts at the first rows.
 func carryStatus(href string, v memoryView) string {
-	if !v.Inactive {
+	if !v.Inactive && !v.Stale {
 		return href
 	}
 	u, err := url.Parse(href)
@@ -236,7 +259,12 @@ func carryStatus(href string, v memoryView) string {
 		return href
 	}
 	q := u.Query()
-	q.Set("status", "inactive")
+	if v.Inactive {
+		q.Set("status", "inactive")
+	}
+	if v.Stale {
+		q.Set("stale", "1")
+	}
 	u.RawQuery = q.Encode()
 	return u.String()
 }
@@ -423,9 +451,15 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	var flat, inactive []memoryRow
 	total, retired, favs, nevers := 0, 0, 0, 0
 	kindCounts, projectCounts := map[string]int{}, map[string]int{}
+	// The going-stale filter is the sky's predicate, on the stats this loop
+	// already holds. It narrows every count as the text filter does, so it
+	// rides on text; stales counts what choosing it would show.
+	cuts, stales := skyCutoffs(now, s.staleDays()), 0
 	for _, m := range mems {
 		st := stats[m.ID]
-		text := memoryMatches(m, filter, names[m.Project])
+		worded := memoryMatches(m, filter, names[m.Project])
+		quiet := cuts.stale(m.Updated, st.LastInjectedAt, st.LastReadAt)
+		text := worded && (!v.Stale || quiet)
 		kind := lq.Kind == "" || string(m.Kind) == lq.Kind
 		scope := lq.inScope(m.Project)
 		fav := !lq.Fav || m.Favorite
@@ -449,6 +483,9 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 			}
 			if text && kind && scope && fav && st.InjectCount == 0 {
 				nevers++
+			}
+			if worded && kind && scope && fav && never && quiet {
+				stales++
 			}
 		}
 		if !text || !kind || !scope || !fav || !never {
@@ -477,6 +514,7 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 		Query:         lq.Q,
 		Sort:          lq.Sort,
 		Group:         lq.Group, Kind: lq.Kind, Project: lq.Project, Fav: lq.Fav, Surfaced: lq.Surfaced,
+		Stale:        v.Stale,
 		CanArchive:   s.cfg.Files != nil,
 		View:         v,
 		RetiredTotal: retired,
@@ -495,7 +533,12 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	}
 	data.FavLink.Href = carryStatus(data.FavLink.Href, v)
 	data.FavLink.Count = favs
-	data.ClearHref = carryStatus(data.ClearHref, v)
+	data.ClearHref = carryStatus(data.ClearHref, memoryView{Inactive: v.Inactive})
+	if v.Stale {
+		data.Filtered, data.Narrowed = true, true
+		data.Keep = append(data.Keep, libField{Name: "stale", Value: "1"})
+		sort.Slice(data.Keep, func(i, j int) bool { return data.Keep[i].Name < data.Keep[j].Name })
+	}
 	if v.Inactive {
 		data.Keep = append(data.Keep, libField{Name: "status", Value: "inactive"})
 		sort.Slice(data.Keep, func(i, j int) bool { return data.Keep[i].Name < data.Keep[j].Name })
@@ -516,10 +559,13 @@ func (s *Service) memoriesPageAt(ctx context.Context, lq libQuery, v memoryView,
 	if lq.Surfaced == "" {
 		never.Surfaced = "never"
 	}
-	data.NeverLink = libLink{Label: "Never surfaced", Href: memoryListHref(never, memoryView{Inactive: v.Inactive}),
+	data.NeverLink = libLink{Label: "Never surfaced", Href: memoryListHref(never, memoryView{Inactive: v.Inactive, Stale: v.Stale}),
 		Count: nevers, On: lq.Surfaced != ""}
-	data.StatusLink = libLink{Label: "archived and superseded", Href: memoryListHref(lq, memoryView{Inactive: !v.Inactive}),
+	data.StatusLink = libLink{Label: "archived and superseded", Href: memoryListHref(lq, memoryView{Inactive: !v.Inactive, Stale: v.Stale}),
 		Count: len(inactive), On: v.Inactive}
+	data.StaleLink = libLink{Label: "Going stale", Href: memoryListHref(lq, memoryView{Inactive: v.Inactive, Stale: !v.Stale}),
+		Title: fmt.Sprintf("not updated, not read and reaching no agent for %d days", s.staleDays()),
+		Count: stales, On: v.Stale}
 	return data, nil
 }
 
@@ -534,7 +580,7 @@ func memoryKindChips(lq libQuery, v memoryView, counts map[string]int) []libLink
 	for _, c := range counts {
 		n += c
 	}
-	keep := memoryView{Inactive: v.Inactive}
+	keep := memoryView{Inactive: v.Inactive, Stale: v.Stale}
 	chips := []libLink{{Label: "All kinds", Href: memoryListHref(all, keep), Count: n, On: lq.Kind == ""}}
 	for _, k := range core.MemoryKinds {
 		kind := string(k)

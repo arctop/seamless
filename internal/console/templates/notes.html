@@ -138,7 +138,7 @@
         <button class="star{{if .Favorite}} on{{end}}" type="submit" aria-pressed="{{if .Favorite}}true{{else}}false{{end}}" title="{{if .Favorite}}Unstar{{else}}Star{{end}} this note">{{icon "star"}}</button>
       </form>
     </h2>
-    {{if .Description}}<p class="reader-desc">{{.Description}}</p>{{end}}
+    {{with .Lead}}<p class="reader-desc">{{.}}</p>{{end}}
     <div class="reader-facts">
       <span class="fact">updated {{agoTime .Updated}}</span>
       <span class="fact">created {{agoTime .Created}}</span>

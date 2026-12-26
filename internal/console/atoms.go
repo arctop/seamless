@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/arctop/seamless/internal/config"
 )
@@ -325,6 +327,44 @@ func bodyEchoesDescription(body, description string) bool {
 	nd := normalizeProse(description)
 	return nd != "" && nb == nd
 }
+
+// bodyOpensWithDescription reports that body begins with its description:
+// the same sentence, then more. A reader that prints the description above
+// such a body prints the sentence twice, once as the lead and once as the
+// first paragraph. The comparison is normalizeProse's, and the description
+// must end where a word of the body ends, so "deploy" does not open a body
+// that starts "deployments".
+func bodyOpensWithDescription(body, description string) bool {
+	nd := normalizeProse(description)
+	if nd == "" {
+		return false
+	}
+	rest, ok := strings.CutPrefix(normalizeProse(body), nd)
+	if !ok {
+		return false
+	}
+	next, _ := utf8.DecodeRuneInString(rest)
+	return rest == "" || !(unicode.IsLetter(next) || unicode.IsDigit(next))
+}
+
+// leadOf is the description as a reader prints it above the body: "" when
+// the body it loaded opens with the same sentence, which the body then says
+// itself. A body that is only the description again keeps its lead: the
+// reader prints no body for that one (bodyEchoesDescription).
+func leadOf(description, body string, loaded bool) string {
+	if loaded && !bodyEchoesDescription(body, description) && bodyOpensWithDescription(body, description) {
+		return ""
+	}
+	return description
+}
+
+// Lead is the memory's description as its panel and its page print it above
+// the body (leadOf). The JSON keeps the description as stored.
+func (d memoryDetail) Lead() string { return leadOf(d.Description, d.BodyText, d.BodyLoaded) }
+
+// Lead is the note's description as its panel and its page print it above
+// the body (leadOf).
+func (d noteDetail) Lead() string { return leadOf(d.Description, d.BodyText, d.BodyLoaded) }
 
 // normalizeProse reduces a fragment to comparable words: lowercase, no markdown
 // emphasis or heading marks, single-spaced, no trailing sentence punctuation.
