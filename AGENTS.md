@@ -2830,11 +2830,33 @@ so a live morph never touches it and the page behind is never reloaded. A
 modified click, or a link from outside the console, opens the item's own
 page. A link that must navigate carries `data-no-panel`. A script that
 handles an item link in place loads before panel.js (layout.html's script
-order) and calls `preventDefault`; one that closes something on Esc does so
-in a capture listener registered before panel.js's and calls
-`preventDefault`, so one Esc closes only the innermost thing. A new `?peek=1`
+order) and calls `preventDefault`; one that closes something on Esc is a
+scope (`SeamKeys.scope`, below), so one Esc closes only the innermost thing. A new `?peek=1`
 kind gets a decision in panel.js's `ITEM` (`TestPnReadsTheItemKindsOnly`),
 and its fragment's root names its project in `data-panel-project`.
+
+Keys go through one registry (`static/keys.js`, `window.SeamKeys`): a
+page-level key is a `register({key, scope, label, when, page, run})` call,
+never a `keydown` listener (`TestKeys_OneListenerReadsThePageKeys` lists the
+widgets that keep their own), and whatever holds the keyboard while open is a
+`scope({name, rank, kind, isOpen, close})`. The `?` sheet and the palette's
+Actions are drawn from the registry; a new key is added to
+`TestKeys_TheSheetIsTheRegistry` and the reference page's Keyboard table. How
+a new screen gets the row keys (`static/rows.js`):
+
+1. Mark the list `data-rows`, and each row `data-row` with a stable `id` (a
+   live refresh keeps the row and its focus by it).
+2. Give a row that is not a link `tabindex="-1"`: the focus is the row's own
+   (its ring is `:focus-visible`), or its `a[data-list-row]`, or its `summary`.
+3. Enter reads the row's own link in place (the row itself, or its
+   `a[data-list-row]`), else its `data-href`, else its first link; a row inside
+   a row is its child (Right goes in, Left comes out).
+4. A decision is the row's own `<button data-row-key="a|x|r|s"
+   aria-keyshortcuts="...">` in a POST form; keep its `data-confirm`. No gate is
+   cleared by one stray key: while the form's `note` is empty the key puts the
+   caret there, and a gate drawn with no `note` asks as a Confirm does.
+5. Nothing else: no script, no class. `c` copies the row's first `.copy-btn`,
+   and `z` presses the toast's button.
 
 The shared parts of Settings and the lock screens are built once (UX 33):
 `{{hint "..."}}` and `{{hintFor "<name>" "..."}}` put an explanation one hover

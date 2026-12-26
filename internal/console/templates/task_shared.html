@@ -53,7 +53,7 @@
     {{- if .Decision}}
     <input class="gate-handle-note" id="gate-answer-{{$.ID}}-{{.Mark}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
     {{- end}}
-    <button class="ract" type="submit" data-task-act="handle" title="{{template "gate-handle-title" .}}">{{icon "check"}}Mark as handled</button>
+    <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="handle" title="{{template "gate-handle-title" .}}">{{icon "check"}}Mark as handled</button>
   </form>{{end}}{{end}}
 
 {{/* gate-note-words are the words on the field that takes the gate's note,
@@ -89,7 +89,7 @@
       {{- template "task-next" $}}
       <input type="hidden" name="mark" value="{{.Mark}}">
       <input class="gate-handle-note" id="gate-note-{{$.ID}}-{{.Mark}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
-      <button class="ract" type="submit" data-task-act="handle" title="{{if .Decision}}The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it{{else if eq $.Kind "gate"}}The gate is done: the tasks waiting on it go ahead{{else}}The gate is cleared: the step goes ahead once nothing else blocks it{{end}}">{{icon "check"}}Mark as handled</button>
+      <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="handle" title="{{if .Decision}}The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it{{else if eq $.Kind "gate"}}The gate is done: the tasks waiting on it go ahead{{else}}The gate is cleared: the step goes ahead once nothing else blocks it{{end}}">{{icon "check"}}Mark as handled</button>
     </form>
     {{- end}}
   </section>
@@ -107,7 +107,7 @@
   {{- if .Drop}}
   <form method="post" action="/console/tasks/{{$.ID}}/status">
     {{- template "task-next" $}}<input type="hidden" name="to" value="dropped">
-    <button class="ract danger" type="submit" data-task-act="drop" data-confirm="Drop this task? It closes without being done, and the tasks waiting on it go ahead." data-confirm-label="Drop it" title="Close the task without doing it">{{icon "archive"}}Drop</button>
+    <button class="ract danger" data-row-key="x" aria-keyshortcuts="x" type="submit" data-task-act="drop" data-confirm="Drop this task? It closes without being done, and the tasks waiting on it go ahead." data-confirm-label="Drop it" title="Close the task without doing it">{{icon "archive"}}Drop</button>
   </form>
   {{- end}}
   {{- if .Reopen}}
@@ -130,12 +130,12 @@
      Mark as handled sits with its gate's question (work-gate). */}}
 {{define "task-act-done"}}<form method="post" action="/console/tasks/{{.ID}}/status">
     {{- template "task-next" .}}<input type="hidden" name="to" value="done">
-    <button class="ract" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead">{{icon "check"}}Mark done</button>
+    <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead">{{icon "check"}}Mark done</button>
   </form>{{end}}
 
 {{define "task-act-release"}}<form method="post" action="/console/tasks/{{.ID}}/release">
     {{- template "task-next" .}}
-    <button class="ract danger" type="submit" data-task-act="release" data-confirm="Release the claim on this task? It reopens for any agent to claim." data-confirm-label="Release it" title="Owner override: takes the claim from whoever holds it">{{icon "undo-2"}}Release claim</button>
+    <button class="ract danger" data-row-key="r" aria-keyshortcuts="r" type="submit" data-task-act="release" data-confirm="Release the claim on this task? It reopens for any agent to claim." data-confirm-label="Release it" title="Owner override: takes the claim from whoever holds it">{{icon "undo-2"}}Release claim</button>
   </form>{{end}}
 
 {{/* task-held says, while a live claim holds the task, who holds it and that

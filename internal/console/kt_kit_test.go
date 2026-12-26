@@ -593,9 +593,8 @@ func TestKtNavigation_FlashParamsNeverEnterHistory(t *testing.T) {
 // pinned again after a morph.
 func TestKtHints_ScriptPinsAndCloses(t *testing.T) {
 	js := ktSection(t, string(shellJS), "  // Hints ({{hint}} and {{hintFor}}, kit.go)", "  // Switches that save at once (D9)")
-	require.Contains(t, js, "if (e.key !== 'Escape' || e.defaultPrevented) return;")
-	require.Contains(t, js, "if (!open.length) return;\n    e.preventDefault();", "Esc is taken only when it closes a hint")
-	require.Contains(t, js, "  }, true);", "Esc is caught in the capture phase")
+	require.Contains(t, js, "K.scope({ name: 'hint', rank: 55, kind: 'esc', isOpen: function () { return openHints().length > 0; }, close: function () { openHints().forEach(shutHint); } });",
+		"Esc is taken only when it closes a hint: an open hint is a scope above the panel's (keys.js)")
 	require.Contains(t, js, "h.classList.add('is-pinned');")
 	require.Contains(t, js, "shutOtherHints(h);", "one hint is open at a time")
 	require.Contains(t, js, "document.querySelectorAll('.hint.is-pinned').forEach(unpinHint);", "a tap outside closes it")
@@ -607,7 +606,8 @@ func TestKtHints_ScriptPinsAndCloses(t *testing.T) {
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
 	sh, pn := strings.Index(string(layout), `{{static "shell.js"}}`), strings.Index(string(layout), `{{static "panel.js"}}`)
-	require.True(t, sh > 0 && pn > sh, "shell.js registers its Esc before panel.js")
+	require.True(t, sh > 0 && pn > sh, "shell.js loads before panel.js")
+	require.Contains(t, string(panelJS), "K.scope({ name: 'panel', rank: 30,", "the panel's scope ranks under the hint's")
 
 	css := string(consoleCSS)
 	require.Contains(t, css, ".hint:hover .hint-pop, .hint:focus-within .hint-pop, .hint.is-pinned .hint-pop { display: block; }",

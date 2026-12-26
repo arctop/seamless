@@ -75,7 +75,7 @@ func TestPvWorkspace_OpensOnPlansAndTasks(t *testing.T) {
 	pvProject(t, db, "demo", "Demo")
 
 	page := getHTMLBody(t, mux, "/console/projects/demo")
-	require.Contains(t, page, `<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">`, "the page opens on Plans & tasks")
+	require.Contains(t, page, `<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks" data-rows>`, "the page opens on Plans & tasks")
 	require.Equal(t, 1, strings.Count(page, `<div class="tabpanel`), "one panel per load")
 	require.Equal(t, projectTabKeys, pvTabOrder(t, page), "Plans & tasks first, then Overview")
 	require.Equal(t, []string{"tasks", "overview", "sessions", "memories", "notes", "interactions", "context"}, projectTabKeys)

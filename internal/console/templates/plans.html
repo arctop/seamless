@@ -61,7 +61,7 @@
   <button class="link-act" type="submit" title="Marks what this page shows as seen, in every browser: the new marks clear until something moves again">Caught up</button>
 </form>
 {{end}}{{end -}}
-<div class="plan-board" data-plan-scope data-return="{{.Return}}">
+<div class="plan-board" data-rows data-plan-scope data-return="{{.Return}}">
 {{if not .Total}}
   {{if $v.Filtered}}
   <div class="empty dotgrid" data-plans-none><span class="empty-ico">{{icon "map"}}</span><div>No plan matches{{with $v.Query.Q}} &ldquo;{{.}}&rdquo;{{end}}{{if $v.Query.Project}} in {{$v.ProjectLabel}}{{end}}. <a href="{{$v.ClearHref}}" data-seam-query>Show every plan</a>.</div></div>
@@ -201,7 +201,7 @@
         {{- if not .Settled}}
         {{template "plan-head-lines" .}}
         {{- end}}
-        <section class="plan-page-steps" aria-label="Steps">
+        <section class="plan-page-steps" data-rows aria-label="Steps">
           {{- if not .Card.NoteOnly}}
           <h2 class="plan-page-hd">Steps <span class="count">{{.Card.Total}}</span></h2>
           {{- end}}

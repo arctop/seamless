@@ -52,7 +52,7 @@ func TestDiary_TheDayOpensWithTheWork(t *testing.T) {
 		}
 		worked++
 		head, took := strings.Index(main, `<p class="dy-headline">`), strings.Index(main, `<details class="dy-took" id="dy-took">`)
-		cols, work := strings.Index(main, `<div class="dy-cols">`), strings.Index(main, `<h2 class="dy-section-h">What was worked on</h2>`)
+		cols, work := strings.Index(main, `<div class="dy-cols" data-rows>`), strings.Index(main, `<h2 class="dy-section-h">What was worked on</h2>`)
 		usage := strings.Index(main, `id="diary-usage"`)
 		require.Positive(t, head, key)
 		require.Greater(t, took, head, "%s: the line of figures follows the headline", key)
@@ -145,7 +145,7 @@ func TestDiary_AThreadShowsItsBusiestSessions(t *testing.T) {
 		require.Equal(t, want[i], sd.Session.ID, "the day model orders a thread's sessions by busy time")
 	}
 	main := dyMain(t, dyPage(t, mux, dyDayPath(day)))
-	card := main[strings.Index(main, `<article class="dy-card" id="`+dyElementID(th.Key)+`">`):]
+	card := main[strings.Index(main, `<article class="dy-card" data-row tabindex="-1" id="`+dyElementID(th.Key)+`">`):]
 	card = card[:strings.Index(card, `</article>`)]
 	foldID := dyElementID(th.Key) + "-all-" + day.Format("2006-01-02")
 	at := strings.Index(card, `<details class="dy-fold dy-fold-sessions" id="`+foldID+`">`)
@@ -154,7 +154,7 @@ func TestDiary_AThreadShowsItsBusiestSessions(t *testing.T) {
 	require.Equal(t, 3, strings.Count(shown, `<li class="dy-sess" `))
 	require.Equal(t, 4, strings.Count(folded, `<li class="dy-sess" `))
 	for i, id := range want {
-		row := `<li class="dy-sess" id="` + dyElementID(th.Key) + `-` + id + `">`
+		row := `<li class="dy-sess" data-row tabindex="-1" id="` + dyElementID(th.Key) + `-` + id + `">`
 		if i < 3 {
 			require.Contains(t, shown, row)
 		} else {
@@ -229,16 +229,16 @@ func TestDiary_LongListsShowTheirHead(t *testing.T) {
 		return p[:fold], p[fold:]
 	}
 	shown, under := panel(`id="diary-kept"`)
-	require.Equal(t, 8, strings.Count(shown, `<li id="dy-kept-`))
-	require.Equal(t, 4, strings.Count(under, `<li id="dy-kept-`))
+	require.Equal(t, 8, strings.Count(shown, `<li data-row tabindex="-1" id="dy-kept-`))
+	require.Equal(t, 4, strings.Count(under, `<li data-row tabindex="-1" id="dy-kept-`))
 	require.Contains(t, under, `<details class="dy-fold" id="dy-kept-all-`+key+`">`)
 	require.Contains(t, under, `<span class="dy-fold-closed">Show all 12 kept items</span>`)
 	require.Contains(t, under, `<span class="dy-fold-note">4 more</span>`)
 	require.Contains(t, shown, "12 memories", "the panel's own count is every item, folded or not")
 
 	shown, under = panel(`class="dy-panel dy-moments"`)
-	require.Equal(t, 8, strings.Count(shown, `<li class="is-mishap" id="dy-m-`))
-	require.Equal(t, 3, strings.Count(under, `<li class="is-mishap" id="dy-m-`))
+	require.Equal(t, 8, strings.Count(shown, `<li class="is-mishap" data-row tabindex="-1" id="dy-m-`))
+	require.Equal(t, 3, strings.Count(under, `<li class="is-mishap" data-row tabindex="-1" id="dy-m-`))
 	require.Contains(t, under, `<details class="dy-fold" id="dy-moments-all-`+key+`">`)
 	require.Contains(t, under, `<span class="dy-fold-closed">Show all 11 moments</span>`)
 	require.Contains(t, under, `<span class="dy-fold-note">3 more: 3 mishaps</span>`)
@@ -265,7 +265,7 @@ func TestDiary_RowIDsAreUnique(t *testing.T) {
 		require.NotContains(t, main, `<li class="dy-sess">`, "%s: a session's line with no id", d.data.Day)
 		for _, list := range itemsRe.FindAllString(main, -1) {
 			n := strings.Count(list, `<li>`) + strings.Count(list, `<li `)
-			require.Equal(t, n, strings.Count(list, `<li id="dy-`)+strings.Count(list, `" id="dy-m`),
+			require.Equal(t, n, strings.Count(list, `<li data-row tabindex="-1" id="dy-`)+strings.Count(list, `<li class="is-`),
 				"%s: every row of a usage panel list carries its id", d.data.Day)
 			rows += n
 		}
@@ -301,7 +301,7 @@ func TestDiary_UnreportedSessionsAreACountWithTheNamesBehindIt(t *testing.T) {
 			}
 		}
 		// Above the work, the day says only how many.
-		require.NotContains(t, main[:strings.Index(main, `<div class="dy-cols">`)], `href="/console/sessions/`,
+		require.NotContains(t, main[:strings.Index(main, `<div class="dy-cols" data-rows>`)], `href="/console/sessions/`,
 			"%s: no session is linked above the work", d.data.Day)
 	}
 	require.True(t, found, "the fixture's session from a client without hooks is behind the disclosure")

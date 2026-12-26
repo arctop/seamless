@@ -22,8 +22,8 @@ import (
 // page this is, and nothing on a plan, which lists many: there it copied the
 // first step's.
 func TestOwnerState_CopyKeyNamesTheTaskShown(t *testing.T) {
-	lvInOrder(t, lvBody(t, string(shellJS), "function focusedChip() {"),
-		"if (row) return row.querySelector(CHIP);",
+	lvInOrder(t, lvBody(t, string(rowsJS), "function focusedChip() {"),
+		"if (row) return row.querySelector(row.hasAttribute('data-row') ? '.copy-btn[data-copy]' : CHIP);",
 		"(open ? '#read-panel-body:not([aria-busy]) > [data-work-row] ' : '.item-page[data-item=\"task\"] ') + CHIP")
 	require.Contains(t, lvTemplate(t, "peek_task.html"), `<article class="peek-entity" data-panel-project="{{.Project}}"{{with .PlanSlug}} data-panel-plan="{{.}}"{{end}} data-work-row>`,
 		"a task's fragment is a row of its own")

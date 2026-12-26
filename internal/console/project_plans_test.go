@@ -220,7 +220,7 @@ func TestProjectWorkspace_PlanCardIsLiveTriage(t *testing.T) {
 	require.Contains(t, body, "stale?", "the pending gardener settlement badge")
 	require.Contains(t, body, `href="/console/gardener"`)
 
-	require.Contains(t, body, `<details class="step doing" id="`+registry+`">`, "step rows are expandable")
+	require.Contains(t, body, `<details class="step doing" data-row data-href="/console/tasks/`+registry+`" id="`+registry+`">`, "step rows are expandable")
 	require.Contains(t, body, `id="dossier-`+registry+`" data-live-skip data-dossier="/console/tasks/`+registry+`"`,
 		"the dossier is a client-owned island the morph never clobbers")
 	require.Contains(t, body, `data-lease-exp=`, "the claim carries a machine-readable expiry for the ticker")

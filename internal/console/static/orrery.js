@@ -2138,7 +2138,11 @@ window.SeamlessScene.mount = function (data) {
     e.preventDefault();
     kick();
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && shown && !stage.hidden) { pick(null); scene.home(); } });
+  window.SeamKeys.register({
+    key: 'Escape', group: 'System', screen: '/console/system', label: 'Let go of the selection and show the whole scene', palette: false,
+    page: function () { return shown && !stage.hidden; }, when: function () { return shown && !stage.hidden; },
+    run: function () { pick(null); scene.home(); return false; }
+  });
   if (homeBtn) homeBtn.addEventListener('click', function () { pick(null); scene.home(); kick(); });
   if (calmBtn) {
     calmBtn.setAttribute('aria-pressed', scene.calm ? 'true' : 'false');

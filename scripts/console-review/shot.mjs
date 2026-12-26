@@ -314,6 +314,7 @@ const KEYMAP = {
   ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', vk: 38 }, ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', vk: 37 },
   ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', vk: 39 }, Backspace: { key: 'Backspace', code: 'Backspace', vk: 8 },
   Space: { key: ' ', code: 'Space', vk: 32, text: ' ' },
+  Home: { key: 'Home', code: 'Home', vk: 36 }, End: { key: 'End', code: 'End', vk: 35 },
 };
 function keyDesc(k) {
   if (KEYMAP[k]) return KEYMAP[k];

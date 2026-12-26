@@ -666,21 +666,20 @@ func TestMlRowsAreKeyedForTheLiveMorph(t *testing.T) {
 // listeners that leave a key the panel or a menu already took. / and p stay
 // search.js's and scope.js's: the list adds no key of its own for them.
 func TestMlListKeys(t *testing.T) {
-	js := string(libraryJS)
+	// The list's keys are the row keys (rows.js): a Memories or Notes row
+	// is a link, and counts as a row as it is.
+	js := string(rowsJS)
 	for _, want := range []string{
-		"document.querySelectorAll('.main [data-ml-list] a.ml-row')",
-		"var panel = window.SeamPanel;\n    if (panel && panel.leave) panel.leave(href);\n    else location.assign(href);",
-		"if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;",
-		"if (e.key === 'Enter') {\n      openListRow(e);",
-		"if (stepList(e)) return;",
-		"row.focus({ preventScroll: true });\n    row.scrollIntoView({ block: 'nearest' });",
+		"var ALL = '.main [data-rows] [data-row], .main [data-ml-list] a.ml-row';",
+		"if (panel) panel.leave(href);\n      else location.assign(href);\n    } else if (a) a.click();",
+		"K.register({ key: ['j', 'ArrowDown'],",
+		"K.register({ key: ['Enter', 'o'],",
+		"t.focus({ preventScroll: true });\n    t.scrollIntoView({ block: 'nearest' });",
 		"e.detail.source !== 'live'",
 	} {
 		require.Contains(t, js, want)
 	}
-	require.NotContains(t, js, "addEventListener('keydown', function (e) {\n    if (e.key === '/'", "no / of its own")
-	require.Equal(t, 1, strings.Count(js, "addEventListener('keydown'"), "one key listener, in the bubble phase")
-	require.NotContains(t, js, "addEventListener('keydown', function (e) {}, true)")
+	require.Equal(t, 0, strings.Count(string(libraryJS)+js, "addEventListener('keydown'"), "no key listener of their own: keys.js has the one")
 
 	src, err := templateFS.ReadFile("templates/memories.html")
 	require.NoError(t, err)

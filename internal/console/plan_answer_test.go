@@ -111,8 +111,8 @@ func TestPaCopyStart(t *testing.T) {
 	require.NotContains(t, card, "data-copy-ids")
 	require.Contains(t, card, `data-copy="`+free+`" data-work-id`)
 
-	// shell.js marks each of the ids as copied, as a press on its own chip does.
-	js := string(shellJS)
+	// rows.js marks each of the ids as copied, as a press on its own chip does.
+	js := string(rowsJS)
 	require.Contains(t, js, `chip.hasAttribute('data-copy-ids')`)
 	require.Contains(t, js, `btn.getAttribute('data-copy').split(' ')`)
 }

@@ -28,9 +28,6 @@
   function page() { return document.querySelector('.main .dy-page'); }
   function live() { return document.querySelector('.main .dy-entry[data-diary-live]'); }
 
-  function typing(t) {
-    return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
-  }
   function overlayOpen() {
     var cmdk = document.getElementById('cmdk');
     var keys = document.getElementById('keys');
@@ -50,23 +47,20 @@
     return true;
   }
 
-  // Capture: this listener runs before shell.js ends a g-chord, so it can see
-  // the chord's hint and leave the key to it.
-  document.addEventListener('keydown', function (e) {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat) return;
-    if (!page() || typing(e.target) || overlayOpen()) return;
-    if (window.SeamPanel && window.SeamPanel.isOpen()) return;
-    if (document.querySelector('.chord-hint')) return;
-    if (e.target && e.target.closest && e.target.closest('.chart, #detail-pane, details.menu[open]')) return;
-    var done = false;
-    switch (e.key) {
-      case 'ArrowLeft': done = follow('[data-diary-prev]'); break;
-      case 'ArrowRight': done = follow('[data-diary-next]'); break;
-      case 't': done = follow('[data-diary-today]'); break;
-      default: return;
-    }
-    if (done) e.preventDefault();
-  }, true);
+  // The day keys (keys.js): page keys, so they wait while the panel, the
+  // palette, the sheet or a g-chord holds the keyboard, and never act from
+  // a chart, the detail pane or an open menu, which read the arrows
+  // themselves. A row that has rows inside takes Left and Right first.
+  function day(key, selector, label) {
+    window.SeamKeys.register({
+      key: key, group: 'Diary', screen: '/console/diary', label: label,
+      page: page, when: function () { return page() && !window.SeamKeys.own(document.activeElement); },
+      run: function () { return follow(selector); }
+    });
+  }
+  day('ArrowLeft', '[data-diary-prev]', 'The day before');
+  day('ArrowRight', '[data-diary-next]', 'The day after');
+  day('t', '[data-diary-today]', 'Today');
 
   var timer = null;
   var busy = false;

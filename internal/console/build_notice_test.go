@@ -216,7 +216,7 @@ func TestBuild_ReloadsOnceWhenNothingIsInProgress(t *testing.T) {
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
 	require.Contains(t, string(layout), `<script src="{{static "build.js"}}"></script>
-<script src="{{static "interactions.js"}}"></script>`, "every page loads it, ahead of the scripts whose order is load-bearing")
+<script src="{{static "keys.js"}}"></script>`, "every page loads it, ahead of the scripts whose order is load-bearing")
 	require.NotContains(t, string(layout), "location.reload(", "the layout itself never reloads")
 
 	// The pages whose state a reload would lose even while idle keep the

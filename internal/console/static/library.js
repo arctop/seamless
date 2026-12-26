@@ -257,86 +257,6 @@
     if (base && location.pathname.indexOf(base) === 0) load(location.pathname + location.search, false);
   });
 
-  // A key the shell already holds this instant: the second key of a g-chord
-  // (shell.js shows .chord-hint while it waits: g x is Trials, g k
-  // Approvers), or any key while the palette or the shortcut sheet is open.
-  // This listener runs before the shell's, so it has to step aside itself.
-  function shellHoldsKey() {
-    if (document.querySelector('.chord-hint')) return true;
-    if (window.SeamPanel && window.SeamPanel.isOpen()) return true;
-    var ids = ['cmdk', 'keys'];
-    for (var i = 0; i < ids.length; i++) {
-      var el = document.getElementById(ids[i]);
-      if (el && !el.hidden) return true;
-    }
-    return false;
-  }
-
-  // The Memories list's rows, in the order the page draws them: each row a
-  // link (a.ml-row), or, on a list whose rows are no links (the Tasks
-  // list), each row's title link (a[data-list-row]). A page draws one kind.
-  var LIST_ROW = 'a.ml-row, a[data-list-row]';
-  function listRows() {
-    var rows = Array.prototype.slice.call(document.querySelectorAll('.main [data-ml-list] a.ml-row'));
-    if (rows.length) return rows;
-    return Array.prototype.slice.call(document.querySelectorAll('.main [data-ml-list] a[data-list-row]'));
-  }
-  function listRowOf(el) {
-    var row = el && el.closest ? el.closest(LIST_ROW) : null;
-    return row && row.closest('[data-ml-list]') ? row : null;
-  }
-  // The row el sits in: itself, or the title link of the row that holds el
-  // (its action, its id chip). j and k count from it, so Tab into a row's
-  // action keeps the row's place; Enter still presses the action.
-  function listRowAt(el) {
-    var row = listRowOf(el);
-    if (row || !el || !el.closest) return row;
-    var holder = el.closest('[data-ml-list] [data-work-row]');
-    return holder ? holder.querySelector('a[data-list-row]') : null;
-  }
-  // The row the focus ring was last on: a live refresh that replaces its
-  // node (a memory moved to another day) puts the ring back on it.
-  var listFocus = '';
-  document.addEventListener('focusin', function (e) {
-    var row = listRowAt(e.target);
-    listFocus = row ? row.id : '';
-  });
-  function focusRow(row) {
-    row.focus({ preventScroll: true });
-    row.scrollIntoView({ block: 'nearest' });
-  }
-  // j / k on a list: the next or previous row from the focused one, or the
-  // first row when none is. false when the page has no list.
-  function stepList(e) {
-    var rows = listRows();
-    if (!rows.length) return false;
-    e.preventDefault();
-    var at = rows.indexOf(listRowAt(document.activeElement));
-    var next = at < 0 ? 0 : at + (e.key === 'j' ? 1 : -1);
-    if (next >= 0 && next < rows.length) focusRow(rows[next]);
-    return true;
-  }
-  // Enter on a focused row opens the item's own page, never the read-in-
-  // place panel a click opens (static/panel.js). SeamPanel is asked at the
-  // moment of the key: panel.js loads after this file. Its leave records
-  // this list as the page's way back.
-  function openListRow(e) {
-    var row = listRowOf(document.activeElement);
-    if (!row || e.shiftKey) return;
-    e.preventDefault();
-    if (e.repeat) return;
-    var href = row.getAttribute('href');
-    var panel = window.SeamPanel;
-    if (panel && panel.leave) panel.leave(href);
-    else location.assign(href);
-  }
-  document.addEventListener('seam:content-updated', function (e) {
-    if (!listFocus || !e.detail || e.detail.source !== 'live') return;
-    var ae = document.activeElement;
-    if (ae && ae !== document.body) return;
-    var row = document.getElementById(listFocus);
-    if (row && listRowOf(row)) row.focus({ preventScroll: true });
-  });
   // An action posted from a list lands on its row's #anchor (navigation.js
   // scrolls to it once the page is patched and the address set). A row in
   // a folded group has no box to scroll to: open the fold, then show the
@@ -368,8 +288,8 @@
   // its list (the next gate, the next card: keptPlace); to the row the
   // landing names; to the page. A form that saves at once keeps shell.js's
   // rule, and the reading panel posts its own forms (panel.js).
-  var ROW = '[data-work-row], [data-need]';
-  var FOCUS = 'a[data-list-row], a[href], summary, button:not([disabled]), input:not([type="hidden"]):not([disabled])';
+  var ROW = '[data-row], [data-work-row], [data-need]';
+  var FOCUS = '[data-row][tabindex], a[data-list-row], a[href], summary, button:not([disabled]), input:not([type="hidden"]):not([disabled])';
   var decided = null;     // where the decision in flight was posted from
   var keptPlace = false;
   var keysFrom = 0;       // decision keys are dropped until then
@@ -380,6 +300,8 @@
   }
   function firstFocus(el) {
     if (!shown(el)) return null;
+    // A marked row takes the focus where the row keys put it (rows.js).
+    if (el.hasAttribute('data-row')) el = window.SeamRows.target(el);
     if (el.matches(FOCUS)) return el;
     var all = el.querySelectorAll(FOCUS);
     for (var i = 0; i < all.length; i++) if (shown(all[i])) return all[i];
@@ -449,21 +371,17 @@
     filterFrom = e.relatedTarget && e.relatedTarget !== e.target ? e.relatedTarget : null;
   });
   function leaveFilter(e) {
-    if (!e.target.matches || !e.target.matches(FILTER)) return;
-    e.preventDefault();
     var back = shown(filterFrom) ? filterFrom : document.querySelector('.main');
     filterFrom = null;
     if (back) back.focus({ preventScroll: true });
-    else e.target.blur();
+    else document.activeElement.blur();
   }
 
-  // j / k step the selection through the rail (list order, across groups),
-  // Gmail-style, or the focus ring through a list (Memories, Notes, Tasks).
-  // ("/" -> the page-local filter is search.js's, which owns the key so the
-  // palette and the filter never both answer it; "p" -> the project switcher
-  // is scope.js's.) Arrow keys are left alone so they keep scrolling the
-  // document. While the read-in-place panel is open it takes j and k first
-  // (a capture listener that prevents their default), so they return here.
+  // The library's keys (keys.js; a list's row keys are rows.js's). j / k
+  // step the selection through the rail (list order, across groups),
+  // Gmail-style. ("/" -> the page-local filter is search.js's; "p" -> the
+  // project switcher is scope.js's.) While the read-in-place panel is open
+  // the page's keys wait, and j and k are the panel's.
   //
   // On the Gardener, a applies the proposal in focus and x dismisses it,
   // only while its row or the reader has the focus (rowHasFocus). Each
@@ -474,50 +392,53 @@
   // held key does not repeat, and a key pressed while a decision is still
   // posting (.main[aria-busy]), or just after one landed (keysFrom), is
   // dropped rather than deciding twice.
-  document.addEventListener('keydown', function (e) {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-    if (e.key === 'Escape') { leaveFilter(e); return; }
-    var ae = document.activeElement;
-    if (ae && ae.matches && ae.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
-    if (shellHoldsKey()) return;
-    if (e.key === 'a' || e.key === 'x') {
-      if (!gardenerPage()) return;
-      var btn = readerKeyButton(e.key);
-      if (!btn || !rowHasFocus()) return;
-      e.preventDefault();
-      var main = document.querySelector('.main');
-      if (e.repeat || Date.now() < keysFrom || (main && main.getAttribute('aria-busy') === 'true')) return;
-      if (btn.form.requestSubmit) btn.form.requestSubmit(btn);
-      else btn.click();
-      return;
-    }
-    if (e.key === 'Enter') {
-      openListRow(e);
-      return;
-    }
-    if (e.key !== 'j' && e.key !== 'k') return;
-    if (items().length) {
-      e.preventDefault();
-      var here = gardenerPage() && !rowHasFocus() ? selectedItem() : null;
-      if (here) { here.focus({ preventScroll: true }); revealInRail(here); return; }
-      stepSelection(e.key === 'j' ? 1 : -1, gardenerPage());
-      return;
-    }
-    if (stepList(e)) return;
-    stepItemPage(e);
-  });
-
+  var K = window.SeamKeys;
+  function decide(key, label) {
+    K.register({
+      key: key, group: 'Gardener', screen: '/console/gardener', label: label, page: gardenerPage,
+      when: function () { return gardenerPage() && !!readerKeyButton(key) && rowHasFocus(); },
+      run: function () {
+        var btn = readerKeyButton(key);
+        var main = document.querySelector('.main');
+        if (Date.now() < keysFrom || (main && main.getAttribute('aria-busy') === 'true')) return;
+        if (btn.form.requestSubmit) btn.form.requestSubmit(btn);
+        else btn.click();
+      }
+    });
+  }
+  decide('a', 'Apply the row in focus (press again to confirm a change that cannot be undone)');
+  decide('x', 'Dismiss the row in focus');
+  function rail(key, d, label) {
+    K.register({
+      key: key, group: 'Readers', label: label, repeat: true, palette: false,
+      page: function () { return items().length > 0; }, when: function () { return items().length > 0; },
+      run: function () {
+        var here = gardenerPage() && !rowHasFocus() ? selectedItem() : null;
+        if (here) { here.focus({ preventScroll: true }); revealInRail(here); return; }
+        stepSelection(d, gardenerPage());
+      }
+    });
+  }
+  rail('j', 1, 'Next item of the rail');
+  rail('k', -1, 'Previous item of the rail');
+  function itemStep(key, which, label) {
+    function link() { return document.querySelector('.item-page a[data-item-step="' + which + '"]'); }
+    K.register({
+      key: key, group: 'Readers', label: label, palette: false,
+      page: function () { return !!link(); }, when: function () { return !!link(); },
+      run: function () { link().click(); }
+    });
+  }
   // An item's own page: k / j press its previous / next link, a plain link
   // the shared navigation client loads in place. A held key does not repeat,
   // and an end of the list (no link) leaves the key alone.
-  function stepItemPage(e) {
-    var which = e.key === 'j' ? 'next' : 'prev';
-    var link = document.querySelector('.item-page a[data-item-step="' + which + '"]');
-    if (!link) return;
-    e.preventDefault();
-    if (e.repeat) return;
-    link.click();
-  }
+  itemStep('j', 'next', 'Next item, on an item\u2019s own page');
+  itemStep('k', 'prev', 'Previous item, on an item\u2019s own page');
+  K.register({
+    key: 'Escape', typing: true, group: 'Anywhere', label: 'Leave the page\u2019s filter, back to the row', palette: false,
+    when: function () { var at = document.activeElement; return !!(at && at.matches && at.matches(FILTER)); },
+    run: leaveFilter
+  });
 
   // A task's own page: Waits on someone... in the title row opens the form
   // under the body (#item-wait) and puts the cursor in its first field.

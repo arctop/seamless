@@ -101,10 +101,9 @@
       var onScreen = window.SeamTheme ? window.SeamTheme.effective() : document.documentElement.getAttribute('data-theme');
       out.push({ title: 'Switch to ' + (onScreen === 'dark' ? 'light' : 'dark') + ' theme', run: function () { theme.click(); } });
     }
-    if (window.SeamShell) {
-      out.push({ title: 'Collapse or expand the sidebar', hint: '[', run: function () { window.SeamShell.toggleSidebar(); } });
-      out.push({ title: 'Keyboard shortcuts', hint: '?', run: function () { window.SeamShell.openKeys(); } });
-    }
+    // What the keys would do now on the page behind (keys.js): the shell's,
+    // and the focused row's ("Mark as handled: <task>", "Copy the id").
+    out = out.concat(window.SeamKeys.actions());
     // A navigation, not a run(): the level is chosen on its own Settings page.
     out.push({ title: 'Change experience level', href: '/console/settings?s=experience' });
     // A lock is set on each project's own page, which exists only under
@@ -164,6 +163,7 @@
   function open() {
     if (isOpen()) return;
     restoreFocus = document.activeElement;
+    window.SeamKeys.hold(restoreFocus);
     overlay.hidden = false;
     input.value = '';
     allLink.setAttribute('href', searchHref(''));
@@ -180,6 +180,7 @@
     list.innerHTML = '';
     rows = [];
     sel = -1;
+    window.SeamKeys.hold(null);
     if (restoreFocus && typeof restoreFocus.focus === 'function') {
       try { restoreFocus.focus(); } catch (e) {}
     }
@@ -426,12 +427,6 @@
     open();
   });
 
-  function typingTarget(el) {
-    if (!el) return false;
-    var tag = el.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
-  }
-
   // The page's own filter, when it has one (library rails, Sessions, Projects,
   // the Search page's query). "/" means "narrow what I am looking at" first.
   function pageFilter() {
@@ -439,31 +434,22 @@
     return el && el.offsetParent !== null ? el : null;
   }
 
-  /* Capture phase: Escape must reach us before the detail pane's document-level
-     handler (layout.html), or closing the palette over an open peek pane would
-     also tear the pane down. stopPropagation keeps that from happening. */
-  document.addEventListener('keydown', function (e) {
-    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
-      e.preventDefault();
-      if (isOpen()) close(); else open();
-      return;
-    }
-    if (isOpen() && e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-      return;
-    }
-    if (e.key === '/' && !isOpen() && !typingTarget(e.target) &&
-        !e.metaKey && !e.ctrlKey && !e.altKey) {
-      var keysSheet = document.getElementById('keys');
-      if (keysSheet && !keysSheet.hidden) return;
-      if (window.SeamPanel && window.SeamPanel.isOpen()) return;
-      e.preventDefault();
-      e.stopPropagation();
+  // The palette's scope and keys (keys.js). It is modal: while it is open
+  // only its own keys act, Esc closes it alone, and its input keeps the
+  // arrows, Enter and Tab (the listeners above). "/" is the page's: it waits
+  // while the reading panel is open.
+  var K = window.SeamKeys;
+  K.scope({ name: 'palette', rank: 90, kind: 'modal', isOpen: isOpen, close: close });
+  K.register({
+    key: 'Mod+k', scope: '*', typing: true, label: 'Search or jump to a page', palette: false,
+    run: function () { if (isOpen()) close(); else open(); }
+  });
+  K.register({
+    key: '/', label: 'Filter this page (search when it has no filter)', palette: false,
+    run: function () {
       var filter = pageFilter();
       if (filter) { filter.focus(); if (filter.select) filter.select(); }
       else open();
     }
-  }, true);
+  });
 })();

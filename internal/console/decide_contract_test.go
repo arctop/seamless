@@ -242,18 +242,20 @@ func TestDcKeys_ADecisionKeyActsOnlyOnTheRowInFocus(t *testing.T) {
 		"if (el && el.contains(ae)) return true;",
 		"var row = ae.closest('.lib-rail .rail-item');",
 		"return !!row && row.classList.contains('selected');")
-	keys := lvBody(t, js, "if (e.key === 'a' || e.key === 'x') {")
+	// The keys are registered (keys.js): a held key never repeats one, and
+	// a key the registry runs is taken (preventDefault) by its listener.
+	keys := lvBody(t, js, "function decide(key, label) {")
 	lvInOrder(t, keys,
-		"if (!gardenerPage()) return;",
-		"if (!btn || !rowHasFocus()) return;",
-		"e.preventDefault();",
-		"if (e.repeat || Date.now() < keysFrom || (main && main.getAttribute('aria-busy') === 'true')) return;",
+		"when: function () { return gardenerPage() && !!readerKeyButton(key) && rowHasFocus(); },",
+		"if (Date.now() < keysFrom || (main && main.getAttribute('aria-busy') === 'true')) return;",
 		"btn.form.requestSubmit(btn)")
+	require.NotContains(t, keys, "repeat:", "a decision key does not repeat")
+	require.Contains(t, string(keysJS), "if (e.repeat && !k.repeat) { done(e); return; }")
 	require.Equal(t, 1, strings.Count(js, "requestSubmit("), "nothing else in the script posts a decision")
 	lvInOrder(t, js,
 		"var here = gardenerPage() && !rowHasFocus() ? selectedItem() : null;",
 		"if (here) { here.focus({ preventScroll: true }); revealInRail(here); return; }",
-		"stepSelection(e.key === 'j' ? 1 : -1, gardenerPage());")
+		"stepSelection(d, gardenerPage());")
 	require.Contains(t, js, "if (focus) sel.focus({ preventScroll: true });", "a step's row takes the focus")
 	require.Contains(t, js, "if (detail.ok && gardenerPage()) keysFrom = Date.now() + KEYS_REST_MS;")
 	require.Contains(t, js, "<span data-decision-keys hidden> <kbd>a</kbd> apply <kbd>x</kbd> dismiss</span>",
@@ -280,15 +282,18 @@ func TestDcFocus_MovesWithTheWork(t *testing.T) {
 	require.Contains(t, posted, "form.hasAttribute('data-autosave')", "a form that saves at once keeps shell.js's rule")
 	require.Contains(t, js, "if (keptPlace) { keptPlace = false; return; }", "the page stays with the row that took the place")
 
-	at := lvBody(t, js, "function listRowAt(el) {")
-	lvInOrder(t, at, "var holder = el.closest('[data-ml-list] [data-work-row]');", "holder.querySelector('a[data-list-row]')")
-	require.Contains(t, js, "var at = rows.indexOf(listRowAt(document.activeElement));", "j and k count from the row an action sits in")
-	require.Contains(t, lvBody(t, js, "function openListRow(e) {"), "var row = listRowOf(document.activeElement);",
+	// The row keys are rows.js's: j and k count from the row the focus is
+	// in, its action included, and Enter on that action presses the action.
+	rows := string(rowsJS)
+	require.Contains(t, lvBody(t, rows, "function rowAt(el) {"), "var row = el && el.closest ? el.closest(ROW) : null;")
+	require.Contains(t, lvBody(t, rows, "function step(d) {"), "var cur = here(), list = peers(cur), at = list.indexOf(cur);", "j and k count from the row an action sits in")
+	require.Contains(t, rows, "run: function (e) { return e && e.key === 'Enter' && !onRow() ? false : read(false); }",
 		"Enter on a row's action still presses the action")
 
-	require.Contains(t, js, "if (e.key === 'Escape') { leaveFilter(e); return; }")
+	require.Contains(t, js, "key: 'Escape', typing: true,")
+	require.Contains(t, js, "when: function () { var at = document.activeElement; return !!(at && at.matches && at.matches(FILTER)); },")
 	leave := lvBody(t, js, "function leaveFilter(e) {")
-	lvInOrder(t, leave, "if (!e.target.matches || !e.target.matches(FILTER)) return;", "e.preventDefault();",
+	lvInOrder(t, leave,
 		"var back = shown(filterFrom) ? filterFrom : document.querySelector('.main');", "back.focus({ preventScroll: true });")
 	require.Contains(t, js, `var FILTER = '.main [data-page-filter], .main .lib-query input[name="q"]';`, "the filter / focuses (search.js)")
 	require.Contains(t, string(searchJS), `.main [data-page-filter], .main .lib-query input[name="q"]`)
@@ -327,9 +332,9 @@ func TestDcToast_OneToastCarriesTheUndo(t *testing.T) {
 	require.Contains(t, js, "flash.ACTION_MS = ACTION_MS;")
 
 	shell := string(shellJS)
-	require.Contains(t, shell, "return (flash && flash.ACTION_MS) || 8000;", "Copy again counts for as long as the toast offers it")
-	require.NotContains(t, shell, "AGAIN_MS")
-	for name, src := range map[string]string{"shell.js": shell, "library.js": string(libraryJS), "panel.js": string(panelJS)} {
+	require.Contains(t, string(rowsJS), "return (flash && flash.ACTION_MS) || 8000;", "Copy again counts for as long as the toast offers it")
+	require.NotContains(t, shell+string(rowsJS), "AGAIN_MS")
+	for name, src := range map[string]string{"shell.js": shell, "rows.js": string(rowsJS), "keys.js": string(keysJS), "library.js": string(libraryJS), "panel.js": string(panelJS)} {
 		require.NotContains(t, src, "getElementById('live-toast')", "%s draws no toast of its own: it calls SeamConsole.flash", name)
 	}
 }

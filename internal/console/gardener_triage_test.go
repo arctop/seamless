@@ -752,11 +752,10 @@ func TestGtReader_WordsKeysAndInPageConfirms(t *testing.T) {
 
 	js := getPeek(t, f.mux, "/console/static/library.js").Body.String()
 	require.Contains(t, js, `button[data-reader-key="`, "library.js presses the reader's key buttons")
-	require.Contains(t, js, "chord-hint", "and steps aside while a g-chord waits for its key")
-	layout, err := templateFS.ReadFile("templates/layout.html")
-	require.NoError(t, err)
-	require.Contains(t, string(layout), "<dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd>", "the ? sheet lists a")
-	require.Contains(t, string(layout), "<dd>Dismiss the row in focus</dd>", "and x")
+	require.Contains(t, js, "key: key, group: 'Gardener', screen: '/console/gardener', label: label, page: gardenerPage,",
+		"page keys: they step aside while a g-chord waits for its key (keys.js)")
+	require.Contains(t, js, "decide('a', 'Apply the row in focus (press again to confirm a change that cannot be undone)');", "the ? sheet lists a")
+	require.Contains(t, js, "decide('x', 'Dismiss the row in focus');", "and x")
 }
 
 // The queue comes first: under the head sit the status line and one line of

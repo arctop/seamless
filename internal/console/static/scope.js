@@ -229,41 +229,23 @@
     }
   });
 
-  // A key the shell already holds this instant: the second key of a g-chord
-  // (shell.js shows .chord-hint while it waits, and g p is Plans), or any key
-  // while the palette or the shortcut sheet is open. This listener runs
-  // before the shell's (layout.html loads scope.js first), so it steps aside
-  // itself, as library.js does for j and k.
-  function shellHoldsKey() {
-    if (document.querySelector('.chord-hint')) return true;
-    var ids = ['cmdk', 'keys'];
-    for (var i = 0; i < ids.length; i++) {
-      var el = document.getElementById(ids[i]);
-      if (el && !el.hidden) return true;
+  // p opens the switcher on a screen that has one (keys.js: a shell key, so
+  // it acts over the reading panel too, and never in a g-chord, where g p
+  // is Plans). On a phone the title bar folds its controls behind Filters:
+  // those open first.
+  window.SeamKeys.register({
+    key: 'p', scope: 'shell', label: 'Choose a project', page: function () { return !!switcher(); },
+    when: function () { return !!switcher(); },
+    run: function () {
+      var sw = switcher();
+      var summary = sw.querySelector('summary');
+      if (summary && !summary.getClientRects().length) {
+        var fold = document.querySelector('.main [data-filters-toggle][aria-expanded="false"]');
+        if (fold) fold.click();
+      }
+      if (!summary || !summary.getClientRects().length) return false;
+      open(sw, true);
     }
-    return false;
-  }
-  function typing(el) {
-    if (!el || !el.tagName) return false;
-    var tag = el.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
-  }
-
-  // p opens the switcher on a screen that has one. On a phone the title bar
-  // folds its controls behind Filters: those open first.
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'p' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-    if (typing(e.target) || typing(document.activeElement) || shellHoldsKey()) return;
-    var sw = switcher();
-    if (!sw) return;
-    var summary = sw.querySelector('summary');
-    if (summary && !summary.getClientRects().length) {
-      var fold = document.querySelector('.main [data-filters-toggle][aria-expanded="false"]');
-      if (fold) fold.click();
-    }
-    if (!summary || !summary.getClientRects().length) return;
-    e.preventDefault();
-    open(sw, true);
   });
 
   init();

@@ -29,12 +29,12 @@
   <aside class="sidebar" id="sidebar" aria-label="Console">
     <div class="side-head">
       <a class="brand" href="/console/" title="Seamless by Arctop"><span class="dot"></span><span class="brand-word">Seamless</span></a>
-      <button class="side-toggle" type="button" id="side-toggle" aria-label="Collapse sidebar" title="Collapse sidebar ([)" aria-controls="sidebar" aria-expanded="true"><svg class="ico ico-panel-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
+      <button class="side-toggle" type="button" id="side-toggle" aria-label="Collapse sidebar" title="Collapse sidebar (\)" aria-keyshortcuts="\" aria-controls="sidebar" aria-expanded="true"><svg class="ico ico-panel-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
       <button class="side-toggle drawer-close" type="button" id="drawer-close" aria-label="Close navigation"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
     <div class="brand-by">by <span>Arctop</span></div>
     
-    <button type="button" class="side-search" data-cmdk-open data-tip="Search" aria-label="Search or jump to (Cmd+K)"><span class="side-search-ico"><svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><span class="side-search-label">Search or jump to&hellip;</span><kbd class="kbd-hint">&#8984;K</kbd></button>
+    <button type="button" class="side-search" data-cmdk-open data-tip="Search" aria-label="Search or jump to (Cmd+K)" aria-keyshortcuts="Meta+K Control+K"><span class="side-search-ico"><svg class="ico ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><span class="side-search-label">Search or jump to&hellip;</span><kbd class="kbd-hint">&#8984;K</kbd></button>
     
     <nav class="nav" aria-label="Sections" data-scopes="memories notes tasks plans projects sessions">
       <div class="nav-scroll">
@@ -125,34 +125,7 @@
       <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
       <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
-    <div class="keys-body">
-      <section>
-        <h3>Anywhere</h3>
-        <dl>
-          <div><dt><kbd>&#8984;</kbd><kbd>K</kbd></dt><dd>Search or jump to a page</dd></div>
-          <div><dt><kbd>/</kbd></dt><dd>Filter this page (search when it has no filter)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>
-          <div><dt><kbd>[</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
-          <div><dt><kbd>esc</kbd></dt><dd>Close a panel, sheet, or search</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Lists and readers</h3>
-        <dl>
-          <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
-          <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
-          <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
-          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
-          <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Gardener</h3>
-        <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
-        </dl>
-      </section>
+    <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
         <dl id="keys-goto"></dl>
@@ -164,15 +137,17 @@
 <script src="/console/static/page-arrived.js?v=<hash:14>"></script>
 <script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
 <script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/interactions.js?v=<hash:18>"></script>
-<script src="/console/static/search.js?v=<hash:19>"></script>
-<script src="/console/static/library.js?v=<hash:20>"></script>
-<script src="/console/static/scope.js?v=<hash:21>"></script>
-<script src="/console/static/charts.js?v=<hash:22>"></script>
-<script src="/console/static/navigation.js?v=<hash:23>"></script>
-<script src="/console/static/shell.js?v=<hash:24>"></script>
-<script src="/console/static/panel.js?v=<hash:25>"></script>
-<script src="/console/static/page-layout.js?v=<hash:26>"></script>
+<script src="/console/static/keys.js?v=<hash:18>"></script>
+<script src="/console/static/rows.js?v=<hash:19>"></script>
+<script src="/console/static/interactions.js?v=<hash:20>"></script>
+<script src="/console/static/search.js?v=<hash:21>"></script>
+<script src="/console/static/library.js?v=<hash:22>"></script>
+<script src="/console/static/scope.js?v=<hash:23>"></script>
+<script src="/console/static/charts.js?v=<hash:24>"></script>
+<script src="/console/static/navigation.js?v=<hash:25>"></script>
+<script src="/console/static/shell.js?v=<hash:26>"></script>
+<script src="/console/static/panel.js?v=<hash:27>"></script>
+<script src="/console/static/page-layout.js?v=<hash:28>"></script>
 
 </body>
 </html>
@@ -258,14 +233,14 @@
 
   
   
-  <section class="ov2-attn" id="needs" aria-label="Needs you">
+  <section class="ov2-attn" id="needs" data-rows aria-label="Needs you">
     <h2 class="ov2-attn-head">
       <span class="ov2-attn-label">Needs you</span>
       <span class="ov2-attn-lane">Nothing waits on you</span>
     </h2>
     <div class="ov2-attn-head ov2-attn-lane-head"><span class="ov2-attn-lane">To tend</span><span class="ov2-attn-note">not counted</span></div>
     <div class="ov2-attn-lines" data-need-lane="tend">
-      <div class="ov2-attn-line" id="need-mishaps" data-sev="danger" data-need="mishaps"><a class="ov2-attn-main" href="/console/mishaps">
+      <div class="ov2-attn-line" data-row tabindex="-1" id="need-mishaps" data-sev="danger" data-need="mishaps"><a class="ov2-attn-main" href="/console/mishaps">
           <span class="ov2-attn-ico"><svg class="ico ico-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
           <span class="ov2-attn-copy"><strong title="1 mishap to review">1 mishap to review</strong><span title="latest <age> in example-open-alpha · review recurrence, then mark them reviewed">latest <age> in example-open-alpha · review recurrence, then mark them reviewed</span></span>
           <svg class="ico ico-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -311,19 +286,19 @@
       <div class="ov2-motion-col" data-motion="ready">
         <h3>Ready next<strong>5</strong></h3>
         
-        <ul class="ov2-motion-list">
+        <ul class="ov2-motion-list" data-rows>
           
-          <li id="mo-rd-<id:10>" data-work-row>
+          <li data-row tabindex="-1" id="mo-rd-<id:10>" data-work-row>
             <span class="ov2-motion-t" title="Example: promote the deploy"><a href="/console/tasks/<id:10>">Example: promote the deploy</a></span>
             <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-open-alpha</span>
           </li>
           
-          <li id="mo-rd-<id:12>" data-work-row>
+          <li data-row tabindex="-1" id="mo-rd-<id:12>" data-work-row>
             <span class="ov2-motion-t" title="Example: wave one"><a href="/console/tasks/<id:12>">Example: wave one</a></span>
             <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-open-alpha &middot; plan:example-rollout</span>
           </li>
           
-          <li id="mo-rd-<id:23>" data-work-row>
+          <li data-row tabindex="-1" id="mo-rd-<id:23>" data-work-row>
             <span class="ov2-motion-t" title="Example: close the confidential ledger"><a href="/console/tasks/<id:23>">Example: close the confidential ledger</a></span>
             <span class="ov2-motion-meta"><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>example-confidential</span>
           </li>
@@ -572,34 +547,7 @@
       <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
       <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
-    <div class="keys-body">
-      <section>
-        <h3>Anywhere</h3>
-        <dl>
-          <div><dt><kbd>&#8984;</kbd><kbd>K</kbd></dt><dd>Search or jump to a page</dd></div>
-          <div><dt><kbd>/</kbd></dt><dd>Filter this page (search when it has no filter)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>
-          <div><dt><kbd>[</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
-          <div><dt><kbd>esc</kbd></dt><dd>Close a panel, sheet, or search</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Lists and readers</h3>
-        <dl>
-          <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
-          <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
-          <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
-          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
-          <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Gardener</h3>
-        <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
-        </dl>
-      </section>
+    <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
         <dl id="keys-goto"></dl>
@@ -611,18 +559,20 @@
 <script src="/console/static/page-arrived.js?v=<hash:14>"></script>
 <script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
 <script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/interactions.js?v=<hash:18>"></script>
-<script src="/console/static/search.js?v=<hash:19>"></script>
-<script src="/console/static/library.js?v=<hash:20>"></script>
-<script src="/console/static/scope.js?v=<hash:21>"></script>
-<script src="/console/static/charts.js?v=<hash:22>"></script>
-<script src="/console/static/navigation.js?v=<hash:23>"></script>
-<script src="/console/static/shell.js?v=<hash:24>"></script>
-<script src="/console/static/panel.js?v=<hash:25>"></script>
-<script src="/console/static/page-layout.js?v=<hash:26>"></script>
+<script src="/console/static/keys.js?v=<hash:18>"></script>
+<script src="/console/static/rows.js?v=<hash:19>"></script>
+<script src="/console/static/interactions.js?v=<hash:20>"></script>
+<script src="/console/static/search.js?v=<hash:21>"></script>
+<script src="/console/static/library.js?v=<hash:22>"></script>
+<script src="/console/static/scope.js?v=<hash:23>"></script>
+<script src="/console/static/charts.js?v=<hash:24>"></script>
+<script src="/console/static/navigation.js?v=<hash:25>"></script>
+<script src="/console/static/shell.js?v=<hash:26>"></script>
+<script src="/console/static/panel.js?v=<hash:27>"></script>
+<script src="/console/static/page-layout.js?v=<hash:28>"></script>
 
-<script src="/console/static/page-overview.js?v=<hash:27>"></script>
-<script src="/console/static/sky.js?v=<hash:28>"></script>
+<script src="/console/static/page-overview.js?v=<hash:29>"></script>
+<script src="/console/static/sky.js?v=<hash:30>"></script>
 
 </body>
 </html>
@@ -923,34 +873,7 @@
       <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
       <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
-    <div class="keys-body">
-      <section>
-        <h3>Anywhere</h3>
-        <dl>
-          <div><dt><kbd>&#8984;</kbd><kbd>K</kbd></dt><dd>Search or jump to a page</dd></div>
-          <div><dt><kbd>/</kbd></dt><dd>Filter this page (search when it has no filter)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>
-          <div><dt><kbd>[</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
-          <div><dt><kbd>esc</kbd></dt><dd>Close a panel, sheet, or search</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Lists and readers</h3>
-        <dl>
-          <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
-          <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
-          <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
-          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
-          <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Gardener</h3>
-        <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
-        </dl>
-      </section>
+    <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
         <dl id="keys-goto"></dl>
@@ -962,17 +885,19 @@
 <script src="/console/static/page-arrived.js?v=<hash:14>"></script>
 <script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
 <script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/interactions.js?v=<hash:18>"></script>
-<script src="/console/static/search.js?v=<hash:19>"></script>
-<script src="/console/static/library.js?v=<hash:20>"></script>
-<script src="/console/static/scope.js?v=<hash:21>"></script>
-<script src="/console/static/charts.js?v=<hash:22>"></script>
-<script src="/console/static/navigation.js?v=<hash:23>"></script>
-<script src="/console/static/shell.js?v=<hash:24>"></script>
-<script src="/console/static/panel.js?v=<hash:25>"></script>
-<script src="/console/static/page-layout.js?v=<hash:26>"></script>
+<script src="/console/static/keys.js?v=<hash:18>"></script>
+<script src="/console/static/rows.js?v=<hash:19>"></script>
+<script src="/console/static/interactions.js?v=<hash:20>"></script>
+<script src="/console/static/search.js?v=<hash:21>"></script>
+<script src="/console/static/library.js?v=<hash:22>"></script>
+<script src="/console/static/scope.js?v=<hash:23>"></script>
+<script src="/console/static/charts.js?v=<hash:24>"></script>
+<script src="/console/static/navigation.js?v=<hash:25>"></script>
+<script src="/console/static/shell.js?v=<hash:26>"></script>
+<script src="/console/static/panel.js?v=<hash:27>"></script>
+<script src="/console/static/page-layout.js?v=<hash:28>"></script>
 
-<script src="/console/static/page-projects.js?v=<hash:29>"></script>
+<script src="/console/static/page-projects.js?v=<hash:31>"></script>
 
 </body>
 </html>
@@ -1040,11 +965,11 @@
 
 
 
-<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">
+<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks" data-rows>
   
   
   <h2 class="sr-only">Plans</h2>
-<div class="plan-card" id="plan-example-deploy-plan">
+<div class="plan-card" data-row tabindex="-1" id="plan-example-deploy-plan">
   <div class="plan-head">
     <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><h3><a class="nm titled" href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span>
@@ -1056,7 +981,7 @@
     <form class="star-form" method="post" action="/console/favorites/plan/example-deploy-plan?project=example-open-alpha">
       <input type="hidden" name="favorite" value="1">
       <input type="hidden" name="next" value="/console/projects/example-open-alpha?tab=tasks">
-      <button class="star" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
+      <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
     </form>
     
     
@@ -1080,7 +1005,7 @@
   <div class="plan-cols">
   <section class="plan-col" data-col="now" aria-label="Now">
     <div class="offplan-hd" title="In hand, ready to start, or waiting on a person: nothing unfinished comes before it.">Now <span class="n">1</span></div>
-<details class="step open ready" id="<id:30>">
+<details class="step open ready" data-row data-href="/console/tasks/<id:30>" id="<id:30>">
   <summary class="step-row">
     <span class="dot"></span>
     <span class="body">
@@ -1107,7 +1032,7 @@
 </div>
 
   
-<div class="plan-card" id="plan-example-rollout">
+<div class="plan-card" data-row tabindex="-1" id="plan-example-rollout">
   <div class="plan-head">
     <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><h3><a class="nm titled" href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span>
@@ -1119,7 +1044,7 @@
     <form class="star-form" method="post" action="/console/favorites/plan/example-rollout?project=example-open-alpha">
       <input type="hidden" name="favorite" value="1">
       <input type="hidden" name="next" value="/console/projects/example-open-alpha?tab=tasks">
-      <button class="star" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
+      <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
     </form>
     
     
@@ -1143,7 +1068,7 @@
   <div class="plan-cols">
   <section class="plan-col" data-col="now" aria-label="Now">
     <div class="offplan-hd" title="In hand, ready to start, or waiting on a person: nothing unfinished comes before it.">Now <span class="n">1</span></div>
-<details class="step open ready" id="<id:12>">
+<details class="step open ready" data-row data-href="/console/tasks/<id:12>" id="<id:12>">
   <summary class="step-row">
     <span class="dot"></span>
     <span class="body">
@@ -1184,7 +1109,7 @@
     <div class="offplan-group" id="offplan-ready" data-group="ready">
       <h3 class="offplan-hd" title="Nothing unfinished before it and no gate waiting: an agent can claim it now.">Ready <span class="n">1</span></h3>
       
-<details class="step open ready" id="<id:10>">
+<details class="step open ready" data-row data-href="/console/tasks/<id:10>" id="<id:10>">
   <summary class="step-row">
     <span class="dot"></span>
     <span class="body">
@@ -1212,7 +1137,7 @@
     <details class="step-run offplan-closed" id="offplan-closed" data-group="closed">
       <summary>1 recently closed &middot; <a href="/console/tasks?project=example-open-alpha&amp;closed=all">all closed</a></summary>
       
-<details class="step done" id="<id:9>">
+<details class="step done" data-row data-href="/console/tasks/<id:9>" id="<id:9>">
   <summary class="step-row">
     <span class="dot"></span>
     <span class="body">
@@ -1307,34 +1232,7 @@
       <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
       <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
-    <div class="keys-body">
-      <section>
-        <h3>Anywhere</h3>
-        <dl>
-          <div><dt><kbd>&#8984;</kbd><kbd>K</kbd></dt><dd>Search or jump to a page</dd></div>
-          <div><dt><kbd>/</kbd></dt><dd>Filter this page (search when it has no filter)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>
-          <div><dt><kbd>[</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
-          <div><dt><kbd>esc</kbd></dt><dd>Close a panel, sheet, or search</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Lists and readers</h3>
-        <dl>
-          <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
-          <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
-          <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
-          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
-          <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Gardener</h3>
-        <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
-        </dl>
-      </section>
+    <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
         <dl id="keys-goto"></dl>
@@ -1346,18 +1244,20 @@
 <script src="/console/static/page-arrived.js?v=<hash:14>"></script>
 <script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
 <script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/interactions.js?v=<hash:18>"></script>
-<script src="/console/static/search.js?v=<hash:19>"></script>
-<script src="/console/static/library.js?v=<hash:20>"></script>
-<script src="/console/static/scope.js?v=<hash:21>"></script>
-<script src="/console/static/charts.js?v=<hash:22>"></script>
-<script src="/console/static/navigation.js?v=<hash:23>"></script>
-<script src="/console/static/shell.js?v=<hash:24>"></script>
-<script src="/console/static/panel.js?v=<hash:25>"></script>
-<script src="/console/static/page-layout.js?v=<hash:26>"></script>
+<script src="/console/static/keys.js?v=<hash:18>"></script>
+<script src="/console/static/rows.js?v=<hash:19>"></script>
+<script src="/console/static/interactions.js?v=<hash:20>"></script>
+<script src="/console/static/search.js?v=<hash:21>"></script>
+<script src="/console/static/library.js?v=<hash:22>"></script>
+<script src="/console/static/scope.js?v=<hash:23>"></script>
+<script src="/console/static/charts.js?v=<hash:24>"></script>
+<script src="/console/static/navigation.js?v=<hash:25>"></script>
+<script src="/console/static/shell.js?v=<hash:26>"></script>
+<script src="/console/static/panel.js?v=<hash:27>"></script>
+<script src="/console/static/page-layout.js?v=<hash:28>"></script>
 
-<script src="/console/static/page-plan-steps.js?v=<hash:30>"></script>
-<script src="/console/static/page-projectdetail.js?v=<hash:31>"></script>
+<script src="/console/static/page-plan-steps.js?v=<hash:32>"></script>
+<script src="/console/static/page-projectdetail.js?v=<hash:33>"></script>
 
 </body>
 </html>
@@ -1425,7 +1325,7 @@
 
 
 
-<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">
+<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks" data-rows>
   
   
   <div class="empty">No active plans in example-confidential</div>
@@ -1443,7 +1343,7 @@
     <div class="offplan-group" id="offplan-ready" data-group="ready">
       <h3 class="offplan-hd" title="Nothing unfinished before it and no gate waiting: an agent can claim it now.">Ready <span class="n">2</span></h3>
       
-<details class="step open ready" id="<id:23>">
+<details class="step open ready" data-row data-href="/console/tasks/<id:23>" id="<id:23>">
   <summary class="step-row">
     <span class="dot"></span>
     <span class="body">
@@ -1465,7 +1365,7 @@
 
 
 
-<details class="step open ready" id="<id:24>">
+<details class="step open ready" data-row data-href="/console/tasks/<id:24>" id="<id:24>">
   <summary class="step-row">
     <span class="dot"></span>
     <span class="body">
@@ -1572,7 +1472,7 @@
 
 
 
-<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks">
+<div class="tabpanel on" data-panel="tasks" id="tabpanel-tasks" role="tabpanel" aria-labelledby="tab-tasks" data-rows>
   
   
   <div class="empty">No active plans in example-sealed</div>
@@ -1921,10 +1821,10 @@
   <a class="status-blocked" href="#tl-g-blocked" data-pill="blocked" title="waits for unfinished work">1 blocked</a>
   <a href="#tl-g-closed" data-pill="closed" title="closed in the last 7 days">1 closed this week</a>
 </nav>
-<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list>
+<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>
   <section class="ml-group tl-group" id="tl-g-ready" data-group="ready" aria-labelledby="tl-gh-ready">
     <header class="ml-group-hd"><h2 id="tl-gh-ready">Ready</h2><p class="ml-gloss">an agent can claim it now</p><span class="ml-note">3</span></header>
-    <div class="tl-row row-link" id="tl-<id:10>" data-href="/console/tasks/<id:10>" data-mark="ready" data-work-row>
+    <div class="tl-row row-link" id="tl-<id:10>" data-href="/console/tasks/<id:10>" data-mark="ready" data-row data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:10>" href="/console/tasks/<id:10>" data-peek data-list-row>Example: promote the deploy</a>
@@ -1933,10 +1833,10 @@
       <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       <span class="ml-proj tl-proj">example-open-alpha</span>
       <span class="tl-act"><form method="post" action="/console/tasks/<id:10>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:10>"><input type="hidden" name="to" value="done">
-    <button class="ract" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
+    <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
   </form></span>
     </div>
-    <div class="tl-row row-link" id="tl-<id:23>" data-href="/console/tasks/<id:23>" data-mark="ready" data-work-row>
+    <div class="tl-row row-link" id="tl-<id:23>" data-href="/console/tasks/<id:23>" data-mark="ready" data-row data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:23>" href="/console/tasks/<id:23>" data-peek data-list-row>Example: close the confidential ledger</a>
@@ -1945,10 +1845,10 @@
       <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       <span class="ml-proj tl-proj">example-confidential</span>
       <span class="tl-act"><form method="post" action="/console/tasks/<id:23>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:23>"><input type="hidden" name="to" value="done">
-    <button class="ract" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
+    <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
   </form></span>
     </div>
-    <div class="tl-row row-link" id="tl-<id:24>" data-href="/console/tasks/<id:24>" data-mark="ready" data-work-row>
+    <div class="tl-row row-link" id="tl-<id:24>" data-href="/console/tasks/<id:24>" data-mark="ready" data-row data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:24>" href="/console/tasks/<id:24>" data-peek data-list-row>Example: inbound confidential task</a>
@@ -1957,13 +1857,13 @@
       <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:24>" data-work-id data-claim="open" data-work-title="Example: inbound confidential task" title="Copies the whole id" aria-label="Copy the whole id of Example: inbound confidential task"><span class="mono"><id:24>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       <span class="ml-proj tl-proj">example-confidential</span>
       <span class="tl-act"><form method="post" action="/console/tasks/<id:24>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:24>"><input type="hidden" name="to" value="done">
-    <button class="ract" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
+    <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Mark done</button>
   </form></span>
     </div>
   </section>
   <section class="ml-group tl-group" id="tl-g-blocked" data-group="blocked" aria-labelledby="tl-gh-blocked">
     <header class="ml-group-hd"><h2 id="tl-gh-blocked">Blocked</h2><p class="ml-gloss">waits for unfinished work</p><span class="ml-note">1</span></header>
-    <div class="tl-row row-link" id="tl-<id:11>" data-href="/console/tasks/<id:11>" data-mark="blocked" data-work-row>
+    <div class="tl-row row-link" id="tl-<id:11>" data-href="/console/tasks/<id:11>" data-mark="blocked" data-row data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:11>" href="/console/tasks/<id:11>" data-peek data-list-row>Example: announce the promoted deploy</a>
@@ -1976,7 +1876,7 @@
   </section>
   <details class="ml-group tl-group tl-fold" id="tl-g-closed" data-group="closed">
     <summary class="ml-group-hd"><h2>Recently closed</h2><span class="ml-gloss">closed in the last 7 days</span><span class="ml-note">1</span></summary>
-    <div class="tl-row row-link" id="tl-<id:9>" data-href="/console/tasks/<id:9>" data-mark="done" data-work-row>
+    <div class="tl-row row-link" id="tl-<id:9>" data-href="/console/tasks/<id:9>" data-mark="done" data-row data-work-row>
       <span class="tl-mark" aria-hidden="true"></span>
       <span class="tl-main">
         <a class="tl-title" id="tl-a-<id:9>" href="/console/tasks/<id:9>" data-peek data-list-row>Example: stage the deploy</a>
@@ -1991,7 +1891,7 @@
     <span>Oldest first, as agents claim</span>
   </footer>
 </section>
-<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> opens the task</span><span><kbd>c</kbd> copies its whole id</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
+<p class="ml-keys" aria-hidden="true"><span><kbd>j</kbd> <kbd>k</kbd> move</span><span><kbd>Enter</kbd> reads the task</span><span><kbd>a</kbd> decides</span><span><kbd>c</kbd> copies its whole id</span><span><kbd>/</kbd> filters</span><span><kbd>p</kbd> picks a project</span></p>
 </div>
 
 
@@ -2260,13 +2160,13 @@
   </div>
 </header>
 
-<div class="plan-board" data-plan-scope data-return="/console/plans">
+<div class="plan-board" data-rows data-plan-scope data-return="/console/plans">
 
   
   <section class="plan-group" id="pg-ready" data-group="ready">
     <h2 class="plan-group-hd" title="Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet.">Ready <span class="n">2</span><span class="plan-group-hint">Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet.</span></h2>
     
-<div class="plan-card" id="plan-example-open-alpha:example-deploy-plan" data-plan-state="ready">
+<div class="plan-card" data-row tabindex="-1" id="plan-example-open-alpha:example-deploy-plan" data-plan-state="ready">
   <div class="plan-head">
     <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><h3><a class="nm titled" href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span><a class="plan-proj" href="/console/projects/example-open-alpha?tab=tasks#plan-example-deploy-plan" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/></svg>example-open-alpha</a><span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
@@ -2278,7 +2178,7 @@
     <form class="star-form" method="post" action="/console/favorites/plan/example-deploy-plan?project=example-open-alpha">
       <input type="hidden" name="favorite" value="1">
       <input type="hidden" name="next" value="/console/plans">
-      <button class="star" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
+      <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
     </form>
     
     
@@ -2289,7 +2189,7 @@
   <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-deploy-plan"><summary data-work-row><span class="plan-next">Next up <a href="/console/tasks/<id:30>">Implement plan: Example deploy plan</a><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:30>" data-work-id data-claim="open" data-work-title="Implement plan: Example deploy plan" title="Copies the whole id" aria-label="Copy the whole id of Implement plan: Example deploy plan"><span class="mono"><id:30>~8</span></button><span class="id-trail" data-live-skip hidden></span></span></span><span>Show the 1 step</span></summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-deploy-plan" data-live-skip data-plan-steps="/console/plans/example-deploy-plan?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-deploy-plan?project=example-open-alpha">open the plan to read its steps</a></div></details>
 </div>
 
-<div class="plan-card" id="plan-example-open-alpha:example-rollout" data-plan-state="ready">
+<div class="plan-card" data-row tabindex="-1" id="plan-example-open-alpha:example-rollout" data-plan-state="ready">
   <div class="plan-head">
     <svg class="ico ico-git-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg><h3><a class="nm titled" href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span><a class="plan-proj" href="/console/projects/example-open-alpha?tab=tasks#plan-example-rollout" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/></svg>example-open-alpha</a><span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
@@ -2301,7 +2201,7 @@
     <form class="star-form" method="post" action="/console/favorites/plan/example-rollout?project=example-open-alpha">
       <input type="hidden" name="favorite" value="1">
       <input type="hidden" name="next" value="/console/plans">
-      <button class="star" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
+      <button class="star" data-row-key="s" aria-keyshortcuts="s" type="submit" aria-pressed="false" title="Star this plan"><svg class="ico ico-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
     </form>
     
     
@@ -2375,34 +2275,7 @@
       <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
       <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
-    <div class="keys-body">
-      <section>
-        <h3>Anywhere</h3>
-        <dl>
-          <div><dt><kbd>&#8984;</kbd><kbd>K</kbd></dt><dd>Search or jump to a page</dd></div>
-          <div><dt><kbd>/</kbd></dt><dd>Filter this page (search when it has no filter)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>
-          <div><dt><kbd>[</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
-          <div><dt><kbd>esc</kbd></dt><dd>Close a panel, sheet, or search</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Lists and readers</h3>
-        <dl>
-          <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
-          <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
-          <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
-          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
-          <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Gardener</h3>
-        <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
-        </dl>
-      </section>
+    <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
         <dl id="keys-goto"></dl>
@@ -2414,17 +2287,19 @@
 <script src="/console/static/page-arrived.js?v=<hash:14>"></script>
 <script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
 <script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/interactions.js?v=<hash:18>"></script>
-<script src="/console/static/search.js?v=<hash:19>"></script>
-<script src="/console/static/library.js?v=<hash:20>"></script>
-<script src="/console/static/scope.js?v=<hash:21>"></script>
-<script src="/console/static/charts.js?v=<hash:22>"></script>
-<script src="/console/static/navigation.js?v=<hash:23>"></script>
-<script src="/console/static/shell.js?v=<hash:24>"></script>
-<script src="/console/static/panel.js?v=<hash:25>"></script>
-<script src="/console/static/page-layout.js?v=<hash:26>"></script>
+<script src="/console/static/keys.js?v=<hash:18>"></script>
+<script src="/console/static/rows.js?v=<hash:19>"></script>
+<script src="/console/static/interactions.js?v=<hash:20>"></script>
+<script src="/console/static/search.js?v=<hash:21>"></script>
+<script src="/console/static/library.js?v=<hash:22>"></script>
+<script src="/console/static/scope.js?v=<hash:23>"></script>
+<script src="/console/static/charts.js?v=<hash:24>"></script>
+<script src="/console/static/navigation.js?v=<hash:25>"></script>
+<script src="/console/static/shell.js?v=<hash:26>"></script>
+<script src="/console/static/panel.js?v=<hash:27>"></script>
+<script src="/console/static/page-layout.js?v=<hash:28>"></script>
 
-<script src="/console/static/page-plan-steps.js?v=<hash:30>"></script>
+<script src="/console/static/page-plan-steps.js?v=<hash:32>"></script>
 
 </body>
 </html>
@@ -2588,34 +2463,7 @@
       <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
       <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
-    <div class="keys-body">
-      <section>
-        <h3>Anywhere</h3>
-        <dl>
-          <div><dt><kbd>&#8984;</kbd><kbd>K</kbd></dt><dd>Search or jump to a page</dd></div>
-          <div><dt><kbd>/</kbd></dt><dd>Filter this page (search when it has no filter)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>
-          <div><dt><kbd>[</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
-          <div><dt><kbd>esc</kbd></dt><dd>Close a panel, sheet, or search</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Lists and readers</h3>
-        <dl>
-          <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
-          <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
-          <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
-          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
-          <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Gardener</h3>
-        <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
-        </dl>
-      </section>
+    <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
         <dl id="keys-goto"></dl>
@@ -2627,17 +2475,19 @@
 <script src="/console/static/page-arrived.js?v=<hash:14>"></script>
 <script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
 <script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/interactions.js?v=<hash:18>"></script>
-<script src="/console/static/search.js?v=<hash:19>"></script>
-<script src="/console/static/library.js?v=<hash:20>"></script>
-<script src="/console/static/scope.js?v=<hash:21>"></script>
-<script src="/console/static/charts.js?v=<hash:22>"></script>
-<script src="/console/static/navigation.js?v=<hash:23>"></script>
-<script src="/console/static/shell.js?v=<hash:24>"></script>
-<script src="/console/static/panel.js?v=<hash:25>"></script>
-<script src="/console/static/page-layout.js?v=<hash:26>"></script>
+<script src="/console/static/keys.js?v=<hash:18>"></script>
+<script src="/console/static/rows.js?v=<hash:19>"></script>
+<script src="/console/static/interactions.js?v=<hash:20>"></script>
+<script src="/console/static/search.js?v=<hash:21>"></script>
+<script src="/console/static/library.js?v=<hash:22>"></script>
+<script src="/console/static/scope.js?v=<hash:23>"></script>
+<script src="/console/static/charts.js?v=<hash:24>"></script>
+<script src="/console/static/navigation.js?v=<hash:25>"></script>
+<script src="/console/static/shell.js?v=<hash:26>"></script>
+<script src="/console/static/panel.js?v=<hash:27>"></script>
+<script src="/console/static/page-layout.js?v=<hash:28>"></script>
 
-<script src="/console/static/page-gardener.js?v=<hash:32>"></script>
+<script src="/console/static/page-gardener.js?v=<hash:34>"></script>
 
 </body>
 </html>
@@ -2818,7 +2668,7 @@
     </div>
   </div>
 </div>
-<script src="/console/static/page-settings.js?v=<hash:33>"></script>
+<script src="/console/static/page-settings.js?v=<hash:35>"></script>
 
 
   </main>
@@ -2875,34 +2725,7 @@
       <h2 id="keys-title"><svg class="ico ico-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Keyboard shortcuts</h2>
       <button type="button" class="keys-close" data-keys-close aria-label="Close"><svg class="ico ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
-    <div class="keys-body">
-      <section>
-        <h3>Anywhere</h3>
-        <dl>
-          <div><dt><kbd>&#8984;</kbd><kbd>K</kbd></dt><dd>Search or jump to a page</dd></div>
-          <div><dt><kbd>/</kbd></dt><dd>Filter this page (search when it has no filter)</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This sheet</dd></div>
-          <div><dt><kbd>[</kbd></dt><dd>Collapse or expand the sidebar</dd></div>
-          <div><dt><kbd>esc</kbd></dt><dd>Close a panel, sheet, or search</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Lists and readers</h3>
-        <dl>
-          <div><dt><kbd>j</kbd></dt><dd>Next item</dd></div>
-          <div><dt><kbd>k</kbd></dt><dd>Previous item</dd></div>
-          <div><dt><kbd>enter</kbd></dt><dd>Open the focused row's page (Memories, Notes, Tasks)</dd></div>
-          <div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>
-          <div><dt><kbd>p</kbd></dt><dd>Choose a project (Memories, Notes, Tasks, Plans)</dd></div>
-        </dl>
-      </section>
-      <section>
-        <h3>Gardener</h3>
-        <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
-        </dl>
-      </section>
+    <div class="keys-body" id="keys-list">
       <section>
         <h3>Go to <small>press <kbd>g</kbd>, then</small></h3>
         <dl id="keys-goto"></dl>
@@ -2914,18 +2737,20 @@
 <script src="/console/static/page-arrived.js?v=<hash:14>"></script>
 <script src="/console/static/page-attend.js?v=<hash:15>" data-attention="/console/static/attention.js?v=<hash:16>"></script>
 <script src="/console/static/build.js?v=<hash:17>"></script>
-<script src="/console/static/interactions.js?v=<hash:18>"></script>
-<script src="/console/static/search.js?v=<hash:19>"></script>
-<script src="/console/static/library.js?v=<hash:20>"></script>
-<script src="/console/static/scope.js?v=<hash:21>"></script>
-<script src="/console/static/charts.js?v=<hash:22>"></script>
-<script src="/console/static/navigation.js?v=<hash:23>"></script>
-<script src="/console/static/shell.js?v=<hash:24>"></script>
-<script src="/console/static/panel.js?v=<hash:25>"></script>
-<script src="/console/static/page-layout.js?v=<hash:26>"></script>
+<script src="/console/static/keys.js?v=<hash:18>"></script>
+<script src="/console/static/rows.js?v=<hash:19>"></script>
+<script src="/console/static/interactions.js?v=<hash:20>"></script>
+<script src="/console/static/search.js?v=<hash:21>"></script>
+<script src="/console/static/library.js?v=<hash:22>"></script>
+<script src="/console/static/scope.js?v=<hash:23>"></script>
+<script src="/console/static/charts.js?v=<hash:24>"></script>
+<script src="/console/static/navigation.js?v=<hash:25>"></script>
+<script src="/console/static/shell.js?v=<hash:26>"></script>
+<script src="/console/static/panel.js?v=<hash:27>"></script>
+<script src="/console/static/page-layout.js?v=<hash:28>"></script>
 
-<script src="/console/static/passkey.js?v=<hash:34>"></script>
-<script src="/console/static/backups.js?v=<hash:35>"></script>
+<script src="/console/static/passkey.js?v=<hash:36>"></script>
+<script src="/console/static/backups.js?v=<hash:37>"></script>
 <script src="/console/static/attention.js?v=<hash:16>"></script>
 
 </body>

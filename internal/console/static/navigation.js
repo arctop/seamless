@@ -880,6 +880,7 @@
       button = document.createElement('button');
       button.type = 'button';
       button.className = 'toast-action';
+      button.setAttribute('aria-keyshortcuts', 'z');
       button.textContent = action.label;
       button.addEventListener('click', function () {
         dropToast(toast);

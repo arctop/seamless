@@ -21,19 +21,7 @@
   function read(key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }
   }
-  function typing(el) {
-    if (!el) return false;
-    var tag = el.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
-  }
-  function overlayOpen() {
-    var ids = ['cmdk', 'keys'];
-    for (var i = 0; i < ids.length; i++) {
-      var el = document.getElementById(ids[i]);
-      if (el && !el.hidden) return true;
-    }
-    return false;
-  }
+  var K = window.SeamKeys;
   function phone() { return window.matchMedia && window.matchMedia('(max-width: 720px)').matches; }
 
   /* ---- Sidebar: collapse to an icon rail (desktop) ------------------------ */
@@ -45,7 +33,7 @@
     var c = collapsed();
     toggle.setAttribute('aria-expanded', c ? 'false' : 'true');
     toggle.setAttribute('aria-label', c ? 'Expand sidebar' : 'Collapse sidebar');
-    toggle.setAttribute('title', (c ? 'Expand' : 'Collapse') + ' sidebar ([)');
+    toggle.setAttribute('title', (c ? 'Expand' : 'Collapse') + ' sidebar (\\)');
   }
   // From 721 to 1100px the full sidebar leaves the page too little room, so
   // with no stored choice the rail is the default there (layout.html applies
@@ -174,22 +162,8 @@
     });
     return function () { held.forEach(function (el) { el.inert = false; }); };
   }
-  function tabStops(layer) {
-    return Array.prototype.filter.call(layer.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'), function (el) {
-      return el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0;
-    });
-  }
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Tab' || e.defaultPrevented) return;
-    var layer = keys && !keys.hidden ? keys : drawerOpen() ? sidebar : null;
-    if (!layer) return;
-    var stops = tabStops(layer);
-    var edge = stops[e.shiftKey ? 0 : stops.length - 1];
-    if (edge && document.activeElement !== edge && layer.contains(document.activeElement)) return;
-    e.preventDefault();
-    var to = stops[e.shiftKey ? stops.length - 1 : 0];
-    if (to) to.focus();
-  });
+  // Tab stays inside the layer of the top scope that names one (keys.js):
+  // the sheet, then the drawer.
 
   /* ---- Phone drawer -------------------------------------------------------- */
 
@@ -262,8 +236,11 @@
   }
   function openKeys() {
     if (!keys || !keys.hidden) return;
-    fillGoto();
     keysRestore = document.activeElement;
+    K.hold(keysRestore);
+    var body = document.getElementById('keys-list');
+    if (body) K.fill(body);
+    fillGoto();
     keys.hidden = false;
     keysBehind = hold(keys, '.skip-link, .shell, #read-panel');
     var close = keys.querySelector('[data-keys-close]');
@@ -272,6 +249,7 @@
   function closeKeys() {
     if (!keys || keys.hidden) return;
     keys.hidden = true;
+    K.hold(null);
     if (keysBehind) { keysBehind(); keysBehind = null; }
     if (keysRestore && typeof keysRestore.focus === 'function') { try { keysRestore.focus(); } catch (e) {} }
     keysRestore = null;
@@ -284,6 +262,13 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('[data-keys-open]')) { e.preventDefault(); openKeys(); }
   });
+  // Each section link says its chord (g, then its letter). The nav is drawn
+  // again by every patch, so the attribute goes back on after one.
+  function nameChords() {
+    gotoLinks().forEach(function (a) { a.setAttribute('aria-keyshortcuts', 'g ' + a.getAttribute('data-key')); });
+  }
+  nameChords();
+  document.addEventListener('seam:content-updated', nameChords);
   window.SeamShell = { openKeys: openKeys, toggleSidebar: function () { setCollapsed(!collapsed()); } };
 
   /* ---- g-chords ------------------------------------------------------------ */
@@ -326,33 +311,29 @@
   }
   document.addEventListener('pointerdown', function () { if (chording) endChord(); }, true);
 
-  document.addEventListener('keydown', function (e) {
-    if (e.defaultPrevented) return;
-    if (e.key === 'Escape') {
+  // The shell's scopes and keys (keys.js). A g-chord is modal: the next key
+  // is its own, a screen's letter or nothing. A chord that lands on a screen
+  // leaves a mark, and the rows put the focus on the first one that waits
+  // (rows.js).
+  K.scope({ name: 'sheet', rank: 80, kind: 'modal', isOpen: function () { return !!keys && !keys.hidden; }, close: closeKeys, layer: function () { return keys; } });
+  K.scope({
+    name: 'chord', rank: 70, kind: 'modal', isOpen: function () { return chording; }, close: endChord,
+    key: function (e, combo) {
       endChord();
-      if (keys && !keys.hidden) { e.preventDefault(); closeKeys(); return; }
-      if (drawerOpen()) { e.preventDefault(); closeDrawer(true); return; }
-      return;
-    }
-    // A modifier pressed alone is not the next key: the hint stays for it.
-    if (chording && /^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key)) return;
-    if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || overlayOpen()) { endChord(); return; }
-    if (chording) {
-      var key = e.key.toLowerCase();
+      // A modifier's own key (Cmd-K) is not the chord's: it acts as ever.
+      if (/^(Mod|Alt)\+/.test(combo)) return false;
+      var key = combo.toLowerCase();
       var hit = gotoLinks().filter(function (a) { return a.getAttribute('data-key') === key; })[0];
-      endChord();
       if (hit) {
-        e.preventDefault();
+        try { sessionStorage.setItem('seamless-land', '1'); } catch (err) {}
         location.href = hit.getAttribute('href');
       }
-      return;
     }
-    if (e.key === 'g') { e.preventDefault(); startChord(); return; }
-    if (e.key === '?') { e.preventDefault(); openKeys(); return; }
-    // c copies the whole id of the task in focus (the Work rows block below).
-    if (e.key === 'c' && !e.repeat && window.SeamRows && window.SeamRows.copyFocused()) { e.preventDefault(); return; }
-    if (e.key === '[' && !phone()) { e.preventDefault(); setCollapsed(!collapsed()); }
   });
+  K.scope({ name: 'drawer', rank: 45, kind: 'esc', isOpen: drawerOpen, close: function () { closeDrawer(true); }, layer: function () { return sidebar; } });
+  K.register({ key: 'g', scope: 'shell', label: 'Go to a screen: g, then its letter', palette: false, run: startChord });
+  K.register({ key: '?', scope: 'shell', label: 'Keyboard shortcuts', run: openKeys });
+  K.register({ key: '\\', scope: 'shell', label: 'Collapse or expand the sidebar', when: function () { return !phone(); }, run: function () { setCollapsed(!collapsed()); } });
 
   /* ---- Menus (details.menu) and the page-purpose disclosure ----------------- */
 
@@ -369,15 +350,16 @@
     if (inside && e.target.closest('.menu-list a')) { inside.open = false; return; }
     closeFloating(inside);
   });
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape') return;
-    var open = document.querySelector('details.menu[open], details.page-about[open]');
-    if (!open) return;
-    e.preventDefault();
-    open.open = false;
-    var summary = open.querySelector('summary');
-    if (summary) summary.focus();
-  }, true);
+  function openMenu() { return document.querySelector('details.menu[open], details.page-about[open]'); }
+  K.scope({
+    name: 'menu', rank: 60, kind: 'esc', isOpen: function () { return !!openMenu(); },
+    close: function () {
+      var open = openMenu();
+      open.open = false;
+      var summary = open.querySelector('summary');
+      if (summary) summary.focus();
+    }
+  });
 
   /* ---- Phone title bars: the Filters toggle --------------------------------- */
 
@@ -938,9 +920,7 @@
     var hit = e.target && e.target.closest ? e.target.closest('button[data-armed]') : null;
     if (hit !== armedBtn) disarm();
   }, true);
-  document.addEventListener('keydown', function (e) {
-    if (armedBtn && e.key === 'Escape') disarm();
-  });
+  K.scope({ name: 'confirm', rank: 50, kind: 'esc', isOpen: function () { return !!armedBtn; }, close: disarm });
 
   /* ---- The shared parts (UX 33): hints, switches that save at once, time left */
 
@@ -1034,13 +1014,8 @@
     if (hintAt(e.target)) return; // a tap on the tooltip itself keeps it
     document.querySelectorAll('.hint.is-pinned').forEach(unpinHint);
   });
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
-    var open = Array.prototype.filter.call(document.querySelectorAll('.hint'), hintOpen);
-    if (!open.length) return;
-    e.preventDefault();
-    open.forEach(shutHint);
-  }, true);
+  function openHints() { return Array.prototype.filter.call(document.querySelectorAll('.hint'), hintOpen); }
+  K.scope({ name: 'hint', rank: 55, kind: 'esc', isOpen: function () { return openHints().length > 0; }, close: function () { openHints().forEach(shutHint); } });
   document.addEventListener('seam:content-updated', function () {
     if (!pinnedHint) return;
     var h = hintAt(document.getElementById(pinnedHint));
@@ -1294,207 +1269,4 @@
   document.addEventListener('visibilitychange', tickLeft);
   document.addEventListener('seam:content-updated', tickLeft);
   tickLeft();
-})();
-
-/* Work rows: a task's id chip wherever a list shows the task (templates/
-   task_shared.html's work-id: the Tasks list, a plan's steps, a project's
-   tab, the Overview's Work in motion, Now, a task's peek and its own page).
-   The owner hands a task to an agent by its id, so:
-
-   - c copies the whole id of the row that has the focus ([data-work-row],
-     or a plan's step, details.step), else of the task the reading panel
-     shows, else of the task whose own page this is. It presses the row's chip, so a key and a click take one
-     path: the copy handler in layout.html, which asks holds() first and
-     calls copied() after.
-   - the toast names what was copied.
-   - a copied id leaves a mark, in this browser only (localStorage: nothing
-     is written to the server): its row reads "copied 3m ago, not claimed
-     yet" until the row shows a claim, on every screen that draws the task.
-     The chip says what holds its task (data-claim); a mark made while the
-     task was open stands while it is open, one made while it was in
-     progress with no live claim stands until a live claim holds it.
-   - copying an id that already carries the mark shows the mark first and
-     copies nothing; a second press, or the toast's button, copies it again.
-     Nothing is handed out twice by accident. The toast is the console's one
-     (SeamConsole.flash, navigation.js), and the second press counts for as
-     long as that toast offers its action.
-
-   The mark is drawn in the span after the chip (.id-trail), which the live
-   morph leaves alone (data-live-skip) and this block fills again after
-   every patch. One key, one place: a later key registry takes copyFocused. */
-(function () {
-  'use strict';
-
-  var KEY = 'seamless-copied-ids';
-  var KEEP_MS = 7 * 24 * 60 * 60 * 1000; // a mark older than a week says nothing
-  var KEEP_N = 200;
-  // How long a second press copies again: as long as the toast offers it.
-  function againMs() {
-    var flash = window.SeamConsole && window.SeamConsole.flash;
-    return (flash && flash.ACTION_MS) || 8000;
-  }
-  var TICK_MS = 30000;  // the mark's "3m ago" keeps time while one shows
-  var CHIP = '.copy-btn[data-work-id]';
-  var ROW = '[data-work-row], details.step';
-  // What a copied id can still be waiting in, in the order a task moves.
-  var WAITS = { open: 0, loose: 1 };
-
-  function readMarks() {
-    try {
-      var marks = JSON.parse(localStorage.getItem(KEY) || '{}');
-      return marks && typeof marks === 'object' && !Array.isArray(marks) ? marks : {};
-    } catch (e) { return {}; }
-  }
-  function writeMarks(marks) {
-    var now = Date.now();
-    var ids = Object.keys(marks).filter(function (id) {
-      var m = marks[id];
-      return Array.isArray(m) && typeof m[0] === 'number' && now - m[0] < KEEP_MS;
-    });
-    ids.sort(function (a, b) { return marks[b][0] - marks[a][0]; });
-    var kept = {};
-    ids.slice(0, KEEP_N).forEach(function (id) { kept[id] = marks[id]; });
-    try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch (e) {}
-  }
-  // A mark is [when, what held the task then]. It stands while the row shows
-  // no claim that came after it.
-  function stands(mark, claim) {
-    if (!Array.isArray(mark) || Date.now() - mark[0] >= KEEP_MS) return false;
-    return Object.prototype.hasOwnProperty.call(WAITS, claim) && WAITS[claim] <= (WAITS[mark[1]] || 0);
-  }
-  function ago(at) {
-    var mins = Math.floor((Date.now() - at) / 60000);
-    if (mins < 1) return 'just now';
-    if (mins < 60) return mins + 'm ago';
-    if (mins < 1440) return Math.floor(mins / 60) + 'h ago';
-    return Math.floor(mins / 1440) + 'd ago';
-  }
-  function markWords(mark) { return 'copied ' + ago(mark[0]) + ', not claimed yet'; }
-  function titleOf(chip) {
-    var title = chip.getAttribute('data-work-title') || 'the task';
-    return title.length > 70 ? title.slice(0, 69) + '\u2026' : title;
-  }
-  function say(message, action) {
-    if (window.SeamConsole && window.SeamConsole.flash) window.SeamConsole.flash(message, 'ok', action);
-  }
-
-  // paint draws every chip's mark, and forgets the marks whose task shows a
-  // claim. The chip is the fact: the span beside it is only where it shows.
-  var timer = 0;
-  function paint() {
-    if (timer) { clearTimeout(timer); timer = 0; }
-    var marks = readMarks();
-    var dropped = false;
-    var showing = 0;
-    document.querySelectorAll(CHIP).forEach(function (chip) {
-      var slot = chip.nextElementSibling;
-      if (!slot || !slot.classList.contains('id-trail')) return;
-      var id = chip.getAttribute('data-copy');
-      var mark = marks[id];
-      if (mark && !stands(mark, chip.getAttribute('data-claim'))) {
-        delete marks[id];
-        dropped = true;
-        mark = null;
-      }
-      var words = mark ? markWords(mark) : '';
-      if (slot.textContent !== words) slot.textContent = words;
-      if (slot.hidden !== !mark) slot.hidden = !mark;
-      if (mark) {
-        slot.title = 'You copied this id in this browser, and no claim holds the task yet';
-        showing++;
-      }
-    });
-    if (dropped) writeMarks(marks);
-    if (showing && document.visibilityState !== 'hidden') timer = setTimeout(paint, TICK_MS);
-  }
-
-  // holds reports that the copy of chip's id is held back this once: the id
-  // already carries the mark, so the mark is shown first.
-  var again = { id: '', until: 0 };
-  function holds(chip) {
-    if (!chip || !chip.matches || !chip.matches(CHIP)) return false;
-    var id = chip.getAttribute('data-copy');
-    var mark = readMarks()[id];
-    if (!mark || !stands(mark, chip.getAttribute('data-claim'))) return false;
-    if (again.id === id && Date.now() < again.until) return false;
-    again = { id: id, until: Date.now() + againMs() };
-    say('Already ' + markWords(mark) + ': ' + titleOf(chip) + '. Press again to copy it again.', {
-      label: 'Copy again',
-      run: function () {
-        var now = null;
-        document.querySelectorAll(CHIP).forEach(function (c) { if (!now && c.getAttribute('data-copy') === id) now = c; });
-        if (!now) return;
-        again = { id: id, until: Date.now() + againMs() };
-        now.click();
-      }
-    });
-    return true;
-  }
-  // copiedIds is copied for a button that copies several ids at once (a plan's
-  // "Copy both ids", data-copy-ids: steps that can start, none claimed): each
-  // task's row carries the mark, as if its own chip had been pressed.
-  function copiedIds(btn) {
-    var ids = btn.getAttribute('data-copy').split(' ');
-    var marks = readMarks();
-    ids.forEach(function (id) { marks[id] = [Date.now(), 'open']; });
-    writeMarks(marks);
-    say('Copied ' + ids.length + ' ids');
-    paint();
-  }
-  // copied records that chip's id went to the clipboard: the toast names the
-  // task, and the row carries the mark while the task waits for a claim.
-  function copied(chip) {
-    if (chip && chip.hasAttribute && chip.hasAttribute('data-copy-ids')) return copiedIds(chip);
-    if (!chip || !chip.matches || !chip.matches(CHIP)) return;
-    var id = chip.getAttribute('data-copy');
-    var claim = chip.getAttribute('data-claim');
-    again = { id: '', until: 0 };
-    if (Object.prototype.hasOwnProperty.call(WAITS, claim)) {
-      var marks = readMarks();
-      marks[id] = [Date.now(), claim];
-      writeMarks(marks);
-    }
-    say('Copied the id of ' + titleOf(chip) + ' (' + id.slice(-8) + ')');
-    paint();
-  }
-
-  // With no row in focus: the task the panel shows, else the one whose page
-  // this is. A plan lists many tasks and is none of them.
-  function focusedChip() {
-    var at = document.activeElement;
-    var row = at && at.closest ? at.closest(ROW) : null;
-    if (row) return row.querySelector(CHIP);
-    var open = window.SeamPanel && window.SeamPanel.isOpen();
-    return document.querySelector((open ? '#read-panel-body:not([aria-busy]) > [data-work-row] ' : '.item-page[data-item="task"] ') + CHIP);
-  }
-  // copyFocused presses the focused row's chip; false when no task is in focus.
-  function copyFocused() {
-    var chip = focusedChip();
-    if (!chip) return false;
-    chip.click();
-    return true;
-  }
-
-  window.SeamRows = { copyFocused: copyFocused, holds: holds, copied: copied, paint: paint };
-  document.addEventListener('seam:content-updated', paint);
-  document.addEventListener('visibilitychange', paint);
-  window.addEventListener('storage', function (e) { if (!e.key || e.key === KEY) paint(); });
-  // The reading panel and a step's dossier draw a task with no morph: their
-  // chips are painted when their content arrives.
-  if (window.MutationObserver) {
-    var due = 0;
-    new MutationObserver(function (records) {
-      if (due) return;
-      for (var i = 0; i < records.length; i++) {
-        var added = records[i].addedNodes;
-        for (var j = 0; j < added.length; j++) {
-          if (added[j].nodeType === 1 && (added[j].matches(CHIP) || added[j].querySelector(CHIP))) {
-            due = setTimeout(function () { due = 0; paint(); }, 0);
-            return;
-          }
-        }
-      }
-    }).observe(document.body, { childList: true, subtree: true });
-  }
-  paint();
 })();

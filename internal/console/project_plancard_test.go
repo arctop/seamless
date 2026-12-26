@@ -98,7 +98,7 @@ func TestPcGatedStepWaitsAndIsNotClaimable(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
 	require.Contains(t, page, `id="plan-pc-gated" data-gates-open="2">`, "the rollup's open gates: the gate and the step its own gate holds")
 	card := pcCard(t, page, "pc-gated")
-	require.Contains(t, card, `<details class="step waiting" id="`+behind+`">`, "a step a gate holds is waiting, not ready")
+	require.Contains(t, card, `<details class="step waiting" data-row data-href="/console/tasks/`+behind+`" id="`+behind+`">`, "a step a gate holds is waiting, not ready")
 	row := opRow(t, card, behind)
 	require.Contains(t, row, `<span class="edge" data-gate-who="owner" title="waits on owner: approve the window">`)
 	require.Contains(t, row, "waits on owner: approve the window</span>", "who and what")
@@ -106,11 +106,11 @@ func TestPcGatedStepWaitsAndIsNotClaimable(t *testing.T) {
 		"the words sit in their own span: a flex chip's own text never shows an ellipsis")
 	require.Contains(t, row, `data-word="waiting"`)
 
-	require.Contains(t, card, `<details class="step waiting" id="`+own+`">`, "its own open gate holds it")
+	require.Contains(t, card, `<details class="step waiting" data-row data-href="/console/tasks/`+own+`" id="`+own+`">`, "its own open gate holds it")
 	require.Contains(t, opRow(t, card, own), "waits on hardware: boards arrive</span>")
 	require.NotContains(t, card, `class="step open ready" id="`+own+`"`, "a step with an open gate is not claimable")
 
-	require.Contains(t, card, `<details class="step waiting gate" id="`+gate+`">`, "the gate is a gate row")
+	require.Contains(t, card, `<details class="step waiting gate" data-row data-href="/console/tasks/`+gate+`" id="`+gate+`">`, "the gate is a gate row")
 	gateRow := opRow(t, card, gate)
 	label := strings.Index(gateRow, `<span class="gate-kind" data-gate`)
 	waits := strings.Index(gateRow, "waits on owner: approve the window</span>")
@@ -120,7 +120,7 @@ func TestPcGatedStepWaitsAndIsNotClaimable(t *testing.T) {
 	require.Contains(t, gateRow, `title="holds pc run the migration"`)
 	require.Empty(t, opStrip(t, card, gate), "nobody claims a gate")
 
-	require.Contains(t, card, `<details class="step open ready" id="`+free+`">`, "the free step is the plan's one claimable step")
+	require.Contains(t, card, `<details class="step open ready" data-row data-href="/console/tasks/`+free+`" id="`+free+`">`, "the free step is the plan's one claimable step")
 	require.Contains(t, pcHead(t, card), `<b class="ready-n">1 ready</b>`)
 }
 
@@ -351,7 +351,7 @@ func TestPcNoteOnlyPlansAreCards(t *testing.T) {
 	require.NotContains(t, panel, "No active plans")
 
 	card := pcCard(t, panel, "pc-await")
-	require.Contains(t, panel, `<div class="plan-card plan-noteonly" id="plan-pc-await">`)
+	require.Contains(t, panel, `<div class="plan-card plan-noteonly" data-row tabindex="-1" id="plan-pc-await">`)
 	head := pcHead(t, card)
 	require.Contains(t, head, ">Rate limits for the public API</a>")
 	require.Contains(t, head, `data-plan-status="presented">awaiting approval</span>`)
@@ -502,7 +502,7 @@ func TestPcLockedProjectIsAbsent(t *testing.T) {
 	require.NotContains(t, page, lockedGate)
 	require.NotContains(t, page, `id="plan-pc-secret"`, "a locked project's capture is no card here")
 	card := pcCard(t, page, "pc-ops")
-	require.Contains(t, card, `<details class="step blocked" id="`+held+`">`, "a locked gate is never read: the step is blocked")
+	require.Contains(t, card, `<details class="step blocked" data-row data-href="/console/tasks/`+held+`" id="`+held+`">`, "a locked gate is never read: the step is blocked")
 	require.NotContains(t, opRow(t, card, held), "data-gate-who")
 	require.Contains(t, opRow(t, card, held), `data-locked-blocker="`+lockedSlug+`"`)
 	require.Contains(t, opRow(t, card, gate), "holds 1 step</span>", "the locked dependent is not counted")
@@ -535,7 +535,7 @@ func TestPcLockedProjectIsAbsent(t *testing.T) {
 	rr = lc.do(lc.browser(http.MethodGet, "/console/projects/"+openSlug+"?tab=tasks", cookie, nil))
 	require.Equal(t, http.StatusOK, rr.Code)
 	card = pcCard(t, rr.Body.String(), "pc-ops")
-	require.Contains(t, card, `<details class="step waiting" id="`+held+`">`, "unlocked, the gate is read: the step waits on it")
+	require.Contains(t, card, `<details class="step waiting" data-row data-href="/console/tasks/`+held+`" id="`+held+`">`, "unlocked, the gate is read: the step waits on it")
 	require.Contains(t, opRow(t, card, gate), "holds 1 step here and 1 outside the plan</span>")
 }
 
