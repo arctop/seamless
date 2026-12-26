@@ -531,3 +531,14 @@ func TestSsStyles_RowsHeadsAndNoDeadRules(t *testing.T) {
 		}
 	}
 }
+
+// On a phone the open section's chip stands in the middle of its row. The row
+// is centered when the script runs and once more when the typefaces are there,
+// since the chips grow with them, and not when the owner moved it in between.
+func TestSsSubnav_IsCenteredAgainWithTheTypeface(t *testing.T) {
+	js := string(staticFiles["page-settings.js"].body)
+	first := strings.Index(js, "var row = revealActiveSection(), left = row ? row.scrollLeft : 0;")
+	again := strings.Index(js, "document.fonts.ready.then(function () { if (row.isConnected && row.scrollLeft === left) revealActiveSection(); });")
+	require.Greater(t, first, 0)
+	require.Greater(t, again, first)
+}
