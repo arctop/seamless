@@ -2546,7 +2546,9 @@ binary: `internal/console/static/fonts/` holds the WOFF2 faces and their
 license notice, `static.go` embeds them into `staticFiles`, `console.go`
 routes each one, the `@font-face` rules at the head of `console.css` name each
 by its versioned link (`?v=` its SHA-256, written out), and the layout
-preloads the two every page shows above the fold.
+preloads the two every page shows above the fold. The sign-in pages have
+heads of their own (`login.html`, `signin_add.html`) and carry the same two
+links (`TestFirstrunSignIn_PagesPreloadTheTwoFaces`).
 `TestConsoleRequestsNoOtherOrigin` (`external_origin_test.go`) reads every
 template and static file, comments included, and fails on a URL of another
 origin anywhere but the `href` of an `<a>` to the documentation site, an XML

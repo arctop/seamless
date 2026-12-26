@@ -1079,10 +1079,13 @@ func TestFeatureOffPage_StaysOnTheSharedNoReloadPath(t *testing.T) {
 // and says nothing once it is on.
 func TestFeatureCards_NeedsPeerAuthNote(t *testing.T) {
 	cards := withPeerAuth([]featureCard{{Key: string(features.Warrants)}, {Key: string(features.MessageBoard)}}, false)
-	require.Equal(t, features.PeerAuthNote, cards[0].Needs)
+	require.Equal(t, featureNeedsOwnAccount, cards[0].Needs)
+	require.Equal(t, peerAuthGuide, cards[0].NeedsHref)
 	require.Empty(t, cards[1].Needs)
+	require.Empty(t, cards[1].NeedsHref)
 	cards = withPeerAuth([]featureCard{{Key: string(features.Warrants)}}, true)
 	require.Empty(t, cards[0].Needs)
+	require.Empty(t, cards[0].NeedsHref)
 }
 
 // A feature's Settings row links the screens it owns that the sidebar offers

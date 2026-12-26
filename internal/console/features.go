@@ -178,9 +178,11 @@ type featureCard struct {
 	Prompt     *featurePrompt `json:"-"`
 	SwitchNote string         `json:"-"`
 	// Needs is why the feature does nothing on this daemon yet: a feature that
-	// needs peer_auth, on a daemon without it (features.PeerAuthNote). Empty on
-	// every other row.
-	Needs string `json:"needs,omitempty"`
+	// needs peer_auth, on a daemon without it, in the Privacy screen's name for
+	// it (needsOwnAccount). NeedsHref is the guide that sets it up, which the
+	// row links. Both are empty on every other row.
+	Needs     string `json:"needs,omitempty"`
+	NeedsHref string `json:"needsHref,omitempty"`
 	// Screens are the feature's own screens this request's sidebar offers
 	// (withFeatureScreens): the row's way to them, so a feature just turned
 	// on is one click from where it lives. Empty for a feature with no screen
@@ -432,13 +434,19 @@ func featureCardsFor(cfg config.Features, counts navCounts, restricted bool) []f
 	return cards
 }
 
+// featureNeedsOwnAccount is what the row of a feature that needs peer_auth
+// says on a daemon without it: Privacy's words for peer_auth (needsOwnAccount),
+// and that the switch does nothing meanwhile. The row links the guide after it.
+const featureNeedsOwnAccount = needsOwnAccount + ": until then this switch turns nothing on."
+
 // withPeerAuth marks the rows of features that need peer_auth, on a daemon
-// whose peer_auth is off, with why their switch changes nothing yet. With
-// peer_auth on, or for any other feature, a row is unchanged.
+// whose peer_auth is off, with why their switch changes nothing yet and the
+// guide that sets it up. With peer_auth on, or for any other feature, a row
+// is unchanged.
 func withPeerAuth(cards []featureCard, peerAuth bool) []featureCard {
 	for i, c := range cards {
 		if f, ok := features.Get(features.Key(c.Key)); ok && !f.Available(peerAuth) {
-			cards[i].Needs = features.PeerAuthNote
+			cards[i].Needs, cards[i].NeedsHref = featureNeedsOwnAccount, peerAuthGuide
 		}
 	}
 	return cards

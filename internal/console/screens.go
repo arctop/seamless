@@ -457,6 +457,8 @@ var surfaces = []surface{
 	{Where: "Overview", Template: "overview.html", Label: "the observation window", Min: levelStandard},
 	{Where: "Overview", Template: "overview.html", Label: "the vitals", Min: levelStandard},
 	{Where: "Overview", Template: "overview.html", Label: "the projects table and the knowledge rail", Min: levelStandard},
+	{Where: "Projects", Template: "projects.html", Label: "knowledge reach, the Reach sort and the Reach window", Min: levelStandard},
+	{Where: "Projects", Template: "projects.html", Label: "the links to the Context screen", Min: levelAdvanced},
 	{Where: "Sessions", Template: "sessions.html", Label: "the Retained filter", Min: levelStandard},
 	{Where: "Sessions", Template: "sessions.html", Label: "the Sort menu", Min: levelStandard},
 	{Where: "Sessions", Template: "session.html", Label: "a session's review signals", Min: levelStandard},

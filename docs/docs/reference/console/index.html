@@ -1639,6 +1639,18 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td>shown</td>
 </tr>
 <tr>
+<td><strong>Projects: knowledge reach, the Reach sort and the Reach window</strong></td>
+<td>-</td>
+<td>shown</td>
+<td>shown</td>
+</tr>
+<tr>
+<td><strong>Projects: the links to the Context screen</strong></td>
+<td>-</td>
+<td>-</td>
+<td>shown</td>
+</tr>
+<tr>
 <td><strong>Sessions: the Retained filter</strong></td>
 <td>-</td>
 <td>shown</td>
@@ -2720,7 +2732,10 @@ every plan with a step open, the rest stalled), then the knowledge base and
 its reach, judged against its 55% target over the <strong>Reach window</strong> the header
 picks (<code>?w=</code>). A locked project's memories count in the knowledge base, which
 says how many, but not in the reach, which reads only what is outside locked
-projects.</p>
+projects. Reach is drawn from the Standard level up: at Basic the board has no
+reach tile, no Reach sort or window, and no reach figure on a band or a row,
+whose last figure is then its memory count. The sort and the window still
+answer by URL, and the JSON is the same at every level.</p>
 <p>Each project is one compact row: its name, with its star and badges
 (isolation, a lock, live agents, and what needs attention), a work line in the
 <a href="#tasks">task words</a> - &quot;2 plans moving · 1 plan stalled · 1 in progress · 3
@@ -2751,8 +2766,10 @@ it, then Standalone, then Retired by split, folded.</li>
 the Activity view, Recent puts starred projects first, then those with a live
 agent, then the most recent.</p>
 <p>The global (<code>&quot;&quot;</code>) scope is not a project, so no view lists it. It is one line
-under the summary tiles, &quot;Shared context: N memories, N notes, reach N%&quot;,
-linking to <a href="#context">Context</a>.</p>
+under the summary tiles, &quot;Shared context: N memories, N notes, reach N%&quot;
+(without the reach at Basic). At Advanced, where the <a href="#context">Context</a>
+screen is offered, the line links to it and the header has a <strong>Context</strong>
+button; below Advanced the line is plain text and the button is not drawn.</p>
 <p>Under <code>peer_auth</code>, a locked project this browser has not unlocked is a row in
 the same bands, sorted with the others, with a lock badge: its name, its
 counts, its last activity (the latest session start or end in it, never a
@@ -3900,7 +3917,9 @@ with whether the pattern matches it; applying adds the trigger with mode
 <p>Split batches are grouped by plan and reviewed together, setup card first, with
 <strong>Apply whole plan</strong> and <strong>Dismiss all N</strong>.</p>
 <p>Under the head and its status line (below), one line says who may apply a
-proposal and which kinds apply automatically, with a link to <strong>Settings ›
+proposal (its chip reads <strong>Agents may apply</strong> or <strong>Only you apply</strong>, the
+Settings switch's own words, or <strong>Some apply automatically</strong>) and which kinds
+apply automatically, with a link to <strong>Settings ›
 Gardener</strong>, and <strong>Ask for a cleanup</strong> is a button that unfolds the ask box
 (with no chat model configured it is one line pointing at Settings); the queue
 follows, as a rail of proposals beside the reader. From the Standard level,
@@ -4438,7 +4457,9 @@ carries out once you approve it: the <code>warrant_request</code>, <code>warrant
 <code>warrant_list</code>, <code>warrant_claim</code>, <code>warrant_receipt</code> and <code>warrant_catalog</code> MCP
 tools and the <a href="../../reference/cli-seam/#seam_warrant_request"><code>seam warrant</code></a>
 commands. It needs peer_auth: every requester and executor is an OS account the
-socket names, so with peer_auth off nothing registers and its row says so. With
+socket names, so with peer_auth off nothing registers and its row says so, in
+the <a href="#privacy">Privacy</a> screen's words for peer_auth, <strong>Needs Seamless in its
+own account</strong>, with a link to <a href="../../guides/peer-auth/">the guide</a>. With
 peer_auth on, the tools are registered and answer only while it is on; an
 executor's connection is offered those tools and no other. You sign, decline and
 revoke warrants on the <a href="#warrants">Warrants</a> screen, and Approvers offers
@@ -4533,7 +4554,7 @@ what to do about it in a hint and a link to the troubleshooting guide; the
 row links to <a href="#knowledge-engine">Knowledge engine</a>;</li>
 <li><strong>Backups</strong>, where a backup service runs: the Backups section's state chip,
 how often they run and how many are kept, and a link to <a href="#backups">Backups</a>;</li>
-<li><strong>Gardener</strong>: <strong>agents apply</strong> or <strong>only you apply</strong>, how many kinds apply by
+<li><strong>Gardener</strong>: <strong>agents may apply</strong> or <strong>only you apply</strong>, how many kinds apply by
 themselves, and <strong>suggestions off</strong> while its passes are off - its cadence in
 a hint - with a link to the Gardener section.</li>
 </ul>
@@ -4742,9 +4763,11 @@ a session counts as idle. They change in the config file or environment,
 then a restart.</li>
 </ul>
 <p>The section's sub-nav state says what the gardener may change without you:
-<strong>Proposes only</strong>, <strong>Only you decide</strong> (agents may not apply), <strong>2 of 4
+<strong>Agents may apply</strong>, <strong>Only you apply</strong> (agents may not), <strong>2 of 4
 automatic</strong>, <strong>Suggestions off</strong>, or <strong>Unreadable</strong> (amber) while the stored
-switches cannot be read. An old link to the switches' place in Knowledge
+switches cannot be read. Who may apply has one name wherever a chip says it:
+here, on the <a href="#gardener">Gardener</a> screen's own line, and on <strong>Your setup</strong>.
+An old link to the switches' place in Knowledge
 engine (<code>?s=engine#settings-gardener</code>) opens this section. <strong>Your setup</strong>
 shows both as chips, with a link to this section.</p>
 <h3 id="briefing">Briefing</h3>

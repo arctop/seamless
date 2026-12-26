@@ -318,8 +318,8 @@ func TestGsSubnav_GardenerState(t *testing.T) {
 		sw   gardenerSwitches
 		want sectionState
 	}{
-		{"default", on, gardenerSwitches{AgentsMayApply: true}, sectionState{Word: "Proposes only", Tone: "quiet"}},
-		{"agents barred", on, gardenerSwitches{}, sectionState{Word: "Only you decide", Tone: "quiet"}},
+		{"default", on, gardenerSwitches{AgentsMayApply: true}, sectionState{Word: "Agents may apply", Tone: "quiet"}},
+		{"agents barred", on, gardenerSwitches{}, sectionState{Word: "Only you apply", Tone: "quiet"}},
 		{"automatic", on, gardenerSwitches{AutoApply: []string{"ship_plan", "tool_error"}}, sectionState{Word: "2 of 4 automatic", Tone: "accent"}},
 		{"suggestions off", config.Gardener{}, gardenerSwitches{AutoApply: []string{"ship_plan"}},
 			sectionState{Word: "Suggestions off", Tone: "quiet", Why: "gardener.enabled is false, so no pass proposes anything."}},
@@ -332,8 +332,8 @@ func TestGsSubnav_GardenerState(t *testing.T) {
 	// Drawn from the settings data at every section, and in the JSON answer.
 	c := gsConsole(t, on, "basic")
 	page := getPeek(t, c.mux, "/console/settings?s=features").Body.String()
-	require.Contains(t, ssRow(t, page, "gardener"), ssChip("Proposes only", "quiet"))
-	require.Contains(t, ssRow(t, page, "gardener"), `aria-label="Gardener, proposes only"`)
+	require.Contains(t, ssRow(t, page, "gardener"), ssChip("Agents may apply", "quiet"))
+	require.Contains(t, ssRow(t, page, "gardener"), `aria-label="Gardener, agents may apply"`)
 	require.NoError(t, store.SetGardenerOverride(context.Background(), c.db,
 		config.GardenerOverride{AutoApply: &[]string{"memory_wanted"}}))
 	require.Equal(t, sectionState{Word: "1 of 4 automatic", Tone: "accent"}, ssStatus(t, c.mux, "")["gardener"])

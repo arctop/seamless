@@ -1038,6 +1038,8 @@ details > summary { font-family: var(--font-display); }
   background: var(--surface); color: var(--text-primary); font-family: var(--font-mono); font-size: var(--text-sm); margin-bottom: 16px;
 }
 .login-card input:focus { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
+/* Under 16px a touch browser zooms the page when a field takes focus. */
+@media (hover: none) { .login-card input { font-size: var(--text-lg); } }
 .login-card .btn { width: 100%; }
 .login-err { background: var(--danger-soft); color: var(--danger); padding: 9px 12px; border-radius: var(--radius-sm); font-size: var(--text-sm); margin-bottom: 16px; }
 

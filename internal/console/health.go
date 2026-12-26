@@ -52,11 +52,7 @@ func (s *Service) healthFacts(ctx context.Context) []healthFact {
 		if emb.Enabled {
 			f.Text, f.Tone, f.Title = "semantic recall on", "ok", "Embeddings with "+emb.Model
 		} else {
-			f.Text, f.Tone = "semantic recall off", "warn"
-			f.Title = "Recall is keyword-only"
-			if emb.Reason != "" {
-				f.Title += ": " + emb.Reason
-			}
+			f.Text, f.Tone, f.Title = "semantic recall off", "warn", recallOffTitle(emb)
 		}
 		out = append(out, f)
 	}
@@ -73,6 +69,23 @@ func (s *Service) healthFacts(ctx context.Context) []healthFact {
 		out = append(out, f)
 	}
 	return out
+}
+
+// recallOffTitle is the hover on "semantic recall off": what it costs and
+// what turns it on, in the owner's words, one sentence per cause (the console's
+// off switch, a mistake in the config file, no provider set up). The
+// embedder's own reason (EmbeddingRuntime.Reason) is the program's error
+// string, "llm.NewEmbedder: openai selected but api_key is empty": it never
+// reaches this strip. The fact links to Your setup, whose Semantic recall row
+// says which setting is wrong.
+func recallOffTitle(emb EmbeddingRuntime) string {
+	switch {
+	case emb.OverriddenOff:
+		return "Switched off in this console. Search and recall use keywords only."
+	case emb.Misconfigured:
+		return "Search and recall use keywords only: the model settings in the config file have a mistake. Your setup says which."
+	}
+	return embedOffFix
 }
 
 // backupFact warns while there is no backup at all, or the newest is older

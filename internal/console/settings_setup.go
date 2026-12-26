@@ -176,7 +176,7 @@ func (d settingsData) SetupGardener() setupGardener {
 			" (idle sessions reaped, old tool events pruned, retrieval stats refreshed)."
 	}
 	if sw.AgentsMayApply {
-		out.Chips = append(out.Chips, sectionState{Word: "agents apply", Tone: "quiet"})
+		out.Chips = append(out.Chips, sectionState{Word: "agents may apply", Tone: "quiet"})
 	} else {
 		out.Chips = append(out.Chips, sectionState{Word: "only you apply", Tone: "quiet"})
 	}

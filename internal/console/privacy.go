@@ -138,7 +138,17 @@ func (d privacyData) Fence(key string) privacyFence {
 	return privacyFence{}
 }
 
-const peerAuthGuide = "https://thereisnospoon.org/docs/guides/peer-auth/"
+// ownAccountName is the console's one name for peer_auth: the daemon running
+// as an operating-system account of its own. This screen names its third
+// layer with it, and a part that needs it on a daemon without it says
+// needsOwnAccount: the Locked fence here, and Settings > Features' row of a
+// feature that needs it (withPeerAuth), which links peerAuthGuide, the guide
+// this screen's own step links.
+const (
+	ownAccountName  = "Seamless in its own account"
+	needsOwnAccount = "Needs " + ownAccountName
+	peerAuthGuide   = "https://thereisnospoon.org/docs/guides/peer-auth/"
+)
 
 func (s *Service) privacyPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "privacy", pageData{Title: "Privacy", Active: "privacy", Data: s.privacyData(r.Context())})
@@ -222,8 +232,8 @@ func (s *Service) privacyFences(ctx context.Context, peerAuth bool) []privacyFen
 			Empty: "No locked projects yet."},
 	}
 	if !peerAuth {
-		fences[3].Needs = "Needs Seamless in its own account"
-		fences[3].Empty = "Locking needs Seamless in its own account first."
+		fences[3].Needs = needsOwnAccount
+		fences[3].Empty = "Locking needs " + ownAccountName + " first."
 	} else {
 		fences[3].Note = "A locked project shows by name and counts only. Its content opens with your approval."
 	}
@@ -293,7 +303,7 @@ func privacyLayers(d privacyData) []privacyLayer {
 	layers := []privacyLayer{
 		{N: 1, Name: "Project fences", What: "Isolation stops knowledge crossing between projects through Seamless."},
 		{N: 2, Name: "Write screening", What: "Holds suspicious writes and quarantines files changed outside Seamless."},
-		{N: 3, Name: "Seamless in its own account", What: "The operating system keeps your agents out of the data folder."},
+		{N: 3, Name: ownAccountName, What: "The operating system keeps your agents out of the data folder."},
 		{N: 4, Name: "Locked projects", What: "Even a project's own agents wait for your Touch ID, passkey or password."},
 		{N: 5, Name: "Restricted agent account", What: "Unattended agents work as a second account that reaches only open projects."},
 	}

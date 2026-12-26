@@ -205,11 +205,6 @@ func (f Feature) Enabled(c config.Features) bool {
 // needs it on.
 func (f Feature) Available(peerAuth bool) bool { return !f.NeedsPeerAuth || peerAuth }
 
-// PeerAuthNote is what a feature that NeedsPeerAuth says while peer_auth is
-// off: why its switch changes nothing yet.
-const PeerAuthNote = "Needs peer_auth: every requester and executor is an OS account the peer_auth socket names, " +
-	"so nothing registers until peer_auth is on (see the peer_auth guide)."
-
 // Set writes this feature's state into c. The console settings form rebuilds the
 // whole config.Features from checkbox presence through it.
 func (f Feature) Set(c *config.Features, on bool) {
