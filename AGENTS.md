@@ -2693,7 +2693,10 @@ locked project is absent from the walk itself. A console surface asks
 `waitingBehind` for tasks that are no one plan. The pass never says two steps
 are safe to run together, since a task records no files: the words are "no
 dependency between them". `TestPgQueries_OneReadAndNonePerRow` and
-`TestPgQueries_NowReadsItsReadyRowsOnce` count the statements.
+`TestPgQueries_NowReadsItsReadyRowsOnce` count the statements. The ready lane
+has an order of its own (`internal/console/ready.go`): a plan's last step,
+stalled plans, what unblocks most, then age. The agents' queue
+(`store.ReadyTasks`) stays oldest first; never reorder it for a screen.
 
 What a plan says of itself has one author, `plans.AnswerFor`
 (`internal/plans/answer.go`): one short text over the graph ("2 steps can start

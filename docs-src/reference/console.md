@@ -970,9 +970,9 @@ fit are counted on one line. The same sentences are there with the
 - More than 14 days since you pressed it, the title says how long the time is
   instead (**The last 40 days**). Before the first press, and once the last one
   is more than 90 days old, the briefing tells the last 24 hours and says so.
-- **Can start now** lists the first five tasks an agent could claim, in
-  [Now](#now)'s order, each with its id to copy, and says how many more there
-  are.
+- **Can start now** lists the first five tasks an agent could claim, in the
+  order of Now's [Up next](#up-next), each with why it is there and its id to
+  copy, and says how many more there are.
 - While the Diary is on, one line has yesterday's four figures and leads to
   that day.
 
@@ -1265,16 +1265,42 @@ Top to bottom:
   headed by how many moved in the last 24 hours, cards dimmed once a plan has
   rested for 24h. Each links to its plan's page, a plan with no narrative
   note included.
-- **Up next** - the cross-project ready queue: claimable this instant, plan
-  steps included, each with how many unfinished tasks wait on it, through the
-  whole chain, and its id chip to copy. Its heading says whose it lists: any
-  project, or the project the strip narrowed the page to.
+- **Up next** - what an agent could start now, plan steps included, in
+  [an order of its own](#up-next), each row with why it is there and its id
+  chip to copy. Its heading says whose it lists: any project, or the project
+  the strip narrowed the page to.
 - **The wire** - the freshest business events, filtered by the project strip.
 
 Everything links onward - sessions, tasks, plans, projects, events - and the
 lease countdowns tick client-side between refreshes. A title wraps to two
 lines rather than cutting at one, and one that two lines still cut keeps its
 whole text on hover.
+
+### Up next {#up-next}
+
+Now's **Up next** and Home's **Can start now** are one lane: every task
+an agent could claim this instant, ordered by what the record says of it.
+
+1. The last open step of a plan: closing it finishes the plan. The row reads
+   "last step of plan:edge-cache", or "only step of" a plan that has no
+   other, such as an approved plan whose steps are not filed yet.
+2. A step of a [stalled plan](#plans), one with open steps, none in progress,
+   where nothing moved for more than 7 days: "stalled 12d".
+3. What unblocks the most unfinished tasks, counted through the whole chain:
+   "unblocks 3". A task nothing waits on says "unblocks nothing".
+4. The oldest.
+
+Rows that tie on one rule are placed by the next. Tasks have no priority to
+set, and this order adds none. It is the console's alone: agents claim in
+their own order, oldest first, which is how `tasks_ready` lists the work to
+them and how the [Tasks](#tasks) list, which holds the rows past the lane's
+end, sorts by default. To have an agent take a row's task, give it the id. A
+task that a locked project's work blocks is not in the lane, and work in a
+locked project is not counted.
+
+With `?format=json` each row of Now's `upNext` carries its `why` (`last-step`,
+`stalled`, `unblocks`, with the words the row says), `lastStep`, `stalledDays`
+and `unblocks`.
 
 ### The arcade {#now-arcade}
 
@@ -2473,7 +2499,9 @@ for the global scope; the project switcher, the same one as on
 each count is the head's **N open** its choice shows, so **All projects** is
 the head's number),
 `?plan=<slug>` (one plan's steps; `plan:<slug>` works too), `?q=<text>`
-(title, body or id; a pasted short id finds its task), `?steps=1` (plan steps
+(the tasks whose title and body hold every word, in any order, as
+[Search](#search) reads them; one word is matched as typed, and a pasted
+short id finds its task), `?steps=1` (plan steps
 too), `?ready=all` (every ready task), `?closed=all` (every closed task, 25 to
 a page, with `&page=N`) and `?sort=oldest|newest` (oldest first, the order
 agents claim in, is the default). A value the page cannot read, or a project

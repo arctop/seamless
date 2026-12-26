@@ -265,7 +265,7 @@
         </div>
       </div>
     </nav>
-    <section class="lib-reader" id="lib-reader" data-base="/console/inbox" aria-live="polite" aria-label="Item">
+    <section class="lib-reader" id="lib-reader" data-base="/console/inbox" data-rest="/console/" aria-live="polite" aria-label="Item">
       
 <article class="reader-sheet home-sheet home-brief" id="home-brief" data-home-brief="never" aria-live="off" aria-labelledby="home-brief-title">
   <header class="reader-head home-brief-head">
@@ -302,37 +302,38 @@
     
     <ul class="home-ready-list" data-rows>
       
-      <li class="home-ready-row" id="hb-rd-<id:10>" data-row tabindex="-1" data-work-row>
-        <a class="home-ready-title" href="/console/tasks/<id:10>">Example: promote the deploy</a>
-        <span class="home-ready-meta">example-open-alpha &middot; unblocks 1</span>
-        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
-      </li>
-      
       <li class="home-ready-row" id="hb-rd-<id:12>" data-row tabindex="-1" data-work-row>
         <a class="home-ready-title" href="/console/tasks/<id:12>">Example: wave one</a>
-        <span class="home-ready-meta">example-open-alpha &middot; plan:example-rollout</span>
+        <span class="home-ready-meta">example-open-alpha &middot; <span class="row-why"><span data-why="last-step" class="ok" title="The plan has no other step: closing this one finishes it">only step of plan:example-rollout</span> &middot; <span data-why="unblocks" title="No unfinished task this page can read waits on this one">unblocks nothing</span></span></span>
         <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
+      </li>
+      
+      <li class="home-ready-row" id="hb-rd-<id:30>" data-row tabindex="-1" data-work-row>
+        <a class="home-ready-title" href="/console/tasks/<id:30>">Implement plan: Example deploy plan</a>
+        <span class="home-ready-meta">example-open-alpha &middot; <span class="row-why"><span data-why="last-step" class="ok" title="The plan has no other step: closing this one finishes it">only step of plan:example-deploy-plan</span> &middot; <span data-why="unblocks" title="No unfinished task this page can read waits on this one">unblocks nothing</span></span></span>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:30>" data-work-id data-claim="open" data-work-title="Implement plan: Example deploy plan" title="Copies the whole id" aria-label="Copy the whole id of Implement plan: Example deploy plan"><span class="mono"><id:30>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
+      </li>
+      
+      <li class="home-ready-row" id="hb-rd-<id:10>" data-row tabindex="-1" data-work-row>
+        <a class="home-ready-title" href="/console/tasks/<id:10>">Example: promote the deploy</a>
+        <span class="home-ready-meta">example-open-alpha &middot; <span class="row-why"><span data-why="unblocks" class="ok" title="1 unfinished task waits on this one, through the whole chain">unblocks 1</span></span></span>
+        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       </li>
       
       <li class="home-ready-row" id="hb-rd-<id:23>" data-row tabindex="-1" data-work-row>
         <a class="home-ready-title" href="/console/tasks/<id:23>">Example: close the confidential ledger</a>
-        <span class="home-ready-meta">example-confidential</span>
+        <span class="home-ready-meta">example-confidential &middot; <span class="row-why"><span data-why="unblocks" title="No unfinished task this page can read waits on this one">unblocks nothing</span></span></span>
         <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       </li>
       
       <li class="home-ready-row" id="hb-rd-<id:24>" data-row tabindex="-1" data-work-row>
         <a class="home-ready-title" href="/console/tasks/<id:24>">Example: inbound confidential task</a>
-        <span class="home-ready-meta">example-confidential</span>
+        <span class="home-ready-meta">example-confidential &middot; <span class="row-why"><span data-why="unblocks" title="No unfinished task this page can read waits on this one">unblocks nothing</span></span></span>
         <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:24>" data-work-id data-claim="open" data-work-title="Example: inbound confidential task" title="Copies the whole id" aria-label="Copy the whole id of Example: inbound confidential task"><span class="mono"><id:24>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
       </li>
       
-      <li class="home-ready-row" id="hb-rd-<id:30>" data-row tabindex="-1" data-work-row>
-        <a class="home-ready-title" href="/console/tasks/<id:30>">Implement plan: Example deploy plan</a>
-        <span class="home-ready-meta">example-open-alpha &middot; plan:example-deploy-plan</span>
-        <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:30>" data-work-id data-claim="open" data-work-title="Implement plan: Example deploy plan" title="Copies the whole id" aria-label="Copy the whole id of Implement plan: Example deploy plan"><span class="mono"><id:30>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
-      </li>
-      
     </ul>
+    <p class="home-more">Last steps first, then stalled plans, then what unblocks most, then age. Agents claim in their own order, oldest first.</p>
     
     
   </section>

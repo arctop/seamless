@@ -39,6 +39,9 @@ const (
 // the styling, so the claim stays verifiable either way.
 const nowHotStreakFloor = 15
 
+// nowUpNextRows is how many rows of the ready lane Now lists.
+const nowUpNextRows = 12
+
 // nowTrailKinds are the business-level kinds an agent card's trail shows --
 // what the agent produced, not its transport noise.
 var nowTrailKinds = []core.EventKind{
@@ -63,7 +66,7 @@ type nowData struct {
 	Plans      []nowPlanVM  `json:"plans"`
 	UpNext     []nowReadyVM `json:"upNext"`
 	// ReadyTotal is every task claimable this instant in scope; UpNext lists
-	// the first of them.
+	// the first of them, in the ready lane's order (ready.go).
 	ReadyTotal int        `json:"readyTotal"`
 	Wire       []eventRow `json:"wire"`
 
@@ -192,7 +195,7 @@ type nowHolderVM struct {
 	Name string `json:"name"`
 }
 
-// nowReadyVM is one cross-project ready-queue row: claimable this instant.
+// nowReadyVM is one row of the ready lane (ready.go): claimable this instant.
 // Unblocks counts the unfinished tasks that wait on it through the whole
 // chain (the graph pass: plan_graph.go), not only the ones that name it.
 type nowReadyVM struct {
@@ -202,6 +205,14 @@ type nowReadyVM struct {
 	PlanSlug string    `json:"planSlug,omitempty"`
 	Unblocks int       `json:"unblocks"`
 	Created  time.Time `json:"created"`
+	// LastStep says it is the last unfinished step of its plan, StalledDays
+	// how long its plan has stalled (0: it has not), and Why, in words, which
+	// facts put the row where it stands.
+	LastStep    bool       `json:"lastStep,omitempty"`
+	StalledDays int        `json:"stalledDays,omitempty"`
+	Why         []readyWhy `json:"why,omitempty"`
+	// onlyStep is a LastStep whose plan has no other step at all.
+	onlyStep bool
 }
 
 // nowArcadeVM is the gamification layer's payload.
@@ -555,34 +566,9 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 
 	// Up next: claimable this instant, in the scope: across every project and
 	// plan, or the one project the page is narrowed to.
-	ready, err := store.AllReadyTasks(ctx, s.db(ctx))
+	data.UpNext, data.ReadyTotal, err = s.readyLane(ctx, now, scope, rollups, inProg, nowUpNextRows)
 	if err != nil {
-		return nowData{}, fmt.Errorf("now: ready tasks: %w", err)
-	}
-	for _, t := range ready {
-		if !inScope(t.ProjectSlug) {
-			continue
-		}
-		data.ReadyTotal++
-		if len(data.UpNext) >= 12 {
-			continue
-		}
-		data.UpNext = append(data.UpNext, nowReadyVM{ID: t.ID, Title: t.Title, Project: t.ProjectSlug,
-			PlanSlug: t.PlanSlug, Created: t.CreatedAt})
-	}
-	// What closing each row unblocks, through the whole chain: one batched
-	// read for the rows shown (waitingBehind), not a query per row. The chip
-	// is decoration, so a read that fails costs it and nothing else.
-	upNext := make([]string, 0, len(data.UpNext))
-	for _, vm := range data.UpNext {
-		upNext = append(upNext, vm.ID)
-	}
-	behind, err := s.waitingBehind(ctx, upNext)
-	if err != nil {
-		s.logger.Warn("console: now up next", "error", err)
-	}
-	for i := range data.UpNext {
-		data.UpNext[i].Unblocks = len(behind[data.UpNext[i].ID])
+		return nowData{}, fmt.Errorf("now: %w", err)
 	}
 	return data, nil
 }

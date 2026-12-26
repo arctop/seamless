@@ -932,6 +932,9 @@ type workRow struct {
 	Claim string
 	// Ask is the task's own open gate as a question, nil for none.
 	Ask *gateAsk
+	// Why is why the row stands where it does in the ready lane (ready.go,
+	// drawn by workWhy), nil on every other list.
+	Why []readyWhy
 }
 
 // The claim a work row shows (workRow.Claim).
@@ -1073,7 +1076,9 @@ func (l nowLooseVM) Work() workRow {
 }
 
 // Work is a ready task on Now as a work row.
-func (r nowReadyVM) Work() workRow { return workRow{ID: r.ID, Title: r.Title, Claim: claimOpen} }
+func (r nowReadyVM) Work() workRow {
+	return workRow{ID: r.ID, Title: r.Title, Claim: claimOpen, Why: r.Why}
+}
 
 // Work is the task's peek and its own page as a work row: c copies its id
 // there too. Its gate is drawn by task-gate, with every line it has.

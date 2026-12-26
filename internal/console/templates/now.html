@@ -185,6 +185,7 @@
         <h2>Up next<strong>{{len .UpNext}}</strong></h2>
         <span class="now-zone-note">claimable this instant, {{if eq .Scope "global"}}in the global scope{{else if .Scope}}in {{.Scope}}{{else}}any project{{end}}</span>
         <a href="/console/tasks">All tasks {{icon "arrow-right"}}</a>
+        {{if .UpNext}}<span class="now-zone-note">{{readyOrder}}</span>{{end}}
       </header>
       {{if .UpNext}}
       <div class="now-ready-list" data-rows>
@@ -193,8 +194,8 @@
           <span class="dot"></span>
           <a class="t" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>
           <span class="now-chip proj" title="{{.Project}}">{{.Project}}</span>
-          {{if .PlanSlug}}<span class="now-chip plan" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</span>{{end}}
-          {{if .Unblocks}}<span class="edge ok" title="closing this unblocks {{.Unblocks}} task{{if ne .Unblocks 1}}s{{end}}">{{icon "arrow-right"}}unblocks {{.Unblocks}}</span>{{end}}
+          {{if and .PlanSlug (not .LastStep)}}<span class="now-chip plan" title="plan:{{.PlanSlug}}">plan:{{.PlanSlug}}</span>{{end}}
+          {{workWhy .Work}}
           <span class="now-ready-end">{{agoTime .Created}}{{template "work-id" .Work}}</span>
         </div>
         {{end}}

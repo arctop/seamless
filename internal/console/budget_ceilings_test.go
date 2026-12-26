@@ -35,7 +35,7 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 573_953
+	budgetShellStylesheetBytes = 574_109
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
 	budgetShellScriptBytes = 322_702
@@ -43,7 +43,7 @@ const (
 	// and never cached.
 	budgetShellInlineScriptBytes = 493
 	// Every .css file under static/.
-	budgetStylesheetBytes = 805_808
+	budgetStylesheetBytes = 805_803
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
 	budgetScriptBytes = 714_236
@@ -100,9 +100,9 @@ var budgetPageDrift = map[string]int{
 // rows at any hour.
 var budgetPages = []budgetPage{
 	{"the bare shell", budgetBareShell, 21_055, 289, 21_057, 289},
-	{"home", "/console/", 43_106, 547, 43_735, 555},
-	{"the Knowledge sky", "/console/sky", 44_007, 609, 59_571, 795},
-	{"now", "/console/now", 84_763, 1_102, 86_378, 1_122},
+	{"home", "/console/", 44_955, 563, 45_810, 573},
+	{"the Knowledge sky", "/console/sky", 44_009, 609, 59_569, 795},
+	{"now", "/console/now", 86_943, 1_125, 90_907, 1_166},
 	{"plans", "/console/plans", 91_755, 1_198, 147_513, 1_895},
 	{"tasks", "/console/tasks", 71_018, 869, 96_174, 1_161},
 	{"a task", "/console/tasks/{task}", 25_497, 342, 25_499, 342},
@@ -114,8 +114,8 @@ var budgetPages = []budgetPage{
 	{"search", "/console/search?q=deploy", 34_031, 468, 142_482, 2_037},
 	{"retrieval", "/console/retrieval", 54_285, 860, 150_033, 2_314},
 	{"gardener", "/console/gardener", 29_452, 423, 29_454, 423},
-	{"mishaps", "/console/mishaps", 48_944, 771, 215_908, 3_366},
-	{"diary", "/console/diary?day={day}", 102_740, 1_486, 157_270, 2_327},
+	{"mishaps", "/console/mishaps", 48_944, 771, 215_909, 3_366},
+	{"diary", "/console/diary?day={day}", 102_722, 1_486, 157_201, 2_327},
 	{"board", "/console/board", 84_641, 1_376, 126_239, 2_041},
 	{"locks", "/console/locks", 22_276, 302, 22_278, 302},
 	{"system", "/console/system", 52_711, 943, 52_723, 943},

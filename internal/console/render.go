@@ -381,6 +381,8 @@ var funcs = template.FuncMap{
 	"icon":           icon,
 	"compactNum":     compactNum,
 	"readyTasksHref": readyTasksHref,
+	"readyOrder":     func() string { return readyOrderNote },
+	"workWhy":        workWhy,
 	"codeSpans":      codeSpans,
 	"digits":         groupDigits,
 	"kindLegend":     kindLegend,
