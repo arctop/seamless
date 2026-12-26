@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
@@ -230,6 +231,13 @@ func a11yDaily() []struct {
 	name, path, nav string
 	headed          []a11yHeaded
 } {
+	// In a day's first minutes the Diary of today has nothing to group yet:
+	// the day before has the fixture's work.
+	diary := diaryPath
+	if now := time.Now(); now.Hour() == 0 && now.Minute() < 10 {
+		before := now.AddDate(0, 0, -1)
+		diary = diaryHref(before, before)
+	}
 	return []struct {
 		name, path, nav string
 		headed          []a11yHeaded
@@ -239,7 +247,7 @@ func a11yDaily() []struct {
 		{"Tasks", "/console/tasks", "/console/tasks", []a11yHeaded{{"ml-group", 2, 1}}},
 		{"a project page", "/console/projects/" + demokit.ReviewOps, "/console/projects",
 			[]a11yHeaded{{"plan-card", 0, 2}, {"offplan-card", 2, 1}, {"offplan-group", 3, 1}}},
-		{"the Diary", "/console/diary", "/console/diary", []a11yHeaded{{"dy-panel", 2, 1}, {"dy-card", 3, 0}}},
+		{"the Diary", diary, "/console/diary", []a11yHeaded{{"dy-panel", 2, 1}, {"dy-card", 3, 0}}},
 	}
 }
 
