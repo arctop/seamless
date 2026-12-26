@@ -5767,7 +5767,7 @@ a.chart-tile:hover .ov2-vital-label .ico-arrow-down { transform: translateY(2px)
 .dy-took-fig > .ico { width: 13px; height: 13px; color: var(--muted); }
 .dy-took-fig strong { font-weight: 600; color: var(--text-primary); }
 .dy-took-more > .ico { width: 14px; height: 14px; transform: rotate(-90deg); }
-.dy-panel-head h2, .dy-also h3 {
+.dy-also h3 {
   margin: 0; font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; letter-spacing: var(--tracking-wide);
   text-transform: uppercase; color: var(--text-muted);
 }
@@ -5776,7 +5776,6 @@ a.chart-tile:hover .ov2-vital-label .ico-arrow-down { transform: translateY(2px)
 a.dy-card-name:hover { color: var(--brand); }
 a.dy-proj:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); color: var(--brand); text-decoration: none; }
 .dy-proj .ico { width: 11px; height: 11px; flex: none; }
-.dy-badge .ico { width: 11px; height: 11px; }
 .dy-move-mark.is-closed { border-color: var(--ok); background: var(--ok); }
 .dy-move-mark.is-created { border-color: var(--brand); }
 .dy-move-mark.is-claimed { border-color: var(--brand); background: var(--brand-soft); }
@@ -7999,6 +7998,14 @@ html:not(.js) .brief-preview { display: none; }
 .kit-head.is-item > .kit-sub:last-child { margin-left: auto; }
 .kit-head.is-item > .kit-sub b { color: var(--ink-2); }
 .kit-head.is-item > form { display: inline-flex; margin: 0; }
+/* is-inset: in a card that has its own padding. is-title: over cards. */
+.kit-head.is-inset { flex-wrap: nowrap; align-items: baseline; gap: 10px; min-height: 0; margin: 0 0 12px; padding: 0; border: 0; border-radius: 0; background: none; }
+.kit-head.is-inset > .kit-gloss { flex: 0 1 auto; margin-left: auto; text-align: right; }
+.kit-head.is-title h2 {
+  color: var(--ink); font-family: var(--font-serif); font-size: var(--text-lg); font-weight: 560;
+  font-variation-settings: "SOFT" 30, "opsz" 36; letter-spacing: 0; line-height: inherit; text-transform: none;
+}
+.kit-empty.is-inset { padding: 0; }
 }
 @layer legacy {
 .kit-head h2 > .ico { flex: none; width: 14px; height: 14px; color: var(--brand); }

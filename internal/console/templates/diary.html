@@ -55,7 +55,7 @@
         <div class="dy-took-body">
           <div class="ov2-vitals dy-tiles">{{range .Tiles}}{{.}}{{end}}</div>
           {{with .Rhythm}}<section class="dy-panel dy-rhythm" id="diary-rhythm" aria-labelledby="dy-rhythm-h">
-            <header class="dy-panel-head"><h2 id="dy-rhythm-h">Day rhythm</h2><span class="dy-panel-note">busy time by hour, by agent</span></header>
+            <header class="kit-head is-inset"><h2 id="dy-rhythm-h">Day rhythm</h2><p class="kit-gloss">busy time by hour, by agent</p></header>
             {{.}}
           </section>{{end}}
         </div>
@@ -63,8 +63,8 @@
 
       <div class="dy-cols" data-rows>
         <div class="dy-spot">
-          <h2 class="dy-section-h">What was worked on</h2>
-          {{range .Spotlight}}{{template "dy-card" .}}{{else}}<p class="dy-none">{{if .Also.Head}}Nothing stood out: the day's work is listed below.{{else if .Short.Count}}Only short sessions: they are folded below.{{else}}Nothing stood out.{{end}}</p>{{end}}
+          <header class="kit-head is-inset is-title"><h2>What was worked on</h2></header>
+          {{range .Spotlight}}{{template "dy-card" .}}{{else}}<p class="kit-empty is-inset">{{if .Also.Head}}Nothing stood out: the day's work is listed below.{{else if .Short.Count}}Only short sessions: they are folded below.{{else}}Nothing stood out.{{end}}</p>{{end}}
 
           {{if .Also.Head}}<section class="dy-also" aria-labelledby="dy-also-h">
             <h3 id="dy-also-h">Also that day</h3>
@@ -85,8 +85,8 @@
              links: no page lists "this agent's sessions that day". */}}
         <aside class="dy-usage" id="diary-usage" aria-label="Usage">
           <section class="dy-panel">
-            <header class="dy-panel-head"><h2>Agents</h2><span class="dy-panel-note">model tokens</span></header>
-            {{if .Ring}}{{.Ring}}{{else}}<p class="dy-none">No model tokens recorded for this day.</p>{{end}}
+            <header class="kit-head is-inset"><h2>Agents</h2><p class="kit-gloss">model tokens</p></header>
+            {{if .Ring}}{{.Ring}}{{else}}<p class="kit-empty is-inset">No model tokens recorded for this day.</p>{{end}}
             {{- with .ApproxNote}}<p class="dy-panel-foot">{{icon "info"}}<span>{{.}}</span></p>{{end}}
             {{- /* The sessions with no token record: a count, their names behind it. */}}
             {{- with .Unreported}}
@@ -98,29 +98,29 @@
             {{- end}}
           </section>
           {{with .Mix}}<section class="dy-panel">
-            <header class="dy-panel-head"><h2>Token mix</h2><span class="dy-panel-note">cache reads count as model tokens</span></header>
+            <header class="kit-head is-inset"><h2>Token mix</h2><p class="kit-gloss">cache reads count as model tokens</p></header>
             {{.}}
           </section>{{end}}
           <section class="dy-panel">
-            <header class="dy-panel-head"><h2>Projects</h2><span class="dy-panel-note">by {{.RankedBy}}</span></header>
-            {{if .Ranked}}{{.Ranked}}{{else}}<p class="dy-none">No busy time or tokens recorded yet.</p>{{end}}
+            <header class="kit-head is-inset"><h2>Projects</h2><p class="kit-gloss">by {{.RankedBy}}</p></header>
+            {{if .Ranked}}{{.Ranked}}{{else}}<p class="kit-empty is-inset">No busy time or tokens recorded yet.</p>{{end}}
           </section>
           <section class="dy-panel" id="diary-closed" aria-labelledby="dy-closed-h">
-            <header class="dy-panel-head"><h2 id="dy-closed-h">Tasks closed</h2></header>
+            <header class="kit-head is-inset"><h2 id="dy-closed-h">Tasks closed</h2></header>
             {{if .Closed.Head}}<ul class="dy-items">{{range .Closed.Head}}{{template "dy-item" .}}{{end}}</ul>
             {{- with .Closed.Fold}}
             <details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}<ul class="dy-items">{{range $v.Closed.Rest}}{{template "dy-item" .}}{{end}}</ul></details>
-            {{- end}}{{else}}<p class="dy-none">No task was closed as done.</p>{{end}}
+            {{- end}}{{else}}<p class="kit-empty is-inset">No task was closed as done.</p>{{end}}
           </section>
           <section class="dy-panel" id="diary-kept" aria-labelledby="dy-kept-h">
-            <header class="dy-panel-head"><h2 id="dy-kept-h">Kept</h2>{{with .KeptSummary}}<span class="dy-panel-note">{{.}}</span>{{end}}</header>
+            <header class="kit-head is-inset"><h2 id="dy-kept-h">Kept</h2>{{with .KeptSummary}}<p class="kit-gloss">{{.}}</p>{{end}}</header>
             {{if .Kept.Head}}<ul class="dy-items">{{range .Kept.Head}}{{template "dy-item" .}}{{end}}</ul>
             {{- with .Kept.Fold}}
             <details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}<ul class="dy-items">{{range $v.Kept.Rest}}{{template "dy-item" .}}{{end}}</ul></details>
-            {{- end}}{{else}}<p class="dy-none">Nothing was written down.</p>{{end}}
+            {{- end}}{{else}}<p class="kit-empty is-inset">Nothing was written down.</p>{{end}}
           </section>
           {{if .Moments.Head}}<section class="dy-panel dy-moments" aria-labelledby="dy-moments-h">
-            <header class="dy-panel-head"><h2 id="dy-moments-h">Moments</h2></header>
+            <header class="kit-head is-inset"><h2 id="dy-moments-h">Moments</h2></header>
             <ul class="dy-items">{{range .Moments.Head}}{{template "dy-moment" .}}{{end}}</ul>
             {{- with .Moments.Fold}}
             <details class="dy-fold" id="{{.ID}}">{{template "dy-fold-line" .}}<ul class="dy-items">{{range $v.Moments.Rest}}{{template "dy-moment" .}}{{end}}</ul></details>
@@ -179,8 +179,8 @@
     <span class="dy-kind dy-kind-{{.Kind}}">{{icon .Icon}}{{if eq .Kind "plan"}}plan{{else}}project{{end}}</span>
     <h3 class="dy-card-title">{{.Title}}</h3>
     {{- .Project}}
-    {{- if .Shipped}}<span class="badge ok dy-badge">{{icon "flag"}}shipped</span>{{end}}
-    {{- if .Pinned}}<span class="badge dy-badge" title="A flagged session keeps this in the spotlight">{{icon "flag"}}flagged</span>{{end}}
+    {{- if .Shipped}}<span class="kit-chip is-ok is-fill">{{icon "flag"}}shipped</span>{{end}}
+    {{- if .Pinned}}<span class="kit-chip is-plain is-fill" title="A flagged session keeps this in the spotlight">{{icon "flag"}}flagged</span>{{end}}
   </header>
   {{with .Progress}}<div class="dy-progress" role="img" aria-label="{{.Line}}">
     <span class="dy-progress-track" aria-hidden="true"><i class="dy-progress-before" style="width:{{.BeforePct}}%"></i><i class="dy-progress-day" style="width:{{.DayPct}}%"></i></span>
@@ -188,7 +188,7 @@
   </div>{{end}}
   {{with .Moves}}<ul class="dy-moves">
     {{- range .}}
-    <li class="dy-move"><span class="dy-move-mark{{with .What}} is-{{.}}{{end}}" aria-hidden="true"></span>{{.Task}}<span class="dy-move-state">{{if .Changed}}<span class="dy-from">{{.From}}</span>{{icon "arrow-right"}}{{end}}<span class="badge {{.Tone}}">{{.To}}</span></span></li>
+    <li class="dy-move"><span class="dy-move-mark{{with .What}} is-{{.}}{{end}}" aria-hidden="true"></span>{{.Task}}<span class="dy-move-state">{{if .Changed}}<span class="dy-from">{{.From}}</span>{{icon "arrow-right"}}{{end}}<span class="kit-chip is-{{kitTone .Tone}} is-fill">{{.To}}</span></span></li>
     {{- end}}
   </ul>{{end}}
   {{with .Sessions}}<ul class="dy-sessions">{{range .}}{{template "dy-sess" .}}{{end}}</ul>{{end}}
@@ -220,13 +220,13 @@
 {{define "dy-fold-line"}}<summary>{{icon "chevron-down"}}<span class="dy-fold-closed">{{.All}}</span><span class="dy-fold-open">Show fewer</span><span class="dy-fold-note">{{.Note}}</span></summary>{{end}}
 
 {{/* One line of a usage panel list: a task closed, an item kept. */}}
-{{define "dy-item"}}<li data-row tabindex="-1" id="{{.ID}}">{{icon .Icon}}<span class="dy-item-main">{{.Link}}{{with .Mark}}<span class="badge {{$.Tone}}">{{.}}</span>{{end}}</span>{{with .Sub}}<span class="dy-item-sub">{{.}}</span>{{end}}</li>{{end}}
+{{define "dy-item"}}<li data-row tabindex="-1" id="{{.ID}}">{{icon .Icon}}<span class="dy-item-main">{{.Link}}{{with .Mark}}<span class="kit-chip is-{{kitTone $.Tone}} is-fill">{{.}}</span>{{end}}</span>{{with .Sub}}<span class="dy-item-sub">{{.}}</span>{{end}}</li>{{end}}
 
 {{/* One line of Moments, by its kind. */}}
 {{define "dy-moment"}}
-{{- if eq .Kind "shipped"}}{{with .Item}}<li class="is-shipped" data-row tabindex="-1" id="{{$.ID}}">{{icon .Icon}}<span class="dy-item-main">{{.Link}}<span class="badge ok">shipped</span></span></li>{{end}}
+{{- if eq .Kind "shipped"}}{{with .Item}}<li class="is-shipped" data-row tabindex="-1" id="{{$.ID}}">{{icon .Icon}}<span class="dy-item-main">{{.Link}}<span class="kit-chip is-ok is-fill">shipped</span></span></li>{{end}}
 {{- else if eq .Kind "commit"}}{{with .Commit}}<li data-row tabindex="-1" id="{{$.ID}}">{{icon "git-commit-horizontal"}}<span class="dy-item-main dy-commit-id">{{.Link}}{{copyBtn .Full}}</span>{{with .Owner}}<span class="dy-item-sub">recorded by {{.}}</span>{{end}}</li>{{end}}
-{{- else if eq .Kind "flag"}}{{with .Item}}<li data-row tabindex="-1" id="{{$.ID}}">{{icon .Icon}}<span class="dy-item-main">{{.Link}}<span class="badge {{.Tone}}">{{.Mark}}</span></span>{{with .Sub}}<span class="dy-item-sub">{{.}}</span>{{end}}</li>{{end}}
+{{- else if eq .Kind "flag"}}{{with .Item}}<li data-row tabindex="-1" id="{{$.ID}}">{{icon .Icon}}<span class="dy-item-main">{{.Link}}<span class="kit-chip is-{{kitTone .Tone}} is-fill">{{.Mark}}</span></span>{{with .Sub}}<span class="dy-item-sub">{{.}}</span>{{end}}</li>{{end}}
 {{- else}}{{with .Item}}<li class="is-mishap" data-row tabindex="-1" id="{{$.ID}}">{{icon .Icon}}<span class="dy-item-main">{{.Link}}{{with .Mark}}<span class="badge mishap-type" data-mishap-type="{{.}}">{{.}}</span>{{end}}</span>{{if or .Sub .For}}<span class="dy-item-sub">{{with .Sub}}reported by {{.}}{{end}}{{if and .Sub .For}} {{end}}{{with .For}}<span class="mishap-attribution" title="Relayed for another agent: who the report named in parentheses before its colon">for {{.}}</span>{{end}}</span>{{end}}</li>{{end}}
 {{- end}}
 {{- end}}
@@ -234,7 +234,7 @@
 {{/* One session's part of the day: who it was, what it was about, what it took. */}}
 {{define "dy-sess"}}<li class="dy-sess" data-row tabindex="-1" id="{{.ID}}">
   <p class="dy-sess-line">{{.Link}}</p>
-  <div class="dy-sess-meta">{{.Pill}}{{with .Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}<span class="dy-sess-fig">{{if .Busy}}<span class="dy-sess-busy" title="{{.BusyTitle}}">{{.Busy}} busy</span>{{if .ByAgent}} <span class="faint" title="{{.BusyTitle}}">by agent time</span>{{end}}{{else}}no busy time recorded{{end}}{{with .Minutes}} &middot; <span class="dy-sess-agent" title="Agent time: the minutes with a model message, each subagent's apart">{{.}} agent time</span>{{end}}{{if .Unreported}} &middot; <span class="dy-unrep" title="No token record: a live session reports as it works, or when it ends">no token record</span>{{else if .Approximate}} &middot; &asymp;{{.Tokens}} tok <span class="faint">{{.Approximate}}</span>{{else}} &middot; {{.Tokens}} tok{{end}}</span>{{.Flag}}{{if .Shared}}<span class="kind faint" title="This session is in more than one thread and counts in full in each">shared</span>{{end}}</div>
+  <div class="dy-sess-meta">{{.Pill}}{{with .Account}}<span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}<span class="dy-sess-fig">{{if .Busy}}<span class="dy-sess-busy" title="{{.BusyTitle}}">{{.Busy}} busy</span>{{if .ByAgent}} <span class="faint" title="{{.BusyTitle}}">by agent time</span>{{end}}{{else}}no busy time recorded{{end}}{{with .Minutes}} &middot; <span class="dy-sess-agent" title="Agent time: the minutes with a model message, each subagent's apart">{{.}} agent time</span>{{end}}{{if .Unreported}} &middot; <span class="dy-unrep" title="No token record: a live session reports as it works, or when it ends">no token record</span>{{else if .Approximate}} &middot; &asymp;{{.Tokens}} tok <span class="faint">{{.Approximate}}</span>{{else}} &middot; {{.Tokens}} tok{{end}}</span>{{.Flag}}{{if .Shared}}<span class="kit-chip is-quiet" title="This session is in more than one thread and counts in full in each">shared</span>{{end}}</div>
 </li>{{end}}
 
 {{define "scripts"}}<script src="{{static "diary.js"}}"></script>

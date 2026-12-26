@@ -145,9 +145,6 @@
   min-width: 0; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-lg); box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-xs);
 }
-.dy-panel-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
-.dy-panel-note { margin-left: auto; text-align: right; font-size: var(--text-2xs); color: var(--faint); }
-.dy-none { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
 .dy-panel-foot { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; font-size: var(--text-xs); line-height: 1.5; color: var(--text-muted); }
 
 .dy-cols { display: grid; grid-template-columns: minmax(0, 1fr) 332px; gap: 18px; align-items: start; }
@@ -156,10 +153,6 @@
    where it spans the entry under the work (laptop widths, an open peek). */
 .dy-usage { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; min-width: 0; }
 .dy-usage > .dy-tables { grid-column: 1 / -1; margin-top: 0; }
-.dy-section-h {
-  margin: 2px 0 -2px; font-family: var(--font-serif); font-size: var(--text-lg); font-weight: 560;
-  font-variation-settings: "SOFT" 30, "opsz" 36; color: var(--text-primary);
-}
 
 /* A thread card */
 .dy-card {
@@ -186,7 +179,6 @@
   border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--text-secondary);
 }
 .dy-proj-none { border-style: dashed; color: var(--text-muted); }
-.dy-badge { display: inline-flex; align-items: center; gap: 4px; }
 
 /* A plan's steps closed before the day, and during it: one bar, two tones. */
 .dy-progress { display: flex; align-items: center; gap: 12px; }
@@ -266,7 +258,6 @@ a.dy-commit:hover code { color: var(--brand); }
 .dy-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .dy-items li { display: grid; grid-template-columns: 13px minmax(0, 1fr); gap: 2px 8px; min-width: 0; font-size: var(--text-sm); line-height: 1.45; }
 .dy-item-main { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
-.dy-item-main > .badge { margin-left: 7px; }
 .dy-item-sub {
   grid-column: 2; min-width: 0; font-size: var(--text-2xs); line-height: 1.45; color: var(--text-muted);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
@@ -316,4 +307,9 @@ a.dy-commit:hover code { color: var(--brand); }
   .dy-day a, .dy-short > summary .ico { transition: none; }
 }
 .dy-item-main .badge.mishap-type { margin-left: 6px; }
+}
+@layer screen {
+/* Where a kit part sits on this screen; its look is the kit's. */
+.dy-spot > .kit-head { margin: 2px 0 -2px; }
+.dy-item-main > .kit-chip { margin-left: 7px; }
 }
