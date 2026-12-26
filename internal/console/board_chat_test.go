@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -112,7 +113,7 @@ func TestBoardChat_OrderColorsAndRuns(t *testing.T) {
 			ToKind: store.BoardToChannel, ToChannel: ch.ID, Body: fmt.Sprintf("hello from %d", i)}, 30-i))
 	}
 	again := bdPost(t, db, store.BoardMessage{Sender: store.BoardSender{Session: senders[5], Project: "example-app"},
-		ToKind: store.BoardToChannel, ToChannel: ch.ID, Body: "and once more", ReplyTo: posted[0].ID}, 20)
+		ToKind: store.BoardToChannel, ToChannel: ch.ID, Body: "and once more", ReplyTo: posted[0].ID}, 25)
 
 	html := lkGet(t, mux, "/console/board?channel="+ch.ID)
 	at := -1
@@ -139,8 +140,23 @@ func TestBoardChat_OrderColorsAndRuns(t *testing.T) {
 	}
 	require.Contains(t, html, `<li class="bd-msg `+last+`" id="board-`+again.ID+`"`, "the run's second message has no name, and the same identity")
 	require.Contains(t, html, `<a class="bd-quote" href="#board-`+posted[0].ID+`">`, "a reply quotes what it answers")
-	require.Contains(t, html, `<li class="bd-day"><span>Today</span></li>`)
-	require.Equal(t, 1, strings.Count(html, `class="bd-day"`), "one day, one divider")
+	// One divider a day. The messages are half an hour old at most, so in the
+	// first minutes of a day they are yesterday's, or on both sides of
+	// midnight.
+	var days []string
+	for _, m := range append(posted, again) {
+		day := "Yesterday"
+		if m.CreatedAt.Local().Format(time.DateOnly) == time.Now().Format(time.DateOnly) {
+			day = "Today"
+		}
+		if !slices.Contains(days, day) {
+			days = append(days, day)
+		}
+	}
+	for _, day := range days {
+		require.Contains(t, html, `<li class="bd-day"><span>`+day+`</span></li>`)
+	}
+	require.Equal(t, len(days), strings.Count(html, `class="bd-day"`), "one day, one divider")
 	require.Contains(t, html, `<h2 id="bd-chat-title"><span class="bd-hash">#</span>crowd</h2>`)
 }
 
