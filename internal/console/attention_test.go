@@ -122,8 +122,10 @@ func TestAttention_OneCount(t *testing.T) {
 	require.Equal(t, counts.Data, body, "the stream's own bytes")
 }
 
-// A sidebar that offers no screen for a kind counts none of it: at Basic the
-// lock declaration has no row, so it is in neither the frame nor the title.
+// The frame counts what its sidebar offers, at Basic too: what waits for the
+// owner on a screen of a higher level puts that screen into the sidebar (a
+// lock declaration, needs_level_test.go), so the frame, the badges and the
+// title are one number, and what nothing waits on stays out of both.
 func TestAttention_AFrameCountsWhatItsSidebarOffers(t *testing.T) {
 	c := ndNew(t, "basic", ndAllOn)
 	ndFixture(t, c)
@@ -136,7 +138,13 @@ func TestAttention_AFrameCountsWhatItsSidebarOffers(t *testing.T) {
 	}
 	require.Positive(t, drawn)
 	require.Equal(t, drawn, atSum(frame.Needs))
-	require.NotContains(t, frame.Links, "/console/locks")
+	require.Contains(t, frame.Links, "/console/locks")
+	require.Equal(t, 1, frame.Needs[ownerneeds.Locks])
+
+	_, err := c.db.ExecContext(context.Background(), `UPDATE repo_locks SET state = 'active' WHERE state = 'requested'`)
+	require.NoError(t, err)
+	frame, _ = atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
+	require.NotContains(t, frame.Links, "/console/locks", "no declaration waits: Repo locks is a Standard screen again")
 	require.NotContains(t, frame.Needs, ownerneeds.Locks)
 }
 

@@ -118,9 +118,15 @@ func TestNcHead_CountsOnlyWhatWaitsOnTheOwner(t *testing.T) {
 // badges, each queue badge is the sum of its kinds' cards, each housekeeping
 // badge is its own line's size, and only a queue lights the nav's mark.
 func TestNcHead_EqualsTheQueueBadges(t *testing.T) {
+	for _, lvl := range []level{levelBasic, levelStandard, levelAdvanced} {
+		t.Run(lvl.String(), func(t *testing.T) { ncHeadEqualsTheQueueBadges(t, lvl) })
+	}
+}
+
+func ncHeadEqualsTheQueueBadges(t *testing.T, lvl level) {
 	feats := ndAllOn
 	feats.FamilyFences = true
-	c := ndNew(t, "advanced", feats)
+	c := ndNew(t, lvl.String(), feats)
 	s := ndFixture(t, c)
 	fpSeed(t, c.db, "example-web")
 	for i := range 3 {
@@ -153,8 +159,9 @@ func TestNcHead_EqualsTheQueueBadges(t *testing.T) {
 			continue
 		}
 		b, onNav := badges[sc.Href]
-		if !onNav {
-			continue // a screen this console does not offer (peer_auth's)
+		if !onNav { // peer_auth's screens, and at a lower level what nothing waits on
+			require.False(t, sc.BadgeKind == badgeQueue && byBadge[sc.Badge] > 0, "%s has something waiting and no way there", sc.ID)
+			continue
 		}
 		require.Equal(t, byBadge[sc.Badge], b.Count, "%s counts its kinds' cards", sc.ID)
 		require.Equal(t, string(sc.BadgeKind), b.Kind, sc.ID)
@@ -163,6 +170,9 @@ func TestNcHead_EqualsTheQueueBadges(t *testing.T) {
 		}
 	}
 	require.Equal(t, ov.NeedsTotal, queues, "the head is the queue badges added up")
+	require.Equal(t, 1, badges["/console/locks"].Count, "the lock declaration is behind a badge at every level")
+	frame, _ := atCounts(t, func(r *http.Request) *httptest.ResponseRecorder { return do(c.mux, r) }, atKeyed("/console/events?feed=counts"))
+	require.Equal(t, ov.NeedsTotal, atSum(frame.Needs), "and what the tab's title counts")
 	require.Equal(t, 11, ov.NeedsTotal, "the fixture's six, three proposed tasks, and the two gated steps in progress")
 	require.Equal(t, 3, ndCard(t, ov.Attention, needGates).Count, "the fixture's gate and both gated steps")
 	require.Equal(t, 1, ndCard(t, ov.Attention, needLapsed).Count, "the fixture's lapsed claim alone: a gated step is no second claim")
@@ -476,8 +486,10 @@ func TestNcGate_IsDrawnAsItsQuestion(t *testing.T) {
 	require.Equal(t, "Saturday night or Sunday morning?", q.Question, "in the agent's words")
 	require.Equal(t, "waits on you: approve the storage maintenance window", q.Sub)
 	require.Equal(t, "Mark as handled", q.Action.Label, "the action keeps its name")
-	require.Equal(t, &needAnswer{Name: "note", Max: 2000, Label: "Your answer to: Saturday night or Sunday morning?",
+	mark := gmMark(t, c.db, asked)
+	require.Equal(t, &needAnswer{Name: "note", Mark: mark, Max: 2000, Label: "Your answer to: Saturday night or Sunday morning?",
 		Placeholder: "Your answer: the agent reads it"}, q.Action.Answer)
+	require.Equal(t, []needField{{"next", "/console/#needs"}, {"mark", mark}}, q.Action.Fields, "and which question it answers")
 	require.Equal(t, plain, p.ID)
 	require.Empty(t, p.Question)
 	require.Equal(t, "waits on you: sign the vendor renewal", p.Sub, "no question: who and what")
@@ -489,11 +501,11 @@ func TestNcGate_IsDrawnAsItsQuestion(t *testing.T) {
 	// it (data-live-skip), and its id and its card's are the task's.
 	require.Contains(t, body, `<div class="ov2-attn-card" id="need-gates-`+asked+`" data-sev="warn" data-need="gates" data-blocking>`)
 	require.Contains(t, body, `<form class="ov2-attn-act" method="post" action="/console/tasks/`+asked+`/gate/clear">
-          <input type="hidden" name="next" value="/console/#needs">
-          <input class="ov2-attn-answer" id="need-answer-`+asked+`" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="Your answer: the agent reads it" aria-label="Your answer to: Saturday night or Sunday morning?">
+          <input type="hidden" name="next" value="/console/#needs"><input type="hidden" name="mark" value="`+mark+`">
+          <input class="ov2-attn-answer" id="need-answer-`+asked+`-`+mark+`" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="Your answer: the agent reads it" aria-label="Your answer to: Saturday night or Sunday morning?">
           <button class="btn small" type="submit" data-need-act title="The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it">`)
 	require.Equal(t, 1, strings.Count(body, `class="ov2-attn-answer"`), "the gate that asks nothing has no field")
-	require.NotContains(t, body, `id="need-answer-`+plain+`"`)
+	require.NotContains(t, body, `id="need-answer-`+plain)
 
 	// The answer posts with the action, to the existing route.
 	form := url.Values{"note": {"  Sunday morning,\n after the backup  "}}
@@ -640,7 +652,7 @@ func TestNcHeldGate_CountsWhileAnAgentHoldsItsStep(t *testing.T) {
 	number, _, _ := ncHead(t, body)
 	require.Equal(t, "3", number)
 	require.Contains(t, body, `<q class="ov2-attn-q" title="Tuesday or Thursday night?">Tuesday or Thursday night?</q>`)
-	require.Contains(t, body, `<input class="ov2-attn-answer" id="need-answer-`+held+`" type="text" name="note"`)
+	require.Contains(t, body, `<input class="ov2-attn-answer" id="need-answer-`+held+`-`+gmMark(t, c.db, held)+`" type="text" name="note"`)
 	for _, id := range []string{other, done, dropped} {
 		require.NotContains(t, body, `id="need-gates-`+id+`"`)
 	}

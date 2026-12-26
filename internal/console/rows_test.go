@@ -111,9 +111,9 @@ func rowsAsk(page, id string) string {
 }
 
 // rowsAnswerRe reads a row's Mark as handled form: its route, where it
-// returns, its field (a gate that asks nothing has none) and its button's
+// returns, the question it answers (store.GateMark), its field (a gate that asks nothing has none) and its button's
 // hint.
-var rowsAnswerRe = regexp.MustCompile(`(?s)<form class="gate-handle work-gate-form" method="post" action="([^"]+)" data-gate-answer>\s*<input type="hidden" name="next" value="([^"]+)">\s*(<input class="gate-handle-note" id="gate-answer-[0-9A-Z]{26}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="[^"]+" aria-label="[^"]+">)?\s*<button class="ract" type="submit" data-task-act="handle" title="([^"]+)">.*?Mark as handled</button>\s*</form>`)
+var rowsAnswerRe = regexp.MustCompile(`(?s)<form class="gate-handle work-gate-form" method="post" action="([^"]+)" data-gate-answer>\s*<input type="hidden" name="next" value="([^"]+)">\s*<input type="hidden" name="mark" value="([0-9a-f]{12})">\s*(<input class="gate-handle-note" id="gate-answer-[0-9A-Z]{26}-[0-9a-f]{12}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="[^"]+" aria-label="[^"]+">)?\s*<button class="ract" type="submit" data-task-act="handle" title="([^"]+)">.*?Mark as handled</button>\s*</form>`)
 
 // rowsAnswer is the Mark as handled form in markup (a gate block, or a row
 // of the Tasks list): its action, its next (unescaped), its field's markup,
@@ -122,7 +122,15 @@ func rowsAnswer(t *testing.T, markup string) (action, next, field, hint string) 
 	t.Helper()
 	m := rowsAnswerRe.FindStringSubmatch(markup)
 	require.NotNil(t, m, "no Mark as handled form in %q", markup)
-	return m[1], html.UnescapeString(m[2]), m[3], html.UnescapeString(m[4])
+	return m[1], html.UnescapeString(m[2]), m[4], html.UnescapeString(m[5])
+}
+
+// rowsMark is the question that form answers, as it posts it.
+func rowsMark(t *testing.T, markup string) string {
+	t.Helper()
+	m := rowsAnswerRe.FindStringSubmatch(markup)
+	require.NotNil(t, m, "no Mark as handled form in %q", markup)
+	return m[3]
 }
 
 // The button's hint by what the gate asks and what the task is.
@@ -133,9 +141,10 @@ const (
 
 // rowsPost posts an answer the way the in-place client does, and returns
 // where the page lands.
-func rowsPost(t *testing.T, mux *http.ServeMux, action, next, note string) *url.URL {
+func rowsPost(t *testing.T, mux *http.ServeMux, action, next, mark, note string) *url.URL {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, action, strings.NewReader(url.Values{"next": {next}, "note": {note}}.Encode()))
+	form := url.Values{"next": {next}, "mark": {mark}, "note": {note}}
+	req := httptest.NewRequest(http.MethodPost, action, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Authorization", "Bearer "+testKey)
 	req.Header.Set(followHeader, "1")
@@ -345,7 +354,7 @@ func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 			require.Equal(t, "/console/tasks/"+g.id+"/gate/clear", action, "%s: the route the task's own page posts to", place)
 			require.Equal(t, rowsPlaces()[place], next, "%s: back to the page, with no row named", place)
 			if g.decision != "" {
-				require.Contains(t, field, `id="gate-answer-`+g.id+`"`, "%s: the field is keyed by its task", place)
+				require.Contains(t, field, `id="gate-answer-`+g.id+`-`+gmMark(t, f.db, g.id)+`"`, "%s: the field is keyed by its task and its question", place)
 				require.Contains(t, field, `placeholder="Your answer: the agent reads it" aria-label="Your answer to: `+g.decision+`"`, place)
 				require.Equal(t, rowsHintAnswer, hint, place)
 			} else {
@@ -370,7 +379,7 @@ func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 	require.Equal(t, 1, strings.Count(tlRow(t, pages["tasks"], f.plain), `data-task-act="handle"`))
 	// The task's own page and its peek take the note with the same words.
 	peek := getHTMLBody(t, f.mux, "/console/tasks/"+f.gate+"?peek=1")
-	require.Contains(t, peek, `id="gate-note-`+f.gate+`" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="Your answer: the agent reads it" aria-label="Your answer to: Saturday night or Sunday morning?">`)
+	require.Contains(t, peek, `id="gate-note-`+f.gate+`-`+gmMark(t, f.db, f.gate)+`" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip placeholder="Your answer: the agent reads it" aria-label="Your answer to: Saturday night or Sunday morning?">`)
 	require.Contains(t, peek, `title="`+rowsHintAnswer+`"`)
 	plain := getHTMLBody(t, f.mux, "/console/tasks/"+f.plain+"?peek=1")
 	require.Contains(t, plain, `placeholder="Note (optional): what was done" aria-label="Note on what was done (optional)">`)
@@ -398,7 +407,7 @@ func TestRowsGate_AnAnswerFromEachPlaceIsTheGatesNote(t *testing.T) {
 		action, next, field, _ := rowsAnswer(t, ask)
 		require.Equal(t, tc.answer != "", field != "", "%s: a field where there is a question to answer", tc.place)
 		before := tkTaskByID(t, f.db, tc.id)
-		landing := rowsPost(t, f.mux, action, next, tc.answer)
+		landing := rowsPost(t, f.mux, action, next, rowsMark(t, ask), tc.answer)
 
 		want := strings.Join(strings.Fields(tc.answer), " ")
 		after := tkTaskByID(t, f.db, tc.id)
@@ -442,8 +451,9 @@ func TestRowsGate_AnAnswerFromEachPlaceIsTheGatesNote(t *testing.T) {
 // the field changes no rule of the route.
 func TestRowsGate_AnEmptyAnswerStillClears(t *testing.T) {
 	f := rowsSeed(t)
-	action, next, _, _ := rowsAnswer(t, rowsAsk(getHTMLBody(t, f.mux, rowsPlaces()["tasks"]), f.ownGate))
-	rowsPost(t, f.mux, action, next, "   ")
+	ask := rowsAsk(getHTMLBody(t, f.mux, rowsPlaces()["tasks"]), f.ownGate)
+	action, next, _, _ := rowsAnswer(t, ask)
+	rowsPost(t, f.mux, action, next, rowsMark(t, ask), "   ")
 	after := tkTaskByID(t, f.db, f.ownGate)
 	require.False(t, after.Gate.Open())
 	require.Empty(t, after.Gate.Note)
@@ -462,7 +472,7 @@ func TestRowsTasks_TheNextGateTakesTheHandledOnesPlace(t *testing.T) {
 		"the gates on the owner, oldest first: a step an agent holds and a step nobody claims are gates while their own gate waits on the owner")
 	action, next, _, _ := rowsAnswer(t, rowsAsk(page, f.gate))
 	require.Equal(t, list, next)
-	landing := rowsPost(t, f.mux, action, next, "Sunday morning")
+	landing := rowsPost(t, f.mux, action, next, rowsMark(t, rowsAsk(page, f.gate)), "Sunday morning")
 	require.Empty(t, landing.Fragment)
 	after := getHTMLBody(t, f.mux, landing.Path+"?"+landing.RawQuery)
 	require.Equal(t, []string{f.ownGate, f.held, f.plain, f.loose}, tlGroupIDs(after, taskGroupNeeds),
@@ -509,10 +519,10 @@ func TestRowsLive_RowsAreKeyedAndTypedTextIsKept(t *testing.T) {
 			require.Regexp(t, ` id="ask-[0-9A-Z]{26}" data-gate-ask="[0-9A-Z]{26}"`, m, place)
 		}
 		for _, m := range regexp.MustCompile(`<input class="gate-handle-note"[^>]*>`).FindAllString(page, -1) {
-			require.Regexp(t, ` id="gate-answer-[0-9A-Z]{26}" `, m, place)
+			require.Regexp(t, ` id="gate-answer-[0-9A-Z]{26}-[0-9a-f]{12}" `, m, place)
 			require.Contains(t, m, " data-live-skip ", "%s: the morph leaves a typed answer alone", place)
 		}
-		fields := regexp.MustCompile(` id="(gate-answer-[0-9A-Z]{26})"`).FindAllStringSubmatch(page, -1)
+		fields := regexp.MustCompile(` id="(gate-answer-[0-9A-Z]{26})-[0-9a-f]{12}"`).FindAllStringSubmatch(page, -1)
 		seen := map[string]bool{}
 		for _, m := range fields {
 			require.False(t, seen[m[1]], "%s: one answer field per task on a page", place)

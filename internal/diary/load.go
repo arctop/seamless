@@ -126,8 +126,7 @@ func load(ctx context.Context, db *sql.DB, lo, hi time.Time, loc *time.Location,
 // span's start need: every step of the plans the span's transitions and plan
 // events name, and each of the span's tasks' transitions before hi, oldest
 // first. It reads s.events and s.tasks, and adds the steps to s.tasks. The
-// day model and the span since a moment (since.go) both read their plans
-// here.
+// span since a moment (since.go) reads less: it asks about one moment.
 func (s *span) readPlans(ctx context.Context, db *sql.DB) error {
 	plans := map[store.PlanRef]bool{}
 	for _, e := range s.events {

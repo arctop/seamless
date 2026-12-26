@@ -19,7 +19,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -91,9 +93,32 @@ type TaskGatePatch struct {
 // Clearing a step's gate leaves its status alone, so an open step becomes
 // ready once nothing else blocks it; clearing a gate-kind task closes it as
 // done, which unblocks its dependents.
+//
+// Mark, when set, names the gate the caller saw (GateMark): a gate that asks
+// something else by now is not cleared (ErrTaskGateChanged), so an answer
+// never lands on a question its writer did not read. The update compares it
+// in its own transaction, with the gate it would clear.
 type TaskGateClear struct {
 	By   string
 	Note string
+	Mark string
+}
+
+// ErrTaskGateChanged marks a clearing whose Mark is not the open gate's.
+var ErrTaskGateChanged = errors.New("the task's gate changed")
+
+// GateMark identifies what a gate asks: a short hash of who must act, what
+// must happen and the decision asked for, "" for a task with no gate. Two
+// gates with the same three lines have the same mark, whenever they were set;
+// ready_when, a clearance and its note are no part of it.
+func GateMark(g core.TaskGate) string {
+	if !g.Set() {
+		return ""
+	}
+	// A line holds no line break (checkTaskGate), so the three never run
+	// into one another.
+	sum := sha256.Sum256([]byte(strings.Join([]string{g.Who, g.What, g.Decision}, "\n")))
+	return hex.EncodeToString(sum[:6])
 }
 
 // gateClearOnly reports whether the patch's one change is clearing the gate
@@ -166,6 +191,9 @@ func applyGatePatch(t *core.Task, p TaskPatch, now time.Time) (*core.TaskStatus,
 	if c := p.ClearGate; c != nil {
 		if !t.Gate.Open() {
 			return nil, fmt.Errorf("%w: the task has no open gate to clear", ErrTaskGate)
+		}
+		if c.Mark != "" && c.Mark != GateMark(t.Gate) {
+			return nil, ErrTaskGateChanged
 		}
 		at := now.UTC()
 		t.Gate.ClearedAt, t.Gate.ClearedBy, t.Gate.Note = &at, c.By, strings.TrimSpace(c.Note)

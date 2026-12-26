@@ -28,13 +28,6 @@ import (
 // Every sentence is composed here from events and task rows by code; no
 // model writes one.
 
-// sinceKinds are the events the span since a moment reads: the task
-// transitions, and a plan's capture, presentation and approval.
-var sinceKinds = []core.EventKind{
-	core.EventTaskTransition,
-	core.EventPlanCaptured, core.EventPlanPresented, core.EventPlanApproved,
-}
-
 // gateOwner is the who of a gate that waits on the owner, as tasks_update
 // and the console write it (the console's gateClearedByOwner).
 const gateOwner = "owner"
@@ -147,35 +140,54 @@ const (
 // Since returns what moved from the moment from to now, read through db.
 // Nothing moved, and nothing is read, unless from is before now.
 func Since(ctx context.Context, db *sql.DB, from, now time.Time) (Changes, error) {
+	return SinceIn(ctx, db, from, now, store.SinceScope{})
+}
+
+// SinceIn is Since over one page's scope: what Since says of the scope's
+// tasks and plans, and nothing of the others, at the cost of the scope. A
+// scope of tasks says what each of them did and no plan's change, since a
+// plan's line needs all its steps.
+//
+// The read starts from the tasks that moved, not from the span's events: a
+// task's status at the start is decided by one transition
+// (store.TransitionsDeciding), so a stamp weeks old costs what moved since,
+// not every transition the span recorded. The whole history is read only for
+// a moved plan whose every step is closed, to tell whether it shipped.
+func SinceIn(ctx context.Context, db *sql.DB, from, now time.Time, scope store.SinceScope) (Changes, error) {
 	out := Changes{From: from, To: now, Plans: []PlanChange{}, Tasks: []TaskChange{}}
 	if !from.Before(now) {
 		return out, nil
 	}
-	s := &span{lo: from, hi: now, loc: time.Local}
-	var err error
-	if s.events, err = store.DiaryEvents(ctx, db, from, now, sinceKinds); err != nil {
+	moved, err := store.MovedTasksBetween(ctx, db, scope, from, now)
+	if err != nil {
 		return Changes{}, fmt.Errorf("diary: %w", err)
 	}
-	if len(s.events) == 0 {
+	stages, err := store.PlanMovesBetween(ctx, db, scope, from, now)
+	if err != nil {
+		return Changes{}, fmt.Errorf("diary: %w", err)
+	}
+	if len(moved)+len(stages) == 0 {
 		return out, nil
 	}
-	// Each task's last transition in the span, in the order they last changed.
-	last := map[string]time.Time{}
-	for _, e := range s.events {
-		if e.Kind == core.EventTaskTransition && e.ItemID != "" {
-			last[e.ItemID] = e.At
+	// In the order they last changed.
+	slices.SortFunc(moved, func(a, b store.MovedTask) int {
+		return cmp.Or(a.Last.Compare(b.Last), cmp.Compare(a.ID, b.ID))
+	})
+	s := &span{lo: from, hi: now, loc: time.Local, tasks: make(map[string]store.DiaryTask, len(moved)),
+		history: make(map[string][]store.DiaryTransition, len(moved))}
+	ids := make([]string, 0, len(moved))
+	var gated []string
+	for _, t := range moved {
+		s.tasks[t.ID] = t.DiaryTask
+		ids = append(ids, t.ID)
+		if t.Gate {
+			gated = append(gated, t.ID)
 		}
 	}
-	order := slices.SortedFunc(maps.Keys(last), func(a, b string) int {
-		return cmp.Or(last[a].Compare(last[b]), cmp.Compare(a, b))
-	})
-	if s.tasks, err = store.DiaryTasksByIDs(ctx, db, order); err != nil {
-		return Changes{}, fmt.Errorf("diary: %w", err)
-	}
-	if err := s.readPlans(ctx, db); err != nil {
+	if err := s.decide(ctx, db, ids); err != nil {
 		return Changes{}, err
 	}
-	gates, err := store.GateMovesBetween(ctx, db, from, now)
+	gates, err := store.GateMovesBetween(ctx, db, gated, from, now)
 	if err != nil {
 		return Changes{}, fmt.Errorf("diary: %w", err)
 	}
@@ -189,32 +201,27 @@ func Since(ctx context.Context, db *sql.DB, from, now time.Time) (Changes, error
 		}
 		return pc
 	}
-	for _, id := range order {
-		c, moved := s.taskChange(id, last[id], gates[id])
-		if !moved {
+	for _, t := range moved {
+		c, did := s.taskChange(t.ID, t.Last, gates[t.ID])
+		if !did {
 			continue
 		}
 		out.Tasks = append(out.Tasks, c)
-		if c.Plan != "" {
+		if c.Plan != "" && len(scope.Tasks) == 0 {
 			pc := plan(store.PlanRef{Project: c.Project, Slug: c.Plan})
 			pc.Steps = append(pc.Steps, c)
 			pc.At = c.At
 		}
 	}
-	for _, e := range s.events {
-		var drafted string
+	for _, e := range stages {
+		drafted := DraftedCaptured
 		switch e.Kind {
-		case core.EventPlanCaptured:
-			drafted = DraftedCaptured
 		case core.EventPlanPresented:
 			drafted = DraftedPresented
 		case core.EventPlanApproved:
 			drafted = DraftedApproved
 		}
-		if drafted == "" || e.PlanSlug == "" {
-			continue
-		}
-		pc := plan(store.PlanRef{Project: e.Project, Slug: e.PlanSlug})
+		pc := plan(e.Plan)
 		if draftedRank(drafted) > draftedRank(pc.Drafted) {
 			pc.Drafted = drafted
 		}
@@ -222,6 +229,10 @@ func Since(ctx context.Context, db *sql.DB, from, now time.Time) (Changes, error
 			pc.At = e.At
 		}
 	}
+	if err := s.readSteps(ctx, db, slices.SortedFunc(maps.Keys(plans), comparePlans)); err != nil {
+		return Changes{}, err
+	}
+	var complete []store.PlanRef
 	for p, pc := range plans {
 		if steps := s.steps[p]; len(steps) > 0 {
 			pc.Start = s.progressAt(steps, from)
@@ -229,8 +240,15 @@ func Since(ctx context.Context, db *sql.DB, from, now time.Time) (Changes, error
 				pc.End = Count{Closed: st.Closed, Total: st.Total}
 			}
 			pc.New = pc.Start.Total == 0 && pc.End.Total > 0
-			pc.Shipped = pc.End.Total > 0 && pc.End.Closed == pc.End.Total && s.shippedOn(p, s.events, from)
+			if pc.End.Total > 0 && pc.End.Closed == pc.End.Total {
+				complete = append(complete, p)
+			}
 		}
+	}
+	if err := s.shipped(ctx, db, complete, func(p store.PlanRef) { plans[p].Shipped = true }); err != nil {
+		return Changes{}, err
+	}
+	for _, pc := range plans {
 		pc.Line = SinceLine(*pc)
 		out.Plans = append(out.Plans, *pc)
 	}
@@ -239,6 +257,70 @@ func Since(ctx context.Context, db *sql.DB, from, now time.Time) (Changes, error
 	})
 	slices.Reverse(out.Tasks) // most recent change first
 	return out, nil
+}
+
+// decide gives each of the tasks the one transition that says its status at
+// the span's start, as its history: what statusBefore answers for that moment
+// is what it answers from the whole of it.
+func (s *span) decide(ctx context.Context, db *sql.DB, ids []string) error {
+	deciding, err := store.TransitionsDeciding(ctx, db, ids, s.lo, s.hi)
+	if err != nil {
+		return fmt.Errorf("diary: %w", err)
+	}
+	for id, tr := range deciding {
+		s.history[id] = []store.DiaryTransition{tr}
+	}
+	return nil
+}
+
+// readSteps reads every step of the plans and, for those not read yet, their
+// status at the span's start.
+func (s *span) readSteps(ctx context.Context, db *sql.DB, plans []store.PlanRef) error {
+	steps, err := store.DiaryPlanSteps(ctx, db, plans)
+	if err != nil {
+		return fmt.Errorf("diary: %w", err)
+	}
+	s.steps = make(map[store.PlanRef][]string, len(plans))
+	var ids []string
+	for _, t := range steps {
+		if _, read := s.tasks[t.ID]; !read {
+			s.tasks[t.ID] = t
+			ids = append(ids, t.ID)
+		}
+		p := store.PlanRef{Project: t.Project, Slug: t.Plan}
+		s.steps[p] = append(s.steps[p], t.ID)
+	}
+	return s.decide(ctx, db, ids)
+}
+
+// shipped calls did for each of the plans, all of whose steps are closed now,
+// that shipped in the span (shippedOn): it needs every transition of their
+// steps, and no other plan's.
+func (s *span) shipped(ctx context.Context, db *sql.DB, plans []store.PlanRef, did func(store.PlanRef)) error {
+	var ids []string
+	for _, p := range plans {
+		ids = append(ids, s.steps[p]...)
+	}
+	history, err := store.DiaryTransitions(ctx, db, ids, s.hi)
+	if err != nil {
+		return fmt.Errorf("diary: %w", err)
+	}
+	for _, id := range ids {
+		s.history[id] = nil
+	}
+	var events []store.DiaryEvent
+	for _, t := range history {
+		s.history[t.TaskID] = append(s.history[t.TaskID], t)
+		if !t.At.Before(s.lo) {
+			events = append(events, store.DiaryEvent{Kind: core.EventTaskTransition, ItemID: t.TaskID, At: t.At, To: t.To})
+		}
+	}
+	for _, p := range plans {
+		if s.shippedOn(p, events, s.lo) {
+			did(p)
+		}
+	}
+	return nil
 }
 
 // draftedRank orders a capture's stages: approved past presented past

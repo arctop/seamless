@@ -115,17 +115,21 @@ func TestGateMovesBetween_LastMoveInTheSpan(t *testing.T) {
 	lastSeenTransition(t, db, "t-plain", "example-web", `{"to":"in_progress","gate":7}`, h(1))
 	lastSeenTransition(t, db, "t-gone", "example-web", `{"to":"open","gate":"set"}`, h(1))
 
-	got, err := GateMovesBetween(ctx, db, h(24), now)
+	ids := []string{"t-set", "t-cleared", "t-old", "t-plain", "t-gone"}
+	got, err := GateMovesBetween(ctx, db, ids, h(24), now)
 	require.NoError(t, err)
 	require.Equal(t, map[string]GateMove{
 		"t-set":     {TaskID: "t-set", Move: GateMoveSet, Who: "owner", Open: true},
 		"t-cleared": {TaskID: "t-cleared", Move: GateMoveCleared, Who: "reviewer:dana", Open: false},
 	}, got, "the last move of each task in the span; a task with no row is left out")
 
-	all, err := GateMovesBetween(ctx, db, h(48), now)
+	one, err := GateMovesBetween(ctx, db, []string{"t-cleared"}, h(24), now)
+	require.NoError(t, err)
+	require.Len(t, one, 1, "only the tasks asked about")
+	all, err := GateMovesBetween(ctx, db, ids, h(48), now)
 	require.NoError(t, err)
 	require.Contains(t, all, "t-old")
-	none, err := GateMovesBetween(ctx, db, now, h(24))
+	none, err := GateMovesBetween(ctx, db, ids, now, h(24))
 	require.NoError(t, err)
 	require.Empty(t, none, "an empty span reads nothing")
 }
@@ -158,8 +162,71 @@ func TestLastSeen_ThroughTheView(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	require.True(t, at.Equal(mark.At))
-	moves, err := GateMovesBetween(ctx, view, now.Add(-24*time.Hour), now)
+	moves, err := GateMovesBetween(ctx, view, []string{"t-shown", "t-hidden"}, now.Add(-24*time.Hour), now)
 	require.NoError(t, err)
 	require.Contains(t, moves, "t-shown")
 	require.NotContains(t, moves, "t-hidden", "a locked project's task is absent from the read itself")
+}
+
+// The newest thing "since you caught up" counts, and the first one after a
+// moment, over everything it counts: the events, a session's start, a
+// proposal, and a close by the task's own closed_at, which its transition
+// follows by an instant. What it does not count moves neither.
+func TestCounted_NewestAndFirstAfter(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	now := time.Now().UTC()
+	at := func(minutes int) time.Time { return now.Add(time.Duration(minutes-60) * time.Minute) }
+	_, found, err := NewestCounted(ctx, db)
+	require.NoError(t, err)
+	require.False(t, found, "nothing recorded")
+	_, found, err = FirstCountedAfter(ctx, db, time.Unix(0, 0), now)
+	require.NoError(t, err)
+	require.False(t, found)
+
+	event := func(kind core.EventKind, item string, ts time.Time) {
+		id, err := core.NewID()
+		require.NoError(t, err)
+		_, err = db.ExecContext(ctx, `INSERT INTO events (id, ts, kind, session_id, project_slug, item_id, payload) VALUES (?, ?, ?, '', '', ?, '{}')`,
+			id, core.FormatTime(ts), string(kind), item)
+		require.NoError(t, err)
+	}
+	require.NoError(t, CreateSession(ctx, db, core.Session{ID: "01SESS", Name: "cc/one", Status: core.SessionActive, CreatedAt: at(1), UpdatedAt: at(1)}))
+	for i, kind := range sinceCounted {
+		event(kind, "01ITEM", at(2+i))
+	}
+	proposal, err := CreateProposal(ctx, db, ProposalArchive, map[string]any{"key": "k"})
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `UPDATE gardener_proposals SET created_at = ? WHERE id = ?`, core.FormatTime(at(20)), proposal.ID)
+	require.NoError(t, err)
+	lastSeenGateTask(t, db, "t-closed", "", "", false)
+	_, err = db.ExecContext(ctx, `UPDATE tasks SET status = 'done', closed_at = ? WHERE id = 't-closed'`, core.FormatTime(at(30)))
+	require.NoError(t, err)
+	event(core.EventTaskTransition, "t-closed", at(31))
+	event(core.EventToolCall, "", at(40))
+	event(core.EventMemoryRead, "01ITEM", at(41))
+
+	newest, found, err := NewestCounted(ctx, db)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.True(t, newest.Equal(at(31)), "a tool call and a read are not counted: %s", newest)
+	want := []time.Time{at(1)}
+	for i := range sinceCounted {
+		want = append(want, at(2+i))
+	}
+	want = append(want, at(20), at(30), at(31))
+	after := time.Unix(0, 0)
+	for _, w := range want {
+		got, found, err := FirstCountedAfter(ctx, db, after, now)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.True(t, got.Equal(w), "after %s: %s, want %s", after, got, w)
+		after = got
+	}
+	_, found, err = FirstCountedAfter(ctx, db, after, now)
+	require.NoError(t, err)
+	require.False(t, found, "nothing after the newest")
+	_, found, err = FirstCountedAfter(ctx, db, at(20), at(25))
+	require.NoError(t, err)
+	require.False(t, found, "and nothing past now")
 }

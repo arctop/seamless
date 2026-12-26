@@ -335,7 +335,11 @@ func TestNdStrip_OrdersWhatNeedsYou(t *testing.T) {
 	for _, card := range ov.Attention {
 		for _, item := range card.Items {
 			if item.Action != nil {
-				require.Equal(t, []needField{{"next", "/console/#needs"}}, item.Action.Fields, item.Kind)
+				want := []needField{{"next", "/console/#needs"}}
+				if item.Kind == needGates {
+					want = append(want, needField{"mark", gmMark(t, c.db, item.ID)})
+				}
+				require.Equal(t, want, item.Action.Fields, item.Kind)
 				acts++
 			}
 		}
@@ -685,7 +689,7 @@ func TestNdLiveStrip_CountsTheRest(t *testing.T) {
 var ndHrefRe = regexp.MustCompile(`(?:href|data-href)="([^"#?][^"]*|\?[^"]*)"`)
 
 // At Basic, and at Standard, no link the Overview draws leads to a screen the
-// sidebar hides at that level, nor to a Settings section the menu hides: the
+// sidebar does not offer at that level, nor to a Settings section the menu hides: the
 // items, Work in motion, the live strip, the vitals, the sky's scopes and the
 // activity panel name such a screen without linking to it, and the check-in
 // offers only the counts its level shows.
@@ -697,7 +701,9 @@ func TestNdLinks_NoneLeadsAboveTheLevel(t *testing.T) {
 			writeMemory(t, c.mgr, core.KindGotcha, "example-ops", "nd-sky-star", "a star for the sky")
 			ndMishap(t, c.db, "example-ops", "other: another", time.Now().UTC())
 			c.backups.status = backup.Status{}
-			body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
+			page := getHTMLBody(t, c.mux, "/console/")
+			offered := sbBadges(t, page)
+			body := ndMain(t, page)
 			links := ndHrefRe.FindAllStringSubmatch(body, -1)
 			require.NotEmpty(t, links)
 			for _, m := range links {
@@ -708,18 +714,18 @@ func TestNdLinks_NoneLeadsAboveTheLevel(t *testing.T) {
 				u, err := url.Parse(href)
 				require.NoError(t, err)
 				if sc, ok := screenForPath(knownScreens(), u.Path); ok {
-					require.True(t, sc.visibleAt(ndAllOn, lvl), "%s links %s, the %s screen the %s sidebar hides", lvl, href, sc.Label, lvl)
+					_, inSidebar := offered[sc.Href]
+					require.True(t, inSidebar || sc.visibleAt(ndAllOn, lvl), "%s links %s, the %s screen the %s sidebar hides", lvl, href, sc.Label, lvl)
 					if sc.ID == "settings" {
 						sec, found := settingsSectionByID(u.Query().Get("s"))
 						require.True(t, !found || lvl >= sec.Min, "%s links %s", lvl, href)
 					}
 				}
 			}
-			// The items still say what waits; at Basic, where Locks is not
-			// in the sidebar, without the link.
-			if lvl == levelBasic {
-				require.Contains(t, body, `<span class="ov2-attn-main">`)
-			}
+			// The items still say what waits, and the lock declaration, which
+			// put Repo locks into the Basic sidebar, links there too.
+			require.Contains(t, offered, "/console/locks")
+			require.Contains(t, body, `href="/console/locks/`)
 			require.Contains(t, body, `<strong title="Sign the vendor renewal">Sign the vendor renewal</strong><span title="waits on you: sign the renewal">`)
 			require.Contains(t, body, `action="/console/tasks/`+s.gateID+`/gate/clear"`, "the inline action stays")
 			offer := regexp.MustCompile(`data-checkin-offer="([^"]*)"`).FindStringSubmatch(body)

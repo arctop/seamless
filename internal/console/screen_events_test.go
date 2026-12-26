@@ -228,9 +228,15 @@ func TestScreenEvents_APageFindsItsEntryByScreenAndAddress(t *testing.T) {
 
 	require.Empty(t, pageData{Active: "sessions", ReturnPath: "/console/sessions/01M8000000000000000000SESS"}.LiveQuiet(),
 		"a session's page watches every event")
-	require.Equal(t, strings.Join(quietGroups("tasks", false), " "),
-		pageData{Active: "tasks", ReturnPath: "/console/tasks/01M8000000000000000000TASK"}.LiveQuiet(),
-		"a task's page has no item entry: the screen's")
+	require.Equal(t, strings.Join(quietGroups("notes", false), " "),
+		pageData{Active: "notes", ReturnPath: "/console/notes/01M8000000000000000000NOTE"}.LiveQuiet(),
+		"a note's page has no item entry: the screen's")
+	taskList, taskPage := strings.Fields(pageData{Active: "tasks", ReturnPath: "/console/tasks?plan=rollout"}.LiveQuiet()),
+		strings.Fields(pageData{Active: "tasks", ReturnPath: "/console/tasks/01M8000000000000000000TASK"}.LiveQuiet())
+	note := eventGroupOf(core.EventNoteWritten)
+	require.Contains(t, taskList, note, "the list names a plan by its slug")
+	require.NotContains(t, taskPage, note, "a task's page names it by its narrative note's title")
+	require.ElementsMatch(t, taskList, append(taskPage, note), "and leaves alone all else the list does")
 	require.Empty(t, pageData{Active: "projects", Screen: "context", ReturnPath: "/console/context"}.LiveQuiet(),
 		"Context is its own screen, whatever it highlights")
 	require.Empty(t, pageData{Active: "tasks", ReturnPath: "/console/elsewhere"}.LiveQuiet(),

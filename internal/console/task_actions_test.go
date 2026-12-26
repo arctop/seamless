@@ -339,7 +339,7 @@ func TestTkMarkAsHandled_GateAndStep(t *testing.T) {
 	form := between(t, gatePage, `data-gate-handle`, "<form", "</form>")
 	require.Contains(t, form, `action="/console/tasks/`+gate+`/gate/clear"`)
 	require.Contains(t, form, `name="note"`)
-	require.Contains(t, form, `id="gate-note-`+gate+`"`)
+	require.Contains(t, form, `id="gate-note-`+gate+`-`+gmMark(t, db, gate)+`"`)
 	require.Contains(t, form, "data-live-skip", "a typed note survives a live refresh")
 	require.Contains(t, form, "Mark as handled")
 	require.NotContains(t, gatePage, `data-task-act="done"`)
@@ -349,7 +349,7 @@ func TestTkMarkAsHandled_GateAndStep(t *testing.T) {
 	require.Contains(t, ownPeek, `data-task-act="done"`)
 	require.NotContains(t, getHTMLBody(t, mux, "/console/tasks/"+plain), `data-task-act="handle"`)
 
-	_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+gate+"/gate/clear", url.Values{"note": {"signed it"}}, false))
+	_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+gate+"/gate/clear", url.Values{"note": {"signed it"}, "mark": {gmMark(t, db, gate)}}, false))
 	require.Equal(t, "notice", param)
 	require.Equal(t, "Marked as handled: the gate is done.", msg)
 	got := tkTaskByID(t, db, gate)
@@ -363,7 +363,7 @@ func TestTkMarkAsHandled_GateAndStep(t *testing.T) {
 	require.Equal(t, map[string]any{"to": "done", "from": "open", "gate": "cleared", "by": "console"}, evs[0].Payload)
 
 	// A note typed across lines reads as one line.
-	_, _, msg = tkFlash(t, tkPost(t, mux, "/console/tasks/"+own+"/gate/clear", url.Values{"note": {"  ran it\r\n on  Tuesday "}}, false))
+	_, _, msg = tkFlash(t, tkPost(t, mux, "/console/tasks/"+own+"/gate/clear", url.Values{"note": {"  ran it\r\n on  Tuesday "}, "mark": {gmMark(t, db, own)}}, false))
 	require.Equal(t, "Marked as handled: the step's gate is cleared.", msg)
 	got = tkTaskByID(t, db, own)
 	require.Equal(t, core.TaskOpen, got.Status, "a step's gate clears and the step stays open")
@@ -391,7 +391,7 @@ func TestTkMarkAsHandled_GateAndStep(t *testing.T) {
 
 	// A note past the store's limit: the store's reason, and the gate stays open.
 	long := tkTask(t, db, "tk long note", func(k *core.Task) { k.Gate = core.TaskGate{Who: "owner", What: "decide"} })
-	_, param, msg = tkFlash(t, tkPost(t, mux, "/console/tasks/"+long+"/gate/clear", url.Values{"note": {strings.Repeat("n", 2001)}}, false))
+	_, param, msg = tkFlash(t, tkPost(t, mux, "/console/tasks/"+long+"/gate/clear", url.Values{"note": {strings.Repeat("n", 2001)}, "mark": {gmMark(t, db, long)}}, false))
 	require.Equal(t, "error", param)
 	require.Equal(t, "The gate was not marked as handled: gate_note is 2001 characters; at most 2000.", msg)
 	require.True(t, tkTaskByID(t, db, long).Gate.Open())
@@ -408,7 +408,7 @@ func TestTkMarkAsHandled_IsTheOwnersHands(t *testing.T) {
 			id := tkTask(t, db, "tk gate", func(k *core.Task) {
 				k.Kind, k.Gate = core.TaskKindGate, core.TaskGate{Who: "owner", What: "approve"}
 			})
-			rr := uohPost(t, mux, c, "/console/tasks/"+id+"/gate/clear", "note=ok")
+			rr := uohPost(t, mux, c, "/console/tasks/"+id+"/gate/clear", "note=ok&mark="+gmMark(t, db, id))
 			if !c.owner {
 				uohRequireRefused(t, rr, c, "gate clear")
 				require.True(t, tkTaskByID(t, db, id).Gate.Open(), "the gate stays open")
@@ -467,7 +467,7 @@ func TestTkPlanShipped_ConsoleClosesThePlansLastStep(t *testing.T) {
 	})
 	tkFlash(t, tkPost(t, mux, "/console/tasks/"+step+"/status", url.Values{"to": {"dropped"}}, false))
 	require.Len(t, shipped(), 1, "a drop is no ship, and the gate is open")
-	tkFlash(t, tkPost(t, mux, "/console/tasks/"+signoff+"/gate/clear", url.Values{"note": {"signed"}}, false))
+	tkFlash(t, tkPost(t, mux, "/console/tasks/"+signoff+"/gate/clear", url.Values{"note": {"signed"}, "mark": {gmMark(t, db, signoff)}}, false))
 	got = shipped()
 	require.Len(t, got, 2)
 	require.Equal(t, gated, got[1].ItemID)

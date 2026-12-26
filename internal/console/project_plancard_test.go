@@ -125,7 +125,7 @@ func TestPcGatedStepWaitsAndIsNotClaimable(t *testing.T) {
 }
 
 // A plan gate holds every unfinished task that depends on it, wherever it
-// is, in the plan's word: steps.
+// is: the plan's steps and the tasks outside the plan, each counted apart.
 func TestPcGateRowCountsWhatItHolds(t *testing.T) {
 	db, mux := newConsole(t)
 	pvProject(t, db, "demo", "Demo")
@@ -144,7 +144,7 @@ func TestPcGateRowCountsWhatItHolds(t *testing.T) {
 
 	page := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
 	row := opRow(t, pcCard(t, page, "pc-holds"), gate)
-	require.Contains(t, row, "holds 3 steps</span>", "the other project's dependent counts; the dropped one does not")
+	require.Contains(t, row, "holds 2 steps here and 1 outside the plan</span>", "the other project's dependent counts; the dropped one does not")
 	require.Contains(t, row, `title="holds pc cut the release · pc tag the release · pc mirror the release"`)
 	require.NotContains(t, row, "</svg>unblocks", "a gate holds; it does not unblock")
 }
@@ -536,7 +536,7 @@ func TestPcLockedProjectIsAbsent(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code)
 	card = pcCard(t, rr.Body.String(), "pc-ops")
 	require.Contains(t, card, `<details class="step waiting" id="`+held+`">`, "unlocked, the gate is read: the step waits on it")
-	require.Contains(t, opRow(t, card, gate), "holds 2 steps</span>")
+	require.Contains(t, opRow(t, card, gate), "holds 1 step here and 1 outside the plan</span>")
 }
 
 // A step's chips are flex boxes cut at a width, and text-overflow does not

@@ -318,7 +318,7 @@ func TestPaPlanPage_TheHeadIsFourLines(t *testing.T) {
 	require.Contains(t, ppBlock(t, head(), `data-plan-line="since"`, "</dd>"), `id="since-plan-example-ops:storage" data-since-line>`)
 
 	// Answered on the row, the gate leaves the line.
-	rr := ndPost(mux, "/console/tasks/"+gate+"/gate/clear", url.Values{"note": {"Sunday"}}, false)
+	rr := ndPost(mux, "/console/tasks/"+gate+"/gate/clear", url.Values{"note": {"Sunday"}, "mark": {gmMark(t, db, gate)}}, false)
 	require.Equal(t, http.StatusSeeOther, rr.Code, rr.Body.String())
 	require.Contains(t, ppBlock(t, head(), `data-plan-line="waits"`, "</dd>"), "<dd>Nothing.")
 }

@@ -1254,6 +1254,10 @@ func coverageRows(c store.SessionCoverage, research bool) []coverageRow {
 
 func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	var since *sinceView
+	if !wantsJSON(r) {
+		since = s.sinceShown(ctx) // before anything the page shows is read
+	}
 	// Freshen retrieval stats so the numbers match the live event log.
 	s.freshRetrievalStats(ctx)
 	// Only the counts: the summary's event-log aggregates (the all-time
@@ -1456,7 +1460,7 @@ func (s *Service) overview(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	s.render(w, r, "overview", pageData{Title: "Overview", Active: "overview", Data: data})
+	s.render(w, r, "overview", pageData{Title: "Overview", Active: "overview", Data: data, Since: since})
 }
 
 // knowledgeSky builds the Overview's constellation. It is decoration over data

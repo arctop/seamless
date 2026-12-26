@@ -197,7 +197,8 @@ type pageData struct {
 	Jumps []jumpEntry
 	// Since is the request's "since you caught up" view (since.go): the
 	// owner's last-seen stamp and what moved since it, read only when a
-	// template asks.
+	// template asks. A handler sets it to narrow what it reads to the page
+	// (over), or because the page has a Caught up button (sinceShown).
 	Since *sinceView
 	// BrowserKey loads static/browserkey.js, which keeps this browser's
 	// unlock key and its service worker: set while a project is locked, so a
@@ -293,7 +294,11 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 		if id == "" {
 			id = pd.Active
 		}
-		pd.LevelBanner = levelBannerFor(id, pd.Level)
+		// A screen the sidebar offers below its level (Repo locks while a
+		// declaration waits) is in the sidebar, so no banner says otherwise.
+		if !slices.ContainsFunc(pd.Screens, func(sc screen) bool { return sc.ID == id }) {
+			pd.LevelBanner = levelBannerFor(id, pd.Level)
+		}
 	}
 	pd.UpdateBanner, pd.UpdateAlert = s.updateChrome(time.Now())
 	pd.BackupAlert = s.backupChrome(time.Now())
@@ -302,7 +307,9 @@ func (s *Service) withChrome(ctx context.Context, pd pageData) pageData {
 	pd.BylineHidden = s.bylineHidden(ctx)
 	pd.BrowserKey = reachOf(ctx) != nil
 	pd.BrowserProofMissing = unprovenUnlock(ctx)
-	pd.Since = s.sinceFor(ctx)
+	if pd.Since == nil {
+		pd.Since = s.sinceFor(ctx)
+	}
 	return pd
 }
 

@@ -125,7 +125,7 @@ func TestPpPlanPageIsTheFrame(t *testing.T) {
 	actions := ppBlock(t, frame, `<div class="item-actions">`, `<div class="item-facts">`)
 	require.Contains(t, actions, `plan:storage<button type="button" class="copy-btn" data-copy="plan:storage"`)
 	require.Contains(t, actions, `data-plan-status="presented">awaiting approval</span>`, "the status in words")
-	require.Contains(t, actions, `<form class="plan-approve" method="post" action="/console/plans/storage/approve?project=example-ops">`)
+	require.Contains(t, actions, `<form class="plan-approve" id="plan-approve" method="post" action="/console/plans/storage/approve?project=example-ops">`)
 	require.Contains(t, actions, `<input type="hidden" name="next" value="`+strings.ReplaceAll(page, "&", "&amp;")+`">`,
 		"Approve returns to this page")
 
