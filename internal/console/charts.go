@@ -219,8 +219,8 @@ func kindBars(rows []store.KindReach) template.HTML {
 	var b strings.Builder
 	b.WriteString(`<div class="kindbars">`)
 	for _, r := range rows {
-		fmt.Fprintf(&b, `<div class="kindbar"><span class="kind">%s</span><div class="bars"><div class="track"><span class="inj" style="width:%d%%"></span></div></div><span class="nums">%d &middot; %d mem</span></div>`,
-			template.HTMLEscapeString(r.Kind), percent(r.Injects, maxV), r.Injects, r.Memories)
+		fmt.Fprintf(&b, `<div class="kindbar">%s<div class="bars"><div class="track"><span class="inj" style="width:%d%%"></span></div></div><span class="nums">%d &middot; %d mem</span></div>`,
+			memKind(r.Kind), percent(r.Injects, maxV), r.Injects, r.Memories)
 	}
 	b.WriteString(`</div><div class="kindbar-legend"><span><i style="background:var(--brand)"></i> times reached</span><span class="kb-note">&middot; distinct memories that reached an agent</span></div>`)
 	return template.HTML(b.String())

@@ -41,7 +41,7 @@ func TestLibNotePlanChipLinksToPlanWithStatus(t *testing.T) {
 
 	reader := getPeek(t, mux, "/console/notes/"+capture.ID+"?reader=1").Body.String()
 	require.Contains(t, reader, `<a class="lib-plan-chip" href="/console/plans/api-rate-limiting?project=example-api"`, "the note's own project's plan")
-	require.Contains(t, reader, `<span class="mono">plan:api-rate-limiting</span> <span class="badge accent">presented</span>`)
+	require.Contains(t, reader, `<span class="mono">plan:api-rate-limiting</span> <span class="badge warn">presented</span>`)
 	require.Contains(t, reader, `<span class="badge">billing</span>`, "a tag written for people stays in view")
 	fold := strings.Index(reader, `<details class="lib-tag-fold">`)
 	require.NotEqual(t, -1, fold)
@@ -66,7 +66,7 @@ func TestLibNotePlanChipLinksToPlanWithStatus(t *testing.T) {
 	require.Equal(t, http.StatusOK, getPeek(t, mux, "/console/plans/search-v2").Code)
 
 	page := libMain(t, getHTMLBody(t, mux, "/console/notes/"+capture.ID))
-	require.Contains(t, page, `<span class="badge accent">presented</span>`, "the note's own page shows the plan's status too")
+	require.Contains(t, page, `<span class="badge warn">presented</span>`, "the note's own page shows the plan's status too")
 
 	peek := getPeek(t, mux, "/console/notes/"+capture.ID+"?peek=1").Body.String()
 	require.Contains(t, peek, `<dt>Plan</dt>`)

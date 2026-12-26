@@ -119,7 +119,7 @@ func TestSwLocksToneConfirmAndDate(t *testing.T) {
 	held, gone, idle := row(live.ID), row(lapsed.ID), row(free.ID)
 
 	require.Contains(t, held, `<span class="badge accent">held</span>`)
-	require.Contains(t, gone, `<span class="badge warn">lapsed</span>`)
+	require.Contains(t, gone, `<span class="badge danger">lapsed</span>`)
 	require.Contains(t, idle, `<span class="badge">free</span>`)
 
 	require.Contains(t, held, `data-confirm="End this live hold? Its holder hears of it only at its next Seamless call, and may be landing a change right now." data-confirm-label="Release it">Force release</button>`)

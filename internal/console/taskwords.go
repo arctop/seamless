@@ -20,7 +20,10 @@ package console
 // claimtask-claimless-inprogress-and-lease-boundary): a lapsed or claimless
 // in_progress task is claimable by any agent, so it never reads as in
 // progress. Each word has one tone, here and nowhere else; taskTone and the
-// Diary's dyStatus are callers.
+// Diary's dyStatus are callers. A tone is a color role, and console.css's
+// status roles table says which role each word has (color_roles_test.go holds
+// the two together): amber is for what waits on the owner and nothing else,
+// so "waiting on <who>" has it only when the owner is one of the who.
 
 import (
 	"context"
@@ -102,7 +105,7 @@ func wordFor(f taskFacts) taskWord {
 			return taskWord{Key: wordLapsed, Text: "claim lapsed", Tone: "danger",
 				Hint: "Its holder's lease ran out: any agent can claim it."}
 		default:
-			return taskWord{Key: wordUnclaimed, Text: "unclaimed", Tone: "warn",
+			return taskWord{Key: wordUnclaimed, Text: "unclaimed", Tone: "danger",
 				Hint: "Marked in progress without a claim: any agent can claim it."}
 		}
 	case core.TaskOpen:
@@ -114,7 +117,7 @@ func wordFor(f taskFacts) taskWord {
 		case f.Blocked > 0:
 			return taskWord{Key: wordBlocked, Text: "blocked", Hint: "Waits on unfinished work before it."}
 		default:
-			return taskWord{Key: wordReady, Text: "ready", Tone: "pop",
+			return taskWord{Key: wordReady, Text: "ready",
 				Hint: "Nothing unfinished before it: an agent can claim it now."}
 		}
 	}
@@ -125,10 +128,14 @@ func wordFor(f taskFacts) taskWord {
 // waitingWord names who a task waits on, verbatim ("waiting on owner and
 // hardware"); a gate that names nobody waits on people. A named list goes
 // into the hint too: the chip clamps a long one to a line (console.css), and
-// the hint is where the rest of it reads.
+// the hint is where the rest of it reads. It is amber when the owner is one of
+// the who (onOwner) and neutral when it waits on someone else.
 func waitingWord(who []string) taskWord {
-	w := taskWord{Key: wordWaiting, Text: "waiting on people", Tone: "warn",
+	w := taskWord{Key: wordWaiting, Text: "waiting on people",
 		Hint: "Waits on a person, or an event outside Seamless."}
+	if slices.ContainsFunc(who, onOwner) {
+		w.Tone = "warn"
+	}
 	if len(who) > 0 {
 		list := approval.JoinAnd(who)
 		w.Text = "waiting on " + list
@@ -136,6 +143,10 @@ func waitingWord(who []string) taskWord {
 	}
 	return w
 }
+
+// onOwner says whether a gate naming who waits on the owner: the rule the
+// owner's count takes a gate by (ownerGateOpen).
+func onOwner(who string) bool { return core.GateWhoMatches(who, gateClearedByOwner) }
 
 // statusWord words a bare status, a row that carries nothing else.
 func statusWord(status string) taskWord {

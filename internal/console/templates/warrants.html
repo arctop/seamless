@@ -107,7 +107,7 @@
 </li>
 {{end}}
 
-{{define "wr-state"}}<span class="badge{{if eq . "requested"}} accent{{else if eq . "signed" "executed"}} ok{{else if eq . "claimed"}}{{else if eq . "refused" "declined" "revoked"}} warn{{else}} quiet{{end}} compact" data-wr-state="{{.}}">{{.}}</span>{{end}}
+{{define "wr-state"}}<span class="badge{{if eq . "requested"}} warn{{else if eq . "signed" "executed"}} ok{{else if eq . "claimed"}} accent{{else if eq . "refused" "revoked"}} danger{{else}} quiet{{end}} compact" data-wr-state="{{.}}">{{.}}</span>{{end}}
 
 {{/* A warrant's page (wrWarrantData): every field read from the canonical
      bytes you sign, or from the catalog version they name by hash. Nothing
@@ -209,7 +209,7 @@
   <header class="kit-head"><h2 id="wr-when-title">Expiry</h2></header>
   <div class="wr-body">
   <dl class="wr-facts" data-wr-expiry>
-    <dt>Expires</dt><dd>{{if .Expired}}<span class="badge warn compact">expired</span> {{else}}{{timeLeft .ExpiresAt}} {{end}}{{clockDate .ExpiresAt}}</dd>
+    <dt>Expires</dt><dd>{{if .Expired}}<span class="badge danger compact">expired</span> {{else}}{{timeLeft .ExpiresAt}} {{end}}{{clockDate .ExpiresAt}}</dd>
     <dt>Issued</dt><dd>{{clockDate .IssuedAt}}</dd>
   </dl>
   </div>

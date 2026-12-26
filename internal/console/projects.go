@@ -782,7 +782,7 @@ func projectNeeds(vm projectRowVM) []projectBit {
 			Hint: "In progress, but its holder's lease ran out: any agent can claim it"})
 	}
 	if vm.Unclaimed > 0 {
-		bits = append(bits, projectBit{Key: wordUnclaimed, Tone: "warn", Text: plural(vm.Unclaimed, "unclaimed task", "unclaimed tasks"),
+		bits = append(bits, projectBit{Key: wordUnclaimed, Tone: "danger", Text: plural(vm.Unclaimed, "unclaimed task", "unclaimed tasks"),
 			Hint: "Marked in progress without a claim: any agent can claim it"})
 	}
 	if vm.GatesOpen > 0 {

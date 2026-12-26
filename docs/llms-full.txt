@@ -26811,6 +26811,24 @@ list or a project's tabs does the same. A project link still opens the project.
 - The [Diary](#diary) and [Interactions](#interactions) keep the pane they
   open beside the day or the feed.
 
+### What a color means {#colors}
+
+A status color says the same thing on every page:
+
+- **Amber** waits on you: a gate that names you, a plan or a proposal to
+  approve, an update that is yours to decide.
+- **Coral** counts what you have to act on, in the sidebar and beside **Needs
+  you**.
+- **Green** is done, healthy or live.
+- **Red** is broken: failed, a lapsed claim, or a task in progress that nobody
+  holds.
+- **Gray** asks nothing of you: ready, blocked, waiting on somebody else,
+  stalled, retired. **Indigo** is the same with an agent on it (in progress), and
+  it marks what is selected, focused or clickable on every page.
+
+The word is always there too, so no state is a color alone. A memory's kind is
+no state: it is a small colored dot before the kind's word.
+
 ### Hints, switches that save at once, and time left {#shared-parts}
 
 Settings and the lock screens share a few parts.
@@ -26922,7 +26940,7 @@ opens.
 The console shows activity without asking to be read. The line along the
 sidebar's edge - the Seam - carries each event from the live stream as a spark
 that travels to the section it belongs to and lights that section's icon:
-cyan for context reaching an agent, green for knowledge written, coral for
+cyan for context reaching an agent, green for knowledge written, red for
 something wrong, indigo for everything else. Each event also rings the daemon's
 dot in the sidebar and the page's live dots once, and the sky behind the pages
 brightens with the recent event rate and settles when the fleet is idle; the
@@ -28465,7 +28483,7 @@ project chosen in the switcher, the list is the whole project, grouped by kind
 in the canonical order, each kind's heading with the one line that says what
 that kind holds, and each kind in the sort's order.
 
-A row is one link: the kind as a colored word, the name in mono, the
+A row is one link: the kind as a word behind its colored dot, the name in mono, the
 description on one line, the project (on the All projects list only), how long
 since it changed, and, from the Standard level, "reached 43×" or "never
 reached". A memory written by a restricted local account says so on its row.
@@ -29042,7 +29060,7 @@ view's family cards link their family.
 **Each family is drawn as its fence.** A card's border is the family's level,
 in the colors the isolation pill gives a level everywhere: open is a dashed
 neutral line (no fence), confidential a solid line in the brand color, sealed
-a doubled line in the warning color. A fenced family's card lists its plain
+a doubled line in violet. A fenced family's card lists its plain
 members, each compartment boxed in its own level's line, and underneath, each
 standing flow (an arrow into the project it reaches, and what it carries) or
 **nothing leaves**; **Manage** opens its page. An open family's card lists its
@@ -29354,7 +29372,7 @@ link to their pages), and why it was held - each
 reason code with its meaning in words, the most serious first, each in its
 kind's color (a secret red, an injection marker orange, hidden text violet,
 hidden characters pink, an unlisted link indigo, an encoded blob teal, a
-binding-rule policy amber - a refuse trigger's hold, `trigger.refuse`, among
+binding-rule policy olive - a refuse trigger's hold, `trigger.refuse`, among
 them - a restricted account's proposal blue); the card's
 edge takes its most serious reason's color. Below that is the write exactly
 as an agent would read it: every hidden character spelled out as `[U+XXXX]`,

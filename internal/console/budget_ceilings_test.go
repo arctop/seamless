@@ -35,7 +35,7 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 812_575
+	budgetShellStylesheetBytes = 804_962
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
 	budgetShellScriptBytes = 265_157
@@ -43,7 +43,7 @@ const (
 	// and never cached.
 	budgetShellInlineScriptBytes = 18_429
 	// Every .css file under static/.
-	budgetStylesheetBytes = 812_575
+	budgetStylesheetBytes = 804_962
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
 	budgetScriptBytes = 491_876
@@ -157,9 +157,9 @@ var budgetSmallType = map[string]int{
 // color token; a mix that is needed is defined once, as a token on :root.
 const (
 	// How many different color-mix() expressions the rules write.
-	budgetColorMixExpressions = 387
+	budgetColorMixExpressions = 320
 	// How many times the rules write one.
-	budgetColorMixUses = 627
+	budgetColorMixUses = 542
 )
 
 // budgetMotionLoops is the motion allowlist

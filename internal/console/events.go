@@ -278,7 +278,7 @@ func (s *Service) resolveSubject(ctx context.Context, kind, id, project string) 
 		sub.Name, sub.Detail, sub.Project = m.Name, m.Description, m.Project
 		w := taskWord{Key: string(m.Kind), Text: string(m.Kind)}
 		if m.InvalidAt != nil {
-			w = taskWord{Key: "retired", Text: string(m.Kind) + ", retired", Tone: "warn",
+			w = taskWord{Key: "retired", Text: string(m.Kind) + ", retired",
 				Hint: "Superseded or archived: it no longer reaches briefings or recall."}
 		}
 		sub.Word = &w

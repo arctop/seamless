@@ -35,7 +35,7 @@
   <ul class="access-list">
     {{range .Locks}}
     <li class="access-item" id="lock-{{.ID}}" data-lock="{{.ID}}"{{if eq .ID $.Data.Focus}} aria-current="true"{{end}}>
-      {{if .Held}}<span class="badge accent">held</span>{{else if .Lapsed}}<span class="badge warn">lapsed</span>{{else}}<span class="badge">free</span>{{end}}
+      {{if .Held}}<span class="badge accent">held</span>{{else if .Lapsed}}<span class="badge danger">lapsed</span>{{else}}<span class="badge">free</span>{{end}}
       <strong>{{.Title}}</strong>
       {{if .IsHost}}
       <small>{{.HeldSlots}} of {{.SlotsLabel}} held{{if .Waiting}} &middot; <span data-lock-queue>{{.Waiting}} waiting, next {{if .NextWaiterHidden}}a session this console does not show{{else}}<a href="/console/sessions/{{.NextWaiter}}">{{.NextWaiterName}}</a>{{with .NextWaiterAccount}} (account {{.}}){{end}}{{end}}</span>{{end}}</small>

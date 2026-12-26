@@ -49,7 +49,7 @@
           </div>
           <div class="set-row-control">
             {{if .Reembed.Running}}
-            <span class="badge pop" role="status"><span class="live-dot"></span> re-embedding {{.Reembed.Done}}/{{.Reembed.Total}}{{if .Reembed.Failed}} ({{.Reembed.Failed}} failed){{end}}</span>
+            <span class="badge accent" role="status"><span class="live-dot"></span> re-embedding {{.Reembed.Done}}/{{.Reembed.Total}}{{if .Reembed.Failed}} ({{.Reembed.Failed}} failed){{end}}</span>
             {{else}}
             <form method="post" action="/console/settings/embeddings/reembed">
               <button class="btn small" type="submit"{{if not .Enabled}} disabled{{end}} data-confirm="Re-embed every memory and note with the active model? This calls the embedding provider once per item." data-confirm-label="Re-embed all">{{icon "loader"}} Re-embed all</button>

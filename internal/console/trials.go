@@ -262,9 +262,7 @@ func outcomeTone(outcome string) string {
 		return "ok"
 	case string(core.OutcomeFail):
 		return "danger"
-	case string(core.OutcomePartial):
-		return "warn"
-	default:
+	default: // partial and inconclusive ask nothing of the owner
 		return ""
 	}
 }

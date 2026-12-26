@@ -17,7 +17,6 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/arctop/seamless/internal/config"
-	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/demokit"
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
@@ -775,24 +774,6 @@ func a11yRGB(t *testing.T, hex string) [3]float64 {
 	return out
 }
 
-// a11yOklab is linear sRGB in Oklab, and a11yFromOklab the way back.
-func a11yOklab(c [3]float64) [3]float64 {
-	l := math.Cbrt(0.4122214708*c[0] + 0.5363325363*c[1] + 0.0514459929*c[2])
-	m := math.Cbrt(0.2119034982*c[0] + 0.6806995451*c[1] + 0.1073969566*c[2])
-	s := math.Cbrt(0.0883024619*c[0] + 0.2817188376*c[1] + 0.6299787005*c[2])
-	return [3]float64{0.2104542553*l + 0.7936177850*m - 0.0040720468*s, 1.9779984951*l - 2.4285922050*m + 0.4505937099*s, 0.0259040371*l + 0.7827717662*m - 0.8086757660*s}
-}
-
-func a11yFromOklab(c [3]float64) [3]float64 {
-	l, m, s := c[0]+0.3963377774*c[1]+0.2158037573*c[2], c[0]-0.1055613458*c[1]-0.0638541728*c[2], c[0]-0.0894841775*c[1]-1.2914855480*c[2]
-	l, m, s = l*l*l, m*m*m, s*s*s
-	out := [3]float64{4.0767416621*l - 3.3077115913*m + 0.2309699292*s, -1.2684380046*l + 2.6097574011*m - 0.3413193965*s, -0.0041960863*l - 0.7034186147*m + 1.7076147010*s}
-	for i, v := range out {
-		out[i] = max(0, min(1, v))
-	}
-	return out
-}
-
 // a11yContrast is the WCAG contrast ratio of two colors in linear light.
 func a11yContrast(a, b [3]float64) float64 {
 	lum := func(c [3]float64) float64 { return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2] }
@@ -803,103 +784,30 @@ func a11yContrast(a, b [3]float64) float64 {
 	return (hi + 0.05) / (lo + 0.05)
 }
 
-// a11yOver is a color at alpha over a surface, both in linear light, composited
-// as a browser does it: on the encoded channels.
-func a11yOver(color, surface [3]float64, alpha float64) [3]float64 {
-	encode := func(v float64) float64 {
-		if v <= 0.0031308 {
-			return 12.92 * v
-		}
-		return 1.055*math.Pow(v, 1/2.4) - 0.055
-	}
-	var out [3]float64
-	for i := range out {
-		out[i] = a11yLinear(255 * (encode(color[i])*alpha + encode(surface[i])*(1-alpha)))
-	}
-	return out
-}
-
-// A kind's name written as text takes the kind's ink, never its hue: in the
-// light theme "gotcha" read at 3.9:1 on the Memories list, and five of the
-// nine kinds were under 4.5:1. The ink is one mix of the hue toward --ink,
-// defined once per kind on the root, so it follows the theme. The mix is
-// worked out here from the tokens the stylesheet defines and held to 4.5:1
-// on every surface of both themes, so a hue that changes takes its ink's
-// contrast with it or fails here. A memory's own page writes the kind on a
-// chip washed with the hue (3.1 to 4:1 with the hue as the text, on eight of
-// the nine kinds): the ink is held to 4.5:1 there too.
+// A kind's name written as text takes the text's own color, never the kind's
+// hue: in the light theme "gotcha" in its hue read at 3.9:1 on the Memories
+// list, and five of the nine kinds were under 4.5:1. The hue is the dot beside
+// the word (color_roles_test.go holds that). The word's color is held to 4.5:1
+// here on every surface of both themes.
 func TestA11yInk_KindWordsReadOnEverySurface(t *testing.T) {
 	css := string(consoleCSS)
 	light := a11yTokens(lvBody(t, css, "\n:root {"))
 	dark := a11yTokens(lvBody(t, css, "\n[data-theme=\"dark\"] {"))
-	require.NotEmpty(t, light["--ink"])
-	require.NotEmpty(t, dark["--ink"])
-
-	mixRe := regexp.MustCompile(`(?m)^  --k-([a-z]+)-ink:\s+color-mix\(in oklab, var\(--k-([a-z]+)\) (\d+)%, var\(--ink\)\);$`)
-	share := map[string]float64{}
-	for _, m := range mixRe.FindAllStringSubmatch(lvBody(t, css, "\n:root {"), -1) {
-		require.Equal(t, m[1], m[2], "an ink is its own hue's")
-		var pct float64
-		for _, c := range m[3] {
-			pct = pct*10 + float64(c-'0')
-		}
-		share[m[1]] = pct / 100
-	}
-	require.Equal(t, 1, strings.Count(css, "--k-gotcha-ink:"), "defined once: the dark blocks redefine the hue and --ink, and the mix follows")
-
-	// The chip: the hue at this share over the page, its word in the ink.
-	chip := a11yRule(t, css, "\n.item-kind")
-	require.Contains(t, chip, "color: var(--lib-item-ink, var(--lib-item-accent, var(--brand)));")
-	wash := regexp.MustCompile(`background: color-mix\(in oklab, var\(--lib-item-accent, var\(--brand\)\) (\d+)%, transparent\);`).FindStringSubmatch(chip)
-	require.Len(t, wash, 2, "the chip's wash is the hue at a share")
-	var washed float64
-	for _, c := range wash[1] {
-		washed = washed*10 + float64(c-'0')
-	}
-	washed /= 100
-	require.Contains(t, css, ".item-crumbs a.item-crumb-kind { color: var(--lib-item-ink, var(--lib-item-accent, var(--brand-strong))); font-weight: 600; }",
-		"and the crumb that names the kind")
-
-	themes := []struct {
+	require.Contains(t, a11yRule(t, css, "\n.mem-kind"), "color: var(--ink-2);", "the word is text")
+	require.NotRegexp(t, `--k-[a-z]+-ink`, css, "so no kind needs an ink of its own")
+	for _, theme := range []struct {
 		name     string
 		tokens   map[string]string
 		surfaces []string
-		pages    []string // what a memory's page and the reading panel lie on
 	}{
-		{"light", light, []string{"--surface", "--paper", "--surface-2", "--surface-3"}, []string{"--surface", "--paper"}},
-		{"dark", dark, []string{"--surface-solid", "--paper", "--surface-2", "--surface-3"}, []string{"--surface-solid", "--paper"}},
-	}
-	for _, kind := range core.MemoryKinds {
-		k := string(kind)
-		p, ok := share[k]
-		require.True(t, ok, "--k-%s-ink is defined on the root", k)
-		require.Contains(t, css, `[data-memory-kind="`+k+`"]`)
-		require.Regexp(t, `\[data-memory-kind="`+k+`"\]\s+\{ --lib-item-accent: var\(--k-`+k+`\); --lib-item-ink: var\(--k-`+k+`-ink\); \}`, css,
-			"the kind's ink rides beside its accent")
-		for _, theme := range themes {
-			hue, ink := a11yOklab(a11yRGB(t, theme.tokens["--k-"+k])), a11yOklab(a11yRGB(t, theme.tokens["--ink"]))
-			var mixed [3]float64
-			for i := range mixed {
-				mixed[i] = hue[i]*p + ink[i]*(1-p)
-			}
-			word := a11yFromOklab(mixed)
-			for _, surface := range theme.surfaces {
-				ratio := a11yContrast(word, a11yRGB(t, theme.tokens[surface]))
-				require.GreaterOrEqual(t, ratio, 4.5, "%s as a word on %s, %s theme: %.2f:1", k, surface, theme.name, ratio)
-			}
-			for _, page := range theme.pages {
-				ratio := a11yContrast(word, a11yOver(a11yRGB(t, theme.tokens["--k-"+k]), a11yRGB(t, theme.tokens[page]), washed))
-				require.GreaterOrEqual(t, ratio, 4.5, "%s on its chip over %s, %s theme: %.2f:1", k, page, theme.name, ratio)
-			}
+		{"light", light, []string{"--surface", "--paper", "--surface-2", "--surface-3"}},
+		{"dark", dark, []string{"--surface-solid", "--paper", "--surface-2", "--surface-3"}},
+	} {
+		for _, surface := range theme.surfaces {
+			ratio := a11yContrast(a11yRGB(t, theme.tokens["--ink-2"]), a11yRGB(t, theme.tokens[surface]))
+			require.GreaterOrEqual(t, ratio, 4.5, "a kind's word on %s, %s theme: %.2f:1", surface, theme.name, ratio)
 		}
 	}
-	// The hue itself fails where the ink passes: this is what the ink is for.
+	// The hue itself fails where the text's color passes: this is what the dot is for.
 	require.Less(t, a11yContrast(a11yRGB(t, light["--k-gotcha"]), a11yRGB(t, light["--surface"])), 4.5)
-	require.Less(t, a11yContrast(a11yRGB(t, light["--k-gotcha"]), a11yOver(a11yRGB(t, light["--k-gotcha"]), a11yRGB(t, light["--paper"]), washed)), 4.5)
-
-	// The words that take it: a Memories row's kind and a kind group's
-	// heading. Dots, bars and washes keep the hue.
-	require.Contains(t, a11yRule(t, css, "\n.ml-kind"), "--lib-item-accent: var(--lib-item-ink);", "on the word, the accent is the ink")
-	require.Contains(t, css, ".ml-group[data-memory-kind] .ml-group-hd h2 { color: var(--lib-item-ink); }")
-	require.Contains(t, css, `.kdot[data-kind="gotcha"]     { background: var(--k-gotcha); }`)
 }

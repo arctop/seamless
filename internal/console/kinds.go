@@ -1,6 +1,11 @@
 package console
 
-import "github.com/arctop/seamless/internal/core"
+import (
+	"fmt"
+	"html/template"
+
+	"github.com/arctop/seamless/internal/core"
+)
 
 // kindGlossary says, in one line each, what a memory of each kind holds. The
 // Memories screen shows the line as a kind chip's and a row's kind tooltip,
@@ -23,11 +28,19 @@ var kindGlossary = map[core.MemoryKind]string{
 // kindGloss is the glossary line for a memory kind ("" for an unknown kind).
 func kindGloss(kind string) string { return kindGlossary[core.MemoryKind(kind)] }
 
-// KindGloss is the list row's kind tooltip.
-func (m memoryRow) KindGloss() string { return kindGloss(m.Kind) }
-
-// KindGloss is the reader's and the peek's kind chip tooltip.
-func (d memoryDetail) KindGloss() string { return kindGloss(d.Kind) }
-
-// KindGloss is a supersession neighbor's kind chip tooltip.
-func (r memoryRef) KindGloss() string { return kindGloss(r.Kind) }
+// memKind draws a memory's kind, on every page and in every peek: the kind's
+// word with its glossary line as the tooltip, behind a dot in the kind's color
+// (console.css's .mem-kind). The word carries the kind; the dot is for the eye
+// that runs down a list, so no kind is a filled chip a status could be mistaken
+// for. A kind core does not know keeps its word and a gray dot.
+func memKind(kind any) template.HTML {
+	k := fmt.Sprint(kind)
+	if k == "" {
+		return ""
+	}
+	esc, title := template.HTMLEscapeString(k), ""
+	if gloss := kindGloss(k); gloss != "" {
+		title = ` title="` + template.HTMLEscapeString(gloss) + `"`
+	}
+	return template.HTML(`<span class="mem-kind" data-memory-kind="` + esc + `"` + title + `>` + esc + `</span>`) // #nosec G203 -- every part is escaped above
+}

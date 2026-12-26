@@ -42,7 +42,7 @@
           <span class="event-memory-mark">{{if .Missing}}{{icon "triangle-alert"}}{{else}}{{icon "brain"}}{{end}}</span>
           <div class="event-memory-copy">
             <div class="event-memory-title">
-              {{if .Missing}}<span class="mono">{{shortID .ID}}</span><span class="badge warn">removed</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a><span class="kind {{evtTone .Kind}}">{{.Kind}}</span>{{end}}
+              {{if .Missing}}<span class="mono">{{shortID .ID}}</span><span class="badge">removed</span>{{else}}<a href="/console/memories/{{.ID}}" data-peek>{{.Name}}</a>{{memKind .Kind}}{{end}}
             </div>
             <p>{{if .Missing}}This memory is no longer in the active index.{{else if .Description}}{{.Description}}{{else}}No description recorded.{{end}}</p>
             <div class="event-memory-meta"><span>{{if .Missing}}scope unknown{{else if .Project}}{{.Project}}{{else}}global{{end}}</span><span class="mono">{{shortID .ID}}</span></div>
@@ -64,8 +64,8 @@
           <span class="event-memory-mark">{{if .Missing}}{{icon "triangle-alert"}}{{else}}{{icon .Icon}}{{end}}</span>
           <div class="event-memory-copy">
             <div class="event-memory-title">
-              {{if .Missing}}<span>{{.KindLabel}}</span><span class="badge warn">not found</span>{{else if .Href}}<a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}
-              {{if not .Missing}}<span class="kind">{{.KindLabel}}</span>{{with .Word}}{{taskChip .}}{{end}}{{end}}
+              {{if .Missing}}<span>{{.KindLabel}}</span><span class="badge">not found</span>{{else if .Href}}<a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}
+              {{if not .Missing}}{{$memory := eq .Kind "memory"}}<span class="kind">{{.KindLabel}}</span>{{with .Word}}{{if and $memory (eq .Key .Text)}}{{memKind .Key}}{{else}}{{taskChip .}}{{end}}{{end}}{{end}}
             </div>
             {{if or .Missing .Role .Detail (eq .Kind "memory" "note")}}<p>{{if .Missing}}Not here any more, or in a project this console does not show.{{else if .Role}}{{.Role}}{{if .Detail}}: {{.Detail}}{{end}}{{else if .Detail}}{{.Detail}}{{else}}No description recorded.{{end}}</p>{{end}}
             <div class="event-memory-meta">{{if .Missing}}<span>scope unknown</span>{{else if .Project}}<span>{{.Project}}</span>{{else if ne .Kind "proposal"}}<span>global</span>{{end}}<span class="mono" title="{{.ID}}">{{shortID .ID}}</span>{{copyBtn .ID}}</div>

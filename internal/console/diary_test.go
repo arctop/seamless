@@ -414,7 +414,7 @@ func TestDiary_LinkIntegrity(t *testing.T) {
 			}
 			marked := false
 			for _, d := range days {
-				if regexp.MustCompile(`href="/console/memories/` + l.SupersededMemory + `" data-peek>[^<]*</a><span class="badge warn">superseded</span>`).
+				if regexp.MustCompile(`href="/console/memories/` + l.SupersededMemory + `" data-peek>[^<]*</a><span class="badge ?">superseded</span>`).
 					MatchString(d.page) {
 					marked = true
 				}

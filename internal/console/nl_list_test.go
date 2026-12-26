@@ -240,7 +240,7 @@ func TestNlRowShowsPlanStatusTagsWordsAndAge(t *testing.T) {
 	require.Contains(t, row, `<span class="nl-when">1,180 words &middot; <time`)
 	require.NotContains(t, row, "<a ", "a row is one link: its chips are no links of their own")
 	capRow := nlRow(t, page, capture.ID)
-	require.Contains(t, capRow, `<span class="mono">plan:api-rate-limiting</span> <span class="badge accent">presented</span>`)
+	require.Contains(t, capRow, `<span class="mono">plan:api-rate-limiting</span> <span class="badge warn">presented</span>`)
 	require.Contains(t, capRow, `<span class="nl-when">5 words &middot; `)
 
 	one := getHTMLBody(t, mux, "/console/notes?project=example-api")

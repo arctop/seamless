@@ -310,7 +310,9 @@ type needStrip struct {
 }
 
 // needStripOf lays the model out as the strip. Within a lane the danger
-// cards come first, then the model's order. While Waiting on you runs past
+// cards come first, then the model's order; an unclaimed task is drawn as
+// danger, as its word is (taskwords.go), but keeps its place behind what
+// waits for the owner's answer. While Waiting on you runs past
 // one row of cards, To tend keeps its first needTendShown lines and folds
 // the rest.
 func needStripOf(cards []attnCard) needStrip {
@@ -333,11 +335,12 @@ func needStripOf(cards []attnCard) needStrip {
 			}
 		}
 	}
+	first := func(c attnCard) bool { return c.Sev == "danger" && c.Kind != needUnclaimed }
 	dangerFirst := func(a, b attnCard) int {
 		switch {
-		case (a.Sev == "danger") == (b.Sev == "danger"):
+		case first(a) == first(b):
 			return 0
-		case a.Sev == "danger":
+		case first(a):
 			return -1
 		}
 		return 1
@@ -748,7 +751,7 @@ func needClaims(loose []nowLooseVM, gated map[string]bool, next string) []attnCa
 	}
 	if len(claimless) > 0 {
 		out = append(out, itemized(attnCard{
-			Kind: needUnclaimed, Sev: "warn", Icon: "timer",
+			Kind: needUnclaimed, Sev: "danger", Icon: "timer",
 			Title: plural(len(claimless), "task in progress with no claim", "tasks in progress with no claim"),
 			Sub:   "marked in progress without a claim: release them so an agent can take them",
 			Href:  claimsAt(claimlessEnds),

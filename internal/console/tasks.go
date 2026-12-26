@@ -1166,10 +1166,6 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 		switch group {
 		case taskGroupInProgress:
 			out.Mark = "live"
-		case taskGroupReady:
-			if r.Untouched {
-				out.Tone = "warn"
-			}
 		case taskGroupClosed:
 			out.Mark = r.Word().Key
 		case taskGroupProposed:

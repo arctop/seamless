@@ -2604,12 +2604,23 @@ path or an in-page `#anchor`, escaped; anything else renders as text).
 A task or plan step prints its state through one vocabulary
 (`internal/console/taskwords.go`): `wordFor` maps a row's facts (status, gate,
 open blockers, claim) to ready, in progress, blocked, waiting on <who>, claim
-lapsed, unclaimed, done or dropped, each with one tone; `taskBadge` and
-`taskChip` render it. No template prints a task's stored status as a label
+lapsed, unclaimed, done or dropped, each with one tone ("waiting on" has two:
+amber when `core.GateWhoMatches` finds the owner among the who, else neutral);
+`taskBadge` and `taskChip` render it. No template prints a task's stored status as a label
 (`TestRwTemplatesPrintNoRawTaskStatus`), and "in progress" is
 `core.Task.ClaimLive`'s alone. A relative time a template shows is `agoTime`
 (a `<time data-clock="title">` whose UTC title shell.js turns into the
 browser's local time); a task claim is a claim, never a lock.
+
+A status color has one meaning, decided in one place: `console.css`'s STATUS
+ROLES table gives every `data-word`, `data-pill` and tone class one of the
+`--role-*` colors (`wait` amber: it waits on the owner; `count` coral: a count
+the owner acts on; `good` green; `broken` red; `active` indigo; `plain`). A new
+status word takes its role there or `TestColorRoles_EveryStatusWordHasOneRole`
+fails. A rule that wants amber or coral reads `--role-wait` or `--role-count`,
+never `--warn` or `--pop`, and says in `crAmber` or `crCoral`
+(`color_roles_test.go`) what waits; anything else is neutral or `--brand`. A
+memory's kind is `memKind`: a colored dot and the word, never a chip.
 
 The console's words are one table, `internal/console/words.go`: one name for
 each idea a label says, its sentence, and the names it replaced. A label

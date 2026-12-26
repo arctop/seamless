@@ -23,8 +23,8 @@
     {{icon "git-merge"}}<h3><a class="nm{{if .HasNote}} titled{{end}}" href="{{.Href}}">{{.TitleHTML}}</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>{{if .ShowProject}}{{if .ProjectHref}}<a class="plan-proj" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}" title="Open {{.ProjectLabel}}'s Plans &amp; tasks at this plan">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="plan-proj" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}{{end}}{{if .TokenSessions}}<span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans){{if .TokenShared}}; {{.TokenShared}} shared with other plans{{end}}">{{if .Tokens}}~{{compactNum .Tokens}} tok{{else}}tokens pending{{end}}{{if .TokenUnreported}} ({{.TokenUnreported}} unreported){{end}}</span>{{end}}
     {{with .StatusText}}<span class="kind {{planTone $.Status}}" data-plan-status="{{$.Status}}">{{.}}</span>{{end}}
-    {{if .Stalled}}<span class="kind warn" data-stalled title="Open steps, none in progress, and nothing moved for {{.StalledDays}} days">stalled {{.StalledDays}}d</span>{{end}}
-    {{if .Stale}}<a class="kind warn" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>{{end}}
+    {{if .Stalled}}<span class="kind" data-stalled title="Open steps, none in progress, and nothing moved for {{.StalledDays}} days">stalled {{.StalledDays}}d</span>{{end}}
+    {{if .Stale}}<a class="kind" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>{{end}}
     {{if .NoteID}}<a class="plan-narrative" href="/console/notes/{{.NoteID}}" title="The plan's narrative note">{{icon "file-text"}}narrative</a>{{end}}
     {{if .HasNote}}
     <form class="star-form" method="post" action="{{.StarAction}}">
