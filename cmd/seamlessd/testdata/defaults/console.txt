@@ -151,8 +151,8 @@
       <section>
         <h3>Gardener</h3>
         <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply what the reader shows (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss what the reader shows</dd></div>
+          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
+          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
         </dl>
       </section>
       <section>
@@ -1087,8 +1087,8 @@
       <section>
         <h3>Gardener</h3>
         <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply what the reader shows (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss what the reader shows</dd></div>
+          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
+          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
         </dl>
       </section>
       <section>
@@ -1954,8 +1954,8 @@
       <section>
         <h3>Gardener</h3>
         <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply what the reader shows (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss what the reader shows</dd></div>
+          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
+          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
         </dl>
       </section>
       <section>
@@ -2864,8 +2864,8 @@
       <section>
         <h3>Gardener</h3>
         <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply what the reader shows (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss what the reader shows</dd></div>
+          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
+          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
         </dl>
       </section>
       <section>
@@ -4573,8 +4573,8 @@
       <section>
         <h3>Gardener</h3>
         <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply what the reader shows (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss what the reader shows</dd></div>
+          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
+          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
         </dl>
       </section>
       <section>
@@ -5428,8 +5428,8 @@
       <section>
         <h3>Gardener</h3>
         <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply what the reader shows (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss what the reader shows</dd></div>
+          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
+          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
         </dl>
       </section>
       <section>
@@ -6586,8 +6586,8 @@ window.SEAM_NO_LIVE_REFRESH = true;
       <section>
         <h3>Gardener</h3>
         <dl>
-          <div><dt><kbd>a</kbd></dt><dd>Apply what the reader shows (press again to confirm a change that cannot be undone)</dd></div>
-          <div><dt><kbd>x</kbd></dt><dd>Dismiss what the reader shows</dd></div>
+          <div><dt><kbd>a</kbd></dt><dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd></div>
+          <div><dt><kbd>x</kbd></dt><dd>Dismiss the row in focus</dd></div>
         </dl>
       </section>
       <section>

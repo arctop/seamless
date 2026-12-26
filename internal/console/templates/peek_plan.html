@@ -69,7 +69,7 @@
   {{if .CanApprove}}
   <div class="peek-actions">
     <form method="post" action="{{.Card.ApproveAction}}">
-      <button class="link-act" type="submit" title="Escape hatch when Claude Code skipped the approval hook: flips the plan to approved and creates the tracking task">approve plan</button>
+      <button class="link-act" type="submit" data-confirm="Approve this plan? Its tracking task is created, and the console cannot take an approval back." data-confirm-label="Approve it" title="Escape hatch when Claude Code skipped the approval hook: flips the plan to approved and creates the tracking task">approve plan</button>
     </form>
   </div>
   {{end}}

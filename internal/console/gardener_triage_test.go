@@ -756,8 +756,8 @@ func TestGtReader_WordsKeysAndInPageConfirms(t *testing.T) {
 	require.Contains(t, js, "chord-hint", "and steps aside while a g-chord waits for its key")
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	require.Contains(t, string(layout), "<dd>Apply what the reader shows (press again to confirm a change that cannot be undone)</dd>", "the ? sheet lists a")
-	require.Contains(t, string(layout), "<dd>Dismiss what the reader shows</dd>", "and x")
+	require.Contains(t, string(layout), "<dd>Apply the row in focus (press again to confirm a change that cannot be undone)</dd>", "the ? sheet lists a")
+	require.Contains(t, string(layout), "<dd>Dismiss the row in focus</dd>", "and x")
 }
 
 // The queue comes first: under the head sit the status line and one line of
