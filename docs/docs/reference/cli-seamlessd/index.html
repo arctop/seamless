@@ -339,7 +339,6 @@ where you find out:</p>
 <li><strong>No embedder</strong> - recall degrades to FTS-only for the life of the process. A
 missing credential logs a warning; a <em>malformed</em> setting (a bad <code>base_url</code>)
 logs an error, because that one is a typo rather than a choice.</li>
-<li><strong>No chat client</strong> - gardener digest passes no-op.</li>
 <li><strong>Empty <code>mcp.api_key</code></strong> (a config file exists but leaves it blank) - logs a
 warning, and every MCP and hook request is then rejected.</li>
 <li><strong>Gardener disabled</strong> - logged, and no maintenance passes run.</li>

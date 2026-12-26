@@ -2575,7 +2575,7 @@
     },
     "result": [
       {
-        "text": "gardener_request: gardener: natural-language requests need an LLM chat client"
+        "text": "gardener_request: gardener: Seamless runs no chat model, so a request in words is not read: file the change as exact operations (merge, archive, reproject, rekind, consolidate, split) with gardener_propose"
       }
     ],
     "step": "101-refuse-gardener-request-no-llm",

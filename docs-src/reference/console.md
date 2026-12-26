@@ -48,8 +48,8 @@ nothing, and their rows say so.
 | Begin a proposed tasks' passkey ceremony | `POST /console/tasks/approve/begin` | Only under peer_auth, from a signed-in browser, with family fences on: the selection and its hashes as above. Returns a WebAuthn challenge that is the batch's hash (`store.TaskApprovalBatchHash` over each task's id and hash), bound to that selection for five minutes. Writes nothing. Refused from an agent's process and from a paired device. |
 | Approve proposed tasks with your passkey | `POST /console/tasks/approve/finish` | Verifies the assertion for that ceremony over the same selection and batch hash, records the passkey's use, then approves as the confirm route does, with `proof: passkey` and the passkey's credential in each `task.approved` event. A batch whose tasks moved since the begin is refused (409) with a fresh preview. |
 | Star / unstar an entity | `POST /console/favorites/{kind}/{id}` | Toggles the same starred flag the `favorite_set` MCP tool sets: a starred memory pins into briefings and gets a post-fusion recall boost. For memories and notes the star lives in frontmatter; it never bumps `updated`. A plan's star is its narrative note's, in the project `?project=` names (`global` for the global scope); without it, the slug's earliest note in any project. |
-| Ask the gardener for proposals | `POST /console/gardener/request` | Interprets a natural-language maintenance request into **pending proposals**. It never mutates a memory. |
-| Plan a project split | `POST /console/gardener/split` | Interprets a split request into a plan batch of **pending proposals** (one split setup plus one reproject per memory). Also never mutates a memory. |
+| Ask the gardener for proposals | `POST /console/gardener/request` | Interprets a natural-language maintenance request into **pending proposals**. It never mutates a memory. Refused since no chat model runs: an agent files the change with `gardener_propose`. |
+| Plan a project split | `POST /console/gardener/split` | Interprets a split request into a plan batch of **pending proposals** (one split setup plus one reproject per memory). Also never mutates a memory. Refused, as above. |
 | Apply one proposal | `POST /console/gardener/{id}/apply` | Carries out that proposal's effect. The answer names the proposal, and where the decision can be taken back the toast offers **Undo** for eight seconds (the same holds for dismiss and hide). While agents may not apply proposals (Settings, Gardener), this and every other Gardener decision - dismiss, hide, unhide, retarget, undo, dismissing a group, applying a plan - refuse (403) a request from an agent's process on the peer_auth socket and one from a paired device; your browser, your own terminal and the bearer key keep working. |
 | Dismiss a proposal | `POST /console/gardener/{id}/dismiss` | Drops it without acting. The pattern is raised again if new evidence for it arrives after the decision. |
 | Hide a proposal forever | `POST /console/gardener/{id}/hide` | Drops it without acting and blocks the pattern permanently - no recurrence re-raises it. Listed under **Hidden forever**. |
@@ -2830,8 +2830,7 @@ Under the head and its status line (below), one line says who may apply a
 proposal (its chip reads **Agents may apply** or **Only you apply**, the
 Settings switch's own words, or **Some apply automatically**) and which kinds
 apply automatically, with a link to **Settings ›
-Gardener**, and **Ask for a cleanup** is a button that unfolds the ask box
-(with no chat model configured it is one line saying so); the queue
+Gardener**; the queue
 follows, as a rail of proposals beside the reader. The head counts the whole
 queue (pending, asked by you, background) whatever the filters show, and the
 reader's decision bar (Dismiss, Hide forever, Apply) stays at the foot of the
@@ -2862,8 +2861,7 @@ below it, so each appears once.
 
 A status line under the head says what the background passes are doing: when
 the last pass ran and when the next one is due, each check a pass skips and why
-(dedup with no embeddings, digest and mishap-trigger with no chat model, a pass
-the config turns off), and any check that failed. The mishap-trigger check
+(dedup with no embeddings, a pass the config turns off), and any check that failed. The mishap-trigger check
 exists only while tool-time rules are on, so with them off it is neither run
 nor listed. An empty queue reads "Nothing to review: the garden is tidy" only
 after a pass that ran every check; otherwise it says what did not run. **Run a
@@ -2890,12 +2888,9 @@ the gardener settling a proposal whose memory had gone inactive or whose task
 or plan had moved on; or unknown
 for a decision made before this was recorded), the note or task an apply
 produced, and Undo wherever it can be taken back. A hide is additionally listed under **Hidden forever**, where
-**Unhide** lifts the block without returning the proposal to the queue. The
-ask box under **Ask for a cleanup** only ever
-produces more proposals for this same queue. A request recognized as a project
-split is planned as a split directly - the plan batch appears below like any
-other. When the split's source project cannot be matched, an inline follow-up
-asks you to pick the project and plans the split from there; nothing is retyped.
+**Unhide** lifts the block without returning the proposal to the queue. A
+proposal an agent filed with `gardener_propose` says "filed by" and links the
+agent's session.
 
 **Who may decide.** Two switches on [Settings, **Gardener**](#settings-gardener)
 govern this queue. **Agents may apply proposals** is on by default
@@ -3010,7 +3005,7 @@ the console, A2A), the **work** the daemon does (retrieval, tasks and plans,
 sessions, labs, approvals, write screening, updates, commit records, the
 metadata feed, URL capture, the gardener, lifecycle), the **core** that keeps
 knowledge on disk (the database, the file watcher, memory and note files,
-embeddings, the search index, the chat model, backups, the event log), and
+embeddings, the search index, backups, the event log), and
 the **outside** services it calls (the LLM provider, GitHub releases).
 
 - **State is the server's.** Each part is running, quiet (on, with nothing in

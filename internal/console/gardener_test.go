@@ -179,14 +179,14 @@ func TestGardenerPage_CardsDismissApply(t *testing.T) {
 
 	// The HTML is a two-stage trust surface: the contract is explicit under
 	// the head, and the selected proposal exposes its effects before the
-	// Apply gate. With no chat model the ask box is one line.
+	// Apply gate. No ask box sits under the head, and no line about one.
 	req := httptest.NewRequest(http.MethodGet, "/console/gardener", nil)
 	req.Header.Set("Authorization", "Bearer "+testKey)
 	body := do(mux, req).Body.String()
 	require.Contains(t, body, "A proposal changes nothing until it is applied.")
 	require.Contains(t, body, "Settings &rsaquo; Gardener</a>")
-	require.Contains(t, body, `class="gardener-ask-off"`)
-	require.NotContains(t, body, `id="gardener-ask-title"`)
+	require.NotContains(t, body, "gardener-ask")
+	require.NotContains(t, body, "chat model")
 	require.Contains(t, body, `id="gardener-review-title"`)
 	require.Contains(t, body, "found by a background pass")
 	require.Contains(t, body, "Dismiss suggestion")
@@ -463,8 +463,9 @@ func TestGardenerRequest_SplitRecognized_PlansInline(t *testing.T) {
 	require.Len(t, reps, 2)
 }
 
-// Split intent without a known source bounces the request text back so the page
-// renders the inline project picker follow-up.
+// Split intent without a known source bounces the request text back. The page
+// drew a project picker under the ask box for it; with the ask box gone it
+// draws none (the route stays until gardener_request goes).
 func TestGardenerRequest_SplitIntentNoSource_ShowsPicker(t *testing.T) {
 	_, _, mux := newConsoleForSplit(t, stubChat{out: `{"split":{"source":""}}`})
 
@@ -480,8 +481,8 @@ func TestGardenerRequest_SplitIntentNoSource_ShowsPicker(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, loc, nil)
 	req.Header.Set("Authorization", "Bearer "+testKey)
 	body := do(mux, req).Body.String()
-	require.Contains(t, body, `id="split-form"`, "the picker follow-up form renders")
-	require.Contains(t, body, "Which project should be split")
+	require.NotContains(t, body, `id="split-form"`, "no picker follow-up form")
+	require.NotContains(t, body, "Which project should be split")
 }
 
 func TestGardenerRetarget_ChangesTarget(t *testing.T) {
@@ -596,6 +597,8 @@ func gdFlash(t *testing.T, rr *httptest.ResponseRecorder) (param, msg string) {
 func TestGdStatusView_Words(t *testing.T) {
 	now := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 	ago12 := time.Now().Add(-12 * time.Minute)
+	// A pass that needs a chat model is skipped by every run and is not the
+	// owner's to fix: the line and the empty text leave it out.
 	skips := []gardener.SkippedPass{{Pass: "dedup", Reason: "no embeddings"}, {Pass: "digest", Reason: "no chat model"}}
 	texts := func(v *gardenerStatusView) []string {
 		var out []string
@@ -614,7 +617,7 @@ func TestGdStatusView_Words(t *testing.T) {
 	first := statusView(gardener.Status{Proposing: true, Interval: time.Hour, Scheduled: true,
 		Next: now.Add(20 * time.Second), Skips: skips}, now)
 	require.Equal(t, []string{"No pass yet since the daemon started", "first pass within a minute",
-		"dedup skipped: no embeddings", "digest skipped: no chat model"}, texts(first))
+		"dedup skipped: no embeddings"}, texts(first))
 	require.True(t, first.CanRun)
 	require.False(t, first.Tidy)
 	require.Contains(t, first.Empty, "no background pass has run")
@@ -623,9 +626,9 @@ func TestGdStatusView_Words(t *testing.T) {
 	ran := statusView(gardener.Status{Proposing: true, Interval: time.Hour, Scheduled: true,
 		Next: now.Add(48 * time.Minute), Last: last, Skips: skips}, now)
 	require.Equal(t, []string{"Last pass 12m ago", "next in 48m",
-		"dedup skipped: no embeddings", "digest skipped: no chat model"}, texts(ran))
+		"dedup skipped: no embeddings"}, texts(ran))
 	require.False(t, ran.Tidy, "a skipped check is no finding")
-	require.Equal(t, "Nothing to review, though some checks did not run: dedup and digest.", ran.Empty)
+	require.Equal(t, "Nothing to review, though some checks did not run: dedup.", ran.Empty)
 
 	failed := *last
 	failed.Result = gardener.PassResult{Failed: []string{"staleness"}}
@@ -659,7 +662,8 @@ func TestGdGardenerPage_StatusLine(t *testing.T) {
 	_, _, _, onMux := gdConsole(t, gardener.Config{Propose: true, StalePlanDays: 14, StaleStageDays: 14}, nil, true)
 	on := getPeek(t, onMux, "/console/gardener").Body.String()
 	require.Contains(t, on, "dedup skipped: no embeddings")
-	require.Contains(t, on, "digest skipped: no chat model")
+	require.NotContains(t, on, "digest skipped")
+	require.NotContains(t, on, "chat model")
 	require.Contains(t, on, `action="/console/gardener/run"`)
 	require.Contains(t, on, "Run a pass now")
 	require.NotContains(t, on, "The garden is tidy.", "no pass has run yet")

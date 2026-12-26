@@ -470,7 +470,6 @@ var surfaces = []surface{
 	{Where: "Memories", Template: "memories.html", Label: "the Never reached filter", Min: levelStandard},
 	{Where: "Memories", Template: "memories.html", Label: "the asked-for score in the reader", Min: levelStandard},
 	{Where: "Gardener", Template: "gardener.html", Label: "the Type and Source filters", Min: levelStandard},
-	{Where: "Gardener", Template: "gardener.html", Label: "the project-split example", Min: levelStandard},
 	{Where: "Gardener", Template: "gardener.html", Label: "the Hidden forever list", Min: levelStandard},
 	{Where: "Gardener", Template: "gardener.html", Label: "Retarget on a proposal", Min: levelStandard},
 	{Where: "Gardener", Template: "gardener.html", Label: "Hide forever on a proposal", Min: levelStandard},

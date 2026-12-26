@@ -520,19 +520,10 @@ func runServe(args []string) error {
 	}, logger)
 
 	// Gardener: propose-only maintenance, exposed to the gardener_apply MCP tool
-	// and run on a schedule that also carries the daemon's upkeep. The chat
-	// client (for digests) is best-effort; without it the digest pass is
-	// skipped, and the Gardener screen says so.
-	var chat llm.Chat
-	if c, cerr := llm.NewChatClient(cfg.LLM); cerr != nil {
-		if errors.Is(cerr, llm.ErrConfig) {
-			slog.Error("gardener digests disabled by a misconfiguration", "err", cerr)
-		} else {
-			slog.Warn("gardener digests disabled; chat client unavailable", "err", cerr)
-		}
-	} else {
-		chat = c
-	}
+	// and run on a schedule that also carries the daemon's upkeep. It gets no
+	// chat client, whatever llm: says: Seamless runs no chat model, so a
+	// provider key means embeddings and nothing else. The passes and tools
+	// that asked one find none: they propose nothing, and the tools refuse.
 	gardenCfg := gardener.FromConfig(cfg.Gardener)
 	// The reaper reads a reaped session's transcript only without peer_auth.
 	gardenCfg.PeerAuth = cfg.PeerAuth.Enabled
@@ -541,7 +532,7 @@ func runServe(args []string) error {
 	gardenCfg.Features = cfg.Features
 	// The message board's retention: 0 (the default) keeps every message.
 	gardenCfg.BoardRetention = cfg.Board.Retention.Std()
-	garden := gardener.New(db, mgr, embedder, chat, rec, gardenCfg, logger)
+	garden := gardener.New(db, mgr, embedder, nil, rec, gardenCfg, logger)
 	// Write screening (the screening optional feature): the held queue and the
 	// session marks. Built unconditionally and inert while the feature is off --
 	// every surface asks the effective features before calling in, so the

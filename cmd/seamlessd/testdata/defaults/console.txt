@@ -5378,7 +5378,7 @@
   
   <section class="gardener-status" id="gardener-status" aria-label="Background passes">
     <span class="gst-icon"><svg class="ico ico-sprout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg></span>
-    <p class="gst-line"><span class="gst-piece">No pass yet since the daemon started</span><span class="gst-sep" aria-hidden="true">&middot;</span><span class="gst-piece">dedup skipped: no embeddings</span><span class="gst-sep" aria-hidden="true">&middot;</span><span class="gst-piece">digest skipped: no chat model</span></p>
+    <p class="gst-line"><span class="gst-piece">No pass yet since the daemon started</span><span class="gst-sep" aria-hidden="true">&middot;</span><span class="gst-piece">dedup skipped: no embeddings</span></p>
     
     <form class="gst-run" method="post" action="/console/gardener/run">
       <button class="btn small" type="submit" title="Run the background checks now instead of at the next pass. They only propose: nothing changes until a proposal is applied."><svg class="ico ico-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Run a pass now</button>
@@ -5394,9 +5394,6 @@
       <span class="gardener-contract-badge"><svg class="ico ico-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Agents may apply</span>
       <span class="gardener-contract-copy">A proposal changes nothing until it is applied. You and your agents may apply one, and the decision history shows who did. None applies automatically. <a href="/console/settings?s=gardener#settings-gardener">Settings &rsaquo; Gardener</a></span>
     </p>
-    
-    <p class="gardener-ask-off"><svg class="ico ico-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg> Asking for a cleanup in words needs a chat model.</p>
-    
   </div>
 
   
@@ -6015,54 +6012,6 @@
 <script>
 window.SEAM_NO_LIVE_REFRESH = true; 
 window.SEAM_NO_BUILD_RELOAD = true; 
-(function () {
-  function busy(formID, btnID, label) {
-    var form = document.getElementById(formID);
-    if (!form || form._seamBusyWired) return;
-    form._seamBusyWired = true;
-    form.addEventListener('submit', function () {
-      form.setAttribute('aria-busy', 'true');
-      (form.closest('.gardener-request-card') || form).classList.add('is-busy');
-      var btn = document.getElementById(btnID);
-      if (btn) btn.textContent = label;
-    });
-  }
-  function enhanceGardener() {
-    busy('req-form', 'req-go', 'Interpreting…');
-    busy('split-form', 'split-go', 'Planning…');
-
-    var ta = document.getElementById('req-text');
-    if (ta && !ta._seamWired) {
-      ta._seamWired = true;
-      ta.addEventListener('keydown', function (e) {
-        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') document.getElementById('req-form').requestSubmit();
-      });
-    }
-    if (ta) {
-      document.querySelectorAll('[data-request-example]').forEach(function (button) {
-        if (button._seamWired) return;
-        button._seamWired = true;
-        button.addEventListener('click', function () {
-          ta.value = button.getAttribute('data-request-example');
-          ta.focus();
-          ta.dispatchEvent(new Event('input', { bubbles: true }));
-        });
-      });
-    }
-
-    
-    
-    var split = document.getElementById('split-form');
-    if (split && ta && !split._seamInstructionWired) {
-      split._seamInstructionWired = true;
-      split.addEventListener('submit', function () {
-        if (ta.value.trim() !== '') document.getElementById('split-instruction').value = ta.value;
-      });
-    }
-  }
-  enhanceGardener();
-  document.addEventListener('seam:content-updated', enhanceGardener);
-})();
 </script>
 
 </body>
@@ -6161,7 +6110,7 @@ window.SEAM_NO_BUILD_RELOAD = true;
           <input type="hidden" name="return" value="/console/settings?s=experience">
           <header class="level-card-head"><h3>Standard</h3></header>
           <p class="level-card-line">Watch your agents live, curate knowledge and look after the server.</p>
-          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><ul aria-labelledby="level-lead-standard"><li>Now</li><li>Labs</li><li>Trials</li><li>System</li><li>Privacy</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Briefing</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Workspaces</li><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-bc35ed24">+7 details</button><span class="hint-pop" id="hint-bc35ed24" role="tooltip"><span class="level-card-detail">Overview: the observation window, the vitals, and the projects table and the knowledge rail</span><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, how often each memory reached an agent, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Gardener: the Type and Source filters, the project-split example, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
+          <div class="level-card-items"><span class="level-card-lead" id="level-lead-standard">Adds</span><ul aria-labelledby="level-lead-standard"><li>Now</li><li>Labs</li><li>Trials</li><li>System</li><li>Privacy</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Briefing</li><li class="level-card-section"><svg class="ico ico-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="level-card-sr">Settings: </span>Workspaces</li><li class="level-card-more"><span class="hint"><button type="button" class="hint-btn" aria-describedby="hint-4a2686a9">+7 details</button><span class="hint-pop" id="hint-4a2686a9" role="tooltip"><span class="level-card-detail">Overview: the observation window, the vitals, and the projects table and the knowledge rail</span><span class="level-card-detail">Projects: reach, the Reach sort and the Reach window</span><span class="level-card-detail">Sessions: the Kept filter, the Sort menu, and a session&#39;s review signals</span><span class="level-card-detail">Memories: the Reach and Asked for sorts, how often each memory reached an agent, the Never reached filter, and the asked-for score in the reader</span><span class="level-card-detail">Gardener: the Type and Source filters, the Hidden forever list, Retarget on a proposal, and Hide forever on a proposal</span><span class="level-card-detail">Search: the Updated window and the Sort control</span><span class="level-card-detail">Settings › Features: the source chip and the agent tool names</span></span></span></li></ul></div>
           <button class="btn small" type="submit">Use Standard</button>
         </form>
         

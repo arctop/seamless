@@ -51,8 +51,8 @@ type Deployment struct {
 	// screening.feed_socket.
 	CommitsRecord bool
 	FeedSocket    bool
-	// ChatModel names the chat model the gardener's requests use, when one is
-	// configured.
+	// ChatModel is unread and always empty: Seamless builds no chat client,
+	// so no screen names a chat model. It goes with the llm.*.chat_model keys.
 	ChatModel string
 }
 
@@ -116,6 +116,14 @@ type systemPart struct {
 	SparkLabel string `json:"sparkLabel,omitempty"`
 }
 
+// chatOnlyPass reports whether a gardener pass needs a chat model. Seamless
+// builds none, so such a pass never runs and nothing the owner sets changes
+// that: the Gardener's status line and this screen's readout name the skipped
+// checks the owner can fix, and leave these out.
+func chatOnlyPass(name string) bool {
+	return name == gardener.PassDigest || name == gardener.PassMishapTrigger
+}
+
 // gardenerFacts are the gardener's last and next pass and the checks a pass
 // skips, as the System readout says them. No counts: a pass spans every
 // project, a locked one included.
@@ -144,6 +152,9 @@ func gardenerFacts(ctx context.Context, g *gardener.Service, now time.Time) []sy
 		skips = st.Last.Result.Skipped
 	}
 	for _, sk := range skips {
+		if chatOnlyPass(sk.Pass) {
+			continue
+		}
 		out = append(out, systemFact{"Skips " + sk.Pass, sk.Reason})
 	}
 	if st.Last != nil && len(st.Last.Result.Failed) > 0 {
@@ -712,23 +723,6 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 		Talks: []string{"database"},
 	})
 
-	chat := systemPart{
-		ID: "llm", Label: "Chat model", Ring: ringCore, State: partIdle,
-		Role:  "Writes digests and answers gardener requests.",
-		What:  "A chat model summarizes sessions for the gardener and turns your plain-language gardener requests into proposals. Without one those passes are skipped.",
-		Hero:  systemStat{Value: "Ready", Label: "for the gardener's digests and requests"},
-		Talks: []string{"provider", "gardener"},
-	}
-	if dep.ChatModel != "" {
-		chat.Facts = append(chat.Facts, systemFact{"Model", dep.ChatModel})
-	}
-	if s.cfg.Gardener == nil || !s.cfg.Gardener.CanRequest() {
-		chat.State, chat.Facts = partOff, nil
-		chat.Hero = systemStat{Value: "Off", Label: "no chat model is configured"}
-		chat.TurnOn = &systemHow{Text: "Set a provider key in the config file (llm block) and restart the daemon."}
-	}
-	add(chat)
-
 	add(s.backupsPart())
 
 	add(systemPart{
@@ -759,12 +753,12 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 	emb := s.cfg.Embedding
 	provider := systemPart{
 		ID: "provider", Label: "LLM provider", Ring: ringSky, State: partOff,
-		Role:  "Where vectors and digests come from.",
-		What:  "The model provider Seamless calls for embeddings and chat. Memory and note text goes out to be embedded; nothing else leaves this machine through it.",
+		Role:  "Where vectors come from.",
+		What:  "The model provider Seamless calls for embeddings, and for nothing else. Memory and note text goes out to be embedded; nothing else leaves this machine through it.",
 		Hero:  systemStat{Value: "None", Label: "no provider is in use"},
-		Talks: []string{"embeddings", "llm"},
+		Talks: []string{"embeddings"},
 	}
-	if emb.Enabled || (s.cfg.Gardener != nil && s.cfg.Gardener.CanRequest()) {
+	if emb.Enabled {
 		provider.State = partIdle
 		provider.Hero = systemStat{Value: orDash(titleWord(emb.Provider)), Label: "the configured provider"}
 		if emb.Model != "" {

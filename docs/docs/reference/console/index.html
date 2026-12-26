@@ -377,12 +377,12 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Ask the gardener for proposals</td>
 <td><code>POST /console/gardener/request</code></td>
-<td>Interprets a natural-language maintenance request into <strong>pending proposals</strong>. It never mutates a memory.</td>
+<td>Interprets a natural-language maintenance request into <strong>pending proposals</strong>. It never mutates a memory. Refused since no chat model runs: an agent files the change with <code>gardener_propose</code>.</td>
 </tr>
 <tr>
 <td>Plan a project split</td>
 <td><code>POST /console/gardener/split</code></td>
-<td>Interprets a split request into a plan batch of <strong>pending proposals</strong> (one split setup plus one reproject per memory). Also never mutates a memory.</td>
+<td>Interprets a split request into a plan batch of <strong>pending proposals</strong> (one split setup plus one reproject per memory). Also never mutates a memory. Refused, as above.</td>
 </tr>
 <tr>
 <td>Apply one proposal</td>
@@ -1733,12 +1733,6 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 </tr>
 <tr>
 <td><strong>Gardener: the Type and Source filters</strong></td>
-<td>-</td>
-<td>shown</td>
-<td>shown</td>
-</tr>
-<tr>
-<td><strong>Gardener: the project-split example</strong></td>
 <td>-</td>
 <td>shown</td>
 <td>shown</td>
@@ -4020,8 +4014,7 @@ with whether the pattern matches it; applying adds the trigger with mode
 proposal (its chip reads <strong>Agents may apply</strong> or <strong>Only you apply</strong>, the
 Settings switch's own words, or <strong>Some apply automatically</strong>) and which kinds
 apply automatically, with a link to <strong>Settings ›
-Gardener</strong>, and <strong>Ask for a cleanup</strong> is a button that unfolds the ask box
-(with no chat model configured it is one line saying so); the queue
+Gardener</strong>; the queue
 follows, as a rail of proposals beside the reader. The head counts the whole
 queue (pending, asked by you, background) whatever the filters show, and the
 reader's decision bar (Dismiss, Hide forever, Apply) stays at the foot of the
@@ -4050,8 +4043,7 @@ automatic apply applied that is still applied, uncapped, each with its Undo
 below it, so each appears once.</p>
 <p>A status line under the head says what the background passes are doing: when
 the last pass ran and when the next one is due, each check a pass skips and why
-(dedup with no embeddings, digest and mishap-trigger with no chat model, a pass
-the config turns off), and any check that failed. The mishap-trigger check
+(dedup with no embeddings, a pass the config turns off), and any check that failed. The mishap-trigger check
 exists only while tool-time rules are on, so with them off it is neither run
 nor listed. An empty queue reads &quot;Nothing to review: the garden is tidy&quot; only
 after a pass that ran every check; otherwise it says what did not run. <strong>Run a
@@ -4077,12 +4069,9 @@ the gardener settling a proposal whose memory had gone inactive or whose task
 or plan had moved on; or unknown
 for a decision made before this was recorded), the note or task an apply
 produced, and Undo wherever it can be taken back. A hide is additionally listed under <strong>Hidden forever</strong>, where
-<strong>Unhide</strong> lifts the block without returning the proposal to the queue. The
-ask box under <strong>Ask for a cleanup</strong> only ever
-produces more proposals for this same queue. A request recognized as a project
-split is planned as a split directly - the plan batch appears below like any
-other. When the split's source project cannot be matched, an inline follow-up
-asks you to pick the project and plans the split from there; nothing is retyped.</p>
+<strong>Unhide</strong> lifts the block without returning the proposal to the queue. A
+proposal an agent filed with <code>gardener_propose</code> says &quot;filed by&quot; and links the
+agent's session.</p>
 <p><strong>Who may decide.</strong> Two switches on <a href="#settings-gardener">Settings, <strong>Gardener</strong></a>
 govern this queue. <strong>Agents may apply proposals</strong> is on by default
 (<code>gardener.agents_may_apply</code>). Turned off, <code>gardener_apply</code> refuses an agent's
@@ -4184,7 +4173,7 @@ the console, A2A), the <strong>work</strong> the daemon does (retrieval, tasks a
 sessions, labs, approvals, write screening, updates, commit records, the
 metadata feed, URL capture, the gardener, lifecycle), the <strong>core</strong> that keeps
 knowledge on disk (the database, the file watcher, memory and note files,
-embeddings, the search index, the chat model, backups, the event log), and
+embeddings, the search index, backups, the event log), and
 the <strong>outside</strong> services it calls (the LLM provider, GitHub releases).</p>
 <ul>
 <li><strong>State is the server's.</strong> Each part is running, quiet (on, with nothing in
