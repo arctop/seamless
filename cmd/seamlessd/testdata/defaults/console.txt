@@ -846,13 +846,13 @@
   
   <h2 class="sr-only">Plans</h2>
 <div class="plan-card" data-row tabindex="-1" id="plan-example-deploy-plan">
-  <div class="plan-head">
-    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3><a class="nm titled" href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
-    <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span>
-    <span class="kind ok" data-plan-status="approved">approved</span>
+  <div class="kit-head is-item">
+    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span>
+    <span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span>
     
     
-    <a class="plan-narrative" href="/console/notes/<id:29>" title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
+    <a class="kit-link" href="/console/notes/<id:29>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
     
     <form class="star-form" method="post" action="/console/favorites/plan/example-deploy-plan?project=example-open-alpha">
       <input type="hidden" name="favorite" value="1">
@@ -861,7 +861,7 @@
     </form>
     
     
-    <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+    <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
   <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
@@ -909,13 +909,13 @@
 
   
 <div class="plan-card" data-row tabindex="-1" id="plan-example-rollout">
-  <div class="plan-head">
-    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3><a class="nm titled" href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
-    <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span>
+  <div class="kit-head is-item">
+    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span>
     
     
     
-    <a class="plan-narrative" href="/console/notes/<id:8>" title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
+    <a class="kit-link" href="/console/notes/<id:8>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
     
     <form class="star-form" method="post" action="/console/favorites/plan/example-rollout?project=example-open-alpha">
       <input type="hidden" name="favorite" value="1">
@@ -924,7 +924,7 @@
     </form>
     
     
-    <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+    <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
   <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
@@ -977,9 +977,9 @@
   
   
   <div class="plan-card offplan-card" id="offplan">
-    <div class="plan-head">
-      <svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg><h2 class="nm">Off-plan tasks</h2>
-      <span class="prog" data-open-tally>3 open: 2 in plans, 1 off-plan</span>
+    <div class="kit-head is-item">
+      <svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg><h2 class="kit-title">Off-plan tasks</h2>
+      <span class="kit-sub" data-open-tally>3 open: 2 in plans, 1 off-plan</span>
     </div>
     
     <div class="offplan-group" id="offplan-ready" data-group="ready">
@@ -1198,9 +1198,9 @@
   
   
   <div class="plan-card offplan-card" id="offplan">
-    <div class="plan-head">
-      <svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg><h2 class="nm">Off-plan tasks</h2>
-      <span class="prog" data-open-tally>2 open: 0 in plans, 2 off-plan</span>
+    <div class="kit-head is-item">
+      <svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg><h2 class="kit-title">Off-plan tasks</h2>
+      <span class="kit-sub" data-open-tally>2 open: 0 in plans, 2 off-plan</span>
     </div>
     
     <div class="offplan-group" id="offplan-ready" data-group="ready">
@@ -1345,9 +1345,9 @@
   
   
   <div class="plan-card offplan-card" id="offplan">
-    <div class="plan-head">
-      <svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg><h2 class="nm">Off-plan tasks</h2>
-      <span class="prog" data-open-tally>0 open: 0 in plans, 0 off-plan</span>
+    <div class="kit-head is-item">
+      <svg class="ico ico-list-checks" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#list-checks"/></svg><h2 class="kit-title">Off-plan tasks</h2>
+      <span class="kit-sub" data-open-tally>0 open: 0 in plans, 0 off-plan</span>
     </div>
     <div class="empty">No open off-plan tasks</div>
     
@@ -1685,14 +1685,14 @@
 </header>
 
 
-<nav class="lib-summary-pills tl-pills" aria-label="Jump to a group">
+<nav class="lib-summary-pills" aria-label="Jump to a group">
   <a class="status-ready" href="#tl-g-ready" data-pill="ready" title="an agent can claim it now">3 ready</a>
   <a class="status-blocked" href="#tl-g-blocked" data-pill="blocked" title="waits for unfinished work">1 blocked</a>
   <a href="#tl-g-closed" data-pill="closed" title="closed in the last 7 days">1 closed this week</a>
 </nav>
-<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>
-  <section class="ml-group tl-group" id="tl-g-ready" data-group="ready" aria-labelledby="tl-gh-ready">
-    <header class="ml-group-hd"><h2 id="tl-gh-ready">Ready</h2><p class="ml-gloss">an agent can claim it now</p><span class="ml-note">3</span></header>
+<section class="kit-sec is-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>
+  <section class="kit-group" id="tl-g-ready" data-group="ready" aria-labelledby="tl-gh-ready">
+    <header class="kit-head is-group"><h2 id="tl-gh-ready">Ready</h2><p class="kit-gloss">an agent can claim it now</p><span class="kit-count">3</span></header>
     <div class="kit-row is-list row-link" id="tl-<id:10>" data-href="/console/tasks/<id:10>" data-mark="ready" data-row data-work-row>
       <span class="kit-mark" aria-hidden="true"></span>
       <span class="kit-main">
@@ -1730,8 +1730,8 @@
   </form></span>
     </div>
   </section>
-  <section class="ml-group tl-group" id="tl-g-blocked" data-group="blocked" aria-labelledby="tl-gh-blocked">
-    <header class="ml-group-hd"><h2 id="tl-gh-blocked">Blocked</h2><p class="ml-gloss">waits for unfinished work</p><span class="ml-note">1</span></header>
+  <section class="kit-group" id="tl-g-blocked" data-group="blocked" aria-labelledby="tl-gh-blocked">
+    <header class="kit-head is-group"><h2 id="tl-gh-blocked">Blocked</h2><p class="kit-gloss">waits for unfinished work</p><span class="kit-count">1</span></header>
     <div class="kit-row is-list row-link" id="tl-<id:11>" data-href="/console/tasks/<id:11>" data-mark="blocked" data-row data-work-row>
       <span class="kit-mark" aria-hidden="true"></span>
       <span class="kit-main">
@@ -1743,8 +1743,8 @@
       <span class="kit-end"></span>
     </div>
   </section>
-  <details class="ml-group tl-group tl-fold" id="tl-g-closed" data-group="closed">
-    <summary class="ml-group-hd"><h2>Recently closed</h2><span class="ml-gloss">closed in the last 7 days</span><span class="ml-note">1</span></summary>
+  <details class="kit-group" id="tl-g-closed" data-group="closed">
+    <summary class="kit-head is-group"><h2>Recently closed</h2><span class="kit-gloss">closed in the last 7 days</span><span class="kit-count">1</span></summary>
     <div class="kit-row is-list row-link" id="tl-<id:9>" data-href="/console/tasks/<id:9>" data-mark="done" data-row data-work-row>
       <span class="kit-mark" aria-hidden="true"></span>
       <span class="kit-main">
@@ -1756,7 +1756,7 @@
       <span class="kit-end"></span>
     </div>
   </details>
-  <footer class="ml-foot tl-foot" id="tl-foot">
+  <footer class="kit-foot is-bar" id="tl-foot">
     <span>Oldest first, as agents claim</span>
   </footer>
 </section>
@@ -2036,13 +2036,13 @@
     <h2 class="plan-group-hd" title="Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet.">Ready <span class="n">2</span><span class="plan-group-hint">Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet.</span></h2>
     
 <div class="plan-card" data-row tabindex="-1" id="plan-example-open-alpha:example-deploy-plan" data-plan-state="ready">
-  <div class="plan-head">
-    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3><a class="nm titled" href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
-    <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><a class="plan-proj" href="/console/projects/example-open-alpha?tab=tasks#plan-example-deploy-plan" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a><span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
-    <span class="kind ok" data-plan-status="approved">approved</span>
+  <div class="kit-head is-item">
+    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-deploy-plan?project=example-open-alpha">Example deploy plan</a></h3>
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-deploy-plan<button type="button" class="copy-btn" data-copy="plan:example-deploy-plan" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><a class="kit-tag is-plain" href="/console/projects/example-open-alpha?tab=tasks#plan-example-deploy-plan" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a><span class="kit-sub" data-plan-tok title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
+    <span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span>
     
     
-    <a class="plan-narrative" href="/console/notes/<id:29>" title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
+    <a class="kit-link" href="/console/notes/<id:29>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
     
     <form class="star-form" method="post" action="/console/favorites/plan/example-deploy-plan?project=example-open-alpha">
       <input type="hidden" name="favorite" value="1">
@@ -2051,7 +2051,7 @@
     </form>
     
     
-    <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+    <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
   <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
@@ -2059,13 +2059,13 @@
 </div>
 
 <div class="plan-card" data-row tabindex="-1" id="plan-example-open-alpha:example-rollout" data-plan-state="ready">
-  <div class="plan-head">
-    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3><a class="nm titled" href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
-    <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><a class="plan-proj" href="/console/projects/example-open-alpha?tab=tasks#plan-example-rollout" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a><span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
+  <div class="kit-head is-item">
+    <svg class="ico ico-git-merge" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#git-merge"/></svg><h3 class="kit-title"><a href="/console/plans/example-rollout?project=example-open-alpha">Example rollout narrative</a></h3>
+    <span class="kit-tag is-bare" title="The plan's tag, the form an agent takes: copy it">plan:example-rollout<button type="button" class="copy-btn" data-copy="plan:example-rollout" aria-label="Copy" title="Copy"><svg class="ico ico-copy" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#copy"/></svg><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg></button></span><a class="kit-tag is-plain" href="/console/projects/example-open-alpha?tab=tasks#plan-example-rollout" data-plan-project="example-open-alpha" title="Open example-open-alpha's Plans &amp; tasks at this plan"><svg class="ico ico-folder-tree" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#folder-tree"/></svg>example-open-alpha</a><span class="kit-sub" data-plan-tok title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans)">tokens pending (1 unreported)</span>
     
     
     
-    <a class="plan-narrative" href="/console/notes/<id:8>" title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
+    <a class="kit-link" href="/console/notes/<id:8>" data-plan-narrative title="The plan's narrative note"><svg class="ico ico-file-text" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#file-text"/></svg>narrative</a>
     
     <form class="star-form" method="post" action="/console/favorites/plan/example-rollout?project=example-open-alpha">
       <input type="hidden" name="favorite" value="1">
@@ -2074,7 +2074,7 @@
     </form>
     
     
-    <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
+    <span class="kit-sub" data-plan-summary>0/1 done &middot; <b data-count="ready">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
   <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>

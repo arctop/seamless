@@ -13,6 +13,22 @@ var kitTones = map[string]bool{"plain": true, "ok": true, "wait": true, "danger"
 // kitNoticeIcons are the notice's four kinds and the mark each wears.
 var kitNoticeIcons = map[string]string{"info": "info", "attention": "triangle-alert", "danger": "triangle-alert", "ok": "circle-check"}
 
+// kitToneOf maps the tone words the older chips wear (.kind, .badge) to the
+// chip's tones.
+var kitToneOf = map[string]string{"": "plain", "ok": "ok", "warn": "wait", "danger": "danger", "brand": "brand", "accent": "brand", "faint": "quiet"}
+
+// kitTone is the chip's tone for an older tone word, so that a view which
+// still names "warn" draws the kit's chip:
+// <span class="kit-chip is-{{kitTone (planTone .Status)}}">. A word the
+// table lacks fails the render.
+func kitTone(word string) (string, error) {
+	tone, ok := kitToneOf[word]
+	if !ok {
+		return "", fmt.Errorf("kitTone: no chip tone for %q (want none, ok, warn, danger, brand, accent or faint)", word)
+	}
+	return tone, nil
+}
+
 type kitChipModel struct{ Tone, Label string }
 
 // kitChip is the chip's model: {{template "kit-chip" (kitChip "wait" "Waiting")}}.

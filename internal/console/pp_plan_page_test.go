@@ -149,7 +149,7 @@ func TestPpPlanPageIsTheFrame(t *testing.T) {
 	require.Less(t, at[0], at[1], "a blocker reads above what it blocks")
 	require.Less(t, at[1], at[2])
 	require.Less(t, at[2], strings.Index(main, "The narrative of Storage migration"), "steps first, then the narrative")
-	require.NotContains(t, main, `class="plan-head"`, "the card's head is the frame's title row and facts now")
+	require.NotContains(t, main, `class="kit-head is-item"`, "the card's head is the frame's title row and facts now")
 	require.Equal(t, 1, strings.Count(body, `action="/console/plans/storage/approve`), "one Approve on the page")
 	require.Equal(t, 1, strings.Count(body, `action="/console/favorites/plan/storage`), "one star on the page")
 
@@ -202,7 +202,7 @@ func TestPpStatusInWordsAndNoNote(t *testing.T) {
 		frame := ppFrame(t, getHTMLBody(t, db.mux, "/console/plans/"+slug+"?project=example-ops"))
 		return ppBlock(t, frame, `<div class="item-actions">`, `<div class="item-facts">`)
 	}
-	require.Contains(t, actions("ready-plan"), `<span class="kind " data-plan-state="ready">ready</span>`)
+	require.Contains(t, actions("ready-plan"), `<span class="kit-chip is-plain is-fill" data-plan-state="ready">ready</span>`)
 	quietRow := actions("quiet-plan")
 	require.NotContains(t, quietRow, "data-plan-state=", "stalled says itself with its mark")
 	require.Contains(t, quietRow, `data-stalled title="Open steps, none in progress, and nothing moved for 12 days">stalled 12d</span>`)

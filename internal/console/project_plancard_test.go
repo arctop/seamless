@@ -48,10 +48,10 @@ func pcCard(t *testing.T, page, slug string) string {
 	return card
 }
 
-// pcHead is a card's head: the plan-head holds no div of its own.
+// pcHead is a card's head: the kit's item head holds no div of its own.
 func pcHead(t *testing.T, card string) string {
 	t.Helper()
-	at := strings.Index(card, `<div class="plan-head">`)
+	at := strings.Index(card, `<div class="kit-head is-item">`)
 	require.GreaterOrEqual(t, at, 0)
 	head := card[at:]
 	return head[:strings.Index(head, "</div>")]
@@ -121,7 +121,7 @@ func TestPcGatedStepWaitsAndIsNotClaimable(t *testing.T) {
 	require.Empty(t, opStrip(t, card, gate), "nobody claims a gate")
 
 	require.Contains(t, card, `<details class="step open ready" data-row data-href="/console/tasks/`+free+`" id="`+free+`">`, "the free step is the plan's one claimable step")
-	require.Contains(t, pcHead(t, card), `<b class="ready-n">1 ready</b>`)
+	require.Contains(t, pcHead(t, card), `<b data-count="ready">1 ready</b>`)
 }
 
 // A plan gate holds every unfinished task that depends on it, wherever it
@@ -179,7 +179,7 @@ func TestPcHeadCountsBlockedAndWaiting(t *testing.T) {
 	require.Contains(t, head, `<span data-count="blocked">1 blocked</span>`)
 	require.Contains(t, head, `<span data-count="waiting">2 waiting on owner</span>`)
 	require.NotContains(t, head, "in flight", "the status count is gone: the words say what is true")
-	require.NotContains(t, head, "ready-n", "nothing is claimable, so the head offers no ready count")
+	require.NotContains(t, head, `data-count="ready"`, "nothing is claimable, so the head offers no ready count")
 }
 
 // planCounts words every unfinished row once, held first and people last,
@@ -287,7 +287,7 @@ func TestPcStalledPlanIsMarked(t *testing.T) {
 	card := pcCard(t, page, "pc-stalled")
 	require.Contains(t, card, `id="plan-pc-stalled" data-stalled="10"`)
 	head := pcHead(t, card)
-	require.Contains(t, head, `<span class="kind" data-stalled title="Open steps, none in progress, and nothing moved for 10 days">stalled 10d</span>`)
+	require.Contains(t, head, `<span class="kit-chip is-plain is-fill" data-stalled title="Open steps, none in progress, and nothing moved for 10 days">stalled 10d</span>`)
 	require.Contains(t, card, `<p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>`, "ready work, and nobody on it")
 
 	stuckCard := pcCard(t, page, "pc-stuck")
@@ -310,17 +310,17 @@ func TestPcHeadTitleSlugStatusNarrative(t *testing.T) {
 
 	page := getHTMLBody(t, mux, "/console/projects/demo?tab=tasks")
 	head := pcHead(t, pcCard(t, page, "pc-webhooks"))
-	require.Contains(t, head, `<a class="nm titled" href="/console/plans/pc-webhooks?project=demo">Replay-safe webhook ingest</a>`, "titled by its note")
+	require.Contains(t, head, `<h3 class="kit-title"><a href="/console/plans/pc-webhooks?project=demo">Replay-safe webhook ingest</a></h3>`, "titled by its note")
 	require.Contains(t, head, `plan:pc-webhooks<button type="button" class="copy-btn" data-copy="plan:pc-webhooks"`, "the slug chip copies")
-	require.Contains(t, head, `<span class="kind ok" data-plan-status="approved">approved</span>`)
-	require.Contains(t, head, `<a class="plan-narrative" href="/console/notes/`+noteID+`"`)
+	require.Contains(t, head, `<span class="kit-chip is-ok is-fill" data-plan-status="approved">approved</span>`)
+	require.Contains(t, head, `<a class="kit-link" href="/console/notes/`+noteID+`" data-plan-narrative`)
 	require.Contains(t, head, `action="/console/favorites/plan/pc-webhooks?project=demo"`)
 	require.NotContains(t, head, "plan-approve", "an approved plan has nothing to approve")
 
 	bare := pcHead(t, pcCard(t, page, "pc-bare"))
-	require.Contains(t, bare, `<a class="nm" href="/console/plans/pc-bare?project=demo">pc-bare</a>`, "no note: the slug is the title")
+	require.Contains(t, bare, `<h3 class="kit-title"><a class="mono" href="/console/plans/pc-bare?project=demo">pc-bare</a></h3>`, "no note: the slug is the title")
 	require.Contains(t, bare, `data-copy="plan:pc-bare"`)
-	for _, absent := range []string{"data-plan-status", "plan-narrative", "star-form", "plan-approve"} {
+	for _, absent := range []string{"data-plan-status", "data-plan-narrative", "star-form", "plan-approve"} {
 		require.NotContains(t, bare, absent, "no note, so no %s", absent)
 	}
 }

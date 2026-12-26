@@ -245,7 +245,7 @@ func a11yDaily() []struct {
 		{"Home", homePath, homePath, []a11yHeaded{{"rail-group", 2, 3}, {"home-sheet", 2, 1}}},
 		{"the Knowledge sky", skyPath, skyPath, []a11yHeaded{{"ov2-panel", 2, 3}}},
 		{"Plans", "/console/plans", "/console/plans", []a11yHeaded{{"plan-group", 2, 1}, {"plan-card", 3, 1}}},
-		{"Tasks", "/console/tasks", "/console/tasks", []a11yHeaded{{"ml-group", 2, 1}}},
+		{"Tasks", "/console/tasks", "/console/tasks", []a11yHeaded{{"kit-group", 2, 1}}},
 		{"a project page", "/console/projects/" + demokit.ReviewOps, "/console/projects",
 			[]a11yHeaded{{"plan-card", 0, 2}, {"offplan-card", 2, 1}, {"offplan-group", 3, 1}}},
 		{"the Diary", diary, "/console/diary", []a11yHeaded{{"dy-panel", 2, 1}, {"dy-card", 3, 0}}},
@@ -376,10 +376,10 @@ func TestA11yDailyScreens(t *testing.T) {
 			if a11yIs(card, "", "offplan-card") {
 				continue
 			}
-			head := a11yOne(t, card, "plan head", a11yTag("div", "plan-head"))
+			head := a11yOne(t, card, "plan head", a11yTag("div", "kit-head", "is-item"))
 			title := a11yOne(t, head, "heading in a plan card's head", func(n *html.Node) bool { return a11yLevel(n) > 0 })
 			require.Equal(t, "h3", title.Data)
-			link := a11yOne(t, title, "link in a card's title", a11yTag("a", "nm"))
+			link := a11yOne(t, title, "link in a card's title", a11yTag("a"))
 			require.NotEmpty(t, a11yText(link), "the card is named by its title")
 		}
 	})

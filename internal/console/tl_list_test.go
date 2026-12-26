@@ -48,7 +48,7 @@ func tlGroup(page, key string) string {
 	}
 	rest := page[at:]
 	end := len(rest)
-	for _, closer := range []string{`class="ml-group tl-group`, `<footer class="ml-foot tl-foot"`} {
+	for _, closer := range []string{`class="kit-group"`, `<footer class="kit-foot is-bar"`} {
 		if i := strings.Index(rest[1:], closer); i >= 0 && i+1 < end {
 			end = i + 1
 		}
@@ -85,11 +85,11 @@ func TestTlReadyShowsTheFirstTenThenMore(t *testing.T) {
 	}
 	page := getHTMLBody(t, mux, "/console/tasks?project=example-ops")
 	require.Equal(t, ids[:readyShown], tlGroupIDs(page, "ready"), "the first ten, oldest first")
-	require.Contains(t, tlGroup(page, "ready"), `<span class="ml-note">12</span>`)
-	require.Contains(t, page, `<p class="tl-more">2 more ready &middot; <a href="/console/tasks?project=example-ops&amp;ready=all#tl-`+ids[readyShown]+`" data-seam-query data-ready-more>show them</a></p>`)
+	require.Contains(t, tlGroup(page, "ready"), `<span class="kit-count">12</span>`)
+	require.Contains(t, page, `<p class="kit-foot"><span>2 more ready &middot; <a href="/console/tasks?project=example-ops&amp;ready=all#tl-`+ids[readyShown]+`" data-seam-query data-ready-more>show them</a></span></p>`)
 	all := getHTMLBody(t, mux, "/console/tasks?project=example-ops&ready=all")
 	require.Equal(t, ids, tlGroupIDs(all, "ready"))
-	require.NotContains(t, all, "tl-more")
+	require.NotContains(t, all, "data-ready-more")
 	require.Contains(t, tlRow(t, all, ids[0]), `href="/console/tasks/`+ids[0]+`?project=example-ops&amp;ready=all"`, "a row keeps the state")
 	data := bkPage(t, mux, "/console/tasks?format=json")
 	require.Len(t, data.Ready, readyShown+2, "the JSON keeps every ready task")
@@ -112,8 +112,8 @@ func TestTlRecentlyClosedIsTheLastWeek(t *testing.T) {
 	stale := tlTask(t, db, "example-ops", "", "tl closed long ago", func(k *core.Task) { k.Status, k.ClosedAt = core.TaskDropped, &old })
 	page := getHTMLBody(t, mux, "/console/tasks")
 	require.Equal(t, []string{fresh.ID}, tlGroupIDs(page, "closed"))
-	require.Contains(t, tlGroup(page, "closed"), `<h2>Recently closed</h2><span class="ml-gloss">closed in the last 7 days</span><span class="ml-note">1</span>`)
-	require.Contains(t, page, `<a class="ml-more" href="/console/tasks?closed=all#tl-g-closed">All 2 closed tasks`)
+	require.Contains(t, tlGroup(page, "closed"), `<h2>Recently closed</h2><span class="kit-gloss">closed in the last 7 days</span><span class="kit-count">1</span>`)
+	require.Contains(t, page, `<a class="kit-btn is-32" href="/console/tasks?closed=all#tl-g-closed">All 2 closed tasks`)
 	require.Contains(t, page, `>1 closed this week</a>`)
 	data := bkPage(t, mux, "/console/tasks?format=json")
 	require.Equal(t, 1, data.ClosedRecent)
@@ -148,7 +148,7 @@ func TestTlLibraryJSTakesTheTaskRows(t *testing.T) {
 	src, err := templateFS.ReadFile("templates/tasks.html")
 	require.NoError(t, err)
 	page := string(src)
-	require.Contains(t, page, `<section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>`)
+	require.Contains(t, page, `<section class="kit-sec is-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>`)
 	require.Contains(t, page, `<a class="kit-title" id="tl-a-{{.ID}}" href="{{.Href}}" data-peek data-list-row>`)
 	require.Contains(t, string(rowsJS), "return row.matches('a, [tabindex]') ? row : row.querySelector('a[data-list-row], summary') || row;",
 		"a task row's focus sits on its title link (rows.js)")

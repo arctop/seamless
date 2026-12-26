@@ -150,7 +150,7 @@ func TestProjectTasksTab_LockedBlockersNamed(t *testing.T) {
 	require.Contains(t, blocked, `data-locked-blocker="`+lockedSlug+`"`)
 	require.Contains(t, blocked, "a task in locked project "+lockedSlug+" blocks this one")
 	require.Contains(t, between(t, panel, free, `<details class="step`, "</summary>"), `<details class="step open ready"`)
-	require.Contains(t, panel, `<b class="ready-n">1 ready</b>`, "the plan's rollup counts only the free step")
+	require.Contains(t, panel, `<b data-count="ready">1 ready</b>`, "the plan's rollup counts only the free step")
 	offBlocked := between(t, panel, "ops off-plan waits on ledger", `<details class="step`, "</summary>")
 	require.Contains(t, offBlocked, `<details class="step blocked"`, "a blocked task is not claimable")
 	require.Contains(t, offBlocked, "a task in locked project "+lockedSlug+" blocks this one")
