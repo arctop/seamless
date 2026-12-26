@@ -172,7 +172,7 @@
         {{- if .Card.CanApprove}}
         <form class="plan-approve" method="post" action="{{.Card.ApproveAction}}">
           <input type="hidden" name="next" value="{{.Return}}">
-          <button class="ract" type="submit" title="Approve the captured plan: flips it to approved and creates its tracking task">{{icon "check"}}Approve</button>
+          <button class="ract" type="submit" data-confirm="Approve this plan? Its tracking task is created, and the console cannot take an approval back." data-confirm-label="Approve it" title="Approve the captured plan: flips it to approved and creates its tracking task">{{icon "check"}}Approve</button>
         </form>
         {{- end}}
 {{end}}{{end}}

@@ -145,7 +145,7 @@
         {{if .Releasable}}
         <form class="now-release" method="post" action="/console/tasks/{{.ID}}/release">
           <input type="hidden" name="next" value="/console/now">
-          <button class="link-act danger" type="submit">release claim</button>
+          <button class="link-act danger" type="submit" data-confirm="Release the claim on this task? It reopens for any agent to claim." data-confirm-label="Release it">release claim</button>
         </form>
         {{end}}
         {{- template "work-gate" $w}}

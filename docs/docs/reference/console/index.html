@@ -317,7 +317,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Force-release a task claim</td>
 <td><code>POST /console/tasks/{id}/release</code></td>
-<td>The owner override, <strong>Release claim</strong> on a task in progress, which asks in the page first on a task's own page, the reading panel, the Tasks list and the Overview's card for a lapsed or claimless claim, since a release cannot be taken back (a lapsed claim's strip on a plan card and Now's loose ends still release at once): takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records <code>task.transition</code> with <code>released</code> and <code>by: console</code>. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools.</td>
+<td>The owner override, <strong>Release claim</strong> on a task in progress, which asks in the page first wherever it is offered, since a release cannot be taken back: takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records <code>task.transition</code> with <code>released</code> and <code>by: console</code>. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools.</td>
 </tr>
 <tr>
 <td>Mark a task done, drop it, or reopen it</td>
@@ -352,7 +352,7 @@ nothing, and their rows say so.</p>
 <tr>
 <td>Approve a captured plan</td>
 <td><code>POST /console/plans/{slug}/approve</code></td>
-<td>The escape hatch for a Claude Code approval whose <code>PostToolUse</code> never fired: flips the <code>cc-plan</code> note to <code>plan-status:approved</code> and creates the tracking task, exactly as the hook would have. Only applies to a CC capture. <code>?project=&lt;slug&gt;</code> names the capture's project (every card's <strong>Approve</strong> sends it); without it the slug's only capture is approved, and a slug captured in two projects is refused (409) with both named. Returns to the plan's page, or with <code>next=</code> a console page (the Overview's <strong>Approve</strong>, a plan card's) there, with a notice.</td>
+<td>The escape hatch for a Claude Code approval whose <code>PostToolUse</code> never fired: flips the <code>cc-plan</code> note to <code>plan-status:approved</code> and creates the tracking task, exactly as the hook would have. Only applies to a CC capture. <code>?project=&lt;slug&gt;</code> names the capture's project (every card's <strong>Approve</strong> sends it); without it the slug's only capture is approved, and a slug captured in two projects is refused (409) with both named. The button asks in the page first, since no route takes an approval back. Returns to the plan's page, or with <code>next=</code> a console page (the Overview's <strong>Approve</strong>, a plan card's) there, with a notice.</td>
 </tr>
 <tr>
 <td>Approve proposed tasks</td>

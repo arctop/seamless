@@ -34,7 +34,7 @@
     {{if .CanApprove}}
     <form class="plan-approve" method="post" action="{{.ApproveAction}}">
       <input type="hidden" name="next" value="{{.Return}}#{{.CardID}}">
-      <button class="btn small" type="submit" title="Approve the captured plan: flips it to approved and creates its tracking task">{{icon "check"}}Approve</button>
+      <button class="btn small" type="submit" data-confirm="Approve this plan? Its tracking task is created, and the console cannot take an approval back." data-confirm-label="Approve it" title="Approve the captured plan: flips it to approved and creates its tracking task">{{icon "check"}}Approve</button>
     </form>
     {{end}}
     <span class="prog" data-plan-summary>{{if .NoteOnly}}no steps yet &middot; updated {{agoTime .LastActivity}}{{else}}{{.Done}}/{{.Total}} done{{range .Counts}} &middot; {{if eq .Key "ready"}}<b class="ready-n">{{.Text}}</b>{{else}}<span data-count="{{.Key}}">{{.Text}}</span>{{end}}{{end}} &middot; moved {{agoTime .LastActivity}}{{end}}</span>
@@ -147,7 +147,7 @@
   {{icon "triangle-alert"}}<b>{{.Alert.Text}}</b><span>{{.Alert.Hint}}</span>
   <form method="post" action="/console/tasks/{{.ID}}/release">
     <input type="hidden" name="next" value="{{.ReleaseNext}}">
-    <button class="link-act danger" type="submit" title="Takes the claim that lapsed off the step">release claim</button>
+    <button class="link-act danger" type="submit" data-confirm="Release the claim on this task? It reopens for any agent to claim." data-confirm-label="Release it" title="Takes the claim that lapsed off the step">release claim</button>
   </form>
 </div>
 {{else if .Claimless}}

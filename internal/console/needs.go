@@ -674,6 +674,9 @@ func (s *Service) needPlanApprovals(ctx context.Context, next string) []attnCard
 				Label: "Approve", Icon: "check", Post: planApproveHref(n.Project, slug),
 				Fields: []needField{{"next", next}},
 				Title:  "Approve the plan, as Claude Code's approval would, and create its tracking task",
+				// No route takes an approval back, so it asks first (the decision contract, follow.go).
+				Confirm:      "Approve this plan? Its tracking task is created, and the console cannot take an approval back.",
+				ConfirmLabel: "Approve it",
 			},
 		})
 	}
