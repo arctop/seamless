@@ -371,9 +371,10 @@ func TestNcStrip_DrawsTheLanes(t *testing.T) {
 	// The gate on someone else keeps the owner's own action one click away.
 	require.Contains(t, strip, `<div class="ov2-attn-line" id="need-gates-others" data-sev="info" data-need="gates-others"><a class="ov2-attn-main" href="/console/tasks/`+s.otherGateID+`">`)
 	require.Contains(t, strip, "1 gate waits on reviewer:dana")
-	// The rest of a group is on the Tasks list, which every level offers.
+	// The rest of a group is on the Tasks list, which every level offers, at
+	// the first of its claims.
 	require.Contains(t, strip, `<div class="ov2-attn-card" id="need-claims-lapsed-more" data-sev="danger" data-need="claims-lapsed" data-blocking>`)
-	require.Regexp(t, `id="need-claims-lapsed-more"[^>]*>\s*<a class="ov2-attn-main" href="/console/tasks">`, strip)
+	require.Regexp(t, `id="need-claims-lapsed-more"[^>]*>\s*<a class="ov2-attn-main" href="/console/tasks#tl-[0-9A-Z]{26}">`, strip)
 	require.Contains(t, strip, `<strong title="&#43;1 more">&#43;1 more</strong><span title="4 claims lapsed">4 claims lapsed</span>`)
 
 	// The rail and its chevrons are gone with the script that drove them.
@@ -390,22 +391,50 @@ func TestNcStrip_DrawsTheLanes(t *testing.T) {
 // At Basic, where Now is not on the sidebar, every lapsed claim is still a
 // card with its own link and its own Release claim, and the rest of the
 // group opens the Tasks list: the group once linked Now there, so several
-// lapsed claims were a danger card with no link and no button.
+// lapsed claims were a danger card with no link and no button. The link
+// lands on the list's first lapsed claim, under the gates Needs you leads
+// with, not at the list's top (the card once opened Now at its top, a
+// screen above its list).
 func TestNcStrip_BasicReleasesEveryLapsedClaim(t *testing.T) {
 	c := ndNew(t, "basic", config.Features{})
 	gone := ndSession(t, c.db, "cc/nc-gone", "example-ops", false)
 	expired := time.Now().UTC().Add(-30 * time.Minute)
 	var tasks []string
 	for i := range 5 {
+		// Created newest first: the list's order is not the order they were
+		// written in, nor the strip's.
 		tasks = append(tasks, ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Lapsed " + strconv.Itoa(i),
-			Status: core.TaskInProgress, ClaimedBy: gone, LeaseExpiresAt: &expired}))
+			Status: core.TaskInProgress, ClaimedBy: gone, LeaseExpiresAt: &expired,
+			CreatedAt: time.Now().UTC().Add(-time.Duration(i+1) * time.Hour)}))
 	}
+	// Two gates on the owner lead the list's Needs you, a plan's step among
+	// them, and a claimless start follows the lapsed claims.
+	ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Sign the lease", Kind: core.TaskKindGate,
+		Gate: core.TaskGate{Who: "owner", What: "sign it"}})
+	ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Pick the window", PlanSlug: "ops-move",
+		Gate: core.TaskGate{Who: "owner", What: "pick it"}})
+	claimless := ndTask(t, c.db, core.Task{ProjectSlug: "example-ops", Title: "Started by hand", Status: core.TaskInProgress})
+
+	var list tasksData
+	getJSON(t, c.mux, "/console/tasks?format=json", &list)
+	var firstLapsed string
+	for i, r := range list.NeedsYou {
+		if r.Status == string(core.TaskInProgress) && r.ClaimedBy != "" {
+			require.Equal(t, 2, i, "the gates lead the list's Needs you")
+			firstLapsed = r.ID
+			break
+		}
+	}
+	require.Equal(t, tasks[4], firstLapsed, "the list draws the oldest-created lapsed claim first")
+
 	ov := ncRead(t, c.mux)
 	group := ndCard(t, ov.Attention, needLapsed)
 	require.Equal(t, 5, group.Count)
-	require.Equal(t, "/console/tasks", group.Href)
+	require.Equal(t, "/console/tasks#tl-"+firstLapsed, group.Href, "the group opens the list at its first lapsed claim")
 	require.Len(t, group.Items, needItemsShown)
-	require.Equal(t, 5, ov.NeedsTotal)
+	require.Equal(t, 8, ov.NeedsTotal)
+	require.Equal(t, "/console/tasks/"+claimless, ndCard(t, ov.Attention, needUnclaimed).Href, "a group of one opens that one")
+	require.Contains(t, getHTMLBody(t, c.mux, "/console/tasks"), `id="tl-`+firstLapsed+`"`, "the row the link names is on the list")
 
 	body := ndMain(t, getHTMLBody(t, c.mux, "/console/"))
 	shown := 0
@@ -418,7 +447,7 @@ func TestNcStrip_BasicReleasesEveryLapsedClaim(t *testing.T) {
 		require.Contains(t, body, `<form class="ov2-attn-act" method="post" action="/console/tasks/`+id+`/release">`)
 	}
 	require.Equal(t, needItemsShown, shown)
-	require.Regexp(t, `id="need-claims-lapsed-more"[^>]*>\s*<a class="ov2-attn-main" href="/console/tasks">`, body,
+	require.Regexp(t, `id="need-claims-lapsed-more"[^>]*>\s*<a class="ov2-attn-main" href="/console/tasks#tl-`+firstLapsed+`">`, body,
 		"the rest is a link at Basic too")
 	require.NotContains(t, body, `href="/console/now"`, "Basic's sidebar has no Now")
 }

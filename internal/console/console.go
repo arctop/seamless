@@ -1050,7 +1050,7 @@ type overviewData struct {
 	ActiveMemories   int                 // total active memories (reach denominator)
 	ReachRate        int                 // MemoriesSurfaced / ActiveMemories, %
 	SessionsReached  int                 // distinct sessions that received an injection
-	SessInWindow     int                 // sessions active (updated) in the window, as the Sessions screen counts its view
+	SessInWindow     int                 // sessions updated in the window, as the Sessions screen counts its view (the live ones are SessActive)
 	Window           string              // selected retrieval window key ("24h"|"7d"|"30d"|"all")
 	WindowLabel      string              // human label for the selected window
 	Windows          []windowOption      // the window selector entries
@@ -1601,13 +1601,13 @@ func overviewVitals(d overviewData, report store.RetrievalReport, covTrend []sto
 	if d.SessionsReached > 0 {
 		reached.Value = compactNum(d.SessionsReached)
 		reached.Delta = volumeDelta(d.SessionsReached, prior.SessionsReached, hasPrior, noJudgment)
-		// Its denominator is the window's active sessions, the header's count
+		// Its denominator is the window's sessions, the header's count
 		// (it said "of 3973 recorded", an all-time total beside a window's
 		// count). A session reached by an injection is active then, so the
 		// part never outgrows the whole; if it ever did, no denominator.
 		reached.Sub = "received shared context"
 		if d.SessInWindow >= d.SessionsReached {
-			reached.Sub = fmt.Sprintf("of %s received shared context", plural(d.SessInWindow, "active session", "active sessions"))
+			reached.Sub = fmt.Sprintf("of %s received shared context", plural(d.SessInWindow, "session in this window", "sessions in this window"))
 		}
 		reached.Band = note
 		reached.Spark = spark{Points: report.SessionTrend, Label: "Distinct sessions reached per period"}

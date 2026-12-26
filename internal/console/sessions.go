@@ -602,6 +602,11 @@ type sessionDetail struct {
 	// Flag is the session's flag and its transcript copy; nil -- absent from
 	// the JSON, no card -- for a session that is not flagged.
 	Flag *sessionFlagView `json:"flag,omitempty"`
+	// Prompt is the session's first prompt, the line its row in the Sessions
+	// list is titled by (sessionPrompt), and Mishaps the mishaps it reported
+	// when it ended (sessionMishaps); each absent when it has none.
+	Prompt  string         `json:"prompt,omitempty"`
+	Mishaps []sessMishapVM `json:"mishaps,omitempty"`
 }
 
 // TimelineCapped reports whether the timeline holds fewer events than the
@@ -828,6 +833,11 @@ func (s *Service) sessionDetail(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.logger.Warn("console: session trials recorded", "session", sess.ID, "error", terr)
 		}
+	}
+	// What it was asked and what it reported going wrong (the page and the
+	// JSON; the peek fragment shows neither).
+	if r.URL.Query().Get("peek") != "1" {
+		data.Prompt, data.Mishaps = s.sessionPrompt(ctx, sess.ID), s.sessionMishaps(ctx, sess.ID)
 	}
 	// The conversation's card (the page and the JSON; the peek fragment is a
 	// compact summary that shows none). A record that cannot be read costs the

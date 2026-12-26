@@ -381,11 +381,13 @@ func TestSidebarNamesTheServerHost(t *testing.T) {
 }
 
 // The Overview's session counts are one set: the header counts the sessions
-// active in the window exactly as the Sessions screen's view does (and links
-// there), Sessions reached is a part of that set ("of 3 active sessions", not
-// an all-time "of N recorded"), and Knowledge continuity says its sessions
-// are the ones started in the window. The header said "24 sessions observed"
-// (started) beside "26 reached ... of 3973 recorded".
+// updated in the window exactly as the Sessions screen's view does (and links
+// there), Sessions reached is a part of that set ("of 3 sessions in this
+// window", not an all-time "of N recorded"), and Knowledge continuity says
+// its sessions are the ones started in the window. The header said "24
+// sessions observed" (started) beside "26 reached ... of 3973 recorded". It
+// never calls the window's sessions active: that word, like live, is the
+// idle threshold's alone ("63 sessions active" once stood beside 7 live).
 func TestOverview_SessionCountsAreOneSet(t *testing.T) {
 	db, mux := newConsole(t)
 	ctx := context.Background()
@@ -410,11 +412,12 @@ func TestOverview_SessionCountsAreOneSet(t *testing.T) {
 
 	body := getHTMLBody(t, mux, "/console/?w=24h")
 	require.Contains(t, body, `<a class="ov2-observed" href="/console/sessions?w=24h"`)
-	require.Contains(t, body, "<strong>3</strong>sessions active</a>")
+	require.Contains(t, body, "<strong>3</strong>sessions</a>")
+	require.NotContains(t, body, "sessions active", "all three ended: none is active")
 	require.Contains(t, body, "1 of the 2 sessions started retained knowledge")
 	require.NotContains(t, body, "recorded</p>")
 
 	data.SessionsReached, data.SessInWindow = 2, 3
 	vitals := overviewVitals(data, store.RetrievalReport{}, nil, store.WindowVitals{}, false, store.RetrievalWindow{Key: "24h"})
-	require.Equal(t, "of 3 active sessions received shared context", vitals[3].Sub)
+	require.Equal(t, "of 3 sessions in this window received shared context", vitals[3].Sub)
 }

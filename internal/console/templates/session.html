@@ -21,6 +21,12 @@
           <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}
           {{agentPill .Harness .Session.Model}}{{with .Session.Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
         </div>
+        {{- /* What it was asked: its first prompt, the line the Sessions
+             list titles its row by (unless it holds a task or wrote its own
+             findings; the page shows the prompt either way). */}}
+        {{- with .Prompt}}
+        <div class="session-detail-facts" data-first-prompt><span title="Its first prompt">{{icon "message-square"}}{{.}}</span></div>
+        {{- end}}
         <div class="session-detail-facts">
           <span>{{icon "folder-tree"}}{{if .Session.ProjectSlug}}<a href="/console/projects/{{.Session.ProjectSlug}}" data-peek>{{.Session.ProjectSlug}}</a>{{else}}global{{end}}</span>
           <span>{{icon "timer"}}{{if .Duration}}{{.Duration}}{{else}}duration unavailable{{end}}</span>
@@ -48,6 +54,24 @@
       <div><dt>Copy</dt><dd>{{.CopyText}}{{if .Kept}}{{with .Size}} &middot; {{.}}{{end}}{{with .CopiedAt}} &middot; {{agoTime .}}{{end}} &middot; <a class="btn small" href="/console/sessions/{{$.Data.Session.ID}}/transcript" download>{{icon "arrow-down-to-line"}}Download JSONL</a>{{end}}</dd></div>
     </dl>
     <p class="faint session-flag-note">The copy is the whole conversation, kept for the owner only; clearing the flag (verdict none) deletes it.</p>
+  </section>
+  {{- end}}
+
+  {{- /* The mishaps it reported when it ended (session_end's mishaps, one
+       agent.mishap event each), as the Mishaps screen reads a report: the
+       type, the text, and the event behind it. The card takes the flag
+       card's frame and fact rows; each row is keyed by its event. */}}
+  {{- with .Mishaps}}
+  <section class="card session-flag-card" id="session-mishaps" aria-label="Mishaps reported">
+    <header class="session-card-head">
+      <div><span class="session-card-eyebrow">Reported at session end</span><h2>{{len .}} mishap{{if ne (len .) 1}}s{{end}} reported</h2></div>
+      <a class="btn small" href="/console/mishaps">{{icon "triangle-alert"}}Mishaps</a>
+    </header>
+    <dl class="session-flag-facts">
+      {{- range .}}
+      <div id="mishap-{{.ID}}"><dt>{{if .Type}}{{.Type}}{{else}}untyped{{end}}</dt><dd>{{if .Text}}{{codeSpans .Text}}{{else}}(no text){{end}}{{with .Attribution}} <span class="faint">about {{.}}</span>{{end}} <a class="faint" href="/console/events/{{.ID}}" data-peek>{{agoTime .When}}</a></dd></div>
+      {{- end}}
+    </dl>
   </section>
   {{- end}}
 
@@ -88,7 +112,7 @@
            inspector cards continue to refresh live. -->
       <section class="card session-timeline-card" data-live-skip>
         <header class="session-card-head session-timeline-head">
-          <div><span class="session-card-eyebrow">Trace</span><h2>Activity timeline</h2><p>Inspect calls, injected context, plans, and errors in execution order.</p></div>
+          <div><span class="session-card-eyebrow">Trace</span><h2>Activity timeline</h2><p>Inspect calls, injected context, plans, and errors, newest first.</p></div>
           <span class="session-card-count">{{len .Interactions}} interaction{{if ne (len .Interactions) 1}}s{{end}}</span>
         </header>
         {{if .TimelineCapped}}

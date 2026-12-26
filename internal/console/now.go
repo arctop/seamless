@@ -156,6 +156,9 @@ type nowLooseVM struct {
 	LeaseExp  string     `json:"leaseExp,omitempty"`
 	LeaseLeft string     `json:"leaseLeft,omitempty"`
 	Since     time.Time  `json:"since"` // last movement (updated_at)
+	// Created is when the task was created: the order the Tasks list draws
+	// its claims in, which the Overview's claims cards link by (claimsAt).
+	Created time.Time `json:"-"`
 	// Releasable marks the states whose claim can be cleared without a confirm:
 	// the lease is already dead, so there is no live holder to interrupt.
 	Releasable bool `json:"releasable"`
@@ -176,8 +179,9 @@ type nowPlanVM struct {
 	DoingPct  int       `json:"doingPct"`
 	Moving    bool      `json:"moving"` // a step moved within the last 24h
 	Last      time.Time `json:"lastActivity"`
-	// Href is the plan's page when it has one in this project (planPageHref),
-	// else the project's Plans & tasks tab: a card never links to a 404.
+	// Href is the plan's page, its project named (planHref): one target for
+	// every card and every row of the Overview's Plans in progress. A plan of
+	// steps with no narrative note has a page too, so none links to a 404.
 	Href string `json:"href"`
 	// Holders are the live agents holding a step of the plan with a live
 	// claim, in the agent cards' order: the plan is in progress while any
@@ -410,7 +414,7 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 	for _, t := range looseTasks {
 		loose := nowLooseVM{
 			ID: t.ID, Title: t.Title, Project: t.ProjectSlug, PlanSlug: t.PlanSlug,
-			Since: t.UpdatedAt, Word: words[t.ID], Gate: gateView(t),
+			Since: t.UpdatedAt, Created: t.CreatedAt, Word: words[t.ID], Gate: gateView(t),
 		}
 		// looseClaim (console.go) is the one rule the Tasks badge counts by too.
 		switch looseClaim(t, now) {
@@ -548,19 +552,13 @@ func (s *Service) nowWork(ctx context.Context, now time.Time, scope string) (now
 			data.Moving++
 		}
 		if len(data.Plans) < 12 {
-			href, err := s.planPageHref(ctx, p.Project, p.Slug)
-			if err != nil {
-				return nowData{}, fmt.Errorf("now: plan page: %w", err)
-			}
-			if href == "" {
-				href = projectTasksHref(p.Project)
-			}
-			vm.Href = href
+			vm.Href = planHref(p.Project, p.Slug)
 			data.Plans = append(data.Plans, vm)
 		}
 	}
 
-	// Up next: claimable this instant, across every project and plan.
+	// Up next: claimable this instant, in the scope: across every project and
+	// plan, or the one project the page is narrowed to.
 	ready, err := store.AllReadyTasks(ctx, s.db(ctx))
 	if err != nil {
 		return nowData{}, fmt.Errorf("now: ready tasks: %w", err)
