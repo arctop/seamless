@@ -310,30 +310,25 @@ func TestDiary_UnreportedSessionsAreACountWithTheNamesBehindIt(t *testing.T) {
 // A plan thread ends with where its plan stands now, linked as its title is:
 // the plan's page when it has one in that project, else the project's Plans &
 // tasks tab, else text. The link is the plan Ref's own href, never a second
-// address, and the JSON carries the standing it words.
+// address, and its words are the ones the plan's own page says of it.
 func TestDiary_APlanThreadEndsWithWhereThePlanStandsNow(t *testing.T) {
-	require.Equal(t, "5 of 7 steps closed, 1 in progress, 1 open",
-		standingLine(diary.Standing{Closed: 5, Total: 7, InProgress: 1, Open: 1}))
-	require.Equal(t, "7 of 7 steps closed", standingLine(diary.Standing{Closed: 7, Total: 7}))
-	require.Equal(t, "0 of 2 steps closed, 2 open", standingLine(diary.Standing{Total: 2, Open: 2}))
-
 	now := &diary.Standing{Closed: 1, Total: 3, InProgress: 1, Open: 1}
 	plan := func(ref diary.Ref) diary.Thread {
 		ref.Kind, ref.ID, ref.Title, ref.Resolved = diary.RefPlan, "rollout", "rollout", true
 		return diary.Thread{Kind: diary.ThreadPlan, Plan: &ref, Now: now}
 	}
-	const line = "1 of 3 steps closed, 1 in progress, 1 open"
+	const line = "1 step can start now. 1 more is in hand."
 	require.Equal(t, `<a class="dy-next-link" href="/console/plans/rollout?project=example-ops" data-peek title="The plan as it stands now">`+line+`</a>`,
-		string(threadNext(plan(diary.Ref{Project: "example-ops", HasPage: true, Href: "/console/plans/rollout?project=example-ops"}))))
+		string(threadNext(plan(diary.Ref{Project: "example-ops", HasPage: true, Href: "/console/plans/rollout?project=example-ops"}), line)))
 	require.Equal(t, `<a class="dy-next-link" href="/console/projects/example-ops?tab=tasks" title="Plans &amp; tasks in example-ops">`+line+`</a>`,
-		string(threadNext(plan(diary.Ref{Project: "example-ops", Href: "/console/projects/example-ops?tab=tasks"}))),
+		string(threadNext(plan(diary.Ref{Project: "example-ops", Href: "/console/projects/example-ops?tab=tasks"}), line)),
 		"a task-only plan goes on to its project's Plans & tasks tab")
 	require.Equal(t, `<span class="dy-next-link dy-text" title="A plan in the global scope, with no page of its own">`+line+`</span>`,
-		string(threadNext(plan(diary.Ref{}))), "a plan with no page to offer is text, never a guessed link")
-	require.Empty(t, threadNext(diary.Thread{Kind: diary.ThreadProject}))
+		string(threadNext(plan(diary.Ref{}), line)), "a plan with no page to offer is text, never a guessed link")
+	require.Empty(t, threadNext(diary.Thread{Kind: diary.ThreadProject}, line))
 	noSteps := plan(diary.Ref{Project: "example-ops", HasPage: true, Href: "/console/plans/rollout?project=example-ops"})
 	noSteps.Now = nil
-	require.Empty(t, threadNext(noSteps), "a plan with no step to count says nothing")
+	require.Empty(t, threadNext(noSteps, line), "a plan with no step to count says nothing")
 
 	_, mux, fx := dySeeded(t, config.Features{Diary: true})
 	var pages, tabs, projects int
@@ -358,7 +353,10 @@ func TestDiary_APlanThreadEndsWithWhereThePlanStandsNow(t *testing.T) {
 				continue
 			}
 			require.NotNil(t, th.Plan)
-			want := string(refLinkAs(*th.Plan, "dy-next-link", standingLine(*th.Now), "The plan as it stands now"))
+			var page planDetailData
+			getJSON(t, mux, "/console/plans/"+th.Plan.ID+"?project="+th.Plan.Project, &page)
+			require.NotEmpty(t, page.Answer, "%s %s", d.data.Day, th.Key)
+			want := string(refLinkAs(*th.Plan, "dy-next-link", page.Answer, "The plan as it stands now"))
 			require.Contains(t, card, `<p class="dy-card-next">`, "%s %s", d.data.Day, th.Key)
 			require.Contains(t, card, `<span>Now: `+want+`</span></p>`, "%s %s", d.data.Day, th.Key)
 			// The closing line is the card's last: the thread ends with it.

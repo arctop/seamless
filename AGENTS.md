@@ -1702,10 +1702,10 @@ URLs and no feature state.
   draws closed, and would reopen one drawn open
   (`TestDiary_TheDayOpensWithTheWork`). A list fold's id names its day, so
   it starts closed on the next day; every row a fold moves carries an id
-  (`TestDiary_RowIDsAreUnique`). A plan thread ends with `threadNext`:
-  `diary.Thread.Now` (the plan's steps as their rows are when the day is
-  read) worded by `standingLine` and linked through `refLinkAs`, the title's
-  own rule, never a second address. Its g-chord is
+  (`TestDiary_RowIDsAreUnique`). A plan thread ends with `threadNext`: what
+  the plan says of itself when the page is read (`planAnswers`, the words of
+  `plans.AnswerFor` that its card and its page show), linked through
+  `refLinkAs`, the title's own rule, never a second address. Its g-chord is
   `d`; Devices moved to `c` (`TestScreenChords_AreUniqueAcrossEveryScreen`).
 
 ### Tool-time rules (`internal/hooks/toolrules.go`, `internal/retrieve/toolrules.go`)
