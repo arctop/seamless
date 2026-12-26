@@ -8039,6 +8039,9 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 .kit-foot a .ico { width: 12px; height: 12px; }
 }
 @layer kit {
+/* Why a ready row stands where it does (ready.go), on Now and on Home. */
+.row-why { color: var(--text-muted); }
+.row-why .ok { color: var(--role-good); }
 
 /* The kit's controls: a select and a text field as the console draws them,
    a labeled filter (the label over its select), and a checkbox as a pill

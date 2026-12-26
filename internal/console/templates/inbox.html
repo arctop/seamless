@@ -134,11 +134,12 @@
       {{range .Ready}}
       <li class="home-ready-row" id="hb-rd-{{.ID}}" data-row tabindex="-1" data-work-row>
         <a class="home-ready-title" href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>
-        <span class="home-ready-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{with .PlanSlug}} &middot; plan:{{.}}{{end}}{{with .Unblocks}} &middot; unblocks {{.}}{{end}}</span>
+        <span class="home-ready-meta">{{if .Project}}{{.Project}}{{else}}global{{end}}{{if and .PlanSlug (not .LastStep)}} &middot; plan:{{.PlanSlug}}{{end}}{{if .Why}} &middot; {{workWhy .Work}}{{end}}</span>
         {{template "work-id" .Work}}
       </li>
       {{end}}
     </ul>
+    <p class="home-more">{{readyOrder}}</p>
     {{if .ReadyMore}}<p class="home-more">+{{.ReadyMore}} more can start &middot; <a href="{{readyTasksHref ""}}">all of them on Tasks</a></p>{{end}}
     {{else if .ReadyRead}}<p class="home-more">No task can start right now.</p>
     {{else}}<p class="home-more">What can start could not be read just now.</p>{{end}}
