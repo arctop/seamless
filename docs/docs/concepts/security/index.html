@@ -326,8 +326,10 @@ write is screened;</li>
 </ul>
 <p>Session findings, tasks and events are never sent. <a href="../../reference/configuration/">Ollama</a>
 gets the same texts and keeps them on your computer, unless
-<code>llm.ollama.base_url</code> names another one. With no provider, or with embeddings
-switched off on the console, nothing is sent and search is by words alone.</p>
+<code>llm.ollama.base_url</code> names another one. The texts go to the address you set
+and nowhere else: a redirect is not followed, and <code>seamlessd doctor</code> names
+the setting to correct. With no provider, or with embeddings switched off on
+the console, nothing is sent and search is by words alone.</p>
 </li>
 <li>
 <p><strong><code>capture_url</code></strong> fetches only the URLs an agent asks for, on ports 80 and

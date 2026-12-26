@@ -72,8 +72,10 @@ Everything else is something you set up or an agent asked for:
 
   Session findings, tasks and events are never sent. [Ollama](/reference/configuration/)
   gets the same texts and keeps them on your computer, unless
-  `llm.ollama.base_url` names another one. With no provider, or with embeddings
-  switched off on the console, nothing is sent and search is by words alone.
+  `llm.ollama.base_url` names another one. The texts go to the address you set
+  and nowhere else: a redirect is not followed, and `seamlessd doctor` names
+  the setting to correct. With no provider, or with embeddings switched off on
+  the console, nothing is sent and search is by words alone.
 - **`capture_url`** fetches only the URLs an agent asks for, on ports 80 and
   443 unless `capture.allowed_ports` says otherwise, and refuses private,
   loopback and link-local addresses.

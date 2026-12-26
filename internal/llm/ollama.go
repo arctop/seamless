@@ -69,6 +69,9 @@ func (c *OllamaEmbedder) Embed(ctx context.Context, text string) ([]float32, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	if err := redirectError(resp, "llm.ollama.base_url"); err != nil {
+		return nil, fmt.Errorf("llm.Ollama.Embed: %w", err)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("llm.Ollama.Embed: %w: status %d", ErrUnavailable, resp.StatusCode)
 	}

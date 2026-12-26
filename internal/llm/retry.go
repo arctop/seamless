@@ -45,8 +45,32 @@ type retryClient struct {
 	policy retryPolicy
 }
 
+// newRetryClient's client follows no redirect: do returns the 3xx answer
+// itself, and redirectError says what it means. Following one would send the
+// text being embedded on to an address nobody configured (Go repeats a POST's
+// body for a 307 or 308), and an embeddings API has no reason to redirect.
 func newRetryClient(timeout time.Duration) retryClient {
-	return retryClient{hc: &http.Client{Timeout: timeout}, policy: defaultRetryPolicy}
+	return retryClient{hc: &http.Client{
+		Timeout:       timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}, policy: defaultRetryPolicy}
+}
+
+// redirectError is the failure a 3xx answer is, or nil for any other status.
+// setting is the config key that holds the address which answered it. It is a
+// provider's bad answer (ErrUnavailable, so recall goes on with words alone),
+// not ErrConfig: the request was built and sent, and a proxy in between can
+// redirect for a while and then stop.
+func redirectError(resp *http.Response, setting string) error {
+	if resp.StatusCode < 300 || resp.StatusCode >= 400 {
+		return nil
+	}
+	to := "another address"
+	if loc, err := resp.Location(); err == nil {
+		to = loc.Redacted()
+	}
+	return fmt.Errorf("%w: status %d: it redirects to %s, and the text to embed is not sent on to an address you did not set: "+
+		"set %s to the address the provider answers at", ErrUnavailable, resp.StatusCode, to, setting)
 }
 
 // do sends the request built by newReq, retrying transport errors and
