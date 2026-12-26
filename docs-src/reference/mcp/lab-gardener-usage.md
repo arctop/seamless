@@ -1,14 +1,12 @@
 ---
 title: Lab, gardener & usage
-description: Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the ten tools for keeping the store honest.
+description: Research trials, the gardener (propose-only unless you opt in), the usage summary, and favorites - the eight tools for keeping the store honest.
 generate: mcp-tools
 tools:
   - lab_open
   - trial_record
   - trial_query
   - gardener_proposals
-  - gardener_request
-  - gardener_split
   - gardener_propose
   - gardener_apply
   - usage_summary
@@ -117,27 +115,13 @@ project's own rule. Every operation but `split` takes an optional `reason`, one
 line for you to read on the proposal, and `request` says in one line what the
 whole call is for.
 
-`gardener_request` takes a request in natural language ("fold the two console
-theme memories together") and turns it into the same reviewable proposals. It can
-also **reproject** a memory filed under the wrong project - moving it to a
-different project that already exists - and **rekind** a memory filed under the
-wrong kind, reclassifying it in place (most often demoting a project-local
-constraint to a convention, or the reverse).
-
-Its `project` argument scopes the memories it may reference: a project slug (that
-project plus globals), `global` for globals only, or `all` for every project on
-the machine. Omit it and the scope resolves the way every other read does - from
-the session - rather than quietly widening to everything. A slug that is not a
-project is an error, not an empty result.
-
 ## Splits are a different thing
 
 Moving a memory into a project that does not exist yet is not a reproject - it is
-a split. `gardener_propose` files one the agent planned itself (its `split`
-operation: the children, the shared parent, and where each memory goes), and
-`gardener_split` plans one from a sentence. Splitting one project into new children
-creates those projects and a shared parent, so it is planned as a unit rather
-than as a pile of individual moves.
+a split, and `gardener_propose` files it as one operation, `split`: the children,
+the shared parent, and where each memory goes. Splitting one project into new
+children creates those projects and a shared parent, so it is planned as a unit
+rather than as a pile of individual moves.
 
 ## usage_summary
 

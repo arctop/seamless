@@ -26,7 +26,7 @@ func newApplyFixture(t *testing.T) (*Service, *files.Manager, func() context.Con
 	mgr, err := files.NewManager(dir, db, slog.Default())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = mgr.Close() })
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{}, slog.Default())
+	g := New(db, mgr, nil, events.NewRecorder(db), Config{}, slog.Default())
 	return g, mgr, func() context.Context { return context.Background() }
 }
 

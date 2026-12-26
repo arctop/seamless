@@ -34,8 +34,9 @@ var (
 const (
 	// GlobalProject is the human-facing token for the project-less scope.
 	GlobalProject = "global"
-	// AllProjects is reserved for operations that deliberately widen across
-	// every project; it can never be an ordinary project slug.
+	// AllProjects is the word for every project. No operation takes it as one,
+	// so it is refused wherever a project is named: as an ordinary slug, a
+	// write that meant "everywhere" would create a project called "all".
 	AllProjects = "all"
 )
 
@@ -146,8 +147,8 @@ func Name(name string) error {
 }
 
 // Project normalizes the two global-scope spellings and validates an ordinary
-// project slug with Name. The cross-project widening token is reserved rather
-// than accepted as a project that other surfaces could never address.
+// project slug with Name. The word for every project is refused rather than
+// accepted as a project of that name.
 func Project(explicit string) (string, error) {
 	explicit = strings.TrimSpace(explicit)
 	switch explicit {
@@ -156,7 +157,7 @@ func Project(explicit string) (string, error) {
 	case "":
 		return "", nil
 	case AllProjects:
-		return "", fmt.Errorf("project %q is reserved for operations over every project", explicit)
+		return "", fmt.Errorf("project %q is reserved: it says every project, and none takes the name", explicit)
 	}
 	if err := Name(explicit); err != nil {
 		return "", fmt.Errorf("invalid project %q: %w", explicit, err)

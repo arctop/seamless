@@ -141,7 +141,7 @@ func newFF8Rig(t *testing.T, on bool) *ff8Rig {
 	require.NoError(t, err)
 	ret := retrieve.New(db, stubEmbedder{}, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	srv := mcpserver.New(mcpserver.Config{DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden, APIKey: testKey,
 		LocalHost: "laptop", OfferFamilyChange: policy.HasTighten(),
 		Features: config.Features{FamilyFences: on, Research: true, MessageBoard: true}})

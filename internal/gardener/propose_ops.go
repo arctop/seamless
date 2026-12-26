@@ -2,18 +2,15 @@ package gardener
 
 // Structured intake: a caller files a reorganization as exact operations.
 //
-// Request and Split take a sentence and ask a chat model which proposals it
-// means. ProposeOps takes the operations themselves -- merge, archive, reproject,
+// ProposeOps takes the operations themselves -- merge, archive, reproject,
 // rekind, consolidate, split -- from a caller that already decided them (an
 // agent that read the memories, or the owner's selection), and makes no model
-// call. It files the proposals Request and Split file, built by the same
-// functions (the *Draft functions of request.go, the split payloads of
-// split.go), under the same dedup keys. Like every pass it only ever writes
-// pending gardener_proposals rows: it changes no memory, creates no project,
-// and never applies anything, whatever the gardener's switches say.
+// call. Their payloads and dedup keys are propose_payloads.go's. Like every
+// pass it only ever writes pending gardener_proposals rows: it changes no
+// memory, creates no project, and never applies anything, whatever the
+// gardener's switches say.
 //
-// Two things differ from the interpreters, both because the caller can fix
-// its own input where a model's answer could only be dropped:
+// Two rules follow from the caller being able to fix its own input:
 //
 //   - A call is all or nothing. Every operation is validated first, and one
 //     invalid operation refuses the whole call with every refused operation
@@ -234,10 +231,10 @@ type proposePlan struct {
 //
 // Who files is ctx's actor (WithActor): it is recorded on each proposal
 // (PayloadProposedBy) and on the propose event each proposal gets. The call
-// itself records no event of its own, unlike Request and Split: theirs carry
-// no project, session or proposal, so nothing hides them from a caller who
-// may not read the projects the call was about, and what a call filed is
-// already told, proposal by proposal, by events that are hidden with them.
+// itself records no event of its own: one would carry no project, session or
+// proposal, so nothing would hide it from a caller who may not read the
+// projects the call was about, and what a call filed is already told,
+// proposal by proposal, by events that are hidden with them.
 func (s *Service) ProposeOps(ctx context.Context, in OpsInput) (OpsResult, error) {
 	if len(in.Ops) == 0 {
 		return OpsResult{}, ErrNoOps
@@ -469,7 +466,7 @@ func (p *proposePlan) claim(i int, m core.Memory, use memoryUse) error {
 
 // withReason records an operation's reason on a payload that has no field of
 // its own for one (a merge, a consolidate), under the key a move and a rekind
-// use. Without a reason the payload is exactly what Request files.
+// use. Without a reason the payload has no such field.
 func withReason(payload map[string]any, reason string) {
 	if reason != "" {
 		payload["rationale"] = reason
@@ -681,7 +678,7 @@ func (s *Service) draftSplit(ctx context.Context, plan *proposePlan, i int, op O
 	}
 	children, shared, targets, err := validateSplitTargets(sp, source)
 	if err != nil {
-		return nil, errors.New(strings.TrimPrefix(err.Error(), "gardener.Split: "))
+		return nil, err
 	}
 	for _, slug := range sortedKeys(targets) {
 		// A target joins a family and takes a parent when the setup applies,
@@ -816,7 +813,7 @@ func (s *Service) existingProject(ctx context.Context, slug string) error {
 }
 
 // ownActiveMemories is project's own active memories, without the globals
-// store.ActiveMemories folds in, and without splitCandidates' cap.
+// store.ActiveMemories folds in.
 func (s *Service) ownActiveMemories(ctx context.Context, project string) ([]core.Memory, error) {
 	mems, err := store.ActiveMemories(ctx, s.db, project)
 	if err != nil {

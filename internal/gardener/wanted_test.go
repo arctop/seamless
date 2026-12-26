@@ -50,7 +50,7 @@ func newWantedFixture(t *testing.T, now time.Time) (*Service, *files.Manager, *e
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = mgr.Close() })
 	rec := events.NewRecorder(db)
-	g := New(db, mgr, nil, nil, rec, Config{}, slog.Default())
+	g := New(db, mgr, nil, rec, Config{}, slog.Default())
 	g.now = func() time.Time { return now }
 	return g, mgr, rec
 }

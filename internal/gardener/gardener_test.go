@@ -41,15 +41,6 @@ func (fakeEmbedder) Embed(_ context.Context, text string) ([]float32, error) {
 	return vec, nil
 }
 
-// fakeChat returns a fixed completion for Request's and Split's tests, the only
-// ones that ask a chat model (request_test.go, split_test.go): it goes with them.
-type fakeChat struct{ out string }
-
-func (f fakeChat) Model() string { return "fake-chat" }
-func (f fakeChat) Complete(_ context.Context, _, _ string) (string, error) {
-	return f.out, nil
-}
-
 func writeMem(t *testing.T, mgr *files.Manager, name, project, axis string, kind core.MemoryKind, updated time.Time, body string) {
 	t.Helper()
 	_, err := mgr.WriteMemory(context.Background(), core.Memory{
@@ -88,7 +79,7 @@ func TestPruneToolEvents_OnlyOldTransport(t *testing.T) {
 	mustRec("01D", fresh, core.EventToolCall)    // fresh transport -> kept
 	mustRec("01E", old, core.EventRecallMiss)    // old transport -> pruned
 
-	g := New(db, nil, nil, nil, rec, Config{ToolEventRetentionDays: 30}, slog.Default())
+	g := New(db, nil, nil, rec, Config{ToolEventRetentionDays: 30}, slog.Default())
 	g.now = func() time.Time { return now }
 	g.pruneToolEvents(ctx)
 
@@ -105,7 +96,7 @@ func TestPruneToolEvents_OnlyOldTransport(t *testing.T) {
 	require.False(t, kinds[core.EventRecallMiss], "old recall miss pruned")
 
 	// Retention 0 disables pruning entirely (no-op).
-	g0 := New(db, nil, nil, nil, rec, Config{ToolEventRetentionDays: 0}, slog.Default())
+	g0 := New(db, nil, nil, rec, Config{ToolEventRetentionDays: 0}, slog.Default())
 	g0.now = func() time.Time { return now }
 	g0.pruneToolEvents(ctx)
 	got2, err := rec.RecentExcluding(ctx, 10)
@@ -132,7 +123,7 @@ func TestPruneToolEvents_KeepsTheInjectionLedger(t *testing.T) {
 			Payload: map[string]any{"item_ids": []string{"01MEMORY000000000000000000"}}})
 		require.NoError(t, err)
 	}
-	g := New(db, nil, nil, nil, rec, Config{ToolEventRetentionDays: 1}, slog.Default())
+	g := New(db, nil, nil, rec, Config{ToolEventRetentionDays: 1}, slog.Default())
 	g.now = func() time.Time { return now }
 	g.pruneToolEvents(ctx)
 	got, err := rec.ByKinds(ctx, kept, "", "", 100)
@@ -173,7 +164,7 @@ func TestReapStaleSessions(t *testing.T) {
 	_, err = store.ClaimTask(ctx, db, taskID, stale, 30*time.Minute, now.Add(-2*time.Hour))
 	require.NoError(t, err)
 
-	g := New(db, nil, nil, nil, rec, Config{}, slog.Default())
+	g := New(db, nil, nil, rec, Config{}, slog.Default())
 	g.now = func() time.Time { return now }
 	g.reapStaleSessions(ctx)
 
@@ -218,14 +209,14 @@ func TestReapStaleSessions_ConfiguredIdleTTL(t *testing.T) {
 		CreatedAt: now.Add(-20 * time.Minute), UpdatedAt: now.Add(-20 * time.Minute),
 	}))
 
-	gDefault := New(db, nil, nil, nil, nil, Config{}, slog.Default())
+	gDefault := New(db, nil, nil, nil, Config{}, slog.Default())
 	gDefault.now = func() time.Time { return now }
 	gDefault.reapStaleSessions(ctx)
 	got, _, err := store.SessionByID(ctx, db, id)
 	require.NoError(t, err)
 	require.Equal(t, core.SessionActive, got.Status, "inside the default TTL: not reaped")
 
-	gShort := New(db, nil, nil, nil, nil, Config{SessionIdle: 10 * time.Minute}, slog.Default())
+	gShort := New(db, nil, nil, nil, Config{SessionIdle: 10 * time.Minute}, slog.Default())
 	gShort.now = func() time.Time { return now }
 	gShort.reapStaleSessions(ctx)
 	got, _, err = store.SessionByID(ctx, db, id)
@@ -261,7 +252,7 @@ func TestReapStaleSessions_ALiveClaimKeepsTheSessionUntilItLapses(t *testing.T) 
 	_, err = store.ClaimTask(ctx, db, taskID, holder, 20*time.Minute, now)
 	require.NoError(t, err)
 
-	g := New(db, nil, nil, nil, rec, Config{}, slog.Default())
+	g := New(db, nil, nil, rec, Config{}, slog.Default())
 	g.now = func() time.Time { return now }
 	g.reapStaleSessions(ctx)
 	got, _, err := store.SessionByID(ctx, db, holder)
@@ -328,7 +319,7 @@ func TestPropose_ProducesAllThreeProposalKinds(t *testing.T) {
 	writeMem(t, mgr, "linker", "", "7", core.KindReference, now, "see [[referenced-old]] for context")
 
 	rec := events.NewRecorder(db)
-	g := New(db, mgr, fakeEmbedder{}, nil, rec,
+	g := New(db, mgr, fakeEmbedder{}, rec,
 		Config{DedupThreshold: 0.88, StalenessDays: 90}, slog.Default())
 
 	res, err := g.Propose(ctx)
@@ -377,7 +368,7 @@ func TestPropose_UnreadableBodyBlocksArchivesRatherThanFalselyProposing(t *testi
 	// protection it provides is now invisible to the scan.
 	require.NoError(t, os.Remove(filepath.Join(dir, "memory", "_global", "linker.md")))
 
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StalenessDays: 90}, slog.Default())
+	g := New(db, mgr, nil, events.NewRecorder(db), Config{StalenessDays: 90}, slog.Default())
 
 	res, err := g.Propose(ctx)
 	require.NoError(t, err, "one failing pass must not abort the run")
@@ -405,7 +396,7 @@ func TestPropose_OKWhenEveryPassRuns(t *testing.T) {
 
 	writeMem(t, mgr, "readable", "", "1", core.KindGotcha, time.Now().UTC(), "nothing stale here")
 
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StalenessDays: 90}, slog.Default())
+	g := New(db, mgr, nil, events.NewRecorder(db), Config{StalenessDays: 90}, slog.Default())
 
 	res, err := g.Propose(context.Background())
 	require.NoError(t, err)
@@ -429,7 +420,7 @@ func TestPropose_DegradesWithoutAnEmbedder(t *testing.T) {
 	mgr.SetEmbedder(fakeEmbedder{})
 	writeMem(t, mgr, "ancient", "", "2", core.KindGotcha, now.Add(-120*24*time.Hour), "old")
 
-	g := New(db, mgr, nil, nil, nil, Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30}, slog.Default())
+	g := New(db, mgr, nil, nil, Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30}, slog.Default())
 	res, err := g.Propose(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 0, res.Merges)
@@ -444,7 +435,7 @@ func TestPropose_DegradesWithoutAnEmbedder(t *testing.T) {
 
 // A pass the config turns off is skipped with that reason, in run order.
 func TestSkips_ConfigOffPasses(t *testing.T) {
-	g := New(nil, nil, fakeEmbedder{}, nil, nil, Config{StalePlanDays: 0, StaleStageDays: 0}, slog.Default())
+	g := New(nil, nil, fakeEmbedder{}, nil, Config{StalePlanDays: 0, StaleStageDays: 0}, slog.Default())
 	require.Equal(t, []SkippedPass{
 		{Pass: PassStaleStage, Reason: "off in the config"},
 		{Pass: PassStalePlan, Reason: "off in the config"},
@@ -455,6 +446,6 @@ func TestSkips_ConfigOffPasses(t *testing.T) {
 	// asks for a chat model.
 	on := Config{StalePlanDays: 14, StaleStageDays: 14, StaleTaskDays: 60, StalledPlanDays: 30,
 		Features: config.Features{ToolRules: true}}
-	g = New(nil, nil, fakeEmbedder{}, nil, nil, on, slog.Default())
+	g = New(nil, nil, fakeEmbedder{}, nil, on, slog.Default())
 	require.Empty(t, g.Skips())
 }

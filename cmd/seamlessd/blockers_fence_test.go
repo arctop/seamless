@@ -118,7 +118,7 @@ func bfNewDaemon(t *testing.T) *bfDaemon {
 	rec := events.NewRecorder(db)
 	ret := retrieve.New(db, nil, config.Defaults().Budgets, nil)
 	ret.SetBodyReader(mgr.Store())
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	svc, err := newApprovals(cfg, db, rec, logger)
 	require.NoError(t, err)
 	mcpSrv := mcp.New(mcp.Config{DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden,

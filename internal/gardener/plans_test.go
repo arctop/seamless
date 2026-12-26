@@ -54,7 +54,7 @@ func TestStalePlanProposeAndApply(t *testing.T) {
 	writePlanNote(t, mgr, "cc-plan-new", "new-plan", "New Plan", plans.StatusDraft, freshAt)
 	writePlanNote(t, mgr, "cc-plan-done", "done-plan", "Done Plan", plans.StatusApproved, staleAt)
 
-	g := New(db, mgr, nil, nil, rec, Config{StalePlanDays: 14}, slog.Default())
+	g := New(db, mgr, nil, rec, Config{StalePlanDays: 14}, slog.Default())
 	g.now = func() time.Time { return now }
 
 	seen, err := loadSeen(ctx, db)
@@ -90,7 +90,7 @@ func TestStalePlanProposeAndApply(t *testing.T) {
 	require.Zero(t, n)
 
 	// StalePlanDays 0 disables the pass.
-	g0 := New(db, mgr, nil, nil, rec, Config{}, slog.Default())
+	g0 := New(db, mgr, nil, rec, Config{}, slog.Default())
 	g0.now = func() time.Time { return now }
 	n, err = g0.proposeStalePlans(ctx, seenKeys{})
 	require.NoError(t, err)
@@ -137,7 +137,7 @@ func TestStalePlanShipEvidence(t *testing.T) {
 	writePlanNoteBody(t, mgr, "cc-plan-idle", "idle-plan", "Reshape briefing injection order",
 		plans.StatusDraft, stampBody(hashC[:12], "Reshape briefing injection order"), staleAt)
 
-	g := New(db, mgr, nil, nil, events.NewRecorder(db), Config{StalePlanDays: 14}, slog.Default())
+	g := New(db, mgr, nil, events.NewRecorder(db), Config{StalePlanDays: 14}, slog.Default())
 	g.now = func() time.Time { return now }
 
 	seen, err := loadSeen(ctx, db)
@@ -202,7 +202,7 @@ func TestShipPlanApplyGuardsApprovedPlans(t *testing.T) {
 	now := time.Date(2026, 7, 12, 0, 0, 0, 0, time.UTC)
 	note := writePlanNote(t, mgr, "cc-plan-raced", "raced-plan", "Raced Plan", plans.StatusPresented, now.AddDate(0, 0, -20))
 
-	g := New(db, mgr, nil, nil, nil, Config{StalePlanDays: 14}, slog.Default())
+	g := New(db, mgr, nil, nil, Config{StalePlanDays: 14}, slog.Default())
 	g.now = func() time.Time { return now }
 	id, err := g.createProposal(ctx, store.ProposalShipPlan, "ship_plan:"+note.ID,
 		map[string]any{"id": note.ID}, seenKeys{})
@@ -229,7 +229,7 @@ func TestAbandonPlanApplyGuardsApprovedPlans(t *testing.T) {
 	now := time.Date(2026, 7, 12, 0, 0, 0, 0, time.UTC)
 	note := writePlanNote(t, mgr, "cc-plan-raced", "raced-plan", "Raced Plan", plans.StatusDraft, now.AddDate(0, 0, -20))
 
-	g := New(db, mgr, nil, nil, nil, Config{StalePlanDays: 14}, slog.Default())
+	g := New(db, mgr, nil, nil, Config{StalePlanDays: 14}, slog.Default())
 	g.now = func() time.Time { return now }
 	seen := seenKeys{}
 	n, err := g.proposeStalePlans(ctx, seen)

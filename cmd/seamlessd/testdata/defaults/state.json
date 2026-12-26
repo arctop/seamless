@@ -37,7 +37,7 @@
     "task.transition @example-open-beta": 2,
     "tool.call @": 6,
     "tool.call @example-confidential": 10,
-    "tool.call @example-open-alpha": 76,
+    "tool.call @example-open-alpha": 75,
     "tool.call @example-sealed": 6,
     "trial.recorded @example-open-alpha": 1
   },
@@ -199,7 +199,7 @@
     "console_unlocks": 0,
     "corpus_records": 0,
     "embeddings": 0,
-    "events": 178,
+    "events": 177,
     "fts": 22,
     "fts_config": 1,
     "fts_content": 22,

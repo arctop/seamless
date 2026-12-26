@@ -149,7 +149,6 @@ type Service struct {
 	db       *sql.DB
 	files    *files.Manager
 	embedder llm.Embedder // nil => dedup pass is skipped (no vectors to compare)
-	chat     llm.Chat     // Request and Split alone read it (request.go, split.go): goes with them
 	events   *events.Recorder
 	cfg      Config
 	logger   *slog.Logger
@@ -198,15 +197,14 @@ type TranscriptKeeper interface {
 func (s *Service) SetTranscripts(t TranscriptKeeper) { s.transcripts = t }
 
 // New builds a gardener Service. embedder may be nil, which skips the dedup
-// pass (no vectors to compare). No pass takes chat: it is what Request and
-// Split ask, is nil in every daemon, and goes with them. events may be nil
-// (proposal telemetry is then skipped).
-func New(db *sql.DB, mgr *files.Manager, embedder llm.Embedder, chat llm.Chat, rec *events.Recorder, cfg Config, logger *slog.Logger) *Service {
+// pass (no vectors to compare). events may be nil (proposal telemetry is then
+// skipped).
+func New(db *sql.DB, mgr *files.Manager, embedder llm.Embedder, rec *events.Recorder, cfg Config, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &Service{
-		db: db, files: mgr, embedder: embedder, chat: chat, events: rec,
+		db: db, files: mgr, embedder: embedder, events: rec,
 		cfg: cfg.withDefaults(), logger: logger, now: time.Now, firstDelay: initialDelay,
 	}
 }

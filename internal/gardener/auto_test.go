@@ -33,7 +33,7 @@ func aaFixture(t *testing.T, cfg Config) (*Service, *events.Recorder) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = mgr.Close() })
 	rec := events.NewRecorder(db)
-	g := New(db, mgr, nil, nil, rec, cfg, slog.Default())
+	g := New(db, mgr, nil, rec, cfg, slog.Default())
 	g.now = func() time.Time { return now }
 	recordMiss(t, rec, now.Add(-48*time.Hour), "S1", "example-ops", "zeta protocol handshake")
 	recordMiss(t, rec, now.Add(-24*time.Hour), "S2", "example-ops", "handshake zeta protocol")

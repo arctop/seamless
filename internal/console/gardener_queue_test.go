@@ -253,8 +253,7 @@ func TestGardenerGroupDismiss(t *testing.T) {
 // A plan batch dismisses as a unit, and every step lands in Recently decided as
 // its own undoable row.
 func TestGardenerGroupDismiss_PlanBatch(t *testing.T) {
-	ctx, db, mux := newConsoleForSplit(t, stubChat{out: splitConsoleJSON})
-	require.Equal(t, http.StatusSeeOther, postForm(mux, "/console/gardener/split", "source=example-app").Code)
+	ctx, db, mux := newConsoleForSplit(t)
 
 	rr := postForm(mux, "/console/gardener/group/dismiss", "plan=split-example-app")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -317,8 +316,7 @@ func TestGardenerUndo_ApplyDropsTheOpenedTask(t *testing.T) {
 // An applied split cannot be inverted, so its Recently-decided row offers no
 // undo button and the endpoint refuses even if called directly.
 func TestGardenerUndo_RefusedForAppliedSplit(t *testing.T) {
-	ctx, db, mux := newConsoleForSplit(t, stubChat{out: splitConsoleJSON})
-	require.Equal(t, http.StatusSeeOther, postForm(mux, "/console/gardener/split", "source=example-app").Code)
+	ctx, db, mux := newConsoleForSplit(t)
 	splits, err := store.PendingProposals(ctx, db, store.ProposalSplit)
 	require.NoError(t, err)
 	require.Len(t, splits, 1)

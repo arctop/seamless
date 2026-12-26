@@ -44,7 +44,7 @@ func TestReapStaleSessions_ALiveRepoLockKeepsTheSessionUntilItLapses(t *testing.
 	_, err = store.AcquireRepoLock(ctx, db, lockID, holder, 20*time.Minute, now)
 	require.NoError(t, err)
 
-	g := New(db, nil, nil, nil, rec, Config{}, slog.Default())
+	g := New(db, nil, nil, rec, Config{}, slog.Default())
 	g.now = func() time.Time { return now }
 	g.reapStaleSessions(ctx)
 	got, _, err := store.SessionByID(ctx, db, holder)

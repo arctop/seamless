@@ -543,25 +543,13 @@ func AllActiveMemories(ctx context.Context, db *sql.DB) ([]core.Memory, error) {
 	return mems, nil
 }
 
-// CompletedSessionsSince returns completed sessions with non-empty findings
-// updated on or after since, across all projects, newest first. It feeds the
-// gardener's monthly digest pass.
-func CompletedSessionsSince(ctx context.Context, db *sql.DB, since time.Time) ([]core.Session, error) {
-	rows, err := db.QueryContext(ctx, `SELECT `+sessionCols+`
-		FROM sessions
-		WHERE status = 'completed' AND findings <> '' AND updated_at >= ?
-		ORDER BY updated_at DESC, id DESC`, core.FormatTime(since.UTC()))
-	if err != nil {
-		return nil, fmt.Errorf("store.CompletedSessionsSince: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []core.Session
-	for rows.Next() {
-		s, err := scanSession(rows)
-		if err != nil {
-			return nil, fmt.Errorf("store.CompletedSessionsSince: %w", err)
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
-}
+// The payload keys that say a memory.written event took a tool-time rule off
+// its memory, each true when set. A hand edit of the file records no event.
+const (
+	// PayloadTriggersCleared marks a write that removed every trigger the
+	// memory had (memory_edit's triggers_clear).
+	PayloadTriggersCleared = "triggers_cleared"
+	// PayloadTriggerRemoved marks a write that removed the one trigger an
+	// add_trigger apply had added (the gardener's undo).
+	PayloadTriggerRemoved = "trigger_removed"
+)

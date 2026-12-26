@@ -25,7 +25,7 @@ func TestStartWait_DrainsOnCancel(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	g := New(db, nil, nil, nil, nil, Config{}, slog.Default())
+	g := New(db, nil, nil, nil, Config{}, slog.Default())
 	ctx, cancel := context.WithCancel(context.Background())
 	g.Start(ctx)
 	cancel()
@@ -45,7 +45,7 @@ func TestStartWait_DrainsOnCancel(t *testing.T) {
 // Wait on a service whose Start never ran must return immediately (the daemon
 // calls Wait unconditionally; the gardener may be disabled).
 func TestWait_NoStartIsNoOp(t *testing.T) {
-	g := New(nil, nil, nil, nil, nil, Config{}, slog.Default())
+	g := New(nil, nil, nil, nil, Config{}, slog.Default())
 	done := make(chan struct{})
 	go func() {
 		g.Wait()
@@ -85,7 +85,7 @@ func gdNewSchedule(t *testing.T, propose bool, first time.Duration, hook func(co
 		ID: sess, Name: "cc/quiet", ProjectSlug: "example-ops", Status: core.SessionActive,
 		CreatedAt: now.Add(-2 * time.Hour), UpdatedAt: now.Add(-2 * time.Hour),
 	}))
-	g := New(db, mgr, nil, nil, events.NewRecorder(db),
+	g := New(db, mgr, nil, events.NewRecorder(db),
 		Config{Propose: propose, StalenessDays: 90, Interval: time.Hour}, slog.Default())
 	g.firstDelay, g.beforePasses = first, hook
 	runCtx, cancel := context.WithCancel(ctx)
@@ -207,14 +207,14 @@ func TestRunNow_RefusesWhileAPassRuns(t *testing.T) {
 // RunNow refuses on a service whose schedule is not running: never started,
 // or stopped. Nothing would run the pass, and nothing is left queued.
 func TestRunNow_RefusesWithoutTheSchedule(t *testing.T) {
-	g := New(nil, nil, nil, nil, nil, Config{Propose: true}, slog.Default())
+	g := New(nil, nil, nil, nil, Config{Propose: true}, slog.Default())
 	require.ErrorIs(t, g.RunNow(context.Background()), ErrNotScheduled)
 	require.False(t, g.Status().Scheduled)
 
 	db, err := storetest.OpenFresh(t, filepath.Join(t.TempDir(), "seam.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	g = New(db, nil, nil, nil, nil, Config{Propose: true}, slog.Default())
+	g = New(db, nil, nil, nil, Config{Propose: true}, slog.Default())
 	ctx, cancel := context.WithCancel(context.Background())
 	g.Start(ctx)
 	require.True(t, g.Status().Scheduled)

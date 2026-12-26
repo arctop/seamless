@@ -34,7 +34,7 @@ func TestPreToolUse_AGardenerTriggerWarns(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	g := gardener.New(e.db, e.mgr, nil, nil, events.NewRecorder(e.db),
+	g := gardener.New(e.db, e.mgr, nil, events.NewRecorder(e.db),
 		gardener.Config{Features: config.Features{ToolRules: true}}, slog.Default())
 	_, err = g.Apply(gardener.WithActor(ctx, gardener.ByOwner), p.ID)
 	require.NoError(t, err)

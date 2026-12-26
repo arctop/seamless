@@ -170,7 +170,7 @@ func scanProject(rows *sql.Rows) (core.Project, error) {
 // The guard lives at the store call rather than at each caller -- unlike the
 // family writers, which are guarded in the console and the CLI so a split apply
 // cannot fail inside the store -- because SetProjectParent's only non-test
-// caller is that split apply, and gardener.Split already refuses a fenced source
+// caller is that split apply, and gardener.ProposeOps refuses a fenced source
 // with its own ErrIsolatedProject. The refusal is therefore unreachable on that
 // path and cannot regress it; if a future proposal ever did name a fenced slug,
 // gardener.Apply surfaces the error as a console flash, not a 500.

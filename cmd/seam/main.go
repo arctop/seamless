@@ -178,9 +178,9 @@ func dial(ctx context.Context) (*mcpclient.Client, config.Config, error) {
 // peer_auth socket when server_url names one). Tests aim it at a stand-in
 // daemon instead of loading a config file.
 func dialWith(ctx context.Context, cfg config.Config) (*mcpclient.Client, config.Config, error) {
-	// No whole-request deadline: a tool call may be LLM-backed (recall
-	// embeddings, gardener_request) and legitimately slow. The dial timeout
-	// inside httpClient is what makes a down daemon fail fast.
+	// No whole-request deadline: a tool call may wait on the embeddings
+	// provider (recall) and be legitimately slow. The dial timeout inside
+	// httpClient is what makes a down daemon fail fast.
 	hc, err := cfg.HTTPClient(0)
 	if err != nil {
 		return nil, cfg, err

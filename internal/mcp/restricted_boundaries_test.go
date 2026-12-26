@@ -2,7 +2,6 @@ package mcp_test
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
@@ -202,8 +201,8 @@ func TestRestricted_TaskRewriteLabeled(t *testing.T) {
 }
 
 // With no restricted account in play none of it applies: the owner's and a
-// no-peer_auth caller's shadowing write lands, gardener_request still reaches
-// the gardener, and the tool list reads the same either way.
+// no-peer_auth caller's shadowing write lands, gardener_propose files for both,
+// and the tool list reads the same either way.
 func TestRestricted_NoneOfItAppliesToOthers(t *testing.T) {
 	r := newKARig(t, kaOpts{})
 	list := func(cli *mcpclient.Client) string {
@@ -214,23 +213,20 @@ func TestRestricted_NoneOfItAppliesToOthers(t *testing.T) {
 		return string(raw)
 	}
 	require.Equal(t, list(r.owner), list(r.plain), "the owner's list is an install without peer_auth's")
-	for _, promise := range []string{"The natural-language entry point for REORGANIZING memory", "Plan a project SPLIT"} {
-		require.Contains(t, list(r.plain), promise)
-		require.NotContains(t, list(r.agent), promise)
-	}
+	promise := "File a reorganization of memory as exact operations"
+	require.Contains(t, list(r.plain), promise)
+	require.NotContains(t, list(r.agent), promise)
 	require.Contains(t, list(r.agent), "reorganizing memory is the owner's curation")
 
 	r.call(r.owner, "memory_write", map[string]any{"name": "deploy-rule", "kind": "constraint",
 		"description": "the rule", "body": "Rule.\n", "project": "global"})
-	for _, cli := range []*mcpclient.Client{r.owner, r.plain} {
+	for i, cli := range []*mcpclient.Client{r.owner, r.plain} {
 		out := r.write(cli, "deploy-rule", "gotcha", "A project's own.\n", nil)
 		require.Contains(t, out, "id")
 		r.call(cli, "memory_delete", map[string]any{"name": "deploy-rule", "project": kaOpen})
 
-		_, text := callErr(t, r.ctx, cli, "gardener_request", map[string]any{"request": "tidy", "project": kaOpen})
-		require.False(t, strings.Contains(text, "not open to account"), text)
+		filed := r.call(cli, "gardener_propose", map[string]any{"project": "global", "ops": []any{
+			map[string]any{"op": "rekind", "target": "deploy-rule", "kind": []string{"convention", "reference"}[i]}}})
+		require.EqualValues(t, 1, filed["total"], "the call reached the gardener")
 	}
-	r.chat.mu.Lock()
-	defer r.chat.mu.Unlock()
-	require.NotEmpty(t, r.chat.prompts, "the request reached the gardener")
 }

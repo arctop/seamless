@@ -20,7 +20,7 @@ import (
 func poID(n int) string { return fmt.Sprintf("01JTESTMEM%016d", n) }
 
 // poMem is one seeded memory: n numbers it (its id, and its place in the
-// newest-first candidate list an interpreter numbers from 1).
+// newest-first order).
 type poMem struct {
 	n       int
 	name    string
@@ -73,50 +73,34 @@ func poPayloads(t *testing.T, ctx context.Context, db *sql.DB) map[string]map[st
 	return out
 }
 
-// The fixtures of the two interpreters' own tests (request_test.go,
-// split_test.go), by scenario: the memories they seed, the model answer they
-// feed the interpreter, and the same operations as a caller files them.
+// poScenarios are the proposals gardener_request and gardener_split stored
+// (testdata/stored_request_proposals.json, by name: poStored), each with the
+// memories it was filed over and the same change as a caller files it.
 var poScenarios = []struct {
 	name     string
 	mems     []poMem
 	projects []string
-	// The interpreter's side: the model's answer, and the call that reads it.
-	answer string
-	old    func(ctx context.Context, g *Service) (RequestResult, error)
-	// The structured side.
-	in OpsInput
+	in       OpsInput
 }{
 	{
-		name:     "TestRequest_ReprojectMovesToExistingProject",
+		name:     "a move",
 		mems:     []poMem{{1, "ios-dfu", "example-app", core.KindRunbook}},
 		projects: []string{"example-ios"},
-		answer:   `{"ops":[{"op":"reproject","target":1,"to":"example-ios","reason":"iOS-specific"}]}`,
-		old: func(ctx context.Context, g *Service) (RequestResult, error) {
-			return g.Request(ctx, "the ios-dfu memory belongs in example-ios", RequestScope{AllProjects: true})
-		},
 		in: OpsInput{Request: "the ios-dfu memory belongs in example-ios", Ops: []Op{
 			{Op: "reproject", Target: poID(1), To: "example-ios", Reason: "iOS-specific"},
 		}},
 	},
 	{
-		name:   "TestRequest_RekindReclassifiesKind",
-		mems:   []poMem{{1, "wordmark-rule", "seamless", core.KindConstraint}},
-		answer: `{"ops":[{"op":"rekind","target":1,"kind":"convention","reason":"project-local branding fact"}]}`,
-		old: func(ctx context.Context, g *Service) (RequestResult, error) {
-			return g.Request(ctx, "the wordmark memory is a convention, not a constraint", RequestScope{AllProjects: true})
-		},
+		name: "a rekind",
+		mems: []poMem{{1, "wordmark-rule", "seamless", core.KindConstraint}},
 		in: OpsInput{Request: "the wordmark memory is a convention, not a constraint", Ops: []Op{
 			{Op: "rekind", Target: poID(1), Kind: "convention", Reason: "project-local branding fact"},
 		}},
 	},
 	{
-		name: "TestRequest_CreatesMergeAndArchive",
+		name: "a merge and an archive",
 		mems: []poMem{
 			{1, "keep-me", "", core.KindGotcha}, {2, "drop-me", "", core.KindGotcha}, {3, "stale-thing", "", core.KindReference},
-		},
-		answer: `{"ops":[{"op":"merge","keep":1,"drop":2},{"op":"archive","target":3,"reason":"obsolete"}]}`,
-		old: func(ctx context.Context, g *Service) (RequestResult, error) {
-			return g.Request(ctx, "keep-me and drop-me are duplicates; retire stale-thing", RequestScope{AllProjects: true})
 		},
 		in: OpsInput{Request: "keep-me and drop-me are duplicates; retire stale-thing", Ops: []Op{
 			{Op: "merge", Keep: poID(1), Drop: poID(2)},
@@ -124,15 +108,16 @@ var poScenarios = []struct {
 		}},
 	},
 	{
-		name: "TestRequest_CreatesConsolidate",
+		name: "an archive without a reason",
+		mems: []poMem{{1, "stale-thing", "", core.KindReference}},
+		in:   OpsInput{Request: "retire stale-thing", Ops: []Op{{Op: "archive", Target: poID(1)}}},
+	},
+	{
+		name: "a consolidate",
 		mems: []poMem{
 			{1, "keep-me", "", core.KindGotcha}, {2, "drop-me", "", core.KindGotcha}, {3, "stale-thing", "", core.KindReference},
 		},
-		answer: `{"ops":[{"op":"consolidate","name":"unified","kind":"runbook","description":"one flow","body":"# Unified\ncombined","sources":[1,2,3]}]}`,
-		old: func(ctx context.Context, g *Service) (RequestResult, error) {
-			return g.Request(ctx, "the three memories are really one -- consolidate them", RequestScope{AllProjects: true})
-		},
-		// The interpreter stamps its chat model on the body it wrote; a
+		// The interpreter stamped its chat model on the body it wrote; a
 		// caller's body carries the caller's.
 		in: OpsInput{Request: "the three memories are really one -- consolidate them", Model: "fake-chat", Ops: []Op{
 			{Op: "consolidate", Name: "unified", Kind: "runbook", Description: "one flow", Body: "# Unified\ncombined",
@@ -140,15 +125,12 @@ var poScenarios = []struct {
 		}},
 	},
 	{
-		name: "TestSplit_CreatesSetupAndReprojects",
+		name: "a split",
 		mems: []poMem{
 			{1, "ios-thing", "example-app", core.KindGotcha}, {2, "android-thing", "example-app", core.KindGotcha},
 			{3, "shared-thing", "example-app", core.KindReference},
 		},
-		answer: splitJSON,
-		old: func(ctx context.Context, g *Service) (RequestResult, error) {
-			return g.Split(ctx, "example-app", "split into ios and android, keep cross-platform shared")
-		},
+		projects: []string{"example-app"},
 		in: OpsInput{Request: "split into ios and android, keep cross-platform shared", Ops: []Op{{
 			Op: "split", Source: "example-app",
 			Children: []OpProject{{Slug: "example-ios", Label: "Example iOS"}, {Slug: "example-android", Label: "Example Android"}},
@@ -160,41 +142,49 @@ var poScenarios = []struct {
 			},
 		}}},
 	},
+	{
+		name:     "a split without a shared parent",
+		mems:     []poMem{{1, "ios-thing", "example-app", core.KindGotcha}},
+		projects: []string{"example-app"},
+		in: OpsInput{Ops: []Op{{
+			Op: "split", Source: "example-app",
+			Children:    []OpProject{{Slug: "example-ios"}, {Slug: "example-android", Label: "Example Android"}},
+			Assignments: []OpMove{{Memory: poID(1), To: "example-ios"}},
+		}}},
+	},
 }
 
-// What a model's answer made Request and Split file, ProposeOps files from
-// the operations themselves, with no chat client: the same kinds, the same
-// dedup keys, the same payloads, field for field.
-func TestProposeOps_FilesWhatTheInterpretersFile(t *testing.T) {
+// What gardener_request and gardener_split stored from a sentence, ProposeOps
+// files from the operations themselves: the same kinds, the same dedup keys,
+// the same payloads, field for field. So the apply paths, the console and the
+// proposals an earlier release left in a queue all read one shape.
+func TestProposeOps_FilesTheStoredShapes(t *testing.T) {
+	require.Len(t, poScenarios, len(poStored(t)), "every recorded shape has a scenario")
 	for _, tc := range poScenarios {
 		t.Run(tc.name, func(t *testing.T) {
-			seed := func(db *sql.DB, mgr *files.Manager) {
-				poSeed(t, mgr, tc.mems...)
-				for _, slug := range tc.projects {
-					_, err := store.EnsureProject(context.Background(), db, slug, slug)
-					require.NoError(t, err)
-				}
+			want := map[string]map[string]any{}
+			byKind := map[string]int{}
+			for _, p := range poStored(t)[tc.name] {
+				byKind[p.Kind]++
+				p.Payload["_kind"] = p.Kind
+				want[p.Payload["key"].(string)] = p.Payload
 			}
-
-			octx, odb, omgr, interpreter := newReorgGardener(t, tc.answer)
-			seed(odb, omgr)
-			old, err := tc.old(octx, interpreter)
-			require.NoError(t, err)
-			require.Empty(t, old.Skipped)
-			want := poPayloads(t, octx, odb)
 			require.NotEmpty(t, want)
 
-			ctx, db, mgr, g := newReorgGardener(t, "")
-			require.False(t, g.CanRequest(), "no chat client is configured")
-			seed(db, mgr)
+			ctx, db, mgr, g := newReorgGardener(t)
+			poSeed(t, mgr, tc.mems...)
+			for _, slug := range tc.projects {
+				_, err := store.EnsureProject(ctx, db, slug, slug)
+				require.NoError(t, err)
+			}
 			res, err := g.ProposeOps(ctx, tc.in)
 			require.NoError(t, err)
 			require.Empty(t, res.Skipped)
 
 			require.Equal(t, want, poPayloads(t, ctx, db), "the same proposals, payload for payload")
-			require.Equal(t, old.Total, res.Total)
-			require.Equal(t, old.ByKind, res.ByKind)
-			require.Len(t, res.Created, old.Total)
+			require.Equal(t, len(want), res.Total)
+			require.Equal(t, byKind, res.ByKind)
+			require.Len(t, res.Created, res.Total)
 
 			// Each one resolves to a project, so the agent surface shows it.
 			for key, p := range poProposals(t, ctx, db) {
@@ -210,7 +200,7 @@ func TestProposeOps_FilesWhatTheInterpretersFile(t *testing.T) {
 // three in example-app, and example-ios registered.
 func poAll(t *testing.T) (context.Context, *sql.DB, *files.Manager, *Service) {
 	t.Helper()
-	ctx, db, mgr, g := newReorgGardener(t, "")
+	ctx, db, mgr, g := newReorgGardener(t)
 	poSeed(t, mgr,
 		poMem{1, "keep-me", "", core.KindGotcha}, poMem{2, "drop-me", "", core.KindGotcha},
 		poMem{3, "stale-thing", "", core.KindReference},
@@ -652,10 +642,12 @@ func TestValidateSplitTargets_ABlankSlugIsNoProject(t *testing.T) {
 	require.Equal(t, splitTarget{}, shared)
 	require.Equal(t, map[string]bool{"example-ios": true, "example-android": true}, targets)
 
-	// Through the interpreter: "shared": {} is how its prompt says to omit one.
-	ctx, db, g := newSplitGardener(t, `{"children":[{"slug":"example-ios"},{"slug":"example-android"}],"shared":{},`+
-		`"assignments":[{"memory":1,"to":"example-ios"}]}`)
-	_, err = g.Split(ctx, "example-app", "")
+	// Through a call: a split that shares nothing records no parent and links
+	// no family.
+	ctx, db, _, g := poAll(t)
+	op := poSplit()
+	op.Shared, op.Assignments = OpProject{}, op.Assignments[:2]
+	_, err = g.ProposeOps(ctx, OpsInput{Ops: []Op{op}})
 	require.NoError(t, err)
 	setup, err := store.PendingProposals(ctx, db, store.ProposalSplit)
 	require.NoError(t, err)

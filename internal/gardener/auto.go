@@ -23,8 +23,10 @@ const (
 	// gardener's switches on Settings (by: console).
 	ActionSwitches      = "switches"
 	ActionSwitchesReset = "switches_reset"
-	// ActionRunNow, ActionRequest and ActionSplit: someone asked for a pass,
-	// for proposals in words, or for a split plan. Each only proposes.
+	// ActionRunNow: someone asked for a pass. It only proposes.
+	// ActionRequest and ActionSplit are recorded by nothing now: an earlier
+	// release's events, for proposals asked for in words and for a split
+	// planned from a sentence, still carry them.
 	ActionRunNow  = "run_now"
 	ActionRequest = "request"
 	ActionSplit   = "split"

@@ -55,7 +55,7 @@ func newMtEnv(t *testing.T) *mtEnv {
 	isolate(t, db, mtFin, core.IsolationConfidential)
 	e := &mtEnv{ctx: context.Background(), db: db, mgr: mgr, rec: events.NewRecorder(db),
 		now: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
-	e.g = New(db, mgr, nil, nil, e.rec, Config{Features: config.Features{ToolRules: true}}, slog.Default())
+	e.g = New(db, mgr, nil, e.rec, Config{Features: config.Features{ToolRules: true}}, slog.Default())
 	e.g.now = func() time.Time { return e.now }
 	return e
 }

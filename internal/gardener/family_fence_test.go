@@ -54,7 +54,7 @@ func TestFamilyFence_DedupPairsStayInOneUnit(t *testing.T) {
 	require.NoError(t, err)
 	storetest.FenceFamily(t, db, "example-co", core.IsolationConfidential, gfMembers)
 
-	g := New(db, mgr, fakeEmbedder{}, nil, events.NewRecorder(db), Config{DedupThreshold: 0.88}, slog.Default())
+	g := New(db, mgr, fakeEmbedder{}, events.NewRecorder(db), Config{DedupThreshold: 0.88}, slog.Default())
 	_, err = g.proposeMerges(ctx, seenKeys{})
 	require.NoError(t, err)
 	merges, err := store.PendingProposals(ctx, db, store.ProposalMerge)
@@ -69,57 +69,21 @@ func TestFamilyFence_DedupPairsStayInOneUnit(t *testing.T) {
 	require.Equal(t, []string{"app-copy|web-copy", "vault-copy-a|vault-copy-b"}, pairs)
 }
 
-// TestFamilyFence_SplitAndRequestStayInUnit is row 7c: a fenced family's
-// member, plain or compartment, does not split -- the children would stand
-// outside the family, and every move into one would be a release -- so its
-// children stay in the family by being attached first. A request scan reads
-// what its scope may read: a plain member's own memories and the global
-// scope's, never a compartment's, and the whole-machine scan none of the
-// family's.
-func TestFamilyFence_SplitAndRequestStayInUnit(t *testing.T) {
+// TestFamilyFence_AMemberDoesNotSplit is row 7c: a fenced family's member,
+// plain or compartment, does not split -- the children would stand outside the
+// family, and every move into one would be a release -- so its children stay
+// in the family by being attached first.
+func TestFamilyFence_AMemberDoesNotSplit(t *testing.T) {
 	for _, member := range []string{"example-co-app", "example-co-vault"} {
 		t.Run(member, func(t *testing.T) {
-			ctx, db, g := newSplitGardener(t, splitJSON)
+			ctx, db, _, g := poAll(t)
 			storetest.FenceFamily(t, db, "example-co", core.IsolationConfidential, gfMembers)
-			_, err := g.Split(ctx, member, "split into ios and android")
+			split := poSplit()
+			split.Source, split.Assignments = member, nil
+			_, err := g.ProposeOps(ctx, OpsInput{Ops: []Op{split}})
 			require.ErrorIs(t, err, ErrIsolatedProject)
 			require.Contains(t, err.Error(), member+" is a member of fenced family example-co")
-			all, err := store.PendingProposals(ctx, db, "")
-			require.NoError(t, err)
-			require.Empty(t, all, "a refused split plans nothing")
+			require.Empty(t, poProposals(t, ctx, db), "a refused split files nothing")
 		})
 	}
-
-	ctx, db, mgr, g := newReorgGardener(t, "")
-	now := time.Now().UTC()
-	writeMem(t, mgr, "a-global", "", "1", core.KindReference, now, "global body")
-	writeMem(t, mgr, "in-app", "example-co-app", "1", core.KindReference, now, "app body")
-	writeMem(t, mgr, "in-web", "example-co-web", "1", core.KindReference, now, "web body")
-	writeMem(t, mgr, "in-vault", "example-co-vault", "1", core.KindReference, now, "vault body")
-	storetest.FenceFamily(t, db, "example-co", core.IsolationConfidential, gfMembers)
-	names := func(scope RequestScope) []string {
-		mems, err := g.requestCandidates(ctx, scope)
-		require.NoError(t, err)
-		out := make([]string, 0, len(mems))
-		for _, m := range mems {
-			out = append(out, m.Name)
-		}
-		slices.Sort(out)
-		return out
-	}
-	require.Equal(t, []string{"a-global", "in-app"}, names(RequestScope{Project: "example-co-app"}))
-	require.Equal(t, []string{"a-global", "in-vault"}, names(RequestScope{Project: "example-co-vault"}))
-	require.Equal(t, []string{"a-global"}, names(RequestScope{AllProjects: true}))
-
-	// The destination half: a plain member's request proposes moves within
-	// its family (its sibling, its compartments), never out of it.
-	projects, err := store.ListProjects(ctx, db)
-	require.NoError(t, err)
-	writable, err := g.writableProjects(ctx, RequestScope{Project: "example-co-app"}, projects)
-	require.NoError(t, err)
-	var slugs []string
-	for _, p := range writable {
-		slugs = append(slugs, p.Slug)
-	}
-	require.ElementsMatch(t, []string{"example-co-app", "example-co-web", "example-co-vault"}, slugs)
 }

@@ -14,12 +14,11 @@ import (
 )
 
 // System draws no chat model: no part of that name, no part that speaks of
-// one, and nothing that points at the part that is gone. That holds with a
-// chat client behind the gardener too (a test's; the daemon builds none).
+// one, and nothing that points at the part that is gone, with a gardener and
+// without one.
 func TestSystemNochat_NoChatModelPart(t *testing.T) {
 	_, plain := newConsole(t)
-	_, _, withChat := newConsoleWithChat(t, `{"ops":[]}`)
-	for name, mux := range map[string]*http.ServeMux{"no gardener": plain, "a chat client": withChat} {
+	for name, mux := range map[string]*http.ServeMux{"no gardener": plain, "a gardener": gtConsole(t).mux} {
 		d := systemJSON(t, mux)
 		ids := map[string]bool{}
 		for _, p := range d.Parts {
@@ -47,8 +46,7 @@ func TestSystemNochat_NoChatModelPart(t *testing.T) {
 		}
 
 		// The provider is where vectors come from, and only that. With
-		// embeddings off it is off, whatever the gardener holds: a chat
-		// client no longer makes it "in use".
+		// embeddings off it is off.
 		provider := partByID(d, "provider")
 		require.Equal(t, "Where vectors come from.", provider.Role, name)
 		require.Contains(t, provider.What, "for embeddings, and for nothing else", name)

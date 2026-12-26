@@ -21,7 +21,6 @@ type scopeGate struct {
 	db     *sql.DB
 	caller string
 	read   map[string]bool
-	write  map[string]bool
 	pairs  map[string]bool
 }
 
@@ -29,7 +28,7 @@ type scopeGate struct {
 // scope: an unbound whole-machine pass sees everything except what a fenced
 // project keeps to itself).
 func newScopeGate(db *sql.DB, caller string) *scopeGate {
-	return &scopeGate{db: db, caller: caller, read: map[string]bool{}, write: map[string]bool{}, pairs: map[string]bool{}}
+	return &scopeGate{db: db, caller: caller, read: map[string]bool{}, pairs: map[string]bool{}}
 }
 
 // readable reports whether the pass may include project's knowledge.
@@ -42,22 +41,6 @@ func (g *scopeGate) readable(ctx context.Context, project string) (bool, error) 
 		return false, err
 	}
 	g.read[project] = ok
-	return ok, nil
-}
-
-// writable reports whether the pass may propose moving knowledge INTO project.
-// It is the reproject/split target test: inbound to a confidential project is
-// allowed (relocating knowledge into the fence is how it gets there), inbound to
-// a sealed one is not.
-func (g *scopeGate) writable(ctx context.Context, project string) (bool, error) {
-	if ok, done := g.write[project]; done {
-		return ok, nil
-	}
-	ok, err := store.CanWrite(ctx, g.db, g.caller, project)
-	if err != nil {
-		return false, err
-	}
-	g.write[project] = ok
 	return ok, nil
 }
 

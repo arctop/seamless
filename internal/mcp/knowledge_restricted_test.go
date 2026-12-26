@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -24,7 +23,6 @@ import (
 	"github.com/arctop/seamless/internal/events"
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/gardener"
-	"github.com/arctop/seamless/internal/llm"
 	mcpserver "github.com/arctop/seamless/internal/mcp"
 	"github.com/arctop/seamless/internal/retrieve"
 	"github.com/arctop/seamless/internal/screening"
@@ -51,24 +49,6 @@ const kaProposalMessage = "Proposed: a restricted account's constraint, conventi
 	"owner's promotion. Nothing in the corpus changed; the owner promotes or discards it (the console's Held " +
 	"screen, or `seam promote <id>`). Do not retry or rephrase it to get past the proposal."
 
-// kaChat is a gardener chat client that records each prompt and proposes
-// nothing.
-type kaChat struct {
-	mu      sync.Mutex
-	prompts []string
-}
-
-func (c *kaChat) Complete(_ context.Context, system, user string) (string, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.prompts = append(c.prompts, system+"\n"+user)
-	return `{"ops":[]}`, nil
-}
-
-func (c *kaChat) Model() string { return "example-chat" }
-
-var _ llm.Chat = (*kaChat)(nil)
-
 type kaOpts struct {
 	screening   bool // the screening feature on
 	noScreening bool // no screening service wired at all
@@ -84,7 +64,6 @@ type kaRig struct {
 	mgr      *files.Manager
 	dir      string
 	scr      *screening.Service
-	chat     *kaChat
 	agent    *mcpclient.Client
 	owner    *mcpclient.Client
 	ownerURL string
@@ -120,11 +99,11 @@ func newKARig(t *testing.T, o kaOpts) *kaRig {
 		})
 	require.NoError(t, err)
 
-	r := &kaRig{t: t, ctx: ctx, db: db, mgr: mgr, dir: dir, chat: &kaChat{}, policy: policy}
+	r := &kaRig{t: t, ctx: ctx, db: db, mgr: mgr, dir: dir, policy: policy}
 	rec := events.NewRecorder(db)
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	ret.SetBodyReader(mgr.Store())
-	garden := gardener.New(db, mgr, nil, r.chat, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	cfg := mcpserver.Config{
 		DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden, APIKey: testKey,
 		Features: config.Features{Research: true, Screening: o.screening},
@@ -761,9 +740,10 @@ func TestRestricted_CurationRefused(t *testing.T) {
 }
 
 // The gardener tool a restricted account keeps, the read, stays inside its
-// reach: a confidential project's proposals are not listed for it. The two
-// planners are the owner's curation, refused before anything is looked up: one
-// text whichever project is named, and no memory reaches the chat client.
+// reach: a confidential project's proposals are not listed for it. Filing
+// exact operations is the owner's curation, refused before any memory or
+// project it names is looked up, by id and by name alike: one text whichever
+// project is named.
 func TestRestricted_GardenerReadsStayFenced(t *testing.T) {
 	r := newKARig(t, kaOpts{})
 	seed := func(project, name string) core.Memory {
@@ -790,43 +770,27 @@ func TestRestricted_GardenerReadsStayFenced(t *testing.T) {
 	require.Contains(t, mustJSON(t, listed), "open-gotcha")
 	require.NotContains(t, mustJSON(t, listed), "conf-secret-gotcha")
 
-	for tool, argss := range map[string][]map[string]any{
-		"gardener_request": {
-			{"request": "archive stale ones", "project": kaOpen},
-			{"request": "archive stale ones", "project": kaConf},
-			{"request": "archive stale ones", "project": "example-nowhere"},
-			{"request": "archive stale ones", "project": "all"},
-		},
-		"gardener_split": {{"source": kaOpen}, {"source": kaConf}, {"source": "example-nowhere"}},
-		// Filing exact operations is the same curation: refused before any
-		// memory or project it names is looked up, by id and by name alike.
-		"gardener_propose": {
-			{"ops": []any{map[string]any{"op": "archive", "target": openMem.ID}}},
-			{"ops": []any{map[string]any{"op": "archive", "target": confMem.ID}}},
-			{"ops": []any{map[string]any{"op": "archive", "target": "open-gotcha"}}, "project": kaOpen},
-			{"ops": []any{map[string]any{"op": "archive", "target": "conf-secret-gotcha"}}, "project": kaConf},
-			{"ops": []any{map[string]any{"op": "archive", "target": "no-such-memory"}}, "project": "example-nowhere"},
-			{"ops": []any{map[string]any{"op": "reproject", "target": openMem.ID, "to": kaConf}}},
-			{"ops": []any{map[string]any{"op": "split", "source": kaConf,
-				"children": []any{map[string]any{"slug": "example-a"}, map[string]any{"slug": "example-b"}}}}},
-			{"ops": []any{map[string]any{"op": "no-such-op"}}},
-		},
-	} {
-		first := r.refused(r.agent, tool, argss[0])
-		require.Contains(t, first, "not open to account "+kaAccount, tool)
-		require.Contains(t, first, "gardener_proposals", tool)
-		require.Contains(t, first, "Gardener screen", tool)
-		for _, args := range argss[1:] {
-			require.Equal(t, first, r.refused(r.agent, tool, args), "%s %v answers alike", tool, args)
-		}
+	proposals := []map[string]any{
+		{"ops": []any{map[string]any{"op": "archive", "target": openMem.ID}}},
+		{"ops": []any{map[string]any{"op": "archive", "target": confMem.ID}}},
+		{"ops": []any{map[string]any{"op": "archive", "target": "open-gotcha"}}, "project": kaOpen},
+		{"ops": []any{map[string]any{"op": "archive", "target": "conf-secret-gotcha"}}, "project": kaConf},
+		{"ops": []any{map[string]any{"op": "archive", "target": "no-such-memory"}}, "project": "example-nowhere"},
+		{"ops": []any{map[string]any{"op": "reproject", "target": openMem.ID, "to": kaConf}}},
+		{"ops": []any{map[string]any{"op": "split", "source": kaConf,
+			"children": []any{map[string]any{"slug": "example-a"}, map[string]any{"slug": "example-b"}}}}},
+		{"ops": []any{map[string]any{"op": "no-such-op"}}},
+	}
+	first := r.refused(r.agent, "gardener_propose", proposals[0])
+	require.Contains(t, first, "not open to account "+kaAccount)
+	require.Contains(t, first, "gardener_proposals")
+	require.Contains(t, first, "Gardener screen")
+	for _, args := range proposals[1:] {
+		require.Equal(t, first, r.refused(r.agent, "gardener_propose", args), "%v answers alike", args)
 	}
 	pending, err := store.PendingProposals(r.ctx, r.db, "")
 	require.NoError(t, err)
 	require.Len(t, pending, 2, "the account filed nothing: only the two seeded proposals wait")
-	r.chat.mu.Lock()
-	prompts := slices.Clone(r.chat.prompts)
-	r.chat.mu.Unlock()
-	require.Empty(t, prompts, "a refused planner reads no memory")
 
 	// The owner, bound to the confidential project, reads both proposals: what
 	// kept one from the account above is its reach, not the queue. (Last, so no

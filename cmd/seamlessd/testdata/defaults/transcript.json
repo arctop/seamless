@@ -2573,12 +2573,10 @@
     "request": {
       "request": "tidy the example cache memories"
     },
-    "result": [
-      {
-        "text": "gardener_request: gardener: Seamless runs no chat model, so a request in words is not read: file the change as exact operations (merge, archive, reproject, rekind, consolidate, split) with gardener_propose"
-      }
-    ],
-    "step": "101-refuse-gardener-request-no-llm",
+    "result": {
+      "rpc_error": "invalid params: tool 'gardener_request' not found: tool not found"
+    },
+    "step": "101-refuse-retired-gardener-request",
     "surface": "mcp gardener_request"
   },
   {

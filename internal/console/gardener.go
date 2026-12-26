@@ -631,7 +631,7 @@ type planGroup struct {
 	Targets   []projectOpt   `json:"targets"`
 }
 
-// projectOpt is one entry in the request-scope selector.
+// projectOpt is one project a split or a move names.
 type projectOpt struct {
 	Slug  string `json:"slug"`
 	Label string `json:"label"`
@@ -646,12 +646,8 @@ type gardenerData struct {
 	RequestedCount  int            `json:"requestedCount"`
 	BackgroundCount int            `json:"backgroundCount"`
 	CanAct          bool           `json:"-"`
-	CanRequest      bool           `json:"canRequest"` // an LLM chat client is configured
-	Projects        []projectOpt   `json:"projects,omitempty"`
-	Scope           string         `json:"scope,omitempty"`    // selected request scope (project slug)
-	SplitReq        string         `json:"splitReq,omitempty"` // split request awaiting a source project (renders the picker follow-up)
-	Notice          string         `json:"notice,omitempty"`   // positive flash
-	Error           string         `json:"error,omitempty"`    // failure flash
+	Notice          string         `json:"notice,omitempty"` // positive flash
+	Error           string         `json:"error,omitempty"`  // failure flash
 
 	// Status is the status line: background passes, last and next.
 	Status *gardenerStatusView `json:"status,omitempty"`
@@ -745,10 +741,6 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 		BackgroundCount: len(all) - requested,
 		TotalPending:    len(all),
 		CanAct:          s.cfg.Gardener != nil,
-		CanRequest:      s.cfg.Gardener != nil && s.cfg.Gardener.CanRequest(),
-		Projects:        s.projectOptions(ctx),
-		Scope:           r.URL.Query().Get("project"),
-		SplitReq:        r.URL.Query().Get("split"),
 		Notice:          r.URL.Query().Get("notice"),
 		Error:           r.URL.Query().Get("error"),
 		QS:              gardenerQS(typeFilter, srcFilter),
@@ -1490,25 +1482,6 @@ func planTargets(cards []proposalCard) []projectOpt {
 		}
 		seen[c.Reproject.To] = true
 		out = append(out, projectOpt{Slug: c.Reproject.To, Label: c.Reproject.To})
-	}
-	return out
-}
-
-// projectOptions lists projects for the request-scope selector, best-effort: a
-// query error yields no options rather than failing the page.
-func (s *Service) projectOptions(ctx context.Context) []projectOpt {
-	projs, err := store.ListProjects(ctx, s.db(ctx))
-	if err != nil {
-		s.logger.Warn("console: list projects", "error", err)
-		return nil
-	}
-	out := make([]projectOpt, 0, len(projs))
-	for _, p := range projs {
-		label := p.Name
-		if label == "" {
-			label = p.Slug
-		}
-		out = append(out, projectOpt{Slug: p.Slug, Label: label})
 	}
 	return out
 }
@@ -2609,90 +2582,6 @@ func (s *Service) nextSelection(r *http.Request) string {
 		return ""
 	}
 	return next
-}
-
-// gardenerRequest interprets a natural-language maintenance request into pending
-// proposals and redirects back to the page, flashing the outcome. The request
-// never mutates a memory -- it only ever creates proposals for review.
-func (s *Service) gardenerRequest(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Gardener == nil {
-		s.serverError(w, r, errNoGardener)
-		return
-	}
-	text := strings.TrimSpace(r.PostFormValue("request"))
-	if text == "" {
-		redirectFlash(w, r, "enter a request")
-		return
-	}
-	// The scope select offers "All projects" as its empty option, so an empty
-	// project here is a choice the owner made from a closed list, not an absent
-	// argument -- the console has no session to infer from and nothing to be
-	// ambiguous about. Saying so explicitly is what lets the gardener stop reading
-	// "" as "everything", which on the agent surface was a silent whole-machine
-	// scan rather than a deliberate one.
-	scope := gardener.RequestScope{Project: r.PostFormValue("project")}
-	scope.AllProjects = scope.Project == ""
-
-	res, err := s.cfg.Gardener.Request(deciding(r), text, scope)
-	if err != nil {
-		s.logger.Warn("console: gardener request", "error", err)
-		redirectFlash(w, r, err.Error())
-		return
-	}
-	// A recognized split of a known project chains straight into split planning:
-	// both steps only ever create reviewable proposals, so there is nothing to
-	// confirm in between and no reason to make the owner retype the request.
-	if res.SplitSource != "" {
-		sres, err := s.cfg.Gardener.Split(deciding(r), res.SplitSource, text)
-		if err != nil {
-			s.logger.Warn("console: gardener request split", "source", res.SplitSource, "error", err)
-			redirectFlash(w, r, err.Error())
-			return
-		}
-		if sres.Total == 0 {
-			redirectNotice(w, r, fmt.Sprintf("Recognized a split of %s, but no proposals matched; try naming the child projects.", res.SplitSource))
-			return
-		}
-		redirectNotice(w, r, fmt.Sprintf("Recognized a split of %s: %d proposal(s) below.", res.SplitSource, sres.Total))
-		return
-	}
-	// Split intent without a known source: bounce the request text back so the
-	// page renders the inline project picker follow-up under the ask box.
-	if res.SplitIntent {
-		http.Redirect(w, r, "/console/gardener?split="+url.QueryEscape(text), http.StatusSeeOther)
-		return
-	}
-	if res.Total == 0 {
-		redirectNotice(w, r, "No proposals matched that request; try rephrasing.")
-		return
-	}
-	redirectNotice(w, r, fmt.Sprintf("Generated %d proposal(s); review them below.", res.Total))
-}
-
-// gardenerSplit interprets a project-split request into a plan batch of pending
-// proposals (one split setup + one reproject per memory) and redirects back with
-// the outcome. Like every request it only ever creates proposals.
-func (s *Service) gardenerSplit(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Gardener == nil {
-		s.serverError(w, r, errNoGardener)
-		return
-	}
-	source := strings.TrimSpace(r.PostFormValue("source"))
-	if source == "" {
-		redirectFlash(w, r, "choose a project to split")
-		return
-	}
-	res, err := s.cfg.Gardener.Split(deciding(r), source, r.PostFormValue("instruction"))
-	if err != nil {
-		s.logger.Warn("console: gardener split", "source", source, "error", err)
-		redirectFlash(w, r, err.Error())
-		return
-	}
-	if res.Total == 0 {
-		redirectNotice(w, r, "No split proposals matched; try naming the child projects.")
-		return
-	}
-	redirectNotice(w, r, fmt.Sprintf("Planned split of %s: %d proposal(s) below.", source, res.Total))
 }
 
 // gardenerRetarget rewrites a pending reproject proposal's destination project

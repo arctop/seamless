@@ -66,7 +66,7 @@ func newServerFiles(t *testing.T, tune func(*mcpserver.Config)) (string, *sql.DB
 
 	ret := retrieve.New(db, nil, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	cfg := mcpserver.Config{
 		DB: db, Files: mgr, Retrieve: ret, Events: rec, Gardener: garden, APIKey: testKey,
 		// The shared fixture stands in for an instance with every optional feature

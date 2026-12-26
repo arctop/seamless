@@ -202,7 +202,7 @@ func cmNewDaemon(t *testing.T, owner access.Account, restricted *access.Account,
 	ret := retrieve.New(db, nil, config.Defaults().Budgets, nil)
 	ret.SetBodyReader(mgr.Store())
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.Config{}, nil)
+	garden := gardener.New(db, mgr, nil, rec, gardener.Config{}, nil)
 	// The Diary is on, so the crawl sweeps its days under every principal: a
 	// day of work in a locked project must show none of it.
 	feats := config.Features{Research: true, Screening: true, Diary: true}

@@ -52,7 +52,7 @@ func TestRecordTabExpiries_OncePerUnrevokedEnd(t *testing.T) {
 		return evs
 	}
 	at := func(rec *events.Recorder, when time.Time) {
-		g := New(db, nil, nil, nil, rec, Config{}, slog.Default())
+		g := New(db, nil, nil, rec, Config{}, slog.Default())
 		g.now = func() time.Time { return when }
 		g.recordTabExpiries(ctx)
 	}

@@ -27,29 +27,7 @@ import (
 	"github.com/arctop/seamless/internal/store/storetest"
 )
 
-// stubChat is a canned llm.Chat: it returns a fixed completion regardless of the
-// prompt, so the console can exercise the natural-language request path.
-type stubChat struct{ out string }
-
-func (c stubChat) Model() string                                            { return "stub-chat" }
-func (c stubChat) Complete(context.Context, string, string) (string, error) { return c.out, nil }
-
-// seqChat is an llm.Chat returning one canned completion per call in order (the
-// last one repeats), so a flow chaining two interpretations -- a request that
-// routes into a split plan -- can stub both.
-type seqChat struct {
-	outs []string
-	n    int
-}
-
-func (c *seqChat) Model() string { return "stub-chat-seq" }
-func (c *seqChat) Complete(context.Context, string, string) (string, error) {
-	out := c.outs[min(c.n, len(c.outs)-1)]
-	c.n++
-	return out, nil
-}
-
-// newConsoleWithGardener wires a real gardener (no embedder/chat) so apply/dismiss
+// newConsoleWithGardener wires a real gardener (no embedder) so apply/dismiss
 // round-trip through the proposal store and files.
 func newConsoleWithGardener(t *testing.T) (context.Context, *sql.DB, *files.Manager, *http.ServeMux) {
 	t.Helper()
@@ -62,7 +40,7 @@ func newConsoleWithGardener(t *testing.T) (context.Context, *sql.DB, *files.Mana
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = mgr.Close() })
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, nil, rec, gardener.FromConfig(config.Gardener{}), slog.Default())
+	garden := gardener.New(db, mgr, nil, rec, gardener.FromConfig(config.Gardener{}), slog.Default())
 
 	svc, err := New(Config{DB: db, Files: mgr, Gardener: garden, Events: rec, DataDir: dataDir, APIKey: testKey, Level: "advanced"})
 	require.NoError(t, err)
@@ -291,45 +269,6 @@ func TestGardenerPage_RekindCardAndApply(t *testing.T) {
 	require.Equal(t, core.KindConvention, mem.Kind, "apply reclassified the memory in place")
 }
 
-// newConsoleWithChat wires a chat-backed gardener and seeds two active global
-// memories in a known newest-first order ([1] keep-me, [2] drop-me), so the
-// natural-language request path has candidates to reference.
-func newConsoleWithChat(t *testing.T, chatOut string) (context.Context, *sql.DB, *http.ServeMux) {
-	t.Helper()
-	ctx := context.Background()
-	dir := t.TempDir()
-	db, err := storetest.OpenFresh(t, filepath.Join(dir, "seam.db"))
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	dataDir := filepath.Join(dir, "data")
-	mgr, err := files.NewManager(dataDir, db, slog.Default())
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = mgr.Close() })
-
-	now := time.Now().UTC()
-	writeConsoleMem(t, mgr, "keep-me", now)
-	writeConsoleMem(t, mgr, "drop-me", now.Add(-time.Hour))
-
-	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, stubChat{out: chatOut}, rec, gardener.FromConfig(config.Gardener{}), slog.Default())
-	svc, err := New(Config{DB: db, Files: mgr, Gardener: garden, Events: rec, DataDir: dataDir, APIKey: testKey, Level: "advanced"})
-	require.NoError(t, err)
-	mux := http.NewServeMux()
-	svc.Register(mux)
-	return ctx, db, mux
-}
-
-func writeConsoleMem(t *testing.T, mgr *files.Manager, name string, updated time.Time) {
-	t.Helper()
-	id, err := core.NewID()
-	require.NoError(t, err)
-	_, err = mgr.WriteMemory(context.Background(), core.Memory{
-		ID: id, Kind: core.KindGotcha, Name: name, Description: name + " description",
-		Body: "body", Created: updated, Updated: updated, ValidFrom: updated,
-	})
-	require.NoError(t, err)
-}
-
 func postForm(mux *http.ServeMux, path, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+testKey)
@@ -337,31 +276,11 @@ func postForm(mux *http.ServeMux, path, body string) *httptest.ResponseRecorder 
 	return do(mux, req)
 }
 
-func TestGardenerRequest_CreatesProposals(t *testing.T) {
-	ctx, db, mux := newConsoleWithChat(t, `{"ops":[{"op":"merge","keep":1,"drop":2}]}`)
-
-	rr := postForm(mux, "/console/gardener/request", "request=keep-me+and+drop-me+are+duplicates&project=")
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/gardener?notice="),
-		"a successful request redirects with a positive notice, got %q", rr.Header().Get("Location"))
-
-	merges, err := store.PendingProposals(ctx, db, store.ProposalMerge)
-	require.NoError(t, err)
-	require.Len(t, merges, 1)
-	require.Equal(t, "request", merges[0].Payload["source"], "request-originated proposals are tagged for the UI chip")
-}
-
-func TestGardenerRequest_UnavailableWithoutChat(t *testing.T) {
-	_, _, _, mux := newConsoleWithGardener(t) // gardener without a chat client
-	var data gardenerData
-	getJSON(t, mux, "/console/gardener?format=json", &data)
-	require.False(t, data.CanRequest, "the request box is gated off when no chat client is configured")
-}
-
-// newConsoleForSplit wires a chat-backed console and seeds two active memories in
-// project "example-app" ([1] ios-thing, [2] shared-thing), so the split path has
-// something to classify.
-func newConsoleForSplit(t *testing.T, chat llm.Chat) (context.Context, *sql.DB, *http.ServeMux) {
+// newConsoleForSplit wires a console, seeds two active memories in project
+// "example-app" (ios-thing, shared-thing) and files the split an agent files
+// through gardener_propose: the setup, and one move per memory. So the plan
+// group has a batch to draw and to decide.
+func newConsoleForSplit(t *testing.T) (context.Context, *sql.DB, *http.ServeMux) {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -374,13 +293,23 @@ func newConsoleForSplit(t *testing.T, chat llm.Chat) (context.Context, *sql.DB, 
 	t.Cleanup(func() { _ = mgr.Close() })
 
 	now := time.Now().UTC()
-	writeProjectMem(t, mgr, "ios-thing", "example-app", now)
-	writeProjectMem(t, mgr, "shared-thing", "example-app", now.Add(-time.Hour))
+	ios := writeProjectMem(t, mgr, "ios-thing", "example-app", now)
+	shared := writeProjectMem(t, mgr, "shared-thing", "example-app", now.Add(-time.Hour))
 	_, err = store.EnsureProject(ctx, db, "example-app", "Example App")
 	require.NoError(t, err)
 
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, nil, chat, rec, gardener.FromConfig(config.Gardener{}), slog.Default())
+	garden := gardener.New(db, mgr, nil, rec, gardener.FromConfig(config.Gardener{}), slog.Default())
+	filed, err := garden.ProposeOps(ctx, gardener.OpsInput{Request: "split into ios and android", Ops: []gardener.Op{{
+		Op: store.ProposalSplit, Source: "example-app",
+		Children: []gardener.OpProject{{Slug: "example-ios", Label: "Example iOS"}, {Slug: "example-android", Label: "Example Android"}},
+		Shared:   gardener.OpProject{Slug: "example-mobile-apps", Label: "Example Mobile"},
+		Assignments: []gardener.OpMove{
+			{Memory: ios, To: "example-ios"}, {Memory: shared, To: "example-mobile-apps"},
+		},
+	}}})
+	require.NoError(t, err)
+	require.Equal(t, 3, filed.Total)
 	svc, err := New(Config{DB: db, Files: mgr, Gardener: garden, Events: rec, DataDir: dataDir, APIKey: testKey, Level: "advanced"})
 	require.NoError(t, err)
 	mux := http.NewServeMux()
@@ -388,7 +317,7 @@ func newConsoleForSplit(t *testing.T, chat llm.Chat) (context.Context, *sql.DB, 
 	return ctx, db, mux
 }
 
-func writeProjectMem(t *testing.T, mgr *files.Manager, name, project string, updated time.Time) {
+func writeProjectMem(t *testing.T, mgr *files.Manager, name, project string, updated time.Time) string {
 	t.Helper()
 	id, err := core.NewID()
 	require.NoError(t, err)
@@ -397,19 +326,11 @@ func writeProjectMem(t *testing.T, mgr *files.Manager, name, project string, upd
 		Project: project, Body: "body", Created: updated, Updated: updated, ValidFrom: updated,
 	})
 	require.NoError(t, err)
+	return id
 }
 
-const splitConsoleJSON = `{"children":[{"slug":"example-ios","label":"Example iOS"},{"slug":"example-android","label":"Example Android"}],` +
-	`"shared":{"slug":"example-mobile-apps","label":"Example Mobile"},` +
-	`"assignments":[{"memory":1,"to":"example-ios"},{"memory":2,"to":"example-mobile-apps"}]}`
-
-func TestGardenerSplit_CreatesPlanGroup(t *testing.T) {
-	ctx, db, mux := newConsoleForSplit(t, stubChat{out: splitConsoleJSON})
-
-	rr := postForm(mux, "/console/gardener/split", "source=example-app&instruction=split+into+ios+and+android")
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/gardener?notice="),
-		"a successful split redirects with a positive notice, got %q", rr.Header().Get("Location"))
+func TestGardenerSplit_DrawsAPlanGroup(t *testing.T) {
+	ctx, db, mux := newConsoleForSplit(t)
 
 	splits, err := store.PendingProposals(ctx, db, store.ProposalSplit)
 	require.NoError(t, err)
@@ -444,52 +365,8 @@ func TestGardenerSplit_CreatesPlanGroup(t *testing.T) {
 	require.Contains(t, do(mux, rep).Body.String(), `class="gardener-retarget"`)
 }
 
-// A request recognized as a split of a known project chains straight into split
-// planning: one POST, the plan batch lands, no second form.
-func TestGardenerRequest_SplitRecognized_PlansInline(t *testing.T) {
-	ctx, db, mux := newConsoleForSplit(t, &seqChat{outs: []string{
-		`{"split":{"source":"example-app","instruction":"split into ios and android"}}`,
-		splitConsoleJSON,
-	}})
-
-	rr := postForm(mux, "/console/gardener/request", "request=split+example-app+into+ios+and+android&project=")
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.True(t, strings.HasPrefix(rr.Header().Get("Location"), "/console/gardener?notice="),
-		"a chained split redirects with a positive notice, got %q", rr.Header().Get("Location"))
-
-	splits, err := store.PendingProposals(ctx, db, store.ProposalSplit)
-	require.NoError(t, err)
-	require.Len(t, splits, 1, "the split setup was planned from the general request")
-	reps, err := store.PendingProposals(ctx, db, store.ProposalReproject)
-	require.NoError(t, err)
-	require.Len(t, reps, 2)
-}
-
-// Split intent without a known source bounces the request text back. The page
-// drew a project picker under the ask box for it; with the ask box gone it
-// draws none (the route stays until gardener_request goes).
-func TestGardenerRequest_SplitIntentNoSource_ShowsPicker(t *testing.T) {
-	_, _, mux := newConsoleForSplit(t, stubChat{out: `{"split":{"source":""}}`})
-
-	rr := postForm(mux, "/console/gardener/request", "request=split+my+app+into+ios+and+android&project=")
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	loc := rr.Header().Get("Location")
-	require.Equal(t, "/console/gardener?split="+url.QueryEscape("split my app into ios and android"), loc)
-
-	var data gardenerData
-	getJSON(t, mux, loc+"&format=json", &data)
-	require.Equal(t, "split my app into ios and android", data.SplitReq)
-
-	req := httptest.NewRequest(http.MethodGet, loc, nil)
-	req.Header.Set("Authorization", "Bearer "+testKey)
-	body := do(mux, req).Body.String()
-	require.NotContains(t, body, `id="split-form"`, "no picker follow-up form")
-	require.NotContains(t, body, "Which project should be split")
-}
-
 func TestGardenerRetarget_ChangesTarget(t *testing.T) {
-	ctx, db, mux := newConsoleForSplit(t, stubChat{out: splitConsoleJSON})
-	require.Equal(t, http.StatusSeeOther, postForm(mux, "/console/gardener/split", "source=example-app").Code)
+	ctx, db, mux := newConsoleForSplit(t)
 
 	reps, err := store.PendingProposals(ctx, db, store.ProposalReproject)
 	require.NoError(t, err)
@@ -506,8 +383,7 @@ func TestGardenerRetarget_ChangesTarget(t *testing.T) {
 }
 
 func TestGardenerApplyPlan_AppliesSetupThenMoves(t *testing.T) {
-	ctx, db, mux := newConsoleForSplit(t, stubChat{out: splitConsoleJSON})
-	require.Equal(t, http.StatusSeeOther, postForm(mux, "/console/gardener/split", "source=example-app").Code)
+	ctx, db, mux := newConsoleForSplit(t)
 
 	rr := postForm(mux, "/console/gardener/plan/split-example-app/apply", "")
 	require.Equal(t, http.StatusSeeOther, rr.Code)
@@ -571,7 +447,7 @@ func gdConsole(t *testing.T, cfg gardener.Config, embedder llm.Embedder, start b
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = mgr.Close() })
 	rec := events.NewRecorder(db)
-	garden := gardener.New(db, mgr, embedder, nil, rec, cfg, slog.Default())
+	garden := gardener.New(db, mgr, embedder, rec, cfg, slog.Default())
 	if start {
 		runCtx, cancel := context.WithCancel(context.Background())
 		garden.Start(runCtx)
