@@ -364,7 +364,8 @@ func TestType_RetrievalSaysANumberOnce(t *testing.T) {
 		})
 		require.NoError(t, err)
 	}
-	page := getPage(t, mux, "/console/retrieval")
+	ledgerSessionAt(t, db, "type-reader", "example-ops", time.Now().UTC())
+	page := getPage(t, mux, "/console/gardener?charts=1")
 	at, end := strings.Index(page, `class="retrieval-instrument"`), strings.Index(page, `id="retrieval-pattern-title"`)
 	require.True(t, at > 0 && end > at)
 	require.Equal(t, 1, strings.Count(page[:at], "<strong>37</strong>"), "the title's count")
@@ -372,7 +373,7 @@ func TestType_RetrievalSaysANumberOnce(t *testing.T) {
 	require.Equal(t, 1, strings.Count(path, "<strong>37</strong>"), "the delivery path's first step")
 	require.Equal(t, 1, strings.Count(path, "<strong>1</strong>")-strings.Count(path, "<h3>Distinct memories</h3>"), "the sessions, once")
 	require.Equal(t, 1, strings.Count(path, "<strong>100%</strong>"), "the share, in the ring")
-	require.Contains(t, path, "1 of 1 active memories reached an agent")
+	require.Contains(t, path, "of 1 active memories")
 }
 
 // A page's title is 32px, and 22px on a phone, whatever the page.

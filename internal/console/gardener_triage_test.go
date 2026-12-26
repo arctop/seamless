@@ -763,10 +763,14 @@ func TestGtQueue_ComesFirst(t *testing.T) {
 	require.NotEqual(t, -1, queue)
 	require.Contains(t, body[head:headEnd], `id="gardener-contract"`, "the contract rides in the head's one line")
 	between := body[headEnd:queue]
-	for _, block := range []string{"<form", "<article", "<section", "<textarea", "<details"} {
-		require.NotContains(t, between, block, "nothing sits between the head and the queue")
+	for _, block := range []string{"<form", "<article", "<textarea", "<details"} {
+		require.NotContains(t, between, block, "nothing but the ledger sits between the head and the queue")
 	}
-	// This fixture's suggestions are off, which is the one thing said there.
-	require.Equal(t, 1, strings.Count(between, "<p "))
+	require.Equal(t, 1, strings.Count(between, "<section"), "the ledger, the head's table of causes (ledger.go), and no other block")
+	require.Contains(t, between, `<section class="lg" id="ledger"`)
+	// This fixture's suggestions are off, which is the one thing said there
+	// beside the ledger's own two lines.
+	ledgerAt := strings.Index(between, `<section class="lg" id="ledger"`)
+	require.Equal(t, 1, strings.Count(between[:ledgerAt], "<p "))
 	require.Contains(t, between, `<p class="gst-note">gardener.enabled is false`)
 }

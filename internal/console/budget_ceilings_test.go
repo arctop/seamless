@@ -112,7 +112,7 @@ var budgetPages = []budgetPage{
 	{"memories", "/console/memories", 75_113, 970, 89_044, 1_138},
 	{"notes", "/console/notes", 64_218, 888, 79_861, 1_083},
 	{"search", "/console/search?q=deploy", 35_171, 481, 143_631, 2_050},
-	{"retrieval", "/console/retrieval", 55_465, 874, 151_210, 2_328},
+	{"Review with Retrieval's charts", "/console/gardener?charts=1", 55_465, 874, 151_210, 2_328},
 	{"gardener", "/console/gardener", 30_634, 419, 30_636, 419},
 	{"mishaps", "/console/mishaps", 49_749, 782, 217_050, 3_379},
 	{"diary", "/console/diary?day={day}", 104_064, 1_503, 158_476, 2_341},

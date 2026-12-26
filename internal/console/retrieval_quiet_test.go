@@ -13,7 +13,7 @@ import (
 // now: no hero mark, no green tile, no green border.
 func TestRetrievalQuiet_NoDeadWeightIsNoHeroCheck(t *testing.T) {
 	_, mux := newConsole(t)
-	body := getHTMLBody(t, mux, "/console/retrieval")
+	body := getHTMLBody(t, mux, "/console/gardener?charts=1")
 
 	at := strings.Index(body, `<article class="retrieval-panel retrieval-deadweight-panel quiet">`)
 	require.NotEqual(t, -1, at, "the panel with nothing in it is the quiet one")

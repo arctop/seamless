@@ -678,6 +678,8 @@ type gardenerData struct {
 	// nothing offers the Held screen (reviewHeldFor).
 	Review []reviewGroup `json:"-"`
 	Held   *reviewHeld   `json:"-"`
+	// Ledger is the head: the causes, each a count and a decision (ledger.go).
+	Ledger *ledgerView `json:"-"`
 	// feats is the features as this request read them, once, for the two
 	// parts that depend on one (the unruled line, the held writes).
 	feats  config.Features
@@ -727,7 +729,8 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 	}
 
 	visible := filterCards(all, typeFilter, srcFilter)
-	groups, sections, review := buildQueue(visible, gardenerQS(typeFilter, srcFilter))
+	qs := ledgerQS(gardenerQS(typeFilter, srcFilter), r)
+	groups, sections, review := buildQueue(visible, qs)
 	// The head counts the queue, whatever the filters show of it: under a
 	// source with nothing in it it read "0 pending, 0 background" while every
 	// proposal waited. The rail's sections count what is shown.
@@ -758,7 +761,7 @@ func (s *Service) gardenerPageData(w http.ResponseWriter, r *http.Request) (data
 		CanAct:          s.cfg.Gardener != nil,
 		Notice:          r.URL.Query().Get("notice"),
 		Error:           r.URL.Query().Get("error"),
-		QS:              gardenerQS(typeFilter, srcFilter),
+		QS:              qs,
 	}, all, true
 }
 
@@ -795,13 +798,14 @@ func (s *Service) unruledMemories(ctx context.Context, feats config.Features) *u
 }
 
 func (s *Service) gardenerPage(w http.ResponseWriter, r *http.Request) {
-	data, _, ok := s.gardenerPageData(w, r)
+	data, all, ok := s.gardenerPageData(w, r)
 	if !ok {
 		return
 	}
 	// The HTML inbox opens the top of the queue, like every library screen; the
 	// client pins the resulting id into the URL so Back works through triage.
 	if !wantsJSON(r) {
+		data.Ledger = s.ledgerWithCharts(r, all, data.Review)
 		if first := firstRow(data); first != nil {
 			first.Selected = true
 			first.Level = s.consoleLevel(r.Context()).Level
@@ -869,6 +873,7 @@ func (s *Service) gardenerDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Held = held
+	data.Ledger = s.ledgerWithCharts(r, all, data.Review)
 	data.Selected = card
 	s.render(w, r, "gardener", pageData{Title: "Proposal " + card.Label, Active: "gardener", Data: data})
 }

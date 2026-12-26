@@ -205,6 +205,7 @@ func TestStyles_APageLoadsTheCoreAndItsOwnScreen(t *testing.T) {
 	linked := map[string][]string{}
 	entries, err := templateFS.ReadDir("templates")
 	require.NoError(t, err)
+	foldStyle := regexp.MustCompile(`<link rel="stylesheet" href="\{\{static "(screen-[a-z-]+\.css)"\}\}">\{\{template "[a-z-]+-fold" \.\}\}`)
 	define := regexp.MustCompile(`(?m)^\{\{define "styles"\}\}<link rel="stylesheet" href="\{\{static "(screen-[a-z-]+\.css)"\}\}">\{\{end\}\}$`)
 	for _, e := range entries {
 		src, err := templateFS.ReadFile("templates/" + e.Name())
@@ -216,6 +217,13 @@ func TestStyles_APageLoadsTheCoreAndItsOwnScreen(t *testing.T) {
 		require.Len(t, m, 1, "%s links its screen's stylesheet in one styles block, through the static func", e.Name())
 		require.Contains(t, staticFiles, m[0][1], e.Name())
 		linked[m[0][1]] = append(linked[m[0][1]], e.Name())
+		// A fold's stylesheet is linked where the fold is drawn, so it loads
+		// only when the fold is open: Retrieval's charts, under Review's
+		// ledger (templates/gardener.html, plan:console-next S6).
+		for _, fold := range foldStyle.FindAllStringSubmatch(string(src), -1) {
+			require.Contains(t, staticFiles, fold[1], e.Name())
+			linked[fold[1]] = append(linked[fold[1]], e.Name())
+		}
 	}
 	for _, name := range stylesheetNames(staticFiles)[1:] {
 		if strings.HasPrefix(name, "screen-") {

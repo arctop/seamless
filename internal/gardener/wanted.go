@@ -21,7 +21,7 @@ import (
 // ToolEventRetentionDays (recall.miss is a pruned transport event) or the pass
 // would silently see a shorter horizon than it claims.
 const (
-	memoryWantedWindow      = 14 * 24 * time.Hour
+	memoryWantedWindow      = store.AskedWindow
 	memoryWantedMinSessions = 2  // distinct sessions that missed the same signature
 	memoryWantedMaxPerRun   = 5  // proposal flood control per pass
 	memoryWantedMaxQueries  = 5  // distinct raw queries kept as proposal evidence

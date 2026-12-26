@@ -10,7 +10,7 @@ import (
 
 func TestRetrievalCirculationReport_RendersNarrativeAndWindowState(t *testing.T) {
 	_, mux := newConsole(t)
-	page := getPeek(t, mux, "/console/retrieval?w=7d")
+	page := getPeek(t, mux, "/console/gardener?charts=1&w=7d")
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
 
@@ -19,7 +19,7 @@ func TestRetrievalCirculationReport_RendersNarrativeAndWindowState(t *testing.T)
 	require.Contains(t, body, `class="retrieval-instrument"`)
 	require.Contains(t, body, "Window reach")
 	require.Contains(t, body, "est. tokens reached agents")
-	require.Contains(t, body, `class="on" aria-current="page" href="/console/retrieval?w=7d"`)
+	require.Contains(t, body, `class="on" aria-current="true" href="/console/gardener?charts=1&amp;w=7d#rv-retrieval"`)
 
 	for _, id := range []string{
 		"retrieval-delivery-title",

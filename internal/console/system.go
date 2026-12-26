@@ -583,7 +583,7 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 			{Label: "Missed recalls", Value: countWord(day[string(core.EventRecallMiss)])},
 		},
 		Talks: []string{"mcp", "hooks", "database", "embeddings"},
-		Href:  "/console/retrieval", HrefLabel: "Open Retrieval",
+		Href:  "/console/retrieval", HrefLabel: "Retrieval's charts",
 	})
 
 	plans := nav.Plans

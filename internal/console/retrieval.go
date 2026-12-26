@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"sort"
 	"sync"
 	"time"
@@ -55,19 +56,25 @@ func (s *Service) freshRetrievalStats(ctx context.Context) {
 // window-independent, judged against the configured staleness horizon
 // (StaleDays, Service.staleDays).
 type retrievalData struct {
-	Injections       int                  `json:"injections"`
-	InjectedTokens   int                  `json:"injectedTokens"`
-	MemoriesSurfaced int                  `json:"memoriesSurfaced"`
-	ActiveMemories   int                  `json:"activeMemories"`
-	ReachRate        int                  `json:"reachRate"`
-	SessionsReached  int                  `json:"sessionsReached"`
-	CreatedInWindow  int                  `json:"createdInWindow"`
-	RetiredInWindow  int                  `json:"retiredInWindow"`
-	Window           string               `json:"window"`
-	WindowLabel      string               `json:"windowLabel"`
-	Windows          []windowOption       `json:"-"`
-	ByKind           []store.KindReach    `json:"byKind"`
-	ByProject        []store.ProjectReach `json:"byProject"`
+	Injections       int `json:"injections"`
+	InjectedTokens   int `json:"injectedTokens"`
+	MemoriesSurfaced int `json:"memoriesSurfaced"`
+	ActiveMemories   int `json:"activeMemories"`
+	ReachRate        int `json:"reachRate"`
+	// Reach over the memories that could have reached an agent: those of
+	// projects with a session in the window. The page shows these; the two
+	// fields above keep their meaning for one release.
+	Reachable         int                  `json:"reachable"`
+	ReachableSurfaced int                  `json:"reachableSurfaced"`
+	ReachOfReachable  int                  `json:"reachOfReachable"`
+	SessionsReached   int                  `json:"sessionsReached"`
+	CreatedInWindow   int                  `json:"createdInWindow"`
+	RetiredInWindow   int                  `json:"retiredInWindow"`
+	Window            string               `json:"window"`
+	WindowLabel       string               `json:"windowLabel"`
+	Windows           []windowOption       `json:"-"`
+	ByKind            []store.KindReach    `json:"byKind"`
+	ByProject         []store.ProjectReach `json:"byProject"`
 	// The scope list, partitioned for rendering: scopes the window actually
 	// touched (sorted by injection volume) as full rows, and the untouched rest
 	// collapsed into a compact strip -- fifteen 0%-reach rows say less than one
@@ -102,8 +109,6 @@ type retrievalData struct {
 	// derivable from the bounded rollup, and a stated ceiling judges them
 	// honestly where an invented delta would not.
 	PriorLabel      string `json:"-"` // "vs prior 7d"; empty when there is no prior window
-	ReachDelta      delta  `json:"-"`
-	ReachBand       band   `json:"-"`
 	SurfacedOf      delta  `json:"-"` // "of N active" -- a denominator, not a movement
 	InjectionsDelta delta  `json:"-"`
 	SessionsDelta   delta  `json:"-"`
@@ -114,7 +119,54 @@ type retrievalData struct {
 	MissBand        band   `json:"-"`
 }
 
+// retrieval answers the address of the screen Retrieval was. Its JSON keeps
+// every field for one release (the docs say so); a browser is sent to Review,
+// with the charts' fold open on the same window.
 func (s *Service) retrieval(w http.ResponseWriter, r *http.Request) {
+	if !wantsJSON(r) {
+		http.Redirect(w, r, retrievalFoldHref(r.URL.Query().Get("w")), http.StatusSeeOther)
+		return
+	}
+	data, err := s.retrievalReport(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, data)
+}
+
+// retrievalPath is the address the Retrieval screen had.
+const retrievalPath = "/console/retrieval"
+
+// retrievalFoldHref is Review with the charts' fold open on a window ("" for
+// the default one).
+func retrievalFoldHref(win string) string {
+	q := url.Values{"charts": {"1"}}
+	if win != "" {
+		q.Set("w", win)
+	}
+	return "/console/gardener?" + q.Encode() + "#rv-retrieval"
+}
+
+// ledgerWithCharts is the head of Review, with Retrieval's charts read when
+// the address opens their fold (?charts=1). The charts are the dear part: a
+// report over the window's events, never read for the head alone.
+func (s *Service) ledgerWithCharts(r *http.Request, all []proposalCard, groups []reviewGroup) *ledgerView {
+	v := s.ledgerFor(r, all, groups)
+	if r.URL.Query().Get("charts") != "1" {
+		return v
+	}
+	data, err := s.retrievalReport(r)
+	if err != nil {
+		s.logger.Warn("console: retrieval charts", "error", err)
+		return v
+	}
+	v.Charts = &data
+	return v
+}
+
+// retrievalReport reads Retrieval's numbers over the window the request names.
+func (s *Service) retrievalReport(r *http.Request) (retrievalData, error) {
 	ctx := r.Context()
 	s.freshRetrievalStats(ctx)
 
@@ -122,22 +174,22 @@ func (s *Service) retrieval(w http.ResponseWriter, r *http.Request) {
 	win := store.ResolveRetrievalWindow(r.URL.Query().Get("w"), now)
 	report, err := store.BuildRetrievalReport(ctx, s.db(ctx), win, 12)
 	if err != nil {
-		s.serverError(w, r, err)
-		return
+		return retrievalData{}, err
 	}
 	prior, hasPrior := s.priorVitals(ctx, win, now)
 	staleDays := s.staleDays()
 	stale, err := store.StaleMemories(ctx, s.db(ctx), staleCutoff(now, staleDays))
 	if err != nil {
-		s.serverError(w, r, err)
-		return
+		return retrievalData{}, err
 	}
 	waiting := s.proposalsWaiting(ctx)
 	funnel, err := store.ReadAfterInjectFunnel(ctx, s.db(ctx), win.Since, 0)
 	if err != nil {
-		s.serverError(w, r, err)
-		return
+		return retrievalData{}, err
 	}
+	// Reach is judged over the memories that could have reached an agent:
+	// those of projects with a session in the window (reachOver).
+	reachSurfaced, reachCould := s.reachOver(ctx, report.ByProject, win)
 
 	trendMax := 0
 	for _, b := range report.Trend {
@@ -147,41 +199,50 @@ func (s *Service) retrieval(w http.ResponseWriter, r *http.Request) {
 	}
 	touched, quiet := splitScopeReach(report.ByProject)
 
-	s.render(w, r, "retrieval", pageData{
-		Title:  "Retrieval",
-		Active: "retrieval",
-		Data: retrievalData{
-			Injections: report.Injected, InjectedTokens: report.InjectedTokens,
-			MemoriesSurfaced: report.MemoriesSurfaced,
-			ActiveMemories:   report.ActiveMemories, ReachRate: report.ReachRate,
-			SessionsReached: report.SessionsReached,
-			CreatedInWindow: report.CreatedInWindow, RetiredInWindow: report.RetiredInWindow,
-			Window: win.Key, WindowLabel: win.Label, Windows: windowOptions(win.Key),
-			ByKind: report.ByKind, ByProject: report.ByProject,
-			ScopesTouched: touched, ScopesQuiet: quiet,
-			Trend: report.Trend, TrendMax: trendMax,
-			TopInjected: report.Top, Stale: staleRows(stale, waiting), StaleDays: staleDays,
-			BriefingSurfaced: report.BriefingSurfaced, DemandedOfSurfaced: report.DemandedOfSurfaced,
-			DemandRate: report.DemandRate, WasteShare: report.WasteShare,
-			PromptMatches: report.PromptMatches, RecallMisses: report.RecallMisses, MissRate: report.MissRate,
-			ToolMisses:        report.ToolMisses,
-			DeadWeight:        memRows(report.DeadWeight, waiting),
-			FunnelBySurface:   funnel,
-			FunnelFollowHours: int(store.DefaultFunnelFollow.Hours()),
+	return retrievalData{
+		Injections: report.Injected, InjectedTokens: report.InjectedTokens,
+		ReachableSurfaced: reachSurfaced, Reachable: reachCould, ReachOfReachable: percent(reachSurfaced, reachCould),
+		MemoriesSurfaced: report.MemoriesSurfaced,
+		ActiveMemories:   report.ActiveMemories, ReachRate: report.ReachRate,
+		SessionsReached: report.SessionsReached,
+		CreatedInWindow: report.CreatedInWindow, RetiredInWindow: report.RetiredInWindow,
+		Window: win.Key, WindowLabel: win.Label, Windows: windowOptions(win.Key),
+		ByKind: report.ByKind, ByProject: report.ByProject,
+		ScopesTouched: touched, ScopesQuiet: quiet,
+		Trend: report.Trend, TrendMax: trendMax,
+		TopInjected: report.Top, Stale: staleRows(stale, waiting), StaleDays: staleDays,
+		BriefingSurfaced: report.BriefingSurfaced, DemandedOfSurfaced: report.DemandedOfSurfaced,
+		DemandRate: report.DemandRate, WasteShare: report.WasteShare,
+		PromptMatches: report.PromptMatches, RecallMisses: report.RecallMisses, MissRate: report.MissRate,
+		ToolMisses:        report.ToolMisses,
+		DeadWeight:        memRows(report.DeadWeight, waiting),
+		FunnelBySurface:   funnel,
+		FunnelFollowHours: int(store.DefaultFunnelFollow.Hours()),
 
-			PriorLabel:      priorLabel(win, hasPrior),
-			ReachDelta:      pointDelta(report.ReachRate, prior.ReachRate, hasPrior && report.ActiveMemories > 0, riseGood),
-			ReachBand:       floorBand(report.ReachRate, reachTargetPct, report.ActiveMemories > 0),
-			SurfacedOf:      ofDelta(report.ActiveMemories),
-			InjectionsDelta: volumeDelta(report.Injected, prior.Injections, hasPrior, noJudgment),
-			SessionsDelta:   volumeDelta(report.SessionsReached, prior.SessionsReached, hasPrior, noJudgment),
-			TokensDelta:     volumeDelta(report.InjectedTokens, prior.InjectedTokens, hasPrior && report.Injected > 0, noJudgment),
-			VolumeBand:      noteBand(priorLabel(win, hasPrior)),
-			DemandBand:      floorBand(report.DemandRate, demandTargetPct, report.BriefingSurfaced > 0),
-			WasteBand:       ceilingBand(report.WasteShare, deadWeightCeilingPct, report.InjectedTokens > 0),
-			MissBand:        ceilingBand(report.MissRate, missCeilingPct, report.RecallMisses+report.PromptMatches > 0),
-		},
-	})
+		PriorLabel:      priorLabel(win, hasPrior),
+		SurfacedOf:      ofDelta(report.ActiveMemories),
+		InjectionsDelta: volumeDelta(report.Injected, prior.Injections, hasPrior, noJudgment),
+		SessionsDelta:   volumeDelta(report.SessionsReached, prior.SessionsReached, hasPrior, noJudgment),
+		TokensDelta:     volumeDelta(report.InjectedTokens, prior.InjectedTokens, hasPrior && report.Injected > 0, noJudgment),
+		VolumeBand:      noteBand(priorLabel(win, hasPrior)),
+		DemandBand:      floorBand(report.DemandRate, demandTargetPct, report.BriefingSurfaced > 0),
+		WasteBand:       ceilingBand(report.WasteShare, deadWeightCeilingPct, report.InjectedTokens > 0),
+		MissBand:        ceilingBand(report.MissRate, missCeilingPct, report.RecallMisses+report.PromptMatches > 0),
+	}, nil
+}
+
+// reachOver is reach's two numbers over the memories that could have reached
+// an agent in the window: those of projects with a session in it, and of the
+// global scope when any project had one. A window nobody worked in has no
+// reach to judge (could is 0), so "All time" and each window differ for a
+// reason. A failed read warns and answers 0 of 0: no figure, never a wrong one.
+func (s *Service) reachOver(ctx context.Context, rows []store.ProjectReach, win store.RetrievalWindow) (surfaced, could int) {
+	scopes, err := store.ProjectsWithSessions(ctx, s.db(ctx), win.Since)
+	if err != nil {
+		s.logger.Warn("console: projects with a session in the window", "window", win.Key, "error", err)
+		return 0, 0
+	}
+	return store.ReachOver(rows, scopes)
 }
 
 // priorVitals loads the equally long window before win, for the delta chips. A

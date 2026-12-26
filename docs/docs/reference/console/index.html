@@ -1220,13 +1220,6 @@ is a place while that <a href="#optional-features">optional feature</a> is on.</
 </tr>
 <tr>
 <td></td>
-<td><a href="#retrieval">Retrieval</a></td>
-<td><code>g</code> <code>r</code></td>
-<td>Advanced</td>
-<td></td>
-</tr>
-<tr>
-<td></td>
 <td><a href="#labs">Labs</a></td>
 <td><code>g</code> <code>l</code></td>
 <td>Standard</td>
@@ -1512,7 +1505,7 @@ Notes lists.</p>
 </tr>
 <tr>
 <td><code>g</code> then a key</td>
-<td>Go to a section (pressing <code>g</code> shows every key it can take, until your next key, <code>Esc</code> or a click): <code>a</code> Access requests, <code>k</code> Approvers, <code>o</code> Home, <code>n</code> Now, <code>i</code> Interactions, <code>f</code> Mishaps, <code>d</code> Diary, <code>w</code> Projects, <code>p</code> Plans, <code>t</code> Tasks, <code>s</code> Sessions, <code>b</code> Locks, <code>j</code> Board, <code>m</code> Memories, <code>e</code> Notes, <code>q</code> Knowledge sky, <code>r</code> Retrieval, <code>g</code> Review, <code>h</code> Held, <code>l</code> Labs, <code>x</code> Trials, <code>u</code> Warrants, <code>y</code> System, <code>v</code> Privacy, <code>z</code> Families, <code>c</code> Devices, <code>,</code> Settings. Where the screen you land on has a row that waits on you, the focus starts on it</td>
+<td>Go to a section (pressing <code>g</code> shows every key it can take, until your next key, <code>Esc</code> or a click): <code>a</code> Access requests, <code>k</code> Approvers, <code>o</code> Home, <code>n</code> Now, <code>i</code> Interactions, <code>f</code> Mishaps, <code>d</code> Diary, <code>w</code> Projects, <code>p</code> Plans, <code>t</code> Tasks, <code>s</code> Sessions, <code>b</code> Locks, <code>j</code> Board, <code>m</code> Memories, <code>e</code> Notes, <code>q</code> Knowledge sky, <code>g</code> Review, <code>h</code> Held, <code>l</code> Labs, <code>x</code> Trials, <code>u</code> Warrants, <code>y</code> System, <code>v</code> Privacy, <code>z</code> Families, <code>c</code> Devices, <code>,</code> Settings. Where the screen you land on has a row that waits on you, the focus starts on it</td>
 </tr>
 <tr>
 <td><code>j</code> / <code>k</code></td>
@@ -1706,8 +1699,8 @@ and the version (which says when a newer release is out).</p>
 Knowledge sky's window and vitals, the Briefing and Workspaces
 settings, and the finer controls on the screens Basic already had.</p>
 <p><strong>Advanced</strong> is every screen and every knob: Interactions (the tool-call
-transport), Retrieval (the analytics), Context, the Knowledge engine settings,
-and raw event payloads.</p>
+transport), Retrieval's charts (a fold under Review's ledger), Context, the
+Knowledge engine settings, and raw event payloads.</p>
 <p>A fresh installation starts at <strong>Basic</strong>, and Home's <a href="#getting-started">getting-started
 lines</a> end by offering all three. Beside the levels they list
 every <a href="#optional-features">optional feature</a>, one line each, with an unchecked
@@ -1849,12 +1842,6 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td><strong>Held writes</strong> - while the screening feature is on</td>
 <td>shown</td>
 <td>shown</td>
-<td>shown</td>
-</tr>
-<tr>
-<td><strong>Retrieval</strong></td>
-<td>-</td>
-<td>-</td>
 <td>shown</td>
 </tr>
 <tr>
@@ -2068,6 +2055,12 @@ there. See <a href="../../reference/configuration/">Configuration</a>.</p>
 <td>shown</td>
 </tr>
 <tr>
+<td><strong>Review: Retrieval's charts, a fold under the ledger</strong></td>
+<td>-</td>
+<td>-</td>
+<td>shown</td>
+</tr>
+<tr>
 <td><strong>Search: the Updated window</strong></td>
 <td>-</td>
 <td>shown</td>
@@ -2165,7 +2158,7 @@ and time alone, so the open page refreshes its Access requests count.</p>
 <p>A page refreshes only for the events that change what it shows. Each screen
 lists them: a starred memory refreshes Memories and not Sessions or Locks, and
 an agent's read, which only moves a reach number, refreshes Memories and
-Retrieval and not Tasks or Plans. Home, Now and a few other screens
+not Tasks or Plans. Home, Now and a few other screens
 show every kind of event and refresh for all of them, and an event of a kind
 no screen has sorted refreshes every page. A sorted event's frame names its
 <code>group</code>, which is what a page goes by. The sidebar's counts do not wait for a
@@ -2385,12 +2378,12 @@ names the latest report's type, age and project, and leads there.
 <strong>Mark reviewed</strong> clears it until a new report arrives.</li>
 <li><strong>The stale line</strong> counts the active memories with no update, injection, or
 read in <code>gardener.staleness_days</code> (90 days by default, the gardener's own
-staleness horizon), exactly the rows <a href="#retrieval">Retrieval</a>'s quiet-knowledge
-list shows, and states the horizon. When a gardener proposal already waits
+staleness horizon), exactly the rows the quiet-knowledge list of
+<a href="#retrieval">Retrieval's charts</a> shows, and states the horizon. When a gardener proposal already waits
 for some of those memories, the line says how many. Changing the setting
 moves the line, the list and their labels together. The line reads the reach
 numbers as they stand: the daemon's upkeep brings them up to date, and so does
-opening Retrieval or the Knowledge sky.</li>
+opening Retrieval's charts or the Knowledge sky.</li>
 </ul>
 <p>A line for a screen your level does not show says the same thing without a
 link, and one whose optional feature is off does not exist.</p>
@@ -3408,8 +3401,8 @@ progress, ready, blocked, waiting on people, any lapsed or unclaimed claims,
 and those in locked projects, so the parts add up to the total), the plans
 moving (a plan with a step still open that moved in the last 7 days, out of
 every plan with a step open, the rest stalled), then the knowledge base and
-its reach, judged against its 55% target over the <strong>Reach window</strong> the header
-picks (<code>?w=</code>). A locked project's memories count in the knowledge base, which
+its reach over the <strong>Reach window</strong> the header picks (<code>?w=</code>), judged against
+no target: what can be decided about it is on <a href="#gardener">Review</a>'s ledger. A locked project's memories count in the knowledge base, which
 says how many, but not in the reach, which reads only what is outside locked
 projects. Reach is drawn from the Standard level up: at Basic the board has no
 reach tile, no Reach sort or window, and no reach figure on a band or a row,
@@ -4580,19 +4573,24 @@ level.</p>
 <ul>
 <li><strong>The vitals</strong> (Standard and up) - memory reach, knowledge kept, times
 reached, sessions reached, over a window you choose (<code>?w=24h</code>, <code>7d</code>, <code>30d</code>
-or <code>all</code>), each judged against its target or the window before.</li>
+or <code>all</code>). Memory reach is counted over the memories that could have reached
+an agent, those of projects with a session in the window, and is judged
+against no target; the others are judged against a target or the window
+before.</li>
 <li><strong>Every memory</strong> - the sky itself, below.</li>
 <li><strong>Reached agents most</strong> and <strong>Memory of the month</strong> (Standard and up).</li>
 </ul>
 <p>At Basic one plain line stands where the vitals would, for the last 24 hours:
 &quot;45 of 147 memories reached an agent in the last 24 hours. 51 of 58 sessions got
 at least one.&quot; They are the numbers of Memory reach and Sessions reached.</p>
-<p>Each vital is a link that carries the window: reach, times reached, and
-sessions reached land on the Retrieval screen whose hero and delivery funnel
-are the same numbers over the same report, and knowledge kept lands on the
-Sessions list filtered to <code>?retained=no</code> - the sessions that kept nothing. An empty-state card stays linked, because the
-destination explains why there is nothing. Below Advanced, where Retrieval is
-not in the sidebar, the three Retrieval vitals are plain cards.</p>
+<p>Each vital is a link. Memory reach lands on <a href="#gardener">Review</a>'s ledger, at
+the memories that were passed over: the part of reach you can decide. Times
+reached and sessions reached carry the window into
+<a href="#retrieval">Retrieval's charts</a>, whose delivery funnel is the same numbers
+over the same report, and knowledge kept lands on the Sessions list filtered
+to <code>?retained=no</code> - the sessions that kept nothing. An empty-state card stays linked, because the
+destination explains why there is nothing. Below Advanced, where the charts
+are not offered, those two vitals are plain cards.</p>
 <p>The number beside the window tabs is every session updated in the window, the
 ones the Sessions screen lists for it, which the number opens, and the whole
 that <strong>Sessions reached</strong> is a part of. It is not a live count: that is
@@ -4643,11 +4641,21 @@ the first answer, for a browser that runs no script.</p>
 the counts, reach and coverage with their trends, <code>TopInjected</code>, <code>spotlight</code>,
 <code>StaleDays</code> and <code>StaleUnseen</code>.</p>
 <h2 id="retrieval">Retrieval</h2>
-<p><code>/console/retrieval</code></p>
-<p>The circulation report: is stored knowledge actually reaching agents, and at
-what cost? The hero pairs the <strong>reach ring</strong> (distinct active memories that
-reached an agent, over all active memories) with what the window cost:
-<strong>estimated tokens that reached agents</strong>. Everything follows the selectable
+<p><code>/console/gardener?charts=1</code> (and <code>/console/retrieval</code>, which opens it)</p>
+<p>Retrieval is no longer a screen of its own, and <code>g</code> <code>r</code> is no longer a key.
+What it answered, whether stored knowledge reaches agents and what to do when
+it does not, is now <a href="#gardener">Review</a>'s ledger: causes, each with a count
+and a decision. Its charts are a fold under the ledger, offered at Advanced
+(<strong>Retrieval charts</strong>, at the ledger's foot) and read only when you open it.
+<code>/console/retrieval</code> still answers: a browser lands on Review with the fold
+open on the same window (<code>?w=</code>).</p>
+<p>The fold's hero pairs the <strong>reach ring</strong> with what the window cost,
+<strong>estimated tokens that reached agents</strong>. Reach is the distinct memories that
+reached an agent over the memories that could have: those of projects with a
+session in the window, and the global ones when any project had one. A window
+nobody worked in has no reach, so each window, and &quot;All time&quot;, differ for a
+reason. Reach is judged against no target: what you can do about a low one is
+the ledger's <strong>passed over</strong> row. Everything follows the selectable
 observation window except where a panel says otherwise.</p>
 <p>Five zones below it:</p>
 <ol>
@@ -4662,7 +4670,7 @@ its own reach rate and injection count.</li>
 knowledge</strong>: active memories not updated, injected, or read within
 <code>gardener.staleness_days</code> (90 days by default), the horizon the gardener's
 staleness pass proposes archives by, and the label says the configured
-value. Unlike everything else on the page, the stale list is all-time, not
+value. Unlike everything else in the fold, the stale list is all-time, not
 windowed. Each row links to its memory and, when the gardener already holds
 a pending proposal for it (an archive, a merge, a move, a reclassification),
 to that proposal: <strong>proposal waiting</strong>. The staleness pass never proposes
@@ -4675,7 +4683,8 @@ no agent asked for, judged against a fixed trailing 30 days whatever
 the window. Two miss stats sit side by side and measure different paths:
 the <strong>recall-miss rate</strong> is ambient - prompts that matched no memory on the
 <a href="../../concepts/recall/#the-recall-triad"><code>&lt;seam-recall&gt;</code> path</a> - while <strong>agent
-search misses</strong> are deliberate <code>recall</code> calls that found nothing; recurring
+search misses</strong> are deliberate <code>recall</code> calls that found nothing; the ledger
+lists them under <strong>asked for and missing</strong>, and recurring
 ones feed the gardener's
 <a href="../../concepts/gardener/#what-it-looks-for">memory-wanted pass</a>. <strong>Funnel by
 surface</strong> splits the funnel of what was read after it reached the agent by surface -
@@ -4687,8 +4696,15 @@ single recall hit, prompt match, or read in 30 days (constraints and stages
 exempt as pinned-by-design) - the evidence behind the gardener's dead-weight
 archive proposals. Its rows link to a waiting proposal the same way.</li>
 </ol>
-<p>Reachable from the <a href="#knowledge-sky">Knowledge sky</a>'s reach, times-reached and
-sessions-reached vitals and from <a href="#home">Home</a>'s stale line, at Advanced.</p>
+<p><code>/console/retrieval?format=json</code> answers the same numbers as before, for one
+more release: every field keeps its name and its meaning (<code>reachRate</code> and
+<code>activeMemories</code> are still over every active memory). Three fields are new:
+<code>reachable</code>, <code>reachableSurfaced</code> and <code>reachOfReachable</code>, the reach the fold
+shows. A script that reads this address should move to them; the address goes
+in the release after next.</p>
+<p>Reachable from Review's ledger, from the <a href="#knowledge-sky">Knowledge sky</a>'s
+times-reached and sessions-reached vitals and from <a href="#home">Home</a>'s stale line,
+at Advanced.</p>
 <h2 id="gardener">Review</h2>
 <p><code>/console/gardener</code></p>
 <p>The gardener's queue, in the Library: every proposal that waits for a decision,
@@ -4703,6 +4719,74 @@ cleanup; a split plan's batch, the proposals agents filed with
 the task, the plan - and the verb is its group's. A group of more than five
 keeps its rows folded under <strong>Each of the N, by project</strong> until you open it or
 read one of them.</p>
+<p><strong>The ledger</strong> is the head of the screen: what is wrong with the stored
+knowledge, as causes. Its first line says it in words: how many memories there
+are, how many have reached an agent, and how many can go. Under it each cause
+is a row with a count and one decision, and the count opens the rows it counts:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>What it counts</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Finished</strong></td>
+<td>stages that are done or have no status: the gardener's proposals</td>
+<td><strong>Archive all N</strong>, the group's own decision</td>
+</tr>
+<tr>
+<td><strong>Quiet</strong></td>
+<td>memories not updated, not read and not reached in <code>gardener.staleness_days</code>: the gardener's proposals</td>
+<td><strong>Archive all N</strong></td>
+</tr>
+<tr>
+<td><strong>Passed over</strong></td>
+<td>memories that never reached an agent, though a session started in their project (any project, for a global memory) since they were written, within the same horizon</td>
+<td><strong>See why</strong> lists them</td>
+</tr>
+<tr>
+<td><strong>Duplicates</strong></td>
+<td>pairs the gardener would merge; <strong>not checked</strong> without embeddings, which is not zero</td>
+<td><strong>Merge</strong>, or <strong>Compare</strong></td>
+</tr>
+<tr>
+<td><strong>Asked for and missing</strong></td>
+<td>what agents searched for and did not find in the last 14 days, by project, with how often; and how many prompts matched no memory</td>
+<td><strong>List them</strong></td>
+</tr>
+<tr>
+<td><strong>Named in mishaps</strong></td>
+<td>memories a mishap report named in the last 30 days</td>
+<td><strong>Review</strong> lists them</td>
+</tr>
+<tr>
+<td><strong>Waiting</strong></td>
+<td>the rest of what never reached an agent: no session has started in its project since it was written</td>
+<td>nothing to do</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A constraint or a stage passed over leads the table, because a briefing
+promises those. A cause at zero is not a row: one line at the foot names the
+causes at zero. Finished, quiet and duplicates are counted from the gardener's
+own proposals, so a count is always its group's length, and the decision
+posts that group's form, with the same question first and the same one Undo.
+The other causes are computed, never proposed: they are not in the queue and
+not in Home's count.</p>
+<p><strong>Asked for and missing</strong> is a list you can act on. Each row is a search, in
+the words the agent used (cut at 160 characters, with anything that looks like
+a secret blanked), its project, how often and by how many sessions it was
+asked, and when last. <strong>Copy for your agent</strong> copies a prompt that asks an
+agent to find out what was needed and write the memory.</p>
+<p>The foot of the ledger has one small figure, <strong>Reach</strong>: of the memories in
+projects with a session inside the staleness horizon, how many have ever
+reached an agent. It is judged against no target. At Advanced, <strong>Retrieval
+charts</strong> opens <a href="#retrieval">the fold</a> beside it.</p>
 <p><strong>Deciding a group.</strong> The group's button names the proposals the group shows,
 so one raised after the page rendered is never decided unseen. The server
 decides those and no others, skips one decided meanwhile and says how many,

@@ -162,7 +162,6 @@ var screenEvents = map[string][]eventGroup{
 	"notes": watch(evNotes, evPlans, evTasks, evStars, evGardener, evScreened),
 	// Reach and use: the reads, the corpus they are measured against, the
 	// sessions and what they kept, and the proposals.
-	"retrieval": watch(evReads, evInjected, evMemories, evNotes, evSessions, evTrials, evGardener),
 	// The Gardener draws itself.
 	"gardener": everyEvent,
 	"held":     everyEvent,

@@ -52,10 +52,10 @@ func TestVolumeDelta_ZeroPriorIsNewNotInfinite(t *testing.T) {
 }
 
 func TestBands_StateTheThresholdInWords(t *testing.T) {
-	ok := floorBand(61, reachTargetPct, true)
+	ok := floorBand(85, continuityTargetPct, true)
 	require.Equal(t, "ok", ok.Tone)
-	require.Contains(t, ok.Text, "55%")
-	warn := floorBand(41, reachTargetPct, true)
+	require.Contains(t, ok.Text, "80%")
+	warn := floorBand(41, continuityTargetPct, true)
 	require.Equal(t, "warn", warn.Tone)
 	require.Contains(t, warn.Text, "below")
 	require.Contains(t, string(bandLine(warn)), `class="band warn"`)
@@ -63,8 +63,8 @@ func TestBands_StateTheThresholdInWords(t *testing.T) {
 	require.Equal(t, "ok", ceilingBand(10, deadWeightCeilingPct, true).Tone)
 	require.Equal(t, "warn", ceilingBand(90, deadWeightCeilingPct, true).Tone)
 
-	require.False(t, floorBand(61, reachTargetPct, false).Show, "no denominator means no verdict")
-	require.Empty(t, string(bandLine(floorBand(61, reachTargetPct, false))))
+	require.False(t, floorBand(61, continuityTargetPct, false).Show, "no denominator means no verdict")
+	require.Empty(t, string(bandLine(floorBand(61, continuityTargetPct, false))))
 	require.Empty(t, string(bandLine(noteBand(""))), "an empty note renders nothing")
 	require.Equal(t, `<span class="band">vs prior 7d</span>`, string(bandLine(noteBand("vs prior 7d"))))
 }

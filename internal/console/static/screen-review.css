@@ -8,6 +8,36 @@
 .gardener-contract-badge { color: var(--ink-2); font-weight: 600; }
 .gardener-contract-badge.is-auto { color: var(--brand); }
 
+/* The ledger: the causes, a count and a decision each (ledger.go). */
+.lg { margin: 0 0 16px; }
+.lg-lead { margin: 0 0 8px; color: var(--ink); font-size: var(--text-md); font-weight: 600; }
+.lg-causes { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.lg-causes :is(th, td) { padding: 6px 10px 6px 0; border-top: 1px solid var(--border); text-align: left; vertical-align: baseline; }
+.lg-causes th { width: 11rem; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.lg-n { width: 5rem; color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.lg-words { color: var(--ink-2); }
+.lg-do { width: 1%; padding-right: 0; white-space: nowrap; }
+.lg-do .confirm-note { display: block; max-width: 22rem; white-space: normal; }
+.lg-foot, .lg-gloss { margin: 8px 0 0; color: var(--muted); font-size: var(--text-xs); }
+.lg-rows { margin: 12px 0 0; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.lg-rows-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lg-rows-head h2 { margin: 0; font-size: var(--text-md); }
+.lg-list { margin: 8px 0 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.lg-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 5px 0; border-top: 1px solid var(--border); }
+.lg-query { min-width: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.lg-kind.is-promised { color: var(--ink); font-weight: 600; }
+.lg-kind, .lg-proj { color: var(--faint); font-family: var(--font-mono); font-size: var(--text-2xs); }
+.lg-note { margin-left: auto; color: var(--muted); font-size: var(--text-xs); }
+.lg-charts { margin: 16px 0 0; }
+.lg-charts .mv2-bar h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-xl); }
+@media (max-width: 760px) {
+  .lg-causes :is(tbody, tr) { display: block; }
+  .lg-causes tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .lg-causes :is(th, td) { width: auto; padding: 0; border: 0; }
+  .lg-words { flex-basis: 100%; }
+  .lg-note { margin-left: 0; }
+}
+
 /* A group is a row of the rail (rows.js). Its head wraps the decision
    under the words in a narrow rail. */
 .rail-groups > .rv-group { border-radius: var(--radius-md); }

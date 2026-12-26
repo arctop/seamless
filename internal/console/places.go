@@ -58,7 +58,7 @@ var places = []placeDef{
 	{ID: "agents", Label: "Agents", Icon: "bot", Screens: []string{"now", "sessions", "board", "interactions", "mishaps"},
 		Badge: "now", BadgeKind: badgePulse, BadgeTitle: "Agents live now"},
 	{ID: "library", Label: "Library", Icon: "folder-open",
-		Screens: []string{"memories", "notes", skyScreenID, "gardener", "held", "retrieval", "labs", "trials", "context", "search"}},
+		Screens: []string{"memories", "notes", skyScreenID, "gardener", "held", "labs", "trials", "context", "search"}},
 	{ID: "system", Label: "System", Icon: "server",
 		Screens: []string{"settings", "system", "privacy", "families", "devices", "approvers", "access", "warrants"}},
 }

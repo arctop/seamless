@@ -392,12 +392,12 @@ func TestNav_RendersExactlyTheVisibleScreensPerLevel(t *testing.T) {
 	advanced := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/interactions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/retrieval", "/console/context",
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/context",
 		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
 	advancedResearch := []string{"/console/",
 		"/console/projects", "/console/plans", "/console/tasks",
 		"/console/now", "/console/sessions", "/console/interactions", "/console/mishaps",
-		"/console/memories", "/console/notes", "/console/sky", "/console/gardener", "/console/retrieval",
+		"/console/memories", "/console/notes", "/console/sky", "/console/gardener",
 		"/console/labs", "/console/trials", "/console/context",
 		"/console/settings", "/console/system", "/console/privacy", "/console/families"}
 

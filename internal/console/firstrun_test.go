@@ -31,8 +31,8 @@ func TestFirstrunLevelReset_SameLevelNeverSaysSwitched(t *testing.T) {
 	reg := screenRegistry()
 	same := redirectAfterLevelReset(reg, levelBasic, levelBasic, "/console/settings?s=experience")
 	require.Equal(t, "/console/settings?notice="+url.QueryEscape("Staying on Basic. The level follows the config file again.")+"&s=experience", same)
-	require.Equal(t, redirectAfterLevelChange(reg, levelStandard, "/console/retrieval"),
-		redirectAfterLevelReset(reg, levelAdvanced, levelStandard, "/console/retrieval"), "another level: a level change like any other")
+	require.Equal(t, redirectAfterLevelChange(reg, levelStandard, "/console/interactions"),
+		redirectAfterLevelReset(reg, levelAdvanced, levelStandard, "/console/interactions"), "another level: a level change like any other")
 	require.Equal(t, "/console/?notice="+url.QueryEscape("Staying on Advanced. The level follows the config file again."),
 		redirectAfterLevelReset(reg, levelAdvanced, levelAdvanced, "https://elsewhere.example/x"), "the return path passes the open-redirect guard")
 
@@ -146,7 +146,7 @@ func frProjects(t *testing.T, lvl string) *http.ServeMux {
 // answer by URL, and a JSON caller reads the same at every level.
 func TestFirstrunProjects_LevelsOnlyRemoveReachAndTheWayIntoContext(t *testing.T) {
 	reach := []string{
-		"Memory reach", "below 55% target", "Reach window", "sort=coverage", " = active memories that reached an agent",
+		"Memory reach", "Reach window", "sort=coverage", " = active memories that reached an agent",
 		"% reach</span>", "reach &middot; 2 mem", "1 of 2 active memories reached an agent", ", reach ",
 	}
 	kept := []string{

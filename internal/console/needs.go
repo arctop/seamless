@@ -308,7 +308,7 @@ func (s *Service) needKnowledge(ctx context.Context, in needsInput) []attnCard {
 			Kind: needStale, Sev: "info", Icon: "timer",
 			Title: plural(in.staleUnseen, "memory going stale", "memories going stale"),
 			Sub:   "not updated, not read and reached no agent in " + strconv.Itoa(in.staleDays) + "d · " + s.staleNext(ctx, in, proposed),
-			Href:  "/console/retrieval#retrieval-pressure-title",
+			Href:  "/console/gardener#lg-quiet",
 		})
 	}
 	return out

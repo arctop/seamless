@@ -96,6 +96,10 @@ type skyPageData struct {
 	CoverageRows     []coverageRow          // per-channel breakdown (findings/memories/notes/trials), in-window
 	CoverageTrend    []store.CoverageBucket // windowed coverage-rate trend (nil = no in-window sessions)
 
+	// Reach as the vital judges it (ledger_reach.go): over the memories that
+	// could have reached an agent, those of projects with a session in the window.
+	ReachSurfaced, ReachCould int
+
 	Vitals      []vital
 	StaleDays   int // the "going stale" horizon, in days, stated in the card
 	StaleUnseen int // active memories with no update, injection, or read within it: Retrieval's stale list
@@ -258,6 +262,7 @@ func (s *Service) skyVitalsOf(ctx context.Context, data *skyPageData, win store.
 	data.Trend, data.CoverageTrend = report.Trend, covTrend
 	data.Injections, data.InjectedTokens = report.Injected, report.InjectedTokens
 	data.MemoriesSurfaced, data.ActiveMemories, data.ReachRate = report.MemoriesSurfaced, report.ActiveMemories, report.ReachRate
+	data.ReachSurfaced, data.ReachCould = s.reachOver(ctx, report.ByProject, win)
 	data.SessionsReached, data.SessInWindow = report.SessionsReached, inWindow
 	data.Coverage, data.Covered, data.CovTotal = percent(cov.Covered, cov.Total), cov.Covered, cov.Total
 	data.CoverageRows = coverageRows(cov, features.Enabled(s.effectiveFeatures(ctx), features.Research))
@@ -364,15 +369,7 @@ func skyVitals(d skyPageData, report store.RetrievalReport, covTrend []store.Cov
 	// these numbers over the same report), and continuity into the Sessions
 	// list filtered to the sessions that retained nothing -- the write-side
 	// question Retrieval deliberately does not answer.
-	reach := vital{Label: "Memory reach", Icon: "gauge", Sub: "no active memories to reach yet",
-		Href: "/console/retrieval?w=" + win.Key, HrefTitle: "Reach detail in Retrieval"}
-	if d.ActiveMemories > 0 {
-		reach.Value = strconv.Itoa(d.ReachRate) + "%"
-		reach.Delta = pointDelta(d.ReachRate, prior.ReachRate, hasPrior, riseGood)
-		reach.Sub = fmt.Sprintf("%d of %d active memories reached an agent", d.MemoriesSurfaced, d.ActiveMemories)
-		reach.Band = floorBand(d.ReachRate, reachTargetPct, true)
-		reach.Spark = spark{Points: report.SurfacedTrend, Label: "Distinct memories that reached an agent per period"}
-	}
+	reach := reachVital(d.ReachSurfaced, d.ReachCould, report, win)
 
 	continuity := vital{Label: "Knowledge kept", Icon: "brain", Sub: "no session started in this window",
 		Href: "/console/sessions?w=" + win.Key + "&retained=no", HrefTitle: "Sessions that kept nothing"}
