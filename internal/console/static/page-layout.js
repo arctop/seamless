@@ -217,6 +217,21 @@
   window.addEventListener('pagehide', letGo);
   window.addEventListener('pageshow', function (e) { if (e.persisted) wake(); });
 
+  // A view swapped in place of the one shown (navigation.js, seam:view) is
+  // as the server just drew it: what was counted or put off for the view
+  // before it is dropped, and the stream stays as it is. When the stream
+  // said something that view may lack, navigation.js says so (seam:catch-up)
+  // and the view is drawn again once, like for an event just heard.
+  document.addEventListener('seam:view', function () {
+    n = 0; pending = false; hidePill();
+    if (debounce) { clearTimeout(debounce); debounce = null; }
+    setLive(connected);
+  });
+  document.addEventListener('seam:catch-up', function () {
+    if (window.SEAM_NO_LIVE_REFRESH) return;
+    n++; schedule();
+  });
+
   // Flush a deferred refresh once the moment turns safe again (tab refocus, pane
   // or palette close, selection cleared). Cheap poll, decoupled from those events.
   setInterval(function () { if (pending && !busy && safe()) apply(); }, 1500);
@@ -239,7 +254,7 @@
     if (sel && sel.type === 'Range' && sel.toString()) return;
     var href = row.getAttribute('data-href');
     if (window.SeamPanel && window.SeamPanel.open(href, row)) return;
-    location.href = href;
+    window.SeamConsole.go(href);
   });
 })();
 (function () {
@@ -256,7 +271,6 @@
   // Nodes are re-queried lazily (not cached at load): the SSE live client can
   // morph the list in place and replace these nodes, so the controls must always
   // resolve the current DOM rather than hold a reference that goes stale.
-  if (!document.querySelector('.list-detail-split') || !document.getElementById('detail-pane')) return;
   function split() { return document.querySelector('.list-detail-split'); }
   function pane() { return document.getElementById('detail-pane'); }
   function pbody() { var p = pane(); return p ? p.querySelector('.detail-pane-body') : null; }
@@ -377,23 +391,31 @@
     if (e.target.closest('a, button')) return;
     var sel = window.getSelection && window.getSelection();
     if (sel && sel.type === 'Range' && sel.toString()) return;
-    location.href = row.getAttribute('data-href');
+    window.SeamConsole.go(row.getAttribute('data-href'));
   });
 
   window.SeamKeys.scope({ name: 'pane', rank: 10, kind: 'esc', isOpen: function () { var p = pane(); return !!p && !p.hidden; }, close: requestClose });
   // Browser Back/Forward: reflect the URL's #peek= state in the pane.
   window.addEventListener('popstate', function () {
-    if (panelEntry()) return;
+    if (panelEntry() || !split() || !pane()) return;
     var mm = location.hash.match(/^#peek=(.+)$/);
     if (mm) { var hp = decodeURIComponent(mm[1]); pushed = true; load(hp); mark(hp); }
     else { var p = pane(); if (p && !p.hidden) teardown(); }
   });
   // Deep-link on load: adopt the current #peek without pushing (Back leaves the
   // page rather than reopening), matching a shared/bookmarked detail URL.
-  var m = panelEntry() ? null : location.hash.match(/^#peek=(.+)$/);
-  if (m) {
-    try { var h0 = decodeURIComponent(m[1]); pushed = false; load(h0); mark(h0); } catch (e) {}
+  // A view swapped in place (seam:view) is adopted the same way: the pane
+  // of the view before it went with that view.
+  function adopt() {
+    pushed = false;
+    lastTrigger = null;
+    var m = panelEntry() || !split() || !pane() ? null : location.hash.match(/^#peek=(.+)$/);
+    if (m) {
+      try { var h0 = decodeURIComponent(m[1]); load(h0); mark(h0); } catch (e) {}
+    }
   }
+  adopt();
+  document.addEventListener('seam:view', adopt);
 })();
 (function () {
   var btn = document.getElementById('theme-toggle');

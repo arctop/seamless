@@ -2620,6 +2620,29 @@ sheet (`sky.js`), and a style attribute is allowed (`style-src-attr`).
 the templates, the served pages and the scripts to it; a test that reads a
 script beside its markup reads the page through `cspInlined`.
 
+A page script has a life (`static/navigation.js`, the instant shell). A link
+from one opted-in screen to another keeps the document and swaps the view, so
+a screen's script is started and stopped many times in one document. Its whole
+body is `SeamConsole.page('<its file name>', function (main, life) { ... })`:
+the function runs as the file loads on a whole-page load and again after every
+swap into a view that links the file, and everything it starts goes through
+`life`, which gives it back before the next view is drawn: `life.on(target,
+type, fn, options)` for a listener, `life.after`, `life.every` and `life.frame`
+for timers, `life.hold(x)` for an observer, a stream, a channel or a request,
+`life.key` and `life.scope` for `SeamKeys`, `life.set(name, value)` for a
+window name such as `SEAM_NO_LIVE_REFRESH`; a function it returns is called
+first. A swapped view is drawn from new nodes, so a listener on a node of the
+view needs nothing. The shell's own scripts run once a document and must not
+assume the first view is the only one. A screen is opted in in
+`internal/console/swap.go` (`swapPages` by template name, `swapPaths` by
+address); `swap_test.go` refuses a listed page that links a script without a
+life and a script with a life that holds anything bare, and
+`scripts/console-review/swap-walk.mjs` counts what twenty swaps in and out
+leave behind. Everything that is not such a view (a page that is not listed,
+an error page, the sign-in, a page of another build, any failure) is a plain
+navigation: only a link the owner pressed, a key that opens a screen
+(`SeamConsole.go`), and Back or Forward ever navigate, never a data update.
+
 Chart color does one job per chart (`internal/console/charts_marks.go`). A
 series -- an agent -- wears a slot the caller picks once for the whole span it
 shows (`assignSlots`: the span's five busiest, in order), never its position

@@ -99,9 +99,9 @@ func TestPnLayoutScriptOrderKeepsItsBytes(t *testing.T) {
 // way back before it navigates.
 func TestPnSeamPanelContract(t *testing.T) {
 	js := pnJS()
-	require.Equal(t, 1, strings.Count(js, "window.SeamPanel = { isOpen: isOpen, open: open, close: close, leave: leave };"))
+	require.Equal(t, 1, strings.Count(js, "window.SeamPanel = { isOpen: isOpen, open: open, close: close, leave: leave, reads: reads };"))
 	require.Contains(t, js, "function isOpen() { var p = panel(); return !!(p && !p.hidden); }")
-	require.Contains(t, js, "  function leave(href) {\n    rememberWayBack(href);\n    location.href = href;\n  }")
+	require.Contains(t, js, "  function leave(href) {\n    rememberWayBack(href);\n    window.SeamConsole.go(href);\n  }")
 	open := lvBody(t, js, "function open(href, opener) {")
 	lvInOrder(t, open,
 		"var url = itemURL(href);",
@@ -196,14 +196,14 @@ func TestPnClicksLeaveTheirOwnersAlone(t *testing.T) {
 	// A whole row reads in the panel too, through the API, unless the row is
 	// the detail split's; anything the panel does not read navigates.
 	layout := lvTemplate(t, "layout.html")
-	rows := lvBetween(t, layout, "/* Whole-row clicks:", "location.href = href;\n  });")
+	rows := lvBetween(t, layout, "/* Whole-row clicks:", "window.SeamConsole.go(href);\n  });")
 	lvInOrder(t, rows,
 		"if (e.defaultPrevented) return;",
 		"if (!row || row.closest('.list-detail-split')) return;",
 		"if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;",
 		"if (e.target.closest('a, button, form')) return;",
 		"if (window.SeamPanel && window.SeamPanel.open(href, row)) return;",
-		"location.href = href;")
+		"window.SeamConsole.go(href);")
 	require.NotContains(t, layout, "if (document.querySelector('.list-detail-split')) return;\n  document.addEventListener('click'",
 		"rows on every screen without the split read in place")
 }
@@ -259,8 +259,8 @@ func TestPnHistoryEntries(t *testing.T) {
 	// The Diary's and Interactions' pane leaves the panel's entries alone.
 	layout := lvTemplate(t, "layout.html")
 	require.Contains(t, layout, "function panelEntry() { return !!(history.state && history.state.seamPanel); }")
-	require.Contains(t, layout, "window.addEventListener('popstate', function () {\n    if (panelEntry()) return;")
-	require.Contains(t, layout, "var m = panelEntry() ? null : location.hash.match(/^#peek=(.+)$/);")
+	require.Contains(t, layout, "window.addEventListener('popstate', function () {\n    if (panelEntry() || !split() || !pane()) return;")
+	require.Contains(t, layout, "var m = panelEntry() || !split() || !pane() ? null : location.hash.match(/^#peek=(.+)$/);")
 	require.Contains(t, layout, "if (peek && !peek.closest('.list-detail-split')) peek = null;")
 }
 

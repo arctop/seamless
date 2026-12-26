@@ -20,10 +20,10 @@
 
    A peek keeps the day in place: the link clicked stays where it was on
    screen when the pane opens and the entry becomes a box of its own. */
-(function () {
+SeamConsole.page('diary.js', function (main, life) {
   'use strict';
 
-  window.SEAM_NO_LIVE_REFRESH = true;
+  life.set('SEAM_NO_LIVE_REFRESH', true);
 
   function page() { return document.querySelector('.main .dy-page'); }
   function live() { return document.querySelector('.main .dy-entry[data-diary-live]'); }
@@ -52,7 +52,7 @@
   // a chart, the detail pane or an open menu, which read the arrows
   // themselves. A row that has rows inside takes Left and Right first.
   function day(key, selector, label) {
-    window.SeamKeys.register({
+    life.key({
       key: key, group: 'Diary', screen: '/console/diary', label: label,
       page: page, when: function () { return page() && !window.SeamKeys.own(document.activeElement); },
       run: function () { return follow(selector); }
@@ -72,7 +72,7 @@
     return n > 0 ? n : 15000;
   }
   function schedule(wait) {
-    if (!timer) timer = setTimeout(refresh, wait);
+    if (!timer) timer = life.after(refresh, wait);
   }
   function refresh() {
     timer = null;
@@ -104,21 +104,21 @@
       });
   }
 
-  document.addEventListener('seam:event', function () {
+  life.on(document, 'seam:event', function () {
     if (!live()) return;
     schedule(Math.max(2000, gap() - (Date.now() - last)));
   });
   // The layout lets its stream go while the tab is out of sight and catches
   // up once it is open again (seam:stream-resumed): events went by unseen,
   // so today refreshes then too, by the same rule.
-  document.addEventListener('seam:stream-resumed', function () {
+  life.on(document, 'seam:stream-resumed', function () {
     if (!live()) return;
     schedule(Math.max(2000, gap() - (Date.now() - last)));
   });
 
   // The morph syncs the split's classes to the server's, which never renders
   // a pane open: an open peek puts its own class back.
-  document.addEventListener('seam:content-updated', function () {
+  life.on(document, 'seam:content-updated', function () {
     var pane = document.getElementById('detail-pane');
     var split = document.querySelector('.main .dy-split');
     if (pane && split && !pane.hidden) split.classList.add('detail-open');
@@ -132,7 +132,7 @@
   // has opened the box is scrolled to put it back there, or as near as the
   // box allows. A modified click opens a tab instead and is left alone.
   var kept = null;
-  document.addEventListener('click', function (e) {
+  life.on(document, 'click', function (e) {
     var a = e.target && e.target.closest ? e.target.closest('.main .dy-page [data-peek]') : null;
     var pane = document.getElementById('detail-pane');
     if (!a || !pane || !pane.hidden || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -151,9 +151,9 @@
   // The pane's opening is the split gaining detail-open; the morph keeps the
   // split's node, and a page drawn anew is watched again on content-updated.
   var watched = null;
-  var observer = window.MutationObserver ? new MutationObserver(function () {
+  var observer = window.MutationObserver ? life.hold(new MutationObserver(function () {
     if (kept && watched && watched.classList.contains('detail-open')) restore();
-  }) : null;
+  })) : null;
   function watch() {
     var split = document.querySelector('.main .dy-split');
     if (!observer || !split || split === watched) return;
@@ -162,4 +162,4 @@
     observer.observe(split, { attributes: true, attributeFilter: ['class'] });
   }
   watch();
-})();
+});

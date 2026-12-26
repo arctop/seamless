@@ -1,0 +1,272 @@
+#!/usr/bin/env node
+// The swap walk: what the instant shell must hold (plan:console-next, step
+// S12), read from the browser. It is a batch of steps for shot.mjs with its
+// probe on: real clicks on real links, and after each a reading from the page.
+//
+//   node scripts/console-review/swap-walk.mjs --instances /abs/root/instances.json --out /abs/folder
+//
+// --instances  the record instances.mjs wrote (A the owner's scale, D the Diary)
+// --out        where the batch (swap-walk.json) and the log (swap-walk.log) go
+// The browser is shot.mjs's: SEAMLESS_REVIEW_CHROME, see README.md.
+//
+// Four parts, each printed as lines that start with ok or FAIL:
+//   timing  every hop of the owner's round, from the press to the settled
+//           frame, and whether the view was swapped or loaded. It judges
+//           nothing on a build without the shell, so the same command gives
+//           the figures before and after.
+//   leaks   each opted-in screen, 20 swaps in and out: the timers, observers,
+//           listeners on document and window, and the browser's own counts of
+//           listeners and of nodes outside the document are the same after
+//           the twentieth round as after the first.
+//   edges   what must not be swapped, and what a swap must keep: a modified
+//           click, a screen that is not opted in, Back and Forward with the
+//           scroll and the row in focus, the title, a page's flags in and
+//           out, one stream for the tab, and a swap that fails or meets
+//           another build, which loads the whole page once.
+//   styles  a screen's own stylesheet stays loaded after the screen is left:
+//           two screens look the same reached in either order as loaded alone.
+//
+// Exit 0 when every check says ok; 1 when one fails or a step could not run;
+// 2 for a mistyped invocation. It writes nothing to the instance.
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROUNDS = 20;
+const WARM = 10; // rounds before the first reading: the browser's own caches fill up over the first few
+const SETTLE_MS = 100; // the step's bar: a press to a settled frame, on localhost
+
+function args(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    const k = argv[i];
+    if (!['--instances', '--out'].includes(k) || argv[i + 1] === undefined) return null;
+    out[k.slice(2)] = argv[i + 1];
+  }
+  return out.instances && out.out && path.isAbsolute(out.instances) && path.isAbsolute(out.out) ? out : null;
+}
+
+const nav = (href) => `nav.nav a[href="${href}"]`;
+const say = (expr) => ({ eval: expr });
+const check = (name, expr, detail) => say(`((${expr}) ? 'ok   ' : 'FAIL ') + ${JSON.stringify(name)}${detail ? ' + " -- " + String(' + detail + ').slice(0, 200)' : ''}`);
+// mark: a value on the window, which a swap keeps and a whole-page load does not.
+const mark = say('window.__kept = 1, "this document is marked"');
+const KEPT = 'window.__kept === 1';
+// landed waits until one more swap has landed since the last one it saw
+// (the probe counts seam:view), four seconds at most: a step that follows
+// reads the view that was asked for, however long the server took.
+const landed = say(`new Promise((done) => { const P = __probe, want = (P.seen || P.swaps) + 1, t0 = Date.now(); const look = () => { if (P.swaps >= want || Date.now() - t0 > 4000) { P.seen = P.swaps; done('swaps ' + P.swaps); } else setTimeout(look, 10); }; look(); })`);
+const seen = say('(__probe.seen = __probe.swaps, "swaps so far " + __probe.swaps)');
+const go = (hrefExpr) => [seen, say(`(SeamConsole.go(${hrefExpr}), 'go ' + ${hrefExpr})`), landed];
+
+// The owner's round (decision D4): Home, the work, a project, back.
+// Each link stands in the sidebar when its turn comes: a place's row, or a screen of the place that is open.
+const ROUND = ['/console/now', '/console/sessions', '/console/projects', '/console/plans', '/console/tasks', '/console/'];
+
+// One hop: press the sidebar's link, wait, and read how the view arrived.
+const hop = (href) => [
+  { click: nav(href), after: 900 },
+  say(`(() => { const h = __probe.hop(); const swapped = h.how === 'swap'; return (location.pathname === ${JSON.stringify(href)} && (!swapped || h.settledMs < ${SETTLE_MS}) ? 'ok   ' : 'FAIL ') + 'timing: ' + ${JSON.stringify(href)} + ' ' + h.how + ', settled ' + h.settledMs + ' ms' + (h.firstPaintMs === null ? '' : ', first paint ' + h.firstPaintMs + ' ms'); })()`),
+];
+
+// A leak pair: from a screen to another and back, ROUNDS times. there and
+// back are steps; the counters are read after the first round and the last.
+function leakSteps(title, there, back) {
+  const steps = [mark, say(`'leaks: ' + ${JSON.stringify(title)}`)];
+  for (let i = 0; i < WARM; i++) steps.push(...there, ...back);
+  steps.push({ wait: 1300 }, { counters: 'first' });
+  for (let i = 0; i < ROUNDS; i++) steps.push(...there, ...back);
+  steps.push({ wait: 1300 }, { counters: 'last' }, check(`leaks: ${title}: the document was kept through every round`, KEPT));
+  return steps;
+}
+const press = (href) => [seen, { click: nav(href), after: 0 }, landed];
+// open presses the link while the sidebar shows it on every page (a place's row), and goes there as a key does otherwise.
+const ROWS = ['/console/', '/console/projects', '/console/diary', '/console/now'];
+const open = (href) => (ROWS.includes(href) ? press(href) : go(JSON.stringify(href)));
+const hrefOf = (sel) => `document.querySelector(${JSON.stringify(sel)}).getAttribute('href')`;
+
+// What the view looks like to a reader of its styles: every element of the
+// view with its box and the properties a stray rule would move.
+const LOOK = `(() => [...document.querySelectorAll('.main *')].map((el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return [el.tagName, Math.round(r.width), Math.round(r.height), s.color, s.backgroundColor, s.fontSize, s.fontWeight, s.display, s.position, s.marginTop, s.paddingLeft, s.borderTopWidth, s.gap].join('|'); }))()`;
+const keepLook = (key) => say(`(sessionStorage.setItem('look-' + ${JSON.stringify(key)}, JSON.stringify(${LOOK})), 'look kept: ' + ${JSON.stringify(key)})`);
+const differs = (key, as) => say(`(() => { const was = JSON.parse(sessionStorage.getItem('look-' + ${JSON.stringify(key)})), now = ${LOOK}; const left = new Map(); for (const l of was) left.set(l, (left.get(l) || 0) + 1); let off = 0; for (const l of now) { const n = left.get(l) || 0; if (n) left.set(l, n - 1); else off++; } sessionStorage.setItem('differs-' + ${JSON.stringify(as)}, String(off)); return ${JSON.stringify(as)} + ': ' + off + ' of ' + now.length + ' elements differ'; })()`);
+const sameLook = (key, name) => say(`(() => { const was = JSON.parse(sessionStorage.getItem('look-' + ${JSON.stringify(key)})), now = ${LOOK}; const left = new Map(); for (const l of was) left.set(l, (left.get(l) || 0) + 1); let off = 0; for (const l of now) { const n = left.get(l) || 0; if (n) left.set(l, n - 1); else off++; } const ok = off <= Math.max(3, now.length * 0.01); return (ok ? 'ok   ' : 'FAIL ') + ${JSON.stringify(name)} + ' -- ' + off + ' of ' + now.length + ' elements differ'; })()`);
+
+function jobs(out) {
+  const shot = (name) => ({ shot: path.join(out, name + '.png') });
+  // asked counts the patches a swap asks for, by address: the fetches that say X-Seam-Swap.
+  const round = [mark, say(`(() => { const real = window.fetch; window.__asked = {}; window.fetch = (u, o) => { if (o && o.headers && o.headers['X-Seam-Swap']) { const p = new URL(u, location.href).pathname; window.__asked[p] = (window.__asked[p] || 0) + 1; } return real(u, o); }; return 'counting the patches asked for'; })()`)];
+  for (const href of ROUND) round.push(...hop(href));
+  round.push(check('timing: the whole round kept one document and one stream', `${KEPT} && __probe.streams === 1`, '__probe.streams + " stream(s)"'));
+  // A press costs one request: the patch, asked for as the link is pressed,
+  // and no second one when the pointer's rest on the link runs out.
+  round.push({ wait: 400 }, check('timing: each view of the round was asked for once', `${JSON.stringify(ROUND)}.every((href) => window.__asked[href] === 1)`, `${JSON.stringify(ROUND)}.map((href) => window.__asked[href]).join(' ')`));
+  return [
+    { url: '/console/', name: 'timing', probe: true, wait: 1500, steps: round },
+
+    // ---- leaks: each opted-in screen, in and out ------------------------------
+    ...['/console/now', '/console/plans', '/console/tasks', '/console/sessions', '/console/projects', '/console/diary'].map((to) => (
+      { url: '/console/', name: 'leaks ' + to, probe: true, wait: 1500, steps: leakSteps(`/console/ <-> ${to}`, open(to), press('/console/')) })),
+    { url: '/console/now', name: 'leaks home', probe: true, wait: 1500, steps: leakSteps('/console/now <-> /console/', press('/console/'), press('/console/now')) },
+    { url: '/console/projects', name: 'leaks project', probe: true, wait: 1500, steps: [
+      say(`(window.__to = ${hrefOf('.main a[href^="/console/projects/"]')}, 'a project: ' + window.__to)`),
+      ...leakSteps('/console/projects <-> a project', go('window.__to'), press('/console/projects')),
+    ] },
+    { url: '/console/sessions', name: 'leaks session', probe: true, wait: 1500, steps: [
+      say(`(window.__to = ${hrefOf('.main a[href^="/console/sessions/"]')}, 'a session: ' + window.__to)`),
+      ...leakSteps('/console/sessions <-> a session', go('window.__to'), press('/console/sessions')),
+    ] },
+    { url: '/console/plans', name: 'leaks plan', probe: true, wait: 1500, steps: [
+      say(`(window.__to = ${hrefOf('.main a[href^="/console/plans/"]')}, 'a plan: ' + window.__to)`),
+      ...leakSteps('/console/plans <-> a plan', go('window.__to'), press('/console/plans')),
+    ] },
+    { url: '/console/tasks', name: 'leaks task', probe: true, wait: 1500, steps: [
+      say(`(window.__to = ${hrefOf('.main a[href^="/console/tasks/"]')}, 'a task: ' + window.__to)`),
+      ...leakSteps('/console/tasks <-> a task', go('window.__to'), press('/console/tasks')),
+    ] },
+
+    // ---- edges ----------------------------------------------------------------
+    { url: '/console/', name: 'edges', probe: true, wait: 1500, steps: [
+      mark,
+      // Focus, the title, the sidebar's marker.
+      { click: nav('/console/now'), after: 700 },
+      check('edges: a swap puts the focus on the view\'s title', 'document.activeElement.tagName === "H1" && document.querySelector(".main").contains(document.activeElement)', 'document.activeElement.tagName'),
+      check('edges: the tab\'s title is the new screen\'s', '/Now · Seamless$/.test(document.title)', 'document.title'),
+      check('edges: the sidebar marks the new screen, and only it', 'document.querySelectorAll("nav.nav a[aria-current=page]").length === 1 && document.querySelector("nav.nav a[aria-current=page]").getAttribute("href") === "/console/now"'),
+      check('edges: the view names its page', 'document.querySelector(".main").getAttribute("aria-busy") === null && !!document.querySelector(".main .now-page, .main [class*=now]")'),
+      shot('swapped-now'),
+      // A page's flag follows the view, in and out.
+      check('edges: Now\'s flag is set while Now is shown', 'window.SEAM_LIVE_ALL_KINDS === true'),
+      ...open('/console/plans'),
+      check('edges: and gone with it', '!("SEAM_LIVE_ALL_KINDS" in window)'),
+      { click: nav('/console/diary'), after: 900 },
+      check('edges: the Diary holds its own refresh while it is shown (a held page, in)', 'window.SEAM_NO_LIVE_REFRESH === true && location.pathname === "/console/diary" && ' + KEPT),
+      shot('swapped-diary'),
+      ...open('/console/sessions'),
+      check('edges: and the next view is refreshed by the stream again (out)', '!("SEAM_NO_LIVE_REFRESH" in window) && ' + KEPT),
+      // Back and Forward: the view, the scroll, the address.
+      { eval: 'window.scrollTo(0, 400), "scrolled Sessions to " + window.scrollY' },
+      { wait: 200 },
+      // Left by a script: the tool scrolls a link into view before it presses it.
+      ...go('"/console/tasks"'),
+      check('edges: a swap lands at the top', 'window.scrollY === 0 && location.pathname === "/console/tasks"', 'window.scrollY'),
+      { eval: 'history.back(), "Back"' }, { wait: 900 },
+      check('edges: Back restores the view, its address and its scroll, in the same document', `location.pathname === "/console/sessions" && /Sessions/.test(document.title) && window.scrollY === 400 && ${KEPT}`, 'location.pathname + " " + window.scrollY + " " + document.title'),
+      { eval: 'history.forward(), "Forward"' }, { wait: 900 },
+      check('edges: Forward goes on to the next view', `location.pathname === "/console/tasks" && /Tasks/.test(document.title) && ${KEPT}`, 'location.pathname + " " + document.title'),
+      // The open row: a row opened from the keyboard is where Back returns.
+      { keys: 'j j' }, say('(window.__row = document.activeElement.closest("[data-row]").id, "the row in focus: " + window.__row)'),
+      { click: nav('/console/now'), after: 700 },
+      { eval: 'history.back(), "Back"' }, { wait: 900 },
+      check('edges: Back returns the focus to the row that had it, also after a press on the sidebar', 'document.activeElement.closest("[data-row]") && document.activeElement.closest("[data-row]").id === window.__row', 'document.activeElement.tagName + " " + window.__row'),
+      shot('back-to-row'),
+      // A key that opens a screen swaps too, and lands as a chord does.
+      { keys: 'g n', after: 900 },
+      check('edges: g n opens Now in the same document', `location.pathname === "/console/now" && ${KEPT}`),
+      // The stream said something while the next view was on its way: the
+      // view is drawn again once; a swap nothing was said during is not.
+      say(`(window.__caught = 0, document.addEventListener('seam:catch-up', () => window.__caught++), 'listening for seam:catch-up')`),
+      ...go('"/console/plans"'),
+      check('edges: a swap the stream was silent during asks for no catch-up', 'window.__caught === 0 && location.pathname === "/console/plans"', 'window.__caught'),
+      seen, say(`(SeamConsole.go('/console/now'), document.dispatchEvent(new CustomEvent('seam:event', { detail: { kind: 'task.updated' } })), 'go, with an event on the stream meanwhile')`), landed,
+      check('edges: an event heard while the view was on its way is caught up, once', 'window.__caught === 1 && location.pathname === "/console/now"', 'window.__caught'),
+      // What is not swapped.
+      say(`(() => { const a = document.querySelector(${JSON.stringify(nav('/console/plans'))}); let taken = null; const see = (e) => { taken = e.defaultPrevented; e.preventDefault(); }; window.addEventListener('click', see); a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })); window.removeEventListener('click', see); return (taken === false ? 'ok   ' : 'FAIL ') + 'edges: a modified click is left to the browser -- taken: ' + taken; })()`),
+      say(`(() => { const a = document.querySelector('.side-foot [data-help-open]'); return 'help is a button: ' + !!a; })()`),
+      { click: nav('/console/settings'), after: 1500 },
+      check('edges: a screen that is not opted in loads as a whole page', 'location.pathname === "/console/settings" && window.__kept !== 1 && __probe.hop().how === "load"', 'location.pathname + " " + __probe.hop().how'),
+      { click: nav('/console/now'), after: 1500 },
+      check('edges: and a link from it loads a whole page too', 'location.pathname === "/console/now" && __probe.hop().how === "load"', '__probe.hop().how'),
+    ] },
+    // A swap that fails becomes a plain navigation, once.
+    { url: '/console/', name: 'edges-fail', probe: true, wait: 1500, steps: [
+      { eval: 'window.fetch = () => Promise.reject(new TypeError("the walk broke the fetch")), sessionStorage.removeItem("seamless-swap-failed"), "fetch broken"' },
+      { click: nav('/console/projects'), after: 1800 },
+      check('edges: a swap whose fetch fails loads the whole page, once', 'location.pathname === "/console/projects" && __probe.hop().how === "load" && __probe.loads === 1 && /broke the fetch/.test(sessionStorage.getItem("seamless-swap-failed"))', 'location.pathname + " loads " + __probe.loads + " " + sessionStorage.getItem("seamless-swap-failed")'),
+      check('edges: and the page it loaded works: its sidebar marks it', 'document.querySelector("nav.nav a[aria-current=page]").getAttribute("href") === "/console/projects"'),
+      // An answer of another build is not drawn over this build's scripts.
+      { eval: `(() => { const real = window.fetch; window.fetch = (u, o) => real(u, o).then((r) => (o && o.headers && o.headers['X-Seam-Swap'] ? new Response(r.body, { status: r.status, headers: { 'X-Seam-Build': 'another-build', 'Content-Type': 'text/html' } }) : r)); sessionStorage.removeItem('seamless-swap-failed'); return 'the next swap is answered by another build'; })()` },
+      { click: nav('/console/now'), after: 1800 },
+      check('edges: a page of another build is loaded whole, never swapped in', 'location.pathname === "/console/now" && __probe.hop().how === "load" && /another build/.test(sessionStorage.getItem("seamless-swap-failed"))', '__probe.hop().how + " " + sessionStorage.getItem("seamless-swap-failed")'),
+    ] },
+
+    // An error page is shown as a page. (The browser logs the 404 it was asked for.)
+    { url: '/console/projects', name: 'edges-404', probe: true, wait: 1500, steps: [
+      mark,
+      { eval: '(SeamConsole.go("/console/projects/no-such-project-here"), "go to a project that is not there")' }, { wait: 1800 },
+      check('edges: an address that answers with an error is loaded as a page, not swapped in', 'location.pathname === "/console/projects/no-such-project-here" && window.__kept !== 1 && __probe.loads === 1 && /no view to swap in/.test(sessionStorage.getItem("seamless-swap-failed"))', 'location.pathname + " " + sessionStorage.getItem("seamless-swap-failed")'),
+    ] },
+
+    // ---- styles: a screen's stylesheet changes nothing on another screen ------
+    // Now moves while it is watched (leases count down), so its look after a
+    // swap is held to its look loaded alone a second time: what differs
+    // between two loads is the fixture's doing.
+    { url: '/console/now', name: 'styles', probe: true, wait: 1500, steps: [
+      keepLook('now'),
+      { goto: '/console/' }, keepLook('home'), mark,
+      // As long after the swap as after a load: Now's script writes its
+      // countdowns a second in.
+      { click: nav('/console/now'), after: 1600 },
+      check('styles: Now was swapped in, with Home\'s stylesheet still loaded', `${KEPT} && [...document.styleSheets].filter((s) => /screen-(home|now)\\.css/.test(s.href || '')).length === 2`),
+      differs('now', 'swapped'),
+      { click: nav('/console/'), after: 1600 },
+      sameLook('home', 'styles: Home after Now looks as Home loaded alone'),
+      { goto: '/console/now' },
+      differs('now', 'loaded'),
+      say(`(() => { const a = Number(sessionStorage.getItem('differs-swapped')), b = Number(sessionStorage.getItem('differs-loaded')); return (a <= b + 5 ? 'ok   ' : 'FAIL ') + 'styles: Now after Home looks as Now loaded alone -- ' + a + ' elements differ after the swap, ' + b + ' between two loads'; })()`),
+    ] },
+  ];
+}
+
+const a = args(process.argv.slice(2));
+if (!a) {
+  console.error('usage: node swap-walk.mjs --instances /abs/root/instances.json --out /abs/folder');
+  process.exit(2);
+}
+mkdirSync(a.out, { recursive: true });
+const batch = path.join(a.out, 'swap-walk.json');
+writeFileSync(batch, JSON.stringify(jobs(a.out), null, 1));
+const run = spawnSync(process.execPath, [path.join(HERE, 'shot.mjs'), '--instances', a.instances, '--batch', batch], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const log = (run.stdout || '') + (run.stderr || '');
+writeFileSync(path.join(a.out, 'swap-walk.log'), log);
+
+// The counters come in pairs (first, last): the same numbers, or a leak.
+// While the stream is silent between the two readings every count is held
+// exactly. A frame the stream carried meanwhile redraws the view or its
+// badges (the fixture moves: a lease lapses), which changes what the view
+// itself holds: then the timers that repeat, the observers and the listeners
+// on document and window are still held exactly, and what goes with the
+// view's nodes must have grown by less than one a round, which is what a
+// leak a swap could not do.
+const HELD = ['timeouts', 'intervals', 'observers', 'listeners', 'browserListeners', 'detached'];
+const WITH_THE_VIEW = ['timeouts', 'browserListeners', 'detached'];
+const said = [];
+let first = null;
+let title = '';
+for (const l of log.split('\n')) {
+  if (l.startsWith('eval => "')) {
+    const text = JSON.parse(l.slice('eval => '.length));
+    if (text.startsWith('leaks: ')) title = text;
+    else if (text.startsWith('ok   ') || text.startsWith('FAIL ')) said.push(text);
+  } else if (l.startsWith('counters first => ')) {
+    first = JSON.parse(l.slice('counters first => '.length));
+  } else if (l.startsWith('counters last => ') && first) {
+    const last = JSON.parse(l.slice('counters last => '.length));
+    const frames = last.frames - first.frames;
+    const leaked = (k) => (frames && WITH_THE_VIEW.includes(k) ? last[k] - first[k] >= ROUNDS : last[k] !== first[k]);
+    const moved = HELD.filter(leaked).map((k) => `${k} ${first[k]} -> ${last[k]}`);
+    const drift = HELD.filter((k) => last[k] !== first[k] && !leaked(k)).map((k) => `${k} ${first[k]} -> ${last[k]}`);
+    const swapped = last.swaps - first.swaps === 2 * ROUNDS;
+    said.push(`${moved.length || !swapped ? 'FAIL ' : 'ok   '}${title}: after ${ROUNDS} rounds (${last.swaps} swaps${swapped ? '' : ', the views were loaded, not swapped'}) ${moved.length ? moved.join(', ') : HELD.map((k) => `${k} ${last[k]}`).join(', ')}${drift.length ? ` (the stream carried ${frames} frame(s) between the readings and the view was redrawn: ${drift.join(', ')})` : ''}`);
+    first = null;
+  } else if (/ failed: /.test(l) || (/^errors on /.test(l) && !/^errors on \/console\/projects: error: Failed to load resource: the server responded with a status of 404/.test(l)) || /^FAILED /.test(l)) {
+    said.push(l);
+  }
+}
+for (const l of said) console.log(l);
+const oks = said.filter((l) => l.startsWith('ok   ')).length;
+const fails = said.length - oks;
+console.log(`swap-walk: ${oks} ok, ${fails} failed (shot.mjs exit ${run.status}); log ${path.join(a.out, 'swap-walk.log')}`);
+process.exit(fails || run.status ? 1 : 0);

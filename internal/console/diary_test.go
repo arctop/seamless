@@ -895,14 +895,14 @@ func TestDiaryJS_StaysOnTheSharedPaths(t *testing.T) {
 		require.NotContains(t, js, banned)
 	}
 	for _, need := range []string{
-		"window.SEAM_NO_LIVE_REFRESH = true",         // the layout's per-event refresh stands down
-		"document.addEventListener('seam:event'",     // the one stream
+		"life.set('SEAM_NO_LIVE_REFRESH', true)",     // the layout's per-event refresh stands down
+		"life.on(document, 'seam:event'",             // the one stream
 		"'X-Seam-Live': '1'",                         // answered with the patch layout
 		"window.SeamConsole.patchPage(doc, 'diary')", // the shared morph
 		"setAttribute('data-live-skip', '')",         // an open peek is held out of the morph
 		"removeAttribute('data-live-skip')",          // and released after it
-		"document.addEventListener('seam:content-updated'",
-		"window.SeamKeys.register({", // page keys: a g-chord, the panel and the palette hold them (keys.js)
+		"life.on(document, 'seam:content-updated'",
+		"life.key({", // page keys: a g-chord, the panel and the palette hold them (keys.js)
 		"day('ArrowLeft', '[data-diary-prev]',", "day('ArrowRight', '[data-diary-next]',", "day('t', '[data-diary-today]',",
 		// A peek keeps the clicked link in place: noted in the capture phase,
 		// put back when the split opens.

@@ -445,7 +445,15 @@
 
   function leave(href) {
     rememberWayBack(href);
-    location.href = href;
+    window.SeamConsole.go(href);
+  }
+  // reads: a plain click on this link is read here, not opened as a page.
+  // navigation.js asks before it fetches a page ahead of a press.
+  function reads(a) {
+    var url = itemURL(a.getAttribute('href'));
+    if (!url || a.closest(FULL) || a.closest(INPLACE)) return false;
+    if (a.closest('form') && kindOf(url.pathname) !== 'help') return false;
+    return isOpen() || pathOf(url) !== location.pathname + location.search;
   }
 
   // stepBy moves through the list the panel was opened from; the page
@@ -459,7 +467,7 @@
     show(list[i], 'replace');
   }
 
-  window.SeamPanel = { isOpen: isOpen, open: open, close: close, leave: leave };
+  window.SeamPanel = { isOpen: isOpen, open: open, close: close, leave: leave, reads: reads };
 
   /* ---- The way back --------------------------------------------------------- */
 
@@ -645,6 +653,12 @@
   // Back in sight after a while, the item may have changed meanwhile.
   document.addEventListener('seam:stream-resumed', function () {
     if (isOpen() && current) load(current, true, true);
+  });
+  // Another screen's view was swapped in under the panel (Open full page, a
+  // link in its header): the entry shown is that view's, and the panel goes,
+  // as it did with the document. Its own entries stay behind it for Back.
+  document.addEventListener('seam:view', function () {
+    if (isOpen() && !(history.state && history.state.seamPanel)) teardown();
   });
 
   // A reload with #peek= opens the panel again, adding no entry: the entry

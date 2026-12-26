@@ -143,6 +143,11 @@ var entityPeekPages = map[string]bool{"event": true}
 type pageData struct {
 	Title  string
 	Active string // nav key to highlight
+	// Page is the template this page is drawn with, and SwapAsked whether
+	// the request is a swap's (render sets both): the instant shell's
+	// opt-in goes by them (swap.go).
+	Page      string
+	SwapAsked bool
 	// Screen is the registry screen this page IS, for the level banner, when
 	// that differs from the nav entry it highlights. Empty means Active.
 	Screen   string
@@ -816,6 +821,7 @@ func (s *Service) render(w http.ResponseWriter, r *http.Request, page string, pd
 	pd = s.withChrome(r.Context(), pd)
 	pd = withFlash(r, pd)
 	pd.ReturnPath = returnPath(r)
+	pd.Page, pd.SwapAsked = page, r.Header.Get(swapHeader) == "1"
 	tmpl, ok := s.pages[page]
 	if !ok {
 		s.serverError(w, r, fmt.Errorf("console: no such page %q", page))

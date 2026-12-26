@@ -15,6 +15,7 @@ shot.mjs          the browser tool: screenshots, page metrics, visible text, ste
 pages.mjs         the sweep's job list: 55 pages, three modes
 sweep.mjs         the whole sweep in one command (make console-review)
 keys-walk.mjs     the keyboard walk: the sidebar's places, then each daily screen with keys only, as steps for shot.mjs
+swap-walk.mjs     the swap walk: the instant shell's timings, leaks and edges, as steps for shot.mjs
 home-walk.mjs     Home's walk: the queue decided with keys only, and the live refresh under it
 firstrun-walk.mjs the first run's walk: Home's getting-started path, ticking in the open page
 guard.mjs         the refusals all of them share
@@ -209,6 +210,10 @@ batch it gave `shot.mjs` and the log are in `--out`. It posts decisions and
 takes each back but one (a gate marked as handled), so give it instances of
 its own.
 
+With `--reach swap` every screen is reached from another screen in place (the
+instant shell, `static/navigation.js`) instead of being opened as a page: the
+same steps must hold on a view that was swapped in.
+
 ```bash
 node scripts/console-review/home-walk.mjs --instances /the/root/instances.json --out /a/folder
 ```
@@ -231,6 +236,26 @@ screens); then each line's fact made true the way an agent makes it, by the
 session-start hook's endpoint and MCP, with the line ticking in the open page and
 no reload; and the choice at the end, with a box ticked. It runs no agent client,
 and it ends E's path for good: once per root.
+
+### The swap walk
+
+```bash
+node scripts/console-review/swap-walk.mjs --instances /the/root/instances.json --out /a/folder
+```
+
+It presses real links with the tool's probe on (`--probe`: counts of timers,
+observers, listeners on the document and the window, event streams, and the
+time from a press to the settled frame). Four parts: the owner's round with
+each hop's time (on a build without the shell it prints the same figures and
+judges nothing, which is how the figures before and after are taken); each
+opted-in screen swapped in and out twenty times, with the counts after the
+last round held to the counts after the first, the browser's own counts of
+listeners and of nodes outside the document among them; what must not be
+swapped and what a swap must keep (a modified click, a screen that is not
+opted in, Back and Forward with the scroll and the row in focus, a page's
+flags, one stream, a failed fetch, another build); and two screens with a
+stylesheet of their own, reached in both orders, compared with each loaded
+alone. It writes nothing to the instance.
 
 ## The browser
 

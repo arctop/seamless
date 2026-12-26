@@ -76,7 +76,7 @@ func TestKeys_OneListenerReadsThePageKeys(t *testing.T) {
 		// A family form's filter field: Enter must not submit it half chosen.
 		"page-families.js": {"form.addEventListener('keydown', function (e) {\n      if (e.key === 'Enter' && e.target.matches('[data-family-filter]')) e.preventDefault();"},
 		// A project's tab bar: the tablist's arrows.
-		"page-projectdetail.js": {"document.addEventListener('keydown', function (e) {\n    var tab = e.target.closest ? e.target.closest('#tabs [role=\"tab\"]') : null;\n    if (!tab || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;"},
+		"page-projectdetail.js": {"life.on(document, 'keydown', function (e) {\n    var tab = e.target.closest ? e.target.closest('#tabs [role=\"tab\"]') : null;\n    if (!tab || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;"},
 		// Help's tablist: its arrows.
 		"help.js": {"box.addEventListener('keydown', function (e) {\n    var tab = e.target.closest && e.target.closest('[data-help-tab]');\n    if (!tab || e.metaKey || e.ctrlKey || e.altKey) return;"},
 		// The sign-in page is a document of its own, with none of the
@@ -90,7 +90,7 @@ func TestKeys_OneListenerReadsThePageKeys(t *testing.T) {
 	total := 0
 	for _, name := range slices.Sorted(maps.Keys(sources)) {
 		src := sources[name]
-		n := strings.Count(src, "addEventListener('keydown'") + strings.Count(src, `addEventListener("keydown"`) + strings.Count(src, "onkeydown")
+		n := strings.Count(src, "addEventListener('keydown'") + strings.Count(src, `addEventListener("keydown"`) + strings.Count(src, "onkeydown") + strings.Count(src, ", 'keydown'")
 		total += n
 		require.Len(t, widgets[name], n, "%s: a key listener that is neither keys.js's nor a named widget's; register the key (static/keys.js)", name)
 		for _, head := range widgets[name] {
@@ -251,7 +251,7 @@ func TestKeys_ChangedKeys(t *testing.T) {
 	require.Contains(t, rows, "K.register({ key: ']', group: 'Rows', label: 'Next group',")
 	require.Contains(t, lvTemplate(t, "layout.html"), `title="Collapse sidebar (\)" aria-keyshortcuts="\"`)
 	read := lvBody(t, rows, "function read(full) {")
-	lvInOrder(t, read, "if (panel) panel.leave(href);", "} else if (a) a.click();", "else if (!panel || !panel.open(href, target(row))) location.assign(href);")
+	lvInOrder(t, read, "if (panel) panel.leave(href);", "} else if (a) a.click();", "else if (!panel || !panel.open(href, target(row))) window.SeamConsole.go(href);")
 	require.Contains(t, rows, "K.register({ key: 'Shift+Enter', group: 'Rows',", "Shift+Enter opens the page Enter used to open")
 	// z presses the button the one toast shows, and draws none.
 	require.Contains(t, rows, "function undo() { return document.querySelector('#live-toast:not([hidden]) button.toast-action'); }")
@@ -407,7 +407,7 @@ func TestKeys_ScriptsAreServedAndLoadFirst(t *testing.T) {
 		if name == "keys.js" || !strings.Contains(src, "SeamKeys") {
 			continue
 		}
-		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "help.js", "inbox.js"}, name,
+		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "navigation.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "help.js", "inbox.js"}, name,
 			"a script that registers keys loads after keys.js: a page's own script does, shell.js loads Help's, and the layout's are listed above")
 	}
 	// The layout's own script (page-layout.js, read here in its place) comes last.

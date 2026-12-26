@@ -1,4 +1,4 @@
-(function () {
+SeamConsole.page('page-plan-steps.js', function (main, life) {
   /* Plan cards' steps, on a project's Plans & tasks panel and on Plans (the
      board and a plan's page, each a [data-plan-scope]). Step rows are
      <details>; opening one fetches the task's peek fragment into its dossier
@@ -46,7 +46,7 @@
   }
 
   // `toggle` does not bubble, so this delegation listens in the capture phase.
-  document.addEventListener('toggle', function (e) {
+  life.on(document, 'toggle', function (e) {
     var row = e.target;
     if (!row.matches || !row.matches('details.step') || !row.open || !inPanel(row)) return;
     var box = row.querySelector('.step-dossier');
@@ -54,7 +54,7 @@
   }, true);
 
   // A board card's steps, loaded the first time it is opened.
-  document.addEventListener('toggle', function (e) {
+  life.on(document, 'toggle', function (e) {
     var lazy = e.target;
     if (!lazy.matches || !lazy.matches('details.plan-lazy') || !lazy.open || !inPanel(lazy)) return;
     var box = lazy.querySelector('[data-plan-steps]');
@@ -87,7 +87,7 @@
     void target.offsetWidth;
     target.classList.add('flash');
   }
-  document.addEventListener('click', function (e) {
+  life.on(document, 'click', function (e) {
     var chip = e.target.closest ? e.target.closest('[data-jump]') : null;
     if (!chip || !inPanel(chip) || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
     e.preventDefault(); // also stops the click from toggling the row it sits in
@@ -99,7 +99,7 @@
   // A claimless step's strip opens the step's own row, whose dossier is the
   // task's peek (the toggle listener above loads it). Without script the link
   // opens the task's page.
-  document.addEventListener('click', function (e) {
+  life.on(document, 'click', function (e) {
     var open = e.target.closest ? e.target.closest('[data-open-step]') : null;
     if (!open || !inPanel(open) || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
     var row = document.getElementById(open.getAttribute('data-open-step'));
@@ -108,13 +108,13 @@
     row.open = true;
     reveal(row);
   });
-  document.addEventListener('animationend', function (e) {
+  life.on(document, 'animationend', function (e) {
     if (e.target.classList && e.target.classList.contains('flash')) e.target.classList.remove('flash');
   });
 
   // Lease countdown. One interval, re-querying every tick so a morph that
   // replaced the rows is picked up without any cached node going stale.
-  setInterval(function () {
+  life.every(function () {
     var now = Date.now();
     document.querySelectorAll('[data-lease-exp]').forEach(function (el) {
       if (!inPanel(el)) return;
@@ -146,11 +146,11 @@
   // but the dossier itself is skipped by the morph -- so refetch that one
   // fragment after the update lands, or it would keep showing the old state.
   var stale = '';
-  document.addEventListener('submit', function (e) {
+  life.on(document, 'submit', function (e) {
     var box = e.target.closest ? e.target.closest('.step-dossier') : null;
     if (box && inPanel(box)) stale = box.id;
   }, true);
-  document.addEventListener('seam:content-updated', function () {
+  life.on(document, 'seam:content-updated', function () {
     if (!stale) return;
     var box = document.getElementById(stale);
     stale = '';
@@ -158,4 +158,4 @@
     box.removeAttribute('data-loaded');
     fill(box);
   });
-})();
+});

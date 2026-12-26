@@ -10,6 +10,7 @@
 //
 // --instances  the record instances.mjs wrote (A the owner's scale, D the Diary)
 // --out        where the captures, the batch (keys-walk.json) and the log (keys-walk.log) go
+// --reach      load (default) opens each screen as a page; swap reaches it from another screen in place
 // The browser is shot.mjs's: SEAMLESS_REVIEW_CHROME, see README.md.
 //
 // Exit 0 when every check says ok; 1 when one fails or a step could not run;
@@ -26,10 +27,24 @@ function args(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i += 2) {
     const k = argv[i];
-    if (!['--instances', '--out'].includes(k) || argv[i + 1] === undefined) return null;
+    if (!['--instances', '--out', '--reach'].includes(k) || argv[i + 1] === undefined) return null;
     out[k.slice(2)] = argv[i + 1];
   }
+  if (out.reach !== undefined && out.reach !== 'swap' && out.reach !== 'load') return null;
   return out.instances && out.out && path.isAbsolute(out.instances) && path.isAbsolute(out.out) ? out : null;
+}
+
+// --reach swap: every screen is reached by a swap from another one, not by a
+// load (the instant shell, navigation.js): the document was kept, and the
+// same steps must hold on the view that was swapped in.
+function reached(job) {
+  const from = job.url.startsWith('/console/sessions') ? '/console/now' : '/console/sessions';
+  return { ...job, url: from, steps: [
+    { eval: `(window.__kept = 1, SeamConsole.go(${JSON.stringify(job.url)}), 'reach ' + ${JSON.stringify(job.url)} + ' by a swap')` },
+    { wait: 1500 },
+    { eval: `(window.__kept === 1 && location.pathname + location.search === ${JSON.stringify(job.url)} ? 'ok   ' : 'FAIL ') + ${JSON.stringify(job.name)} + ': reached by a swap, in the same document -- ' + location.pathname` },
+    ...job.steps,
+  ] };
 }
 
 // The page's side of a check: W.ok(name, passed, detail) is what a step prints.
@@ -351,12 +366,12 @@ function jobs(out) {
 
 const a = args(process.argv.slice(2));
 if (!a) {
-  console.error('usage: node keys-walk.mjs --instances /abs/root/instances.json --out /abs/folder');
+  console.error('usage: node keys-walk.mjs --instances /abs/root/instances.json --out /abs/folder [--reach swap]');
   process.exit(2);
 }
 mkdirSync(a.out, { recursive: true });
 const batch = path.join(a.out, 'keys-walk.json');
-writeFileSync(batch, JSON.stringify(jobs(a.out), null, 1));
+writeFileSync(batch, JSON.stringify(a.reach === 'swap' ? jobs(a.out).map(reached) : jobs(a.out), null, 1));
 const run = spawnSync(process.execPath, [path.join(HERE, 'shot.mjs'), '--instances', a.instances, '--batch', batch], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const log = (run.stdout || '') + (run.stderr || '');
 writeFileSync(path.join(a.out, 'keys-walk.log'), log);

@@ -403,7 +403,8 @@
     if (!href) return;
     if (newTab) { window.open(href, '_blank'); return; }
     close();
-    location.href = href;
+    if (window.SeamConsole && window.SeamConsole.go) window.SeamConsole.go(href);
+    else location.href = href;
   }
 
   function run(q) {

@@ -682,7 +682,7 @@ func TestHome_TheScript(t *testing.T) {
 	require.NotContains(t, js, "'keydown'")
 	require.NotContains(t, js, "'keyup'")
 	require.NotContains(t, js, "'keypress'")
-	require.Equal(t, 4, strings.Count(js, "K.register({"), "decide's, n's and the two of Esc")
+	require.Equal(t, 4, strings.Count(js, "life.key({"), "decide's, n's and the two of Esc")
 	require.Contains(t, js, "key: 'Escape', typing: true, group: 'Home'")
 	require.Contains(t, js, "decide('a',")
 	require.Contains(t, js, "decide('x',")
