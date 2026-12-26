@@ -9,6 +9,9 @@
 // (html.WithUnsafe is left OFF), and every rendered fragment then passes through
 // a bluemonday UGC policy -- the real trust boundary -- so any HTML an agent
 // embeds in a body is neutralized regardless of the parser's settings.
+//
+// A body draws no image: an image is rendered as a link to its address, so
+// opening an item fetches nothing the text names (image.go).
 package markdown
 
 import (
@@ -20,6 +23,8 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
+	"github.com/yuin/goldmark/util"
 )
 
 // WikiResolver maps a normalized [[name]] reference to an href. ok=false leaves
@@ -28,18 +33,22 @@ import (
 type WikiResolver func(name string) (href string, ok bool)
 
 // md is the shared markdown engine, built once. GFM adds tables, strikethrough,
-// task lists, and autolinks; wikiLinkExtension adds [[name]] parsing. Raw HTML
-// stays disabled (WithUnsafe OFF) -- the bluemonday pass in Render is the safety
-// boundary.
+// task lists, and autolinks; wikiLinkExtension adds [[name]] parsing;
+// imageRenderer writes an image as a link (image.go). Raw HTML stays disabled
+// (WithUnsafe OFF) -- the bluemonday pass in Render is the safety boundary.
 var md = goldmark.New(
 	goldmark.WithExtensions(extension.GFM, wikiLinkExtension),
+	goldmark.WithRendererOptions(renderer.WithNodeRenderers(
+		util.Prioritized(imageRenderer{}, 100), // ahead of goldmark's own (1000)
+	)),
 )
 
-// policy sanitizes rendered HTML. It starts from bluemonday's UGC policy -- which
-// already restricts URLs to http/https/mailto plus relative links -- and adds the
-// data-peek attribute on <a> (so wiki-link anchors survive) and the align
-// attribute on table cells (GFM column alignment).
-var policy = func() *bluemonday.Policy {
+// newPolicy is the sanitizer both renderers run. It starts from bluemonday's
+// UGC policy -- which already restricts URLs to http/https/mailto plus relative
+// links -- and adds the data-peek attribute on <a> (so wiki-link anchors
+// survive) and the align attribute on table cells (GFM column alignment). No
+// src leaves it with an address (noSrc, image.go).
+func newPolicy() *bluemonday.Policy {
 	p := bluemonday.UGCPolicy()
 	p.AllowAttrs("data-peek").OnElements("a")
 	p.AllowAttrs("align").OnElements("td", "th")
@@ -47,8 +56,12 @@ var policy = func() *bluemonday.Policy {
 	// local single-user tool and only makes body anchors diverge from the ones
 	// the templates emit directly.
 	p.RequireNoFollowOnLinks(false)
+	p.RewriteSrc(noSrc)
 	return p
-}()
+}
+
+// policy sanitizes Render's HTML.
+var policy = newPolicy()
 
 // Render turns an agent-authored markdown body into sanitized HTML. [[name]]
 // references are resolved to peek links via resolve (nil disables wiki-linking);

@@ -35,10 +35,7 @@ var headingID = regexp.MustCompile(`^` + HeadingPrefix + `[a-z0-9]+(?:-[a-z0-9]+
 // is RenderOutline's alone: Render's output keeps no id at all, so the peek
 // and reader fragments stay as they were.
 var outlinePolicy = func() *bluemonday.Policy {
-	p := bluemonday.UGCPolicy()
-	p.AllowAttrs("data-peek").OnElements("a")
-	p.AllowAttrs("align").OnElements("td", "th")
-	p.RequireNoFollowOnLinks(false)
+	p := newPolicy()
 	p.AllowAttrs("id").Matching(headingID).OnElements("h2", "h3")
 	return p
 }()
