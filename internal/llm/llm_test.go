@@ -177,23 +177,15 @@ func TestValidateBaseURL(t *testing.T) {
 	}
 }
 
-// Both factories are the single construction point for every provider, so the
+// The factory is the single construction point for both providers, so the
 // base_url check belongs there next to the existing api_key check.
-func TestFactoriesRejectBadBaseURL(t *testing.T) {
+func TestNewEmbedderRejectsBadBaseURL(t *testing.T) {
 	openai := config.LLM{Provider: config.ProviderOpenAI, OpenAI: config.OpenAI{APIKey: "sk-x", BaseURL: "notaurl"}}
 	_, err := NewEmbedder(openai)
-	require.ErrorIs(t, err, ErrConfig)
-	_, err = NewChatClient(openai)
 	require.ErrorIs(t, err, ErrConfig)
 
 	ollama := config.LLM{Provider: config.ProviderOllama, Ollama: config.Ollama{BaseURL: "htp://x"}}
 	_, err = NewEmbedder(ollama)
-	require.ErrorIs(t, err, ErrConfig)
-	_, err = NewChatClient(ollama)
-	require.ErrorIs(t, err, ErrConfig)
-
-	anthropic := config.LLM{Provider: config.ProviderAnthropic, Anthropic: config.Anthropic{APIKey: "sk-a", BaseURL: "://nope"}}
-	_, err = NewChatClient(anthropic)
 	require.ErrorIs(t, err, ErrConfig)
 }
 

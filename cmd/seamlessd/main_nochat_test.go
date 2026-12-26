@@ -1,10 +1,8 @@
 package main
 
 import (
-	"go/parser"
-	"go/token"
-	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,68 +10,60 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The daemon builds no chat client: a provider key means embeddings and
-// nothing else. No file of this command names the client's constructor or its
-// type.
-func TestNochat_ServeNamesNoChatClient(t *testing.T) {
-	entries, err := os.ReadDir(".")
-	require.NoError(t, err)
-	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		src, err := os.ReadFile(name)
+// Seamless runs no chat model: a provider key means embeddings and nothing
+// else. One chat client is left in the repository, the benchmark's optional
+// judge (internal/bench, `seambench report --judge`), a developer tool. This
+// test keeps it out of what an owner installs: seamlessd and seam do not link
+// it, on any platform, and no package they link names a chat endpoint.
+func TestNochat_TheBinariesHoldNoChatClient(t *testing.T) {
+	endpoints := []string{"/chat/completions", "/v1/responses", "/api/chat", "/api/generate", "/v1/messages", "api.anthropic.com"}
+	for pkg, dir := range nochatPackages(t) {
+		require.False(t, strings.HasSuffix(pkg, "internal/bench") || strings.HasSuffix(pkg, "cmd/seambench"),
+			"seamlessd or seam links %s, which holds the judge's chat client", pkg)
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		require.NoError(t, err)
-		for _, word := range []string{"NewChatClient", "llm.Chat"} {
-			require.NotContains(t, string(src), word, "%s names the chat client", name)
+		require.NotEmpty(t, files, pkg)
+		for _, name := range files {
+			if strings.HasSuffix(name, "_test.go") {
+				continue
+			}
+			src, err := os.ReadFile(name)
+			require.NoError(t, err)
+			for _, endpoint := range endpoints {
+				require.NotContains(t, string(src), endpoint, "%s names a chat endpoint", name)
+			}
 		}
+	}
+
+	// The words are the ones a chat client is written with: the judge's holds them.
+	judge, err := os.ReadFile(filepath.Join("..", "..", "internal", "bench", "judge_client.go"))
+	require.NoError(t, err)
+	for _, endpoint := range []string{"/chat/completions", "/api/chat", "/v1/messages", "api.anthropic.com"} {
+		require.Contains(t, string(judge), endpoint)
 	}
 }
 
-// Nothing the daemon links builds a chat client either. The constructor has
-// its definition (internal/llm, which goes with the client's code) and one
-// caller left: the benchmark's optional judge, a developer tool the daemon
-// does not link.
-func TestNochat_OnlyTheBenchmarkJudgeBuildsAChatClient(t *testing.T) {
-	root := filepath.Join("..", "..")
-	var callers []string
-	for _, dir := range []string{"cmd", "internal"} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
+// nochatPackages lists this module's packages that seamlessd and seam link on
+// any platform they are built for, each with its folder.
+func nochatPackages(t *testing.T) map[string]string {
+	t.Helper()
+	dirs := map[string]string{}
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		list := exec.Command("go", "list", "-deps", "-f", `{{with .Module}}{{if .Main}}{{$.ImportPath}}|{{$.Dir}}{{end}}{{end}}`,
+			"./cmd/seamlessd", "./cmd/seam")
+		list.Dir = filepath.Join("..", "..")
+		list.Env = append(os.Environ(), "GOOS="+goos, "CGO_ENABLED=0")
+		out, err := list.Output()
+		require.NoError(t, err, "go list for %s", goos)
+		for line := range strings.Lines(string(out)) {
+			if pkg, dir, ok := strings.Cut(strings.TrimSpace(line), "|"); ok {
+				dirs[pkg] = dir
 			}
-			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return nil
-			}
-			src, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			if strings.Contains(string(src), "NewChatClient(") {
-				rel, err := filepath.Rel(root, path)
-				if err != nil {
-					return err
-				}
-				callers = append(callers, filepath.ToSlash(rel))
-			}
-			return nil
-		})
-		require.NoError(t, err)
-	}
-	require.ElementsMatch(t, []string{"internal/llm/chat.go", "internal/bench/judge.go"}, callers)
-
-	// And this command does not import the benchmark.
-	entries, err := os.ReadDir(".")
-	require.NoError(t, err)
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") {
-			continue
-		}
-		file, err := parser.ParseFile(token.NewFileSet(), e.Name(), nil, parser.ImportsOnly)
-		require.NoError(t, err)
-		for _, imp := range file.Imports {
-			require.NotEqual(t, `"github.com/arctop/seamless/internal/bench"`, imp.Path.Value, e.Name())
 		}
 	}
+	const module = "github.com/arctop/seamless/"
+	for _, want := range []string{"cmd/seamlessd", "cmd/seam", "internal/llm", "internal/gardener"} {
+		require.Contains(t, dirs, module+want, "the list is not the one this test means to read")
+	}
+	return dirs
 }

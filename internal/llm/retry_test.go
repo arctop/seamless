@@ -31,68 +31,41 @@ func flakyServer(t *testing.T, failures int, failStatus int, okBody string) (*ht
 	return srv, &calls
 }
 
-// Transient statuses (429, 5xx) are retried to eventual success on every
-// provider's chat client, including Anthropic's 529 overloaded.
-func TestChatRetriesTransientThenSucceeds(t *testing.T) {
-	cases := []struct {
-		name   string
-		status int
-		okBody string
-		mk     func(u string) Chat
-	}{
-		{"openai 429", http.StatusTooManyRequests,
-			`{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`,
-			func(u string) Chat {
-				c := newOpenAIChat("k", u, "m")
-				c.client.policy = fastRetry
-				return c
-			}},
-		{"ollama 500", http.StatusInternalServerError,
-			`{"message":{"role":"assistant","content":"ok"}}`,
-			func(u string) Chat {
-				c := newOllamaChat(u, "m")
-				c.client.policy = fastRetry
-				return c
-			}},
-		{"anthropic 529", 529,
-			`{"content":[{"type":"text","text":"ok"}]}`,
-			func(u string) Chat {
-				c := newAnthropicChat("k", u, "m")
-				c.client.policy = fastRetry
-				return c
-			}},
+// Transient statuses (429, 5xx) are retried to eventual success on both
+// providers, a 5xx no registry lists (529, overloaded) included.
+func TestEmbedRetriesTransientThenSucceeds(t *testing.T) {
+	const openaiBody, ollamaBody = `{"data":[{"embedding":[0.5]}]}`, `{"embeddings":[[0.5]]}`
+	openai := func(u string) Embedder {
+		e := NewOpenAIEmbedder("k", u, "m", 0)
+		e.client.policy = fastRetry
+		return e
 	}
-	for _, tc := range cases {
+	ollama := func(u string) Embedder {
+		e := NewOllamaEmbedder(u, "m")
+		e.client.policy = fastRetry
+		return e
+	}
+	for _, tc := range []struct {
+		name     string
+		failures int
+		status   int
+		okBody   string
+		mk       func(u string) Embedder
+	}{
+		{"openai 503", 1, http.StatusServiceUnavailable, openaiBody, openai},
+		{"openai 429", 2, http.StatusTooManyRequests, openaiBody, openai},
+		{"openai 529", 2, 529, openaiBody, openai},
+		{"ollama 429", 1, http.StatusTooManyRequests, ollamaBody, ollama},
+		{"ollama 500", 2, http.StatusInternalServerError, ollamaBody, ollama},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			srv, calls := flakyServer(t, 2, tc.status, tc.okBody)
-			out, err := tc.mk(srv.URL).Complete(context.Background(), "sys", "user")
+			srv, calls := flakyServer(t, tc.failures, tc.status, tc.okBody)
+			vec, err := tc.mk(srv.URL).Embed(context.Background(), "x")
 			require.NoError(t, err)
-			require.Equal(t, "ok", out)
-			require.Equal(t, int32(3), calls.Load(), "two failures then success")
+			require.Equal(t, []float32{0.5}, vec)
+			require.Equal(t, int32(tc.failures+1), calls.Load(), "the failures, then success")
 		})
 	}
-}
-
-// Embedders share the same retry behavior as chat.
-func TestEmbedRetriesTransientThenSucceeds(t *testing.T) {
-	t.Run("openai 503", func(t *testing.T) {
-		srv, calls := flakyServer(t, 1, http.StatusServiceUnavailable, `{"data":[{"embedding":[0.5]}]}`)
-		e := NewOpenAIEmbedder("k", srv.URL, "m", 0)
-		e.client.policy = fastRetry
-		vec, err := e.Embed(context.Background(), "x")
-		require.NoError(t, err)
-		require.Equal(t, []float32{0.5}, vec)
-		require.Equal(t, int32(2), calls.Load())
-	})
-	t.Run("ollama 429", func(t *testing.T) {
-		srv, calls := flakyServer(t, 1, http.StatusTooManyRequests, `{"embeddings":[[0.1]]}`)
-		e := NewOllamaEmbedder(srv.URL, "m")
-		e.client.policy = fastRetry
-		vec, err := e.Embed(context.Background(), "x")
-		require.NoError(t, err)
-		require.Equal(t, []float32{0.1}, vec)
-		require.Equal(t, int32(2), calls.Load())
-	})
 }
 
 // A transport-level failure (connection killed mid-request) is retried too.
@@ -132,9 +105,9 @@ func TestRetryNonRetryableFailsImmediately(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, calls := flakyServer(t, 1000, tc.status, "")
-			c := newOpenAIChat("k", srv.URL, "m")
-			c.client.policy = fastRetry
-			_, err := c.Complete(context.Background(), "", "x")
+			e := NewOpenAIEmbedder("k", srv.URL, "m", 0)
+			e.client.policy = fastRetry
+			_, err := e.Embed(context.Background(), "x")
 			require.Error(t, err)
 			require.ErrorIs(t, err, tc.want)
 			require.Equal(t, int32(1), calls.Load(), "must not retry a %d", tc.status)
@@ -164,16 +137,16 @@ func TestRetryHonorsRetryAfter(t *testing.T) {
 			w.WriteHeader(http.StatusTooManyRequests)
 			return
 		}
-		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`))
+		_, _ = w.Write([]byte(`{"data":[{"embedding":[0.5]}]}`))
 	}))
 	t.Cleanup(srv.Close)
 
-	c := newOpenAIChat("k", srv.URL, "m")
-	c.client.policy = retryPolicy{maxAttempts: 2, baseDelay: time.Millisecond, maxDelay: 2 * time.Second}
+	e := NewOpenAIEmbedder("k", srv.URL, "m", 0)
+	e.client.policy = retryPolicy{maxAttempts: 2, baseDelay: time.Millisecond, maxDelay: 2 * time.Second}
 	start := time.Now()
-	out, err := c.Complete(context.Background(), "", "x")
+	vec, err := e.Embed(context.Background(), "x")
 	require.NoError(t, err)
-	require.Equal(t, "ok", out)
+	require.Equal(t, []float32{0.5}, vec)
 	require.Equal(t, int32(2), calls.Load())
 	require.GreaterOrEqual(t, time.Since(start), 900*time.Millisecond)
 }
@@ -206,8 +179,8 @@ func TestRetryAfterHint(t *testing.T) {
 // attempt is made and the cancellation is visible in the error chain.
 func TestRetryContextCancellationStopsRetries(t *testing.T) {
 	srv, calls := flakyServer(t, 1000, http.StatusInternalServerError, "")
-	c := newOpenAIChat("k", srv.URL, "m")
-	c.client.policy = retryPolicy{maxAttempts: 3, baseDelay: 10 * time.Second, maxDelay: 10 * time.Second}
+	e := NewOpenAIEmbedder("k", srv.URL, "m", 0)
+	e.client.policy = retryPolicy{maxAttempts: 3, baseDelay: 10 * time.Second, maxDelay: 10 * time.Second}
 
 	// Cancel once the first attempt has reached the server, so the cancel
 	// lands in the backoff wait. A fixed 50 ms sleep raced the first request
@@ -221,7 +194,7 @@ func TestRetryContextCancellationStopsRetries(t *testing.T) {
 	}()
 
 	start := time.Now()
-	_, err := c.Complete(ctx, "", "x")
+	_, err := e.Embed(ctx, "x")
 	require.Error(t, err)
 	require.ErrorIs(t, err, context.Canceled)
 	require.Less(t, time.Since(start), 5*time.Second, "must not sit out the 10s backoff")

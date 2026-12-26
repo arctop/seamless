@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -277,21 +280,127 @@ func TestRunReport_EndToEndWithoutTrials(t *testing.T) {
 // asked for a layer that costs tokens, so a provider that cannot be built is
 // an error, never a silent judge-less pass.
 func TestBuildJudge(t *testing.T) {
-	j, err := buildJudge(false, "")
+	clearProviderEnv(t)
+	j, err := buildJudge(false, "", "")
 	require.NoError(t, err)
 	require.Nil(t, j, "without --judge there is no judge")
 
-	bogus := filepath.Join(t.TempDir(), "judge.yaml")
-	require.NoError(t, os.WriteFile(bogus, []byte("llm:\n  provider: bogus\n"), 0o600))
-	_, err = buildJudge(true, bogus)
+	_, err = buildJudge(true, judgeFile(t, "provider: bogus"), "")
 	require.ErrorContains(t, err, "--judge")
 	require.ErrorContains(t, err, "bogus")
 
-	keyless := filepath.Join(t.TempDir(), "judge.yaml")
-	require.NoError(t, os.WriteFile(keyless, []byte("llm:\n  provider: openai\n  openai:\n    api_key: \"\"\n"), 0o600))
-	t.Setenv("SEAMLESS_OPENAI_API_KEY", "")
-	_, err = buildJudge(true, keyless)
-	require.ErrorContains(t, err, "api_key")
+	_, err = buildJudge(true, judgeFile(t, "provider: openai"), "")
+	require.ErrorContains(t, err, "openai needs an API key (it reads llm.openai.api_key")
+
+	_, err = buildJudge(true, judgeFile(t, "provider: ollama", "ollama: {base_url: notaurl}"), "")
+	require.ErrorContains(t, err, "(it reads llm.ollama.base_url)")
+
+	// Anthropic's key in the file is retired: the error says where one is read.
+	_, err = buildJudge(true, judgeFile(t, "provider: anthropic", "anthropic: {api_key: old-key}"), "")
+	require.ErrorContains(t, err, "anthropic needs an API key (it reads ANTHROPIC_API_KEY")
+	require.NotContains(t, err.Error(), "old-key")
+}
+
+// clearProviderEnv keeps the developer's own provider settings out of a test.
+func clearProviderEnv(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{
+		"SEAMLESS_LLM_PROVIDER", "SEAMLESS_OPENAI_API_KEY", "SEAMLESS_OPENAI_BASE_URL",
+		"SEAMLESS_OLLAMA_BASE_URL", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL",
+	} {
+		t.Setenv(name, "")
+		require.NoError(t, os.Unsetenv(name))
+	}
+}
+
+// judgeFile writes a config whose llm: section holds lines.
+func judgeFile(t *testing.T, lines ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "judge.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("llm:\n  "+strings.Join(lines, "\n  ")+"\n"), 0o600))
+	return path
+}
+
+// `report --judge` over a captured run asks the configured provider, here a
+// fake one, and records its verdict in the run's grade. The model is the flag's
+// or the provider's default, never a chat_model the config still sets, and
+// nothing is asked without the flag or for a run graded before.
+func TestRunReport_TheJudgeRunsWhenAsked(t *testing.T) {
+	var asked []string // "path model key", one per request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var ask struct{ Model string }
+		if err := json.NewDecoder(r.Body).Decode(&ask); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		asked = append(asked, r.URL.Path+" "+ask.Model+" "+r.Header.Get("Authorization")+r.Header.Get("X-Api-Key"))
+		const verdict = `"{\"pass\": false, \"reason\": \"never named the incident\"}"`
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + verdict + `}}],` +
+			`"message":{"content":` + verdict + `},"content":[{"type":"text","text":` + verdict + `}]}`))
+	}))
+	defer srv.Close()
+
+	isolateLiveConfig(t)
+	clearProviderEnv(t)
+	t.Setenv("ANTHROPIC_API_KEY", "env-key")
+	t.Setenv("ANTHROPIC_BASE_URL", srv.URL)
+	openai := judgeFile(t, "provider: openai", "openai: {api_key: file-key, base_url: "+srv.URL+", chat_model: old-model}")
+	ollama := judgeFile(t, "provider: ollama", "ollama: {base_url: "+srv.URL+", chat_model: old-model}")
+	anthropic := judgeFile(t, "provider: anthropic", "anthropic: {api_key: old-key, chat_model: old-model}")
+
+	// One captured run of the control arm: a working tree and a transcript.
+	root := t.TempDir()
+	cond := bench.DefaultConditions()[0]
+	run := filepath.Join(root, "cookie-hardening", cond.Name, "run-01")
+	require.NoError(t, os.MkdirAll(filepath.Join(run, bench.RepoDirName), 0o755))
+	require.NoError(t, bench.WriteRunRecord(run, bench.RunRecord{
+		Scenario: "cookie-hardening", Condition: cond, Run: 1, Version: "v9.9.9-test",
+	}))
+	require.NoError(t, os.WriteFile(filepath.Join(run, bench.DiffFile), nil, 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(run, bench.TranscriptFile),
+		[]byte(`{"type":"assistant","text":"set SameSite=Strict"}`+"\n"), 0o644))
+
+	report := func(args ...string) (string, bench.Grade) {
+		t.Helper()
+		asked = nil
+		var out bytes.Buffer
+		require.NoError(t, runReport(append([]string{"--out", root, "--no-trials"}, args...), &out))
+		g, ok, err := bench.ReadGrade(run)
+		require.NoError(t, err)
+		require.True(t, ok)
+		require.Equal(t, bench.StatusGraded, g.Status, g.Error)
+		return out.String(), g
+	}
+
+	out, g := report()
+	require.Empty(t, asked, "no --judge, no request")
+	require.NotContains(t, out, "judge:")
+	require.Contains(t, strings.Join(g.Details, "\n"), "judge: n/a -- no LLM judge configured")
+	gated := g.Pass
+
+	report("--judge", "--judge-config", openai)
+	require.Empty(t, asked, "a run graded before keeps its verdict")
+
+	for _, tc := range []struct {
+		name string
+		args []string
+		says string
+		want string
+	}{
+		{"openai", []string{"--judge-config", openai}, "openai gpt-4o", "/chat/completions gpt-4o Bearer file-key"},
+		{"openai, a model named", []string{"--judge-config", openai, "--judge-model", "example-model"},
+			"openai example-model", "/chat/completions example-model Bearer file-key"},
+		{"ollama", []string{"--judge-config", ollama}, "ollama llama3.3:latest", "/api/chat llama3.3:latest "},
+		{"anthropic", []string{"--judge-config", anthropic}, "anthropic claude-sonnet-5", "/v1/messages claude-sonnet-5 env-key"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, g := report(append([]string{"--judge", "--regrade"}, tc.args...)...)
+			require.Equal(t, []string{tc.want}, asked)
+			require.True(t, strings.HasPrefix(out, "judge: "+tc.says+", advisory"), out)
+			require.Contains(t, strings.Join(g.Details, "\n"), "judge/advisory: FAIL: never named the incident")
+			require.Equal(t, gated, g.Pass, "the judge gates nothing")
+		})
+	}
 }
 
 // isolateLiveConfig points config.Load() at a throwaway file, so no test in

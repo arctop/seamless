@@ -1,7 +1,6 @@
-// Package llm provides embedding clients for the configured provider. It is
-// ported and trimmed from Seam v1 internal/ai: the chat completion, ChromaDB,
-// and async task-queue machinery are gone; only text -> vector embedding
-// remains, since P1 needs brute-force cosine search over locally stored vectors.
+// Package llm provides embedding clients for the configured provider, and
+// nothing else: Seamless runs no chat model. It is ported and trimmed from Seam
+// v1 internal/ai, for brute-force cosine search over locally stored vectors.
 //
 // OpenAI is the first-class provider; Ollama is the local/dev provider (no API
 // cost). Anthropic has no embeddings API and is rejected by the factory.
@@ -75,8 +74,8 @@ type Embedder interface {
 	Model() string
 }
 
-// NewEmbedder builds the embedder selected by cfg.Provider. Chat-only providers
-// (Anthropic) are rejected: embeddings must come from OpenAI or Ollama.
+// NewEmbedder builds the embedder selected by cfg.Provider. Anthropic, which has
+// no embeddings API, is rejected: embeddings must come from OpenAI or Ollama.
 func NewEmbedder(cfg config.LLM) (Embedder, error) {
 	switch cfg.Provider {
 	case config.ProviderOpenAI:
@@ -101,9 +100,9 @@ func NewEmbedder(cfg config.LLM) (Embedder, error) {
 
 // maxResponseBytes caps how much of a provider response is read into memory.
 //
-// The largest legitimate body here is a chat completion bounded by max_tokens
-// or an embedding vector of a few thousand floats -- both far under a megabyte,
-// so 32 MiB is unreachable in normal operation and exists purely as a ceiling.
+// The largest legitimate body here is an embedding vector of a few thousand
+// floats, far under a megabyte, so 32 MiB is unreachable in normal operation and
+// exists purely as a ceiling.
 // Without one, a mis-set llm.base_url, a proxy returning something that is not
 // an API response, or a compromised endpoint can stream unbounded bytes into a
 // json.Decoder and exhaust the daemon's memory. The capture path already caps

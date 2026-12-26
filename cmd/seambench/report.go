@@ -53,7 +53,8 @@ func runReport(args []string, w io.Writer) error {
 		regrade   = fs.Bool("regrade", false, "re-grade every run instead of reusing cached verdicts")
 		noTrials  = fs.Bool("no-trials", false, "do not record the results as research-lab trials in the live instance")
 		judgeOn   = fs.Bool("judge", false, "enable the advisory LLM judge on runs graded in THIS pass (never gates; cached grade.json verdicts skip it, so pair with --regrade to judge existing runs)")
-		judgeCfg  = fs.String("judge-config", "", "Seamless config file whose llm: section builds the judge (default: the standard search order incl. $SEAMLESS_CONFIG)")
+		judgeCfg  = fs.String("judge-config", "", "Seamless config file whose llm: section names the judge's provider (default: the standard search order incl. $SEAMLESS_CONFIG)")
+		judgeLLM  = fs.String("judge-model", "", "model the judge asks (default by provider: gpt-4o, llama3.3:latest or claude-sonnet-5)")
 	)
 	trials := addTrialFlags(fs)
 	if err := fs.Parse(args); err != nil {
@@ -75,9 +76,12 @@ func runReport(args []string, w io.Writer) error {
 		return fmt.Errorf("no run tree at %s (run `seambench run` first): %w", root, err)
 	}
 
-	judge, err := buildJudge(*judgeOn, *judgeCfg)
+	judge, err := buildJudge(*judgeOn, *judgeCfg, *judgeLLM)
 	if err != nil {
 		return err
+	}
+	if judge != nil {
+		fmt.Fprintf(w, "judge: %s, advisory, on the runs graded in this pass\n\n", judge)
 	}
 	res, err := bench.Collect(ctx, root, bench.CollectOptions{Regrade: *regrade, Judge: judge})
 	if err != nil {
@@ -111,11 +115,15 @@ func runReport(args []string, w io.Writer) error {
 // buildJudge constructs the advisory LLM judge when --judge asks for one. The
 // operator asked explicitly, so a provider that cannot be built is a LOUD
 // error here -- construction is where misconfiguration must surface; only a
-// per-run judge failure degrades (internal/bench/judge.go). The report is a
-// daemon-less CLI, so the LLM config comes from the standard Seamless config
-// search order, or from an explicit --judge-config file (which is also how a
-// bench-specific judge model is chosen: a yaml, not a flag).
-func buildJudge(on bool, cfgPath string) (bench.Judge, error) {
+// per-run judge failure degrades (internal/bench/judge.go).
+//
+// The provider is the Seamless config's llm.provider, from the standard search
+// order or an explicit --judge-config file, and so are OpenAI's key and the
+// OpenAI and Ollama addresses, which embeddings use too. The rest is the
+// benchmark's own, because Seamless runs no chat model and its keys for one are
+// retired: the model is --judge-model, and Anthropic, which only the judge asks,
+// is reached with the variables the agent under test takes.
+func buildJudge(on bool, cfgPath, model string) (bench.Judge, error) {
 	if !on {
 		return nil, nil
 	}
@@ -131,9 +139,22 @@ func buildJudge(on bool, cfgPath string) (bench.Judge, error) {
 	if err != nil {
 		return nil, fmt.Errorf("--judge: %w", err)
 	}
-	judge, err := bench.NewLLMJudge(cfg.LLM)
+	jc := bench.JudgeConfig{Provider: cfg.LLM.Provider, Model: model}
+	var from string
+	switch jc.Provider {
+	case config.ProviderOpenAI:
+		jc.APIKey, jc.BaseURL = cfg.LLM.OpenAI.APIKey, cfg.LLM.OpenAI.BaseURL
+		from = "llm.openai.api_key and llm.openai.base_url"
+	case config.ProviderOllama:
+		jc.BaseURL = cfg.LLM.Ollama.BaseURL
+		from = "llm.ollama.base_url"
+	case config.ProviderAnthropic:
+		jc.APIKey, jc.BaseURL = os.Getenv("ANTHROPIC_API_KEY"), os.Getenv("ANTHROPIC_BASE_URL")
+		from = "ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL in the environment"
+	}
+	judge, err := bench.NewLLMJudge(jc)
 	if err != nil {
-		return nil, fmt.Errorf("--judge: %w", err)
+		return nil, fmt.Errorf("--judge: %w (it reads %s)", err, from)
 	}
 	return judge, nil
 }
