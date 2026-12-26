@@ -108,7 +108,7 @@ func TestKitEmpty_SessionsWidenOnlyWhenThereAreSessions(t *testing.T) {
 func TestKitEmpty_GardenerPromisesOnlyWhatItDoes(t *testing.T) {
 	tidy := &gardenerStatusView{Proposing: true, Tidy: true, Empty: "Nothing to review: the garden is tidy.",
 		Line: []statusPiece{{Text: "Last pass 12m ago"}}}
-	e := gardenerEmpty(tidy, false, false)
+	e := gardenerEmpty(tidy, false)
 	require.Equal(t, "gardener", e.ID)
 	require.Equal(t, "Nothing to review: the garden is tidy.", e.What)
 	require.Equal(t, "Background passes look for duplicate, stale and unused memories, and for plans and tasks left behind, "+
@@ -118,34 +118,32 @@ func TestKitEmpty_GardenerPromisesOnlyWhatItDoes(t *testing.T) {
 	skips := &gardenerStatusView{Proposing: true, Empty: "Nothing to review, though some checks did not run: dedup and digest.",
 		Line: []statusPiece{{Text: "Last pass 12m ago"}, {Text: gardener.PassDedup + " skipped: no embeddings"},
 			{Text: gardener.PassDigest + " skipped: no chat model"}}}
-	e = gardenerEmpty(skips, false, false)
+	e = gardenerEmpty(skips, false)
 	require.NotContains(t, e.How, "duplicate", "no pass looks for duplicates without embeddings")
 	require.Contains(t, e.How, "Background passes look for stale and unused memories")
 	require.Equal(t, &emptyLink{Label: "Finding duplicates needs embeddings", Href: "/console/settings?s=engine"}, e.Link)
 	require.NotContains(t, e.What+e.How+e.Link.Label, "chat model")
 	require.NotContains(t, e.What+e.How, "request", "no request box is drawn")
 
-	require.Contains(t, gardenerEmpty(tidy, true, false).How, "Only the kinds set to apply by themselves change anything before you decide.")
-	require.NotContains(t, gardenerEmpty(tidy, true, false).How, "Nothing changes until")
-	require.True(t, strings.HasSuffix(gardenerEmpty(tidy, false, true).How, " You can also ask for a cleanup above."))
+	require.Contains(t, gardenerEmpty(tidy, true).How, "Only the kinds set to apply by themselves change anything before you decide.")
+	require.NotContains(t, gardenerEmpty(tidy, true).How, "Nothing changes until")
 
 	off := &gardenerStatusView{Empty: "Nothing to review. Background suggestions are off."}
-	require.Empty(t, gardenerEmpty(off, false, false).How, "no pass proposes, and no request box is drawn")
-	require.Equal(t, "You can also ask for a cleanup above.", gardenerEmpty(off, false, true).How)
-	require.Equal(t, "Nothing to review.", gardenerEmpty(nil, false, false).What)
+	require.Empty(t, gardenerEmpty(off, false).How, "no pass proposes")
+	require.Equal(t, "Nothing to review.", gardenerEmpty(nil, false).What)
 
 	// The status's own sentence for skipped checks names the checks, not why:
 	// the status line above it does, and the empty state says nothing of a model.
 	last := &gardener.Run{Finished: time.Now().Add(-time.Minute), Result: gardener.PassResult{Skipped: []gardener.SkippedPass{
 		{Pass: gardener.PassDedup, Reason: "no embeddings"}, {Pass: gardener.PassDigest, Reason: "no chat model"}}}}
 	st := statusView(gardener.Status{Proposing: true, Interval: time.Hour, Last: last}, time.Now())
-	require.Equal(t, "Nothing to review, though some checks did not run: dedup and digest.", st.Empty)
+	require.Equal(t, "Nothing to review, though some checks did not run: dedup.", st.Empty)
 
-	// On the page: a gardener with no chat model draws no request box, and
-	// its empty state does not point at one.
+	// On the page: no request box is drawn, and the empty state does not
+	// point at one.
 	_, _, _, mux := gdConsole(t, gardener.Config{Propose: true, StalePlanDays: 14, StaleStageDays: 14}, nil, true)
 	page := getPeek(t, mux, "/console/gardener").Body.String()
-	require.NotContains(t, page, `id="gardener-ask"`, "no request box without a chat model")
+	require.NotContains(t, page, `id="gardener-ask"`, "no request box is drawn")
 	block := kitEmptyBlock(t, page, "gardener")
 	require.Contains(t, block, "Nothing to review")
 	require.Contains(t, block, "Nothing changes until someone applies it.")

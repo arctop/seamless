@@ -53,69 +53,14 @@
   </section>
   {{end}}{{end}}
 
-  {{/* The queue comes first: under the head sit one line of contract and
-       the ask box folded into a button. The contract is the screen's own
-       sentence (gardenerContract): who may apply a proposal, and which kinds
-       apply on their own. */}}
+  {{/* The queue comes first: under the head sits one line of contract, the
+       screen's own sentence (gardenerContract): who may apply a proposal,
+       and which kinds apply on their own. */}}
   <div class="gardener-tools">
     <p class="gardener-contract">
       <span class="gardener-contract-badge{{if .Contract.Auto}} is-auto{{end}}">{{if .Contract.Auto}}{{icon "zap"}}{{else}}{{icon "lock"}}{{end}} {{.Contract.Badge}}</span>
       <span class="gardener-contract-copy">{{.Contract.Copy}} <a href="{{.Contract.Href}}">Settings &rsaquo; Gardener</a></span>
     </p>
-    {{if .CanRequest}}
-    <details class="gardener-composer" id="gardener-ask"{{if .SplitReq}} open{{end}}>
-    <summary class="btn small gardener-ask-toggle" id="gardener-ask-title">{{icon "sprout"}} Ask for a cleanup</summary>
-    <form class="gardener-request-card" method="post" action="/console/gardener/request" id="req-form">
-      <label class="gardener-request-label" for="req-text">
-        <span>What should be tidied?</span>
-        <small>Plain language. Name the memories, topic, or project when you know it, or ask for a project split.</small>
-      </label>
-      <textarea class="field gardener-request-input" name="request" id="req-text" rows="3"
-        placeholder="For example: the two auth-flow memories overlap; keep the newer one and archive anything that still refers to port 8080">{{.SplitReq}}</textarea>
-
-      <div class="gardener-examples" aria-label="Request examples">
-        <span>Try a pattern</span>
-        <button type="button" data-request-example="Find duplicate memories about authentication and propose which one should stay active.">Merge duplicates</button>
-        <button type="button" data-request-example="Find guidance about the old port 8080 and propose archiving anything that is no longer true.">Archive old guidance</button>
-        <button type="button" data-request-example="Find memories filed under the wrong project and propose where they belong.">Correct scope</button>
-        {{if $.Level.AtLeast "standard"}}<button type="button" data-request-example="Split the current app project into platform-specific child projects with shared knowledge in a parent.">Split a project</button>{{end}}
-      </div>
-
-      <footer class="gardener-request-footer">
-        {{$scope := .Scope}}
-        <label class="gardener-scope" for="req-scope">
-          <span>Look within</span>
-          <select name="project" id="req-scope">
-            <option value="">All projects</option>
-            {{range .Projects}}<option value="{{.Slug}}"{{if eq .Slug $scope}} selected{{end}}>{{.Label}}</option>{{end}}
-          </select>
-        </label>
-        <div class="gardener-request-safety">{{icon "check"}} Nothing changes until a proposal is applied.</div>
-        <button class="btn primary gardener-generate" type="submit" id="req-go">{{icon "sprout"}} Prepare proposals</button>
-      </footer>
-
-      {{if .SplitReq}}
-      <div class="gardener-split-followup" role="status">
-        <span class="gardener-followup-icon">{{icon "split"}}</span>
-        <div><strong>One detail before the split can be planned</strong><span>This reads like a project split. Which project should be split?</span></div>
-      </div>
-      {{end}}
-    </form>
-    {{if .SplitReq}}
-    <form class="gardener-split-controls" method="post" action="/console/gardener/split" id="split-form">
-      <input type="hidden" name="instruction" id="split-instruction" value="{{.SplitReq}}">
-      <label for="split-source">Source project</label>
-      <select name="source" id="split-source" required>
-        <option value="">Choose a project&hellip;</option>
-        {{range .Projects}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}
-      </select>
-      <button class="btn primary" type="submit" id="split-go">Plan the split {{icon "arrow-right"}}</button>
-    </form>
-    {{end}}
-    </details>
-    {{else}}
-    <p class="gardener-ask-off">{{icon "brain"}} Asking for a cleanup in words needs a chat model.</p>
-    {{end}}
   </div>
 
   {{if or .TotalPending .Recent .Hidden}}
@@ -252,7 +197,7 @@
     </section>
   </div>
   {{else}}
-  {{template "empty" (gardenerEmpty .Status .Contract.Auto .CanRequest)}}
+  {{template "empty" (gardenerEmpty .Status .Contract.Auto)}}
   {{end}}
 </div><!-- .lib-page -->
 {{end}}
@@ -343,7 +288,7 @@
   <span class="gr-meta">
     {{if .Fenced}}<span class="gardener-fenced-chip" title="{{template "fencedTitle" .}}">{{icon "lock"}}</span>{{end}}
     {{with .MoveWarning}}<span class="gardener-fenced-chip gardener-move-chip" title="{{template "moveWarningTitle" .}}">{{icon "triangle-alert"}}</span>{{end}}
-    {{if eq .Source "request"}}<span class="gardener-src-chip you" title="Asked by you">asked by you</span>{{else}}<span class="gardener-src-chip" title="Found by a background pass">background</span>{{end}}
+    {{if .FiledBy}}<span class="gardener-src-chip" title="Filed by {{.FiledBy}}">filed by an agent</span>{{else if eq .Source "request"}}<span class="gardener-src-chip you" title="Asked by you">asked by you</span>{{else}}<span class="gardener-src-chip" title="Found by a background pass">background</span>{{end}}
     {{agoTime .CreatedAt}}
   </span>
 </a>
@@ -365,13 +310,13 @@
 <article class="reader-sheet gardener-sheet tone-{{.Tone}}">
   <header class="reader-head">
     <div class="reader-eyebrow">
-      <span class="kind">{{if eq .Source "request"}}asked by you{{else}}found by a background pass{{end}}</span>
+      <span class="kind">{{if .FiledBy}}filed by {{if .FiledByHref}}<a href="{{.FiledByHref}}" data-peek>{{.FiledBy}}</a>{{else}}{{.FiledBy}}{{end}}{{else if eq .Source "request"}}asked by you{{else}}found by a background pass{{end}}</span>
       <span class="badge">{{.Eyebrow}}</span>
       <span class="gardener-contract-badge small">{{icon "lock"}} Proposal only</span>
     </div>
     <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon .Icon}}</span>{{.Label}}</h2>
     {{if .RequestText}}
-    <blockquote class="gardener-request-origin"><span>Asked by you</span><p>&ldquo;{{.RequestText}}&rdquo;</p></blockquote>
+    <blockquote class="gardener-request-origin"><span>{{if .FiledBy}}Filed with{{else}}Asked by you{{end}}</span><p>&ldquo;{{.RequestText}}&rdquo;</p></blockquote>
     {{end}}
     <div class="reader-facts">
       <span class="fact">proposed {{agoTime .CreatedAt}}</span>
@@ -695,55 +640,7 @@
 
 {{define "scripts"}}
 <script>
-window.SEAM_NO_LIVE_REFRESH = true; // holds in-progress review and request state a refresh must not clobber
+window.SEAM_NO_LIVE_REFRESH = true; // holds in-progress review state a refresh must not clobber
 window.SEAM_NO_BUILD_RELOAD = true; // nor by the reload a new build asks for (layout.html): the build notice's Reload is the owner's
-(function () {
-  function busy(formID, btnID, label) {
-    var form = document.getElementById(formID);
-    if (!form || form._seamBusyWired) return;
-    form._seamBusyWired = true;
-    form.addEventListener('submit', function () {
-      form.setAttribute('aria-busy', 'true');
-      (form.closest('.gardener-request-card') || form).classList.add('is-busy');
-      var btn = document.getElementById(btnID);
-      if (btn) btn.textContent = label;
-    });
-  }
-  function enhanceGardener() {
-    busy('req-form', 'req-go', 'Interpreting…');
-    busy('split-form', 'split-go', 'Planning…');
-
-    var ta = document.getElementById('req-text');
-    if (ta && !ta._seamWired) {
-      ta._seamWired = true;
-      ta.addEventListener('keydown', function (e) {
-        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') document.getElementById('req-form').requestSubmit();
-      });
-    }
-    if (ta) {
-      document.querySelectorAll('[data-request-example]').forEach(function (button) {
-        if (button._seamWired) return;
-        button._seamWired = true;
-        button.addEventListener('click', function () {
-          ta.value = button.getAttribute('data-request-example');
-          ta.focus();
-          ta.dispatchEvent(new Event('input', { bubbles: true }));
-        });
-      });
-    }
-
-    // The split follow-up plans whatever is in the ask box, so edits made after
-    // the round-trip still count; the hidden value remains the no-JS fallback.
-    var split = document.getElementById('split-form');
-    if (split && ta && !split._seamInstructionWired) {
-      split._seamInstructionWired = true;
-      split.addEventListener('submit', function () {
-        if (ta.value.trim() !== '') document.getElementById('split-instruction').value = ta.value;
-      });
-    }
-  }
-  enhanceGardener();
-  document.addEventListener('seam:content-updated', enhanceGardener);
-})();
 </script>
 {{end}}

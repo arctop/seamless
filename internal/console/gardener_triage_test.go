@@ -761,30 +761,30 @@ func TestGtReader_WordsKeysAndInPageConfirms(t *testing.T) {
 }
 
 // The queue comes first: under the head sit the status line and one line of
-// tools, the ask box folded into a button (open only to finish a split
-// request), and with no chat model, one line pointing at Settings.
+// tools, the contract. No ask box, with a chat client behind the gardener or
+// without one, and no line about asking.
 func TestGtQueue_ComesFirst(t *testing.T) {
-	ctx, _, mux := newConsoleWithChat(t, `{"ops":[]}`)
-	_ = ctx
-	page := getPeek(t, mux, "/console/gardener").Body.String()
-	require.Contains(t, page, `<details class="gardener-composer" id="gardener-ask">`, "folded: no open attribute")
-	require.Contains(t, page, `<summary class="btn small gardener-ask-toggle" id="gardener-ask-title">`)
-	require.NotContains(t, page, "gardener-request-unavailable")
-	split := getPeek(t, mux, "/console/gardener?split=split+the+app").Body.String()
-	require.Contains(t, split, `<details class="gardener-composer" id="gardener-ask" open>`, "a split follow-up opens it")
+	_, _, mux := newConsoleWithChat(t, `{"ops":[]}`)
+	for _, path := range []string{"/console/gardener", "/console/gardener?split=split+the+app"} {
+		page := getPeek(t, mux, path).Body.String()
+		require.NotContains(t, page, "gardener-composer", path)
+		require.NotContains(t, page, "gardener-ask", path)
+		require.NotContains(t, page, `action="/console/gardener/request"`, path)
+		require.NotContains(t, page, `action="/console/gardener/split"`, path)
+	}
 
 	f := gtConsole(t)
 	gtQueue(t, f)
 	body := getPeek(t, f.mux, "/console/gardener").Body.String()
-	require.Contains(t, body, `class="gardener-ask-off"`)
-	require.NotContains(t, body, "Natural-language cleanup is not connected.")
+	require.NotContains(t, body, "gardener-ask")
+	require.NotContains(t, body, "chat model")
 	tools := strings.Index(body, `class="gardener-tools"`)
 	queue := strings.Index(body, `class="lib-layout"`)
 	require.NotEqual(t, -1, tools)
 	require.NotEqual(t, -1, queue)
 	between := body[tools:queue]
-	for _, block := range []string{"<form", "<article", "<section", "<textarea"} {
+	for _, block := range []string{"<form", "<article", "<section", "<textarea", "<details"} {
 		require.NotContains(t, between, block, "nothing but the tools line sits between the head and the queue")
 	}
-	require.Equal(t, 2, strings.Count(between, "<p "), "the contract line and the one line about asking")
+	require.Equal(t, 1, strings.Count(between, "<p "), "the contract line alone")
 }

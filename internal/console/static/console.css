@@ -1471,53 +1471,9 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 
 .gardener-contract-copy { min-width: 0; text-wrap: pretty; }
 
-/* The ask box sits above the queue as a working header, not its own numbered
-   zone -- triage is the screen's job, composing a request is the side door. */
-.gardener-composer { margin-bottom: 14px; }
-.gardener-composer-title { margin: 0 0 8px; padding-left: 2px; color: var(--muted); font-family: var(--font-display); font-size: var(--text-2xs); font-weight: 750; letter-spacing: var(--tracking-wider); text-transform: uppercase; }
-
-.gardener-request-card { position: relative; overflow: hidden; padding: 18px 20px; border: 1px solid color-mix(in oklab, var(--brand) 24%, var(--border)); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-md); }
-.gardener-request-label { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
-.gardener-request-label > span { font-family: var(--font-display); font-size: var(--text-md); font-weight: 650; }
-.gardener-request-label > small { color: var(--muted); font-size: var(--text-xs); }
-.field { width: 100%; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); font-family: var(--font-sans); font-size: var(--text-sm); line-height: 1.5; resize: vertical; min-height: 62px; }
-.field:focus { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
-.field::placeholder { color: var(--faint); }
-.gardener-request-input { position: relative; z-index: 1; min-height: 112px; padding: 14px 15px; border-radius: var(--radius-md); background: color-mix(in oklab, var(--brand) 2.5%, var(--surface)); font-size: var(--text-md); line-height: 1.55; }
-.gardener-examples { position: relative; z-index: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
-.gardener-examples > span { margin-right: 2px; color: var(--faint); font-size: var(--text-2xs); font-weight: 650; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
-.gardener-examples button { padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-pill); color: var(--muted); background: var(--surface-2); font: inherit; font-size: var(--text-xs); cursor: pointer; transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast); }
-.gardener-examples button:hover { border-color: color-mix(in oklab, var(--brand) 35%, var(--border)); color: var(--brand); background: var(--brand-soft); transform: translateY(-1px); }
-.gardener-examples button:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
-.gardener-request-footer { position: relative; z-index: 1; display: grid; grid-template-columns: auto minmax(180px, 1fr) auto; align-items: end; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
-.gardener-scope { display: flex; flex-direction: column; gap: 4px; }
-.gardener-scope > span { color: var(--faint); font-size: var(--text-2xs); font-weight: 650; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
-.gardener-scope select, .gardener-split-controls select, .gardener-retarget select { min-width: 180px; padding: 7px 30px 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--ink); background: var(--surface); font-family: var(--font-sans); font-size: var(--text-sm); cursor: pointer; }
-.gardener-scope select:hover, .gardener-split-controls select:hover, .gardener-retarget select:hover { border-color: var(--brand); }
-.gardener-scope select:focus-visible, .gardener-split-controls select:focus-visible, .gardener-retarget select:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
-.gardener-request-safety { align-self: center; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--muted); font-size: var(--text-sm); text-align: center; }
-.gardener-request-safety .ico { width: 14px; height: 14px; color: var(--ok); }
-.gardener-generate { min-height: 39px; white-space: nowrap; }
-.gardener-generate .ico { width: 15px; height: 15px; }
-.gardener-request-card.is-busy .field, .gardener-request-card.is-busy .btn, .gardener-request-card.is-busy select, .gardener-request-card.is-busy .gardener-examples { opacity: .55; pointer-events: none; }
-.gardener-split-controls.is-busy .btn, .gardener-split-controls.is-busy select { opacity: .55; pointer-events: none; }
-
-.gardener-split-followup { position: relative; z-index: 1; display: flex; align-items: center; gap: 11px; margin-top: 18px; padding: 14px 15px 20px; border-top: 1px dashed color-mix(in oklab, var(--pop) 35%, var(--border)); color: var(--ink); background: color-mix(in oklab, var(--pop) 5%, var(--surface)); }
-.gardener-followup-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none; border-radius: 50%; color: var(--pop-strong); background: var(--pop-soft); }
-.gardener-followup-icon .ico { width: 16px; height: 16px; }
-.gardener-split-followup div { display: flex; flex-direction: column; }
-.gardener-split-followup strong { font-family: var(--font-display); font-size: var(--text-sm); }
-.gardener-split-followup div > span { color: var(--muted); font-size: var(--text-xs); }
-.gardener-split-controls { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; margin: -13px 18px 0; padding: 12px 14px; border: 1px solid color-mix(in oklab, var(--pop) 30%, var(--border)); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-sm); }
-.gardener-split-controls label { color: var(--faint); font-size: var(--text-2xs); font-weight: 650; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
-.gardener-split-controls select { flex: 1; min-width: 190px; }
-.gardener-split-controls .btn { white-space: nowrap; }
-.gardener-request-unavailable { display: flex; align-items: center; gap: 15px; }
-.gardener-request-unavailable::after { border-color: color-mix(in oklab, var(--faint) 5%, transparent); }
-.gardener-unavailable-icon { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; flex: none; border-radius: var(--radius-md); color: var(--muted); background: var(--surface-2); }
-.gardener-request-unavailable > div { flex: 1; }
-.gardener-request-unavailable strong { font-family: var(--font-display); font-size: var(--text-md); }
-.gardener-request-unavailable p { margin: 3px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.gardener-retarget select { min-width: 180px; padding: 7px 30px 7px 9px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--ink); background: var(--surface); font-family: var(--font-sans); font-size: var(--text-sm); cursor: pointer; }
+.gardener-retarget select:hover { border-color: var(--brand); }
+.gardener-retarget select:focus-visible { outline: none; border-color: var(--brand); box-shadow: var(--shadow-focus); }
 .notice { background: var(--brand-soft); color: var(--brand); padding: 9px 12px; border-radius: var(--radius-sm); font-size: var(--text-sm); margin-bottom: 16px; }
 /* The slot a landed action's notice or error is drawn in (layout.html): it
    is always in the page, so it draws no box of its own. */
@@ -1701,10 +1657,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
   .gardener-page .rail-group-hd { background: var(--surface-solid); }
 }
 @media (max-width: 760px) {
-  .gardener-request-footer { grid-template-columns: minmax(0, 1fr) auto; }
-  .gardener-request-safety { grid-column: 1 / -1; grid-row: 1; justify-content: flex-start; }
-  .gardener-scope { grid-column: 1; }
-  .gardener-generate { grid-column: 2; }
   .proposal-compare { grid-template-columns: 1fr; }
   .proposal-merge-arrow { flex-direction: row; padding: 2px 0; }
   .proposal-merge-arrow .ico { transform: rotate(90deg); }
@@ -1716,14 +1668,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
   .gardener-retarget > span { display: none; }
 }
 @media (max-width: 560px) {
-  .gardener-request-card { padding: 15px; }
-  .gardener-request-footer { grid-template-columns: 1fr; align-items: stretch; }
-  .gardener-request-safety, .gardener-scope, .gardener-generate { grid-column: 1; }
-  .gardener-generate { width: 100%; }
-  .gardener-split-controls { align-items: stretch; flex-direction: column; margin-left: 8px; margin-right: 8px; }
-  .gardener-split-controls select, .gardener-split-controls .btn { width: 100%; }
-  .gardener-request-unavailable { align-items: flex-start; flex-wrap: wrap; }
-  .gardener-request-unavailable > a { margin-left: 61px; }
   .gardener-request-origin { grid-template-columns: 1fr; gap: 3px; }
   .gardener-reader-actions .btn-row { display: grid; grid-template-columns: 1fr 1fr; }
   .gardener-reader-actions form, .gardener-reader-actions .btn { width: 100%; }
@@ -5290,7 +5234,7 @@ a.checkin-chip:hover { border-color: var(--brand); color: var(--brand); text-dec
    spotlight (shell.js tracks --mx/--my on .lit). */
 .card, .ov2-panel, .ov2-vital, .ov2-attn-card, .table-wrap, .reader-sheet, .sess-list, .search-results,
 .ops-stage .sess-list, .lib-rail, .now-zone, .now-card, .project-summary-card, .mom-cal, .ix-volume, .ix-row,
-.context-scope-card, .retrieval-flow-panel, .retrieval-panel, .registry-panel, .gardener-request-card,
+.context-scope-card, .retrieval-flow-panel, .retrieval-panel, .registry-panel,
 .login-intro, .login-card, .ov2-live {
   border-color: var(--border);
   box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-sm);
@@ -5827,9 +5771,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-v
 .board-colhd, .brief-group > header span:not(.brief-group-icon), .briefing-title > div > span, .budget-stat small,
 .context-family-card > header small, .context-flow-column h3, .context-picker label, .context-pool-strip small,
 .context-rule-label, .context-section-kicker, .embedder-facts > div > span, .event-card-eyebrow, .event-detail-eyebrow,
-.event-raw-card > summary small, .family-dialog-head > div > span, .funnel .step .l, .gardener-composer-title,
-.gardener-examples > span, .gardener-fenced-note > div > span, .gardener-request-origin > span, .gardener-retarget label,
-.gardener-scope > span, .gardener-split-controls label, .grp-hd, .ix-chip-k, .ix-section-title,
+.event-raw-card > summary small, .family-dialog-head > div > span, .funnel .step .l,
+.gardener-fenced-note > div > span, .gardener-request-origin > span, .gardener-retarget label,
+.grp-hd, .ix-chip-k, .ix-section-title,
 .mem-index .hd, .metricbar .k, .now-tape-label, .ops-stage-eyebrow, .ov2-attn-label,
 .ov2-live-label, .ov2-vital-label, .plan-ledger .lbl, .project-summary-copy > span,
 .proposal-document-head > div > span, .proposal-memory > span, .proposal-move-map div > span,
@@ -8254,22 +8198,14 @@ a.project-global-line:focus-visible { outline: none; box-shadow: var(--shadow-fo
 .btn[data-armed] { color: var(--danger-ink); background: var(--danger); border-color: var(--danger); }
 .confirm-note { display: inline-block; max-width: 100%; margin-left: 8px; font-size: var(--text-xs); color: var(--danger); vertical-align: middle; }
 
-/* UX 22: Gardener triage. The queue comes first: one contract line and the ask
-   box folded into a button sit under the head. A merge shows both bodies side
+/* UX 22: Gardener triage. The queue comes first: one contract line sits under
+   the head. A merge shows both bodies side
    by side, an archive its body, each with how agents use it; Apply all sits
    beside Dismiss all; the decision history leads with Applied automatically. */
 .gardener-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; }
 .gardener-tools .gardener-contract { flex: 1 1 320px; min-width: 0; margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
 .gardener-tools .gardener-contract a { color: var(--brand); white-space: nowrap; }
 .gardener-contract-badge.is-auto { border-color: color-mix(in oklab, var(--pop) 30%, var(--border)); color: var(--pop-strong); background: var(--pop-soft); }
-.gardener-tools .gardener-composer { flex: 0 0 auto; max-width: 100%; margin: 0; }
-.gardener-tools .gardener-composer[open] { flex-basis: 100%; }
-.gardener-ask-toggle { list-style: none; cursor: pointer; }
-.gardener-ask-toggle::-webkit-details-marker { display: none; }
-.gardener-ask-toggle .ico { width: 13px; height: 13px; }
-.gardener-composer[open] > .gardener-ask-toggle { margin-bottom: 10px; }
-.gardener-ask-off { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--faint); font-size: var(--text-xs); }
-.gardener-ask-off .ico { width: 13px; height: 13px; flex: none; }
 .gardener-why { margin: 0 0 12px; }
 .gardener-ev-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gardener-ev-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }

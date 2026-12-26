@@ -35,7 +35,7 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 820_257
+	budgetShellStylesheetBytes = 812_575
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
 	budgetShellScriptBytes = 265_157
@@ -43,10 +43,10 @@ const (
 	// and never cached.
 	budgetShellInlineScriptBytes = 18_429
 	// Every .css file under static/.
-	budgetStylesheetBytes = 820_257
+	budgetStylesheetBytes = 812_575
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 492_587
+	budgetScriptBytes = 491_876
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
@@ -149,7 +149,7 @@ var budgetSmallType = map[string]int{
 	"8.5px":           2,
 	"9.5px":           3,
 	"9px":             21,
-	"var(--text-2xs)": 342,
+	"var(--text-2xs)": 338,
 }
 
 // Color (TestBudgetColorMix): color-mix() outside the token definitions, which
@@ -157,9 +157,9 @@ var budgetSmallType = map[string]int{
 // color token; a mix that is needed is defined once, as a token on :root.
 const (
 	// How many different color-mix() expressions the rules write.
-	budgetColorMixExpressions = 389
+	budgetColorMixExpressions = 387
 	// How many times the rules write one.
-	budgetColorMixUses = 634
+	budgetColorMixUses = 627
 )
 
 // budgetMotionLoops is the motion allowlist

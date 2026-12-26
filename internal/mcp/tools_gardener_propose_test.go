@@ -257,7 +257,7 @@ func TestGardenerPropose_FilesWhatTheOldToolsFile(t *testing.T) {
 			cli, ids, session := start(url)
 			isErr, text := callErr(t, ctx, cli, tc.oldTool, tc.oldArgs)
 			require.True(t, isErr, "this server has no chat provider: the old tool cannot answer")
-			require.Contains(t, text, "need an LLM chat client")
+			require.Contains(t, text, "gardener_propose", "the refusal names the tool that files it")
 
 			res := callJSON(t, ctx, cli, "gardener_propose", tc.propose(ids))
 			require.Empty(t, res["skipped"])

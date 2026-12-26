@@ -104,6 +104,14 @@ type proposalCard struct {
 	Plan        string    `json:"plan,omitempty"`        // plan slug => part of a reviewed batch (e.g. a split)
 	CreatedAt   time.Time `json:"createdAt"`
 
+	// FiledBy names the agent that filed a proposal through gardener_propose
+	// (gardener.PayloadProposedBy), in decider's words: its session's name,
+	// "an agent session" for one this browser may not read, "an agent" when
+	// no session named the call. FiledByHref is that session's page. Both are
+	// empty for a pass's proposal and for one the owner asked for.
+	FiledBy     string `json:"filedBy,omitempty"`
+	FiledByHref string `json:"-"`
+
 	// Archive
 	Archive *memBrief `json:"archive,omitempty"`
 	Reason  string    `json:"reason,omitempty"`
@@ -1160,7 +1168,7 @@ func statusView(st gardener.Status, now time.Time) *gardenerStatusView {
 		v.Note = "gardener.enabled is false in the config, so no background pass looks for duplicates, stale memories " +
 			"or finished plans. Upkeep still runs every " + every + ": idle sessions are reaped and their claims " +
 			"returned, old tool events are pruned, retrieval stats are refreshed, and proposals whose memory is gone " +
-			"are settled. Requests you make here still propose. Set enabled: true under gardener: and restart the " +
+			"are settled. An agent can still file a proposal with gardener_propose. Set enabled: true under gardener: and restart the " +
 			"daemon to turn suggestions on."
 		v.Empty = "Nothing to review. Background suggestions are off."
 		return v
@@ -1188,6 +1196,9 @@ func statusView(st gardener.Status, now time.Time) *gardenerStatusView {
 	}
 	var skipped []string
 	for _, sk := range skips {
+		if chatOnlyPass(sk.Pass) {
+			continue
+		}
 		v.Line = append(v.Line, statusPiece{Text: sk.Pass + " skipped: " + sk.Reason})
 		skipped = append(skipped, sk.Pass)
 	}
@@ -1466,6 +1477,10 @@ func (s *Service) toProposalCard(ctx context.Context, p store.Proposal) proposal
 		ID: p.ID, Kind: p.Kind, Label: label, Eyebrow: eyebrow, Icon: iconName, Tone: tone,
 		CreatedAt: p.CreatedAt, Source: payloadStr(p.Payload, "source"),
 		RequestText: snippet(payloadStr(p.Payload, "request_text"), 260), Plan: payloadStr(p.Payload, "plan"),
+	}
+	if by := payloadStr(p.Payload, gardener.PayloadProposedBy); gardener.IsAgentActor(by) {
+		d := s.decider(ctx, by)
+		c.FiledBy, c.FiledByHref = d.label, d.href
 	}
 	switch p.Kind {
 	case store.ProposalArchive:
@@ -1916,15 +1931,20 @@ func proposalWhy(kind string, p map[string]any, c proposalCard) string {
 	if r := strings.TrimSpace(payloadStr(p, "reason")); r != "" && (!request || r != "requested") {
 		return plainReason(r)
 	}
+	// Who asked: the owner, or the agent that filed it (gardener_propose).
+	asked, split := "You asked for ", "a project split you asked for."
+	if c.FiledBy != "" {
+		asked, split = "An agent asked for ", "a project split an agent asked for."
+	}
 	switch kind {
 	case store.ProposalArchive:
 		if request {
-			return "You asked for it to be archived."
+			return asked + "it to be archived."
 		}
 		return "A background pass found it no longer used."
 	case store.ProposalMerge:
 		if request {
-			return "You asked for these two to be merged."
+			return asked + "these two to be merged."
 		}
 		return fmt.Sprintf("A background pass found these two memories %d%% alike, so one of them may be enough.", c.ScorePercent)
 	case store.ProposalDigest:
@@ -1932,29 +1952,29 @@ func proposalWhy(kind string, p map[string]any, c proposalCard) string {
 			whySentence(plural(c.SessionCount, "session", "sessions")), projectLabel(c.Project), c.Month)
 	case store.ProposalConsolidate:
 		if request {
-			return "You asked for these memories to be combined into one."
+			return asked + "these memories to be combined into one."
 		}
 		return fmt.Sprintf("These %d memories cover the same ground.", len(c.Sources))
 	case store.ProposalReproject:
 		if c.Plan != "" {
-			return "It is one of the moves in a project split you asked for."
+			return "It is one of the moves in " + split
 		}
 		if request {
-			return "You asked for it to move to another project."
+			return asked + "it to move to another project."
 		}
 		return "It looks filed under the wrong project."
 	case store.ProposalRekind:
 		if request {
-			return "You asked for it to be reclassified."
+			return asked + "it to be reclassified."
 		}
 		return "It looks filed under the wrong kind."
 	case store.ProposalRelocate:
 		return "It sits outside the fence of the project it belongs to."
 	case store.ProposalSplit:
 		if c.Split != nil && c.Split.Source != "" {
-			return "You asked for " + c.Split.Source + " to be split."
+			return asked + c.Split.Source + " to be split."
 		}
-		return "You asked for a project to be split."
+		return asked + "a project to be split."
 	case store.ProposalAbandonPlan, store.ProposalShipPlan, store.ProposalMergePlans:
 		return "Nobody approved this captured plan."
 	case store.ProposalMemoryWanted:

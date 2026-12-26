@@ -801,7 +801,6 @@
     { id: 'notes', ring: 'core', a: 52, model: 'racks', hue: 'flow', label: 'Note files' },
     { id: 'embeddings', ring: 'core', a: 115, model: 'vglobe', hue: 'flow', label: 'Embeddings' },
     { id: 'index', ring: 'core', a: 170, model: 'grid', hue: 'flow', label: 'Search index' },
-    { id: 'llm', ring: 'core', a: 222, model: 'orb', hue: 'flow', label: 'Chat model' },
     { id: 'backups', ring: 'core', a: 270, model: 'vault', hue: 'flow', label: 'Backups' },
     { id: 'memories', ring: 'core', a: 314, model: 'crates', hue: 'flow', label: 'Memory files' },
     { id: 'events', ring: 'core', a: 196, r: R_EVENTS, model: 'eventring', hue: 'flow', label: 'Event log', noPad: true, s: 1 },
@@ -821,9 +820,9 @@
     ['approvals', 'database'], ['screening', 'memories'], ['updates', 'backups'], ['commits', 'database'], ['feed', 'events'],
     ['capture', 'notes'], ['gardener', 'memories'], ['lifecycle', 'memories'],
     ['memories', 'watcher'], ['notes', 'watcher'], ['watcher', 'database'], ['database', 'index'], ['database', 'events'],
-    ['embeddings', 'database'], ['llm', 'database']
+    ['embeddings', 'database']
   ];
-  var BEAMS = [['embeddings', 'provider'], ['llm', 'provider'], ['updates', 'github']];
+  var BEAMS = [['embeddings', 'provider'], ['updates', 'github']];
 
   // Engraved ring captions, for the page to place (name, radius).
   var CAPTIONS = [['DOORS', R_PLATE - 1.7], ['WORK', (R_WORK + R_DOORS) / 2 - 0.4], ['CORE', R_DAIS + 1.0]];
@@ -1290,19 +1289,6 @@
         }
       }
       return { h: 2.3, rad: 1.2, parts: ps };
-    },
-    // Chat model: an orb in a cradle
-    orb: function () {
-      return {
-        h: 3.0, rad: 1.3,
-        parts: [
-          part(O.cylinder(0.45, 0.3, 28, 0.06), 'metal', at(0, 0, 0)),
-          part(O.torus(0.62, 0.05, 48, 8), 'metal', at(0, 1.1, 0, 0, 1, 0.5)),
-          part(G.sphere, 'lit', function (t, st) { return O.trs([0, PAD + 1.1, 0], 0, 0.36 + 0.06 * st.act); }),
-          part(G.sphere, 'glass', at(0, 1.1, 0, 0, 0.66))
-        ],
-        fx: function (t, st, emit) { emit.glow([0, PAD + 1.1, 0], 1.2, 'accent', 0.16 * st.on + st.act * 0.6); }
-      };
     },
     // File watcher: a sentry lens that turns toward the files
     sentry: function () {

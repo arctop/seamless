@@ -55,19 +55,6 @@ func TestKnowGardener_TheHeadCountsTheQueueUnderEveryFilter(t *testing.T) {
 	require.Contains(t, body, "No proposal matches this filter")
 }
 
-// With no chat model the ask line linked to Settings, where no section sets
-// one. It is one line with no link.
-func TestKnowGardener_TheAskLineHasNoDeadLink(t *testing.T) {
-	ctx, db, _, mux := newConsoleWithGardener(t)
-	seedQueue(t, ctx, db)
-	body := getHTMLBody(t, mux, "/console/gardener")
-	at := strings.Index(body, `<p class="gardener-ask-off">`)
-	require.NotEqual(t, -1, at)
-	line := body[at : at+strings.Index(body[at:], "</p>")]
-	require.Contains(t, line, "Asking for a cleanup in words needs a chat model.")
-	require.NotContains(t, line, "<a ")
-}
-
 // The decision bar is pinned by the stylesheet alone; its markup keeps what
 // the scripts and the keys bind to: the forms' routes, the next proposal's
 // id, and the a and x keys on Apply and Dismiss.

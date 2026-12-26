@@ -26,10 +26,9 @@ func init() {
 // waits (the status's own sentence, which says when a pass is still running
 // or did not finish), what a pass looks for, and who changes anything. It
 // promises only what this daemon does: duplicates are named only while the
-// dedup pass runs, a request only while the request box is drawn (canRequest),
-// and "nothing changes until someone applies it" only while no kind applies
-// by itself (auto).
-func gardenerEmpty(st *gardenerStatusView, auto, canRequest bool) emptyState {
+// dedup pass runs, and "nothing changes until someone applies it" only while
+// no kind applies by itself (auto).
+func gardenerEmpty(st *gardenerStatusView, auto bool) emptyState {
 	e := emptyState{ID: "gardener", Icon: "sprout", What: "Nothing to review."}
 	proposing, dedup := true, true
 	if st != nil {
@@ -56,9 +55,6 @@ func gardenerEmpty(st *gardenerStatusView, auto, canRequest bool) emptyState {
 		} else {
 			how = append(how, "Nothing changes until someone applies it.")
 		}
-	}
-	if canRequest {
-		how = append(how, "You can also ask for a cleanup above.")
 	}
 	e.How = strings.Join(how, " ")
 	return e

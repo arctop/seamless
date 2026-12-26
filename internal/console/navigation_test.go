@@ -287,7 +287,7 @@ func TestMutationForms_UseInPlaceNavigation(t *testing.T) {
 		"owner POST forms inside the console view must use the shared no-reload path")
 	require.Contains(t, client, `load(target.href, { method: 'POST'`)
 
-	for _, name := range []string{"settings", "gardener"} {
+	for _, name := range []string{"settings"} {
 		source, err := templateFS.ReadFile("templates/" + name + ".html")
 		require.NoError(t, err)
 		require.Contains(t, string(source), `document.addEventListener('seam:content-updated'`,

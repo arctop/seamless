@@ -21,7 +21,11 @@ import (
 
 // Sentinel errors for Request, checked with errors.Is.
 var (
-	ErrNoChat       = errors.New("gardener: natural-language requests need an LLM chat client")
+	// ErrNoChat is Request's and Split's answer without a chat client, which
+	// is every answer of a daemon: it builds none. It names the tool that
+	// files the same proposals from operations the caller supplies.
+	ErrNoChat = errors.New("gardener: Seamless runs no chat model, so a request in words is not read: " +
+		"file the change as exact operations (" + strings.Join(OpNames, ", ") + ") with gardener_propose")
 	ErrEmptyRequest = errors.New("gardener: empty request")
 	ErrUnparseable  = errors.New("gardener: could not parse the interpreter's output")
 )

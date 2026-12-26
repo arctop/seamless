@@ -150,9 +150,8 @@ func TestLevelGates_Sessions(t *testing.T) {
 	present(t, getPeek(t, mux, "/console/sessions/"+id).Body.String(), "session-scorecard")
 }
 
-// Gardener at Basic: the ask box, three examples, the queue with Apply and
-// Dismiss, and Recently decided stay; the filters, the split example, Hide
-// forever and its ledger, and Retarget go.
+// Gardener at Basic: the queue with Apply and Dismiss, and Recently decided
+// stay; the filters, Hide forever and its ledger, and Retarget go.
 func TestLevelGates_Gardener(t *testing.T) {
 	ctx, db, _, mux := newConsoleWithGardener(t)
 	seeded := seedQueue(t, ctx, db)
@@ -172,16 +171,6 @@ func TestLevelGates_Gardener(t *testing.T) {
 	present(t, page, `<span class="mv2-sort-label">Type</span>`, `<span class="mv2-sort-label">Source</span>`,
 		`id="rg-hidden"`)
 	present(t, getPeek(t, mux, "/console/gardener/"+toolErr.ID+"?reader=1").Body.String(), "/hide")
-
-	// The ask box (it needs a chat provider) keeps three examples at Basic; the
-	// project split is a Standard pattern.
-	_, chatDB, chatMux := newConsoleWithChat(t, `{"ops":[]}`)
-	setLevel(t, chatDB, "basic")
-	page = getPeek(t, chatMux, "/console/gardener").Body.String()
-	present(t, page, ">Merge duplicates</button>", ">Archive old guidance</button>", ">Correct scope</button>")
-	absent(t, page, ">Split a project</button>")
-	setLevel(t, chatDB, "standard")
-	present(t, getPeek(t, chatMux, "/console/gardener").Body.String(), ">Split a project</button>")
 }
 
 func TestLevelGates_GardenerRetarget(t *testing.T) {
