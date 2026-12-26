@@ -346,7 +346,7 @@ func TestKeys_RowsAreMarkedOnTheDailyScreens(t *testing.T) {
 			switch {
 			case m[1] == "details": // a plan step: the focus sits on its summary
 				require.Contains(t, m[2], ` data-href="/console/tasks/`+id[1]+`"`, "%s: a step's row names the task Enter reads", place)
-			case strings.Contains(m[2], `class="tl-row row-link"`): // a task row: on its title link
+			case strings.Contains(m[2], `class="kit-row is-list row-link"`): // a task row: on its title link
 				require.Contains(t, main, `id="tl-a-`+strings.TrimPrefix(id[1], "tl-")+`"`, place)
 			default:
 				require.Contains(t, m[2], ` tabindex="-1"`, "%s: the row takes the focus itself: %s", place, m[0])

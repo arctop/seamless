@@ -4,42 +4,6 @@
    order, so they are still in the legacy layer; a new rule for this screen
    goes in @layer screen (AGENTS.md, "Console stylesheets"). */
 @layer tokens, legacy, kit, screen;
-@layer kit {
-.kit-chip {
-  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 8px; border: 1px solid var(--border);
-  border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 4%, transparent); color: var(--ink-2);
-  font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1.6; overflow-wrap: anywhere;
-}
-a.kit-chip:hover { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); color: var(--brand); text-decoration: none; }
-.kit-chip.is-confidential { border-color: var(--role-active-line); background: var(--brand-soft); color: var(--brand); }
-.kit-chip.is-sealed { border-color: var(--violet-line); background: var(--violet-soft); color: var(--violet-ink); }
-.kit-note { margin: 0; padding: 10px 16px 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; }
-.kit-checks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.kit-checks > legend { padding: 0; margin: 0 0 6px; }
-.kit-check { position: relative; display: inline-flex; max-width: 100%; }
-.kit-check > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.kit-check > span {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 9px; border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill); background: color-mix(in oklab, var(--ink) 3%, transparent); color: var(--ink-2);
-  font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere;
-  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-.kit-check > span::before {
-  content: ""; flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 1.5px solid var(--border-strong);
-  border-radius: 4px; background: var(--surface-solid);
-}
-.kit-check:hover > span { border-color: color-mix(in oklab, var(--brand) 45%, var(--border-strong)); }
-.kit-check > input:checked + span { border-color: color-mix(in oklab, var(--brand) 55%, transparent); background: var(--brand-soft); color: var(--ink); }
-.kit-check > input:checked + span::before {
-  border-color: var(--brand);
-  background: var(--brand) linear-gradient(135deg, transparent 0 100%);
-  box-shadow: inset 0 0 0 2px var(--surface-solid);
-}
-.kit-check > input:focus-visible + span { box-shadow: var(--shadow-focus); }
-.kit-check[hidden] { display: none; }
-.kit-add > .kit-label { flex-basis: 100%; }
-.kit-add .kit-checks { align-self: center; }
-}
 @layer legacy {
 
 /* A level's swatch: a small square drawn with the level's own line, doubled

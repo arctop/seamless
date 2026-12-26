@@ -32,7 +32,7 @@ func snTaskRow(t *testing.T, page, id string) string {
 	at := strings.Index(page, `id="tl-`+id+`"`)
 	require.GreaterOrEqual(t, at, 0, "no row for %s", id)
 	row := page[at:]
-	if end := strings.Index(row[1:], `<div class="tl-row`); end >= 0 {
+	if end := strings.Index(row[1:], `<div class="kit-row is-list`); end >= 0 {
 		row = row[:end+1]
 	}
 	return row
@@ -90,7 +90,7 @@ func TestSince_APlanThatMovedShowsItsLine(t *testing.T) {
 	card := pvbCard(t, board, "example-ops", "rollout")
 	require.Contains(t, card, `<div class="plan-since" id="since-plan-example-ops:rollout" data-since-line>`+
 		`<span class="kind brand" title="Changed since you caught up">new</span><span>`+snRolloutLine+`</span></div>`)
-	require.Less(t, strings.Index(card, `data-since-line`), strings.Index(card, `class="plan-bar"`), "the line sits under the card's head")
+	require.Less(t, strings.Index(card, `data-since-line`), strings.Index(card, `class="kit-progress"`), "the line sits under the card's head")
 	require.Contains(t, card, `data-plan-summary>1/3 done`, "the line's \"1 of 3 now\" is the card's own count")
 	require.NotContains(t, pvbCard(t, board, "example-ops", "parked"), "data-since-line", "a plan that did not move has no line")
 	require.Contains(t, board, `<form class="plan-since plan-since-all" id="plans-since" method="post" action="/console/since">`)

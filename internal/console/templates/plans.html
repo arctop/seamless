@@ -212,7 +212,7 @@
             {{- template "plan-since" $.Plan.Since}}
             {{- end}}
             {{- if not .NoteOnly}}
-            <div class="plan-bar"><span class="done" style="width:{{.DonePct}}%"></span><span class="doing" style="width:{{.DoingPct}}%"></span></div>
+            {{template "kit-progress" (kitProgress .DonePct .DoingPct "")}}
             {{template "plan-card-steps" .}}
             {{- end}}
           </div>

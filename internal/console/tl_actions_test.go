@@ -21,7 +21,7 @@ var tlFormRe = regexp.MustCompile(`(?s)<form method="post" action="([^"]+)">\s*<
 // tlRowAction is the row's action form: where it posts, the next it carries
 // (unescaped), and its button's markup. ok is false for a row with none.
 func tlRowAction(row string) (action, next, button string, ok bool) {
-	m := tlFormRe.FindStringSubmatch(row[strings.Index(row, `<span class="tl-act">`):])
+	m := tlFormRe.FindStringSubmatch(row[strings.Index(row, `<span class="kit-end">`):])
 	if m == nil {
 		return "", "", "", false
 	}

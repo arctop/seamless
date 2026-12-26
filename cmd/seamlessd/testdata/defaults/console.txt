@@ -818,7 +818,7 @@
     <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
-  <div class="plan-bar"><span class="done" style="width:0%"></span><span class="doing" style="width:0%"></span></div>
+  <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
   
   <div class="plan-ledger">
     <span class="lbl">recent</span>
@@ -881,7 +881,7 @@
     <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
-  <div class="plan-bar"><span class="done" style="width:0%"></span><span class="doing" style="width:0%"></span></div>
+  <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
   
   <div class="plan-ledger">
     <span class="lbl">recent</span>
@@ -1647,67 +1647,67 @@
 <section class="ml-list tl-list" id="tl-list" aria-label="Tasks" data-ml-list data-rows>
   <section class="ml-group tl-group" id="tl-g-ready" data-group="ready" aria-labelledby="tl-gh-ready">
     <header class="ml-group-hd"><h2 id="tl-gh-ready">Ready</h2><p class="ml-gloss">an agent can claim it now</p><span class="ml-note">3</span></header>
-    <div class="tl-row row-link" id="tl-<id:10>" data-href="/console/tasks/<id:10>" data-mark="ready" data-row data-work-row>
-      <span class="tl-mark" aria-hidden="true"></span>
-      <span class="tl-main">
-        <a class="tl-title" id="tl-a-<id:10>" href="/console/tasks/<id:10>" data-peek data-list-row>Example: promote the deploy</a>
-        <span class="tl-line" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
+    <div class="kit-row is-list row-link" id="tl-<id:10>" data-href="/console/tasks/<id:10>" data-mark="ready" data-row data-work-row>
+      <span class="kit-mark" aria-hidden="true"></span>
+      <span class="kit-main">
+        <a class="kit-title" id="tl-a-<id:10>" href="/console/tasks/<id:10>" data-peek data-list-row>Example: promote the deploy</a>
+        <span class="kit-sub" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
       </span>
       <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:10>" data-work-id data-claim="open" data-work-title="Example: promote the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: promote the deploy"><span class="mono"><id:10>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
-      <span class="ml-proj tl-proj">example-open-alpha</span>
-      <span class="tl-act"><form method="post" action="/console/tasks/<id:10>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:10>"><input type="hidden" name="to" value="done">
+      <span class="ml-proj">example-open-alpha</span>
+      <span class="kit-end"><form method="post" action="/console/tasks/<id:10>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:10>"><input type="hidden" name="to" value="done">
     <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg>Mark done</button>
   </form></span>
     </div>
-    <div class="tl-row row-link" id="tl-<id:23>" data-href="/console/tasks/<id:23>" data-mark="ready" data-row data-work-row>
-      <span class="tl-mark" aria-hidden="true"></span>
-      <span class="tl-main">
-        <a class="tl-title" id="tl-a-<id:23>" href="/console/tasks/<id:23>" data-peek data-list-row>Example: close the confidential ledger</a>
-        <span class="tl-line" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
+    <div class="kit-row is-list row-link" id="tl-<id:23>" data-href="/console/tasks/<id:23>" data-mark="ready" data-row data-work-row>
+      <span class="kit-mark" aria-hidden="true"></span>
+      <span class="kit-main">
+        <a class="kit-title" id="tl-a-<id:23>" href="/console/tasks/<id:23>" data-peek data-list-row>Example: close the confidential ledger</a>
+        <span class="kit-sub" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
       </span>
       <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:23>" data-work-id data-claim="open" data-work-title="Example: close the confidential ledger" title="Copies the whole id" aria-label="Copy the whole id of Example: close the confidential ledger"><span class="mono"><id:23>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
-      <span class="ml-proj tl-proj">example-confidential</span>
-      <span class="tl-act"><form method="post" action="/console/tasks/<id:23>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:23>"><input type="hidden" name="to" value="done">
+      <span class="ml-proj">example-confidential</span>
+      <span class="kit-end"><form method="post" action="/console/tasks/<id:23>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:23>"><input type="hidden" name="to" value="done">
     <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg>Mark done</button>
   </form></span>
     </div>
-    <div class="tl-row row-link" id="tl-<id:24>" data-href="/console/tasks/<id:24>" data-mark="ready" data-row data-work-row>
-      <span class="tl-mark" aria-hidden="true"></span>
-      <span class="tl-main">
-        <a class="tl-title" id="tl-a-<id:24>" href="/console/tasks/<id:24>" data-peek data-list-row>Example: inbound confidential task</a>
-        <span class="tl-line" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
+    <div class="kit-row is-list row-link" id="tl-<id:24>" data-href="/console/tasks/<id:24>" data-mark="ready" data-row data-work-row>
+      <span class="kit-mark" aria-hidden="true"></span>
+      <span class="kit-main">
+        <a class="kit-title" id="tl-a-<id:24>" href="/console/tasks/<id:24>" data-peek data-list-row>Example: inbound confidential task</a>
+        <span class="kit-sub" data-word="ready"><time datetime="<time>" data-clock="title" title="<time> UTC">ready <age></time></span>
       </span>
       <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:24>" data-work-id data-claim="open" data-work-title="Example: inbound confidential task" title="Copies the whole id" aria-label="Copy the whole id of Example: inbound confidential task"><span class="mono"><id:24>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
-      <span class="ml-proj tl-proj">example-confidential</span>
-      <span class="tl-act"><form method="post" action="/console/tasks/<id:24>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:24>"><input type="hidden" name="to" value="done">
+      <span class="ml-proj">example-confidential</span>
+      <span class="kit-end"><form method="post" action="/console/tasks/<id:24>/status"><input type="hidden" name="next" value="/console/tasks#tl-<id:24>"><input type="hidden" name="to" value="done">
     <button class="ract" data-row-key="a" aria-keyshortcuts="a" type="submit" data-task-act="done" title="Close the task as done: the tasks waiting on it go ahead"><svg class="ico ico-check" aria-hidden="true"><use href="/console/static/icons.svg?v=03dfa3fe3bc1#check"/></svg>Mark done</button>
   </form></span>
     </div>
   </section>
   <section class="ml-group tl-group" id="tl-g-blocked" data-group="blocked" aria-labelledby="tl-gh-blocked">
     <header class="ml-group-hd"><h2 id="tl-gh-blocked">Blocked</h2><p class="ml-gloss">waits for unfinished work</p><span class="ml-note">1</span></header>
-    <div class="tl-row row-link" id="tl-<id:11>" data-href="/console/tasks/<id:11>" data-mark="blocked" data-row data-work-row>
-      <span class="tl-mark" aria-hidden="true"></span>
-      <span class="tl-main">
-        <a class="tl-title" id="tl-a-<id:11>" href="/console/tasks/<id:11>" data-peek data-list-row>Example: announce the promoted deploy</a>
-        <span class="tl-line" data-word="blocked">blocked by <a href="/console/tasks/<id:10>" data-first-blocker="<id:10>">Example: promote the deploy</a></span>
+    <div class="kit-row is-list row-link" id="tl-<id:11>" data-href="/console/tasks/<id:11>" data-mark="blocked" data-row data-work-row>
+      <span class="kit-mark" aria-hidden="true"></span>
+      <span class="kit-main">
+        <a class="kit-title" id="tl-a-<id:11>" href="/console/tasks/<id:11>" data-peek data-list-row>Example: announce the promoted deploy</a>
+        <span class="kit-sub" data-word="blocked">blocked by <a href="/console/tasks/<id:10>" data-first-blocker="<id:10>">Example: promote the deploy</a></span>
       </span>
       <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:11>" data-work-id data-claim="open" data-work-title="Example: announce the promoted deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: announce the promoted deploy"><span class="mono"><id:11>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
-      <span class="ml-proj tl-proj">example-open-beta</span>
-      <span class="tl-act"></span>
+      <span class="ml-proj">example-open-beta</span>
+      <span class="kit-end"></span>
     </div>
   </section>
   <details class="ml-group tl-group tl-fold" id="tl-g-closed" data-group="closed">
     <summary class="ml-group-hd"><h2>Recently closed</h2><span class="ml-gloss">closed in the last 7 days</span><span class="ml-note">1</span></summary>
-    <div class="tl-row row-link" id="tl-<id:9>" data-href="/console/tasks/<id:9>" data-mark="done" data-row data-work-row>
-      <span class="tl-mark" aria-hidden="true"></span>
-      <span class="tl-main">
-        <a class="tl-title" id="tl-a-<id:9>" href="/console/tasks/<id:9>" data-peek data-list-row>Example: stage the deploy</a>
-        <span class="tl-line" data-word="done"><time datetime="<time>" data-clock="title" title="<time> UTC">done <age></time></span>
+    <div class="kit-row is-list row-link" id="tl-<id:9>" data-href="/console/tasks/<id:9>" data-mark="done" data-row data-work-row>
+      <span class="kit-mark" aria-hidden="true"></span>
+      <span class="kit-main">
+        <a class="kit-title" id="tl-a-<id:9>" href="/console/tasks/<id:9>" data-peek data-list-row>Example: stage the deploy</a>
+        <span class="kit-sub" data-word="done"><time datetime="<time>" data-clock="title" title="<time> UTC">done <age></time></span>
       </span>
       <span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:9>" data-work-id data-claim="closed" data-work-title="Example: stage the deploy" title="Copies the whole id" aria-label="Copy the whole id of Example: stage the deploy"><span class="mono"><id:9>~8</span></button><span class="id-trail" data-live-skip hidden></span></span>
-      <span class="ml-proj tl-proj">example-open-alpha</span>
-      <span class="tl-act"></span>
+      <span class="ml-proj">example-open-alpha</span>
+      <span class="kit-end"></span>
     </div>
   </details>
   <footer class="ml-foot tl-foot" id="tl-foot">
@@ -2008,7 +2008,7 @@
     <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
-  <div class="plan-bar"><span class="done" style="width:0%"></span><span class="doing" style="width:0%"></span></div>
+  <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
   <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-deploy-plan"><summary data-work-row><span class="plan-next">Next up <a href="/console/tasks/<id:30>">Implement plan: Example deploy plan</a><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:30>" data-work-id data-claim="open" data-work-title="Implement plan: Example deploy plan" title="Copies the whole id" aria-label="Copy the whole id of Implement plan: Example deploy plan"><span class="mono"><id:30>~8</span></button><span class="id-trail" data-live-skip hidden></span></span></span><span>Show the 1 step</span></summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-deploy-plan" data-live-skip data-plan-steps="/console/plans/example-deploy-plan?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-deploy-plan?project=example-open-alpha">open the plan to read its steps</a></div></details>
 </div>
 
@@ -2031,7 +2031,7 @@
     <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
   <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
-  <div class="plan-bar"><span class="done" style="width:0%"></span><span class="doing" style="width:0%"></span></div>
+  <svg class="kit-progress" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="kit-progress-done" width="0" height="4"/><rect class="kit-progress-doing" x="0" width="0" height="4"/></svg>
   <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-rollout"><summary data-work-row><span class="plan-next">Next up <a href="/console/tasks/<id:12>">Example: wave one</a><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span></span><span>Show the 1 step</span></summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-rollout" data-live-skip data-plan-steps="/console/plans/example-rollout?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-rollout?project=example-open-alpha">open the plan to read its steps</a></div></details>
 </div>
 

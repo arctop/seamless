@@ -114,7 +114,7 @@ func TestBkDefaultListIsOffPlan_StepsToggleAddsThem(t *testing.T) {
 	require.Equal(t, taskCounts{Open: 4, Ready: 2, Waiting: 2}, data.Counts, "the counts follow the toggle")
 	page = getHTMLBody(t, mux, "/console/tasks?steps=1")
 	row := tlRowNamed(t, page, "plan step one")
-	require.Contains(t, row, `<a class="tl-plan" href="/console/tasks?plan=ship-plan" data-plan="ship-plan" data-seam-query title="Show this plan's steps">plan:ship-plan</a>`)
+	require.Contains(t, row, `<a class="kit-tag" href="/console/tasks?plan=ship-plan" data-plan="ship-plan" data-seam-query title="Show this plan's steps">plan:ship-plan</a>`)
 	require.Contains(t, page, `class="lib-flag on" href="/console/tasks" data-task-steps`, "the toggle turns them off again")
 	require.Contains(t, page, `>1 needs you</a>`, "the gate")
 	require.Contains(t, page, `>1 blocked</a>`, "the step it holds")

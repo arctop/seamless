@@ -201,7 +201,7 @@ func TestRowsChip_EveryPlaceDrawsTheOneChip(t *testing.T) {
 	// The row c acts on: its own element, keyed by the task so a live
 	// refresh morphs it in place, or a plan's step (details.step).
 	rowOf := map[string]string{
-		"tasks": `<div class="tl-row row-link" id="tl-%s" `,
+		"tasks": `<div class="kit-row is-list row-link" id="tl-%s" `,
 		"plans": `" id="%s">`,
 		"now":   `id="cl-%s" data-href="/console/tasks/%[1]s" data-work-row>`,
 	}
@@ -211,7 +211,7 @@ func TestRowsChip_EveryPlaceDrawsTheOneChip(t *testing.T) {
 		require.Contains(t, page, strings.ReplaceAll(strings.ReplaceAll(pattern, "%[1]s", ids[place]), "%s", ids[place]), place)
 	}
 	tasks := getHTMLBody(t, f.mux, rowsPlaces()["tasks"])
-	require.Regexp(t, `<div class="tl-row row-link" id="tl-`+f.ready+`"[^>]* data-work-row>`, tasks)
+	require.Regexp(t, `<div class="kit-row is-list row-link" id="tl-`+f.ready+`"[^>]* data-work-row>`, tasks)
 	now := getHTMLBody(t, f.mux, rowsPlaces()["now"])
 	require.Contains(t, now, `<div class="now-loose" data-state="claimless" data-row tabindex="-1" id="lo-`+f.loose+`" data-work-row>`)
 	require.Contains(t, now, `<div class="now-ready" data-row tabindex="-1" id="up-`+f.ready+`" data-work-row>`)
@@ -345,7 +345,7 @@ func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 				// The one-click action stays the row's action on the list.
 				require.NotContains(t, ask, "<form", "%s: the block under the row draws no form", place)
 				form = tlRow(t, pages[place], g.id)
-				require.Contains(t, form, `<span class="tl-act"><form class="gate-handle work-gate-form"`, place)
+				require.Contains(t, form, `<span class="kit-end"><form class="gate-handle work-gate-form"`, place)
 			}
 			action, next, field, hint := rowsAnswer(t, form)
 			require.Equal(t, "/console/tasks/"+g.id+"/gate/clear", action, "%s: the route the task's own page posts to", place)
@@ -370,7 +370,7 @@ func TestRowsGate_TheQuestionAndTheAnswerWhereAGateIsListed(t *testing.T) {
 		require.Empty(t, rowsAsk(page, f.ready), place)
 	}
 	// A row with the answer offers Mark as handled once, with the question.
-	require.NotContains(t, tlRow(t, pages["tasks"], f.gate), `<span class="tl-act"><form`)
+	require.NotContains(t, tlRow(t, pages["tasks"], f.gate), `<span class="kit-end"><form`)
 	require.Equal(t, 1, strings.Count(tlRow(t, pages["tasks"], f.plain), `data-task-act="handle"`))
 	// The task's own page and its peek take the note with the same words.
 	peek := getHTMLBody(t, f.mux, "/console/tasks/"+f.gate+"?peek=1")
