@@ -28081,7 +28081,7 @@ bar, and a `?tab=` link still opens them, under the level note.
 
 | Tab | Shows |
 |---|---|
-| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days, with "ready work, nobody on it" when a step is claimable. A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's step timeline: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row is marked **Gate** and says what it holds ("holds 2 steps"). A row whose own gate is open shows the gate's question under it and, while the gate waits on you, takes your answer beside **Mark as handled**, as [a row of the Tasks list](#tasks) does; the page stays where you were reading. The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and carries [the id chip](#tasks), which copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
+| Plans & tasks | One card per plan. Its head is titled by the plan's narrative note (by its slug when it has none), with `plan:<slug>` beside it to copy, the status in words (draft, awaiting approval, approved), a **narrative** link to the note, and a line that counts the steps by their [status words](#tasks) ("2/6 done · 1 in progress · 1 blocked · 2 waiting on owner"). **stalled 10d** marks a plan with open steps, none in progress, that nothing moved for 7 days. Under the head the plan [says what can start](#plans). A captured plan that is a draft or awaits approval, or is approved with no steps yet, is a card too, with no steps; **Approve**, on a capture that awaits it, lands back on its card. Then each plan's steps [in columns](#plans), **Now**, **Next**, **Then** and **Done**: each step's word, claiming session, lease countdown, and blocking dependency. A step a gate holds is *waiting*: it says who must act and what must happen ("waits on owner: approve the window") and is never claimable, and a gate's row is marked **Gate** and says what it holds ("holds 2 steps"). A row whose own gate is open shows the gate's question under it and, while the gate waits on you, takes your answer beside **Mark as handled**, as [a row of the Tasks list](#tasks) does; the page stays where you were reading. The completed plans fold below the cards; past the first 20, **N older** opens Plans for the project. Then **Off-plan tasks**: every task of the project outside a plan, once, grouped *In progress* (holder and lease), *Ready*, *Blocked* (the first blocker named and linked), *Waiting on people* (who must act, and what must happen), *Gates* (what each one holds: every unfinished task that waits for it, through the whole chain) and, folded, the ten most recently closed, whose **all closed** opens the Tasks screen on the project's closed tasks. Its line ("8 open: 5 in plans, 3 off-plan") counts what the tab lists, the number on the tab's pill. Every row, a step or an off-plan task, expands into the task's dossier in place and carries [the id chip](#tasks), which copies its task's whole id, and each plan's head copies `plan:<slug>`. A task in progress that no live claim holds carries a strip under its row: **claim lapsed** offers *release claim*, which lands back on the row, **unclaimed** (marked in progress with no claim at all) opens the task under its row. |
 | Overview | The project's metrics, memory kinds, injection trend, its Isolation card, and its own recent events. |
 | Sessions | The project's sessions counted by state (live, idle, completed, expired), the newest 60 of them, and a link to all of them on the Sessions screen. Each row is titled as the Sessions screen titles it (the task a live session holds, else its first prompt), with its name under it, and a live session names each task it holds by title, linked to the task. |
 | Memories | The project's memories with a lineage cell - provenance session, or a supersession pointer - plus the memories it *inherits* from a parent that a strict per-slug count excludes. |
@@ -28901,10 +28901,32 @@ the plan is in, top to bottom:
 | **Ready** | Everything else still open: open steps that moved in the last 7 days, or a plan with no steps yet. |
 | **Shipped** | Every step closed, done or dropped (a dropped step closes a plan as a done one does), or a captured plan the gardener settled. |
 
+Under its head line ("3/5 done · 1 ready · 1 blocked · moved 9d ago") a card
+says what the plan answers, computed from its steps and their dependencies:
+"2 steps can start now. No dependency between them. 2 more follow. Longest
+chain left: 2.", or "Nothing can start. Your answer holds 2 steps." It says
+"no dependency", never "safe to run together": a task does not record the
+files it touches. While at least two steps can start, **Copy both ids** (or
+**Copy all 3 ids**) copies their whole ids with a space between them, and
+nothing else; each step's row then reads as copied, as it does when you press
+its own [id chip](#tasks). The plan's page, its card on a project's tab, the
+reading panel and the JSON say the same text.
+
+A card's steps sit in columns: **Now** (in hand, ready to start, or waiting on
+a person, with nothing unfinished before them), **Next** (what waits only on
+Now, or on work outside the plan), **Then** (what comes later) and **Done**. A
+column with no step is not drawn, three or more closed steps fold, and a Next
+or a Then of more than eight shows its first six and folds the rest, but never
+a step that waits for your answer. On a narrow screen the columns stack.
+Opening a step gives its column the whole width. A step names the blockers it
+waits on directly, two of them and how many more; the columns are the rest of
+the chain. "unblocks 3" and "holds 3 steps" count every unfinished task that
+waits on the step, through the whole chain.
+
 Needs you and In progress cards open with their steps; Stalled and Ready
-cards show their head line ("3/5 done · 1 ready · 1 blocked · moved 9d ago")
-and load their steps when opened. On the board a step names its nearest
-blocker; the plan's page names the whole chain. Only **Shipped** is windowed
+cards are folded: they name the plan's next step, with its id to copy, on the
+line that opens them (of the steps that can start, the one that unblocks the
+most), and load their steps when opened. Only **Shipped** is windowed
 (24h, 7d, 30d, All time; 24h by default) and folded, with how many shipped
 before the window and the wider windows: an active plan is never hidden by a
 window. Every card carries its project as a chip that opens that project's
@@ -28934,10 +28956,16 @@ status in words, a capture's own or else the group the board puts the plan
 in; the stalled mark; and **Approve** while a capture awaits it, which returns
 to the page), then one line of facts: where it came from, its steps done of
 all and the rest counted by their words, its model tokens and when it was
-updated. The body column is its steps first, in dependency order (a step
-below the steps it depends on, otherwise in the order they were written),
-each with its holder, its blockers and the gates it waits on, then its
-narrative; beside it, the narrative note, the notes attached to it
+updated, with how many steps closed and in how long ("3 steps closed in 9
+days", from the first step to now: what happened, never an estimate). While
+steps are left, the body column opens with four lines: **Next up** (what the
+plan answers, and the ids to copy), **Waits on you** (each gate of yours by its
+question, a link to its row, where you answer it), **In hand** (the steps with
+a live claim, and who has them) and **Since you caught up** (what moved since
+you last pressed [Caught up](#overview)). Then its steps, in the card's
+columns and in dependency order (a step below the steps it depends on,
+otherwise in the order they were written), each with its holder, its blockers
+and the gates it waits on, then its narrative; beside it, the narrative note, the notes attached to it
 (supporting notes and agent caches) and the project, which opens its Plans &
 tasks tab at the plan when it has a workspace. A plan whose steps exist with
 no note tagged `plan:<slug>` in its project still opens: its page says it has
@@ -28955,8 +28983,9 @@ With `?format=json` the board is `rows` (each plan the board lists, in its
 order, with its `state` and `href`), the group counts (`needsYou`,
 `inProgress`, `stalled`, `ready`, `done` for the shipped plans the window
 lists, `shippedAll`), `total`, `projects` (the menu) and `filter`; a plan's
-page is its row, body, attached notes and `tasks` (its steps in the page's
-order, each with its word, holder and the gates it waits on).
+page is its row, body, attached notes, `answer` (what the plan says of
+itself), `pace` ("3 steps closed in 9 days") and `tasks` (its steps in the
+page's order, each with its word, holder and the gates it waits on).
 
 A plan with a step also carries `graph`: its dependency edges, and what one
 pass over them says, counted through the whole chain and not one edge at a
@@ -28968,7 +28997,7 @@ the steps of `start` with no dependency path between any two of them
 (`startPaths` names the pairs that do have one, through finished steps). That
 is all it says: a task does not record the files it touches. `steps` gives
 each unfinished task its `layer` (-1 for a task outside the plan that only
-waits on it), whether it is `ready`, how many tasks it `unblocks` through the
+waits on it), its `column` (`now`, `next` or `then`), whether it is `ready`, how many tasks it `unblocks` through the
 whole chain, and the gates it is `heldBy`. `gates` is
 each open gate with everything it `holds`, nearest first; `own` marks a
 step's own gate, which holds the step first. `longestChain` is the longest

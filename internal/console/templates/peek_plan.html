@@ -9,10 +9,12 @@
 </article>
 {{end}}
 
-{{/* A plan's detail, steps first in dependency order (each in its word, with
-     its holder and the gates it waits on), then the narrative, then the
-     facts and the attached notes: the order of the plan's page. */}}
+{{/* A plan's detail: what it answers, in its card's words, then its steps in
+     dependency order (each in its word, with its holder and the gates it
+     waits on), then the narrative, then the facts and the attached notes: the
+     order of the plan's page. */}}
 {{define "detail-body"}}
+  <p class="plan-answer" data-plan-answer><b>{{.Card.Answer.Lead}}</b>{{with .Card.Answer.Rest}} {{.}}{{end}}</p>
   {{if .Tasks}}
   <section class="peek-section">
     <h3>Steps <span class="count">{{len .Tasks}}</span></h3>

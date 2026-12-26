@@ -1415,9 +1415,21 @@
     });
     return true;
   }
+  // copiedIds is copied for a button that copies several ids at once (a plan's
+  // "Copy both ids", data-copy-ids: steps that can start, none claimed): each
+  // task's row carries the mark, as if its own chip had been pressed.
+  function copiedIds(btn) {
+    var ids = btn.getAttribute('data-copy').split(' ');
+    var marks = readMarks();
+    ids.forEach(function (id) { marks[id] = [Date.now(), 'open']; });
+    writeMarks(marks);
+    say('Copied ' + ids.length + ' ids');
+    paint();
+  }
   // copied records that chip's id went to the clipboard: the toast names the
   // task, and the row carries the mark while the task waits for a claim.
   function copied(chip) {
+    if (chip && chip.hasAttribute && chip.hasAttribute('data-copy-ids')) return copiedIds(chip);
     if (!chip || !chip.matches || !chip.matches(CHIP)) return;
     var id = chip.getAttribute('data-copy');
     var claim = chip.getAttribute('data-claim');

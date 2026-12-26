@@ -2639,6 +2639,15 @@ are safe to run together, since a task records no files: the words are "no
 dependency between them". `TestPgQueries_OneReadAndNonePerRow` and
 `TestPgQueries_NowReadsItsReadyRowsOnce` count the statements.
 
+What a plan says of itself has one author, `plans.AnswerFor`
+(`internal/plans/answer.go`): one short text over the graph ("2 steps can start
+now. No dependency between them."), the same on the card, the plan's page, the
+reading panel and in the JSON. Reword it there, with a row in
+`TestAnswerFor_Cases`, never in a template. `plans.Pace` states what closed and
+in how long, and never a date to come. One function builds a card too,
+`planCardOf`, for the board, a project's tab and the plan's page; its rows'
+columns are the graph's (`plans.GraphFacts.Column`).
+
 A sidebar number is one of three kinds, never a total (`screens.go`'s
 `badgeKind`), and only the first asks. A queue (Access requests, Plans,
 Tasks, Repo locks, Warrants, Held writes) is something an agent or a plan waits on the

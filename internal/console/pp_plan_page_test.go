@@ -206,7 +206,9 @@ func TestPpStatusInWordsAndNoNote(t *testing.T) {
 	quietRow := actions("quiet-plan")
 	require.NotContains(t, quietRow, "data-plan-state=", "stalled says itself with its mark")
 	require.Contains(t, quietRow, `data-stalled title="Open steps, none in progress, and nothing moved for 12 days">stalled 12d</span>`)
-	require.Contains(t, quietRow, "ready work, nobody on it")
+	quietFrame := ppFrame(t, getHTMLBody(t, db.mux, "/console/plans/quiet-plan?project=example-ops"))
+	require.Contains(t, ppBlock(t, quietFrame, `data-plan-head>`, `</dl>`), `<b>1 step can start now.</b>`,
+		"ready work and nobody on it: the plan says so itself")
 
 	frame := ppFrame(t, getHTMLBody(t, db.mux, "/console/plans/bare-plan?project=example-ops"))
 	require.Contains(t, frame, `<h1 class="item-title mono">bare-plan<button`, "no narrative: the slug, in mono")

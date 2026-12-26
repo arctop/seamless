@@ -161,10 +161,13 @@ func taskListBack(q taskQuery) string {
 // (planStep), the head's counts, and the narrative note's title.
 func (s *Service) taskPlanCard(ctx context.Context, t core.Task, now time.Time) (*itemPlanCard, error) {
 	db := s.db(ctx)
-	steps, err := store.ListTasksForPlan(ctx, db, t.ProjectSlug, "", t.PlanSlug)
+	// The plan's graph read brings the blockers outside the plan too, so
+	// wording a step never reads one by itself.
+	graphs, err := s.planGraphOf(ctx, t.ProjectSlug, t.PlanSlug)
 	if err != nil {
 		return nil, err
 	}
+	steps := graphs.read(t.ProjectSlug, t.PlanSlug).steps
 	card := &itemPlanCard{Slug: t.PlanSlug, Title: t.PlanSlug, Href: planHref(t.ProjectSlug, t.PlanSlug), current: -1}
 	primary, _, ok, err := plans.CompositionIn(ctx, db, t.ProjectSlug, t.PlanSlug)
 	if err != nil {
@@ -173,15 +176,7 @@ func (s *Service) taskPlanCard(ctx context.Context, t core.Task, now time.Time) 
 	if ok && strings.TrimSpace(primary.Title) != "" {
 		card.Title = primary.Title
 	}
-	cache := make(map[string]core.Task, len(steps))
-	for _, st := range steps {
-		cache[st.ID] = st
-	}
-	lockedBy, err := s.lockedBlockersOf(ctx, cache)
-	if err != nil {
-		return nil, err
-	}
-	pc := planPageCtx(steps, cache, lockedBy, &planInputs{namer: s.sessionNamer(ctx), now: now}, card.Href)
+	pc := planPageCtx(steps, graphs.cache, graphs.lockedBy, &planInputs{namer: s.sessionNamer(ctx), now: now}, card.Href)
 	rows := make([]planStepVM, 0, len(steps))
 	inFlight := 0
 	for _, st := range steps {
@@ -199,16 +194,7 @@ func (s *Service) taskPlanCard(ctx context.Context, t core.Task, now time.Time) 
 	card.Counts = planCounts(rows)
 	// The plan as it went: its closed steps in the order they closed, then
 	// the unfinished ones in the plan card's dependency order (groupSteps).
-	var done, live []planStepVM
-	for _, g := range groupSteps(rows) {
-		for _, st := range g.Steps {
-			if st.State == "done" {
-				done = append(done, st)
-			} else {
-				live = append(live, st)
-			}
-		}
-	}
+	live, done := groupSteps(rows)
 	slices.Reverse(done)
 	for _, st := range slices.Concat(done, live) {
 		if st.ID == t.ID {

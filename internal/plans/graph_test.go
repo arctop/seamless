@@ -367,9 +367,9 @@ func TestGraph_JSONShape(t *testing.T) {
 		"start": ["a"],
 		"noDependencyBetween": ["a"],
 		"steps": [
-			{"id":"a","layer":0,"ready":true,"unblocks":1},
-			{"id":"g","layer":0,"ready":false,"unblocks":1},
-			{"id":"b","layer":1,"ready":false,"unblocks":0,"heldBy":["g"]}],
+			{"id":"a","layer":0,"column":"now","ready":true,"unblocks":1},
+			{"id":"g","layer":0,"column":"now","ready":false,"unblocks":1},
+			{"id":"b","layer":1,"column":"next","ready":false,"unblocks":0,"heldBy":["g"]}],
 		"gates": [{"id":"g","holds":["b"]}],
 		"longestChain": ["a","b"]
 	}`, string(raw))

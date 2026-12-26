@@ -2614,7 +2614,7 @@
     
     <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
-  
+  <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
   <div class="plan-bar"><span class="done" style="width:0%"></span><span class="doing" style="width:0%"></span></div>
   
   <div class="plan-ledger">
@@ -2629,11 +2629,12 @@
     
   </div>
   
-  
-    
+  <div class="plan-cols">
+  <section class="plan-col" data-col="now" aria-label="Now">
+    <div class="offplan-hd" title="In hand, ready to start, or waiting on a person: nothing unfinished comes before it.">Now <span class="n">1</span></div>
 <details class="step open ready" id="<id:30>">
   <summary class="step-row">
-    <span class="marker"><span class="dot"></span><span class="rail"></span></span>
+    <span class="dot"></span>
     <span class="body">
       <span class="t">Implement plan: Example deploy plan</span>
       <span class="meta">
@@ -2653,8 +2654,8 @@
 
 
 
-  
-  
+  </section>
+  </div>
 </div>
 
   
@@ -2676,7 +2677,7 @@
     
     <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
-  
+  <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
   <div class="plan-bar"><span class="done" style="width:0%"></span><span class="doing" style="width:0%"></span></div>
   
   <div class="plan-ledger">
@@ -2691,11 +2692,12 @@
     
   </div>
   
-  
-    
+  <div class="plan-cols">
+  <section class="plan-col" data-col="now" aria-label="Now">
+    <div class="offplan-hd" title="In hand, ready to start, or waiting on a person: nothing unfinished comes before it.">Now <span class="n">1</span></div>
 <details class="step open ready" id="<id:12>">
   <summary class="step-row">
-    <span class="marker"><span class="dot"></span><span class="rail"></span></span>
+    <span class="dot"></span>
     <span class="body">
       <span class="t">Example: wave one</span>
       <span class="meta">
@@ -2715,8 +2717,8 @@
 
 
 
-  
-  
+  </section>
+  </div>
 </div>
 
   
@@ -2736,7 +2738,7 @@
       
 <details class="step open ready" id="<id:10>">
   <summary class="step-row">
-    <span class="marker"><span class="dot"></span><span class="rail"></span></span>
+    <span class="dot"></span>
     <span class="body">
       <span class="t">Example: promote the deploy</span>
       <span class="meta">
@@ -2746,7 +2748,7 @@
         
         
         
-        
+        <span class="edge ok" data-unblocks title="unblocks Example: announce the promoted deploy"><svg class="ico ico-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>unblocks 1</span>
       </span>
     </span>
     <span class="kind pop" data-word="ready" title="Nothing unfinished before it: an agent can claim it now.">ready</span>
@@ -2764,7 +2766,7 @@
       
 <details class="step done" id="<id:9>">
   <summary class="step-row">
-    <span class="marker"><span class="dot"></span><span class="rail"></span></span>
+    <span class="dot"></span>
     <span class="body">
       <span class="t">Example: stage the deploy</span>
       <span class="meta">
@@ -3672,7 +3674,7 @@
       
 <details class="step open ready" id="<id:23>">
   <summary class="step-row">
-    <span class="marker"><span class="dot"></span><span class="rail"></span></span>
+    <span class="dot"></span>
     <span class="body">
       <span class="t">Example: close the confidential ledger</span>
       <span class="meta">
@@ -3694,7 +3696,7 @@
 
 <details class="step open ready" id="<id:24>">
   <summary class="step-row">
-    <span class="marker"><span class="dot"></span><span class="rail"></span></span>
+    <span class="dot"></span>
     <span class="body">
       <span class="t">Example: inbound confidential task</span>
       <span class="meta">
@@ -4512,10 +4514,9 @@
     
     <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
-  
+  <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
   <div class="plan-bar"><span class="done" style="width:0%"></span><span class="doing" style="width:0%"></span></div>
-  <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-deploy-plan"><summary><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Show the 1 step</summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-deploy-plan" data-live-skip data-plan-steps="/console/plans/example-deploy-plan?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-deploy-plan?project=example-open-alpha">open the plan to read its steps</a></div></details>
-  
+  <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-deploy-plan"><summary data-work-row><span class="plan-next">Next up <a href="/console/tasks/<id:30>">Implement plan: Example deploy plan</a><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:30>" data-work-id data-claim="open" data-work-title="Implement plan: Example deploy plan" title="Copies the whole id" aria-label="Copy the whole id of Implement plan: Example deploy plan"><span class="mono"><id:30>~8</span></button><span class="id-trail" data-live-skip hidden></span></span></span><span>Show the 1 step</span></summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-deploy-plan" data-live-skip data-plan-steps="/console/plans/example-deploy-plan?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-deploy-plan?project=example-open-alpha">open the plan to read its steps</a></div></details>
 </div>
 
 <div class="plan-card" id="plan-example-open-alpha:example-rollout" data-plan-state="ready">
@@ -4536,10 +4537,9 @@
     
     <span class="prog" data-plan-summary>0/1 done &middot; <b class="ready-n">1 ready</b> &middot; moved <time datetime="<time>" data-clock="title" title="<time> UTC"><age></time></span>
   </div>
-  
+  <p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>
   <div class="plan-bar"><span class="done" style="width:0%"></span><span class="doing" style="width:0%"></span></div>
-  <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-rollout"><summary><svg class="ico ico-list-checks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Show the 1 step</summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-rollout" data-live-skip data-plan-steps="/console/plans/example-rollout?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-rollout?project=example-open-alpha">open the plan to read its steps</a></div></details>
-  
+  <details class="plan-lazy" id="lazy-plan-example-open-alpha:example-rollout"><summary data-work-row><span class="plan-next">Next up <a href="/console/tasks/<id:12>">Example: wave one</a><span class="work-id"><button type="button" class="copy-btn id-chip" data-copy="<id:12>" data-work-id data-claim="open" data-work-title="Example: wave one" title="Copies the whole id" aria-label="Copy the whole id of Example: wave one"><span class="mono"><id:12>~8</span></button><span class="id-trail" data-live-skip hidden></span></span></span><span>Show the 1 step</span></summary><div class="plan-lazy-box" id="lazybox-plan-example-open-alpha:example-rollout" data-live-skip data-plan-steps="/console/plans/example-rollout?project=example-open-alpha&amp;steps=1"><a class="link-act" href="/console/plans/example-rollout?project=example-open-alpha">open the plan to read its steps</a></div></details>
 </div>
 
   </section>
