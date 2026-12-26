@@ -4,14 +4,17 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
 	"github.com/stretchr/testify/require"
 
+	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
 	"github.com/arctop/seamless/internal/files"
 	"github.com/arctop/seamless/internal/gardener"
@@ -120,6 +123,76 @@ func TestScreening_OffByDefaultChangesNothing(t *testing.T) {
 		require.Empty(t, eventsOf(t, f.db, k), "no %s events while the feature is off", k)
 	}
 	require.NotContains(t, briefing(t, f), "[agent-written", "the briefing carries no provenance while off")
+}
+
+// keepingEmbedder is an embeddings provider that keeps every text it is sent.
+type keepingEmbedder struct {
+	mu   sync.Mutex
+	sent []string
+}
+
+func (*keepingEmbedder) Model() string { return "test-embed" }
+
+func (e *keepingEmbedder) Embed(_ context.Context, text string) ([]float32, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.sent = append(e.sent, text)
+	return []float32{1, 0, 0}, nil
+}
+
+func (e *keepingEmbedder) take() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	out := strings.Join(e.sent, "\n")
+	e.sent = nil
+	return out
+}
+
+// memory_write looks for a similar memory by sending the new one's name and
+// description to the embeddings provider. With screening on, a write whose text
+// the screens hold sends the provider nothing, wherever in it the secret is; a
+// clean one is looked up as always, and with screening off so is every one.
+func TestScreening_AHeldTextReachesNoProvider(t *testing.T) {
+	ctx := context.Background()
+	for _, on := range []bool{true, false} {
+		t.Run(fmt.Sprintf("screening %v", on), func(t *testing.T) {
+			sent := &keepingEmbedder{}
+			url, db, _, _ := newServerFiles(t, func(c *mcpserver.Config) {
+				c.Screening = screening.New(screening.Config{DB: c.DB, Files: c.Files, Events: c.Events, Gardener: c.Gardener})
+				c.Features.Screening = on
+				c.Retrieve = retrieve.New(c.DB, sent, config.Budgets{MaxBriefingTokens: 1500, RecallBudgetTokens: 1000}, nil)
+				c.Retrieve.SetFeaturesConfig(c.Features)
+				c.Retrieve.SetBodyReader(c.Files.Store())
+			})
+			cli := dialClient(t, ctx, url, testKey)
+			callJSON(t, ctx, cli, "session_start", map[string]any{"cwd": "/work/demo"})
+			write := func(name, description, body string, tags ...string) map[string]any {
+				return callJSON(t, ctx, cli, "memory_write", map[string]any{
+					"name": name, "kind": "gotcha", "description": description, "body": body, "tags": append([]string{"deploy"}, tags...)})
+			}
+
+			for name, w := range map[string]func() map[string]any{
+				"in-the-description": func() map[string]any { return write("in-the-description", "the deploy key is "+plantedKey, "clean\n") },
+				"in-the-body":        func() map[string]any { return write("in-the-body", "the deploy key", "it is "+plantedKey+"\n") },
+				"in-a-tag":           func() map[string]any { return write("in-a-tag", "the deploy key", "clean\n", plantedKey) },
+			} {
+				got := w()
+				if on {
+					require.Equal(t, "held", got["status"], name)
+					require.Empty(t, sent.take(), "%s: a held write sends the provider nothing", name)
+				} else {
+					require.NotEqual(t, "held", got["status"], name)
+					require.Contains(t, sent.take(), name, "screening off: the lookup runs as it always did")
+				}
+			}
+			if on {
+				require.Len(t, pendingHolds(t, db), 3)
+			}
+
+			require.NotEqual(t, "held", write("run-checks", "run make check first", "clean\n")["status"])
+			require.Contains(t, sent.take(), "run-checks run make check first", "a clean write is looked up")
+		})
+	}
 }
 
 // A clean write lands as always and is recorded as screened with no verdicts:

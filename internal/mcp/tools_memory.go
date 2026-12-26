@@ -102,10 +102,15 @@ func (s *Server) handleMemoryWrite(ctx context.Context, req mcp.CallToolRequest)
 	// probe may disagree with what the lock finds a moment later (a concurrent
 	// create), which is why the hint is only reported when the authoritative
 	// answer from inside the lock agrees the name was new.
+	//
+	// It sends the text out, so it comes after the screens, not before them: a
+	// write whose text they would hold (a secret in its description) asks for no
+	// hint, and what the screens found never reaches the provider.
+	judge := s.newMemoryJudge(ctx, "memory_write")
 	var similar *map[string]any
 	if _, probed, perr := s.resolveMemory(ctx, project, name, false); perr != nil {
 		return errResult("memory_write", perr)
-	} else if !probed {
+	} else if !probed && !s.screensHold(judge, desc, body, argStrings(req, "tags")) {
 		if hint, herr := s.cfg.Retrieve.DedupHint(ctx, project, name, desc); herr == nil && hint != nil {
 			similar = &map[string]any{"name": hint.Name, "description": hint.Description, "score": hint.Score}
 		}
@@ -121,7 +126,6 @@ func (s *Server) handleMemoryWrite(ctx context.Context, req mcp.CallToolRequest)
 	// is resolved here, ahead of the lock, only to judge; the supersede itself
 	// still runs after the write as always.
 	account := access.AccountOf(ctx)
-	judge := s.newMemoryJudge(ctx, "memory_write")
 	var supersedeTarget core.Memory
 	if judge.active() {
 		target, terr := memoryName(argString(req, "supersedes"))

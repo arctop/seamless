@@ -1846,7 +1846,8 @@ docs-src/concepts/memory.md#triggers.
   is exactly why it must not hide when reached.
 - `DedupHint` and `files.embedItem` swallow every embed error on purpose (dedup
   is advisory and must never block `memory_write`; indexing is best-effort with
-  a hash-retry). Leave them.
+  a hash-retry). Leave them. `memory_write` asks `DedupHint` only after
+  `screensHold`: text the screens would hold is sent to no provider.
 
 ### Background update check and automatic updates (`internal/update`)
 

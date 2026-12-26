@@ -47,7 +47,7 @@ const (
 // the server's copy fails here.
 const kaProposalMessage = "Proposed: a restricted account's constraint, convention, protocol or stage waits for the " +
 	"owner's promotion. Nothing in the corpus changed; the owner promotes or discards it (the console's Held " +
-	"screen, or `seam promote <id>`). Do not retry or rephrase it to get past the proposal."
+	"writes screen, or `seam promote <id>`). Do not retry or rephrase it to get past the proposal."
 
 type kaOpts struct {
 	screening   bool // the screening feature on

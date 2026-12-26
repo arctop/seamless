@@ -98,6 +98,19 @@ func (s *Server) recordScreened(ctx context.Context, tool, itemKind, itemID, pro
 	})
 }
 
+// screensHold reports whether the screens would hold a new memory of this
+// text, before anything of it is sent anywhere. It is only about the text: the
+// other reasons a write is held for (its kind, its session, what it replaces)
+// say nothing against the words themselves, and judgeMemoryWrite, which reads
+// them all under the file's lock, stays the only judgment that holds a write.
+func (s *Server) screensHold(j *memoryJudge, description, body string, tags []string) bool {
+	if !j.screen {
+		return false
+	}
+	text := screening.MemoryText(core.Memory{Description: description, Body: body, Tags: tags})
+	return screening.Judge(text, "", s.cfg.Screening.Rules()).Held()
+}
+
 // judgeMemoryWrite judges a memory write about to land (mem) against the file
 // it replaces (replaced; zero for a create) and, when the call also
 // supersedes, the memory it retires. Two things can hold it: write screening
