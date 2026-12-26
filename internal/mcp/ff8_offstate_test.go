@@ -130,6 +130,10 @@ func newFF8OffRig(t *testing.T, feats config.Features) *ff8OffRig {
 			require.NoError(t, err)
 			require.NoError(t, store.CreateSession(ctx, db, core.Session{ID: sid, Name: "cc/planted-" + p, ProjectSlug: p,
 				Status: core.SessionCompleted, Findings: "OFFMARK findings of " + p, CreatedAt: at, UpdatedAt: at}))
+			// The release that wrote the golden gave a session created whole no
+			// search row, so recall there never answered with one. The proof is
+			// about the fences: the world stays that release's.
+			require.NoError(t, store.DeleteWorkFTS(ctx, db, sid))
 		}
 		r.items[p] = item
 	}
