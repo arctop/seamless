@@ -336,10 +336,10 @@ make site-stamp && make site-check
 
 `console-shots.js` mints the console cookie from the API key itself (the same
 `sha256("seamless-console\0" + key)` digest `internal/console` expects), so no
-login step is needed. Before capturing it dismisses Home's first-run
-level-choice card through the card's own Dismiss button (a submit button whose
-`formaction` posts to `/console/settings/level/welcome`): a freshly seeded instance has never
-been welcomed, and the card pushes Home's queue below the fold. It waits on `load` rather than `networkidle` because the
+login step is needed. Before capturing it hides Home's
+getting-started path through the path's own Hide button (a submit button whose
+`formaction` posts to `/console/settings/level/welcome`): on a freshly seeded instance the path
+is still there, and it pushes Home's queue down. It waits on `load` rather than `networkidle` because the
 console's SSE stream never goes idle.
 
 A page entry may carry a `prepare(page)` hook, run after load and before the

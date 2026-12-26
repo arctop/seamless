@@ -134,6 +134,13 @@ type Config struct {
 	// running in this process (tests, tools): the section says so and its
 	// POSTs answer with an error flash.
 	Backups BackupsView
+	// HookSetup answers, from doctor's own hook checks, which agent clients on
+	// this computer have no current Seamless hooks and the command that sets
+	// each up. Home's getting-started path asks while no agent has connected.
+	// It reads files and runs nothing. Nil says nothing about the hooks: this
+	// process cannot tell (tests, tools; under peer_auth the clients belong to
+	// accounts whose settings the daemon's does not read).
+	HookSetup func() []HookSetup
 	// Level is the file/env console level base (config.Console.Level): how much
 	// of the console the owner sees. The effective level is this plus the
 	// store's level row, resolved live per request (see consoleLevel). Empty
@@ -920,6 +927,11 @@ type loginData struct {
 	ConfigPath    string
 	ConfigEditURL template.URL
 	HasConfigFile bool
+	// Here is whether the browser asked for the console on this computer's own
+	// loopback address: only there does a terminal beside it run
+	// seamlessd console-open. Pairs says the server pairs other computers,
+	// whose own keys sign no browser in.
+	Here, Pairs bool
 
 	// The passkey sign-in (console.sign_in: passkey; signin.go). SignIn draws
 	// the passkey's card instead of the key's form.
@@ -952,6 +964,8 @@ func (s *Service) loginBase(r *http.Request, errMsg string) loginData {
 		ConfigPath:    configPath,
 		ConfigEditURL: configEditURL,
 		HasConfigFile: configPath != "",
+		Here:          loopbackAddr(r.Host),
+		Pairs:         s.cfg.Devices != nil,
 	}
 }
 

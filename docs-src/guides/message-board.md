@@ -36,7 +36,8 @@ What the board is not:
 Any of these turns it on; an agent sees the tools from its next session:
 
 - **Settings > Features > Message board** in the console.
-- The **Also turn on the message board** box on the Home welcome card.
+- The **Message board** box in the optional features at the end of Home's
+  getting-started lines.
 - `features.message_board: true` in the config file, or
   `SEAMLESS_FEATURES_MESSAGE_BOARD=true`.
 

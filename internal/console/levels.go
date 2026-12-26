@@ -98,7 +98,7 @@ func (l level) AtLeast(name string) (bool, error) {
 }
 
 // levelState is the level in force for one request, with the facts the
-// Settings source chip and Home's welcome card read.
+// Settings source chip and Home's getting-started path read.
 type levelState struct {
 	Level level
 	// Overridden reports a stored row setting the level (else file/env).
@@ -106,7 +106,8 @@ type levelState struct {
 	// Source says who set a stored level: store.ConsoleLevelChosen or
 	// store.ConsoleLevelSeeded ("" when not overridden).
 	Source string
-	// Welcomed reports whether the owner has seen Home's welcome card.
+	// Welcomed reports whether Home's getting-started path is over: hidden, or
+	// done and answered (firstrun.go).
 	Welcomed bool
 }
 
@@ -114,7 +115,7 @@ type levelState struct {
 // stored row layered over it. It returns no error on purpose, exactly like
 // featuresConfig: a corrupt row is logged and degrades to the base. The
 // degraded state counts as welcomed -- a row exists, so this is not a fresh
-// installation, and re-asking on every load of Home would nag about a fault
+// installation, and starting over on every load of Home would nag about a fault
 // the owner cannot see; choosing a level in Settings rewrites the row.
 func (s *Service) consoleLevel(ctx context.Context) levelState {
 	name, overridden, source, welcomed, err := store.ConsoleLevel(ctx, s.db(ctx), s.baseLevel.String())
@@ -216,8 +217,8 @@ func withNotice(target *url.URL, notice string) string {
 	return target.RequestURI()
 }
 
-// levelCard is one level as the Experience section and Home's welcome card
-// offer it: the pitch, and what the level shows beyond the one below it.
+// levelCard is one level as the Experience section and the end of Home's
+// getting-started path offer it: the pitch, and what the level shows beyond the one below it.
 type levelCard struct {
 	Level level
 	// Line is the one-sentence pitch.

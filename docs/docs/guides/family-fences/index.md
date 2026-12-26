@@ -34,8 +34,8 @@ worth a request each time an agent needs it.
 
 ## Turn it on
 
-- **Settings > Features**, the **Family fences** row, or the box the Home
-  welcome card offers beside the level choice.
+- **Settings > Features**, the **Family fences** row, or its box in the
+  optional features at the end of Home's getting-started lines.
 - Or the config file, `features.family_fences: true`, or the environment,
   `SEAMLESS_FEATURES_FAMILY_FENCES=true`
   ([configuration](https://thereisnospoon.org/docs/reference/configuration/)).

@@ -5260,38 +5260,6 @@ html:not(.js) [data-form-discard] { display: none; }
 .theme-choice input:focus-visible + span { box-shadow: var(--shadow-focus); }
 .setup-facts dd strong { color: var(--ink); }
 
-.level-welcome {
-  margin: 0 0 16px; padding: 16px 18px 14px; border: 1px solid color-mix(in oklab, var(--brand) 32%, var(--border));
-  border-radius: var(--radius-lg);
-  background: radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--brand) 14%, transparent), transparent 60%), var(--surface);
-  box-shadow: inset 0 1px 0 var(--sheen), var(--shadow-md);
-}
-.level-welcome-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
-.level-welcome-head h2 { margin: 0; font-family: var(--font-serif); font-weight: 560; font-size: var(--text-xl); letter-spacing: -0.01em; }
-.level-welcome-head p { margin: 4px 0 0; color: var(--muted); font-size: var(--text-sm); }
-.level-welcome-head form, .level-welcome-head > .btn { margin: 0; flex: none; }
-.level-welcome > form { margin: 0; }
-.level-welcome-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.level-welcome-card { margin: 0; }
-.level-welcome-card button {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 100%; height: 100%; padding: 12px 13px;
-  border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in oklab, var(--ink) 4%, var(--surface-solid));
-  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-.level-welcome-card button:hover { border-color: color-mix(in oklab, var(--brand) 45%, var(--border)); background: color-mix(in oklab, var(--brand) 8%, var(--surface-solid)); }
-.level-welcome-card button:active { transform: translateY(1px); }
-.level-welcome-card button:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
-.level-welcome-card.is-current button { border-color: color-mix(in oklab, var(--brand) 40%, var(--border)); }
-.level-welcome-name { display: flex; align-items: center; gap: 8px; }
-.level-welcome-name strong { font-family: var(--font-display); font-size: var(--text-base); font-weight: 600; }
-.level-welcome-line { color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
-.level-welcome-foot { margin: 10px 0 0; color: var(--faint); font-size: var(--text-xs); }
-@media (max-width: 720px) {
-  .level-welcome-cards { grid-template-columns: minmax(0, 1fr); }
-  .level-welcome-head { flex-direction: column; }
-}
-
 /* ---- Briefing presets (console levels) ---------------------------------------
    Three one-choice recipes lead the section, Fine-tune below them (UX 38). A
    preset only fills the form -- the save bar does the saving -- and editing
@@ -5449,15 +5417,6 @@ html:not(.js) [data-form-discard] { display: none; }
   .access-facts dd { margin-bottom: 8px; }
   .access-item form { margin-left: 0; }
 }
-.level-welcome-optin {
-  display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; padding: 10px 12px;
-  border: 1px dashed var(--border); border-radius: var(--radius-md); font-size: var(--text-sm); cursor: pointer;
-}
-.level-welcome-optin input { margin-top: 3px; flex: none; }
-/* The global :focus-visible rule drops the native ring and restores one only on
-   links, buttons and summaries, so the box gets the house ring here. */
-.level-welcome-optin:has(input:focus-visible) { box-shadow: var(--shadow-focus); }
-.level-welcome-optin small { display: block; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
 .sys-tally button:hover, .sys-tally button[aria-pressed="true"] { border-color: var(--border-strong); background: var(--surface-2); color: var(--ink); }
 .sys-tally strong { font-family: var(--font-mono); font-weight: 500; color: var(--ink); }
 .sys-sw.on { background: var(--live); }

@@ -4,8 +4,9 @@ package console
 // Settings row's data-kept line and chip and its prompt for an agent, a
 // memory's triggers and match count on its own page while the feature is on,
 // the owner's Confirm this content there while write screening is on too,
-// and the rule.matched event's sentence (the Home welcome card's opt-in is
-// welcomeOptInFeatures'). The triggers themselves are written by agents
+// and the rule.matched event's sentence. Home's getting-started path offers the
+// feature with the others and says that it needs this prompt too
+// (firstRunChoiceFor). The triggers themselves are written by agents
 // (memory_write, memory_edit) or by hand in the memory's file; the console
 // only shows them.
 

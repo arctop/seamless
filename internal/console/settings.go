@@ -275,9 +275,10 @@ const eventLevelChanged core.EventKind = "settings.level_changed"
 // nothing an agent receives changes. The boundary is strict: a missing level is
 // a malformed request (400), a level outside config.ConsoleLevels flashes an
 // error naming them, and neither ever falls back to a default. Choosing a level
-// also answers the Home welcome card. The redirect follows
-// redirectAfterLevelChange: back where the owner was when the new level shows
-// it, Home (or Experience) with a note when it does not.
+// also ends Home's getting-started path, unless that is still under way
+// (storeLevel). The redirect follows redirectAfterLevelChange: back where the
+// owner was when the new level shows it, Home (or Experience) with a note when
+// it does not.
 func (s *Service) settingsLevelSave(w http.ResponseWriter, r *http.Request) {
 	values, present := r.PostForm["level"]
 	if !present {
@@ -295,20 +296,20 @@ func (s *Service) settingsLevelSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	// The welcome card's write-screening box rides with the level choice:
-	// unticked (absent) changes nothing, ticked turns the feature on.
+	// The path's feature boxes ride with the level choice: unticked (absent)
+	// changes nothing, ticked turns the feature on.
 	if ok := s.welcomeFeatureOptIn(w, r); !ok {
 		return
 	}
 	prev := s.consoleLevel(ctx).Level
-	if err := store.SetConsoleLevel(ctx, s.writeDB(), next.String(), store.ConsoleLevelChosen); err != nil {
+	if err := s.storeLevel(ctx, next); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
 	back := levelReturn(r)
 	if next == prev {
-		// The row now records the choice (and the welcome), but nothing on
-		// screen changed, so there is no change to log.
+		// The row now records the choice, but the level did not change, so
+		// there is no change to log.
 		http.Redirect(w, r, withNotice(back, "Staying on "+next.Label()+"."), http.StatusSeeOther)
 		return
 	}
@@ -336,17 +337,23 @@ func (s *Service) settingsLevelReset(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, redirectAfterLevelReset(screenRegistry(), before.Level, after, levelReturn(r).RequestURI()), http.StatusSeeOther)
 }
 
-// settingsLevelWelcome dismisses the Home welcome card without changing the
-// level. It lands back where it was posted from, with nothing to announce.
+// settingsLevelWelcome hides Home's getting-started path, in every browser,
+// without changing the level. It lands back where it was posted from; hiding a
+// path that was still under way says where its lines are from now on.
 func (s *Service) settingsLevelWelcome(w http.ResponseWriter, r *http.Request) {
 	if ok := s.welcomeFeatureOptIn(w, r); !ok {
 		return
 	}
+	open := s.firstRunIsOpen(r.Context())
 	if err := store.MarkConsoleWelcomed(r.Context(), s.writeDB()); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
 	target := levelReturn(r)
+	if open {
+		http.Redirect(w, r, withNotice(target, firstRunHidden), http.StatusSeeOther)
+		return
+	}
 	q := target.Query()
 	q.Del("notice")
 	q.Del("error")
@@ -354,31 +361,25 @@ func (s *Service) settingsLevelWelcome(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target.RequestURI(), http.StatusSeeOther)
 }
 
-// welcomeOptInFeatures are the optional features the Home welcome card may
-// turn on beside the level choice, in the card's order. Only write screening,
-// the message board, tool-time rules, family fences and warrants: they change
-// what agents receive, can do, can reach or can ask for, so each is offered as
-// its own choice there instead of hiding inside a level.
-var welcomeOptInFeatures = []features.Key{features.Screening, features.MessageBoard, features.ToolRules, features.FamilyFences,
-	features.Warrants}
-
-// welcomeFeatureOptIn applies the welcome card's feature boxes posted with a
-// level choice or a dismissal. An absent box changes nothing, at any level; a
-// ticked one turns its feature on through enableFeature -- the same store call
-// and event as Settings -> Features. A box present with any value other than
-// the checkbox's own is refused, never read as off. It reports whether the
-// handler may go on.
+// welcomeFeatureOptIn applies the getting-started path's feature boxes posted
+// with a level choice or as the path is hidden (firstRunChoice: every feature
+// of the registry). They change what agents receive, can do or can ask for, so
+// each is a choice of its own there instead of hiding inside a level. An absent
+// box changes nothing, at any level; a ticked one turns its feature on through
+// enableFeature -- the same store call and event as Settings -> Features. A box
+// present with any value other than the checkbox's own is refused, never read
+// as off. It reports whether the handler may go on.
 func (s *Service) welcomeFeatureOptIn(w http.ResponseWriter, r *http.Request) bool {
-	for _, key := range welcomeOptInFeatures {
-		values, present := r.PostForm[featureField(key)]
+	for _, f := range features.Registry() {
+		values, present := r.PostForm[featureField(f.Key)]
 		if !present {
 			continue
 		}
 		if len(values) != 1 || values[0] != "1" {
-			settingsLevelFlash(w, r, fmt.Sprintf("%s must be omitted (off) or set exactly once to 1 (on)", featureField(key)))
+			settingsLevelFlash(w, r, fmt.Sprintf("%s must be omitted (off) or set exactly once to 1 (on)", featureField(f.Key)))
 			return false
 		}
-		if err := s.enableFeature(r.Context(), key); err != nil {
+		if err := s.enableFeature(r.Context(), f.Key); err != nil {
 			s.serverError(w, r, err)
 			return false
 		}

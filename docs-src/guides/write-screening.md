@@ -46,16 +46,16 @@ these things:
 
 Three ways, all the same switch:
 
-- **The Home welcome card.** After installing, Home asks how much of the
-  console you want to see. Beside the level choice is an unchecked box, **Also
-  turn on write screening**. Tick it and whichever button you press (a level
-  or Dismiss) turns the feature on too. Leave it unticked and nothing changes,
-  at any level. The level is presentation only; screening changes what your
-  agents receive, which is why it is its own choice rather than part of a
-  level.
+- **The end of Home's getting-started lines.** After installing, Home asks how
+  much of the console you want to see. Under the levels, **Optional features**
+  has an unchecked box for **Write screening**. Tick it and whichever button you
+  press (a level, **Done** or **Hide**) turns the feature on too. Leave it
+  unticked and nothing changes, at any level. The level is presentation only;
+  screening changes what your agents receive, which is why it is its own choice
+  rather than part of a level.
 - **Settings -> Features**, the card named **Write screening**. This is the way
-  in once the welcome card is gone. It stores the same override row the
-  welcome box writes, records the same `settings.features_changed` event, and,
+  in once those lines are gone. It stores the same override row their box
+  writes, records the same `settings.features_changed` event, and,
   like every optional feature, turning it off deletes nothing.
 - **The config file or environment:** `features.screening: true`, or
   `SEAMLESS_FEATURES_SCREENING=true`. A console choice wins over both until
@@ -281,8 +281,8 @@ prompt-matched `seam-recall` block ends with a mark:
 
 ## The review and the safe mark
 
-The first time the feature is on - from the welcome card, Settings or the
-config, whichever comes first - the daemon reviews every memory and note
+The first time the feature is on - from Home, Settings or the config,
+whichever comes first - the daemon reviews every memory and note
 file already on disk. It runs the same screens agent writes go through,
 deterministically and on this machine: nothing is sent anywhere. Each item
 gets a verdict:

@@ -43,7 +43,7 @@ func TestGetHealthFacts(t *testing.T) {
 		require.NoError(t, err)
 	}
 	insert("01E1", "retrieval.injected", `{"hook":"session-start"}`, 2*time.Hour)
-	insert("01E2", "retrieval.injected", `{"hook":"session-start"}`, 5*time.Minute)
+	insert("01E2", "retrieval.injected", `{"hook":"session-start","emitted_estimated_tokens":212}`, 5*time.Minute)
 	insert("01E3", "retrieval.injected", `{"hook":"user-prompt-submit"}`, time.Minute) // recall, not the briefing
 	insert("01E4", "memory.read", `{"hook":"session-start"}`, 30*time.Second)          // wrong kind
 
@@ -55,6 +55,7 @@ func TestGetHealthFacts(t *testing.T) {
 	}, facts.Clients, "one row per client, newest activity first; unclassified sessions add none")
 	require.NotNil(t, facts.LastBriefing)
 	require.Equal(t, "01E2", facts.LastBriefing.EventID)
+	require.Equal(t, 212, facts.LastBriefing.Tokens)
 	require.Equal(t, now.Add(-5*time.Minute), facts.LastBriefing.At)
 }
 

@@ -480,7 +480,7 @@ func ClearFeaturesConfig(ctx context.Context, db *sql.DB) error {
 }
 
 // SettingConsoleLevel is the settings key holding the console experience level
-// the owner chose, plus whether they have seen the Home welcome card: a JSON
+// the owner chose, plus whether Home's getting-started path is over: a JSON
 // object {"level":"basic|standard|advanced","source":"chosen|seeded",
 // "welcomed":true}. When it carries a level, that level layers over the
 // file/env base (config.Console.Level) exactly like the features and briefing
@@ -489,8 +489,8 @@ func ClearFeaturesConfig(ctx context.Context, db *sql.DB) error {
 // The level is PRESENTATION ONLY: it changes which console screens and knobs
 // are shown, never what agents receive. Nothing outside the console reads it.
 //
-// Two writers reach this row: the console (Settings -> Experience, the Home
-// welcome card), which stamps source "chosen", and the one-time grandfather
+// Two writers reach this row: the console (Settings -> Experience, the end of
+// Home's getting-started path), which stamps source "chosen", and the one-time grandfather
 // migration, which seeds "advanced" with source "seeded" on an installation that
 // already recorded sessions -- so the console can say "set by the upgrade"
 // rather than crediting the owner with a choice they never made.
@@ -498,7 +498,7 @@ func ClearFeaturesConfig(ctx context.Context, db *sql.DB) error {
 // The welcomed flag lives in the same row, server-side, because the level is a
 // property of the installation's owner rather than of a browser: a phone must
 // not re-ask what the laptop already answered. A row may therefore carry the
-// flag with NO level (the owner dismissed the card without choosing), which is
+// flag with NO level (the owner hid the path without choosing), which is
 // "welcomed, still following file/env".
 const SettingConsoleLevel = "console_level"
 
@@ -524,8 +524,8 @@ type consoleLevelRow struct {
 
 // ConsoleLevel returns the effective console level: the stored level when the
 // row carries one (overridden true, source naming who set it), else base (the
-// file/env value). welcomed reports whether the owner has seen the Home welcome
-// card; an absent row is a fresh installation, which has not.
+// file/env value). welcomed reports whether Home's getting-started path is over;
+// an absent row is a fresh installation, where it is not.
 //
 // A corrupt row -- undecodable JSON, or a level or source outside the canonical
 // sets -- is an error that reports the base: the caller degrades to file/env and
@@ -567,8 +567,8 @@ func consoleLevelRowTx(ctx context.Context, q settingsExecutor) (consoleLevelRow
 }
 
 // SetConsoleLevel stores level as the console override, stamped with source,
-// and marks the row welcomed: choosing a level anywhere answers the welcome
-// card. A level or source outside the canonical sets is rejected, never stored.
+// and marks the row welcomed, which ends Home's getting-started path
+// (ChooseConsoleLevel is the same without that). A level or source outside the canonical sets is rejected, never stored.
 func SetConsoleLevel(ctx context.Context, db *sql.DB, level, source string) error {
 	if !slices.Contains(config.ConsoleLevels, level) {
 		return fmt.Errorf("store.SetConsoleLevel: invalid level %q: valid values are %s",
@@ -581,7 +581,7 @@ func SetConsoleLevel(ctx context.Context, db *sql.DB, level, source string) erro
 	return writeConsoleLevelRow(ctx, db, consoleLevelRow{Level: level, Source: source, Welcomed: true})
 }
 
-// MarkConsoleWelcomed records that the owner has seen the Home welcome card,
+// MarkConsoleWelcomed records that Home's getting-started path is over,
 // leaving any stored level untouched. With no row it writes a welcome-only row,
 // which overrides nothing: the level keeps following file/env. The read and the
 // write-back share one transaction (the family mutators' recipe), so a

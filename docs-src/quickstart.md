@@ -3,8 +3,9 @@ title: Quickstart
 description: Install Seamless with one command, start Claude Code or Codex in a repo, and confirm the first briefing lands.
 ---
 
-This is the one happy path: install, start a session, and watch it open with a
-briefing. It is one command and a check - everything between them is automatic.
+This is the one happy path: install, start a session, teach it one thing, and
+watch the next session open with it. It is one command and a check - everything
+between them is automatic.
 Every fork in the road is a link, not a branch in these steps.
 
 ## Install
@@ -138,7 +139,39 @@ and the `seamlessd map-repo` override.
 
 ## Confirm it works
 
-That session's context now opens with an injected briefing:
+Open the console and watch it happen:
+
+```bash
+seamlessd console-open                               # opens the console, signed in
+```
+
+It opens on **Home**. Until an agent has worked here, Home starts with these
+five lines, and each one ticks by itself when it happens:
+
+1. **Seamless is running.** The line names its version and the folder your data
+   stays in.
+2. **Start an agent in a repository.** Open a terminal in one of your git
+   repositories and run `claude` or `codex`. An agent that was already open has
+   to be started again, once.
+3. **See what it was given.** Every session starts with a briefing: its
+   repository's rules and recent work. In a repository Seamless knows nothing
+   about yet there is nothing to give, and the line says so.
+4. **Teach it one thing.** Say this to your agent, or say it with a rule of your
+   own:
+
+   ```text
+   Save this to Seamless as a constraint: run the tests before every commit.
+   ```
+
+5. **Watch it come back.** Quit the agent and start it again in the same
+   repository. The new session is given the rule before your first prompt.
+
+Once the fifth line ticks, Home asks how much of the console you want to see and
+offers the [optional features](/reference/console/#optional-features). **Hide**
+takes the lines away at any time; they stay here
+([what Home shows](/reference/console/#home)).
+
+From then on a session's context opens with an injected briefing:
 
 <figure class="doc-figure" data-tone="ok" aria-labelledby="quickstart-briefing-caption">
   <div class="sample-panel">
@@ -151,16 +184,6 @@ That session's context now opens with an injected briefing:
 If you see that block, the loop is closed: the hook resolved your cwd to a
 project, the daemon assembled a briefing within its token budget, and the agent
 started with your knowledge already in context.
-
-Open the console to watch it happen:
-
-```bash
-seamlessd console-open                               # opens pre-authenticated
-```
-
-It opens on **Home**, which lists what waits on you and lets you decide it
-there. It starts with the essentials; the card on Home lets you pick how much of
-it you want to see.
 
 ## Next steps
 

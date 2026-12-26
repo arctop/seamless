@@ -16,8 +16,10 @@
     {{if .Count}}<span class="mv2-count" title="{{.CountTip}}" aria-label="{{.Count}} waiting on you"><strong>{{.Count}}</strong>{{if eq .Count 1}}waits{{else}}wait{{end}} on you</span>{{else}}<span class="mv2-count">Nothing waits on you</span>{{end}}
     <span class="mv2-spacer"></span>
   </header>
-  {{template "home-welcome" .Frame.Welcome}}
-  {{if .Empty}}
+  {{template "home-first-run" .Frame.FirstRun}}
+  {{if .PathOnly}}
+  <p class="home-quiet" data-empty="home">Nothing waits on you. When an agent or a plan needs you, it is listed here with what it asks, and you decide it here.</p>
+  {{else if .Empty}}
   {{template "empty" .Empty}}
   {{else}}
   <div class="lib-layout">
@@ -100,7 +102,6 @@
 <article class="reader-sheet home-sheet home-brief" id="home-brief" data-home-brief="{{.Span}}" aria-live="off" aria-labelledby="home-brief-title">
   <header class="reader-head home-brief-head">
     <div class="home-brief-copy">
-      <div class="reader-eyebrow"><span class="kind">briefing</span></div>
       <h2 class="reader-title" id="home-brief-title" tabindex="-1">
         {{- if eq .Span "caught-up"}}{{if .Quiet}}Nothing changed since{{else}}Since{{end}} you caught up {{timeAs .At .Ago}}
         {{- else if eq .Span "long"}}{{if .Quiet}}Nothing changed in the last{{else}}The last{{end}} {{.Days}} days

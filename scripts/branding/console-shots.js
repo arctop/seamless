@@ -104,14 +104,15 @@ async function breach(page, mode) {
 }
 
 // A freshly seeded instance has never been welcomed, so Home opens with the
-// first-run level-choice card, which pushes the queue below the fold. Dismiss it once through its own form (the server keeps the
-// choice, so both theme passes see the dismissed page).
+// getting-started path (folded to one line there), which pushes the queue down.
+// Hide it once through its own form (the server keeps that, so both theme
+// passes see the page without it).
 async function dismissWelcome(browser) {
   const context = await browser.newContext();
   await context.addCookies([{ name: 'seamless_console', value: COOKIE, url: BASE }]);
   const page = await context.newPage();
   await page.goto(BASE + '/console/', { waitUntil: 'load' });
-  // The card's Dismiss is a submit button posting to the welcome route through
+  // The path's Hide is a submit button posting to the welcome route through
   // formaction (its form's own action picks a level).
   const dismiss = page.locator('button[formaction="/console/settings/level/welcome"]');
   if (await dismiss.count()) {
@@ -119,7 +120,7 @@ async function dismissWelcome(browser) {
       page.waitForNavigation({ waitUntil: 'load' }),
       dismiss.first().click(),
     ]);
-    console.log('dismissed the welcome card');
+    console.log('hid the getting-started path');
   }
   await context.close();
 }

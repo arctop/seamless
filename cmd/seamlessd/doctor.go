@@ -1007,6 +1007,26 @@ func managedHooksCheck(cfg config.Config, want, candidates []string, managed cla
 // proxy for another. It never FAILs -- Codex is an optional client -- so a
 // machine with no Codex install/config resolves to one quiet OK line.
 func codexChecks(cfg config.Config, db *sql.DB) []check {
+	hooksChk, detected := codexHooksCheck(cfg)
+	if !detected {
+		return []check{{statusOK, "codex", "not detected (no Codex CLI, initialized home, or Seamless configuration)"}}
+	}
+
+	checks := codexRuntimeChecks()
+	checks = append(checks,
+		hooksChk,
+		check{statusWarn, "codex hook trust", "trust unverified; inspect /hooks in Codex CLI; the desktop app does not expose that command"},
+	)
+	if db != nil {
+		checks = append(checks, codexHookActivityCheck(db))
+	}
+	checks = append(checks, codexMCPCheck(resolveSeamBin(""), absConfigPath(cfg.SourcePath())))
+	return checks
+}
+
+// codexHooksCheck reports on Codex's Seamless hook definitions; false when
+// Codex is not on this computer. It reads one file and starts nothing.
+func codexHooksCheck(cfg config.Config) (chk check, detected bool) {
 	hooksPath, herr := expandHome(defaultCodexHooksPath())
 
 	var status hooks.InstallStatus
@@ -1020,20 +1040,19 @@ func codexChecks(cfg config.Config, db *sql.DB) []check {
 	// PATH: it may contain opted-in hook or MCP configuration that still needs a
 	// visible diagnosis. Only a genuinely absent, unconfigured client is quiet.
 	if !codexDetected() && herr == nil && statusErr == nil && len(status.Owned) == 0 {
-		return []check{{statusOK, "codex", "not detected (no Codex CLI, initialized home, or Seamless configuration)"}}
+		return check{}, false
 	}
 
 	installed, eventsErr := hooks.InstalledEvents(hooks.ClientCodex)
-	var hooksChk check
 	switch {
 	case herr != nil:
-		hooksChk = check{statusWarn, "codex hooks", fmt.Sprintf(
+		chk = check{statusWarn, "codex hooks", fmt.Sprintf(
 			"cannot resolve hooks path: %v; set HOME/CODEX_HOME, then run: seamlessd install-hooks --client codex", herr)}
 	case eventsErr != nil:
-		hooksChk = check{statusWarn, "codex hooks", "cannot build desired definitions: " + eventsErr.Error() +
+		chk = check{statusWarn, "codex hooks", "cannot build desired definitions: " + eventsErr.Error() +
 			"; run: seamlessd install-hooks --client codex"}
 	case statusErr != nil:
-		hooksChk = check{statusWarn, "codex hooks", fmt.Sprintf(
+		chk = check{statusWarn, "codex hooks", fmt.Sprintf(
 			"cannot inspect %s: %v; fix or restore the JSON, then run: seamlessd install-hooks --client codex",
 			hooksPath, statusErr)}
 	default:
@@ -1043,23 +1062,13 @@ func codexChecks(cfg config.Config, db *sql.DB) []check {
 			detail += "; not runnable: " + strings.Join(problems, ", ")
 		}
 		if hookDefinitionsCurrent(installed, status) && len(problems) == 0 {
-			hooksChk = check{statusOK, "codex hooks", detail}
+			chk = check{statusOK, "codex hooks", detail}
 		} else {
-			hooksChk = check{statusWarn, "codex hooks",
+			chk = check{statusWarn, "codex hooks",
 				detail + "; run: seamlessd install-hooks --client codex"}
 		}
 	}
-
-	checks := codexRuntimeChecks()
-	checks = append(checks,
-		hooksChk,
-		check{statusWarn, "codex hook trust", "trust unverified; inspect /hooks in Codex CLI; the desktop app does not expose that command"},
-	)
-	if db != nil {
-		checks = append(checks, codexHookActivityCheck(db))
-	}
-	checks = append(checks, codexMCPCheck(resolveSeamBin(""), absConfigPath(cfg.SourcePath())))
-	return checks
+	return chk, true
 }
 
 // doctorInstallOptions builds the same desired definition install-hooks would

@@ -826,6 +826,8 @@ func runServe(args []string) error {
 		// The file/env optional-features base; the console layers its own stored
 		// override on top per request (same precedence as BriefingCfg).
 		Features: cfg.Features,
+		// Home's getting-started path names a client whose hooks are missing.
+		HookSetup: firstRunHooks(cfg),
 		// The file/env console level base, layered the same way. Presentation
 		// only: nothing an agent receives reads it.
 		Level:     cfg.Console.Level,

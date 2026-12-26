@@ -534,7 +534,7 @@ func TestLevelPost_ValidatesRecordsAndRedirects(t *testing.T) {
 	require.Equal(t, "advanced", level)
 	require.True(t, overridden)
 	require.Equal(t, store.ConsoleLevelChosen, source)
-	require.True(t, welcomed, "a choice anywhere answers the welcome card")
+	require.False(t, welcomed, "no agent has reached this install: its getting-started path goes on")
 
 	// Down while standing on a screen the new level hides: Home, with the note.
 	rr = postForm(mux, "/console/settings/level", "level=basic&return="+url.QueryEscape("/console/retrieval"))
@@ -586,46 +586,6 @@ func TestLevelReset_BackToFileAndEnv(t *testing.T) {
 	evs := levelEvents(t, db)
 	require.Len(t, evs, 1)
 	require.Equal(t, map[string]any{"from": "advanced", "to": "standard", "by": "console", "reset": true}, evs[0])
-}
-
-// The welcome card shows on Home until the owner picks a level or dismisses
-// it -- on any device, since the flag is server-side.
-func TestLevelWelcomeCard_UntilChosenOrDismissed(t *testing.T) {
-	db, mux := newConsoleLevel(t, config.Features{}, "basic")
-	ctx := context.Background()
-
-	page := getPeek(t, mux, "/console/").Body.String()
-	require.Contains(t, page, `<section class="level-welcome" id="level-welcome" data-live-skip`)
-	require.Contains(t, page, "Choose how much of the console you want to see")
-	for _, lvl := range config.ConsoleLevels {
-		require.Contains(t, page, `data-level-card="`+lvl+`"`)
-	}
-	require.Contains(t, page, `action="/console/settings/level/welcome"`)
-	require.Contains(t, page, "You can change this any time in")
-	require.NotContains(t, getPeek(t, mux, "/console/memories").Body.String(), "level-welcome", "Home only")
-
-	// Dismiss: gone, level unchanged, and nothing to announce.
-	rr := postForm(mux, "/console/settings/level/welcome", "return=/console/")
-	require.Equal(t, http.StatusSeeOther, rr.Code)
-	require.Equal(t, "/console/", rr.Header().Get("Location"))
-	require.NotContains(t, getPeek(t, mux, "/console/").Body.String(), "level-welcome")
-	level, overridden, _, _, err := store.ConsoleLevel(ctx, db, "basic")
-	require.NoError(t, err)
-	require.Equal(t, "basic", level)
-	require.False(t, overridden, "dismissing is not choosing")
-
-	// An upgraded installation (the migration's seeded row) is told what is new.
-	require.NoError(t, store.SetSetting(ctx, db, store.SettingConsoleLevel,
-		`{"level":"advanced","source":"seeded","welcomed":false}`))
-	page = getPeek(t, mux, "/console/").Body.String()
-	require.Contains(t, page, "New: choose how much of the console you see")
-	// Choosing any level from the card answers it.
-	rr = postForm(mux, "/console/settings/level", "level=standard&return=/console/")
-	require.Equal(t, "/console/?notice=Switched+to+Standard.", rr.Header().Get("Location"))
-	require.NotContains(t, getPeek(t, mux, "/console/").Body.String(), "level-welcome")
-
-	// JSON never carries the card.
-	require.NotContains(t, rawJSONString(t, mux, "/console/?format=json"), "welcome")
 }
 
 func rawJSONString(t *testing.T, mux *http.ServeMux, path string) string {

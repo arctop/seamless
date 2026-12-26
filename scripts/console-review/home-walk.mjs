@@ -88,7 +88,12 @@ const INIT = `(() => {
   return 'walk: ' + location.pathname + ', ' + W.rows().length + ' rows, ' + W.blocking().length + ' block, head ' + W.head();
 })()`;
 
-const check = (name, expr, detail) => ({ eval: `W.ok(${JSON.stringify(name)}, !!(${expr})${detail ? ', ' + detail : ''})` });
+// check: a condition gets up to eight seconds to come true (keys-walk.mjs says why).
+const check = (name, expr, detail) => ({ eval: `(async () => {
+  const is = () => { try { return !!(${expr}); } catch (e) { return false; } };
+  for (let i = 0; i < 80 && !is(); i++) await new Promise((r) => setTimeout(r, 100));
+  return W.ok(${JSON.stringify(name)}, is()${detail ? ', ' + detail : ''});
+})()` });
 const stash = (key, expr) => ({ eval: `(W.s[${JSON.stringify(key)}] = (${expr}), 'kept ' + ${JSON.stringify(key)} + ' = ' + W.s[${JSON.stringify(key)}])` });
 const noSideways = (name) => check(`${name}: no sideways scroll`, 'document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".main *")].every((e) => e.getBoundingClientRect().right <= innerWidth + 1 || getComputedStyle(e).position === "fixed" || e.closest("pre, .diffbox, [tabindex=\'0\']"))', 'document.documentElement.scrollWidth + " of " + innerWidth');
 

@@ -119,7 +119,7 @@ nothing, and their rows say so.
 | Re-embed everything | `POST /console/settings/embeddings/reembed` | Starts a background pass that re-embeds every memory and note with the active model. It changes vectors, never content. |
 | Choose the console level | `POST /console/settings/level` | Stores the [experience level](#choose-how-much-you-see) as a row that wins over file and env. Presentation only: nothing an agent receives changes. |
 | Reset the console level | `POST /console/settings/level/reset` | Clears that row, back to the file/env level. |
-| Dismiss the welcome card | `POST /console/settings/level/welcome` | Records that Home's welcome card was seen, without choosing a level. With the card's write-screening, message-board, tool-time-rules, family-fences or warrants box ticked, it also turns that feature on, as a level choice with the box ticked does. |
+| Hide the getting-started lines | `POST /console/settings/level/welcome` | **Hide**, and **Done** once every line is ticked: records that Home's [getting-started lines](#getting-started) are over, in every browser, without choosing a level. With an optional feature's box ticked, it also turns that feature on, as a level choice with the box ticked does. |
 | Show or hide the sidebar byline | `POST /console/settings/byline` | Experience's **Sidebar byline** switch: `byline=on` shows the "by Arctop" line under the sidebar's Seamless name, `byline=off` hides it (`byline_set=1` alone, as the unchecked switch posts it, is off too). Hiding it stores a row, for every browser; showing it deletes the row. Presentation only. |
 | Save optional features | `POST /console/settings/features` | Writes every feature switch as a stored **override row** in the DB; a switch posts the whole form as soon as it changes. It changes what is exposed - console screens and the matching agent tools - and deletes nothing. |
 | Reset optional features | `POST /console/settings/features/reset` | Clears the override row, reverting to the file/env configuration - which, unless you set the keys there, means every optional feature is off again. Still deletes nothing. |
@@ -235,10 +235,12 @@ Two ways to present it:
 - **A browser** trades the key for a cookie at `/console/login`. The cookie value
   is a SHA-256 hash of the key, not the key - so the raw credential never sits in
   the browser's cookie jar. It is `HttpOnly`, `SameSite=Lax`, and scoped to
-  `/console`. The login page is one card: the key's field and **Sign in**, with
-  **Where is my key?** folded under it (the config file that holds the key,
-  `SEAMLESS_MCP_API_KEY`, and `seamlessd console-open`, which opens the console
-  already signed in).
+  `/console`. The login page is one card. Opened on the server itself
+  (`127.0.0.1` or `localhost`) it leads with the command that opens the console
+  signed in, `seamlessd console-open`, with a Copy button, and the key's field
+  and **Sign in** follow; opened from another computer the field leads, since the
+  command signs in on the server alone. **Where is my key?** is folded under
+  both: the config file that holds the key, and `SEAMLESS_MCP_API_KEY`.
 - **The `seam` CLI** sends the key as a bearer token on the `Authorization`
   header, and asks for JSON.
 
@@ -710,18 +712,15 @@ settings, and the finer controls on the screens Basic already had.
 transport), Retrieval (the analytics), Context, the Knowledge engine settings,
 and raw event payloads.
 
-A fresh installation starts at **Basic**, and Home carries a one-time welcome
-card offering all three - pick one, or dismiss it; either way it does not come
-back, on any device. Beside the levels the card offers optional features as
-unchecked boxes, **Also turn on write screening**, **Also turn on the message
-board**, **Also turn on tool-time rules**, **Also turn on family fences** and,
-under peer_auth, **Also turn on warrants**, each while its feature is off: each
-rides with whichever button you press, and unticked it changes nothing at any
-level. They are features, not part of a level, because they change what your
-agents receive (see [Held writes](#held)), can do (the [message
-board](#optional-features) carries messages between their sessions; a
+A fresh installation starts at **Basic**, and Home's [getting-started
+lines](#getting-started) end by offering all three. Beside the levels they list
+every [optional feature](#optional-features), one line each, with an unchecked
+box while it is off: a box rides with whichever button you press, and unticked it
+changes nothing at any level. They are features, not part of a level, because
+they change what your agents receive (see [Held writes](#held)), can do (the
+[message board](#optional-features) carries messages between their sessions; a
 [warrant](#warrants) asks for an action you sign) or can reach ([family
-fences](#family-fences)); once the card is gone, Settings > Features is the way
+fences](#family-fences)); once the lines are gone, Settings > Features is the way
 in.
 **Settings > Experience** shows the level you are on, with the three levels side
 by side, the list of what each one shows, and for a level above yours a line on
@@ -742,7 +741,7 @@ same answer at every level.
 **Upgrading keeps every screen.** An installation that already recorded sessions
 before levels existed is set to Advanced by a one-time upgrade step, so nothing
 you were using disappears; Settings > Experience says the level was set by the
-upgrade, and the welcome card appears once to announce the choice.
+upgrade, and one folded line on Home announces the choice once.
 
 Levels and [optional features](#optional-features) compose: a screen shows when
 its feature is on **and** the level includes it. Features change what exists -
@@ -1004,8 +1003,8 @@ work through. The items are on the left, the one you read is on the right, and
 its decision is under what you read. A decision made here comes back here. Top
 to bottom:
 
-- **The level chooser** - on a fresh installation, the one-time welcome card
-  (see [Choose how much you see](#choose-how-much-you-see)).
+- **Getting started** - until an agent has worked here, the five lines that
+  lead to it (below).
 - **The queue**, in its lanes (below), and beside it **your briefing** while no
   item is open: what moved since you last looked. With nothing in the queue it
   says that nothing waits on you.
@@ -1018,6 +1017,42 @@ What describes the system rather than asking you something is on a screen of
 its own: what is in motion, who is live and what just happened on
 [Now](#now), the projects on [Projects](#projects), and whether stored
 knowledge reaches your agents on the [Knowledge sky](#knowledge-sky).
+
+### Getting started {#getting-started}
+
+On an installation no agent has reached, Home is these five lines, and the empty
+queue is one quiet line under them. Each ticks by itself, while you watch, from
+what Seamless recorded; the first one with no tick is open and says what to do,
+and the others say what they wait for:
+
+1. **Seamless is running.** Its version, and the folder your data stays in.
+2. **Start an agent in a repository.** The commands for Claude Code and Codex,
+   each with Copy. It ticks with the first session an agent client starts. A
+   client on this computer whose Seamless hooks are missing or out of date is
+   named here with the command that sets them up; the console runs nothing
+   itself.
+3. **See what it was given.** The last briefing, with its size, which opens. A
+   first session in a repository Seamless knows nothing about is given nothing,
+   and the line says so.
+4. **Teach it one thing.** A sentence to say to your agent, with Copy. It ticks
+   with the first memory an agent saves, which opens.
+5. **Watch it come back.** It ticks when a memory first reaches a session other
+   than the one that wrote it, and opens that delivery.
+
+Then Home asks how much of the console you want: the three
+[levels](#choose-how-much-you-see) and the [optional
+features](#optional-features), which are folded under the lines until then.
+
+They show until you press **Hide**, or **Done** once all five are ticked; either
+way they are gone in every browser, and the five lines stay in Help, under
+[Quickstart](https://thereisnospoon.org/docs/quickstart/). Picking a level ends them too once all five are
+ticked, and not before. An hour after the fifth line ticked, and a week after the
+first session whatever is ticked, they fold into one line that says which clients
+are connected, how many memories there are and how many reached an agent in the
+last 24 hours. So an installation you have worked with for longer than that only
+ever shows the one line.
+
+### Your briefing and the queue
 
 It opens on your briefing, with no item selected. `j`, or a press on a row,
 opens an item; `Esc` goes back to the briefing, and so do **Briefing** above
@@ -3801,17 +3836,14 @@ the hook when it is on, the one that removes it when it is off ([the
 hook](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) says what it asks). While the
 feature is on, the prompt stays folded under the row. Its row's chip
 counts the triggers kept. Turning it off deletes no trigger: they stay in
-the memories' files. The Home welcome card offers it, unchecked, beside
-write screening and the message board, because all three change what agents
-receive.
+the memories' files.
 
 **Message board** owns the `board_post`, `board_read` and `board_channel` MCP
 tools and `seam board`: agents' sessions send each other short messages, to one
 live session or to a channel they joined, and read what waits for them
 ([the tools](https://thereisnospoon.org/docs/reference/mcp/board/)). A message names the session that sent it
 as Seamless established it, never as the call says, and is never edited. Turn
-it on here, with the Home welcome card's box, with `features.message_board:
-true` in the config file, or with `SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It
+it on here, with `features.message_board: true` in the config file, or with `SEAMLESS_FEATURES_MESSAGE_BOARD=true`. It
 owns the [Board](#board) screen, where you read every message and the statuses
 that ask for you. Turning it off hides the tools and the screen; no message,
 channel or read position is deleted. [Let agents in other accounts
@@ -3829,8 +3861,7 @@ projects it controls. An account whose entry sets `tighten` gets the
 `family_change` MCP tool, with which it confirms its family's pure
 tightenings, never a release. Turn it on here, with
 `features.family_fences: true` in the config file, or with
-`SEAMLESS_FEATURES_FAMILY_FENCES=true`; the Home welcome card offers it,
-unchecked, after tool-time rules, since it changes what agents can reach. It
+`SEAMLESS_FEATURES_FAMILY_FENCES=true`. It
 owns [the Families screen](#family-fences) and the approval of proposed tasks, and
 while it is on, access requests are on too, whatever `isolation.requests` says
 ([Asking for access](https://thereisnospoon.org/docs/concepts/project-isolation/#asking-for-access)). Off,
@@ -3851,8 +3882,7 @@ peer_auth on, the tools are registered and answer only while it is on; an
 executor's connection is offered those tools and no other. You sign, decline and
 revoke warrants on the [Warrants](#warrants) screen, and Approvers offers
 **Export for executors**. Seamless records each warrant, its proof and its
-receipt, append-only, and never executes an action. Under peer_auth the Home
-welcome card offers it, unchecked, while it is off. Turning it off hides the
+receipt, append-only, and never executes an action. Turning it off hides the
 tools and the screen and deletes no warrant. The guide is
 [Approve actions with warrants](https://thereisnospoon.org/docs/guides/warrants/).
 
