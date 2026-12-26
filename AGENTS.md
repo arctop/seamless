@@ -2731,7 +2731,11 @@ and only goes down.
 - **Page measures move with the clock.** A fixture is anchored at the moment
   it is seeded, so a page has a few percent of room over its recorded measure
   (`budgetPageDriftPct`, and `budgetPageDrift` for the Diary). That is not
-  room to grow into: a step that grows a page records the new measure.
+  room to grow into: a step that grows a page records the new measure. A row
+  never measures a list over a rolling window, since what a fixture's last 24
+  hours hold turns on the hour the test runs at (40 to 54 sessions over a
+  week): the Sessions row is the all-time view, which lists the cap's 200
+  rows at any hour.
 
 Every console answer to a signed-in request also says how long its handler
 took, in a `Server-Timing: handler;dur=<ms>` header
