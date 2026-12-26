@@ -112,13 +112,14 @@ func bdGet(mux http.Handler, target string, asJSON bool) (int, string) {
 
 // Attention means something waits on the owner or is stuck. A project whose
 // only unready work waits on other work -- held by a live claim, or simply
-// open -- is plan sequencing and is not flagged; an open gate, a lapsed
+// open -- is plan sequencing and is not flagged, and neither is one whose gate
+// waits on somebody else or an event; an open gate on the owner, a lapsed
 // claim, a claimless start, a plan awaiting approval and unregistered data
 // each flag their project, and a retired project is never flagged.
 func TestBdAttentionMeansWaitingOnYouOrStuck(t *testing.T) {
 	db, mux := newConsole(t)
 	now := time.Now().UTC()
-	for _, slug := range []string{"p-sequenced", "p-gate", "p-own-gate", "p-lapsed", "p-claimless", "p-approval", "p-shipped", "p-retired"} {
+	for _, slug := range []string{"p-sequenced", "p-gate", "p-own-gate", "p-other-gate", "p-lapsed", "p-claimless", "p-approval", "p-shipped", "p-retired"} {
 		bdProject(t, db, slug)
 	}
 
@@ -130,7 +131,8 @@ func TestBdAttentionMeansWaitingOnYouOrStuck(t *testing.T) {
 
 	gate := bdTask(t, db, "p-gate", "", "Owner signs off", core.TaskKindGate, "owner", "sign the renewal")
 	bdTask(t, db, "p-gate", "", "order the disks", "", "", "", gate)
-	bdTask(t, db, "p-own-gate", "", "turn on the profile", "", "hardware", "the board arrives")
+	bdTask(t, db, "p-own-gate", "", "turn on the profile", "", "owner", "say which board")
+	bdTask(t, db, "p-other-gate", "", "flash the board", "", "hardware", "the board arrives")
 	bdClaim(t, db, bdTask(t, db, "p-lapsed", "", "move the exporter", "", "", ""), "sess-gone", now.Add(-25*time.Minute))
 	bdClaim(t, db, bdTask(t, db, "p-claimless", "", "tidy the routes", "", "", ""), "", time.Time{})
 	bdCapture(t, db, "p-approval", "rate-limits", "presented")
@@ -158,6 +160,10 @@ func TestBdAttentionMeansWaitingOnYouOrStuck(t *testing.T) {
 	require.Equal(t, 2, seq.Blocked, "waiting on in-progress work is blocked, not attention")
 	require.Equal(t, 0, seq.Waiting)
 	require.Equal(t, 1, rows["p-gate"].GatesOpen)
+	require.Equal(t, 1, rows["p-gate"].OwnerGates)
+	require.Equal(t, 1, rows["p-other-gate"].GatesOpen, "a gate on the hardware is open")
+	require.Zero(t, rows["p-other-gate"].OwnerGates, "and does not wait on the owner")
+	require.Equal(t, 1, rows["p-other-gate"].Waiting, "the work line counts it")
 	require.Equal(t, 2, rows["p-gate"].Waiting, "the gate and the step behind it wait on people")
 	require.Equal(t, 0, rows["p-gate"].Blocked)
 	require.Equal(t, 1, rows["p-lapsed"].Lapsed)
@@ -173,7 +179,7 @@ func TestBdAttentionMeansWaitingOnYouOrStuck(t *testing.T) {
 	for _, want := range []string{
 		`data-need="claim-lapsed" title="In progress, but its holder&#39;s lease ran out: any agent can claim it">1 claim lapsed</span>`,
 		`data-need="unclaimed" title="Marked in progress without a claim: any agent can claim it">1 unclaimed task</span>`,
-		`data-need="gate" title="Waits on a person, or an event outside Seamless">1 gate waiting</span>`,
+		`<span class="project-state warn" data-need="gate" title="A task waits for your answer or your action">1 gate waits on you</span>`,
 		`data-need="approval" title="A captured plan, presented and awaiting your approval">1 plan awaiting approval</span>`,
 		`<span class="project-state danger" data-need="claim-lapsed"`,
 		`<article id="p-p-gate" class="project-row row-link attention" data-href="/console/projects/p-gate">`,

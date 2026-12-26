@@ -73,6 +73,7 @@ type projectRowVM struct {
 	Blocked    int
 	Waiting    int
 	GatesOpen  int
+	OwnerGates int // the open gates that wait on the owner (ownerGateOpen)
 	// Proposed is its tasks waiting for the owner's approval
 	// (store.TaskCounts.Proposed, FF6).
 	Proposed int
@@ -182,6 +183,7 @@ type projectsData struct {
 	Blocked       int
 	Waiting       int
 	GatesOpen     int
+	OwnerGates    int // the ones that wait on the owner, across the rows shown
 	Proposed      int // store.TaskCounts.Proposed across the rows shown (FF6)
 	PlansActive   int
 	PlansMoving   int
@@ -301,6 +303,7 @@ func (s *Service) projectsList(w http.ResponseWriter, r *http.Request) {
 		data.Blocked += vm.Blocked
 		data.Waiting += vm.Waiting
 		data.GatesOpen += vm.GatesOpen
+		data.OwnerGates += vm.OwnerGates
 		data.Proposed += vm.Proposed
 		data.PlansActive += vm.PlansActive
 		data.PlansMoving += vm.PlansMoving
@@ -641,28 +644,31 @@ func newProjectGroupVM(key, label, icon, note string, rows []projectRowVM) proje
 
 // projectNeedsAttention is what the board's attention chip means: something
 // in an open project waits on the owner or is stuck -- a claim that lapsed, a
-// task marked in progress that no claim holds, an open gate, a captured plan
-// or a proposed task awaiting approval, or data under a slug the project registry does not know.
-// Work that waits on other work is ordinary plan sequencing, not a reason:
-// blocked tasks never flag a project. A locked row is not read, so it is never
+// task marked in progress that no claim holds, an open gate that names the
+// owner, a captured plan or a proposed task awaiting approval, or data under a
+// slug the project registry does not know. Work that waits on other work is
+// ordinary plan sequencing, not a reason: blocked tasks never flag a project.
+// Neither does a gate on somebody else or an event, which the work line counts
+// as waiting on people. A locked row is not read, so it is never
 // judged.
 func projectNeedsAttention(row projectRowVM) bool {
 	if row.Retired || row.Locked || row.Global {
 		return false
 	}
-	return row.Lapsed > 0 || row.Unclaimed > 0 || row.GatesOpen > 0 || row.PlansAwaiting > 0 || row.Proposed > 0 ||
+	return row.Lapsed > 0 || row.Unclaimed > 0 || row.OwnerGates > 0 || row.PlansAwaiting > 0 || row.Proposed > 0 ||
 		row.Unregistered
 }
 
 // projectWorkFacts is what the board reads about a project's work beyond its
 // board row: its plans with a step still open and how many of those moved
 // within planStalledAfter (store.AllPlanRollups), its captured plans awaiting
-// approval, and lockedBlocked, the tasks ready on this request's handle that
+// approval, its open gates that wait on the owner, and lockedBlocked, the tasks ready on this request's handle that
 // unfinished work in a locked project blocks.
 type projectWorkFacts struct {
 	plansActive   int
 	plansMoving   int
 	awaiting      int
+	ownerGates    int
 	lockedBlocked int
 }
 
@@ -701,6 +707,17 @@ func (s *Service) projectWork(ctx context.Context, locked []string, now time.Tim
 			out[n.Project] = f
 		}
 	}
+	queue, err := store.OwnerQueueTasks(ctx, s.db(ctx))
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range queue {
+		if ownerGateOpen(t) {
+			f := out[t.ProjectSlug]
+			f.ownerGates++
+			out[t.ProjectSlug] = f
+		}
+	}
 	if len(locked) == 0 {
 		return out, nil
 	}
@@ -730,6 +747,7 @@ func (f projectWorkFacts) apply(vm *projectRowVM) {
 	vm.Ready -= moved
 	vm.Blocked += moved
 	vm.PlansActive, vm.PlansMoving, vm.PlansAwaiting = f.plansActive, f.plansMoving, f.awaiting
+	vm.OwnerGates = f.ownerGates
 	vm.Attention = projectNeedsAttention(*vm)
 	if vm.Attention {
 		vm.Needs = projectNeeds(*vm)
@@ -785,9 +803,9 @@ func projectNeeds(vm projectRowVM) []projectBit {
 		bits = append(bits, projectBit{Key: wordUnclaimed, Tone: "danger", Text: plural(vm.Unclaimed, "unclaimed task", "unclaimed tasks"),
 			Hint: "Marked in progress without a claim: any agent can claim it"})
 	}
-	if vm.GatesOpen > 0 {
-		bits = append(bits, projectBit{Key: "gate", Tone: "warn", Text: plural(vm.GatesOpen, "gate waiting", "gates waiting"),
-			Hint: "Waits on a person, or an event outside Seamless"})
+	if vm.OwnerGates > 0 {
+		bits = append(bits, projectBit{Key: "gate", Tone: "warn", Text: plural(vm.OwnerGates, "gate waits on you", "gates wait on you"),
+			Hint: "A task waits for your answer or your action"})
 	}
 	if vm.PlansAwaiting > 0 {
 		bits = append(bits, projectBit{Key: "approval", Tone: "warn", Text: plural(vm.PlansAwaiting, "plan awaiting approval", "plans awaiting approval"),

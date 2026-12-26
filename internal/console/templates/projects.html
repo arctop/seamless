@@ -57,7 +57,7 @@
     <span class="project-summary-icon">{{icon "terminal"}}</span>
     <div class="project-summary-copy"><span>Agents live</span><strong>{{.Working}}</strong><small>{{if .Working}}across {{.LiveScopes}} project{{if ne .LiveScopes 1}}s{{end}}{{else}}{{.Sessions}} sessions recorded{{end}}{{if .TokensTotal}} &middot; {{compactNum .TokensTotal}} tokens all time{{end}}</small></div>
   </article>
-  <article class="project-summary-card{{if or .Lapsed .Unclaimed .GatesOpen}} warn{{end}}">
+  <article class="project-summary-card{{if or .Lapsed .Unclaimed .OwnerGates}} warn{{end}}">
     <span class="project-summary-icon">{{icon "list-checks"}}</span>
     <div class="project-summary-copy"><span>Open tasks</span><strong>{{.OpenTasks}}</strong><small>{{.TaskLine}}</small></div>
   </article>

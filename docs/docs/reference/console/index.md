@@ -1709,10 +1709,10 @@ and `counts` count with its plan steps shown (`?steps=1`): blocked waits on unfi
 alone, and waiting on people is a gate or a step an open gate holds.
 
 **Needs attention** means something waits on you or is stuck: a lapsed claim, a
-task marked in progress that no claim holds, an open gate, a captured plan
-awaiting approval, or data under a slug the project registry does not list. A
-project whose tasks only wait on other work is not flagged, and neither is a
-retired one. The header's chip counts them, and choosing it narrows the board
+task marked in progress that no claim holds, an open gate that waits on you, a
+captured plan awaiting approval, or data under a slug the project registry does
+not list. A project whose tasks only wait on other work, on somebody else or on
+an event is not flagged, and neither is a retired one. The header's chip counts them, and choosing it narrows the board
 to them (`?show=attention`; `all`, the default, shows every project); narrowed,
 the chip's **Show all** clears it.
 
