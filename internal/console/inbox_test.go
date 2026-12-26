@@ -680,9 +680,11 @@ func TestHome_TheScript(t *testing.T) {
 		"the rail never catches up under a field being typed in")
 	require.Contains(t, lvBody(t, js, "function aimedAtRail() {"), "r.matches(':hover') || r.contains(document.activeElement)")
 
-	// The stylesheet is a layer of its own, and the page links both files.
-	css := strings.TrimSpace(string(screenHomeCSS))
-	require.True(t, strings.HasPrefix(css, "@layer screen {"))
+	// The stylesheet stands in the screen layer alone, and the page links
+	// both files.
+	css := strings.TrimSpace(string(staticFiles["screen-home.css"].body))
+	require.True(t, strings.HasPrefix(css, "@layer tokens, legacy, kit, screen;\n@layer screen {"))
+	require.Equal(t, 2, strings.Count(css, "@layer "))
 	require.True(t, strings.HasSuffix(css, "}"))
 	src, err := templateFS.ReadFile("templates/inbox.html")
 	require.NoError(t, err)

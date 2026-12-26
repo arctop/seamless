@@ -1,3 +1,4 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-diary.css"}}">{{end}}
 {{define "content"}}
 {{with .Data.View}}{{$v := .}}
 <div class="dy-page{{if .Today}} is-today{{end}}" data-diary="{{.Day}}">

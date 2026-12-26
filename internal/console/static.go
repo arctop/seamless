@@ -78,12 +78,14 @@ func (f *staticFile) write(w http.ResponseWriter, r *http.Request, cacheControl 
 // staticSet is the files under /console/static/, by name.
 type staticSet map[string]*staticFile
 
-// staticFiles is this build's set, with the page scripts (csp_pages.go)
-// added. Register routes each file by its own path,
+// staticFiles is this build's set, with the page scripts (csp_pages.go) and
+// the screen stylesheets (kit_styles.go) added. Register routes each file by its own path,
 // and every page links them through its url.
-var staticFiles = withPageScripts(staticSet{
-	"console.css": newStaticFile(cssType, consoleCSS),
-	"favicon.svg": newStaticFile(svgType, faviconSVG),
+var staticFiles = withScreenStyles(withPageScripts(staticSet{
+	coreStylesheet: newStaticFile(cssType, coreCSS),
+	"favicon.svg":  newStaticFile(svgType, faviconSVG),
+	// The icons: one sprite, which every icon a page draws names (charts.go).
+	iconSpriteName: newStaticFile(svgType, iconSprite),
 	// The scripts every page loads: the key registry and the row model
 	// (keys.js and rows.js, ahead of every script that registers a key), the
 	// Interactions client (value rendering
@@ -113,9 +115,8 @@ var staticFiles = withPageScripts(staticSet{
 	"backups.js": newStaticFile(jsType, backupsJS),
 	"diary.js":   newStaticFile(jsType, diaryJS),
 	"board.js":   newStaticFile(jsType, boardJS),
-	// Home's own script and stylesheet (inbox.go), linked by its page alone.
-	"inbox.js":        newStaticFile(jsType, inboxJS),
-	"screen-home.css": newStaticFile(cssType, screenHomeCSS),
+	// Home's own script (inbox.go), linked by its page alone.
+	"inbox.js": newStaticFile(jsType, inboxJS),
 	// What waits on the owner while no page is in sight, its toasts and its
 	// notifications: loaded when it is needed, and by Settings.
 	"attention.js": newStaticFile(jsType, attentionJS),
@@ -137,7 +138,7 @@ var staticFiles = withPageScripts(staticSet{
 	"fonts/ibm-plex-mono-400-italic.woff2": newStaticFile(woff2Type, plexMono400ItalicWOFF2),
 	"fonts/ibm-plex-mono-500.woff2":        newStaticFile(woff2Type, plexMono500WOFF2),
 	"fonts/OFL-NOTICE.txt":                 newStaticFile(textType, fontNoticeTXT),
-})
+}))
 
 // The typefaces. The console draws in three families -- Fraunces for titles
 // and hero numerals, Instrument Sans for the interface, IBM Plex Mono for
@@ -191,6 +192,17 @@ func (set staticSet) url(name string) (string, error) {
 	return staticPrefix + name + "?v=" + f.version, nil
 }
 
+// shortVersionLen is how many digits of a file's version also name it: 48
+// bits, which two builds' bytes do not share by chance. The icons use it
+// (charts.go's iconHref), since a page names the sprite once per icon.
+const shortVersionLen = 12
+
+// names reports whether v, a request's v parameter, names f's bytes: the
+// whole version, or its first shortVersionLen digits.
+func (f *staticFile) names(v string) bool {
+	return v == f.version || v == f.version[:shortVersionLen]
+}
+
 // serve answers a GET of /console/static/<name>: immutable when the request
 // names the file's version, revalidated on every use otherwise.
 func (set staticSet) serve(w http.ResponseWriter, r *http.Request) {
@@ -200,7 +212,7 @@ func (set staticSet) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cacheControl := staticRevalidate
-	if r.URL.Query().Get("v") == f.version {
+	if f.names(r.URL.Query().Get("v")) {
 		cacheControl = staticImmutable
 	}
 	f.write(w, r, cacheControl)

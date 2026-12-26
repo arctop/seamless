@@ -1,3 +1,4 @@
+{{define "styles"}}<link rel="stylesheet" href="{{static "screen-home.css"}}">{{end}}
 {{/* Home: the queue, decided in place (inbox.go). The Gardener's frame: a
      rail of rows on the left, the open item on the right, swapped in place
      by library.js (?reader=1). A row is a real link with a stable id, so it
@@ -7,7 +8,6 @@
      static/screen-home.css and its script static/inbox.js. */}}
 {{define "content"}}
 {{with .Data}}
-<link rel="stylesheet" href="{{static "screen-home.css"}}">
 <div class="lib-page home-page" data-library="home" data-home-order="{{.Order}}">
   <header class="mv2-bar">
     <h1 id="home-title">{{icon "inbox"}}Home</h1>{{about "home"}}

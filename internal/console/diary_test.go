@@ -168,6 +168,9 @@ func dyHTMLHrefs(t *testing.T, page string) []string {
 	t.Helper()
 	var out []string
 	for _, m := range dyHrefRe.FindAllStringSubmatch(dyMain(t, page), -1) {
+		if strings.HasPrefix(m[1], iconHref) {
+			continue // an icon's glyph, not a link
+		}
 		out = append(out, html.UnescapeString(m[1]))
 	}
 	return out

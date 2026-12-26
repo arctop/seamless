@@ -151,6 +151,6 @@ func TestPrivacyLayers_RestrictedAccountsKeepTheirSpelling(t *testing.T) {
 		require.False(t, l.Names, l.Name)
 	}
 	_, mux := newConsole(t)
-	css := getPeek(t, mux, "/console/static/console.css").Body.String()
+	css := getPeek(t, mux, "/console/static/screen-privacy.css").Body.String()
 	require.Contains(t, css, ".pv-layer .st.names { letter-spacing: 0; text-transform: none; }")
 }

@@ -479,6 +479,8 @@ func TestHelpShell_CarriesTheOpenerAlone(t *testing.T) {
 // one of Help's.
 func TestHelpCSS_StandsInItsLayer(t *testing.T) {
 	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(helpCSS), "")
+	css, ordered := strings.CutPrefix(strings.TrimSpace(css), "@layer tokens, legacy, kit, screen;")
+	require.True(t, ordered, "the file declares the layers' order, as every stylesheet does")
 	css = strings.TrimSpace(css)
 	require.True(t, strings.HasPrefix(css, "@layer screen {"), "every rule stands inside @layer screen")
 	depth, closed := 0, 0

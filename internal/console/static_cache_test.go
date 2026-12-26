@@ -214,6 +214,9 @@ func TestStatic_TemplatesLinkByVersion(t *testing.T) {
 		if strings.HasPrefix(name, "fonts/") {
 			continue // the stylesheet links a typeface, not a template (fonts_test.go)
 		}
+		if name == iconSpriteName {
+			continue // the icon func links the sprite, wherever a template draws an icon
+		}
 		require.True(t, linked[name], "%s is linked from no template", name)
 	}
 }
@@ -244,7 +247,15 @@ func requireVersionedPage(t *testing.T, mux http.Handler, page string, rr *httpt
 	}
 	for _, link := range links {
 		name, _, _ := strings.Cut(strings.TrimPrefix(link, "/console/static/"), "?")
-		require.Equal(t, staticLink(t, name), link, "%s links this build's version", page)
+		if name == iconSpriteName {
+			// An icon names the sprite by its short version, then its glyph.
+			at, glyph, _ := strings.Cut(link, "#")
+			require.Equal(t, iconHref, at, "%s links this build's sprite", page)
+			require.Contains(t, lucidePaths, glyph, "%s: %s", page, link)
+			link = at
+		} else {
+			require.Equal(t, staticLink(t, name), link, "%s links this build's version", page)
+		}
 		require.Equal(t, immutableCC, staticGET(mux, link, "").Header().Get("Cache-Control"), "%s: %s", page, link)
 	}
 }

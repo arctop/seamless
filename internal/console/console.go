@@ -326,6 +326,17 @@ func (s *Service) Register(mux *http.ServeMux) {
 	gated := func(key features.Key, h http.HandlerFunc) http.HandlerFunc { return s.gate(key, h) }
 
 	handle("GET /console/static/console.css", staticFiles.serve)
+	handle("GET /console/static/icons.svg", staticFiles.serve)
+	handle("GET /console/static/screen-board.css", staticFiles.serve)
+	handle("GET /console/static/screen-diary.css", staticFiles.serve)
+	handle("GET /console/static/screen-families.css", staticFiles.serve)
+	handle("GET /console/static/screen-mishaps.css", staticFiles.serve)
+	handle("GET /console/static/screen-now.css", staticFiles.serve)
+	handle("GET /console/static/screen-privacy.css", staticFiles.serve)
+	handle("GET /console/static/screen-retrieval.css", staticFiles.serve)
+	handle("GET /console/static/screen-session.css", staticFiles.serve)
+	handle("GET /console/static/screen-settings.css", staticFiles.serve)
+	handle("GET /console/static/screen-system.css", staticFiles.serve)
 	handle("GET /console/static/keys.js", staticFiles.serve)
 	handle("GET /console/static/rows.js", staticFiles.serve)
 	handle("GET /console/static/interactions.js", staticFiles.serve)
