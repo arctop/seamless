@@ -173,3 +173,50 @@ func TestConfigRetired_TheVariablesFollowTheKeys(t *testing.T) {
 		require.False(t, strings.Contains(string(src), k.Env), "the loader reads the retired %s", k.Env)
 	}
 }
+
+// Doctor's advice for a retired key is to remove it, and any heading that
+// leaves with nothing under it. This is why the second half is there: a bare
+// heading is null, which the loader refuses for every block but the anthropic
+// one. A file that follows the whole advice configures what it did before.
+func TestConfigRetired_FollowingDoctorsAdviceLeavesAFileThatLoads(t *testing.T) {
+	const rest = "data_dir: /example/data\n"
+	for _, tc := range []struct{ name, before, keysOnly, refusal, after string }{
+		{"the gardener block", "gardener:\n  digest_days: 14\n", "gardener:\n", "config.gardener must not be null", ""},
+		{"a provider's block", "llm:\n  provider: openai\n  ollama:\n    chat_model: x\n",
+			"llm:\n  provider: openai\n  ollama:\n", "config.llm.ollama must not be null", "llm:\n  provider: openai\n"},
+		{"the only provider block", "llm:\n  openai:\n    chat_model: x\n", "llm:\n  openai:\n", "config.llm.openai must not be null", ""},
+		{"the features block", "features:\n  momentum: true\n", "features:\n", "config.features must not be null", ""},
+		{"the anthropic block, bare or gone", "llm:\n  provider: openai\n  anthropic:\n    api_key: sk-old\n",
+			"llm:\n  provider: openai\n  anthropic:\n", "", "llm:\n  provider: openai\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isolateRetiredEnv(t)
+			before, err := LoadFrom(writeConfig(t, rest+tc.before))
+			require.NoError(t, err)
+			require.NotEmpty(t, append(before.RetiredChatKeysSet(), before.Features.RetiredKeys()...), "doctor names a key")
+
+			_, err = LoadFrom(writeConfig(t, rest+tc.keysOnly))
+			if tc.refusal == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, tc.refusal)
+			}
+
+			after, err := LoadFrom(writeConfig(t, rest+tc.after))
+			require.NoError(t, err)
+			require.Empty(t, append(after.RetiredChatKeysSet(), after.Features.RetiredKeys()...), "and names none now")
+			want, err := LoadFrom(writeConfig(t, rest))
+			require.NoError(t, err)
+			if tc.after != "" {
+				want.LLM.Provider = "openai"
+			}
+			want.sourcePath = after.sourcePath
+			require.Equal(t, want, after)
+		})
+	}
+
+	// A file that held nothing but retired keys is empty once they are gone.
+	isolateRetiredEnv(t)
+	_, err := LoadFrom(writeConfig(t, ""))
+	require.NoError(t, err)
+}

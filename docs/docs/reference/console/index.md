@@ -3450,7 +3450,8 @@ There are eight today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
-`seamlessd doctor` names it so you can remove it.
+`seamlessd doctor` names it so you can remove it (and the `features:` heading
+with it when nothing else is under it).
 
 **Research labs & trials** owns the [Labs](#labs) and [Trials](#trials)
 screens, the trials search scope, and the `lab_open`, `trial_record`, and

@@ -244,8 +244,11 @@ reviewable proposals the timed passes raise, each naming the session that filed
 it. It calls no model, so it works with no provider configured. One operation
 it cannot file refuses the whole call and names every refused operation, so a
 cleanup is never half filed; an operation whose proposal already waits, or that
-you already decided, is skipped. What comes back is still a proposal: nothing
-changes until it is applied. The [tool
+you already decided, is skipped. An operation that could not be applied, or
+would overwrite something when it was, is refused there and then: two that
+would write a memory of one name, a move onto a name another memory holds, a
+split of a project the same call writes into. What comes back is still a
+proposal: nothing changes until it is applied. The [tool
 reference](https://thereisnospoon.org/docs/reference/mcp/lab-gardener-usage/#gardener_propose) lists what each
 operation takes.
 
@@ -261,10 +264,11 @@ operation takes.
   holds the keyboard focus, and the toast that follows offers **Undo** for
   eight seconds. Every decision lands in **Recently decided**
   and in the **decision history** (`/console/gardener/decisions`), where Undo
-  puts it back in the queue and reverses what applying it did. Applying a
-  consolidation or a project split is the exception - both create things that
-  immediately accrue content, so they ask for a confirm instead and cannot be
-  undone from the console.
+  puts it back in the queue and reverses what applying it did. It refuses, and
+  says why, when that would lose a change made since: a digest note somebody
+  edited is not deleted. Applying a consolidation or a project split is the
+  exception - both create things that immediately accrue content, so they ask
+  for a confirm instead and cannot be undone from the console.
 - **`gardener_proposals`** - the same, for an agent.
 
 ## Who decided
@@ -299,12 +303,17 @@ different answers:
   is the one to reach for by default.
 - **Hide forever** blocks the pattern outright. No recurrence gets past it.
 
-For the passes with no recurrence clock (merge, archive, and the
-request-driven kinds), a dismissal already lasts until the underlying content
-changes - their key encodes what they propose, so a changed world asks a new
-question rather than repeating the old one. The distinction bites on the error
-and knowledge-gap passes, whose key is the *pattern's* identity and stays put
-while evidence piles up under it.
+For the passes with no recurrence clock (merge, archive, and the request-driven
+kinds), a dismissal already lasts until the underlying content changes - their
+key encodes what they propose, so a changed world asks a new question rather
+than repeating the old one. A move is a question about one destination:
+dismissed, it is not raised again for that project, and the memory may still be
+proposed for another. While one move of a memory waits, no other is filed; once
+it was applied and the memory has moved on or back, it may be asked again. A
+project is split once: a split you dismissed is not raised again, but its
+memories can still be moved one by one. The distinction bites on the error and
+knowledge-gap passes, whose key is the *pattern's* identity and stays put while
+evidence piles up under it.
 
 Both are reversible, and the two exits are not the same:
 

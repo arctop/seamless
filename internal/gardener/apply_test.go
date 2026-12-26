@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -446,8 +447,9 @@ func writeLabeled(t *testing.T, mgr *files.Manager, name, project, account strin
 }
 
 // A consolidated memory is built from its sources' words, so a new target
-// takes the first account any source carries, in the sources' order. An
-// existing target it reuses keeps the label it has.
+// takes the first account any source carries, in the sources' order. The
+// target a retry reuses, which an earlier attempt wrote, keeps the label it
+// has.
 func TestApplyConsolidate_CarriesTheSourceAccount(t *testing.T) {
 	const agent, other = "_example_agent", "_example_other"
 	for _, tc := range []struct {
@@ -486,15 +488,15 @@ func TestApplyConsolidate_CarriesTheSourceAccount(t *testing.T) {
 		})
 	}
 
-	t.Run("a target it reuses keeps its label", func(t *testing.T) {
+	t.Run("a target a retry reuses keeps its label", func(t *testing.T) {
 		g, mgr, cx := newApplyFixture(t)
 		ctx := cx()
 		now := time.Now().UTC()
-		writeLabeled(t, mgr, "unified", "seamless", "", core.KindRunbook, now)
+		held := writeLabeled(t, mgr, "unified", "seamless", "", core.KindRunbook, now)
 		src := writeLabeled(t, mgr, "part", "seamless", agent, core.KindGotcha, now)
 		p, err := store.CreateProposal(ctx, g.db, store.ProposalConsolidate, map[string]any{
 			"key": "consolidate:reuse", "name": "unified", "kind": "runbook", "project": "seamless",
-			"description": "one", "body": "combined\n",
+			"description": "one", "body": strings.TrimSpace(held.Body),
 			"sources": []any{map[string]any{"id": src.ID, "name": src.Name}},
 		})
 		require.NoError(t, err)
@@ -503,8 +505,48 @@ func TestApplyConsolidate_CarriesTheSourceAccount(t *testing.T) {
 		idx, found, err := store.MemoryByName(ctx, g.db, "seamless", "unified")
 		require.NoError(t, err)
 		require.True(t, found)
+		require.Equal(t, held.ID, idx.ID, "no second memory")
 		require.Empty(t, idx.Account)
 	})
+}
+
+// A memory that is not the proposal's own holds the new memory's name: folding
+// the sources into it would retire them for a body nobody kept, and nothing
+// brings them back. The apply refuses, says what holds the name, changes
+// nothing, and leaves the proposal waiting.
+func TestApplyConsolidate_RefusesANameAnotherMemoryHolds(t *testing.T) {
+	g, mgr, cx := newApplyFixture(t)
+	ctx := cx()
+	now := time.Now().UTC()
+	a := writeLabeled(t, mgr, "part-a", "seamless", "", core.KindGotcha, now)
+	b := writeLabeled(t, mgr, "part-b", "seamless", "", core.KindGotcha, now)
+	res, err := g.ProposeOps(ctx, OpsInput{Ops: []Op{{Op: "consolidate", Name: "unified", Kind: "runbook",
+		Description: "one", Body: "Written from both parts.\r\n\r\nSecond line.", Sources: []string{a.ID, b.ID}}}})
+	require.NoError(t, err)
+	id := res.Created[0]
+
+	other := writeLabeled(t, mgr, "unified", "seamless", "", core.KindGotcha, now)
+	_, err = g.Apply(WithActor(ctx, ByOwner), id)
+	require.ErrorContains(t, err, "the name seamless/unified is held by another active memory ("+other.ID+") with a body of its own")
+	for _, src := range []core.Memory{a, b} {
+		m, _, err := store.MemoryByID(ctx, g.db, src.ID)
+		require.NoError(t, err)
+		require.True(t, m.Active(), "%s is still there", src.Name)
+	}
+	full, err := mgr.Store().ReadMemory(other.FilePath)
+	require.NoError(t, err)
+	require.Equal(t, other.Body, full.Body)
+	p, _, err := store.ProposalByID(ctx, g.db, id)
+	require.NoError(t, err)
+	require.Equal(t, store.ProposalPending, p.Status)
+
+	// Once the name is free the same proposal applies, and a second run over
+	// what it wrote converges, line ends and all.
+	require.NoError(t, mgr.Remove(ctx, other.FilePath))
+	_, err = g.applyConsolidate(ctx, p, now)
+	require.NoError(t, err)
+	_, err = g.applyConsolidate(ctx, p, now.Add(time.Minute))
+	require.NoError(t, err)
 }
 
 // A rekind changes the kind and nothing else, so the writer label stays.

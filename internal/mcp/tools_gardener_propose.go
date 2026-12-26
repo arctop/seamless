@@ -208,7 +208,7 @@ func (s *Server) handleGardenerPropose(ctx context.Context, req mcp.CallToolRequ
 		}
 		ops[i] = op
 	}
-	in := gardener.OpsInput{Ops: ops, Request: argString(req, "request"), Model: s.boundSessionModel(ctx)}
+	in := gardener.OpsInput{Ops: ops, Request: argString(req, "request"), Model: s.boundSessionModel(ctx), MayRead: s.mayReadQuiet}
 	// Write screening, when on: a session marked as having read outside text
 	// files proposals that say so, and an agent's apply of one is judged as
 	// that session's own change would be (handleGardenerApply).
@@ -222,6 +222,18 @@ func (s *Server) handleGardenerPropose(ctx context.Context, req mcp.CallToolRequ
 		return errResult("gardener_propose", err)
 	}
 	return jsonResult(out)
+}
+
+// mayReadQuiet is OpsInput.MayRead for the calling session: whether it may
+// read a project it only writes into. It is a filter on what an answer says,
+// so it refuses nothing, records no refusal and files no access request.
+func (s *Server) mayReadQuiet(ctx context.Context, project string) (bool, error) {
+	err := s.fenceReadQuiet(access.WithLockRequester(ctx, nil), project)
+	var f *fenceRefusal
+	if errors.As(err, &f) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // proposeResolver reads one gardener_propose call's operations: it turns each

@@ -2611,6 +2611,7 @@ func (s *Service) gardenerRetarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.Payload["to"] = to
+	p.Payload["key"] = gardener.ReprojectKey(payloadStr(p.Payload, "id"), to)
 	if err := store.UpdateProposalPayload(r.Context(), s.writeDB(), id, p.Payload); err != nil {
 		s.logger.Warn("console: gardener retarget", "id", id, "error", err)
 		redirectFlash(w, r, err.Error())
@@ -2653,9 +2654,15 @@ func (s *Service) gardenerApplyPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	applied, settled, firstErr := 0, 0, ""
 	decide := deciding(r)
+batch:
 	for _, p := range batch {
 		res, aerr := s.cfg.Gardener.Apply(decide, p.ID)
 		switch {
+		case aerr != nil && p.Kind == store.ProposalSplit:
+			// Without its setup the plan's moves would land in projects that
+			// nothing created or linked: they stay in the queue.
+			firstErr = "the setup could not be applied, so nothing was moved: " + aerr.Error()
+			break batch
 		case aerr != nil:
 			if firstErr == "" {
 				firstErr = aerr.Error()

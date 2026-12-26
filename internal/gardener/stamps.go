@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/store"
 )
 
 // Provenance stamps on what the gardener writes (plan fenced-sessions P6 and
@@ -18,6 +19,12 @@ import (
 // time, the stamps of the items the proposal's text was written from: the
 // stamps its apply writes onto what it creates. Absent when they carry none.
 const payloadStampsKey = "may_contain"
+
+// ProposalStamps is the stamps p's payload records (its may_contain field),
+// for a surface that shows a caller only the ones it may be told about.
+func ProposalStamps(p store.Proposal) ([]core.Stamp, error) {
+	return payloadStamps(p.Payload, payloadStampsKey)
+}
 
 // payloadStamps reads the stamps a payload recorded under key: a proposal
 // still in memory from CreateProposal holds []core.Stamp, one read back from

@@ -1787,6 +1787,12 @@ docs-src/concepts/memory.md#triggers.
   a raw value counts); the owner's apply or undo re-stamps a confirmation the
   memory still read as (`store.ConfirmedViaGardener`), and an agent's lets it
   lapse.
+- **A proposed move is judged by its rows, not by its key**
+  (`gardener/propose_standing.go`, `moveLog`): a pending move blocks every
+  other move of that memory, a dismissed or hidden one the same destination,
+  an applied one nothing. An applied split or consolidation cannot be undone,
+  so what it would destroy is refused at filing and again before its first
+  write (`checkSplitLinks`, `applyConsolidate`).
 - **What that pass computed is a signal, not a proposal**
   (`internal/gardener/mishap_unruled.go`). `UnruledMemories` lists the active
   memories without a trigger that at least 3 mishap reports of the last 30 days

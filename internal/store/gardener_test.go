@@ -326,3 +326,57 @@ func gtIDs(ps []Proposal) []string {
 	}
 	return out
 }
+
+// A move and a split are judged by the rows filed before them, so every status
+// of one kind is read, newest first, and no other kind's.
+func TestProposalsOfKind_ReadsEveryStatusNewestFirst(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	var want []string
+	for _, status := range []string{ProposalPending, ProposalApplied, ProposalDismissed, ProposalHidden} {
+		p, err := CreateProposal(ctx, db, ProposalReproject, map[string]any{"key": "k:" + status, "to": status})
+		require.NoError(t, err)
+		if status != ProposalPending {
+			require.NoError(t, ResolveProposal(ctx, db, p.ID, status, "owner", time.Now().UTC()))
+		}
+		want = append([]string{status}, want...)
+	}
+	_, err := CreateProposal(ctx, db, ProposalSplit, map[string]any{"key": "split:p"})
+	require.NoError(t, err)
+
+	got, err := ProposalsOfKind(ctx, db, ProposalReproject)
+	require.NoError(t, err)
+	var statuses []string
+	for _, p := range got {
+		require.Equal(t, p.Status, p.Payload["to"])
+		statuses = append(statuses, p.Status)
+	}
+	require.Equal(t, want, statuses)
+	none, err := ProposalsOfKind(ctx, db, ProposalDigest)
+	require.NoError(t, err)
+	require.Empty(t, none)
+}
+
+// Only a pending proposal answers for its key, and a payload that is not JSON
+// answers for none rather than failing the question.
+func TestPendingProposalWithKey(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	broken, err := CreateProposal(ctx, db, ProposalArchive, map[string]any{"key": "archive:0"})
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `UPDATE gardener_proposals SET payload = 'not json' WHERE id = ?`, broken.ID)
+	require.NoError(t, err)
+	p, err := CreateProposal(ctx, db, ProposalArchive, map[string]any{"key": "archive:1"})
+	require.NoError(t, err)
+
+	ask := func(key string) bool {
+		waits, err := PendingProposalWithKey(ctx, db, key)
+		require.NoError(t, err)
+		return waits
+	}
+	require.True(t, ask("archive:1"))
+	require.False(t, ask("archive:0"))
+	require.False(t, ask("archive"))
+	require.NoError(t, ResolveProposal(ctx, db, p.ID, ProposalDismissed, "owner", time.Now().UTC()))
+	require.False(t, ask("archive:1"))
+}

@@ -380,6 +380,7 @@ func TestGardenerRetarget_ChangesTarget(t *testing.T) {
 	p, _, err := store.ProposalByID(ctx, db, id)
 	require.NoError(t, err)
 	require.Equal(t, "example-android", p.Payload["to"], "retarget rewrote the destination project")
+	require.Equal(t, gardener.ReprojectKey(payloadStr(p.Payload, "id"), "example-android"), p.Payload["key"], "its key names the new destination")
 }
 
 func TestGardenerApplyPlan_AppliesSetupThenMoves(t *testing.T) {
@@ -407,6 +408,29 @@ func TestGardenerApplyPlan_AppliesSetupThenMoves(t *testing.T) {
 	pending, err := store.PendingProposals(ctx, db, "")
 	require.NoError(t, err)
 	require.Empty(t, pending)
+}
+
+// A setup that cannot be applied stops the batch: its moves would land in
+// projects nothing created, so they wait in the queue with it.
+func TestGardenerApplyPlan_AFailedSetupMovesNothing(t *testing.T) {
+	ctx, db, mux := newConsoleForSplit(t)
+	_, err := store.EnsureProject(ctx, db, "example-ios", "Example iOS")
+	require.NoError(t, err)
+	require.NoError(t, store.RetireProject(ctx, db, "example-ios", time.Now().UTC()))
+
+	rr := postForm(mux, "/console/gardener/plan/split-example-app/apply", "")
+	require.Equal(t, http.StatusSeeOther, rr.Code)
+	require.Contains(t, rr.Header().Get("Location"), "nothing+was+moved")
+
+	pending, err := store.PendingProposals(ctx, db, "")
+	require.NoError(t, err)
+	require.Len(t, pending, 3, "the setup and both moves still wait")
+	_, found, err := store.MemoryByName(ctx, db, "example-app", "ios-thing")
+	require.NoError(t, err)
+	require.True(t, found, "the memory stays where it was")
+	_, found, err = store.ProjectBySlug(ctx, db, "example-android")
+	require.NoError(t, err)
+	require.False(t, found, "a refused setup makes no project")
 }
 
 // gdBlockingEmbedder holds a pass open until released: the dedup pass, the

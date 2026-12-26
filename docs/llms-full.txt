@@ -6696,8 +6696,11 @@ reviewable proposals the timed passes raise, each naming the session that filed
 it. It calls no model, so it works with no provider configured. One operation
 it cannot file refuses the whole call and names every refused operation, so a
 cleanup is never half filed; an operation whose proposal already waits, or that
-you already decided, is skipped. What comes back is still a proposal: nothing
-changes until it is applied. The [tool
+you already decided, is skipped. An operation that could not be applied, or
+would overwrite something when it was, is refused there and then: two that
+would write a memory of one name, a move onto a name another memory holds, a
+split of a project the same call writes into. What comes back is still a
+proposal: nothing changes until it is applied. The [tool
 reference](/reference/mcp/lab-gardener-usage/#gardener_propose) lists what each
 operation takes.
 
@@ -6713,10 +6716,11 @@ operation takes.
   holds the keyboard focus, and the toast that follows offers **Undo** for
   eight seconds. Every decision lands in **Recently decided**
   and in the **decision history** (`/console/gardener/decisions`), where Undo
-  puts it back in the queue and reverses what applying it did. Applying a
-  consolidation or a project split is the exception - both create things that
-  immediately accrue content, so they ask for a confirm instead and cannot be
-  undone from the console.
+  puts it back in the queue and reverses what applying it did. It refuses, and
+  says why, when that would lose a change made since: a digest note somebody
+  edited is not deleted. Applying a consolidation or a project split is the
+  exception - both create things that immediately accrue content, so they ask
+  for a confirm instead and cannot be undone from the console.
 - **`gardener_proposals`** - the same, for an agent.
 
 ## Who decided
@@ -6751,12 +6755,17 @@ different answers:
   is the one to reach for by default.
 - **Hide forever** blocks the pattern outright. No recurrence gets past it.
 
-For the passes with no recurrence clock (merge, archive, and the
-request-driven kinds), a dismissal already lasts until the underlying content
-changes - their key encodes what they propose, so a changed world asks a new
-question rather than repeating the old one. The distinction bites on the error
-and knowledge-gap passes, whose key is the *pattern's* identity and stays put
-while evidence piles up under it.
+For the passes with no recurrence clock (merge, archive, and the request-driven
+kinds), a dismissal already lasts until the underlying content changes - their
+key encodes what they propose, so a changed world asks a new question rather
+than repeating the old one. A move is a question about one destination:
+dismissed, it is not raised again for that project, and the memory may still be
+proposed for another. While one move of a memory waits, no other is filed; once
+it was applied and the memory has moved on or back, it may be asked again. A
+project is split once: a split you dismissed is not raised again, but its
+memories can still be moved one by one. The distinction bites on the error and
+knowledge-gap passes, whose key is the *pattern's* identity and stays put while
+evidence piles up under it.
 
 Both are reversible, and the two exits are not the same:
 
@@ -19093,14 +19102,19 @@ operation is refused - an unknown memory, a project the session may not reach,
 two operations that contradict each other - the answer names every refused
 operation and why, and nothing is filed. An operation whose proposal already
 waits, or was decided before, files nothing and is listed under `skipped`, so
-repeating a call is safe. Every proposal it files names the session that filed
-it (`proposed_by`).
+repeating a call is safe. A move is decided for its destination only: after a
+dismissed move to one project, a move to another may be filed, one at a time.
+Every proposal it files names the session that filed it (`proposed_by`).
 
 A name is looked up in `project` (the session's project when omitted) and then
 in the global scope; a split's assignments are looked up in its source. The
 session must be able to read and write each memory where it sits, and to write
 into a move's destination: a project it may not reach is refused by that
-project's own rule. Every operation but `split` takes an optional `reason`, one
+project's own rule. An operation that would write a memory of a name that is
+taken is refused, whether another operation of the call, a waiting
+consolidation or a memory of that project has it; for a destination the session
+may write but not read, a taken name is reported to the owner when the move is
+applied instead. Every operation but `split` takes an optional `reason`, one
 line for you to read on the proposal, and `request` says in one line what the
 whole call is for.
 
@@ -19111,6 +19125,15 @@ a split, and `gardener_propose` files it as one operation, `split`: the children
 the shared parent, and where each memory goes. Splitting one project into new
 children creates those projects and a shared parent, so it is planned as a unit
 rather than as a pile of individual moves.
+
+A project is split once. A split that assigned only some of its source's
+memories says how many it left, and the same split filed again, with the same
+children and shared parent, adds the moves that were missing. One with other
+projects is refused, as is a split that was dismissed: the memories can then be
+moved with `reproject`, into projects `project_create` makes. A split is also
+refused when it could not link its projects: a child that is retired, isolated
+or already has another parent, a shared parent that sits under one of the
+children, or a shared slug that is the name of a fenced family.
 
 ## usage_summary
 
@@ -21541,7 +21564,7 @@ Checks stop early if config or the database cannot be loaded at all.
 | `mcp.api_key` | Set, or a warning that `/api/mcp` will reject everything. |
 | `llm` | The provider, or a warning that it cannot embed: its credential is missing, or it is `anthropic`, which has no embeddings API. |
 | `embedder` | Probes the embedder with a real embed call. Unreachable, unconfigured, or provider `anthropic` (no embeddings API) is a warning: recall degrades to FTS. |
-| `retired chat keys` | Only while the config file, or the environment doctor runs in, still sets one of the [retired chat keys](/reference/configuration/#retired-chat-keys): an **info** line naming each and where it is set. Nothing reads them, so remove them. |
+| `retired chat keys` | Only while the config file, or the environment doctor runs in, still sets one of the [retired chat keys](/reference/configuration/#retired-chat-keys): an **info** line naming each and where it is set. Nothing reads them, so remove them, and any heading in the file that leaves with nothing under it: the config does not load with an empty one. |
 | `bind` | Loopback is OK. Non-loopback with TLS is OK with the reminder that the bearer key is still the only authentication; non-loopback *without* TLS is a warning naming what travels in the clear. |
 | `bind.addresses` | Dials the bind and each IPv6 address `serve` listens on beside it, and reads the instance id `/healthz` names at each. One daemon at all of them is OK; another process answering beside it is a **fail** (stop it, and the daemon listens there within 2 seconds), as is one answering there while the daemon is not; nothing answering beside a daemon that answers is a **warn** (it has not listened there yet, and another process can take it: an address that only just appeared is listened on within 2 seconds, one still tentative or dadfailed needs fixing, and a daemon of an earlier release needs a restart). The `server_url.addresses` and passkey rows read the same dial: an address another process answers at is not held, and on a passkey origin a **fail**. No row for a wildcard bind, a bind with nothing beside it, or while nothing answers. |
 | `server_url` | Fetches `/healthz` through the advertised URL. Not answering is **info** (the daemon is often stopped while doctor runs); a `421` is a **fail** naming the Host header it just refused, which means the allowlist and the advertised name disagree. A derived URL says so. A `server_url` that names a user (`https://user:password@host`) is a **warn** instead, and is not fetched: the fetch would send the user and password as Basic auth. Every other row, and serve's log, names the address without its user. |
@@ -23261,9 +23284,10 @@ asked one, are retired:
 A file that still sets them loads as before. The daemon reads none of them, no
 number they hold can stop it, and the environment variables do nothing.
 `seamlessd doctor` names each one it finds, in the file and in its own
-environment, on its `retired chat keys` row, so you can remove them. What else
-the change means for an older install is in
-[Update](/updating/#no-chat-model).
+environment, on its `retired chat keys` row, so you can remove them. Remove a
+heading (`gardener:`, `ollama:`) along with them when nothing is left under it:
+the config does not load with an empty one. What else the change means for an
+older install is in [Update](/updating/#no-chat-model).
 
 `llm.provider: anthropic` still loads too. Anthropic has no embeddings API, so
 it turns embeddings off: recall and search match words only, and the
@@ -29792,7 +29816,8 @@ There are eight today. [Momentum](#momentum) and the Now screen's
 [arcade](#now-arcade) used to be optional features; they are always on now,
 with no switch here. A config file that still names `features.momentum`
 or `features.gamification` loads, the key switches nothing, and
-`seamlessd doctor` names it so you can remove it.
+`seamlessd doctor` names it so you can remove it (and the `features:` heading
+with it when nothing else is under it).
 
 **Research labs & trials** owns the [Labs](#labs) and [Trials](#trials)
 screens, the trials search scope, and the `lab_open`, `trial_record`, and

@@ -448,9 +448,10 @@ asked one, are retired:</p>
 <p>A file that still sets them loads as before. The daemon reads none of them, no
 number they hold can stop it, and the environment variables do nothing.
 <code>seamlessd doctor</code> names each one it finds, in the file and in its own
-environment, on its <code>retired chat keys</code> row, so you can remove them. What else
-the change means for an older install is in
-<a href="../../updating/#no-chat-model">Update</a>.</p>
+environment, on its <code>retired chat keys</code> row, so you can remove them. Remove a
+heading (<code>gardener:</code>, <code>ollama:</code>) along with them when nothing is left under it:
+the config does not load with an empty one. What else the change means for an
+older install is in <a href="../../updating/#no-chat-model">Update</a>.</p>
 <p><code>llm.provider: anthropic</code> still loads too. Anthropic has no embeddings API, so
 it turns embeddings off: recall and search match words only, and the
 gardener's near-duplicate pass has nothing to compare. Doctor's <code>llm</code> row says

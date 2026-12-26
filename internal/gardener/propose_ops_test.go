@@ -155,9 +155,11 @@ var poScenarios = []struct {
 }
 
 // What gardener_request and gardener_split stored from a sentence, ProposeOps
-// files from the operations themselves: the same kinds, the same dedup keys,
-// the same payloads, field for field. So the apply paths, the console and the
-// proposals an earlier release left in a queue all read one shape.
+// files from the operations themselves: the same kinds and the same payloads,
+// field for field. So the apply paths, the console and the proposals an
+// earlier release left in a queue all read one shape. One field differs, a
+// move's dedup key: it names the destination too (ReprojectKey), and what the
+// recorded form of it still blocks is moveLog's to say.
 func TestProposeOps_FilesTheStoredShapes(t *testing.T) {
 	require.Len(t, poScenarios, len(poStored(t)), "every recorded shape has a scenario")
 	for _, tc := range poScenarios {
@@ -167,6 +169,11 @@ func TestProposeOps_FilesTheStoredShapes(t *testing.T) {
 			for _, p := range poStored(t)[tc.name] {
 				byKind[p.Kind]++
 				p.Payload["_kind"] = p.Kind
+				if p.Kind == store.ProposalReproject {
+					id, to := p.Payload["id"].(string), p.Payload["to"].(string)
+					require.Equal(t, "reproject:"+id, p.Payload["key"], "the recorded form")
+					p.Payload["key"] = "reproject:" + id + ":" + to
+				}
 				want[p.Payload["key"].(string)] = p.Payload
 			}
 			require.NotEmpty(t, want)
@@ -351,7 +358,7 @@ func TestProposeOps_SplitNamesWhatItLeftAndResumes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, res.Total, "the setup and one move")
 	require.Len(t, res.Notes, 1)
-	require.Contains(t, res.Notes[0], "ops[0]: 2 of example-app's 3 active memories have no move proposed")
+	require.Contains(t, res.Notes[0], "ops[0]: 2 of example-app's 3 active memories have no move waiting")
 
 	res, err = g.ProposeOps(ctx, OpsInput{Ops: []Op{poSplit()}})
 	require.NoError(t, err)
