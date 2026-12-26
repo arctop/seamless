@@ -418,7 +418,7 @@ func TestDiary_LinkIntegrity(t *testing.T) {
 			}
 			marked := false
 			for _, d := range days {
-				if regexp.MustCompile(`href="/console/memories/` + l.SupersededMemory + `" data-peek>[^<]*</a><span class="badge ?">superseded</span>`).
+				if regexp.MustCompile(`href="/console/memories/` + l.SupersededMemory + `" data-peek>[^<]*</a><span class="kit-chip is-plain is-fill">superseded</span>`).
 					MatchString(d.page) {
 					marked = true
 				}
@@ -986,7 +986,7 @@ func TestDiary_MomentsNameSessionsByWhatTheyWereAbout(t *testing.T) {
 			// The flag's own line: its main line, the session then its verdict
 			// (the same session's commit line names it too, as its recorder).
 			require.Contains(t, moments, `<span class="dy-item-main"><a href="`+f.Session.Href+`" data-peek title="`+
-				html.EscapeString(f.Session.Title)+`">`+html.EscapeString(about)+`</a><span class="badge `)
+				html.EscapeString(f.Session.Title)+`">`+html.EscapeString(about)+`</a><span class="kit-chip is-`)
 			flags++
 		}
 	}

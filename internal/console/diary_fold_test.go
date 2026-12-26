@@ -52,7 +52,7 @@ func TestDiary_TheDayOpensWithTheWork(t *testing.T) {
 		}
 		worked++
 		head, took := strings.Index(main, `<p class="dy-headline">`), strings.Index(main, `<details class="dy-took" id="dy-took">`)
-		cols, work := strings.Index(main, `<div class="dy-cols" data-rows>`), strings.Index(main, `<h2 class="dy-section-h">What was worked on</h2>`)
+		cols, work := strings.Index(main, `<div class="dy-cols" data-rows>`), strings.Index(main, `<header class="kit-head is-inset is-title"><h2>What was worked on</h2></header>`)
 		usage := strings.Index(main, `id="diary-usage"`)
 		require.Positive(t, head, key)
 		require.Greater(t, took, head, "%s: the line of figures follows the headline", key)
