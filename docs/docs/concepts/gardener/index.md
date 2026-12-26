@@ -64,19 +64,16 @@ every decision is yours:
   process on the peer_auth socket and one from a paired device. Your browser,
   your own terminal and the bearer key keep working.
 
-Filing operations (`gardener_propose`), asking in words (`gardener_request`),
-planning a split (`gardener_split`) and
-**Run a pass now** stay open: they only propose, apart from the kinds you name
-for automatic apply (below), which any pass applies by itself. The switch stops an
-agent's ordinary calls; it is not a wall against an agent set on getting in,
-since whoever holds the bearer key passes. A restricted account is refused
-either way.
+Filing operations (`gardener_propose`) and **Run a pass now** stay open: they
+only propose, apart from the kinds you name for automatic apply (below), which
+any pass applies by itself. The switch stops an agent's ordinary calls; it is
+not a wall against an agent set on getting in, since whoever holds the bearer
+key passes. A restricted account is refused either way.
 
 ### Apply automatically
 
 `gardener.auto_apply` is empty by default. It may name only these four kinds,
-each reversible from the console, built without an LLM, and only adding or
-retagging:
+each reversible from the console and only adding or retagging:
 
 | Kind | Applying it | Undo |
 |---|---|---|
@@ -192,7 +189,7 @@ Four more proposal types come from an action rather than the timer:
   project-local choice or layout fact belongs under convention.
 - **split** - one project divided into new child projects. This creates projects
   and a shared parent, so it is planned as a unit, not as a pile of moves. That
-  is why it is a separate tool (`gardener_split`) and not just a reproject to a
+  is why it is an operation of its own (`split`) and not just a reproject to a
   name that does not exist yet.
 - **relocate** - filed when a project is tightened to confidential or sealed
   (see [Project isolation](https://thereisnospoon.org/docs/concepts/project-isolation/)). Raising a fence does
@@ -231,13 +228,16 @@ done, headerless, or unparseable is proposed for archiving once it has sat
 unchanged for `gardener.stale_stage_days`. Both passes respect `[[links]]`: a
 memory another body points at is not proposed.
 
-## Filing a cleanup as exact operations
+## Asking for a cleanup
+
+Ask your agent, in your own words: "fold the two console theme memories
+together". It reads the memories, decides what should change, and files exactly
+that:
 
 ```text
 gardener_propose ops=[{"op": "merge", "keep": "console-theme", "drop": "console-theme-old"}]
 ```
 
-An agent that has read the memories can say exactly what should change.
 `gardener_propose` takes a list of operations - merge, archive, reproject,
 rekind, consolidate, split - checks every one, and files them as the same
 reviewable proposals the timed passes raise, each naming the session that filed
@@ -248,16 +248,6 @@ you already decided, is skipped. What comes back is still a proposal: nothing
 changes until it is applied. The [tool
 reference](https://thereisnospoon.org/docs/reference/mcp/lab-gardener-usage/#gardener_propose) lists what each
 operation takes.
-
-## Asking for it in words
-
-```text
-gardener_request "fold the two console theme memories together"
-```
-
-`gardener_request` takes natural language and turns it into the same reviewable
-proposals as the timed passes. It is a way to *aim* the gardener, not a way to
-bypass the review step - what comes back is still a proposal.
 
 ## Where you review
 

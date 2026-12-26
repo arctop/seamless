@@ -25,8 +25,8 @@ import "github.com/mark3labs/mcp-go/mcp"
 // same state).
 //
 // Open-world is false everywhere but capture_url, the only tool whose domain is
-// the internet. An LLM call behind recall or the gardener is an implementation
-// detail over a local corpus, not an unbounded domain.
+// the internet. The embedding call behind recall and memory_write is an
+// implementation detail over a local corpus, not an unbounded domain.
 //
 // These are functions rather than package-level vars so each tool gets its own
 // *bool set; a shared annotation would hand every tool pointers into the same

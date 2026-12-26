@@ -260,7 +260,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#propose-only-unless-you-opt-in">Propose-only, unless you opt in</a></li><li class="lvl-3"><a href="#agents-may-apply-proposals">Agents may apply proposals</a></li><li class="lvl-3"><a href="#apply-automatically">Apply automatically</a></li><li class="lvl-2"><a href="#what-it-looks-for">What it looks for</a></li><li class="lvl-2"><a href="#constraints-and-stages-are-exempt-from-staleness">Constraints and stages are exempt from staleness</a></li><li class="lvl-2"><a href="#filing-a-cleanup-as-exact-operations">Filing a cleanup as exact operations</a></li><li class="lvl-2"><a href="#asking-for-it-in-words">Asking for it in words</a></li><li class="lvl-2"><a href="#where-you-review">Where you review</a></li><li class="lvl-2"><a href="#who-decided">Who decided</a></li><li class="lvl-2"><a href="#saying-no-twice">Saying no, twice</a></li><li class="lvl-2"><a href="#when-it-runs">When it runs</a></li>
+      <li class="lvl-2"><a href="#propose-only-unless-you-opt-in">Propose-only, unless you opt in</a></li><li class="lvl-3"><a href="#agents-may-apply-proposals">Agents may apply proposals</a></li><li class="lvl-3"><a href="#apply-automatically">Apply automatically</a></li><li class="lvl-2"><a href="#what-it-looks-for">What it looks for</a></li><li class="lvl-2"><a href="#constraints-and-stages-are-exempt-from-staleness">Constraints and stages are exempt from staleness</a></li><li class="lvl-2"><a href="#asking-for-a-cleanup">Asking for a cleanup</a></li><li class="lvl-2"><a href="#where-you-review">Where you review</a></li><li class="lvl-2"><a href="#who-decided">Who decided</a></li><li class="lvl-2"><a href="#saying-no-twice">Saying no, twice</a></li><li class="lvl-2"><a href="#when-it-runs">When it runs</a></li>
     </ul>
   </details>
   <p>The Seamless gardener is the background pass that keeps an agent-written memory
@@ -314,17 +314,14 @@ undo, dismissing a group, applying a plan) refuse a request from an agent's
 process on the peer_auth socket and one from a paired device. Your browser,
 your own terminal and the bearer key keep working.</li>
 </ul>
-<p>Filing operations (<code>gardener_propose</code>), asking in words (<code>gardener_request</code>),
-planning a split (<code>gardener_split</code>) and
-<strong>Run a pass now</strong> stay open: they only propose, apart from the kinds you name
-for automatic apply (below), which any pass applies by itself. The switch stops an
-agent's ordinary calls; it is not a wall against an agent set on getting in,
-since whoever holds the bearer key passes. A restricted account is refused
-either way.</p>
+<p>Filing operations (<code>gardener_propose</code>) and <strong>Run a pass now</strong> stay open: they
+only propose, apart from the kinds you name for automatic apply (below), which
+any pass applies by itself. The switch stops an agent's ordinary calls; it is
+not a wall against an agent set on getting in, since whoever holds the bearer
+key passes. A restricted account is refused either way.</p>
 <h3 id="apply-automatically">Apply automatically</h3>
 <p><code>gardener.auto_apply</code> is empty by default. It may name only these four kinds,
-each reversible from the console, built without an LLM, and only adding or
-retagging:</p>
+each reversible from the console and only adding or retagging:</p>
 <div class="table-wrap">
 <table>
 <thead>
@@ -510,7 +507,7 @@ convention: a systemic rule any agent must follow stays a constraint, while a
 project-local choice or layout fact belongs under convention.</li>
 <li><strong>split</strong> - one project divided into new child projects. This creates projects
 and a shared parent, so it is planned as a unit, not as a pile of moves. That
-is why it is a separate tool (<code>gardener_split</code>) and not just a reproject to a
+is why it is an operation of its own (<code>split</code>) and not just a reproject to a
 name that does not exist yet.</li>
 <li><strong>relocate</strong> - filed when a project is tightened to confidential or sealed
 (see <a href="../../concepts/project-isolation/">Project isolation</a>). Raising a fence does
@@ -544,11 +541,13 @@ never goes quiet. The stale-stage pass keys off the <em>update</em> time and the
 done, headerless, or unparseable is proposed for archiving once it has sat
 unchanged for <code>gardener.stale_stage_days</code>. Both passes respect <code>[[links]]</code>: a
 memory another body points at is not proposed.</p>
-<h2 id="filing-a-cleanup-as-exact-operations">Filing a cleanup as exact operations</h2>
+<h2 id="asking-for-a-cleanup">Asking for a cleanup</h2>
+<p>Ask your agent, in your own words: &quot;fold the two console theme memories
+together&quot;. It reads the memories, decides what should change, and files exactly
+that:</p>
 <div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">gardener_propose ops=[{&#34;op&#34;: &#34;merge&#34;, &#34;keep&#34;: &#34;console-theme&#34;, &#34;drop&#34;: &#34;console-theme-old&#34;}]
 </span></span></code></pre></div>
-<p>An agent that has read the memories can say exactly what should change.
-<code>gardener_propose</code> takes a list of operations - merge, archive, reproject,
+<p><code>gardener_propose</code> takes a list of operations - merge, archive, reproject,
 rekind, consolidate, split - checks every one, and files them as the same
 reviewable proposals the timed passes raise, each naming the session that filed
 it. It calls no model, so it works with no provider configured. One operation
@@ -558,12 +557,6 @@ you already decided, is skipped. What comes back is still a proposal: nothing
 changes until it is applied. The <a href="../../reference/mcp/lab-gardener-usage/#gardener_propose">tool
 reference</a> lists what each
 operation takes.</p>
-<h2 id="asking-for-it-in-words">Asking for it in words</h2>
-<div class="code-block" data-lang="text"><pre class="chroma"><code><span class="line"><span class="cl">gardener_request &#34;fold the two console theme memories together&#34;
-</span></span></code></pre></div>
-<p><code>gardener_request</code> takes natural language and turns it into the same reviewable
-proposals as the timed passes. It is a way to <em>aim</em> the gardener, not a way to
-bypass the review step - what comes back is still a proposal.</p>
 <h2 id="where-you-review">Where you review</h2>
 <ul>
 <li><strong>The console</strong> - <code>/console/gardener</code> is an inbox: one line per proposal in
@@ -686,7 +679,7 @@ is refused while one runs.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#propose-only-unless-you-opt-in">Propose-only, unless you opt in</a></li><li class="lvl-3"><a href="#agents-may-apply-proposals">Agents may apply proposals</a></li><li class="lvl-3"><a href="#apply-automatically">Apply automatically</a></li><li class="lvl-2"><a href="#what-it-looks-for">What it looks for</a></li><li class="lvl-2"><a href="#constraints-and-stages-are-exempt-from-staleness">Constraints and stages are exempt from staleness</a></li><li class="lvl-2"><a href="#filing-a-cleanup-as-exact-operations">Filing a cleanup as exact operations</a></li><li class="lvl-2"><a href="#asking-for-it-in-words">Asking for it in words</a></li><li class="lvl-2"><a href="#where-you-review">Where you review</a></li><li class="lvl-2"><a href="#who-decided">Who decided</a></li><li class="lvl-2"><a href="#saying-no-twice">Saying no, twice</a></li><li class="lvl-2"><a href="#when-it-runs">When it runs</a></li>
+      <li class="lvl-2"><a href="#propose-only-unless-you-opt-in">Propose-only, unless you opt in</a></li><li class="lvl-3"><a href="#agents-may-apply-proposals">Agents may apply proposals</a></li><li class="lvl-3"><a href="#apply-automatically">Apply automatically</a></li><li class="lvl-2"><a href="#what-it-looks-for">What it looks for</a></li><li class="lvl-2"><a href="#constraints-and-stages-are-exempt-from-staleness">Constraints and stages are exempt from staleness</a></li><li class="lvl-2"><a href="#asking-for-a-cleanup">Asking for a cleanup</a></li><li class="lvl-2"><a href="#where-you-review">Where you review</a></li><li class="lvl-2"><a href="#who-decided">Who decided</a></li><li class="lvl-2"><a href="#saying-no-twice">Saying no, twice</a></li><li class="lvl-2"><a href="#when-it-runs">When it runs</a></li>
     </ul>
   </aside>
   

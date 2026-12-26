@@ -128,10 +128,10 @@ All three are covered in [Recall](/concepts/recall/) and
   every caller presents one static key; a Server's paired computers hold
   credentials of their own, a peer_auth daemon names each caller by its uid
   instead of a key, and the console can sign in with a passkey
-  ([Security and privacy](/concepts/security/)). Apart from the LLM provider
-  you configure, the only requests Seamless makes unprompted are the anonymous
-  [update check](/updating/#automatic-update-checks) against GitHub's release
-  list and, on an install the installer made, the downloads that
+  ([Security and privacy](/concepts/security/)). Apart from the embeddings
+  provider you configure, the only requests Seamless makes unprompted are the
+  anonymous [update check](/updating/#automatic-update-checks) against GitHub's
+  release list and, on an install the installer made, the downloads that
   [install a newer release by itself](/updating/#automatic-updates).
   `update.check: false` turns both off.
 - **Not autonomous.** The gardener proposes; you decide. Nothing rewrites your

@@ -48,24 +48,40 @@ Every project starts `open`, and the five layers below start off.
 ## What leaves your computer {#outbound}
 
 Seamless sends no usage data. On its own it makes one kind of request: a
-release build asks GitHub's release list for new versions every six hours,
-anonymously, and an install the installer made downloads the updates it
-installs. `update.check: false` turns all of that off.
+release build asks GitHub's release list for new versions every six hours. The
+request is anonymous: it carries no version, token, host or install id. An
+install the installer made then downloads the updates it installs, also from
+GitHub. `update.check: false` turns all of that off.
 
 Everything else is something you set up or an agent asked for:
 
-- **A model provider, once you add its key.** With OpenAI or Anthropic
-  configured, the text of every memory and note is sent to the provider to be
-  embedded, from every project, fenced and locked ones included, and so is
-  each recall query. The gardener's monthly digests send a project's session
-  findings to the chat model, and `gardener_request` and `gardener_split` call
-  it when an agent invokes them. [Ollama](https://thereisnospoon.org/docs/reference/configuration/) keeps all
-  of it on your computer. With no provider, recall runs on full-text search
-  alone.
+- **An embeddings provider, once you set one up.** Seamless calls one kind of
+  model, an embedding model, which turns text into numbers for search by
+  meaning. It runs no chat model. With an OpenAI key set, this is what goes to
+  OpenAI, or to the server `llm.openai.base_url` names:
+  - the name, description and body of each memory and note, when it is
+    written, changed or re-embedded, up to its first 8,000 characters. This
+    covers every project, fenced and locked ones included;
+  - what is searched for: each `recall` query, each search on the console's
+    Search page, and the title of a plan Claude Code saves in plan mode;
+  - the name and description of each new memory, to look for one that already
+    says it. With [write screening](#screening) on, this happens before the
+    write is screened;
+  - one fixed test phrase, each time `seamlessd doctor` runs.
+
+  Session findings, tasks and events are never sent. [Ollama](https://thereisnospoon.org/docs/reference/configuration/)
+  gets the same texts and keeps them on your computer, unless
+  `llm.ollama.base_url` names another one. With no provider, or with embeddings
+  switched off on the console, nothing is sent and search is by words alone.
 - **`capture_url`** fetches only the URLs an agent asks for, on ports 80 and
-  443, and refuses private, loopback and link-local addresses.
-- **Your own computers.** A networked Client talks to your Server.
-- **The Touch ID approver**, if you choose to download it.
+  443 unless `capture.allowed_ports` says otherwise, and refuses private,
+  loopback and link-local addresses.
+- **Your own computers.** A networked Client talks to your Server. A Client
+  that follows its Server's release, and a relay that updates itself, download
+  that release from GitHub. Setting up a Server under its Tailscale name asks
+  Tailscale for the certificate.
+- **The Touch ID approver**, if you choose to install it: the app comes from
+  GitHub, and so do its updates.
 
 The console adds nothing to this list. The daemon serves it whole: its pages,
 stylesheet, scripts and typefaces name no other host, and an image in text an
@@ -73,7 +89,8 @@ agent wrote is shown as a link, fetched only if you click it.
 
 Two things are outside Seamless's reach: what it puts in an agent's context
 travels to that agent's model provider with the rest of the conversation, and
-the agent's own client keeps its transcripts.
+the agent's own client keeps its transcripts. Where text needs judgment - a
+summary, a cleanup of old memories - that agent does the work, not Seamless.
 
 ## The five layers {#layers}
 
@@ -229,8 +246,8 @@ default.
   into a file, a commit or a pull request.
 - **Hooks fail open.** A daemon that is down never blocks an agent, so a
   session can start without its briefing.
-- **Your model provider.** Text you send for embeddings goes to the provider
-  you configure ([above](#outbound)).
+- **Your embeddings provider.** Text sent to be embedded is in the hands of
+  the provider you configure ([above](#outbound)).
 - **Windows** has no `peer_auth`, relay or Server role.
 
 ## Choosing a setup {#choosing}

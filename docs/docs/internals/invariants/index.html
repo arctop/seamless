@@ -546,8 +546,8 @@ that says it is broken.</p>
 <code>ErrUnavailable</code>; that is precisely the reclassification the taxonomy exists to
 prevent.</p>
 <h3 id="why-base-url-is-validated-at-construction">Why <code>base_url</code> is validated at construction</h3>
-<p><code>NewEmbedder</code> and <code>NewChatClient</code> are the single construction points, and both
-validate <code>base_url</code> there, because <code>url.Parse</code> accepts a bare host:
+<p><code>NewEmbedder</code> is the single construction point, and it validates <code>base_url</code>
+there, because <code>url.Parse</code> accepts a bare host:
 <code>&quot;api.openai.com/v1&quot;</code> parses fine, builds a perfectly valid request, and only
 fails inside <code>Do</code> as an opaque transport error - indistinguishable from an
 outage.</p>

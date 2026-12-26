@@ -60,7 +60,7 @@ func TestAaGardenerAutoApply_RefusedAtLoad(t *testing.T) {
 	_, err := LoadFrom(writeConfig(t, "gardener:\n  auto_apply: [memory_wanted, merge]\n"))
 	require.Error(t, err)
 	require.Contains(t, err.Error(), `gardener.auto_apply: "merge" cannot be applied automatically`)
-	require.Contains(t, err.Error(), "reversible, need no LLM and only add or retag")
+	require.Contains(t, err.Error(), "reversible and only add or retag")
 	require.Contains(t, err.Error(), "valid values are abandon_plan, memory_wanted, tool_error, ship_plan")
 
 	t.Setenv("SEAMLESS_GARDENER_AUTO_APPLY", "consolidate")

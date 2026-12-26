@@ -259,7 +259,7 @@ var c=q.get("client")||localStorage.getItem("clients")||"";var cs=c.split(",").f
   
   <details class="toc-inline"><summary>On this page</summary>
     <ul>
-      <li class="lvl-2"><a href="#update">Update</a></li><li class="lvl-3"><a href="#automatic-update-checks">Automatic update checks</a></li><li class="lvl-2"><a href="#automatic-updates">Automatic updates</a></li><li class="lvl-3"><a href="#who-updates-itself">Who updates itself</a></li><li class="lvl-3"><a href="#when-it-installs">When it installs</a></li><li class="lvl-3"><a href="#during-an-update">What happens during an update</a></li><li class="lvl-3"><a href="#when-an-update-fails">When an update fails</a></li><li class="lvl-3"><a href="#owner-signed-releases">Owner-signed releases</a></li><li class="lvl-3"><a href="#going-back">Going back to an older release</a></li><li class="lvl-3"><a href="#update-now">Update now</a></li><li class="lvl-3"><a href="#turning-automatic-updates-off">Turning automatic updates off</a></li><li class="lvl-3"><a href="#client-computers">Client computers</a></li><li class="lvl-3"><a href="#seam-or-relay-behind">A seam or relay behind the daemon</a></li><li class="lvl-3"><a href="#codex-hooks-after-an-update">Codex hooks after an update</a></li><li class="lvl-3"><a href="#macos-background-items">macOS: the background-items notice</a></li><li class="lvl-2"><a href="#uninstall">Uninstall</a></li><li class="lvl-2"><a href="#add-or-remove-one-client">Add or remove one client</a></li>
+      <li class="lvl-2"><a href="#update">Update</a></li><li class="lvl-3"><a href="#automatic-update-checks">Automatic update checks</a></li><li class="lvl-2"><a href="#automatic-updates">Automatic updates</a></li><li class="lvl-3"><a href="#who-updates-itself">Who updates itself</a></li><li class="lvl-3"><a href="#when-it-installs">When it installs</a></li><li class="lvl-3"><a href="#during-an-update">What happens during an update</a></li><li class="lvl-3"><a href="#when-an-update-fails">When an update fails</a></li><li class="lvl-3"><a href="#owner-signed-releases">Owner-signed releases</a></li><li class="lvl-3"><a href="#going-back">Going back to an older release</a></li><li class="lvl-3"><a href="#update-now">Update now</a></li><li class="lvl-3"><a href="#turning-automatic-updates-off">Turning automatic updates off</a></li><li class="lvl-3"><a href="#client-computers">Client computers</a></li><li class="lvl-3"><a href="#seam-or-relay-behind">A seam or relay behind the daemon</a></li><li class="lvl-3"><a href="#no-chat-model">The chat model is gone</a></li><li class="lvl-3"><a href="#codex-hooks-after-an-update">Codex hooks after an update</a></li><li class="lvl-3"><a href="#macos-background-items">macOS: the background-items notice</a></li><li class="lvl-2"><a href="#uninstall">Uninstall</a></li><li class="lvl-2"><a href="#add-or-remove-one-client">Add or remove one client</a></li>
     </ul>
   </details>
   <p>The install is one command, and so is everything after it. <code>seamlessd</code>
@@ -826,6 +826,33 @@ gets the same lines, above the lock's own words. The server's console marks the 
 computers on its <a href="../guides/network-install/#devices">Devices page</a>, and a
 client's <code>seamlessd doctor</code> compares its own builds with the server's
 (<code>client.version</code>).</p>
+<h3 id="no-chat-model">The chat model is gone</h3>
+<p>Releases up to v0.13.1 could ask a chat model for three things: a monthly
+digest of a project's sessions, a cleanup or a split asked for in words, and a
+drafted tool-time rule. Later releases ask none. Seamless calls an embeddings
+model when you set a provider, and no other model. The update needs nothing
+from you:</p>
+<ul>
+<li><strong>Your config file loads as it is.</strong> The chat keys in it do nothing, and
+neither do their environment variables. <code>seamlessd doctor</code> names the ones it
+finds, and <a href="../reference/configuration/#retired-chat-keys">the configuration reference</a>
+lists them all.</li>
+<li><strong>An Anthropic key is not used.</strong> <code>SEAMLESS_ANTHROPIC_API_KEY</code> is one of the
+retired variables. The daemon never read a plain <code>ANTHROPIC_API_KEY</code>, so one
+you set for another program changes nothing here. <code>llm.provider: anthropic</code>
+still loads and means no embeddings: set <code>openai</code> or <code>ollama</code> to have them.</li>
+<li><strong>An OpenAI key now means embeddings only</strong>
+(<a href="../concepts/security/#outbound">what is sent</a>).</li>
+<li><strong><code>gardener_request</code> and <code>gardener_split</code> are gone.</strong> An agent files the same
+cleanup or split as exact operations with
+<a href="../concepts/gardener/#asking-for-a-cleanup"><code>gardener_propose</code></a>. A session that
+was open across the update is told &quot;not found&quot; if it calls either.</li>
+<li><strong>What was already filed stays yours to decide.</strong> A waiting digest or drafted
+rule can still be applied, dismissed and undone, and the digest notes you kept
+are ordinary notes.</li>
+</ul>
+<p>On a client computer, <code>seam doctor</code> reports a tool-count mismatch until that
+computer <a href="#client-computers">runs its server's release</a>.</p>
 <h3 id="codex-hooks-after-an-update">Codex hooks after an update</h3>
 <p>Codex skips a hook whose definition changed until you approve it again. When an
 update changes Codex's <code>hooks.json</code> (<code>$CODEX_HOME/hooks.json</code>, else
@@ -918,7 +945,7 @@ uninstall - the service and binaries come out regardless.</p>
   <aside class="docs-toc" aria-label="On this page">
     <p class="toc-head">On this page</p>
     <ul>
-      <li class="lvl-2"><a href="#update">Update</a></li><li class="lvl-3"><a href="#automatic-update-checks">Automatic update checks</a></li><li class="lvl-2"><a href="#automatic-updates">Automatic updates</a></li><li class="lvl-3"><a href="#who-updates-itself">Who updates itself</a></li><li class="lvl-3"><a href="#when-it-installs">When it installs</a></li><li class="lvl-3"><a href="#during-an-update">What happens during an update</a></li><li class="lvl-3"><a href="#when-an-update-fails">When an update fails</a></li><li class="lvl-3"><a href="#owner-signed-releases">Owner-signed releases</a></li><li class="lvl-3"><a href="#going-back">Going back to an older release</a></li><li class="lvl-3"><a href="#update-now">Update now</a></li><li class="lvl-3"><a href="#turning-automatic-updates-off">Turning automatic updates off</a></li><li class="lvl-3"><a href="#client-computers">Client computers</a></li><li class="lvl-3"><a href="#seam-or-relay-behind">A seam or relay behind the daemon</a></li><li class="lvl-3"><a href="#codex-hooks-after-an-update">Codex hooks after an update</a></li><li class="lvl-3"><a href="#macos-background-items">macOS: the background-items notice</a></li><li class="lvl-2"><a href="#uninstall">Uninstall</a></li><li class="lvl-2"><a href="#add-or-remove-one-client">Add or remove one client</a></li>
+      <li class="lvl-2"><a href="#update">Update</a></li><li class="lvl-3"><a href="#automatic-update-checks">Automatic update checks</a></li><li class="lvl-2"><a href="#automatic-updates">Automatic updates</a></li><li class="lvl-3"><a href="#who-updates-itself">Who updates itself</a></li><li class="lvl-3"><a href="#when-it-installs">When it installs</a></li><li class="lvl-3"><a href="#during-an-update">What happens during an update</a></li><li class="lvl-3"><a href="#when-an-update-fails">When an update fails</a></li><li class="lvl-3"><a href="#owner-signed-releases">Owner-signed releases</a></li><li class="lvl-3"><a href="#going-back">Going back to an older release</a></li><li class="lvl-3"><a href="#update-now">Update now</a></li><li class="lvl-3"><a href="#turning-automatic-updates-off">Turning automatic updates off</a></li><li class="lvl-3"><a href="#client-computers">Client computers</a></li><li class="lvl-3"><a href="#seam-or-relay-behind">A seam or relay behind the daemon</a></li><li class="lvl-3"><a href="#no-chat-model">The chat model is gone</a></li><li class="lvl-3"><a href="#codex-hooks-after-an-update">Codex hooks after an update</a></li><li class="lvl-3"><a href="#macos-background-items">macOS: the background-items notice</a></li><li class="lvl-2"><a href="#uninstall">Uninstall</a></li><li class="lvl-2"><a href="#add-or-remove-one-client">Add or remove one client</a></li>
     </ul>
   </aside>
   

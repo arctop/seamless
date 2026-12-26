@@ -786,9 +786,9 @@ func (s *Service) systemData(ctx context.Context, now time.Time) systemData {
 
 	emb := s.cfg.Embedding
 	provider := systemPart{
-		ID: "provider", Label: "LLM provider", Ring: ringSky, State: partOff,
+		ID: "provider", Label: "Embeddings provider", Ring: ringSky, State: partOff,
 		Role:  "Where vectors come from.",
-		What:  "The model provider Seamless calls for embeddings, and for nothing else. Memory and note text goes out to be embedded; nothing else leaves this machine through it.",
+		What:  "The model provider Seamless calls for embeddings, and for nothing else. The text of memories and notes, and what is searched for, goes out to be embedded; nothing else of yours does.",
 		Hero:  systemStat{Value: "None", Label: "no provider is in use"},
 		Talks: []string{"embeddings"},
 	}

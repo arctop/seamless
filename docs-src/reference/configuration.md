@@ -181,7 +181,9 @@ asked one, are retired:
 A file that still sets them loads as before. The daemon reads none of them, no
 number they hold can stop it, and the environment variables do nothing.
 `seamlessd doctor` names each one it finds, in the file and in its own
-environment, on its `retired chat keys` row, so you can remove them.
+environment, on its `retired chat keys` row, so you can remove them. What else
+the change means for an older install is in
+[Update](/updating/#no-chat-model).
 
 `llm.provider: anthropic` still loads too. Anthropic has no embeddings API, so
 it turns embeddings off: recall and search match words only, and the

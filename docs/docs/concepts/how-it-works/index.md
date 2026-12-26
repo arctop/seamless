@@ -108,10 +108,10 @@ All three are covered in [Recall](https://thereisnospoon.org/docs/concepts/recal
   every caller presents one static key; a Server's paired computers hold
   credentials of their own, a peer_auth daemon names each caller by its uid
   instead of a key, and the console can sign in with a passkey
-  ([Security and privacy](https://thereisnospoon.org/docs/concepts/security/)). Apart from the LLM provider
-  you configure, the only requests Seamless makes unprompted are the anonymous
-  [update check](https://thereisnospoon.org/docs/updating/#automatic-update-checks) against GitHub's release
-  list and, on an install the installer made, the downloads that
+  ([Security and privacy](https://thereisnospoon.org/docs/concepts/security/)). Apart from the embeddings
+  provider you configure, the only requests Seamless makes unprompted are the
+  anonymous [update check](https://thereisnospoon.org/docs/updating/#automatic-update-checks) against GitHub's
+  release list and, on an install the installer made, the downloads that
   [install a newer release by itself](https://thereisnospoon.org/docs/updating/#automatic-updates).
   `update.check: false` turns both off.
 - **Not autonomous.** The gardener proposes; you decide. Nothing rewrites your

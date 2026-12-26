@@ -2927,18 +2927,17 @@ and its going-stale card, at Advanced.
 The review queue. Each pending proposal renders as a card showing exactly what it
 would do - the memory to archive and why (whether staleness, a dead stage, or
 dead weight flagged it), the pair to merge with their similarity score, the
-digest or consolidated memory with its body rendered, the reproject's source and
+consolidated memory with its body rendered, the reproject's source and
 destination, the rekind's from and to kinds, the split's children and shared
 parent, and the **knowledge gap**
 card with the queries agents kept searching for in vain - applying that one
-opens a task; nothing is written until someone writes the memory. A
-**tool-time rule** card (only while
-[tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) are on, under Errors &
-gaps) shows the memory agents' mishap reports keep naming, the trigger
-pattern the chat model drafted and what it catches, how often the memory was
-named and reached an agent in the window, the reports, and each command they quote
-with whether the pattern matches it; applying adds the trigger with mode
-`warn`, and Undo removes it.
+opens a task; nothing is written until someone writes the memory. Two cards
+come only from an older release, for no pass files their kind any more: a
+**digest**, with the note it would write, and a **tool-time rule** (under
+Errors & gaps), with the memory, the trigger it would add and the reports
+behind it. Applying a rule needs
+[tool-time rules](https://thereisnospoon.org/docs/reference/hooks/#tool-time-rules) on and adds the trigger
+with mode `warn`; Undo removes it.
 
 Split batches are grouped by plan and reviewed together, setup card first, with
 **Apply whole plan** and **Dismiss all N**.
@@ -2949,18 +2948,18 @@ Settings switch's own words, or **Some apply automatically**) and which kinds
 apply automatically, with a link to **Settings ›
 Gardener**; the queue
 follows, as a rail of proposals beside the reader. The head counts the whole
-queue (pending, asked by you, background) whatever the filters show, and the
+queue (pending, filed by agents, background) whatever the filters show, and the
 reader's decision bar (Dismiss, Hide forever, Apply) stays at the foot of the
 window while the evidence scrolls. From the Standard level,
 **Type** (All, Split plans, Errors & gaps, Memory cleanup, Plan settlements,
-Task cleanup, Digests: `?group=`) and **Source** (All, Asked by you, Background: `?src=`)
-narrow the rail. The
+Task cleanup, and Digests while one waits: `?group=`) and **Source** (All,
+Filed by agents, Background: `?src=`) narrow the rail. The
 reader says why each proposal was raised in a plain sentence. A merge shows
 both memories side by side - each body, when it last changed, when it was
 last delivered and how often - and **Swap** keeps the other one instead; an
 archive shows the memory's body, who wrote it, when it last changed and when
 it was last delivered. A memory the request may not read is not shown. A rail
-row says **asked by you** or **background**. Each rail section offers
+row says **filed by an agent** or **background**. Each rail section offers
 **Dismiss all N** and, when every proposal in it can be undone and none asks
 to be read first, **Apply all N**. Both ask in the page. Apply all takes
 exactly the rows shown, so a proposal raised after the page rendered is never
@@ -2978,10 +2977,10 @@ below it, so each appears once.
 
 A status line under the head says what the background passes are doing: when
 the last pass ran and when the next one is due, each check a pass skips and why
-(dedup with no embeddings, a pass the config turns off), and any check that failed. The mishap-trigger check
-exists only while tool-time rules are on, so with them off it is neither run
-nor listed. An empty queue reads "Nothing to review: the garden is tidy" only
-after a pass that ran every check; otherwise it says what did not run. **Run a
+(dedup with no embeddings, a pass the config turns off), and any check that
+failed. While tool-time rules are on, a line below it names the memories that
+mishap reports keep naming and that have no rule. An empty queue reads "Nothing
+to review: the garden is tidy" only after a pass that ran every check; otherwise it says what did not run. **Run a
 pass now** starts the passes without waiting for the next one; it is refused
 while a pass runs. With `gardener.enabled: false` the line reads "Suggestions
 are off", no pass is offered, and the upkeep the same schedule carries (idle
@@ -3123,7 +3122,8 @@ sessions, labs, approvals, write screening, updates, commit records, the
 metadata feed, URL capture, the gardener, lifecycle), the **core** that keeps
 knowledge on disk (the database, the file watcher, memory and note files,
 embeddings, the search index, backups, the event log), and
-the **outside** services it calls (the LLM provider, GitHub releases).
+the **outside** services it calls (the embeddings provider, and
+GitHub releases).
 
 - **State is the server's.** Each part is running, quiet (on, with nothing in
   the event log for the last 15 minutes), needs attention, or off. The header

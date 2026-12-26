@@ -4030,18 +4030,17 @@ and its going-stale card, at Advanced.</p>
 <p>The review queue. Each pending proposal renders as a card showing exactly what it
 would do - the memory to archive and why (whether staleness, a dead stage, or
 dead weight flagged it), the pair to merge with their similarity score, the
-digest or consolidated memory with its body rendered, the reproject's source and
+consolidated memory with its body rendered, the reproject's source and
 destination, the rekind's from and to kinds, the split's children and shared
 parent, and the <strong>knowledge gap</strong>
 card with the queries agents kept searching for in vain - applying that one
-opens a task; nothing is written until someone writes the memory. A
-<strong>tool-time rule</strong> card (only while
-<a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> are on, under Errors &amp;
-gaps) shows the memory agents' mishap reports keep naming, the trigger
-pattern the chat model drafted and what it catches, how often the memory was
-named and reached an agent in the window, the reports, and each command they quote
-with whether the pattern matches it; applying adds the trigger with mode
-<code>warn</code>, and Undo removes it.</p>
+opens a task; nothing is written until someone writes the memory. Two cards
+come only from an older release, for no pass files their kind any more: a
+<strong>digest</strong>, with the note it would write, and a <strong>tool-time rule</strong> (under
+Errors &amp; gaps), with the memory, the trigger it would add and the reports
+behind it. Applying a rule needs
+<a href="../../reference/hooks/#tool-time-rules">tool-time rules</a> on and adds the trigger
+with mode <code>warn</code>; Undo removes it.</p>
 <p>Split batches are grouped by plan and reviewed together, setup card first, with
 <strong>Apply whole plan</strong> and <strong>Dismiss all N</strong>.</p>
 <p>Under the head and its status line (below), one line says who may apply a
@@ -4050,18 +4049,18 @@ Settings switch's own words, or <strong>Some apply automatically</strong>) and w
 apply automatically, with a link to <strong>Settings ›
 Gardener</strong>; the queue
 follows, as a rail of proposals beside the reader. The head counts the whole
-queue (pending, asked by you, background) whatever the filters show, and the
+queue (pending, filed by agents, background) whatever the filters show, and the
 reader's decision bar (Dismiss, Hide forever, Apply) stays at the foot of the
 window while the evidence scrolls. From the Standard level,
 <strong>Type</strong> (All, Split plans, Errors &amp; gaps, Memory cleanup, Plan settlements,
-Task cleanup, Digests: <code>?group=</code>) and <strong>Source</strong> (All, Asked by you, Background: <code>?src=</code>)
-narrow the rail. The
+Task cleanup, and Digests while one waits: <code>?group=</code>) and <strong>Source</strong> (All,
+Filed by agents, Background: <code>?src=</code>) narrow the rail. The
 reader says why each proposal was raised in a plain sentence. A merge shows
 both memories side by side - each body, when it last changed, when it was
 last delivered and how often - and <strong>Swap</strong> keeps the other one instead; an
 archive shows the memory's body, who wrote it, when it last changed and when
 it was last delivered. A memory the request may not read is not shown. A rail
-row says <strong>asked by you</strong> or <strong>background</strong>. Each rail section offers
+row says <strong>filed by an agent</strong> or <strong>background</strong>. Each rail section offers
 <strong>Dismiss all N</strong> and, when every proposal in it can be undone and none asks
 to be read first, <strong>Apply all N</strong>. Both ask in the page. Apply all takes
 exactly the rows shown, so a proposal raised after the page rendered is never
@@ -4077,10 +4076,10 @@ automatic apply applied that is still applied, uncapped, each with its Undo
 below it, so each appears once.</p>
 <p>A status line under the head says what the background passes are doing: when
 the last pass ran and when the next one is due, each check a pass skips and why
-(dedup with no embeddings, a pass the config turns off), and any check that failed. The mishap-trigger check
-exists only while tool-time rules are on, so with them off it is neither run
-nor listed. An empty queue reads &quot;Nothing to review: the garden is tidy&quot; only
-after a pass that ran every check; otherwise it says what did not run. <strong>Run a
+(dedup with no embeddings, a pass the config turns off), and any check that
+failed. While tool-time rules are on, a line below it names the memories that
+mishap reports keep naming and that have no rule. An empty queue reads &quot;Nothing
+to review: the garden is tidy&quot; only after a pass that ran every check; otherwise it says what did not run. <strong>Run a
 pass now</strong> starts the passes without waiting for the next one; it is refused
 while a pass runs. With <code>gardener.enabled: false</code> the line reads &quot;Suggestions
 are off&quot;, no pass is offered, and the upkeep the same schedule carries (idle
@@ -4208,7 +4207,8 @@ sessions, labs, approvals, write screening, updates, commit records, the
 metadata feed, URL capture, the gardener, lifecycle), the <strong>core</strong> that keeps
 knowledge on disk (the database, the file watcher, memory and note files,
 embeddings, the search index, backups, the event log), and
-the <strong>outside</strong> services it calls (the LLM provider, GitHub releases).</p>
+the <strong>outside</strong> services it calls (the embeddings provider, and
+GitHub releases).</p>
 <ul>
 <li><strong>State is the server's.</strong> Each part is running, quiet (on, with nothing in
 the event log for the last 15 minutes), needs attention, or off. The header

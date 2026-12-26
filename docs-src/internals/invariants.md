@@ -330,8 +330,8 @@ prevent.
 
 ### Why `base_url` is validated at construction
 
-`NewEmbedder` and `NewChatClient` are the single construction points, and both
-validate `base_url` there, because `url.Parse` accepts a bare host:
+`NewEmbedder` is the single construction point, and it validates `base_url`
+there, because `url.Parse` accepts a bare host:
 `"api.openai.com/v1"` parses fine, builds a perfectly valid request, and only
 fails inside `Do` as an opaque transport error - indistinguishable from an
 outage.

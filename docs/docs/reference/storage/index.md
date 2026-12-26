@@ -228,13 +228,15 @@ so losing `seam.db` loses them:
 - `projects` - slugs, parent topology, retirement.
 - `gardener_proposals` - pending proposals, one row per kind-and-key
   (merge, consolidate, archive, digest, reproject, rekind, split, relocate,
-  abandon-plan, ship-plan, merge-plans, memory-wanted, tool-error).
+  abandon-plan, ship-plan, merge-plans, memory-wanted, tool-error, stale-task,
+  settle-plan, add-trigger). Nothing files a digest or an add-trigger any more;
+  rows an older release filed stay.
 - `settings` - `repo_project_map`, project families, the runtime briefing
   overrides the console writes, the console's update override (checks and
   automatic updates), the per-scope utility-activation latch with the
   gardener's last count of each scope's demand (the progress Settings shows),
   and the embedder on/off switch.
-- `jobs` - the small queue for embeds and LLM digests.
+- `jobs` - an empty table from the first schema; nothing uses it.
 
 The split is deliberate: durable knowledge is yours in plain markdown, and
 high-churn state that would be miserable as files stays in the database.

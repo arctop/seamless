@@ -582,13 +582,15 @@ utility score with its per-signal demand breakdown, rebuilt from events.</li>
 <li><code>projects</code> - slugs, parent topology, retirement.</li>
 <li><code>gardener_proposals</code> - pending proposals, one row per kind-and-key
 (merge, consolidate, archive, digest, reproject, rekind, split, relocate,
-abandon-plan, ship-plan, merge-plans, memory-wanted, tool-error).</li>
+abandon-plan, ship-plan, merge-plans, memory-wanted, tool-error, stale-task,
+settle-plan, add-trigger). Nothing files a digest or an add-trigger any more;
+rows an older release filed stay.</li>
 <li><code>settings</code> - <code>repo_project_map</code>, project families, the runtime briefing
 overrides the console writes, the console's update override (checks and
 automatic updates), the per-scope utility-activation latch with the
 gardener's last count of each scope's demand (the progress Settings shows),
 and the embedder on/off switch.</li>
-<li><code>jobs</code> - the small queue for embeds and LLM digests.</li>
+<li><code>jobs</code> - an empty table from the first schema; nothing uses it.</li>
 </ul>
 <p>The split is deliberate: durable knowledge is yours in plain markdown, and
 high-churn state that would be miserable as files stays in the database.</p>

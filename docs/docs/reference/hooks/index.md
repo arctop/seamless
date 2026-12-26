@@ -685,12 +685,11 @@ seconds, while an archived, superseded or edited memory stops applying at
 once.
 
 **Where triggers come from.** An agent writes them (`memory_write`,
-`memory_edit`), the owner edits a memory's file, or the gardener proposes one:
-while the feature is on, its [mishap-trigger
-pass](https://thereisnospoon.org/docs/concepts/gardener/#what-it-looks-for) drafts a warn trigger, with
-its message, for a memory with none that agents' mishap reports keep naming
-(`gardener.trigger_mishaps` reports in `gardener.trigger_mishap_days` days,
-3 and 30 by default), and applying the **add_trigger** proposal adds it.
+`memory_edit`), or the owner edits a memory's file. While the feature is on,
+the [Gardener](https://thereisnospoon.org/docs/concepts/gardener/#what-it-looks-for) screen names each memory
+with no trigger that at least three mishap reports of the last 30 days named,
+and the impact review on [Mishaps](https://thereisnospoon.org/docs/reference/console/#mishaps) suggests the
+rule.
 
 ## What rides on the query string
 

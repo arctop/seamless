@@ -83,9 +83,6 @@ was worked on, which agents did it, and what it took in *agent time* and
 *model tokens*, composed by stated rules from what Seamless already records.
 Off by default. See [Diary](/reference/console/#diary).
 
-**Digest** - a note summarizing a Seamless project's recent activity, proposed
-by the gardener.
-
 **Explicit session** - a Seamless session opened by calling `session_start`.
 Without a `name`, the call adopts the calling agent's existing ambient session
 rather than opening a second one; a Claude Code or Codex agent that names a
@@ -266,7 +263,8 @@ Seamless](/concepts/networked/).
 idle one is reaped and marked `expired`.
 
 **Split** - dividing one Seamless project into new child projects, creating
-them and a shared parent; planned as a unit by `gardener_split`.
+them and a shared parent; filed as one operation of `gardener_propose` and
+reviewed as a unit.
 
 **Stage** - the Seamless memory kind recording where multi-session work stands.
 It is pinned into briefings while its `Status:` header names a live gate

@@ -1503,8 +1503,8 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
    GARDENER REVIEW GATE
 
    Gardener is a trust surface, not a generic proposal grid. The page makes the
-   propose-only contract visible, gives natural-language requests a real
-   composer, and presents every result as an explicit before/after decision.
+   propose-only contract visible, and presents every proposal as an explicit
+   before/after decision.
    ========================================================================== */
 /* The propose-only contract, reduced from the old marketing hero to a pill that
    rides in the hero sub and again in each proposal's reader head. It is the one

@@ -1038,12 +1038,11 @@ compiled once and cached for ten seconds, so a new trigger applies within ten
 seconds, while an archived, superseded or edited memory stops applying at
 once.</p>
 <p><strong>Where triggers come from.</strong> An agent writes them (<code>memory_write</code>,
-<code>memory_edit</code>), the owner edits a memory's file, or the gardener proposes one:
-while the feature is on, its <a href="../../concepts/gardener/#what-it-looks-for">mishap-trigger
-pass</a> drafts a warn trigger, with
-its message, for a memory with none that agents' mishap reports keep naming
-(<code>gardener.trigger_mishaps</code> reports in <code>gardener.trigger_mishap_days</code> days,
-3 and 30 by default), and applying the <strong>add_trigger</strong> proposal adds it.</p>
+<code>memory_edit</code>), or the owner edits a memory's file. While the feature is on,
+the <a href="../../concepts/gardener/#what-it-looks-for">Gardener</a> screen names each memory
+with no trigger that at least three mishap reports of the last 30 days named,
+and the impact review on <a href="../../reference/console/#mishaps">Mishaps</a> suggests the
+rule.</p>
 <h2 id="what-rides-on-the-query-string">What rides on the query string</h2>
 <p>A hook body is the agent client's schema, not Seamless's, so everything
 Seamless needs <em>about</em> the call travels beside it as query parameters on the

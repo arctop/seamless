@@ -62,9 +62,9 @@ const (
 	ProposalSettlePlan = "settle_plan"
 	// ProposalAddTrigger adds one warn trigger (tool-time rules) to an active
 	// memory that carries none and keeps being named in agents' mishap reports
-	// (migration 063): the mishap-trigger pass drafts the pattern with the chat
-	// model from the reports and the memory, and applying writes it with mode
-	// warn only, since a refuse needs the owner's confirmation.
+	// (migration 063). The pass that filed it had a chat model draft the pattern
+	// and is gone; one still waiting applies with mode warn only, since a refuse
+	// needs the owner's confirmation.
 	ProposalAddTrigger = "add_trigger"
 )
 

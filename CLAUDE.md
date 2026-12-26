@@ -102,7 +102,7 @@ internal/board/    the message board's typed messages: the versioned control/1
                    form (RFC 8785, the public jcs package); a leaf the MCP
                    tools and seam import. The board's edge policy is
                    store.BoardEdge (store/board_edge.go), beside the matrix
-internal/llm/      OpenAI (default), Ollama, Anthropic chat + embeddings   [P1]
+internal/llm/      embeddings from OpenAI (default) or Ollama; no chat model [P1]
 internal/ownerneeds/ what waits on the owner: the predicates (GateOpen, Reason,
                    LooseClaim, PlanAwaits) and the count by kind, once for the
                    console's badges and tab title and for the briefing's NEEDS
@@ -134,8 +134,8 @@ internal/gardener/ the propose-only passes (dedup, staleness, stale-stage,
                    dead-weight, stale-copy, stale-plan, stalled-plan,
                    stale-task, memory-wanted, tool-error, copy-relocate -- the
                    canonical list is Propose; each is computed, none asks a
-                   chat model), plus the request- and
-                   split-driven proposals, and the daemon's upkeep
+                   chat model), plus the operations an agent files with
+                   gardener_propose, and the daemon's upkeep
                    (Housekeep: session reaping, event and delivered-notice
                    pruning, retrieval stats) on the same schedule, which runs
                    whatever gardener.enabled says                          [P4]
@@ -203,7 +203,9 @@ internal/importer/ one-shot import of the v1 (~/.seam) snapshot
 internal/demokit/  importable fixture-seeding primitives + the demo spec sets;
                    the shared seam under BOTH branding and the benchmark
 internal/bench/    agent-scenario benchmark: scenario table, condition arms,
-                   graders (repo assertions + event log + optional LLM judge),
+                   graders (repo assertions + event log + optional LLM judge,
+                   the repository's one chat client, which neither seamlessd
+                   nor seam links),
                    results/uplift aggregation, the on-disk artifact contract
 scripts/fixture/   the shared throwaway fixture: make-myapp.sh (demo repo) +
                    harness.sh --mode record|bench (branding | benchmark arms)
@@ -302,7 +304,7 @@ make seambench  # the AGENT-SCENARIO benchmark: runs a real `claude` over the
 | Language | Go 1.27+ (no CGO) |
 | Database | SQLite (`modernc.org/sqlite`, WAL, FTS5) |
 | Vectors | float32 BLOBs in SQLite + brute-force cosine (no ChromaDB) |
-| LLM/embeddings | OpenAI (default, first-class), Ollama, Anthropic |
+| Embeddings | OpenAI (default, first-class) or Ollama; Seamless runs no chat model |
 | IDs | ULID (`oklog/ulid/v2`), never UUID |
 | Auth | single static bearer key, localhost bind (no JWT); optional peer_auth Unix socket that names each caller by its kernel-reported uid |
 | Console | `html/template` + vanilla JS + SSE (no node/React) |
@@ -463,9 +465,8 @@ machine's, with slots, which `seam lock run` holds around a command;
 `locks_land` is a repo lock's landing queue, which its holder takes and settles
 in batches), gardener (`gardener_proposals`, `gardener_apply`, plus
 `gardener_propose`, which files the exact operations an agent supplies -- merge,
-archive, reproject, rekind, consolidate, split -- with no model call, the
-natural-language `gardener_request` and the project-split planner
-`gardener_split` -- those two LLM-backed; all three only ever propose), utility
+archive, reproject, rekind, consolidate, split -- with no model call, and only
+ever proposes), utility
 (`capture_url`, `usage_summary`, `favorite_set` -- star/unstar any entity;
 starred memories pin into briefings and boost recall), message board
 (`board_post/read/channel` -- an optional feature, off by default: short

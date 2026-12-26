@@ -46,7 +46,7 @@ func TestAaDoctor_RefusesANonAutoSafeKind(t *testing.T) {
 	out, err := aaDoctor(t, path)
 	require.Error(t, err)
 	require.Contains(t, out, `[fail] config: config: gardener.auto_apply: "merge" cannot be applied automatically`)
-	require.Contains(t, out, "only kinds that are reversible, need no LLM and only add or retag may be")
+	require.Contains(t, out, "only kinds that are reversible and only add or retag may be")
 	require.Contains(t, out, "valid values are abandon_plan, memory_wanted, tool_error, ship_plan")
 }
 

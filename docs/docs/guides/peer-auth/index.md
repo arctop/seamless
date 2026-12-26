@@ -1264,9 +1264,9 @@ before you created a global rule of that name does not answer either: a read by
 the bare name answers with your rule and names the account's memory, which
 stays readable by id or with `project=<slug>`. A write by that bare name (an
 append, edit, delete, star or supersede) is refused until it says
-`project=<slug>` or `project=global`. It cannot ask the gardener to
-plan or file a change (`gardener_request`, `gardener_split`, `gardener_propose`), and it still sees proposals
-with `gardener_proposals`. A memory or note whose content it changes loses its star.
+`project=<slug>` or `project=global`. It cannot file a change with
+the gardener (`gardener_propose`), and it still sees proposals with
+`gardener_proposals`. A memory or note whose content it changes loses its star.
 
 Sessions belong to the account that started them: a restricted account's agents
 cannot resume, bind to or write findings into your sessions, and yours cannot
@@ -1876,7 +1876,7 @@ so nothing inside needs rewriting. On one volume the move is a rename.
 4. **Write the daemon's config** at `/opt/seamless/etc/seamless.yaml`
    (`root:_seamless 0640`): your old config with `data_dir: /opt/seamless/data`,
    the `peer_auth` block listing the projects to lock, and the same `mcp.api_key`
-   and LLM keys. Check the slugs against your project list now: a misspelled
+   and `llm` block. Check the slugs against your project list now: a misspelled
    entry is refused at startup, and `doctor` names it.
 
    If the daemon serves TLS, its certificate and key move too: the old config
@@ -1921,9 +1921,9 @@ so nothing inside needs rewriting. On one volume the move is a rename.
 **An outbound firewall** on this computer, such as LuLu or Little Snitch, treats
 the binaries at their new paths as new programs, and holds or blocks their
 connections until you allow them. Allow `/opt/seamless/bin/seamlessd` to reach
-your LLM provider (`api.openai.com` by default), GitHub (the update check and
-the releases it installs), and the pages your agents ask `capture_url` to fetch.
-`seam touchid enroll` downloads the Touch ID approver from GitHub, so allow the
+your embeddings provider if you set one (`api.openai.com` for OpenAI), GitHub
+(the update check and the releases it installs), and the pages your agents ask
+`capture_url` to fetch. `seam touchid enroll` downloads the Touch ID approver from GitHub, so allow the
 `seam` you run it with as well. Until you do, those calls fail: `seamlessd
 doctor`'s `embedder` row says the provider is unreachable (`context deadline
 exceeded` while the firewall holds the connection), recall falls back to keyword

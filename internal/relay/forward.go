@@ -189,7 +189,8 @@ func (s State) Transport(dataDir string) (*http.Transport, error) {
 	tr.IdleConnTimeout = 90 * time.Second
 	// A server that takes the connection and stalls the handshake fails the
 	// call, as one that refuses it does; the answer itself may take as long
-	// as the server takes (an LLM-backed tool, an elicitation's wait).
+	// as the server takes (a tool that waits on the embeddings provider, an
+	// elicitation's wait).
 	tr.TLSHandshakeTimeout = tlsHandshakeTimeout
 	return tr, nil
 }

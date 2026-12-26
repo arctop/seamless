@@ -125,7 +125,7 @@ A project belongs to at most one fenced family, and a member of one belongs
 to no open family. Its isolation changes only on the Families screen (the role
 change below): the isolation control on its project page refuses a member.
 Parent links stay inside one unit, never across the family's edge and never
-to or from a compartment, and a member is not split by `gardener_split`.
+to or from a compartment, and `gardener_propose` refuses to split a member.
 
 ## Fence a family
 
