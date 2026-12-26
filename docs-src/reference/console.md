@@ -252,6 +252,15 @@ Public routes are the login page, the static assets (`console.css`,
 `/console/static/`) and the service worker at `/console/sw.js`. Everything else
 requires the key.
 
+Every answer, public or not, carries the same headers: `nosniff`, a refusal to
+be framed, no referrer, and the console's
+[Content-Security-Policy](/concepts/security/#outbound). No page holds a
+script of its own: each links script files under `/console/static/`, and what
+a script needs from its page it reads from the page's markup. The policy
+names no host, so it is the same on `127.0.0.1`, behind a proxy and under a
+tailnet name. It reports only for one release, in the browser's own console,
+and is enforced from the next.
+
 A browser sends its cookies to every port of the same host, so a program that
 can open your browser on another local port receives the console cookie too.
 Today that adds nothing to what reading the key gives such a program. A

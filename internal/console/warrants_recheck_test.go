@@ -253,7 +253,7 @@ func TestWrAbout(t *testing.T) {
 func TestWr_RecheckSaysWhatAnEndedWaitMeans(t *testing.T) {
 	src, err := os.ReadFile("templates/warrants.html")
 	require.NoError(t, err)
-	_, script, ok := strings.Cut(string(src), `{{define "scripts"}}`)
+	_, script, ok := strings.Cut(cspInlined(t, string(src)), `{{define "scripts"}}`)
 	require.True(t, ok)
 	_, ended, ok := strings.Cut(script, "mine.timer = setTimeout(")
 	require.True(t, ok)
@@ -282,7 +282,7 @@ func TestWr_RecheckSaysWhatAnEndedWaitMeans(t *testing.T) {
 func TestWr_RecheckScript(t *testing.T) {
 	src, err := os.ReadFile("templates/warrants.html")
 	require.NoError(t, err)
-	page := string(src)
+	page := cspInlined(t, string(src))
 	require.Equal(t, 2, strings.Count(page, `type="submit" data-wr-arm>`), "the passkey's button and the SSH signature's")
 	_, script, ok := strings.Cut(page, `{{define "scripts"}}`)
 	require.True(t, ok)

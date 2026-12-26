@@ -235,7 +235,7 @@ func TestInteractions_HTMLShellRenders(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+testKey)
 	rr := do(mux, req)
 	require.Equal(t, http.StatusOK, rr.Code)
-	body := rr.Body.String()
+	body := cspInlined(t, rr.Body.String())
 	require.Contains(t, body, `id="ix-feed"`)
 	require.Contains(t, body, "Interactions")
 	require.Contains(t, body, `id="ix-history-window"`)
@@ -286,7 +286,7 @@ func TestInteractionsClient_EventPeekUsesCompactChrome(t *testing.T) {
 // offers it as the first quick-load button without loading anything.
 func TestNwInteractions_RemembersTheLoadedWindowInThisBrowser(t *testing.T) {
 	_, mux, _ := newConsoleWithSession(t, "cc/testsess")
-	body := getPeek(t, mux, "/console/interactions").Body.String()
+	body := cspInlined(t, getPeek(t, mux, "/console/interactions").Body.String())
 	js := string(interactionsJS)
 
 	require.Contains(t, js, "function rememberedWindow(allowed) {\n    try {")
@@ -312,7 +312,7 @@ func TestNwInteractions_RemembersTheLoadedWindowInThisBrowser(t *testing.T) {
 // arrived live above it; the divider shows only while loaded history is in view.
 func TestNwInteractions_HistorySitsUnderTheArrivalDivider(t *testing.T) {
 	_, mux, _ := newConsoleWithSession(t, "cc/testsess")
-	body := getPeek(t, mux, "/console/interactions").Body.String()
+	body := cspInlined(t, getPeek(t, mux, "/console/interactions").Body.String())
 	js := string(interactionsJS)
 
 	require.Contains(t, js, "function arrivalDivider(at) {")
@@ -337,7 +337,7 @@ func TestNwInteractions_HistorySitsUnderTheArrivalDivider(t *testing.T) {
 // preload, and the script inserts them as history under the divider.
 func TestInteractions_PageOpensWithTheNewestFive(t *testing.T) {
 	_, mux, _ := newConsoleWithSession(t, "cc/testsess")
-	body := getPeek(t, mux, "/console/interactions").Body.String()
+	body := cspInlined(t, getPeek(t, mux, "/console/interactions").Body.String())
 	m := regexp.MustCompile(`(?s)<script type="application/json" id="ix-preload">(.*?)</script>`).FindStringSubmatch(body)
 	require.NotNil(t, m, "the page carries its preload")
 	var rows []interactionRow

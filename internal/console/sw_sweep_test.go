@@ -89,7 +89,7 @@ func TestSwSettingsSaysProjectAndOverview(t *testing.T) {
 
 	briefing := getHTMLBody(t, mux, "/console/settings?s=briefing")
 	briefing = briefing[strings.Index(briefing, `id="briefing-recipe"`):]
-	briefing = briefing[:strings.Index(briefing, "<script>")]
+	briefing = briefing[:strings.Index(briefing, "<script")]
 	require.Contains(t, briefing, "Recent findings from the project&#39;s family, ranked below its own.")
 	require.NotContains(t, briefing, "scope")
 }

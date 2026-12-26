@@ -446,7 +446,7 @@ func TestProjectTasksPanel_StaysInsideTheDocument(t *testing.T) {
 	require.Contains(t, string(tab), `{{template "plan-steps-js"}}`, "the tab runs the cards' shared script")
 	source, err := templateFS.ReadFile("templates/plan_shared.html")
 	require.NoError(t, err)
-	page := string(source) + string(tab)
+	page := cspInlined(t, string(source)+string(tab))
 	for _, banned := range []string{"location.reload(", "location.assign(", "location.href ="} {
 		require.NotContains(t, page, banned,
 			"the plans panel must patch in place, never navigate as a fetch fallback")

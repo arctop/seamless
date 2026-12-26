@@ -61,7 +61,7 @@ func TestChEntrancePlaysOncePerTab(t *testing.T) {
 
 	// The page as served: the mark is the browser's, never the server's.
 	_, mux := newConsole(t)
-	page := getPeek(t, mux, "/console/").Body.String()
+	page := cspInlined(t, getPeek(t, mux, "/console/").Body.String())
 	require.Contains(t, page, "sessionStorage.setItem('seamless-arrived','1');d.classList.add('reveal');")
 	require.NotContains(t, page, `class="reveal`)
 }

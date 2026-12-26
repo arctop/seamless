@@ -709,7 +709,7 @@ func TestWr_CeremonyPostsToThePagesOwnAddress(t *testing.T) {
 	status, out := r.postJSON(warrantsPath+"/batch", url.Values{"id": {one.ID, two.ID}})
 	require.Equal(t, http.StatusOK, status, string(out["error"]))
 	for _, page := range []string{wrtString(t, out["url"]), warrantsPath + "/" + one.ID} {
-		body := r.page(page)
+		body := cspInlined(t, r.page(page))
 		require.Contains(t, body, `id="wr-passkey-form" data-wr-passkey data-base="`+page+`"`)
 		require.Contains(t, body, "var base = form.getAttribute('data-base');")
 	}

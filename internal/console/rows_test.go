@@ -612,7 +612,7 @@ func TestRowsScript_OneKeyOneHandlerNoServerWrite(t *testing.T) {
 
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	src := string(layout)
+	src := cspInlined(t, string(layout))
 	require.Contains(t, src, "if (rows && rows.holds(btn)) return;")
 	require.Contains(t, src, "var done = function () { flash(btn); if (rows) rows.copied(btn); };")
 	require.Contains(t, src, `<div><dt><kbd>c</kbd></dt><dd>Copy the whole id of the task in focus: a row, a plan step, the open panel, or the task's page</dd></div>`)

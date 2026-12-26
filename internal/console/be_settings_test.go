@@ -27,7 +27,7 @@ func beSection(t *testing.T, page, id string) string {
 	t.Helper()
 	i := strings.Index(page, `id="`+id+`"`)
 	require.GreaterOrEqual(t, i, 0, id)
-	j := strings.Index(page[i:], "<script>")
+	j := strings.Index(page[i:], "<script")
 	require.Greater(t, j, 0, id)
 	return page[i : i+j]
 }

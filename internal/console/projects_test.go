@@ -509,7 +509,7 @@ func TestPbLockedRowSortsAmongTheOthers(t *testing.T) {
 // is wrapped, and a patch, which carries no scripts, never repeats them.
 func TestPbRemembersTheViewInPlace(t *testing.T) {
 	_, mux := newConsole(t)
-	body := getHTMLBody(t, mux, "/console/projects")
+	body := cspInlined(t, getHTMLBody(t, mux, "/console/projects"))
 	require.Contains(t, body, `data-ops="projects" data-board-group="activity" data-board-sort="recent"`)
 	start := strings.Index(body, "seamless-projects-view")
 	require.Positive(t, start, "the full page carries the script")

@@ -89,6 +89,6 @@ func TestCopyButton_ServedCSSAndJS(t *testing.T) {
 	require.Contains(t, css, ".copy-btn.copied")
 
 	// The global handler ships in every page's layout.
-	page := getPeek(t, mux, "/console/settings").Body.String()
+	page := cspInlined(t, getPeek(t, mux, "/console/settings").Body.String())
 	require.Contains(t, page, ".copy-btn[data-copy]", "delegated click handler present")
 }

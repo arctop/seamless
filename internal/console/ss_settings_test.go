@@ -316,7 +316,7 @@ func ssSection(t *testing.T, page, anchor string) string {
 	t.Helper()
 	i := strings.Index(page, `id="`+anchor+`"`)
 	require.GreaterOrEqual(t, i, 0, "the %s section renders", anchor)
-	j := strings.Index(page[i:], `window.SEAM_NO_LIVE_REFRESH`)
+	j := strings.Index(page[i:], `<script src="/console/static/page-settings.js`)
 	require.Greater(t, j, 0)
 	return page[i : i+j]
 }

@@ -267,7 +267,7 @@ func TestRender_PatchRequestsGetOnlyWhatTheMorphReads(t *testing.T) {
 			for _, part := range []string{`<title>`, `<aside class="sidebar">`, `<nav class="nav"`, `<span class="account-copy">`, `<main class="main" id="main"`} {
 				require.Contains(t, body, part, "%s %s: patchPage reads %s", path, header, part)
 			}
-			for _, chrome := range []string{`rel="stylesheet"`, `<script src="/console/static/`, `id="cmdk"`, `id="live-pill"`, `class="mobile-bar"`} {
+			for _, chrome := range []string{`rel="stylesheet"`, `<script src="/console/static/navigation.js`, `<script src="/console/static/page-layout.js`, `id="cmdk"`, `id="live-pill"`, `class="mobile-bar"`} {
 				require.NotContains(t, body, chrome, "%s %s: a patch carries no %s", path, header, chrome)
 			}
 		}
@@ -335,7 +335,7 @@ func TestLiveClients_SendHeldViewsAndRecoverWhole(t *testing.T) {
 
 	layout, err := templateFS.ReadFile("templates/layout.html")
 	require.NoError(t, err)
-	require.Contains(t, string(layout), "'"+liveHeader+"': '1'")
-	require.Contains(t, string(layout), "window.SeamConsole.heldViews(headers);")
-	require.Contains(t, string(layout), "if (window.SeamConsole && window.SeamConsole.stale(error)) { again = true; return; }")
+	require.Contains(t, cspInlined(t, string(layout)), "'"+liveHeader+"': '1'")
+	require.Contains(t, cspInlined(t, string(layout)), "window.SeamConsole.heldViews(headers);")
+	require.Contains(t, cspInlined(t, string(layout)), "if (window.SeamConsole && window.SeamConsole.stale(error)) { again = true; return; }")
 }

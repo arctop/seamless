@@ -165,7 +165,7 @@ func TestPvWorkspace_TabSwitchStaysInTheDocument(t *testing.T) {
 
 	source, err := templateFS.ReadFile("templates/projectdetail.html")
 	require.NoError(t, err)
-	tmpl := string(source)
+	tmpl := cspInlined(t, string(source))
 	require.Contains(t, tmpl, `<div class="tabs" id="tabs" data-seam-query role="tablist" aria-label="Project">`, "the tab links load in place")
 	require.Contains(t, tmpl, `href="?tab={{.Key}}`, "a tab is a real link")
 	for _, banned := range []string{"history.replaceState", "history.pushState", "location.reload(", "location.assign(", "location.href ="} {
@@ -394,7 +394,7 @@ func TestPvClaimStrip_LapsedAndClaimlessSteps(t *testing.T) {
 	}
 	source, err := templateFS.ReadFile("templates/plan_shared.html")
 	require.NoError(t, err)
-	require.Contains(t, string(source), "closest('[data-open-step]')", "the strip's link opens the row in place (the cards' shared script)")
+	require.Contains(t, cspInlined(t, string(source)), "closest('[data-open-step]')", "the strip's link opens the row in place (the cards' shared script)")
 }
 
 // An error page under /console/projects/<slug> offers the way back to that

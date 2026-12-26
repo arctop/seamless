@@ -9,15 +9,72 @@ import (
 	"github.com/arctop/seamless/internal/devices"
 )
 
-// This file holds the console's browser-boundary defenses from the 2026-07-19
-// audit: response headers every console reply carries (I3) and the origin check
-// that guards cookie-authenticated writes (M2).
+// This file holds the console's browser-boundary defenses: the response
+// headers every console reply carries, the Content-Security-Policy among
+// them, and the origin check that guards cookie-authenticated writes.
 //
-// Both are deliberately header-only. The console is a single-user localhost UI
-// with server-rendered forms, and the heavier versions of these controls --
-// per-request CSRF tokens threaded through every form, a strict CSP the inline
-// JS would have to be rewritten around -- buy little here and cost maintenance
-// forever. What follows is the part that is free and invisible.
+// The origin check is header-only on purpose: the console is the owner's own
+// UI with server-rendered forms, and a per-request CSRF token threaded
+// through every form would buy nothing the check does not.
+//
+// The policy is here because of what the console became. It approves access
+// to locked projects, warrants, devices and lock declarations, in the same
+// origin that draws text agents wrote. The sanitizer (internal/markdown) is
+// what keeps that text from becoming markup that runs; the policy is the
+// second line behind it: a script that got past the sanitizer is not one of
+// this origin's files, so the browser does not run it, and a page cannot ask
+// any other origin for anything.
+//
+// The pages were made to fit a strict policy, not the policy loosened to fit
+// the pages: no template carries code (csp_pages.go), so the policy needs no
+// nonce, no hash and no 'unsafe-inline' for scripts.
+
+// cspDirective is one directive of the console's policy, and what it is for.
+type cspDirective struct {
+	text string
+	why  string
+}
+
+// cspPolicy is the whole policy. Nothing in it names a host or a scheme:
+// 'self' is the origin the browser loaded the page from, so the same text
+// holds on http://127.0.0.1, behind an https proxy and under a tailnet name.
+// For the same reason it never upgrades or blocks insecure requests: the
+// console on this computer is plain http.
+var cspPolicy = []cspDirective{
+	{"default-src 'none'", "what no directive below names is refused: media, frames, a manifest, anything a later browser adds"},
+	{"script-src 'self' 'inline-speculation-rules'", "the console's own script files and nothing inline: no nonce, no hash, no eval. The one exception is the layout's speculation rules, which are data that tells the browser which console links to prefetch"},
+	{"style-src 'self'", "the stylesheet, and no style block: a script that needs rules of its own builds them through the CSSOM (sky.js)"},
+	{"style-src-attr 'unsafe-inline'", "style attributes: the charts, bars and timelines place and size their marks with them, in templates and in the Go that draws them. An attribute styles its own element only"},
+	{"img-src 'self' data:", "the console's own images, and data: for the tab icon attention.js draws with a count on it. An image in agent-written text is a link, so no other host is asked"},
+	{"font-src 'self'", "the typefaces, which are files of this binary"},
+	{"connect-src 'self'", "fetch and the event stream, to the console alone"},
+	{"worker-src 'self'", "the service worker (sw.js), which proves the browser's key"},
+	{"form-action 'self'", "a form posts to the console alone"},
+	{"frame-ancestors 'none'", "nothing may frame the console (X-Frame-Options says the same to older browsers)"},
+	{"base-uri 'none'", "no base element: markup that got past the sanitizer cannot point the page's relative links and forms elsewhere"},
+	{"object-src 'none'", "no plugin content"},
+}
+
+// cspEnforced is the part of the policy a browser enforces today. Each of
+// the three forbids something the console has none of (a frame around it, a
+// <base>, an <object> or <embed>: TestCSP_EnforcedPartForbidsOnlyWhatIsAbsent),
+// so enforcing them cannot break a page, and each closes a way injected
+// markup could act without running a script.
+var cspEnforced = []string{"frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'"}
+
+// The two header values, built once.
+var (
+	cspReportOnlyValue = cspText()
+	cspEnforcedValue   = strings.Join(cspEnforced, "; ")
+)
+
+func cspText() string {
+	parts := make([]string, len(cspPolicy))
+	for i, d := range cspPolicy {
+		parts[i] = d.text
+	}
+	return strings.Join(parts, "; ")
+}
 
 // setSecurityHeaders applies the response headers that hold for every console
 // route, public or authenticated.
@@ -35,10 +92,34 @@ import (
 //   - no-referrer: console URLs carry memory, note, and session ids in the
 //     path, and rendered agent markdown may link off-site. Without this,
 //     following such a link hands those ids to a third party in the Referer.
+//   - Content-Security-Policy-Report-Only: the whole policy (cspPolicy). For
+//     one release the browser only reports what the policy would refuse, in
+//     its own console, and refuses nothing: a page that turns out to need
+//     something the policy forbids still works, and says so. The release
+//     after enforces it.
+//   - Content-Security-Policy: the three directives that are enforced
+//     already (cspEnforced).
+//
+// The policy names no report address. A report would have to go to the
+// console itself (never to another origin), where it is one more route that
+// takes input an injected page can shape, for a record the owner would have
+// to go and read; and the browsers' extensions fill such a record with
+// reports of their own. The record is the browser's own console, and a
+// page's securitypolicyviolation event. The proof before a release is the
+// review harness (scripts/console-review) run on a build that enforces the
+// whole policy: there a refusal is an error line of the page, and the sweep
+// lists it. A report-only refusal is not one, so a sweep of an unchanged
+// tree does not show it.
+//
+// Every answer carries both headers, not pages alone: the service worker runs
+// under the policy its own script was served with, and a file opened by its
+// address is a document too.
 func setSecurityHeaders(h http.Header) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy-Report-Only", cspReportOnlyValue)
+	h.Set("Content-Security-Policy", cspEnforcedValue)
 }
 
 // secured wraps a console handler so its response carries the security headers.

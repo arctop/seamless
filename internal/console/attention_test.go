@@ -269,10 +269,12 @@ func TestAttention_TheCountIsInTheTitleAndNeverInAName(t *testing.T) {
 
 	_, mux := newConsole(t)
 	link := staticLink(t, "attention.js")
-	page := getHTMLBody(t, mux, "/console/")
+	page := cspInlined(t, getHTMLBody(t, mux, "/console/"))
 	require.NotContains(t, page, `<script src="`+link, "no page loads it by itself")
-	// html/template writes the link as a script string, its slashes escaped.
-	require.Contains(t, page, "s.src = '"+strings.ReplaceAll(link, "/", `\/`)+"'", "SeamAttend names this build's file")
+	// The script is a file, so the page hands it the link as markup.
+	require.Contains(t, getHTMLBody(t, mux, "/console/"), ` data-attention="`+link+`"></script>`, "SeamAttend names this build's file")
+	require.Contains(t, page, "s.src = src;")
+	require.Contains(t, page, "(false, document.currentScript.getAttribute('data-attention'));")
 	require.Less(t, strings.Index(page, "window.SeamAttend ="), strings.Index(page, "navigation.js"), "before the script that calls it")
 	require.Contains(t, getHTMLBody(t, mux, "/console/settings?s=experience"), `<script src="`+link)
 }

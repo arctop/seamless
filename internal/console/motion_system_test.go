@@ -61,8 +61,8 @@ func TestMotionSystem_TheListIsThePage(t *testing.T) {
 func TestMotionSystem_TheSceneIsAChoice(t *testing.T) {
 	tpl := lvTemplate(t, "system.html")
 	require.Equal(t, 1, strings.Count(tpl, `{{static "orrery.js"}}`), "named once, in data-scene")
-	require.NotContains(t, tpl, `<script src=`)
-	require.Contains(t, tpl, `<script>try { if (localStorage.getItem('seamless-system-view') === '3d') document.getElementById('sys-stage').hidden = false; } catch (e) {}</script>`,
+	require.NotContains(t, tpl, `<script src=`, "the page's own scripts aside, which lvTemplate reads in place")
+	require.Contains(t, tpl, "<script>\ntry { if (localStorage.getItem('seamless-system-view') === '3d') document.getElementById('sys-stage').hidden = false; } catch (e) {}\n</script>",
 		"a kept choice opens before the page is painted")
 	require.Contains(t, tpl, "var KEY = 'seamless-system-view';")
 

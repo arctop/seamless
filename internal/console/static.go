@@ -78,9 +78,10 @@ func (f *staticFile) write(w http.ResponseWriter, r *http.Request, cacheControl 
 // staticSet is the files under /console/static/, by name.
 type staticSet map[string]*staticFile
 
-// staticFiles is this build's set. Register routes each file by its own path,
+// staticFiles is this build's set, with the page scripts (csp_pages.go)
+// added. Register routes each file by its own path,
 // and every page links them through its url.
-var staticFiles = staticSet{
+var staticFiles = withPageScripts(staticSet{
 	"console.css": newStaticFile(cssType, consoleCSS),
 	"favicon.svg": newStaticFile(svgType, faviconSVG),
 	// The scripts every page loads: the Interactions client (value rendering
@@ -125,7 +126,7 @@ var staticFiles = staticSet{
 	"fonts/ibm-plex-mono-400-italic.woff2": newStaticFile(woff2Type, plexMono400ItalicWOFF2),
 	"fonts/ibm-plex-mono-500.woff2":        newStaticFile(woff2Type, plexMono500WOFF2),
 	"fonts/OFL-NOTICE.txt":                 newStaticFile(textType, fontNoticeTXT),
-}
+})
 
 // The typefaces. The console draws in three families -- Fraunces for titles
 // and hero numerals, Instrument Sans for the interface, IBM Plex Mono for

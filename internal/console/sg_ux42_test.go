@@ -235,7 +235,7 @@ func TestSgApprovers_ANoticeEachForTheOtherWays(t *testing.T) {
 func TestSgApprovers_UsesTheSharedPasskeyScript(t *testing.T) {
 	raw, err := templateFS.ReadFile("templates/approvers.html")
 	require.NoError(t, err)
-	src := string(raw)
+	src := cspInlined(t, string(raw))
 	for _, copied := range []string{"function b64urlToBuf", "function bufToB64url", "function creationOptions", "function toJSON",
 		"function post(", "parseCreationOptionsFromJSON", "navigator.credentials", "atob(", "btoa("} {
 		require.NotContains(t, src, copied, "approvers.html copies a passkey helper")
@@ -264,7 +264,7 @@ func TestSgSignIn_PasskeyModeIsOneCard(t *testing.T) {
 		if enrolled {
 			sc.signinEnroll(t, signinAuthenticator(t), "laptop")
 		}
-		page := login()
+		page := cspInlined(t, login())
 		require.Equal(t, 1, strings.Count(page, `class="login-card`), "one card (enrolled %v)", enrolled)
 		require.Equal(t, 1, strings.Count(page, `href="/console/passkeys/add"`), "one way to add a passkey (enrolled %v)", enrolled)
 		require.Equal(t, 1, strings.Count(page, "Add a passkey"), "no duplicate Add a passkey (enrolled %v)", enrolled)
@@ -340,7 +340,7 @@ func TestSgAddPasskey_TheSameSteps(t *testing.T) {
 	sc := signinNewConsole(t, nil)
 	rr := sc.do(nil, httptest.NewRequest(http.MethodGet, approverOrigin+passkeyAddPath, nil))
 	require.Equal(t, http.StatusOK, rr.Code)
-	page := rr.Body.String()
+	page := cspInlined(t, rr.Body.String())
 	require.Equal(t, []string{"Name it, and create it", "Approve its code on the server", "Sign in with it"},
 		sgStepTitles(t, page, "passkey-add-steps"))
 	require.Contains(t, page, `<div class="steps-body" id="passkey-add-wait" hidden>`)

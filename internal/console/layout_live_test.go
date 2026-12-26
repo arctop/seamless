@@ -23,12 +23,13 @@ import (
 // no JavaScript runner, so these tests pin the scripts' structure: which
 // function does what, in what order, and that nothing else opens a stream.
 
-// lvTemplate reads a console template's source.
+// lvTemplate reads a console template's source, with the page scripts it
+// links in their place (cspInlined).
 func lvTemplate(t *testing.T, name string) string {
 	t.Helper()
 	src, err := templateFS.ReadFile("templates/" + name)
 	require.NoError(t, err)
-	return string(src)
+	return cspInlined(t, string(src))
 }
 
 // lvBetween returns s from the one occurrence of start through the first
@@ -376,7 +377,7 @@ func TestLvServedPagesCarryTheStreamRules(t *testing.T) {
 	} {
 		rr := getPeek(t, mux, path)
 		require.Equal(t, 200, rr.Code, path)
-		body := rr.Body.String()
+		body := cspInlined(t, rr.Body.String())
 		for _, line := range lines {
 			require.Contains(t, body, line, path)
 		}

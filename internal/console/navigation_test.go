@@ -290,7 +290,7 @@ func TestMutationForms_UseInPlaceNavigation(t *testing.T) {
 	for _, name := range []string{"settings"} {
 		source, err := templateFS.ReadFile("templates/" + name + ".html")
 		require.NoError(t, err)
-		require.Contains(t, string(source), `document.addEventListener('seam:content-updated'`,
+		require.Contains(t, cspInlined(t, string(source)), `document.addEventListener('seam:content-updated'`,
 			"%s has page-owned controls that must be re-enhanced after a mutation patch", name)
 	}
 }

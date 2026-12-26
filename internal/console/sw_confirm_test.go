@@ -95,7 +95,7 @@ func TestSwAccessDenyAsksInThePage(t *testing.T) {
 	f := newAccessFixture(t)
 	id, _ := f.file(t)
 
-	page := getHTMLBody(t, f.mux, "/console/access/"+id)
+	page := cspInlined(t, getHTMLBody(t, f.mux, "/console/access/"+id))
 	require.Contains(t, page, `<button class="btn" id="access-deny" type="submit" form="access-deny-form" data-confirm="Deny this request? example-finance stays locked for that session." data-confirm-label="Deny it">Deny</button>`)
 	require.Contains(t, page, `<form id="access-deny-form" method="post" action="/console/access/`+id+`/deny">`)
 	require.NotContains(t, page, "data-deny-confirm")
