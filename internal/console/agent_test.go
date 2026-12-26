@@ -76,7 +76,7 @@ func TestAgentPill(t *testing.T) {
 	t.Run("harness tone does not recolor the model", func(t *testing.T) {
 		css := string(consoleCSS)
 		require.Contains(t, css, ".agent-pill.cc::before { background: var(--brand); }")
-		require.Contains(t, css, ".agent-pill.cx::before { background: var(--pop-strong); }")
+		require.Contains(t, css, ".agent-pill.cx::before { background: var(--k-reference); }")
 		require.NotContains(t, css, ".agent-pill.cc { background:")
 		require.NotContains(t, css, ".agent-pill.cx { background:")
 	})

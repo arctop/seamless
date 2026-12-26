@@ -3,6 +3,7 @@ package console
 import (
 	"io/fs"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,14 +20,16 @@ import (
 // in_progress task reads as what it is, claimable by any agent.
 func TestRwTaskWords_EveryStatusAndGate(t *testing.T) {
 	type want struct{ key, text, tone string }
-	ready := want{wordReady, "ready", "pop"}
+	ready := want{wordReady, "ready", ""}
 	held := want{wordInProgress, "in progress", "accent"}
 	lapsed := want{wordLapsed, "claim lapsed", "danger"}
-	unclaimed := want{wordUnclaimed, "unclaimed", "warn"}
+	unclaimed := want{wordUnclaimed, "unclaimed", "danger"}
 	blocked := want{wordBlocked, "blocked", ""}
 	done := want{wordDone, "done", "ok"}
 	dropped := want{wordDropped, "dropped", ""}
+	// Amber says "waits on the owner": a wait on anybody else is neutral.
 	waits := func(text string) want { return want{wordWaiting, text, "warn"} }
+	others := func(text string) want { return want{wordWaiting, text, ""} }
 
 	cases := []struct {
 		name string
@@ -40,8 +43,11 @@ func TestRwTaskWords_EveryStatusAndGate(t *testing.T) {
 		{"open, own gate and blockers", taskFacts{Status: "open", WaitsOn: []string{"owner"}, Blocked: 1}, waits("waiting on owner")},
 		{"open, behind two gates", taskFacts{Status: "open", WaitsOn: []string{"owner", "hardware"}, Blocked: 2},
 			waits("waiting on owner and hardware")},
-		{"open gate", taskFacts{Status: "open", Gate: true, WaitsOn: []string{"reviewer:dana"}}, waits("waiting on reviewer:dana")},
-		{"open gate naming nobody", taskFacts{Status: "open", Gate: true}, waits("waiting on people")},
+		{"open gate", taskFacts{Status: "open", Gate: true, WaitsOn: []string{"reviewer:dana"}}, others("waiting on reviewer:dana")},
+		{"open gate naming nobody", taskFacts{Status: "open", Gate: true}, others("waiting on people")},
+		{"open gate on an owner's class", taskFacts{Status: "open", Gate: true, WaitsOn: []string{"owner:finance"}}, waits("waiting on owner:finance")},
+		{"open, behind two gates, the owner's last", taskFacts{Status: "open", WaitsOn: []string{"hardware", "owner"}, Blocked: 2},
+			waits("waiting on hardware and owner")},
 		{"open, a stale claim on an open row", taskFacts{Status: "open", Holder: true}, ready},
 		{"in progress, live claim", taskFacts{Status: "in_progress", Holder: true, Live: true}, held},
 		{"in progress, live claim, blockers", taskFacts{Status: "in_progress", Holder: true, Live: true, Blocked: 1}, held},
@@ -68,12 +74,17 @@ func TestRwTaskWords_EveryStatusAndGate(t *testing.T) {
 			require.Equal(t, tc.want, want{got.Key, got.Text, got.Tone})
 			require.NotContains(t, got.Text, "_", "a word never prints the stored status")
 		})
-		// One tone per word, wherever it is reached from.
+		// One tone per word, wherever it is reached from. "waiting on <who>"
+		// is two: on the owner, and on somebody else.
 		got := wordFor(tc.f)
-		if prev, ok := tones[got.Key]; ok {
-			require.Equal(t, prev, got.Tone, "word %q carries one tone", got.Key)
+		key := got.Key
+		if key == wordWaiting && slices.Contains(strings.Fields(strings.ReplaceAll(got.Text, ":", " ")), "owner") {
+			key += " on the owner"
 		}
-		tones[got.Key] = got.Tone
+		if prev, ok := tones[key]; ok {
+			require.Equal(t, prev, got.Tone, "word %q carries one tone", key)
+		}
+		tones[key] = got.Tone
 	}
 }
 
@@ -191,8 +202,8 @@ func TestRwAgoTime(t *testing.T) {
 // all escaped.
 func TestRwWordMarks(t *testing.T) {
 	w := wordFor(taskFacts{Status: "open"})
-	require.Equal(t, `<span class="badge pop" data-word="ready" title="`+w.Hint+`">ready</span>`, string(taskBadge(w)))
-	require.Equal(t, `<span class="kind pop" data-word="ready" title="`+w.Hint+`">ready</span>`, string(taskChip(w)))
+	require.Equal(t, `<span class="badge" data-word="ready" title="`+w.Hint+`">ready</span>`, string(taskBadge(w)))
+	require.Equal(t, `<span class="kind" data-word="ready" title="`+w.Hint+`">ready</span>`, string(taskChip(w)))
 	require.Equal(t, `<span class="badge ok" data-word="done">done</span>`, string(taskBadge(statusWord("done"))))
 	odd := waitingWord([]string{`a"<b>`})
 	require.Contains(t, string(taskBadge(odd)), `>waiting on a&#34;&lt;b&gt;</span>`)

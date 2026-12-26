@@ -99,7 +99,7 @@
           <div class="search-result-meta">
             <span class="search-kind">{{.Kind}}</span>{{if and .SnippetHTML .Description (eq .Kind "session")}}
             <span class="search-state">{{.Description}}</span>{{end}}{{with .Retired}}
-            <span class="badge{{if eq . "superseded"}} warn{{end}} search-retired">{{.}}</span>{{end}}{{with .SupersededBy}}<span class="search-successor">by <a href="{{.Href}}" data-peek>{{.Name}}</a></span>{{end}}
+            <span class="badge search-retired">{{.}}</span>{{end}}{{with .SupersededBy}}<span class="search-successor">by <a href="{{.Href}}" data-peek>{{.Name}}</a></span>{{end}}
             {{if and .Identifier (ne .Identifier .Title)}}<span class="search-identifier">{{.Identifier}}</span>{{end}}
             {{if .MatchedID}}<span class="search-identifier search-matched-id">{{.MatchedID}}</span>{{end}}
             <span class="search-project">{{icon "folder-tree"}}{{if .Project}}{{.Project}}{{else}}global{{end}}</span>

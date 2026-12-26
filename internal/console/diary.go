@@ -1511,7 +1511,7 @@ func usagePanel(v *diaryView, e diary.Entry, rhythm rhythmSpec, slots map[string
 		item := dyItem{ID: rowID("dy-kept-" + it.Item.ID), Icon: "database", Link: refLink(it.Item, ""), At: it.At}
 		switch it.Item.Status {
 		case diary.MemorySuperseded:
-			item.Mark, item.Tone = "superseded", "warn"
+			item.Mark, item.Tone = "superseded", ""
 		case diary.MemoryArchived:
 			item.Mark, item.Tone = "archived", ""
 		}

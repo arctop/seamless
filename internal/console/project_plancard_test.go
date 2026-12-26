@@ -287,7 +287,7 @@ func TestPcStalledPlanIsMarked(t *testing.T) {
 	card := pcCard(t, page, "pc-stalled")
 	require.Contains(t, card, `id="plan-pc-stalled" data-stalled="10"`)
 	head := pcHead(t, card)
-	require.Contains(t, head, `<span class="kind warn" data-stalled title="Open steps, none in progress, and nothing moved for 10 days">stalled 10d</span>`)
+	require.Contains(t, head, `<span class="kind" data-stalled title="Open steps, none in progress, and nothing moved for 10 days">stalled 10d</span>`)
 	require.Contains(t, card, `<p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>`, "ready work, and nobody on it")
 
 	stuckCard := pcCard(t, page, "pc-stuck")

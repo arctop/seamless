@@ -67,7 +67,7 @@
     <header class="ml-group-hd"><h2 id="ml-gh-{{.Key}}">{{.Label}}</h2>{{with .Gloss}}<p class="ml-gloss">{{.}}</p>{{end}}<span class="ml-note">{{.Note}}</span></header>
     {{- range .Rows}}
     <a class="ml-row{{if ne .Status "active"}} ml-gone{{end}}" id="ml-{{.ID}}" href="/console/memories/{{.ID}}{{$rowqs}}" data-peek data-memory-kind="{{.Kind}}">
-      <span class="ml-kind" title="{{.KindGloss}}">{{.Kind}}</span>
+      {{memKind .Kind}}
       <span class="ml-main"><span class="ml-name">{{if .Favorite}}<span class="ml-star" title="Starred">{{icon "star"}}</span>{{end}}{{.Name}}</span>{{with .Description}}<span class="ml-desc">{{.}}</span>{{end}}</span>
       {{- if ne .Status "active"}}
       <span class="ml-status">{{.Status}}{{with .ReplacedBy}} by <span class="ml-successor">{{.}}</span>{{end}}</span>
@@ -121,8 +121,8 @@
   {{template "memory-status-banner" .}}
   <header class="reader-head">
     <div class="reader-eyebrow">
-      <span class="kind" title="{{.KindGloss}}">{{.Kind}}</span>
-      <span class="badge {{if eq .Status "active"}}ok{{else if eq .Status "superseded"}}warn{{end}}">{{.Status}}</span>
+      {{memKind .Kind}}
+      <span class="badge{{if eq .Status "active"}} ok{{end}}">{{.Status}}</span>
       {{agentPill .Harness .Model}}{{with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
       {{if .Project}}<a class="chip-parent" href="/console/projects/{{.Project}}">{{icon "git-branch"}}{{.Project}}</a>{{else}}<span class="chip-parent">{{icon "share-2"}}Shared globally</span>{{end}}
       {{range .Tags}}<span class="badge">{{.}}</span>{{end}}
@@ -181,7 +181,7 @@
   <section class="reader-links">
     <h3>Supersedes <span class="count">{{len .Supersedes}}</span></h3>
     <ul class="peek-refs">
-      {{range .Supersedes}}<li><a href="/console/memories/{{.ID}}{{$.QS}}">{{.Name}}</a> <span class="kind" title="{{.KindGloss}}">{{.Kind}}</span></li>{{end}}
+      {{range .Supersedes}}<li><a href="/console/memories/{{.ID}}{{$.QS}}">{{.Name}}</a> {{memKind .Kind}}</li>{{end}}
     </ul>
   </section>
   {{end}}
@@ -242,8 +242,8 @@
 {{end}}{{end}}
 
 {{define "item-facts"}}{{with .Memory}}
-      <span class="item-kind" title="{{.KindGloss}}">{{.Kind}}</span>
-      <span class="badge {{if eq .Status "active"}}ok{{else if eq .Status "superseded"}}warn{{end}}">{{.Status}}</span>
+      {{memKind .Kind}}
+      <span class="badge{{if eq .Status "active"}} ok{{end}}">{{.Status}}</span>
       {{- with agentPill .Harness .Model}} {{.}}{{end}}
       {{- with .Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}
       {{- with .MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}
@@ -301,7 +301,7 @@
         <h2 class="item-card-hd">Replaces</h2>
         <ul class="item-list">
           {{- range .}}
-          <li><a class="mono" href="/console/memories/{{.ID}}{{$m.QS}}">{{.Name}}</a> <span class="kind" title="{{.KindGloss}}">{{.Kind}}</span></li>
+          <li><a class="mono" href="/console/memories/{{.ID}}{{$m.QS}}">{{.Name}}</a> {{memKind .Kind}}</li>
           {{- end}}
         </ul>
       </section>

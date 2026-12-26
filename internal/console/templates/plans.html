@@ -22,11 +22,11 @@
     <strong>{{.Active}}</strong>active<small>{{.ShippedAll}} shipped{{if .Total}} &middot; {{.Total}} in all{{end}}</small>
   </span>
   <div class="lib-summary-pills">
-    {{if .NeedsYou}}<a class="status-blocked" href="#pg-needs" data-state="needs_you">{{.NeedsYou}} need{{if eq .NeedsYou 1}}s{{end}} you</a>{{end}}
-    {{if .InProgress}}<a class="status-live" href="#pg-inprogress"><span class="live-dot"></span>{{.InProgress}} in progress</a>{{end}}
-    {{if .Stalled}}<a class="status-blocked" href="#pg-stalled">{{.Stalled}} stalled</a>{{end}}
-    {{if .Ready}}<a class="status-ready" href="#pg-ready">{{.Ready}} ready</a>{{end}}
-    {{if .Done}}<a href="#pg-shipped">{{.Done}} shipped in {{.WindowLabel}}</a>{{end}}
+    {{if .NeedsYou}}<a data-pill="needs" href="#pg-needs" data-state="needs_you">{{.NeedsYou}} need{{if eq .NeedsYou 1}}s{{end}} you</a>{{end}}
+    {{if .InProgress}}<a data-pill="inprogress" href="#pg-inprogress"><span class="live-dot"></span>{{.InProgress}} in progress</a>{{end}}
+    {{if .Stalled}}<a data-pill="stalled" href="#pg-stalled">{{.Stalled}} stalled</a>{{end}}
+    {{if .Ready}}<a data-pill="ready" href="#pg-ready">{{.Ready}} ready</a>{{end}}
+    {{if .Done}}<a data-pill="shipped" href="#pg-shipped">{{.Done}} shipped in {{.WindowLabel}}</a>{{end}}
   </div>
   {{with .ShippedMonth}}<span class="mom-shipped" title="Counted from plan.shipped settlements in the current local month">Plans shipped this month: <strong>{{.Count}}</strong></span>{{end}}
   {{- if $v.Filtered}}
@@ -165,10 +165,10 @@
         <span class="kind {{$.StateTone}}" data-plan-state="{{$.Plan.Card.State}}">{{.}}</span>
         {{- end}}{{end}}
         {{- if .Card.Stalled}}
-        <span class="kind warn" data-stalled title="Open steps, none in progress, and nothing moved for {{.Card.StalledDays}} days">stalled {{.Card.StalledDays}}d</span>
+        <span class="kind" data-stalled title="Open steps, none in progress, and nothing moved for {{.Card.StalledDays}} days">stalled {{.Card.StalledDays}}d</span>
         {{- end}}
         {{- if .Card.Stale}}
-        <a class="kind warn" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>
+        <a class="kind" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>
         {{- end}}
         {{- if .Card.CanApprove}}
         <form class="plan-approve" method="post" action="{{.Card.ApproveAction}}">

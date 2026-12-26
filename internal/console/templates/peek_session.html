@@ -3,11 +3,11 @@
   <header class="session-peek-topline">
     <div class="session-peek-badges">
       {{if eq .Session.Status "active"}}
-        {{if .Live}}<span class="badge ok"><span class="live-dot"></span>active</span>{{else}}<span class="badge warn">idle</span>{{end}}
+        {{if .Live}}<span class="badge ok"><span class="live-dot"></span>active</span>{{else}}<span class="badge">idle</span>{{end}}
       {{else if eq .Session.Status "expired"}}
         <span class="badge">expired</span>
       {{else}}
-        <span class="badge accent">completed</span>
+        <span class="badge">completed</span>
       {{end}}
       {{if .Session.Ambient}}<span class="kind faint">ambient</span>{{end}}{{with .Flag}}
       <span class="badge {{.Tone}} flag-badge" data-verdict="{{.Verdict}}" title="Flagged {{.Verdict}}{{with .Reason}}: {{.}}{{end}}">{{icon "flag"}}{{.Verdict}}</span>{{end}}

@@ -96,8 +96,9 @@ func TestGardenerPage_PolishContracts(t *testing.T) {
 
 	_, mux := newConsole(t)
 	css := getPeek(t, mux, "/console/static/console.css").Body.String()
-	require.Contains(t, css, ".lib-page.gardener-page { --lib-accent: var(--ok); }",
-		"the Gardener accent selector must outrank the later shared library default")
+	require.NotContains(t, css, "--lib-accent", "no page has an accent of its own")
+	require.Contains(t, css, ".gardener-row.selected .gr-icon { color: var(--brand); background: var(--brand-soft); }",
+		"the chosen proposal wears the accent every page's choice wears")
 	require.Contains(t, css, "grid-template-columns: minmax(0, min(100%, var(--content-max)));",
 		"the centered content track must shrink inside the usable viewport")
 	require.Contains(t, css, ".mv2-sort .seg { max-width: 100%; overflow-x: auto; }",

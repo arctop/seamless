@@ -319,7 +319,7 @@ func TestBkRowsSayWhereEachTaskStands(t *testing.T) {
 	require.Contains(t, tlGroup(page, "waiting"), "bk waits on hardware")
 
 	row = tlRowNamed(t, page, "bk old ready")
-	require.Contains(t, row, `data-tone="warn"`)
+	require.NotContains(t, row, `data-tone="warn"`, "an old ready task asks nothing of the owner: its words say how old it is")
 	require.Contains(t, row, `>untouched 1mo</time>`, "nothing changed on it for 45 days")
 	require.NotContains(t, tlRowNamed(t, page, "bk the second blocker"), "untouched")
 	require.Contains(t, tlRowNamed(t, page, "bk the second blocker"), `>ready just now</time>`)

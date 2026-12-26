@@ -343,6 +343,7 @@ var funcs = template.FuncMap{
 	"planHref":       planHref,
 	"mayContain":     core.MayContainLine,
 	"isoPill":        isolationPill,
+	"memKind":        memKind,
 	"evtTone":        evtTone,
 	"evtIcon":        evtIcon,
 	"evtSev":         evtSev,
@@ -442,15 +443,17 @@ func sortLabel(key string) string {
 
 // evtTone maps an event kind to a chip tone class (see console.css .kind.*), so
 // the activity/timeline tables read at a glance: injections brand, reads/writes
-// green, gardener coral, supersede/archive amber. Empty string = neutral.
+// green, the gardener's own work brand. Amber is an event that waits on the owner
+// (console.css's STATUS ROLES), so a supersession or an archival, which is
+// finished, is neutral. Empty string = neutral.
 func evtTone(kind string) string {
 	switch {
 	case strings.HasPrefix(kind, "retrieval"):
 		return "brand"
 	case strings.HasPrefix(kind, "gardener"):
-		return "pop"
+		return "brand"
 	case kind == "memory.superseded" || kind == "memory.archived":
-		return "warn"
+		return ""
 	case kind == "project.isolation.changed", kind == "family.changed":
 		return "accent"
 	case kind == "plan.approved", kind == "task.approved":

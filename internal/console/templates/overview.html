@@ -321,7 +321,7 @@
         {{if .Found}}
         <a class="mom-spot-body" href="/console/memories/{{.Memory.ItemID}}">
           <span class="mom-spot-name mono">{{.Memory.Name}}</span>
-          <span class="mom-spot-meta">{{.Memory.Kind}}{{if .Memory.Project}} &middot; {{.Memory.Project}}{{end}}</span>
+          <span class="mom-spot-meta">{{memKind .Memory.Kind}}{{if .Memory.Project}} &middot; {{.Memory.Project}}{{end}}</span>
           <span class="mom-spot-line">{{.Line}}</span>
         </a>
         {{else}}<div class="ov2-panel-empty">{{icon "brain"}}<span>No memory was read by an agent in the last 30 days yet.</span></div>{{end}}

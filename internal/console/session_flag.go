@@ -57,7 +57,7 @@ func verdictTone(v core.SessionVerdict) string {
 	case core.VerdictBad:
 		return "danger"
 	default:
-		return "pop"
+		return ""
 	}
 }
 

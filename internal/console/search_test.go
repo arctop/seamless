@@ -704,7 +704,7 @@ func TestSxSearch_RetiredMemoryFoundByExactNameWithItsBadge(t *testing.T) {
 	page := getHTMLBody(t, mux, "/console/search?q=boot-order")
 	card := between(t, page, "boot-order", `<article class="search-result`, "</article>")
 	require.Contains(t, card, `data-retired="superseded"`)
-	require.Contains(t, card, `<span class="badge warn search-retired">superseded</span>`)
+	require.Contains(t, card, `<span class="badge search-retired">superseded</span>`)
 	require.Contains(t, card, `by <a href="/console/memories/01SXNEW" data-peek>boot-order-v2</a>`)
 
 	var byID searchData

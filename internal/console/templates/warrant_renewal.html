@@ -4,7 +4,7 @@
 <article class="wr-renewal is-{{.State}}" data-warrant-renewal="{{.ID}}" aria-labelledby="wr-renewal-title">
 <header class="wr-head">
   <h1 id="wr-renewal-title">Renewal of <span class="mono">{{.Catalog}}/{{.Action}}</span></h1>
-  <p class="wr-sub"><span class="badge {{if eq .State "requested"}}brand{{else if eq .State "signed"}}ok{{else}}quiet{{end}}">{{.State}}</span>
+  <p class="wr-sub"><span class="badge {{if eq .State "requested"}}warn{{else if eq .State "signed"}}ok{{else}}quiet{{end}}">{{.State}}</span>
     for executor <span class="mono">{{.Executor}}</span>; renews <a class="mono" href="/console/warrants/{{.PreviousID}}">{{shortID .PreviousID}}</a>
     <span class="faint">({{.PreviousState}}, expires {{clockDate .PreviousExpires}})</span></p>
   <p class="wr-sub">Filed by {{if .ByConsole}}you, the owner, from the console{{else}}<span class="mono">{{.Requester}}</span>{{with .Session}}, session <span class="mono">{{.}}</span>{{end}}{{end}}{{with .Mission}}; its mission, self-reported: <q>{{.}}</q>{{end}}.

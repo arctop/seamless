@@ -167,7 +167,7 @@ func TestMemoriesLibrary_DetailAndReaderFragment(t *testing.T) {
 	require.NotContains(t, list, `id="lib-reader"`)
 	require.NotContains(t, list, "body of lib-mem", "the list opens no memory")
 	require.Contains(t, list, `<a class="ml-row" id="ml-`+m.ID+`" href="/console/memories/`+m.ID+`?sort=recent" data-peek data-memory-kind="gotcha">`)
-	require.Contains(t, list, `<span class="ml-kind" title="`+kindGloss("gotcha")+`">gotcha</span>`, "each row names its kind")
+	require.Contains(t, list, `<span class="mem-kind" data-memory-kind="gotcha" title="`+kindGloss("gotcha")+`">gotcha</span>`, "each row names its kind")
 	require.Contains(t, list, `<span class="ml-proj">seamless</span>`)
 	require.Contains(t, list, `class="menu-k">Sort<`, "the compact bar still names its sort control")
 	require.Contains(t, list, `<strong>Recent</strong>`, "the sort menu shows the active choice without opening")

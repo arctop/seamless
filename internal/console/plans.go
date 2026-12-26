@@ -1762,7 +1762,7 @@ func (s *Service) recordPlanAction(ctx context.Context, kind core.EventKind, pro
 }
 
 // planTone maps a plan status to a badge tone: approved and shipped green,
-// presented brand-ish accent, draft amber, abandoned and merged neutral -- a
+// presented amber (it awaits the owner's approval), draft, abandoned and merged neutral -- a
 // merged capture reached no verdict of its own, it was filed under another
 // plan, so it reads as settled rather than as an outcome.
 func planTone(status string) string {
@@ -1770,10 +1770,8 @@ func planTone(status string) string {
 	case plans.StatusApproved, plans.StatusShipped:
 		return "ok"
 	case plans.StatusPresented:
-		return "accent"
-	case plans.StatusDraft:
 		return "warn"
-	default: // abandoned, merged
+	default: // draft, abandoned, merged
 		return ""
 	}
 }
