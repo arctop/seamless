@@ -39,7 +39,8 @@ type planItemPage struct {
 	// StateText says, for a plan with no status of its own (a composed
 	// plan), the state the board groups it under, with StateTone its tone;
 	// a capture says its own status, as its card does. A stalled plan says
-	// so with its stalled mark instead.
+	// so with its stalled mark instead, and one under Ready of which no step
+	// can start reads waiting: its head says on whom.
 	StateText, StateTone string
 	// Plans is the board scoped to the plan's project, the context column's
 	// way to the project's other plans.
@@ -104,6 +105,9 @@ func (s *Service) planPage(w http.ResponseWriter, r *http.Request, d planDetailD
 	}
 	if d.Card.StatusText == "" {
 		page.StateText, page.StateTone = planStateWords(d.Card.State)
+		if d.Card.State == planStateReady && !d.Card.NoteOnly && d.Card.Claimable == 0 {
+			page.StateText = "waiting"
+		}
 	}
 	proposed, err := store.ProposedTasksForPlan(ctx, s.db(ctx), project, d.Row.Slug)
 	if err != nil {

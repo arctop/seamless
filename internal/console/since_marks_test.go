@@ -246,6 +246,8 @@ func TestSince_TwoRendersAreTheSameBytes(t *testing.T) {
 	db, mux := newConsole(t)
 	snSeed(t, db)
 	opSession(t, db, "example-ops", "cc/first")
+	_, err := db.ExecContext(context.Background(), `UPDATE sessions SET created_at = ?`, core.FormatTime(time.Now().UTC().Add(-3*time.Hour)))
+	require.NoError(t, err)
 	section := func(path, open, end string) string {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -262,7 +264,7 @@ func TestSince_TwoRendersAreTheSameBytes(t *testing.T) {
 		{"/console/plans", `<div class="plan-since" id="since-plan-example-ops:rollout"`, `</div>`},
 	} {
 		first := section(c.path, c.open, c.end)
-		require.NotContains(t, first, core.FormatTime(time.Now())[:16], "%s: no moment of the render in the markup", c.path)
+		require.NotContains(t, first, core.FormatTime(time.Now())[:16], "%s: no moment of the render in the markup: a press names the newest thing shown", c.path)
 		require.Equal(t, first, section(c.path, c.open, c.end), "%s: %s", c.path, c.open)
 	}
 }
@@ -346,6 +348,8 @@ func TestSince_TheBrowserKeepsNoStamp(t *testing.T) {
 		raw, err := templateFS.ReadFile("templates/" + tmpl)
 		require.NoError(t, err)
 		require.NotContains(t, string(raw), "data-checkin-dismiss", tmpl)
-		require.NotContains(t, string(raw), `name="at"`, "%s: a form names no moment of its render", tmpl)
+		require.Equal(t, strings.Count(string(raw), `action="/console/since"`),
+			strings.Count(string(raw), "{{- with .Shown}}")*strings.Count(string(raw), `name="at" value="{{.}}">{{end}}`),
+			"%s: a Caught up form says what its page shows, and no other moment", tmpl)
 	}
 }

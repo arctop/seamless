@@ -1670,8 +1670,13 @@ URLs and no feature state.
   (`since.go`) tells what moved between the owner's last-seen stamp and now:
   each moved task (`TaskChange`: its status at the stamp, replayed as a day
   replays it, against its row now, and its last gate change) and each moved
-  plan with its line (`SinceLine`). It reads the transitions, the plan
-  events, the task rows and `store.GateMovesBetween`, and never the usage
+  plan with its line (`SinceLine`). It starts from the tasks that moved
+  (`store.MovedTasksBetween`), takes each task's status at the stamp from the
+  one transition that decides it (`store.TransitionsDeciding`), and replays a
+  whole history only for a moved plan that is complete, to tell whether it
+  shipped; `TestSinceIn_SaysWhatTheWholeReplaySays` holds it to the full
+  replay. A page asks `SinceIn` for what it shows (`store.SinceScope`: plans,
+  projects or tasks), never for everything. It never reads the usage
   ledger, the sessions or what was kept (`TestSince_ReadsNoUsage` drops the
   ledger's tables first), so the console asks with the Diary off. A claim
   that was only renewed, a task claimed and released again, and an edit are
@@ -2671,6 +2676,21 @@ in how long, and never a date to come. One function builds a card too,
 `planCardOf`, for the board, a project's tab and the plan's page; its rows'
 columns are the graph's (`plans.GraphFacts.Column`).
 
+What a plan waits on the owner for is one list, `planGraphs.waitsOnOwner`: the
+plan's approval, the gates that name the owner, proposed steps, loose claims.
+The plan page's **Waits on you** draws it and `planStateOf` puts a plan under
+Needs you exactly when it is not empty; a gate on somebody else is not in it
+(`TestPlanWaits_TheHeadAndTheBoardSayTheSame`). A new way to wait goes into the
+list, with a link to the place where it is acted on. What a gate holds is
+counted as the answer counts it (steps and tasks elsewhere apart, no gate:
+`TestPlanHolds_TheAnswerTheHeadAndTheRowAgree`).
+
+Every form that clears a gate posts `mark` (`store.GateMark`, a hash of who,
+what and decision), and the note field's id carries it. The store compares it
+inside the clearing's transaction (`TaskGateClear.Mark`, `ErrTaskGateChanged`),
+never a handler before it: an answer reaches only the question it was typed
+under (`tasks_gatemark_test.go`).
+
 A sidebar number is one of three kinds, never a total (`screens.go`'s
 `badgeKind`), and only the first asks. A queue (Access requests, Plans,
 Tasks, Repo locks, Warrants, Held writes) is something an agent or a plan waits on the
@@ -2685,6 +2705,11 @@ from it, and the Overview's head counts the blocking cards alone
 (`needsTotal`), so the head is the queue badges added up
 (`TestNcHead_EqualsTheQueueBadges`, `TestNcBadges_KindsFollowTheTable`). A
 new kind that waits on the owner goes in that table, never on one surface.
+What stops an agent is reachable at every level: a screen above the level is
+offered while it has something waiting (`withWaitingLocks`,
+`withProposalScreen`), so head, badges and tab agree at Basic too, and the
+event that starts or ends the wait has no group (`eventGroupFor`), since only
+a patch can add a sidebar row.
 Each badge counts what the Overview's matching needs cards count, from the
 same rows, with the predicates of `internal/ownerneeds` (`GateOpen`,
 `LooseClaim`, `PlanAwaits`; `console.go` names them beside `navCounts`), whose
@@ -2722,8 +2747,13 @@ that path, which the updater's activity count leaves out
 "Since you caught up" is one stamp for the whole console
 (`internal/console/since.go`, `store/last_seen.go`: one `settings` key, as the
 mishaps-reviewed stamp is). Only `POST /console/since` moves it (**Caught
-up**, the owner's hands), to now, and never back; no page load writes it and
-no browser keeps one. A page reaches what moved as `$.Since` (`pageData.Since`,
+up**, the owner's hands), and never back; no page load writes it and no
+browser keeps one. A press marks what its page showed: a page with the button
+takes its view from `sinceShown` before it reads anything else, and its form
+posts `at`, the newest counted record's moment (`sinceView.Shown`); the stamp
+moves to now, or to the first thing recorded after `at`
+(`store.FirstCountedAfter`), which so stays new. A new source of the six
+counts goes into `sinceCounted` too. A page reaches what moved as `$.Since` (`pageData.Since`,
 set for every page): the stamp is one settings read and what moved is read
 once per request, the first time a template asks, through the request's
 handle (`TestSince_OneReadAndNonePerRow`). A row or a card gets its mark by
@@ -2733,7 +2763,8 @@ going through the view at its call site (`{{template "task-row" ($.Since.Task
 that does not ask draws as before. Never put a moment of the render in the
 markup (a hidden field with the time the page was drawn): it changes with
 every render, so every live refresh would write
-(`TestSince_TwoRendersAreTheSameBytes`).
+(`TestSince_TwoRendersAreTheSameBytes`); `at` is a record's moment for that
+reason.
 
 A confirmation asks in the page, never through a native `confirm()`: give the
 submit button `data-confirm="<what happens>"` (and `data-confirm-label`, the

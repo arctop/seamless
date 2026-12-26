@@ -96,7 +96,8 @@
        follows it and the strip morphs without a reload. A gate is drawn as
        its question, with a field for the answer beside Mark as handled: the
        field posts as the gate's note, and keeps what was typed through a
-       live refresh (data-live-skip, keyed by the task). The head's number
+       live refresh (data-live-skip, keyed by the task and by what its gate
+       asks, so a changed question gets an empty field). The head's number
        counts this lane and nothing else (needsTotal). Waiting on others is
        the gates on someone else, one line. To tend is the owner's upkeep,
        one quiet line each with its own size. Neither is counted.
@@ -123,7 +124,7 @@
         <form class="ov2-attn-act" method="post" action="{{.Post}}">
           {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
           {{- with .Answer}}
-          <input class="ov2-attn-answer" id="need-answer-{{$card.ID}}" type="text" name="{{.Name}}" maxlength="{{.Max}}" autocomplete="off" data-live-skip placeholder="{{.Placeholder}}" aria-label="{{.Label}}">
+          <input class="ov2-attn-answer" id="need-answer-{{$card.ID}}-{{.Mark}}" type="text" name="{{.Name}}" maxlength="{{.Max}}" autocomplete="off" data-live-skip placeholder="{{.Placeholder}}" aria-label="{{.Label}}">
           {{- end}}
           <button class="btn small" type="submit" data-need-act{{with .Title}} title="{{.}}"{{end}}{{with .Confirm}} data-confirm="{{.}}"{{end}}{{with .ConfirmLabel}} data-confirm-label="{{.}}"{{end}}>{{icon .Icon}}{{.Label}}</button>
         </form>
@@ -178,7 +179,9 @@
     <div class="checkin-body" data-live-skip></div>
     <form method="post" action="/console/since">
       <input type="hidden" name="next" value="{{$.ReturnPath}}">
-      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: the counts here and the new marks on Plans and Tasks start again from now">{{icon "check"}}Caught up</button>
+      {{- with .Shown}}
+      <input type="hidden" name="at" value="{{.}}">{{end}}
+      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: the counts here and the new marks on Plans and Tasks start again from here">{{icon "check"}}Caught up</button>
     </form>
   </section>
   {{- end}}{{end}}

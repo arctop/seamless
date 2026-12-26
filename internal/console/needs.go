@@ -188,9 +188,12 @@ type needAction struct {
 type needField struct{ Name, Value string }
 
 // needAnswer is the text field an inline action takes: the owner's answer
-// to a gate's question, posted as the form field Name with the action.
+// to a gate's question, posted as the form field Name with the action. Mark
+// identifies the question (store.GateMark), in the field's id: a changed
+// question gets a field of its own.
 type needAnswer struct {
 	Name        string
+	Mark        string
 	Label       string
 	Placeholder string
 	Max         int
@@ -569,14 +572,18 @@ func (s *Service) needOpenGates(ctx context.Context, now time.Time, next string)
 // (its Decision) is drawn as that question, with a field for the answer
 // beside the action; the answer posts as the gate's note, which the waiting
 // agent reads. A gate that asks none keeps the one-click action.
+//
+// The form names the gate it shows (mark), so an answer never clears a gate
+// that asks something else by the time it arrives (taskGateClear).
 func gateItem(t core.Task, now time.Time, holder, next string) attnCard {
+	mark := store.GateMark(t.Gate)
 	item := attnCard{
 		ID: t.ID, Title: shownTitle(t.Title), Sub: "waits on you",
 		Href:     "/console/tasks/" + url.PathEscape(t.ID),
 		Question: strings.Join(strings.Fields(t.Gate.Decision), " "),
 		Action: &needAction{
 			Label: "Mark as handled", Icon: "check", Post: "/console/tasks/" + url.PathEscape(t.ID) + "/gate/clear",
-			Fields: []needField{{"next", next}},
+			Fields: []needField{{"next", next}, {"mark", mark}},
 			Title:  "The gate is cleared: what waits on it goes ahead once nothing else blocks it",
 		},
 	}
@@ -597,7 +604,7 @@ func gateItem(t core.Task, now time.Time, holder, next string) attnCard {
 	}
 	if item.Question != "" {
 		item.Action.Answer = &needAnswer{
-			Name: "note", Max: gateAnswerMax,
+			Name: "note", Mark: mark, Max: gateAnswerMax,
 			Label:       "Your answer to: " + item.Question,
 			Placeholder: "Your answer: the agent reads it",
 		}

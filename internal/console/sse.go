@@ -192,7 +192,7 @@ func (s *Service) recentKinds(ctx context.Context) (recentFrame, error) {
 	}
 	for _, e := range evs { // newest first
 		at := e.TS.UnixMilli()
-		if group := eventGroupOf(e.Kind); group == "" {
+		if group := eventGroupFor(e); group == "" {
 			frame.Other = max(frame.Other, at)
 		} else if _, seen := frame.Groups[group]; !seen {
 			frame.Groups[group] = at
@@ -205,7 +205,7 @@ func (s *Service) recentKinds(ctx context.Context) (recentFrame, error) {
 }
 
 // streamRow is one event as the default feed sends it: the display row, and
-// the sorted group of its kind (screen_events.go) when it has one, by which
+// the sorted group it is in (eventGroupFor) when it has one, by which
 // a page knows whether the event changes what it shows.
 type streamRow struct {
 	eventRow
@@ -398,7 +398,7 @@ func (s *Service) sse(w http.ResponseWriter, r *http.Request) {
 				// with gap-filled rows built from fresh lookups.
 				payload, err = json.Marshal(toInteractionRow(e, s.sessionNamer(ctx)))
 			} else {
-				payload, err = json.Marshal(streamRow{eventRow: toEventRow(e), Group: eventGroupOf(e.Kind)})
+				payload, err = json.Marshal(streamRow{eventRow: toEventRow(e), Group: eventGroupFor(e)})
 			}
 			if err != nil {
 				s.logger.Warn("console: sse marshal", "error", err)

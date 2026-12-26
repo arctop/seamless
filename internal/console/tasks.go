@@ -150,6 +150,10 @@ type taskGateView struct {
 	ClearedAt *time.Time `json:"clearedAt,omitempty"`
 	ClearedBy string     `json:"clearedBy,omitempty"`
 	Note      string     `json:"note,omitempty"`
+	// Mark identifies what the gate asks (store.GateMark). The form that
+	// clears it posts the mark back, and a script does the same, so an
+	// answer never clears a gate that asks something else by then.
+	Mark string `json:"mark"`
 }
 
 // gateView projects a task's gate, nil when it has none.
@@ -160,7 +164,7 @@ func gateView(t core.Task) *taskGateView {
 	g := t.Gate
 	return &taskGateView{
 		Who: g.Who, What: g.What, Decision: g.Decision, ReadyWhen: g.ReadyWhen, Open: g.Open(),
-		ClearedAt: g.ClearedAt, ClearedBy: g.ClearedBy, Note: g.Note,
+		ClearedAt: g.ClearedAt, ClearedBy: g.ClearedBy, Note: g.Note, Mark: store.GateMark(g),
 	}
 }
 
@@ -845,6 +849,20 @@ type taskList struct {
 	Groups []taskGroup
 }
 
+// scope is the listed tasks, for their "new" marks (since.go).
+func (l *taskList) scope() store.SinceScope {
+	var out store.SinceScope
+	if l == nil {
+		return out
+	}
+	for _, g := range l.Groups {
+		for _, r := range g.Rows {
+			out.Tasks = append(out.Tasks, r.ID)
+		}
+	}
+	return out
+}
+
 // group is the list's group of key, nil when it draws none.
 func (l *taskList) group(key string) *taskGroup {
 	if l == nil {
@@ -960,6 +978,10 @@ type gateAsk struct {
 	Answer bool
 	Next   string
 	Kind   string
+	// Mark identifies the question (store.GateMark): the form posts it, and
+	// it is part of the answer field's id, so a live refresh draws a changed
+	// question a field of its own and what was typed for the old one goes.
+	Mark string
 	// Aside says the row draws that one-click action itself, in its own
 	// action place (the Tasks list's), so the block under it draws no form.
 	Aside bool
@@ -982,7 +1004,7 @@ func askOf(g *taskGateView, kind string, closed, live bool, next string) *gateAs
 	}
 	a := &gateAsk{
 		Who: g.Who, What: g.What, Decision: g.Decision, ReadyWhen: g.ReadyWhen,
-		Owner: core.GateWhoMatches(g.Who, gateClearedByOwner), Next: next,
+		Owner: core.GateWhoMatches(g.Who, gateClearedByOwner), Next: next, Mark: g.Mark,
 	}
 	if kind == string(core.TaskKindGate) {
 		a.Kind = kind
@@ -1140,14 +1162,19 @@ func (s *Service) buildTaskList(ctx context.Context, data *tasksData, q taskQuer
 			gateIDs = append(gateIDs, r.ID)
 		}
 	}
-	// What each gate holds through the whole chain: one batched read.
+	// What each gate holds through the whole chain, the gates behind it left
+	// out (plans.AnswerFor's count): one batched read.
 	behind, err := s.waitingBehind(ctx, gateIDs)
 	if err != nil {
 		return err
 	}
 	holds := make(map[string]int, len(behind))
 	for id, held := range behind {
-		holds[id] = len(held)
+		for _, t := range held {
+			if !t.IsGate() {
+				holds[id]++
+			}
+		}
 	}
 
 	const list = "/console/tasks"
@@ -1433,7 +1460,7 @@ func (s *Service) tasks(w http.ResponseWriter, r *http.Request) {
 			data.View.StepsOnly = steps
 		}
 	}
-	s.render(w, r, "tasks", pageData{Title: "Tasks", Active: "tasks", Data: data})
+	s.render(w, r, "tasks", pageData{Title: "Tasks", Active: "tasks", Data: data, Since: s.sinceFor(ctx).over(data.List.scope())})
 }
 
 // tasksPageFor is tasksPage for a request: a closed page past the last is a
@@ -1775,6 +1802,13 @@ func (s *Service) offerStatusUndo(w http.ResponseWriter, r *http.Request, res st
 // nothing else blocks it; a gate clears and closes as done, which unblocks
 // the tasks that depend on it. The clearance names the owner.
 //
+// The form names the gate it was drawn for (mark, store.GateMark), and the
+// store compares it with the gate it would clear, in the clearing's own
+// transaction. A gate that asks something else by then is not cleared and
+// nothing is stored: the answer was given to another question. A note with
+// no mark comes from a page that cannot say which question it answered, and
+// is refused the same way; Mark as handled alone, with no note, needs none.
+//
 // A step a live claim holds is cleared all the same, as tasks_update
 // gate_clear clears it for any session (the store's holder-lock exception,
 // passesHolderLock): the gate waits on a person, not on the holder, and the
@@ -1786,24 +1820,29 @@ func (s *Service) taskGateClear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	next := r.PostFormValue("next")
+	// One line: a note typed across lines, or padded, reads as one.
+	note := strings.Join(strings.Fields(r.PostFormValue("note")), " ")
+	mark := strings.TrimSpace(r.PostFormValue("mark"))
 	switch {
 	case !t.Gate.Set():
 		s.taskAnswer(w, r, t.ID, next, http.StatusConflict, "error", "The task has no gate to mark as handled.")
 		return
 	case !t.Gate.Open():
-		s.taskAnswer(w, r, t.ID, next, http.StatusOK, "notice", "The gate is already handled.")
+		s.gateHandledBefore(w, r, t, next, note)
+		return
+	case mark == "" && note != "":
+		s.taskAnswer(w, r, t.ID, next, http.StatusConflict, "error",
+			"Nothing was stored: this page is too old to say which question you answered. "+gateAsksNow(t.Gate))
 		return
 	}
 	if t.IsGate() && s.refusedHeld(w, r, t, next) {
 		return
 	}
-	// One line: a note typed across lines, or padded, reads as one.
-	note := strings.Join(strings.Fields(r.PostFormValue("note")), " ")
 	res, err := store.UpdateTaskDetailed(ctx, s.writeDB(), t.ID, store.TaskPatch{
-		ClearGate: &store.TaskGateClear{By: gateClearedByOwner, Note: note},
+		ClearGate: &store.TaskGateClear{By: gateClearedByOwner, Note: note, Mark: mark},
 	}, "", time.Now().UTC())
 	if err != nil {
-		s.taskActionFailed(w, r, t.ID, next, err)
+		s.gateNotCleared(w, r, t, next, note, err)
 		return
 	}
 	s.recordTaskAction(ctx, res, map[string]any{"gate": "cleared"})
@@ -1812,6 +1851,65 @@ func (s *Service) taskGateClear(w http.ResponseWriter, r *http.Request) {
 		msg = "Marked as handled: the gate is done."
 	}
 	s.taskActionDone(w, r, res.Task, next, msg)
+}
+
+// gateNotCleared answers a clearing the store refused: the gate asks
+// something else than the page showed, or was cleared between the read and
+// the write. Anything else is taskActionFailed's.
+func (s *Service) gateNotCleared(w http.ResponseWriter, r *http.Request, t core.Task, next, note string, err error) {
+	changed := errors.Is(err, store.ErrTaskGateChanged)
+	if changed || errors.Is(err, store.ErrTaskGate) {
+		now, rerr := store.TaskByID(r.Context(), s.db(r.Context()), t.ID)
+		switch {
+		case rerr != nil:
+		case now.Gate.Set() && !now.Gate.Open():
+			s.gateHandledBefore(w, r, now, next, note)
+			return
+		case changed:
+			what := "what this task waits for"
+			if now.Gate.Decision != "" {
+				what = "the question"
+			}
+			s.taskAnswer(w, r, t.ID, next, http.StatusConflict, "error",
+				"Nothing was stored: "+what+" changed after the page showed it. "+gateAsksNow(now.Gate))
+			return
+		}
+	}
+	s.taskActionFailed(w, r, t.ID, next, err)
+}
+
+// gateHandledBefore answers a clearing of a gate that is cleared already. A
+// second press of one button changes nothing and says so. An answer the gate
+// did not take is an error: it reaches nobody, whoever was first.
+func (s *Service) gateHandledBefore(w http.ResponseWriter, r *http.Request, t core.Task, next, note string) {
+	switch {
+	case note == "" || note == t.Gate.Note:
+		s.taskAnswer(w, r, t.ID, next, http.StatusOK, "notice", "The gate is already handled.")
+	case t.Gate.Note == "":
+		s.taskAnswer(w, r, t.ID, next, http.StatusConflict, "error",
+			"The gate is already handled: your answer was not stored.")
+	default:
+		s.taskAnswer(w, r, t.ID, next, http.StatusConflict, "error",
+			"The gate is already handled, with \u201c"+snippet(t.Gate.Note, gateQuoteRunes)+"\u201d: your answer was not stored.")
+	}
+}
+
+// gateQuoteRunes is how much of a question or an answer a notice quotes.
+const gateQuoteRunes = 160
+
+// gateAsksNow says what a gate asks as it stands, for an answer that was not
+// stored: the page the notice lands on may not draw it (it can wait on
+// somebody else by now), so the notice does.
+func gateAsksNow(g core.TaskGate) string {
+	switch {
+	case !g.Set():
+		return "It waits on nobody now."
+	case !onOwner(g.Who):
+		return "It waits on " + g.Who + " now: " + snippet(g.What, gateQuoteRunes)
+	case g.Decision != "":
+		return "It asks now: \u201c" + snippet(g.Decision, gateQuoteRunes) + "\u201d"
+	}
+	return "It waits on you now: " + snippet(g.What, gateQuoteRunes)
 }
 
 // gateArgWords are the tasks_update gate arguments the store's refusals

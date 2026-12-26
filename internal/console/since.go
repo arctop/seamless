@@ -13,10 +13,17 @@ package console
 // and checks no feature: the line and the marks are there with the Diary
 // off. No model writes anything.
 //
-// A page reaches it as $.Since (pageData.Since, set for every page by
-// withChrome). Nothing is read until a template asks: the stamp is one
-// settings read, and what moved is read once per request, the first time a
-// card or a row asks, however many ask after it.
+// A page reaches it as $.Since (pageData.Since, set by withChrome for every
+// page whose handler did not). Nothing is read until a template asks: the
+// stamp is one settings read, and what moved is read once per request, the
+// first time a card or a row asks, however many ask after it, and over what
+// the page shows alone (over: the board's plans, a plan, a project, the
+// listed tasks).
+//
+// A page with a Caught up button posts at, the newest thing it had drawn
+// (shows), and a press marks as seen what the page showed: a page that holds
+// its updates back, while the owner types in it, keeps the at it was drawn
+// with, and what it did not show stays new.
 
 import (
 	"context"
@@ -45,7 +52,14 @@ const sinceMaxAge = 90 * 24 * time.Hour
 type sinceView struct {
 	now   time.Time
 	stamp func() (time.Time, bool)
-	read  func(from, now time.Time) (diary.Changes, bool)
+	read  func(from, now time.Time, scope store.SinceScope) (diary.Changes, bool)
+
+	// scope is what the page asks about (over); nothing says the page shows
+	// none of it, so there is nothing to read.
+	scope   store.SinceScope
+	nothing bool
+	// shown is what the page's Caught up posts as at (shows).
+	shown string
 
 	stamped bool
 	at      time.Time
@@ -70,8 +84,8 @@ func (s *Service) sinceFor(ctx context.Context) *sinceView {
 			}
 			return at, found
 		},
-		read: func(from, now time.Time) (diary.Changes, bool) {
-			c, err := diary.Since(ctx, s.db(ctx), from, now)
+		read: func(from, now time.Time, scope store.SinceScope) (diary.Changes, bool) {
+			c, err := diary.SinceIn(ctx, s.db(ctx), from, now, scope)
 			if err != nil {
 				s.logger.Warn("console: what moved since the stamp", "error", err)
 				return diary.Changes{}, false
@@ -79,6 +93,46 @@ func (s *Service) sinceFor(ctx context.Context) *sinceView {
 			return c, true
 		},
 	}
+}
+
+// sinceShown is sinceFor for a page that has a Caught up button: it also
+// reads the moment the page is drawn through, so the handler calls it before
+// it reads anything the page shows. That moment is the newest counted
+// record's, not the clock's: a refresh that brings nothing new writes the
+// same bytes, and a live morph then touches nothing. Where nothing is
+// recorded yet it is the epoch, and where it does not read, the moment of
+// the request.
+func (s *Service) sinceShown(ctx context.Context) *sinceView {
+	v := s.sinceFor(ctx)
+	at, found, err := store.NewestCounted(ctx, s.db(ctx))
+	switch {
+	case err != nil:
+		s.logger.Warn("console: what the page is drawn through", "error", err)
+		at = v.now
+	case !found:
+		at = time.Unix(0, 0)
+	case at.After(v.now): // a clock set back: never later than the page
+		at = v.now
+	}
+	v.shown = core.FormatTime(at)
+	return v
+}
+
+// Shown is the at a Caught up form posts, "" on a page that never said what
+// it is drawn through (sinceShown).
+func (v *sinceView) Shown() string {
+	if v == nil {
+		return ""
+	}
+	return v.shown
+}
+
+// over narrows what the view reads to what its page shows. A scope that names
+// nothing (a list with no row) leaves nothing to read.
+func (v *sinceView) over(scope store.SinceScope) *sinceView {
+	v.scope = scope
+	v.nothing = len(scope.Tasks)+len(scope.Plans)+len(scope.Projects) == 0
+	return v
 }
 
 // mark reads the stamp once.
@@ -121,10 +175,10 @@ func (v *sinceView) changes() {
 		return
 	}
 	v.loaded = true
-	if !v.Fresh() {
+	if v.nothing || !v.Fresh() {
 		return
 	}
-	c, ok := v.read(v.at, v.now)
+	c, ok := v.read(v.at, v.now, v.scope)
 	if !ok {
 		return
 	}
@@ -218,12 +272,15 @@ type projectSincePlan struct {
 const projectSinceRows = 6
 
 // Project is what the project slug did since the stamp, nil when nothing of
-// it moved.
+// it moved. A view nobody has read yet reads that project alone.
 func (v *sinceView) Project(slug string) *projectSince {
-	v.changes()
 	if v == nil {
 		return nil
 	}
+	if !v.loaded {
+		v.over(store.SinceScope{Projects: []string{slug}})
+	}
+	v.changes()
 	var out projectSince
 	for _, p := range v.moved.Plans {
 		if p.Project != slug || p.Line == "" {
@@ -352,34 +409,47 @@ func (s *Service) sinceDigest(w http.ResponseWriter, r *http.Request) {
 }
 
 // sinceCaughtUp is POST /console/since: the owner presses Caught up, and
-// the stamp moves to now. The console's own forms name no other moment: a
-// page that is open is live, and a hidden field holding the time it was
-// drawn would change with every render, so every live refresh would write.
-// A caller that showed the owner an older state says so with at (a time, as
-// core.FormatTime or RFC 3339 writes it): the stamp then moves to at, never
-// later than now. The stamp never moves back: a press for a moment before
-// the stamp writes nothing and says so. An at that is no time, or older than
-// sinceMaxAge, is refused. Wrapped in ownerHands in Register: what the owner
-// has seen is the owner's to say, so an agent's process cannot mark its own
-// work as seen.
+// what the page showed is seen. at is the moment that page showed everything
+// through (a time, as core.FormatTime or RFC 3339 writes it; the console's
+// forms post sinceView.Shown). The stamp moves to now when nothing counted
+// was recorded after at, and else to the first thing that was, which so
+// stays new, with all that followed: what the stamp counts is what the page
+// had not shown, and the line says when the owner pressed whenever the page
+// was up to date. Without an at the stamp moves to now (a caller that shows
+// no page, or a page drawn before its form posted one). An at that is no
+// time, or in the future, is refused, and so is one that would leave a stamp
+// older than sinceMaxAge. The stamp never moves back: a press that would
+// writes nothing and says so. Wrapped in ownerHands in Register: what the
+// owner has seen is the owner's to say, so an agent's process cannot mark its
+// own work as seen.
 func (s *Service) sinceCaughtUp(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	now := time.Now().UTC()
-	through := now
+	through, unseen := now, false
 	if raw := strings.TrimSpace(r.PostFormValue("at")); raw != "" {
 		t, err := core.ParseTime(raw)
 		if err != nil || t.IsZero() {
 			s.formError(w, r, http.StatusBadRequest, "at must be a time: the moment the owner has seen the console through")
 			return
 		}
-		if now.Sub(t) > sinceMaxAge {
-			s.formError(w, r, http.StatusBadRequest, "at must be in the past 90 days")
+		if t.After(now) {
+			s.formError(w, r, http.StatusBadRequest, "at must be in the past: the moment the owner has seen the console through")
 			return
 		}
-		if t.Before(now) {
-			through = t
+		next, found, err := store.FirstCountedAfter(ctx, s.db(ctx), t, now)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if found {
+			through, unseen = next, true
+		}
+		if now.Sub(through) > sinceMaxAge {
+			s.formError(w, r, http.StatusBadRequest, "at must be in the past 90 days: more than that was recorded after it")
+			return
 		}
 	}
-	mark, err := store.MarkLastSeen(r.Context(), s.writeDB(), through)
+	mark, err := store.MarkLastSeen(ctx, s.writeDB(), through)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -393,8 +463,11 @@ func (s *Service) sinceCaughtUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	msg := "Caught up."
-	if !mark.Moved {
+	switch {
+	case !mark.Moved:
 		msg = "Already caught up through a later moment."
+	case unseen:
+		msg = "Caught up with what this page showed. What came after it is still new."
 	}
 	http.Redirect(w, r, ownerNext(r.PostFormValue("next"), "/console/?notice="+url.QueryEscape(msg), "notice", msg), http.StatusSeeOther)
 }

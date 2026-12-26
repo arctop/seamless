@@ -73,6 +73,7 @@ func TestSinceCaughtUp_TwoBrowsersShareOneStamp(t *testing.T) {
 	require.False(t, named, "no stamp yet: the page names none")
 	require.Contains(t, first, "Press Caught up once you have seen what is here")
 	require.Contains(t, first, `<form method="post" action="/console/since">`)
+	require.Regexp(t, `<input type="hidden" name="at" value="[^"]+">`, first, "the form says what the page shows")
 	_, found := snStamp(t, db)
 	require.False(t, found, "drawing a page moves nothing")
 
@@ -127,30 +128,30 @@ func TestSinceCaughtUp_JSONNamesWhatItReplaced(t *testing.T) {
 		return out
 	}
 	hourAgo := time.Now().UTC().Add(-time.Hour)
-	out := post(url.Values{"at": {core.FormatTime(hourAgo)}})
+	task := opTask(t, db, "example-ops", "closed an hour ago", nil)
+	snMove(t, db, task, "example-ops", hourAgo, map[string]any{"to": "done", "from": "open"}, core.TaskDone)
+	out := post(url.Values{"at": {core.FormatTime(hourAgo.Add(-time.Hour))}})
 	require.Equal(t, true, out["moved"])
 	require.NotContains(t, out, "previous", "the first press replaced nothing")
 	stamp, _ := snStamp(t, db)
-	require.True(t, stamp.Equal(hourAgo), "a moment in the past is marked as it was sent")
+	require.True(t, stamp.Equal(hourAgo), "seen through the moment sent: the stamp stands at the first thing after it")
 
 	out = post(url.Values{})
 	require.Equal(t, true, out["moved"])
 	prev, err := time.Parse(time.RFC3339Nano, out["previous"].(string))
 	require.NoError(t, err)
 	require.True(t, prev.Equal(hourAgo))
-
-	// A moment after now is now: the stamp is never in the future.
-	out = post(url.Values{"at": {core.FormatTime(time.Now().Add(time.Hour))}})
-	at, err := time.Parse(time.RFC3339Nano, out["caughtUp"].(string))
-	require.NoError(t, err)
-	require.False(t, at.After(time.Now().Add(time.Second)))
 }
 
-// An at that is no time, or older than the span the console counts, is
-// refused by name and moves nothing.
+// An at that is no time, one in the future, and one that would leave a stamp
+// older than the span the console counts, are refused by name and move
+// nothing.
 func TestSinceCaughtUp_RefusesAnAtItCannotUse(t *testing.T) {
 	db, mux := newConsole(t)
-	for _, at := range []string{"yesterday", "12", core.FormatTime(time.Now().Add(-91 * 24 * time.Hour))} {
+	old := opTask(t, db, "example-ops", "closed long ago", nil)
+	snMove(t, db, old, "example-ops", time.Now().UTC().Add(-91*24*time.Hour), map[string]any{"to": "done", "from": "open"}, core.TaskDone)
+	for _, at := range []string{"yesterday", "12", core.FormatTime(time.Now().Add(time.Hour)),
+		core.FormatTime(time.Now().Add(-92 * 24 * time.Hour))} {
 		rr := ndPost(mux, "/console/since", url.Values{"at": {at}}, false)
 		require.Equal(t, http.StatusBadRequest, rr.Code, at)
 		require.Contains(t, rr.Body.String(), "at must be", at)

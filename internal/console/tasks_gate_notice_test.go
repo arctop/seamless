@@ -47,7 +47,7 @@ func TestTkMarkAsHandled_AHeldStepsGateTellsItsHolder(t *testing.T) {
 	require.Contains(t, form, `action="/console/tasks/`+step+`/gate/clear"`, "and offers Mark as handled")
 	require.NotContains(t, page, `data-task-act="done"`)
 
-	_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+step+"/gate/clear", url.Values{"note": {"signed"}}, false))
+	_, param, msg := tkFlash(t, tkPost(t, mux, "/console/tasks/"+step+"/gate/clear", url.Values{"note": {"signed"}, "mark": {gmMark(t, db, step)}}, false))
 	require.Equal(t, "notice", param, msg)
 	require.Equal(t, "Marked as handled: the step's gate is cleared.", msg)
 	got := tkTaskByID(t, db, step)

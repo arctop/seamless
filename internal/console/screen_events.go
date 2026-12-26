@@ -83,7 +83,8 @@ var (
 	// The message board's traffic. A conversation's request, opening and end
 	// are not sorted: they draw every screen.
 	evBoard = eventGroup{"board", []core.EventKind{core.EventBoardPosted, core.EventBoardDelivered, core.EventBoardRefused}}
-	// Repo locks.
+	// Repo locks: the holds, the queue and the aliases. A declaration waiting
+	// for the owner draws every screen (eventGroupFor).
 	evLocks = eventGroup{"locks", []core.EventKind{core.EventRepoLockChanged}}
 	// Research trials.
 	evTrials = eventGroup{"trials", []core.EventKind{core.EventTrialRecorded}}
@@ -135,7 +136,9 @@ var screenEvents = map[string][]eventGroup{
 	// gardener's settlements.
 	"plans": watch(evPlans, evTasks, evNotes, evSessions, evStars, evLocks, evGardener),
 	// Tasks, the plans they are steps of, their holders, their stars and the
-	// project switcher's, and the locks that hold one.
+	// project switcher's, and the locks that hold one. The list names a plan
+	// by its slug; a task's own page shows its title and is in
+	// screenItemEvents.
 	"tasks": watch(evTasks, evPlans, evSessions, evStars, evLocks),
 	// The list: the sessions, what each holds and left behind (a task, a
 	// plan, a memory, a note, a trial), and the prompt that titles a row.
@@ -182,6 +185,9 @@ var screenEvents = map[string][]eventGroup{
 var screenItemEvents = map[string][]eventGroup{
 	// A session's page shows everything the session did, and its star.
 	"sessions": everyEvent,
+	// A task's page shows its plan by the title of the plan's narrative note
+	// (itemPlanCard), beside all the list shows.
+	"tasks": watch(evTasks, evPlans, evNotes, evSessions, evStars, evLocks),
 }
 
 // eventGroupOf names the group that sorts kind, "" when none does: such an
@@ -193,6 +199,21 @@ func eventGroupOf(kind core.EventKind) string {
 		}
 	}
 	return ""
+}
+
+// eventGroupFor is eventGroupOf for one event. A repo lock's declaration that
+// starts or stops waiting for the owner has no group: it puts a row into the
+// Basic sidebar or takes it out (withWaitingLocks), which every page draws
+// and the counts frame cannot (it fills the rows a page has). It is rare,
+// unlike the holds and the queue moves the same kind records.
+func eventGroupFor(e core.Event) string {
+	if e.Kind == core.EventRepoLockChanged {
+		switch action, _ := e.Payload["action"].(string); action {
+		case core.RepoLockActionRequested, core.RepoLockActionApproved, core.RepoLockActionDiscarded:
+			return ""
+		}
+	}
+	return eventGroupOf(e.Kind)
 }
 
 // isEveryEvent reports whether an entry is everyEvent.

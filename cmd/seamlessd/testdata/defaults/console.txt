@@ -782,7 +782,8 @@
     <div class="checkin-body" data-live-skip></div>
     <form method="post" action="/console/since">
       <input type="hidden" name="next" value="/console/">
-      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: the counts here and the new marks on Plans and Tasks start again from now"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Caught up</button>
+      <input type="hidden" name="at" value="<time>">
+      <button class="btn small" type="submit" title="Marks what this page shows as seen, in every browser: the counts here and the new marks on Plans and Tasks start again from here"><svg class="ico ico-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Caught up</button>
     </form>
   </section>
 
@@ -4484,7 +4485,7 @@
 
   
   <section class="plan-group" id="pg-ready" data-group="ready">
-    <h2 class="plan-group-hd" title="Open steps that moved in the last 7 days, or a plan with no steps yet.">Ready <span class="n">2</span><span class="plan-group-hint">Open steps that moved in the last 7 days, or a plan with no steps yet.</span></h2>
+    <h2 class="plan-group-hd" title="Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet.">Ready <span class="n">2</span><span class="plan-group-hint">Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet.</span></h2>
     
 <div class="plan-card" id="plan-example-open-alpha:example-deploy-plan" data-plan-state="ready">
   <div class="plan-head">

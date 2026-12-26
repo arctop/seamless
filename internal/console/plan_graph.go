@@ -18,9 +18,11 @@ package console
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/ownerneeds"
 	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
 )
@@ -172,38 +174,120 @@ func (pg *planGraphs) answer(e planEntry, g plans.Graph, now time.Time) plans.An
 		Hidden: pg.hidden, Now: now, Capture: e.capture(), Status: e.status()})
 }
 
-// planHeadGate is one gate that waits on the owner, as a plan page's head
-// names it: the question it asks, or what must happen when it asks none, a
-// link to it, and how many steps it holds. The answer is given on the gate's
-// own row (work-gate), so the head draws no form. Jump says the row is on
-// the page; a gate outside the plan opens its task.
-type planHeadGate struct {
-	Href  string
-	Jump  bool
-	Asks  bool
-	Text  string
-	Holds int
+// planWait is one thing a plan waits on the owner for, as its page's head
+// names it: what it is, a link to where it is acted on, and Note, what stands
+// beside it (what a gate holds, a loose claim's word). Asks says the text is a
+// question. The act itself stays where its form is (the title row's Approve,
+// the proposals panel, a gate's answer and a claim's release on the step's own
+// row), so the head draws no form. Jump says the place is on the page; a gate
+// outside the plan opens its task.
+type planWait struct {
+	Href string
+	Jump bool
+	Asks bool
+	Text string
+	Note string
 }
 
-// waitsOnOwner is the plan's gates that wait on the owner, in the graph's
-// order.
-func (pg *planGraphs) waitsOnOwner(g plans.Graph, pc planStepCtx) []planHeadGate {
-	var out []planHeadGate
+// The places on a plan's page its head leads to: the title row's Approve
+// form, and the proposed steps' panel.
+const (
+	planApproveID   = "plan-approve"
+	planProposalsID = "proposals"
+)
+
+// waitsOnOwner is everything the plan waits on the owner for: a captured plan
+// the owner can approve, the graph's gates whose who is the owner (in the
+// graph's order, those outside the plan that hold a step of it included), the
+// steps proposed for the owner's approval, and each step in progress whose
+// claim nobody live carries (ownerneeds.Reason, the rule the Overview and the
+// Tasks badge count by, so a step whose own gate is the owner's is said once,
+// as the gate). It is the one list behind two statements: the page's "Waits
+// on you" draws it, and the board puts the plan under Needs you when it is
+// not empty (planStateOf). A gate that names somebody else is not in it.
+func (pg *planGraphs) waitsOnOwner(e planEntry, g plans.Graph, pc planStepCtx) []planWait {
+	var out []planWait
+	if e.canApprove() {
+		w := planWait{Href: "#" + planApproveID, Jump: true, Text: "The plan waits for your approval"}
+		if e.status() == plans.StatusDraft {
+			w.Text = "The plan is a draft you can approve"
+		}
+		out = append(out, w)
+	}
+	at := func(id string) (href string, jump bool) {
+		if pc.onPage[id] {
+			return "#" + id, true
+		}
+		return "/console/tasks/" + id, false
+	}
+	read := pg.read(e.Project, e.Slug)
 	for _, gate := range g.Gates {
 		t, ok := pg.cache[gate.ID]
-		if !ok || !core.GateWhoMatches(t.Gate.Who, gateClearedByOwner) {
+		if !ok || !ownerneeds.GateOpen(t) {
 			continue
 		}
-		h := planHeadGate{Href: "/console/tasks/" + t.ID, Asks: t.Gate.Decision != "", Text: t.Gate.What, Holds: len(gate.Holds)}
-		if h.Asks {
-			h.Text = t.Gate.Decision
+		w := planWait{Asks: t.Gate.Decision != "", Text: t.Gate.What, Note: pg.holds(read, gate)}
+		if w.Asks {
+			w.Text = t.Gate.Decision
 		}
-		if pc.onPage[t.ID] {
-			h.Href, h.Jump = "#"+t.ID, true
-		}
-		out = append(out, h)
+		w.Href, w.Jump = at(t.ID)
+		out = append(out, w)
 	}
-	return out
+	proposed := 0
+	var loose []planWait
+	for i := len(read.steps) - 1; i >= 0; i-- { // oldest first
+		t := read.steps[i]
+		if t.Status.Closed() {
+			continue
+		}
+		if t.Approval.Proposed() { // what the proposals panel lists (store.ProposedTasksForPlan)
+			proposed++
+		}
+		if why := ownerNeed(t, pc.now); why == ownerneeds.ReasonLapsed || why == ownerneeds.ReasonClaimless {
+			w := planWait{Text: shownTitle(t.Title),
+				Note: wordFor(taskFacts{Status: string(core.TaskInProgress), Holder: why == ownerneeds.ReasonLapsed}).Text}
+			w.Href, w.Jump = at(t.ID)
+			loose = append(loose, w)
+		}
+	}
+	if proposed > 0 {
+		out = append(out, planWait{Href: "#" + planProposalsID, Jump: true,
+			Text: plural(proposed, "step waits", "steps wait") + " for your approval"})
+	}
+	return append(out, loose...)
+}
+
+// holds words what one gate of a plan holds, as the plan's answer counts it
+// (plans.AnswerFor): the plan's own steps and the tasks elsewhere apart, and
+// no gate, since a gate is never what a gate holds. A gate outside the plan
+// is worded by the steps of the plan alone.
+func (pg *planGraphs) holds(read planGraphRead, gate plans.GraphGate) string {
+	steps, elsewhere := 0, 0
+	for _, id := range gate.Holds {
+		switch t := pg.cache[id]; {
+		case t.IsGate():
+		case read.own(t):
+			steps++
+		case read.own(pg.cache[gate.ID]):
+			elsewhere++
+		}
+	}
+	return holdsWords(steps, elsewhere)
+}
+
+// holdsWords is what a plan's gate holds: "holds 2 steps", "holds 2 steps
+// here and 1 outside the plan", "holds 1 task outside the plan", and "" when
+// it holds nothing. The parts are plans.AnswerFor's.
+func holdsWords(steps, elsewhere int) string {
+	switch {
+	case steps+elsewhere == 0:
+		return ""
+	case steps == 0:
+		return "holds " + plural(elsewhere, "task", "tasks") + " outside the plan"
+	case elsewhere > 0:
+		return "holds " + plural(steps, "step", "steps") + " here and " + strconv.Itoa(elsewhere) + " outside the plan"
+	}
+	return "holds " + plural(steps, "step", "steps")
 }
 
 // planGraphJSON is a plan's dependency facts in its page's JSON: the pass's

@@ -292,6 +292,10 @@ type depChipVM struct {
 	State  string
 	OnPage bool
 	Word   taskWord // a blocker's state in the owner's words, for its title
+	// Gate, Project and Plan say what the task is, for a gate's count of
+	// what it holds (HoldsText).
+	Gate          bool
+	Project, Plan string
 }
 
 // planStepVM is one step in a plan timeline: its status, claim/lease, and both
@@ -331,7 +335,8 @@ type planStepVM struct {
 	ChainMore int
 	// Unblocks is the unfinished tasks that wait on this one through the
 	// whole chain, nearest first; UnblocksTitle names the first of them, for
-	// the chip's tooltip (unblocksTitle).
+	// the chip's tooltip (unblocksTitle). A gate's leaves the gates out: a
+	// gate is never what a gate holds (plans.AnswerFor).
 	Unblocks      []depChipVM
 	UnblocksTitle string
 	// IsGate marks a task of kind gate: nobody claims it, and the tasks
@@ -383,17 +388,22 @@ func (st planStepVM) Work() workRow {
 // LockedIn is the locked projects the step's locked blockers sit in, once each.
 func (st planStepVM) LockedIn() []string { return slices.Compact(slices.Clone(st.LockedBlockers)) }
 
-// HoldsText is a gate row's count of what it holds: "holds 2 steps" for a
-// plan's gate, "holds 1 task" for one outside a plan.
+// HoldsText is a gate row's count of what it holds: for a plan's gate the
+// plan's steps and the tasks elsewhere apart, in the words its page's head
+// says too (holdsWords), and "holds 1 task" for a gate outside a plan.
 func (st planStepVM) HoldsText() string {
-	noun := "task"
-	if st.Plan != "" {
-		noun = "step"
+	if st.Plan == "" {
+		return "holds " + plural(len(st.Unblocks), "task", "tasks")
 	}
-	if len(st.Unblocks) != 1 {
-		noun += "s"
+	steps, elsewhere := 0, 0
+	for _, u := range st.Unblocks {
+		if u.Project == st.Project && u.Plan == st.Plan {
+			steps++
+		} else {
+			elsewhere++
+		}
 	}
-	return "holds " + strconv.Itoa(len(st.Unblocks)) + " " + noun
+	return holdsWords(steps, elsewhere)
 }
 
 // planStepCtx is the per-page state every step projection reads: the task cache
@@ -1006,6 +1016,9 @@ func (s *Service) planStep(ctx context.Context, t core.Task, pc planStepCtx) pla
 	}
 	step.Waits = waitsOf(t, pc.lookup)
 	step.Unblocks = pc.unblocks[t.ID]
+	if step.IsGate {
+		step.Unblocks = slices.DeleteFunc(slices.Clone(step.Unblocks), func(u depChipVM) bool { return u.Gate })
+	}
 	step.UnblocksTitle = unblocksTitle(step.Unblocks)
 	return step
 }
@@ -1084,6 +1097,7 @@ func depChip(t core.Task, onPage bool) depChipVM {
 	return depChipVM{
 		ID: t.ID, Title: t.Title, Status: string(t.Status),
 		State: taskState(t.Status), OnPage: onPage,
+		Gate: t.IsGate(), Project: t.ProjectSlug, Plan: t.PlanSlug,
 	}
 }
 

@@ -26404,7 +26404,7 @@ nothing, and their rows say so.
 | Delete a note | `POST /console/notes/{id}/delete` | What `notes_delete` does, under the file's lock: the note's file and its index rows go for good, and `note.written` records it with `deleted`. A plan's narrative (the note a `plan:<slug>` composition leads with) also needs `narrative=<slug>` for each plan it narrates, the box beside **Delete**; without it the delete is refused (409), since a form posts on its first press without script. Refused too while [Held writes](#held) holds the note: its file is quarantined, or an agent's change to it waits there. Returns to the Notes list `next=` names, its filters kept. |
 | Force-release a task claim | `POST /console/tasks/{id}/release` | The owner override, **Release claim** on a task in progress, which asks in the page first wherever it is offered, since a release cannot be taken back: takes the task's claim from whoever holds it, live or lapsed, and tells the holder, or reopens a task marked in progress with no claim at all, so any agent may claim it. Records `task.transition` with `released` and `by: console`. A task no longer in progress has nothing to release: the page says so (a JSON caller gets 409). Not reachable from the agent MCP tools. |
 | Mark a task done, drop it, or reopen it | `POST /console/tasks/{id}/status` | **Mark done**, **Drop** (which asks in the page first) or **Reopen** on a task: `to=done`, `dropped` or `open`, through the update `tasks_update status=` makes, so a closed task unblocks the tasks that depend on it, and the last step of a plan closed as done settles the plan as an agent's close does. Records `task.transition` with `by: console`. Refused, naming the holder, while a live claim holds the task: release the claim first. Reopen is for a done or dropped task (one in progress reopens through **Release claim**); a move to the status the task has writes nothing. |
-| Mark a gate as handled | `POST /console/tasks/{id}/gate/clear` | **Mark as handled** on a task whose own gate is open, with an optional one-line `note=`: clears the gate as `tasks_update gate_clear` does, recording the owner as who cleared it and the note. A step's gate clears, and the step goes ahead once nothing else blocks it; a gate closes as done, which unblocks the tasks waiting on it. Records `task.transition` with `gate: cleared` and `by: console`. Refused (409) on a task with no gate, and refused while a live claim holds a gate (a step's gate clears over its holder's claim, which stays), from an agent's process on the peer_auth socket, and from a paired device; a gate already handled writes nothing. |
+| Mark a gate as handled | `POST /console/tasks/{id}/gate/clear` | **Mark as handled** on a task whose own gate is open, with an optional one-line `note=`: clears the gate as `tasks_update gate_clear` does, recording the owner as who cleared it and the note. A step's gate clears, and the step goes ahead once nothing else blocks it; a gate closes as done, which unblocks the tasks waiting on it. Records `task.transition` with `gate: cleared` and `by: console`. Refused (409) on a task with no gate, and refused while a live claim holds a gate (a step's gate clears over its holder's claim, which stays), from an agent's process on the peer_auth socket, and from a paired device. `mark=` names the question you answered: every form posts the one it shows, and a script reads it from the task (`gate.mark` with `?format=json`). When the gate asks something else by then, or waits on somebody else, nothing is stored and the answer (409) says what the task waits for now; a `note=` without a mark is refused the same way, and **Mark as handled** alone needs none. A gate already handled writes nothing: a second press says so, and an answer that comes after another one is refused (409), saying it was not stored. |
 | Say what a task waits on | `POST /console/tasks/{id}/gate` | **Waits on someone** on an open or in-progress task whose own gate is not open: `who=` and `what=` (one line each), with optional `decision=` and `ready_when=`. Sets the task's gate as `tasks_update gate_who` and `gate_what` do, so a ready step leaves the ready queue and waits on people until its gate is marked as handled; a gate already cleared opens again. Records `task.transition` with `gate: set` and `by: console`. Refused, naming the holder, while a live claim holds the task, and on a closed task; setting the gate the task already has writes nothing. |
 | Force-release a repo lock | `POST /console/locks/{id}/release` | [Repo locks](#locks): ends the hold a lock carries, live or lapsed, whoever holds it; the lock stays declared. What `seam lock release --force` sends. Refused when nobody holds it (409), from an agent's process on the peer_auth socket, and from a paired device. |
 | Approve a lock declaration | `POST /console/locks/{id}/approve` | Makes a restricted account's waiting declaration an active lock, which agents may then hold. With `next=` a console page (the Overview's **Approve**), it returns there; a lock decision without one returns to Locks. Refused for a lock already active (409), from an agent's process on the peer_auth socket, and from a paired device. |
@@ -26434,7 +26434,7 @@ nothing, and their rows say so.
 | Accept a file changed outside Seamless | `POST /console/held/corpus/accept` | `path=` the file. Records it as it stands, lifts its quarantine, and stamps a memory owner-confirmed. |
 | Set a project's isolation | `POST /console/projects/{slug}/isolation` | Changes how far a project's knowledge travels. A tightening that would cut existing context first renders a confirmation step; nothing is written until it is confirmed. |
 | Mark the mishaps reviewed | `POST /console/mishaps/reviewed` | [Mishaps](#mishaps): **Mark reviewed** stores when you reviewed the reports, through the newest one the page drew (`through=` its time; now when absent, never later than now). The Overview's mishap card then counts only the reports after it, and is gone until one arrives. The stamp never moves back: a mark through an older report writes nothing and says so. Records `mishaps.reviewed` with `by: console`. Refused from an agent's process on the peer_auth socket, and from a paired device. |
-| Mark the console caught up | `POST /console/since` | [Since you caught up](#since-you-caught-up): **Caught up**, on the Overview and on Plans, moves the last-seen stamp to now. The stamp is the server's, one for every browser and device, and nothing else moves it. A caller that showed you an older state names that moment (`at=` a time; never later than now, and refused when it is no time or more than 90 days old). The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device. |
+| Mark the console caught up | `POST /console/since` | [Since you caught up](#since-you-caught-up): **Caught up**, on the Overview and on Plans, moves the last-seen stamp to now, or, when something was recorded that the page you pressed it on had not shown, to that moment, so it stays new. The stamp is the server's, one for every browser and device, and nothing else moves it. `at=` is the moment the page showed everything through (a time; the console's forms post it, and without one everything up to now is seen); a value that is no time, one in the future, and one that would leave a stamp more than 90 days old are refused. The stamp never moves back: a press for a moment before the stamp writes nothing and says so. Refused from an agent's process on the peer_auth socket, and from a paired device. |
 | Rate mishap reports | `POST /console/mishaps/ratings` | `seam mishaps rate`'s route, for the [impact review](#mishaps), never a form: `doc=` a JSON document of ratings, each a report's `impact` (`near-miss`, `minor`, `major` or `severe`), a one-line `why`, its `cause` key and, for an untyped report, a `suggestedType`, with the rating `session` and `model`. Every rating is checked first and every problem answered at once; nothing is written unless all pass, and only a report the caller can read is rated. Writes one row per report beside its `agent.mishap` event, replacing an earlier rating; the event itself is never changed. Records `mishaps.rated`. |
 | Save a mishap analysis | `POST /console/mishaps/analyses` | `seam mishaps analysis`'s route, never a form: `doc=` the analysis an agent wrote over the rated reports of a window (`since`, `until`, an optional `project`): a headline, a summary, the recurring causes, the suggested actions and the memory verdicts, each checked (a trigger as a memory's `triggers` entry is). The server adds the counts from the ratings in the window and stores the whole as a new analysis that the Insights tab draws; nothing else changes. Refused (400) when the window holds no report. Records `mishaps.analyzed`. |
 | Decide a suggested action | `POST /console/mishaps/actions` | **Mark done**, **Dismiss** and **Open again** on an Insights action, and `seam mishaps action`: `key=` the action, `state=` `done`, `dismissed` or `open`, `analysis=` the analysis that suggested it. Stores the decision by key (open removes it), so a later analysis that suggests the same key shows it again marked **Back after done**. Writes nothing else. Returns to the page it came from. |
@@ -26754,7 +26754,11 @@ in this order:
 | **Server** | System, Privacy, Devices (only on a server that [serves other computers](#devices)) |
 
 That is the full list, at the Advanced [level](#choose-how-much-you-see); a
-lower level shows a subset, in the same order and under the same names.
+lower level shows a subset, in the same order and under the same names. A
+screen above your level joins the sidebar while something on it stops an
+agent: Locks while a declaration waits for your approval, Held while a
+restricted account's proposal does, so the badges add up to the Overview's
+number at every level.
 Above the groups, a **Search or jump to** field opens the command palette;
 Settings and the account row (the server the console runs on, by its machine
 name, the theme, sign out) close the sidebar. Only the groups scroll, with a fade at an edge that has more
@@ -27415,8 +27419,8 @@ destination explains why there is nothing. Below Advanced, where Retrieval is
 not in the sidebar, the three Retrieval vitals are plain cards.
 
 **No link above your level.** A link whose screen your level's sidebar does
-not show - Locks and Now at Basic, Retrieval and Interactions
-below Advanced - is not offered as a link anywhere on this page: the card,
+not show - Now at Basic, and Locks while no declaration waits, Retrieval and
+Interactions below Advanced - is not offered as a link anywhere on this page: the card,
 the row or the count says the same thing as plain text. The screen still opens
 by URL, under the level note.
 
@@ -27450,7 +27454,11 @@ where your level shows it.
 
 "Last looked" is one stamp kept by the server, so every browser and device
 that opens this console counts from the same moment. Only **Caught up** moves
-it, to now, and it never moves back; opening or leaving a page moves nothing.
+it, and it never moves back; opening or leaving a page moves nothing. It marks
+what the page showed you: a page holds its updates back while you type in it
+("2 updates"), and what they would have brought stays new when you press it
+there ("Caught up with what this page showed. What came after it is still
+new.").
 Before the first press the line says what the button does (once the fleet has
 recorded a session), and a stamp older than 90 days counts nothing and offers
 the button again.
@@ -28826,7 +28834,8 @@ says the item is there and links back once you unlock it.
 `/console/locks`, `/console/locks/{id}`
 
 Only while the **Repo locks** [optional feature](#optional-features) is on; a
-Standard screen. Every [repo lock](/concepts/repo-locks/), shown with its
+Standard screen, in the sidebar at Basic too while a declaration waits for your
+approval. Every [repo lock](/concepts/repo-locks/), shown with its
 repository and its name (**LOCK seamless main**): the refs it guards, whether it
 is free, held (in the accent tone) or lapsed (in the warning tone), the session
 that holds it with since and until, or when it lapsed, each with its date (and
@@ -28949,10 +28958,10 @@ the plan is in, top to bottom:
 
 | Group | What puts a plan there |
 | --- | --- |
-| **Needs you** | A captured plan you can approve (a draft, or presented and awaiting approval), a step waiting on people (an open gate, its own or one it depends on), a step in progress that no live claim holds (a lapsed claim, or one started with none), or a [proposed step](#family-fences) waiting for your approval. |
+| **Needs you** | A captured plan you can approve (a draft, or presented and awaiting approval), a gate that waits on you (a step's own, or one it depends on, in the plan or outside it), a step in progress that no live claim holds (a lapsed claim, or one started with none), or a [proposed step](#family-fences) waiting for your approval. It is what the plan's own page lists under **Waits on you**. |
 | **In progress** | A live claim holds a step. |
 | **Stalled** | Open steps, none in progress, and nothing moved for 7 days. |
-| **Ready** | Everything else still open: open steps that moved in the last 7 days, or a plan with no steps yet. |
+| **Ready** | Everything else still open: open steps that moved in the last 7 days, those that wait on somebody else or an event included (the card says on whom), or a plan with no steps yet. |
 | **Shipped** | Every step closed, done or dropped (a dropped step closes a plan as a done one does), or a captured plan the gardener settled. |
 
 Under its head line ("3/5 done · 1 ready · 1 blocked · moved 9d ago") a card
@@ -28974,8 +28983,10 @@ or a Then of more than eight shows its first six and folds the rest, but never
 a step that waits for your answer. On a narrow screen the columns stack.
 Opening a step gives its column the whole width. A step names the blockers it
 waits on directly, two of them and how many more; the columns are the rest of
-the chain. "unblocks 3" and "holds 3 steps" count every unfinished task that
-waits on the step, through the whole chain.
+the chain. "unblocks 3" counts every unfinished task that waits on the step,
+through the whole chain. "holds 2 steps here and 1 outside the plan" counts the
+same behind a gate as the plan's answer does: the plan's steps and the tasks
+elsewhere apart, and no gate.
 
 Needs you and In progress cards open with their steps; Stalled and Ready
 cards are folded: they name the plan's next step, with its id to copy, on the
@@ -29007,16 +29018,21 @@ is one plan's [own page](#item-page), read as a memory, a note or a task is:
 the way back to the project's plans, project › Plans, then the title row (the
 narrative note's title with copy and the star; `plan:<slug>` to copy; the
 status in words, a capture's own or else the group the board puts the plan
-in; the stalled mark; and **Approve** while a capture awaits it, which returns
+in, with "waiting" for a plan under Ready of which no step can start; the
+stalled mark; and **Approve** while a capture awaits it, which returns
 to the page), then one line of facts: where it came from, its steps done of
 all and the rest counted by their words, its model tokens and when it was
 updated, with how many steps closed and in how long ("3 steps closed in 9
 days", from the first step to now: what happened, never an estimate). While
 steps are left, the body column opens with four lines: **Next up** (what the
-plan answers, and the ids to copy), **Waits on you** (each gate of yours by its
-question, a link to its row, where you answer it), **In hand** (the steps with
-a live claim, and who has them) and **Since you caught up** (what moved since
-you last pressed [Caught up](#overview)). Then its steps, in the card's
+plan answers, and the ids to copy), **Waits on you** (everything the plan
+waits on you for, each a link to where you act on it: the plan's approval, each
+gate of yours by its question and what it holds, the steps proposed for your
+approval, and each step in progress with no live claim; "Nothing." when there
+is none of these), **In hand** (the steps with a live claim, and who has them)
+and **Since you caught up** (what moved since you last pressed
+[Caught up](#overview), or when that was, when nothing did or it is more than
+90 days ago). Then its steps, in the card's
 columns and in dependency order (a step below the steps it depends on,
 otherwise in the order they were written), each with its holder, its blockers
 and the gates it waits on, then its narrative; beside it, the narrative note, the notes attached to it

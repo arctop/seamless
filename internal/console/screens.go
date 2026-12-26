@@ -20,6 +20,7 @@ import (
 
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/features"
+	"github.com/arctop/seamless/internal/store"
 )
 
 // screen is one console screen.
@@ -134,7 +135,8 @@ var screens = []screen{
 	{ID: "sessions", Label: "Sessions", Icon: "terminal", Href: "/console/sessions", Group: groupWork, Key: "s",
 		Min: levelBasic, NavRow: true, Scope: "sessions"},
 	// The repo locks (locks.go): every lock on a repository's refs, and the
-	// declarations waiting for the owner.
+	// declarations waiting for the owner. While one waits the screen is in
+	// the sidebar at Basic too (withWaitingLocks).
 	{ID: "locks", Label: "Repo locks", Icon: "git-branch", Href: "/console/locks", Group: groupWork, Key: "b",
 		Min: levelStandard, Feature: features.RepoLocks, NavRow: true, Badge: "locks", BadgeKind: badgeQueue,
 		BadgeTitle: "Lock declarations waiting for you"},
@@ -230,16 +232,46 @@ func beforeTail(visible, extra []screen) []screen {
 
 // offeredScreens is the sidebar's screen list for one request: the screens
 // the feature state and level make visible, with the Held screen while
-// restricted accounts' proposals wait there, the Warrants screen, the
+// restricted accounts' proposals wait there, Repo locks while a declaration
+// waits for the owner, the Warrants screen, the
 // Families screen (familiesNav says when), the Devices screen on a server
 // that pairs devices, and the access screens while a project is locked or
 // read grants are on. The sidebar is drawn from it (withChrome), and the
 // Overview offers a link only into a screen on it (linkOffer).
 func (s *Service) offeredScreens(ctx context.Context, feats config.Features, lvl level) []screen {
-	work := withWarrantsScreen(s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl), s.warrantsOn(feats))
+	visible := s.withWaitingLocks(ctx, s.withProposalScreen(visibleScreens(feats, lvl), feats, lvl), feats, lvl)
+	work := withWarrantsScreen(visible, s.warrantsOn(feats))
 	families, shown := s.familiesNav(ctx, feats, lvl)
 	server := withDevicesScreen(placeFamiliesScreen(work, families, shown), s.cfg.Devices != nil)
 	return withAccessScreens(server, s.cfg.Approvals != nil, s.grantsOnWith(feats))
+}
+
+// withWaitingLocks offers Repo locks below its level, at its registry place,
+// while a declaration waits for the owner: an agent is stopped until it is
+// approved, so the owner reaches it at every level, and the badge that counts
+// it is there for the Overview's head and the tab to agree with. At any other
+// time, and at a level that shows the screen anyway, it is visible itself.
+// A failed read costs the row, never the page.
+func (s *Service) withWaitingLocks(ctx context.Context, visible []screen, feats config.Features, lvl level) []screen {
+	locks, ok := screenByID("locks")
+	if !ok || lvl >= locks.Min || !features.Enabled(feats, locks.Feature) {
+		return visible
+	}
+	_, waiting, err := store.CountRepoLocks(ctx, s.db(ctx))
+	if err != nil {
+		s.logger.Warn("console: lock declarations for the sidebar", "error", err)
+		return visible
+	}
+	if waiting == 0 {
+		return visible
+	}
+	out := make([]screen, 0, len(visible)+1)
+	for _, sc := range screens {
+		if sc.ID == locks.ID || slices.ContainsFunc(visible, func(v screen) bool { return v.ID == sc.ID }) {
+			out = append(out, sc)
+		}
+	}
+	return out
 }
 
 // linkOffer answers, for one request, whether a console link is offered: a

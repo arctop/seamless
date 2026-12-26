@@ -56,6 +56,8 @@
 <form class="plan-since plan-since-all" id="plans-since" method="post" action="/console/since">
   <span class="kind brand">new</span><span>{{$.Moved}} plan{{if ne $.Moved 1}}s{{end}} moved since you caught up {{timeAs .At (agoPhrase .At)}}</span>
   <input type="hidden" name="next" value="{{$.Return}}">
+  {{- with .Shown}}
+  <input type="hidden" name="at" value="{{.}}">{{end}}
   <button class="link-act" type="submit" title="Marks what this page shows as seen, in every browser: the new marks clear until something moves again">Caught up</button>
 </form>
 {{end}}{{end -}}
@@ -171,7 +173,7 @@
         <a class="kind" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>
         {{- end}}
         {{- if .Card.CanApprove}}
-        <form class="plan-approve" method="post" action="{{.Card.ApproveAction}}">
+        <form class="plan-approve" id="plan-approve" method="post" action="{{.Card.ApproveAction}}">
           <input type="hidden" name="next" value="{{.Return}}">
           <button class="ract" type="submit" data-confirm="Approve this plan? Its tracking task is created, and the console cannot take an approval back." data-confirm-label="Approve it" title="Approve the captured plan: flips it to approved and creates its tracking task">{{icon "check"}}Approve</button>
         </form>
@@ -224,16 +226,18 @@
 {{end}}{{end}}
 
 {{/* The head of an active plan's page, four lines: what the plan answers
-     (its card's own text, with the ids to copy), what waits on the owner, by
-     its question, what is in hand and by whom, and what moved since the owner
-     last pressed Caught up. A gate's line leads to its row, where the answer
-     is given: the head draws no second form. */}}
+     (its card's own text, with the ids to copy), what it waits on the owner
+     for (a gate by its question, an approval, a claim nobody live carries:
+     the list that puts the plan under Needs you on the board), what is in
+     hand and by whom, and what moved since the owner last pressed Caught up.
+     Each line under Waits on you leads to the place where it is acted on: the
+     head draws no second form. */}}
 {{define "plan-head-lines"}}
         <dl class="plan-lines" data-plan-head>
           <div><dt>Next up</dt><dd>{{template "plan-answer" .Card}}</dd></div>
           <div data-plan-line="waits"><dt>Waits on you</dt><dd>
             {{- range .Waits}}
-            <p><a href="{{.Href}}"{{if .Jump}} data-jump{{end}}>{{if .Asks}}<q>{{.Text}}</q>{{else}}{{.Text}}{{end}}</a>{{with .Holds}} <span class="muted">holds {{.}} step{{if ne . 1}}s{{end}}</span>{{end}}</p>
+            <p><a href="{{.Href}}"{{if .Jump}} data-jump{{end}}>{{if .Asks}}<q>{{.Text}}</q>{{else}}{{.Text}}{{end}}</a>{{with .Note}} <span class="muted">{{.}}</span>{{end}}</p>
             {{- else}}Nothing.{{end}}</dd></div>
           <div data-plan-line="hand"><dt>In hand</dt><dd>
             {{- range .Hand}}
@@ -242,6 +246,7 @@
           <div data-plan-line="since"><dt>Since you caught up</dt><dd>
             {{- if .Since}}{{template "plan-since" .Since}}
             {{- else if .SinceAt.IsZero}}Not counted yet: press Caught up on the Overview, and this line says what moves after it.
+            {{- else if not .SinceFresh}}You last caught up {{timeAs .SinceAt (agoPhrase .SinceAt)}}, too long ago to count from: press Caught up on the Overview, and this line says what moves after it.
             {{- else}}Nothing moved. You caught up {{timeAs .SinceAt (agoPhrase .SinceAt)}}.{{end}}</dd></div>
         </dl>
 {{- end}}

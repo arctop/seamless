@@ -317,7 +317,7 @@ func TestPgPlan_TheGraphNamesTheTasksOutsideThePlan(t *testing.T) {
 	// The page's rows read the blocker outside the plan from the same read.
 	page := getHTMLBody(t, mux, "/console/plans/rollout?project=example-ops")
 	require.Contains(t, opRow(t, page, first), `title="blocked by ship the web build`)
-	require.Contains(t, opRow(t, page, gate), "holds 3 steps</span>")
+	require.Contains(t, opRow(t, page, gate), "holds 1 step here and 2 outside the plan</span>")
 }
 
 // One graph read and no statement per row: a plan's page costs the same
@@ -379,8 +379,8 @@ func TestPgQueries_OneReadAndNonePerRow(t *testing.T) {
 	require.Len(t, largePage, len(smallPage),
 		"forty steps, four gates, eight blockers and ten dependents outside the plan: the statements of a three-step plan's page")
 	body := getHTMLBody(t, mux, "/console/plans/pg-large?project=example-ops")
-	require.Contains(t, opRow(t, body, large[9]), "holds 38 steps</span>",
-		"the 30 steps behind the first gate, and the 8 tasks outside the plan that wait on them")
+	require.Contains(t, opRow(t, body, large[9]), "holds 27 steps here and 8 outside the plan</span>",
+		"the 30 steps behind the first gate less the 3 gates among them, and the 8 tasks outside the plan that wait on them")
 
 	threePlans := pgStatements(t, mux, log, "/console/plans")
 	require.Equal(t, 1, pgWalks(threePlans))

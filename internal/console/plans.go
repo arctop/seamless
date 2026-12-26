@@ -60,10 +60,11 @@ const (
 )
 
 // Plan states, the board's groups top to bottom (the plan note's five
-// states, planStateOf): Needs you, a capture the owner can approve, a step
-// waiting on people, or a step in progress that no live claim holds; In
-// progress, a live claim holds a step; Stalled, open steps, none in progress,
-// nothing moved for planStalledAfter; Ready, everything else still open;
+// states, planStateOf): Needs you, anything the plan waits on the owner for
+// (planGraphs.waitsOnOwner); In progress, a live claim holds a step; Stalled,
+// open steps, none in progress, nothing moved for planStalledAfter; Ready,
+// everything else still open, a plan whose work waits on somebody else or an
+// event included (its card says on whom);
 // Shipped, every step closed (done or dropped), or a settled capture.
 const (
 	planStateNeeds      = "needs_you"
@@ -78,13 +79,13 @@ const (
 // their head line and load their steps when opened (planTimelineVM.Lazy).
 var planGroupDefs = []planGroupVM{
 	{Key: planStateNeeds, ID: "pg-needs", Label: "Needs you", Open: true,
-		Hint: "A captured plan you can approve, a step waiting on people (a gate), or a step in progress that nobody has claimed."},
+		Hint: "A captured plan or a step you can approve, a gate that waits on you, or a step in progress that nobody has claimed."},
 	{Key: planStateInProgress, ID: "pg-inprogress", Label: "In progress", Open: true,
 		Hint: "An agent has claimed a step."},
 	{Key: planStateStalled, ID: "pg-stalled", Label: "Stalled",
 		Hint: "Open steps, none in progress, and nothing moved for 7 days."},
 	{Key: planStateReady, ID: "pg-ready", Label: "Ready",
-		Hint: "Open steps that moved in the last 7 days, or a plan with no steps yet."},
+		Hint: "Open steps that moved in the last 7 days, those that wait on somebody else or an event included, or a plan with no steps yet."},
 }
 
 // planGroupVM is one group of the board: its state, anchor, words and cards.
@@ -332,15 +333,18 @@ type planDetailData struct {
 	// and its page show.
 	Answer string `json:"answer"`
 	Pace   string `json:"pace,omitempty"`
-	// Waits is the gates of the plan that wait on the owner, for the page's
-	// head; HTML only (the JSON's graph and tasks say them).
-	Waits []planHeadGate `json:"-"`
+	// Waits is what the plan waits on the owner for (waitsOnOwner), for the
+	// page's head: empty exactly when the board does not group the plan under
+	// Needs you. HTML only (the JSON's graph and tasks say them).
+	Waits []planWait `json:"-"`
 	// Since is what the plan did since the owner last pressed Caught up
 	// (since.go): nil when it did not move, or no fresh stamp is set. SinceAt
-	// is that stamp while it is fresh, for the head's line on a plan that did
-	// not move; HTML only.
-	Since   *planSince `json:"since,omitempty"`
-	SinceAt time.Time  `json:"-"`
+	// is that stamp, zero before the first press, and SinceFresh whether the
+	// console still counts from it (sinceMaxAge), for the head's line on a
+	// plan with no change to say; HTML only.
+	Since      *planSince `json:"since,omitempty"`
+	SinceAt    time.Time  `json:"-"`
+	SinceFresh bool       `json:"-"`
 }
 
 // Hand is the plan's steps a live claim is on, for its page's head.
@@ -875,19 +879,14 @@ func nextStep(tl planTimelineVM, g plans.Graph) *planStepVM {
 }
 
 // planStateOf is a plan's group on the board, first match wins: Needs you
-// (a capture the owner can approve, a step waiting on people, a step in
-// progress no live claim holds, a step waiting for the owner's approval),
-// Shipped (every step closed), In progress (a
-// live claim holds a step), Stalled, then Ready.
-func planStateOf(tl planTimelineVM, rows []planStepVM, shipped bool) string {
-	if tl.CanApprove {
+// (waits, what the plan waits on the owner for, is not empty), Shipped (every
+// step closed), In progress (a live claim holds a step), Stalled, then Ready.
+// A gate that names somebody else, or an event, does not make a plan need the
+// owner: such a plan is in progress, stalled or ready by what moved, and its
+// card says who it waits on.
+func planStateOf(tl planTimelineVM, waits []planWait, rows []planStepVM, shipped bool) string {
+	if len(waits) > 0 {
 		return planStateNeeds
-	}
-	for _, r := range rows {
-		switch r.Word.Key {
-		case wordWaiting, wordLapsed, wordUnclaimed, wordProposed:
-			return planStateNeeds
-		}
 	}
 	if shipped {
 		return planStateShipped
@@ -936,15 +935,23 @@ func (s *Service) plansList(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The board's cards carry what each plan did since the owner last pressed
+	// Caught up, and its head counts the ones that moved and offers the press.
+	var since *sinceView
+	if !wantsJSON(r) {
+		since = s.sinceShown(ctx) // before anything the board shows is read
+	}
 	data, err := s.plansBoard(ctx, q, now, wantsJSON(r))
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	if !wantsJSON(r) {
-		// The board's cards carry what each plan did since the owner last
-		// pressed Caught up, and its head counts the ones that moved.
-		data.Since = s.sinceFor(ctx)
+	if since != nil {
+		var listed store.SinceScope
+		for _, row := range data.Rows {
+			listed.Plans = append(listed.Plans, store.PlanRef{Project: row.Project, Slug: row.Slug})
+		}
+		data.Since = since.over(listed)
 		for _, g := range data.Groups {
 			data.Moved += data.Since.plansMoved(g.Cards)
 		}
@@ -1047,7 +1054,7 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 		pc := graphs.stepCtx(graphs.read(e.Project, e.Slug), g, in, ret)
 		tl, rows := s.planCardOf(ctx, e, graphs, g, pc, in)
 		tl.Return = ret
-		tl.State = planStateOf(tl, rows, false)
+		tl.State = planStateOf(tl, graphs.waitsOnOwner(e, g, pc), rows, false)
 		gi := slices.IndexFunc(groups, func(g planGroupVM) bool { return g.Key == tl.State })
 		switch {
 		case tl.NoteOnly:
@@ -1252,16 +1259,15 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug string, now ti
 	pc := graphs.stepCtx(read, graph, in, ret)
 	tl, rows := s.planCardOf(ctx, e, graphs, graph, pc, in)
 	tl.Return = ret
-	tl.State = planStateOf(tl, rows, e.shipped())
+	waits := graphs.waitsOnOwner(e, graph, pc)
+	tl.State = planStateOf(tl, waits, rows, e.shipped())
 	if !tl.NoteOnly {
 		tl.Recent = s.planLedger(ctx, project, own, in.namer)[slug]
 	}
-	since := s.sinceFor(ctx)
+	since := s.sinceFor(ctx).over(store.SinceScope{Plans: []store.PlanRef{e.ref()}})
 	d := planDetailData{Row: s.planRowOf(e, in, true), Card: tl, CanApprove: tl.CanApprove, NoNote: !hasNote, Return: ret,
-		Answer: tl.Answer.String(), Pace: tl.Pace, Waits: graphs.waitsOnOwner(graph, pc), Since: since.plan(project, slug)}
-	if since.Fresh() {
-		d.SinceAt = since.At()
-	}
+		Answer: tl.Answer.String(), Pace: tl.Pace, Waits: waits, Since: since.plan(project, slug),
+		SinceAt: since.At(), SinceFresh: since.Fresh()}
 	if len(tasks) > 0 {
 		d.Graph = planGraphOut(read, graph, pc, now)
 	}

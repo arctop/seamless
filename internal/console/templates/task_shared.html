@@ -44,11 +44,14 @@
      tasks_update's gate_clear does: the answer is offered, never required.
      A gate that asks nothing keeps the one-click action, with no field. The
      field keeps what the owner typed through a live refresh
-     (data-live-skip), keyed by the task so it never carries to another. */}}
+     (data-live-skip), keyed by the task and by what its gate asks (Mark), so
+     it never carries to another task or to another question; the form posts
+     the mark, and an answer to a question that changed is refused. */}}
 {{define "work-gate-form"}}{{with .Ask}}<form class="gate-handle work-gate-form" method="post" action="/console/tasks/{{$.ID}}/gate/clear" data-gate-answer>
     <input type="hidden" name="next" value="{{.Next}}">
+    <input type="hidden" name="mark" value="{{.Mark}}">
     {{- if .Decision}}
-    <input class="gate-handle-note" id="gate-answer-{{$.ID}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
+    <input class="gate-handle-note" id="gate-answer-{{$.ID}}-{{.Mark}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
     {{- end}}
     <button class="ract" type="submit" data-task-act="handle" title="{{template "gate-handle-title" .}}">{{icon "check"}}Mark as handled</button>
   </form>{{end}}{{end}}
@@ -80,10 +83,12 @@
     </dl>
     {{- if $.Actions.Handle}}
     {{/* The note keeps what the owner typed through a live refresh
-         (data-live-skip), keyed by the task so it never carries to another. */}}
+         (data-live-skip), keyed by the task and by what its gate asks, as
+         work-gate-form's is. */}}
     <form class="gate-handle" method="post" action="/console/tasks/{{$.ID}}/gate/clear" data-gate-handle>
       {{- template "task-next" $}}
-      <input class="gate-handle-note" id="gate-note-{{$.ID}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
+      <input type="hidden" name="mark" value="{{.Mark}}">
+      <input class="gate-handle-note" id="gate-note-{{$.ID}}-{{.Mark}}" type="text" name="note" maxlength="2000" autocomplete="off" data-live-skip{{template "gate-note-words" .Decision}}>
       <button class="ract" type="submit" data-task-act="handle" title="{{if .Decision}}The gate is cleared with your answer as its note, and what waits on it goes ahead once nothing else blocks it{{else if eq $.Kind "gate"}}The gate is done: the tasks waiting on it go ahead{{else}}The gate is cleared: the step goes ahead once nothing else blocks it{{end}}">{{icon "check"}}Mark as handled</button>
     </form>
     {{- end}}
