@@ -7,7 +7,6 @@
     <div class="session-detail-identity">
       <span class="tile session-detail-tile">{{icon "terminal"}}</span>
       <div class="session-detail-heading">
-        <span class="session-detail-eyebrow">Agent session</span>
         <div class="session-detail-title-row">
           <h1>{{if .Session.Name}}{{.Session.Name}}{{else}}{{shortID .Session.ID}}{{end}}</h1>
           {{if eq .Session.Status "active"}}
@@ -78,7 +77,7 @@
   <section class="session-review-grid" aria-label="Session review">
     <article class="card session-outcome-card">
       <header class="session-card-head">
-        <div><span class="session-card-eyebrow">Session outcome</span><h2>{{if .Findings}}Findings{{else if eq .Session.Status "active"}}Work in progress{{else}}No recorded findings{{end}}</h2></div>
+        <div><h2>{{if .Findings}}Findings{{else if eq .Session.Status "active"}}Work in progress{{else}}No recorded findings{{end}}</h2></div>
         {{if .Findings}}<span class="session-review-cue">Start here</span>{{with .Session.Account}} <span class="kind faint" data-account="{{.}}" title="Written by a restricted local account (peer_auth.restricted)">written by account {{.}}</span>{{end}}{{with .Session.MayContain}} <span class="kind faint" data-may-contain title="Provenance stamp: the agent that wrote this held content from these confidential or sealed projects. It names projects and approvals, never content.">{{mayContain .}}</span>{{end}}{{end}}
       </header>
       {{if .Findings}}
@@ -92,7 +91,7 @@
 
     {{if $.Level.AtLeast "standard"}}
     <aside class="card session-scorecard">
-      <header class="session-card-head"><div><span class="session-card-eyebrow">At a glance</span><h2>Review signals</h2></div></header>
+      <header class="session-card-head"><div><h2>Review signals</h2></div></header>
       <div class="session-review-metrics">
         <div class="session-review-metric"><span>Interactions</span><strong>{{len .Interactions}}</strong><small>{{.ToolCalls}} tool call{{if ne .ToolCalls 1}}s{{end}}</small></div>
         <div class="session-review-metric"><span>Context used</span><strong>{{.Injected}}</strong><small>{{if .Injected}}{{.ReadBack}} read back &middot; {{pct .ReadBack .Injected}}%{{else}}none reached it{{end}}</small></div>
@@ -112,7 +111,7 @@
            inspector cards continue to refresh live. -->
       <section class="card session-timeline-card" data-live-skip>
         <header class="session-card-head session-timeline-head">
-          <div><span class="session-card-eyebrow">Trace</span><h2>Activity timeline</h2><p>Inspect calls, the context that reached the agent, plans, and errors, newest first.</p></div>
+          <div><h2>Activity timeline</h2><p>Inspect calls, the context that reached the agent, plans, and errors, newest first.</p></div>
           <span class="session-card-count">{{len .Interactions}} interaction{{if ne (len .Interactions) 1}}s{{end}}</span>
         </header>
         {{if .TimelineCapped}}
@@ -173,14 +172,14 @@
 
     <aside class="session-inspector" aria-label="Session inspector">
       <section class="card session-work-card">
-        <header class="session-card-head"><div><span class="session-card-eyebrow">Outputs</span><h2>Work products</h2></div></header>
+        <header class="session-card-head"><div><h2>Work products</h2></div></header>
         {{if or .ClaimedTasks .TasksMoved .Notes .Memories (and .ShowTrials .Trials)}}
           {{if .ClaimedTasks}}
           <div class="session-work-section">
             <h3>Claimed tasks <span>{{len .ClaimedTasks}}</span></h3>
             <div class="session-entity-list">
               {{range .ClaimedTasks}}
-              <a id="{{.ID}}" href="/console/tasks/{{.ID}}" data-peek><span>{{shownTitle .Title}}</span><small>{{if .PlanSlug}}plan:{{.PlanSlug}}{{end}}{{if and .PlanSlug .LeaseLeft}} &middot; {{end}}{{if .LeaseLeft}}{{.LeaseLeft}}{{end}}</small></a>
+              <a id="{{.ID}}" href="/console/tasks/{{.ID}}" data-peek><span>{{shownTitle .Title}}</span><small>{{if .PlanSlug}}<span class="mono">plan:{{.PlanSlug}}</span>{{end}}{{if and .PlanSlug .LeaseLeft}} &middot; {{end}}{{if .LeaseLeft}}{{.LeaseLeft}}{{end}}</small></a>
               {{end}}
             </div>
           </div>
@@ -205,7 +204,7 @@
           <div class="session-work-section">
             <h3>Memories written <span>{{len .Memories}}</span></h3>
             <div class="session-entity-list">
-              {{range .Memories}}<a id="{{.ID}}" href="/console/memories/{{.ID}}" data-peek><span>{{.Name}}</span><small>{{memKind .Kind}}</small></a>{{end}}
+              {{range .Memories}}<a id="{{.ID}}" href="/console/memories/{{.ID}}" data-peek><span class="mono">{{.Name}}</span><small>{{memKind .Kind}}</small></a>{{end}}
             </div>
           </div>
           {{end}}
@@ -225,7 +224,7 @@
       </section>
 
       <section class="card session-meta-card">
-        <header class="session-card-head"><div><span class="session-card-eyebrow">Provenance</span><h2>Session details</h2></div></header>
+        <header class="session-card-head"><div><h2>Session details</h2></div></header>
         <dl class="session-meta-list">
           <div><dt>Project</dt><dd class="mono">{{if .Session.ProjectSlug}}<a href="/console/projects/{{.Session.ProjectSlug}}" data-peek>{{.Session.ProjectSlug}}</a>{{else}}global{{end}}</dd></div>
           <div><dt>Source</dt><dd class="mono">{{if .Session.Source}}{{.Session.Source}}{{else}}none{{end}}</dd></div>
@@ -242,7 +241,7 @@
 
       {{with .Session.Tokens}}{{if .Total}}
       <section class="card session-token-card">
-        <header class="session-card-head"><div><span class="session-card-eyebrow">Consumption</span><h2 title="Real model token consumption harvested from the agent transcript">Model tokens</h2></div><strong class="session-token-total">{{compactNum .Total}}</strong></header>
+        <header class="session-card-head"><div><h2 title="Real model token consumption harvested from the agent transcript">Model tokens</h2></div><strong class="session-token-total">{{compactNum .Total}}</strong></header>
         <div class="session-token-grid">
           <div><span>Input</span><strong>{{compactNum .Input}}</strong></div>
           <div><span>Cached</span><strong>{{compactNum .Cached}}</strong></div>
@@ -265,7 +264,7 @@
 {{define "conversation"}}
 <section class="card conversation-card" id="conversation" aria-label="Conversation">
   <header class="session-card-head">
-    <div><span class="session-card-eyebrow">Conversation</span><h2>Home, reach and writes</h2><p>Every session of this agent conversation, each project it reached with the approval and who decided it, and what it wrote there.</p></div>
+    <div><h2>Home, reach and writes</h2><p>Every session of this agent conversation, each project it reached with the approval and who decided it, and what it wrote there.</p></div>
     {{if not .Err}}<span class="session-card-count">{{len .Reach}} project{{if ne (len .Reach) 1}}s{{end}}</span>{{end}}
   </header>
   {{if .Err}}

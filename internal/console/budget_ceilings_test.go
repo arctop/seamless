@@ -35,7 +35,7 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 803_250
+	budgetShellStylesheetBytes = 801_091
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
 	budgetShellScriptBytes = 267_382
@@ -43,7 +43,7 @@ const (
 	// and never cached.
 	budgetShellInlineScriptBytes = 18_678
 	// Every .css file under static/.
-	budgetStylesheetBytes = 803_250
+	budgetStylesheetBytes = 801_091
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
 	budgetScriptBytes = 507_052
@@ -123,43 +123,34 @@ var budgetPages = []budgetPage{
 
 // Type size (TestBudgetTypeSizes).
 const (
-	// budgetTypeFloorPx is the smallest size new text is set at: the
-	// --text-xs token. Nothing new goes under it.
+	// budgetTypeFloorPx is the smallest size text is set at: the --text-xs
+	// token. Nothing goes under it.
 	budgetTypeFloorPx = 12
 	// Declarations that write a size out (10px, 0.92em, a clamp) instead of
-	// taking one from the type scale, the font shorthand's included.
-	budgetFontSizeLiterals = 131
+	// taking one from the type scale, the font shorthand's included. None: the
+	// scale's eight sizes are the only ones (type_test.go).
+	budgetFontSizeLiterals = 0
 	// Font sizes set anywhere but the stylesheet: a template's style
 	// attribute, a script. None, so the floor has one place to hold.
 	budgetFontSizesOutsideStylesheet = 0
 )
 
-// budgetSmallType is the text under the floor that was there before the floor
-// was: each size as the stylesheet writes it, and how many declarations set
-// it (font-size and the font shorthand). A count only goes down, and the
-// table takes no new row. The --text-2xs token (11px) is one of them: it is
-// the console's most used size after --text-xs, and the type step moves its
-// uses up the scale.
-var budgetSmallType = map[string]int{
-	"10.5px":          10,
-	"10px":            30,
-	"11.5px":          2,
-	"11px":            10,
-	"6.5px":           1,
-	"8.5px":           2,
-	"9.5px":           3,
-	"9px":             21,
-	"var(--text-2xs)": 337,
-}
+// budgetSmallType is the text allowed under the floor: each size as the
+// stylesheet writes it, and how many declarations set it (font-size and the
+// font shorthand). It is empty since the type step moved the last 417 of them
+// to the floor or above, and it takes no new row. A drawing's own scale can
+// still shrink its lettering; TestType_DrawingsKeepTheirLettering holds the
+// two that did.
+var budgetSmallType = map[string]int{}
 
 // Color (TestBudgetColorMix): color-mix() outside the token definitions, which
 // are the custom properties the root and the themes define. A rule takes a
 // color token; a mix that is needed is defined once, as a token on :root.
 const (
 	// How many different color-mix() expressions the rules write.
-	budgetColorMixExpressions = 318
+	budgetColorMixExpressions = 317
 	// How many times the rules write one.
-	budgetColorMixUses = 539
+	budgetColorMixUses = 537
 )
 
 // budgetMotionLoops is the motion allowlist

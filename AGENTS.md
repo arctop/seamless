@@ -2818,7 +2818,7 @@ keeps Tab inside; a morph leaves `inert` alone. The one line a live refresh
 says aloud is the count of what waits, by `sayWaiting`, in `#live-say`. A
 kind's name written as text takes the kind's ink (`--k-<kind>-ink`, carried as
 `--lib-item-ink`), never its hue. Under `pointer: coarse` the controls named in
-`console.css`'s Touch block are 44px and a field's text is 17px: a new
+`console.css`'s Touch block are 44px and a field's text is 16px: a new
 standalone control joins that list.
 
 ## Console budgets
@@ -2834,7 +2834,7 @@ and only goes down.
 | --- | --- | --- |
 | Static weight | `TestBudgetStaticWeight` | The bytes every page loads (the stylesheets and scripts the layout links, and its inline scripts), and the bytes under `static/` by kind: stylesheets, scripts, fonts, the rest. Fonts have a ceiling of their own and count in no other. |
 | Page weight | `TestBudgetPages` | Each screen's first response, in bytes of HTML and in elements, over the review fixture (`demoseed -review`). The same rows hold the owner's scale (`demoseed -review -scale`), which takes too long to seed for the suite and is run by hand: `BUDGET_FIXTURE=scale go test -run TestBudgetPages -count=1 ./internal/console/`, when a step claims a win at scale and before a console release. |
-| Type size | `TestBudgetTypeSizes` | New text is 12px or larger and takes its size from the type scale (`var(--text-xs)` and up). The sizes under the floor are counted per value and the table takes no new row; sizes written out instead of taken from the scale are counted; and no template or script sets a font size. |
+| Type size | `TestBudgetTypeSizes`, `TestType_*` | Text is 12px or larger and takes its size from the type scale (`var(--text-xs)` and up), which has eight: 12, 13, 14, 16, 22, 32, 36 and 52. No size is written out and none is under the floor; no template or script sets a font size. Weights are 400, 600 and 700, with 500 for Plex Mono and 560 for Fraunces. A label (a column head, an eyebrow) is the one text in capitals; a state, a kind or a control is a word in sentence case. Plex Mono is for ids, slugs, paths, commands and counts. |
 | Color | `TestBudgetColorMix` | `color-mix()` outside the token definitions (the custom properties `:root` and the themes define), as distinct expressions and as uses. A rule takes a color token; a mix that is needed is defined once, on `:root`. |
 | Motion | `TestMotion_NothingLoopsUnlessItSaysWhy`, `TestBudgetMotionLoopsOnlyShrink` | Nothing animates without end. The allowlist is empty and takes no new entry: an idle console draws nothing. |
 | Entrance | `TestMotionEntrance_EverythingOnLoadEndsInTime` | What plays as a page loads ends within 250 ms, delays included, and no word fades in. Longer motion names the event it answers in `motionOnEvent`. |
