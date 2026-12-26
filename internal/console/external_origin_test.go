@@ -47,8 +47,9 @@ import (
 //     originShownText, one at a time, with its reason.
 //
 // What it cannot see: a URL a script puts together from parts, and markup
-// that comes from stored data instead of these files (the HTML rendered from
-// an agent's markdown, internal/markdown).
+// that comes from stored data instead of these files. The HTML rendered from
+// an agent's markdown is held by internal/markdown's own tests instead
+// (image_test.go: no <img>, and nothing that loads without a click).
 
 // originLinkedSites are the sites an anchor may send the owner to: the
 // documentation site.

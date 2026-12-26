@@ -13,10 +13,9 @@ Every file a console page loads comes from that binary too: the stylesheet, the
 scripts, the icons and the typefaces (Fraunces, Instrument Sans and IBM Plex
 Mono, under the SIL Open Font License). The console's own files name no other
 host, so it draws the same with no network. A link to this documentation opens
-only when you click it. One request can still go elsewhere, and it is an
-agent's doing: an image linked in text an agent wrote (a memory, a note, a task
-body, a session's findings) is fetched from the address the agent gave when you
-open that item.
+only when you click it. An image in text an agent wrote (a memory, a note, a
+task body, a session's findings) is shown as a link too: nothing is fetched
+until you click it.
 
 The console's own words use no double hyphen and no em or en dash. A title an
 agent wrote (a plan's, a task's, a note's, a trial's) shows its " -- " as a

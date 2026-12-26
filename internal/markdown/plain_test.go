@@ -24,6 +24,8 @@ func TestPlainText(t *testing.T) {
 		{"paragraphs collapse", "one\n\ntwo", "one two"},
 		{"whitespace collapses", "a    b\tc", "a b c"},
 		{"link text kept url dropped", "go to [the site](https://example.com)", "go to the site"},
+		{"image alt kept url dropped", "see ![the shot](https://example.com/p.png) here", "see the shot here"},
+		{"image without alt leaves nothing", "a ![](https://example.com/p.png) b", "a b"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

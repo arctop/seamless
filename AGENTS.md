@@ -2557,10 +2557,10 @@ this origin's paths. `fonts_test.go` holds the stylesheet, the preloads and
 the files to one another. To add or replace a face: put the file in
 `static/fonts/`, embed it and add it to `staticFiles`, add its route, declare
 it in `console.css` under its digest, and record its digest and axes in
-`fontsFiles`. Text an agent wrote is the one exception still open: an image
-linked in a memory or note body is fetched from its own address when the item
-is opened (`internal/markdown`), until the renderer stops emitting remote
-images.
+`fontsFiles`. Text an agent wrote is held to the same: `internal/markdown`
+renders every image as a link to its address, never an `<img>`, and its
+sanitizer empties any `src` (`image.go`, whose tests hold both), so opening an
+item fetches nothing the text names.
 
 Chart color does one job per chart (`internal/console/charts_marks.go`). A
 series -- an agent -- wears a slot the caller picks once for the whole span it
