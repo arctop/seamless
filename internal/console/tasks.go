@@ -772,7 +772,7 @@ const (
 )
 
 // taskNeed is why r waits on the owner as the needs model counts it
-// (needs.go's needOpenGates and needClaims, through ownerGateOpen and
+// (needs.go's needGateCards and needClaims, through ownerGateOpen and
 // looseClaim, the predicates the sidebar's Tasks badge counts by too) as of
 // now; "" when it does not.
 func taskNeed(r taskRow, now time.Time) string {

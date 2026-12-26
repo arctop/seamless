@@ -113,6 +113,9 @@ var staticFiles = withPageScripts(staticSet{
 	"backups.js": newStaticFile(jsType, backupsJS),
 	"diary.js":   newStaticFile(jsType, diaryJS),
 	"board.js":   newStaticFile(jsType, boardJS),
+	// Home's own script and stylesheet (inbox.go), linked by its page alone.
+	"inbox.js":        newStaticFile(jsType, inboxJS),
+	"screen-home.css": newStaticFile(cssType, screenHomeCSS),
 	// What waits on the owner while no page is in sight, its toasts and its
 	// notifications: loaded when it is needed, and by Settings.
 	"attention.js": newStaticFile(jsType, attentionJS),

@@ -19,7 +19,7 @@ import (
 )
 
 // tlNeedCards is the Overview's needs items for tasks (needs.go's
-// needOpenGates and needClaims), by kind: each one's count and link.
+// needGateCards and needClaims), by kind: each one's count and link.
 func tlNeedCards(t *testing.T, mux *http.ServeMux) map[string]attnCard {
 	t.Helper()
 	var ov struct{ Attention []attnCard }

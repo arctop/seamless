@@ -143,7 +143,7 @@ func TestKeys_OneGuard(t *testing.T) {
 		}
 	}
 	slices.Sort(typed)
-	require.Equal(t, []string{"library.js", "search.js"}, typed, "Esc out of the page's filter, and Cmd-K")
+	require.Equal(t, []string{"inbox.js", "library.js", "search.js"}, typed, "Esc out of Home's answer, Esc out of the page's filter, and Cmd-K")
 }
 
 // keysCall finds the keys a script registers: register({ key: ... }) and the
@@ -186,7 +186,7 @@ func keysRegistered(t *testing.T) []string {
 // reference page names every key the scripts register.
 func TestKeys_TheSheetIsTheRegistry(t *testing.T) {
 	want := []string{"/", "?", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Enter", "Escape", "Home",
-		"Mod+k", "Shift+Enter", "[", `\`, "]", "a", "c", "g", "j", "k", "o", "p", "r", "s", "t", "x", "z"}
+		"Mod+k", "Shift+Enter", "[", `\`, "]", "a", "c", "g", "j", "k", "n", "o", "p", "r", "s", "t", "x", "z"}
 	slices.Sort(want)
 	require.Equal(t, want, keysRegistered(t), "the keys the scripts register; a new one is added here and to the reference page")
 
@@ -409,7 +409,7 @@ func TestKeys_ScriptsAreServedAndLoadFirst(t *testing.T) {
 		if name == "keys.js" || !strings.Contains(src, "SeamKeys") {
 			continue
 		}
-		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js"}, name,
+		require.Contains(t, []string{"rows.js", "search.js", "library.js", "scope.js", "shell.js", "panel.js", "diary.js", "sky.js", "orrery.js", "page-layout.js", "inbox.js"}, name,
 			"a script that registers keys loads after keys.js: a page's own script does, and the layout's are listed above")
 	}
 	// The layout's own script (page-layout.js, read here in its place) comes last.

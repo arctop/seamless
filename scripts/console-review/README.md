@@ -15,6 +15,7 @@ shot.mjs          the browser tool: screenshots, page metrics, visible text, ste
 pages.mjs         the sweep's job list: 52 pages, three modes
 sweep.mjs         the whole sweep in one command (make console-review)
 keys-walk.mjs     the keyboard walk: each daily screen with keys only, as steps for shot.mjs
+home-walk.mjs     Home's walk: the queue decided with keys only, and the live refresh under it
 guard.mjs         the refusals all of them share
 review.test.mjs   tests of the above (no browser, no daemon)
 ```
@@ -206,6 +207,18 @@ step prints `ok` or `FAIL` and the run exits 1 on a failure; the captures, the
 batch it gave `shot.mjs` and the log are in `--out`. It posts decisions and
 takes each back but one (a gate marked as handled), so give it instances of
 its own.
+
+```bash
+node scripts/console-review/home-walk.mjs --instances /the/root/instances.json --out /a/folder
+```
+
+Home (`/console/inbox`) on A: captures at 1440, 720 and phone width with no
+sideways scroll; the live refresh while a row is aimed at and an answer is half
+typed (one item decided elsewhere and two arriving, by real posts to the
+console's own routes); the cases in which `a` and `x` decide nothing; then
+every item that blocks, decided with keys only, with the count of keys in its
+last line. It decides everything that waits and no route takes a decision
+back: give it a root of its own, once.
 
 ## The browser
 

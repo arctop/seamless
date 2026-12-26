@@ -1,0 +1,187 @@
+{{/* Home: the queue, decided in place (inbox.go). The Gardener's frame: a
+     rail of rows on the left, the open item on the right, swapped in place
+     by library.js (?reader=1). A row is a real link with a stable id, so it
+     works without script and a live refresh keeps it and its focus. Every
+     decision is a form to the route the item's own screen posts to; the
+     three home_ fields ride along (fromHome). The screen's own styles are
+     static/screen-home.css and its script static/inbox.js. */}}
+{{define "content"}}
+{{with .Data}}
+<link rel="stylesheet" href="{{static "screen-home.css"}}">
+<div class="lib-page home-page" data-library="home" data-home-order="{{.Order}}">
+  <header class="mv2-bar">
+    <h1 id="home-title">{{icon "inbox"}}Home</h1>{{about "Everything that waits on you, one item a row: read what it asks, then decide it here."}}
+    {{if .Count}}<span class="mv2-count" title="{{.CountTip}}" aria-label="{{.Count}} waiting on you"><strong>{{.Count}}</strong>{{if eq .Count 1}}waits{{else}}wait{{end}} on you</span>{{else}}<span class="mv2-count">Nothing waits on you</span>{{end}}
+    <span class="mv2-spacer"></span>
+  </header>
+  {{if .Empty}}
+  {{template "empty" .Empty}}
+  {{else}}
+  <div class="lib-layout"{{with .AutoURL}} data-auto-url="{{.}}"{{end}}>
+    <nav class="lib-rail" aria-label="What waits on you">
+      {{/* The line under the queue's name is inbox.js's while the rail is
+           held: what arrived and what went, said here so the list below
+           never moves under the row being aimed at. */}}
+      <div class="rail-overview"><span>Queue</span><span class="home-gloss" data-home-gloss>Read the evidence, then decide</span><span class="home-new" data-home-new data-live-skip hidden></span></div>
+      <div class="rail-scroll">
+        <div class="rail-groups" id="home-rail" data-rows>
+          {{range .Lanes}}{{if .Rows}}
+          <section class="rail-group" id="hq-lane-{{.Key}}" data-home-lane="{{.Key}}" aria-labelledby="hq-lane-{{.Key}}-title">
+            <h2 class="rail-group-hd" id="hq-lane-{{.Key}}-title"><span class="hd-label" title="{{.Gloss}}">{{.Label}}</span> <span class="n"{{if not .Counted}} title="Not counted"{{end}}>{{len .Rows}}</span></h2>
+            <div class="rail-items">
+              {{range .Rows}}{{template "home-row" .}}{{end}}
+            </div>
+          </section>
+          {{end}}{{end}}
+          {{if .Recent}}
+          <details class="rail-group rail-collapse gardener-recent" id="hq-recent">
+            <summary class="rail-group-hd"><span class="hd-label">{{icon "history"}}Recently decided</span> <span class="n">{{len .Recent}}</span></summary>
+            <div class="gardener-recent-rows">
+              {{range .Recent}}
+              <div class="gardener-recent-row" id="hq-done-{{.ID}}">
+                <span class="grr-icon">{{icon "check"}}</span>
+                <span class="grr-copy">
+                  <span class="grr-title">{{.What}}{{with .Title}}: {{.}}{{end}}</span>
+                  <span class="grr-meta">by {{.By}} &middot; {{agoTime .At}}{{if .Href}} &middot; <a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>open</a>{{end}}</span>
+                </span>
+                <span class="grr-final" title="{{.Final}}: the console has no Undo for this kind of decision">no undo</span>
+              </div>
+              {{end}}
+            </div>
+          </details>
+          {{end}}
+        </div>
+      </div>
+    </nav>
+    <section class="lib-reader" id="lib-reader" data-base="/console/inbox" aria-live="polite" aria-label="Item">
+      {{if .Selected}}{{template "home-reader" .Selected}}{{else}}{{template "empty" .Rest}}{{end}}
+    </section>
+  </div>
+  {{end}}
+</div>
+{{end}}
+{{end}}
+
+{{/* home-row is one line of the rail: a link library.js opens in the pane,
+     and a row of the one row model (rows.js: j, k, [ and ], Enter). */}}
+{{define "home-row"}}
+<a class="rail-item gardener-row home-row{{if .Selected}} selected{{end}}" id="{{.Dom}}" href="{{.Href}}" data-row
+   data-home-id="{{.ID}}" data-title="{{.Title}}" data-context="{{.Label}}"{{if .Blocking}} data-blocking{{end}}{{with .Sev}} data-sev="{{.}}"{{end}}
+   {{if .Selected}}aria-current="page"{{end}}>
+  <span class="gr-icon">{{icon .Icon}}</span>
+  <span class="gr-copy">
+    <span class="gr-title">{{.Title}}</span>
+    <span class="gr-detail">{{.Label}}{{with .Sub}} &middot; {{.}}{{end}}</span>
+  </span>
+  <span class="gr-meta">
+    {{if .NotCounted}}{{if not .Sev}}<span class="gardener-src-chip" title="A request with a decision that no badge counts yet">not counted</span>{{end}}{{end}}
+    {{if not .Since.IsZero}}{{agoTime .Since}}{{end}}
+  </span>
+</a>
+{{end}}
+
+{{/* home-reader is the open item: who asks and since when, the question in
+     the asker's words, the evidence, and under it the decision. It also
+     renders alone as the ?reader=1 fragment. Everything an agent wrote is
+     plain text here, escaped by the template and marked as theirs. */}}
+{{define "home-reader"}}{{with .}}
+<article class="reader-sheet home-sheet" data-home-item="{{.Row.ID}}"{{if .Gone}} data-home-gone{{end}}>
+  {{if .Gone}}
+  <header class="reader-head">
+    <div class="reader-eyebrow"><span class="kind">decided</span></div>
+    <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon "check"}}</span>This no longer waits on you</h2>
+  </header>
+  <p class="home-note">It was decided, here or somewhere else, or whoever asked took it back. Nothing more is needed for it.</p>
+  <footer class="home-actions">
+    <span class="home-actions-note">{{if .NextHref}}The queue has more.{{else}}Nothing else waits on you.{{end}}</span>
+    <div class="home-buttons">
+      {{if .NextHref}}<a class="btn primary" href="{{.NextHref}}" data-reader-key="a" aria-keyshortcuts="a">{{icon "arrow-right"}} Open the next item</a>{{end}}
+    </div>
+  </footer>
+  {{else if .Tend}}
+  <header class="reader-head">
+    <div class="reader-eyebrow"><span class="kind">housekeeping</span><span class="badge">not counted</span></div>
+    <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon .Row.Icon}}</span>{{.Row.Title}}</h2>
+  </header>
+  {{with .Row.Sub}}<p class="home-note">{{.}}</p>{{end}}
+  <footer class="home-actions">
+    <span class="home-actions-note">No agent waits on this: tend it when there is time.</span>
+    <div class="home-buttons">
+      {{if .Linked}}<a class="btn primary" href="{{.Screen}}" data-no-panel data-reader-key="a" aria-keyshortcuts="a">{{icon "arrow-right"}} {{.ScreenLabel}}</a>{{else}}<span class="home-actions-note">Its screen is above this console level.</span>{{end}}
+    </div>
+  </footer>
+  {{else}}
+  <header class="reader-head">
+    <div class="reader-eyebrow">
+      <span class="kind">{{.Row.Label}}</span>
+      {{if .Row.NotCounted}}<span class="badge" title="A request with a decision that no badge counts yet">not counted</span>{{end}}
+    </div>
+    <h2 class="reader-title"><span class="gardener-sheet-icon">{{icon .Row.Icon}}</span>{{.Row.Title}}</h2>
+    <div class="reader-facts">
+      {{if not .Row.Since.IsZero}}<span class="fact">waiting since {{timeAs .Row.Since (agoPhrase .Row.Since)}}</span>{{end}}
+      {{if .Asked}}<span class="fact">asked by {{if .AskedHref}}<a href="{{.AskedHref}}" data-peek>{{.Asked}}</a>{{else}}{{.Asked}}{{end}}</span>{{end}}
+      {{with .Project}}<span class="fact"><a href="/console/projects/{{.}}">{{.}}</a></span>{{end}}
+      {{if .Plan}}<span class="fact"><a href="{{.PlanHref}}">plan:{{.Plan}}</a></span>{{end}}
+    </div>
+  </header>
+
+  {{with .Question}}
+  <blockquote class="home-ask" data-home-question>
+    <span class="home-ask-label">{{.Label}}</span>
+    <p>{{.Text}}{{if .Cut}} <span class="home-cut">(cut here: the whole question is on its page)</span>{{end}}</p>
+    {{if .Altered}}<small class="home-cut">Hidden characters were dropped from these words.</small>{{end}}
+  </blockquote>
+  {{end}}
+
+  {{if .Facts}}
+  <dl class="home-facts">
+    {{range .Facts}}
+    <div{{if .Live}} data-live-fact{{end}}><dt>{{.Label}}</dt><dd>{{if .Value}}{{if .Href}}<a href="{{.Href}}"{{if .Peek}} data-peek{{end}}>{{.Value}}</a>{{else}}{{.Value}}{{end}}{{end}}{{if and .Value .At}} {{end}}{{with .At}}{{timeAs . (agoPhrase .)}}{{end}}{{if .Live}} <span class="home-live" title="Read when this was drawn: it may move without the item changing">now</span>{{end}}</dd></div>
+    {{end}}
+  </dl>
+  {{end}}
+
+  {{range .Lists}}
+  <section class="home-list{{if .Diff}} home-diff{{end}}"{{if .Live}} data-live-fact{{end}}>
+    <h3>{{.Label}}{{if .Live}} <span class="home-live" title="Read when this was drawn: it may move without the item changing">now</span>{{end}}</h3>
+    {{if .Diff}}<pre>{{range .Items}}{{.}}
+{{end}}</pre>{{else}}<ul>{{range .Items}}<li>{{.}}</li>{{end}}{{if .More}}<li class="home-cut">and {{.More}} more</li>{{end}}</ul>{{end}}
+    {{if .Cut}}<small class="home-cut">There is more than is shown here: the whole of it is on its page.</small>{{end}}
+  </section>
+  {{end}}
+
+  {{range .Words}}
+  <section class="home-words"{{if .Block}} data-home-text{{end}}>
+    <h3>{{.Label}}</h3>
+    {{if .Block}}<pre tabindex="0">{{.Text}}</pre>{{else}}<p>{{.Text}}</p>{{end}}
+    {{if .Cut}}<small class="home-cut">Cut here: the whole of it is on its page.</small>{{end}}
+    {{if .Altered}}<small class="home-cut">Hidden characters were dropped or replaced in these words.</small>{{end}}
+  </section>
+  {{end}}
+
+  <footer class="home-actions" data-home-hash="{{.Hash}}">
+    <span class="home-actions-note">{{if .Decisions}}{{.Final}}{{else}}Nothing can be decided on it from here.{{end}} {{if .Linked}}<a href="{{.Screen}}" data-no-panel>{{.ScreenLabel}}</a>{{end}}</span>
+    <div class="home-buttons">
+      {{range .Decisions}}
+      {{if .Post}}
+      <form method="post" action="{{.Post}}"{{if .Answer}} class="home-answer" data-home-gate{{end}}>
+        {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+        {{with .Answer}}
+        <label for="home-note-{{.Mark}}">{{.Label}}</label>
+        <input class="kit-input" type="text" id="home-note-{{.Mark}}" name="{{.Name}}" maxlength="{{.Max}}" placeholder="{{.Placeholder}}" autocomplete="off" data-home-answer>
+        {{end}}
+        <button class="btn{{if .Primary}} primary{{end}}{{if .Danger}} danger{{end}}" type="submit" data-reader-key="{{.Key}}" aria-keyshortcuts="{{.Key}}"{{with .Title}} title="{{.}}"{{end}}{{if .Confirm}} data-confirm="{{.Confirm}}" data-confirm-label="{{.ConfirmLabel}}"{{else if .EmptyConfirm}} data-confirm="{{.EmptyConfirm}}" data-empty-confirm="{{.EmptyConfirm}}" data-confirm-label="{{.ConfirmLabel}}"{{end}}>{{icon .Icon}} {{.Label}}</button>
+      </form>
+      {{else}}
+      <a class="btn{{if .Primary}} primary{{end}}" href="{{.Href}}" data-no-panel data-reader-key="{{.Key}}" aria-keyshortcuts="{{.Key}}" title="Takes {{.Proof}}">{{icon .Icon}} {{.Label}}</a>
+      {{end}}
+      {{end}}
+    </div>
+  </footer>
+  {{end}}
+</article>
+{{end}}{{end}}
+
+{{define "scripts"}}
+<script src="{{static "inbox.js"}}"></script>
+{{end}}

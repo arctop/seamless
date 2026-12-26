@@ -176,6 +176,47 @@ func TestOne_TheSameItemAndItsDetail(t *testing.T) {
 	require.Equal(t, string(core.EventSessionStarted), detail(Lapsed, "holder_last_event").Value)
 }
 
+// ListOne is the list and the one item over one read: the list is List's,
+// item for item, and the item is One's, detail and all. An id that names
+// nothing waiting, and no id, give the list alone.
+func TestListOne_TheListAndTheItemAreTheSameRead(t *testing.T) {
+	ctx := context.Background()
+	db, now := nrDB(t), time.Now()
+	ndSeed(t, db, now)
+	reader := nrReader(t, db, now)
+	reader.Outside = ndOutside(nrSum(ndPlanBody))
+	listed := reader.List(ctx, nrEvery)
+	require.NotEmpty(t, listed.Items)
+
+	for _, want := range listed.Items {
+		all, got, ok := reader.ListOne(ctx, nrEvery, want.ID)
+		require.True(t, ok, want.ID)
+		require.Equal(t, listed.Items, all.Items, "%s: the list is List's", want.ID)
+		one, ok := reader.One(ctx, nrEvery, want.ID)
+		require.True(t, ok)
+		require.Equal(t, one, got, "%s: the item is One's", want.ID)
+		row, ok := all.Item(want.ID)
+		require.True(t, ok)
+		require.Equal(t, row.Hash, got.Hash, "%s: the row and the open item carry one hash", want.ID)
+		require.Empty(t, row.Detail, "%s: the list's rows carry no detail", want.ID)
+	}
+	// A surface may choose from the list it is handed.
+	last := listed.Items[len(listed.Items)-1]
+	_, got, ok := reader.ListWith(ctx, nrEvery, func(r Result) string {
+		require.Equal(t, listed.Items, r.Items, "pick is handed the sealed list")
+		return r.Items[len(r.Items)-1].ID
+	})
+	require.True(t, ok)
+	require.Equal(t, last.ID, got.ID)
+	require.Equal(t, last.Hash, got.Hash)
+	for _, id := range []string{"", ItemID(Gates, "01NOSUCH")} {
+		all, got, ok := reader.ListOne(ctx, nrEvery, id)
+		require.False(t, ok, "%q", id)
+		require.Equal(t, Item{}, got)
+		require.Equal(t, listed.Items, all.Items)
+	}
+}
+
 // A bound fact is bound by a check, where the thing is read again: a plan's
 // body that is no longer what the note's content hash names is given live,
 // and a warrant's bytes that are not what its hash names give no detail.
