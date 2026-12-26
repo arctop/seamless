@@ -1391,11 +1391,11 @@ with more than four keeps the others behind **Show all N sessions**, and a
 flagged session always shows. Then the hours
 it was worked in, the thread's figures, what its sessions kept and the commits
 it recorded, and a **Why this is here** disclosure listing the facts that
-scored. A plan's card ends with **Now:**, the plan as it stands when you read
-the page, not at that day's end ("5 of 7 steps closed, 1 in progress, 1
-open"), as a link to the plan. The other threads are one line each under
-**Also that day**, and the
-short sessions one collapsed row, **N short sessions**.
+scored. A plan's card ends with **Now:**, what the plan says of itself when you
+read the page, not at that day's end ("1 step can start now. Your answer holds
+2 steps."), in the words of its card on [Plans](#plans), as a link to the plan.
+The other threads are one line each under **Also that day**, and the short
+sessions one collapsed row, **N short sessions**.
 
 What a session was about is the first of these that exists: the first line of
 the findings its agent wrote, its first prompt of the day, the first line of

@@ -126,8 +126,13 @@ func (s *Service) diaryPage(w http.ResponseWriter, r *http.Request) {
 	linkEntry(&entry, research)
 	data.Entry = entry
 	if !wantsJSON(r) {
+		says, err := s.planAnswers(ctx, entry, now)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 		data.View = buildDiaryView(data, slotMonth, dyViewContext{
-			now: now, today: today, day: day, railMonth: railMonth, research: research, locked: lockedProjects(ctx),
+			now: now, today: today, day: day, railMonth: railMonth, research: research, locked: lockedProjects(ctx), says: says,
 		})
 	}
 	s.render(w, r, "diary", pageData{
@@ -470,6 +475,7 @@ type dyViewContext struct {
 	now, today, day, railMonth time.Time
 	research                   bool
 	locked                     []string
+	says                       map[string]string // each plan's sentence now (planAnswers)
 }
 
 // diaryView is the page as templates/diary.html draws it.
@@ -823,35 +829,42 @@ func momentsNote(rest []dyMoment) string {
 	return fmt.Sprintf("%d more: %s", len(rest), joinWithAnd(parts))
 }
 
-// threadNext is a plan thread's closing line: where its plan stands when the
-// page is read (diary.Thread.Now, not the day's end), worded as the progress
-// line above it is, and linked exactly as the thread's title is (refLinkAs):
-// the plan's page when it has one in this project, else that project's Plans
-// & tasks tab, else text. "" for a project thread, and for a plan with no
-// step this browser may read.
-//
-// A computed line hooks in here. Once a plan's graph says what can start and
-// what waits on the owner (plan:console-next, step P1), the caller hands that
-// sentence in for the thread's plan and it replaces standingLine's words; the
-// link, and the rule it is built by, stay as they are.
-func threadNext(t diary.Thread) template.HTML {
-	if t.Plan == nil || t.Now == nil {
+// threadNext is a plan thread's closing line: what its plan says of itself
+// when the page is read, not at the day's end (says, planAnswers), linked
+// exactly as the thread's title is (refLinkAs): the plan's page when it has
+// one in this project, else that project's Plans & tasks tab, else text. ""
+// for a project thread, and for a plan with no step this browser may read.
+func threadNext(t diary.Thread, says string) template.HTML {
+	if t.Plan == nil || t.Now == nil || says == "" {
 		return ""
 	}
-	return refLinkAs(*t.Plan, "dy-next-link", standingLine(*t.Now), "The plan as it stands now")
+	return refLinkAs(*t.Plan, "dy-next-link", says, "The plan as it stands now")
 }
 
-// standingLine words a plan's standing: "5 of 7 steps closed, 1 in progress,
-// 1 open".
-func standingLine(n diary.Standing) string {
-	parts := []string{fmt.Sprintf("%d of %d steps closed", n.Closed, n.Total)}
-	if n.InProgress > 0 {
-		parts = append(parts, strconv.Itoa(n.InProgress)+" in progress")
+// planAnswers is what each plan of the day's threads says of itself now
+// (planGraphs.answer), keyed as planKey keys a plan: one statement for all
+// of them, and none on a day no plan with a step moved.
+func (s *Service) planAnswers(ctx context.Context, e diary.Entry, now time.Time) (map[string]string, error) {
+	var refs []store.PlanRef
+	for _, threads := range [][]diary.Thread{e.Spotlight, e.Also} {
+		for _, t := range threads {
+			if t.Plan != nil && t.Now != nil {
+				refs = append(refs, store.PlanRef{Project: t.Plan.Project, Slug: t.Plan.ID})
+			}
+		}
 	}
-	if n.Open > 0 {
-		parts = append(parts, strconv.Itoa(n.Open)+" open")
+	if len(refs) == 0 {
+		return nil, nil
 	}
-	return strings.Join(parts, ", ")
+	graphs, err := s.planGraphsOf(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
+	says := make(map[string]string, len(refs))
+	for _, r := range refs {
+		says[planKey(r.Project, r.Slug)] = graphs.answer(planEntry{Project: r.Project, Slug: r.Slug}, graphs.graph(r.Project, r.Slug), now).String()
+	}
+	return says, nil
 }
 
 // buildDiaryView lays a day out. slotMonth is the day's month, whose agents
@@ -902,11 +915,11 @@ func buildDiaryView(d diaryData, slotMonth diary.MonthView, c dyViewContext) *di
 	rhythm := rhythmSpecOf(e, hours, slots)
 	v.Rhythm = rhythmChart(rhythm)
 	for _, t := range e.Spotlight {
-		v.Spotlight = append(v.Spotlight, buildThread(t, e.Day, hours, projects))
+		v.Spotlight = append(v.Spotlight, buildThread(t, e.Day, hours, projects, c.says))
 	}
 	also := make([]dyThread, 0, len(e.Also))
 	for _, t := range e.Also {
-		also = append(also, buildThread(t, e.Day, hours, projects))
+		also = append(also, buildThread(t, e.Day, hours, projects, c.says))
 	}
 	v.Also = folded(also, "dy-also-all-"+e.Day, "other threads", nil)
 	v.Short = dyShort{Count: e.Short.Count, Busy: cmp.Or(runFigure(e.Short.Busy), "0m")}
@@ -1158,7 +1171,7 @@ func joinSub(parts ...string) string {
 }
 
 // buildThread lays one thread of day out.
-func buildThread(t diary.Thread, day string, hours []time.Time, projects map[string]diary.Ref) dyThread {
+func buildThread(t diary.Thread, day string, hours []time.Time, projects map[string]diary.Ref, says map[string]string) dyThread {
 	out := dyThread{
 		Key: t.Key, ID: dyElementID(t.Key), Kind: string(t.Kind), Shipped: t.Shipped, Pinned: t.Pinned,
 		Busy: cmp.Or(runFigure(t.Busy), "0m"), Tokens: compactNum(t.Tokens.Total),
@@ -1216,7 +1229,9 @@ func buildThread(t diary.Thread, day string, hours []time.Time, projects map[str
 		out.Fold = &dyFold{ID: out.ID + "-all-" + day, All: fmt.Sprintf("Show all %d sessions", len(all)),
 			Note: fmt.Sprintf("%d more, by busy time", len(out.Rest))}
 	}
-	out.Next = threadNext(t)
+	if t.Plan != nil {
+		out.Next = threadNext(t, says[planKey(t.Plan.Project, t.Plan.ID)])
+	}
 	for _, ref := range t.Kept {
 		out.Kept = append(out.Kept, refLink(ref, ""))
 	}

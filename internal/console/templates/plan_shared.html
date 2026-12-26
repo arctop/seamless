@@ -109,7 +109,7 @@
     {{- range .Shown}}{{template "plan-step" .}}{{end}}
     {{- with .Folded}}
     <details class="step-run" id="run-{{(index . 0).ID}}">
-      <summary>{{if $c.Done}}{{len .}} completed steps{{with $c.LastTitle}} &middot; last: {{.}}{{end}}{{if not $c.LastClosed.IsZero}} &middot; {{agoTime $c.LastClosed}}{{end}}{{else}}{{len .}} more step{{if ne (len .) 1}}s{{end}}{{end}}</summary>
+      <summary>{{if $c.Done}}{{len .}} completed steps{{with $c.LastTitle}} &middot; last: {{.}}{{end}}{{if not $c.LastClosed.IsZero}} {{agoTime $c.LastClosed}}{{end}}{{else}}{{len .}} more step{{if ne (len .) 1}}s{{end}}{{end}}</summary>
       {{range .}}{{template "plan-step" .}}{{end}}
     </details>
     {{- end}}
