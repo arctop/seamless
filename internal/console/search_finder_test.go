@@ -55,14 +55,16 @@ func sfTask(t *testing.T, db *sql.DB, id, project, title, body, plan string, upd
 	}))
 }
 
-// sfSession creates a session with its findings, the way a seed does: whole,
-// with no FTS row of its own.
+// sfSession creates a session with its findings and takes its FTS row away: a
+// session a seed or an import created before CreateSession indexed it has none,
+// and the finder still finds it.
 func sfSession(t *testing.T, db *sql.DB, id, name, project, findings string, updated time.Time) {
 	t.Helper()
 	require.NoError(t, store.CreateSession(context.Background(), db, core.Session{
 		ID: id, Name: name, ProjectSlug: project, Status: core.SessionCompleted, Findings: findings,
 		CreatedAt: updated, UpdatedAt: updated,
 	}))
+	require.NoError(t, store.DeleteWorkFTS(context.Background(), db, id))
 }
 
 func sfSearch(t *testing.T, mux *http.ServeMux, q, extra string) searchData {

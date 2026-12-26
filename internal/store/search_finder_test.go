@@ -30,18 +30,17 @@ func sfTask(t *testing.T, db *sql.DB, id, project, title, body, plan string, upd
 	}))
 }
 
-// sfSession inserts a session with its findings. indexed says whether the
-// findings reach the FTS mirror: a session's own writers index them
-// (UpdateSession); one created whole (CreateSession, as a seed or an import
-// does) has no FTS row at all.
+// sfSession inserts a session with its findings. indexed says whether it has
+// its FTS row: every writer makes one, but a session that was created whole
+// before CreateSession did has none.
 func sfSession(t *testing.T, db *sql.DB, id, name, project, findings string, updated time.Time, indexed bool) {
 	t.Helper()
 	ctx := context.Background()
 	s := core.Session{ID: id, Name: name, ProjectSlug: project, Status: core.SessionCompleted,
 		Findings: findings, CreatedAt: updated, UpdatedAt: updated}
 	require.NoError(t, CreateSession(ctx, db, s))
-	if indexed {
-		require.NoError(t, IndexSessionFTS(ctx, db, s))
+	if !indexed {
+		require.NoError(t, DeleteWorkFTS(ctx, db, id))
 	}
 }
 

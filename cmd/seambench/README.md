@@ -343,6 +343,11 @@ is built to make its own uncertainty visible. Use it.
 - **Compare like with like.** If you change a grader, `--regrade` *both* versions
   before comparing them; a delta between two differently-graded trees measures
   the grader.
+- **What recall can find is part of the setup.** Up to v0.13.1 the fixture's
+  seeded sessions had no search row, so `recall` never found their findings;
+  after it, it does. So do not hold a suite recorded with a later tree against
+  one recorded with an earlier: run the pair again with `--baseline`, which
+  gives both versions the candidate's seed.
 - **Do not read a single suite as a verdict on Seamless.** One matrix at `n=1`
   is an anecdote with a table around it. The number that matters is the trend
   across several runs at the same N.

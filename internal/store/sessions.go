@@ -137,6 +137,14 @@ func CreateSession(ctx context.Context, db *sql.DB, s core.Session) error {
 		}
 		return fmt.Errorf("store.CreateSession: %w", err)
 	}
+	// A session that starts has nothing to search. One created with its findings
+	// (a seed, an import) enters the corpus here: no later write would index it.
+	if !SessionFindingsIndexable(s.Findings) {
+		return nil
+	}
+	if err := IndexSessionFTS(ctx, db, s); err != nil {
+		return fmt.Errorf("store.CreateSession: %w", err)
+	}
 	return nil
 }
 
