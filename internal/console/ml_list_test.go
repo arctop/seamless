@@ -671,7 +671,7 @@ func TestMlListKeys(t *testing.T) {
 	js := string(rowsJS)
 	for _, want := range []string{
 		"var ALL = '.main [data-rows] [data-row], .main [data-ml-list] a.ml-row';",
-		"if (panel) panel.leave(href);\n      else location.assign(href);\n    } else if (a) a.click();",
+		"if (panel) panel.leave(href);\n      else window.SeamConsole.go(href);\n    } else if (a) a.click();",
 		"K.register({ key: ['j', 'ArrowDown'],",
 		"K.register({ key: ['Enter', 'o'],",
 		"t.focus({ preventScroll: true });\n    t.scrollIntoView({ block: 'nearest' });",

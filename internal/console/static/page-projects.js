@@ -1,4 +1,4 @@
-(function () {
+SeamConsole.page('page-projects.js', function (main, life) {
   /* The board remembers the owner's view and sort in this browser. A URL that
      names a view or a sort wins, and is what gets remembered; one that names
      neither shows the remembered pair, drawn in place by the shared no-reload
@@ -39,5 +39,5 @@
   remember();
   restore();
   /* An in-place load names its URL just after the morph that announces it. */
-  document.addEventListener('seam:content-updated', function () { setTimeout(remember, 0); });
-})();
+  life.on(document, 'seam:content-updated', function () { life.after(remember, 0); });
+});

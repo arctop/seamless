@@ -167,10 +167,17 @@ func TestBuild_NavigationComparesRevealsAndAnnounces(t *testing.T) {
     document.dispatchEvent(new CustomEvent('seam:build-changed', { detail: { build: answerBuild } }));`, body,
 		"an answer from another build reveals the notice and announces that build, once")
 
-	for _, banned := range []string{"location.reload(", "location.replace(", "location.href =", "createElement('script')"} {
-		require.False(t, strings.Contains(js, banned), "navigation.js never reloads, navigates or swaps a script on its own: %s", banned)
+	for _, banned := range []string{"location.reload(", "location.href ="} {
+		require.False(t, strings.Contains(js, banned), "navigation.js never reloads the document: %s", banned)
 	}
-	require.Equal(t, 1, strings.Count(js, "location.assign("), "its one navigation is to the login page, which is a sign-in, not a data update")
+	// A data update never navigates: the one navigation of the data paths is
+	// to the login page, a sign-in. The instant shell (plan:console-next, step
+	// S12) adds the navigation a link makes anyway (plainly: a swap that could
+	// not land loads the whole page) and the next screen's own scripts, each in
+	// one place; swap_test.go holds who may reach them.
+	require.Equal(t, 2, strings.Count(js, "location.assign("), "the sign-in, and the plain navigation a pressed link falls back to")
+	require.Equal(t, 1, strings.Count(js, "location.replace("), "the same plain navigation, onto the entry Back or Forward chose")
+	require.Equal(t, 1, strings.Count(js, "createElement('script')"), "a swap loads the next screen's page scripts, and nothing else does")
 }
 
 // build.js is the one reload the console makes on its own: on a new build

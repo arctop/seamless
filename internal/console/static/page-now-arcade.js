@@ -1,4 +1,4 @@
-(function () {
+SeamConsole.page('page-now-arcade.js', function (main, life) {
   'use strict';
   /* Celebration moments (gamification). Rendered only when the arcade could
      be judged (nowArcade is failure-soft), script included. A [data-moment]
@@ -24,9 +24,10 @@
       box.appendChild(p);
     }
     document.body.appendChild(box);
-    setTimeout(function () { box.remove(); }, 1600);
+    life.after(function () { box.remove(); }, 1600);
+    life.hold(function () { box.remove(); }); // left with the view, the box goes too
   }
-  document.addEventListener('seam:content-updated', function () {
+  life.on(document, 'seam:content-updated', function () {
     var fresh = [];
     document.querySelectorAll('[data-moment]').forEach(function (el) {
       var id = el.getAttribute('data-moment');
@@ -38,4 +39,4 @@
     burst();
   });
   prime();
-})();
+});

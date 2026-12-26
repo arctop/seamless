@@ -392,8 +392,8 @@ func TestLvServedPagesCarryTheStreamRules(t *testing.T) {
 func TestLvOwnLivenessPagesRedrawOnStreamResumed(t *testing.T) {
 	for name, src := range map[string][]byte{"diary.js": diaryJS, "backups.js": backupsJS} {
 		s := string(src)
-		require.Contains(t, s, "addEventListener('seam:event'", name+" redraws on events")
-		require.Contains(t, s, "addEventListener('seam:stream-resumed'", name+" redraws when the layout's stream opens again")
+		require.Regexp(t, `(document\.addEventListener\(|life\.on\(document, )'seam:event'`, s, name+" redraws on events")
+		require.Regexp(t, `(document\.addEventListener\(|life\.on\(document, )'seam:stream-resumed'`, s, name+" redraws when the layout's stream opens again")
 	}
 	require.Contains(t, lvLiveScript(t), "new CustomEvent('seam:stream-resumed')", "the layout tells those pages")
 }

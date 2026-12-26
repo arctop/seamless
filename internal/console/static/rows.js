@@ -308,9 +308,9 @@
     var panel = window.SeamPanel;
     if (full) {
       if (panel) panel.leave(href);
-      else location.assign(href);
+      else window.SeamConsole.go(href);
     } else if (a) a.click();
-    else if (!panel || !panel.open(href, target(row))) location.assign(href);
+    else if (!panel || !panel.open(href, target(row))) window.SeamConsole.go(href);
   }
   function onRow() { var row = here(); return !!row && K.at() === target(row); }
 
@@ -413,13 +413,19 @@
 
   // Landing by a g-chord (shell.js leaves the mark) puts the focus on the
   // first row that waits on the owner, when the page has one.
-  try {
-    if (sessionStorage.getItem(LAND)) {
-      sessionStorage.removeItem(LAND);
-      var waits = Array.prototype.filter.call(document.querySelectorAll('.main [data-rows] ' + WAITS.split(', ').join(', .main [data-rows] ')), shown)[0];
-      if (waits) target(waits).focus({ preventScroll: true });
-    }
-  } catch (e) {}
+  // A view swapped in place (navigation.js) lands the same way, ahead of
+  // the page's own script, as on a load.
+  function land() {
+    try {
+      if (sessionStorage.getItem(LAND)) {
+        sessionStorage.removeItem(LAND);
+        var waits = Array.prototype.filter.call(document.querySelectorAll('.main [data-rows] ' + WAITS.split(', ').join(', .main [data-rows] ')), shown)[0];
+        if (waits) target(waits).focus({ preventScroll: true });
+      }
+    } catch (e) {}
+  }
+  land();
+  document.addEventListener('seam:content-updated', function (e) { if (e.detail && e.detail.source === 'swap') land(); });
 
   window.SeamRows.target = target;
   window.SeamRows.at = rowAt;

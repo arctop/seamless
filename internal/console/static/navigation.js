@@ -689,12 +689,27 @@
     return Promise.all(waits);
   }
 
+  // replaceView draws another screen's view from new nodes, so nothing a
+  // script of the screen before put on a node is carried over. The twins
+  // follow as for any answer: the view's first live refresh writes nothing.
+  function replaceView(main, fresh) {
+    var kids = Array.prototype.map.call(fresh.childNodes, function (node) {
+      var copy = imported(node);
+      if (copy.nodeType === 1) twin(copy, node);
+      return copy;
+    });
+    syncAttrs(main, fresh);
+    told.set(main, fresh);
+    main.replaceChildren.apply(main, kids);
+  }
+
   function patchPage(doc, source, build) {
     var freshMain = doc.querySelector('.main');
     var currentMain = document.querySelector('.main');
     var freshNav = doc.querySelector('nav.nav');
     var currentNav = document.querySelector('nav.nav');
     if (!freshMain || !currentMain || !freshNav || !currentNav) return false;
+    shownPage = pageOf(doc);
     noticeBuild(build || buildOf(doc));
     adoptStyles(doc);
 
@@ -707,10 +722,14 @@
     if (watched) writes.observe(document.documentElement, { attributes: true, childList: true, characterData: true, subtree: true });
     survey(currentMain, freshMain);
     try {
-      morphNode(currentMain, freshMain);
+      if (source === 'swap') replaceView(currentMain, freshMain);
+      else morphNode(currentMain, freshMain);
     } catch (error) {
       tracking = lean = false;
       settle();
+      // A view that could not be swapped in is no view: the caller loads the
+      // page whole (swapTo).
+      if (source === 'swap') { told = new WeakMap(); torn = true; throw error; }
       // The morph stopped part way: no twin can be trusted to say what the
       // page holds, so the next answer is morphed whole, and the view is
       // torn until one lands.
@@ -750,6 +769,7 @@
       if (fresh && current) syncAttrs(current, fresh);
     });
     if (doc.title) tabTitle(doc.title);
+    markChrome();
     if (watched) {
       var wrote = writes.takeRecords().length > 0;
       writes.disconnect();
@@ -1179,14 +1199,504 @@
     return !inReader(target.pathname) || target.search !== currentViewURL.search;
   }
 
-  window.addEventListener('popstate', function () {
-    if (needsView(location.href)) load(location.href, { history: 'none', source: 'history' });
+  /* The instant shell: keep the document, swap the view. A link from one
+     opted-in screen to another loads no new document: the next view is
+     fetched as a patch and put in the place of this one, and the stylesheet,
+     the shell's scripts, the sidebar and the event stream stay. Every
+     address is still a whole server-rendered page for a direct visit, a
+     reload, a new tab, a modified click and a browser without script.
+
+     The server says which screens are in (swap.go): the head lists the
+     addresses a link may be swapped to and the script files that have a
+     life (meta seamless-swap), and a page that is in names itself (meta
+     seamless-page; a patch carries it). A swap starts only from such a
+     page's view, in a document whose own page scripts all have a life, and
+     lands only on an answer that is one. Anything else (an error page, the
+     sign-in, a locked project's page, another build's page, a script with
+     no life, any failure) is a plain navigation, once.
+
+     A page script has a life. SeamConsole.page(file, init) registers it;
+     init(main, life) runs as the file loads on a whole-page load and after
+     every swap into a view that links the file. What it starts goes through
+     life, which gives it all back before the next view is drawn:
+
+       life.on(target, type, fn, options)   a listener
+       life.after(ms, fn), life.every(ms, fn), life.frame(fn)
+                                            timers (each returns the native
+                                            id; life.clear(id) ends one)
+       life.hold(x)                         an observer (disconnect), a
+                                            stream or channel (close), a
+                                            request (abort), or a function
+       life.key(def), life.scope(def)       SeamKeys.register and .scope
+       life.set(name, value)                a window name; returns the
+                                            function that puts it back
+       life.live()                          false once the view was left
+
+     and the function init returns is called first. A swapped view is drawn
+     from new nodes (replaceView): nothing left on a node outlives it. */
+  var pages = {};     // a page script's file name -> its inits
+  var running = [];   // the lives of the view shown, in the order they began
+  var adopting = {};  // files a swap is loading: they register now and begin with their view
+  var swapMeta = document.querySelector('meta[name="seamless-swap"]');
+  var swapPaths = swapMeta ? (swapMeta.getAttribute('content') || '').split(' ') : [];
+  var lifeScripts = {};
+  (swapMeta ? (swapMeta.getAttribute('data-scripts') || '').split(' ') : []).forEach(function (name) { if (name) lifeScripts[name] = true; });
+
+  function makeLife() {
+    var live = true, undo = [], timeouts = new Set(), intervals = new Set(), frames = new Set();
+    // Both orders are taken: (ms, fn), and the native (fn, ms).
+    function timed(a, b) { return typeof a === 'function' ? { fn: a, ms: b } : { fn: b, ms: a }; }
+    var api = {
+      on: function (target, type, fn, options) {
+        target.addEventListener(type, fn, options);
+        undo.push(function () { target.removeEventListener(type, fn, options); });
+        return fn;
+      },
+      after: function (a, b) {
+        var t = timed(a, b);
+        var id = setTimeout(function () { timeouts.delete(id); t.fn(); }, t.ms);
+        timeouts.add(id);
+        return id;
+      },
+      every: function (a, b) {
+        var t = timed(a, b), id = setInterval(t.fn, t.ms);
+        intervals.add(id);
+        return id;
+      },
+      frame: function (fn) {
+        var id = requestAnimationFrame(function (at) { frames.delete(id); fn(at); });
+        frames.add(id);
+        return id;
+      },
+      clear: function (id) {
+        if (timeouts.delete(id)) clearTimeout(id);
+        if (intervals.delete(id)) clearInterval(id);
+        if (frames.delete(id)) cancelAnimationFrame(id);
+      },
+      hold: function (x) {
+        undo.push(function () {
+          if (typeof x === 'function') x();
+          else if (x.disconnect) x.disconnect();
+          else if (x.close) x.close();
+          else if (x.abort) x.abort();
+        });
+        return x;
+      },
+      key: function (def) {
+        undo.push(function () { window.SeamKeys.forget(def); });
+        return window.SeamKeys.register(def);
+      },
+      scope: function (def) {
+        undo.push(function () { window.SeamKeys.forget(def); });
+        window.SeamKeys.scope(def);
+        return def;
+      },
+      set: function (name, value) {
+        var had = name in window, was = window[name], put = false;
+        window[name] = value;
+        function back() {
+          if (put) return;
+          put = true;
+          if (had) window[name] = was; else delete window[name];
+        }
+        undo.push(back);
+        return back; // for a name held only for a while (a ceremony's flag)
+      },
+      live: function () { return live; }
+    };
+    return {
+      api: api,
+      last: null,
+      end: function () {
+        live = false;
+        var steps = undo;
+        undo = [];
+        if (this.last) steps.push(this.last);
+        // Newest first, and one that throws stops none of the others.
+        for (var i = steps.length - 1; i >= 0; i--) { try { steps[i](); } catch (e) {} }
+        timeouts.forEach(function (id) { clearTimeout(id); });
+        intervals.forEach(function (id) { clearInterval(id); });
+        frames.forEach(function (id) { cancelAnimationFrame(id); });
+        timeouts.clear(); intervals.clear(); frames.clear();
+      }
+    };
+  }
+  function begin(init) {
+    var life = makeLife();
+    running.push(life);
+    var last = init(document.querySelector('.main'), life.api);
+    if (typeof last === 'function') life.last = last;
+  }
+  function page(name, init) {
+    (pages[name] = pages[name] || []).push(init);
+    if (!adopting[name]) begin(init);
+  }
+  function endView() {
+    var lives = running;
+    running = [];
+    for (var i = lives.length - 1; i >= 0; i--) lives[i].end();
+  }
+  function beginView(names) {
+    names.forEach(function (name) { (pages[name] || []).forEach(begin); });
+  }
+
+  /* A view's own scripts are the layout's scripts block: all a swap's patch
+     carries, and what follows the shell's last script (page-layout.js) in
+     this document. A swap adds the files this document lacks, in order. */
+  function scriptName(el) { return (el.getAttribute('src') || '').split('?')[0].split('/').pop(); }
+  function viewScripts(doc) {
+    return Array.prototype.map.call(doc.querySelectorAll('body > script[src]'), scriptName);
+  }
+  function adoptScripts(doc) {
+    var held = {}, waits = [];
+    document.querySelectorAll('script[src]').forEach(function (el) { held[scriptName(el)] = true; });
+    doc.querySelectorAll('body > script[src]').forEach(function (el) {
+      var name = scriptName(el);
+      if (held[name]) return;
+      held[name] = true;
+      adopting[name] = true;
+      waits.push(new Promise(function (done, failed) {
+        var code = document.createElement('script');
+        code.async = false; // in the order they are linked
+        code.onload = function () {
+          delete adopting[name];
+          if (pages[name]) done(); else failed(new Error(name + ' has no life'));
+        };
+        code.onerror = function () { delete adopting[name]; code.remove(); failed(new Error(name + ' did not load')); };
+        code.src = el.getAttribute('src');
+        document.body.appendChild(code);
+      }));
+    });
+    return Promise.all(waits);
+  }
+
+  function pageOf(doc) {
+    var meta = doc.querySelector('meta[name="seamless-page"]');
+    return meta ? meta.getAttribute('content') || '' : '';
+  }
+  var viewPage = pageOf(document);  // the page whose scripts run: the one loaded, or swapped in last
+  var shownPage = viewPage;         // the page of the last answer drawn, by any path
+  var sound = false; // this document's own page scripts all have a life: known once it is read whole
+  // A swap starts only from a view whose scripts are the ones that run.
+  // After an in-place load that landed on another page (a posted form's
+  // redirect: its markup, none of its scripts) the next link loads whole.
+  function canSwap() {
+    var main = document.querySelector('.main');
+    return sound && !!viewPage && !torn && !!main && shownPage === viewPage && !!window.AbortController;
+  }
+  function sounded() {
+    var own = viewScripts(document);
+    var shell = own.indexOf('page-layout.js');
+    own = own.slice(shell + 1).filter(function (name) { return name !== 'browserkey.js'; });
+    sound = shell >= 0 && own.every(function (name) { return lifeScripts[name]; }) && !document.querySelector('.main script[src]');
+    markChrome();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sounded);
+  else sounded();
+  // listed: the address is one a link may be swapped to. "/a/*" is one
+  // more part below /a/.
+  function listed(pathname) {
+    for (var i = 0; i < swapPaths.length; i++) {
+      var p = swapPaths[i];
+      if (p === pathname) return true;
+      if (p.slice(-2) !== '/*') continue;
+      var under = p.slice(0, -1);
+      if (pathname.length > under.length && pathname.indexOf(under) === 0 && pathname.indexOf('/', under.length) < 0) return true;
+    }
+    return false;
+  }
+  function swappable(target) {
+    return target.origin === location.origin && listed(target.pathname) && canSwap();
+  }
+
+  /* A swap asks for the patch, once. The browser's prefetch (layout.html's
+     speculation rules) fetches a document, which a swap cannot use: a link
+     that will be swapped is taken out of those rules (data-no-prefetch) and
+     its patch is asked for here, after a short rest of the pointer on it
+     or as it is pressed, so the press costs one request and the server
+     draws the view once. A patch is used once, while it is fresh. */
+  var HOVER_MS = 100;
+  var WARM_MS = 10000;
+  var warmed = null;
+  var hovering = null;
+  function fetchPatch(href, signal) {
+    var at = Date.now();
+    return fetch(href, { credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Seam-Partial': '1', 'X-Seam-Swap': '1' }, signal: signal })
+      .then(function (response) {
+        return response.text().then(function (html) {
+          return { at: at, url: response.url, ok: response.ok, build: response.headers.get(BUILD_HEADER), html: html };
+        });
+      });
+  }
+  function warm(href) {
+    if (warmed && warmed.href === href && Date.now() - warmed.at < WARM_MS) return;
+    if (warmed) warmed.stop.abort();
+    var stop = new AbortController();
+    warmed = { href: href, at: Date.now(), stop: stop, answer: fetchPatch(href, stop.signal) };
+    warmed.answer.catch(function () {});
+  }
+  function takeWarm(href) {
+    var w = warmed;
+    if (!w || w.href !== href || Date.now() - w.at >= WARM_MS) return null;
+    warmed = null;
+    return w.answer;
+  }
+  // swapLink: the link under the pointer, when a plain click on it would be
+  // swapped. An item's link is the reading panel's (panel.js).
+  function swapLink(event) {
+    var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+    if (!a || a.target || a.hasAttribute('download') || !a.getAttribute('href') || queryLink(a)) return null;
+    if (a.origin !== location.origin || !listed(a.pathname) || !canSwap()) return null;
+    if (a.pathname === location.pathname && a.search === location.search) return null; // the view shown
+    if (window.SeamPanel && window.SeamPanel.reads && window.SeamPanel.reads(a)) return null;
+    return a;
+  }
+  function unprefetched(a) { if (!a.hasAttribute('data-no-prefetch')) a.setAttribute('data-no-prefetch', ''); }
+  document.addEventListener('pointerover', function (event) {
+    if (hovering) { clearTimeout(hovering); hovering = null; }
+    var a = swapLink(event);
+    if (!a) return;
+    unprefetched(a);
+    var href = address(a.href);
+    hovering = setTimeout(function () { hovering = null; warm(href); }, HOVER_MS);
+  }, { passive: true });
+  document.addEventListener('pointerdown', function (event) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var a = swapLink(event);
+    if (!a) return;
+    // The press asks now: the rest of the pointer that came before it must
+    // not ask again once the click has used this answer.
+    if (hovering) { clearTimeout(hovering); hovering = null; }
+    unprefetched(a);
+    warm(address(a.href));
+  }, { passive: true });
+  // The sidebar's links are marked ahead of the pointer: there a press may
+  // come with no hover before it (a touch).
+  function markChrome() {
+    if (!canSwap()) return;
+    document.querySelectorAll('.sidebar a[href]:not([data-no-prefetch]), .mobile-bar a[href]:not([data-no-prefetch])').forEach(function (a) {
+      if (a.origin === location.origin && listed(a.pathname)) a.setAttribute('data-no-prefetch', '');
+    });
+  }
+
+  /* The owner's place in a view: the scroll, and what had the focus (a
+     row, by its id). An entry a swap leaves keeps it in its state (seamAt),
+     one left by Back or Forward keeps it here (places): coming back
+     restores the view, the scroll and the open row. The browser's own
+     restoring is off for these entries (it would scroll the view being
+     left), so this script restores after a reload too. */
+  var keySeq = 0;
+  var places = {};
+  var atKey = '';
+  var swapped = false;
+  var lastIn = ''; // what last had the focus in the view: its own id, else its row's
+  function newKey() { return Date.now().toString(36) + '-' + (++keySeq); }
+  // A press on a sidebar link takes the focus there before the swap starts,
+  // so the row is noted as it gets the focus, not as the view is left.
+  document.addEventListener('focusin', function (event) {
+    var main = document.querySelector('.main');
+    var el = event.target;
+    if (!main || !el || el === main || !el.closest || !main.contains(el)) return;
+    var row = el.id ? null : el.closest('[data-row][id]');
+    lastIn = el.id || (row ? row.id : '');
+  });
+  function place() { return { x: window.scrollX, y: window.scrollY, focus: lastIn }; }
+  function leave(at) {
+    try {
+      var state = {};
+      var now = history.state || {};
+      for (var k in now) { if (Object.prototype.hasOwnProperty.call(now, k)) state[k] = now[k]; }
+      state.seamKey = state.seamKey || newKey();
+      state.seamAt = at;
+      history.replaceState(state, '');
+      history.scrollRestoration = 'manual';
+      places[state.seamKey] = at;
+    } catch (e) {}
+  }
+  // arrive puts the owner where a navigation would: at the entry's kept
+  // place (Back, Forward), else the #anchor, else the top; the focus on
+  // the row that had it, else on what the page asks for, else on the
+  // page's title, which a screen reader then says, once.
+  function arrive(at, hash) {
+    var main = document.querySelector('.main');
+    var anchor = null;
+    if (hash) { try { anchor = document.getElementById(decodeURIComponent(hash.slice(1))); } catch (e) {} }
+    if (at) window.scrollTo(at.x || 0, at.y || 0);
+    else if (anchor) anchor.scrollIntoView({ block: 'start' });
+    else window.scrollTo(0, 0);
+    var to = (at && at.focus && document.getElementById(at.focus)) || (!at && main.querySelector('[autofocus]')) || null;
+    if (to && to.matches('[data-row]') && window.SeamRows) to = window.SeamRows.target(to);
+    // A row a chord landed on (rows.js) keeps the focus it was just given.
+    if (!to && document.activeElement !== main && main.contains(document.activeElement)) return;
+    to = to || main.querySelector('h1') || main;
+    if (to.tabIndex < 0 && !to.hasAttribute('tabindex')) to.setAttribute('tabindex', '-1');
+    try { to.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  /* One stream for the tab: a swap never touches it (page-layout.js holds
+     it). What it said while the next view was on its way may not be in
+     that view: the rows heard since the patch was asked for are kept, and
+     when the view that landed shows one of them it is drawn again, once
+     (seam:catch-up, which page-layout.js takes as an event just heard). */
+  var rows = [];
+  document.addEventListener('seam:event', function (event) {
+    var now = Date.now();
+    rows.push({ at: now, row: event.detail || {} });
+    while (rows.length > 400 || (rows.length && now - rows[0].at > 3 * WARM_MS)) rows.shift();
+  });
+  function caughtShort(since) {
+    var quiet = quietGroups();
+    return rows.some(function (h) {
+      if (h.at < since) return false;
+      var kind = h.row.kind;
+      if ((kind === 'tool.call' || kind === 'hook.prompt') && !window.SEAM_LIVE_ALL_KINDS) return false;
+      return !quiet || quiet.indexOf(h.row.group) < 0;
+    });
+  }
+
+  // swapTo draws the view at target in place of the one shown. options:
+  // history 'push' (a link) or 'none' (Back and Forward: the address is the
+  // entry's already), and at, the place kept for the entry.
+  function swapTo(target, options) {
+    options = options || {};
+    var back = options.history === 'none';
+    var pushed = false;
+    // The plain navigation a swap falls back to: a whole page, once. The
+    // entry is this address's already after Back, and after the push.
+    function whole() { plainly(back || pushed ? location.href : target.href, back || pushed); }
+    if (inflight && inflight.mutation) { whole(); return Promise.resolve(false); }
+    if (inflight && inflight.controller) inflight.controller.abort();
+    if (hovering) { clearTimeout(hovering); hovering = null; }
+    var controller = new AbortController();
+    inflight = { controller: controller, mutation: false };
+    var seq = ++requestSeq;
+    setBusy(true);
+    return (takeWarm(address(target.href)) || fetchPatch(address(target.href), controller.signal)).then(function (got) {
+      if (seq !== requestSeq) return false;
+      var finalURL = new URL(got.url || target.href, location.href);
+      finalURL.hash = target.hash;
+      if (!got.ok || finalURL.origin !== location.origin || finalURL.pathname === '/console/login') throw new Error('no view to swap in');
+      if (pageBuild && got.build && got.build !== pageBuild) throw new Error('a page of another build');
+      var doc = new DOMParser().parseFromString(got.html, 'text/html');
+      var fresh = doc.querySelector('.main');
+      var names = viewScripts(doc);
+      if (!doc.querySelector('.sidebar') || !fresh || !pageOf(doc) || fresh.querySelector('script[src]') ||
+          !names.every(function (name) { return lifeScripts[name]; })) throw new Error('a page that is not swapped');
+      return Promise.all([adoptStyles(doc), adoptScripts(doc)]).then(function () {
+        if (seq !== requestSeq) return false;
+        var canonical = new URL(canonicalURL(doc, finalURL.href), location.href);
+        if (!canonical.hash) canonical.hash = finalURL.hash;
+        finalURL = canonical;
+        ['notice', 'error'].forEach(function (key) { finalURL.searchParams.delete(key); });
+        if (!back) leave(place());
+        endView();
+        if (!back) {
+          history.pushState({ seamView: 'swap', seamKey: newKey() }, '', finalURL.href);
+          history.scrollRestoration = 'manual';
+          pushed = true;
+        }
+        atKey = (history.state && history.state.seamKey) || atKey;
+        currentViewURL = new URL(location.href);
+        lastIn = '';
+        if (!patchPage(doc, 'swap', got.build)) throw new Error('invalid console document');
+        viewPage = pageOf(doc);
+        swapped = true;
+        arrive(options.at, currentViewURL.hash);
+        beginView(names);
+        // The page's own script may have moved the focus, as on a load; the
+        // place the owner left comes before that.
+        if (options.at) arrive(options.at, '');
+        document.dispatchEvent(new CustomEvent('seam:view', { detail: { page: viewPage, source: back ? 'history' : 'link' } }));
+        if (caughtShort(got.at)) document.dispatchEvent(new CustomEvent('seam:catch-up'));
+        return true;
+      });
+    }).catch(function (error) {
+      if ((error && error.name === 'AbortError') || seq !== requestSeq) return false;
+      // Why, for whoever looks into a link that loaded a whole page.
+      try { sessionStorage.setItem('seamless-swap-failed', target.pathname + ': ' + (error && error.message)); } catch (e) {}
+      whole();
+      return false;
+    }).finally(function () {
+      if (seq !== requestSeq) return;
+      inflight = null;
+      setBusy(false);
+    });
+  }
+  // plainly is the navigation a link makes without this script: the whole
+  // page, in a new entry or in place of this one. Only a pressed link, a
+  // key that opens a screen, and Back or Forward come here: a data refresh
+  // never navigates.
+  function plainly(href, replace) {
+    if (replace) location.replace(href);
+    else location.assign(href);
+  }
+  // go opens a console address for a script (a chord, the palette, a row
+  // opened by a key): swapped where a click on a link to it would be, and
+  // loaded whole everywhere else.
+  function go(href) {
+    var target;
+    try { target = new URL(href, location.href); } catch (e) { plainly(href); return; }
+    var here = target.pathname === location.pathname && target.search === location.search && target.hash;
+    if (!here && swappable(target)) swapTo(target, { history: 'push' });
+    else plainly(target.href);
+  }
+  // returnTo is Back or Forward onto another screen's entry. False leaves
+  // it to the caller, which draws it in place as before: a document no swap
+  // has touched and none may.
+  function returnTo(state, from) {
+    if (from) places[from] = place();
+    if (!swapped && !canSwap()) return false;
+    var target = new URL(location.href);
+    if (!swappable(target)) { plainly(location.href, true); return true; }
+    swapTo(target, { history: 'none', at: (state && (places[state.seamKey] || state.seamAt)) || null });
+    return true;
+  }
+  /* A plain click on a link, after every other listener had its say (they
+     are on the document, this one on the window): the query links, the
+     reading panel, a row, a page's own. A click nobody took, on a link to a
+     listed address, from a view that is in, is swapped. An #anchor of the
+     place shown is the browser's, and so is a data-no-swap link. */
+  window.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+    if (!anchor || anchor.target || anchor.hasAttribute('download') || anchor.hasAttribute('data-no-swap') || !anchor.getAttribute('href')) return;
+    var target;
+    try { target = new URL(anchor.href, location.href); } catch (e) { return; }
+    if (target.pathname === location.pathname && target.search === location.search && target.hash) return;
+    if (!swappable(target)) return;
+    event.preventDefault();
+    swapTo(target, { history: 'push' });
+  });
+  // A reload, or a return from another document, onto an entry whose
+  // scroll the browser no longer restores: put the owner back.
+  window.addEventListener('pagehide', function () {
+    if (history.scrollRestoration === 'manual') leave(place());
+  });
+  try {
+    var arrival = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    var kept = history.state && history.state.seamAt;
+    if (kept && history.scrollRestoration === 'manual' && arrival && (arrival.type === 'reload' || arrival.type === 'back_forward')) {
+      window.scrollTo(kept.x || 0, kept.y || 0);
+    }
+  } catch (e) {}
+
+  window.addEventListener('popstate', function (event) {
+    var state = event.state || {};
+    var from = atKey;
+    if (state.seamKey) atKey = state.seamKey;
+    if (!needsView(location.href)) return;
+    // Another screen's entry is swapped in with its script's life (above);
+    // another query of the view shown is drawn in place, as before.
+    if (location.pathname !== currentViewURL.pathname && returnTo(state, from)) return;
+    load(location.href, { history: 'none', source: 'history' });
   });
 
   try {
     var initial = history.state || {};
     initial.seamView = initial.seamView || 'page';
+    initial.seamKey = initial.seamKey || newKey();
     history.replaceState(initial, '', location.href);
+    atKey = initial.seamKey;
   } catch (e) {}
 
   // The page as it arrived is the first thing the server said (see told).
@@ -1194,6 +1704,7 @@
 
   window.SeamConsole = {
     flash: flash,
+    go: go,
     heldViews: heldViews,
     load: load,
     morph: morph,
@@ -1201,6 +1712,7 @@
     needsView: needsView,
     news: news,
     noticeBuild: noticeBuild,
+    page: page,
     patchPage: patchPage,
     stale: stale,
     syncBadges: syncBadges,

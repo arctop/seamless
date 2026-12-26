@@ -29,7 +29,7 @@
      said in the line above the list, and rows that went are struck through
      where they stand. The rail catches up when it is let go, at Show, and
      before a decision posts. */
-(function () {
+SeamConsole.page('inbox.js', function (main, life) {
   'use strict';
 
   var K = window.SeamKeys;
@@ -50,18 +50,18 @@
   var opening = null; // the row a press is already opening
   var left = '';      // the id of the row Esc left: the focus is on it, unopened
   var due = 0;
-  document.addEventListener('click', function (e) {
+  life.on(document, 'click', function (e) {
     var row = rowAt(e.target);
     if (row) { opening = row; left = ''; }
   }, true);
-  document.addEventListener('focusin', function (e) {
+  life.on(document, 'focusin', function (e) {
     var row = rowAt(e.target);
     if (due) { clearTimeout(due); due = 0; }
     if (!row) return;
     if (opening && opening !== row) opening = null;
     if (row.id !== left) left = '';
     if (row.classList.contains('selected') || left) return;
-    due = setTimeout(function () {
+    due = life.after(function () {
       due = 0;
       if (document.activeElement !== row || row.classList.contains('selected') || opening === row) return;
       row.click();
@@ -93,10 +93,10 @@
     return f && shown(f) ? f : null;
   }
   var restUntil = 0;
-  document.addEventListener('seam:submitted', function () { restUntil = Date.now() + REST_MS; });
+  life.on(document, 'seam:submitted', function () { restUntil = Date.now() + REST_MS; });
   function words(el) { return (el.textContent || '').replace(/\s+/g, ' ').trim(); }
   function decide(key, label) {
-    K.register({
+    life.key({
       key: key, group: 'Home', label: label,
       page: function () { return !!page(); },
       when: function () { return !!page() && !!control(key) && aimed(); },
@@ -120,7 +120,7 @@
   }
   decide('a', 'Home: decide the item shown (answer and clear, approve, release); a decision that takes a passkey opens its page');
   decide('x', 'Home: refuse the item shown (discard, deny, decline)');
-  K.register({
+  life.key({
     key: 'n', group: 'Home', label: 'Home: put the caret in the answer',
     page: function () { return !!page(); },
     when: function () { var el = reader(); return !!el && !!answerOf(el); },
@@ -132,7 +132,7 @@
     var at = document.activeElement;
     return !!(page() && at && at.matches && at.matches('input[data-home-answer]'));
   }
-  K.register({
+  life.key({
     key: 'Escape', typing: true, group: 'Home', label: 'Home: leave the answer, back to the row', palette: false,
     page: function () { return !!page(); },
     when: function () { return inAnswer() && !!rail().querySelector('a.rail-item.selected'); },
@@ -150,7 +150,7 @@
   // Esc from an item goes back to the briefing; from its answer the key
   // above goes to the row first. A pane with no row in the rail (decided
   // elsewhere, a housekeeping line) leaves the focus on the briefing.
-  K.register({
+  life.key({
     key: 'Escape', group: 'Home', label: 'Home: back to the briefing', palette: false,
     page: function () { return !!page(); },
     when: function () { var el = reader(); return !!el && !!el.querySelector('[data-home-item]') && !inAnswer(); },
@@ -167,7 +167,7 @@
   });
   // The last decision leaves the briefing: the focus is on it, not on the
   // first control beside it (library.js puts it there).
-  document.addEventListener('seam:submitted', function (e) {
+  life.on(document, 'seam:submitted', function (e) {
     if (!page() || !briefing() || !e.detail || !e.detail.ok || !e.detail.form) return;
     if (e.detail.form.classList.contains('home-caught')) return;
     focusBriefing();
@@ -193,7 +193,7 @@
   // (data-live-skip). Without the mark the first live refresh after a row
   // opened in place would empty it: the page's client has not heard the
   // server on that pane yet (navigation.js, told), and sets the server's value.
-  document.addEventListener('input', function (e) {
+  life.on(document, 'input', function (e) {
     if (!e.target || !e.target.matches || !e.target.matches('input[data-home-answer]')) return;
     e.target.toggleAttribute('data-live-skip', !!e.target.value);
     syncAnswers();
@@ -317,14 +317,14 @@
     else letGo(false);
     pump();
   }
-  document.addEventListener('focusin', hold);
-  document.addEventListener('focusout', function () { setTimeout(hold, 0); });
-  document.addEventListener('mouseover', function (e) { if (rowAt(e.target) || (rail() && rail().contains(e.target))) hold(); });
-  document.addEventListener('mouseout', function (e) {
+  life.on(document, 'focusin', hold);
+  life.on(document, 'focusout', function () { life.after(hold, 0); });
+  life.on(document, 'mouseover', function (e) { if (rowAt(e.target) || (rail() && rail().contains(e.target))) hold(); });
+  life.on(document, 'mouseout', function (e) {
     var r = rail();
-    if (r && r.contains(e.target) && !r.contains(e.relatedTarget)) setTimeout(hold, 0);
+    if (r && r.contains(e.target) && !r.contains(e.relatedTarget)) life.after(hold, 0);
   });
-  document.addEventListener('click', function (e) {
+  life.on(document, 'click', function (e) {
     var show = e.target.closest ? e.target.closest('[data-home-show]') : null;
     if (!show) return;
     e.preventDefault();
@@ -338,14 +338,14 @@
   // before the post, and comes back with the focus.
   // Heard on the way down: the in-place client takes the submit on the way
   // up, and a press that only armed a Confirm was taken before this (shell.js).
-  document.addEventListener('submit', function (e) {
+  life.on(document, 'submit', function (e) {
     if (e.defaultPrevented || !page() || !e.target.closest || !e.target.closest('.main')) return;
     letGo(true);
     if (deciding) clearTimeout(deciding);
-    deciding = setTimeout(function () { deciding = 0; hold(); }, 10000);
+    deciding = life.after(function () { deciding = 0; hold(); }, 10000);
   }, true);
 
-  document.addEventListener('seam:content-updated', function () {
+  life.on(document, 'seam:content-updated', function () {
     if (deciding) { clearTimeout(deciding); deciding = 0; }
     syncAnswers();
     say();
@@ -356,4 +356,4 @@
   // it. Home opens on the briefing: the focus goes there, and j opens a row.
   if (briefing() && rowAt(document.activeElement)) focusBriefing();
   hold();
-})();
+});

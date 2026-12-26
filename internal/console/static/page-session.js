@@ -1,4 +1,4 @@
-(function () {
+SeamConsole.page('page-session.js', function (main, life) {
   /* The shared IX module auto-formats the server-rendered request/response bodies
      (enhance) on load; here we wire the kind filter, reusing the shared IX
      helpers so it matches the live feed. */
@@ -6,8 +6,8 @@
   var feed = document.getElementById('ix-sfeed');
   var kinds = document.getElementById('ix-skinds');
   window.IX.wireKindFilter(kinds, feed);
-})();
-(function () {
+});
+SeamConsole.page('page-session.js', function (main, life) {
   /* Proportional timeline -> trace. Clicking a block takes the reader to the
      first event under it. Deliberately NOT scrollIntoView: this page nests the
      trace inside a two-column workspace, and scrollIntoView walks every
@@ -32,7 +32,7 @@
       : row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     box.scrollTop = Math.max(0, top - 24);
     row.classList.add('ix-located');
-    setTimeout(function () { row.classList.remove('ix-located'); }, 3400);
+    life.after(function () { row.classList.remove('ix-located'); }, 3400);
   }
   track.addEventListener('click', function (e) {
     var a = e.target.closest ? e.target.closest('a[data-ptl-anchor]') : null;
@@ -40,4 +40,4 @@
     e.preventDefault();
     go(a.getAttribute('data-ptl-anchor'));
   });
-})();
+});

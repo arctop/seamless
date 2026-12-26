@@ -5,6 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="seamless-build" content="<hash:8>">
+<meta name="seamless-swap" content="/console/ /console/inbox/* /console/now /console/plans /console/plans/* /console/tasks /console/tasks/* /console/projects /console/projects/* /console/sessions /console/sessions/*" data-scripts="inbox.js page-now-arcade.js page-now.js page-plan-steps.js page-projectdetail.js page-projects.js page-session.js">
+<meta name="seamless-page" content="inbox">
 <title>Home &middot; Seamless</title>
 <link rel="icon" type="image/svg+xml" href="/console/static/favicon.svg?v=<hash:9>">
 <link rel="stylesheet" href="/console/static/console.css?v=<hash:10>"><link rel="stylesheet" href="/console/static/screen-home.css?v=<hash:11>">

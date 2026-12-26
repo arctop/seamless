@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="seamless-build" content="{{build}}">
+{{/* The instant shell (swap.go, navigation.js): the addresses a link may be
+     swapped to and the script files that have a life, and, on a page whose
+     view may be swapped in and out, its name. */ -}}
+<meta name="seamless-swap" content="{{.SwapPaths}}" data-scripts="{{.SwapScripts}}">{{with .Swap}}
+<meta name="seamless-page" content="{{.}}">{{end}}
 <title>{{shownTitle .Title}} &middot; Seamless</title>
 <link rel="icon" type="image/svg+xml" href="{{static "favicon.svg"}}">
 <link rel="stylesheet" href="{{static "console.css"}}">{{block "styles" .}}{{end}}
@@ -318,7 +323,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="seamless-build" content="{{build}}">
+<meta name="seamless-build" content="{{build}}">{{with .Swap}}
+<meta name="seamless-page" content="{{.}}">{{end}}
 <title>{{shownTitle .Title}} &middot; Seamless</title>
 {{template "styles" .}}
 </head>
@@ -330,6 +336,11 @@
 <div class="side-foot"><div class="account">{{template "chrome-account" .}}</div></div>
 </aside>
 {{template "chrome-main" .}}
+{{/* A swap asks for the page's own script links too (swap.go), which
+     nothing runs here: navigation.js reads which files the view needs. A
+     live refresh and an in-place load of the view shown get none. */ -}}
+{{if .SwapAsked}}{{template "scripts" .}}
+{{end -}}
 </body>
 </html>
 {{end}}

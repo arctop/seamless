@@ -78,6 +78,14 @@
     keys.push(def);
     return def;
   }
+  // forget takes a key or a scope out again: a page script's, as its screen
+  // is left without a new document (navigation.js, life.key and life.scope).
+  function forget(def) {
+    var i = keys.indexOf(def);
+    if (i >= 0) keys.splice(i, 1);
+    i = scopes.indexOf(def);
+    if (i > 0) scopes.splice(i, 1);
+  }
 
   function combo(e) {
     var k = e.key, mod = e.metaKey || e.ctrlKey;
@@ -216,7 +224,7 @@
   register({ key: 'Escape', scope: '*', label: 'Close the top thing: search, this sheet, a menu, the reading panel', when: function () { return false; }, run: function () { return false; } });
 
   window.SeamKeys = {
-    register: register, scope: scope, top: top, typing: typing, own: own,
+    register: register, forget: forget, scope: scope, top: top, typing: typing, own: own,
     at: at, hold: hold, list: list, fill: fill, actions: actions
   };
 })();

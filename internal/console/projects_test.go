@@ -519,7 +519,7 @@ func TestPbRemembersTheViewInPlace(t *testing.T) {
 	require.Contains(t, script, "try { localStorage.setItem(key, value); } catch (e) {}")
 	require.Contains(t, script, "window.SeamConsole.load(url.href, { history: 'replace', source: 'query' })")
 	require.Contains(t, script, "if (url.searchParams.has(p)) return;", "a URL that names a view or sort wins")
-	require.Contains(t, script, "document.addEventListener('seam:content-updated'")
+	require.Contains(t, script, "life.on(document, 'seam:content-updated'")
 	require.NotContains(t, script, "location.reload(")
 	require.NotContains(t, script, "location.href =")
 	require.NotContains(t, script, "location.assign(")

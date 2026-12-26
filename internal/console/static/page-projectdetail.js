@@ -3,8 +3,8 @@
      for the ends), and opens the one in focus with Space. Focus moves alone:
      a tab is opened by Enter, Space or a click, never by walking past it,
      since opening one fetches it. Delegated, so a morph changes nothing. */
-(function () {
-  document.addEventListener('keydown', function (e) {
+SeamConsole.page('page-projectdetail.js', function (main, life) {
+  life.on(document, 'keydown', function (e) {
     var tab = e.target.closest ? e.target.closest('#tabs [role="tab"]') : null;
     if (!tab || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     var tabs = Array.prototype.slice.call(tab.parentNode.querySelectorAll('[role="tab"]'));
@@ -18,8 +18,8 @@
     e.preventDefault();
     to.focus();
   });
-})();
-(function () {
+});
+SeamConsole.page('page-projectdetail.js', function (main, life) {
   /* Interactions tab: the shared IX module auto-formats the server-rendered
      request/response bodies (enhance) on load and after each in-place morph;
      here we draw the project's volume histogram and wire the category filter,
@@ -37,5 +37,5 @@
     window.IX.wireKindFilter(kinds, feed);
   }
   mount();
-  document.addEventListener('seam:content-updated', mount);
-})();
+  life.on(document, 'seam:content-updated', mount);
+});

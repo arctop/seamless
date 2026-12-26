@@ -171,7 +171,7 @@ func TestPvWorkspace_TabSwitchStaysInTheDocument(t *testing.T) {
 	for _, banned := range []string{"history.replaceState", "history.pushState", "location.reload(", "location.assign(", "location.href ="} {
 		require.NotContains(t, tmpl, banned, "the page's own script neither rewrites the address nor navigates")
 	}
-	require.Contains(t, tmpl, "document.addEventListener('seam:content-updated', mount)",
+	require.Contains(t, tmpl, "life.on(document, 'seam:content-updated', mount)",
 		"the Interactions panel a switch brings in is mounted then")
 	nav := string(navigationJS)
 	require.Contains(t, nav, "history.pushState(state, '', nextURL)", "a switch is a history entry")

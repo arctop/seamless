@@ -289,7 +289,7 @@
       var hit = gotoLinks().filter(function (a) { return a.getAttribute('data-key') === key; })[0];
       if (hit) {
         try { sessionStorage.setItem('seamless-land', '1'); } catch (err) {}
-        location.href = hit.getAttribute('href');
+        window.SeamConsole.go(hit.getAttribute('href'));
       }
     }
   });

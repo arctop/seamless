@@ -37,6 +37,7 @@
 //        {"shot":"/abs/file.png"}  (viewport capture mid-way)   {"goto":"/console/..."}
 //        {"focus":"css"}  {"press":"Meta+k"} (modifier chord)
 //        {"shotEl":{"sel":"css","file":"/abs.png","pad":0}}  (one element, any height)
+//        {"counters":"label"}  (with --probe: what the page holds now, printed as one JSON line)
 //   --metrics /abs/file.json                page metrics (status, weight, DOM size, timings, a11y smells, errors,
 //                                           the other origins the page sent requests to)
 //   --text   /abs/file.txt                  the page's visible text (innerText of body)
@@ -48,6 +49,8 @@
 //   --noauth                                send no sign-in cookie (the login page)
 //   --collapsed                             start with the sidebar collapsed
 //   --reducedMotion                         emulate prefers-reduced-motion
+//   --probe                                 count what each document holds (PROBE_JS below), for the
+//                                           counters step and for press-to-settled timings (swap-walk.mjs)
 //   --name   label                          the job's name in the report (default: its url)
 //   The console level is the instance's; change it on Settings > Experience.
 // The run's record (flag only):
@@ -73,10 +76,10 @@ const JOB_OPTIONS = {
   on: 'string', base: 'string', key: 'string', url: 'string', out: 'string', full: 'string', cap: 'number',
   theme: ['dark', 'light'], w: 'number', h: 'number', dpr: 'number', wait: 'number', steps: 'steps',
   metrics: 'string', text: 'string', fonts: ['raw', 'local', 'block'], noauth: 'bool', collapsed: 'bool',
-  reducedMotion: 'bool', mobile: 'bool', name: 'string',
+  reducedMotion: 'bool', mobile: 'bool', name: 'string', probe: 'bool',
 };
 const RUN_OPTIONS = { chrome: 'string', instances: 'string', batch: 'string', report: 'string' };
-const STEP_KINDS = ['click', 'hover', 'focus', 'type', 'key', 'keys', 'press', 'wait', 'eval', 'scroll', 'goto', 'shot', 'shotEl'];
+const STEP_KINDS = ['click', 'hover', 'focus', 'type', 'key', 'keys', 'press', 'wait', 'eval', 'scroll', 'goto', 'shot', 'shotEl', 'counters'];
 const LOAD_TIMEOUT_MS = 20000;
 const START_TIMEOUT_MS = 10000;
 
@@ -328,6 +331,68 @@ function keyDesc(k) {
 // reads errors, so each page says it itself; an enforced refusal is logged by the browser.
 const CSP_REPORTS = `addEventListener('securitypolicyviolation',(e)=>{if(e.disposition==='report')console.error('policy (report only) would refuse '+e.effectiveDirective+': '+e.blockedURI+' '+(e.sourceFile||'')+':'+e.lineNumber);});`;
 
+// The probe (--probe), evaluated in every new document before its own scripts. It counts what a page script can
+// leave behind and the browser has no counter for: timers not yet fired or cleared, observers that observe, and
+// the listeners on document and window, and the event streams the document opened with the frames they carried. It also notes when a pointer was pressed (in sessionStorage too, on the
+// wall clock, so the document a press leads to can read it) and when the view that followed had settled: after
+// a whole-page load, the frame after its view transition ended; after an in-place swap, the frame after
+// navigation.js said seam:view. window.__probe.count() is read by the counters step.
+const PROBE_JS = `(() => {
+  if (window.__probe) return;
+  const wall = () => performance.timeOrigin + performance.now();
+  const P = window.__probe = { timeouts: new Set(), intervals: new Set(), observers: 0, held: [], press: 0, settled: 0, swaps: 0, loads: 0, streams: 0, frames: 0 };
+  if (window.EventSource) { const ES = window.EventSource; window.EventSource = class extends ES { constructor(...a) { super(...a); P.streams++; for (const type of ['message', 'counts']) this.addEventListener(type, () => { P.frames++; }); } }; }
+  const st = window.setTimeout, ct = window.clearTimeout, si = window.setInterval, ci = window.clearInterval;
+  window.setTimeout = function (fn, ms, ...rest) {
+    const id = st.call(window, function () { P.timeouts.delete(id); if (typeof fn === 'function') return fn.apply(this, arguments); }, ms, ...rest);
+    P.timeouts.add(id); return id;
+  };
+  window.clearTimeout = function (id) { P.timeouts.delete(id); return ct.call(window, id); };
+  window.setInterval = function () { const id = si.apply(window, arguments); P.intervals.add(id); return id; };
+  window.clearInterval = function (id) { P.intervals.delete(id); return ci.call(window, id); };
+  for (const name of ['MutationObserver', 'ResizeObserver', 'IntersectionObserver']) {
+    const O = window[name]; if (!O) continue;
+    const on = new WeakSet(), observe = O.prototype.observe, disconnect = O.prototype.disconnect;
+    O.prototype.observe = function () { if (!on.has(this)) { on.add(this); P.observers++; } return observe.apply(this, arguments); };
+    O.prototype.disconnect = function () { if (on.has(this)) { on.delete(this); P.observers--; } return disconnect.apply(this, arguments); };
+  }
+  const add = EventTarget.prototype.addEventListener, remove = EventTarget.prototype.removeEventListener;
+  const cap = (o) => !!(o === true || (o && o.capture));
+  const at = (t, type, fn, o) => P.held.findIndex((h) => h.t === t && h.type === type && h.fn === fn && h.cap === cap(o));
+  EventTarget.prototype.addEventListener = function (type, fn, o) {
+    if ((this === document || this === window) && fn && at(this, type, fn, o) < 0) {
+      const h = { t: this, type, fn, cap: cap(o) };
+      P.held.push(h);
+      if (o && o.once) add.call(this, type, () => { const i = P.held.indexOf(h); if (i >= 0) P.held.splice(i, 1); }, { once: true, capture: h.cap });
+    }
+    return add.apply(this, arguments);
+  };
+  EventTarget.prototype.removeEventListener = function (type, fn, o) {
+    if (this === document || this === window) { const i = at(this, type, fn, o); if (i >= 0) P.held.splice(i, 1); }
+    return remove.apply(this, arguments);
+  };
+  // hop says how the view shown was reached from the last press, and how long that took.
+  P.hop = () => {
+    const paint = performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint');
+    return { to: location.pathname, how: P.here ? 'swap' : 'load', settledMs: P.settled && P.press ? Math.round(P.settled - P.press) : null,
+      firstPaintMs: !P.here && paint && P.press ? Math.round(performance.timeOrigin + paint.startTime - P.press) : null };
+  };
+  P.count = () => {
+    let attached = 0;
+    const walk = document.createTreeWalker(document, NodeFilter.SHOW_ALL);
+    while (walk.nextNode()) attached++;
+    return { timeouts: P.timeouts.size, intervals: P.intervals.size, observers: P.observers, listeners: P.held.length, attached, swaps: P.swaps, streams: P.streams, frames: P.frames };
+  };
+  const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => { P.settled = wall(); }));
+  add.call(window, 'pointerdown', () => { P.press = wall(); P.settled = 0; P.here = true; try { sessionStorage.setItem('__probe_press', String(P.press)); } catch (e) {} }, true);
+  add.call(window, 'pagereveal', (e) => {
+    P.loads++;
+    try { P.press = Number(sessionStorage.getItem('__probe_press')) || 0; } catch (err) {}
+    if (e.viewTransition) e.viewTransition.finished.then(settle, settle); else settle();
+  });
+  add.call(document, 'seam:view', () => { P.swaps++; settle(); });
+})();`;
+
 const METRICS_JS = `(() => {
   const nav = performance.getEntriesByType('navigation')[0] || {};
   const res = performance.getEntriesByType('resource');
@@ -454,6 +519,7 @@ async function runJob(browser, job, record) {
     if (mobile) await S('Emulation.setTouchEmulationEnabled', { enabled: true });
     await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, ...(job.reducedMotion ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [])] });
     await S('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('seamless-theme',${JSON.stringify(theme)});${job.collapsed ? "localStorage.setItem('seamless-sidebar','collapsed');" : ''}window.confirm=()=>true;}catch(e){}${CSP_REPORTS}` });
+    if (job.probe) { await S('Performance.enable'); await S('Page.addScriptToEvaluateOnNewDocument', { source: PROBE_JS }); }
     const goto = async (url) => {
       const full = target(base, url);
       entry.status = null;
@@ -504,6 +570,15 @@ async function runJob(browser, job, record) {
         else if (st.scroll !== undefined) { if (typeof st.scroll === 'number') await evalJS(`(document.scrollingElement||document.documentElement).scrollTo(0, ${st.scroll}); (document.querySelector('.main')||{}).scrollTop = ${st.scroll}; 1`); else await evalJS(`document.querySelector(${JSON.stringify(st.scroll)}).scrollIntoView({block:'start'}); 1`); await sleep(300); }
         else if (st.goto) { await goto(st.goto); await sleep(settle); }
         else if (st.shot) { await shot(st.shot); }
+        else if (st.counters) {
+          // The browser's own counters after a collection (every listener and node it holds for this page, a
+          // detached one too), beside the probe's.
+          if (!job.probe) throw new Error('the counters step needs --probe');
+          await S('HeapProfiler.collectGarbage'); await sleep(100); await S('HeapProfiler.collectGarbage');
+          const got = Object.fromEntries((await S('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+          const mine = await evalJS('window.__probe.count()');
+          console.log(`counters ${st.counters} => ${JSON.stringify({ ...mine, browserListeners: got.JSEventListeners, browserNodes: got.Nodes, detached: got.Nodes - mine.attached, documents: got.Documents })}`);
+        }
         else if (st.shotEl) {
           // {"shotEl": {"sel": "css", "file": "/abs.png", "pad": 0}}: capture one element, at any height
           const r = await evalJS(`(() => { const el = document.querySelector(${JSON.stringify(st.shotEl.sel)}); if (!el) return null; const b = el.getBoundingClientRect(); return [b.x + scrollX, b.y + scrollY, b.width, b.height]; })()`);

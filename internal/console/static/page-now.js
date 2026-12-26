@@ -1,9 +1,9 @@
-window.SEAM_LIVE_ALL_KINDS = true; // the Now page IS the transport pulse: refresh on every kind
-(function () {
+SeamConsole.page('page-now.js', function (main, life) {
   'use strict';
+  life.set('SEAM_LIVE_ALL_KINDS', true); // the Now page IS the transport pulse: refresh on every kind
   /* Lease countdowns. One interval, re-querying every tick so a morph that
      replaced the rows is picked up without any cached node going stale. */
-  setInterval(function () {
+  life.every(function () {
     var now = Date.now();
     document.querySelectorAll('.now-page [data-lease-exp]').forEach(function (el) {
       var exp = Date.parse(el.getAttribute('data-lease-exp'));
@@ -26,8 +26,8 @@ window.SEAM_LIVE_ALL_KINDS = true; // the Now page IS the transport pulse: refre
       el.classList.toggle('lease-warn', left < 300);
     });
   }, 1000);
-})();
-(function () {
+});
+SeamConsole.page('page-now.js', function (main, life) {
   'use strict';
   /* Plans rail chevrons: all state lives in the scroll position or is recomputed by sync(); listeners
      are delegated because the live morph can replace the rail's nodes. */
@@ -51,7 +51,7 @@ window.SEAM_LIVE_ALL_KINDS = true; // the Now page IS the transport pulse: refre
     if (p.prev) p.prev.disabled = p.rail.scrollLeft <= 2;
     if (p.next) p.next.disabled = p.rail.scrollLeft >= p.rail.scrollWidth - p.rail.clientWidth - 2;
   }
-  document.addEventListener('click', function (e) {
+  life.on(document, 'click', function (e) {
     var btn = e.target.closest && e.target.closest('[data-now-prev], [data-now-next]');
     if (!btn) return;
     var p = parts();
@@ -60,11 +60,11 @@ window.SEAM_LIVE_ALL_KINDS = true; // the Now page IS the transport pulse: refre
     var dir = btn.hasAttribute('data-now-next') ? 1 : -1;
     p.rail.scrollBy({ left: dir * Math.max(p.rail.clientWidth * 0.9, 200), behavior: reduce ? 'auto' : 'smooth' });
   });
-  document.addEventListener('scroll', function (e) {
+  life.on(document, 'scroll', function (e) {
     if (e.target && e.target.nodeType === 1 && e.target.hasAttribute('data-now-rail')) sync();
   }, true);
-  window.addEventListener('resize', sync);
-  window.addEventListener('load', sync);
-  document.addEventListener('seam:content-updated', sync);
+  life.on(window, 'resize', sync);
+  life.on(window, 'load', sync);
+  life.on(document, 'seam:content-updated', sync);
   sync();
-})();
+});
