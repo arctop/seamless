@@ -44,9 +44,15 @@ func projectLabel(project string) string {
 	return project
 }
 
+// ReprojectKey is the dedup key of a move: the memory and where it goes, so
+// two moves of one memory are two questions. The key named the memory alone
+// before; what a row says it asked is its payload's id and to (moveLog), which
+// reads both forms the same.
+func ReprojectKey(memoryID, to string) string { return "reproject:" + memoryID + ":" + to }
+
 // reprojectDraft is the proposal that moves m to project to.
 func reprojectDraft(m core.Memory, to, reason, text string) (kind, key string, payload map[string]any) {
-	return store.ProposalReproject, "reproject:" + m.ID, map[string]any{
+	return store.ProposalReproject, ReprojectKey(m.ID, to), map[string]any{
 		"id": m.ID, "name": m.Name, "from": m.Project, "to": to,
 		"rationale": strings.TrimSpace(reason), "source": "request", "request_text": text,
 	}

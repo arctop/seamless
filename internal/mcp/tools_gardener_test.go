@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/stretchr/testify/require"
@@ -358,4 +359,54 @@ func TestGardenerFailsClosedOnAnUnattributableProposal(t *testing.T) {
 	require.Contains(t, txt, "names no project")
 	require.Contains(t, txt, "console", "the refusal names the remedy")
 	require.Equal(t, []string{unattributable}, pendingIDs(t, ctx, db))
+}
+
+// A proposal's payload may record provenance stamps, and a stamp names another
+// project than the ones the listing's fence judges. The listing names them as
+// memory_read names a memory's own: a restricted account is told how many it
+// may not be told about, the owner's sessions read them all, and what is
+// stored stays whole, since the apply writes it onto the memory.
+func TestGardenerProposals_StampsAreNarrowedToTheCallersView(t *testing.T) {
+	r := newKARig(t, kaOpts{})
+	src := func(name string) map[string]any {
+		id, err := core.NewID()
+		require.NoError(t, err)
+		now := time.Now().UTC()
+		m, err := r.mgr.WriteMemory(r.ctx, core.Memory{ID: id, Kind: core.KindGotcha, Name: name, Project: kaOpen,
+			Description: name, Body: "b\n", Created: now, Updated: now, ValidFrom: now})
+		require.NoError(t, err)
+		return map[string]any{"id": m.ID, "name": m.Name}
+	}
+	filed, err := store.CreateProposal(r.ctx, r.db, store.ProposalConsolidate, map[string]any{
+		"key": "consolidate:stamped", "name": "unified", "kind": "runbook", "project": kaOpen, "description": "one", "body": "b",
+		"sources":     []any{src("part-a"), src("part-b")},
+		"may_contain": []core.Stamp{{Project: kaConf, Via: core.StampViaGrant, Ref: "01JTESTGRANT0000000000001"}},
+	})
+	require.NoError(t, err)
+	unread, err := store.CreateProposal(r.ctx, r.db, store.ProposalDigest, map[string]any{
+		"key": "digest:unreadable", "project": kaOpen, "title": "t", "body": "b", "may_contain": "from " + kaConf})
+	require.NoError(t, err)
+	payloads := func(out map[string]any) map[string]map[string]any {
+		got := map[string]map[string]any{}
+		for _, p := range out["proposals"].([]any) {
+			got[p.(map[string]any)["id"].(string)] = p.(map[string]any)["payload"].(map[string]any)
+		}
+		require.Len(t, got, 2)
+		return got
+	}
+
+	listed := r.call(r.agent, "gardener_proposals", map[string]any{})
+	require.NotContains(t, mustJSON(t, listed), kaConf)
+	got := payloads(listed)
+	require.NotContains(t, got[filed.ID], "may_contain")
+	require.EqualValues(t, 1, got[filed.ID]["may_contain_withheld"])
+	require.NotContains(t, got[unread.ID], "may_contain", "what does not read as stamps is not shown")
+
+	got = payloads(r.call(r.owner, "gardener_proposals", map[string]any{}))
+	require.Equal(t, []any{map[string]any{"project": kaConf, "grant": "01JTESTGRANT0000000000001"}}, got[filed.ID]["may_contain"])
+	require.NotContains(t, got[filed.ID], "may_contain_withheld")
+
+	stored, _, err := store.ProposalByID(r.ctx, r.db, filed.ID)
+	require.NoError(t, err)
+	require.Contains(t, mustJSON(t, map[string]any{"p": stored.Payload["may_contain"]}), kaConf)
 }

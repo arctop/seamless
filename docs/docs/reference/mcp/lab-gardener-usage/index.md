@@ -95,14 +95,19 @@ operation is refused - an unknown memory, a project the session may not reach,
 two operations that contradict each other - the answer names every refused
 operation and why, and nothing is filed. An operation whose proposal already
 waits, or was decided before, files nothing and is listed under `skipped`, so
-repeating a call is safe. Every proposal it files names the session that filed
-it (`proposed_by`).
+repeating a call is safe. A move is decided for its destination only: after a
+dismissed move to one project, a move to another may be filed, one at a time.
+Every proposal it files names the session that filed it (`proposed_by`).
 
 A name is looked up in `project` (the session's project when omitted) and then
 in the global scope; a split's assignments are looked up in its source. The
 session must be able to read and write each memory where it sits, and to write
 into a move's destination: a project it may not reach is refused by that
-project's own rule. Every operation but `split` takes an optional `reason`, one
+project's own rule. An operation that would write a memory of a name that is
+taken is refused, whether another operation of the call, a waiting
+consolidation or a memory of that project has it; for a destination the session
+may write but not read, a taken name is reported to the owner when the move is
+applied instead. Every operation but `split` takes an optional `reason`, one
 line for you to read on the proposal, and `request` says in one line what the
 whole call is for.
 
@@ -113,6 +118,15 @@ a split, and `gardener_propose` files it as one operation, `split`: the children
 the shared parent, and where each memory goes. Splitting one project into new
 children creates those projects and a shared parent, so it is planned as a unit
 rather than as a pile of individual moves.
+
+A project is split once. A split that assigned only some of its source's
+memories says how many it left, and the same split filed again, with the same
+children and shared parent, adds the moves that were missing. One with other
+projects is refused, as is a split that was dismissed: the memories can then be
+moved with `reproject`, into projects `project_create` makes. A split is also
+refused when it could not link its projects: a child that is retired, isolated
+or already has another parent, a shared parent that sits under one of the
+children, or a shared slug that is the name of a fenced family.
 
 ## usage_summary
 

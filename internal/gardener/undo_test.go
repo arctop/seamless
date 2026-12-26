@@ -151,6 +151,42 @@ func TestUndo_Rekind_WritesTheOriginalKindBack(t *testing.T) {
 	require.Equal(t, core.KindConstraint, got.Kind)
 }
 
+// A memory reclassified while the rekind waited goes back to the kind it had
+// when the rekind was applied, not to the older one the filing recorded.
+func TestUndo_Rekind_RestoresTheKindTheApplyFound(t *testing.T) {
+	ctx, db, mgr, g := newReorgGardener(t)
+	poSeed(t, mgr, poMem{1, "wordmark-rule", "demo", core.KindGotcha})
+	res, err := g.ProposeOps(ctx, OpsInput{Ops: []Op{{Op: "rekind", Target: poID(1), Kind: "convention"}}})
+	require.NoError(t, err)
+	kindNow := func() core.MemoryKind {
+		idx, _, err := store.MemoryByID(ctx, db, poID(1))
+		require.NoError(t, err)
+		return idx.Kind
+	}
+
+	idx, _, err := store.MemoryByID(ctx, db, poID(1))
+	require.NoError(t, err)
+	full, err := mgr.Store().ReadMemory(idx.FilePath)
+	require.NoError(t, err)
+	full.Kind = core.KindConstraint // by hand, while the proposal waits
+	_, err = mgr.WriteMemory(ctx, full)
+	require.NoError(t, err)
+
+	_, err = g.Apply(ctx, res.Created[0])
+	require.NoError(t, err)
+	require.Equal(t, core.KindConvention, kindNow())
+	require.NoError(t, g.Undo(ctx, res.Created[0]))
+	require.Equal(t, core.KindConstraint, kindNow())
+
+	// An apply that recorded no result still goes back to the filed kind.
+	_, err = g.Apply(ctx, res.Created[0])
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `UPDATE gardener_proposals SET result = NULL WHERE id = ?`, res.Created[0])
+	require.NoError(t, err)
+	require.NoError(t, g.Undo(ctx, res.Created[0]))
+	require.Equal(t, core.KindGotcha, kindNow())
+}
+
 // A kind that changed again since the apply is not this proposal's to revert.
 func TestUndo_Rekind_RefusesAfterAThirdPartyChange(t *testing.T) {
 	g, mgr, cx := newApplyFixture(t)
@@ -236,6 +272,45 @@ func TestUndo_Digest_DeletesTheNoteItWrote(t *testing.T) {
 	_, ok, err := store.NoteByID(ctx, g.db, noteID)
 	require.NoError(t, err)
 	require.False(t, ok, "the digest note is gone")
+}
+
+// Somebody's own words went into the digest note since: the delete would take
+// them too, so the undo refuses and names the note. Put back as it was, it
+// goes.
+func TestUndo_Digest_RefusesAnEditedNote(t *testing.T) {
+	g, mgr, cx := newApplyFixture(t)
+	ctx := cx()
+	p, err := store.CreateProposal(ctx, g.db, store.ProposalDigest, map[string]any{
+		"key": "digest:demo:2026-07", "project": "demo", "month": "2026-07",
+		"title": "demo digest 2026-07", "body": "## Findings\r\n- did the thing\n",
+	})
+	require.NoError(t, err)
+	res, err := g.Apply(ctx, p.ID)
+	require.NoError(t, err)
+	idx, _, err := store.NoteByID(ctx, g.db, res["note_id"].(string))
+	require.NoError(t, err)
+	note, err := mgr.Store().ReadNote(idx.FilePath)
+	require.NoError(t, err)
+	written := note.Body
+
+	note.Body = written + "\nThe owner's own paragraph.\n"
+	_, err = mgr.WriteNote(ctx, note)
+	require.NoError(t, err)
+	require.ErrorContains(t, g.Undo(ctx, p.ID), `note "demo digest 2026-07" was edited since this digest was written`)
+	kept, err := mgr.Store().ReadNote(idx.FilePath)
+	require.NoError(t, err)
+	require.Contains(t, kept.Body, "The owner's own paragraph.")
+	got, _, err := store.ProposalByID(ctx, g.db, p.ID)
+	require.NoError(t, err)
+	require.Equal(t, store.ProposalApplied, got.Status, "a refused undo leaves the proposal resolved")
+
+	note.Body = written
+	_, err = mgr.WriteNote(ctx, note)
+	require.NoError(t, err)
+	require.NoError(t, g.Undo(ctx, p.ID))
+	_, ok, err := store.NoteByID(ctx, g.db, idx.ID)
+	require.NoError(t, err)
+	require.False(t, ok)
 }
 
 func TestUndo_MemoryWanted_DropsTheTaskItOpened(t *testing.T) {

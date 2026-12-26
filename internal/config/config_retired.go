@@ -76,8 +76,10 @@ func mappingValue(node *yaml.Node, key string) *yaml.Node {
 
 // retiredMayBeNull reports whether a null at path, as explicitNullPath spells it
 // ("config.llm.anthropic"), is let through: at a retired chat key, or at the
-// anthropic block itself. Removing the keys doctor names leaves a bare
-// "anthropic:" behind, and that must not stop the daemon.
+// anthropic block itself, which holds nothing but retired keys, so removing
+// the ones doctor names leaves a bare "anthropic:" behind. Any other block
+// left bare is refused as every null is, and doctor's row says to remove it
+// with the keys.
 func retiredMayBeNull(path string) bool {
 	key := strings.TrimPrefix(path, "config.")
 	if key == "llm.anthropic" {

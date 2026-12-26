@@ -390,7 +390,7 @@ Checks stop early if config or the database cannot be loaded at all.</p>
 </tr>
 <tr>
 <td><code>retired chat keys</code></td>
-<td>Only while the config file, or the environment doctor runs in, still sets one of the <a href="../../reference/configuration/#retired-chat-keys">retired chat keys</a>: an <strong>info</strong> line naming each and where it is set. Nothing reads them, so remove them.</td>
+<td>Only while the config file, or the environment doctor runs in, still sets one of the <a href="../../reference/configuration/#retired-chat-keys">retired chat keys</a>: an <strong>info</strong> line naming each and where it is set. Nothing reads them, so remove them, and any heading in the file that leaves with nothing under it: the config does not load with an empty one.</td>
 </tr>
 <tr>
 <td><code>bind</code></td>

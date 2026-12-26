@@ -36,7 +36,19 @@ func retiredKeysCheck(cfg config.Config, lookupEnv func(string) (string, bool)) 
 		return check{}, false
 	}
 	return check{statusInfo, "retired keys", strings.Join(named, "; ") +
-		": momentum and gamification are always on, so these switch nothing -- remove them"}, true
+		": momentum and gamification are always on, so these switch nothing" + removeRetired(len(cfg.Features.RetiredKeys()) > 0)}, true
+}
+
+// removeRetired is what a retired-keys row tells the owner to do. A heading
+// whose last key goes away reads as null, which the loader refuses for any
+// block, so removing the keys alone could leave a file the daemon does not
+// start with: the row says to remove such a heading with them, when it is the
+// file (and not only the environment) that names one.
+func removeRetired(inFile bool) string {
+	if !inFile {
+		return " -- remove them"
+	}
+	return " -- remove them, and any heading this leaves with nothing under it: the config does not load with an empty one"
 }
 
 // retiredChatKeysCheck is doctor's row for the chat keys Seamless no longer
@@ -64,5 +76,5 @@ func retiredChatKeysCheck(cfg config.Config, lookupEnv func(string) (string, boo
 		return check{}, false
 	}
 	return check{statusInfo, "retired chat keys", strings.Join(named, "; ") +
-		": Seamless runs no chat model, so nothing reads these -- remove them"}, true
+		": Seamless runs no chat model, so nothing reads these" + removeRetired(len(cfg.RetiredChatKeysSet()) > 0)}, true
 }

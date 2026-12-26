@@ -117,6 +117,10 @@ type OpsInput struct {
 	// OutsideText says the filing session carries write screening's
 	// outside-text mark (PayloadOutsideText). False wherever screening is off.
 	OutsideText bool
+	// MayRead says whether the caller may read a project, for a refusal that
+	// would tell it something of a project it only writes into (nameFree). Nil
+	// reads every project: the owner, who has no fence.
+	MayRead func(ctx context.Context, project string) (bool, error)
 }
 
 // OpsResult is what one ProposeOps call filed.
@@ -203,6 +207,21 @@ type proposeDraft struct {
 	what    string // the proposal in a skip note's words: "archive of port-note"
 }
 
+// skipNote says why d is not filed, as the words that follow its name in the
+// answer, or "" when it is free. A move is judged by the moves filed before it
+// (moveLog), every other kind by its dedup key.
+func (d proposeDraft) skipNote(seen seenKeys, pending map[string]bool, moves moveLog) string {
+	switch {
+	case d.kind == store.ProposalReproject:
+		return moves.skipNote(payloadString(d.payload, "id"), payloadString(d.payload, "to"))
+	case !seen.blocked(d.key):
+		return ""
+	case pending[d.key]:
+		return "is already proposed and waits for review"
+	}
+	return "was already decided (applied, dismissed or hidden), so it is not raised again"
+}
+
 // memoryUse is one operation's use of a memory, for the conflicts between the
 // operations of one call (proposePlan.claim).
 type memoryUse struct {
@@ -221,6 +240,14 @@ type proposePlan struct {
 	keys map[string]int
 	// splits are the call's split operations, for the result and its notes.
 	splits map[int]string // op index -> source
+	// names is each memory the call writes into a project (a consolidate's new
+	// one, a moved one), by project and name, and the operation writing it.
+	names map[[2]string]int
+	// into is each project the call writes a memory into or a split makes, and
+	// the first operation that does.
+	into map[string]int
+	// mayRead is OpsInput.MayRead, never nil.
+	mayRead func(ctx context.Context, project string) (bool, error)
 }
 
 // ProposeOps validates every operation of in and, when all of them are valid,
@@ -242,6 +269,10 @@ func (s *Service) ProposeOps(ctx context.Context, in OpsInput) (OpsResult, error
 	plan := &proposePlan{
 		text: strings.TrimSpace(in.Request), uses: map[string][]memoryUse{},
 		keys: map[string]int{}, splits: map[int]string{},
+		names: map[[2]string]int{}, into: map[string]int{}, mayRead: in.MayRead,
+	}
+	if plan.mayRead == nil {
+		plan.mayRead = func(context.Context, string) (bool, error) { return true, nil }
 	}
 	var refused []OpRefusal
 	refuse := func(i int, err error) {
@@ -251,6 +282,12 @@ func (s *Service) ProposeOps(ctx context.Context, in OpsInput) (OpsResult, error
 		return OpsResult{}, fmt.Errorf("gardener.ProposeOps: request is %d characters; it is one line for the owner, at most %d -- "+
 			"put the detail in each operation's reason", n, MaxOpTextRunes)
 	}
+
+	// From here to the last insert no other caller files: what the operations
+	// are judged against (the proposals that wait or were decided) is what
+	// their proposals are filed beside. It is local database work throughout.
+	s.filing.Lock()
+	defer s.filing.Unlock()
 
 	for i, op := range in.Ops {
 		if op.Refused != nil {
@@ -304,6 +341,10 @@ func (s *Service) ProposeOps(ctx context.Context, in OpsInput) (OpsResult, error
 	if err != nil {
 		return OpsResult{}, fmt.Errorf("gardener.ProposeOps: %w", err)
 	}
+	moves, err := s.loadMoves(ctx)
+	if err != nil {
+		return OpsResult{}, fmt.Errorf("gardener.ProposeOps: %w", err)
+	}
 	res := OpsResult{ByKind: map[string]int{}, Created: []string{}, Skipped: []string{}, Ops: make([]OpOutcome, len(in.Ops))}
 	for i, op := range in.Ops {
 		res.Ops[i] = OpOutcome{Op: strings.TrimSpace(op.Op), Created: []string{}}
@@ -312,26 +353,26 @@ func (s *Service) ProposeOps(ctx context.Context, in OpsInput) (OpsResult, error
 		}
 	}
 	for _, d := range plan.drafts {
-		if seen.blocked(d.key) {
+		if why := d.skipNote(seen, pending, moves); why != "" {
 			// The note names no proposal id: the proposal that stands in the
 			// way may span a project this caller cannot read (a pending move
 			// of its memory into a fenced project), and gardener_proposals,
 			// which fences by every project a proposal spans, is where a
 			// caller finds the ones it may see.
-			note := fmt.Sprintf("ops[%d]: %s was already decided (applied, dismissed or hidden), so it is not raised again", d.op, d.what)
-			if pending[d.key] {
-				note = fmt.Sprintf("ops[%d]: %s is already proposed and waits for review", d.op, d.what)
-			}
+			note := fmt.Sprintf("ops[%d]: %s %s", d.op, d.what, why)
 			res.Skipped = append(res.Skipped, note)
 			res.Ops[d.op].Skipped = append(res.Ops[d.op].Skipped, note)
 			continue
 		}
-		id, cerr := s.createProposal(ctx, d.kind, d.key, d.payload, seen)
+		id, cerr := s.fileProposal(ctx, d.kind, d.key, d.payload, seen)
 		if cerr != nil {
 			// The store failed part way. What was filed stays filed: calling
 			// again skips it, by its key, and files the rest.
 			return res, fmt.Errorf("gardener.ProposeOps: filed %d proposal(s), then the store failed -- call again with the same "+
 				"operations: the ones already filed are skipped: %w", res.Total, cerr)
+		}
+		if d.kind == store.ProposalReproject {
+			moves.add(payloadString(d.payload, "id"), payloadString(d.payload, "to"), store.ProposalPending)
 		}
 		res.Created = append(res.Created, id)
 		res.Ops[d.op].Created = append(res.Ops[d.op].Created, id)
@@ -340,7 +381,7 @@ func (s *Service) ProposeOps(ctx context.Context, in OpsInput) (OpsResult, error
 	}
 
 	for i, source := range plan.splits {
-		note, nerr := s.splitLeftover(ctx, source, seen)
+		note, nerr := s.splitLeftover(ctx, source, moves)
 		if nerr != nil {
 			return res, fmt.Errorf("gardener.ProposeOps: %w", nerr)
 		}
@@ -359,6 +400,7 @@ func (s *Service) ProposeOps(ctx context.Context, in OpsInput) (OpsResult, error
 type proposeFault struct{ err error }
 
 func (f *proposeFault) Error() string { return f.err.Error() }
+func (f *proposeFault) Unwrap() error { return f.err }
 
 func faulted(err error) error { return &proposeFault{err: err} }
 
@@ -525,12 +567,21 @@ func (s *Service) draftReproject(ctx context.Context, plan *proposePlan, i int, 
 	if err := s.existingProject(ctx, to); err != nil {
 		return nil, err
 	}
+	if err := s.nameFree(ctx, plan, target, to); err != nil {
+		return nil, err
+	}
 	if err := plan.claim(i, target, memoryUse{change: "moves"}); err != nil {
+		return nil, err
+	}
+	if err := plan.claimProject(i, to); err != nil {
+		return nil, err
+	}
+	if err := plan.claimName(i, to, target.Name); err != nil {
 		return nil, err
 	}
 	kind, key, payload := reprojectDraft(target, to, reason, plan.text)
 	return []proposeDraft{{op: i, kind: kind, key: key, payload: payload,
-		what: "the move of " + memoryLabel(target)}}, nil
+		what: fmt.Sprintf("the move of %s to %s", memoryLabel(target), to)}}, nil
 }
 
 func (s *Service) draftRekind(ctx context.Context, plan *proposePlan, i int, op Op, reason string) ([]proposeDraft, error) {
@@ -590,28 +641,40 @@ func (s *Service) draftConsolidate(ctx context.Context, plan *proposePlan, i int
 		seen[m.ID] = true
 		sources = append(sources, m)
 	}
-	// The apply writes the new memory only when its name is free. A name an
-	// active memory already has would fold the sources into THAT memory and
-	// drop the body written here (applyConsolidate resolves before it
-	// creates); a name a superseded or archived memory still holds cannot be
-	// written at all (files.ErrPathOccupied), so the apply would fail.
+	// The apply writes the new memory only when its name is free: it refuses
+	// to fold the sources into another active memory of that name, which
+	// would drop the body written here (applyConsolidate), and a name a
+	// superseded or archived memory still holds cannot be written at all
+	// (files.ErrPathOccupied).
 	project := consolidateProject(sources)
 	if clash, found, err := store.MemoryByNameIncludingInvalid(ctx, s.db, project, name); err != nil {
 		return nil, faulted(err)
 	} else if found && clash.Active() {
-		return nil, fmt.Errorf("name %q is already an active memory in %s (%s): applying would fold the sources into it and "+
-			"drop the body written here -- choose a new name, or merge the sources into it instead",
+		return nil, fmt.Errorf("name %q is already an active memory in %s (%s), so the new memory could not be written: "+
+			"choose a new name, or merge the sources into that memory instead",
 			name, projectLabel(project), clash.ID)
 	} else if found {
 		return nil, fmt.Errorf("name %q is still held by a superseded or archived memory in %s (%s), so the new memory could "+
 			"not be written -- choose a new name", name, projectLabel(project), clash.ID)
+	}
+	pkind, key, payload := consolidateDraft(name, string(kind), description, body, sources, plan.text)
+	if taken, err := s.pendingConsolidateOf(ctx, project, name, key); err != nil {
+		return nil, faulted(err)
+	} else if taken {
+		return nil, fmt.Errorf("name %q is what another consolidation that waits for review would write in %s: choose a new "+
+			"name, or have that one decided first", name, projectLabel(project))
 	}
 	for _, m := range sources {
 		if err := plan.claim(i, m, memoryUse{retires: true}); err != nil {
 			return nil, err
 		}
 	}
-	pkind, key, payload := consolidateDraft(name, string(kind), description, body, sources, plan.text)
+	if err := plan.claimProject(i, project); err != nil {
+		return nil, err
+	}
+	if err := plan.claimName(i, project, name); err != nil {
+		return nil, err
+	}
 	withReason(payload, reason)
 	return []proposeDraft{{op: i, kind: pkind, key: key, payload: payload,
 		what: fmt.Sprintf("the consolidation of %d memories into %s", len(sources), lifecycle.MemoryRef(project, name))}}, nil
@@ -624,6 +687,10 @@ func (s *Service) draftSplit(ctx context.Context, plan *proposePlan, i int, op O
 	}
 	if _, dup := plan.keys[splitSetupKey(source)]; dup {
 		return nil, fmt.Errorf("the split of %s is what ops[%d] already files", source, plan.keys[splitSetupKey(source)])
+	}
+	if first, hit := plan.into[source]; hit {
+		return nil, fmt.Errorf("ops[%d] writes into %s, which this split retires: have that decided first, or leave it out "+
+			"of this call", first, source)
 	}
 	if err := s.splitSourceFence(ctx, source); err != nil {
 		if errors.Is(err, ErrIsolatedProject) {
@@ -680,25 +747,32 @@ func (s *Service) draftSplit(ctx context.Context, plan *proposePlan, i int, op O
 	if err != nil {
 		return nil, err
 	}
-	for _, slug := range sortedKeys(targets) {
-		// A target joins a family and takes a parent when the setup applies,
-		// which an isolated project cannot: it stands alone (splitSourceFence
-		// says the same of the source).
-		fence, ferr := store.FenceOf(ctx, s.db, slug)
-		if ferr != nil {
-			return nil, faulted(ferr)
-		}
-		if fence.Family != "" || fence.Outer.FencesOutbound() {
-			return nil, fmt.Errorf("%w: split target %s is fenced -- a split's projects are linked as a family, and an "+
-				"isolated project stands alone", ErrIsolatedProject, slug)
+	planSlug := splitPlanSlug(source)
+	setup := splitSetupPayload(source, children, shared, planSlug, plan.text)
+	topology := splitTopologyOf(setup)
+	prior, again, err := s.priorSplit(ctx, source)
+	if err != nil {
+		return nil, faulted(err)
+	}
+	if again {
+		if err := s.splitAgain(ctx, plan, source, prior, topology); err != nil {
+			return nil, err
 		}
 	}
+	if again && prior.Status == store.ProposalApplied {
+		// The links are made; what is left is moves, which need the projects.
+		for _, slug := range topology.projects() {
+			if _, err := s.checkSplitTarget(ctx, slug); err != nil {
+				return nil, err
+			}
+		}
+	} else if err := s.checkSplitLinks(ctx, topology); err != nil {
+		return nil, err
+	}
 
-	planSlug := splitPlanSlug(source)
 	drafts := []proposeDraft{{
-		op: i, kind: store.ProposalSplit, key: splitSetupKey(source),
-		payload: splitSetupPayload(source, children, shared, planSlug, plan.text),
-		what:    "the split setup of " + source,
+		op: i, kind: store.ProposalSplit, key: splitSetupKey(source), payload: setup,
+		what: "the split setup of " + source,
 	}}
 	assigned := map[string]bool{}
 	for n, a := range op.Assignments {
@@ -725,14 +799,25 @@ func (s *Service) draftSplit(ctx context.Context, plan *proposePlan, i int, op O
 		if n := len([]rune(reason)); n > MaxOpTextRunes {
 			return nil, fmt.Errorf("%s.reason is %d characters; it is one line for the owner, at most %d", field, n, MaxOpTextRunes)
 		}
+		if err := s.nameFree(ctx, plan, mem, to); err != nil {
+			return nil, fmt.Errorf("%s: %w", field, err)
+		}
 		if err := plan.claim(i, mem, memoryUse{change: "moves"}); err != nil {
 			return nil, err
 		}
+		if err := plan.claimName(i, to, mem.Name); err != nil {
+			return nil, err
+		}
 		drafts = append(drafts, proposeDraft{
-			op: i, kind: store.ProposalReproject, key: "reproject:" + mem.ID,
+			op: i, kind: store.ProposalReproject, key: ReprojectKey(mem.ID, to),
 			payload: splitMovePayload(mem, source, to, reason, planSlug, plan.text),
-			what:    "the move of " + memoryLabel(mem),
+			what:    fmt.Sprintf("the move of %s to %s", memoryLabel(mem), to),
 		})
+	}
+	for _, slug := range topology.projects() {
+		if err := plan.claimProject(i, slug); err != nil {
+			return nil, err
+		}
 	}
 	plan.splits[i] = source
 	return drafts, nil
@@ -845,24 +930,28 @@ func (s *Service) pendingByKey(ctx context.Context) (map[string]bool, error) {
 }
 
 // splitLeftover says how many of a split source's active memories have no
-// move proposed, now that the call's moves are filed: the setup retires the
-// source, so a memory left in it is one the split forgot. "" when none is.
-func (s *Service) splitLeftover(ctx context.Context, source string, seen seenKeys) (string, error) {
+// move waiting, now that the call's moves are filed: the setup retires the
+// source, so a memory left in it is one the split forgot. Only a pending move
+// counts. A memory an earlier, applied move brought here has none, and one
+// whose move was dismissed stays in the retired source, which the caller is
+// to know too. "" when every memory is leaving.
+func (s *Service) splitLeftover(ctx context.Context, source string, moves moveLog) (string, error) {
 	own, err := s.ownActiveMemories(ctx, source)
 	if err != nil {
 		return "", err
 	}
 	left := 0
 	for _, m := range own {
-		if !seen.blocked("reproject:" + m.ID) {
+		if !moves.leaving(m.ID, source) {
 			left++
 		}
 	}
 	if left == 0 {
 		return "", nil
 	}
-	return fmt.Sprintf("%d of %s's %d active memories have no move proposed, and the setup retires %s: file a split of %s "+
-		"again with assignments for the rest (the setup and the moves already filed are skipped)",
+	return fmt.Sprintf("%d of %s's %d active memories have no move waiting, and the setup retires %s: file a split of %s "+
+		"again with the same projects and with assignments for the rest (the setup and the moves already filed are "+
+		"skipped, and a dismissed move is not raised again: assign that memory to another of them)",
 		left, source, len(own), source, source), nil
 }
 

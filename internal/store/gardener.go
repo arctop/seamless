@@ -143,6 +143,34 @@ func PendingProposals(ctx context.Context, db *sql.DB, kind string) ([]Proposal,
 	return scanProposals(rows)
 }
 
+// ProposalsOfKind returns every proposal of one kind whatever its status,
+// newest first. It backs the kinds whose repeat is judged by what their rows
+// say (a move's destination, a split's projects) and not by the key alone.
+func ProposalsOfKind(ctx context.Context, db *sql.DB, kind string) ([]Proposal, error) {
+	rows, err := db.QueryContext(ctx, `SELECT `+proposalCols+`
+		FROM gardener_proposals WHERE kind = ?
+		ORDER BY created_at DESC, id DESC`, kind)
+	if err != nil {
+		return nil, fmt.Errorf("store.ProposalsOfKind: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	return scanProposals(rows)
+}
+
+// PendingProposalWithKey reports whether a pending proposal carries the dedup
+// key: the question to ask right before a proposal is filed, when the
+// suppression set (ProposalKeyBlocks) was read earlier.
+func PendingProposalWithKey(ctx context.Context, db *sql.DB, key string) (bool, error) {
+	var n int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM gardener_proposals
+		WHERE status = ? AND json_extract(CASE WHEN json_valid(payload) THEN payload ELSE '{}' END, '$.key') = ?`,
+		ProposalPending, key).Scan(&n); err != nil {
+		return false, fmt.Errorf("store.PendingProposalWithKey: %w", err)
+	}
+	return n > 0, nil
+}
+
 // ProposalByID returns one proposal. found is false when absent.
 func ProposalByID(ctx context.Context, db *sql.DB, id string) (Proposal, bool, error) {
 	rows, err := db.QueryContext(ctx, `SELECT `+proposalCols+`

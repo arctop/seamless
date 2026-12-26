@@ -171,6 +171,11 @@ type Service struct {
 	// guard is what automatic apply asks before it applies a new proposal by
 	// itself (SetAutoGuard, auto.go); the zero value asks nothing.
 	guard AutoGuard
+	// filing is held from reading which proposals exist to inserting a new one
+	// (ProposeOps for its whole call, createProposal for one row), so two
+	// callers never both find a key free and file it twice. It is never held
+	// over a whole pass or a network call.
+	filing sync.Mutex
 
 	// mu guards the pass bookkeeping the status line reads (Status).
 	mu sync.Mutex
@@ -635,6 +640,8 @@ func loadSeen(ctx context.Context, db *sql.DB) (seenKeys, error) {
 // evidence clock. Merge, archive and the kinds an agent files are all like
 // this: their key already encodes the content, so a changed world mints a
 // new key rather than re-raising the old one, and any block at all holds.
+// A move (reproject) is judged by its rows instead of its key (moveLog): what
+// an applied one left behind is where the memory is now, not a standing no.
 func (s seenKeys) blocked(key string) bool { return s.blockedSince(key, time.Time{}) }
 
 // blockedSince is blocked for a pass that DOES have an evidence clock -- the
@@ -658,10 +665,30 @@ func (s seenKeys) blockedSince(key string, evidence time.Time) bool {
 // archive passes) cannot double-propose one memory.
 func (s seenKeys) mark(key string) { s[key] = store.ProposalBlock{Hard: true} }
 
-// createProposal persists a proposal and records a gardener.action event. The
-// key is marked seen so a single run does not propose the same thing twice.
-// It returns the new proposal's id.
+// createProposal files a proposal a pass raised. The key is marked seen so a
+// single run does not propose the same thing twice. It returns the new
+// proposal's id.
+//
+// The pass read the suppression set when it began, so the key is asked about
+// once more here: one a caller filed meanwhile (ProposeOps) is marked seen
+// and not filed again, and the id is "".
 func (s *Service) createProposal(ctx context.Context, kind, key string, payload map[string]any, seen seenKeys) (string, error) {
+	s.filing.Lock()
+	defer s.filing.Unlock()
+	waits, err := store.PendingProposalWithKey(ctx, s.db, key)
+	if err != nil {
+		return "", err
+	}
+	if waits {
+		seen.mark(key)
+		return "", nil
+	}
+	return s.fileProposal(ctx, kind, key, payload, seen)
+}
+
+// fileProposal persists a proposal and records a gardener.action event. The
+// caller holds filing and has asked whether the key is free.
+func (s *Service) fileProposal(ctx context.Context, kind, key string, payload map[string]any, seen seenKeys) (string, error) {
 	payload["key"] = key
 	p, err := store.CreateProposal(ctx, s.db, kind, payload)
 	if err != nil {

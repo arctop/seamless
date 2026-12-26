@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"time"
 
@@ -23,9 +24,10 @@ const undoActor = "gardener"
 // only undoable when its effect has a faithful inverse.
 //
 // The two exceptions are not oversights:
-//   - consolidate folds sources into a target that may be a PRE-EXISTING memory
-//     (applyConsolidate's resolve-or-create path), so "undo" cannot tell what it
-//     created from what it merely wrote into.
+//   - consolidate writes a memory that immediately accrues reads, links and
+//     edits, and retires several into it, so taking it back would delete what
+//     was written since. What an apply would lose is refused before it runs
+//     instead (applyConsolidate).
 //   - split creates projects that immediately start accruing content -- memories
 //     move into them, sessions bind to them -- so retiring them again would
 //     destroy work the apply did not create.
@@ -193,9 +195,11 @@ func (s *Service) undoMerge(ctx context.Context, p store.Proposal, now time.Time
 	return nil
 }
 
-// undoDigest deletes the note the apply wrote. It refuses a note that is not
-// the gardener's -- the created-by:gardener tag is what distinguishes the
-// digest this proposal produced from a note the owner has since rewritten.
+// undoDigest deletes the note the apply wrote. It refuses a note that is no
+// longer the gardener's (its created-by:gardener tag is gone) and one whose
+// text changed since: the delete would take somebody's own words with it.
+// Read and delete are one step under the file's lock, so an edit made while
+// this waited is seen.
 func (s *Service) undoDigest(ctx context.Context, p store.Proposal) error {
 	noteID := payloadString(p.Result, "note_id")
 	if noteID == "" {
@@ -208,10 +212,23 @@ func (s *Service) undoDigest(ctx context.Context, p store.Proposal) error {
 	if !ok {
 		return errors.New("the digest note has already been deleted")
 	}
-	if !slices.Contains(idx.Tags, "created-by:gardener") {
-		return fmt.Errorf("note %q is no longer the gardener's digest -- delete it by hand if you meant to", idx.Title)
-	}
-	if err := s.files.Remove(ctx, idx.FilePath); err != nil {
+	if err := s.files.Mutate(ctx, idx.FilePath, func(ctx context.Context) error {
+		note, rerr := s.files.Store().ReadNote(idx.FilePath)
+		if errors.Is(rerr, fs.ErrNotExist) {
+			return s.files.Remove(ctx, idx.FilePath) // the file is gone already: nothing to lose, only the index row
+		}
+		if rerr != nil {
+			return rerr
+		}
+		if note.ID != noteID || !slices.Contains(note.Tags, "created-by:gardener") {
+			return fmt.Errorf("note %q is no longer the gardener's digest -- delete it by hand if you meant to", idx.Title)
+		}
+		if !sameBody(note.Body, payloadString(p.Payload, "body")) {
+			return fmt.Errorf("note %q was edited since this digest was written, and undoing would delete the edit with it -- "+
+				"delete the note by hand if you meant to", note.Title)
+		}
+		return s.files.Remove(ctx, idx.FilePath)
+	}); err != nil {
 		return err
 	}
 	if s.events != nil {
@@ -270,15 +287,21 @@ func (s *Service) undoReproject(ctx context.Context, p store.Proposal, now time.
 	return nil
 }
 
-// undoRekind writes the memory's original kind back. It refuses a memory whose
-// kind has changed again since, so a later reclassification is not silently
-// reverted to a kind nobody chose. The owner's undo carries a confirmation
+// undoRekind writes back the kind the memory had when the rekind was applied.
+// That is what the apply recorded: a memory reclassified by hand while the
+// proposal waited had another kind when it was filed, and going back to that
+// one would undo the hand's change too. It refuses a memory whose kind has
+// changed again since, so a later reclassification is not silently reverted to
+// a kind nobody chose. The owner's undo carries a confirmation
 // over as the owner's apply does.
 func (s *Service) undoRekind(ctx context.Context, p store.Proposal, now time.Time) error {
 	if payloadBool(p.Result, "noop") {
 		return nil // the apply changed nothing (already at the target kind)
 	}
-	from := core.MemoryKind(payloadString(p.Payload, "from"))
+	from := core.MemoryKind(payloadString(p.Result, "from"))
+	if from == "" {
+		from = core.MemoryKind(payloadString(p.Payload, "from")) // applied before results were recorded
+	}
 	to := core.MemoryKind(payloadString(p.Payload, "to"))
 	if !slices.Contains(core.MemoryKinds, from) {
 		return fmt.Errorf("this reclassification recorded an unknown original kind %q", from)

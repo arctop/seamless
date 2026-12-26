@@ -107,6 +107,11 @@ func gpStored(t *testing.T, scenario string, mems []gpMem) map[string]string {
 		// A consolidated body's model was the chat client's there; it is the
 		// calling session's here (this fixture's session records none).
 		delete(payload, "model")
+		// A move's dedup key names its destination now; the recorded ones
+		// name the memory alone.
+		if p["kind"] == store.ProposalReproject {
+			payload["key"] = payload["key"].(string) + ":" + payload["to"].(string)
+		}
 		line, err := json.Marshal(p)
 		require.NoError(t, err)
 		out[p["kind"].(string)+" "+named(payload["key"].(string))] = named(string(line))
@@ -196,8 +201,9 @@ func gpScenarios() []struct {
 }
 
 // An agent files, through gardener_propose, the proposals gardener_request and
-// gardener_split stored: the same kinds, keys and payloads. What its
-// proposals add is who filed them: the calling session, by name.
+// gardener_split stored: the same kinds and payloads, and the same keys but a
+// move's (gpStored). What its proposals add is who filed them: the calling
+// session, by name.
 func TestGardenerPropose_FilesTheStoredShapes(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range gpScenarios() {
@@ -590,6 +596,41 @@ func TestGardenerPropose_Fences(t *testing.T) {
 	require.EqualValues(t, 1, res["total"])
 	require.Empty(t, proposalIDs(t, callJSON(t, ctx, outside, "gardener_proposals", nil)))
 	require.Len(t, proposalIDs(t, callJSON(t, ctx, legal, "gardener_proposals", nil)), 2)
+}
+
+// A move onto a name another memory holds could never be applied. The caller
+// is told so only of a project it may read: a confidential one takes a move
+// from outside but tells nothing of what it holds, so there the move is filed
+// exactly as one that clashes with nothing, and the owner is told at the apply
+// (gardener's TestProposeOps_AMoveOntoATakenName).
+func TestGardenerPropose_ANameClashIsToldOnlyToWhoMayReadIt(t *testing.T) {
+	ctx := context.Background()
+	url, db := newServer(t)
+	isolate(t, ctx, db, "example-legal", core.IsolationConfidential)
+	outside := bindClient(t, ctx, db, url, "demo")
+	legal := bindClient(t, ctx, db, url, "example-legal")
+	held := gpSeed(t, ctx, legal, gpMem{name: "close-rule", project: "example-legal"})
+	ids := gpSeed(t, ctx, outside, gpMem{name: "close-rule", project: "demo"}, gpMem{name: "free-rule", project: "demo"},
+		gpMem{name: "deploy-rule", project: "demo"})
+	other := gpSeed(t, ctx, outside, gpMem{name: "deploy-rule", project: "example-ops"})
+	move := func(name, to string) map[string]any {
+		return map[string]any{"ops": []any{map[string]any{"op": "reproject", "target": ids[name], "to": to}}}
+	}
+
+	isErr, text := callErr(t, ctx, outside, "gardener_propose", move("deploy-rule", "example-ops"))
+	require.True(t, isErr, text)
+	require.Contains(t, text, `ops[0] (reproject): example-ops already has an active memory named "deploy-rule" (`+other["deploy-rule"]+`)`)
+
+	answer := func(name string) string {
+		res := callJSON(t, ctx, outside, "gardener_propose", move(name, "example-legal"))
+		require.EqualValues(t, 1, res["total"])
+		raw, err := json.Marshal(res)
+		require.NoError(t, err)
+		require.NotContains(t, string(raw), held["close-rule"])
+		return strings.ReplaceAll(string(raw), res["created"].([]any)[0].(string), "<id>")
+	}
+	require.Equal(t, answer("free-rule"), answer("close-rule"), "one answer, whether or not the name is taken")
+	require.Len(t, mustPendingProposals(t, ctx, db), 2)
 }
 
 // With write screening on, a session that read outside text files proposals

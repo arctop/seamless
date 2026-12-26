@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/arctop/seamless/internal/core"
@@ -294,11 +295,17 @@ func (s *Service) applyDigest(ctx context.Context, p store.Proposal, now time.Ti
 	return map[string]any{"note_id": written.ID, "title": written.Title}, nil
 }
 
-// applyConsolidate writes a new unified memory (or reuses an existing one with
-// the same project+name) and supersedes every named source by it. It is
-// idempotent: a retry after a partial apply reuses the already-written target
-// and skips sources that were already superseded, so it converges rather than
-// duplicating -- important because Apply leaves the proposal pending on failure.
+// applyConsolidate writes a new unified memory and supersedes every named
+// source by it. It is idempotent: a retry after a partial apply reuses the
+// already-written target and skips sources that were already superseded, so it
+// converges rather than duplicating -- important because Apply leaves the
+// proposal pending on failure.
+//
+// The target an earlier attempt wrote is the active memory of that project and
+// name with the proposal's own body. One with any other body is somebody
+// else's: folding the sources into it would retire them for a body nobody
+// kept, and an applied consolidate cannot be undone from the console, so the
+// apply refuses before it writes anything and the proposal stays pending.
 func (s *Service) applyConsolidate(ctx context.Context, p store.Proposal, now time.Time) (map[string]any, error) {
 	name := payloadString(p.Payload, "name")
 	project := payloadString(p.Payload, "project")
@@ -307,12 +314,21 @@ func (s *Service) applyConsolidate(ctx context.Context, p store.Proposal, now ti
 		return nil, errors.New("consolidate proposal missing name/body")
 	}
 
-	// Resolve-or-create the unified target. An already-active (project,name)
-	// memory is reused, so a retry does not write a second copy; on a first run
-	// this also means a name matching an existing memory folds the sources into it.
+	// Resolve-or-create the unified target, so a retry writes no second copy.
 	target, ok, err := store.MemoryByName(ctx, s.db, project, name)
 	if err != nil {
 		return nil, err
+	}
+	if ok {
+		held, rerr := s.files.Store().ReadMemory(target.FilePath)
+		if rerr != nil {
+			return nil, rerr
+		}
+		if !sameBody(held.Body, body) {
+			return nil, fmt.Errorf("the name %s is held by another active memory (%s) with a body of its own: folding the "+
+				"sources into it would drop the body this proposal writes, so nothing was changed -- dismiss this and "+
+				"merge the sources into that memory instead", lifecycle.MemoryRef(project, name), target.ID)
+		}
 	}
 	if !ok {
 		id, nerr := core.NewID()
@@ -410,6 +426,13 @@ func (s *Service) applyConsolidate(ctx context.Context, p store.Proposal, now ti
 		"created":    lifecycle.MemoryRef(target.Project, target.Name),
 		"superseded": superseded,
 	}, nil
+}
+
+// sameBody reports whether two markdown bodies say the same, whatever a file
+// round trip did to their line ends and outer blank lines.
+func sameBody(a, b string) bool {
+	norm := func(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n")) }
+	return norm(a) == norm(b)
 }
 
 // unionRetiredStamps gives target the stamps of a source that is already
@@ -574,12 +597,14 @@ func (s *Service) applyRekind(ctx context.Context, p store.Proposal, now time.Ti
 // shared-parent projects, links them as a family, points each child at the shared
 // parent, and (optionally) retires the emptied source. It moves no memories --
 // each memory is a separate reproject proposal in the same plan, so the owner can
-// retarget or veto per memory. Every step is idempotent (ensure/add/set are
+// retarget or veto per memory. What the setup may not do is asked before the
+// first write (checkSplitLinks). Every step is idempotent (ensure/add/set are
 // upserts), so a retry after a partial apply converges.
 func (s *Service) applySplit(ctx context.Context, p store.Proposal, now time.Time) (map[string]any, error) {
 	source := payloadString(p.Payload, "source_project")
 	shared := payloadMap(p.Payload, "shared")
-	sharedSlug := payloadString(shared, "slug")
+	topology := splitTopologyOf(p.Payload)
+	sharedSlug := topology.shared
 
 	// Collect the target project slugs to create: each child plus the shared parent.
 	type projSpec struct{ slug, label string }
@@ -595,6 +620,12 @@ func (s *Service) applySplit(ctx context.Context, p store.Proposal, now time.Tim
 	if len(specs) == 0 {
 		return nil, errors.New("split proposal has no child or shared projects")
 	}
+	// Everything that could stop the steps below part way is asked first: the
+	// world may have moved since the proposal was filed, and a split's setup
+	// cannot be undone from the console.
+	if err := s.checkSplitLinks(ctx, topology); err != nil {
+		return nil, err
+	}
 
 	created := make([]string, 0, len(specs))
 	familyMembers := make([]string, 0, len(specs))
@@ -608,13 +639,7 @@ func (s *Service) applySplit(ctx context.Context, p store.Proposal, now time.Tim
 
 	// Link the new projects as a family so a child's briefing surfaces its
 	// siblings' recent findings; name it after the shared parent (or the source).
-	family := payloadString(p.Payload, "family")
-	if family == "" {
-		family = sharedSlug
-	}
-	if family == "" {
-		family = source + "-split"
-	}
+	family := topology.family
 	if _, err := store.AddFamilyMembers(ctx, s.db, family, familyMembers); err != nil {
 		return nil, fmt.Errorf("link family: %w", err)
 	}

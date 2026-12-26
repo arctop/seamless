@@ -30,7 +30,8 @@ func TestRetiredKeysCheck(t *testing.T) {
 	require.Equal(t, statusInfo, row.status)
 	require.Equal(t, "retired keys", row.name)
 	require.Equal(t, "features.momentum and features.gamification in "+path+
-		": momentum and gamification are always on, so these switch nothing -- remove them", row.detail)
+		": momentum and gamification are always on, so these switch nothing -- remove them, and any heading this leaves "+
+		"with nothing under it: the config does not load with an empty one", row.detail)
 
 	env := func(name string) (string, bool) { return "1", name == "SEAMLESS_FEATURES_GAMIFICATION" }
 	row, ok = retiredKeysCheck(config.Defaults(), env)
@@ -45,6 +46,7 @@ func TestRetiredKeysCheck(t *testing.T) {
 func TestRetiredChatKeysCheck(t *testing.T) {
 	noEnv := func(string) (string, bool) { return "", false }
 	const tail = ": Seamless runs no chat model, so nothing reads these -- remove them"
+	const heading = ", and any heading this leaves with nothing under it: the config does not load with an empty one"
 
 	_, ok := retiredChatKeysCheck(config.Defaults(), noEnv)
 	require.False(t, ok, "the defaults name none")
@@ -69,7 +71,7 @@ gardener: {digest_days: 0, trigger_mishaps: 3, trigger_mishap_days: soon}
 	require.Equal(t, "retired chat keys", row.name)
 	require.Equal(t, "llm.openai.chat_model, llm.ollama.chat_model, llm.anthropic.api_key, "+
 		"llm.anthropic.base_url, llm.anthropic.chat_model, gardener.digest_days, gardener.trigger_mishaps, "+
-		"gardener.trigger_mishap_days in "+path+tail, row.detail)
+		"gardener.trigger_mishap_days in "+path+tail+heading, row.detail)
 	require.NotContains(t, row.detail, "sk-test")
 
 	var all []string
@@ -78,12 +80,12 @@ gardener: {digest_days: 0, trigger_mishaps: 3, trigger_mishap_days: soon}
 	}
 	row, ok = retiredChatKeysCheck(config.Defaults(), func(name string) (string, bool) { return "", slices.Contains(all, name) })
 	require.True(t, ok)
-	require.Equal(t, strings.Join(all, ", ")+" in the environment"+tail, row.detail)
+	require.Equal(t, strings.Join(all, ", ")+" in the environment"+tail, row.detail, "the environment has no heading to leave behind")
 
 	// Both at once: one row, the file's first.
 	row, ok = retiredChatKeysCheck(cfg, func(name string) (string, bool) { return "1", name == "SEAMLESS_GARDENER_DIGEST_DAYS" })
 	require.True(t, ok)
-	require.Contains(t, row.detail, " in "+path+"; SEAMLESS_GARDENER_DIGEST_DAYS in the environment"+tail)
+	require.Contains(t, row.detail, " in "+path+"; SEAMLESS_GARDENER_DIGEST_DAYS in the environment"+tail+heading)
 }
 
 // doctor's own report carries the row, once, on a server and on a client

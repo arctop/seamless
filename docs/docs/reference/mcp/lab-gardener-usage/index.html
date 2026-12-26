@@ -419,13 +419,18 @@ operation is refused - an unknown memory, a project the session may not reach,
 two operations that contradict each other - the answer names every refused
 operation and why, and nothing is filed. An operation whose proposal already
 waits, or was decided before, files nothing and is listed under <code>skipped</code>, so
-repeating a call is safe. Every proposal it files names the session that filed
-it (<code>proposed_by</code>).</p>
+repeating a call is safe. A move is decided for its destination only: after a
+dismissed move to one project, a move to another may be filed, one at a time.
+Every proposal it files names the session that filed it (<code>proposed_by</code>).</p>
 <p>A name is looked up in <code>project</code> (the session's project when omitted) and then
 in the global scope; a split's assignments are looked up in its source. The
 session must be able to read and write each memory where it sits, and to write
 into a move's destination: a project it may not reach is refused by that
-project's own rule. Every operation but <code>split</code> takes an optional <code>reason</code>, one
+project's own rule. An operation that would write a memory of a name that is
+taken is refused, whether another operation of the call, a waiting
+consolidation or a memory of that project has it; for a destination the session
+may write but not read, a taken name is reported to the owner when the move is
+applied instead. Every operation but <code>split</code> takes an optional <code>reason</code>, one
 line for you to read on the proposal, and <code>request</code> says in one line what the
 whole call is for.</p>
 <h2 id="splits-are-a-different-thing">Splits are a different thing</h2>
@@ -434,6 +439,14 @@ a split, and <code>gardener_propose</code> files it as one operation, <code>spli
 the shared parent, and where each memory goes. Splitting one project into new
 children creates those projects and a shared parent, so it is planned as a unit
 rather than as a pile of individual moves.</p>
+<p>A project is split once. A split that assigned only some of its source's
+memories says how many it left, and the same split filed again, with the same
+children and shared parent, adds the moves that were missing. One with other
+projects is refused, as is a split that was dismissed: the memories can then be
+moved with <code>reproject</code>, into projects <code>project_create</code> makes. A split is also
+refused when it could not link its projects: a child that is retired, isolated
+or already has another parent, a shared parent that sits under one of the
+children, or a shared slug that is the name of a fenced family.</p>
 <h2 id="usage-summary">usage_summary</h2>
 <p><code>usage_summary</code> reports what the store actually contains and what retrieval has
 been doing: memory counts, retrieval statistics including the highest-utility

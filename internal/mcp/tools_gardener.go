@@ -40,6 +40,9 @@ func (s *Server) handleGardenerProposals(ctx context.Context, req mcp.CallToolRe
 	if err != nil {
 		return errResult("gardener_proposals", err)
 	}
+	for _, p := range visible {
+		s.showProposalStamps(ctx, p)
+	}
 	out := map[string]any{"proposals": visible, "count": len(visible)}
 	// With the owner's switch off, the listing says so, so an agent reviews
 	// and reports rather than offering to apply what gardener_apply refuses.
@@ -49,6 +52,23 @@ func (s *Server) handleGardenerProposals(ctx context.Context, req mcp.CallToolRe
 		out["note"] = gardenerProposalsBarredNote
 	}
 	return jsonResult(out)
+}
+
+// showProposalStamps narrows the provenance stamps a listed proposal's payload
+// records to the ones the caller may be told about, as memory_read does for a
+// memory's own (putStamps): a stamp names another project, and the listing's
+// fence judges only the projects the proposal is about. A value that does not
+// read as stamps is left out whole.
+func (s *Server) showProposalStamps(ctx context.Context, p store.Proposal) {
+	if _, stamped := p.Payload[mayContainKey]; !stamped {
+		return
+	}
+	stamps, err := gardener.ProposalStamps(p)
+	if err != nil {
+		s.logger.Warn("mcp: gardener_proposals: a proposal's provenance stamps are unreadable; left out", "id", p.ID, "error", err)
+	}
+	delete(p.Payload, mayContainKey)
+	putStamps(ctx, p.Payload, stamps, payloadText(p.Payload, "project"))
 }
 
 func gardenerApplyTool() mcp.Tool {
