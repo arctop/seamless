@@ -120,6 +120,7 @@ var pageNames = []string{
 	"families", // the family page (families.go)
 	// A board conversation's page (board_conversations.go).
 	"board_conversation",
+	"inbox", // Home: the queue, decided in place (inbox.go)
 }
 
 // peekNames are the entity detail templates. Each templates/peek_<name>.html

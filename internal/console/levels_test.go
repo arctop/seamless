@@ -156,7 +156,7 @@ func TestScreenRegistry_VisibleSetsNest(t *testing.T) {
 		basic = append(basic, sc.ID)
 	}
 	require.Equal(t, []string{"overview", "mishaps", "diary", "projects", "plans", "tasks", "sessions", "board",
-		"memories", "notes", "gardener", "held", "settings", "search"}, basic,
+		"memories", "notes", "gardener", "held", "settings", "home", "search"}, basic,
 		"held is a basic screen while write screening is on: whoever turns it on must reach what it holds; "+
 			"the Diary is a basic screen while its feature is on, and so is the Board, whose inbox asks for the owner")
 	require.Len(t, visibleScreens(featuresAll(true), levelAdvanced), len(screenRegistry()))
@@ -470,14 +470,14 @@ func TestLevels_PaletteJumpsFollowTheLevel(t *testing.T) {
 	}
 
 	require.Equal(t, []string{
-		"/console/search",
+		"/console/inbox", "/console/search",
 		"/console/settings?s=experience", "/console/settings?s=features", "/console/settings?s=setup",
 		"/console/settings?s=updates", "/console/settings?s=backups", "/console/settings?s=gardener",
 	}, jumps(), "basic: no Context, no Standard or Advanced sections; Mishaps is a sidebar row now")
 
 	setLevel(t, db, "advanced")
 	require.Equal(t, []string{
-		"/console/search", "/console/context",
+		"/console/inbox", "/console/search", "/console/context",
 		"/console/settings?s=experience", "/console/settings?s=features", "/console/settings?s=setup",
 		"/console/settings?s=updates", "/console/settings?s=backups", "/console/settings?s=gardener",
 		"/console/settings?s=briefing", "/console/settings?s=workspaces", "/console/settings?s=engine",

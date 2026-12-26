@@ -557,7 +557,9 @@ tasks, the Diary, and the Memories and Notes lists.
 | `p` | Open the project switcher on a screen that has one |
 | `t`, `Left` / `Right` | On the Diary: today, the day before / after |
 | `a` / `x` | On the Gardener: apply / dismiss the proposal in focus, only while its row in the queue or the reader holds the focus (`j` or `k`, or choosing the row, puts it there). With the focus anywhere else the keys do nothing. An apply that cannot be undone asks in the page first; press `a` again to confirm |
-| `j` / `k` | In a library rail (Gardener, Labs, Trials): the next / previous item. On [an item's own page](#item-page): the next / previous item of the list it is in |
+| `a` / `x` | On [Home](#home): decide / refuse the item the pane shows, only while its row in the queue or the pane holds the focus. With the focus anywhere else the keys do nothing. On a gate with an empty answer `a` first puts the caret in the answer; a decision no route takes back asks in the page first, and `a` again confirms. A decision that takes your passkey or an approver's key opens its own page |
+| `n`, `Esc` | On [Home](#home): put the caret in the answer of the gate shown / leave the answer, back to its row; what you typed stays |
+| `j` / `k` | In a library rail (Home, Gardener, Labs, Trials): the next / previous item. On [an item's own page](#item-page): the next / previous item of the list it is in |
 | `\` | Collapse or expand the sidebar |
 | `?` | The shortcut sheet: this page's keys first, then the rest |
 | `Esc` / `k` / `j` | In the [reading panel](#read-in-place): close it, back to the row / the previous / the next item of the list it was opened from |
@@ -733,6 +735,7 @@ What each level shows, generated from the console's own registries:
 | **System** | - | shown | shown |
 | **Privacy** | - | shown | shown |
 | **Settings** | shown | shown | shown |
+| **Home** - no sidebar entry: the palette and links reach it | shown | shown | shown |
 | **Search** - no sidebar entry: the palette and links reach it | shown | shown | shown |
 | **Context** - no sidebar entry: the palette and links reach it | - | - | shown |
 
@@ -1193,6 +1196,68 @@ held write or a plan one file read.
 A requested [board conversation](#board) and a [device](#devices) waiting for
 your passkey are each one line under **To tend**. They are requests, not
 messages: the Board keeps no badge.
+
+### Home: the queue, decided in place {#home}
+
+`/console/inbox` is the same list as a queue you work through: the items on
+the left, the one you read on the right, and its decision under what you
+read. **Decide them in Home** on the Overview's Needs you opens it, and so
+does **Home** in the command palette; it has no sidebar row. It opens at every
+level.
+
+It has three lanes:
+
+- **Waiting on you**: what an agent or a plan waits on you for, oldest first.
+  A requested [board conversation](#board) and a [device](#devices) waiting
+  for your passkey stand here too, each marked **not counted**.
+- **Loose ends**: a claim that lapsed, and a task in progress nobody claims.
+- **Housekeeping**: one line per group (mishap reports, gardener proposals, an
+  update, a backup, knowledge to review), each leading to the screen that
+  tends it. Never counted, and never opened for you.
+
+The number in the head is the count of [Needs you](#needs-items), the
+sidebar's queue badges added up and the number in the tab's title: every item
+of the first two lanes except the two marked not counted.
+
+`j` and `k` move through the queue and the pane follows. Each item shows who
+asks, since when, the evidence the decision rests on, and an agent's words as
+the agent's. A gate is drawn as its question, with the tasks your answer
+releases and the answer field; a held write is shown whole before **Release**
+is offered, and one too long for the pane is released on its own page, read
+whole.
+
+Home has no route that decides anything. Every button posts to the item's own
+route in [the table above](#what-the-console-can-change), under the same
+rules, and adds three fields: `home_item` (the item), `home_hash` (the content
+hash the pane was drawn with) and `home_next` (the row below). They mean
+something only on a route that settles a decision of the item they name:
+
+- The item is read again first. When its content hash is no longer the one the
+  form carries, nothing is decided and you land on the item as it stands now:
+  **Nothing was decided: this changed after the page showed it.** For a gate
+  and a proposed task the route compares inside its own write as well (the
+  gate's `mark`, the task's content hash); for the other kinds the compare
+  runs before the write.
+- After a decision the next item opens, with the route's own notice; after a
+  refusal you stay on the item, with the route's own error.
+
+A decision that takes a passkey or an approver's key (an access request, a
+warrant, a device, a board conversation, a proposed task under peer_auth) is
+a link to the item's own page, where the ceremony is. Back returns to the
+queue, which says the item no longer waits and offers the next one.
+
+None of these decisions can be taken back by a route, so the pane says so
+before you press a key, and each asks in the page first; a gate asks only
+while its answer is empty. **Recently decided**, under the lanes, lists the
+last ten decisions made in the console or from a terminal, read from the event
+log, with who decided and when.
+
+While the pointer or the focus is in the queue a live update does not move
+its rows. What arrived meanwhile is said above the queue (**2 new items, 1
+decided elsewhere**) with **Show** to let them in, and an item decided
+elsewhere is struck through where it stands. An answer you are typing is never
+replaced. An address whose item no longer waits says so and opens nothing in
+its place, so a key pressed a moment later decides nothing you did not read.
 
 ### Since you caught up
 

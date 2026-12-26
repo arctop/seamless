@@ -170,6 +170,11 @@ var screens = []screen{
 	{ID: "settings", Label: "Settings", Icon: "settings", Href: "/console/settings", Key: ",",
 		Min: levelBasic, NavRow: true, Class: "nav-settings"},
 	// Real pages with no sidebar row.
+	// Home (inbox.go): everything that waits on the owner, decided in place.
+	// It has no row yet: the Overview's Needs you and the palette lead to it
+	// until step I5 makes it the console's first screen.
+	{ID: homeScreenID, Label: "Home", Icon: "inbox", Href: homePath,
+		Min: levelBasic, Hint: "what waits on you, decided in place"},
 	{ID: "search", Label: "Search", Icon: "search", Href: "/console/search",
 		Min: levelBasic, Hint: "every filter and sort"},
 	{ID: "context", Label: "Context", Icon: "share-2", Href: "/console/context",

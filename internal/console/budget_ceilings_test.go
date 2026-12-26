@@ -43,10 +43,10 @@ const (
 	// and never cached.
 	budgetShellInlineScriptBytes = 450
 	// Every .css file under static/.
-	budgetStylesheetBytes = 801_190
+	budgetStylesheetBytes = 805_980
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 683_717
+	budgetScriptBytes = 697_550
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
@@ -99,26 +99,26 @@ var budgetPageDrift = map[string]int{
 // tree from 00:30 to about 16:00 UTC. The all-time view lists the cap's 200
 // rows at any hour.
 var budgetPages = []budgetPage{
-	{"the bare shell", budgetBareShell, 31_742, 409, 31_744, 409},
-	{"overview", "/console/", 173_568, 1_819, 725_893, 4_983},
-	{"now", "/console/now", 107_950, 1_297, 109_440, 1_318},
-	{"plans", "/console/plans", 121_743, 1_449, 203_521, 2_306},
-	{"tasks", "/console/tasks", 84_261, 990, 113_155, 1_294},
-	{"a task", "/console/tasks/{task}", 36_549, 458, 36_551, 458},
-	{"projects", "/console/projects", 125_591, 1_754, 148_876, 2_028},
-	{"a project", "/console/projects/{project}", 105_366, 1_268, 134_442, 1_607},
-	{"sessions, all time", "/console/sessions?w=all", 512_868, 6_205, 516_102, 6_283},
-	{"memories", "/console/memories", 88_311, 1_090, 105_043, 1_260},
-	{"notes", "/console/notes", 79_173, 1_027, 96_306, 1_206},
-	{"search", "/console/search?q=deploy", 49_846, 629, 221_514, 2_660},
-	{"retrieval", "/console/retrieval", 68_857, 1_024, 166_249, 2_494},
-	{"gardener", "/console/gardener", 41_274, 561, 41_276, 561},
-	{"mishaps", "/console/mishaps", 62_149, 918, 259_299, 3_871},
-	{"diary", "/console/diary?day={day}", 121_242, 1_679, 196_523, 2_774},
-	{"board", "/console/board", 106_237, 1_620, 153_122, 2_357},
-	{"locks", "/console/locks", 32_344, 418, 32_346, 418},
-	{"system", "/console/system", 63_289, 1_065, 63_301, 1_065},
-	{"settings", "/console/settings", 58_286, 693, 58_288, 693},
+	{"the bare shell", budgetBareShell, 32_195, 413, 32_197, 413},
+	{"overview", "/console/", 174_162, 1_825, 726_408, 4_987},
+	{"now", "/console/now", 108_405, 1_301, 109_905, 1_322},
+	{"plans", "/console/plans", 122_196, 1_453, 203_977, 2_310},
+	{"tasks", "/console/tasks", 84_714, 994, 113_608, 1_298},
+	{"a task", "/console/tasks/{task}", 37_002, 462, 37_004, 462},
+	{"projects", "/console/projects", 126_044, 1_758, 149_329, 2_032},
+	{"a project", "/console/projects/{project}", 105_819, 1_272, 134_897, 1_611},
+	{"sessions, all time", "/console/sessions?w=all", 513_399, 6_210, 516_548, 6_287},
+	{"memories", "/console/memories", 88_764, 1_094, 105_496, 1_264},
+	{"notes", "/console/notes", 79_610, 1_031, 96_759, 1_210},
+	{"search", "/console/search?q=deploy", 50_299, 633, 221_967, 2_664},
+	{"retrieval", "/console/retrieval", 69_312, 1_028, 166_672, 2_497},
+	{"gardener", "/console/gardener", 41_727, 565, 41_729, 565},
+	{"mishaps", "/console/mishaps", 62_602, 922, 259_753, 3_875},
+	{"diary", "/console/diary?day={day}", 121_302, 1_679, 197_104, 2_782},
+	{"board", "/console/board", 106_690, 1_624, 153_576, 2_361},
+	{"locks", "/console/locks", 32_797, 422, 32_799, 422},
+	{"system", "/console/system", 63_742, 1_069, 63_754, 1_069},
+	{"settings", "/console/settings", 58_752, 698, 58_754, 698},
 }
 
 // Type size (TestBudgetTypeSizes).

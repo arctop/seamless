@@ -70,18 +70,40 @@ const DetailMax = 16 << 10
 //
 // The other kinds have no detail: their evidence is the whole of them.
 func (r Reader) One(ctx context.Context, src Sources, id string) (Item, bool) {
+	_, it, ok := r.ListOne(ctx, src, id)
+	return it, ok
+}
+
+// ListOne is List and One over one read of the queues: the list, and the
+// item id names with its Detail, false when nothing by that id waits. An
+// empty id reads the list alone.
+func (r Reader) ListOne(ctx context.Context, src Sources, id string) (Result, Item, bool) {
+	return r.ListWith(ctx, src, func(Result) string { return id })
+}
+
+// ListWith is ListOne for a surface that chooses the open item from the
+// list itself (Home opens the first row of its own order when the address
+// names none): pick is handed the sealed list and names the item to open,
+// "" for none. The queues are read once for both, so the row and the open
+// item are the same item with the same hash.
+func (r Reader) ListWith(ctx context.Context, src Sources, pick func(Result) string) (Result, Item, bool) {
 	rw := r.read(ctx, src)
-	for _, it := range r.items(rw) {
-		if it.ID != id {
-			continue
-		}
-		if err := it.Seal(); err != nil {
+	out := Result{Items: r.items(rw), Others: rw.others}
+	for i := range out.Items {
+		if err := out.Items[i].Seal(); err != nil {
 			r.failed("item hash", err)
 		}
-		it.Detail = r.detail(ctx, rw, it)
-		return it, true
 	}
-	return Item{}, false
+	id := pick(out)
+	if id == "" {
+		return out, Item{}, false
+	}
+	one, found := out.Item(id)
+	if !found {
+		return out, Item{}, false
+	}
+	one.Detail = r.detail(ctx, rw, one)
+	return out, one, true
 }
 
 // Text is a whole stored text as a detail fact: as stored, lines kept, cut

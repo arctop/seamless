@@ -318,7 +318,7 @@ func New(cfg Config) (*Service, error) {
 func (s *Service) Register(mux *http.ServeMux) {
 	handle := func(pattern string, h http.HandlerFunc) { mux.HandleFunc(pattern, secured(serverTimed(h))) }
 	post := func(pattern string, maxBytes int64, h http.HandlerFunc) {
-		handle(pattern, s.auth(s.parseForm(maxBytes, s.relayDecisions(followable(h)))))
+		handle(pattern, s.auth(s.parseForm(maxBytes, s.relayDecisions(followable(s.fromHome(h))))))
 	}
 	// gated composes into the same helpers, so an optional feature's routes
 	// inherit security headers and auth exactly like every other route and can
@@ -347,6 +347,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/static/diary.js", staticFiles.serve)
 	handle("GET /console/static/board.js", staticFiles.serve)
 	handle("GET /console/static/attention.js", staticFiles.serve)
+	handle("GET /console/static/inbox.js", staticFiles.serve)
+	handle("GET /console/static/screen-home.css", staticFiles.serve)
 	// The page scripts: what was a template's inline block (csp_pages.go).
 	handle("GET /console/static/page-access-one.js", staticFiles.serve)
 	handle("GET /console/static/page-approvers.js", staticFiles.serve)
@@ -423,6 +425,11 @@ func (s *Service) Register(mux *http.ServeMux) {
 	handle("GET /console/privacy", s.auth(s.privacyPage))
 	// The Diary (diary.go), behind its optional feature: one entry per day.
 	handle("GET /console/diary", s.auth(gated(features.Diary, s.diaryPage)))
+	// Home (inbox.go): the queue of what waits on the owner, decided in place.
+	// Step I5 moves it to /console/: these two routes and the screen's entry
+	// are what names its address.
+	handle("GET "+homePath, s.auth(s.homePage))
+	handle("GET "+homePath+"/{id}", s.auth(s.homeItemPage))
 	handle("GET /console/sessions", s.auth(s.sessionsList))
 	handle("GET /console/mishaps", s.auth(s.mishapsPage))
 	// Marking the mishaps reviewed clears the Overview's mishap item: the

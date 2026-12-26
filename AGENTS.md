@@ -2805,6 +2805,24 @@ while no console tab is in sight; it stops when signed out, and must stay on
 that path, which the updater's activity count leaves out
 (`cmd/seamlessd/activity.go`).
 
+Home (`internal/console/inbox.go`, `/console/inbox`) is that model drawn as a
+queue and decided in place, and it decides nothing itself: it has no POST
+route, and never gets one. Each button posts to the item's own route
+(`needPost`), with `home_item`, `home_hash` and `home_next`; `fromHome`, inside
+`post()`, reads the item again and refuses a post whose hash is no longer the
+item's, then answers the handler's redirect as Home's (the next item after a
+notice, the item itself after an error). A kind whose route compares inside its
+own write is named in `homeBoundInWrite`; a decision that takes a passkey or an
+approver's key stays a link to the item's page (`homeDecisions`). The head's
+number is the list's blocking rows and equals every other count
+(`TestHome_TheHeadIsTheOneCount`). Its keys are registered in
+`static/inbox.js`, which adds no key listener, and the rail is held
+(`data-live-skip`) while it is aimed at, so a catch-up after a hold is a whole
+redraw, never a live one: a live morph skips what the server already said, and
+it said the rail's rows while they were held. `scripts/console-review/home-walk.mjs`
+is the browser check: every blocking item by keyboard, and the live refresh
+under a half-typed answer.
+
 "Since you caught up" is one stamp for the whole console
 (`internal/console/since.go`, `store/last_seen.go`: one `settings` key, as the
 mishaps-reviewed stamp is). Only `POST /console/since` moves it (**Caught
