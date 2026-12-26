@@ -133,36 +133,77 @@ func (pg *planGraphs) graph(project, slug string) plans.Graph {
 }
 
 // stepCtx is the step context of one plan's card: planPageCtx's, with what
-// each gate holds counted through the whole chain. It carries the page's
-// shared task cache and locked-blocker index, the card's own rows as the
-// ones a chip jumps to, and the reverse edges: for a step, the steps of the
-// card that name it, as before; for an unfinished gate, every unfinished
-// task that waits for it, wherever it is, nearest first. A gate's row reads
-// that list as what it holds, so an open card needs no query per gate.
-//
-// A step's own chip still counts the steps that name it, not the chain: its
-// title names each of them, and naming a whole chain on every row is page
-// weight the board has no room for. The whole-chain count is the graph's
-// (plans.GraphFacts.Unblocks), in the plan page's JSON and on Now.
+// waits on each of its steps (fillUnblocks). It carries the page's shared
+// task cache and locked-blocker index, and the card's own rows as the ones a
+// chip jumps to.
 func (pg *planGraphs) stepCtx(read planGraphRead, g plans.Graph, in *planInputs, ret string) planStepCtx {
 	pc := planPageCtx(read.steps, pg.cache, pg.lockedBy, in, ret)
-	for _, t := range read.steps {
-		if !t.IsGate() || t.Status.Closed() {
+	pg.fillUnblocks(pc, read.project, read.slug, g)
+	return pc
+}
+
+// fillUnblocks puts in pc what waits on each unfinished step of a plan: every
+// unfinished task behind it through the whole chain, wherever it is, nearest
+// first. A step's row counts them as what closing it unblocks and a gate's
+// as what it holds, the count Now and the plan page's JSON give too
+// (plans.GraphFacts.Unblocks), so an open card needs no query per row.
+func (pg *planGraphs) fillUnblocks(pc planStepCtx, project, slug string, g plans.Graph) {
+	for _, t := range pg.read(project, slug).steps {
+		if t.Status.Closed() {
 			continue
 		}
-		var held []depChipVM
+		var waiting []depChipVM
 		for _, id := range g.Behind(t.ID) {
 			if d, ok := pg.cache[id]; ok {
-				held = append(held, depChip(d, pc.onPage[id]))
+				waiting = append(waiting, depChip(d, pc.onPage[id]))
 			}
 		}
-		if held == nil {
-			delete(pc.unblocks, t.ID)
+		if waiting != nil {
+			pc.unblocks[t.ID] = waiting
+		}
+	}
+}
+
+// answer is what one of the plans says of itself (plans.AnswerFor, the only
+// author of its words), read from its graph and, for a plan with no step yet,
+// from its narrative note. now is the moment its claims are judged at.
+func (pg *planGraphs) answer(e planEntry, g plans.Graph, now time.Time) plans.Answer {
+	return plans.AnswerFor(plans.AnswerInput{Project: e.Project, Slug: e.Slug, Graph: g, Tasks: pg.read(e.Project, e.Slug).tasks,
+		Hidden: pg.hidden, Now: now, Capture: e.capture(), Status: e.status()})
+}
+
+// planHeadGate is one gate that waits on the owner, as a plan page's head
+// names it: the question it asks, or what must happen when it asks none, a
+// link to it, and how many steps it holds. The answer is given on the gate's
+// own row (work-gate), so the head draws no form. Jump says the row is on
+// the page; a gate outside the plan opens its task.
+type planHeadGate struct {
+	Href  string
+	Jump  bool
+	Asks  bool
+	Text  string
+	Holds int
+}
+
+// waitsOnOwner is the plan's gates that wait on the owner, in the graph's
+// order.
+func (pg *planGraphs) waitsOnOwner(g plans.Graph, pc planStepCtx) []planHeadGate {
+	var out []planHeadGate
+	for _, gate := range g.Gates {
+		t, ok := pg.cache[gate.ID]
+		if !ok || !core.GateWhoMatches(t.Gate.Who, gateClearedByOwner) {
 			continue
 		}
-		pc.unblocks[t.ID] = held
+		h := planHeadGate{Href: "/console/tasks/" + t.ID, Asks: t.Gate.Decision != "", Text: t.Gate.What, Holds: len(gate.Holds)}
+		if h.Asks {
+			h.Text = t.Gate.Decision
+		}
+		if pc.onPage[t.ID] {
+			h.Href, h.Jump = "#"+t.ID, true
+		}
+		out = append(out, h)
 	}
-	return pc
+	return out
 }
 
 // planGraphJSON is a plan's dependency facts in its page's JSON: the pass's

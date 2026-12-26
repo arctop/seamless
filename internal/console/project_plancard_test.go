@@ -268,9 +268,8 @@ func TestPcStalledOnAFixedClock(t *testing.T) {
 	require.False(t, fill(moved.Add(planStalledAfter)).Stalled, "seven days to the instant still counts as moving")
 }
 
-// On the page: "stalled 10d" with "ready work, nobody on it" when a step is
-// claimable; a stalled plan whose open steps all wait says only stalled; a
-// plan that moved this week is not marked.
+// On the page: "stalled 10d", and under the head whether a step can start,
+// in the plan's own words; a plan that moved this week is not marked.
 func TestPcStalledPlanIsMarked(t *testing.T) {
 	db, mux := newConsole(t)
 	pvProject(t, db, "demo", "Demo")
@@ -289,11 +288,11 @@ func TestPcStalledPlanIsMarked(t *testing.T) {
 	require.Contains(t, card, `id="plan-pc-stalled" data-stalled="10"`)
 	head := pcHead(t, card)
 	require.Contains(t, head, `<span class="kind warn" data-stalled title="Open steps, none in progress, and nothing moved for 10 days">stalled 10d</span>`)
-	require.Contains(t, head, `<span class="plan-stalled-why">ready work, nobody on it</span>`)
+	require.Contains(t, card, `<p class="plan-answer" data-plan-answer><b>1 step can start now.</b></p>`, "ready work, and nobody on it")
 
-	stuck := pcHead(t, pcCard(t, page, "pc-stuck"))
-	require.Contains(t, stuck, "stalled 10d")
-	require.NotContains(t, stuck, "ready work", "nothing in it is claimable")
+	stuckCard := pcCard(t, page, "pc-stuck")
+	require.Contains(t, pcHead(t, stuckCard), "stalled 10d")
+	require.Contains(t, stuckCard, `<p class="plan-answer" data-plan-answer><b>Nothing can start.</b> 1 step waits on you.</p>`, "nothing in it is claimable")
 
 	require.NotContains(t, pcHead(t, pcCard(t, page, "pc-moving")), "stalled")
 }

@@ -26,13 +26,16 @@ import (
 )
 
 // Plans & tasks tab tuning. A closed block shorter than doneRunFold is not
-// worth hiding;
+// worth hiding; a card's Next or Then column with more than colFoldOver rows
+// shows colFoldShown of them, so a long plan stays a page and not a scroll;
 // donePlansCap bounds the completed-plans fold; the ledger scans
 // planLedgerScan recent transitions and keeps planLedgerRows per plan;
 // planChainDepth caps the blocker walk; the off-plan card's closed fold shows
 // the offPlanClosedShown most recently closed tasks and links to the rest.
 const (
 	doneRunFold        = 3
+	colFoldOver        = 8
+	colFoldShown       = 6
 	donePlansCap       = 20
 	planLedgerScan     = 300
 	planLedgerRows     = 3
@@ -78,9 +81,9 @@ type gateLineVM struct {
 
 // planTimelineVM is one plan's card (templates/plan_shared.html's plan-card):
 // the rollup counts, the composition's narrative note (title, status in
-// words, star, Approve while a capture awaits it), the head's count of its
-// steps by their words, the stalled mark, the last few transitions, and the
-// step rows grouped so long done runs fold away.
+// words, star, Approve while a capture awaits it), what the plan answers, the
+// head's count of its steps by their words, the stalled mark, the last few
+// transitions, and the step rows in columns by layer.
 type planTimelineVM struct {
 	Slug         string
 	Project      string // the project whose steps the card shows
@@ -129,7 +132,17 @@ type planTimelineVM struct {
 	Stale bool
 
 	Recent []planLedgerVM
-	Groups []planStepGroup
+	// Answer is what the plan says of itself, from its graph
+	// (plans.AnswerFor: its only wording). Start is the steps that can start
+	// now, by id, in the plan's order (CopyStart). Cols is its steps by layer
+	// (planColumns); NextStep the one a folded card names (nextStep), nil for
+	// a card open with its steps. Pace is what closed and in how long
+	// (plans.Pace), which the plan's page says.
+	Answer   plans.Answer
+	Start    []string
+	Cols     []planColVM
+	NextStep *planStepVM
+	Pace     string
 
 	// The Plans board's and the plan page's (plans.go); zero on the project
 	// tab, which renders as it did. State is the board's group; Anchor the
@@ -183,6 +196,27 @@ func (tl planTimelineVM) TitleHTML() template.HTML { return planTitleHTML(tl.Tit
 // ProjectLabel is the card's project as the board shows it.
 func (tl planTimelineVM) ProjectLabel() string { return planProjectLabel(tl.Project) }
 
+// planStartCopy is the button that copies the ids of the steps that can start
+// now: the ids, a space between them, and nothing else (the console starts no
+// agent and builds no command).
+type planStartCopy struct {
+	IDs   string
+	Label string
+}
+
+// CopyStart offers the ids of the steps that can start now while there are
+// at least two; one step's own id chip copies its own. nil otherwise.
+func (tl planTimelineVM) CopyStart() *planStartCopy {
+	switch n := len(tl.Start); {
+	case n < 2:
+		return nil
+	case n == 2:
+		return &planStartCopy{IDs: strings.Join(tl.Start, " "), Label: "Copy both ids"}
+	default:
+		return &planStartCopy{IDs: strings.Join(tl.Start, " "), Label: "Copy all " + strconv.Itoa(n) + " ids"}
+	}
+}
+
 // DoneOnly is the closed steps that were done, not dropped.
 func (tl planTimelineVM) DoneOnly() int { return tl.Done - tl.Dropped }
 
@@ -201,15 +235,36 @@ type donePlanVM struct {
 	LastActivity time.Time
 }
 
-// planStepGroup is one run of step rows. A DoneRun group is a run of closed
-// steps long enough to fold behind a summary (LastTitle/LastClosed describe the
-// most recently closed step in it); every other group is a single live step the
-// timeline renders in full.
-type planStepGroup struct {
-	DoneRun    bool
+// planColVM is one column of a card's steps: Now, Next and Then by the
+// graph's layers (plans.GraphFacts.Column), then Done. Shown is the rows it
+// draws and Folded the ones it keeps behind a summary: the whole of a long
+// Done, which LastTitle and LastClosed describe by its most recently closed
+// step, and the end of a long Next or Then.
+type planColVM struct {
+	Key        string // plans.ColumnNow, ColumnNext, ColumnThen, or planColDone
+	Label      string
+	Hint       string
+	Shown      []planStepVM
+	Folded     []planStepVM
 	LastTitle  string
 	LastClosed time.Time
-	Steps      []planStepVM
+}
+
+// Done reports the column of closed steps.
+func (c planColVM) Done() bool { return c.Key == planColDone }
+
+// Steps is every row of the column, in its order.
+func (c planColVM) Steps() []planStepVM { return slices.Concat(c.Shown, c.Folded) }
+
+// planColDone is the column of a plan's closed steps.
+const planColDone = "done"
+
+// planColDefs are a card's columns in reading order.
+var planColDefs = []planColVM{
+	{Key: plans.ColumnNow, Label: "Now", Hint: "In hand, ready to start, or waiting on a person: nothing unfinished comes before it."},
+	{Key: plans.ColumnNext, Label: "Next", Hint: "Waits on what is under Now, or on work outside the plan."},
+	{Key: plans.ColumnThen, Label: "Then", Hint: "Waits on what is under Next, or later."},
+	{Key: planColDone, Label: "Done", Hint: "Closed, the most recent first."},
 }
 
 // planLedgerVM is one step's latest transition in a plan's recent-activity
@@ -270,9 +325,15 @@ type planStepVM struct {
 	// the one task vocabulary (taskwords.go): claim lapsed or unclaimed.
 	Alert taskWord
 
-	Chain         []depChipVM // unfinished blockers, nearest first
-	Unblocks      []depChipVM // steps waiting on this one
-	UnblocksTitle string      // those steps named, for the chip's tooltip
+	Chain []depChipVM // unfinished blockers, nearest first
+	// ChainMore is how many of the step's blockers Chain leaves out (a plan
+	// card's row names two: nameBlockers).
+	ChainMore int
+	// Unblocks is the unfinished tasks that wait on this one through the
+	// whole chain, nearest first; UnblocksTitle names the first of them, for
+	// the chip's tooltip (unblocksTitle).
+	Unblocks      []depChipVM
+	UnblocksTitle string
 	// IsGate marks a task of kind gate: nobody claims it, and the tasks
 	// waiting on it are what it holds. Waits are the open gates the row
 	// waits on, who and what (waitsOf).
@@ -336,8 +397,8 @@ func (st planStepVM) HoldsText() string {
 }
 
 // planStepCtx is the per-page state every step projection reads: the task cache
-// the dependency walk fills, which ids render on this page, the reverse-edge
-// index, and the shared session namer.
+// the dependency walk fills, which ids render on this page, what waits on each
+// row through the whole chain (unblocks), and the shared session namer.
 type planStepCtx struct {
 	cache    map[string]core.Task
 	onPage   map[string]bool
@@ -493,24 +554,27 @@ const projectRecentRows = 8
 // the completed plans as rollup lines, and the off-plan card: every task
 // outside a plan, grouped by what is true of it (offPlanRows).
 //
-// Query budget: one rollup query, one ListTasksForPlan per ACTIVE plan (a
-// completed plan renders from its rollup alone), five for the off-plan tasks
-// (readOffPlan), then exactly one query each for the plan notes, the
-// transition ledger and the pending settlements, and one batched read per
-// card with an open gate, a plan's or the off-plan one, for what its gates
-// hold through the whole chain (gateHolds). No per-step or per-plan lookup
-// beyond the dependency walk's cache misses.
+// Query budget: one rollup query, one graph read for every ACTIVE plan
+// (planGraphsOf, one statement for all of them; a completed plan renders from
+// its rollup alone), five for the off-plan tasks (readOffPlan) and one for
+// what waits on them through the whole chain (waitingBehind), then exactly
+// one query each for the plan notes, the transition ledger and the pending
+// settlements. No per-step or per-plan lookup beyond the dependency walk's
+// cache misses, which only an off-plan task's blocker outside the page can
+// be.
 func (s *Service) fillTasksTab(ctx context.Context, data *projectWorkspaceData, slug string, now time.Time) error {
 	rollups, err := store.PlanRollupsForProject(ctx, s.db(ctx), slug)
 	if err != nil {
 		return err
 	}
 	var active []store.PlanRollup
+	var refs []store.PlanRef
 	hasSteps := make(map[string]bool, len(rollups))
 	for _, pl := range rollups {
 		hasSteps[pl.Slug] = true
 		if pl.Done < pl.Total {
 			active = append(active, pl)
+			refs = append(refs, store.PlanRef{Project: slug, Slug: pl.Slug})
 			continue
 		}
 		if len(data.DonePlans) < donePlansCap {
@@ -522,38 +586,33 @@ func (s *Service) fillTasksTab(ctx context.Context, data *projectWorkspaceData, 
 		}
 	}
 
-	// Load every active plan's steps first: the reverse-edge index, the ledger
+	// Every active plan's graph first, in one statement: the rows, the ledger
 	// filter and the dependency walk all read the same in-memory set.
-	steps := make(map[string][]core.Task, len(active))
-	cache := map[string]core.Task{}
-	for _, pl := range active {
-		list, lerr := store.ListTasksForPlan(ctx, s.db(ctx), slug, "", pl.Slug)
-		if lerr != nil {
-			return lerr
-		}
-		steps[pl.Slug] = list
-		for _, st := range list {
-			cache[st.ID] = st
+	graphs, err := s.planGraphsOf(ctx, refs)
+	if err != nil {
+		return err
+	}
+	cache := graphs.cache
+	planSteps := map[string]core.Task{}
+	onPage := map[string]bool{}
+	for _, read := range graphs.reads {
+		for _, st := range read.steps {
+			planSteps[st.ID], onPage[st.ID] = st, true
 		}
 	}
 	// The off-plan tasks still open are rows of this page too: a chain chip
-	// jumps to one, and a step it holds says so.
+	// jumps to one.
 	off, err := s.readOffPlan(ctx, slug)
 	if err != nil {
 		return err
 	}
+	var offOpen []string
 	for _, t := range off.open() {
-		cache[t.ID] = t
-	}
-	onPage := make(map[string]bool, len(cache))
-	for id := range cache {
-		onPage[id] = true
+		cache[t.ID], onPage[t.ID] = t, true
+		offOpen = append(offOpen, t.ID)
 	}
 	namer := s.sessionNamer(ctx)
-	// Ordering matters: these read the cache while it still holds only this
-	// page's rows -- the dependency walk below adds their blockers.
-	unblocks := reverseEdges(cache)
-	ledger := s.planLedger(ctx, slug, cache, namer)
+	ledger := s.planLedger(ctx, slug, planSteps, namer)
 	lockedBy, err := s.lockedBlockersOf(ctx, cache)
 	if err != nil {
 		return err
@@ -565,54 +624,40 @@ func (s *Service) fillTasksTab(ctx context.Context, data *projectWorkspaceData, 
 	}
 	stale := s.stalePlanSlugs(ctx, slug)
 
-	pc := planStepCtx{cache: cache, onPage: onPage, unblocks: unblocks, namer: namer, now: now, lockedBy: lockedBy}
+	pc := planStepCtx{cache: cache, onPage: onPage, unblocks: map[string][]depChipVM{}, namer: namer, now: now, lockedBy: lockedBy}
+	in := &planInputs{namer: namer, now: now}
 	ret := "/console/projects/" + slug + "?tab=tasks"
 	inPlans := 0 // the plans' open steps: every one is a row on its card
 	var cards []planTimelineVM
 	for _, pl := range active {
-		tl := planTimelineVM{
-			Slug: pl.Slug, Project: slug, Title: pl.Slug, Return: ret,
-			Total: pl.Total, Done: pl.Done, InFlight: pl.InFlight,
-			Open:         pl.Total - pl.Done - pl.InFlight,
-			LastActivity: pl.LastActivity, GatesOpen: pl.GatesOpen,
-			DonePct: percent(pl.Done, pl.Total), DoingPct: percent(pl.InFlight, pl.Total),
-			Stale:  stale[pl.Slug],
-			Recent: ledger[pl.Slug],
-		}
+		e := planEntry{Project: slug, Slug: pl.Slug, Rollup: &pl}
 		if n, ok := notes[pl.Slug]; ok {
-			tl.withNote(n)
+			e.Note = &n
 		}
-		rows := make([]planStepVM, 0, len(steps[pl.Slug]))
-		for _, st := range steps[pl.Slug] {
-			rows = append(rows, s.planStep(ctx, st, pc))
-		}
-		if err := s.gateHolds(ctx, rows, pc); err != nil {
-			return err
-		}
-		// The head counts the rows, not the rollup: a step a locked project
-		// blocks reads as ready on the request's handle, which holds neither
-		// the blocker nor the edge, and its row knows better.
-		tl.Counts = planCounts(rows)
-		held := 0
-		for _, row := range rows {
-			if row.Claimable {
-				tl.Claimable++
-			}
-			if row.Word.Key == wordInProgress {
-				held++
-			}
-		}
-		tl.Stalled, tl.StalledDays = planStalled(pl.LastActivity, now, pl.Total-pl.Done, held)
-		tl.Groups = groupSteps(rows)
+		g := graphs.graph(slug, pl.Slug)
+		graphs.fillUnblocks(pc, slug, pl.Slug, g)
+		tl, _ := s.planCardOf(ctx, e, graphs, g, pc, in)
+		// The tab is one project's: its card keeps plan-<slug> as its anchor
+		// and names no project.
+		tl.Anchor, tl.ShowProject = "", false
+		tl.Return, tl.Stale, tl.Recent = ret, stale[pl.Slug], ledger[pl.Slug]
 		cards = append(cards, tl)
 		inPlans += pl.Total - pl.Done
 	}
 	awaiting, notStarted := noteOnlyCards(notes, hasSteps, slug, ret)
 	data.Plans = append(append(awaiting, cards...), notStarted...)
 
-	if data.OffPlan, err = s.offPlanRows(ctx, off, pc); err != nil {
+	// An off-plan row counts what waits on it as a plan's step does.
+	behind, err := s.waitingBehind(ctx, offOpen)
+	if err != nil {
 		return err
 	}
+	for id, waiting := range behind {
+		for _, t := range waiting {
+			pc.unblocks[id] = append(pc.unblocks[id], depChip(t, onPage[t.ID]))
+		}
+	}
+	data.OffPlan = s.offPlanRows(ctx, off, pc)
 	data.OffPlan.InPlans = inPlans
 	return nil
 }
@@ -654,6 +699,7 @@ func noteOnlyCards(notes map[string]core.Note, hasSteps map[string]bool, project
 		}
 		tl := planTimelineVM{Slug: slug, Project: project, Title: slug, Return: ret, NoteOnly: true, LastActivity: n.Updated}
 		tl.withNote(n)
+		tl.Answer = plans.AnswerFor(plans.AnswerInput{Capture: tl.Capture, Status: tl.Status})
 		switch tl.Status {
 		case plans.StatusDraft, plans.StatusPresented:
 			awaiting = append(awaiting, tl)
@@ -722,37 +768,6 @@ func planCounts(rows []planStepVM) []planCountVM {
 // the gardener's stalled-plan pass asks with its own threshold.
 func planStalled(last, now time.Time, open, held int) (stalled bool, days int) {
 	return store.PlanStalled(last, now, open, held, planStalledAfter)
-}
-
-// gateHolds fills what each unfinished gate among rows holds: every
-// unfinished task that waits for it through the whole chain, wherever it is,
-// nearest first (waitingBehind), read through the request's handle, so a
-// task in a locked project the request does not read is absent from the read
-// and never counted. One batched read for all the gates among rows.
-func (s *Service) gateHolds(ctx context.Context, rows []planStepVM, pc planStepCtx) error {
-	var gates []string
-	for i := range rows {
-		if rows[i].IsGate && rows[i].State != "done" {
-			gates = append(gates, rows[i].ID)
-		}
-	}
-	held, err := s.waitingBehind(ctx, gates)
-	if err != nil {
-		return err
-	}
-	for i := range rows {
-		if !rows[i].IsGate || rows[i].State == "done" {
-			continue
-		}
-		rows[i].Unblocks, rows[i].UnblocksTitle = nil, ""
-		titles := make([]string, 0, len(held[rows[i].ID]))
-		for _, d := range held[rows[i].ID] {
-			rows[i].Unblocks = append(rows[i].Unblocks, depChip(d, pc.onPage[d.ID]))
-			titles = append(titles, d.Title)
-		}
-		rows[i].UnblocksTitle = shownTitle(strings.Join(titles, " · "))
-	}
-	return nil
 }
 
 // lockedBlockersOf is markLockedBlockers' lookup for the Plans & tasks tab:
@@ -846,9 +861,9 @@ func blockedTasksOf(group []store.BlockedTask) []core.Task {
 // plan cards: a ready task a locked project blocks reads as ready on the
 // request's handle, which holds neither the blocker nor the edge, so it is
 // listed under Blocked, named by that project, and never offered as ready.
-// A gate's row says what it holds: the unfinished tasks that depend on it,
-// read through the request's handle, wherever they are.
-func (s *Service) offPlanRows(ctx context.Context, off offPlanTasks, pc planStepCtx) (offPlanVM, error) {
+// A row says what waits on it, and a gate's what it holds: the unfinished
+// tasks behind it through the whole chain, wherever they are (pc.unblocks).
+func (s *Service) offPlanRows(ctx context.Context, off offPlanTasks, pc planStepCtx) offPlanVM {
 	rows := func(tasks []core.Task) []planStepVM {
 		out := make([]planStepVM, 0, len(tasks))
 		for _, t := range tasks {
@@ -872,9 +887,6 @@ func (s *Service) offPlanRows(ctx context.Context, off offPlanTasks, pc planStep
 		return strings.Compare(a.ID, b.ID)
 	})
 	gates := rows(blockedTasksOf(off.gates))
-	if err := s.gateHolds(ctx, gates, pc); err != nil {
-		return offPlanVM{}, err
-	}
 	inProgress := rows(off.inProgress)
 
 	var vm offPlanVM
@@ -898,7 +910,7 @@ func (s *Service) offPlanRows(ctx context.Context, off offPlanTasks, pc planStep
 	}
 	vm.ClosedTotal = off.closedTotal
 	vm.Closed = rows(off.closed)
-	return vm, nil
+	return vm
 }
 
 // notHeldNote says how many of the in-progress rows no live claim holds, by
@@ -993,14 +1005,28 @@ func (s *Service) planStep(ctx context.Context, t core.Task, pc planStepCtx) pla
 		return step
 	}
 	step.Waits = waitsOf(t, pc.lookup)
-	if step.Unblocks = pc.unblocks[t.ID]; len(step.Unblocks) > 0 {
-		titles := make([]string, 0, len(step.Unblocks))
-		for _, u := range step.Unblocks {
-			titles = append(titles, u.Title)
-		}
-		step.UnblocksTitle = shownTitle(strings.Join(titles, " · "))
-	}
+	step.Unblocks = pc.unblocks[t.ID]
+	step.UnblocksTitle = unblocksTitle(step.Unblocks)
 	return step
+}
+
+// unblocksNamed is how many of the tasks behind a row its tooltip names: the
+// count is the whole chain's, and naming a long chain on every row of a plan
+// is page weight nobody reads.
+const unblocksNamed = 3
+
+// unblocksTitle names the first of the tasks that wait on a row, nearest
+// first, and how many more there are.
+func unblocksTitle(waiting []depChipVM) string {
+	titles := make([]string, 0, unblocksNamed)
+	for _, u := range waiting[:min(len(waiting), unblocksNamed)] {
+		titles = append(titles, u.Title)
+	}
+	out := shownTitle(strings.Join(titles, " · "))
+	if more := len(waiting) - unblocksNamed; more > 0 {
+		out += " and " + strconv.Itoa(more) + " more"
+	}
+	return out
 }
 
 // waitsOf is who and what the open gates holding t wait on: its own gate
@@ -1097,38 +1123,15 @@ func (s *Service) blockingChain(ctx context.Context, t core.Task, pc planStepCtx
 	return chain
 }
 
-// reverseEdges inverts the dependency edges across a page's step set: for each
-// step, the steps waiting on it. Only in-set edges count -- the point is a chip
-// that jumps somewhere already on this page -- so this needs no query at all.
-// Map iteration is unordered, hence the title sort: the rendered chips must not
-// shuffle between two renders of the same data (a morph would rewrite them).
-func reverseEdges(steps map[string]core.Task) map[string][]depChipVM {
-	out := map[string][]depChipVM{}
-	for _, t := range steps {
-		for _, depID := range t.DependsOn {
-			if _, ok := steps[depID]; !ok {
-				continue
-			}
-			out[depID] = append(out[depID], depChip(t, true))
-		}
-	}
-	for id := range out {
-		sort.SliceStable(out[id], func(i, j int) bool { return out[id][i].Title < out[id][j].Title })
-	}
-	return out
-}
-
-// groupSteps orders a plan frontier-first: every unfinished step in
-// dependency order -- a step below each unfinished step of the plan it
-// depends on, and otherwise in the plan's own step order (oldest created
-// first, the order it was written: stepOrder) -- then ONE group holding every
-// closed step, most recently closed first. Source order is creation-time
-// descending, which scattered finished work above and below the frontier --
-// history belongs in one place, at the bottom. A closed block shorter than
-// doneRunFold is not worth hiding, so it stays expanded. Pure, and totally
-// ordered: a morph must not shuffle rows between two renders of the same data.
-func groupSteps(steps []planStepVM) []planStepGroup {
-	live, closed := make([]planStepVM, 0, len(steps)), make([]planStepVM, 0, len(steps))
+// groupSteps orders a plan's rows: every unfinished step in dependency order
+// -- a step below each unfinished step of the plan it depends on, and
+// otherwise in the plan's own step order (oldest created first, the order it
+// was written: stepOrder) -- and every closed one, most recently closed
+// first. Source order is creation-time descending, which scattered finished
+// work above and below the frontier -- history belongs in one place, at the
+// end. Pure, and totally ordered: a morph must not shuffle rows between two
+// renders of the same data.
+func groupSteps(steps []planStepVM) (live, closed []planStepVM) {
 	for _, st := range steps {
 		if st.State == "done" {
 			closed = append(closed, st)
@@ -1136,33 +1139,54 @@ func groupSteps(steps []planStepVM) []planStepGroup {
 		}
 		live = append(live, st)
 	}
-	live = stepOrder(live)
 	sort.Slice(closed, func(i, j int) bool {
 		if !closed[i].Closed.Equal(closed[j].Closed) {
 			return closed[i].Closed.After(closed[j].Closed)
 		}
 		return closed[i].ID > closed[j].ID
 	})
+	return stepOrder(live), closed
+}
 
-	out := make([]planStepGroup, 0, len(live)+1)
-	single := func(st planStepVM) { out = append(out, planStepGroup{Steps: []planStepVM{st}}) }
+// planColumns puts a plan's rows in its card's columns, each in groupSteps'
+// order: an unfinished step in the column its graph gives it, a closed one
+// in Done. A column with no row is left out. A long Done folds whole
+// (doneRunFold), and a long Next or Then folds its end (colFoldOver), but for
+// a row that takes the owner's answer: what waits on the owner is never
+// behind a fold. Now is what can move, so it is never folded.
+func planColumns(steps []planStepVM, g plans.Graph) []planColVM {
+	live, closed := groupSteps(steps)
+	rows := map[string][]planStepVM{planColDone: closed}
 	for _, st := range live {
-		single(st)
-	}
-	switch {
-	case len(closed) == 0:
-		return out
-	case len(closed) < doneRunFold:
-		for _, st := range closed {
-			single(st)
+		key := plans.ColumnThen // a row its graph does not know is never offered as work for now
+		if f, ok := g.Fact(st.ID); ok {
+			key = f.Column
 		}
-		return out
+		rows[key] = append(rows[key], st)
 	}
-	// closed[0] is the most recently closed step: the fold's label.
-	return append(out, planStepGroup{
-		DoneRun: true, Steps: closed,
-		LastTitle: closed[0].Title, LastClosed: closed[0].Closed,
-	})
+	var out []planColVM
+	for _, col := range planColDefs {
+		steps := rows[col.Key]
+		switch {
+		case len(steps) == 0:
+			continue
+		case col.Done() && len(steps) >= doneRunFold:
+			// closed[0] is the most recently closed step: the fold's label.
+			col.Folded, col.LastTitle, col.LastClosed = steps, closed[0].Title, closed[0].Closed
+		case (col.Key == plans.ColumnNext || col.Key == plans.ColumnThen) && len(steps) > colFoldOver:
+			for i, st := range steps {
+				if i < colFoldShown || (st.Ask != nil && st.Ask.Answer) {
+					col.Shown = append(col.Shown, st)
+					continue
+				}
+				col.Folded = append(col.Folded, st)
+			}
+		default:
+			col.Shown = steps
+		}
+		out = append(out, col)
+	}
+	return out
 }
 
 // stepOrder puts a plan's unfinished steps in dependency order: each after

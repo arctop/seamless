@@ -151,7 +151,8 @@
      row says what the plan card's head says: plan:<slug> to copy, the status
      in words, the stalled and pending-settlement marks, and Approve while a
      capture awaits it, which returns to this page. The body column is the
-     card's steps, in dependency order, then the narrative; the context
+     plan's head (plan-head-lines), the card's steps in their columns, then
+     the narrative; the context
      column the narrative note, the attached notes and the project. Without
      a narrative note there is nothing to star, approve or link. */}}
 {{define "item-banner"}}{{end}}
@@ -164,7 +165,7 @@
         <span class="kind {{$.StateTone}}" data-plan-state="{{$.Plan.Card.State}}">{{.}}</span>
         {{- end}}{{end}}
         {{- if .Card.Stalled}}
-        <span class="kind warn" data-stalled title="Open steps, none in progress, and nothing moved for {{.Card.StalledDays}} days">stalled {{.Card.StalledDays}}d</span>{{if .Card.Claimable}}<span class="plan-stalled-why">ready work, nobody on it</span>{{end}}
+        <span class="kind warn" data-stalled title="Open steps, none in progress, and nothing moved for {{.Card.StalledDays}} days">stalled {{.Card.StalledDays}}d</span>
         {{- end}}
         {{- if .Card.Stale}}
         <a class="kind warn" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>
@@ -184,6 +185,8 @@
       {{- if .Row.Agents}}
       <span class="item-fact">{{.Row.Agents}} agent run{{if ne .Row.Agents 1}}s{{end}}</span>{{end}}
       <span class="item-fact" data-plan-progress>{{if .Card.NoteOnly}}no steps yet{{else}}{{.Card.Done}}/{{.Card.Total}} steps done{{if .Card.Dropped}} ({{.Card.Dropped}} dropped){{end}}{{range .Card.Counts}} &middot; <span data-count="{{.Key}}">{{.Text}}</span>{{end}}{{end}}</span>
+      {{- with .Pace}}
+      <span class="item-fact" data-plan-pace title="From the plan's first step to {{if $.Plan.Settled}}its last close{{else}}now{{end}}">{{.}}</span>{{end}}
       {{- if .Row.TokenSessions}}
       <span class="item-fact" data-plan-tokens title="Cumulative model tokens harvested from the transcripts of the sessions attributed to this plan (moved a step, or captured the plan). Whole-session totals: a session's full burn counts toward every plan it touched, so plan totals must not be summed. Claude Code reports tokens at session end, so a live session stays unreported until it finishes.">{{if .Row.Tokens}}~{{compactNum .Row.Tokens}} model tokens{{else}}model tokens pending{{end}} &middot; {{.Row.TokenSessions}} session{{if ne .Row.TokenSessions 1}}s{{end}}{{if .Row.TokenUnreported}} ({{.Row.TokenUnreported}} unreported){{end}}{{if .Row.TokenShared}} &middot; {{.Row.TokenShared}} shared with other plans{{end}}</span>
       {{- end}}
@@ -193,16 +196,20 @@
 {{define "item-main"}}{{with .Plan}}
       <div class="plan-page" data-plan-scope data-return="{{.Return}}">
         {{- with $.Proposals}}{{template "proposals-panel" .}}{{end}}
+        {{- if not .Settled}}
+        {{template "plan-head-lines" .}}
+        {{- end}}
         <section class="plan-page-steps" aria-label="Steps">
           {{- if not .Card.NoteOnly}}
           <h2 class="plan-page-hd">Steps <span class="count">{{.Card.Total}}</span></h2>
           {{- end}}
           {{- with .Card}}
           <div class="plan-card plan-page-card{{if .NoteOnly}} plan-noteonly{{end}}" id="{{.CardID}}"{{if .GatesOpen}} data-gates-open="{{.GatesOpen}}"{{end}}{{if .Stalled}} data-stalled="{{.StalledDays}}"{{end}}{{with .State}} data-plan-state="{{.}}"{{end}}>
-            {{- if .NoteOnly}}
-            <div class="plan-nosteps">{{if .CanApprove}}No steps yet. Approving the plan creates its tracking task.{{else if .Capture}}Approved. No steps yet.{{else}}No steps yet.{{end}}</div>
-            {{- else}}
+            {{- if $.Plan.Settled}}
+            {{- template "plan-answer" .}}
             {{- template "plan-since" $.Plan.Since}}
+            {{- end}}
+            {{- if not .NoteOnly}}
             <div class="plan-bar"><span class="done" style="width:{{.DonePct}}%"></span><span class="doing" style="width:{{.DoingPct}}%"></span></div>
             {{template "plan-card-steps" .}}
             {{- end}}
@@ -215,6 +222,29 @@
         </section>
       </div>
 {{end}}{{end}}
+
+{{/* The head of an active plan's page, four lines: what the plan answers
+     (its card's own text, with the ids to copy), what waits on the owner, by
+     its question, what is in hand and by whom, and what moved since the owner
+     last pressed Caught up. A gate's line leads to its row, where the answer
+     is given: the head draws no second form. */}}
+{{define "plan-head-lines"}}
+        <dl class="plan-lines" data-plan-head>
+          <div><dt>Next up</dt><dd>{{template "plan-answer" .Card}}</dd></div>
+          <div data-plan-line="waits"><dt>Waits on you</dt><dd>
+            {{- range .Waits}}
+            <p><a href="{{.Href}}"{{if .Jump}} data-jump{{end}}>{{if .Asks}}<q>{{.Text}}</q>{{else}}{{.Text}}{{end}}</a>{{with .Holds}} <span class="muted">holds {{.}} step{{if ne . 1}}s{{end}}</span>{{end}}</p>
+            {{- else}}Nothing.{{end}}</dd></div>
+          <div data-plan-line="hand"><dt>In hand</dt><dd>
+            {{- range .Hand}}
+            <p><a href="#{{.ID}}" data-jump>{{shownTitle .Title}}</a> <span class="muted">claimed by {{if .ClaimedByID}}<a href="/console/sessions/{{.ClaimedByID}}">{{.ClaimedBy}}</a>{{else}}{{.ClaimedBy}}{{end}}{{with .LeaseLeft}}, {{.}}{{end}}</span></p>
+            {{- else}}No step.{{end}}</dd></div>
+          <div data-plan-line="since"><dt>Since you caught up</dt><dd>
+            {{- if .Since}}{{template "plan-since" .Since}}
+            {{- else if .SinceAt.IsZero}}Not counted yet: press Caught up on the Overview, and this line says what moves after it.
+            {{- else}}Nothing moved. You caught up {{timeAs .SinceAt (agoPhrase .SinceAt)}}.{{end}}</dd></div>
+        </dl>
+{{- end}}
 
 {{define "item-side"}}{{with .Plan}}
       {{- if not .NoNote}}

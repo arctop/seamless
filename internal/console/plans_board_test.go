@@ -93,7 +93,7 @@ func TestPvbBoard_StalledPlanIsVisibleWithoutAWindow(t *testing.T) {
 	card := pvbCard(t, page, "example-ops", "metrics")
 	require.Contains(t, card, `data-stalled="14"`)
 	require.Contains(t, card, "stalled 14d")
-	require.Contains(t, card, "ready work, nobody on it")
+	require.Contains(t, card, `<b>1 step can start now.</b> 1 more follows. Longest chain left: 2.</p>`, "ready work, and nobody on it")
 	require.Contains(t, card, "0/2 done")
 	require.Contains(t, card, `<details class="plan-lazy"`, "a stalled card loads its steps when opened")
 	require.NotContains(t, card, `<details class="step`, "and renders none until then")
@@ -598,8 +598,8 @@ func TestPvbGroupSteps_DependencyOrder(t *testing.T) {
 		"a cycle: the free step first, then the oldest of the cycle")
 	require.Equal(t, []string{"A", "B"}, ids(stepOrder([]planStepVM{step("A", 1, "A", "closed-elsewhere"), step("B", 2)})),
 		"a self edge or a blocker off the frontier holds nothing")
-	groups := groupSteps([]planStepVM{step("A", 1, "B"), step("B", 2)})
-	require.Equal(t, "B", groups[0].Steps[0].ID, "groupSteps uses it")
+	live, _ := groupSteps([]planStepVM{step("A", 1, "B"), step("B", 2)})
+	require.Equal(t, "B", live[0].ID, "groupSteps uses it")
 }
 
 // Every plan link the console renders names its project (planHref,

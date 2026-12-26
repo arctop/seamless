@@ -9,19 +9,21 @@
      project named, plan:<slug> to copy, on the board its project as a chip
      that opens the project tab at the plan, the status in words, Approve
      while a capture awaits it, the narrative link, the steps counted by
-     their words, and the stalled mark. The card keeps its anchor (CardID:
+     their words, and the stalled mark. Under the head the plan answers
+     (plan-answer), then its steps in columns. The card keeps its anchor (CardID:
      plan-<slug> on the project tab, unique per project and slug on the
      board), so Approve and a live morph land on it, and carries its open
      gates (data-gates-open), which wait on people. Its own actions return to
-     .Return. A board card that is not open with its steps (Lazy) loads them
-     when opened (plan-steps-js). */}}
+     .Return. A board card that is not open with its steps (Lazy) names its
+     next one on the line that opens it, a work row (c copies the step's id
+     while it has the focus), and loads them all then (plan-steps-js). */}}
 {{define "plan-card"}}
 <div class="plan-card{{if .NoteOnly}} plan-noteonly{{end}}" id="{{.CardID}}"{{if .GatesOpen}} data-gates-open="{{.GatesOpen}}"{{end}}{{if .Stalled}} data-stalled="{{.StalledDays}}"{{end}}{{with .State}} data-plan-state="{{.}}"{{end}}>
   <div class="plan-head">
     {{icon "git-merge"}}<h3><a class="nm{{if .HasNote}} titled{{end}}" href="{{.Href}}">{{.TitleHTML}}</a></h3>
     <span class="plan-slug" title="The plan's tag, the form an agent takes: copy it">plan:{{.Slug}}{{copyBtn (printf "plan:%s" .Slug)}}</span>{{if .ShowProject}}{{if .ProjectHref}}<a class="plan-proj" href="{{.ProjectHref}}" data-plan-project="{{.ProjectLabel}}" title="Open {{.ProjectLabel}}'s Plans &amp; tasks at this plan">{{icon "folder-tree"}}{{.ProjectLabel}}</a>{{else}}<span class="plan-proj" data-plan-project="{{.ProjectLabel}}">{{icon "folder-tree"}}{{.ProjectLabel}}</span>{{end}}{{end}}{{if .TokenSessions}}<span class="plan-tok" title="Cumulative model tokens of the sessions attributed to this plan (whole-session totals: never sum them across plans){{if .TokenShared}}; {{.TokenShared}} shared with other plans{{end}}">{{if .Tokens}}~{{compactNum .Tokens}} tok{{else}}tokens pending{{end}}{{if .TokenUnreported}} ({{.TokenUnreported}} unreported){{end}}</span>{{end}}
     {{with .StatusText}}<span class="kind {{planTone $.Status}}" data-plan-status="{{$.Status}}">{{.}}</span>{{end}}
-    {{if .Stalled}}<span class="kind warn" data-stalled title="Open steps, none in progress, and nothing moved for {{.StalledDays}} days">stalled {{.StalledDays}}d</span>{{if .Claimable}}<span class="plan-stalled-why">ready work, nobody on it</span>{{end}}{{end}}
+    {{if .Stalled}}<span class="kind warn" data-stalled title="Open steps, none in progress, and nothing moved for {{.StalledDays}} days">stalled {{.StalledDays}}d</span>{{end}}
     {{if .Stale}}<a class="kind warn" href="/console/gardener" title="A gardener settlement is pending for this plan">stale?</a>{{end}}
     {{if .NoteID}}<a class="plan-narrative" href="/console/notes/{{.NoteID}}" title="The plan's narrative note">{{icon "file-text"}}narrative</a>{{end}}
     {{if .HasNote}}
@@ -39,15 +41,22 @@
     {{end}}
     <span class="prog" data-plan-summary>{{if .NoteOnly}}no steps yet &middot; updated {{agoTime .LastActivity}}{{else}}{{.Done}}/{{.Total}} done{{range .Counts}} &middot; {{if eq .Key "ready"}}<b class="ready-n">{{.Text}}</b>{{else}}<span data-count="{{.Key}}">{{.Text}}</span>{{end}}{{end}} &middot; moved {{agoTime .LastActivity}}{{end}}</span>
   </div>
+  {{- template "plan-answer" .}}
   {{- template "plan-since" .Since}}
-  {{if .NoteOnly}}
-  <div class="plan-nosteps">{{if .CanApprove}}No steps yet. Approving the plan creates its tracking task.{{else if .Capture}}Approved. No steps yet.{{else}}No steps yet.{{end}}</div>
-  {{else}}
+  {{- if not .NoteOnly}}
   <div class="plan-bar"><span class="done" style="width:{{.DonePct}}%"></span><span class="doing" style="width:{{.DoingPct}}%"></span></div>
-  {{if .Lazy}}<details class="plan-lazy" id="lazy-{{.CardID}}"><summary>{{icon "list-checks"}}Show the {{.Total}} step{{if ne .Total 1}}s{{end}}</summary><div class="plan-lazy-box" id="lazybox-{{.CardID}}" data-live-skip data-plan-steps="{{.StepsURL}}"><a class="link-act" href="{{.Href}}">open the plan to read its steps</a></div></details>{{else}}{{template "plan-card-steps" .}}{{end}}
-  {{end}}
+  {{if .Lazy}}<details class="plan-lazy" id="lazy-{{.CardID}}"><summary data-work-row>{{with .NextStep}}<span class="plan-next">Next up <a href="/console/tasks/{{.ID}}">{{shownTitle .Title}}</a>{{template "work-id" .Work}}{{if not .Claimable}}{{taskChip .Word}}{{end}}</span>{{end}}<span>Show the {{.Total}} step{{if ne .Total 1}}s{{end}}</span></summary><div class="plan-lazy-box" id="lazybox-{{.CardID}}" data-live-skip data-plan-steps="{{.StepsURL}}"><a class="link-act" href="{{.Href}}">open the plan to read its steps</a></div></details>{{else}}{{template "plan-card-steps" .}}{{end}}
+  {{- end}}
 </div>
 {{end}}
+
+{{/* plan-answer is what a plan says of itself (plans.AnswerFor's text, its
+     only wording): what can start now, what waits on the owner, what
+     follows. While more than one step can start, one press copies their ids
+     and nothing else (CopyStart); shell.js marks each as copied. */}}
+{{define "plan-answer"}}
+  <p class="plan-answer" data-plan-answer><b>{{.Answer.Lead}}</b>{{with .Answer.Rest}} {{.}}{{end}}{{with .CopyStart}} <button type="button" class="copy-btn id-chip" data-copy="{{.IDs}}" data-copy-ids aria-label="{{.Label}}" title="Copies the ids of the steps that can start now, and nothing else">{{.Label}}</button>{{end}}</p>
+{{- end}}
 
 {{/* plan-since is what a plan did since the owner last pressed Caught up
      (since.go's planSince; nothing for a plan that did not move): the "new"
@@ -75,8 +84,10 @@
 </div>
 {{end}}{{end}}
 
-{{/* A card's steps: its recent transitions, then its rows, a long run of
-     closed steps folded. The board's lazy card fetches this alone
+{{/* A card's steps: its recent transitions, then its rows in columns by
+     layer (planColumns): Now, Next, Then and Done, a column with no row left
+     out, a long Done folded and the end of a long Next or Then. The columns sit side by side where they fit
+     and stack where they do not. The board's lazy card fetches this alone
      (/console/plans/{slug}?project=&steps=1). */}}
 {{define "plan-card-steps"}}{{if .Recent}}
   <div class="plan-ledger">
@@ -91,14 +102,20 @@
     {{end}}
   </div>
   {{end}}
-  {{range .Groups}}
-    {{if .DoneRun}}
-    <details class="step-run" id="run-{{(index .Steps 0).ID}}">
-      <summary>{{len .Steps}} completed steps{{if .LastTitle}} &middot; last: {{.LastTitle}}{{end}}{{if not .LastClosed.IsZero}} &middot; {{agoTime .LastClosed}}{{end}}</summary>
-      {{range .Steps}}{{template "plan-step" .}}{{end}}
+  <div class="plan-cols">
+  {{- range $c := .Cols}}
+  <section class="plan-col" data-col="{{.Key}}" aria-label="{{.Label}}">
+    <div class="offplan-hd" title="{{.Hint}}">{{.Label}} <span class="n">{{len .Steps}}</span></div>
+    {{- range .Shown}}{{template "plan-step" .}}{{end}}
+    {{- with .Folded}}
+    <details class="step-run" id="run-{{(index . 0).ID}}">
+      <summary>{{if $c.Done}}{{len .}} completed steps{{with $c.LastTitle}} &middot; last: {{.}}{{end}}{{if not $c.LastClosed.IsZero}} &middot; {{agoTime $c.LastClosed}}{{end}}{{else}}{{len .}} more step{{if ne (len .) 1}}s{{end}}{{end}}</summary>
+      {{range .}}{{template "plan-step" .}}{{end}}
     </details>
-    {{else}}{{range .Steps}}{{template "plan-step" .}}{{end}}{{end}}
-  {{end}}{{end}}
+    {{- end}}
+  </section>
+  {{- end}}
+  </div>{{end}}
 
 <!-- One step row. A <details> so the dossier expands in place; the summary
      carries the grid the old div row had, and the state dot replaces the
@@ -115,7 +132,7 @@
 {{define "plan-step"}}{{$w := .Work}}
 <details class="step {{.State}}{{if .IsGate}} gate{{end}}{{if .Claimable}} ready{{end}}" id="{{.ID}}">
   <summary class="step-row">
-    <span class="marker"><span class="dot"></span><span class="rail"></span></span>
+    <span class="dot"></span>
     <span class="body">
       <span class="t">{{shownTitle .Title}}</span>
       <span class="meta">
@@ -124,7 +141,7 @@
         {{if .ClaimedBy}}<span class="claim" title="The session that claimed the step">{{icon "terminal"}}{{if .ClaimedByID}}<a href="/console/sessions/{{.ClaimedByID}}">{{.ClaimedBy}}</a>{{else}}{{.ClaimedBy}}{{end}}</span>{{end}}
         {{if .LeaseExp}}<span class="lease{{if .LeaseLapsed}} lease-lapsed{{end}}" data-lease-exp="{{.LeaseExp}}" title="{{if .LeaseLapsed}}The claim's lease ran out{{else}}The claim's lease: time left{{end}}">{{icon "timer"}}<span class="v">{{.LeaseLeft}}</span></span>{{end}}
         {{range .Waits}}<span class="edge" data-gate-who="{{.Who}}" title="waits on {{.Who}}: {{.What}}">{{icon "flag"}}<span class="edge-t">waits on {{.Who}}: {{.What}}</span></span>{{end}}
-        {{range .Chain}}<a class="edge" href="{{if .OnPage}}#{{.ID}}{{else}}/console/tasks/{{.ID}}{{end}}"{{if .OnPage}} data-jump{{end}} title="blocked by {{shownTitle .Title}} &middot; {{.Word.Text}}">{{icon "link"}}<span class="edge-t">{{shownTitle .Title}}</span></a>{{end}}{{range .LockedIn}}<span class="edge" data-locked-blocker="{{.}}" title="Unlock {{.}} in the console to see the task">{{icon "lock"}}<span class="edge-t">a task in locked project {{.}} blocks this one</span></span>{{end}}
+        {{range .Chain}}<a class="edge" href="{{if .OnPage}}#{{.ID}}{{else}}/console/tasks/{{.ID}}{{end}}"{{if .OnPage}} data-jump{{end}} title="blocked by {{shownTitle .Title}} &middot; {{.Word.Text}}">{{icon "link"}}<span class="edge-t">{{shownTitle .Title}}</span></a>{{end}}{{with .ChainMore}}<span class="edge">{{.}} more before it</span>{{end}}{{range .LockedIn}}<span class="edge" data-locked-blocker="{{.}}" title="Unlock {{.}} in the console to see the task">{{icon "lock"}}<span class="edge-t">a task in locked project {{.}} blocks this one</span></span>{{end}}
         {{if .Unblocks}}{{if .IsGate}}<span class="edge ok" data-unblocks title="holds {{.UnblocksTitle}}">{{icon "arrow-right"}}{{.HoldsText}}</span>{{else}}<span class="edge ok" data-unblocks title="unblocks {{.UnblocksTitle}}">{{icon "arrow-right"}}unblocks {{len .Unblocks}}</span>{{end}}{{end}}
       </span>
     </span>

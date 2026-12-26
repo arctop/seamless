@@ -35,18 +35,18 @@ const (
 	// The stylesheets the layout links, so every page loads them before it
 	// can paint. One file today; a stylesheet per screen would leave the
 	// core's share here.
-	budgetShellStylesheetBytes = 818_398
+	budgetShellStylesheetBytes = 820_257
 	// The scripts the layout links on every page (nine of them today), page
 	// scripts such as the sky's and the orrery's left out.
-	budgetShellScriptBytes = 264_565
+	budgetShellScriptBytes = 265_157
 	// The scripts the layout carries inline: sent again with every document,
 	// and never cached.
 	budgetShellInlineScriptBytes = 18_429
 	// Every .css file under static/.
-	budgetStylesheetBytes = 818_398
+	budgetStylesheetBytes = 820_257
 	// Every .js file under static/, the service worker and the page scripts
 	// included.
-	budgetScriptBytes = 491_995
+	budgetScriptBytes = 492_587
 	// The font files under static/ (.woff2, .woff, .ttf, .otf). They have a
 	// ceiling of their own and count in no other: a face is fetched once,
 	// when text first uses it, and a third of a megabyte that never changes
@@ -102,7 +102,7 @@ var budgetPages = []budgetPage{
 	{"the bare shell", budgetBareShell, 49_985, 462, 49_987, 462},
 	{"overview", "/console/", 190_890, 1_870, 743_097, 5_033},
 	{"now", "/console/now", 127_839, 1_333, 130_231, 1_368},
-	{"plans", "/console/plans", 134_362, 1_404, 211_391, 2_214},
+	{"plans", "/console/plans", 143_803, 1_503, 224_609, 2_360},
 	{"tasks", "/console/tasks", 102_638, 1_050, 130_313, 1_342},
 	{"a task", "/console/tasks/{task}", 54_587, 510, 54_589, 510},
 	{"projects", "/console/projects", 144_566, 1_802, 167_811, 2_080},
@@ -149,7 +149,7 @@ var budgetSmallType = map[string]int{
 	"8.5px":           2,
 	"9.5px":           3,
 	"9px":             21,
-	"var(--text-2xs)": 344,
+	"var(--text-2xs)": 342,
 }
 
 // Color (TestBudgetColorMix): color-mix() outside the token definitions, which

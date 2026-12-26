@@ -215,7 +215,8 @@ func TestPgPlan_AGateHoldsTheWholeChainBehindIt(t *testing.T) {
 		require.Contains(t, row, "holds 2 steps</span>", "%s: the step that names the gate, and the step behind that one", path)
 		require.Contains(t, row, `title="holds run the migration · verify a restore"`, "%s: both named, nearest first", path)
 		require.NotContains(t, row, "</svg>unblocks", "a gate holds; it does not unblock")
-		require.Contains(t, opRow(t, page, bench), "unblocks 1</span>", "%s: a step's chip still counts the steps that name it", path)
+		require.Contains(t, opRow(t, page, bench), "unblocks 2</span>", "%s: a step's chip counts the whole chain too, as its JSON and Now do", path)
+		require.Contains(t, opRow(t, page, bench), `title="unblocks run the migration · verify a restore"`, path)
 	}
 
 	var d pgPlanJSON

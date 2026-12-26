@@ -2141,6 +2141,34 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .plan-since { display: flex; align-items: baseline; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--border); font-size: var(--text-xs); color: var(--ink-2); }
 .plan-since-all { margin: 0 0 12px; padding: 0; border: 0; }
 
+/* What a plan says of itself, under its head (plan_shared.html's plan-answer),
+   and the one step a folded card names. */
+.plan-answer { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: var(--text-sm); color: var(--ink-2); }
+.plan-answer b { color: var(--ink); }
+.plan-answer .copy-btn { margin-left: 6px; font-family: inherit; }
+.plan-noteonly .plan-answer { border-bottom: 0; }
+.plan-next { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; margin-right: auto; font-size: var(--text-xs); }
+.plan-next > a { color: var(--ink); font-weight: 600; }
+.plan-lazy[open] .plan-next { display: none; }
+
+/* A plan's steps in columns by layer (plan-card-steps): side by side while
+   each has 210px, then two and one a line. A row is compact here: its dot in
+   the margin, its title, then its word and chips on one wrapping line. A
+   column with a step opened takes the width, so the dossier reads. The
+   columns overlap by their one-pixel rules, which the card clips. */
+.plan-cols { display: flex; flex-wrap: wrap; overflow: hidden; }
+.plan-col { flex: 1 1 210px; min-width: 0; margin: -1px 0 0 -1px; border: solid var(--border); border-width: 1px 0 0 1px; }
+.plan-col:has(.step[open]) { flex-basis: 100%; }
+.plan-col .step-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 11px 12px 11px 34px; }
+.plan-col .step .dot { position: absolute; top: 12px; left: 11px; margin: 0; width: 13px; height: 13px; }
+.plan-col .body, .plan-col .step .meta { display: contents; }
+.plan-col .t { order: -2; flex: 1 0 100%; overflow-wrap: anywhere; }
+.plan-col .step-row > .kind { order: -1; align-self: center; }
+.plan-col .step .meta .edge { max-width: 100%; }
+.plan-col .step .meta .edge[data-gate-who] { white-space: normal; border-radius: var(--radius-sm); }
+.plan-col .step + .work-gate { padding: 0 12px 12px 34px; }
+.plan-col .step-alert { padding-left: 34px; }
+
 /* Recent-transition ledger: the last few things that moved on this plan. */
 /* The ledger is a scan line, not a sentence. Each cell reads verb-first in the
    verb's own tone, the step title takes the slack and truncates, and the actor
@@ -2169,7 +2197,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .step-row::-webkit-details-marker { display: none; }
 .step-row:hover { background: var(--surface-2); }
 .step-row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.step .marker { display: flex; flex-direction: column; align-items: center; align-self: stretch; }
 .step .dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); flex: none; margin-top: 2px; }
 .step.done .dot { background: var(--ok); border-color: var(--ok); }
 .step.doing .dot { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); animation: step-breathe 2.4s ease-in-out infinite; }
@@ -2179,11 +2206,6 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
   0%, 100% { box-shadow: 0 0 0 3px var(--brand-soft); }
   50%      { box-shadow: 0 0 0 6px color-mix(in oklab, var(--brand-soft) 55%, transparent); }
 }
-.step .rail { flex: 1; width: 2px; background: var(--border); margin-top: 3px; }
-/* The rail is a continuation line: it stops only when nothing follows the row.
-   A step ahead of a folded done-run is NOT last, so its rail leads into the
-   fold, which is exactly right. */
-.step:last-child .rail { display: none; }
 .step .body { min-width: 0; }
 .step .t { display: block; font-size: var(--text-sm); font-weight: 600; }
 .step.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
@@ -2209,7 +2231,7 @@ tr:hover .copy-btn, tr:focus-within .copy-btn,
 .step-alert .ico { width: 12px; height: 12px; flex: none; }
 .step-alert form { margin: 0 0 0 auto; }
 
-/* The lazily fetched task dossier. Indented to continue the marker rail. */
+/* The lazily fetched task dossier, indented under the row's dot. */
 .step-dossier { padding: 2px 14px 14px 23px; border-left: 2px solid var(--border); margin-left: 21px; }
 .step-dossier:empty { display: none; }
 .step-dossier .peek-entity { gap: 11px; }
@@ -8623,18 +8645,15 @@ a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
 /* UX 05: plan cards tell the truth. The head leads with the narrative
    note's title in the text face (the slug, in mono, without one), then the
    plan:<slug> chip that copies, the status in words, the stalled mark and
-   the narrative link; a captured plan with no steps yet says so under its
-   head. A step a gate holds is waiting: a dashed warn ring, never the
+   the narrative link. A step a gate holds is waiting: a dashed warn ring, never the
    ready ring. A gate row is marked as one, its ring squared. */
 .plan-card .plan-head .nm { min-width: 0; overflow-wrap: anywhere; }
 .plan-card .plan-head .nm.titled { font-family: var(--font-sans); }
 .plan-card .plan-head .plan-slug { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--muted); }
 .plan-card .plan-head .plan-narrative { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-2xs); font-weight: 600; }
 .plan-card .plan-head .plan-narrative .ico { width: 12px; height: 12px; color: inherit; }
-.plan-card .plan-head .plan-stalled-why { font-size: var(--text-2xs); font-weight: 600; color: var(--warn); }
 .plan-card .plan-head .plan-approve { display: inline-flex; margin: 0; }
 .plan-card .plan-head .plan-approve .ico { width: 12px; height: 12px; color: inherit; }
-.plan-nosteps { padding: 12px 14px; font-size: var(--text-xs); color: var(--muted); }
 .step.waiting .dot { border-color: var(--warn); border-style: dashed; }
 .step.gate .dot { border-radius: 4px; border-style: solid; }
 .step .meta .gate-kind { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--warn); }
@@ -8655,11 +8674,11 @@ a.ov2-attn-main:hover > .ico-arrow-right { transform: translateX(2px); }
 .plan-card .plan-head .plan-tok { font-size: var(--text-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .plan-lazy > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: var(--text-2xs); color: var(--muted); }
 .plan-lazy > summary::-webkit-details-marker { display: none; }
-.plan-lazy > summary::after { content: "+"; color: var(--faint); font-weight: 500; margin-left: auto; }
+.plan-lazy > summary::after { content: "+"; color: var(--faint); font-weight: 500; }
+.plan-lazy > summary > span:last-child { flex: none; margin-left: auto; }
 .plan-lazy[open] > summary::after { content: "\2212"; }
 .plan-lazy[open] > summary { border-bottom: 1px solid var(--border); }
 .plan-lazy > summary:hover { background: var(--surface-2); color: var(--ink-2); }
-.plan-lazy > summary .ico { width: 13px; height: 13px; }
 .plan-lazy-box:not([data-loaded]) { padding: 10px 14px; font-size: var(--text-xs); }
 .plan-lazy-box.dossier-error { padding: 10px 14px; font-size: var(--text-xs); color: var(--warn); }
 .plan-shipped > summary .ico { width: 13px; height: 13px; color: var(--ok); }
@@ -9341,7 +9360,6 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
   display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0;
   font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted); overflow-wrap: anywhere;
 }
-.item-actions .plan-stalled-why { font-size: var(--text-2xs); font-weight: 600; color: var(--warn); }
 .item-facts .item-fact[data-plan-progress], .item-facts .item-fact[data-plan-tokens] { white-space: normal; }
 .plan-page { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 .plan-page-hd {
@@ -9350,6 +9368,13 @@ tbody tr.row-link[data-panel-current] td:first-child { box-shadow: inset 2px 0 0
 }
 .plan-page-hd .count { color: var(--muted); font-weight: 600; letter-spacing: 0; }
 .plan-page .plan-page-card { margin-bottom: 0; }
+.plan-lines { margin: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-md); font-size: var(--text-sm); }
+.plan-lines > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 4px 12px; padding: 10px 14px; }
+.plan-lines > div + div { border-top: 1px solid var(--border); }
+.plan-lines dt { color: var(--muted); font-size: var(--text-xs); line-height: 1.6; }
+.plan-lines dd, .plan-lines p { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.plan-lines .plan-answer, .plan-lines .plan-since { padding: 0; border: 0; font-size: inherit; }
+@media (max-width: 480px) { .plan-lines > div { grid-template-columns: minmax(0, 1fr); } }
 .item-card-title.mono { font-family: var(--font-mono); font-size: var(--text-sm); }
 
 

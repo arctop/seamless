@@ -327,10 +327,38 @@ type planDetailData struct {
 	Card       planTimelineVM `json:"-"`
 	Return     string         `json:"-"`
 	Lead       string         `json:"-"`
+	// Answer is what the plan says of itself and Pace what closed and in how
+	// long, both computed (plans.AnswerFor, plans.Pace), in the words its card
+	// and its page show.
+	Answer string `json:"answer"`
+	Pace   string `json:"pace,omitempty"`
+	// Waits is the gates of the plan that wait on the owner, for the page's
+	// head; HTML only (the JSON's graph and tasks say them).
+	Waits []planHeadGate `json:"-"`
 	// Since is what the plan did since the owner last pressed Caught up
-	// (since.go): nil when it did not move, or no fresh stamp is set.
-	Since *planSince `json:"since,omitempty"`
+	// (since.go): nil when it did not move, or no fresh stamp is set. SinceAt
+	// is that stamp while it is fresh, for the head's line on a plan that did
+	// not move; HTML only.
+	Since   *planSince `json:"since,omitempty"`
+	SinceAt time.Time  `json:"-"`
 }
+
+// Hand is the plan's steps a live claim is on, for its page's head.
+func (d planDetailData) Hand() []planStepVM {
+	var out []planStepVM
+	for _, col := range d.Card.Cols {
+		for _, st := range col.Steps() {
+			if st.Word.Key == wordInProgress {
+				out = append(out, st)
+			}
+		}
+	}
+	return out
+}
+
+// Settled reports a plan with no step left, or none yet: nothing waits and
+// nobody is on it, so its page draws no head beside the answer.
+func (d planDetailData) Settled() bool { return d.Card.Total == d.Card.Done }
 
 // SourceText is the plan's source in the owner's words.
 func (d planDetailData) SourceText() string { return planSourceText(d.Row.Source) }
@@ -752,12 +780,15 @@ func (s *Service) planRowOf(e planEntry, in *planInputs, withIteration bool) pla
 }
 
 // planCardOf builds a plan's card (planTimelineVM) and its step rows: the
-// head from its narrative note and rollup, its project chip, its tokens, the
-// rows in their words, the head's counts and the stalled mark. What each
-// gate holds comes from pc, counted through the whole chain (stepCtx).
-// The rows' groups and ledger are the caller's (finishCard), once it knows
-// the card opens with its steps.
-func (s *Service) planCardOf(ctx context.Context, e planEntry, steps []core.Task, pc planStepCtx, in *planInputs) (planTimelineVM, []planStepVM) {
+// head from its narrative note and rollup, its project chip, its tokens, what
+// the plan answers and the steps that can start now, the rows in their words
+// and in their columns, the head's counts and the stalled mark. pg holds the
+// plan's read, g is its graph, and what waits on each row comes from pc,
+// counted through the whole chain (fillUnblocks). It is the one builder of
+// a card, for the board, a project's tab and a plan's page; the recent
+// transitions are the caller's, once it knows the card opens with its steps.
+func (s *Service) planCardOf(ctx context.Context, e planEntry, pg *planGraphs, g plans.Graph, pc planStepCtx, in *planInputs) (planTimelineVM, []planStepVM) {
+	steps := pg.read(e.Project, e.Slug).steps
 	tl := planTimelineVM{Slug: e.Slug, Project: e.Project, Title: e.Slug, Anchor: planAnchor(e.Project, e.Slug),
 		ShowProject: true, ProjectHref: in.projectTab(e.Project, e.Slug), Stale: in.stale.has(e.Project, e.Slug)}
 	if e.Note != nil {
@@ -766,6 +797,7 @@ func (s *Service) planCardOf(ctx context.Context, e planEntry, steps []core.Task
 	if tr, ok := in.tokens[e.ref()]; ok {
 		tl.Tokens, tl.TokenSessions, tl.TokenUnreported, tl.TokenShared = tr.Tokens, tr.Sessions, tr.Unreported, tr.Shared
 	}
+	tl.Answer = pg.answer(e, g, in.now)
 	if e.Rollup == nil {
 		tl.NoteOnly, tl.LastActivity = true, e.activity()
 		return tl, nil
@@ -778,8 +810,11 @@ func (s *Service) planCardOf(ctx context.Context, e planEntry, steps []core.Task
 	tl.Dropped = in.dropped[e.ref()]
 	rows := make([]planStepVM, 0, len(steps))
 	for _, st := range steps {
-		rows = append(rows, s.planStep(ctx, st, pc))
+		row := s.planStep(ctx, st, pc)
+		nameBlockers(&row, pc)
+		rows = append(rows, row)
 	}
+	tl.Start, tl.Cols, tl.Pace = g.Start, planColumns(rows, g), plans.Pace(steps, in.now)
 	// The head counts the rows, not the rollup: a step a locked project
 	// blocks reads as ready on the request's handle, and its row knows better.
 	tl.Counts = planCounts(rows)
@@ -794,6 +829,49 @@ func (s *Service) planCardOf(ctx context.Context, e planEntry, steps []core.Task
 	}
 	tl.Stalled, tl.StalledDays = planStalled(pl.LastActivity, in.now, pl.Total-pl.Done, held)
 	return tl, rows
+}
+
+// blockersNamed is how many blockers a row of a plan's card names: the
+// columns before it are the rest of the chain.
+const blockersNamed = 2
+
+// nameBlockers leaves a plan card's row the blockers the step itself names,
+// not the chain behind them, which the columns draw: the first two, then how
+// many more there are. A gate that is a row of the same card is left out,
+// since the row already says who it waits on and for what (Waits).
+func nameBlockers(row *planStepVM, pc planStepCtx) {
+	var direct []depChipVM
+	for _, chip := range row.Chain {
+		if !slices.Contains(row.deps, chip.ID) {
+			continue
+		}
+		if t, ok := pc.lookup(chip.ID); ok && t.IsGate() && t.Gate.Open() && chip.OnPage {
+			continue
+		}
+		direct = append(direct, chip)
+	}
+	row.ChainMore = max(0, len(direct)-blockersNamed)
+	row.Chain = direct[:len(direct)-row.ChainMore]
+}
+
+// nextStep is the one step a folded card names: of the steps that can start
+// now, the one that unblocks the most, the plan's order deciding a tie; with
+// none, the first row of the card's first column.
+func nextStep(tl planTimelineVM, g plans.Graph) *planStepVM {
+	best, most := "", -1
+	for _, id := range g.Start {
+		if f, ok := g.Fact(id); ok && f.Unblocks > most {
+			best, most = id, f.Unblocks
+		}
+	}
+	for _, col := range tl.Cols {
+		for _, st := range col.Steps() {
+			if best == "" || st.ID == best {
+				return &st
+			}
+		}
+	}
+	return nil
 }
 
 // planStateOf is a plan's group on the board, first match wins: Needs you
@@ -829,21 +907,12 @@ func planStateOf(tl planTimelineVM, rows []planStepVM, shipped bool) string {
 // and locked-blocker index, and the card's own rows as the ones a chip jumps
 // to (a chip to another plan's step opens the task).
 func planPageCtx(steps []core.Task, cache map[string]core.Task, lockedBy map[string][]string, in *planInputs, ret string) planStepCtx {
-	own := make(map[string]core.Task, len(steps))
 	onPage := make(map[string]bool, len(steps))
 	for _, t := range steps {
-		own[t.ID], onPage[t.ID] = t, true
+		onPage[t.ID] = true
 	}
-	return planStepCtx{cache: cache, onPage: onPage, unblocks: reverseEdges(own), namer: in.namer, now: in.now,
+	return planStepCtx{cache: cache, onPage: onPage, unblocks: map[string][]depChipVM{}, namer: in.namer, now: in.now,
 		lockedBy: lockedBy, ret: ret}
-}
-
-// finishCard fills what an open card renders beyond its head: its rows
-// grouped so a long run of closed steps folds away, in dependency order
-// (groupSteps). What each gate holds is on its row already, from the plan's
-// graph (planGraphs.stepCtx): no query per gate.
-func finishCard(tl *planTimelineVM, rows []planStepVM) {
-	tl.Groups = groupSteps(rows)
 }
 
 func (s *Service) plansList(w http.ResponseWriter, r *http.Request) {
@@ -974,24 +1043,17 @@ func (s *Service) plansBoard(ctx context.Context, q planQuery, now time.Time, wi
 	}
 	groups := slices.Clone(planGroupDefs)
 	for _, e := range active {
-		pc := graphs.stepCtx(graphs.read(e.Project, e.Slug), graphs.graph(e.Project, e.Slug), in, ret)
-		tl, rows := s.planCardOf(ctx, e, steps[e.key()], pc, in)
+		g := graphs.graph(e.Project, e.Slug)
+		pc := graphs.stepCtx(graphs.read(e.Project, e.Slug), g, in, ret)
+		tl, rows := s.planCardOf(ctx, e, graphs, g, pc, in)
 		tl.Return = ret
 		tl.State = planStateOf(tl, rows, false)
 		gi := slices.IndexFunc(groups, func(g planGroupVM) bool { return g.Key == tl.State })
 		switch {
 		case tl.NoteOnly:
 		case groups[gi].Open:
-			// An open card renders its rows, in groups in dependency order.
-			// On the board a row names its nearest blocker only (the rows
-			// above it are the rest of the chain); the plan's page names the
-			// whole chain.
-			for i := range rows {
-				rows[i].Chain = rows[i].Chain[:min(len(rows[i].Chain), 1)]
-			}
-			finishCard(&tl, rows)
 		default:
-			tl.Lazy = true
+			tl.Lazy, tl.NextStep = true, nextStep(tl, g)
 			tl.StepsURL = planHref(e.Project, e.Slug) + "&steps=1"
 		}
 		groups[gi].Cards = append(groups[gi].Cards, tl)
@@ -1188,15 +1250,18 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug string, now ti
 	}
 	graph := graphs.graph(project, slug)
 	pc := graphs.stepCtx(read, graph, in, ret)
-	tl, rows := s.planCardOf(ctx, e, tasks, pc, in)
+	tl, rows := s.planCardOf(ctx, e, graphs, graph, pc, in)
 	tl.Return = ret
 	tl.State = planStateOf(tl, rows, e.shipped())
 	if !tl.NoteOnly {
-		finishCard(&tl, rows)
 		tl.Recent = s.planLedger(ctx, project, own, in.namer)[slug]
 	}
+	since := s.sinceFor(ctx)
 	d := planDetailData{Row: s.planRowOf(e, in, true), Card: tl, CanApprove: tl.CanApprove, NoNote: !hasNote, Return: ret,
-		Since: s.sinceFor(ctx).plan(project, slug)}
+		Answer: tl.Answer.String(), Pace: tl.Pace, Waits: graphs.waitsOnOwner(graph, pc), Since: since.plan(project, slug)}
+	if since.Fresh() {
+		d.SinceAt = since.At()
+	}
 	if len(tasks) > 0 {
 		d.Graph = planGraphOut(read, graph, pc, now)
 	}
@@ -1219,8 +1284,8 @@ func (s *Service) planDetailIn(ctx context.Context, project, slug string, now ti
 			d.Body = s.renderBody(ctx, full.Body, project)
 		}
 	}
-	for _, g := range tl.Groups {
-		for _, st := range g.Steps {
+	for _, col := range tl.Cols {
+		for _, st := range col.Steps() {
 			ref := planTaskRef{ID: st.ID, Title: st.Title, Status: st.Status, Word: st.Word, Holder: st.ClaimedBy}
 			for _, wt := range st.Waits {
 				ref.Waits = append(ref.Waits, planWaitRef(wt))

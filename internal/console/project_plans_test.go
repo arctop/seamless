@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -40,69 +41,79 @@ func TestGroupSteps_FrontierFirst(t *testing.T) {
 	live := func(title, state string, created time.Time) planStepVM {
 		return planStepVM{ID: title, Title: title, State: state, Created: created}
 	}
-	titles := func(groups []planStepGroup) []string {
+	titles := func(steps []planStepVM) []string {
 		var out []string
-		for _, g := range groups {
-			for _, st := range g.Steps {
-				out = append(out, st.Title)
-			}
+		for _, st := range steps {
+			out = append(out, st.Title)
 		}
 		return out
 	}
+	// The rows' graph: nothing depends on anything, so every unfinished step
+	// is under Now.
+	graph := func(steps []planStepVM) plans.Graph {
+		var in []plans.GraphStep
+		for _, st := range steps {
+			in = append(in, plans.GraphStep{ID: st.ID, Closed: st.State == "done"})
+		}
+		return plans.BuildGraph(in, nil)
+	}
+	columns := func(steps ...planStepVM) []planColVM { return planColumns(steps, graph(steps)) }
 
 	// Source order is creation-time descending, and finished work is interleaved
 	// with the frontier -- exactly the shape the tab receives.
-	t.Run("live steps rise in plan order, closed steps fold at the bottom", func(t *testing.T) {
-		groups := groupSteps([]planStepVM{
+	t.Run("live steps rise in plan order, closed steps fold in the last column", func(t *testing.T) {
+		cols := columns(
 			done("W5", at(5), at(50)),
 			live("W4", "open", at(4)),
 			done("W3", at(3), at(90)),
 			done("W2", at(2), at(70)),
 			live("W1", "doing", at(1)),
-		})
-		require.Len(t, groups, 3)
-		require.False(t, groups[0].DoneRun)
-		require.False(t, groups[1].DoneRun)
-		require.Equal(t, []string{"W1", "W4"}, titles(groups[:2]), "unfinished steps read oldest-created first")
-		require.True(t, groups[2].DoneRun, "every closed step lands in one fold at the end")
-		require.Equal(t, []string{"W3", "W2", "W5"}, titles(groups[2:]), "history reads most recently closed first")
-		require.Equal(t, "W3", groups[2].LastTitle, "the fold is labeled by its most recently closed step")
-		require.Equal(t, at(90), groups[2].LastClosed)
+		)
+		require.Len(t, cols, 2)
+		require.Equal(t, plans.ColumnNow, cols[0].Key)
+		require.Empty(t, cols[0].Folded, "what can move is never folded")
+		require.Equal(t, []string{"W1", "W4"}, titles(cols[0].Shown), "unfinished steps read oldest-created first")
+		require.True(t, cols[1].Done(), "every closed step lands in one column at the end")
+		require.Empty(t, cols[1].Shown)
+		require.Equal(t, []string{"W3", "W2", "W5"}, titles(cols[1].Folded), "history reads most recently closed first")
+		require.Equal(t, "W3", cols[1].LastTitle, "the fold is labeled by its most recently closed step")
+		require.Equal(t, at(90), cols[1].LastClosed)
 	})
 
-	t.Run("a short closed block stays expanded, still below the frontier", func(t *testing.T) {
-		groups := groupSteps([]planStepVM{done("W3", at(3), at(30)), done("W2", at(2), at(20)), live("W1", "open", at(1))})
-		require.Len(t, groups, 3)
-		for _, g := range groups {
-			require.False(t, g.DoneRun)
-			require.Len(t, g.Steps, 1)
+	t.Run("a short closed block stays expanded, still after the frontier", func(t *testing.T) {
+		cols := columns(done("W3", at(3), at(30)), done("W2", at(2), at(20)), live("W1", "open", at(1)))
+		require.Len(t, cols, 2)
+		for _, c := range cols {
+			require.Empty(t, c.Folded)
 		}
-		require.Equal(t, []string{"W1", "W3", "W2"}, titles(groups))
+		require.Equal(t, []string{"W1"}, titles(cols[0].Shown))
+		require.Equal(t, []string{"W3", "W2"}, titles(cols[1].Shown))
 	})
 
-	t.Run("every step closed folds into one group", func(t *testing.T) {
-		groups := groupSteps([]planStepVM{
+	t.Run("every step closed folds into one column", func(t *testing.T) {
+		cols := columns(
 			done("W1", at(1), at(10)), done("W2", at(2), at(20)),
 			done("W3", at(3), at(30)), done("W4", at(4), at(40)),
-		})
-		require.Len(t, groups, 1)
-		require.True(t, groups[0].DoneRun)
-		require.Len(t, groups[0].Steps, 4)
-		require.Equal(t, "W4", groups[0].LastTitle)
+		)
+		require.Len(t, cols, 1)
+		require.Empty(t, cols[0].Shown)
+		require.Len(t, cols[0].Folded, 4)
+		require.Equal(t, "W4", cols[0].LastTitle)
 	})
 
 	t.Run("unstamped closed steps still label the fold", func(t *testing.T) {
-		groups := groupSteps([]planStepVM{
-			done("W1", at(1), time.Time{}), done("W2", at(2), time.Time{}), done("W3", at(3), time.Time{}),
-		})
-		require.Len(t, groups, 1)
-		require.True(t, groups[0].DoneRun)
-		require.NotEmpty(t, groups[0].LastTitle)
-		require.True(t, groups[0].LastClosed.IsZero(), "no stamp to show: the template drops the time")
+		cols := columns(done("W1", at(1), time.Time{}), done("W2", at(2), time.Time{}), done("W3", at(3), time.Time{}))
+		require.Len(t, cols, 1)
+		require.Len(t, cols[0].Folded, 3)
+		require.NotEmpty(t, cols[0].LastTitle)
+		require.True(t, cols[0].LastClosed.IsZero(), "no stamp to show: the template drops the time")
 	})
 
 	t.Run("no steps", func(t *testing.T) {
-		require.Empty(t, groupSteps(nil))
+		live, closed := groupSteps(nil)
+		require.Empty(t, live)
+		require.Empty(t, closed)
+		require.Empty(t, columns())
 	})
 }
 

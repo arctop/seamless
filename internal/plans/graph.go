@@ -87,6 +87,12 @@ type GraphFacts struct {
 	// outside the plan that no step of the plan waits on, and one that waits
 	// on an unfinished cycle.
 	Layer int `json:"layer"`
+	// Column is the column a board draws the task in: ColumnNow for one that
+	// nothing unfinished comes before, or that somebody started; ColumnNext
+	// for one that waits on the tasks of Now; ColumnThen for everything
+	// later. A task with a hidden blocker is never in Now unless it is
+	// started: something it waits on is not finished.
+	Column string `json:"column"`
 	// Ready says an agent could claim the task now: open, no gate of its own,
 	// not held for approval, and no unfinished blocker, handed over or hidden.
 	Ready bool `json:"ready"`
@@ -97,6 +103,14 @@ type GraphFacts struct {
 	// Gates' order. A step whose own gate is open names itself.
 	HeldBy []string `json:"heldBy,omitempty"`
 }
+
+// The columns of a plan's unfinished work (GraphFacts.Column), in reading
+// order. A finished step is in none of them.
+const (
+	ColumnNow  = "now"
+	ColumnNext = "next"
+	ColumnThen = "then"
+)
 
 // GraphGate is one open gate and everything it holds.
 type GraphGate struct {
@@ -327,9 +341,40 @@ func BuildGraph(steps []GraphStep, edges []GraphEdge) Graph {
 		}
 	}
 
+	g.columns(nodes, liveUp)
 	g.startPaths(nodes, up, ready)
 	g.longestChain(nodes, liveUp, layered)
 	return g
+}
+
+// columns fills each unfinished task's Column: how many columns it is past
+// Now, counted from its unfinished blockers' own columns, so what waits only
+// on a step somebody already started is next. A task in no order (on a
+// cycle, or behind one) is later than anything that has one.
+func (g *Graph) columns(nodes []GraphStep, liveUp [][]int) {
+	order := make([]int, 0, len(g.Steps))
+	for i := range nodes {
+		if g.fact[i] >= 0 {
+			order = append(order, i)
+		}
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(g.depth[a], g.depth[b]) })
+	past := make([]int, len(nodes))
+	for _, i := range order {
+		switch {
+		case nodes[i].Started:
+		case g.depth[i] < 0:
+			past[i] = 2
+		default:
+			if nodes[i].Hidden > 0 {
+				past[i] = 1
+			}
+			for _, b := range liveUp[i] {
+				past[i] = max(past[i], past[b]+1)
+			}
+		}
+		g.Steps[g.fact[i]].Column = []string{ColumnNow, ColumnNext, ColumnThen}[min(past[i], 2)]
+	}
 }
 
 // topoDepth is each task's depth in the order the edges allow, among the

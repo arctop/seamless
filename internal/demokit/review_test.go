@@ -11,6 +11,7 @@ import (
 
 	"github.com/arctop/seamless/internal/config"
 	"github.com/arctop/seamless/internal/core"
+	"github.com/arctop/seamless/internal/plans"
 	"github.com/arctop/seamless/internal/store"
 )
 
@@ -224,6 +225,15 @@ func TestSeedReview(t *testing.T) {
 		presented, err := store.NotesByTag(ctx, db, "orbital", "plan-status:presented")
 		require.NoError(t, err)
 		require.True(t, slices.ContainsFunc(presented, func(n core.Note) bool { return n.Slug == "cc-plan-api-rate-limiting" }))
+	})
+
+	t.Run("plan: two steps can start, no dependency between them", func(t *testing.T) {
+		tasks, err := store.PlanGraph(ctx, db, ReviewWeb, rPlanErrors)
+		require.NoError(t, err)
+		g := plans.GraphForPlan(ReviewWeb, rPlanErrors, tasks, nil)
+		require.Equal(t, reviewItem(t, fx, ReviewPlanTwoReady).IDs[1:], g.Start)
+		require.Equal(t, "2 steps can start now. No dependency between them. 2 more follow. Longest chain left: 2.",
+			plans.AnswerFor(plans.AnswerInput{Project: ReviewWeb, Slug: rPlanErrors, Graph: g, Tasks: tasks, Now: now}).String())
 	})
 
 	// Projects.

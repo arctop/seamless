@@ -46,7 +46,8 @@ const (
 	// ReviewOps holds the off-plan task states, four of the plans, the long
 	// session list, the mishaps, the held write and the lock request.
 	ReviewOps = "example-ops"
-	// ReviewWeb holds the second half of the plan slug two projects share.
+	// ReviewWeb holds the second half of the plan slug two projects share, and
+	// the plan with two steps that can start.
 	ReviewWeb = "example-web"
 )
 
@@ -84,6 +85,7 @@ const (
 	ReviewPlanGated       ReviewState = "plan.gated"             // a step waits on an open gate
 	ReviewPlanSharedSlug  ReviewState = "plan.shared-slug"       // one slug, steps in two projects
 	ReviewPlanAwaiting    ReviewState = "plan.awaiting-approval" // the fleet's captured plan, presented
+	ReviewPlanTwoReady    ReviewState = "plan.two-ready"         // two steps can start, no dependency between them
 
 	ReviewProjectsQuiet       ReviewState = "projects.quiet"       // no activity for 30+ days
 	ReviewProjectsStarred     ReviewState = "projects.starred"     // starred by the owner
@@ -219,7 +221,7 @@ var reviewStates = []ReviewState{
 	ReviewTaskClaimLive, ReviewTaskClaimLapsed, ReviewTaskClaimless, ReviewTaskBlocked, ReviewTaskGated,
 	ReviewTaskGate, ReviewTaskClosed,
 	ReviewPlanDroppedStep, ReviewPlanNoNote, ReviewPlanStalled, ReviewPlanGated, ReviewPlanSharedSlug,
-	ReviewPlanAwaiting,
+	ReviewPlanAwaiting, ReviewPlanTwoReady,
 	ReviewProjectsQuiet, ReviewProjectsStarred, ReviewProjectRetired, ReviewProjectConfidential,
 	ReviewSessionsLive, ReviewSessionsMany, ReviewMishaps, ReviewMishapInsight, ReviewHeldWrite, ReviewLockRequested,
 	ReviewUsageLedger, ReviewBoard,
@@ -803,6 +805,8 @@ func (r *reviewSeeder) plans() error {
 		rPlanShared, ReviewOps, ReviewWeb), rPlanShared)
 	r.add(ReviewPlanAwaiting, "/console/plans", "plan:api-rate-limiting (orbital): the fleet's captured plan, presented and awaiting approval",
 		"api-rate-limiting")
+	r.add(ReviewPlanTwoReady, "/console/plans", fmt.Sprintf("plan:%s (%s): %q and %q can start, with no dependency between them",
+		rPlanErrors, ReviewWeb, t["errors-2"].Title, t["errors-3"].Title), rPlanErrors, t["errors-2"].ID, t["errors-3"].ID)
 
 	live := []struct{ session, task string }{
 		{rLiveOffPlan, "claim-live"}, {rLiveNoNote, "runbooks-2"}, {rLiveWeb, "shared-web-1"}, {rLiveLapsed, "storage-2"},
@@ -1156,6 +1160,7 @@ const (
 	rPlanMetrics  = "ops-metrics-retention"  // stalled with a claimable step
 	rPlanStorage  = "ops-storage-migration"  // a step waits on an open gate
 	rPlanShared   = "observability-baseline" // steps in two projects
+	rPlanErrors   = "web-error-pages"        // two steps can start
 )
 
 // rDay is one day, for the task and note specs' ages.
@@ -1238,6 +1243,15 @@ var reviewPlanSteps = []rTask{
 	{key: "shared-web-1", project: ReviewWeb, plan: rPlanShared, title: "Add the baseline dashboard to the web services", created: 10 * rDay,
 		holder: rLiveWeb, claimedAt: 18 * time.Minute, lease: 3 * time.Hour},
 	{key: "shared-web-2", project: ReviewWeb, plan: rPlanShared, title: "Alert on the web error budget", deps: []string{"shared-web-1"}, created: 10 * rDay},
+	// Two steps can start: each waits only on the finished one, and one more
+	// waits on each of them. Written a minute apart, so they read in this
+	// order.
+	{key: "errors-1", project: ReviewWeb, plan: rPlanErrors, title: "List the pages that still use the old error template", created: 6 * rDay,
+		close: core.TaskDone, closed: 3 * rDay},
+	{key: "errors-2", project: ReviewWeb, plan: rPlanErrors, title: "Draw the 404 and 500 pages in the new layout", deps: []string{"errors-1"}, created: 6*rDay - time.Minute},
+	{key: "errors-3", project: ReviewWeb, plan: rPlanErrors, title: "Move the error texts into the translation files", deps: []string{"errors-1"}, created: 6*rDay - 2*time.Minute},
+	{key: "errors-4", project: ReviewWeb, plan: rPlanErrors, title: "Serve the new error pages from every web service", deps: []string{"errors-2"}, created: 6*rDay - 3*time.Minute},
+	{key: "errors-5", project: ReviewWeb, plan: rPlanErrors, title: "Check the translated error texts with each team", deps: []string{"errors-3"}, created: 6*rDay - 4*time.Minute},
 }
 
 // reviewPlanNotes are the narrative notes; rPlanRunbooks has none.
@@ -1249,6 +1263,7 @@ var reviewPlanNotes = []struct {
 	{rPlanMetrics, ReviewOps, "PLAN: ops-metrics-retention -- downsample, then drop raw series", "Measure the metrics volume, pick downsampling tiers, apply them, then drop raw series older than 90 days.", 22*rDay + 3*time.Hour},
 	{rPlanStorage, ReviewOps, "PLAN: ops-storage-migration -- move the volumes to the new pool", "Inventory the disks, benchmark the new pool, migrate in the window the owner approves, then verify a restore.", 8*rDay + time.Hour},
 	{rPlanShared, ReviewOps, "PLAN: observability-baseline -- one dashboard per service", "Agree the baseline panels once, then give every ops and web service the same dashboard and an error-budget alert.", 10*rDay + 2*time.Hour},
+	{rPlanErrors, ReviewWeb, "PLAN: web-error-pages -- one set of error pages", "Draw the error pages once in the new layout, move their texts into the translation files, then serve both everywhere.", 6*rDay + time.Hour},
 }
 
 // reviewQuiet are the projects nobody touched for 30+ days.
